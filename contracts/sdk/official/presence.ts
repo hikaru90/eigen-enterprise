@@ -51,6 +51,28 @@ export type ModulePresence = {
   shareWhere(): Promise<ShareWhereStore>
   /** Parses a heartbeat's `where` ($lib/presence/where parseWhereReport); throws with a reason when its shape is wrong. */
   parseWhere(value: unknown): WhereReport
+  // ── messages on the SDK (appended): the closure toasts a heartbeat carries ──
+  /**
+   * The colleagues' task closes since `cursor` for this viewer (plan/phase-projects-gtd.md "Delivery of
+   * toasts"; the core's tasks): a heartbeat that carries `closureCursor` gets them back with the next
+   * cursor. A cursor that is not null or `{ at, id }` throws an error named CLOSURE_CURSOR_ERROR with
+   * the reason (the caller's 400).
+   */
+  closureToasts(viewerId: string, rawCursor: unknown): Promise<{ closures: ClosureToast[]; cursor: ClosureCursor }>
+}
+
+/** The name of the error `closureToasts` throws for a malformed cursor (another bundle's class is never `instanceof`). */
+export const CLOSURE_CURSOR_ERROR = 'ClosureCursorError'
+
+/** Where the closure toasts of a tab stand (the last close it was told about). */
+export type ClosureCursor = { at: string; id: string }
+
+/** One colleague's close as a heartbeat returns it (the title only for a shared closure). */
+export type ClosureToast = {
+  id: string
+  who: { id: string; name: string; picture: string | null }
+  title: string | null
+  shared: boolean
 }
 
 /** What the host adds to a module's context for this service. */
@@ -260,3 +282,46 @@ export class PresenceTracker {
     }
   }
 }
+
+// ── messages on the SDK (appended): the where parser, pure ─────────────────────────────────────
+// Moved here from src/lib/presence/where.ts (which re-exports it, with the types above): Messages'
+// heartbeat rules parse a tab's `where` with it, without a context. `ctx.presence.parseWhere` is the same.
+
+/** The things a page can say it has open. */
+export const WHERE_ITEM_KINDS = ['conversation', 'drive_file', 'drive_folder'] as const satisfies readonly WhereItemKind[]
+
+/** The dashboard (`/`) is an area of its own; every other area is a sidebar entry id. */
+export const DASHBOARD_AREA = 'dashboard'
+
+const AREA = /^[a-z][a-z0-9_-]{0,63}$/
+const ID = /^[A-Za-z0-9_-]{1,128}$/
+const MAX_PATH = 512
+
+/** Parses a heartbeat's `where`; throws with a reason when its shape is wrong. */
+export function parseWhereReport(value: unknown): WhereReport {
+  if (typeof value !== 'object' || value === null) throw new Error('where must be an object')
+  const { area, path, item } = value as Record<string, unknown>
+  if (area !== null && (typeof area !== 'string' || !AREA.test(area)))
+    throw new Error('where.area must be a sidebar entry id or null')
+  if (typeof path !== 'string' || !path.startsWith('/') || path.length > MAX_PATH || /[?#]/.test(path))
+    throw new Error('where.path must be a pathname (starts with /, no query or hash, ≤ 512 chars)')
+  let parsed: WhereItem | null = null
+  if (item !== null) {
+    if (typeof item !== 'object') throw new Error('where.item must be an object or null')
+    const { kind, id } = item as Record<string, unknown>
+    if (typeof kind !== 'string' || !(WHERE_ITEM_KINDS as readonly string[]).includes(kind))
+      throw new Error(`where.item.kind must be one of ${WHERE_ITEM_KINDS.join(', ')}`)
+    if (typeof id !== 'string' || !ID.test(id)) throw new Error('where.item.id must be an id')
+    parsed = { kind: kind as WhereItemKind, id }
+  }
+  return { area: area as string | null, path, item: parsed }
+}
+
+export const sameWhere = (a: WhereReport | null, b: WhereReport | null): boolean =>
+  a === b ||
+  (a !== null &&
+    b !== null &&
+    a.area === b.area &&
+    a.path === b.path &&
+    a.item?.kind === b.item?.kind &&
+    a.item?.id === b.item?.id)

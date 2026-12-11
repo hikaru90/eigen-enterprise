@@ -1,10 +1,9 @@
 <script lang="ts">
   import Lock from '@lucide/svelte/icons/lock'
   import { onMount } from 'svelte'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import type { ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
-  import type { AttachmentDto } from '$lib/ports/messages'
+  import { ErrorNotice, type ShownError } from 'eigen-sdk/official/ui'
+  import { m } from './m'
+  import type { AttachmentDto } from '../published/ports'
   import { fileKind, type FileLinkAccess } from './composer'
   import FileKindIcon from './file-kind-icon.svelte'
   import { MessagesRequestError, shownFailure } from './view'

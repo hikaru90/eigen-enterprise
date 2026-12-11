@@ -1,5 +1,4 @@
-import type { BrainAudience, BrainItem } from '$lib/server/brain/intake/types'
-import type { DesiredSource, ReconcileDeps, ReconcileResult } from '$lib/server/brain/intake/reconcile'
+import { accessOf, brainIntakeOf, directoryOf, type BrainAudience, type BrainItem, type BrainReconcileDeps, type DesiredSource, type ReconcileResult } from 'eigen-sdk/official'
 import type { Grant } from './access-port'
 import type { Conversation, Directory, Message, MessagesStore } from './store'
 
@@ -58,7 +57,7 @@ export type MessagesBrainDeps = {
   /** Direct grants on these channels. */
   channelGrants: (channelIds: string[]) => Promise<Grant[]>
   groups: () => Promise<Array<{ id: string; memberIds: string[] }>>
-  reconcile: (args: ReconcileDeps) => Promise<ReconcileResult>
+  reconcile: (args: BrainReconcileDeps) => Promise<ReconcileResult>
 }
 
 const LOAD_CHUNK = 500
@@ -129,21 +128,18 @@ export async function reconcileMessagesBrain(deps: MessagesBrainDeps): Promise<R
   })
 }
 
-/** The live deps: the live store and directory, the access contract's channel grants, the groups. */
+/** The live deps: the live store and directory, the access contract's channel grants, the groups, the intake. */
 export async function liveMessagesBrainDeps(): Promise<MessagesBrainDeps> {
-  const [{ messagesDeps }, { dbAccessStore }, { dbGroupStore }, { reconcileSources }] = await Promise.all([
-    import('./live'),
-    import('$lib/server/access/db-store'),
-    import('$lib/server/members/groups-db-store'),
-    import('$lib/server/brain/intake/reconcile'),
-  ])
-  const deps = await messagesDeps()
+  const [{ messagesDeps }, { messagesContext }] = await Promise.all([import('./live'), import('./context')])
+  const ctx = messagesContext()
+  const deps = await messagesDeps(ctx)
+  const intake = brainIntakeOf(ctx)
   return {
     store: deps.store,
     directory: deps.directory,
-    channelGrants: async (ids) => (await dbAccessStore.grantsOn(ids.map((resourceId) => ({ resourceType: 'channel' as const, resourceId })))) as Grant[],
-    groups: () => dbGroupStore.listGroups(),
-    reconcile: reconcileSources,
+    channelGrants: async (ids) => (await accessOf(ctx).grantsOn(ids.map((resourceId) => ({ resourceType: 'channel' as const, resourceId })))) as Grant[],
+    groups: () => directoryOf(ctx).groups(),
+    reconcile: (args) => intake.reconcile(args),
   }
 }
 

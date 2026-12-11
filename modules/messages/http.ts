@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit'
-import { errorReport, refusalReport } from '$lib/server/errors/report'
+import { pageHost, pageRefusal } from 'eigen-sdk/official'
 import { MessagesError, type MessagesDeps, type VoiceClipInput } from './service'
 
 /**
@@ -22,13 +22,13 @@ export async function messagesRoute(
   attempted: string,
   run: (userId: string, deps: MessagesDeps) => Promise<unknown>,
 ): Promise<Response> {
-  if (!user) return json(refusalReport('sign in first', { attempted }), { status: 401 })
+  if (!user) return json(pageRefusal('sign in first', { attempted }), { status: 401 })
   try {
     const { messagesDeps } = await import('./live')
     const out = await run(user.id, await messagesDeps())
     return out instanceof Response ? out : json(out ?? { ok: true })
   } catch (err) {
-    const report = errorReport(err, {
+    const report = pageHost().errorReport(err, {
       attempted,
       plain: (e) => (e instanceof Error ? e.message : String(e)),
     })

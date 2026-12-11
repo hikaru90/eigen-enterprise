@@ -8,7 +8,7 @@ import {
   type ModuleEmbedEntry,
 } from '../../../contracts/official-module'
 import { getLoadedModule, officialModulesReady, type LoadedModule } from './mount-table'
-import { moduleEvent, type IslandPayload } from './page'
+import { moduleEvent } from './page'
 import { boundModuleActivations } from './ports'
 
 /**
@@ -18,8 +18,9 @@ import { boundModuleActivations } from './ports'
  * (`src/routes/(nucleus)/_embed/[id]/[name]`), dispatched by `embedActions`.
  */
 
-/** What `loadEmbed` returns: an island payload plus the embed's global name. */
-export type EmbedPayload = IslandPayload & { embed: string }
+/** What `loadEmbed` returns: an island payload plus the embed's global name (types: ./embed-payload). */
+export type { EmbedPayload } from './embed-payload'
+import type { EmbedPayload } from './embed-payload'
 
 type Data = Record<string, unknown>
 

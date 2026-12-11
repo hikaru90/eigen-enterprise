@@ -1,4 +1,3 @@
-import { z } from 'zod'
 
 /**
  * The brain's intake contract (plan/phase-brain-wiki.md §3 + W1, plan/phase-company-brain.md CB6).
@@ -139,49 +138,14 @@ export type BrainIntakeStatusRow = {
   consumers: Record<BrainConsumer, { pending: number; processed: number; failed: number }>
 }
 
-const userId = z.string().min(1)
-const version = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
-const keyFields = {
-  sourceModule: z.string().regex(/^[a-z][a-z0-9-]*$/),
-  sourceKind: z.string().regex(/^[a-z][a-z0-9_]*$/),
-  sourceId: z.string().min(1),
-}
-
-export const brainAudienceSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('company') }).strict(),
-  z.object({ kind: z.literal('members'), userIds: z.array(userId).min(1) }).strict(),
-  z.object({ kind: z.literal('owner') }).strict(),
-])
-
-export const brainItemSchema = z
-  .object({
-    ...keyFields,
-    version,
-    ownerUserId: userId.nullable(),
-    audience: brainAudienceSchema,
-    title: z.string(),
-    text: z.string(),
-    occurredAt: z.date(),
-    ref: z.string().min(1),
-    entityHints: z
-      .object({ projectId: z.string().min(1).optional(), userIds: z.array(userId).optional(), wikiSlug: z.string().min(1).max(200).optional() })
-      .strict()
-      .optional(),
-  })
-  .strict()
-  .refine((item) => item.audience.kind !== 'owner' || item.ownerUserId !== null, {
-    message: 'an owner-only item needs an ownerUserId',
-  })
-
-export const brainItemReportSchema = z.discriminatedUnion('op', [
-  z.object({ op: z.literal('upsert'), item: brainItemSchema }).strict(),
-  z.object({ op: z.literal('delete'), key: z.object(keyFields).strict(), version }).strict(),
-])
-
-/** Validates a report at the door (fails loud on a malformed one; nothing is stored). */
-export function parseBrainItemReport(report: unknown): BrainItemReport {
-  return brainItemReportSchema.parse(report) as BrainItemReport
-}
+// The report schema and its parser moved to the SDK (contracts/sdk/official/brain-intake.ts: a module's
+// spec validates its reports with the same parser); re-exported here, one source.
+export {
+  brainAudienceSchema,
+  brainItemReportSchema,
+  brainItemSchema,
+  parseBrainItemReport,
+} from '../../../../../contracts/sdk/official/brain-intake'
 
 /** True when `userId` may read an item with this audience (the same rule as the RLS policy). */
 export function audienceAdmits(audience: BrainAudience, ownerUserId: string | null, userId: string): boolean {

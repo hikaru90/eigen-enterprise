@@ -1,13 +1,16 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { Button } from '$lib/components/ui/button'
-  import * as Dialog from '$lib/components/ui/dialog'
-  import { Input } from '$lib/components/ui/input'
-  import UserAvatar from '$lib/components/user-avatar.svelte'
-  import AiMark from '$lib/coworkers/ai-mark.svelte'
-  import { presenceLabel, type PresenceView } from '$lib/messages/presence'
-  import PresenceDot from '$lib/messages/presence-dot.svelte'
-  import { m as msg } from '$lib/paraglide/messages.js'
+  import {
+    Button,
+    Dialog,
+    Input,
+    UserAvatar,
+    AiMark,
+    presenceLabel,
+    type PresenceView,
+    PresenceDot,
+  } from 'eigen-sdk/official/ui'
+  import { m as msg } from './m'
   import { NEW_CONVERSATION_DIALOG_CLASS, NEW_CONVERSATION_DIALOG_STYLE, NEW_CONVERSATION_FORM_STYLE, personLabel, toggle, type PickPerson } from './new-conversation'
 
   /**

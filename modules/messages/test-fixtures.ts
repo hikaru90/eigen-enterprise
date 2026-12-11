@@ -1,6 +1,9 @@
 import type { CoworkerPresencePort } from './presence'
-import type { AttachmentPort, DriveFileInfo, MessagesDeps } from './service'
-import { coworkerEmail } from '$lib/coworkers/handle'
+import type { AttachmentPort, ChatImagePort, DriveFileInfo, MessagesDeps } from './service'
+import { coworkerEmail } from 'eigen-sdk/official/published/coworkers/handle'
+import type { OfficialModuleContext } from 'eigen-sdk/official'
+import { bindTestPageActions, bindTestPageHost, officialTestContext } from 'eigen-sdk/official/test-kernel'
+import { bindMessagesContext } from './context'
 import { FakeAccessPort, levelSatisfies, type AccessLevel, type GrantInput } from './access-port'
 import { MemoryDirectory, MemoryMessagesStore } from './memory-store'
 
@@ -116,9 +119,25 @@ export class FakeDrive implements AttachmentPort {
 }
 
 /** fixture() plus the fake Drive and a recording audit sink. */
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+
+/**
+ * The core's chat-image compression as a double (the real one is sharp, in the core; its own specs
+ * cover it): a PNG (by its signature bytes) becomes a WebP of the same name; any other bytes labelled
+ * as an image fail like an undecodable image; other files pass through.
+ */
+export const fakeChatImages: ChatImagePort = {
+  async compress(file) {
+    if (!file.mime?.startsWith('image/')) return file
+    if (!PNG_SIGNATURE.every((b, i) => file.bytes[i] === b)) throw new Error('Input buffer contains unsupported image format')
+    return { name: file.name.replace(/\.[^.]+$/, '') + '.webp', mime: 'image/webp', bytes: file.bytes }
+  },
+}
+
 export function depthFixture() {
   const f = fixture()
   const drive = new FakeDrive(f.access)
+  f.deps.images = fakeChatImages
   const audits: Array<{ type: string; principalId: string; payload: Record<string, unknown> }> = []
   f.deps.drive = drive
   f.deps.audit = async (e) => {
@@ -129,3 +148,14 @@ export function depthFixture() {
 
 /** A company whose co-workers have no status yet (each shows as paused). */
 export const NO_COWORKERS: CoworkerPresencePort = { statuses: async () => new Map(), subscribe: () => () => {} }
+
+/**
+ * Binds this module's context for an endpoint spec (context.ts): the SDK test kernel's context plus
+ * the services the spec gives (`presence`, `http`, …), and the test host, page host and page actions
+ * (the one error shape). A service the spec does not give fails loud when an endpoint reads it.
+ */
+export function bindMessagesTestContext(services: Record<string, unknown> = {}): void {
+  bindTestPageHost()
+  bindTestPageActions()
+  bindMessagesContext({ ...officialTestContext({ moduleId: 'messages' }), ...services } as OfficialModuleContext)
+}

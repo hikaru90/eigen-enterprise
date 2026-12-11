@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ResumableStream, type StreamSource } from './resumable-stream'
+import { ResumableStream, type StreamSource } from '../published/resumable-stream'
 
 const CLOSED = 2
 

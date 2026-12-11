@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, exists, gt, inArray, isNull, lt, max, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
-import type { AppDatabase } from '$lib/server/db/context'
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import {
   messageAttachments as attachments,
   messageConversationMembers as members,
@@ -11,7 +11,8 @@ import {
   messageMentions as mentions,
   messageReactions as reactions,
   messages,
-} from '$lib/server/db/messages.schema'
+} from './schema'
+import type * as schema from './schema'
 import { THREAD_REPLIERS, type Attachment, type Conversation, type Message, type MessageEvent, type MessagesStore, type NewEvent, type Reaction, type ThreadStats } from './store'
 
 /** Postgres channel every app process LISTENs on; the payload is the event id. */
@@ -26,10 +27,13 @@ export const MESSAGES_NOTIFY_CHANNEL = 'ee_messages'
  */
 export const MESSAGE_EVENTS_LOCK = 0x65655f6d73
 
-type Tx = Parameters<Parameters<AppDatabase['transaction']>[0]>[0]
+/** The module's tables on its own connection (live.ts: ctx.data.db(), search_path mod_messages). */
+export type MessagesDb = PostgresJsDatabase<typeof schema>
+
+type Tx = Parameters<Parameters<MessagesDb['transaction']>[0]>[0]
 
 /** The append itself, inside the caller's transaction (exported for the interleaving test). */
-export async function appendEventInTx(tx: Tx | AppDatabase, e: NewEvent): Promise<number> {
+export async function appendEventInTx(tx: Tx | MessagesDb, e: NewEvent): Promise<number> {
   await tx.execute(sql`select pg_advisory_xact_lock(${MESSAGE_EVENTS_LOCK})`)
   const [row] = await tx.insert(events).values(e).returning({ id: events.id })
   // pg_notify inside the insert's transaction: delivered on commit, to every process.
@@ -37,7 +41,7 @@ export async function appendEventInTx(tx: Tx | AppDatabase, e: NewEvent): Promis
   return row.id
 }
 
-export function dbMessagesStore(db: AppDatabase): MessagesStore {
+export function dbMessagesStore(db: MessagesDb): MessagesStore {
   return {
     async insertConversation(c: Conversation, memberIds: string[]) {
       await db.transaction(async (tx) => {
@@ -221,7 +225,8 @@ export function dbMessagesStore(db: AppDatabase): MessagesStore {
         .limit(limit)) as Message[]
     },
     async semanticSearch(conversationId, embedding, maxDistance, limit) {
-      const distance = sql`${embeddings.embedding} <=> ${JSON.stringify(embedding)}::vector`
+      // pgvector lives in the company schema; the module's search_path is mod_messages alone, so its type and operator are qualified.
+      const distance = sql`${embeddings.embedding} OPERATOR(public.<=>) ${JSON.stringify(embedding)}::public.vector`
       const rows = await db
         .select({ m: messages })
         .from(messages)

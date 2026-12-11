@@ -37,10 +37,8 @@
   import Pause from '@lucide/svelte/icons/pause'
   import Play from '@lucide/svelte/icons/play'
   import { onMount } from 'svelte'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { m } from '$lib/paraglide/messages.js'
-  import { getLocale } from '$lib/paraglide/runtime.js'
-  import { formatVoiceTimer } from '$lib/voice/voice-message'
+  import { ErrorNotice, uiLocale as getLocale, formatVoiceTimer } from 'eigen-sdk/official/ui'
+  import { m } from './m'
 
   /**
    * A voice message's player, above its transcript: play/pause, a seek bar, the time and

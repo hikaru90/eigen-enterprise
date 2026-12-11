@@ -3,9 +3,9 @@
  * conversation list's reaction to live frames. Shared by the page and its tests.
  */
 
-import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
-import { attachmentMarker, quoteSnippet, type ReplyQuote } from '$lib/messages/quote'
-import { m as msg } from '$lib/paraglide/messages.js'
+import { shownErrorOf, type ShownError } from 'eigen-sdk/official/ui'
+import { m as msg } from './m'
+import { attachmentMarker, quoteSnippet, type ReplyQuote } from '../quote'
 
 /**
  * A refused /api/messages request, carrying what the page shows: the server's

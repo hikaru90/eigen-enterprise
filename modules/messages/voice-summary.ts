@@ -1,5 +1,4 @@
 import type { MessagesDeps } from './service'
-import type { AiTaskId } from '$lib/ai-usage/tasks'
 
 /**
  * The summary shown under a voice message instead of its whole transcript (the message's body).
@@ -54,7 +53,8 @@ export type VoiceSummaryLlm = {
     userId: string
     messages: { role: 'system' | 'user'; content: string }[]
     temperature: number
-    task: AiTaskId
+    /** A task of the core's AI usage registry. */
+    task: string
     contentOrigin: 'memory'
   }) => Promise<unknown>
   /** Refuses a text with letters in a script its source does not use. */

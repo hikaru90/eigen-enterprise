@@ -1,14 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
-import { PresenceTracker } from '$lib/server/presence/tracker'
-import { fixture } from '../../../../../test-fixtures'
+import { PresenceTracker } from 'eigen-sdk/official'
+import { bindMessagesTestContext, fixture } from '../../../../../test-fixtures'
 
 const { holder } = vi.hoisted(() => ({ holder: { deps: null as unknown, tracker: null as unknown, stored: new Map<string, boolean>() } }))
 
 vi.mock('../../../../../live', () => ({ messagesDeps: async () => holder.deps }))
-vi.mock('$lib/server/presence', () => ({
-  presence: async () => holder.tracker,
-  shareWhereStore: async () => ({ set: async (userId: string, on: boolean) => void holder.stored.set(userId, on) }),
-}))
+bindMessagesTestContext({
+  presence: {
+    tracker: async () => holder.tracker,
+    shareWhere: async () => ({ offIds: async () => [], set: async (userId: string, on: boolean) => void holder.stored.set(userId, on) }),
+  },
+})
 
 const { PUT } = await import('./+server')
 

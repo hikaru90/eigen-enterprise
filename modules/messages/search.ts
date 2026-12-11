@@ -1,4 +1,4 @@
-import type { MessageDto } from '$lib/ports/messages'
+import type { MessageDto } from './published/ports'
 import { canUse, isId, messageDtos, MessagesError, type MessagesDeps, type SearchPort } from './service'
 
 /**

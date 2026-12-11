@@ -4,6 +4,9 @@
  * by the messages service (the stored quote in every DTO) and the composer's
  * preview, so both read the same.
  */
+import type { QuoteAttachment } from './published/ports'
+
+export type { QuoteAttachment, ReplyQuote } from './published/ports'
 
 export const QUOTE_SNIPPET_MAX = 120
 
@@ -13,8 +16,6 @@ export function quoteSnippet(body: string): string {
   return line.length <= QUOTE_SNIPPET_MAX ? line : `${line.slice(0, QUOTE_SNIPPET_MAX - 1)}…`
 }
 
-export type QuoteAttachment = { kind: 'voice' | 'image' | 'file'; label: string; count: number }
-
 /** The quote's file marker, decided by the first file's media type (audio = a voice message). */
 export function attachmentMarker(files: ReadonlyArray<{ name: string; mime: string }>): QuoteAttachment | null {
   const first = files[0]
@@ -23,18 +24,4 @@ export function attachmentMarker(files: ReadonlyArray<{ name: string; mime: stri
   if (top === 'audio') return { kind: 'voice', label: 'Voice message', count: files.length }
   if (top === 'image') return { kind: 'image', label: 'Photo', count: files.length }
   return { kind: 'file', label: first.name, count: files.length }
-}
-
-/** A quoted original as every client gets it (null fields once the original is deleted). */
-export type ReplyQuote = {
-  id: string
-  /** The original's thread parent (a quote of a thread reply opens that thread). */
-  parentId: string | null
-  deleted: boolean
-  authorId: string | null
-  authorName: string | null
-  snippet: string
-  attachment: QuoteAttachment | null
-  /** The original is a call line. */
-  call: boolean
 }

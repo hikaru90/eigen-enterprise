@@ -1,5 +1,6 @@
 import { json } from '@sveltejs/kit'
-import type { RequestHandler } from '$lib/module-kit/types'
+import { presenceOf } from 'eigen-sdk/official'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { messagesStreamResponse, parseLastEventId } from '../../../../hub'
 
 /**
@@ -18,7 +19,8 @@ export const GET: RequestHandler = async ({ locals, request, url }) => {
   const { presenceStreamFor } = await import('../../../../presence')
   const [hub, d] = await Promise.all([messagesHub(), messagesDeps()])
   const resume = parseLastEventId(request.headers.get('last-event-id')) ?? parseLastEventId(url.searchParams.get('after'))
-  const tracker = async () => (await import('$lib/server/presence')).presence()
+  const { messagesContext } = await import('../../../../context')
+  const tracker = () => presenceOf(messagesContext()).tracker()
   const [{ coworkerPresenceVia }, { typingBoard, typingStreamFor }] = await Promise.all([
     import('../../../../coworker-presence'),
     import('../../../../typing'),

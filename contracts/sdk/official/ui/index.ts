@@ -138,3 +138,35 @@ export { default as CompanyHeader } from '$lib/components/page/company-header.sv
 export { BRAND_TABS, currentAreaTab, openableTabs, type AreaTab } from '$lib/shell/area-nav'
 export { appHref } from '$lib/shell/href'
 export { replaceState } from '$app/navigation'
+// ── messages on the SDK (appended) ─────────────────────────────────────────────────────────────
+/**
+ * Another module's embed inside a module page (`embedsOf(ctx).load(event, '<id>.<name>')` in the
+ * page's load, then `<ModuleEmbed embed={data.x} props={…} />`): null renders nothing (the module is
+ * not loaded or switched off); a loaded module without that embed throws in the load (loud). `props`
+ * reach the embed as fields of its `data` once the island mounts (the server render has none).
+ */
+export { default as ModuleEmbed } from '$lib/components/module-embed.svelte'
+/** How a removed member reads (never their name), in the page's language. */
+export { formerMemberLabel } from '$lib/members/former-member'
+/** The Enter-sends rule of a single key press (the composer's own key handler). */
+export { isSendKey } from '$lib/components/keys/enter-sends'
+/**
+ * Presence views of the shell (the core's; PresenceStack above draws with the same dot): the status
+ * dot, its words, and the frames of /api/messages/presence/stream folded into a map.
+ */
+export { default as PresenceDot } from '$lib/messages/presence-dot.svelte'
+export {
+  applyPresence,
+  presenceLabel,
+  presenceOf as presenceIn,
+  type PresenceFrame,
+  type PresenceMap,
+  type PresenceStatus,
+  type PresenceView,
+} from '$lib/messages/presence'
+/**
+ * A co-worker's profile panel (the core's: it reads /api/coworkers/<id>/profile, and its types reach
+ * server code, so it is not in the kit): `openCoworkerProfile(id)` asks the page's nucleus layout to
+ * open it (Messages, from a co-worker's name).
+ */
+export { openCoworkerProfile } from '$lib/coworkers/open-profile'

@@ -1,3 +1,5 @@
+// The same rule as modules/messages/handles.ts, kept for the co-workers module's triggers until it moves
+// onto the SDK and reads Messages' rule (plan/progress.md, messages on the SDK). Change both together.
 import { coworkerSlugFromEmail } from '$lib/coworkers/handle'
 import type { Person } from '$lib/ports/messages'
 

@@ -18,17 +18,8 @@ import { officialModulesReady, resolveRoute } from './mount-table'
  */
 
 /** What a forwarder page returns as `data.island`, rendered by `IslandHost.svelte`. */
-export type IslandPayload = {
-  id: string
-  version: string
-  /** URL of the island's client entry (an `IslandClientEntry`). */
-  client: string
-  /** Stylesheet URLs, linked in the head. */
-  css: string[]
-  html: string
-  head: string
-  props: IslandProps
-}
+export type { IslandPayload } from './embed-payload'
+import type { IslandPayload } from './embed-payload'
 
 type Data = Record<string, unknown>
 

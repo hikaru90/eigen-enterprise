@@ -49,7 +49,10 @@ export function principalRef(principal: ToolPrincipal): string {
 
 // ── appended (website on the SDK): who a call is in the audit's words ──────────────────────────
 
-/** The company brain carried the call for its person (`via: 'brain'`). */
-export function isViaBrain(principal: Pick<ToolPrincipal, 'via'>): boolean {
+/**
+ * The company brain carried the call for its person (`via: 'brain'`; provenance, never a permission).
+ * A type guard since messages on the SDK: after it the agent id is known.
+ */
+export function isViaBrain<P extends Pick<ToolPrincipal, 'via' | 'agentId'>>(principal: P): principal is P & { via: 'brain'; agentId: string } {
   return principal.via === 'brain'
 }

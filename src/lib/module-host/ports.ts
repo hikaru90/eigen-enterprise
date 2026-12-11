@@ -120,11 +120,12 @@ export async function getPort<T = unknown>(
   return held.impl as T
 }
 
-export type PortAccess = { get: <T = unknown>(name: string) => Promise<T> }
+export type PortAccess = { get: <T = unknown>(name: string) => Promise<T>; onChange: (name: string, cb: () => void) => () => void }
 
 /** `ctx.ports`: every `get` looks the port up at call time, against `activations`. */
 export const portAccess = (activations: Pick<ActivationStore, 'get'>): PortAccess => ({
   get: <T>(name: string) => getPort<T>(name, activations),
+  onChange: (name, cb) => onPortChange(name, cb),
 })
 
 /** Test seam: forget every port and the bound store. */

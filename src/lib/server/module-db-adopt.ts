@@ -122,6 +122,23 @@ export const LEGACY_MODULE_TABLES: Readonly<Record<string, readonly string[]>> =
     'github_connected_repos',
     'website_services',
   ],
+  // drizzle/0108_messages_core.sql (conversations, members, messages, events), 0111_messages_depth.sql
+  // (reactions, attachments, Drive folders), 0205_message_mentions.sql, 0208_message_search.sql
+  // (embeddings); later migrations only add columns and checks. Parents first; their foreign keys point
+  // at each other and move with them, none at "user". The co-workers' tables reference messages and
+  // message_conversations from the company schema; those keys follow the tables. Call tables
+  // (call_*) are Calls'.
+  messages: [
+    'message_conversations',
+    'message_conversation_members',
+    'messages',
+    'message_events',
+    'message_reactions',
+    'message_attachments',
+    'message_drive_folders',
+    'message_mentions',
+    'message_embeddings',
+  ],
 }
 
 /** Every adopted table, by its old name → its name in the module schema (`mod_recap.recap_deliveries`). */

@@ -1,4 +1,4 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { messagesRoute, readJson, stringList } from '../../../../http'
 import { createChannel, MessagesError } from '../../../../service'
 

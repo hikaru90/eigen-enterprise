@@ -1,8 +1,8 @@
-import type { Access } from '$lib/server/access'
+import type { DirectoryGroup, ModuleAccess, ModuleDirectory } from 'eigen-sdk/official'
 
 /**
  * The messages module's one seam onto the access contract
- * (plan/phase-workspace.md §2, `$lib/server/access`). Messages codes against
+ * (plan/phase-workspace.md §2; the core's, `accessOf(ctx)`). Messages codes against
  * `AccessPort`; `accessPortFrom` adapts the real module, `FakeAccessPort`
  * stands in for unit tests.
  *
@@ -42,7 +42,7 @@ export const levelSatisfies = (held: AccessLevel, wanted: AccessLevel) => RANK[h
 
 /** Adapter over the real access module. */
 export function accessPortFrom(deps: {
-  access: Pick<Access, 'canAccess' | 'canAccessMany' | 'listGrants' | 'setGrants' | 'initializeGrants'>
+  access: Pick<ModuleAccess, 'canAccess' | 'canAccessMany' | 'listGrants' | 'setGrants' | 'initializeGrants'>
   listGroups: () => Promise<AccessGroup[]>
 }): AccessPort {
   const { access } = deps
@@ -62,17 +62,17 @@ export function accessPortFrom(deps: {
   }
 }
 
-/** The live port: the real access module, its Postgres store, kernel audit, member groups. */
+/** The live port: the core's access contract (its store and audit) and the member groups, from the module's context. */
 export async function liveAccessPort(
+  access: ModuleAccess,
+  directory: Pick<ModuleDirectory, 'groups'>,
   channelExists: (id: string) => Promise<boolean>,
   channelsAmong: (ids: readonly string[]) => Promise<Set<string>>,
 ): Promise<AccessPort> {
-  const accessMod = await import('$lib/server/access')
-  const { dbGroupStore } = await import('$lib/server/members/groups-db-store')
-  accessMod.registerResourceResolver('channel', channelExists, channelsAmong)
+  await access.registerResourceResolver('channel', channelExists, channelsAmong)
   return accessPortFrom({
-    access: accessMod.access,
-    listGroups: async () => (await dbGroupStore.listGroups()).map((g) => ({ id: g.id, name: g.name, memberIds: g.memberIds })),
+    access,
+    listGroups: async () => (await directory.groups()).map((g: DirectoryGroup) => ({ id: g.id, name: g.name, memberIds: g.memberIds })),
   })
 }
 

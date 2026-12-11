@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { AppDatabase } from '$lib/server/db/context'
-import { appendEventInTx, dbMessagesStore } from './db-store'
+import { appendEventInTx, dbMessagesStore, type MessagesDb } from './db-store'
+import * as schema from './schema'
 
 /**
  * Reliability fix A against real Postgres (the test DB, :5433): event ids
@@ -16,12 +16,12 @@ const url = process.env.DATABASE_URL?.trim()
 
 describe.skipIf(!url)('message_events × interleaved transactions (Postgres)', () => {
   let sql: postgres.Sql
-  let db: AppDatabase
+  let db: MessagesDb
   let conversationId: string
 
   beforeAll(async () => {
     sql = postgres(url!, { prepare: false, max: 4, onnotice: () => {} })
-    db = drizzle(sql) as unknown as AppDatabase
+    db = drizzle(sql, { schema })
     conversationId = randomUUID()
     await sql`insert into message_conversations (id, kind, name, created_by) values (${conversationId}, 'channel', ${`pg-spec-${conversationId}`}, 'pg-spec')`
   })

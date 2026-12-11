@@ -1,4 +1,6 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
+import { presenceOf } from 'eigen-sdk/official'
+import { messagesContext } from '../../../../../context'
 import { messagesRoute } from '../../../../../http'
 import { presenceStreamResponse } from '../../../../../hub'
 import { presenceStreamFor } from '../../../../../presence'
@@ -13,8 +15,8 @@ import { MessagesError } from '../../../../../service'
  */
 export const GET: RequestHandler = ({ locals, request }) =>
   messagesRoute(locals.user, 'Opening the live presence feed (/api/messages)', async (userId, d) => {
-    const [{ presence }, { coworkerPresenceVia }, { liveWhereDrive }, { typingBoard }] = await Promise.all([
-      import('$lib/server/presence'),
+    const presence = () => presenceOf(messagesContext()).tracker()
+    const [{ coworkerPresenceVia }, { liveWhereDrive }, { typingBoard }] = await Promise.all([
       import('../../../../../coworker-presence'),
       import('../../../../../live'),
       import('../../../../../typing'),

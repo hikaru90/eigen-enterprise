@@ -1,7 +1,7 @@
 import type { MessagesDeps } from '../../../../../../service'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createChannel, postMessage, uploadAttachments } from '../../../../../../service'
-import { depthFixture, fixture } from '../../../../../../test-fixtures'
+import { bindMessagesTestContext, depthFixture, fixture } from '../../../../../../test-fixtures'
 
 /** POST /api/messages/conversations/:id/messages — quoted replies (Contribute 2a58bcc8). */
 
@@ -11,6 +11,7 @@ vi.mock('../../../../../../live', () => ({
   pushNewMessage: (_d: unknown, _c: unknown, m: unknown) => void live.pushed.push(m),
 }))
 
+bindMessagesTestContext()
 const { POST } = await import('./+server')
 
 type Post = Parameters<typeof POST>[0]

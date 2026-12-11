@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { KernelError } from '$lib/kernel/errors'
-import type { CoworkersPresencePort, PresenceBoard } from '$lib/ports/coworkers'
+import { bindTestHost, TestToolError } from 'eigen-sdk/official/test-kernel'
+import type { CoworkersPresencePort, PresenceBoard } from 'eigen-sdk/official/published/coworkers/ports'
 import { coworkerPresenceVia } from './coworker-presence'
 
 const board: PresenceBoard = { busy: () => false, subscribe: () => () => {} }
-const unavailable = () => Promise.reject(new KernelError('port_unavailable', 'Port coworkers.presence is not available.'))
+bindTestHost()
+const unavailable = () => Promise.reject(new TestToolError('port_unavailable', 'Port coworkers.presence is not available.'))
 
 function provider(statuses: Map<string, 'available' | 'busy' | 'capped' | 'paused'>) {
   const listeners = new Set<() => void>()

@@ -19,8 +19,8 @@ import {
  * Last-Event-ID and is caught up from the table before live frames resume.
  */
 
-export type { StreamFrame } from '$lib/ports/messages'
-import type { StreamFrame } from '$lib/ports/messages'
+export type { StreamFrame } from './published/ports'
+import type { StreamFrame } from './published/ports'
 
 const ACTIONS = {
   'message.created': 'created',

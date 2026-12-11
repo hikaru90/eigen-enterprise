@@ -125,3 +125,23 @@ export type AttachmentChatInput = Omit<JsonChatInput, 'messages'> & {
 export function isLlmTimeout(err: unknown): boolean {
   return namedInChain(err, 'LlmTimeoutError') !== null
 }
+
+// ── messages on the SDK (appended): embeddings ─────────────────────────────────────────────────
+/**
+ * Text embeddings through the core's gateway (the company's embedding model; cost-tracked for
+ * `userId` under `task`, a task of the core's AI usage registry). One vector per input, in order.
+ * The host injects `ctx.embeddings`; `embeddingsOf(ctx)` reads it and fails loud without one.
+ */
+export type ModuleEmbeddings = {
+  embed(userId: string, inputs: string[], task: string): Promise<number[][]>
+}
+
+/** What the host adds to a module's context for this service. */
+export type WithEmbeddings = { embeddings: ModuleEmbeddings }
+
+/** The embedding service of this module's context; throws when the host injected none. */
+export function embeddingsOf(ctx: OfficialModuleContext): ModuleEmbeddings {
+  const embeddings = (ctx as OfficialModuleContext & Partial<WithEmbeddings>).embeddings
+  if (!embeddings) throw new Error(`module ${ctx.moduleId}: its context has no embedding service (the core's module host injects ctx.embeddings)`)
+  return embeddings
+}

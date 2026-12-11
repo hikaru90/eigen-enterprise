@@ -24,13 +24,21 @@ export type ModuleDirectory = {
   groups(): Promise<DirectoryGroup[]>
   /**
    * Appended (calendar on the SDK): every member of the company (people and AI co-workers, as
-   * Settings → Members lists them) with their name and sign-in address.
+   * Settings → Members lists them) with their name and sign-in address. Messages and calls read the
+   * same list (picture route and kind added for them).
    */
   members(): Promise<DirectoryMember[]>
 }
 
 /** A member as the directory lists them (appended, calendar on the SDK). */
-export type DirectoryMember = { id: string; name: string; email: string }
+export type DirectoryMember = {
+  id: string
+  name: string
+  email: string
+  /** The profile picture route, null before the person adds one (added for messages and calls). */
+  image: string | null
+  kind: 'human' | 'coworker'
+}
 
 /** What the host adds to a module's context for this service. */
 export type WithDirectory = { directory: ModuleDirectory }

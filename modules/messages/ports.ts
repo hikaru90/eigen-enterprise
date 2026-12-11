@@ -1,5 +1,5 @@
 import type { MessagesDeps } from './service'
-import type { MessagesCallContexts, MessagesCallLog, MessagesChat, MessagesLive } from '$lib/ports/messages'
+import type { MessagesCallContexts, MessagesCallLog, MessagesChat, MessagesLive } from './published/ports'
 import { mentionsOf } from './mentions'
 import { canUse, conversationMembers, isId, listConversations, listMessages, listThread, postCallLine, usableAmong } from './service'
 import { typingBoard } from './typing'

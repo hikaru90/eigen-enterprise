@@ -13,8 +13,7 @@ import {
   toggleReaction,
   uploadAttachments,
 } from './service'
-import { depthFixture } from './test-fixtures'
-import { compressChatImage } from '$lib/server/images/chat-image'
+import { depthFixture, fakeChatImages } from './test-fixtures'
 
 /** C2: threads, reactions, edit/delete + moderation, attachments → Drive. */
 
@@ -257,7 +256,7 @@ describe('attachments → Drive', () => {
     const { uploaded, errors } = await uploadAttachments(deps, 'bea', ch.id, [png(), md])
     expect(errors).toEqual([])
     expect(uploaded.map((u) => [u.name, u.image])).toEqual([
-      [(await compressChatImage(png())).name, true],
+      [(await fakeChatImages.compress(png())).name, true],
       ['notes.md', false],
     ])
     const root = drive.folders.find((f) => f.name === 'Messages')!
@@ -278,7 +277,7 @@ describe('attachments → Drive', () => {
     const ch = await createChannel(deps, 'bea', { name: 'lead', private: true, userIds: ['owner'] })
     const { uploaded } = await uploadAttachments(deps, 'bea', ch.id, [png(), md])
     const { message } = await postMessage(deps, 'bea', ch.id, '', { attachmentIds: uploaded.map((u) => u.fileId) })
-    expect(message.attachments.map((a) => a.name)).toEqual([(await compressChatImage(png())).name, 'notes.md'])
+    expect(message.attachments.map((a) => a.name)).toEqual([(await fakeChatImages.compress(png())).name, 'notes.md'])
     expect((await listMessages(deps, 'owner', ch.id)).messages[0].attachments).toHaveLength(2)
     // carl is not in #lead: the Drive refuses the file too.
     expect(await drive.fileInfo('carl', uploaded[0].fileId)).toBeNull()

@@ -14,10 +14,8 @@
   import MessageCircleQuestion from '@lucide/svelte/icons/message-circle-question-mark'
   import X from '@lucide/svelte/icons/x'
   import { onMount } from 'svelte'
-  import { resolve } from '$app/paths'
-  import * as Dialog from '$lib/components/ui/dialog'
-  import { m as msg } from '$lib/paraglide/messages.js'
-  import DictationField from '$lib/voice/dictation-field.svelte'
+  import { resolve, Dialog, DictationField } from 'eigen-sdk/official/ui'
+  import { m as msg } from './m'
 
   /**
    * Questions in a DM (wish: "I don't see questions in Messages, for each person"):

@@ -12,7 +12,7 @@
   } from '$app/navigation'
   import { page } from '$app/state'
   import { clientService } from '$lib/module-host/client-services'
-  import type { EmbedPayload } from '$lib/module-host/embed'
+  import type { EmbedPayload } from '$lib/module-host/embed-payload'
   import { coreShallowRouting, createIslandHostApi, embedActionUrl } from '$lib/module-host/island-host-api'
   import {
     createIslandMount,
@@ -31,7 +31,7 @@
    * island is updated from that prop (`sync` reads it after a tick). The last action result stays
    * the island's `form` until the next post.
    */
-  let { embed }: { embed: EmbedPayload } = $props()
+  let { embed, props: placed }: { embed: EmbedPayload; props?: Record<string, unknown> } = $props()
 
   // The island owns this markup once hydrated: Svelte prints it once and never re-renders it.
   // Printed INSIDE its own element: the module's server render carries Svelte's own hydration
@@ -78,7 +78,11 @@
     target,
     // The embed's `[data-embed]` element: `data-hydrated` once the module's entry owns its html.
     hydratedOn: () => shell,
-    current: () => ({ ...embed, props: { ...embed.props, form } }),
+    // The placing page's props join the embed's own data (module-embed.svelte).
+    current: () => ({
+      ...embed,
+      props: { ...embed.props, data: placed ? { ...embed.props.data, ...placed } : embed.props.data, form },
+    }),
     host,
   })
 

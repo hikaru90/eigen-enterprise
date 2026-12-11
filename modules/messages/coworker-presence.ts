@@ -1,16 +1,14 @@
-import { KernelError } from '$lib/kernel/errors'
-import { getPort, onPortChange } from '$lib/module-host/ports'
-import type { CoworkersPresencePort, PresenceBoard } from '$lib/ports/coworkers'
-import type { CoworkerPresencePort, CoworkerPresenceStatus } from '$lib/ports/messages'
-
-const PORT = 'coworkers.presence'
+import { toolErrorCode } from 'eigen-sdk/official'
+import { COWORKERS_PRESENCE_PORT as PORT, type CoworkersPresencePort, type PresenceBoard } from 'eigen-sdk/official/published/coworkers/ports'
+import { messagesContext } from './context'
+import type { CoworkerPresencePort, CoworkerPresenceStatus } from './published/ports'
 
 type Via = {
   lookup: () => Promise<CoworkersPresencePort>
   watch: (cb: () => void) => () => void
 }
 
-const isUnavailable = (err: unknown) => err instanceof KernelError && err.code === 'port_unavailable'
+const isUnavailable = (err: unknown) => toolErrorCode(err) === 'port_unavailable'
 
 /**
  * The AI co-workers' presence in Messages through their port `coworkers.presence` (an official
@@ -21,7 +19,10 @@ const isUnavailable = (err: unknown) => err instanceof KernelError && err.code =
  */
 export function coworkerPresenceVia(
   board: PresenceBoard,
-  via: Via = { lookup: () => getPort<CoworkersPresencePort>(PORT), watch: (cb) => onPortChange(PORT, cb) },
+  via: Via = {
+    lookup: () => messagesContext().ports.get<CoworkersPresencePort>(PORT),
+    watch: (cb) => messagesContext().ports.onChange(PORT, cb),
+  },
 ): CoworkerPresencePort {
   const current = async (): Promise<CoworkersPresencePort | null> => {
     try {

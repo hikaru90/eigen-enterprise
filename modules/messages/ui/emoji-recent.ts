@@ -1,4 +1,4 @@
-import { isSingleEmoji } from '$lib/messages/emoji'
+import { isSingleEmoji } from '../emoji'
 
 /**
  * Recently picked emoji, per browser (localStorage): the full picker shows

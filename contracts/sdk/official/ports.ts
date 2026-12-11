@@ -6,7 +6,14 @@
  * (a byte copy of the provider's `published/ports.ts`), so a consumer imports the type from the SDK,
  * never the provider's code.
  */
-export type PortAccess = { get: <T = unknown>(name: string) => Promise<T> }
+export type PortAccess = {
+  get: <T = unknown>(name: string) => Promise<T>
+  /**
+   * Appended (messages on the SDK): `cb` runs when the port's provider changes (a load, a version
+   * swap, a rollback, switched on or off), so a long-lived subscription re-attaches. Returns the undo.
+   */
+  onChange: (name: string, cb: () => void) => () => void
+}
 
 export type { RecapInbox, RecapInboxItem } from './published/recap/ports'
 

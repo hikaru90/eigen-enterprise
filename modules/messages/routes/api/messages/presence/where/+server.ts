@@ -1,4 +1,6 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
+import { presenceOf } from 'eigen-sdk/official'
+import { messagesContext } from '../../../../../context'
 import { messagesRoute, readJson } from '../../../../../http'
 import { setShareWhere } from '../../../../../presence'
 
@@ -9,6 +11,6 @@ import { setShareWhere } from '../../../../../presence'
  */
 export const PUT: RequestHandler = ({ locals, request }) =>
   messagesRoute(locals.user, 'Switching Share where I am (/api/messages)', async (userId, d) => {
-    const { presence, shareWhereStore } = await import('$lib/server/presence')
-    return { presence: await setShareWhere(d, await presence(), await shareWhereStore(), userId, await readJson(request)) }
+    const presence = presenceOf(messagesContext())
+    return { presence: await setShareWhere(d, await presence.tracker(), await presence.shareWhere(), userId, await readJson(request)) }
   })

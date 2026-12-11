@@ -105,3 +105,13 @@ export type HumanToolErrorCode = (typeof HUMAN_TOOL_ERROR_CODES)[number]
 export function humanDecisionRequired(message: string, details?: Record<string, unknown>): Error {
   return officialHost().toolError('human_decision_required' satisfies HumanToolErrorCode, message, details)
 }
+
+// ── messages on the SDK (appended) ──
+/**
+ * The HTTP status the core answers a refusal with (its problem-code table, through the host), or null
+ * when `err` is no refusal (see toolErrorCode). An endpoint that runs a tool keeps the tool's status.
+ */
+export function toolErrorStatus(err: unknown): number | null {
+  const code = toolErrorCode(err)
+  return code === null ? null : officialHost().problemStatus(code)
+}

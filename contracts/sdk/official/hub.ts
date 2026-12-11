@@ -14,6 +14,14 @@ import type { TraceVocabulary } from './trace-wire'
 export type ModuleBackground = {
   /** The job-queue tick runs `tick` while this module is loaded; returns the undo for `stop()`. One tick per module. */
   provideTick(tick: () => Promise<unknown>): () => void
+  // ── messages on the SDK (appended) ──
+  /**
+   * Runs `run` outside the current request's database scope and answers its result: work that
+   * outlives the request that started it (a voice message's summary, fire-and-forget) or runs on
+   * behalf of someone else long after it (a presence feed's lookups), whose reserved connection is
+   * gone by then.
+   */
+  outsideRequest<T>(run: () => Promise<T>): Promise<T>
 }
 
 export type HubServices = {

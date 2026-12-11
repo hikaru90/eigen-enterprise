@@ -71,6 +71,23 @@ describe.skipIf(!DATABASE_URL)('co-worker turns on Postgres with the mock gatewa
     marketing = await svc.createCoworker(admin, { templateId: 'marketing-manager', name: `Marketing ${tag}`, modelId: 'mistralai/mistral-large-4-0', reportsToUserId: ann }, svc.coworkerDeps())
     gtm = await svc.createCoworker(admin, { templateId: 'go-to-market-manager', name: `GTM ${tag}`, modelId: 'mistralai/mistral-large-4-0', reportsToUserId: marketing.id }, svc.coworkerDeps())
 
+    // Messages reads everything through its SDK context (modules/messages/context.ts): the host's own
+    // services, the company schema as its database (this test DB has the tables there, unadopted).
+    const host = await import('$lib/module-host/official-sdk')
+    const { appSql } = await import('$lib/server/db')
+    const noEvents = { eventSink: { emit: async () => {} } } as never
+    const { bindMessagesContext } = await import('../../../../modules/messages/context')
+    bindMessagesContext({
+      ...host.officialSdkServices('messages', noEvents, () => appSql),
+      ports: (await import('$lib/module-host/ports')).portAccess({ get: async () => true }),
+      directory: host.officialSdkDirectory,
+      access: host.officialSdkAccess,
+      auth: host.officialSdkAuth(noEvents),
+      audit: host.officialSdkAudit(noEvents),
+      chatImages: host.officialSdkChatImages,
+      embeddings: host.officialSdkEmbeddings,
+      presence: host.officialSdkPresence,
+    } as never)
     const { messagesDeps, messagesHub } = await import('../../../../modules/messages/live')
     const { createMessagesTools } = await import('../../../../modules/messages/tools')
     const { primaryHandle } = await import('../../../../modules/messages/notify')

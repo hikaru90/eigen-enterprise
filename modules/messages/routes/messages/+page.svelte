@@ -16,41 +16,41 @@
   import Users from '@lucide/svelte/icons/users'
   import X from '@lucide/svelte/icons/x'
   import { onDestroy, onMount, tick } from 'svelte'
-  import { replaceState } from '$app/navigation'
-  import { resolve } from '$app/paths'
-  import { page } from '$app/state'
-  import CallButton from '$lib/calls/call-button.svelte'
-  import { callsClient } from '$lib/calls/client'
-  import { getLiveCalls } from '$lib/calls/live-calls.svelte'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import * as Dialog from '$lib/components/ui/dialog'
-  import UserAvatar from '$lib/components/user-avatar.svelte'
-  import AiMark from '$lib/coworkers/ai-mark.svelte'
-  import CoworkerProfilePanel from '$lib/coworkers/coworker-profile-panel.svelte'
-  import { mentionNamesOf } from '$lib/coworkers/handle'
-  import type { ShownError } from '$lib/errors/agent-report'
-  import { formerMemberLabel } from '$lib/members/former-member'
   import {
+    replaceState,
+    resolve,
+    page,
+    ErrorNotice,
+    ModuleEmbed,
+    Button,
+    Dialog,
+    UserAvatar,
+    AiMark,
+    openCoworkerProfile,
+    type ShownError,
+    formerMemberLabel,
     applyPresence,
     presenceLabel,
-    presenceOf,
+    presenceIn as presenceOf,
     type PresenceFrame,
     type PresenceMap,
     type PresenceView,
-  } from '$lib/messages/presence'
-  import PresenceDot from '$lib/messages/presence-dot.svelte'
-  import type { ReplyQuote as Quote } from '$lib/messages/quote'
-  import { ResumableStream } from '$lib/messages/resumable-stream'
-  import { getSelfPresence } from '$lib/messages/self-presence.svelte'
-  import type { PageProps } from '$lib/module-kit/types'
-  import { m as msg } from '$lib/paraglide/messages.js'
-  import { getCompanyPresence } from '$lib/presence/company-presence.svelte'
-  import { getPresenceFocus } from '$lib/presence/focus.svelte'
-  import { syncAppBadge, totalUnread } from '$lib/pwa/badge'
-  import NotificationsBanner from '$lib/pwa/notifications-banner.svelte'
-  import { docTitle } from '$lib/shell/title'
-  import { formatVoiceTimer, type VoiceRecording } from '$lib/voice/voice-message'
+    PresenceDot,
+    getSelfPresence,
+    getCompanyPresence,
+    getPresenceFocus,
+    syncAppBadge,
+    totalUnread,
+    NotificationsBanner,
+    docTitle,
+    formatVoiceTimer,
+    type VoiceRecording,
+  } from 'eigen-sdk/official/ui'
+  import { m as msg } from '../../ui/m'
+  import { mentionNamesOf } from 'eigen-sdk/official/published/coworkers/handle'
+  import type { ReplyQuote as Quote } from '../../quote'
+  import { ResumableStream } from '../../published/resumable-stream'
+  import type { PageProps } from 'eigen-sdk/official/ui/types'
   import ConversationRow from '../../ui/conversation-row.svelte'
   import ConversationSearch, { type SearchHitView, type SearchResultView } from '../../ui/conversation-search.svelte'
   import DmQuestions, { type DmQuestion } from '../../ui/dm-questions.svelte'
@@ -97,10 +97,6 @@
    * column; each pane scrolls on its own.
    */
   let { data }: { data: PageProps<typeof load>['data'] } = $props()
-
-  // Calls (plan/video-calls.md §2): the header's Call / Join button reads the layout's one call feed.
-  const liveCalls = getLiveCalls()
-  const calls = callsClient()
 
   /** kind: a person or an AI co-worker (plan/phase-ai-coworkers.md §6: shown with the AI mark). */
   type Person = {
@@ -178,8 +174,6 @@
   let threadError = $state<PageError | null>(null)
   let threadListEl = $state<HTMLDivElement | null>(null)
   let editingId = $state<string | null>(null)
-  /** The AI co-worker whose profile panel is open (wish 7c6db153). */
-  let profileFor = $state<string | null>(null)
   let pickerFor = $state<string | null>(null)
   let deleteTarget = $state<MessageView | null>(null)
   let deleteError = $state<PageError | null>(null)
@@ -1378,12 +1372,11 @@
           {/key}
         {/if}
 
-        <CallButton
-          kind={selected.kind}
-          contextId={selected.id}
-          live={liveCalls.liveFor(selected.kind, selected.id)}
-          client={calls}
-        />
+        <!-- Calls' button (embed calls.call-button; its live call comes from the core's calls.live):
+             Messages places it and never imports Calls. Remounted per conversation. -->
+        {#key selected.id}
+          <ModuleEmbed embed={data.callButton} props={{ kind: selected.kind, contextId: selected.id }} />
+        {/key}
 
         {#key selected.id}
           <ConversationSearch
@@ -1548,7 +1541,7 @@
                 {mentions}
                 {now}
                 {returnHref}
-                onopenprofile={(id) => (profileFor = id)}
+                onopenprofile={(id) => openCoworkerProfile(id)}
                 highlighted={highlightId === m.id}
                 onquote={() => startQuote(m, 'log')}
                 onopenquote={() => m.replyTo && jumpToQuote(m.replyTo)}
@@ -1839,7 +1832,7 @@
     {mentions}
     {now}
     {returnHref}
-    onopenprofile={(id) => (profileFor = id)}
+    onopenprofile={(id) => openCoworkerProfile(id)}
     highlighted={highlightId === m.id}
     onquote={() => startQuote(m, 'thread')}
     onopenquote={() => m.replyTo && jumpToQuote(m.replyTo)}
@@ -1916,6 +1909,4 @@
   {/snippet}
 </NewDmDialog>
 
-{#if profileFor}
-  <CoworkerProfilePanel coworkerId={profileFor} onclose={() => (profileFor = null)} />
-{/if}
+<!-- A co-worker's profile panel is the core's: the nucleus layout opens it (openCoworkerProfile). -->

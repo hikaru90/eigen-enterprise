@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { assertSourceScripts } from '$lib/server/llm/output-language'
+import { assertSourceScripts } from 'eigen-sdk/official'
 import { createChannel, deleteMessage, editMessage, listMessages, listThread, postMessage, uploadAttachments } from './service'
 import { depthFixture } from './test-fixtures'
 import { VOICE_SUMMARY_MIN_CHARS, writeVoiceSummary } from './voice-summary'

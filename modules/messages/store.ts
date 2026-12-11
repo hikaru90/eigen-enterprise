@@ -3,11 +3,11 @@
  * in-memory in memory-store.ts for tests).
  */
 
-import type { CallOutcome } from '$lib/ports/messages'
+import type { CallOutcome } from './published/ports'
 
 // The types the core reads through Messages' ports live in $lib/ports/messages (one definition).
-export type { CallOutcome, CallSummary, Conversation, ConversationKind, Message, Person } from '$lib/ports/messages'
-import type { CallSummary, Conversation, Message, Person } from '$lib/ports/messages'
+export type { CallOutcome, CallSummary, Conversation, ConversationKind, Message, Person } from './published/ports'
+import type { CallSummary, Conversation, Message, Person } from './published/ports'
 
 /** How a call in this conversation ended (posted by Calls through its port). */
 export const CALL_OUTCOMES = ['ended', 'missed', 'declined'] as const satisfies readonly CallOutcome[]
@@ -148,5 +148,7 @@ export type Directory = {
   listPeople(): Promise<Person[]>
   /** Removed members' label ("Former member" (no name kept: GDPR, wish f3bd0f54)): for showing who wrote what only. */
   formerNames(): Promise<ReadonlyMap<string, string>>
+  /** How a removed member the directory no longer lists reads, in the language of the current request. */
+  formerLabel(): string
   role(userId: string): Promise<'owner' | 'admin' | 'member' | null>
 }

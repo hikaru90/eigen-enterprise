@@ -41,6 +41,8 @@ import {
   officialSdkOAuthKept,
   // co-workers on the SDK
   officialSdkAgentRuntime,
+  // messages on the SDK
+  officialSdkEmbeddings,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -112,6 +114,9 @@ export type OfficialModuleContext = OfficialToolContext &
     embeds: Sdk.ModuleEmbeds
     /** Speech to text through the gateway (contracts/sdk/official/llm.ts). */
     speech: Sdk.ModuleSpeech
+    // ── messages on the SDK ──
+    /** Text embeddings through the gateway (contracts/sdk/official/llm.ts). */
+    embeddings: Sdk.ModuleEmbeddings
     /** The per-person job queue, for the module's own job types (contracts/sdk/official/jobs.ts). */
     jobs: Sdk.HostJobs
     /** The host OAuth service with kept callback URLs, onConnected and imports (contracts/sdk/official/oauth.ts). */
@@ -176,6 +181,8 @@ export function officialModuleContext(
     http: officialSdkHttp,
     embeds: officialSdkEmbeds,
     speech: officialSdkSpeech,
+    // messages on the SDK
+    embeddings: officialSdkEmbeddings,
     jobs: officialSdkJobs,
     oauthKept: officialSdkOAuthKept,
     // co-workers on the SDK
