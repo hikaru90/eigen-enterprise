@@ -1,0 +1,26 @@
+/**
+ * Model calls of an official module (plan/phase-module-repos.md, "llm"): always through the core's
+ * gateway (AGENTS.md: never a direct provider call), so cost tracking stays attached. `task` must be
+ * a task of the core's AI usage registry (src/lib/ai-usage/tasks.ts), else the call throws.
+ */
+export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string }
+
+export type ChatInput = {
+  /** The person the call is billed to. */
+  userId: string
+  messages: ChatMessage[]
+  temperature?: number
+  maxTokens?: number
+  task: string
+  /** 'memory': the content is the person's workspace — never logged. */
+  contentOrigin?: 'memory'
+}
+
+export type ModuleLlm = {
+  /** The gateway's chat completion (an OpenAI-shaped response: `choices[0].message.content`). */
+  chat(input: ChatInput): Promise<unknown>
+  /** Runs `fn` on the company's own AI provider; throws when the company has none set up. */
+  onCompanyProvider<T>(fn: () => Promise<T>): Promise<T>
+  /** Refuses (throws) a text with letters of a script `language` is not written in and `source` does not contain. */
+  assertOutputScript(text: string, opts: { language: string; what: string; source?: string }): string
+}

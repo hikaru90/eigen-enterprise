@@ -1,0 +1,11 @@
+/**
+ * Ports between modules (plan/phase-module-repos.md R5): a module never imports another module. A
+ * providing module returns `{ '<name>': impl }` from `ports(ctx)`; a consumer (a module or the core)
+ * gets it at call time with `ctx.ports.get<T>(name)` — `port_unavailable` while the provider is not
+ * loaded or switched off. The port's TYPE is published by its provider: `published/<module>/ports.ts`
+ * (a byte copy of the provider's `published/ports.ts`), so a consumer imports the type from the SDK,
+ * never the provider's code.
+ */
+export type PortAccess = { get: <T = unknown>(name: string) => Promise<T> }
+
+export type { RecapInbox, RecapInboxItem } from './published/recap/ports'
