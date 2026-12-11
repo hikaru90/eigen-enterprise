@@ -103,6 +103,29 @@ describe.skipIf(!url)('adoptLegacyTables (Postgres)', () => {
     }
   })
 
+  it('a table the core still reads stays readable by its old readers, also when adopted before the grant', async () => {
+    const f = await fixture()
+    const reader = `adopt_reader_${randomUUID().slice(0, 8)}`
+    await sql.unsafe(`CREATE ROLE "${reader}" NOLOGIN`)
+    cleanup.push(
+      () => sql.unsafe(`DROP OWNED BY "${reader}"`),
+      () => sql.unsafe(`DROP ROLE IF EXISTS "${reader}"`),
+    )
+    await sql.unsafe(`GRANT SELECT ON public."${f.table}" TO "${reader}"`)
+    const can = async () =>
+      (
+        await sql`SELECT has_schema_privilege(${reader}, ${f.name}, 'USAGE') AS usage,
+                         has_table_privilege(${reader}, ${`"${f.name}"."${f.table}"`}, 'SELECT') AS sel,
+                         has_table_privilege(${reader}, ${`"${f.name}"."${f.table}"`}, 'INSERT') AS ins`
+      )[0]
+    // Adopted by a core without the grant (as v0.5.81's release candidate did): the next provision grants it.
+    await sql.begin((tx) => adoptLegacyTables(tx, f.id, f.name, [f.table], []))
+    // SET SCHEMA keeps the table's ACL; what the old readers lack is USAGE on the module schema.
+    expect(await can()).toEqual({ usage: false, sel: true, ins: false })
+    await sql.begin((tx) => adoptLegacyTables(tx, f.id, f.name, [f.table], [f.table]))
+    expect(await can()).toEqual({ usage: true, sel: true, ins: false })
+  })
+
   it('refuses a table that exists in both schemas, moving nothing', async () => {
     const f = await fixture()
     await sql.unsafe(`CREATE TABLE "${f.name}"."${f.table}" (id int)`)

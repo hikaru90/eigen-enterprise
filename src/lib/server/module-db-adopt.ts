@@ -176,6 +176,19 @@ export const LEGACY_MODULE_TABLES: Readonly<Record<string, readonly string[]>> =
   ],
 }
 
+/**
+ * Adopted tables the CORE still reads after the move, by kernel module id. The roles that could
+ * read the old table (the app roles) keep SELECT on the moved one, plus USAGE on its schema; the
+ * module still owns and writes it. Without this the core's direct read (`mod_brand.…`) fails with
+ * "permission denied for schema" on the app pool, and the brand read sits in the root layout, so
+ * every page answers 500.
+ *  - brand_visual_sets: the active set re-skins the app (brand-theme/active-visual-set.ts).
+ *  - brand_social_media: the company export's blobs (export/company/files.ts).
+ */
+export const CORE_READ_TABLES: Readonly<Record<string, readonly string[]>> = {
+  brand: ['brand_visual_sets', 'brand_social_media'],
+}
+
 /** Every adopted table, by its old name → its name in the module schema (`mod_recap.recap_deliveries`). */
 export function adoptedTableNames(): Record<string, string> {
   const out: Record<string, string> = {}
@@ -207,6 +220,7 @@ export async function adoptLegacyTables(
   kernelId: string,
   name: string,
   tables: readonly string[] = LEGACY_MODULE_TABLES[kernelId] ?? [],
+  coreReads: readonly string[] = CORE_READ_TABLES[kernelId] ?? [],
 ): Promise<AdoptionOutcome[]> {
   const out: AdoptionOutcome[] = []
   for (const t of tables) {
@@ -256,5 +270,31 @@ export async function adoptLegacyTables(
     }
     out.push({ table: t, outcome: 'adopted' })
   }
+  await grantCoreReads(tx, name, coreReads)
   return out
+}
+
+/**
+ * The core's read access to the adopted tables it still reads (CORE_READ_TABLES): whoever may
+ * SELECT the compatibility view (it carries the old table's grants) may SELECT the moved table and
+ * use its schema. Runs on every provision, so a box adopted before this grant existed gets it too.
+ * Once the contract step drops the view, the grants made here stay on the table.
+ */
+async function grantCoreReads(tx: postgres.TransactionSql, name: string, coreReads: readonly string[]): Promise<void> {
+  for (const t of coreReads) {
+    if ((await relkind(tx, name, t)) !== 'r' || (await relkind(tx, 'public', t)) !== 'v') continue
+    const readers = await tx<{ grantee: string }[]>`
+      SELECT DISTINCT CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE r.rolname END AS grantee
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        CROSS JOIN LATERAL aclexplode(c.relacl) a
+        LEFT JOIN pg_roles r ON r.oid = a.grantee
+       WHERE n.nspname = 'public' AND c.relname = ${t} AND a.privilege_type = 'SELECT' AND a.grantee <> c.relowner
+    `
+    for (const { grantee } of readers) {
+      const to = grantee === 'PUBLIC' ? 'PUBLIC' : ident(grantee)
+      await tx.unsafe(`GRANT USAGE ON SCHEMA ${ident(name)} TO ${to}`)
+      await tx.unsafe(`GRANT SELECT ON ${ident(name)}.${ident(t)} TO ${to}`)
+    }
+  }
 }
