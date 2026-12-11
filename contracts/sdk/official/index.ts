@@ -58,3 +58,6 @@ export * from './box-traces'
 export * from './decisions'
 // Contribute on the SDK: the install's version, makers' hub, sealed keys, company and display names (ctx.install).
 export * from './install'
+// Website on the SDK (appended): the company brain's intake (hosting, GitHub App, judged decisions,
+// founding, API keys and the audit trail are appended to their existing files).
+export * from './brain'

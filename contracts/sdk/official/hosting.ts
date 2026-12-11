@@ -122,3 +122,246 @@ export function registrarOf(ctx: OfficialModuleContext): ModuleRegistrar {
     throw new Error(`module ${ctx.moduleId}: its context has no registrar service (the core's module host injects ctx.registrar)`)
   return registrar
 }
+
+// ── appended (website on the SDK): ee's app, source and secret calls; the target rule with a
+// module's own ee; app usage; the app's database pools. `serverOf(ctx)` reads `ctx.server`. ────────
+
+/** ee's AppContract (ee/src/spec.ts), as it travels over the control API. */
+export type EeAppContract = {
+  runtime: 'node' | 'static'
+  node?: string
+  build: string[][]
+  start?: string[]
+  preStart: string[][]
+  staticDir?: string
+  health: string
+  portEnv?: string
+  services: string[]
+  capabilities: string[]
+}
+
+/** What eigen provides (ee's CATALOG, D16). */
+export type EeCatalog = {
+  runtimes: { node: string[]; static: string[] }
+  services: string[]
+  capabilities: string[]
+}
+
+/** ee's answer for the repo's own ee.json at a pinned rev. */
+export type EeRepoContract = {
+  present: boolean
+  contract: EeAppContract | null
+  /** Catalog entries the ee.json needs and eigen lacks. */
+  gap: string[] | null
+  error: string | null
+}
+
+/** ee's bounded listing of a mirror at a rev (GET /v1/sources/tree). */
+export type EeSourceTree = {
+  entries: Array<{ path: string; type: 'blob' | 'tree'; size: number | null }>
+  truncated: boolean
+}
+
+/** One text file from a mirror at a rev (GET /v1/sources/file). */
+export type EeSourceFile = { path: string; size: number; content: string }
+
+export type EeEvent = {
+  id: string
+  time: string
+  type: string
+  workload: string | null
+  message: string
+  data: Record<string, unknown>
+}
+
+export type EeDeployStage = 'fetching' | 'building' | 'starting' | 'health' | 'live' | 'failed'
+
+/** ee's record of one deploy attempt (ee/src/deploys.ts). */
+export type EeDeploy = {
+  id: string
+  workload: string
+  release: string | null
+  status: 'running' | 'live' | 'failed'
+  stage: EeDeployStage
+  stages: Array<{ stage: EeDeployStage; at: string }>
+  startedAt: string
+  endedAt: string | null
+  /** The plain one-line cause ee recorded. */
+  error: string | null
+}
+
+export type EeChangeResult = { rev: string; reconcileError: string | null }
+
+/** POST /v1/domains: the change, plus the workload the host showed before (null: it showed nothing else). */
+export type EeDomainSetResult = EeChangeResult & { replaced: string | null }
+
+/** ee's whole status as the website reads it (the core's EeStatus; official-sdk.ts proves they are equal). */
+export type EeStatusView = {
+  appliedRev: string | null
+  desiredRev: string
+  lastReconcileError: string | null
+  settings: {
+    consoleHost: string
+    publicHost: string | null
+    acmeEmail: string | null
+    callsHost: string | null
+  }
+  hostedAddress: HostedAddress | null
+  routes: Array<{ host: string; workload: string; allowPaths?: string[]; allowHttp?: true }>
+  certificates: HostCertificate[]
+  claims: Array<{ host: string; verified: boolean; txtName: string; txtValue: string }> | null
+  workloads: Array<{
+    name: string
+    tier: 'system' | 'module' | 'app'
+    source: { kind: 'release' } | { kind: 'git'; mirror: string; ref: string; rev: string }
+    deploy: { auto: boolean }
+    contract: EeAppContract | null
+    secrets: string[]
+    declaredSecrets: string[]
+    live: { release: string; slot?: string } | null
+    lastError: string | null
+  }>
+  events: Array<{ id: string; time: string; type: string; workload: string | null; message: string }>
+}
+
+/** ee's backup status (no secret, never the key): the core's BackupStatus. */
+export type EeBackupStatus = {
+  configured: boolean
+  target: {
+    endpoint: string
+    region: string
+    bucket: string
+    prefix: string
+    addressing: 'path' | 'virtual'
+    accessKeyId: string
+    hasSecret: true
+  } | null
+  schedule: { hour: number; minute: number } | null
+  retentionDays: number | null
+  configuredAt: string | null
+  keyCreatedAt: string | null
+  health:
+    | { state: 'unconfigured' }
+    | { state: 'ok'; lastSuccessAt: string }
+    | { state: 'running'; since: string }
+    | { state: 'failed'; at: string; error: string }
+    | { state: 'missing'; lastSuccessAt: string | null; message: string }
+  runs: Array<{
+    id: string
+    trigger: 'scheduled' | 'manual'
+    author: string
+    status: 'running' | 'succeeded' | 'failed'
+    startedAt: string
+    endedAt: string | null
+    durationMs: number | null
+    snapshotId: string | null
+    bytesUploaded: number | null
+    snapshotSize: number | null
+    blobsUploaded: number | null
+    blobsTotal: number | null
+    pruned: { snapshots: number; blobs: number } | null
+    error: string | null
+  }>
+}
+
+/** A usage metric ee could not read arrives as `{ available: false, reason }`, never as zero. */
+export type EeUsageMetric = { available: true; bytes: number } | { available: false; reason: string }
+
+/** Per-app resource usage from ee (GET /v1/usage/<workload>): the core's AppUsage. */
+export type EeAppUsage = {
+  workload: string
+  unit: string | null
+  state: string | null
+  /** When the unit last started; the network counters count from here. */
+  since: string | null
+  memory: { current: EeUsageMetric; peak: EeUsageMetric }
+  network: { ingress: EeUsageMetric; egress: EeUsageMetric }
+  readAt: string
+}
+
+/**
+ * ee's control API calls a module makes (the core's EeClient methods of these names; official-sdk.ts
+ * proves the client fits). A module keeps this as its seam: its tests give a fake.
+ */
+export type ModuleEe = {
+  status(): Promise<EeStatusView>
+  addDomain(i: { host: string; workload: string; role: 'console' | 'public' | 'app'; author: string }): Promise<EeDomainSetResult>
+  removeDomain(i: { host: string; author: string }): Promise<EeChangeResult>
+  fetchSource(i: { name: string; url: string; ref: string; token?: string; deployKeyId?: string }): Promise<{ mirror: string; ref: string; rev: string }>
+  createDeployKey(i: { repo: string; author: string }): Promise<{ keyId: string; publicKey: string }>
+  checkDeployKey(
+    keyId: string,
+    i: { repo: string },
+  ): Promise<{ ok: true; branches: string[] } | { ok: false; error: 'not_accepted'; detail: string }>
+  deleteDeployKey(keyId: string, i: { author: string }): Promise<{ ok: true }>
+  createApp(i: {
+    name: string
+    source: { kind: 'git'; mirror: string; ref: string; rev: string }
+    env: Record<string, string>
+    secrets: string[]
+    deploy: { auto: boolean }
+    contract?: EeAppContract
+    author: string
+  }): Promise<EeChangeResult>
+  catalog(): Promise<EeCatalog>
+  sourceContract(i: { name: string; rev: string }): Promise<EeRepoContract>
+  sourceTree(i: { name: string; rev: string; depth: number }): Promise<EeSourceTree>
+  sourceFile(i: { name: string; rev: string; path: string }): Promise<EeSourceFile>
+  events(workload: string): Promise<{ workload: string; events: EeEvent[] }>
+  logs(workload: string): Promise<{ workload: string; lines: string[] }>
+  deploys(workload: string): Promise<{ workload: string; deploys: EeDeploy[] }>
+  deployLog(id: string): Promise<{ deploy: EeDeploy; lines: string[] }>
+  sourceFiles(i: { name: string; rev: string }): Promise<{ files: string[]; truncated: boolean }>
+  deploy(i: { workload: string; rev: string; author: string }): Promise<EeChangeResult>
+  removeApp(i: { name: string; author: string }): Promise<EeChangeResult>
+  backups(): Promise<EeBackupStatus>
+  setSecret(i: { workload: string; name: string; value: string; author: string }): Promise<{ ok: true; reconcileError: string | null }>
+  revealSecret(i: { workload: string; name: string; author: string }): Promise<{ value: string }>
+  deleteSecret(i: { workload: string; name: string; author: string }): Promise<{ ok: true; reconcileError: string | null }>
+}
+
+/** The ee calls the hostname-target rule makes; a module passes its own (the host's ee, or a test's fake). */
+export type TargetsEe = Pick<ModuleEe, 'status' | 'addDomain' | 'removeDomain'>
+
+/** One of the app's database pools now (the core's PoolStats). */
+export type ServerPoolStats = { pool: string; size: number; inUse: number; waiting: number }
+
+/**
+ * ee failures as a module reads them (the host's classes are not shared with a module bundle):
+ * `unavailable` = not running under ee; `server` = ee answered `status` with its problem `type` and body.
+ */
+export type EeFailure =
+  | { kind: 'unavailable'; message: string }
+  | { kind: 'server'; status: number; type: string | null; body: unknown; message: string }
+  | null
+
+export type ModuleServer = {
+  /** The box's ee (the control socket, made at the first call). */
+  ee(): ModuleEe
+  /** Per-app usage (memory, network) from ee. */
+  usage(workload: string): Promise<EeAppUsage>
+  /** Which ee failure an error is (see EeFailure); null for anything else. */
+  eeFailureOf(err: unknown): EeFailure
+  /** The hostname-target rule (src/lib/server/domains/targets.ts): what changes, before anything does; throws the host's `target` failure. */
+  planTarget(status: Pick<EeStatusView, 'settings' | 'routes'>, host: string, shows: ShowsTarget): { before: Shows; moved: string | null }
+  /** The rule's setTarget, over the module's ee. */
+  setTarget(ee: TargetsEe, i: { host: string; shows: ShowsTarget; author: string }): Promise<TargetChange>
+  /** The rule's removeTarget over the module's ee; `expect` refuses a host that shows something else. */
+  removeTarget(ee: TargetsEe, i: { host: string; author: string; expect?: Shows }): Promise<TargetChange>
+  /** ee's status, its failures in the rule's plain sentences. */
+  readStatus(ee: Pick<ModuleEe, 'status'>): Promise<EeStatusView>
+  /** "the console", "the company website", "the app shop", … */
+  describeShows(s: Shows): string
+  sameShows(a: Shows, b: Shows): boolean
+  /** The app's database pools now (request and background). */
+  pools(): Promise<ServerPoolStats[]>
+}
+
+export type WithServer = { server: ModuleServer }
+
+/** The server service of this module's context; throws when the host injected none. */
+export function serverOf(ctx: OfficialModuleContext): ModuleServer {
+  const server = (ctx as OfficialModuleContext & Partial<WithServer>).server
+  if (!server) throw new Error(`module ${ctx.moduleId}: its context has no server service (the core's module host injects ctx.server)`)
+  return server
+}

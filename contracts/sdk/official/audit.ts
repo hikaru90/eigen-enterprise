@@ -25,3 +25,22 @@ export function auditOf(ctx: OfficialModuleContext): ModuleAudit {
   if (!audit) throw new Error(`module ${ctx.moduleId}: its context has no audit service (the core's module host injects ctx.audit)`)
   return { emit: (event) => audit.emit(ctx.moduleId, event) }
 }
+
+// ── appended (website on the SDK): reading the tool audit trail ─────────────────────────────────
+
+/** One kernel event as stored (the core's KernelEvent). */
+export type AuditTrailEvent = { id: string; ts: string; type: string; principalId?: string; source?: string; payload: unknown }
+
+export type ModuleAuditTrail = {
+  /** The newest `tool.executed` audit rows of the company, newest first, at most `limit`. */
+  toolEvents(limit: number): Promise<AuditTrailEvent[]>
+}
+
+export type WithAuditTrail = { auditTrail: ModuleAuditTrail }
+
+/** The audit-trail read of this module's context; throws when the host injected none. */
+export function auditTrailOf(ctx: OfficialModuleContext): ModuleAuditTrail {
+  const trail = (ctx as OfficialModuleContext & Partial<WithAuditTrail>).auditTrail
+  if (!trail) throw new Error(`module ${ctx.moduleId}: its context has no audit trail (the core's module host injects ctx.auditTrail)`)
+  return trail
+}

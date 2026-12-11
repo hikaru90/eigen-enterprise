@@ -215,6 +215,8 @@ export type ModuleGitHub = {
   readTarGz(filePath: string, opts: { want: (h: TarHeader) => boolean }): AsyncIterable<TarEntry>
   /** Removes tarball temp files under `dir` older than `olderThanMs`; returns the removed paths. */
   sweepTarballs(dir: string, olderThanMs: number, now: Date): Promise<string[]>
+  /** Appended (website on the SDK): the company's GitHub App (read with `githubAppOf(ctx)`). */
+  app?: ModuleGitHubApp
 }
 
 export type WithGitHub = { github: ModuleGitHub }
@@ -224,4 +226,75 @@ export function githubOf(ctx: OfficialModuleContext): ModuleGitHub {
   const github = (ctx as OfficialModuleContext & Partial<WithGitHub>).github
   if (!github) throw new Error(`module ${ctx.moduleId}: its context has no github service (the core's module host injects ctx.github)`)
   return github
+}
+
+// ── appended (website on the SDK): the company's GitHub App ─────────────────────────────────────
+
+/** The sealed credentials of the company's GitHub App (the core's GitHubCredentials). */
+export type GitHubAppCredentials = {
+  privateKeyPem: string
+  webhookSecret: string
+  clientSecret: string
+}
+
+/** The manifest flow's one-time code, exchanged for the new app (GitHub's answer, snake case). */
+export type GitHubManifestConversion = {
+  id: number
+  slug: string
+  client_id: string
+  html_url: string
+  pem: string
+  webhook_secret: string
+  client_secret: string
+}
+
+/** A repository as GitHub's REST API answers it (the core's Repo). */
+export type GitHubAppRepo = {
+  id: number
+  full_name: string
+  default_branch: string
+  private: boolean
+  clone_url: string
+  html_url: string
+}
+
+export type GitHubLastCommit = { sha: string; message: string; date: string | null }
+
+/**
+ * The slice of GitHub's REST API the GitHub App flow needs (the core's GitHubApi): every non-2xx is a
+ * loud error `apiFailureOf` reads. `token` null = unauthenticated (public data only).
+ */
+export type GitHubAppApi = {
+  convertManifest(code: string): Promise<GitHubManifestConversion>
+  installationToken(appId: number, privateKeyPem: string, installationId: number): Promise<string>
+  installation(appId: number, privateKeyPem: string, installationId: number): Promise<{ id: number; account: { login: string } }>
+  installationRepos(token: string): Promise<GitHubAppRepo[]>
+  repo(owner: string, name: string, token: string | null): Promise<GitHubAppRepo>
+  branches(owner: string, name: string, token: string | null): Promise<string[]>
+  lastCommit(owner: string, name: string, branch: string, token: string | null): Promise<GitHubLastCommit>
+}
+
+/** A GitHub API failure, read structurally (the host's GitHubApiError is not shared with a module bundle). */
+export type GitHubApiFailure = {
+  status: number
+  path: string
+  githubMessage: string
+  rateLimited: boolean
+  rateLimitReset: Date | null
+}
+
+export type ModuleGitHubApp = {
+  /** A REST client for the App flow (the host's fetch). */
+  api(): GitHubAppApi
+  /** The GitHub API failure an error is, or null for anything else. */
+  apiFailureOf(err: unknown): GitHubApiFailure | null
+  /** The RS256 app JWT (iat backdated 60 s, 9 min lifetime), for a spec's fake GitHub. */
+  appJwt(appId: number, privateKeyPem: string, now?: Date): string
+}
+
+/** The GitHub App service of this module's context; throws when the host injected none. */
+export function githubAppOf(ctx: OfficialModuleContext): ModuleGitHubApp {
+  const app = githubOf(ctx).app
+  if (!app) throw new Error(`module ${ctx.moduleId}: its context's github service has no GitHub App (the core's module host injects ctx.github.app)`)
+  return app
 }

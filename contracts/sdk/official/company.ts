@@ -24,3 +24,38 @@ export function companyOf(ctx: OfficialModuleContext): ModuleCompany {
   if (!company) throw new Error(`module ${ctx.moduleId}: its context has no company service (the core's module host injects ctx.company)`)
   return company
 }
+
+// ── appended (website on the SDK): the company's website founding and its public look ────────────
+
+/** The welcome's founding interview answers (the core's FoundingInterviewAnswers). */
+export type FoundingAnswers = { tone?: string; companyName?: string; positioning?: string }
+
+/** What founding did (the core's FoundingRecordResult). */
+export type FoundingResult =
+  | { skipped: true }
+  | { skipped: false; journeyId: string; executed: number; approvalPending: number; completed: boolean }
+
+/** The active brand visual set's tokens (the core's ActiveVisualTokens); null = the app's own style. */
+export type CompanyVisualTokens = { cssVars: Record<string, string>; darkCssVars: Record<string, string> | null }
+
+export type ModuleCompanySite = {
+  /**
+   * The founding interview as one act (the core's foundCompanyWebsite, the welcome wizard's too): its
+   * artifacts run as `principal` through the registry; publishes wait on the approval gate. An already
+   * founded company is refused with the tool error `invalid_input`.
+   */
+  found(principal: import('./tools').ToolPrincipal, answers: FoundingAnswers): Promise<FoundingResult>
+  /** Records that the company skipped the website step of onboarding (the first skip stays). */
+  skipFounding(principalId: string): Promise<void>
+  /** The active brand visual set's tokens (Brand writes them; the core reads them for every page). */
+  visualTokens(): Promise<CompanyVisualTokens | null>
+}
+
+export type WithCompanySite = { companySite: ModuleCompanySite }
+
+/** The company-site service of this module's context; throws when the host injected none. */
+export function companySiteOf(ctx: OfficialModuleContext): ModuleCompanySite {
+  const site = (ctx as OfficialModuleContext & Partial<WithCompanySite>).companySite
+  if (!site) throw new Error(`module ${ctx.moduleId}: its context has no company-site service (the core's module host injects ctx.companySite)`)
+  return site
+}

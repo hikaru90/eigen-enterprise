@@ -16,3 +16,25 @@ import type { ToolPrincipal } from './tools'
 export function actsAsMember(principal: Pick<ToolPrincipal, 'kind'>): boolean {
   return principal.kind === 'human' || principal.kind === 'coworker'
 }
+
+// ── appended (website on the SDK): the person's own click, and who a call is in the audit's words ──
+
+/** The company brain carried the call for its person (`via: 'brain'`). */
+export function isViaBrain(principal: Pick<ToolPrincipal, 'via'>): boolean {
+  return principal.via === 'brain'
+}
+
+/**
+ * The person themselves, at their own keyboard (a session, a route, the CLI) — not the brain acting
+ * for them. Guards for a person's own click (server changes, D11) ask this, never `kind === 'human'`.
+ */
+export function isDirectHuman(principal: Pick<ToolPrincipal, 'kind' | 'via'>): boolean {
+  return principal.kind === 'human' && principal.via === undefined
+}
+
+/** `kind:id`, plus `via brain:<agent>` / `via module:<id>` when something carried the call (the kernel's principalRef). */
+export function principalRef(principal: ToolPrincipal): string {
+  const own = `${principal.kind}:${principal.id}`
+  if (principal.via === 'module' && principal.moduleId) return `${own} via module:${principal.moduleId}`
+  return principal.via === 'brain' ? `${own} via brain:${principal.agentId}` : own
+}

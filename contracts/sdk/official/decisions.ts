@@ -40,6 +40,8 @@ export type ModuleDecisions = {
    * `requestedBy`. Throws when the core's catalog has no such kind of this module.
    */
   decide<I, C extends string>(kind: DecisionKindSpec<I, C>, input: I, opts: { requestedBy: string }): Promise<ModuleDecisionResult<C>>
+  /** Appended (website on the SDK): with the module's current judge beside Jev (read with `judgedDecisionsOf(ctx)`). */
+  decideJudged?: JudgedDecide
 }
 
 /** What the host adds to a module's context for this service. */
@@ -50,4 +52,28 @@ export function decisionsOf(ctx: OfficialModuleContext): ModuleDecisions {
   const decisions = (ctx as OfficialModuleContext & Partial<WithDecisions>).decisions
   if (!decisions) throw new Error(`module ${ctx.moduleId}: its context has no decision service (the core's module host injects ctx.decisions)`)
   return decisions
+}
+
+// ── appended (website on the SDK): a kind whose current judge is the module's own ─────────────
+
+/**
+ * The decision with the module's current judge (`current()`, e.g. the chat model's JSON verdict): in
+ * shadow the judge's answer is used and Jev's is logged next to it; once enforced, Jev's choice is
+ * used. `source` says whose answer `choice` is.
+ */
+export type JudgedDecisionResult<C extends string> =
+  | { outcome: 'decided'; choice: C; source: 'jev' | 'current_judge' | 'human' }
+  | { outcome: 'pending' | 'observed' }
+
+export type JudgedDecide = <I, C extends string>(
+  kind: DecisionKindSpec<I, C>,
+  input: I,
+  opts: { requestedBy: string; judge: { current: () => Promise<C> } },
+) => Promise<JudgedDecisionResult<C>>
+
+/** The judged decide of this module's context; throws when the host injected none. */
+export function judgedDecisionsOf(ctx: OfficialModuleContext): JudgedDecide {
+  const judged = decisionsOf(ctx).decideJudged
+  if (!judged) throw new Error(`module ${ctx.moduleId}: its decision service has no judged decide (the core's module host injects ctx.decisions.decideJudged)`)
+  return judged
 }

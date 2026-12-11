@@ -20,6 +20,13 @@ import {
   officialSdkRegistrar,
   type OfficialSdkServices,
   officialSdkTime,
+  officialSdkApiKeys,
+  officialSdkAuditTrail,
+  officialSdkBrain,
+  officialSdkCompanySite,
+  officialSdkGitHubApp,
+  officialSdkJudgedDecide,
+  officialSdkServer,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -77,6 +84,17 @@ export type OfficialModuleContext = OfficialToolContext &
     /** A module's Jev decisions (contracts/sdk/official/decisions.ts; official-sdk.ts officialDecisions). */
     decisions: Sdk.ModuleDecisions
     db: () => postgres.Sql
+    // Appended (website on the SDK):
+    /** ee's app/source/secret calls, the target rule over a module's ee, usage, pools (contracts/sdk/official/hosting.ts). */
+    server: Sdk.ModuleServer
+    /** The company brain's intake (contracts/sdk/official/brain.ts; brainOf(ctx) names the module). */
+    brain: Sdk.ModuleBrainService
+    /** The website founding interview, the onboarding skip, the active visual tokens (contracts/sdk/official/company.ts). */
+    companySite: Sdk.ModuleCompanySite
+    /** Mail-only API keys (contracts/sdk/official/auth.ts). */
+    apiKeys: Sdk.ModuleApiKeys
+    /** The newest tool audit rows (contracts/sdk/official/audit.ts). */
+    auditTrail: Sdk.ModuleAuditTrail
   }
 
 /**
@@ -102,7 +120,7 @@ export function officialModuleContext(
     auth: officialSdkAuth(kernel),
     hosting: officialSdkHosting(),
     registrar: officialSdkRegistrar(),
-    github: officialSdkGitHub,
+    github: { ...officialSdkGitHub, app: officialSdkGitHubApp },
     keys: officialSdkKeys,
     company: officialSdkCompany,
     directory: officialSdkDirectory,
@@ -110,6 +128,11 @@ export function officialModuleContext(
     mail: officialSdkMail,
     time: officialSdkTime,
     traces: officialBoxTraces(),
-    decisions: officialDecisions(),
+    decisions: { ...officialDecisions(), decideJudged: officialSdkJudgedDecide },
+    server: officialSdkServer(),
+    brain: officialSdkBrain,
+    companySite: officialSdkCompanySite,
+    apiKeys: officialSdkApiKeys,
+    auditTrail: officialSdkAuditTrail,
   }
 }
