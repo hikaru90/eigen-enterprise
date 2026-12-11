@@ -25,6 +25,7 @@ import {
 import { seedSystemModule } from './kernel-glue'
 import { inModuleLifecycle } from './lifecycle-queue'
 import { applyModuleMigrations, readModuleMigrations } from './migrations'
+import { officialSdkServices } from './official-sdk'
 import { removeLoadedModule, setLoadedModule, type LoadedModule } from './mount-table'
 import { providePort, withdrawPorts } from './ports'
 import { HOST_SURFACE, HOST_SURFACE_SHA256 } from './surface.generated'
@@ -175,7 +176,8 @@ export function createModuleLoader(deps: {
       dir: `modules/${json.id}/migrations`,
       log,
     })
-    const ctx: OfficialModuleContext = { ...base, db: () => databases.sql(db) }
+    const moduleDb = () => databases.sql(db)
+    const ctx: OfficialModuleContext = { ...base, db: moduleDb, ...officialSdkServices(json.id, kernel, moduleDb) }
 
     // ── 3. server.mjs, manifest, tools ───────────────────────────────────────────────
     const serverUrl = pathToFileURL(join(dir, OFFICIAL_MODULE_SERVER)).href

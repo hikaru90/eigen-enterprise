@@ -14,6 +14,8 @@
  * recap.settings_set. Idempotent per member per local day (recap_deliveries' unique key).
  */
 
+import type { Locale, ModuleMember } from '../../contracts/sdk/official'
+
 export const RECAP_MODULE_ID = 'recap'
 
 export const RECAP_TOOL_NAMES = ['recap.settings_get', 'recap.settings_set', 'recap.run_now', 'recap.latest'] as const
@@ -31,10 +33,10 @@ export const MAX_ATTEMPTS = 3
 /** The bell shows the newest sent recap of this many days. */
 export const BELL_DAYS = 7
 
-export type RecapLocale = 'en' | 'de'
+export type RecapLocale = Locale
 
 /** A member the recap is written for: a person of the company, with their kernel roles. */
-export type RecapMember = { id: string; name: string; roles: string[] }
+export type RecapMember = ModuleMember
 
 export type RecapStatus = 'pending' | 'sent' | 'empty' | 'failed'
 

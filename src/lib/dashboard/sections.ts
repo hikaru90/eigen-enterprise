@@ -3,14 +3,31 @@
  * sidebar entry, each shown only while its module is active. A person hides/shows and reorders
  * them (dashboard.set_sections); the choice is kept per user (user_preference.dashboard_sections).
  * Shared by the server (validation, the registry tools) and the dashboard.
+ *
+ * The kernel's own sections are listed here; an official module contributes its section by
+ * publishing it (plan/phase-module-repos.md: `published/dashboard.ts`, carried by the SDK), and it is
+ * placed after the section it names — the core never names a module's section itself.
  */
+import { PUBLISHED_DASHBOARD_SECTIONS } from '../../../contracts/sdk/official/published'
+import {
+  SECTION_FOCUS_PARAM as SDK_SECTION_FOCUS_PARAM,
+  SECTION_WIDTHS as SDK_SECTION_WIDTHS,
+  dashboardSectionHref as sdkDashboardSectionHref,
+  type DashboardSectionContribution,
+} from '../../../contracts/sdk/official/dashboard'
 
-/** The default order: Company brain first, even over Needs you (owner wish), then the module sections in sidebar order. */
-export const DASHBOARD_SECTIONS = ['brain', 'needs_you', 'recap', 'messages', 'coworkers', 'calls', 'today', 'email', 'drive', 'security'] as const
-export type SectionId = (typeof DASHBOARD_SECTIONS)[number]
+/** The kernel's sections in their default order: Company brain first, even over Needs you (owner wish), then the module sections in sidebar order. */
+const KERNEL_SECTIONS = ['brain', 'needs_you', 'messages', 'coworkers', 'calls', 'today', 'email', 'drive', 'security'] as const
+type KernelSectionId = (typeof KERNEL_SECTIONS)[number]
+type PublishedSectionId = (typeof PUBLISHED_DASHBOARD_SECTIONS)[number]['id']
+export type SectionId = KernelSectionId | PublishedSectionId
 
-/** The module a section reads from; null = the kernel's own (Needs you gathers from every module; Security is the owner's and admins'). */
-export const SECTION_MODULE: Record<SectionId, string | null> = {
+/** How wide a section sits in the dashboard's 4-column grid (wish 2508e9b0); narrow screens show every section full width. */
+export const SECTION_WIDTHS = SDK_SECTION_WIDTHS
+export type SectionWidth = (typeof SECTION_WIDTHS)[number]
+
+/** The module a kernel section reads from; null = the kernel's own (Needs you gathers from every module; Security is the owner's and admins'). */
+const KERNEL_SECTION_MODULE: Record<KernelSectionId, string | null> = {
   needs_you: null,
   messages: 'messages',
   coworkers: 'coworkers',
@@ -19,19 +36,13 @@ export const SECTION_MODULE: Record<SectionId, string | null> = {
   email: 'email',
   drive: 'drive',
   brain: 'memory',
-  recap: 'recap',
   security: null,
 }
 
-/** How wide a section sits in the dashboard's 4-column grid (wish 2508e9b0); narrow screens show every section full width. */
-export const SECTION_WIDTHS = ['full', 'half', 'quarter'] as const
-export type SectionWidth = (typeof SECTION_WIDTHS)[number]
-
 /** Default widths: the Company brain full (owner wish); lists half; the small glance sections (calls, today, security) a quarter. */
-export const DEFAULT_SECTION_WIDTH: Record<SectionId, SectionWidth> = {
+const KERNEL_SECTION_WIDTH: Record<KernelSectionId, SectionWidth> = {
   brain: 'full',
   needs_you: 'half',
-  recap: 'half',
   messages: 'half',
   coworkers: 'half',
   calls: 'quarter',
@@ -41,15 +52,54 @@ export const DEFAULT_SECTION_WIDTH: Record<SectionId, SectionWidth> = {
   security: 'quarter',
 }
 
+/**
+ * The default order: the kernel's sections with each published one placed right after the section
+ * it names (in publishing order). Fails loud on an id that is taken, an `after` that names no
+ * section, or a width that is not one — at import, so a bad publication never reaches a person.
+ */
+export function placeContributions(
+  kernel: readonly string[],
+  contributions: readonly DashboardSectionContribution[],
+): string[] {
+  const order = [...kernel]
+  for (const c of contributions) {
+    if (order.includes(c.id)) throw new Error(`dashboard: module ${c.module} publishes section ${c.id}, which is already a section`)
+    if (!(SECTION_WIDTHS as readonly string[]).includes(c.width))
+      throw new Error(`dashboard: section ${c.id} of module ${c.module} has width ${JSON.stringify(c.width)}, not full, half or quarter`)
+    const at = order.indexOf(c.after)
+    if (at < 0) throw new Error(`dashboard: section ${c.id} of module ${c.module} goes after ${c.after}, which is no section`)
+    // After its anchor and after sections placed there before it, so publishing order is kept.
+    let i = at + 1
+    while (i < order.length && contributions.some((p) => p.id === order[i] && p.after === c.after)) i += 1
+    order.splice(i, 0, c.id)
+  }
+  return order
+}
+
+/** The default order of every section (kernel + published). */
+export const DASHBOARD_SECTIONS = placeContributions(KERNEL_SECTIONS, PUBLISHED_DASHBOARD_SECTIONS) as unknown as readonly [SectionId, ...SectionId[]]
+
+/** The module a section reads from; null = the kernel's own. */
+export const SECTION_MODULE: Record<SectionId, string | null> = {
+  ...KERNEL_SECTION_MODULE,
+  ...Object.fromEntries(PUBLISHED_DASHBOARD_SECTIONS.map((c) => [c.id, c.module])),
+} as Record<SectionId, string | null>
+
+/** Default widths of every section. */
+export const DEFAULT_SECTION_WIDTH: Record<SectionId, SectionWidth> = {
+  ...KERNEL_SECTION_WIDTH,
+  ...Object.fromEntries(PUBLISHED_DASHBOARD_SECTIONS.map((c) => [c.id, c.width])),
+} as Record<SectionId, SectionWidth>
+
 /** widths: only the sections the person sized; the rest use DEFAULT_SECTION_WIDTH. Saved choices from before widths have none. */
 export type SectionPrefs = { hidden: SectionId[]; order: SectionId[]; widths?: Partial<Record<SectionId, SectionWidth>> }
 export const DEFAULT_SECTION_PREFS: SectionPrefs = { hidden: [], order: [] }
 
 /** The query parameter that names the section a link lands on (wish 2552fdd6): the dashboard scrolls it into view. */
-export const SECTION_FOCUS_PARAM = 'section'
+export const SECTION_FOCUS_PARAM = SDK_SECTION_FOCUS_PARAM
 
 /** A link to one dashboard section: notifications whose content lives on the dashboard (the daily recap) open here, not at the bare top. */
-export const dashboardSectionHref = (id: SectionId): string => `/?${SECTION_FOCUS_PARAM}=${id}`
+export const dashboardSectionHref = (id: SectionId): string => sdkDashboardSectionHref(id)
 
 export const isSection = (value: unknown): value is SectionId => (DASHBOARD_SECTIONS as readonly unknown[]).includes(value)
 

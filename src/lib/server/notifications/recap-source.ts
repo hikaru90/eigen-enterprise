@@ -1,6 +1,6 @@
 import { KernelError } from '$lib/kernel/errors'
 import { getPort } from '$lib/module-host/ports'
-import type { RecapInbox, RecapInboxItem } from '$lib/ports/recap'
+import type { RecapInbox, RecapInboxItem } from '../../../../contracts/sdk/official/ports'
 
 /**
  * The person's daily recap on the bell (wish b91e73fa), through the recap's port `recap.inbox` (an

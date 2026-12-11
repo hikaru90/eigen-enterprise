@@ -6,6 +6,7 @@ import type { ToolDescriptor } from '$lib/kernel/types'
 import { registerModuleTools } from '$lib/kernel/wiring'
 import { officialModuleContext, type OfficialToolContext } from './context'
 import { seedSystemModule } from './kernel-glue'
+import { officialSdkServices } from './official-sdk'
 import { providePort } from './ports'
 
 /**
@@ -86,14 +87,12 @@ export async function registerOfficialModulesFromSource(
   const base = officialModuleContext(kernel)
   for (const id of officialSourceIds()) {
     if (kernel.modules.get(id)) continue
-    const ctx = {
-      ...base,
-      db: () => {
-        throw new Error(
-          `module ${id} is registered from source here, which has no module database; its tables are reachable in the running app`,
-        )
-      },
+    const db = () => {
+      throw new Error(
+        `module ${id} is registered from source here, which has no module database; its tables are reachable in the running app`,
+      )
     }
+    const ctx = { ...base, db, ...officialSdkServices(id, kernel, db) }
     const definition = await loadSource(id)
     const manifest = definition.manifest as ModuleManifest
     if (manifest.id !== id)

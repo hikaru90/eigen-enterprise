@@ -3549,7 +3549,6 @@
   "memory_assigned_update_commented": "{name} hat „{title}“ kommentiert",
   "memory_assigned_via_assistant": "über den Assistenten",
   "memory_assigned_meta_done": "erledigt",
-  "recap_push_title": "Dein Tagesrückblick",
   "recap_settings_title": "Tagesrückblick",
   "recap_settings_description": "Jeden Morgen ab 8:00 deiner Zeit eine kurze Zusammenfassung, was seit deinem letzten Rückblick passiert ist: in der Glocke und als Push-Benachrichtigung. Ist nichts passiert, kommt nichts.",
   "recap_settings_switch_label": "Tagesrückblick",

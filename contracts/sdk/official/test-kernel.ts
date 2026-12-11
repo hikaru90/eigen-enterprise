@@ -1,0 +1,93 @@
+import type { ModuleData } from './data'
+import { bindOfficialHost } from './host'
+import type { ModuleLlm } from './llm'
+import type { OfficialModuleContext } from './module'
+import type { ModulePeople } from './people'
+import type { ModulePush } from './push'
+import type { ToolContext, ToolPrincipal } from './tools'
+
+/**
+ * The official-module test kernel (plan/phase-module-repos.md §3 "module repo gate"): a module's
+ * unit tests run against these doubles, never the core. `officialTestContext` builds a context whose
+ * every service fails loud unless the test gives it (a test that needs the database says so);
+ * `bindTestHost` installs the SDK host, so `toolError` throws a `TestToolError` carrying the code.
+ */
+
+/** What `toolError` throws under the test host: the code a real call would answer with. */
+export class TestToolError extends Error {
+  readonly code: string
+  readonly details: Record<string, unknown> | undefined
+  constructor(code: string, message: string, details?: Record<string, unknown>) {
+    super(message)
+    this.name = 'KernelError'
+    this.code = code
+    this.details = details
+  }
+}
+
+export function bindTestHost(): void {
+  bindOfficialHost({ toolError: (code, message, details) => new TestToolError(code, message, details) })
+}
+
+const missing = (what: string) => () => {
+  throw new Error(`official test kernel: this test gave no ${what}`)
+}
+
+export type OfficialTestContextOptions = {
+  moduleId: string
+  /** Module ids switched on (default: none). */
+  active?: string[] | ((moduleId: string) => boolean | Promise<boolean>)
+  registry?: OfficialModuleContext['registry']['execute']
+  ports?: Record<string, unknown>
+  /** Collects emitted events here (default: an array the context returns). */
+  events?: Array<{ type: string; payload: Record<string, unknown> | null }>
+  data?: Partial<ModuleData>
+  people?: Partial<ModulePeople>
+  llm?: Partial<ModuleLlm>
+  push?: Partial<ModulePush>
+}
+
+/** A context for one module's tests; also binds the test host. */
+export function officialTestContext(o: OfficialTestContextOptions): OfficialModuleContext & {
+  emitted: Array<{ type: string; payload: Record<string, unknown> | null }>
+} {
+  bindTestHost()
+  const emitted = o.events ?? []
+  const isActive = async (id: string) =>
+    typeof o.active === 'function' ? o.active(id) : (o.active ?? []).includes(id)
+  return {
+    moduleId: o.moduleId,
+    emitted,
+    registry: { execute: o.registry ?? missing('registry') },
+    activations: { get: isActive },
+    ports: {
+      get: async <T,>(name: string): Promise<T> => {
+        if (!o.ports || !(name in o.ports)) throw new TestToolError('port_unavailable', `Port ${name} is not available in this test`)
+        return o.ports[name] as T
+      },
+    },
+    events: {
+      emit: async (type, payload) => {
+        emitted.push({ type, payload })
+      },
+    },
+    data: { db: o.data?.db ?? missing('data.db'), companyTables: o.data?.companyTables ?? missing('data.companyTables') },
+    people: {
+      members: o.people?.members ?? missing('people.members'),
+      timeZone: o.people?.timeZone ?? missing('people.timeZone'),
+      uiLocale: o.people?.uiLocale ?? missing('people.uiLocale'),
+      asPerson: o.people?.asPerson ?? (async (_id, fn) => fn()),
+    },
+    llm: {
+      chat: o.llm?.chat ?? missing('llm.chat'),
+      onCompanyProvider: o.llm?.onCompanyProvider ?? (async (fn) => fn()),
+      assertOutputScript: o.llm?.assertOutputScript ?? ((text) => text),
+    },
+    push: { toPerson: o.push?.toPerson ?? missing('push.toPerson') },
+  }
+}
+
+/** A tool call's context, as a person (member by default). */
+export function testToolContext(principal: Partial<ToolPrincipal> & { id: string }): ToolContext {
+  return { principal: { kind: 'human', roles: ['member'], ...principal }, requestId: 'test-request' }
+}

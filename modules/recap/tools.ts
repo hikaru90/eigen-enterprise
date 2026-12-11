@@ -1,7 +1,6 @@
 import type { RecapDeps, RecapMember } from './types'
 import { z } from 'zod'
-import { KernelError } from '$lib/kernel/errors'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import { toolError, type ToolContext, type ToolDescriptor } from '../../contracts/sdk/official'
 import { memberEnabled, recapTimeZone, runRecapFor } from './run'
 import { assertTimeZone, localClock, localInstant, nextDay } from './time'
 import { MAX_ATTEMPTS, RECAP_FROM_MINUTES, RECAP_MODULE_ID, RECAP_UNTIL_MINUTES } from './types'
@@ -77,14 +76,14 @@ async function latestOf(d: RecapDeps, ctx: ToolContext): Promise<RecapLatestView
 }
 
 function personOf(ctx: ToolContext): string {
-  if (ctx.principal.kind !== 'human') throw new KernelError('permission_denied', 'The daily recap belongs to a person; this call runs as no person.')
+  if (ctx.principal.kind !== 'human') throw toolError('permission_denied', 'The daily recap belongs to a person; this call runs as no person.')
   return ctx.principal.id
 }
 
 async function memberOf(d: RecapDeps, ctx: ToolContext): Promise<RecapMember> {
   const id = personOf(ctx)
   const member = (await d.members()).find((x) => x.id === id)
-  if (!member) throw new KernelError('permission_denied', `No member ${id}: the daily recap is for members of the company.`)
+  if (!member) throw toolError('permission_denied', `No member ${id}: the daily recap is for members of the company.`)
   return member
 }
 
@@ -140,12 +139,12 @@ export function createRecapTools(deps: () => Promise<RecapDeps>): ToolDescriptor
         const id = personOf(ctx)
         const i = setInput.parse(input)
         if (i.companyTimeZone !== undefined) {
-          if (!isAdmin(ctx)) throw new KernelError('permission_denied', 'Only the owner or an admin sets the company time zone for the recap.')
+          if (!isAdmin(ctx)) throw toolError('permission_denied', 'Only the owner or an admin sets the company time zone for the recap.')
           let zone: string
           try {
             zone = assertTimeZone(i.companyTimeZone.trim())
           } catch (err) {
-            throw new KernelError('invalid_input', err instanceof Error ? err.message : String(err))
+            throw toolError('invalid_input', err instanceof Error ? err.message : String(err))
           }
           await d.store.setCompanyTimeZone(zone, id, d.now())
         }
