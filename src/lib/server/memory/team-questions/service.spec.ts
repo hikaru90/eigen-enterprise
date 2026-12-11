@@ -35,6 +35,7 @@ function setup() {
   const deps: TeamQuestionDeps = {
     store: memoryTeamQuestionStore(),
     notify: async () => {},
+    withdraw: async () => {},
     isAdmin: async (id) => ADMINS.has(id),
     brain: {
       async rememberAnswer(a) {
@@ -95,6 +96,39 @@ describe('team questions: a push to the people asked', () => {
     }
     const q = await askQuestion(deps, person('ony'), { text: 'Still asked?', tags: [], audience: { kind: 'company' } })
     expect(q.status).toBe('open')
+  })
+})
+
+describe('team questions: the notification is withdrawn once it is settled', () => {
+  it('answering withdraws it from the answerer only (the others still owe their answer)', async () => {
+    const { deps } = setup()
+    const gone: string[] = []
+    deps.withdraw = async (userId, tag) => void gone.push(`${userId} ${tag}`)
+    const q = await askQuestion(deps, person('ony'), { text: 'Van key?', tags: [], audience: { kind: 'company' } })
+    await answerQuestion(deps, person('alex'), q.id, 'In the drawer')
+    expect(gone).toEqual([`alex question-${q.id}`])
+  })
+
+  it('closing and deleting withdraw it from everyone it was asked of', async () => {
+    const { deps } = setup()
+    const gone: string[] = []
+    deps.withdraw = async (userId) => void gone.push(userId)
+    const a = await askQuestion(deps, person('ony'), { text: 'Demo?', tags: [], audience: { kind: 'chosen', groupIds: ['g-dev'], userIds: ['sam'] } })
+    await closeQuestion(deps, person('ony'), a.id)
+    expect(gone.sort()).toEqual(['kim', 'sam'])
+    gone.length = 0
+    const b = await askQuestion(deps, person('ony'), { text: 'Lunch?', tags: [], audience: { kind: 'company' } })
+    await deleteQuestion(deps, person('ony'), b.id)
+    expect(gone.sort()).toEqual(['alex', 'kim', 'sam'])
+  })
+
+  it('a failed withdrawal does not fail the answer', async () => {
+    const { deps } = setup()
+    deps.withdraw = async () => {
+      throw new Error('push service down')
+    }
+    const q = await askQuestion(deps, person('ony'), { text: 'Still?', tags: [], audience: { kind: 'company' } })
+    await expect(answerQuestion(deps, person('kim'), q.id, 'Yes')).resolves.toMatchObject({ id: q.id })
   })
 })
 

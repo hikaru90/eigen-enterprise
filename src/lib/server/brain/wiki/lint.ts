@@ -253,9 +253,13 @@ export async function lintWiki(deps: WikiLintDeps): Promise<WikiLintReport> {
   // ── Jev: data gaps → a question to the owner (once per page, few per person: ./gap-questions.ts) ──
   const book = await loadGapQuestions(db, deps.askerId, deps.now ? deps.now() : new Date())
   const gapMark = (slug: string, gap: string) => `gap:${slug}:${gap}`
+  // The title is marked too (no migration: the lint's own mark table): a deleted question takes its
+  // text out of the book, the mark keeps it asked — a page of the same title is not asked again.
+  const titleMark = (title: string) => `gap-title:${title.replace(/\s+/g, ' ').trim()}`
+  const askedTitle = async (title: string) => book.askedAbout(title) || (await store.hasMark(db, titleMark(title)))
   const gapPages: store.StoredPage[] = []
   for (const p of pages) {
-    if (!GAP_KINDS.includes(p.kind) || book.askedAbout(p.title)) continue
+    if (!GAP_KINDS.includes(p.kind) || (await askedTitle(p.title))) continue
     const marks = await Promise.all(Object.keys(GAP_QUESTION).map((gap) => store.hasMark(db, gapMark(p.slug, gap))))
     if (!marks.includes(true)) gapPages.push(p)
   }
@@ -274,10 +278,11 @@ export async function lintWiki(deps: WikiLintDeps): Promise<WikiLintReport> {
         continue
       }
       // Asked about tonight already under a page of the same title, or this person has enough to answer: a later night.
-      if (book.askedAbout(page.title) || !book.mayAsk(target)) continue
+      if ((await askedTitle(page.title)) || !book.mayAsk(target)) continue
       await deps.ask({ toUserId: target, text: GAP_QUESTION[gap](page.title), tags: [GAP_QUESTION_TAG] })
       book.asked(target, page.title)
       await store.markOnce(db, gapMark(page.slug, gap), deps.night)
+      await store.markOnce(db, titleMark(page.title), deps.night)
       report.questions.push(`${page.slug}: ${gap}`)
       log.push({ subject: `gap ${page.slug}: ${gap}`, detail: `asked ${target}` })
     }
