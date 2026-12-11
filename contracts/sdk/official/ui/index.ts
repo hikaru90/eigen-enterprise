@@ -36,7 +36,6 @@ export type * from './types'
 // wave 4a (appended): what Settings › Domains uses. The buy / connect / progress panels are core UI
 // because the welcome wizard (core onboarding) shows them too; they post to the core's /api/domains.
 export { invalidateAll } from '$app/navigation'
-export { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
 export { default as StatusPill } from '$lib/components/page/status-pill.svelte'
 export { default as CopyButton } from '$lib/components/email/copy-button.svelte'
 export { default as DomainBuy } from '$lib/components/domains/domain-buy.svelte'
@@ -48,4 +47,16 @@ export { default as PageFrame } from '$lib/components/page/page-frame.svelte'
 export { default as SectionHeader } from '$lib/components/page/section-header.svelte'
 export { Input } from '$lib/components/ui/input'
 export { Label } from '$lib/components/ui/label'
+// ── appended (contacts on the SDK) ────────────────────────────────────────────────────────────
+export { Textarea } from '$lib/components/ui/textarea'
+export { default as InfoPopover } from '$lib/components/ui/info-popover.svelte'
+/** Sortable table headers and the sort they drive. */
+export { default as SortableHead } from '$lib/table/sortable-head.svelte'
+export { nextSort, sortRows, type SortState } from '$lib/table/sort'
+/** The microphone button (dictation into a text field) and how a transcript joins a draft. */
+export { default as VoiceDictation } from '$lib/voice/voice-dictation.svelte'
+export { appendVoiceTranscript, VOICE_TRANSCRIBE_URL } from '$lib/voice/transcribe-voice-clip'
+/** The one error shape a page shows (`<ErrorNotice>`), read from a form result or a JSON body. */
+export { shownErrorOf, type AgentReport, type ShownError } from '$lib/errors/agent-report'
+export { deserialize } from '$app/forms'
 export { resolve } from '$app/paths'

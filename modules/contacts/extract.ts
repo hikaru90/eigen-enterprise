@@ -1,9 +1,6 @@
 import { z } from 'zod'
-import type { AiTaskId } from '$lib/ai-usage/tasks'
-import { isLlmHttpError, isLlmNotConfiguredError } from '$lib/server/llm/errors'
-import type { ChatMessage } from '$lib/server/llm/llm-client'
-import { parseLlmJsonPayload } from '$lib/server/memory/llm-json-content'
-import { extractChatContent } from '$lib/server/ontology/llm-json'
+import { isLlmNotConfigured, llmHttpStatus, type ChatMessage, type JsonChatInput } from 'eigen-sdk/official'
+import { contactsContext } from './context'
 import { ContactsError } from './errors'
 import { normaliseTag } from './service'
 import { CHANNEL_TYPES, CONTACT_LIMITS, DESCRIBE_TEXT_MAX, type ContactDraft, type LogDraft } from './types'
@@ -21,13 +18,39 @@ import { CHANNEL_TYPES, CONTACT_LIMITS, DESCRIBE_TEXT_MAX, type ContactDraft, ty
 
 export const EXTRACT_MAX_ATTEMPTS = 3
 
+/** The gateway's AI usage tasks of Contacts (each in the core's AI usage registry, src/lib/ai-usage/tasks.ts). */
+export type ContactsAiTask = 'contacts.extract' | 'contacts.next_up'
+
 export type ExtractChat = (input: {
   userId: string
   messages: ChatMessage[]
   temperature?: number
-  task: AiTaskId
+  task: ContactsAiTask
   responseFormat?: 'json_object'
 }) => Promise<unknown>
+
+/** The model's reply text (an OpenAI-shaped completion: `choices[0].message.content`); anything else fails loud. */
+function extractChatContent(response: unknown): string {
+  if (!response || typeof response !== 'object') throw new Error('LLM response is not an object')
+  const choices = (response as { choices?: unknown }).choices
+  if (!Array.isArray(choices) || choices.length === 0) throw new Error('LLM response has no choices')
+  const message = (choices[0] as { message?: unknown }).message
+  if (!message || typeof message !== 'object') throw new Error('LLM response has no message')
+  const content = (message as { content?: unknown }).content
+  if (typeof content !== 'string') throw new Error('LLM message content must be a string')
+  return content
+}
+
+/** The reply as JSON (a ```json fence around it is taken off first). */
+function parseLlmJsonPayload(content: string): unknown {
+  return JSON.parse(
+    content
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim(),
+  )
+}
 
 export const NO_PROVIDER_MESSAGE =
   'The company has no AI provider set up yet, so Contacts can’t read what you said. Fill in the form instead — or the owner sets one up under Settings → AI provider.'
@@ -206,9 +229,10 @@ function describedText(value: unknown): string {
 
 /** A gateway failure as a plain Contacts error; anything that isn't one stays a real failure. */
 function gatewayError(err: unknown, noProvider: string): unknown {
-  if (isLlmNotConfiguredError(err)) return new ContactsError('unavailable', noProvider, { cause: err })
-  if (isLlmHttpError(err)) {
-    return new ContactsError('upstream', `The company’s AI provider refused the request (HTTP ${err.status}); try again later.`, {
+  if (isLlmNotConfigured(err)) return new ContactsError('unavailable', noProvider, { cause: err })
+  const status = llmHttpStatus(err)
+  if (status !== null) {
+    return new ContactsError('upstream', `The company’s AI provider refused the request (HTTP ${status}); try again later.`, {
       cause: err,
     })
   }
@@ -216,7 +240,7 @@ function gatewayError(err: unknown, noProvider: string): unknown {
 }
 
 /** One Contacts AI call: its cost context and its plain sentences on failure. */
-export type ContactsAiCall = { task: AiTaskId; noProvider: string; unreadable: (tries: number, error: string) => string }
+export type ContactsAiCall = { task: ContactsAiTask; noProvider: string; unreadable: (tries: number, error: string) => string }
 
 const EXTRACT_CALL: ContactsAiCall = {
   task: 'contacts.extract',
@@ -270,9 +294,9 @@ export async function extractLogDraft(chat: ExtractChat, input: { userId: string
   return askContactsAi(chat, input.userId, buildLogExtractMessages({ text, today: input.today }), (r) => parseLogExtractOutput(r, input))
 }
 
-/** The live gateway call: on the company's AI provider (the owner's), attributed to whoever asked. */
+/** The live gateway call (`ctx.llm`): on the company's AI provider (the owner's), attributed to whoever asked. */
 export const liveExtractChat: ExtractChat = async (input) => {
-  const { llmChatCompletion } = await import('$lib/server/llm/llm-client')
-  const { onCompanyProvider } = await import('$lib/server/llm/company-provider')
-  return onCompanyProvider(() => llmChatCompletion(input))
+  const { llm } = contactsContext()
+  const chat: (input: JsonChatInput) => Promise<unknown> = llm.chat
+  return llm.onCompanyProvider(() => chat(input))
 }

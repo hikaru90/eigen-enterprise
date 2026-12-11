@@ -41,6 +41,18 @@ export const LEGACY_MODULE_TABLES: Readonly<Record<string, readonly string[]>> =
   // drizzle/0134_repos.sql (tokens, sources), 0161_repo_files.sql (files; 0135, 0242 add columns).
   // Parents first; their foreign keys point only at each other and move with them.
   repos: ['repo_source_tokens', 'repo_sources', 'repo_source_files'],
+  // drizzle/0124_contacts.sql (contacts), 0139_contact_history.sql (contact_log_entries),
+  // 0145_contact_next_up.sql (contact_next_up), 0150_contact_sharing.sql (contact_shares,
+  // contact_preferences, contact_company_settings). contact_log_entries and contact_shares reference
+  // contacts, so contacts moves first (a foreign key between two tables of one module moves along).
+  contacts: [
+    'contacts',
+    'contact_log_entries',
+    'contact_next_up',
+    'contact_shares',
+    'contact_preferences',
+    'contact_company_settings',
+  ],
 }
 
 /** Every adopted table, by its old name → its name in the module schema (`mod_recap.recap_deliveries`). */

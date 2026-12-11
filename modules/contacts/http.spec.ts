@@ -1,6 +1,10 @@
+import { bindTestPageHost } from 'eigen-sdk/official/test-kernel'
 import { describe, expect, it } from 'vitest'
 import { ContactsError } from './errors'
 import { contactsAction, contactsLoad, formContactInput, formLogInput, personActor } from './http'
+
+// The one error shape comes from the core's page host; the SDK's double stands in for it.
+bindTestPageHost()
 
 const form = (entries: Array<[string, string]>) => {
   const f = new FormData()

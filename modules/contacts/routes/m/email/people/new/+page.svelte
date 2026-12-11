@@ -1,11 +1,8 @@
 <script lang="ts">
   import type { load, actions } from './+page.server'
-  import { resolve } from '$app/paths'
-  import SectionHeader from '$lib/components/page/section-header.svelte'
-  import { shownErrorOf } from '$lib/errors/agent-report'
-  import type { PageProps } from '$lib/module-kit/types'
-  import { m } from '$lib/paraglide/messages.js'
-  import { docTitle } from '$lib/shell/title'
+  import { resolve, SectionHeader, shownErrorOf, docTitle } from 'eigen-sdk/official/ui'
+  import type { PageProps } from 'eigen-sdk/official/ui/types'
+  import { m } from '../../../../../ui/m'
   import ContactForm from '../../../../../ui/contact-form.svelte'
 
   /** /m/email/people/new: add a person you know. */

@@ -12,3 +12,4 @@ export type { RecapInbox, RecapInboxItem } from './published/recap/ports'
 
 // Appended (repos on the SDK): the GitHub repos module's port `repos.connected` (the orchestrator reads it).
 export type { ConnectedRepoBrief, ReposConnectedPort } from './published/repos/ports'
+export type { ContactsVocabulary, ContactVocabularyEntry } from './published/contacts/ports'

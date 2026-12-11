@@ -1,5 +1,5 @@
+import { bindTestPageHost, TestLlmNotConfiguredError as LlmNotConfiguredError } from 'eigen-sdk/official/test-kernel'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { LlmNotConfiguredError } from '$lib/server/llm/errors'
 import { EXTRACT_MAX_ATTEMPTS } from '../../../../extract'
 import { createContact } from '../../../../service'
 import { fixture, user } from '../../../../test-fixtures'
@@ -12,12 +12,16 @@ const m = vi.hoisted(() => ({
   deps: null as unknown,
 }))
 
-vi.mock('$lib/server/llm/llm-client', () => ({ llmChatCompletion: m.llmChatCompletion }))
-vi.mock('$lib/server/llm/company-provider', () => ({ onCompanyProvider: m.onCompanyProvider }))
+// The module's context as the host binds it: its gateway (ctx.llm) is the double.
+vi.mock('../../../../context', () => ({
+  contactsContext: () => ({ llm: { chat: m.llmChatCompletion, onCompanyProvider: m.onCompanyProvider } }),
+}))
 vi.mock('../../../../live', () => ({
   contactsDeps: async () => m.deps,
   todayFor: async () => '2026-11-12',
 }))
+
+bindTestPageHost()
 
 const answer = (json: unknown) => ({ choices: [{ message: { content: JSON.stringify(json) } }] })
 

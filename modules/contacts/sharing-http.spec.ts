@@ -1,7 +1,10 @@
+import { bindTestPageHost } from 'eigen-sdk/official/test-kernel'
 import { describe, expect, it } from 'vitest'
 import { contactsSharingResponse } from './http'
 import { createContact, getContact } from './service'
 import { fixture, user } from './test-fixtures'
+
+bindTestPageHost()
 
 /** POST /api/contacts/sharing over the in-memory store: one call for many contacts, permission skips reported. */
 

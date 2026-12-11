@@ -1,11 +1,7 @@
 <script lang="ts">
   import type { ImportCandidate } from '../types'
-  import { enhance } from '$app/forms'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import { Label } from '$lib/components/ui/label'
-  import type { AgentReport } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { enhance, ErrorNotice, Button, Label, type AgentReport } from 'eigen-sdk/official/ui'
+  import { m } from './m'
   import {
     CSV_SEPARATORS,
     CSV_TARGETS,

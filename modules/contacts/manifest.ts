@@ -1,4 +1,4 @@
-import type { ModuleManifest } from '$lib/kernel/modules'
+import type { OfficialModuleManifestFull } from 'eigen-sdk/official'
 
 export const CONTACTS_MODULE_ID = 'contacts'
 
@@ -41,7 +41,7 @@ export const CONTACTS_WRITE_TOOLS = [
  * agent's is these tools. An official module (plan/phase-module-releases.md step 3): the core
  * loads it from its bundle (official.ts), so its gate and seeding are data here.
  */
-export const contactsManifest: ModuleManifest = {
+export const contactsManifest: OfficialModuleManifestFull = {
   id: CONTACTS_MODULE_ID,
   name: 'Contacts',
   version: '1.0.0',

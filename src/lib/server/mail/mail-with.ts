@@ -1,22 +1,24 @@
-import type { ContactMail, ContactMailPort } from './service'
 import { and, desc, inArray, notInArray, sql } from 'drizzle-orm'
+import type { MailWithItem, ModuleMail } from '../../../../contracts/sdk/official/mail'
 import type { AppDatabase } from '$lib/server/db/context'
 import { mailMessages } from '$lib/server/db/email.schema'
 import { inboxMessages } from '$lib/server/db/inbox.schema'
-import { HISTORY_MAIL_LIMIT } from './types'
 
 /**
- * Mail in a contact's history (Contribute b8a87a25). Contacts never decides
- * who reads a mailbox: Email does. The live port (wired outside the module,
- * in the people routes' `contact-mail.server.ts`, since modules don't import
- * each other) asks Email's own functions —
- * `readableMailboxes` (personal: only its member; shared: its group; the
- * owner included in "nobody else") and the Company-mail rule (the owner and
- * admins: what the company sends; never a member's webmail, which writes no
- * `mail_messages` row) — and only then reads mail, restricted to exactly those
- * mailbox ids. Spam and Trash are left out. Subjects and snippets only; the
- * link opens the mail where Email shows it (and checks access again).
+ * Mail a person may read that was exchanged with some addresses: the SDK's `ctx.mail.mailWith`
+ * (contracts/sdk/official/mail.ts), first used by a contact's history (Contribute b8a87a25; moved
+ * here from modules/contacts/mail-history.ts when contacts went onto the SDK — Email is core, and a
+ * module's own connection cannot read mail tables). A module never decides who reads a mailbox:
+ * Email does. `mailWithPort` asks Email's own functions — `readableMailboxes` (personal: only its
+ * member; shared: its group; the owner included in "nobody else") and the Company-mail rule (the
+ * owner and admins: what the company sends; never a member's webmail, which writes no
+ * `mail_messages` row) — and only then reads mail, restricted to exactly those mailbox ids. Spam and
+ * Trash are left out. Subjects and snippets only; the link opens the mail where Email shows it (and
+ * checks access again).
  */
+
+/** The newest mails per source when a caller names no limit (a contact's history asks for its own). */
+export const MAIL_WITH_LIMIT = 50
 
 /** Folders whose mail is not part of anyone's history. */
 const NOT_HISTORY = ['spam', 'trash'] as const
@@ -39,8 +41,8 @@ export async function mailboxMailWith(
   addresses: string[],
   /** Where the mail opens (Email's Inbox reader link). */
   hrefOf: (m: { mailboxId: string; folder: (typeof inboxMessages.$inferSelect)['folder']; id: string }) => string,
-  limit: number = HISTORY_MAIL_LIMIT,
-): Promise<ContactMail[]> {
+  limit: number = MAIL_WITH_LIMIT,
+): Promise<MailWithItem[]> {
   if (boxes.length === 0 || addresses.length === 0) return []
   const addressOf = new Map(boxes.map((b) => [b.id, b.address]))
   const rows = await db
@@ -75,7 +77,7 @@ export async function mailboxMailWith(
 }
 
 /** What the company sent to these addresses (lower case), newest first — for the Company-mail rule's readers only. */
-export async function companyMailTo(db: AppDatabase, addresses: string[], limit: number = HISTORY_MAIL_LIMIT): Promise<ContactMail[]> {
+export async function companyMailTo(db: AppDatabase, addresses: string[], limit: number = MAIL_WITH_LIMIT): Promise<MailWithItem[]> {
   if (addresses.length === 0) return []
   const rows = await db
     .select({ id: mailMessages.id, subject: mailMessages.subject, status: mailMessages.status, createdAt: mailMessages.createdAt })
@@ -95,17 +97,17 @@ export async function companyMailTo(db: AppDatabase, addresses: string[], limit:
 }
 
 /** What the port is built from: Email's two access answers and the two queries. */
-export type ContactMailSources = {
+export type MailWithSources = {
   /** The mailboxes this person reads (Email's `readableMailboxes`). */
   readableMailboxes: (userId: string) => Promise<Array<{ id: string; address: string }>>
   /** The Company-mail rule: the owner and admins (Email's `requireAdmin` asks the same). */
   readsCompanyMail: (userId: string) => Promise<boolean>
-  mailbox: (boxes: Array<{ id: string; address: string }>, addresses: string[]) => Promise<ContactMail[]>
-  company: (addresses: string[]) => Promise<ContactMail[]>
+  mailbox: (boxes: Array<{ id: string; address: string }>, addresses: string[]) => Promise<MailWithItem[]>
+  company: (addresses: string[]) => Promise<MailWithItem[]>
 }
 
 /** Email's access answers first, then only the mail they allow. */
-export function contactMailPort(src: ContactMailSources): ContactMailPort {
+export function mailWithPort(src: MailWithSources): (userId: string, addresses: string[]) => Promise<MailWithItem[]> {
   return async (userId, addresses) => {
     const [boxes, company] = await Promise.all([src.readableMailboxes(userId), src.readsCompanyMail(userId)])
     const [mine, sent] = await Promise.all([
@@ -114,4 +116,28 @@ export function contactMailPort(src: ContactMailSources): ContactMailPort {
     ])
     return [...mine, ...sent]
   }
+}
+
+/**
+ * The live service (`ctx.mail`, injected by the module host): Email's own access functions decide
+ * what this person reads — `readableMailboxesOf` (through `$lib/server/mail/mailbox-access`) and the
+ * Company-mail rule (`isUserAdmin`, the same check as `requireAdmin`) — and only then the queries
+ * above read mail, restricted to exactly those mailboxes. Links open the mail in the Inbox reader or
+ * Email › Logs, which check access again. Every service is imported when first called.
+ */
+export const liveModuleMail: ModuleMail = {
+  async mailWith(personId, addresses, limit) {
+    const [{ readableMailboxesOf, inboxMailHref }, { isUserAdmin }, { appSql, createScopedDrizzle }] = await Promise.all([
+      import('$lib/server/mail/mailbox-access'),
+      import('$lib/server/auth/user-role'),
+      import('$lib/server/db'),
+    ])
+    const db = createScopedDrizzle(appSql)
+    return mailWithPort({
+      readableMailboxes: readableMailboxesOf,
+      readsCompanyMail: isUserAdmin,
+      mailbox: (boxes, list) => mailboxMailWith(db, boxes, list, inboxMailHref, limit),
+      company: (list) => companyMailTo(db, list, limit),
+    })(personId, addresses)
+  },
 }

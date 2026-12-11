@@ -1,7 +1,7 @@
 import type { ContactsDeps } from './service'
 import type { NextUpCache } from './store'
 import { z } from 'zod'
-import type { ChatMessage } from '$lib/server/llm/llm-client'
+import type { ChatMessage } from 'eigen-sdk/official'
 import { askContactsAi, readJson, type ContactsAiCall, type ExtractChat } from './extract'
 import { pipeline } from './service'
 import {
@@ -217,12 +217,8 @@ export async function nextUp(
   return { generatedAt: generatedAt.toISOString(), items }
 }
 
-/** The live ports: the company's AI provider through the gateway, the DB cache. */
+/** The live ports: the company's AI provider through the gateway (`ctx.llm`), the cache on the module's own connection. */
 export async function liveNextUpPorts(): Promise<NextUpPorts> {
-  const [{ liveExtractChat }, { dbNextUpCache }, { appSql, createScopedDrizzle }] = await Promise.all([
-    import('./extract'),
-    import('./db-store'),
-    import('$lib/server/db'),
-  ])
-  return { chat: liveExtractChat, cache: dbNextUpCache(createScopedDrizzle(appSql)) }
+  const [{ liveExtractChat }, { liveNextUpCache }] = await Promise.all([import('./extract'), import('./live')])
+  return { chat: liveExtractChat, cache: liveNextUpCache() }
 }

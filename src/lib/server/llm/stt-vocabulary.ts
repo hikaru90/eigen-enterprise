@@ -1,7 +1,9 @@
-import { desc, eq, or } from 'drizzle-orm'
+import { desc, eq } from 'drizzle-orm'
+import type { ContactsVocabulary, ContactVocabularyEntry } from '../../../../contracts/sdk/official/ports'
+import { KernelError } from '$lib/kernel/errors'
+import { getPort } from '$lib/module-host/ports'
 import { getDb } from '$lib/server/db'
 import { user } from '$lib/server/db/auth.schema'
-import { contacts } from '$lib/server/db/contacts.schema'
 import { foundingCompanyName } from '$lib/server/overview/sources'
 
 /**
@@ -70,6 +72,25 @@ export function buildTranscriptionPrompt(vocabulary: SttVocabulary): string | nu
   return text === '' ? null : text
 }
 
+/**
+ * The contacts this person added and the team's shared ones (the contacts module's port
+ * `contacts.vocabulary`, looked up now). Contacts switched off or not loaded (`port_unavailable`): no
+ * contact names, like a switched-off module's embed. Any other failure is a failure.
+ */
+export async function contactNamesFor(
+  userId: string,
+  lookup: () => Promise<ContactsVocabulary> = () => getPort<ContactsVocabulary>('contacts.vocabulary'),
+): Promise<ContactVocabularyEntry[]> {
+  let port: ContactsVocabulary
+  try {
+    port = await lookup()
+  } catch (err) {
+    if (err instanceof KernelError && err.code === 'port_unavailable') return []
+    throw err
+  }
+  return port.namesFor(userId, STT_CONTACT_NAME_LIMIT)
+}
+
 /** Reads the vocabulary for one person: only names this person may see. */
 export async function loadSttVocabulary(userId: string): Promise<SttVocabulary> {
   const db = getDb()
@@ -83,13 +104,8 @@ export async function loadSttVocabulary(userId: string): Promise<SttVocabulary> 
       .where(eq(user.accountKind, 'production'))
       .orderBy(desc(user.updatedAt))
       .limit(STT_MEMBER_NAME_LIMIT),
-    // the contacts service's own visibility: the person's own contacts and the shared ones
-    db
-      .select({ name: contacts.name, organisation: contacts.organisation })
-      .from(contacts)
-      .where(or(eq(contacts.createdBy, userId), eq(contacts.shared, true)))
-      .orderBy(desc(contacts.updatedAt))
-      .limit(STT_CONTACT_NAME_LIMIT),
+    // the person's own contacts and the shared ones, through the contacts module's port
+    contactNamesFor(userId),
   ])
   return {
     companyName,

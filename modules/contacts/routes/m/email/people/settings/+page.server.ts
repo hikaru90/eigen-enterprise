@@ -1,4 +1,4 @@
-import type { Actions, PageServerLoad } from '$lib/module-kit/types'
+import type { Actions, PageServerLoad } from 'eigen-sdk/official/ui/types'
 import { contactsAction, contactsLoad, liveContactsDeps, personActor } from '../../../../../http'
 import {
   contactSettings,

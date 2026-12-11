@@ -1,5 +1,5 @@
+import type { MemberRole } from 'eigen-sdk/official'
 import type { ContactMail, ContactMailPort, ContactsDeps } from './service'
-import type { MemberRole } from '$lib/server/auth/user-role'
 import { memoryContactsStore } from './memory-store'
 
 /**
@@ -43,6 +43,7 @@ export function fixture() {
     directory: {
       names: async () => new Map(people),
       formerNames: async () => former,
+      formerLabel: () => 'Former member',
       // Members › Groups as the store keeps them (tests add groups and members, also later).
       groups: async () => [...store.groups].map(([id, g]) => ({ id, name: g.name, memberIds: [...g.members] })),
     },

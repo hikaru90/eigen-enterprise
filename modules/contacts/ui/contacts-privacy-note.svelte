@@ -1,6 +1,6 @@
 <script lang="ts">
-  import InfoPopover from '$lib/components/ui/info-popover.svelte'
-  import { m } from '$lib/paraglide/messages.js'
+  import { InfoPopover } from 'eigen-sdk/official/ui'
+  import { m } from './m'
 
   /**
    * "Who can see your contacts?" — the real rules (modules/contacts/service.ts),

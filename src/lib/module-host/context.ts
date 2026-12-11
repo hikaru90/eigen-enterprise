@@ -7,12 +7,16 @@ import {
   bindCoreOfficialHost,
   bindCorePageActions,
   bindCorePageHost,
+  officialSdkAudit,
   officialSdkAuth,
   officialSdkCompany,
+  officialSdkDirectory,
   officialSdkGitHub,
   officialSdkHosting,
   officialSdkKeys,
+  officialSdkMail,
   officialSdkRegistrar,
+  officialSdkTime,
   type OfficialSdkServices,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
@@ -58,6 +62,14 @@ export type OfficialModuleContext = OfficialToolContext &
     keys: Sdk.HostKeys
     /** The company's owner and a person's output language (contracts/sdk/official/company.ts). */
     company: Sdk.ModuleCompany
+    /** Member names and groups (contracts/sdk/official/directory.ts; official-sdk.ts officialSdkDirectory). */
+    directory: Sdk.ModuleDirectory
+    /** Events with the principal who caused them (contracts/sdk/official/audit.ts). */
+    audit: Sdk.ModuleAuditService
+    /** Mail a person may read, by Email's rules (contracts/sdk/official/mail.ts). */
+    mail: Sdk.ModuleMail
+    /** A person's zone, else the company's anchor zone (contracts/sdk/official/time.ts). */
+    time: Sdk.ModuleTime
     db: () => postgres.Sql
   }
 
@@ -87,5 +99,9 @@ export function officialModuleContext(
     github: officialSdkGitHub,
     keys: officialSdkKeys,
     company: officialSdkCompany,
+    directory: officialSdkDirectory,
+    audit: officialSdkAudit(kernel),
+    mail: officialSdkMail,
+    time: officialSdkTime,
   }
 }

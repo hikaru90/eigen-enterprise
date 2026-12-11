@@ -1,14 +1,29 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, date, index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import { user } from './auth.schema'
-import { memberGroup } from './team.schema'
+
+/**
+ * Contacts' tables, owned by the module (plan/phase-module-repos.md R4).
+ *
+ * Where they live: core migrations 0124, 0139, 0145 and 0150 created them in the company schema
+ * before module schemas existed; the host adopts them into mod_contacts with their data when it
+ * provisions the module (src/lib/server/module-db-adopt.ts), leaving a compatibility view in the
+ * company schema for a rollback to an older core. The module reaches them on its own connection
+ * (`ctx.data.db()`, search_path mod_contacts, so the names here stay unqualified). No RLS, like Drive
+ * and Contribute: who may see a contact is decided in the contacts service (service.ts) — private to
+ * its creator plus the owner and admins, or shared.
+ *
+ * Foreign keys into the core, undeclared here (a module never imports a core table):
+ * contact_shares.user_id and contact_preferences.user_id still carry 0150's references to "user"
+ * (ON DELETE CASCADE); a removed member's rows go through the module's `lifecycle.memberRemoved`
+ * (official.ts), and the next release's `-- ee:contract` step drops those FKs
+ * (drizzle/next-release/contacts_adoption_contract.sql). contact_shares.group_id keeps its
+ * reference to member_group (ON DELETE CASCADE): deleting a group drops its shares, and stays so
+ * until the SDK has a group lifecycle hook.
+ */
 
 /**
  * Contacts (migration 0124, plan/contribute-round-3.md W1): the people the
- * company knows. A company-level table (no RLS), like Drive and Contribute:
- * who may see a contact is decided in the contacts service
- * (modules/contacts/service.ts) — private to its creator plus the owner and
- * admins, or shared with the company.
+ * company knows.
  */
 export const contacts = pgTable(
   'contacts',
@@ -116,8 +131,10 @@ export const contactShares = pgTable(
       .notNull()
       .references(() => contacts.id, { onDelete: 'cascade' }),
     subjectKind: text('subject_kind', { enum: ['user', 'group'] }).notNull(),
-    userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
-    groupId: text('group_id').references(() => memberGroup.id, { onDelete: 'cascade' }),
+    /** References "user" (cascade) until the contract step; see the file comment. */
+    userId: text('user_id'),
+    /** References member_group (cascade); see the file comment. */
+    groupId: text('group_id'),
     grantedBy: text('granted_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -139,9 +156,8 @@ export const contactShares = pgTable(
 
 /** A person's own default for new contacts (migration 0150); no row = follow the company's. */
 export const contactPreferences = pgTable('contact_preferences', {
-  userId: text('user_id')
-    .primaryKey()
-    .references(() => user.id, { onDelete: 'cascade' }),
+  /** References "user" (cascade) until the contract step; see the file comment. */
+  userId: text('user_id').primaryKey(),
   defaultVisibility: text('default_visibility', { enum: ['private', 'team'] }).notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })

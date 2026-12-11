@@ -1,10 +1,8 @@
 <script lang="ts">
   import type { ChangeSharing, SharingRequest } from '../client'
   import type { ShareChoices, SharingResult } from '../types'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import type { ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { ErrorNotice, Button, type ShownError } from 'eigen-sdk/official/ui'
+  import { m } from './m'
   import { ContactsRequestError } from '../client'
 
   /**

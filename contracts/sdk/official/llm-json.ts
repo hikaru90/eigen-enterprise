@@ -1,4 +1,4 @@
-import type { ChatInput } from './llm'
+import type { JsonChatInput } from './llm'
 
 /**
  * Structured model answers for official modules (plan/module-repos-inventory.md §2 "llm gateway":
@@ -10,8 +10,9 @@ import type { ChatInput } from './llm'
  * recognised by their name (and cause chain), like `oauthErrorCode` and `toolErrorCode`.
  */
 
-/** A chat call in JSON mode: the gateway asks the provider for a JSON object (official-sdk.ts proves the host forwards it). */
-export type ChatJsonInput = ChatInput & { responseFormat?: 'json_object' }
+/** A chat call in JSON mode (the gateway asks the provider for a JSON object). The same type as llm.ts `JsonChatInput` (two waves named it; both names stay). The gateway-error
+ * predicates (isLlmNotConfigured, llmHttpStatus) live in llm.ts. */
+export type ChatJsonInput = JsonChatInput
 
 /** The text of an OpenAI-shaped chat answer (`choices[0].message.content`); throws on any other shape. */
 export function extractChatContent(response: unknown): string {
@@ -39,30 +40,8 @@ export function parseLlmJsonPayload(content: string): unknown {
   return JSON.parse(stripMarkdownJsonFences(content))
 }
 
-function inCauseChain(e: unknown, name: string): Error | null {
-  let current: unknown = e
-  for (let guard = 0; current && guard < 8; guard++) {
-    if (current instanceof Error && current.name === name) return current
-    if (typeof current === 'object' && 'cause' in current) {
-      current = (current as { cause?: unknown }).cause
-      continue
-    }
-    break
-  }
-  return null
-}
 
-/** The gateway refused before sending anything: no provider, key or model is set up (LlmNotConfiguredError). */
-export function isLlmNotConfigured(err: unknown): boolean {
-  return inCauseChain(err, 'LlmNotConfiguredError') !== null
-}
 
-/** The provider's HTTP status when the gateway call failed with one (LlmHttpError), else null. */
-export function llmHttpStatus(err: unknown): number | null {
-  if (!(err instanceof Error) || err.name !== 'LlmHttpError') return null
-  const status = (err as Error & { status?: unknown }).status
-  return typeof status === 'number' ? status : null
-}
 
 /** A gateway refusal the way the host throws one (for a module's tests and fakes). */
 export function llmNotConfiguredError(message: string): Error {

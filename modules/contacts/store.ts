@@ -126,6 +126,8 @@ export type Directory = {
   names(): Promise<Map<string, string>>
   /** Removed members' label ("Former member" (no name kept: GDPR, wish f3bd0f54), Contribute 81f2b4a7): never a member again. */
   formerNames(): Promise<ReadonlyMap<string, string>>
+  /** How a removed member the core no longer lists reads ("Former member", in the request's language). */
+  formerLabel(): string
   groups(): Promise<DirectoryGroup[]>
 }
 

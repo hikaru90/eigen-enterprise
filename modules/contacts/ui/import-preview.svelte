@@ -1,11 +1,7 @@
 <script lang="ts">
   import type { ContactVisibility, ImportPreview } from '../types'
-  import { enhance } from '$app/forms'
-  import { resolve } from '$app/paths'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import type { AgentReport } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { enhance, resolve, ErrorNotice, Button, type AgentReport } from 'eigen-sdk/official/ui'
+  import { m } from './m'
   import { CHANNEL_LABEL } from './labels'
   import VisibilityChoice from './visibility-choice.svelte'
 

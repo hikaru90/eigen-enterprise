@@ -2,9 +2,8 @@ import type { ContactDraft, ContactDto } from '../types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
-import { page as appPage } from '$app/state'
-import { FakeMediaRecorder, installVoiceDoubles } from '$lib/test/voice-doubles'
-import { VOICE_TRANSCRIBE_URL } from '$lib/voice/transcribe-voice-clip'
+import { page as appPage, VOICE_TRANSCRIBE_URL } from 'eigen-sdk/official/ui'
+import { FakeMediaRecorder, installVoiceDoubles } from 'eigen-sdk/official/ui/test-doubles'
 import ContactForm from './contact-form.svelte'
 
 const contact = (over: Partial<ContactDto> = {}): ContactDto => ({

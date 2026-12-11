@@ -1,4 +1,5 @@
 import type { ContactMailPort, ContactsDeps } from '../../../../service'
+import { bindTestPageHost } from 'eigen-sdk/official/test-kernel'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const live = vi.hoisted(() => ({
@@ -22,6 +23,8 @@ import { actions as importActions, load as importLoad } from './import/+page.ser
 import { actions as newActions, load as newLoad } from './new/+page.server'
 import { actions as pipelineActions, load as pipelineLoad } from './pipeline/+page.server'
 import { actions as settingsActions, load as settingsLoad } from './settings/+page.server'
+
+bindTestPageHost()
 
 let f: ReturnType<typeof fixture>
 beforeEach(() => {

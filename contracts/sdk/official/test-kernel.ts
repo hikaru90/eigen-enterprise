@@ -91,3 +91,61 @@ export function officialTestContext(o: OfficialTestContextOptions): OfficialModu
 export function testToolContext(principal: Partial<ToolPrincipal> & { id: string }): ToolContext {
   return { principal: { kind: 'human', roles: ['member'], ...principal }, requestId: 'test-request' }
 }
+
+// ── appended (contacts on the SDK): doubles of the gateway's errors and the brain's principal ──
+
+/** What the gateway throws when the company has no AI provider (recognised by `isLlmNotConfigured`). */
+export class TestLlmNotConfiguredError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'LlmNotConfiguredError'
+  }
+}
+
+/** What the gateway throws on a provider's HTTP failure (recognised by `llmHttpStatus`). */
+export class TestLlmHttpError extends Error {
+  readonly status: number
+  constructor(status: number, detail: string) {
+    super(`LLM HTTP ${status}: ${detail}`)
+    this.name = 'LlmHttpError'
+    this.status = status
+  }
+}
+
+/** The company brain acting for a person (the principal IS the person, via brain, with its agent id). */
+export function testBrainPrincipal(person: { id: string; roles: string[] }, agentId: string): ToolPrincipal {
+  return { id: person.id, kind: 'human', roles: [...person.roles], via: 'brain', agentId }
+}
+
+// An import in the appended part (append-only file); ES imports are hoisted.
+import { bindPageHost, type PageHost } from './pages'
+
+/**
+ * A page host for a module's route and endpoint specs (pages.ts): `member` and `run` fail loud unless
+ * the spec gives them; `errorReport` builds the one error shape the way the core does for a module's
+ * own error (the person's sentence from `plain`, else a generic one; the agent half with the code —
+ * a refusal's code, else the error's name — the message as the cause, and the spec's next steps).
+ */
+export function bindTestPageHost(o: Partial<PageHost> = {}): void {
+  bindPageHost({
+    member: o.member ?? missing('pageHost.member'),
+    run: o.run ?? missing('pageHost.run'),
+    errorReport:
+      o.errorReport ??
+      ((err, ctx) => {
+        const e = err instanceof Error ? err : new Error(String(err))
+        const code = typeof (e as Error & { code?: unknown }).code === 'string' && e.name === 'KernelError' ? (e as Error & { code: string }).code : e.name
+        return {
+          error: ctx.plain ? ctx.plain(err) : 'Something went wrong.',
+          agent: {
+            attempted: ctx.attempted,
+            ...(ctx.tool ? { tool: ctx.tool } : {}),
+            ...(ctx.input !== undefined ? { input: ctx.input } : {}),
+            code,
+            cause: e.message,
+            nextSteps: [...(ctx.nextSteps ?? [])],
+          },
+        }
+      }),
+  })
+}

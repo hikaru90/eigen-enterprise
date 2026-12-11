@@ -57,3 +57,19 @@ shim implementations (`core/manifest.json`). The release build still uses the re
 Adding one: a re-export line in `index.ts` and a row here. Only names the island shims export may be
 re-exported from `$app/*` (the build fails on any other). Strings never come from the core catalog:
 each module ships its own (`defineMessages`) and translates with `uiLocale()`.
+
+### Appended (contacts on the SDK)
+
+| export                                         | core source                                   |
+| ---------------------------------------------- | --------------------------------------------- |
+| `Input`, `Label`, `Textarea`                   | `$lib/components/ui/{input,label,textarea}`   |
+| `InfoPopover`                                  | `$lib/components/ui/info-popover.svelte`      |
+| `SectionHeader`                                | `$lib/components/page/section-header.svelte`  |
+| `SortableHead`, `nextSort`, `sortRows`, `SortState` | `$lib/table/sortable-head.svelte`, `$lib/table/sort` |
+| `VoiceDictation`, `appendVoiceTranscript`, `VOICE_TRANSCRIBE_URL` | `$lib/voice/*`             |
+| `shownErrorOf`, `AgentReport`, `ShownError`    | `$lib/errors/agent-report`                    |
+| `deserialize`                                  | `$app/forms` (island shim)                    |
+| `invalidateAll`                                | `$app/navigation` (island shim)               |
+| `resolve`                                      | `$app/paths` (island shim)                    |
+
+Component specs take browser doubles (the microphone) from `ui/test-doubles.ts`, never a page.

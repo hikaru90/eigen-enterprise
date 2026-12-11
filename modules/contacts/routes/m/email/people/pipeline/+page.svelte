@@ -1,14 +1,8 @@
 <script lang="ts">
   import type { load, actions } from './+page.server'
-  import { deserialize } from '$app/forms'
-  import { invalidateAll } from '$app/navigation'
-  import { resolve } from '$app/paths'
-  import SectionHeader from '$lib/components/page/section-header.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import { shownErrorOf } from '$lib/errors/agent-report'
-  import type { PageProps } from '$lib/module-kit/types'
-  import { m } from '$lib/paraglide/messages.js'
-  import { docTitle } from '$lib/shell/title'
+  import { deserialize, invalidateAll, resolve, SectionHeader, Button, shownErrorOf, docTitle } from 'eigen-sdk/official/ui'
+  import type { PageProps } from 'eigen-sdk/official/ui/types'
+  import { m } from '../../../../../ui/m'
   import NextUpStrip from '../../../../../ui/next-up-strip.svelte'
   import PipelineBoard from '../../../../../ui/pipeline-board.svelte'
 
