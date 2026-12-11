@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/hikaru90/eigen-enterprise/modules.lock.schema.json",
+  "title": "modules.lock.json",
+  "description": "The official modules a core release ships from their own repos (plan/phase-module-repos.md §3): id → the signed release asset to take instead of building modules/<id>/ from source. Validated by scripts/modules-lock.mjs (validateLock), which is the authority; this schema mirrors it for editors.",
+  "type": "object",
+  "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]*$" },
+  "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["version", "repo", "sha256"],
+    "properties": {
+      "version": {
+        "description": "The module release (tag v<version> in repo, asset <id>-<version>.tar.gz).",
+        "type": "string",
+        "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+      },
+      "repo": {
+        "description": "<owner>/ee-mod-<id> on GitHub (D1). The repo name must be ee-mod- followed by the entry's id.",
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*/ee-mod-[a-z0-9][a-z0-9-]*$"
+      },
+      "sha256": {
+        "description": "Lowercase hex sha256 of <id>-<version>.tar.gz; must also be what the signed SHA256SUMS lists.",
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    }
+  }
+}

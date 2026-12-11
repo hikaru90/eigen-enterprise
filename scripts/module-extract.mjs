@@ -1,0 +1,82 @@
+#!/usr/bin/env node
+// The node half of scripts/module-extract.sh (plan/phase-module-repos.md §4 step 2):
+//   node scripts/module-extract.mjs check <module dir>
+//       exit 1 when the module still reaches the core ($lib/*, any other `$` alias but the build's
+//       island shims) or leaves its directory (another module, src/); the R1 check of
+//       templates/module-repo/scripts/check-imports.mjs, the same file the module repo's gate runs.
+//   node scripts/module-extract.mjs package <module dir> <repo dir>
+//       writes <repo dir>/package.json from the template, declaring each npm package the module imports
+//       at the version the core's package.json pins (the core resolves them at runtime: same range).
+import { readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { checkImports } from '../templates/module-repo/scripts/check-imports.mjs'
+
+const REPO = path.resolve(import.meta.dirname, '..')
+const TEMPLATE = path.join(REPO, 'templates/module-repo')
+
+/** Splits R1 problems into refusals (core or outside reach) and npm packages to declare. */
+export function classify(problems) {
+  const refused = []
+  const packages = new Set()
+  for (const p of problems) {
+    const m = /^package "(.+)" is not in package\.json$/.exec(p.reason)
+    if (m) packages.add(m[1])
+    else refused.push(p)
+  }
+  return { refused, packages: [...packages].sort() }
+}
+
+/** The module repo's package.json: the template's, named ee-mod-<id>, with the module's packages. */
+export function modulePackageJson(id, packages, corePkg, templatePkg) {
+  const coreDeps = { ...corePkg.devDependencies, ...corePkg.dependencies }
+  const pkg = structuredClone(templatePkg)
+  pkg.name = `ee-mod-${id}`
+  const devDeps = { ...pkg.devDependencies }
+  const missing = []
+  for (const name of packages) {
+    if (devDeps[name]) continue
+    if (!coreDeps[name]) missing.push(name)
+    else devDeps[name] = coreDeps[name]
+  }
+  if (missing.length)
+    throw new Error(`the module imports ${missing.join(', ')}, which the core's package.json does not declare: the core could not resolve them at runtime`)
+  pkg.devDependencies = Object.fromEntries(Object.entries(devDeps).sort(([a], [b]) => a.localeCompare(b)))
+  return pkg
+}
+
+function main() {
+  const [cmd, moduleDir, repoDir] = process.argv.slice(2)
+  if (cmd === 'check' && moduleDir) {
+    const { refused } = classify(checkImports(moduleDir))
+    for (const p of refused) console.error(`✗ ${p.file}: "${p.spec}" ${p.reason}`)
+    if (refused.length) {
+      console.error(`✗ ${path.basename(moduleDir)} still has ${refused.length} import(s) outside the SDK and its own files: move them onto contracts/sdk/ first (R1, R5)`)
+      process.exit(1)
+    }
+    console.log(`✓ ${path.basename(moduleDir)} imports only the SDK, its own files and npm packages`)
+  } else if (cmd === 'package' && moduleDir && repoDir) {
+    const release = JSON.parse(readFileSync(path.join(moduleDir, 'release.json'), 'utf8'))
+    const { refused, packages } = classify(checkImports(moduleDir))
+    if (refused.length) throw new Error('run `check` first: the module still has refused imports')
+    const pkg = modulePackageJson(
+      release.id,
+      packages,
+      JSON.parse(readFileSync(path.join(REPO, 'package.json'), 'utf8')),
+      JSON.parse(readFileSync(path.join(TEMPLATE, 'package.json'), 'utf8')),
+    )
+    writeFileSync(path.join(repoDir, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`)
+    console.log(`✓ package.json: ${packages.length ? packages.join(', ') : 'no npm packages'} declared`)
+  } else {
+    console.error('usage: module-extract.mjs check <module dir> | package <module dir> <repo dir>')
+    process.exit(2)
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
+  try {
+    main()
+  } catch (err) {
+    console.error(`✗ ${err instanceof Error ? err.message : err}`)
+    process.exit(1)
+  }
+}

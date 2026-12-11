@@ -39,6 +39,7 @@ import {
   moduleDirs,
 } from './rules.mjs'
 import { lockSha, readLock } from './surface.mjs'
+import { lockedWithSource, readModulesLock } from '../modules-lock.mjs'
 
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
 const CORE_CSS = path.join(REPO, 'src/routes/layout.css')
@@ -529,6 +530,16 @@ async function main() {
   const distRoot = outAt >= 0 ? path.resolve(args[outAt + 1] ?? '') : undefined
   if (outAt >= 0 && !args[outAt + 1]) throw new Error('--out needs a directory')
   const rest = outAt >= 0 ? args.filter((_, i) => i !== outAt && i !== outAt + 1) : args
+  // A module pinned in modules.lock.json ships from its own repo's signed release
+  // (scripts/modules-lock.mjs fetch/distribute); --all builds every other one from source.
+  if (rest.includes('--all')) {
+    const both = lockedWithSource(readModulesLock())
+    if (both.length) {
+      throw new Error(
+        `modules.lock.json pins ${both.join(', ')}, which still have modules/<id>/release.json: remove the source dir or the lock entry`,
+      )
+    }
+  }
   const dirs = rest.includes('--all')
     ? moduleDirs({ withFixtures: false })
     : rest.map(resolveModuleDir)
