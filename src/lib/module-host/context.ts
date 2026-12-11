@@ -2,6 +2,7 @@ import type postgres from 'postgres'
 import type { WiredKernel } from '$lib/kernel/wiring'
 import type { HostOAuth } from '$lib/server/oauth'
 import { hostOAuth } from '$lib/server/oauth/live'
+import { bindCoreOfficialHost, type OfficialSdkServices } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
 
@@ -25,19 +26,26 @@ export type OfficialToolContext = Pick<
  * `db()`: the module's own connection, its login role on its own schema mod_<id>
  * (plan/phase-module-tables.md). Call it where the query runs; it throws in a process that runs
  * modules from source without a database (the CLI, specs).
+ * Plus the SDK services (contracts/sdk/official, plan/phase-module-repos.md R3): `moduleId`,
+ * `events`, `data`, `people`, `llm`, `push` (official-sdk.ts) — what an SDK-only module uses.
  */
-export type OfficialModuleContext = OfficialToolContext & {
-  ports: PortAccess
-  oauth: Pick<HostOAuth, 'client'>
-  secrets: ModuleSecrets
-  db: () => postgres.Sql
-}
+export type OfficialModuleContext = OfficialToolContext &
+  OfficialSdkServices & {
+    ports: PortAccess
+    oauth: Pick<HostOAuth, 'client'>
+    secrets: ModuleSecrets
+    db: () => postgres.Sql
+  }
 
-/** The kernel part of a module's context; binds its activation store for ports and embeds. */
+/**
+ * The kernel part of a module's context; binds its activation store for ports and embeds and the
+ * SDK host (tool errors). Each module adds its own `db` and SDK services (officialSdkServices).
+ */
 export function officialModuleContext(
   kernel: OfficialToolContext,
-): Omit<OfficialModuleContext, 'db'> {
+): Omit<OfficialModuleContext, 'db' | keyof OfficialSdkServices> {
   bindPortActivations(kernel.activations)
+  bindCoreOfficialHost()
   return {
     registry: kernel.registry,
     modules: kernel.modules,
