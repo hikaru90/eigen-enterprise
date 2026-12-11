@@ -2,7 +2,7 @@
 
 Read this before adding to the SDK. **Extend an entry that fits; add a new file only for a concern no row covers**, and add its row here in the same change. Parallel waves that each invented their own page-refusal and LLM-error helpers cost a merge every time (plan/progress.md, 2026-12-11).
 
-Import only `eigen-sdk/official` (the barrel), `eigen-sdk/official/ui` (Svelte kit, browser-safe), `eigen-sdk/official/test-kernel` (specs), `eigen-sdk/official/hostname` (needs `tldts`) or `eigen-sdk/official/hub-kit` (hub modules only, needs `js-yaml`). Never a relative path into `contracts/`.
+Import only `eigen-sdk/official` (the barrel), `eigen-sdk/official/ui` (Svelte kit, browser-safe), `eigen-sdk/official/test-kernel` (specs), `eigen-sdk/official/hostname` (needs `tldts`), `eigen-sdk/official/browser` (needs `node:fs`) or `eigen-sdk/official/hub-kit` (hub modules only, needs `js-yaml`). Never a relative path into `contracts/`.
 
 | Concern | File | Use |
 |---|---|---|
@@ -40,5 +40,19 @@ Import only `eigen-sdk/official` (the barrel), `eigen-sdk/official/ui` (Svelte k
 | Agent runtime | `agent-runtime.ts` | `agentRuntimeOf(ctx)`: the core's runtime (`loadAgents`, `dispatchAsAgent` of a self-acting `ModuleAgentConfig`), `modulesReady`, `onShutdown`, `aiSource`, cost traces (`inTrace`, `traceCostUsd`), ledger `spentUsdToday`, `memberCapRefusal`, `asUser` (a person's DB session). Co-workers only so far |
 | UI kit | `ui/index.ts` | swipe/Swipe and goto (calendar); ErrorNotice, Button, PageFrame, PageHeader, SectionHeader, StatusPill, CopyButton, Input, Label, Textarea, InfoPopover, Popover, SortableHead + sort, VoiceDictation, domain panels, Dialog, UserAvatar, PublicFrame, `syncAppBadge`/`totalUnread`, NotificationsBanner, EventFormSections, GuestPicker, AiMark, presence (above); voice: `createVoiceMessageSession`, `formatVoiceTimer`, `micLevelFromSamples`, `clipHasSpeechLevelSound`/`decodeClip`, `openMicrophone`/`STALE_MICROPHONE_NOTE`, DictationField, `dictateInto`; `enhance`, `deserialize`, `invalidate(All)`, `resolve`, `page`, `docTitle`, `uiLocale`, `enterSends` |
 | Tests | `test-kernel.ts` | `officialTestContext`, `testToolContext`, `bindTestHost`, `bindTestPageHost`, `bindTestPageActions`, LLM error doubles, `testBrainPrincipal` |
+| Drive step 4 (appended) | `llm.ts` | `visionOf(ctx).lookAt` (an image or PDF to a vision model of the pool), `embeddingsOf(ctx).embed`; pure `detectImageMime`, `isPdfBytes`, `isVisionReadError`, `ChatAttachment` (core re-exports the checks) |
+| Drive step 4 (appended) | `decisions.ts` | `decisionLabelsOf(ctx)`: `pickManyLogged` (each pick with its decision id and Jev's confidence), `label(userId, decisionId, choice)` |
+| Drive step 4 (appended) | `hosting.ts`, `test-kernel.ts` | `previewsOf(ctx)` (ee app previews: start, list, get, seen, stop, `failureOf`), `PreviewView`, `PREVIEW_BUSY`; doubles `eePreviewDouble(transport)`, `eeUnavailableError`, `testRequireHuman()` |
+| Drive step 4 (appended) | `access.ts` | `accessResourcesOf(ctx)` (`effectiveLevels`, `grantedResources`, `participantOnlyFolders`, the system writer's `replaceGrants` + `audit`); `accessSubjectKey` (core re-uses it) |
+| Drive step 4 (appended) | `auth.ts`, `tools.ts` | `isAdminRole` (the core's rule, core re-exports it); `toolErrorStatus(err)` (a refusal's HTTP status) |
+| Drive step 4 (appended) | `routes.ts` | the request-body idle deadline itself (`readBodyWithIdleDeadline`, `RequestBodyStalledError`, `requestBodyStalledResponse`, `REQUEST_BODY_IDLE_TIMEOUT_MS`; moved, core re-exports) |
+| Drive step 4 (appended) | `brain-intake.ts` | the intake's report schema and `parseBrainItemReport` (moved, core re-exports) |
+| Drive step 4 (appended) | `module.ts` | `OfficialModuleManifestBrain` (a manifest's `brain.kinds`) |
+| Drive step 4 (appended) | `documents.ts` | `memoryDocumentsOf(ctx)` (Memory's documents that are Drive files: `isMemoryDocument`, `reindexMemoryDocument`) |
+| Drive step 4 (appended) | `directory.ts` | `accountNamesOf(ctx).nameOf(id)` (a member or live co-worker, the core's `accountOf`) |
+| Drive step 4 (appended) | `data.ts` | LEGACY `companyHandleOf(ctx).current()`: the request's own company handle (else the pool), for tables still in the company schema |
+| Headless browser | `browser.ts`, `browser-errors.ts` | subpath `eigen-sdk/official/browser` (needs node:fs; not in the barrel): `requireBrowserExecutable`, `BrowserProbe`, `BrowserUnavailableError` (moved, core re-exports) |
+| Drive step 4 (appended) | `ui/index.ts`, `ui/alert-dialog.ts`, `ui/test-doubles.ts` | `AlertDialog` (the parts used), `AppUpdatedError`/`loadChunk`/`checkUpdated`/`reloadPage`/`AppUpdatedNotice`; specs: `sideSwipe` |
+| Published types | `published/drive/ports.ts` | `DriveFolderOption`, `DriveFileOption` (Drive's composer endpoints; core's `$lib/messages/composer` re-exports) |
 
 Known overlap to consolidate later (don't add a third): `companyOf(ctx).ownerId` vs `installOf(ctx).company.ownerId`; `directoryOf(ctx)` names vs `installOf(ctx).people.displayNames`.

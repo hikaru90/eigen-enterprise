@@ -615,7 +615,7 @@ export function componentClosure(spec, files) {
  * (specs and e2e files excluded).
  *
  * Not here, on purpose:
- * - src/lib/office/pdf/pdfjs.ts:18 globs `/node_modules/pdfjs-dist/…`: node_modules is not in the
+ * - contracts/sdk/official/office/pdf/pdfjs.ts globs `/node_modules/pdfjs-dist/…`: node_modules is not in the
  *   snapshot; the lockfile (toolchain) pins it.
  * - src/lib/kernel/route-scan.ts:262/285/298, src/lib/i18n/translated-scope.ts:58,
  *   src/lib/kernel/module-host/testing/hello.ts:29, modules/module-hub/test-fixtures.ts:26,

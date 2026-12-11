@@ -26,7 +26,8 @@ async function nameOf(actor: Actor): Promise<string> {
 }
 
 async function publish(message: LiveMessage): Promise<void> {
-  const { appSql } = await import('$lib/server/db')
+  // The pool (LISTEN/NOTIFY fan-out across processes), not a request's handle: as before.
+  const appSql = await driveContext().data.companyTables()
   const compact: LiveMessage =
     message.k === 'save_failed' && message.error.length > 500
       ? { ...message, error: `${message.error.slice(0, 497)}...` }
@@ -55,7 +56,7 @@ export function sheetLive(): Promise<SheetLive> {
 export function sheetLiveListening(): Promise<SheetLive> {
   listenPromise ??= (async () => {
     const live = await sheetLive()
-    const { appSql } = await import('$lib/server/db')
+    const appSql = await driveContext().data.companyTables()
     await appSql.listen(
       SHEET_LIVE_NOTIFY_CHANNEL,
       (payload) => {

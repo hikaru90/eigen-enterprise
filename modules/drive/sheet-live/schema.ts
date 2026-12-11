@@ -1,7 +1,11 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
-import type { Author, LogBody } from '../../../../contracts/sdk/official/office/xlsx/collab/protocol'
+import type { Author, LogBody } from 'eigen-sdk/official/office/xlsx/collab/protocol'
 
+/**
+ * Sheet co-editing tables, owned by Drive (moved here from the core's
+ * src/lib/server/db/sheet-live.schema.ts, drive on the SDK); still in the company schema (db.ts).
+ */
 /**
  * Server-authoritative co-editing state for Excel workbooks (migration 0186,
  * plan/phase-office-files.md §7.9): one session row per open/unsaved

@@ -923,3 +923,15 @@ export const officialSdkMemoryDocuments: Sdk.ModuleMemoryDocuments = {
 export const officialSdkAccountNames: Sdk.ModuleAccountNames = {
   nameOf: async (id) => (await (await import('$lib/server/members/account-of')).accountOf(id))?.name ?? null,
 }
+
+/**
+ * `ctx.companyHandle` (contracts/sdk/official/data.ts, legacy tables): the request's scoped handle
+ * (the connection a request reserved, drizzle's `$client`) when there is one, else the pool.
+ */
+export const officialSdkCompanyHandle: Sdk.ModuleCompanyHandle = {
+  current: async () => {
+    const { appDbAsyncLocal, appSql } = await import('$lib/server/db')
+    const scoped = appDbAsyncLocal.getStore() as { $client?: postgres.Sql } | undefined
+    return scoped?.$client ?? appSql
+  },
+}

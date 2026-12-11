@@ -42,6 +42,7 @@ import {
   officialSdkVision,
   officialSdkMemoryDocuments,
   officialSdkAccountNames,
+  officialSdkCompanyHandle,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -140,6 +141,8 @@ export type OfficialModuleContext = OfficialToolContext &
     memoryDocuments: Sdk.ModuleMemoryDocuments
     /** An account's name, members and live co-workers (contracts/sdk/official/directory.ts). */
     accountNames: Sdk.ModuleAccountNames
+    /** LEGACY: the request's company handle, for tables still in the company schema (contracts/sdk/official/data.ts). */
+    companyHandle: Sdk.ModuleCompanyHandle
     db: () => postgres.Sql
   }
 
@@ -198,5 +201,6 @@ export function officialModuleContext(
     accessResources: officialSdkAccessResources,
     memoryDocuments: officialSdkMemoryDocuments,
     accountNames: officialSdkAccountNames,
+    companyHandle: officialSdkCompanyHandle,
   }
 }

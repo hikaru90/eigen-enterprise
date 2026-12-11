@@ -3,7 +3,7 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { LogEntry, Peer } from 'eigen-sdk/official/office/xlsx/collab/protocol'
-import type { AppDatabase } from '$lib/server/db/context'
+import type { DriveDatabase } from '../db'
 import { makeDbSheetLiveStore, SHEET_LIVE_NOTIFY_CHANNEL } from './db-store'
 
 /**
@@ -53,7 +53,7 @@ describe.skipIf(!url)('dbSheetLiveStore (Postgres)', () => {
   })
 
   it('persists sessions, chunked entries, queries unsaved sessions, and prunes old entries', async () => {
-    const store = makeDbSheetLiveStore(() => drizzle(sqlA) as unknown as AppDatabase)
+    const store = makeDbSheetLiveStore(() => drizzle(sqlA) as unknown as DriveDatabase)
     const fileId = newFileId()
     const oldAt = new Date('2026-11-25T08:00:00.000Z')
     const newAt = new Date('2026-11-25T10:00:00.000Z')
@@ -94,8 +94,8 @@ describe.skipIf(!url)('dbSheetLiveStore (Postgres)', () => {
   })
 
   it('serializes concurrent transactions per fileId with pg_advisory_xact_lock', async () => {
-    const storeA = makeDbSheetLiveStore(() => drizzle(sqlA) as unknown as AppDatabase)
-    const storeB = makeDbSheetLiveStore(() => drizzle(sqlB) as unknown as AppDatabase)
+    const storeA = makeDbSheetLiveStore(() => drizzle(sqlA) as unknown as DriveDatabase)
+    const storeB = makeDbSheetLiveStore(() => drizzle(sqlB) as unknown as DriveDatabase)
     const fileId = newFileId()
 
     await storeA.locked(fileId, async (tx) => {
@@ -129,7 +129,7 @@ describe.skipIf(!url)('dbSheetLiveStore (Postgres)', () => {
   })
 
   it('stores, updates, queries, removes, and prunes cross-process peers', async () => {
-    const store = makeDbSheetLiveStore(() => drizzle(sqlA) as unknown as AppDatabase)
+    const store = makeDbSheetLiveStore(() => drizzle(sqlA) as unknown as DriveDatabase)
     const fileId = newFileId()
     const staleAt = new Date('2026-11-25T09:00:00.000Z')
     const freshAt = new Date('2026-11-25T10:00:00.000Z')

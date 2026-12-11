@@ -1,8 +1,8 @@
 import type { SessionRow, SheetLiveStore, SheetLiveTx } from './store'
 import { and, asc, eq, gt, gte, lt, lte, sql } from 'drizzle-orm'
 import type { Peer } from 'eigen-sdk/official/office/xlsx/collab/protocol'
-import type { AppDatabase } from '$lib/server/db/context'
-import { sheetLiveEntry, sheetLivePeer, sheetLiveSession } from '$lib/server/db/sheet-live.schema'
+import { driveDb, type DriveDatabase } from '../db'
+import { sheetLiveEntry, sheetLivePeer, sheetLiveSession } from './schema'
 
 /** Postgres NOTIFY channel every app process LISTENs on for live workbook updates. */
 export const SHEET_LIVE_NOTIFY_CHANNEL = 'ee_sheet_live'
@@ -10,12 +10,10 @@ export const SHEET_LIVE_NOTIFY_CHANNEL = 'ee_sheet_live'
 const INSERT_CHUNK = 500
 const PG_INT4_MAX = 2_147_483_647
 
-type SheetLiveDatabase = Pick<AppDatabase, 'select' | 'insert' | 'update' | 'delete' | 'execute' | 'transaction'>
+type SheetLiveDatabase = Pick<DriveDatabase, 'select' | 'insert' | 'update' | 'delete' | 'execute' | 'transaction'>
 
-async function sheetLiveDb(): Promise<AppDatabase> {
-  const { appDbAsyncLocal, appSql, createScopedDrizzle } = await import('$lib/server/db')
-  return appDbAsyncLocal.getStore() ?? createScopedDrizzle(appSql)
-}
+/** The same handle as Drive's (db.ts): the request's when there is one, else the pool. */
+const sheetLiveDb = driveDb
 
 function toSessionRow(r: typeof sheetLiveSession.$inferSelect): SessionRow {
   return {

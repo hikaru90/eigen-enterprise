@@ -239,7 +239,6 @@
       "withdrawPorts"
     ],
     "$lib/navigation/resolve-app-path": ["resolveAppPath"],
-    "$lib/office/pdf/pdfjs": ["loadPdfJs", "openPdf", "pdfAssetUrl"],
     "$lib/paraglide/messages.js": [
       "ai_credit_amount",
       "ai_credit_confirm",
@@ -5652,7 +5651,6 @@
       "unsubscribeFromPush"
     ],
     "$lib/pwa/badge": ["syncAppBadge", "totalUnread"],
-    "$lib/random-uuid": ["isUuidV4", "randomUuid"],
     "$lib/server/access": [
       "ACCESS_LEVELS",
       "AccessError",
@@ -5670,7 +5668,6 @@
       "subjectKey"
     ],
     "$lib/server/access/db-store": ["dbAccessStore"],
-    "$lib/server/access/service": ["createAccess", "subjectKey"],
     "$lib/server/activity/kernel-events": [
       "FEED_EVENT_TYPES",
       "FEED_PAYLOAD_FIELDS",
@@ -5680,7 +5677,6 @@
     "$lib/server/agent/ledger-spend": ["createLedgerSpentUsdToday", "ledgerSpentUsdToday"],
     "$lib/server/api-keys/api-key-utils": ["generateApiKey", "hashApiKey"],
     "$lib/server/auth": ["auth", "normalizeAuthOrigin"],
-    "$lib/server/auth/capabilities": ["capabilitiesFor", "roleCan"],
     "$lib/server/auth/require-admin": ["requireAdmin"],
     "$lib/server/auth/require-capability": ["requireCapability", "userCapabilities"],
     "$lib/server/auth/roles": ["MEMBER_ROLES", "isAdminRole", "kernelRolesFor"],
@@ -5877,18 +5873,6 @@
       "orgPosition",
       "orgPositionReport"
     ],
-    "$lib/server/db/drive.schema": [
-      "driveBlobRef",
-      "driveEditLock",
-      "driveFile",
-      "driveFolder",
-      "driveFolderSuggestion",
-      "driveNewFolderSuggestion",
-      "driveRevision",
-      "driveRevisionOff",
-      "driveSourceItems",
-      "driveStorage"
-    ],
     "$lib/server/db/github.schema": ["githubAppLinks", "githubConnectedRepos", "githubConnection"],
     "$lib/server/db/messages.schema": [
       "messageAttachments",
@@ -6074,7 +6058,6 @@
       "webhookDelivery",
       "webhookDeliveryStatusEnum"
     ],
-    "$lib/server/db/sheet-live.schema": ["sheetLiveEntry", "sheetLivePeer", "sheetLiveSession"],
     "$lib/server/db/tenant-context": [
       "billingUserAsyncLocal",
       "resolveBillingUserId",
@@ -6096,7 +6079,6 @@
       "defineDecisionKind",
       "isDecisionKind"
     ],
-    "$lib/server/decisions/live": ["liveDecisionsPort", "needsYouDecisionQuestions"],
     "$lib/server/domains/addresses": ["addressesShowing"],
     "$lib/server/domains/targets": [
       "CALLS_WORKLOAD",
@@ -6275,21 +6257,12 @@
     ],
     "$lib/server/llm/stt-client": ["parseSttTranscript", "transcribeAudio"],
     "$lib/server/llm/user-language": ["userOutputLanguage"],
-    "$lib/server/llm/vision": [
-      "VisionReadError",
-      "detectImageMime",
-      "isPdfBytes",
-      "liveVisionDeps",
-      "llmLookAt",
-      "resolveVisionModel"
-    ],
     "$lib/server/mail": [
       "MailNotConfiguredError",
       "MailSetupError",
       "SenderNotVerifiedError",
       "companyMail"
     ],
-    "$lib/server/members/account-of": ["accountOf"],
     "$lib/server/members/db-store": ["dbMemberStore"],
     "$lib/server/members/former": ["formerMemberName", "formerMemberNames"],
     "$lib/server/members/groups-db-store": ["dbGroupStore"],
@@ -6418,7 +6391,6 @@
       "parseNotificationSettingsBody",
       "saveNotificationSettings"
     ],
-    "$lib/server/shutdown": ["SHUTDOWN_GRACE_MS", "installPromptShutdown", "onShutdownSignal"],
     "$lib/server/tasks/closures": [
       "ClosureError",
       "applaud",
@@ -6432,28 +6404,6 @@
       "syncThoughtClosure",
       "thoughtClosureFacts",
       "unapplaud"
-    ],
-    "$lib/server/text-files/service": [
-      "MAX_TEXT_FILE_BODY_BYTES",
-      "TEXT_FILE_PREVIEW_LEN",
-      "appendTextFile",
-      "createTextFile",
-      "deleteTextFile",
-      "driveNameForTitle",
-      "getTextFile",
-      "isMemoryDocument",
-      "linkTextFileToThought",
-      "listProjectDocuments",
-      "listTextFiles",
-      "listTextFilesForThought",
-      "listTextFilesForThoughtIds",
-      "listThoughtsForTextFile",
-      "readMemoryDocumentBody",
-      "reindexMemoryDocument",
-      "searchTextFiles",
-      "setTextFileVisibility",
-      "unlinkTextFileFromThought",
-      "updateTextFile"
     ],
     "$lib/server/website/owner-run": ["ownerRun", "systemModulesKernel"],
     "$lib/shell/area-nav": [

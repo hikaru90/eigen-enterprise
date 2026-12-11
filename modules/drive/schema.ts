@@ -2,6 +2,14 @@ import { sql } from 'drizzle-orm'
 import { bigint, boolean, check,doublePrecision, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
 /**
+ * Drive's tables, owned by the module (plan/phase-module-repos.md R4; moved here from the core's
+ * src/lib/server/db/drive.schema.ts, drive on the SDK). They still live in the company schema:
+ * the core reads drive_folder / drive_file / drive_revision for the company export's file bytes,
+ * drive_blob_ref (kept by triggers on drive_file and drive_revision) for the plan's storage count,
+ * and drive_storage for its blob store, so they are not adopted into mod_drive yet
+ * (plan/progress.md, drive step 4). The module reaches them through ctx.data (db.ts).
+ */
+/**
  * Drive metadata (migration 0109, plan/phase-workspace.md D1 + W-5). Bytes
  * live on disk as content-addressed blobs (sha256); these rows say what is
  * where, who made it, and every revision of a Markdown/CSV file. Archiving

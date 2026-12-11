@@ -1,8 +1,8 @@
 import type { EditLock, EditLockStore } from './locks'
 import type { DriveFile, DriveFolder, DriveRevision, DriveSourceRow, DriveStore } from './store'
 import { and, asc, eq, ilike, inArray, isNotNull, isNull, like, lt, or, sql } from 'drizzle-orm'
-import type { AppDatabase } from '$lib/server/db/context'
-import { driveEditLock, driveFile, driveFolder, driveRevision, driveRevisionOff, driveSourceItems } from '$lib/server/db/drive.schema'
+import type { DriveDatabase as DriveDb } from './db'
+import { driveEditLock, driveFile, driveFolder, driveRevision, driveRevisionOff, driveSourceItems } from './schema'
 import { driveDb } from './db'
 
 /** Drive metadata in Postgres (migrations 0109, 0110; archive state 0126; source folders 0133). */
@@ -25,7 +25,7 @@ async function perChunk<T, R>(values: readonly T[], run: (chunk: T[]) => Promise
   return out
 }
 
-type DriveDatabase = Pick<AppDatabase, 'select' | 'selectDistinct' | 'insert' | 'update' | 'delete' | 'execute' | 'transaction'>
+type DriveDatabase = Pick<DriveDb, 'select' | 'selectDistinct' | 'insert' | 'update' | 'delete' | 'execute' | 'transaction'>
 
 /**
  * Drive's Postgres store over a resolved handle (the app pool in production;

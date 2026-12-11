@@ -2,6 +2,42 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: drive step 4: Drive is SDK-only (branch `t3/drive-office-sdk-adoption`; not merged, not run)
+
+- **Result:** no file in `modules/drive/` (specs included) imports `$lib/*`, `$app/*`, `$env/*`, a relative `contracts/` path or another module. `drive` has its row in `modules/sdk-boundary.spec.ts`. (`vi.mock('$app/…')` strings in specs stay, as in repos and domains: mocks, not imports.)
+- **SDK, appended in marked blocks:**
+  - `llm.ts`: `visionOf(ctx).lookAt`, `embeddingsOf(ctx).embed`, and the pure `detectImageMime` / `isPdfBytes` / `isVisionReadError` / `ChatAttachment` (the core's `vision.ts` re-exports the checks).
+  - `decisions.ts`: `decisionLabelsOf(ctx)`, with `pickManyLogged` (each pick plus its decision id and Jev's confidence) and `label`. `drive.folder_fit` is now a plain spec; `modules/decision-kinds.ts` makes it a kind (`DRIVE_FOLDER_FIT`), the way it does for calendar.
+  - `hosting.ts`: `previewsOf(ctx)` (ee app previews with `failureOf`), `PreviewView`, `PREVIEW_BUSY`.
+  - `access.ts`: `accessResourcesOf(ctx)` (`effectiveLevels`, `grantedResources`, `participantOnlyFolders`, the system writer's `replaceGrants` + `audit`) and `accessSubjectKey` (the core's `subjectKey` uses it).
+  - `auth.ts`: `isAdminRole` (core `roles.ts` re-exports it). `tools.ts`: `toolErrorStatus`. `module.ts`: `OfficialModuleManifestBrain`.
+  - `routes.ts`: the body idle deadline itself (moved; `$lib/server/http/body-deadline` re-exports it). `brain-intake.ts`: the report schema and `parseBrainItemReport` (moved; core `types.ts` re-exports them).
+  - `documents.ts`: `memoryDocumentsOf(ctx)`, Memory's documents that are Drive files. Memory is core and provides no ports, so this is a host service instead of a registry tool: a re-index tool would add an agent/CLI surface nobody asked for.
+  - `directory.ts`: `accountNamesOf(ctx)`. `data.ts`: LEGACY `companyHandleOf(ctx)`, the request's own company handle (else the pool).
+  - New subpath `eigen-sdk/official/browser` (`browser.ts`, `browser-errors.ts`), outside the barrel because it needs node:fs. Moved; the core paths re-export it.
+  - `published/drive/ports.ts`: `DriveFolderOption` / `DriveFileOption` (core `$lib/messages/composer` re-exports them).
+  - Test kernel: `eePreviewDouble`, `eeUnavailableError`, `testRequireHuman`.
+  - UI kit: `AlertDialog` (only the 7 parts Drive uses, via `ui/alert-dialog.ts`, to stay under the bound); `AppUpdatedError` / `loadChunk` / `checkUpdated` / `reloadPage` / `AppUpdatedNotice`; `sideSwipe` in `ui/test-doubles.ts`.
+  - Host: `official-sdk.ts` drive-step-4 block plus conformance `_SdkConformanceDriveStep4`; `context.ts` services. Every new service has a CATALOG row, and the kit README has rows.
+- **Moved to the core** (these test the core's real contract, registry or storage admin with Drive's code; the module can only reach those through ctx):
+  - `contract-access`, `dm-attachments` and `visibility-batch` specs → `src/lib/server/access/drive-*.spec.ts`;
+  - `storage-tools.spec` → `src/lib/module-host/official-sdk-drive-storage.spec.ts`;
+  - the approval-redaction case of `sheet-rules-tools.spec` → `src/lib/module-host/drive-sheet-protect-approval.spec.ts`.
+- **Brand:** `social-pdf.ts` imports `eigen-sdk/official/office/pdf/pdfjs`. The core re-export `src/lib/office/pdf/pdfjs.ts` is deleted. Brand's repo copy will now vendor the office subpath.
+- **Schema:** `drive.schema.ts` → `modules/drive/schema.ts` and `sheet-live.schema.ts` → `modules/drive/sheet-live/schema.ts`; no core code imported them. `db.ts` builds Drive's own typed drizzle over `companyHandleOf(ctx)`.
+- **Data adoption NOT done (decision needed).** No `LEGACY_MODULE_TABLES` row, no `memberRemoved` hook, no `drive_adoption_contract.sql`. All Drive tables stay in the company schema, so their FKs and cascades to `"user"` keep working unchanged. Why each is unsafe to adopt now:
+  - `drive_storage`: the core's blob store config (`storage-config.ts`, behind `blobsOf`) reads it.
+  - `drive_blob_ref`: the plan's storage count (`plan/counts.ts`) reads it. Statement triggers on `drive_file` / `drive_revision` keep it, through `public.drive_blob_ref_apply()`, which names it unqualified. Moving either side breaks the other, and the module role has no grant on public tables.
+  - `drive_folder`, `drive_file`, `drive_revision`: the company export's file bytes (`export/company/files.ts`) read them directly, and the blob-ref triggers hang on them.
+  - The rest (`drive_revision_off`, `drive_source_items`, `drive_edit_lock`, the folder suggestions, `sheet_live_*`) reference `drive_file` / `drive_folder`. Drive queries all its tables on one handle, so adopting part of them would split Drive over two connections.
+  - Proposal: one decision covering (a) the blob-ref trigger function schema-qualified or owned by Drive, plus a host storage count for plans; (b) the export reading Drive's files through `blobsOf` / a Drive port; (c) then adopt all 13 tables at once, with a `memberRemoved` hook for the `"user"` FKs.
+- **Behaviour differences (announced):**
+  1. Drive's DB handle inside a request is the request's own connection, as before. Drive's drizzle is now typed with Drive's tables only, without the core's relational schema; nothing used `db.query`.
+  2. The stalled-body 408 is a plain `Response` with `content-type: application/json` (kit `json()` before; same body and status).
+  3. The specs' ee double and human rule are the test kernel's, the same parsing and rule as the core's; specs bind the test page host for error reports.
+- **Vendoring check:** see below (template without `office/`, drive copy with it).
+- **Left:** data adoption (above, decision first); `LEGACY_MODULE_TABLES` + hook + contract file once decided.
+
 ## 2026-12-11 — Module repos: drive step 3, part 1: the office model is an SDK subpath (branch `t3/drive-office-sdk-adoption`; not merged, not run)
 
 - **Decision (orchestrator, logged):** the pure document model is the SDK subpath **`eigen-sdk/official/office`** (`contracts/sdk/official/office/`), outside the barrel. The core readers (`documentsOf`'s text extraction and PDF page images, chat attachments, `llm-client`, the `sheet-live` schema's collab types) and Drive use this one copy. `scripts/sdk-vendor.mjs` vendors `official/office/` only into a module whose own code imports the subpath; it fails loudly when such a module meets an SDK without the folder, and when any other SDK file imports the subpath.

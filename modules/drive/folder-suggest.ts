@@ -450,7 +450,7 @@ export function memoryFolderSuggestionStore(): FolderSuggestionStore & { rows():
 /** Postgres (drive_folder_suggestion, migration 0209; drive_new_folder_suggestion, 0243). */
 export function dbFolderSuggestionStore(): FolderSuggestionStore {
   const handles = async () => {
-    const [{ driveDb }, { driveFolderSuggestion: t, driveNewFolderSuggestion: n }] = await Promise.all([import('./db'), import('$lib/server/db/drive.schema')])
+    const [{ driveDb }, { driveFolderSuggestion: t, driveNewFolderSuggestion: n }] = await Promise.all([import('./db'), import('./schema')])
     return { db: await driveDb(), t, n }
   }
   return {
