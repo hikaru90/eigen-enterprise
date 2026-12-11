@@ -1,4 +1,7 @@
-import { writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import type postgres from 'postgres'
 /**
  * The previous release's side of the upgrade rehearsal (scripts/upgrade-rehearsal.mjs).
  *
@@ -12,7 +15,13 @@ import { writeFileSync } from 'node:fs'
  *
  * Official modules (demo, drive, contacts, …) are bundles the app loads under ee
  * ($EE_STATE_DIR). The rehearsal runs outside ee, so it registers them from the
- * release's own source, as scripts/demo-company.ts and the ee CLI do.
+ * release's own source. A release WITH module databases (it has
+ * src/lib/server/module-db-live.ts) gives every module its own schema + role the
+ * way its loader does under ee (provision, which adopts legacy tables, then the
+ * module's migrations as its role) and a context whose db() is that connection:
+ * its own registerOfficialModulesFromSource has no module database (its db()
+ * throws), so a module whose tables moved (contacts) could not be seeded or read.
+ * A release from before module databases uses registerOfficialModulesFromSource.
  *
  *   seed <owner-email>   claim the empty company (first account = owner, as on a
  *                        dev/test instance) and seed the demo company through
@@ -22,6 +31,7 @@ import { writeFileSync } from 'node:fs'
  *                        one result per tool goes to <out.json>
  */
 import { registerAdminTools } from '$lib/kernel/admin-bootstrap'
+import type { OfficialToolContext } from '$lib/module-host/context'
 import { registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext } from '$lib/kernel/types'
@@ -36,12 +46,88 @@ import { SMOKE, summarize, type SmokeOutputs } from './upgrade-rehearsal-smoke.m
 /** The signed-out DB session (hooks.server.ts): an account is made before its person exists. */
 const SIGNED_OUT = ''
 
+type Kernel = OfficialToolContext
+
+/** A file of the release checkout (the cwd), imported with the release's own module graph. */
+async function releaseFile<T>(rel: string): Promise<T> {
+  const path = resolve(rel)
+  if (!existsSync(path)) throw new Error(`this release has no ${rel}`)
+  return (await import(/* @vite-ignore */ pathToFileURL(path).href)) as T
+}
+
+/** The tags of a module's own migrations, as its build lists them (migrations/meta/_journal.json). */
+function sourceMigrationTags(moduleDir: string): string[] {
+  const journal = join(moduleDir, 'migrations', 'meta', '_journal.json')
+  if (!existsSync(join(moduleDir, 'migrations'))) return []
+  const entries = (JSON.parse(readFileSync(journal, 'utf8')) as { entries: { tag: string }[] }).entries
+  return entries.map((e) => e.tag)
+}
+
+/**
+ * The release's official modules from source, each with its real module database when the release
+ * has module databases; returns the ids registered now (one already in `kernel` is left as it is).
+ */
+async function registerOfficialModules(kernel: Kernel): Promise<string[]> {
+  if (!existsSync(resolve('src/lib/server/module-db-live.ts')))
+    return registerOfficialModulesFromSource(kernel)
+  const [live, migrations, context, glue, ports, wiring] = await Promise.all([
+    releaseFile<typeof import('$lib/server/module-db-live')>('src/lib/server/module-db-live.ts'),
+    releaseFile<typeof import('$lib/module-host/migrations')>('src/lib/module-host/migrations.ts'),
+    releaseFile<typeof import('$lib/module-host/context')>('src/lib/module-host/context.ts'),
+    releaseFile<typeof import('$lib/module-host/kernel-glue')>('src/lib/module-host/kernel-glue.ts'),
+    releaseFile<typeof import('$lib/module-host/ports')>('src/lib/module-host/ports.ts'),
+    releaseFile<typeof import('$lib/kernel/wiring')>('src/lib/kernel/wiring.ts'),
+  ])
+  // The SDK part of a module's context, in the releases whose loader adds it (official-sdk.ts).
+  const sdk = existsSync(resolve('src/lib/module-host/official-sdk.ts'))
+    ? await releaseFile<typeof import('$lib/module-host/official-sdk')>('src/lib/module-host/official-sdk.ts')
+    : null
+  const databases = await live.liveModuleDatabases()
+  const base = context.officialModuleContext(kernel)
+  const ids: string[] = []
+  const modulesDir = resolve('modules')
+  for (const id of readdirSync(modulesDir).sort()) {
+    const dir = join(modulesDir, id)
+    if (!existsSync(join(dir, 'release.json')) || kernel.modules.get(id)) continue
+    // What the loader does for a bundle: its schema and role, then its migrations as that role.
+    const info = await databases.provision(id)
+    await migrations.applyModuleMigrations({
+      sql: databases.sql(info),
+      moduleId: id,
+      schema: info.name,
+      migrations: await migrations.readModuleMigrations(dir, sourceMigrationTags(dir)),
+      dir: `modules/${id}/migrations`,
+    })
+    const db = (): postgres.Sql => databases.sql(info)
+    const ctx = { ...base, db, ...(sdk ? sdk.officialSdkServices(id, kernel, db) : {}) }
+    const definition = (
+      (await import(/* @vite-ignore */ pathToFileURL(join(dir, 'official.ts')).href)) as {
+        default: {
+          manifest: Parameters<Kernel['modules']['registerOfficialModule']>[0]
+          tools: (ctx: unknown) => unknown[] | Promise<unknown[]>
+          ports?: (ctx: unknown) => Record<string, unknown> | Promise<Record<string, unknown>>
+        }
+      }
+    ).default
+    if (definition.manifest.id !== id)
+      throw new Error(`modules/${id}/official.ts: its manifest says id ${definition.manifest.id}`)
+    kernel.modules.registerOfficialModule(definition.manifest)
+    const tools = (await definition.tools(ctx)) as Parameters<typeof wiring.registerModuleTools>[2]
+    wiring.registerModuleTools(kernel.registry, kernel.modules, tools, { removable: true })
+    for (const [name, impl] of Object.entries((await definition.ports?.(ctx)) ?? {}))
+      ports.providePort(name, impl, id)
+    await glue.seedSystemModule(kernel, definition.manifest)
+    ids.push(id)
+  }
+  return ids
+}
+
 async function bootedKernel() {
   const kernel = bootstrapKernel()
   // What the app does at boot (src/lib/server/boot.ts): the admin tools, the system modules on.
   await registerAdminTools(kernel)
   // The official modules (demo among them) from source: the app loads their bundles under ee.
-  await registerOfficialModulesFromSource(kernel)
+  await registerOfficialModules(kernel)
   await ensureSystemModulesActive(kernel)
   return kernel
 }
@@ -108,7 +194,7 @@ async function smoke(outPath: string): Promise<void> {
   const { kernel } = await bootApp()
   // Outside ee the app's module host loads no bundles: the official modules from source
   // (already-registered ones are skipped), so their reads are smoked like the served app's.
-  await registerOfficialModulesFromSource(kernel)
+  await registerOfficialModules(kernel)
   const owner = await ownerContext()
   const outputs: SmokeOutputs = {}
   const results: { tool: string; ok: boolean; summary?: string; error?: string }[] = []
