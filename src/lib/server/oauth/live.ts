@@ -23,6 +23,7 @@ function liveDeps(): Promise<HostOAuthDeps> {
     const { appSeal, grantSeal } = await import('./seal')
     const { sealedOAuthApps } = await import('./apps')
     const { liveRelay } = await import('./relay-live')
+    const { isHosted } = await import('$lib/server/hosted')
     const { OAUTH_PROVIDERS, resolveClientSettings } = await import('./providers')
     const envRecord = env as unknown as Record<string, string | undefined>
     for (const p of OAUTH_PROVIDERS)
@@ -45,6 +46,7 @@ function liveDeps(): Promise<HostOAuthDeps> {
       get relay() {
         return liveRelay()
       },
+      hosted: isHosted(),
     }
   })().catch((err) => {
     deps = null
@@ -61,12 +63,14 @@ export async function liveOAuthAppsAdmin(): Promise<import('./apps').OAuthAppsAd
   const { dbOAuthAppStore } = await import('./db-store')
   const { appSeal } = await import('./seal')
   const { liveRelay } = await import('./relay-live')
+  const { isHosted } = await import('$lib/server/hosted')
   return {
     store: dbOAuthAppStore(createScopedDrizzle(appSql)),
     seal: () => appSeal(env.TENANT_MASTER_KEY),
     env: env as unknown as Record<string, string | undefined>,
     origin: () => normalizeAuthOrigin(env.ORIGIN),
     relay: liveRelay,
+    hosted: isHosted(),
   }
 }
 

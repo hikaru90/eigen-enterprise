@@ -18,6 +18,14 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
 - **Error text:** `chosenMicrophoneMessage(null)` now says "could not be checked" (the not-connected case no longer raises an error).
 - **Specs adjusted** (not run, build rule): `microphone.spec.ts`, `voice-message.spec.ts`, `voice-failure-message.spec.ts`. **Not seen in a browser.**
 
+## 2026-12-11 — Hosted Connect goes through Cloud's relay only; no Sign-in apps pointers on hosted (branch, not released)
+
+- **Owner bug (ee-one wish 6b3ed550):** SEO still said "An admin sets it up in Settings → Sign-in apps" with a 404 link on hosted. Root cause: module pages don't get `data.shell` (module-host keeps it on `page.data.shell` only), so a5b9d505's `data.shell?.hosted` check in SEO was always false; and the sentence itself still named the page.
+- **Built:** one server check `isHosted()` (`src/lib/server/hosted.ts`), reused by the (nucleus) layout (`shell.hosted`), the Sign-in apps page and the host OAuth deps. SEO + Calendar sync read `page.data.shell.hosted`: on hosted they show only "eigenEnterprise's sign-in isn't reachable right now. Try again later." (`oauth_relay_unreachable`); self-hosted unchanged. `signInWay(…, { hosted })`: on hosted `relayReason` is that plain sentence, the technical why moves to new `relayDetail` (also on `settings.oauth_apps_get`); `start()` on hosted throws that sentence with the why as `cause` (agent report); `missing` env names are empty on hosted.
+- **Relay contract vs Cloud (eigenEnterprise-cloud cbb7ae7) — fixed on the instance:** Cloud errors are `{error: <sentence>, code}`; the instance read `error` as the code, so `grant_revoked` was never recognised → now reads `code`. Redeem's `404 not_found` (expired/used handoff) was reported as "no relay switched on" → now "start connecting again". `503 not_offered` and `403 forbidden` now map to clear errors; refusals show Cloud's sentence, not raw JSON. Paths, methods, signing (x-ee-install/timestamp/signature, v1 preimage), register body, returnTo (`https://<origin>/api/oauth/<p>/relay?s=…`, back with `&handoff=`), scopes and success shapes match; pinned in relay.spec.ts.
+- **Left for Cloud/owner:** DNS for `connect.eigenenterprise.app` (owner). Cloud register answers 409 when an install id comes back with a new key — no self-serve recovery from the instance.
+- **No removals.**
+
 ## 2026-12-10 — Hide Settings › Sign-in apps on hosted instances (on main, not released)
 
 - **Owner decision:** on hosted (managed) instances, eigenEnterprise Cloud manages sign-in apps (`cloud.eigenenterprise.app/ops/sign-in`); customers must never see a "Sign-in apps" page with hardcoded company redirect URIs. Keep it for self-hosted installs only.

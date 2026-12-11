@@ -6619,6 +6619,7 @@
   "search_console_title": "SEO",
   "search_console_intro": "Wie Leute die Website über Google und Bing finden: die Top-Suchanfragen und -Seiten der letzten 28 Tage.",
   "search_console_google_not_set_up": "Die Google-Anmeldung ist noch nicht eingerichtet. Ein Admin richtet sie unter Einstellungen → Anmelde-Apps ein.",
+  "oauth_relay_unreachable": "Die Anmeldung von eigenEnterprise ist gerade nicht erreichbar. Versuch es später noch einmal.",
   "search_console_connect": "Search Console verbinden",
   "search_console_connected_as": "Bei Google angemeldet als {account}",
   "search_console_connected_unknown": "Bei Google angemeldet",

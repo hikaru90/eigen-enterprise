@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { OAuthError } from './errors'
-import { createRelayClient, RELAY_PATHS, type RelayRequest, type RelayResponse } from './relay'
+import { createRelayClient, HOSTED_RELAY_UNAVAILABLE, RELAY_PATHS, type RelayRequest, type RelayResponse } from './relay'
 import { grantSeal } from './seal'
 import { createHostOAuth, type HostOAuthDeps } from './service'
 import { memoryOAuthStore } from './store'
@@ -12,7 +12,7 @@ const NOW = new Date('2026-12-04T12:00:00Z')
 const ENV = { GOOGLE_OAUTH_CLIENT_ID: 'gid', GOOGLE_OAUTH_CLIENT_SECRET: 'gsecret' }
 const ok = (body: unknown): RelayResponse => ({ status: 200, text: JSON.stringify(body) })
 
-function setup(opts: { env?: Record<string, string | undefined>; handlers?: Record<string, (req: RelayRequest) => RelayResponse>; providerFetch?: typeof fetch } = {}) {
+function setup(opts: { env?: Record<string, string | undefined>; handlers?: Record<string, (req: RelayRequest) => RelayResponse>; providerFetch?: typeof fetch; hosted?: boolean; noRelay?: boolean } = {}) {
   const sent: RelayRequest[] = []
   const handlers: Record<string, (req: RelayRequest) => RelayResponse> = {
     [`GET ${RELAY_PATHS.offer}`]: () => ok({ providers: [{ provider: 'google', scopes: ['openid', 'email', GSC] }] }),
@@ -51,7 +51,8 @@ function setup(opts: { env?: Record<string, string | undefined>; handlers?: Reco
     apps: { read: async () => null },
     origin: 'https://os.example.com',
     isActive: async () => true,
-    relay,
+    relay: opts.noRelay ? null : relay,
+    hosted: opts.hosted ?? false,
     now: () => clock,
     newId: () => `00000000-0000-4000-8000-00000000000${++n}`,
   }
@@ -153,7 +154,7 @@ describe('host OAuth via the makers’ sign-in relay', () => {
   })
 
   it('grant_revoked from the relay fails loud like a revoked own grant', async () => {
-    const h = setup({ handlers: { [`POST ${RELAY_PATHS.refresh}`]: () => ({ status: 409, text: JSON.stringify({ error: 'grant_revoked' }) }) } })
+    const h = setup({ handlers: { [`POST ${RELAY_PATHS.refresh}`]: () => ({ status: 409, text: JSON.stringify({ error: 'Google no longer accepts this connection: connect again', code: 'grant_revoked' }) }) } })
     await relayConnected(h)
     h.setNow(new Date('2026-12-04T14:00:00Z'))
     const err = await h.client.accessToken('ana', 'google').catch((e: unknown) => e)
@@ -178,5 +179,22 @@ describe('host OAuth via the makers’ sign-in relay', () => {
     })
     expect(await h.client.accessToken('ana', 'google')).toBe('acc-2')
     expect(h.sent.filter((r) => r.path === RELAY_PATHS.refresh)).toHaveLength(0)
+  })
+
+  it('hosted, relay not reachable: status and start say only that eigenEnterprise’s sign-in isn’t reachable; the why is the cause', async () => {
+    const h = setup({ hosted: true, handlers: { [`GET ${RELAY_PATHS.offer}`]: () => ({ status: 502, text: 'Bad Gateway' }) } })
+    expect((await h.client.providers())[0]).toMatchObject({ configured: false, via: null, missing: [], relayReason: HOSTED_RELAY_UNAVAILABLE })
+    const err = (await h.client.start({ ownerId: 'ana', provider: 'google', returnTo: '/m/search-console' }).catch((e: unknown) => e)) as OAuthError
+    expect(err).toBeInstanceOf(OAuthError)
+    expect(err.message).toBe(HOSTED_RELAY_UNAVAILABLE)
+    expect(String((err.cause as Error).message)).toMatch(/HTTP 502/)
+  })
+
+  it('hosted without a relay configured: plain sentence, never CONNECT_RELAY_URL or Settings → Sign-in apps', async () => {
+    const h = setup({ hosted: true, noRelay: true })
+    expect((await h.client.providers())[0]!.relayReason).toBe(HOSTED_RELAY_UNAVAILABLE)
+    const err = (await h.client.start({ ownerId: 'ana', provider: 'google', returnTo: '/m/search-console' }).catch((e: unknown) => e)) as Error
+    expect(err.message).toBe(HOSTED_RELAY_UNAVAILABLE)
+    expect(err.message).not.toMatch(/CONNECT_RELAY_URL|Sign-in apps/)
   })
 })

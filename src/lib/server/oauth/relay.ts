@@ -47,7 +47,18 @@ export type RelayClient = {
   refresh(provider: OAuthProviderId, refreshToken: string): Promise<RelayRefresh>
 }
 
-export type SignInWay = { via: 'own'; relayReason: null } | { via: 'relay'; relayReason: null } | { via: null; relayReason: string }
+export type SignInWay =
+  | { via: 'own'; relayReason: null; relayDetail: null }
+  | { via: 'relay'; relayReason: null; relayDetail: null }
+  /** relayReason: the sentence people see; relayDetail: the technical why (logs, agent reports). */
+  | { via: null; relayReason: string; relayDetail: string }
+
+/**
+ * On a hosted instance (managed by eigenEnterprise Cloud, which runs the relay) nobody sets env vars
+ * or pastes apps, so when the relay is not usable people only learn that it is not reachable right
+ * now; the technical why stays in relayDetail (logs and agent reports).
+ */
+export const HOSTED_RELAY_UNAVAILABLE = 'eigenEnterprise’s sign-in isn’t reachable right now. Try again later.'
 
 /**
  * Which way a provider's sign-ins go (plan/phase-connect-relay.md §4): the company's own app when it
@@ -60,12 +71,14 @@ export async function signInWay(
   relay: RelayClient | null,
   provider: OAuthProviderId,
   scopes: readonly string[],
+  opts: { hosted: boolean },
 ): Promise<SignInWay> {
-  if (own.configured) return { via: 'own', relayReason: null }
-  if (own.conflict) return { via: null, relayReason: own.conflict }
-  if (!relay) return { via: null, relayReason: RELAY_NOT_CONFIGURED }
+  if (own.configured) return { via: 'own', relayReason: null, relayDetail: null }
+  const none = (detail: string): SignInWay => ({ via: null, relayReason: opts.hosted ? HOSTED_RELAY_UNAVAILABLE : detail, relayDetail: detail })
+  if (own.conflict) return none(own.conflict)
+  if (!relay) return none(RELAY_NOT_CONFIGURED)
   const a = await relay.availability(provider, scopes)
-  return a.ok ? { via: 'relay', relayReason: null } : { via: null, relayReason: a.reason }
+  return a.ok ? { via: 'relay', relayReason: null, relayDetail: null } : none(a.reason)
 }
 
 export const RELAY_NOT_CONFIGURED = 'No sign-in relay is configured on this server (CONNECT_RELAY_URL is not set), so eigenEnterprise’s sign-in is not available.'
@@ -91,18 +104,19 @@ const redeemAnswer = z.object({
 const refreshAnswer = z.object({ accessToken: z.string().min(1), expiresAt: when, refreshToken: z.string().min(1).nullish() })
 const offerAnswer = z.object({ providers: z.array(z.object({ provider: z.string(), scopes: z.array(z.string()) })) })
 
-/** The relay's error code: `{ "error": code }` (or `{ "code": code }`, or the bare code as text). */
-function errorCode(text: string): string | null {
+/**
+ * The relay's error answer as Cloud sends it (eigenEnterprise-cloud connect-relay.ts errorReply):
+ * `{ "error": "<sentence>", "code": "<code>" }`. The code decides; the sentence is only shown.
+ * A non-JSON body (a proxy's error page) has no code.
+ */
+function relayError(text: string): { code: string | null; words: string } {
   try {
     const d = JSON.parse(text) as Record<string, unknown>
-    const c = d?.error ?? d?.code
-    return typeof c === 'string' ? c : null
+    return { code: typeof d?.code === 'string' ? d.code : null, words: typeof d?.error === 'string' ? d.error.trim().slice(0, 300) : text.trim().slice(0, 300) }
   } catch {
-    return text.trim() || null
+    return { code: null, words: text.trim().slice(0, 300) }
   }
 }
-
-const relayWords = (text: string) => text.trim().slice(0, 300)
 
 export function createRelayClient(identity: RelayIdentity, opts: { now?: () => Date; offerTtlMs?: number } = {}): RelayClient {
   const now = () => (opts.now ? opts.now() : new Date())
@@ -120,13 +134,19 @@ export function createRelayClient(identity: RelayIdentity, opts: { now?: () => D
       await identity.unauthorized()
       throw new OAuthError('upstream', `The makers’ sign-in relay does not know this install (${what}, HTTP 401): it registers again on the next try.`)
     }
+    const e = res.status >= 400 ? relayError(res.text) : null
+    if (res.status === 403 && e?.code === 'forbidden') throw new OAuthError('forbidden', `The makers’ sign-in relay refused this install (${what}): ${e.words}`)
+    // Redeem: the handoff is unknown, already used, or older than its two minutes.
+    if (res.status === 404 && e?.code === 'not_found') throw new OAuthError('invalid', `This sign-in took too long or was finished already (${what}): start connecting again.`)
     if (res.status === 404) throw new OAuthError('unavailable', `The makers’ hub has no sign-in relay switched on (${what}, HTTP 404).`)
+    // The relay's app for this provider is switched off right now.
+    if (res.status === 503 && e?.code === 'not_offered') throw new OAuthError('unavailable', `The makers’ sign-in relay does not offer this sign-in right now (${what}): ${e.words}`)
     return res
   }
 
   function parsed<T>(what: string, res: RelayResponse, schema: z.ZodType<T>): T {
     if (res.status < 200 || res.status >= 300) {
-      const words = relayWords(res.text)
+      const { words } = relayError(res.text)
       throw new OAuthError('upstream', `The makers’ sign-in relay refused ${what} (HTTP ${res.status}${words ? `: ${words}` : ''})`)
     }
     let data: unknown
@@ -180,7 +200,7 @@ export function createRelayClient(identity: RelayIdentity, opts: { now?: () => D
     },
     async refresh(provider, refreshToken) {
       const res = await call('the token refresh', { method: 'POST', path: RELAY_PATHS.refresh, body: JSON.stringify({ provider, refreshToken }) })
-      if (res.status === 409 && errorCode(res.text) === 'grant_revoked') {
+      if (res.status === 409 && relayError(res.text).code === 'grant_revoked') {
         throw new OAuthError('upstream', `${PROVIDER_LABEL[provider]} token refresh failed (grant_revoked): the account’s access was withdrawn, connect it again.`)
       }
       const t = parsed('the token refresh', res, refreshAnswer)
