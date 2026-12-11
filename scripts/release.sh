@@ -80,7 +80,8 @@ docker run --rm --platform "linux/$ARCH" -e EE_BUILD_COMMIT="$(git -C "$ROOT" re
   [ -f modules-dist/DISTRIBUTION.json ] || { mkdir -p modules-dist && printf '{\"modules\":{}}\n' > modules-dist/DISTRIBUTION.json; }
   node scripts/modules-lock.mjs distribute --from /out/modules-locked --dist modules-dist
   mkdir -p /stage
-  cp -r build drizzle scripts modules-dist package.json package-lock.json ee.json /stage/
+  # modules.lock.json: the app reads which modules release from their own repos (module-host/module-repos.ts).
+  cp -r build drizzle scripts modules-dist package.json package-lock.json ee.json modules.lock.json /stage/
   mkdir -p /stage/src/lib/server/db && cp src/lib/server/db/enable_rls.sql /stage/src/lib/server/db/
   # Production packages only: what build/server and the preStart scripts (postgres) import at runtime.
   # Build and test tools (paraglide's 250 MB native binary, vite, eslint, three for the client …) stay out.

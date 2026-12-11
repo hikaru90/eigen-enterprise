@@ -551,13 +551,13 @@ function stamped(version: string, into: string): string {
   return dir
 }
 
-function released(signWith = privateKey) {
+function released(signWith = privateKey, base = BASE) {
   const tarball = packBundle(stamped('0.2.0', mkdtempSync(join(scratch, 'src-'))))
   const sums = `${sha256Hex(tarball)}  relfix-0.2.0.tar.gz\n`
   const files: Record<string, Buffer | string> = {
-    [`${BASE}/SHA256SUMS`]: sums,
-    [`${BASE}/SHA256SUMS.sig`]: sign(null, Buffer.from(sums), signWith).toString('base64'),
-    [`${BASE}/relfix-0.2.0.tar.gz`]: tarball,
+    [`${base}/SHA256SUMS`]: sums,
+    [`${base}/SHA256SUMS.sig`]: sign(null, Buffer.from(sums), signWith).toString('base64'),
+    [`${base}/relfix-0.2.0.tar.gz`]: tarball,
   }
   const fetch: FetchLike = async (u) =>
     files[u] === undefined ? new Response('no', { status: 404 }) : new Response(files[u])
@@ -611,6 +611,26 @@ describe.skipIf(!url)('kernel.module_release_install from a release source (Post
     clearLoadedModules()
     await sql.end()
     rmSync(scratch, { recursive: true, force: true })
+  })
+
+  it('installs a module pinned in modules.lock.json from its own repo (v<version>), never from the release source', async () => {
+    const h = createOfficialModuleHost({
+      kernel: kernel(),
+      sql,
+      databases: dbs(),
+      root,
+      installedRoot,
+      releaseSource: async () => {
+        throw new Error('the release source must not be asked for a module the lock pins')
+      },
+      moduleRepos: () => new Map([['relfix', 'o/ee-mod-relfix']]),
+      fetch: released(privateKey, 'https://github.com/o/ee-mod-relfix/releases/download/v0.2.0'),
+      releaseKeys: keys,
+      ...quiet,
+    })
+    await h.loadAll()
+    expect(await h.install('relfix', '0.2.0', 'human:u-owner')).toMatchObject({ version: '0.2.0' })
+    expect(getLoadedModule('relfix')?.version).toBe('0.2.0')
   })
 
   it('downloads, verifies, unpacks and loads a released version; boot loads it again from the installed root', async () => {
