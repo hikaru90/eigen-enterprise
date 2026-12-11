@@ -1,3 +1,5 @@
+import { accountNamesOf, agentRuntimeOf } from 'eigen-sdk/official'
+import { driveContext } from '../context'
 import type { Actor } from '../seam'
 import { dbSheetLiveStore, SHEET_LIVE_NOTIFY_CHANNEL } from './db-store'
 import { createSheetLive, type LiveMessage, type SheetLive } from './service'
@@ -16,10 +18,9 @@ let livePromise: Promise<SheetLive> | null = null
 let listenPromise: Promise<SheetLive> | null = null
 
 async function nameOf(actor: Actor): Promise<string> {
-  const { accountOf } = await import('$lib/server/members/account-of')
   const id = actor.kind === 'user' ? actor.userId : actor.id
-  const acc = await accountOf(id)
-  if (acc?.name) return acc.name
+  const name = await accountNamesOf(driveContext()).nameOf(id)
+  if (name) return name
   if (actor.kind === 'agent') return actor.id === 'orchestrator' ? 'Assistant' : actor.id
   return 'Someone'
 }
@@ -36,14 +37,13 @@ async function publish(message: LiveMessage): Promise<void> {
 export function sheetLive(): Promise<SheetLive> {
   livePromise ??= (async () => {
     const { driveService } = await import('../seam')
-    const { onShutdownSignal } = await import('$lib/server/shutdown')
     const live = createSheetLive({
       drive: await driveService(),
       store: dbSheetLiveStore,
       publish,
       nameOf,
     })
-    onShutdownSignal('sheet-live', () => live.stop())
+    agentRuntimeOf(driveContext()).onShutdown('sheet-live', () => live.stop())
     return live
   })().catch((err) => {
     livePromise = null

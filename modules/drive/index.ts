@@ -6,7 +6,7 @@ import { createMemoryReindexHook } from './memory-reindex'
 import { createDriveService, resolveMaxFileBytes, type DriveService } from './service'
 import { createDriveSourceWriter, type DriveSourceWriter } from './source-writer'
 import { sweepStaleStaging } from './upload-sessions'
-import { blobsOf, jobsOf } from 'eigen-sdk/official'
+import { blobsOf, jobsOf, memoryDocumentsOf } from 'eigen-sdk/official'
 import { driveContext } from './context'
 
 export * from './service'
@@ -33,7 +33,7 @@ export async function driveService(env: Record<string, string | undefined> = pro
     locks: dbEditLockStore,
     // Queued, not run: the save answers once its blob and rows are stored (memory-reindex.ts).
     onContentSaved: createMemoryReindexHook({
-      linked: async (fileId, ownerId) => (await import('$lib/server/text-files/service')).isMemoryDocument(fileId, ownerId),
+      linked: async (fileId, ownerId) => memoryDocumentsOf(driveContext()).isMemoryDocument(fileId, ownerId),
       enqueue: async (input) => jobsOf(driveContext()).enqueue(input),
     }),
   })

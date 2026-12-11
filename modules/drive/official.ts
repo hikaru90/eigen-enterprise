@@ -9,7 +9,7 @@
 // provides the hourly unreferenced-blob sweep and the brain reconcile (brain-report.ts, files → the
 // company brain, plan/phase-brain-wiki.md W1) as its module tick, the brain backfill and the Memory
 // re-index job's handler.
-import { backgroundOf, brainIntakeOf, defineOfficialModule, jobsOf, type OfficialModuleContext } from 'eigen-sdk/official'
+import { backgroundOf, brainIntakeOf, defineOfficialModule, jobsOf, memoryDocumentsOf, type OfficialModuleContext } from 'eigen-sdk/official'
 import { bindDriveContext } from './context'
 import { DRIVE_MEMORY_REINDEX_JOB, runMemoryReindexJob } from './memory-reindex'
 import { tickDriveBlobs } from './blobs-tick'
@@ -57,9 +57,7 @@ export default defineOfficialModule({
     // Memory re-indexes saved documents off the save's response (memory-reindex.ts).
     undoReindex?.()
     undoReindex = jobsOf(ctx).provideHandler(DRIVE_MEMORY_REINDEX_JOB, async (job) =>
-      runMemoryReindexJob(job, async (fileId, ownerId) =>
-        (await import('$lib/server/text-files/service')).reindexMemoryDocument(fileId, ownerId),
-      ),
+      runMemoryReindexJob(job, (fileId, ownerId) => memoryDocumentsOf(ctx).reindexMemoryDocument(fileId, ownerId)),
     )
   },
   stop: () => {

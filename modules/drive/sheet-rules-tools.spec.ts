@@ -3,9 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { InMemoryApprovalStore, StaticApprovalPolicy } from '$lib/kernel/approvals'
 import { testBrainPrincipal as delegatedPrincipal } from 'eigen-sdk/official/test-kernel'
-import { KernelRegistry } from '$lib/kernel/registry'
 import { cfRulesOf } from 'eigen-sdk/official/office/xlsx/cond-format'
 import { hyperlinksOf } from 'eigen-sdk/official/office/xlsx/hyperlinks'
 import { listNames } from 'eigen-sdk/official/office/xlsx/names'
@@ -311,37 +309,6 @@ describe('drive.sheet_* rules, links, names and protection tools', () => {
     expect(workbookProtectionOf(wb)).toBeNull()
     expect(cellProtectionReader(wb, 'Data')(0, 1)).toEqual({ locked: false, hidden: true })
   })
-
-  it('an approval of drive.sheet_protect stores no password, and the approved call still protects with it', async () => {
-    const { tool, as, f, reread } = await setup()
-    const store = new InMemoryApprovalStore()
-    const registry = new KernelRegistry({
-      approvalPolicy: new StaticApprovalPolicy(new Set(['drive.sheet_protect'])),
-      approvalStore: store,
-    })
-    registry.register(tool('drive.sheet_protect'))
-    const call = {
-      file_id: f.id,
-      action: 'protect_sheet',
-      sheet: 'Data',
-      password: 'TOP_SECRET_PASSWORD',
-    }
-    await expect(registry.execute('drive.sheet_protect', call, as('alice'))).rejects.toMatchObject({
-      code: 'approval_required',
-    })
-    const [pending] = await store.listPending()
-    expect(JSON.stringify(pending)).not.toContain('TOP_SECRET_PASSWORD')
-    expect(pending!.input).toMatchObject({ action: 'protect_sheet', password: '[REDACTED]' })
-    await store.decide(pending!.id, 'approved', 'owner')
-    await registry.execute('drive.sheet_protect', call, as('alice'))
-    expect(sheetProtectionOf(await reread(), 'Data')?.hasPassword).toBe(true)
-    // The approved call ran with the real password: it unprotects.
-    await tool('drive.sheet_protect').handler(as('alice'), {
-      file_id: f.id,
-      action: 'unprotect_sheet',
-      sheet: 'Data',
-      password: 'TOP_SECRET_PASSWORD',
-    })
-    expect(sheetProtectionOf(await reread(), 'Data')).toBeNull()
-  })
+  // The kernel-approval case (the registry redacts the password) is in the core:
+  // src/lib/module-host/drive-sheet-protect-approval.spec.ts (it runs the real registry).
 })

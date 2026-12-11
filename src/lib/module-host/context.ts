@@ -40,6 +40,8 @@ import {
   officialSdkEmbeddings,
   officialSdkPreviews,
   officialSdkVision,
+  officialSdkMemoryDocuments,
+  officialSdkAccountNames,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -134,6 +136,10 @@ export type OfficialModuleContext = OfficialToolContext &
     previews: Sdk.ModulePreviews
     /** The access contract's listings and the system writer's grants (contracts/sdk/official/access.ts). */
     accessResources: Sdk.ModuleAccessResources
+    /** Memory's documents that are Drive files (contracts/sdk/official/documents.ts). */
+    memoryDocuments: Sdk.ModuleMemoryDocuments
+    /** An account's name, members and live co-workers (contracts/sdk/official/directory.ts). */
+    accountNames: Sdk.ModuleAccountNames
     db: () => postgres.Sql
   }
 
@@ -190,5 +196,7 @@ export function officialModuleContext(
     embeddings: officialSdkEmbeddings,
     previews: officialSdkPreviews(),
     accessResources: officialSdkAccessResources,
+    memoryDocuments: officialSdkMemoryDocuments,
+    accountNames: officialSdkAccountNames,
   }
 }

@@ -912,3 +912,14 @@ export type _SdkConformanceDriveStep4 = [
   Assert<Equal<Awaited<ReturnType<Sdk.ModuleVision['lookAt']>>, Awaited<ReturnType<typeof CoreVision.llmLookAt>>>>,
   Assert<Equal<Sdk.MemberRole, import('$lib/server/auth/roles').MemberRole>>,
 ]
+
+/** `ctx.memoryDocuments` (contracts/sdk/official/documents.ts): Memory's text-files service, loaded when first used. */
+export const officialSdkMemoryDocuments: Sdk.ModuleMemoryDocuments = {
+  isMemoryDocument: async (fileId, ownerId) => (await import('$lib/server/text-files/service')).isMemoryDocument(fileId, ownerId),
+  reindexMemoryDocument: async (fileId, ownerId) => (await import('$lib/server/text-files/service')).reindexMemoryDocument(fileId, ownerId),
+}
+
+/** `ctx.accountNames` (contracts/sdk/official/directory.ts): the core's accountOf (members and live co-workers). */
+export const officialSdkAccountNames: Sdk.ModuleAccountNames = {
+  nameOf: async (id) => (await (await import('$lib/server/members/account-of')).accountOf(id))?.name ?? null,
+}

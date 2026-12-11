@@ -94,3 +94,26 @@ export function documentsOf(ctx: OfficialModuleContext): ModuleDocuments {
   if (!documents) throw new Error(`module ${ctx.moduleId}: its context has no document readers (the core's module host injects ctx.documents)`)
   return documents
 }
+
+// ── drive step 4 (appended): Memory's documents that are Drive files ───────────────────────────
+/**
+ * Memory (core) keeps documents whose bytes are Drive files (`memory_document.drive_file_id`). Drive
+ * asks after a save whether a file is one, and Memory re-reads it (its lexical index) off the save's
+ * response — the core's text-files service, as the file's owner (their RLS session).
+ */
+export type ModuleMemoryDocuments = {
+  /** Whether a Memory document of `ownerId` is this Drive file. */
+  isMemoryDocument(fileId: string, ownerId: string): Promise<boolean>
+  /** Re-reads the document's text after it changed in Drive; a file that is no Memory document is left alone. */
+  reindexMemoryDocument(fileId: string, ownerId: string): Promise<void>
+}
+
+/** What the host adds to a module's context for Memory's documents. */
+export type WithMemoryDocuments = { memoryDocuments: ModuleMemoryDocuments }
+
+/** Memory's documents of this module's context; throws when the host injected none. */
+export function memoryDocumentsOf(ctx: OfficialModuleContext): ModuleMemoryDocuments {
+  const m = (ctx as OfficialModuleContext & Partial<WithMemoryDocuments>).memoryDocuments
+  if (!m) throw new Error(`module ${ctx.moduleId}: its context has no Memory documents (the core's module host injects ctx.memoryDocuments)`)
+  return m
+}
