@@ -59,6 +59,25 @@ export const LEGACY_MODULE_TABLES: Readonly<Record<string, readonly string[]>> =
   // drizzle/0136_contribute_share.sql (contribute_outbox, contribute_share_settings). The FKs among
   // them move together; none references "user". The hub's tables (0137) are contribute-hub's.
   contribute: ['contributions', 'contribution_votes', 'contribute_outbox', 'contribute_share_settings'],
+  // drizzle/0122_calls.sql (call, call_participant), 0152_call_guest_invites.sql (call_guest),
+  // 0157_call_transcripts.sql (call_transcript_segment), 0159_call_brain.sql (call_brain_listen,
+  // call_brain_answer), 0198_messages_calls_wishes.sql (call_chat_image, call_brain_recap),
+  // 0169_call_chat.sql (call_chat_message; its image_id references call_chat_image), 0271_call_recap.sql
+  // (call_recap); 0213/0272 add columns. Parents first: every FK points at "call" or call_chat_image
+  // and moves along. None references "user"; the GDPR rename of a removed member's name is Calls'
+  // memberRemoved hook.
+  calls: [
+    'call',
+    'call_participant',
+    'call_guest',
+    'call_transcript_segment',
+    'call_brain_listen',
+    'call_brain_answer',
+    'call_brain_recap',
+    'call_chat_image',
+    'call_chat_message',
+    'call_recap',
+  ],
 }
 
 /** Every adopted table, by its old name → its name in the module schema (`mod_recap.recap_deliveries`). */

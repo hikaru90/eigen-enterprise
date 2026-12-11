@@ -1,4 +1,4 @@
-import type { CallDto } from './client'
+import type { CallDto } from '../published/client'
 import { describe, expect, it } from 'vitest'
 import { callClock, callLineLabel, durationLabel, historyOf, readingTurns } from './format'
 

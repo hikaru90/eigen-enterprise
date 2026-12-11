@@ -11,12 +11,10 @@ import * as s6 from '$lib/brand-theme/emitter'
 import * as s7 from '$lib/brand-theme/font-stack'
 import * as s8 from '$lib/brand-theme/fonts'
 import * as s9 from '$lib/brand-theme/tint'
-import * as s10 from '$lib/calls/call-state'
 import * as s11 from '$lib/calls/call-tab'
 import * as s12 from '$lib/calls/client'
 import * as s13 from '$lib/calls/devices'
 import * as s14 from '$lib/calls/format'
-import * as s15 from '$lib/calls/media-settings'
 import * as s16 from '$lib/calls/waiting'
 import * as s17 from '$lib/coworkers/action-result'
 import * as s18 from '$lib/coworkers/avatar-presets'
@@ -149,7 +147,6 @@ import * as s144 from '$lib/server/db/auth-db'
 import * as s145 from '$lib/server/db/auth.schema'
 import * as s146 from '$lib/server/db/brand.schema'
 import * as s147 from '$lib/server/db/calendar.schema'
-import * as s148 from '$lib/server/db/calls.schema'
 import * as s149 from '$lib/server/db/context'
 import * as s150 from '$lib/server/db/coworker-events.schema'
 import * as s151 from '$lib/server/db/coworkers.schema'
@@ -264,12 +261,10 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/brand-theme/font-stack': s7,
   '$lib/brand-theme/fonts': s8,
   '$lib/brand-theme/tint': s9,
-  '$lib/calls/call-state': s10,
   '$lib/calls/call-tab': s11,
   '$lib/calls/client': s12,
   '$lib/calls/devices': s13,
   '$lib/calls/format': s14,
-  '$lib/calls/media-settings': s15,
   '$lib/calls/waiting': s16,
   '$lib/coworkers/action-result': s17,
   '$lib/coworkers/avatar-presets': s18,
@@ -402,7 +397,6 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/server/db/auth.schema': s145,
   '$lib/server/db/brand.schema': s146,
   '$lib/server/db/calendar.schema': s147,
-  '$lib/server/db/calls.schema': s148,
   '$lib/server/db/context': s149,
   '$lib/server/db/coworker-events.schema': s150,
   '$lib/server/db/coworkers.schema': s151,

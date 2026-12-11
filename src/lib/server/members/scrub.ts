@@ -5,7 +5,6 @@ import { authDb } from '$lib/server/db/auth-db'
 import { user } from '$lib/server/db/auth.schema'
 import { canonicalEntity, entityAlias } from '$lib/server/db/brain.schema'
 import { calendarAttendees } from '$lib/server/db/calendar.schema'
-import { callChatMessages, callTranscriptSegments } from '$lib/server/db/calls.schema'
 import { upsertEntityNode } from '$lib/server/graph/age'
 import { computeLexicalText } from '$lib/server/memory/lexical-text'
 import { avatarBlobs } from '$lib/server/profile/avatar'
@@ -16,8 +15,9 @@ export type RemovedPerson = { id: string; name: string; email: string; avatarSha
  * Wish f3bd0f54 (GDPR): after a member's account is deleted, nothing that
  * identifies them stays in the company. Their own memory goes with the account
  * (foreign keys cascade). What remains elsewhere is anonymized here:
- * - stored display copies of their name/email (call chat authors, call
- *   transcript speakers, calendar attendee rows) → "Former member", email cleared;
+ * - stored display copies of their name/email (calendar attendee rows) → "Former member", email
+ *   cleared (call chat authors and transcript speakers: Calls' own lifecycle.memberRemoved,
+ *   modules/calls/db-store.ts forgetCallsMember, since its tables are the module's);
  * - other members' person entities for them (the exact name or email as the
  *   entity's key or an alias; an identity lookup of known values, not a
  *   judgment) → label "Former member", key per removed id, aliases dropped,
@@ -26,14 +26,6 @@ export type RemovedPerson = { id: string; name: string; email: string; avatarSha
  */
 export async function scrubRemovedMember(p: RemovedPerson): Promise<void> {
   const label = formerMemberLabel()
-  await authDb
-    .update(callChatMessages)
-    .set({ authorName: label })
-    .where(eq(callChatMessages.authorId, p.id))
-  await authDb
-    .update(callTranscriptSegments)
-    .set({ speakerName: label })
-    .where(eq(callTranscriptSegments.speakerId, p.id))
   await authDb
     .update(calendarAttendees)
     .set({ name: label, email: null })

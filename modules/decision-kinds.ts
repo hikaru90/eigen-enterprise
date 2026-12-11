@@ -5,7 +5,7 @@ import { decisionKindCatalog, defineDecisionKind } from '$lib/server/decisions/k
 import { memoryThoughtCategory } from '$lib/server/ontology/thought-category-kind'
 import { BRAND_DECISION_KINDS } from './brand/decision-kinds'
 import { CALENDAR_DECISION_KINDS } from './calendar/decision-kinds'
-import { CALLS_DECISION_KINDS } from './calls/decision-kinds'
+import { CALLS_DECISION_SPECS } from './calls/decision-kinds'
 import { coworkerEventMine } from './coworkers/decision-kinds'
 import { driveFolderFit } from './drive/decision-kinds'
 import { EMAIL_DECISION_KINDS } from '../src/lib/core-modules/email/decision-kinds'
@@ -25,5 +25,8 @@ import { websitePageAudience } from './website/decision-kinds'
  */
 /** traces is on the SDK: it ships its kind as a plain spec (contracts/sdk/official/decisions.ts), made a kind here. */
 export const tracesTraceValue = defineDecisionKind(TRACE_VALUE_DEF)
+
+/** calls is on the SDK: its kinds are plain specs too. */
+const CALLS_DECISION_KINDS = CALLS_DECISION_SPECS.map((spec) => defineDecisionKind(spec))
 
 export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, memoryHandoverStatus, memoryInputRoute, memoryThoughtCategory, tracesTraceValue, driveFolderFit, memoryWorthKeeping, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_DECISION_KINDS, ...CALLS_DECISION_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_DECISION_KINDS])

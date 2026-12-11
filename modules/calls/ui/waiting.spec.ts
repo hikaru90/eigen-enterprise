@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { CallDto, CallParticipantDto } from './wire'
-import { inTheRoom, waitingForMe } from './waiting'
+import type { CallDto, CallParticipantDto } from '../published/wire'
+import { inTheRoom, waitingForMe } from '../published/waiting'
 
 const p = (userId: string, over: Partial<CallParticipantDto> = {}) =>
   ({ userId, name: userId.toUpperCase(), guest: false, response: 'none', joinedAt: null, leftAt: null, inRoom: false, transcribing: true, ...over }) as CallParticipantDto

@@ -7,7 +7,7 @@ import {
   reserveCallTab,
   type CallTabWindow,
   type OpenWindow,
-} from './call-tab'
+} from '../published/call-tab'
 
 /** A tab as window.open returns it: blank, or showing `pathname` already. */
 function tab(pathname = 'blank') {

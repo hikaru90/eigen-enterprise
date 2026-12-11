@@ -2,11 +2,11 @@
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import Video from '@lucide/svelte/icons/video'
   import X from '@lucide/svelte/icons/x'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import type { ShownError } from '$lib/errors/agent-report'
-  import { getCallPresence } from './call-presence.svelte'
-  import { openCallTab, reserveCallTab, type OpenWindow } from './call-tab'
-  import { shownProblemOf, type CallDto, type CallsClient } from './client'
+  import { ErrorNotice } from 'eigen-sdk/official/ui'
+  import type { ShownError } from 'eigen-sdk/official/ui'
+  import { getCallPresence } from 'eigen-sdk/official/ui'
+  import { openCallTab, reserveCallTab, type OpenWindow } from '../published/call-tab'
+  import { shownProblemOf, type CallDto, type CallsClient } from '../published/client'
 
   /**
    * The call button in a DM or channel header (plan/video-calls.md §2):

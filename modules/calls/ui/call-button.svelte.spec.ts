@@ -2,14 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
 import CallButton from './call-button.svelte'
-import {
-  CallPresence,
-  callPresenceContext,
-  type PresenceChannel,
-  type PresenceMessage,
-} from './call-presence.svelte'
-import { CALL_TAB_BLOCKED, type CallTabWindow, type OpenWindow } from './call-tab'
-import { CallRequestError, type CallDto } from './client'
+import { CallPresence, type PresenceChannel, type PresenceMessage } from 'eigen-sdk/official/ui'
+import { callPresenceContext } from 'eigen-sdk/official/ui/test-doubles'
+import { CALL_TAB_BLOCKED, type CallTabWindow, type OpenWindow } from '../published/call-tab'
+import { CallRequestError, type CallDto } from '../published/client'
 
 /** A tab as window.open hands it back: records where it was sent, and whether it was closed. */
 function fakeTab() {
