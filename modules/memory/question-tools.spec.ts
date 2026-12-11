@@ -16,6 +16,7 @@ function setup(writer: Writer = { kind: 'assistant', userId: 'ony' }) {
   const deps: TeamQuestionDeps = {
     store: memoryTeamQuestionStore(),
     notify: async () => {},
+    withdraw: async () => {},
     isAdmin: async () => false,
     directory: { get: async (id) => members.find((m) => m.id === id) ?? null, list: async () => members, formerName: async () => null },
     groups: { list: async () => [{ id: 'g-sales', name: 'Sales', memberIds: ['alex'] }] },

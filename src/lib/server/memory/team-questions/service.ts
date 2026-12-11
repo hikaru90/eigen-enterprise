@@ -60,6 +60,12 @@ export type TeamQuestionDeps = {
    * it on (like assigned tasks). A failed push is logged and never fails the ask.
    */
   notify: (userId: string, n: QuestionNotification) => Promise<void>
+  /**
+   * Takes the question's notification (tag) off one person's devices: they answered it, or it was
+   * closed or deleted. Live: a clear push (as reminders do). A failed withdrawal is logged and never
+   * fails the answer, close or delete. The bell needs nothing: it reads open questions live.
+   */
+  withdraw: (userId: string, tag: string) => Promise<void>
   /** The person is an owner or admin (they may delete any question, wish 58fe92b1). */
   isAdmin: (userId: string) => Promise<boolean>
   now?: () => Date
@@ -277,8 +283,21 @@ async function audienceIds(d: TeamQuestionDeps, q: TeamQuestion, groups: Questio
   return [...new Set(ids)].filter((id) => q.createdVia === 'system' || id !== q.authorId)
 }
 
+const questionTag = (q: TeamQuestion) => `question-${q.id}`
+
+async function withdrawFrom(d: TeamQuestionDeps, q: TeamQuestion, userIds: readonly string[]): Promise<void> {
+  const tag = questionTag(q)
+  for (const userId of userIds) {
+    try {
+      await d.withdraw(userId, tag)
+    } catch (err) {
+      console.error('[team-questions] withdrawing the notification failed', { userId, tag, error: err instanceof Error ? err.message : String(err) })
+    }
+  }
+}
+
 async function notifyAudience(d: TeamQuestionDeps, q: TeamQuestion, groups: QuestionGroup[], authorName: string): Promise<void> {
-  const n: QuestionNotification = { title: `${q.createdVia === 'system' ? COMPANY_BRAIN : authorName} asks`, body: q.text, url: questionHref(q.id), tag: `question-${q.id}` }
+  const n: QuestionNotification = { title: `${q.createdVia === 'system' ? COMPANY_BRAIN : authorName} asks`, body: q.text, url: questionHref(q.id), tag: questionTag(q) }
   for (const userId of await audienceIds(d, q, groups)) {
     try {
       await d.notify(userId, n)
@@ -326,6 +345,8 @@ export async function answerQuestion(d: TeamQuestionDeps, actor: QuestionActor, 
   const answerId = newIdOf(d)
   const updated = await d.store.addAnswer({ id: answerId, questionId: q.id, authorId: actor.userId, body, createdVia: actor.via, createdAt: nowOf(d), editedAt: null })
   if (!updated) throw new TeamQuestionError('conflict', 'This question was closed meanwhile: it takes no new answers.')
+  // Answered: it is off the answerer's list, so its notification leaves their devices (the others still owe theirs).
+  await withdrawFrom(d, q, [actor.userId])
   try {
     await d.brain.rememberAnswer({ questionId: q.id, answerId, answererId: actor.userId, via: actor.via, question: q.text, answer: body })
   } catch (err) {
@@ -372,6 +393,7 @@ export async function closeQuestion(d: TeamQuestionDeps, actor: QuestionActor, i
   if (q.status !== 'open') throw new TeamQuestionError('conflict', 'This question is already closed.')
   const closed = await d.store.close(q.id, nowOf(d))
   if (!closed) throw new TeamQuestionError('conflict', 'This question is already closed.')
+  await withdrawFrom(d, q, await audienceIds(d, q, groups))
   return one(d, viewer, closed, groups)
 }
 
@@ -391,15 +413,17 @@ export function mayDelete(q: TeamQuestion, userId: string, admin: boolean, group
 
 /**
  * Deletes a question for good: its answers and the answer thoughts in the answerers' brains go
- * with it (ON DELETE CASCADE, drizzle/0183 + 0203). Nothing else points at it: pushes are not
- * stored, the inbox and Needs you read open questions live, a stale done mark matches nothing.
+ * with it (ON DELETE CASCADE, drizzle/0183 + 0203); its notification is withdrawn from the audience's
+ * devices. Nothing else points at it: pushes are not stored, the inbox and Needs you read open questions live, a stale done mark matches nothing.
  */
 export async function deleteQuestion(d: TeamQuestionDeps, actor: QuestionActor, id: string): Promise<{ deleted: true; id: string; text: string }> {
   await requireMember(d, actor.userId)
   const { q, groups } = await visible(d, actor.userId, id)
   if (!mayDelete(q, actor.userId, await d.isAdmin(actor.userId), groups))
     throw new TeamQuestionError('forbidden', 'Only the person who asked, an owner or an admin deletes this question.')
+  const audience = await audienceIds(d, q, groups)
   if (!(await d.store.delete(q.id))) throw new TeamQuestionError('not_found', 'Question not found.')
+  await withdrawFrom(d, q, audience)
   return { deleted: true, id: q.id, text: q.text }
 }
 

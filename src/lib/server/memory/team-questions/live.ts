@@ -75,6 +75,10 @@ export async function teamQuestionDeps(): Promise<TeamQuestionDeps> {
       },
     },
     notify: liveNotify,
+    async withdraw(userId, tag) {
+      const { pushToPerson } = await import('$lib/server/push/person')
+      await pushToPerson(userId, { clear: tag })
+    },
     async isAdmin(id) {
       const { isUserAdmin } = await import('$lib/server/auth/user-role')
       return isUserAdmin(id)
