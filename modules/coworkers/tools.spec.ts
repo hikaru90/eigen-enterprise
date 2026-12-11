@@ -12,6 +12,10 @@ import { MemoryRhythmStore } from './server/rhythms'
 import { MemoryCoworkerRunStore } from './server/run-store'
 import { getCoworker, type CoworkerActor, type OrgMember } from './server/service'
 import { createCoworkersTools } from './tools'
+import { bindCoreOfficialHost } from '$lib/module-host/official-sdk'
+
+// The tools refuse through the SDK's toolError: the core's host makes it the kernel's KernelError.
+bindCoreOfficialHost()
 
 const at = new Date('2026-11-23T09:00:00Z')
 const person = (id: string, role: OrgMember['role'], minutesBefore: number): OrgMember => ({

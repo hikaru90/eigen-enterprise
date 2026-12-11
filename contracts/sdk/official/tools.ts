@@ -58,6 +58,8 @@ export const TOOL_ERROR_CODES = [
   'module_inactive',
   'module_switched_off',
   'approval_required',
+  // co-workers on the SDK: a co-worker principal without its user id or agent id (coworkerPrincipal).
+  'invalid_principal',
 ] as const
 export type ToolErrorCode = (typeof TOOL_ERROR_CODES)[number]
 

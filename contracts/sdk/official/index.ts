@@ -70,3 +70,5 @@ export * from './access'
 export * from './questions'
 // Calendar on the SDK: the per-person job queue (ctx.jobs).
 export * from './jobs'
+// ── co-workers on the SDK (appended): the core's agent runtime (ctx.agentRuntime) ──────────────
+export * from './agent-runtime'

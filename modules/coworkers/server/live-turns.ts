@@ -1,11 +1,8 @@
 import type { CoworkerRunStore } from './run-store'
 import type { CoworkerView } from './service'
 import { randomUUID } from 'node:crypto'
-import type { AgentRuntime } from '$lib/kernel/agent-runtime'
-import { coworkerPrincipal } from '$lib/kernel/principals'
-import type { KernelRegistry } from '$lib/kernel/registry'
+import { coworkerPrincipal, type ModuleAgentRuntime, type ModuleAgentRuntimeService, type ModuleAiSource, type OfficialModuleContext } from 'eigen-sdk/official'
 import type { TypingBoardPort } from '$lib/ports/messages'
-import type { SlotSource } from '$lib/server/llm/slots'
 import { coworkerAgentSource, CoworkerTriggerListener, type MessageFrames } from './agents'
 import { onCoworkersChanged } from './changes'
 import { ChannelMessageSource, CoworkerEventRouter, type CoworkerEventRouterDeps } from './events'
@@ -36,14 +33,14 @@ export type CoworkerTurnsHandle = {
 }
 
 export type ComposeCoworkerTurnsInput = {
-  registry: Pick<KernelRegistry, 'execute'>
-  runtime: Pick<AgentRuntime, 'loadAgents' | 'dispatchAsAgent'>
+  registry: OfficialModuleContext['registry']
+  runtime: ModuleAgentRuntime
   /** Messages' reads (its `messages.chat` port; live: looked up at call time). */
   messages: CoworkerMessages
   hub: MessageFrames
   coworkers: CoworkerDirectory & { listEnabled(): Promise<CoworkerView[]> }
   /** Where the company's calls go: on eigenInference a co-worker runs on the pool's chat pick. */
-  aiSource: () => Promise<SlotSource>
+  aiSource: () => Promise<ModuleAiSource>
   runs: CoworkerRunStore
   company: (coworkerId: string) => Promise<CompanyContext>
   turnCost: CoworkerTurnsDeps['turnCost']
@@ -138,14 +135,10 @@ export function composeCoworkerTurns(input: ComposeCoworkerTurnsInput): Coworker
 }
 
 /** What one turn cost: the cost log's rows of the run's trace for the co-worker, read in its own session. */
-export async function liveTurnCost(coworkerId: string, runId: string): Promise<number> {
-  const [{ withDbUser }, { aggregateActivityCostByGroupId }] = await Promise.all([
-    import('$lib/server/db'),
-    import('$lib/server/activity/trace-cost'),
-  ])
-  const aggregate = await withDbUser(coworkerId, (db) => aggregateActivityCostByGroupId(db, coworkerId, runId))
-  const usd = Number(aggregate.totalUsd)
-  if (!Number.isFinite(usd) || usd < 0) throw new Error(`the cost log sum of co-worker run ${runId} is not a non-negative number: ${aggregate.totalUsd}`)
+export async function liveTurnCost(agent: Pick<ModuleAgentRuntimeService, 'traceCostUsd'>, coworkerId: string, runId: string): Promise<number> {
+  const totalUsd = await agent.traceCostUsd(coworkerId, runId)
+  const usd = Number(totalUsd)
+  if (!Number.isFinite(usd) || usd < 0) throw new Error(`the cost log sum of co-worker run ${runId} is not a non-negative number: ${totalUsd}`)
   return usd
 }
 
@@ -155,34 +148,21 @@ export async function liveTurnCost(coworkerId: string, runId: string): Promise<n
  * (the routing call is billed to them), and decideMany() inside the author's own database
  * session (the call's cost row is RLS-scoped to them; there is no request outside a turn).
  */
-export async function liveEventDeps(): Promise<Omit<CoworkerEventRouterDeps, 'queueRun'>> {
-  const [{ coworkerEventMine }, { liveCoworkerEventStores }, coworkers, { ledgerSpentUsdToday }, { decideMany }, { withDbUser }, { assertGatewayCallWithinMemberDailyCap }, { LlmDailyCapError }] =
-    await Promise.all([
-      import('../decision-kinds'),
-      import('./db-event-store'),
-      import('./index'),
-      import('$lib/server/agent/ledger-spend'),
-      import('$lib/server/decisions/decide'),
-      import('$lib/server/db'),
-      import('$lib/server/llm/member-daily-cap'),
-      import('$lib/server/llm/errors'),
-    ])
+export async function liveEventDeps(agent: ModuleAgentRuntimeService): Promise<Omit<CoworkerEventRouterDeps, 'queueRun'>> {
+  const [{ coworkerEventMine }, { liveCoworkerEventStores }, coworkers, { decideMany }] = await Promise.all([
+    import('../decision-kinds'),
+    import('./db-event-store'),
+    import('./index'),
+    import('$lib/server/decisions/decide'),
+  ])
   return {
     kind: coworkerEventMine,
     subscriptions: liveCoworkerEventStores,
     observations: liveCoworkerEventStores,
     coworkers: { listEnabled: coworkers.listEnabledCoworkers },
-    spentToday: ledgerSpentUsdToday,
-    authorCapRefusal: async (userId) => {
-      try {
-        await withDbUser(userId, () => assertGatewayCallWithinMemberDailyCap(userId))
-        return null
-      } catch (err) {
-        if (err instanceof LlmDailyCapError) return err.message
-        throw err
-      }
-    },
-    decideMany: (kind, items, opts) => withDbUser(opts.requestedBy, () => decideMany(kind, items, opts)),
+    spentToday: (userId) => agent.spentUsdToday(userId),
+    authorCapRefusal: (userId) => agent.memberCapRefusal(userId),
+    decideMany: (kind, items, opts) => agent.asUser(opts.requestedBy, () => decideMany(kind, items, opts)),
   }
 }
 
@@ -192,22 +172,21 @@ export async function liveEventDeps(): Promise<Omit<CoworkerEventRouterDeps, 'qu
  * resumes unfinished turns at start and sweeps for lost ones.
  */
 export async function startCoworkerTurns(input: {
-  registry: Pick<KernelRegistry, 'execute'>
-  runtime: Pick<AgentRuntime, 'loadAgents' | 'dispatchAsAgent'>
+  registry: OfficialModuleContext['registry']
+  runtime: ModuleAgentRuntime
+  agent: ModuleAgentRuntimeService
 }): Promise<CoworkerTurnsHandle> {
   // Messages is an official module loaded at boot: its ports exist once the official modules are in.
-  const { officialModulesReady } = await import('$lib/module-host/mount-table')
-  await officialModulesReady()
-  const [{ liveCoworkerMessages, LiveMessagesFrames }, coworkers,{ liveCoworkerRunStore }, { liveCompanyContext }, { runWithTrace }, { liveRhythmStore }, { liveReadTask }, events] =
+  await input.agent.modulesReady()
+  const [{ liveCoworkerMessages, LiveMessagesFrames }, coworkers, { liveCoworkerRunStore }, { liveCompanyContext }, { liveRhythmStore }, { liveReadTask }, events] =
     await Promise.all([
       import('./messages-port'),
       import('./index'),
       import('./db-run-store'),
       import('./company-context'),
-      import('$lib/server/activity/trace-context'),
       import('./db-rhythm-store'),
       import('./task-work'),
-      liveEventDeps(),
+      liveEventDeps(input.agent),
     ])
   const frames = await LiveMessagesFrames.start()
   const handle = composeCoworkerTurns({
@@ -216,11 +195,11 @@ export async function startCoworkerTurns(input: {
     messages: liveCoworkerMessages,
     hub: frames,
     coworkers: { get: coworkers.getCoworker, orgChart: coworkers.orgChart, listEnabled: coworkers.listEnabledCoworkers },
-    aiSource: async () => (await import('$lib/server/llm/slots')).companySlotSource(null),
+    aiSource: () => input.agent.aiSource(),
     runs: liveCoworkerRunStore,
     company: liveCompanyContext,
-    turnCost: liveTurnCost,
-    inTrace: runWithTrace,
+    turnCost: (coworkerId, runId) => liveTurnCost(input.agent, coworkerId, runId),
+    inTrace: (groupId, fn) => input.agent.inTrace(groupId, fn),
     rhythms: liveRhythmStore,
     readTask: liveReadTask,
     typing: frames.typing,

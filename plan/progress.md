@@ -2,6 +2,14 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: co-workers on the SDK, part 1 (branch `t3/coworkers-sdk-adoption`; not merged, not run)
+
+Shipped (stopped at a consistent point; the module is NOT yet SDK-only, so it has no row in `modules/sdk-boundary.spec.ts`):
+- SDK `agent-runtime.ts` (CATALOG row): `agentRuntimeOf(ctx)` — the core's runtime (`loadAgents`, `dispatchAsAgent` of a self-acting `ModuleAgentConfig`), `modulesReady`, `onShutdown`, `aiSource`, cost traces (`inTrace`, `traceCostUsd`), ledger `spentUsdToday`, `memberCapRefusal`, `asUser`. Host: `officialSdkAgentRuntime` (same core paths as before), conformance against the kernel's AgentConfig/CoworkerSource/runtime host. `coworkerPrincipal` in `principals.ts`; `invalid_principal` joins `TOOL_ERROR_CODES`.
+- coworkers: `defineOfficialModule` + `context.ts`; start/stop, turns and event reactions go through `agentRuntimeOf(ctx)` and `backgroundOf(ctx)` (no runtime-host, module-ticks, shutdown, mount-table, slots, trace, ledger, member-cap imports left there); tools/turns/manifest on SDK types and `toolError`/`toolErrorCode`. No behaviour change.
+
+Left (next run): data adoption (`LEGACY_MODULE_TABLES` coworkers — blocked on a decision: core joins `coworker_profile` in members/db-store, account-of, patterns; co-worker creation writes the `user` row and the profile in one auth-pool transaction; `org_position` holds people's seats too), schema into the module, `memberRemoved`, contract step; Messages via ports only (`$lib/ports/messages`, `$lib/messages/handles`); avatars, model pool, roles, reminders schedule, assigned tasks + task-work async locals, company context, decisions; the route page and `$lib/coworkers/*` UI (move into the module, `coworkers.profile-panel` embed, `AiMark` from the kit); own message catalog; specs onto the test kernel; boundary row.
+
 ## 2026-12-11 — Module repos: integration moves to branch `module-repos`; calendar + drive step 1 merged (not pushed, not run)
 
 - **Why a branch:** a parallel session is working uncommitted in the main checkout (email bulk select). Module-repos merges now land on `module-repos` (worktree `.claude/worktrees/module-repos`), which merges into `main` once that session has committed.

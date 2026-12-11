@@ -1,4 +1,4 @@
-import type { ModuleManifest } from '$lib/kernel/modules'
+import type { OfficialModuleManifestFull } from 'eigen-sdk/official'
 
 export const COWORKERS_MODULE_ID = 'coworkers'
 
@@ -41,7 +41,7 @@ export const COWORKERS_TOOL_NAMES = [
  * Org chart page and Settings → Co-workers come with C5; until then the CLI and
  * the agent reach everything through these tools.
  */
-export const coworkersManifest: ModuleManifest = {
+export const coworkersManifest: OfficialModuleManifestFull = {
   id: COWORKERS_MODULE_ID,
   name: 'Co-workers',
   internal: true,

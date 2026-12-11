@@ -30,6 +30,8 @@ import {
   officialSdkSpeech,
   officialSdkJobs,
   officialSdkOAuthKept,
+  // co-workers on the SDK
+  officialSdkAgentRuntime,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -105,6 +107,9 @@ export type OfficialModuleContext = OfficialToolContext &
     jobs: Sdk.HostJobs
     /** The host OAuth service with kept callback URLs, onConnected and imports (contracts/sdk/official/oauth.ts). */
     oauthKept: Sdk.ModuleOAuthKept
+    // ── co-workers on the SDK ──
+    /** The core's agent runtime and the turn-side services (contracts/sdk/official/agent-runtime.ts). */
+    agentRuntime: Sdk.ModuleAgentRuntimeService
     db: () => postgres.Sql
   }
 
@@ -150,5 +155,7 @@ export function officialModuleContext(
     speech: officialSdkSpeech,
     jobs: officialSdkJobs,
     oauthKept: officialSdkOAuthKept,
+    // co-workers on the SDK
+    agentRuntime: officialSdkAgentRuntime,
   }
 }

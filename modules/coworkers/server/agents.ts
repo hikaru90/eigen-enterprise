@@ -1,8 +1,6 @@
 import type { CoworkerTurns, HeardMessage, TurnPrompts } from './turns'
-import type { AgentConfig, CoworkerSource } from '$lib/kernel/agent'
-import { coworkerPrincipal } from '$lib/kernel/principals'
+import { coworkerPrincipal, type ModuleAgentConfig, type ModuleAgentSource, type ModuleAiSource } from 'eigen-sdk/official'
 import type { StreamFrame } from '$lib/ports/messages'
-import type { SlotSource } from '$lib/server/llm/slots'
 import { COWORKER_DIRECT_TOOLS } from './direct-tools'
 import { presentCoworker, type CoworkerView } from './service'
 
@@ -13,7 +11,7 @@ import { presentCoworker, type CoworkerView } from './service'
  * assembled (TurnPrompts). AgentRuntime.loadAgents(source) keeps exactly this
  * set registered; call it at boot, after every change and before every turn.
  */
-export function coworkerAgentConfig(view: CoworkerView, prompts: TurnPrompts, source: SlotSource): AgentConfig {
+export function coworkerAgentConfig(view: CoworkerView, prompts: TurnPrompts, source: ModuleAiSource): ModuleAgentConfig {
   return {
     id: view.agentId,
     personaName: view.name,
@@ -44,8 +42,8 @@ export function coworkerAgentConfig(view: CoworkerView, prompts: TurnPrompts, so
 export function coworkerAgentSource(deps: {
   listEnabled: () => Promise<CoworkerView[]>
   prompts: TurnPrompts
-  aiSource: () => Promise<SlotSource>
-}): CoworkerSource {
+  aiSource: () => Promise<ModuleAiSource>
+}): ModuleAgentSource {
   return {
     listAgentConfigs: async () => {
       const [views, source] = await Promise.all([deps.listEnabled(), deps.aiSource()])

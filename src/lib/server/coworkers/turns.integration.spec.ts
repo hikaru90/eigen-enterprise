@@ -126,6 +126,7 @@ describe.skipIf(!DATABASE_URL)('co-worker turns on Postgres with the mock gatewa
     const { ledgerSpentUsdToday } = await import('$lib/server/agent/ledger-spend')
 
     const { composeCoworkerTurns, liveTurnCost } = await import('../../../../modules/coworkers/server/live-turns')
+    const { officialSdkAgentRuntime } = await import('$lib/module-host/official-sdk')
     const { liveCoworkerRunStore } = await import('../../../../modules/coworkers/server/db-run-store')
     const { liveCompanyContext } = await import('../../../../modules/coworkers/server/company-context')
     const hub = await messagesHub()
@@ -153,7 +154,7 @@ describe.skipIf(!DATABASE_URL)('co-worker turns on Postgres with the mock gatewa
         },
         runs: liveCoworkerRunStore,
         company: liveCompanyContext,
-        turnCost: liveTurnCost,
+        turnCost: (coworkerId: string, runId: string) => liveTurnCost(officialSdkAgentRuntime, coworkerId, runId),
         inTrace: runWithTrace,
       })
       await handle.reload()
