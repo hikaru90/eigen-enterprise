@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { enterSends } from '$lib/components/keys/enter-sends'
   import type { CommentData } from 'eigen-sdk/official/office/docx/comments'
   import CircleCheckIcon from '@lucide/svelte/icons/circle-check'
   import MessageSquarePlusIcon from '@lucide/svelte/icons/message-square-plus'
@@ -7,7 +6,7 @@
   import ReplyIcon from '@lucide/svelte/icons/reply'
   import RotateCcwIcon from '@lucide/svelte/icons/rotate-ccw'
   import TrashIcon from '@lucide/svelte/icons/trash'
-  import { Button, Textarea } from 'eigen-sdk/official/ui'
+  import { Button, Textarea, enterSends } from 'eigen-sdk/official/ui'
   import { authorColor } from './review-colors'
 
   /**

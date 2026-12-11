@@ -1,9 +1,7 @@
 <script lang="ts">
-  import { enterSends } from '$lib/components/keys/enter-sends'
   import CircleCheckIcon from '@lucide/svelte/icons/circle-check'
   import Trash2Icon from '@lucide/svelte/icons/trash-2'
-  import { Button } from 'eigen-sdk/official/ui'
-  import DictationField from '$lib/voice/dictation-field.svelte'
+  import { Button, DictationField, enterSends } from 'eigen-sdk/official/ui'
   import { kindLabel, rgbHex, type PdfAnnotation } from 'eigen-sdk/official/office/pdf/annotate-model'
 
   /**

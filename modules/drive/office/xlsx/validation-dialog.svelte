@@ -1,9 +1,8 @@
 <script lang="ts">
   import type { ValidationOp, ValidationRule, ValidationView } from 'eigen-sdk/official/office/xlsx/validation'
   import { untrack } from 'svelte'
-  import { Button, Dialog } from 'eigen-sdk/official/ui'
+  import { Button, Dialog, DictationField } from 'eigen-sdk/official/ui'
   import { m } from '../../m'
-  import DictationField from '$lib/voice/dictation-field.svelte'
   import {
     ERROR_STYLES,
     VALIDATION_OPERATORS,

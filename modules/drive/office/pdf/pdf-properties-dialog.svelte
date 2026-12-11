@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { PdfProperties, PropertiesPatch } from 'eigen-sdk/official/office/pdf/properties'
-  import { Button, Dialog } from 'eigen-sdk/official/ui'
-  import DictationField from '$lib/voice/dictation-field.svelte'
+  import { Button, Dialog, DictationField } from 'eigen-sdk/official/ui'
 
   /**
    * The PDF's document properties (P3): title, author, subject and keywords

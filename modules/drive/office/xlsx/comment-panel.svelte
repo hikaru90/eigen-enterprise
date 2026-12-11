@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { enterSends } from '$lib/components/keys/enter-sends'
   import type { Note } from 'eigen-sdk/official/office/xlsx/notes'
   import type { Member, Thread } from 'eigen-sdk/official/office/xlsx/threads'
   import AtSignIcon from '@lucide/svelte/icons/at-sign'
@@ -13,7 +12,7 @@
   import StickyNoteIcon from '@lucide/svelte/icons/sticky-note'
   import TrashIcon from '@lucide/svelte/icons/trash'
   import XIcon from '@lucide/svelte/icons/x'
-  import { Button, Textarea } from 'eigen-sdk/official/ui'
+  import { Button, Textarea, enterSends } from 'eigen-sdk/official/ui'
   import { m } from '../../m'
 
   /**

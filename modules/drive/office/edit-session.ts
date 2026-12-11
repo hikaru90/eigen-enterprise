@@ -1,6 +1,6 @@
 import { DriveApiError, driveApi, type DriveItem, type LockHolder, type LockView } from '../client/api'
 import { LockLostError } from '../client/autosave'
-import { randomUuid } from '$lib/random-uuid'
+import { randomUuid } from 'eigen-sdk/official'
 
 /** The Drive calls an office editor needs (injected in tests). */
 export type EditSessionApi = Pick<typeof driveApi, 'acquireLock' | 'heartbeatLock' | 'releaseLock' | 'writeBytes'>

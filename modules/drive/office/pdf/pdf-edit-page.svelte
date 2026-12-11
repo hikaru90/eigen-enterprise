@@ -14,8 +14,7 @@
 <script lang="ts">
   import type { FieldValue, PdfFormField } from 'eigen-sdk/official/office/pdf/forms'
   import { onMount } from 'svelte'
-  import { Button } from 'eigen-sdk/official/ui'
-  import DictationField from '$lib/voice/dictation-field.svelte'
+  import { Button, DictationField } from 'eigen-sdk/official/ui'
   import {
     appearanceOf,
     kindLabel,

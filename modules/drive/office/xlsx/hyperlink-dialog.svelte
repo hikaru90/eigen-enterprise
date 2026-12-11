@@ -1,9 +1,8 @@
 <script lang="ts">
   import type { HyperlinkOp, HyperlinkView } from 'eigen-sdk/official/office/xlsx/hyperlinks'
   import { untrack } from 'svelte'
-  import { Button, Dialog } from 'eigen-sdk/official/ui'
+  import { Button, Dialog, DictationField } from 'eigen-sdk/official/ui'
   import { m } from '../../m'
-  import DictationField from '$lib/voice/dictation-field.svelte'
 
   /**
    * Hyperlink editor dialog: adds, updates or removes an external URL,
