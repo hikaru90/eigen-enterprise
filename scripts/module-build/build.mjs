@@ -35,8 +35,11 @@ import {
   REPO,
   SRC_LIB,
   isHostSpecifier,
+  isSdkSpecifier,
   isServerExternal,
   moduleDirs,
+  sdkFileOf,
+  sdkRoot,
 } from './rules.mjs'
 import { lockSha, readLock } from './surface.mjs'
 import { lockedWithSource, readModulesLock } from '../modules-lock.mjs'
@@ -261,8 +264,26 @@ function libResolver() {
   }
 }
 
-/** Server: host specifiers become reads of the host surface; deps and builtins stay external. */
-function serverImports(lock) {
+/**
+ * `eigen-sdk[/sub]` → the SDK the module builds against (rules.mjs sdkRoot): the core's contracts/sdk/
+ * for a module in this checkout, the module repo's vendor/eigen-sdk/ for a release from its own repo.
+ */
+function sdkResolver(root) {
+  return {
+    name: 'eigen-sdk',
+    enforce: 'pre',
+    resolveId(id) {
+      return isSdkSpecifier(id) ? sdkFileOf(id, root) : null
+    },
+  }
+}
+
+/**
+ * Server: host specifiers become reads of the host surface; deps and builtins stay external. Each
+ * host specifier the bundle resolves is added to `used`: none at all means the bundle is on the SDK
+ * only (module.json `usesHostSurface: false`) and loads on any core in its coreApi range.
+ */
+function serverImports(lock, used) {
   return {
     name: 'eigen-host-surface',
     enforce: 'pre',
@@ -274,6 +295,7 @@ function serverImports(lock) {
             `"${id}" is not in contracts/host-surface.lock.json: run node scripts/module-build/surface.mjs`,
           )
         }
+        used.add(id)
         return HOST_PREFIX + id
       }
       if (isServerExternal(id)) return { id, external: true }
@@ -424,9 +446,11 @@ export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dis
   mkdirSync(gen, { recursive: true })
   try {
     const { serverEntry, clientEntries } = generate(dir, routes, embeds, gen)
+    const sdk = sdkRoot(dir)
+    const hostUsed = new Set()
 
     await viteBuild({
-      ...baseConfig([serverImports(lock), libResolver(), svelte(svelteOptions())]),
+      ...baseConfig([sdkResolver(sdk), serverImports(lock, hostUsed), libResolver(), svelte(svelteOptions())]),
       ssr: { noExternal: true, target: 'node' },
       build: {
         ssr: serverEntry,
@@ -449,7 +473,7 @@ export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dis
       let first = true
       for (const [name, entryFile] of Object.entries(clientEntries)) {
         await viteBuild({
-          ...baseConfig([clientImports(seen), libResolver(), svelte(svelteOptions())]),
+          ...baseConfig([sdkResolver(sdk), clientImports(seen), libResolver(), svelte(svelteOptions())]),
           // The files land in client/, which is where /_modules serves them: asset URLs (a worker, a
           // font) are base + their path inside outDir.
           base: officialModuleAssetUrl(release.id, release.version, `${OFFICIAL_MODULE_CLIENT_DIR}/`),
@@ -485,7 +509,8 @@ export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dis
       id: release.id,
       version: release.version,
       coreApi: release.coreApi,
-      hostSurface,
+      // A bundle that reads the host surface is tied to its exact hash; one on the SDK only is not.
+      ...(hostUsed.size ? { usesHostSurface: true, hostSurface } : { usesHostSurface: false }),
       commit: gitHead(),
       mounts: release.mounts,
       css,

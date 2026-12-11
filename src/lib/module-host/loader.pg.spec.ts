@@ -320,6 +320,25 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
     ).toBe(1)
   })
 
+  it('loads a bundle on the SDK only (usesHostSurface: false) whatever this core host surface is; refuses an inconsistent one', async () => {
+    const root = distRoot((v, json) => {
+      if (v === '0.2.0') {
+        delete json.hostSurface
+        json.usesHostSurface = false
+      }
+    })
+    const k = kernel()
+    await k.activations.set('relfix', true)
+    const loader = createModuleLoader({ kernel: k, databases: dbs(), log: () => {} })
+    expect((await loader.loadVersion(join(root, 'relfix', '0.2.0'))).version).toBe('0.2.0')
+
+    const bad = distRoot((v, json) => {
+      if (v === '0.1.0') json.usesHostSurface = false
+    })
+    await expect(loader.loadVersion(join(bad, 'relfix', '0.1.0'))).rejects.toThrow(/must carry no hostSurface/)
+    expect(getLoadedModule('relfix')?.version).toBe('0.2.0')
+  })
+
   it('refuses a recorded migration whose file changed', async () => {
     const root = distRoot()
     const k = kernel()

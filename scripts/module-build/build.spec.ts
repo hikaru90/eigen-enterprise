@@ -71,6 +71,8 @@ describe('module build: the hello fixture', () => {
     const lockSha = createHash('sha256')
       .update(readFileSync(path.join(REPO, 'contracts/host-surface.lock.json')))
       .digest('hex')
+    // hello reads the host surface ($lib/*), so it is tied to this core's exact surface.
+    expect(meta.usesHostSurface).toBe(true)
     expect(meta.hostSurface).toBe(lockSha)
     expect(existsSync(path.join(OUT, 'migrations/0000_hello_greetings.sql'))).toBe(true)
     expect(JSON.parse(readFileSync(path.join(DIST, 'DISTRIBUTION.json'), 'utf8'))).toEqual({

@@ -8,6 +8,7 @@ import { registerModuleTools } from '$lib/kernel/wiring'
 import { CORE_API_VERSION } from '../../../contracts/core-api-version'
 import { satisfiesCoreApi } from '../../../contracts/module-manifest'
 import {
+  bundleHostSurface,
   HOST_SURFACE_GLOBAL,
   OFFICIAL_MODULE_JSON,
   OFFICIAL_MODULE_SERVER,
@@ -35,7 +36,8 @@ import { HOST_SURFACE, HOST_SURFACE_SHA256 } from './surface.generated'
  * RUNNING core and swaps it for another version, with no restart.
  *
  * loadVersion(dir):
- *   1. read + check module.json (format, coreApi against this core, the host surface hash);
+ *   1. read + check module.json (format, coreApi against this core, the host surface hash unless the
+ *      bundle is on the SDK only);
  *   2. provision its own schema + login role (mod_<id>, src/lib/server/module-db.ts) with the
  *      app's owner connection and run its pending migrations AS that role, into that schema;
  *   3. import server.mjs natively, check its manifest and build its tools;
@@ -161,9 +163,12 @@ export function createModuleLoader(deps: {
       throw new Error(
         `module ${json.id} ${json.version} needs core-api ${json.coreApi}, but this core is ${CORE_API_VERSION}; it was not loaded`,
       )
-    if (json.hostSurface !== HOST_SURFACE_SHA256)
+    // A bundle on the SDK only (usesHostSurface: false) is checked by its coreApi range alone;
+    // one that reads the host surface must have been built against exactly this one.
+    const surface = bundleHostSurface(json)
+    if (surface !== null && surface !== HOST_SURFACE_SHA256)
       throw new Error(
-        `module ${json.id} ${json.version} was built against host surface ${json.hostSurface.slice(0, 12)}…, but this core offers ${HOST_SURFACE_SHA256.slice(0, 12)}…; rebuild the module against this core. It was not loaded`,
+        `module ${json.id} ${json.version} was built against host surface ${surface.slice(0, 12)}…, but this core offers ${HOST_SURFACE_SHA256.slice(0, 12)}…; rebuild the module against this core. It was not loaded`,
       )
     // ── 2. its schema, its role, its migrations ──────────────────────────────────────
     const db = await databases.provision(json.id)

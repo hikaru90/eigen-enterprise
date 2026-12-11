@@ -12,8 +12,8 @@
 // fetch trusts a release only when: the tarball's sha256 is the lock's; SHA256SUMS is signed by the
 // release key or its backup (ee/src/release-key.ts, the box's own check) and lists the same sha256; the
 // archive holds only relative paths that stay inside the target; module.json names the lock's id and
-// version and embeds this core's host surface (contracts/host-surface.lock.json), since the loader
-// refuses any other. Any failure stops the release.
+// version and, unless it is on the SDK only (usesHostSurface: false, contracts/official-module.ts),
+// embeds this core's host surface (contracts/host-surface.lock.json), since the loader refuses any other. Any failure stops the release.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -103,10 +103,21 @@ export function verifyLocked(entry, files, manifest = trustedManifest) {
   trusted.check(name, got)
 }
 
-/** Throws unless the unpacked module.json is the lock entry's and fits this core's host surface. */
+/**
+ * Throws unless the unpacked module.json is the lock entry's and fits this core's host surface. A bundle
+ * on the SDK only (usesHostSurface: false) carries no hostSurface and is not tied to one; the loader
+ * checks its coreApi range.
+ */
 export function checkModuleJson(entry, moduleJson, surfaceSha) {
   if (moduleJson.id !== entry.id || moduleJson.version !== entry.version)
     throw new Error(`${entry.repo}: module.json is ${moduleJson.id}@${moduleJson.version}, not the ${entry.id}@${entry.version} modules.lock.json pins`)
+  if (moduleJson.usesHostSurface === false) {
+    if (moduleJson.hostSurface !== undefined)
+      throw new Error(`${entry.id}@${entry.version}: module.json says usesHostSurface: false but carries a hostSurface; the bundle is inconsistent`)
+    return
+  }
+  if (moduleJson.usesHostSurface !== undefined && moduleJson.usesHostSurface !== true)
+    throw new Error(`${entry.id}@${entry.version}: module.json usesHostSurface must be true or false`)
   if (moduleJson.hostSurface !== surfaceSha)
     throw new Error(
       `${entry.id}@${entry.version} was built against host surface ${moduleJson.hostSurface}, this core has ${surfaceSha}: ` +
