@@ -66,3 +66,58 @@ export { default as PageHeader } from '$lib/components/page/page-header.svelte'
 export * as Popover from '$lib/components/ui/popover'
 export { enterSends } from '$lib/components/keys/enter-sends'
 export { invalidate } from '$app/navigation'
+// ── wave 5 groundwork (messages/calls on the SDK, appended) ────────────────────────────────────
+// Dialogs, avatars, the public (signed-out) frame, the PWA badge and notifications banner, the
+// event form's sections and guest picker, the co-workers' AI mark.
+export * as Dialog from '$lib/components/ui/dialog'
+export { default as UserAvatar } from '$lib/components/user-avatar.svelte'
+export { default as PublicFrame } from '$lib/components/page/public-frame.svelte'
+export { syncAppBadge, totalUnread, type BadgeNavigator } from '$lib/pwa/badge'
+export { default as NotificationsBanner } from '$lib/pwa/notifications-banner.svelte'
+export { default as EventFormSections } from '$lib/components/event-form/event-form-sections.svelte'
+export { default as GuestPicker } from '$lib/components/event-form/guest-picker.svelte'
+export { default as AiMark } from '$lib/coworkers/ai-mark.svelte'
+/**
+ * Presence in the browser. `getSelfPresence`, `getCompanyPresence` and `getPresenceFocus` are the
+ * core's client bridges `presence.self`, `presence.company`, `presence.focus`
+ * (contracts/host-surface.lock.json `clientBridges`): in a module island the build resolves these
+ * specifiers to the bridges, so an island reads the shell's one keeper, never a copy.
+ */
+export { getSelfPresence, type MyPresenceView, type SelfPresence } from '$lib/messages/self-presence.svelte'
+export {
+  getCompanyPresence,
+  type CompanyPresence,
+  type CompanyPresenceEntry,
+  type PresencePerson,
+} from '$lib/presence/company-presence.svelte'
+export { getPresenceFocus, declarePresenceFocus, type PresenceFocus } from '$lib/presence/focus.svelte'
+export { default as PresenceStack, stackWidth } from '$lib/presence/presence-stack.svelte'
+export { parseWhereReport, sameWhere, DASHBOARD_AREA, type WhereItem, type WhereReport, type WhereView } from '$lib/presence/where'
+/**
+ * Voice, extended (the microphone button and `appendVoiceTranscript` are above): voice messages
+ * (recorder session, timer, mic level), the speech check of a clip before upload, the microphone a
+ * person chose, the dictation field and inserting a transcript at the cursor.
+ */
+export {
+  createVoiceMessageSession,
+  formatVoiceTimer,
+  IDLE_VOICE_VIEW,
+  isVoiceRecordingSupported,
+  micLevelFromSamples,
+  VOICE_MESSAGE_MAX_MS,
+  type VoiceFailure,
+  type VoiceMessageOptions,
+  type VoiceMessageSession,
+  type VoiceMessageView,
+  type VoiceRecording,
+} from '$lib/voice/voice-message'
+export { clipHasSpeechLevelSound, decodeClip, type DecodedClip } from '$lib/voice/clip-speech'
+export {
+  browserMicrophoneDeps,
+  ChosenMicrophoneUnavailable,
+  openMicrophone,
+  STALE_MICROPHONE_NOTE,
+  type OpenedMicrophone,
+} from '$lib/voice/microphone'
+export { default as DictationField } from '$lib/voice/dictation-field.svelte'
+export { dictateInto, inputTakesDictation, spliceTranscript, type DictationTarget } from '$lib/voice/dictation-insert'

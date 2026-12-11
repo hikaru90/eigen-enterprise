@@ -5,3 +5,6 @@
  * components (README.md).
  */
 export { FakeMediaRecorder, installVoiceDoubles } from '$lib/test/voice-doubles'
+// Appended (wave 5 groundwork): the company presence keeper with a fixed directory, and a person
+// on an item (`companyWith`, `onItem`), for specs of views that show presence.
+export { companyWith, onItem, type DirectoryEntry } from '$lib/test/company-presence-double'
