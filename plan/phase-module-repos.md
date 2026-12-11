@@ -48,7 +48,7 @@ Classification (core vs module) is decided per item in its wave. Email stays cor
 
 ## 5. Decisions (orchestrator, owner may veto)
 
-- **D1** Repos: `hikaru90/ee-mod-<id>`, private until the module is public.
+- **D1** Repos: `hikaru90/ee-mod-<id>`, **public**, Apache-2.0 like the core (changed 12-11). The code is already public in the core repo, and boxes download releases without a token (`download.ts`). Paid curated modules will need an authenticated download source later; that is not part of this phase.
 - **D2** Module repos vendor the SDK (`vendor/eigen-sdk/`, as company modules already do), pinned by `coreApi`. No package registry. A script refreshes the vendored copy.
 - **D3** Pilot is recap, not trace-hub: trace-hub only runs on our hub and touches less of the contract.
 - **D4** Official modules stay in process (R3). Moving them out of process is not part of this phase.
