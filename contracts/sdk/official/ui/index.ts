@@ -61,3 +61,8 @@ export { shownErrorOf, type AgentReport, type ShownError } from '$lib/errors/age
 export { deserialize } from '$app/forms'
 export { resolve } from '$app/paths'
 export { default as PageHeader } from '$lib/components/page/page-header.svelte'
+// Appended (contribute on the SDK): the popover, Enter-to-send, voice dictation, and the
+// `invalidate` / `resolve` island shims.
+export * as Popover from '$lib/components/ui/popover'
+export { enterSends } from '$lib/components/keys/enter-sends'
+export { invalidate } from '$app/navigation'

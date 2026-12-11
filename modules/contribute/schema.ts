@@ -1,8 +1,19 @@
 import { boolean, integer, pgTable, primaryKey, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
 /**
- * Contribute (migration 0121). Company-level tables (no RLS): access is
- * decided in the contribute service (modules/contribute/service.ts).
+ * Make a wish's tables, owned by the module (plan/phase-module-repos.md R4): the proposals and their
+ * votes (core migration 0121), the sharing outbox and the single sharing row (0136). Company-level
+ * tables (no RLS): access is decided in the contribute service (service.ts).
+ *
+ * Where they live: the core migrations created them in the company schema before module schemas
+ * existed; the host adopts them into mod_contribute with their data when it provisions the module
+ * (src/lib/server/module-db-adopt.ts), leaving a compatibility view in the company schema for a
+ * rollback to an older core. The module reaches them on its own connection (`ctx.data.db()`,
+ * search_path mod_contribute, so the names here and in share/db-store.ts's SQL stay unqualified).
+ * No column references the core's "user": author_id and user_id are plain member ids (a removed
+ * member's proposals and votes stay, shown as "Former member"), so nothing cascaded from "user"
+ * and the module needs no member lifecycle hook. The central board's tables (hub_*, migration 0137)
+ * are contribute-hub's.
  */
 
 export const contributions = pgTable('contributions', {
@@ -63,7 +74,3 @@ export const contributeShareSettings = pgTable('contribute_share_settings', {
   lastError: text('last_error'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })
-
-// The central board's tables (hub_installs, hub_contributions, hub_seen_signatures, hub_request_counts;
-// migration 0137) are contribute-hub's: their definitions ship in modules/contribute-hub/schema.ts
-// (plan/phase-module-repos.md R4).

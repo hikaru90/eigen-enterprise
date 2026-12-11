@@ -45,6 +45,14 @@ shim implementations (`core/manifest.json`). The release build still uses the re
 | `page`                                     | `$app/state` (island shim)               |
 | `PageFrame`                                | `$lib/components/page/page-frame.svelte` |
 | `PageHeader`                               | `$lib/components/page/page-header.svelte` |
+| `Popover` (namespace)                      | `$lib/components/ui/popover`             |
+| `enterSends`                               | `$lib/components/keys/enter-sends`       |
+| `VoiceDictation`                           | `$lib/voice/voice-dictation.svelte`      |
+| `appendVoiceTranscript`                    | `$lib/voice/transcribe-voice-clip`       |
+| `invalidate`                               | `$app/navigation` (island shim)          |
+| `resolve`                                  | `$app/paths` (island shim)               |
+
+`ui/locale.ts` exports `uiLocale` alone (no Svelte), for a module's plain label files.
 | `PageProps`, `PageServerLoad`, `Actions`, … | `$lib/module-kit/types` (types only)     |
 | `invalidateAll`                            | `$app/navigation` (island shim)          |
 | `shownErrorOf`, `ShownError`               | `$lib/errors/agent-report`               |

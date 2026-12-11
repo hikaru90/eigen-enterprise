@@ -56,3 +56,5 @@ export * from './time'
 // Wave 4a (traces): the box side of product signals, and decision kinds of a module.
 export * from './box-traces'
 export * from './decisions'
+// Contribute on the SDK: the install's version, makers' hub, sealed keys, company and display names (ctx.install).
+export * from './install'

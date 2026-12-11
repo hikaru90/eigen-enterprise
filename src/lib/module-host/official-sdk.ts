@@ -20,6 +20,10 @@ import { HostTargetError, httpsOnlyOf, removeTarget, setHttpsOnly, setTarget, sh
 import { EeClient, SubstrateError, SubstrateUnavailableError, type EeStatus } from '$lib/server/ee/client'
 import { requireHuman } from '$lib/server/ee/human'
 import { assertOutputScript } from '$lib/server/llm/output-language'
+// contribute on the SDK (ctx.install, officialInstallServices below):
+import { APP_VERSION } from '$lib/app-version'
+import { decryptEnvelope, encryptEnvelope } from '$lib/server/crypto/envelope'
+import { env as privateEnv } from '$lib/server/env/private-env'
 import type { OfficialToolContext } from './context'
 import { officialHubServices } from './hub-services'
 
@@ -42,6 +46,8 @@ export function bindCoreOfficialHost(): void {
 export type OfficialSdkServices = Pick<Sdk.OfficialModuleContext, 'moduleId' | 'events' | 'data' | 'people' | 'llm' | 'push'> & {
   /** The makers' hub modules' services (contracts/sdk/official/hub.ts, read with hubServices(ctx)). */
   hub: Sdk.HubServices & { moduleHub: Sdk.ModuleHubServices }
+  /** This install and its company (contracts/sdk/official/install.ts, read with installOf(ctx)). */
+  install: Sdk.InstallServices
 }
 
 export function officialSdkServices(
@@ -106,6 +112,7 @@ export function officialSdkServices(
       toPerson: async (personId, payload) => (await import('$lib/server/push/person')).pushToPerson(personId, payload),
     },
     hub: officialHubServices(moduleId),
+    install: officialInstallServices(moduleId, kernel),
   }
 }
 
@@ -352,6 +359,8 @@ export const officialSdkGitHub: Sdk.ModuleGitHub = {
 export const LEGACY_KEY_PURPOSES: Readonly<Record<string, readonly string[]>> = {
   // modules/repos/seal.ts: the pasted GitHub tokens (drizzle/0134_repos.sql)
   repos: ['repo-source-token'],
+  // modules/contribute/share/identity.ts: the install's Ed25519 key, sealed beside the company keys
+  contribute: ['contribute-install-key'],
 }
 
 /** `ctx.keys` (contracts/sdk/official/keys.ts): sha256(`<purpose>:<master key>`), the derivation those values were sealed with. */
@@ -452,4 +461,64 @@ export type _SdkConformanceWave4a = [
   Assert<Equal<Sdk.BoxTraceServices['provideTick'] extends (tick: infer T) => unknown ? T : never, import('$lib/server/job-queue/module-ticks').ModuleTick>>,
   Assert<Sdk.DecisionKindSpec<{ a: string }, 'x' | 'y'> extends import('$lib/server/decisions/kind').DecisionKindDef<{ a: string }, 'x' | 'y'> ? true : false>,
   Assert<Equal<Sdk.DecisionKindSpec<unknown, string>['status'], import('$lib/server/decisions/kind').DecisionStatus>>,
+]
+
+// ── contribute on the SDK (appended): ctx.install ────────────────────────────────────────────
+
+/**
+ * `ctx.install` (contracts/sdk/official/install.ts): this install's version, the makers' hub it is
+ * configured for, its sealed key directory and purpose-bound seals under TENANT_MASTER_KEY (the
+ * master key never leaves the core), the company's name/owner/AI provider and its people's display
+ * names. Every server service is imported when first called; env is read at call time.
+ */
+export function officialInstallServices(
+  moduleId: string,
+  kernel: Pick<OfficialToolContext, 'eventSink'>,
+): Sdk.InstallServices {
+  const env = privateEnv as unknown as Record<string, string | undefined>
+  return {
+    appVersion: APP_VERSION,
+    makersHubUrl: () => env.CONTRIBUTE_HUB_URL,
+    keysDir: async () => (await import('$lib/server/gitstore/keys')).resolveCompanyKeysDir(env),
+    sealer: (purpose) => {
+      // Only the purposes the core lists for this module (LEGACY_KEY_PURPOSES, as ctx.keys): a module
+      // can never derive another module's key.
+      if (!(LEGACY_KEY_PURPOSES[moduleId] ?? []).includes(purpose))
+        throw new Error(`module ${moduleId} has no sealing purpose "${purpose}" (src/lib/module-host/official-sdk.ts LEGACY_KEY_PURPOSES)`)
+      const master = env.TENANT_MASTER_KEY?.trim()
+      if (!master) throw new Error(`TENANT_MASTER_KEY is required to seal ${purpose}`)
+      const key = createHash('sha256').update(`${purpose}:${master}`, 'utf8').digest()
+      return {
+        seal: (plaintext, aad) => encryptEnvelope(plaintext, key, aad),
+        open: (sealed, aad) => decryptEnvelope(sealed, key, aad),
+      }
+    },
+    company: {
+      name: async () => (await import('$lib/server/overview/sources')).foundingCompanyName(),
+      ownerId: async () => (await import('$lib/server/llm/company-provider')).companyOwnerId(),
+      providerReady: async () => (await import('$lib/server/llm/provider-ready')).isCompanyProviderReady(),
+    },
+    people: {
+      displayNames: async () => {
+        const [{ dbMemberStore }, { formerMemberNames }] = await Promise.all([
+          import('$lib/server/members/db-store'),
+          import('$lib/server/members/former'),
+        ])
+        const [members, former] = await Promise.all([dbMemberStore.listMembers(), formerMemberNames()])
+        return new Map([...former, ...members.map((x): [string, string] => [x.id, x.name || x.email])])
+      },
+      formerMemberLabel: () => formerMemberLabel(),
+    },
+    activity: {
+      emit: async (type, principalId, payload) => {
+        // emitKernelEvent refuses a type outside the core event catalog.
+        await emitKernelEvent(kernel.eventSink, { type: type as CoreEventType, principalId, source: moduleSource(moduleId), payload })
+      },
+    },
+  }
+}
+
+export type _SdkConformanceContribute = [
+  Assert<Equal<Sdk.InstallTraceHub, import('$lib/traces/transport').TraceHub>>,
+  Assert<Equal<NonNullable<Sdk.JsonChatInput['responseFormat']>, NonNullable<Parameters<typeof import('$lib/server/llm/llm-client').llmChatCompletion>[0]['responseFormat']>>>,
 ]

@@ -55,6 +55,10 @@ export const LEGACY_MODULE_TABLES: Readonly<Record<string, readonly string[]>> =
   ],
   // drizzle/0201_trace_export.sql (+ 0204_trace_notice_seen.sql: a column of trace_share_settings)
   traces: ['trace_share_settings', 'trace_export_cursor', 'trace_batch', 'trace_value_verdict'],
+  // drizzle/0121_contributions.sql (contributions, contribution_votes),
+  // drizzle/0136_contribute_share.sql (contribute_outbox, contribute_share_settings). The FKs among
+  // them move together; none references "user". The hub's tables (0137) are contribute-hub's.
+  contribute: ['contributions', 'contribution_votes', 'contribute_outbox', 'contribute_share_settings'],
 }
 
 /** Every adopted table, by its old name → its name in the module schema (`mod_recap.recap_deliveries`). */
