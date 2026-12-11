@@ -2,6 +2,27 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: traces, contribute, email move merged; SDK catalog (not pushed, not run)
+
+- **traces (`e8c77312`):**
+  - New SDK pieces: `box-traces.ts` (`ctx.traces`) and `decisions.ts` (`ctx.decisions`, Jev kinds as plain specs). Host: `src/lib/module-host/box-traces.ts`.
+  - Four tables adopted into `mod_traces`; trace-hub's are untouched.
+  - The core's trace-table reads moved into the core (`src/lib/server/traces/source-reader.ts`), and the span builder moved into the module.
+  - Open: `traces-phone-home.e2e.ts` writes `public.trace_*`, which works through the views; it must move before the contract step.
+- **contribute (`ee64d257`):**
+  - New SDK piece: `install.ts` (`ctx.install`).
+  - Four tables adopted into `mod_contribute`, and 121 keys moved into the module's catalog.
+  - **Fixed at merge:**
+    - A third page-refusal mechanism (`pageRefusalHost`) dropped in favour of `pageRefusal`/`pageActions`.
+    - A third `JsonChatInput` removed from `install.ts`.
+    - **Security:** `install.sealer(purpose)` could derive a key for any purpose from the master key, so any module could open another module's sealed secrets. It now derives only the purposes listed in `LEGACY_KEY_PURPOSES` (`contribute: ['contribute-install-key']`), like `ctx.keys`.
+- **Stream I (merged): email is in `src/lib/core-modules/email/`** (127 files re-pathed). `modules/` now holds only modules meant to get their own repo.
+  - `sdk-vendor.mjs` now follows `eigen-sdk/*` and vendors a generated `$app/types`.
+  - The kit bound is 96 files / 288 KB (raised twice on purpose; reasons in the file).
+  - **Verified:** vendoring into a scratch template succeeds (92 SDK files + 74 core files).
+- **Added `contracts/sdk/official/CATALOG.md`:** every SDK concern, its file, its entry points and the rule "extend, don't add". Wave 5 briefs point at it.
+- **Known overlap to consolidate:** `companyOf` vs `installOf(...).company`; `directoryOf` names vs `installOf(...).people`.
+
 ## 2026-12-11 — Module repos: contribute on the SDK (branch `t3/contribute-sdk-migration`, not merged, not run)
 
 - **contribute imports only `eigen-sdk/*`, its own files and npm packages** (row added to `modules/sdk-boundary.spec.ts`; specs included). Browser code takes the wire vocabulary from `eigen-sdk/official/published/contribute-hub/wire` (pure), server code from the barrel.
