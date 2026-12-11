@@ -8,6 +8,7 @@ import { KernelRegistry } from '$lib/kernel/registry'
 import { EeClient } from '$lib/server/ee/client'
 import { cachedResolver, type DnsResolver } from '../../../../modules/domains/dns'
 import { createDomainsTools } from '../../../../modules/domains/tools'
+import { bindCoreOfficialHost, bindCorePageHost, officialSdkHosting } from '$lib/module-host/official-sdk'
 import {
   createDomainTools,
   type DomainEe,
@@ -158,7 +159,7 @@ async function setup() {
     ...createDomainTools({ ee, services }),
     ...createSubstrateTools({ client }),
     ...createDomainsTools({
-      ee,
+      hosting: officialSdkHosting(ee),
       mail: async () => [],
       bought: async () => [],
       resolver: cachedResolver(dns, 60_000, () => 0),
@@ -179,6 +180,10 @@ function formRequest(fields: Record<string, string>) {
   for (const [k, v] of Object.entries(fields)) body.set(k, v)
   return new Request('http://x', { method: 'POST', body })
 }
+
+// The domains tools reach the core through the SDK: tool errors and the error shape of a failed source.
+bindCoreOfficialHost()
+bindCorePageHost({ registry: {} as never })
 
 describe('/m/website/apps/[name]', () => {
   it("loads the app, its logs, the workload's secret names and the managed state", async () => {

@@ -1,11 +1,27 @@
-import type { DomainsList, MailDomain } from './view'
-import { describe, expect, it } from 'vitest'
+import type { DomainsList, MailDomain } from '../../../../modules/domains/view'
+import { beforeAll, describe, expect, it } from 'vitest'
 import type { BoughtDomain } from '$lib/domains/contract'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import {
+  bindCoreOfficialHost,
+  bindCorePageHost,
+  officialSdkHosting,
+  type HostingEe as DomainsEe,
+} from '$lib/module-host/official-sdk'
 import { DomainsApiError } from '$lib/server/domains/client'
 import { SubstrateError, SubstrateUnavailableError, type EeStatus } from '$lib/server/ee/client'
-import { cachedResolver, type DnsResolver } from './dns'
-import { createDomainsTools, type DomainsEe, type HostedMailUse } from './tools'
+import { cachedResolver, type DnsResolver } from '../../../../modules/domains/dns'
+import { createDomainsTools, type HostedMailUse } from '../../../../modules/domains/tools'
+
+/**
+ * The domains module's tools (modules/domains/tools.ts) wired to the core's real hosting service
+ * (ctx.hosting: ee's targets, requireHuman) over a fake ee: the module and the core it reaches
+ * through the SDK, together. Kept in the core because it runs the core's side for real.
+ */
+beforeAll(() => {
+  bindCoreOfficialHost()
+  bindCorePageHost({ registry: {} as never })
+})
 
 const human: ToolContext = {
   principal: { id: 'owner-1', kind: 'human', roles: ['admin'] },
@@ -183,7 +199,7 @@ function tools(
   let t = 0
   const resolver = cachedResolver(dns.r, 60_000, () => t)
   const list = createDomainsTools({
-    ee,
+    hosting: officialSdkHosting(ee),
     mail: typeof o.mail === 'function' ? o.mail : async () => (o.mail as MailDomain[]) ?? mail,
     bought:
       typeof o.bought === 'function'

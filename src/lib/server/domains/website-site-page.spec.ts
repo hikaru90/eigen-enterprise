@@ -8,6 +8,7 @@ import {
 } from '$lib/server/ee/client'
 import { cachedResolver, type DnsResolver } from '../../../../modules/domains/dns'
 import { createDomainsTools } from '../../../../modules/domains/tools'
+import { bindCoreOfficialHost, bindCorePageHost, officialSdkHosting } from '$lib/module-host/official-sdk'
 import { createSubstrateTools } from '../../../../modules/website/hosting/tools'
 
 const { holder } = vi.hoisted(() => ({ holder: { registry: null as unknown } }))
@@ -72,7 +73,7 @@ function register(registry: KernelRegistry, transport: EeTransport) {
   const ee = new EeClient(transport)
   for (const t of createSubstrateTools({ client: ee })) registry.register(t)
   for (const t of createDomainsTools({
-    ee,
+    hosting: officialSdkHosting(ee),
     mail: async () => [],
     bought: async () => [],
     resolver: cachedResolver(dns, 60_000, () => 0),
@@ -88,6 +89,10 @@ function setup(transport: EeTransport) {
 
 const user = { id: 'owner-1' }
 const event = { locals: { user } } as never
+
+// The domains tools reach the core through the SDK: tool errors and the error shape of a failed source.
+bindCoreOfficialHost()
+bindCorePageHost({ registry: {} as never })
 
 describe('/m/website/site load', () => {
   beforeEach(() => {
