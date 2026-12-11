@@ -84,11 +84,11 @@ export function buildQuickSearchEntries(input: {
     (item) => !moduleIds.has(item.id) && item.id !== 'company',
   )
   const features = [
-    // The sidebar's own entries that are not modules or Company: today only Settings.
-    ...shellItems.flatMap((item) => {
-      if (item.id !== 'settings') throw new Error(`search.quick: no localised title for the shell entry ${item.id}.`)
-      return page('feature', settingsLabel, item.href, null)
-    }),
+    // The sidebar's own entries that are not modules or Company: today only Settings (named in the
+    // caller's language); any later entry keeps its own nav name rather than breaking the whole search.
+    ...shellItems.flatMap((item) =>
+      page('feature', item.id === 'settings' ? settingsLabel : item.name, item.href, null),
+    ),
     ...COMPANY_SECTIONS.flatMap((s) => page('feature', s.nameIn(input.locale), s.href, companyLabel)),
     ...SETTINGS_SECTIONS.flatMap((s) => page('feature', s.nameIn(input.locale), s.href, settingsLabel)),
   ]
