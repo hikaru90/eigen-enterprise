@@ -1,4 +1,5 @@
 import { stat } from 'node:fs/promises'
+import { adoptedTableNames } from '$lib/server/module-db-adopt'
 import { StreamingArchive, type ArchiveEntry } from './archive'
 import { safeSegment } from './paths'
 import { planCompanyExport, type Catalog, type TablePlan, type TableRule } from './plan'
@@ -108,7 +109,7 @@ async function* jsonLines(plan: Extract<TablePlan, { export: 'rows' }>, ports: C
 
 export async function buildCompanyExport(input: CompanyExportInput, ports: CompanyExportPorts): Promise<CompanyExportResult> {
   // The plan is checked before a single byte is written: an unclassified table stops here.
-  const plan = planCompanyExport(await ports.catalog(), input.rules, input.excludedSchemas)
+  const plan = planCompanyExport(await ports.catalog(), input.rules, input.excludedSchemas, adoptedTableNames())
   const vectors = vectorManifest(plan, await ports.vectorColumns(), input.embedding)
   const archive = new StreamingArchive(input.file)
   try {

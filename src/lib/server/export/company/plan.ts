@@ -76,16 +76,32 @@ function tableRef(name: string): string {
  */
 export function planCompanyExport(
   catalog: Catalog,
-  rules: Record<string, TableRule>,
+  rulesIn: Record<string, TableRule>,
   excludedSchemas: Record<string, string> = {},
+  /**
+   * Legacy core tables a module adopted (src/lib/server/module-db-adopt.ts): old name → its name in
+   * the module schema. Once adopted, the table keeps its core rule under the new name (a member's
+   * recap stays private-as-meta, not "module table, in full"); before, the rule stays where it is.
+   */
+  adopted: Record<string, string> = {},
 ): TablePlan[] {
   const problems: string[] = []
+  const rules: Record<string, TableRule> = { ...rulesIn }
+  const keptRule = new Set<string>()
+  for (const [legacy, moved] of Object.entries(adopted)) {
+    if (!catalog[moved] || !rules[legacy]) continue
+    if (catalog[legacy])
+      problems.push(`${legacy}: is both in the company schema and adopted as ${moved}; export refused until one is gone`)
+    rules[moved] = rules[legacy]
+    delete rules[legacy]
+    keptRule.add(moved)
+  }
   // Every table of a module's own schema is exported in full (its module named it, not the core).
   for (const t of Object.keys(catalog)) {
-    if (!isModuleTable(t)) continue
+    if (!isModuleTable(t) || keptRule.has(t)) continue
     if (rules[t]) problems.push(`${t}: a module's own table needs no rule (every one is exported in full)`)
   }
-  const all: Record<string, TableRule> = { ...rules, ...Object.fromEntries(Object.keys(catalog).filter(isModuleTable).map((t) => [t, MODULE_TABLE_RULE])) }
+  const all: Record<string, TableRule> = { ...rules, ...Object.fromEntries(Object.keys(catalog).filter((t) => isModuleTable(t) && !keptRule.has(t)).map((t) => [t, MODULE_TABLE_RULE])) }
   const schemaExcluded = Object.keys(catalog).filter((t) => excludedSchemas[schemaOf(t)] !== undefined).sort()
   const tables = Object.keys(catalog).filter((t) => excludedSchemas[schemaOf(t)] === undefined).sort()
   for (const t of schemaExcluded) if (all[t]) problems.push(`${t}: has a rule but its whole schema is excluded`)
