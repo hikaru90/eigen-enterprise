@@ -24,7 +24,7 @@
   import { driveApi, formatSize } from '../../../../client/api'
   import { datedLabel, driveItemKind, initialsOf } from '../../../../client/display'
   import { driveShownError } from '../../../../client/shown-error'
-  import type { ShownError } from '$lib/errors/agent-report'
+  import type { ShownError } from 'eigen-sdk/official/ui'
   import OfficeViewerLoader from '../../../../office/office-viewer-loader.svelte'
   import { OFFICE_VIEWERS } from '../../../../office/viewers'
   import { m } from '../../../../m'

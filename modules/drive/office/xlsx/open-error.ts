@@ -1,4 +1,4 @@
-import type { AgentReport } from '$lib/errors/agent-report'
+import type { AgentReport } from 'eigen-sdk/official/ui'
 
 /**
  * The agent half of "this workbook won't open here": the package or

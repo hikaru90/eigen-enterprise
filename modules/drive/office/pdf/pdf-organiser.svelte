@@ -2,7 +2,7 @@
   import type { PdfPage } from 'eigen-sdk/official/office/pdf/pdfjs'
   import { ErrorNotice, resolve, Button } from 'eigen-sdk/official/ui'
   import { driveShownError } from '../../client/shown-error'
-  import type { AgentReport, ShownError } from '$lib/errors/agent-report'
+  import type { AgentReport, ShownError } from 'eigen-sdk/official/ui'
 
   /** A PDF whose pages can be placed: the open file (index 0) and the ones inserted from the Drive. */
   export type OrganiserSource = { bytes: Uint8Array; name: string; pages: PdfPage[] }

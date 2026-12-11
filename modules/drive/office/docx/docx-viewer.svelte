@@ -20,7 +20,7 @@
   import { driveApi, type LockHolder } from '../../client/api'
   import { createAutosave, type Autosave, type AutosaveState } from '../../client/autosave'
   import { driveShownError } from '../../client/shown-error'
-  import type { ShownError } from '$lib/errors/agent-report'
+  import type { ShownError } from 'eigen-sdk/official/ui'
   import { createOfficeEditSession } from '../edit-session'
   import CommentsPanel from './comments-panel.svelte'
   import EditToolbar from './edit-toolbar.svelte'

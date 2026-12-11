@@ -86,7 +86,7 @@ export {
 } from '$lib/server/http/body-deadline'
 
 import { json, type RequestEvent } from '@sveltejs/kit'
-import type { ErrorReport } from '$lib/errors/agent-report'
+import type { PageErrorReport as ErrorReport } from 'eigen-sdk/official'
 import { errorReport } from '$lib/server/errors/report'
 import { DRIVE_STATUS, driveErrorBody } from './http'
 import { DriveError as DriveFailure } from './index'

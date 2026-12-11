@@ -5,7 +5,7 @@
   import { ErrorNotice, Button, Dialog } from 'eigen-sdk/official/ui'
   import { driveApi, type DriveItem } from '../../client/api'
   import { driveShownError } from '../../client/shown-error'
-  import type { ShownError } from '$lib/errors/agent-report'
+  import type { ShownError } from 'eigen-sdk/official/ui'
   import { m } from '../../m'
 
   /**

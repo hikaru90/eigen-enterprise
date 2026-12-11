@@ -1,5 +1,5 @@
 /** Browser client for /api/drive/*: every call throws the server's plain error sentence (and its agent report) on failure. */
-import { shownErrorOf, type AgentReport } from '$lib/errors/agent-report'
+import { shownErrorOf, type AgentReport } from 'eigen-sdk/official/ui'
 import type {
   JoinView,
   LogEntry,

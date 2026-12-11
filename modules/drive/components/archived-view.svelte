@@ -24,7 +24,7 @@
     type Selection,
   } from '../client/selection'
   import { driveShownError } from '../client/shown-error'
-  import type { ShownError } from '$lib/errors/agent-report'
+  import type { ShownError } from 'eigen-sdk/official/ui'
   import { m } from '../m'
   import ArchiveSuggestions from './archive-suggestions.svelte'
   import SelectionBar from './selection-bar.svelte'

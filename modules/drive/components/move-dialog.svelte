@@ -4,7 +4,7 @@
   import { ErrorNotice, Button, Dialog } from 'eigen-sdk/official/ui'
   import { driveApi, type DriveItem } from '../client/api'
   import { driveShownError } from '../client/shown-error'
-  import type { ShownError } from '$lib/errors/agent-report'
+  import type { ShownError } from 'eigen-sdk/official/ui'
   import { m } from '../m'
 
   /** Pick a target folder: walk My drive's folders, move here — one item (a row) or several (a selection). */

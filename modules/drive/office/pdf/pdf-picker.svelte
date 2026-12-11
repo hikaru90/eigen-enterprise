@@ -6,7 +6,7 @@
   import { driveApi, type DriveItem } from '../../client/api'
   import { driveItemKind } from '../../client/display'
   import { driveShownError } from '../../client/shown-error'
-  import type { ShownError } from '$lib/errors/agent-report'
+  import type { ShownError } from 'eigen-sdk/official/ui'
 
   /**
    * Choose a PDF from the Drive (Organise → Insert from a PDF): walk the

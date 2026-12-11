@@ -1,4 +1,4 @@
-import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
+import { shownErrorOf, type ShownError } from 'eigen-sdk/official/ui'
 
 /**
  * A failed Drive (or office) call as a page shows it: the error's sentence

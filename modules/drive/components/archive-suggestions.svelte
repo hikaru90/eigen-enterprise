@@ -4,7 +4,7 @@
   import { driveApi, formatSize, type ArchiveSuggestions } from '../client/api'
   import { shortWhen } from '../client/display'
   import { driveShownError } from '../client/shown-error'
-  import type { ShownError } from '$lib/errors/agent-report'
+  import type { ShownError } from 'eigen-sdk/official/ui'
   import { m } from '../m'
 
   /**

@@ -14,7 +14,7 @@
   } from '../client/api'
   import { createAutosave, LockLostError, type AutosaveState } from '../client/autosave'
   import { driveShownError } from '../client/shown-error'
-  import type { ShownError } from '$lib/errors/agent-report'
+  import type { ShownError } from 'eigen-sdk/official/ui'
   import { m } from '../m'
   import CsvEditor from './csv-editor.svelte'
   import MarkdownEditor from './markdown-editor.svelte'

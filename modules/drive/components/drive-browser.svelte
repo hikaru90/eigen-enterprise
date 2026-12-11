@@ -52,7 +52,7 @@
   import { driveShownError } from '../client/shown-error'
   import { collectDropped, droppedSources, entriesFromPicked, planUpload, type UploadPlan } from '../client/upload'
   import { NO_UPLOADS, type UploadManager, type UploadSnapshot } from '../client/upload-manager'
-  import type { ShownError } from '$lib/errors/agent-report'
+  import type { ShownError } from 'eigen-sdk/official/ui'
   import { m } from '../m'
   import type { CompanyPresence } from 'eigen-sdk/official/ui'
   import { DRIVE_LISTING, DRIVE_STORAGE } from '../invalidation'

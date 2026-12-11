@@ -3,7 +3,7 @@
   import { invalidateAll, resolve, ErrorNotice, Button } from 'eigen-sdk/official/ui'
   import { driveApi, type Crumb, type DriveItem } from '../client/api'
   import { driveShownError } from '../client/shown-error'
-  import type { ShownError } from '$lib/errors/agent-report'
+  import type { ShownError } from 'eigen-sdk/official/ui'
   import { m } from '../m'
 
   /**

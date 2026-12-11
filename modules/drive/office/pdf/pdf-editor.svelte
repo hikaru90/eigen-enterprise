@@ -26,7 +26,7 @@
   import { driveApi, type DriveItem, type LockHolder } from '../../client/api'
   import { LockLostError } from '../../client/autosave'
   import { driveShownError } from '../../client/shown-error'
-  import type { ShownError } from '$lib/errors/agent-report'
+  import type { ShownError } from 'eigen-sdk/official/ui'
   import { createOfficeEditSession } from '../edit-session'
   import {
     foldEdits,

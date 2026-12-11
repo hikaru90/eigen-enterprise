@@ -4,7 +4,7 @@
   import type { ComponentProps } from 'svelte'
   import { ErrorNotice, Button } from 'eigen-sdk/official/ui'
   import { driveShownError } from '../../client/shown-error'
-  import type { AgentReport } from '$lib/errors/agent-report'
+  import type { AgentReport } from 'eigen-sdk/official/ui'
 
   type OrganiserProps = ComponentProps<typeof PdfOrganiser>
   type EditorProps = ComponentProps<typeof PdfEditor>
