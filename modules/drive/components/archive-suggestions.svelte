@@ -1,9 +1,6 @@
 <script lang="ts">
   import SparklesIcon from '@lucide/svelte/icons/sparkles'
-  import { invalidateAll } from '$app/navigation'
-  import { resolve } from '$app/paths'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
+  import { invalidateAll, resolve, ErrorNotice, Button } from 'eigen-sdk/official/ui'
   import { driveApi, formatSize, type ArchiveSuggestions } from '../client/api'
   import { shortWhen } from '../client/display'
   import { driveShownError } from '../client/shown-error'

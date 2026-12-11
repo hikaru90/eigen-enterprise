@@ -1,6 +1,6 @@
 import type { DriveService } from './service'
 import { z } from 'zod'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import type { ToolContext, ToolDescriptor } from 'eigen-sdk/official'
 import type { SheetEditor } from '$lib/office/xlsx/editor'
 import type { SheetOp } from '$lib/office/xlsx/ops'
 import type { SheetLive } from './sheet-live/service'

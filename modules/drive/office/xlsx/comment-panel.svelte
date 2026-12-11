@@ -13,8 +13,7 @@
   import StickyNoteIcon from '@lucide/svelte/icons/sticky-note'
   import TrashIcon from '@lucide/svelte/icons/trash'
   import XIcon from '@lucide/svelte/icons/x'
-  import { Button } from '$lib/components/ui/button'
-  import { Textarea } from '$lib/components/ui/textarea'
+  import { Button, Textarea } from 'eigen-sdk/official/ui'
   import { m } from '$lib/paraglide/messages.js'
 
   /**

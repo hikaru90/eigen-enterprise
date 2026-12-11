@@ -4,7 +4,7 @@
   import ArrowDownZAIcon from '@lucide/svelte/icons/arrow-down-z-a'
   import { onMount, untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
-  import { Button } from '$lib/components/ui/button'
+  import { Button } from 'eigen-sdk/official/ui'
   import { m } from '$lib/paraglide/messages.js'
 
   /**

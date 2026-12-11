@@ -10,7 +10,7 @@ import { AppBusyError, NO_EE_MESSAGE, previewIdFor } from './app-preview'
 import { memoryEditLockStore } from './locks'
 import { memoryDriveAccess } from './memory-access'
 import { createDriveService, type Actor } from './service'
-import { diskBlobStore } from '$lib/server/drive-files/storage'
+import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
 import { memoryDriveStore } from './store'
 import { createDriveTools } from './tools'
 

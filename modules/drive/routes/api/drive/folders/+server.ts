@@ -1,4 +1,4 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { z } from 'zod'
 import { driveJson, driveService, parseBody, requestActor } from '../../../../seam'
 

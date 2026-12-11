@@ -1,4 +1,4 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { json } from '@sveltejs/kit'
 import { z } from 'zod'
 import { OpcError } from '$lib/office/ooxml/package'

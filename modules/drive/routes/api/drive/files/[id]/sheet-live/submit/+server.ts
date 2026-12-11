@@ -1,4 +1,4 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import type { SubmitRequest } from '$lib/office/xlsx/collab/protocol'
 import { driveJson, parseBody, requestActor } from '../../../../../../../seam'
 import { submitSchema } from '../../../../../../../sheet-live/http'

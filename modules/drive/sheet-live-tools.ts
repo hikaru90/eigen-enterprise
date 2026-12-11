@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ToolDescriptor } from '$lib/kernel/types'
+import type { ToolDescriptor } from 'eigen-sdk/official'
 import type { SubmitRequest } from '$lib/office/xlsx/collab/protocol'
 import { submitSchema } from './sheet-live/http'
 import type { SheetLive } from './sheet-live/service'

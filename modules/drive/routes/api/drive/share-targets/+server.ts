@@ -1,4 +1,4 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { driveJson, driveService, requestActor } from '../../../../seam'
 
 /** People and groups the Share dialog can name (signed-in members only). */

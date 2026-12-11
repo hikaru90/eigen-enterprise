@@ -1,6 +1,6 @@
 import type { DriveService } from './service'
 import { z } from 'zod'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import type { ToolContext, ToolDescriptor } from 'eigen-sdk/official'
 import type { AnnotationEdit, PdfAnnotation, Rect } from '$lib/office/pdf/annotate-model'
 import type { PageBox, PdfEdits } from '$lib/office/pdf/edit'
 import { DRIVE_MODULE_ID } from './manifest'

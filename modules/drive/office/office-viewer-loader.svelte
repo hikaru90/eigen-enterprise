@@ -3,7 +3,7 @@
   import { AppUpdatedError, loadChunk, type CheckUpdated } from '$lib/app-update/detect'
   import { checkUpdated, reloadPage } from '$lib/app-update/state.svelte'
   import AppUpdatedNotice from '$lib/components/app-updated-notice.svelte'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { ErrorNotice } from 'eigen-sdk/official/ui'
 
   /**
    * Loads a format's viewer chunk (./viewers.ts) and renders it. A load that

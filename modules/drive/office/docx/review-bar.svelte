@@ -10,7 +10,7 @@
   import FileDiffIcon from '@lucide/svelte/icons/file-diff'
   import ListXIcon from '@lucide/svelte/icons/list-x'
   import XIcon from '@lucide/svelte/icons/x'
-  import { Button } from '$lib/components/ui/button'
+  import { Button } from 'eigen-sdk/official/ui'
   import {
     changeAt,
     decideAll,

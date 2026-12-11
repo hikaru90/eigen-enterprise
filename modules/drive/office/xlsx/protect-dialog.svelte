@@ -7,8 +7,7 @@
   } from '$lib/office/xlsx/protection'
   import { untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
-  import { Button } from '$lib/components/ui/button'
-  import * as Dialog from '$lib/components/ui/dialog'
+  import { Button, Dialog } from 'eigen-sdk/official/ui'
   import { m } from '$lib/paraglide/messages.js'
   import { SHEET_ALLOW, type SheetAllow } from '$lib/office/xlsx/rules-choices'
 

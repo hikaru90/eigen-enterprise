@@ -1,7 +1,7 @@
 import type { SuggestChat } from './archive-suggest'
 import type { Actor, DriveService, ItemView } from './service'
 import { z } from 'zod'
-import type { ToolDescriptor } from '$lib/kernel/types'
+import type { ToolDescriptor } from 'eigen-sdk/official'
 import { isLlmHttpError, isLlmNotConfiguredError } from '$lib/server/llm/errors'
 import { extractChatContent } from '$lib/server/ontology/llm-json'
 import { DRIVE_MODULE_ID } from './manifest'

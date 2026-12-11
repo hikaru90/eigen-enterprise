@@ -1,7 +1,7 @@
 import type { DriveService } from './service'
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
-import type { ToolDescriptor } from '$lib/kernel/types'
+import type { ToolDescriptor } from 'eigen-sdk/official'
 import { isLlmNotConfiguredError } from '$lib/server/llm/errors'
 import type { ChatAttachment } from '$lib/server/llm/llm-client'
 import { detectImageMime, isPdfBytes, VisionReadError, type llmLookAt } from '$lib/server/llm/vision'

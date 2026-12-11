@@ -1,4 +1,4 @@
-import type { OfficeKind } from '$lib/office/kinds'
+import type { OfficeKind } from 'eigen-sdk/official/ui'
 import type { Component } from 'svelte'
 import type { DriveItem } from '../client/api'
 

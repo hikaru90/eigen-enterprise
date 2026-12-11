@@ -5,7 +5,7 @@
   import Trash2Icon from '@lucide/svelte/icons/trash-2'
   import XIcon from '@lucide/svelte/icons/x'
   import { untrack } from 'svelte'
-  import { Button } from '$lib/components/ui/button'
+  import { Button } from 'eigen-sdk/official/ui'
   import { m } from '$lib/paraglide/messages.js'
   import {
     CF_OPERATORS,

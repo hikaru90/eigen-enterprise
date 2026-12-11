@@ -17,7 +17,7 @@
   import TypeIcon from '@lucide/svelte/icons/type'
   import UnderlineIcon from '@lucide/svelte/icons/underline'
   import Undo2Icon from '@lucide/svelte/icons/undo-2'
-  import { Button } from '$lib/components/ui/button'
+  import { Button } from 'eigen-sdk/official/ui'
 
   /**
    * The slide editor's toolbar (S2): text formatting for the selected shapes

@@ -1,7 +1,5 @@
 <script lang="ts">
-  import { Button } from '$lib/components/ui/button'
-  import { Checkbox } from '$lib/components/ui/checkbox'
-  import * as Dialog from '$lib/components/ui/dialog'
+  import { Button, Checkbox, Dialog } from 'eigen-sdk/official/ui'
   import type { ConflictDecision, UploadConflict } from '../client/upload'
   import { m } from '../m'
 

@@ -4,8 +4,7 @@
   import RotateCwIcon from '@lucide/svelte/icons/rotate-cw'
   import SquareIcon from '@lucide/svelte/icons/square'
   import { onDestroy, onMount, tick } from 'svelte'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
+  import { ErrorNotice, Button } from 'eigen-sdk/official/ui'
   import {
     DriveApiError,
     driveApi,

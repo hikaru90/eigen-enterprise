@@ -21,10 +21,7 @@
   import UploadIcon from '@lucide/svelte/icons/upload'
   import UsersIcon from '@lucide/svelte/icons/users'
   import { onMount } from 'svelte'
-  import { afterNavigate, beforeNavigate, goto, invalidate } from '$app/navigation'
-  import { resolve } from '$app/paths'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
+  import { afterNavigate, beforeNavigate, goto, invalidate, resolve, ErrorNotice, Button, PresenceStack, nextSort, sortRows, type SortState, SortableHead } from 'eigen-sdk/official/ui'
   import {
     driveApi,
     formatSize,
@@ -57,10 +54,7 @@
   import { NO_UPLOADS, type UploadManager, type UploadSnapshot } from '../client/upload-manager'
   import type { ShownError } from '$lib/errors/agent-report'
   import { m } from '../m'
-  import type { CompanyPresence } from '$lib/presence/company-presence.svelte'
-  import PresenceStack from '$lib/presence/presence-stack.svelte'
-  import { nextSort, sortRows, type SortState } from '$lib/table/sort'
-  import SortableHead from '$lib/table/sortable-head.svelte'
+  import type { CompanyPresence } from 'eigen-sdk/official/ui'
   import { DRIVE_LISTING, DRIVE_STORAGE } from '../invalidation'
   import DriveItemActions from './drive-item-actions.svelte'
   import DriveTextPreview from './drive-text-preview.svelte'

@@ -26,7 +26,7 @@
   import UnderlineIcon from '@lucide/svelte/icons/underline'
   import Undo2Icon from '@lucide/svelte/icons/undo-2'
   import { redo, redoDepth, undo, undoDepth } from 'prosemirror-history'
-  import { Button } from '$lib/components/ui/button'
+  import { Button } from 'eigen-sdk/official/ui'
   import {
     activeMark,
     clearFormatting,

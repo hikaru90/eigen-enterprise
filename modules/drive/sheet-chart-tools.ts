@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ToolDescriptor } from '$lib/kernel/types'
+import type { ToolDescriptor } from 'eigen-sdk/official'
 import type { ChartKind, Grouping, LegendPos } from '$lib/office/xlsx/chart-read'
 import type { AxisPatch, LabelPatch, SeriesDef } from '$lib/office/xlsx/chart-write'
 import { DRIVE_MODULE_ID } from './manifest'

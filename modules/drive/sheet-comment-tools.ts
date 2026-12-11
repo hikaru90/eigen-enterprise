@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { actsAsMember } from '$lib/kernel/principals'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import { actsAsMember } from 'eigen-sdk/official'
+import type { ToolContext, ToolDescriptor } from 'eigen-sdk/official'
 import type { Member } from '$lib/office/xlsx/threads'
 import { DRIVE_MODULE_ID } from './manifest'
 import { DriveError, type DriveService } from './service'

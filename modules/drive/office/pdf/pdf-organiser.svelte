@@ -1,6 +1,6 @@
 <script lang="ts" module>
   import type { PdfPage } from '$lib/office/pdf/pdfjs'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { ErrorNotice, resolve, Button } from 'eigen-sdk/official/ui'
   import { driveShownError } from '../../client/shown-error'
   import type { AgentReport, ShownError } from '$lib/errors/agent-report'
 
@@ -22,8 +22,6 @@
   import Trash2Icon from '@lucide/svelte/icons/trash-2'
   import Undo2Icon from '@lucide/svelte/icons/undo-2'
   import { onMount } from 'svelte'
-  import { resolve } from '$app/paths'
-  import { Button } from '$lib/components/ui/button'
   import { driveApi, type DriveItem, type LockHolder } from '../../client/api'
   import { LockLostError } from '../../client/autosave'
   import { createOfficeEditSession } from '../edit-session'

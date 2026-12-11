@@ -126,3 +126,18 @@ export { dictateInto, inputTakesDictation, spliceTranscript, type DictationTarge
 export { swipe } from '$lib/gestures/swipe-action'
 export type { Swipe } from '$lib/gestures/swipe'
 export { goto } from '$app/navigation'
+// ── drive step 2 (appended): Drive's browser code. The checkbox, navigation guards (island shims),
+// and the office format facts (contracts/sdk/official/documents.ts, pure).
+export { Checkbox } from '$lib/components/ui/checkbox'
+export { afterNavigate, beforeNavigate } from '$app/navigation'
+export {
+  hasOfficeSignature,
+  isOfficeKind,
+  OFFICE_KINDS,
+  OFFICE_LABEL,
+  OFFICE_MIME,
+  OfficeNotSupportedError,
+  READ_ONLY_OFFICE_KINDS,
+  XLSM_MIME,
+  type OfficeKind,
+} from '../documents'

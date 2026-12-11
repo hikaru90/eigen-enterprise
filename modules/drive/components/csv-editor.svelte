@@ -7,8 +7,7 @@
   import BetweenVerticalStartIcon from '@lucide/svelte/icons/between-vertical-start'
   import Trash2Icon from '@lucide/svelte/icons/trash-2'
   import { tick, untrack } from 'svelte'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
+  import { ErrorNotice, Button } from 'eigen-sdk/official/ui'
   import {
     emptyGrid,
     insertColumn,

@@ -1,7 +1,5 @@
 <script lang="ts">
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import * as Dialog from '$lib/components/ui/dialog'
+  import { ErrorNotice, Button, Dialog } from 'eigen-sdk/official/ui'
   import { onMount } from 'svelte'
   import { driveApi, formatSize, type Revision, type RevisionDiff } from '../client/api'
   import { driveShownError } from '../client/shown-error'

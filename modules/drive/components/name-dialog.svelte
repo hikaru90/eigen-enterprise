@@ -1,8 +1,5 @@
 <script lang="ts">
-  import { Button } from '$lib/components/ui/button'
-  import * as Dialog from '$lib/components/ui/dialog'
-  import { Input } from '$lib/components/ui/input'
-  import { Label } from '$lib/components/ui/label'
+  import { Button, Dialog, Input, Label } from 'eigen-sdk/official/ui'
   import { m } from '../m'
 
   /** Asks for one name (new folder, new document, rename). */

@@ -2,7 +2,7 @@
   import { enterSends } from '$lib/components/keys/enter-sends'
   import CircleCheckIcon from '@lucide/svelte/icons/circle-check'
   import Trash2Icon from '@lucide/svelte/icons/trash-2'
-  import { Button } from '$lib/components/ui/button'
+  import { Button } from 'eigen-sdk/official/ui'
   import DictationField from '$lib/voice/dictation-field.svelte'
   import { kindLabel, rgbHex, type PdfAnnotation } from '$lib/office/pdf/annotate-model'
 

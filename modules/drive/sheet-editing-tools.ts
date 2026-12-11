@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ToolDescriptor } from '$lib/kernel/types'
+import type { ToolDescriptor } from 'eigen-sdk/official'
 import { CLEAR_WHAT, MERGE_MODES } from '$lib/office/xlsx/cells-edit'
 import { PASTE_MODES } from '$lib/office/xlsx/clip'
 import { FILL_SERIES } from '$lib/office/xlsx/fill'

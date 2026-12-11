@@ -17,7 +17,7 @@ import { memoryEditLockStore } from './locks'
 import { DRIVE_SHEET_TOOL_NAMES, DRIVE_SHEET_WRITE_TOOLS, DRIVE_TOOL_NAMES } from './manifest'
 import { memoryDriveAccess } from './memory-access'
 import { createDriveService, DriveError } from './service'
-import { diskBlobStore } from '$lib/server/drive-files/storage'
+import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
 import { memoryDriveStore } from './store'
 import { createDriveTools } from './tools'
 

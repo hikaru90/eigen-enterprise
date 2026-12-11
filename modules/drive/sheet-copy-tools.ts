@@ -1,6 +1,6 @@
 import type { DriveService, ItemView } from './service'
 import { z } from 'zod'
-import type { ToolDescriptor } from '$lib/kernel/types'
+import type { ToolDescriptor } from 'eigen-sdk/official'
 import { DRIVE_MODULE_ID } from './manifest'
 import { actorOf } from './tools'
 

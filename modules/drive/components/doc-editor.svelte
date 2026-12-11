@@ -4,10 +4,7 @@
   import LoaderIcon from '@lucide/svelte/icons/loader-circle'
   import LockIcon from '@lucide/svelte/icons/lock'
   import { onMount, untrack, type Snippet } from 'svelte'
-  import { beforeNavigate, goto } from '$app/navigation'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import { Textarea } from '$lib/components/ui/textarea'
+  import { beforeNavigate, goto, ErrorNotice, Button, Textarea } from 'eigen-sdk/official/ui'
   import {
     DriveApiError,
     driveApi,

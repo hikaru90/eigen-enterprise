@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ToolDescriptor } from '$lib/kernel/types'
+import type { ToolDescriptor } from 'eigen-sdk/official'
 import { SHAPE_GEOMETRIES } from '$lib/office/xlsx/drawing-ops'
 import type { Workbook } from '$lib/office/xlsx/workbook'
 import { DRIVE_MODULE_ID } from './manifest'

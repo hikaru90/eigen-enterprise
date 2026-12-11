@@ -1,8 +1,7 @@
 <script lang="ts">
   import type { FindHit } from '$lib/office/xlsx/find'
   import { untrack } from 'svelte'
-  import { Button } from '$lib/components/ui/button'
-  import * as Dialog from '$lib/components/ui/dialog'
+  import { Button, Dialog } from 'eigen-sdk/official/ui'
   import { m } from '$lib/paraglide/messages.js'
 
   /**

@@ -7,7 +7,7 @@ import { memoryAccessStore } from '$lib/server/access/memory-store'
 import { contractDriveAccess } from './access-port'
 import { memoryEditLockStore } from './locks'
 import { BRAIN_SYSTEM_READER, createDriveService, MESSAGES_SYSTEM_OWNER, type Actor } from './service'
-import { diskBlobStore } from '$lib/server/drive-files/storage'
+import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
 import { memoryDriveStore } from './store'
 
 /**

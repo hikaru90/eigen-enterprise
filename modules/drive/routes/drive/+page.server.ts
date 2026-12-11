@@ -1,4 +1,4 @@
-import type { PageServerLoad } from '$lib/module-kit/types'
+import type { PageServerLoad } from 'eigen-sdk/official/ui/types'
 import { DRIVE_LISTING } from '../../invalidation'
 import { driveService, drivePage, requestActor } from '../../seam'
 

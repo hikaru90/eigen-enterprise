@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import type { ToolContext, ToolDescriptor } from 'eigen-sdk/official'
 import { roleCan } from '$lib/server/auth/capabilities'
 import type { MemberRole } from '$lib/server/auth/roles'
 import { requireHuman } from '$lib/server/ee/human'

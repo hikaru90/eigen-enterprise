@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ToolDescriptor } from '$lib/kernel/types'
+import type { ToolDescriptor } from 'eigen-sdk/official'
 import type { CfRuleInput, CfRuleView, CfStyle } from '$lib/office/xlsx/cond-format'
 import type { SheetOp } from '$lib/office/xlsx/ops'
 import type { SheetAllow } from '$lib/office/xlsx/protection'

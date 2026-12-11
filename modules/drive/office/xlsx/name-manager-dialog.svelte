@@ -1,8 +1,7 @@
 <script lang="ts">
   import type { NameOp, NameView } from '$lib/office/xlsx/names'
   import { untrack } from 'svelte'
-  import { Button } from '$lib/components/ui/button'
-  import * as Dialog from '$lib/components/ui/dialog'
+  import { Button, Dialog } from 'eigen-sdk/official/ui'
   import { m } from '$lib/paraglide/messages.js'
 
   /**

@@ -1,4 +1,4 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { archiveBody, driveJson, driveService, parseBody, requestActor } from '../../../../seam'
 
 /** POST { items }: archives each item the person may edit (the suggestions they confirmed); says why for the rest. */

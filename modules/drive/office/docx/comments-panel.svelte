@@ -7,8 +7,7 @@
   import ReplyIcon from '@lucide/svelte/icons/reply'
   import RotateCcwIcon from '@lucide/svelte/icons/rotate-ccw'
   import TrashIcon from '@lucide/svelte/icons/trash'
-  import { Button } from '$lib/components/ui/button'
-  import { Textarea } from '$lib/components/ui/textarea'
+  import { Button, Textarea } from 'eigen-sdk/official/ui'
   import { authorColor } from './review-colors'
 
   /**

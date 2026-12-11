@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit'
 import type { DriveFolderOption } from '$lib/messages/composer'
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
 import { driveJson, driveService, type Actor, DriveError } from '../../../../seam'
 

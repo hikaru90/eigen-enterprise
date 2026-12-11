@@ -8,7 +8,7 @@ import type { Grant } from '$lib/server/access'
 import { contractDriveAccess, type AccessLevel, type DriveAccessPort } from './access-port'
 import { memoryEditLockStore } from './locks'
 import { createDriveService, MESSAGES_SYSTEM_OWNER, type Actor, type ItemType, type ItemView } from './service'
-import { diskBlobStore } from '$lib/server/drive-files/storage'
+import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
 import { memoryDriveStore, type DriveFile, type DriveFolder, type DriveStore } from './store'
 
 /**

@@ -1,6 +1,6 @@
 import type { DriveService, ItemView } from './service'
 import { z } from 'zod'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import type { ToolContext, ToolDescriptor } from 'eigen-sdk/official'
 import type { OrganiseResult, PdfSource } from './office/pdf/organise'
 import { pageRangesLabel } from './office/pdf/organise-plan'
 import { DRIVE_MODULE_ID } from './manifest'

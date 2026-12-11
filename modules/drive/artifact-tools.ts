@@ -1,9 +1,8 @@
 import type { BrowserProbe } from '$lib/server/browser/executable'
-import type { ViewScope } from 'eigen-sdk/official'
+import type { ViewScope, ToolContext, ToolDescriptor } from 'eigen-sdk/official'
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
-import { actsAsMember } from '$lib/kernel/principals'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import { actsAsMember } from 'eigen-sdk/official'
 import type { PdfBrowserLauncher } from './office/xlsx/print-pdf'
 import {
   applySlideOps,

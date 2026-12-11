@@ -1,4 +1,4 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { batchBody, driveJson, driveService, parseBody, requestActor } from '../../../../../seam'
 
 /** POST { items }: the selection bar's Move to trash — per item, like the row's Trash (drive.trash_many). */

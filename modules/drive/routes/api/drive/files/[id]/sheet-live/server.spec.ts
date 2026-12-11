@@ -8,7 +8,7 @@ import { memorySheetLiveStore } from '../../../../../../sheet-live/store'
 import { memoryEditLockStore } from '../../../../../../locks'
 import { memoryDriveAccess } from '../../../../../../memory-access'
 import { createDriveService } from '../../../../../../service'
-import { diskBlobStore } from '$lib/server/drive-files/storage'
+import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
 import { memoryDriveStore } from '../../../../../../store'
 
 const state = vi.hoisted(() => ({ live: null as SheetLive | null }))

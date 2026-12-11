@@ -1,5 +1,5 @@
 import type { DriveItem } from './api'
-import { OFFICE_MIME, XLSM_MIME } from '$lib/office/kinds'
+import { OFFICE_MIME, XLSM_MIME } from 'eigen-sdk/official/ui'
 
 /** How a Drive row looks: folder, document (.md/.txt), table (.csv), image, PDF, Word (.docx), slides (.pptx), or any other file. */
 export type DriveItemKind =

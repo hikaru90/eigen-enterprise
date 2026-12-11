@@ -2,7 +2,8 @@ import { mkdtemp, readdir, rm, utimes, writeFile, mkdir } from 'node:fs/promises
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { diskBlobStore, sha256Hex, type StagingBlobStore } from '$lib/server/drive-files/storage'
+import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
+import { sha256Hex, type StagingBlobStore } from 'eigen-sdk/official'
 import { createUploadSessions, sweepStaleStaging, UploadSessionError, STALE_STAGING_MS } from './upload-sessions'
 
 let dir = ''

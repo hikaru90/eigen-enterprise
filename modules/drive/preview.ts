@@ -5,7 +5,7 @@
  * PowerPoint: plan/phase-office-files.md) keep revisions.
  */
 
-import { OFFICE_MIME, XLSM_MIME, type OfficeKind } from '$lib/office/kinds'
+import { OFFICE_MIME, XLSM_MIME, type OfficeKind } from 'eigen-sdk/official'
 
 export type PreviewKind = 'markdown' | 'csv' | 'html' | 'image' | 'video' | 'text' | 'other' | OfficeKind
 

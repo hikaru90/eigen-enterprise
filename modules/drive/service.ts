@@ -2,14 +2,8 @@ import type { AccessLevel, DriveAccessPort, Grant, GrantSubject } from './access
 import type { StagedBlob, StagingBlobStore } from 'eigen-sdk/official'
 import type { DriveFile, DriveFolder, DriveRevision, DriveStore } from './store'
 import { randomUUID } from 'node:crypto'
-import {
-  hasOfficeSignature,
-  OFFICE_LABEL,
-  OFFICE_MIME,
-  OfficeNotSupportedError,
-  READ_ONLY_OFFICE_KINDS,
-} from '$lib/office/kinds'
-import { extractOfficeText } from '$lib/office/text'
+import { documentsOf, formatBytes, hasOfficeSignature, OFFICE_LABEL, OFFICE_MIME, OfficeNotSupportedError, READ_ONLY_OFFICE_KINDS, type OfficeKind } from 'eigen-sdk/official'
+import { driveContext } from './context'
 import type { ConversionLoss } from '$lib/office/xlsx/convert'
 import { LEVEL_RANK } from './access-port'
 import { contentDateOf, contentDateReadsBytes } from './content-date'
@@ -141,6 +135,8 @@ export type DriveDeps = {
   now?: () => Date
   /** Told after a file's content was saved (Memory re-indexes its documents, src/lib/server/text-files). */
   onContentSaved?: (file: { id: string; ownerId: string; sha256: string }) => Promise<void>
+  /** An office file's text (the core's readers, documentsOf(ctx).extractText); else the bound context's. */
+  extractText?: (kind: OfficeKind, bytes: Uint8Array) => Promise<string>
 }
 
 /** What an editor session learns about a file's edit lock. */
@@ -257,7 +253,6 @@ export function presentRevisions(revs: DriveRevision[]): ListedRevision[] {
 
 // The upload limit is the SDK's (Messages' composer reads it too; core re-exports it): drive-source.ts.
 export { DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_UPLOAD_BYTES, formatBytes, resolveMaxFileBytes, resolveMaxUploadBytes } from 'eigen-sdk/official'
-import { formatBytes } from 'eigen-sdk/official'
 
 
 function cleanName(raw: string): string {
@@ -338,6 +333,7 @@ export function keepBothName(name: string, taken: ReadonlySet<string>): string {
 
 export function createDriveService(deps: DriveDeps) {
   const { store, blobs, access, locks } = deps
+  const extractOfficeText = deps.extractText ?? ((kind: OfficeKind, bytes: Uint8Array) => documentsOf(driveContext()).extractText(kind, bytes))
   const now = deps.now ?? (() => new Date())
   const lockTtl = deps.lockTtlMs ?? LOCK_TTL_MS
 

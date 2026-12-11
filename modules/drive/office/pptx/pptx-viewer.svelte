@@ -18,9 +18,7 @@
   import PresentationIcon from '@lucide/svelte/icons/presentation'
   import XIcon from '@lucide/svelte/icons/x'
   import { onDestroy, onMount, tick, untrack } from 'svelte'
-  import { beforeNavigate, goto } from '$app/navigation'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
+  import { beforeNavigate, goto, ErrorNotice, Button, OFFICE_MIME } from 'eigen-sdk/official/ui'
   import { driveApi, type LockHolder } from '../../client/api'
   import {
     createAutosave,
@@ -31,7 +29,6 @@
   import { driveShownError } from '../../client/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
   import { createOfficeEditSession } from '../edit-session'
-  import { OFFICE_MIME } from '$lib/office/kinds'
   import { readPackage } from '$lib/office/ooxml/package'
   import { markerSpots, openCount } from './comment-view'
   import CommentsPanel, { type PendingComment } from './comments-panel.svelte'

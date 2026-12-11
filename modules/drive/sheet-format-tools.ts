@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ToolDescriptor } from '$lib/kernel/types'
+import type { ToolDescriptor } from 'eigen-sdk/official'
 import type { SheetOp } from '$lib/office/xlsx/ops'
 import { BORDER_PRESETS, BORDER_STYLES, HORIZONTAL, VERTICAL } from '$lib/office/xlsx/style-choices'
 import { DRIVE_MODULE_ID } from './manifest'

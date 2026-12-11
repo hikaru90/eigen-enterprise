@@ -8,7 +8,7 @@ import { contractDriveAccess } from './access-port'
 import { memoryEditLockStore } from './locks'
 import { createDriveService, type Actor } from './service'
 import { createDriveSourceWriter } from './source-writer'
-import { diskBlobStore } from '$lib/server/drive-files/storage'
+import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
 import { memoryDriveStore } from './store'
 
 /** Drive through the REAL access contract (createAccess + its memory store): chain inheritance, groups, audit, resolvers. */

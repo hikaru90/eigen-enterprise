@@ -17,9 +17,7 @@
   import TableIcon from '@lucide/svelte/icons/table'
   import Undo2Icon from '@lucide/svelte/icons/undo-2'
   import { onMount, untrack } from 'svelte'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import { Input } from '$lib/components/ui/input'
+  import { ErrorNotice, Button, Input } from 'eigen-sdk/official/ui'
   import {
     createMarkdownEditor,
     type MarkdownAction,

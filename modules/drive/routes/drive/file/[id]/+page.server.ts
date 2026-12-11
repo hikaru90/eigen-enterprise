@@ -1,4 +1,4 @@
-import type { PageServerLoad } from '$lib/module-kit/types'
+import type { PageServerLoad } from 'eigen-sdk/official/ui/types'
 import { safeReturnTo } from '../../../../client/return-to'
 import {
   driveService,

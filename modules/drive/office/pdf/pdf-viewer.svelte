@@ -2,7 +2,7 @@
   import type PdfEditor from './pdf-editor.svelte'
   import type PdfOrganiser from './pdf-organiser.svelte'
   import type { ComponentProps } from 'svelte'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { ErrorNotice, Button } from 'eigen-sdk/official/ui'
   import { driveShownError } from '../../client/shown-error'
   import type { AgentReport } from '$lib/errors/agent-report'
 
@@ -28,7 +28,6 @@
   import ZoomInIcon from '@lucide/svelte/icons/zoom-in'
   import ZoomOutIcon from '@lucide/svelte/icons/zoom-out'
   import { flushSync, onMount, tick, type Component } from 'svelte'
-  import { Button } from '$lib/components/ui/button'
   import { driveApi, type DriveItem } from '../../client/api'
   import {
     findInPage,
