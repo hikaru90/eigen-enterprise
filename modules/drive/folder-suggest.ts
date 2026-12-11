@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
-import { decisionLabelsOf, decisionsOf, embeddingsOf, extractChatContent, languageName, parseLlmJsonPayload } from 'eigen-sdk/official'
+import { companyOf, decisionLabelsOf, decisionsOf, embeddingsOf, extractChatContent, languageName, parseLlmJsonPayload } from 'eigen-sdk/official'
 import { driveContext } from './context'
 import type { FolderFitChoice, FolderFitInput } from './decision-kinds'
 import { FOLDER_FIT_SAMPLE_NAMES } from './decision-kinds'
@@ -515,7 +515,7 @@ const NAME_MAX_ATTEMPTS = 3
 /** Live: one gateway chat call writes every group's name, in the owner's language. Unreadable after NAME_MAX_ATTEMPTS: a loud error. */
 export const liveNewFolderName: NewFolderName = async (groups, ownerId) => {
   const { liveSuggestChat, gatewayError } = await import('./archive-suggest')
-  const language = languageName(await driveContext().company.outputLanguage(ownerId))
+  const language = languageName(await companyOf(driveContext()).outputLanguage(ownerId))
   const listed = groups
     .map((g, n) => [`Group ${n + 1}:`, ...g.files.map((f) => `- ${f.name} (type: ${f.type ?? 'unknown'}, dated: ${f.dated ?? 'unknown'})`)].join('\n'))
     .join('\n\n')

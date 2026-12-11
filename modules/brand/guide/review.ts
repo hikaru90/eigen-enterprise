@@ -39,7 +39,7 @@ export function judgeState(guide: Guide, step: Step): string {
   return JSON.stringify({ the_step: english(step), the_company_wrote_before: without(writtenSoFar(guide, step.id), own) }, null, 1)
 }
 
-type Ask<C extends string = string> = { key: string; about: string; kind: DecisionKind<GuideQuestion, C>; q: GuideQuestion }
+type Ask<C extends string = string> = { key: string; about: string; kind: DecisionKindSpecFull<GuideQuestion, C>; q: GuideQuestion }
 
 const answerQuestion = (guide: Guide, step: Step, text: string, log: Record<string, string>): GuideQuestion => ({
   state: judgeState(guide, step),

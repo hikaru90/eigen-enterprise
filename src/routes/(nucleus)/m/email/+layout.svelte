@@ -1,6 +1,7 @@
 <script lang="ts">
   /* eslint-disable svelte/no-navigation-without-resolve -- section hrefs go through appHref(), which calls resolve() */
   import type { LayoutData } from './$types'
+  import type { Pathname } from '$app/types'
   import type { Snippet } from 'svelte'
   import type { AreaTab } from '$lib/shell/area-nav'
   import { page } from '$app/state'
@@ -34,7 +35,7 @@
   const mode = $derived(emailModeOfTab(current) ?? 'mailbox')
   const studioTabs = $derived(emailModeTabs(data.email, 'studio'))
   const tabs = $derived(emailModeTabs(data.email, mode))
-  const modeHrefs = $derived({ mailbox: '/m/email/inbox', studio: studioTabs[0]?.href ?? '/m/email/inbox' })
+  const modeHrefs = $derived<{ mailbox: Pathname; studio: Pathname }>({ mailbox: '/m/email/inbox', studio: studioTabs[0]?.href ?? '/m/email/inbox' })
   const kind = $derived(mailKindOfTab(current))
   /** The second row of sections under Marketing mail or Setup, with its test id prefix. */
   const sections = $derived<{ tabs: readonly AreaTab[]; label: string; id: string } | null>(

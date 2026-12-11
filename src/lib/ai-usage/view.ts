@@ -1,4 +1,3 @@
-import type { AiBilling } from './billing'
 import type { AiAmounts, AiUsageOverview, AiUsageProductId } from './overview'
 import { usageProductLabel, USAGE_PRODUCT_IDS } from './overview'
 import { AI_USAGE_PERIODS, shownAmount, type AiUsagePeriod } from './period'

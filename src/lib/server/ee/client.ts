@@ -289,10 +289,21 @@ export type BackupHealth =
   | { state: 'failed'; at: string; error: string }
   | { state: 'missing'; lastSuccessAt: string | null; message: string }
 
+/** The backup target as ee shows it: the secret only as `hasSecret` (one flat shape, the SDK's EeBackupStatus target). */
+export type BackupTargetView = {
+  endpoint: string
+  region: string
+  bucket: string
+  prefix: string
+  addressing: 'path' | 'virtual'
+  accessKeyId: string
+  hasSecret: true
+}
+
 /** ee's backup status: never a secret, never the key. */
 export type BackupStatus = {
   configured: boolean
-  target: (Omit<BackupTarget, 'secretAccessKey'> & { hasSecret: true }) | null
+  target: BackupTargetView | null
   schedule: { hour: number; minute: number } | null
   retentionDays: number | null
   configuredAt: string | null

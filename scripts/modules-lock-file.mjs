@@ -14,7 +14,10 @@ const OWNER = /^[A-Za-z0-9][A-Za-z0-9-]*$/
 const HEX64 = /^[0-9a-f]{64}$/
 const KEYS = 'repo,sha256,version'
 
-/** Validates a parsed lock; returns its entries sorted by id, or throws one error naming every problem. */
+/**
+ * Validates a parsed lock; returns its entries sorted by id, or throws one error naming every problem.
+ * @param {Record<string, Record<string, unknown> | null> | null} lock a parsed modules.lock.json (checked here)
+ */
 export function validateLock(lock) {
   if (!lock || typeof lock !== 'object' || Array.isArray(lock)) throw new Error('modules.lock.json must be a JSON object (id → { version, repo, sha256 })')
   const problems = []
@@ -34,7 +37,9 @@ export function validateLock(lock) {
     const [owner, name, ...extra] = typeof e.repo === 'string' ? e.repo.split('/') : []
     if (extra.length || !owner || !OWNER.test(owner) || name !== `ee-mod-${id}`)
       problems.push(`${at}: repo must be <owner>/ee-mod-${id}`)
-    entries.push({ id, version: e.version, repo: e.repo, sha256: e.sha256 })
+    // A wrong type is already a problem above (the whole lock throws); this only narrows the strings.
+    if (typeof e.version === 'string' && typeof e.repo === 'string' && typeof e.sha256 === 'string')
+      entries.push({ id, version: e.version, repo: e.repo, sha256: e.sha256 })
   }
   if (problems.length) throw new Error(problems.join('\n'))
   return entries
@@ -47,7 +52,7 @@ export function readModulesLock(file = LOCK_FILE) {
   try {
     parsed = JSON.parse(readFileSync(file, 'utf8'))
   } catch (err) {
-    throw new Error(`${file} is not valid JSON: ${err instanceof Error ? err.message : err}`)
+    throw new Error(`${file} is not valid JSON: ${err instanceof Error ? err.message : err}`, { cause: err })
   }
   return validateLock(parsed)
 }

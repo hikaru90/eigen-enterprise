@@ -1,4 +1,4 @@
-import type { ModuleHubCatalog } from '../../../contracts/sdk/official'
+import type { ModuleHubCatalog } from '../../../contracts/sdk/official/hub-kit'
 import { CORE_API_VERSION } from '../../../contracts/core-api-version'
 import { DEPRECATIONS } from '../../../contracts/deprecations'
 import { CORE_API_LOCK } from './core-api-lock'

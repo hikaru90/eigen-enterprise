@@ -26,7 +26,8 @@ export type OfficialModuleManifest = {
   requires?: string[]
   /** A system module: switched on once when first installed. */
   system?: boolean
-  permissions?: { roles?: string[]; background?: boolean }
+  /** Who may call the module's tools by default; the core's ModuleManifest requires it. */
+  permissions: { roles: string[]; background?: boolean }
 }
 
 /** A registry call as a person, from a module (provenance via: 'module'). */

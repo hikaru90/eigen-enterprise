@@ -91,7 +91,8 @@ export {
   type PresencePerson,
 } from '$lib/presence/company-presence.svelte'
 export { getPresenceFocus, declarePresenceFocus, type PresenceFocus } from '$lib/presence/focus.svelte'
-export { default as PresenceStack, stackWidth } from '$lib/presence/presence-stack.svelte'
+export { default as PresenceStack } from '$lib/presence/presence-stack.svelte'
+export { stackWidth } from '$lib/presence/stack-width'
 export { parseWhereReport, sameWhere, DASHBOARD_AREA, type WhereItem, type WhereReport, type WhereView } from '$lib/presence/where'
 /**
  * Voice, extended (the microphone button and `appendVoiceTranscript` are above): voice messages
@@ -132,7 +133,7 @@ export { goto } from '$app/navigation'
 // is the core's shell: Brand's tab list and labels stay there). Showcase-only components (alert, badge,
 // breadcrumb, card, select, switch, table, tabs) are Brand's own copies, not here (bounded vendoring).
 export { Checkbox } from '$lib/components/ui/checkbox'
-export { dialogSurfaceClass } from '$lib/components/ui/dialog/dialog-content.svelte'
+export { dialogSurfaceClass } from '$lib/components/ui/dialog/dialog-surface'
 export { cn, type WithElementRef, type WithoutChild, type WithoutChildren, type WithoutChildrenOrChild } from '$lib/utils.js'
 export { default as CompanyHeader } from '$lib/components/page/company-header.svelte'
 export { BRAND_TABS, currentAreaTab, openableTabs, type AreaTab } from '$lib/shell/area-nav'
@@ -184,7 +185,7 @@ export {
   type TrackedCall,
 } from '$lib/calls/call-presence.svelte'
 export { afterNavigate, beforeNavigate } from '$app/navigation'
-export { isEmail, type EmailGuest } from '$lib/components/event-form/guest-picker.svelte'
+export { isEmail, type EmailGuest } from '$lib/components/event-form/email-guest'
 // Appended (co-workers on the SDK; the Company header is above, from brand): the org chart (core: Settings → Org chart shows
 // it too; it posts ?/setPosition to the page that places it) with its action feedback; the @handle chip
 // (shell-wide); the avatar crop; the AI usage period line; a weekly rhythm in words.

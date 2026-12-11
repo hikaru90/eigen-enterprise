@@ -25,26 +25,27 @@ import * as s20 from '$lib/module-host/island-public-env'
 import * as s21 from '$lib/navigation/resolve-app-path'
 import * as s22 from '$lib/paraglide/messages.js'
 import * as s23 from '$lib/paraglide/runtime'
-import * as s24 from '$lib/presence/where'
-import * as s25 from '$lib/profile/crop'
-import * as s26 from '$lib/profile/profile'
-import * as s27 from '$lib/push/client'
-import * as s28 from '$lib/pwa/badge'
-import * as s29 from '$lib/server/db/context'
-import * as s30 from '$lib/shell/area-nav'
-import * as s31 from '$lib/shell/company-nav'
-import * as s32 from '$lib/shell/href'
-import * as s33 from '$lib/shell/module-tone'
-import * as s34 from '$lib/shell/title'
-import * as s35 from '$lib/svelte/change-feed'
-import * as s36 from '$lib/table/sort'
-import * as s37 from '$lib/utils'
-import * as s38 from '$lib/utils.js'
-import * as s39 from '$lib/voice/clip-speech'
-import * as s40 from '$lib/voice/dictation-insert'
-import * as s41 from '$lib/voice/microphone'
-import * as s42 from '$lib/voice/transcribe-voice-clip'
-import * as s43 from '$lib/voice/voice-message'
+import * as s24 from '$lib/presence/stack-width'
+import * as s25 from '$lib/presence/where'
+import * as s26 from '$lib/profile/crop'
+import * as s27 from '$lib/profile/profile'
+import * as s28 from '$lib/push/client'
+import * as s29 from '$lib/pwa/badge'
+import * as s30 from '$lib/server/db/context'
+import * as s31 from '$lib/shell/area-nav'
+import * as s32 from '$lib/shell/company-nav'
+import * as s33 from '$lib/shell/href'
+import * as s34 from '$lib/shell/module-tone'
+import * as s35 from '$lib/shell/title'
+import * as s36 from '$lib/svelte/change-feed'
+import * as s37 from '$lib/table/sort'
+import * as s38 from '$lib/utils'
+import * as s39 from '$lib/utils.js'
+import * as s40 from '$lib/voice/clip-speech'
+import * as s41 from '$lib/voice/dictation-insert'
+import * as s42 from '$lib/voice/microphone'
+import * as s43 from '$lib/voice/transcribe-voice-clip'
+import * as s44 from '$lib/voice/voice-message'
 
 export const HOST_SURFACE: HostSurface = {
   '@sveltejs/kit': s0,
@@ -71,27 +72,28 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/navigation/resolve-app-path': s21,
   '$lib/paraglide/messages.js': s22,
   '$lib/paraglide/runtime': s23,
-  '$lib/presence/where': s24,
-  '$lib/profile/crop': s25,
-  '$lib/profile/profile': s26,
-  '$lib/push/client': s27,
-  '$lib/pwa/badge': s28,
-  '$lib/server/db/context': s29,
-  '$lib/shell/area-nav': s30,
-  '$lib/shell/company-nav': s31,
-  '$lib/shell/href': s32,
-  '$lib/shell/module-tone': s33,
-  '$lib/shell/title': s34,
-  '$lib/svelte/change-feed': s35,
-  '$lib/table/sort': s36,
-  '$lib/utils': s37,
-  '$lib/utils.js': s38,
-  '$lib/voice/clip-speech': s39,
-  '$lib/voice/dictation-insert': s40,
-  '$lib/voice/microphone': s41,
-  '$lib/voice/transcribe-voice-clip': s42,
-  '$lib/voice/voice-message': s43,
+  '$lib/presence/stack-width': s24,
+  '$lib/presence/where': s25,
+  '$lib/profile/crop': s26,
+  '$lib/profile/profile': s27,
+  '$lib/push/client': s28,
+  '$lib/pwa/badge': s29,
+  '$lib/server/db/context': s30,
+  '$lib/shell/area-nav': s31,
+  '$lib/shell/company-nav': s32,
+  '$lib/shell/href': s33,
+  '$lib/shell/module-tone': s34,
+  '$lib/shell/title': s35,
+  '$lib/svelte/change-feed': s36,
+  '$lib/table/sort': s37,
+  '$lib/utils': s38,
+  '$lib/utils.js': s39,
+  '$lib/voice/clip-speech': s40,
+  '$lib/voice/dictation-insert': s41,
+  '$lib/voice/microphone': s42,
+  '$lib/voice/transcribe-voice-clip': s43,
+  '$lib/voice/voice-message': s44,
 }
 /** sha256 of contracts/host-surface.lock.json; every bundle carries the one it was built against. */
 export const HOST_SURFACE_SHA256 =
-  '2c5dd55696a1fc4d4d2f705b7b0fbbbc3d36e66e20d0e9e05713510799e8a85b'
+  '44cde57b86de557e741aca61c2b4279bed7e55291b21604a2253530a49da9887'

@@ -1,6 +1,7 @@
 <script lang="ts">
   /* eslint-disable svelte/no-navigation-without-resolve -- hrefs go through appHref(), which calls resolve() */
   import { m } from '$lib/paraglide/messages.js'
+  import type { Pathname } from '$app/types'
   import { appHref } from '$lib/shell/href'
 
   /**
@@ -13,7 +14,7 @@
     mode,
     hrefs,
     cookie,
-  }: { mode: Mode; hrefs: Record<Mode, string>; cookie: string } = $props()
+  }: { mode: Mode; hrefs: Record<Mode, Pathname>; cookie: string } = $props()
   const LABELS: Record<Mode, () => string> = { mailbox: m.email_mode_mailbox, studio: m.email_mode_studio }
   const MODES: readonly Mode[] = ['mailbox', 'studio']
 

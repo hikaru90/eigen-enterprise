@@ -1,6 +1,6 @@
 <script lang="ts" module>
-  /** How wide a stack of `n` people is (px) at most `max` avatars: room a row leaves for it. */
-  export const stackWidth = (n: number, max = 3) => 20 + (Math.min(n, max) - 1) * 14 + (n > max ? 14 : 0)
+  // In a .ts file so a plain TypeScript import (the SDK's UI kit) reaches it; re-exported for Svelte importers.
+  export { stackWidth } from './stack-width'
 
   /** "Anna", "Anna and Ben", "Anna, Ben and Cara". */
   const joined = (names: string[]) =>

@@ -1,7 +1,7 @@
 <script lang="ts" module>
-  /** The dialog panel's surface (colour, radius, border, padding, shadow) — shared with the static design-system preview. */
-  export const dialogSurfaceClass =
-    'bg-background dark:bg-popover grid w-full max-w-lg gap-4 squircle border-0 p-6 shadow-2xl'
+  // In a .ts file so a plain TypeScript import (the SDK's UI kit) reaches it; re-exported for Svelte importers.
+  import { dialogSurfaceClass as surfaceClass } from './dialog-surface'
+  export const dialogSurfaceClass = surfaceClass
 </script>
 
 <script lang="ts">

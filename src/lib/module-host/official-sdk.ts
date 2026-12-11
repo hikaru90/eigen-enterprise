@@ -1,5 +1,6 @@
 import type postgres from 'postgres'
 import type * as Sdk from '../../../contracts/sdk/official'
+import type * as HubKit from '../../../contracts/sdk/official/hub-kit'
 import type * as BrandThemeSdk from '../../../contracts/sdk/official/brand-theme'
 import { bindOfficialHost } from '../../../contracts/sdk/official/host'
 import { bindPageHost } from '../../../contracts/sdk/official/pages'
@@ -50,7 +51,7 @@ export function bindCoreOfficialHost(): void {
 /** The SDK part of one module's context. `db` is the module's own connection (throws where there is none). */
 export type OfficialSdkServices = Pick<Sdk.OfficialModuleContext, 'moduleId' | 'events' | 'data' | 'people' | 'llm' | 'push'> & {
   /** The makers' hub modules' services (contracts/sdk/official/hub.ts, read with hubServices(ctx)). */
-  hub: Sdk.HubServices & { moduleHub: Sdk.ModuleHubServices }
+  hub: Sdk.HubServices & { moduleHub: HubKit.ModuleHubServices }
   /** This install and its company (contracts/sdk/official/install.ts, read with installOf(ctx)). */
   install: Sdk.InstallServices
 }
@@ -556,7 +557,7 @@ export function officialInstallServices(
 }
 
 export type _SdkConformanceContribute = [
-  Assert<Equal<Sdk.InstallTraceHub, import('$lib/traces/transport').TraceHub>>,
+  Assert<Equal<Sdk.InstallTraceHub, Sdk.TraceHub>>,
   Assert<Equal<NonNullable<Sdk.JsonChatInput['responseFormat']>, NonNullable<Parameters<typeof import('$lib/server/llm/llm-client').llmChatCompletion>[0]['responseFormat']>>>,
 ]
 
@@ -689,6 +690,8 @@ export type _SdkConformanceWave5 = [
   Assert<Same<Sdk.AccessErrorCode, CoreAccessTypes.AccessError['code']>>,
   Assert<Same<Sdk.TeamQuestionErrorCode, TeamQuestionError['code']>>,
   Assert<EmbedPayload extends Sdk.ModuleEmbedPayload ? true : false>,
+  Assert<Sdk.ModuleEmbedPayload extends EmbedPayload ? true : false>,
+  Assert<Equal<Sdk.ModuleIslandProps, import('../../../contracts/official-module').IslandProps>>,
   // Co-workers' published presence port is the core's.
   Assert<Same<PublishedCoworkers.CoworkerPresenceStatus, CoreCoworkerPresenceStatus>>,
   Assert<Same<PublishedCoworkers.PresenceBoard, CorePresenceBoard>>,
@@ -706,9 +709,11 @@ export const MODULE_JOB_TYPES: Readonly<Record<string, readonly import('$lib/ser
   calendar: ['calendar_mail_proposal'],
   // modules/drive/memory-reindex.ts: re-index a saved Memory document off the save's response (drive step 2)
   drive: ['drive_memory_reindex'],
+  // modules/module-hub/live.ts: summarize a submitted module for its makers (hub-services.ts moduleHub.jobs)
+  'module-hub': ['module_hub_summarize'],
 }
 
-function moduleJobType(moduleId: string, jobType: string): import('$lib/server/db/schema').UserJobType {
+export function moduleJobType(moduleId: string, jobType: string): import('$lib/server/db/schema').UserJobType {
   const allowed = MODULE_JOB_TYPES[moduleId] ?? []
   const found = allowed.find((t) => t === jobType)
   if (!found) throw new Error(`module ${moduleId} has no job type "${jobType}" (src/lib/module-host/official-sdk.ts MODULE_JOB_TYPES)`)
@@ -903,7 +908,7 @@ export type _SdkConformanceCoworkersIdentity = [
   Assert<Same<Sdk.CoworkerIdentityMember['kind'], import('$lib/server/db/auth.schema').UserKind>>,
   Assert<Same<Sdk.CoworkerStagedAvatar, import('$lib/server/profile/avatar').StagedAvatar>>,
   Assert<import('$lib/server/memory/assigned-tasks/service').AssignedTaskView extends Sdk.CoworkerAssignedTask ? true : false>,
-  Assert<Same<Sdk.CoworkerTaskEvent, import('$lib/server/memory/assigned-tasks/service').CoworkerTaskEvent>>,
+  Assert<Same<import('../../../contracts/sdk/official/published/coworkers/ports').CoworkerTaskEvent, import('$lib/server/memory/assigned-tasks/service').CoworkerTaskEvent>>,
   Assert<Same<Parameters<Sdk.CoworkerModels['recommendedChat']>[0], import('$lib/server/llm/model-pool').PoolProvider>>,
   Assert<Same<Sdk.CoworkerWeekday, import('$lib/server/memory/reminders/schedule').Weekday>>,
   Assert<Same<Sdk.CoworkerWeeklySchedule, import('$lib/server/memory/reminders/schedule').WeeklySchedule>>,

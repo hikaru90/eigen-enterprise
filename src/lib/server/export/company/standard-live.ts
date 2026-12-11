@@ -18,9 +18,10 @@ export function liveStandardSource(sql: postgres.Sql): StandardSource {
   // Calendar's tables: the calendar module adopts them into mod_calendar when the host provisions it
   // (src/lib/server/module-db-adopt.ts); before that they are still the company schema's. Read from
   // the catalog, like the contacts below.
-  const calendarTable = async (table: 'calendar_events' | 'calendar_attendees') => {
+  // The name, not the sql(...) fragment: an async function cannot return the thenable fragment.
+  const calendarTable = async (table: 'calendar_events' | 'calendar_attendees'): Promise<string> => {
     const [{ adopted }] = await sql<{ adopted: boolean }[]>`SELECT to_regclass(${`mod_calendar.${table}`}) IS NOT NULL AS adopted`
-    return adopted ? sql(`mod_calendar.${table}`) : sql(table)
+    return adopted ? `mod_calendar.${table}` : table
   }
   let rawDeps: Promise<{ get: (key: string) => Promise<Uint8Array> }> | null = null
   const raw = () =>
@@ -57,20 +58,20 @@ export function liveStandardSource(sql: postgres.Sql): StandardSource {
     calendars: async () =>
       sql<StdCalendar[]>`
         SELECT DISTINCT ev.owner_id AS "ownerId", COALESCE(NULLIF(u.email, ''), u.name, ev.owner_id) AS label
-        FROM ${await calendarTable('calendar_events')} ev LEFT JOIN "user" u ON u.id = ev.owner_id ORDER BY 2, 1`,
+        FROM ${sql(await calendarTable('calendar_events'))} ev LEFT JOIN "user" u ON u.id = ev.owner_id ORDER BY 2, 1`,
     events: async (ownerId) => {
       const [eventsTable, attendeesTable] = [await calendarTable('calendar_events'), await calendarTable('calendar_attendees')]
       const events = await sql<Omit<IcsEvent, 'attendees'>[]>`
         SELECT id, title, notes, location, starts_at AS "startsAt", ends_at AS "endsAt", time_zone AS "timeZone",
           all_day AS "allDay", visibility, status, rrule, exdates, recurrence_id AS "recurrenceId",
           original_start AS "originalStart", created_at AS "createdAt", updated_at AS "updatedAt"
-        FROM ${eventsTable} WHERE owner_id = ${ownerId} ORDER BY starts_at, id`
+        FROM ${sql(eventsTable)} WHERE owner_id = ${ownerId} ORDER BY starts_at, id`
       // Guests only of company-visible events: a private event's attendees are its owner's.
       const open = events.filter((e) => e.visibility === 'company').map((e) => e.id)
       const attendees = open.length
         ? await sql<{ eventId: string; name: string | null; email: string | null; role: string; rsvp: string }[]>`
             SELECT a.event_id AS "eventId", COALESCE(a.name, u.name) AS name, COALESCE(a.email, u.email) AS email, a.role, a.rsvp
-            FROM ${attendeesTable} a LEFT JOIN "user" u ON u.id = a.member_id
+            FROM ${sql(attendeesTable)} a LEFT JOIN "user" u ON u.id = a.member_id
             WHERE a.event_id IN ${sql(open)} ORDER BY a.created_at, a.id`
         : []
       return events.map((e) => ({ ...e, attendees: attendees.filter((a) => a.eventId === e.id) }))

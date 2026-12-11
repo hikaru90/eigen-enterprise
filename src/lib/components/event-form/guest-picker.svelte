@@ -1,11 +1,10 @@
 <script lang="ts" module>
-  /** Someone outside the company, by address (a name when one is known, e.g. from a mail). */
-  export type EmailGuest = { email: string; name: string | null }
+  // In a .ts file so a plain TypeScript import (the SDK's UI kit) reaches it; re-exported for Svelte importers.
+  import { isEmail as isEmailAddress, type EmailGuest as Guest } from './email-guest'
+  export type EmailGuest = Guest
+  export const isEmail = isEmailAddress
   /** A colleague who can be invited. */
   export type PickablePerson = { id: string; name: string; email?: string | null; image?: string | null }
-  // A syntax check to flag typos at once; the server validates every address again.
-  const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/
-  export const isEmail = (e: string) => EMAIL.test(e)
 </script>
 
 <script lang="ts">

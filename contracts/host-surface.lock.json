@@ -783,12 +783,6 @@
       "drive_sheet_fmt_strike",
       "drive_sheet_hidden_tab",
       "drive_sheet_leave_unsaved",
-      "drive_sheet_legacy_loss_cell_styles",
-      "drive_sheet_legacy_loss_charts_images",
-      "drive_sheet_legacy_loss_conditional_formats",
-      "drive_sheet_legacy_loss_data_validations",
-      "drive_sheet_legacy_loss_macros",
-      "drive_sheet_legacy_loss_pivot_tables",
       "drive_sheet_link_btn",
       "drive_sheet_lock_lost",
       "drive_sheet_reconnecting",
@@ -4154,6 +4148,7 @@
       "trailingSlash",
       "urlPatterns"
     ],
+    "$lib/presence/stack-width": ["stackWidth"],
     "$lib/presence/where": ["DASHBOARD_AREA", "WHERE_ITEM_KINDS", "parseWhereReport", "sameWhere"],
     "$lib/profile/crop": ["MAX_ZOOM", "clampCrop", "initialCrop", "panBy", "sourceRect", "zoomTo"],
     "$lib/profile/profile": [

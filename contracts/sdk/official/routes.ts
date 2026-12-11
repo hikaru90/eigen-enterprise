@@ -68,7 +68,28 @@ export type ModuleHttp = {
  * switched off (nothing renders). The payload is the core's island payload, opaque to the module:
  * the page hands it to the kit's embed renderer unchanged.
  */
-export type ModuleEmbedPayload = { embed: string; id: string; version: string } & Record<string, unknown>
+/** An island's root props as the host renders them (contracts/official-module.ts IslandProps). */
+export type ModuleIslandProps = {
+  data: Record<string, unknown>
+  layoutData: Record<string, unknown>[]
+  form: unknown
+  url: string
+  params: Record<string, string>
+  status: number
+  coreData?: Record<string, unknown>
+}
+
+/** Another module's embed as its load hands it to `<ModuleEmbed>`: the island payload plus the embed's name. */
+export type ModuleEmbedPayload = {
+  embed: string
+  id: string
+  version: string
+  client: string
+  css: string[]
+  html: string
+  head: string
+  props: ModuleIslandProps
+}
 export type ModuleEmbeds = {
   load(event: ModuleRequestEvent, fullName: string): Promise<ModuleEmbedPayload | null>
 }

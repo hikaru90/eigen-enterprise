@@ -4300,6 +4300,19 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.mail_update_many": {
+    input: {
+      "folder"?: "inbox" | "archive" | "trash" | "spam"
+      "label"?: {
+        "labelId": string
+        "on": boolean
+      }
+      "messageIds": Array<string>
+      "read"?: boolean
+      "starred"?: boolean
+    }
+    output: unknown
+  }
   "email.mailbox_admin": {
     input: Record<string, never>
     output: unknown
@@ -8515,6 +8528,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.mail_send",
   "email.mail_star",
   "email.mail_todo_to_task",
+  "email.mail_update_many",
   "email.mailbox_admin",
   "email.mailbox_alias_add",
   "email.mailbox_alias_remove",

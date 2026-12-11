@@ -13,9 +13,7 @@ import {
   savedConnection,
   testS3RoundTrip,
   type DriveStorageRepo,
-  type DriveStorageView,
   type S3Connection,
-  type S3Settings,
 } from './storage-config'
 import type { ObjectStore } from './s3-store'
 import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, type StagingBlobStore } from './storage'

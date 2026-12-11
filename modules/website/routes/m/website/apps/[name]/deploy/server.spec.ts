@@ -7,11 +7,6 @@ import { createAppTools } from '../../../../../../apps/tools'
 import { InMemoryConnectedRepoStore } from '../../../../../../github/repos-store'
 import { bindWebsiteTestHost } from '../../../../../../test-host'
 
-const { holder } = vi.hoisted(() => ({
-  holder: {
-  },
-}))
-
 vi.mock('../../../../../../page-auth', () => ({ requireAdmin: async (u: unknown) => u }))
 
 import { POST } from './+server'

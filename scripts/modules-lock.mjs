@@ -56,7 +56,7 @@ export function verifyLocked(entry, files, manifest = trustedManifest) {
   try {
     trusted = manifest(files.sums, files.signature)
   } catch (err) {
-    throw new Error(`${entry.repo} ${name}: SHA256SUMS is not signed by the release key: ${err instanceof Error ? err.message : err}`)
+    throw new Error(`${entry.repo} ${name}: SHA256SUMS is not signed by the release key: ${err instanceof Error ? err.message : err}`, { cause: err })
   }
   trusted.check(name, got)
 }
@@ -97,7 +97,7 @@ function ghDownload(entry, dir) {
       execFileSync('gh', ['release', 'download', tag, '--repo', entry.repo, '--dir', dir, '--pattern', pattern], { stdio: ['ignore', 'ignore', 'pipe'] })
     } catch (err) {
       const why = err && typeof err === 'object' && 'stderr' in err ? String(err.stderr).trim() : String(err)
-      throw new Error(`downloading ${pattern} of ${entry.repo} ${tag} failed: ${why}`)
+      throw new Error(`downloading ${pattern} of ${entry.repo} ${tag} failed: ${why}`, { cause: err })
     }
   }
   return {

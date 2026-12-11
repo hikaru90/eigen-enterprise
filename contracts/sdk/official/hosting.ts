@@ -97,7 +97,7 @@ export type RegistrantPerson = {
 /** Domains bought through eigenEnterprise (the control plane's domains API, a per-box token). */
 export type ModuleRegistrar = {
   /** Whether this box buys domains through eigenEnterprise; throws on a partial configuration. */
-  configured(): boolean
+  configured(): Promise<boolean>
   /** The domains bought; [] where this box cannot buy (not configured). */
   bought(): Promise<BoughtDomain[]>
   /** The registrant form's prefill for this person. */

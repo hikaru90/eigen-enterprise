@@ -230,12 +230,12 @@ export function turnsFixture(opts: { script: Script; budget?: number; staleAfter
  * judge, one row per item): the same shaping the host does (src/lib/module-host/box-traces.ts).
  */
 export function pickEachVia(
-  decide: (kind: never, items: never, opts: never) => Promise<Array<{ outcome: string; decisionId: string; choice?: unknown; distribution?: Record<string, number> | null; jev?: unknown }>>,
+  decide: (kind: never, items: never, opts: never) => Promise<Array<{ outcome: string; decisionId: string; choice?: unknown; distribution?: Record<string, number> | null; confidence?: number | null; jev?: unknown }>>,
 ): import('../../../../modules/coworkers/server/events').EventDecideMany {
   return async (kind, items, opts) =>
     (await decide(kind as never, items as never, { requestedBy: opts.requestedBy, judge: { none: true } } as never)).map((r) => ({
       ...(r.outcome === 'decided'
-        ? { outcome: 'decided' as const, choice: r.choice as 'yes' | 'no', distribution: r.distribution ?? null }
+        ? { outcome: 'decided' as const, choice: r.choice as 'yes' | 'no', distribution: r.distribution ?? null, confidence: r.confidence ?? null }
         : { outcome: r.outcome as 'pending' | 'observed' }),
       decisionId: r.decisionId,
       jevAnswered: r.outcome === 'pending' ? true : r.jev !== null,

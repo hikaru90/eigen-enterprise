@@ -180,7 +180,7 @@ export function createGitHubConnectTools(deps: GitHubConnectToolDeps = {}): Tool
   const eeFailureOf = deps.eeFailureOf ?? liveEeFailureOf
   const requireHuman = deps.requireHuman ?? liveRequireHuman
   const viaEe = <T,>(what: string, call: () => Promise<T>): Promise<T> => viaEeWith(eeFailureOf, what, call)
-  const asUserError = (err: unknown, what: string): never => asUserErrorWith(apiFailureOf, err, what)
+  const asUserError: (err: unknown, what: string) => never = (err, what) => asUserErrorWith(apiFailureOf, err, what)
   const isNotFound = (err: unknown) => apiFailureOf(err)?.status === 404
 
   /** Read-only check through ee: the branches, or the plain reason GitHub refused the key. */

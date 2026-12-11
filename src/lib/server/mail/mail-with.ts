@@ -125,7 +125,8 @@ export function mailWithPort(src: MailWithSources): (userId: string, addresses: 
  * above read mail, restricted to exactly those mailboxes. Links open the mail in the Inbox reader or
  * Email › Logs, which check access again. Every service is imported when first called.
  */
-export const liveModuleMail: ModuleMail = {
+/** Only `mailWith`: the host adds `company` (Email's company mail) when it builds ctx.mail. */
+export const liveModuleMail: Pick<ModuleMail, 'mailWith'> = {
   async mailWith(personId, addresses, limit) {
     const [{ readableMailboxesOf, inboxMailHref }, { isUserAdmin }, { appSql, createScopedDrizzle }] = await Promise.all([
       import('$lib/server/mail/mailbox-access'),

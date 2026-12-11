@@ -85,12 +85,19 @@ export type PersonalMailRef = {
 }
 
 /** An invitation sent from the member's own mailbox (the iCalendar REQUEST built for it as organizer). */
+/**
+ * An iMIP mail sent from the member's own mailbox: an invitation (the iCalendar REQUEST built for
+ * it as organizer), or with `method: 'REPLY'` their answer to someone else's invitation (the
+ * REPLY built for it as the attendee; `ics` then gets the sending mailbox as that attendee).
+ * `method` left out is a REQUEST — the port's first shape, which published calendar bundles send.
+ */
 export type PersonalInvitation = {
   mailboxId: string
   to: MailPersonRef[]
   subject: string
   text: string
-  ics: (organizer: MailPersonRef) => string
+  method?: 'REQUEST' | 'REPLY'
+  ics: (sender: MailPersonRef) => string
 }
 
 /** A mail in any mailbox the person reads, as the invitation reading needs it. */

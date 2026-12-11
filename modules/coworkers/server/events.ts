@@ -429,7 +429,7 @@ export class CoworkerEventRouter {
           else await finish(view.id, 'observed', { decisionId: r.decisionId })
           continue
         }
-        if (r.outcome === 'pending' || r.choice !== 'yes') {
+        if (r.outcome !== 'decided' || r.choice !== 'yes') {
           await finish(view.id, 'observed', { decisionId: r.decisionId })
           continue
         }

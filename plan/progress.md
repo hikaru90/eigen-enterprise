@@ -2,6 +2,34 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: origin/main merged, `npm run check` + `npm run lint` green (release prep, not pushed)
+
+- **Merge:** `origin/main` (incl. `5af51228` calendar own-event save without approval + iCalendar REPLY on accept/dismiss of a mailed invitation, and the release lint fixes `b0d37861`) into the module-repos line.
+- **Calendar port onto the SDK:** `PersonalInvitation.method?: 'REQUEST' | 'REPLY'` (`ics(sender)`) now lives in the SDK (`contracts/sdk/official/mail.ts`); `src/lib/ports/email.ts` keeps re-exporting it. `mail-live.ts` builds the invite store on the module's own connection (`calendarDb(calendarContext())`); the page's `asPerson` runs tools through `pageHost().run` (refused input via `toolErrorCode`); specs use `testBrainPrincipal`.
+- **Type errors fixed (54 with svelte-check, by cause):**
+  - Module-hub types were imported from the barrel: `ModuleHubServices`/`ModuleHubCatalog` come from `official/hub-kit`. `hub-kit` re-exports `sha256Hex` explicitly, because the barrel and the U2 byte copy both export it.
+  - Real SDK↔core differences behind the `false` conformance checks:
+    - `OfficialModuleManifest.permissions` is now required, as core requires it (all 19 manifests set it).
+    - `ModuleRegistrar.configured()` now returns `Promise<boolean>` (the host is async; domains already awaited it).
+    - Core `BackupStatus.target` is a flat `BackupTargetView` equal to `EeBackupStatus`.
+    - `ModuleEmbedPayload` is the exact island payload, with `ModuleIslandProps` plus new conformance asserts.
+    - The traces transport check compares `InstallTraceHub` with the SDK `TraceHub`.
+    - `CoworkerTaskEvent` comes from the published co-workers ports.
+  - Module hub jobs now go through `MODULE_JOB_TYPES` (`'module-hub': ['module_hub_summarize']`) instead of an untyped string.
+  - SDK moves left loose ends:
+    - The co-workers fixture now carries `confidence`.
+    - Brand uses `DecisionKindSpecFull`.
+    - Drive uses `companyOf(ctx)`, and the 6 `drive_sheet_legacy_loss_*` strings moved from core messages into drive's.
+    - The website `asUserError` has an explicit `never` type, so TypeScript sees the control flow.
+  - `$lib/server` code:
+    - `standard-live` returns table names, not thenable `sql()` fragments.
+    - `liveModuleMail` is now `Pick<ModuleMail,'mailWith'>`.
+  - The email mode switch's hrefs are typed `Pathname`.
+  - JSDoc types replace the implicit `any` in `scripts/module-build/official-modules.mjs` and `scripts/modules-lock-file.mjs`.
+  - Incremental check (`*.svelte` named exports): `stackWidth`, `dialogSurfaceClass` and `isEmail`/`EmailGuest` moved to `.ts` files. The `.svelte` files re-export them, and the SDK UI kit imports the `.ts` files.
+- **Lint errors (9):** unused imports and leftover `holder` mocks in website specs; `no-import-assign` on the Svelte re-exports.
+- **Result:** `npm run check` 0 errors, `npm run lint` 0 errors (warnings only). Regenerated paraglide, svelte-kit sync, surface, contract lock.
+
 ## 2026-12-11 — Module repos: drive steps 2–4 merged: Drive is SDK-only (not pushed, not run)
 
 - **Merged `t3/drive-sdk-boundary-finish` (`c8463da5`) into module-repos.** Drive is in `SDK_ONLY_MODULES`. Append-only lists kept from both sides (barrel, `ui/index.ts`, `published/index.ts`, `test-kernel.ts`, CATALOG rows, progress); `context.ts` / `official-sdk.ts` are module-repos' plus drive's appended blocks (fields are the union; no duplicate imports, exports or `_SdkConformance*` names).
@@ -317,6 +345,17 @@ No file in `modules/calendar/` (specs included) imports `$lib/*`, `$app/*`, `$en
   - Messages has not published `messages.call-contexts` / `messages.call-log` types; once it does, calls can read them instead of its own copies.
   - Not run (owner rule): tests, check, lint.
 - **Verified:** vendoring into a scratch template succeeds: 108 SDK files + 111 core files of the UI kit (bound 128 files / 352 KB). The core's re-exports of calls' published files name the SDK by its specifier (`eigen-sdk/official/published/calls/*`), as the vendor check requires.
+## 2026-12-11 — Owner decisions: calendar Save without approval, answers to invitations → v0.5.81
+
+Owner answered the two items skipped in round 12-11b: (1) "yes" — saving your own event skips approval for `ee` and the agent too; (2) accepting an invitation answers its organiser, and (correction) "declination should also get sent". Code `5af51228`.
+
+- **Calendar Save:** `calendar.create_event` and `calendar.update_event` leave the manifest's `approvalGated` (`CALENDAR_UNGATED_SAVE_TOOLS`): saving your own event never waits, for the person, `ee` or the assistant acting as them, like the app always did. **Still gated:** delete, accept/dismiss, calls on events, booking pages, settings, connect/disconnect. /m/calendar's Save now runs those two registry tools as the person (`asPerson` in `+page.server.ts`, `eventToolFields` maps the dialog's fields; a schema refusal comes back as the dialog's error); accepting an edited mail appointment still calls the service directly (accept stays gated for the agent). `parse` uses the same helper.
+- **Answers to invitations (iMIP REPLY):** for a proposal made from a mailed calendar invitation (`calendar_invites.proposal_id`, new `InviteStore.forProposal`), Accept sends "Accepted: <title>" with `PARTSTAT=ACCEPTED` and Dismiss sends "Declined: <title>" with `PARTSTAT=DECLINED`, from the mailbox it came to, to the organiser (`replyIcs`: UID, RECURRENCE-ID, SEQUENCE of the invitation). Appointments read from a mail's words have no organiser → nothing sent. A refused send undoes: accept removes the event and reopens; dismiss reopens ("… so the appointment is still open"). Automatic closes (a cancellation, a newer version) send nothing. `calendar.dismiss_proposal` is now `external` / approvalRisk `external` (it sends mail). Audit payloads carry `answered`.
+- **Email port:** `PersonalInvitation.method?: 'REQUEST' | 'REPLY'` (left out = REQUEST, the port's first shape that published calendar bundles send); the composer emits `text/calendar; method=REPLY` (`reply.ics`).
+- **Generated files regenerated at release:** `core-api.lock` (+ `email.mail_update_many` from `711161ca`, this round's tool summaries), host surface (contacts' strings moved to their module, `chat_briefing_title_weekly` gone) — other sessions' commits had left them stale.
+- **Not run while building** (build rule); specs added/changed: `invites.spec.ts` (reply on accept, decline on dismiss, refused send keeps it open), `tools.spec.ts` (gating), `page.server.spec.ts` (Save through a registry stand-in), fixtures for `ProposalDeps.invites`. **Not tried with a real organiser's mail client.**
+- **v0.5.81 not released — the gate is blocked by main, not by this change.** Run 1: lint, 8 errors in the module-repos work (spec title with an apostrophe in `module-hub/tools.spec.ts` = a parse error, so that spec never ran; `preserve-caught-error` in `scripts/module-build/official-modules.mjs`, `modules-lock-file.mjs`, `modules-lock.mjs`, `templates/module-repo/vitest.config.ts`; unused values in `scripts/sdk-vendor.mjs`) → fixed here. Run 2: `check`, 21 type errors from the module-hub/traces SDK moves (`a65bfb97` and before): `contracts/sdk/official` exports no `ModuleHubServices` / `ModuleHubCatalog`, `$lib/traces/transport` doesn't exist, conformance `false`s in `official-sdk.ts` / `hub-services.ts`, `stackWidth` import in `contracts/sdk/official/ui/index.ts`, implicit `any` in two scripts. Left to that stream (its design, in flight). The version bump to 0.5.81 is not pushed; the next release tags v0.5.81 once main typechecks.
+- **No removals.**
 
 ## 2026-12-11 — Module repos wave 5 groundwork: SDK for messages + calls (branch `t3/sdk-presence-voice-ui-kit`; not merged, not run)
 

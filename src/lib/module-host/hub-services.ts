@@ -1,4 +1,5 @@
 import type * as Sdk from '../../../contracts/sdk/official'
+import type * as HubKit from '../../../contracts/sdk/official/hub-kit'
 import { provideModuleTick } from '$lib/server/job-queue/module-ticks'
 import { provideModuleJobHandler } from '$lib/server/job-queue/module-jobs'
 import { outputLanguageInstruction } from '$lib/server/llm/output-language'
@@ -46,7 +47,7 @@ export const hostOAuthRelay: Sdk.OAuthRelay = {
   oauthError: (err) => (err instanceof OAuthError ? { code: err.code, message: err.message } : null),
 }
 
-export function officialHubServices(moduleId: string): Sdk.HubServices & { moduleHub: Sdk.ModuleHubServices } {
+export function officialHubServices(moduleId: string): Sdk.HubServices & { moduleHub: HubKit.ModuleHubServices } {
   return {
     background: {
       provideTick: (tick) => provideModuleTick(moduleId, () => tick()),
@@ -79,7 +80,7 @@ export type _HubConformance = [
 // ── the module hub (contracts/sdk/official/module-hub.ts) ──────────────────────────────────────
 
 /** The module hub's host services; env, the owner and the job queue resolve at use and fail loud when unset. */
-export const hostModuleHubServices: Sdk.ModuleHubServices = {
+export const hostModuleHubServices: HubKit.ModuleHubServices = {
   // The running core's lock, core-api version and deprecations (src/lib/module-hub/catalog.ts).
   catalog: () => moduleHubCatalog(),
   signingKey: async () => {
@@ -95,8 +96,8 @@ export const hostModuleHubServices: Sdk.ModuleHubServices = {
   jobs: {
     provide: (jobType, handler) => provideModuleJobHandler(jobType, (job) => handler(job)),
     enqueueForPerson: async ({ personId, jobType, runAfter, dedupeKey, payload }) => {
-      const { enqueueUserJob } = await import('$lib/server/job-queue/enqueue')
-      await enqueueUserJob({ userId: personId, jobType, runAfter, dedupeKey, payload })
+      const [{ enqueueUserJob }, { moduleJobType }] = await Promise.all([import('$lib/server/job-queue/enqueue'), import('./official-sdk')])
+      await enqueueUserJob({ userId: personId, jobType: moduleJobType('module-hub', jobType), runAfter, dedupeKey, payload })
     },
   },
 }
