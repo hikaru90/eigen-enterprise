@@ -85,3 +85,31 @@ export function liveModuleDataPort(isRegistered: (kernelId: string) => boolean):
     remove: async (kernelId) => (await liveModuleDatabases()).drop(kernelId),
   }
 }
+
+/**
+ * The connection budget at boot (db/connection-budget.ts): this process's pools, two core
+ * processes, every module role (the module schemas this database has, and the official modules this release
+ * ships that have none yet) at its CONNECTION LIMIT, against the server's max_connections.
+ * Throws — the app does not start — when the worst case does not fit.
+ */
+export async function assertLiveConnectionBudget(): Promise<void> {
+  const [{ appSql }, { assertConnectionBudget, coreConnectionsPerProcess }, { defaultDistRoot, readDistribution }, { moduleIdOfDbName }] =
+    await Promise.all([
+      import('$lib/server/db'),
+      import('$lib/server/db/connection-budget'),
+      import('$lib/module-host/store'),
+      import('./module-db'),
+    ])
+  // Roles are the cluster's; this company's modules are the mod_* schemas of this database.
+  const schemas = await appSql<{ nspname: string }[]>`select nspname from pg_namespace where nspname like 'mod\\_%'`
+  const ids = new Set(schemas.map((r) => moduleIdOfDbName(r.nspname)).filter((id): id is string => id !== null))
+  for (const id of Object.keys((await readDistribution(defaultDistRoot())) ?? {})) ids.add(id)
+  const budget = await assertConnectionBudget(
+    async (name) => {
+      const [row] = await appSql<{ v: string | null }[]>`select current_setting(${name}, true) as v`
+      return row?.v ?? null
+    },
+    { corePerProcess: coreConnectionsPerProcess(), moduleRoles: ids.size },
+  )
+  console.info(`[db] connection budget: worst case ${budget.total} of ${budget.available} (${budget.lines.join('; ')})`)
+}

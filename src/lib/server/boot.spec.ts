@@ -22,6 +22,11 @@ vi.mock('../../../modules/index', () => ({
   providePublishPort: () => {},
   startCompanyModules: async () => {},
 }))
+// The boot-time connection budget reads the live database; connection-budget.spec covers its arithmetic.
+vi.mock('$lib/server/module-db-live', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('$lib/server/module-db-live')>()),
+  assertLiveConnectionBudget: async () => {},
+}))
 vi.mock('$lib/server/module-hub/publish-port', () => ({ livePublishPort: () => ({}) }))
 vi.mock('../core-modules/orchestrator/bootstrap', () => ({
   bootstrapOrchestrator: mocks.bootstrapOrchestrator,

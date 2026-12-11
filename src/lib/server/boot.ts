@@ -175,6 +175,9 @@ async function composeApp(options: AppBootOptions): Promise<AppBoot> {
   // kernel; one that fails is logged loudly by the loader and the others (and the app) keep running.
   // Requests to module URLs wait for this (mount-table officialModulesReady).
   if (!building && (options.officialModules?.start ?? true)) {
+    // Every module role adds connections: the worst case must fit the database, or the app does
+    // not start (plan/phase-module-tables.md, "Connection budget").
+    await (await import('$lib/server/module-db-live')).assertLiveConnectionBudget()
     officialModulesLoading()
     void (async () => {
       const [{ startOfficialModules }, { appSql }, { liveModuleDatabases }] = await Promise.all([

@@ -244,6 +244,9 @@ async function configurePostgres(sys: System): Promise<void> {
     "pg_net.database_name = 'os'",
     "cron.timezone = 'UTC'",
     "password_encryption = 'scram-sha-256'",
+    '# The app checks its worst case against this at boot (connection-budget.ts): two app slots',
+    '# during a blue/green switch, every module role at its connection limit, room for backups.',
+    'max_connections = 300',
     '',
   ].join('\n')
   const hba = [
