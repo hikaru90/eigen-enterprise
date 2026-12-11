@@ -2,6 +2,15 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: website on the SDK merged (not pushed, not run)
+
+- **Merged `t3/website-sdk-migration` (`dc6d29be`) into module-repos** (merge `7f8478bb`); 11 conflicts. Append-only lists kept from both sides (barrel, CATALOG, `LEGACY_MODULE_TABLES`, `LEGACY_KEY_PURPOSES`, next-release README, `SDK_ONLY_MODULES`); `official-sdk.ts` / `context.ts` rebuilt as module-repos plus website's appended block (no duplicate imports, exports or `_SdkConformance*` names).
+- **Unified at merge (one implementation each):** website's `brain.ts` (`brainOf`, `ctx.brain`) dropped — its `report` / `liveVersions` appended to the wave 5 `brain-intake.ts` (`brainIntakeOf`, `ctx.brainIntake`) and website uses that; `isDirectHuman` stays brand's (website adds only `isViaBrain`, `principalRef`); `judgedDecisionsOf` kept beside `decide`/`pick`/`pickMany` (a different engine: the module's own current judge in shadow, no overlap); website's kind goes through the shared `sdkKind` mapper (now generic) in `modules/decision-kinds.ts`; website's spec host uses `bindTestPageActions` instead of its own refusal report.
+- **Website's announced differences:** the shared core tables (`website_*`, `github_*`) adopted into `mod_website` with a contract file; `github-app-credentials` is a legacy key purpose; new SDK services `ctx.server`, `ctx.github.app`, `ctx.companySite`, `ctx.apiKeys`, `ctx.auditTrail`, `ctx.decisions.decideJudged`; website copied the shadcn primitives (alert, alert-dialog, badge, card, dialog, radio-group, select, separator, switch) into `modules/website/ui/` believing the kit bound was 96 — left as is.
+- **Two weakened tests restored on the core side** (`990da150`, `src/lib/module-host/website-approval.spec.ts`): an agent's `website.app_deploy` under approval mode "ask" through the real `KernelRegistry` → `approval_required`, nothing reaches ee; `website.app_suggest_contract` refuses agent and member by permission; a page click through the core's `bindCorePageActions` → `ownerRun` records the owner's approval for always-ask `website.delete_page`, then deletes; agent waits, member refused.
+- **Dead core copies deleted** (`34944816`): `brand-theme/tint.ts`, `water-flow*`, `server/domains/addresses.ts`, `server/github/plain-errors.ts`; their specs moved beside the module's copies (the token-message half of plain-errors.spec went with its unused functions). `server/github/api.ts` and `jwt.ts` stay: `ctx.github.app` uses them. `db/website*.schema.ts` stay until the contract release. Host surface regenerated.
+- **Vendored kit:** 114 core files / ~314 KB (bound 128 / 352 KB).
+
 ## 2026-12-11 — Module repos: brand on the SDK merged (`0215a9a5`, surface `7a59af0d`; not pushed, not run)
 
 - **Merged `t3/brand-sdk-migration` (`6910996e`) into module-repos;** 16 conflicts (append-only lists kept from both sides).
