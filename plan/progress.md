@@ -2,6 +2,28 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: wave 3b merged (demo, search-console; `cc0d42f4`, not pushed, not run)
+
+- **demo:**
+  - Guest access and adding teammates go through a new SDK auth service (`ctx.auth`, `contracts/sdk/official/auth.ts`).
+  - The runner recognises approval refusals with `toolErrorCode`/`toolErrorDetails`.
+- **search-console:**
+  - OAuth and secrets go through `oauthOf`/`secretsOf`.
+  - The page server runs tools through the SDK page host (`pages.ts`, bound on `globalThis`).
+  - The page uses the UI kit.
+  - The 54 `search_console_*` keys moved from `messages/*.json` into the module's catalog.
+  - The pg store spec moved into the core (`src/lib/module-host/search-console-store.pg.spec.ts`), because it needs the core's module database.
+- **UI kit** (`contracts/sdk/official/ui/`): it re-exports the core's own component sources, so the module build bundles them.
+  - **Gap:** `$lib` doesn't exist in a module repo, so a vendored kit can't be typechecked or tested there. Stream H1 makes it vendorable.
+- **Still named by the core:** search-console in `plugins/routes.ts`, `shell/module-copy.ts` and `shell/module-icon.ts`. Stream H2 turns these per-module tables into module contributions (`published/shell.ts`) for every official module. Demo's guest-access gate is core auth by design.
+- **Errors across the bundle boundary:** refusals are recognised by `name`/`code`, not by class, because bundles don't share the core's classes.
+- **Running (low, worktrees):**
+  - wave 3a (hubs)
+  - H1 (vendorable UI kit)
+  - H2 (shell contributions)
+  - wave 4: contacts, domains, repos, each in its own worktree, adopting their tables like recap
+- **Held back:** traces (its wire format is shared with trace-hub, which is in 3a), module-hub (hub routes), and contribute (shared with contribute-hub).
+
 ## 2026-12-11 — Module repos: recap extracts locally; repos are public
 
 - **Dry run of `scripts/module-extract.sh recap`:** it passed. The output is `dist/module-extract/ee-mod-recap`, built with `git subtree split` because `git filter-repo` isn't installed: 17 commits of history, the template applied, 25 SDK files vendored (coreApi 1.0.0), the import check clean, and drizzle-orm, postgres, vitest and zod declared. Nothing was created on GitHub and nothing was pushed. Its own `npm run gate` hasn't run (build rule).
