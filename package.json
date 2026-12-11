@@ -1,7 +1,7 @@
 {
   "name": "eigenenterprise",
   "private": true,
-  "version": "0.5.78",
+  "version": "0.5.79",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
