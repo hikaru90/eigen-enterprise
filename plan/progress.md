@@ -2,6 +2,23 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: contacts merged (`0d6dde07`, surface `bc161bb3`; not pushed, not run)
+
+- **contacts is on the SDK.**
+  - Six tables adopted into `mod_contacts`, with a `memberRemoved` hook. Its contract file keeps `contact_shares.group_id` → `member_group`, because the SDK has no group hook yet.
+  - 275 keys moved into the module's catalog.
+  - New SDK pieces: `principals`, `directory`, `audit`, `mail`, `time`, `ui/test-doubles`.
+  - The mail queries moved into the core (`src/lib/server/mail/mail-with.ts`, since email is core).
+- **Behaviour changes, announced:**
+  - (1) A leaving member's Next-up picks are now deleted. They had no FK before, so they stayed.
+  - (2) The transcription prompt gets contact names through the port `contacts.vocabulary`. With contacts switched off it offers none; before, it read the table regardless.
+- **Fixed at merge:**
+  - `official-sdk.ts` was rebuilt as main plus contacts' appended block, because git had interleaved two appends.
+  - `context.ts` services were unioned.
+  - In the UI kit, duplicate re-exports were removed: `shownErrorOf` (kept contacts' wider export), Input, Label, SectionHeader, `invalidateAll`.
+  - **Duplicate again:** repos' `llm-json.ts` and contacts' `llm.ts` both defined `isLlmNotConfigured`/`llmHttpStatus` (an ambiguous barrel export). `llm.ts` now owns them, and `ChatJsonInput` is an alias of `JsonChatInput`.
+- **Next waves' briefs** list the SDK pieces that already exist, and say to extend rather than add.
+
 ## 2026-12-11 — Module repos: contacts on the SDK (branch `t3/contacts-sdk-migration`; not merged, not run)
 
 No file in `modules/contacts/` (specs included) imports `$lib/*`, `$app/*`, `$env/*` or another module; contacts is a row in `modules/sdk-boundary.spec.ts`. It imports `eigen-sdk/official`, `/ui`, `/ui/types`, `/test-kernel` and `/ui/test-doubles` (browser doubles for one component spec).
