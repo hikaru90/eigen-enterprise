@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { SpecimenSectionId } from '../style-format/drivers'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../ui/m'
 
   /**
    * Full specimen canvas (phase-2d M6, V8): the in-repo demo component set —

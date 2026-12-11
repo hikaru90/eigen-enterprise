@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { resolve } from '$app/paths'
-  import { m } from '$lib/paraglide/messages.js'
+  import { resolve } from 'eigen-sdk/official/ui'
+  import { m } from '../m'
   import { pickerQuery, type PickerCard } from './types'
 
   /** Root → current node; every ancestor steps back (plain links, so browser back/forward work). */

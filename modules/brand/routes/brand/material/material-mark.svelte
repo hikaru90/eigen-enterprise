@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cn } from '$lib/utils.js'
+  import { cn } from 'eigen-sdk/official/ui'
 
   /**
    * The brand mark every piece carries: the company logo (Settings → Company)

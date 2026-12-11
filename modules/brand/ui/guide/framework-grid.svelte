@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { GuideState } from '../../guide/guide-state.svelte'
   import Check from '@lucide/svelte/icons/check'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../m'
   import { filledRows, partEntry, statusOf, stepsOfPart, textOf } from '../../guide/progress'
   import { PARTS, PILLARS, stepById, type PartId } from '../../guide/steps'
 

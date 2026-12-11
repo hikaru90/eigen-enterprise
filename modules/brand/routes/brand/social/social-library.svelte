@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { resolve } from '$app/paths'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import type { ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
-  import { cn } from '$lib/utils.js'
+  import { resolve } from 'eigen-sdk/official/ui'
+  import { ErrorNotice } from 'eigen-sdk/official/ui'
+  import { Button } from 'eigen-sdk/official/ui'
+  import type { ShownError } from 'eigen-sdk/official/ui'
+  import { m } from '../../../ui/m'
+  import { cn } from 'eigen-sdk/official/ui'
   import {
     SOCIAL_NETWORK_LABELS,
     SOCIAL_STATUSES,

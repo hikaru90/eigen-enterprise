@@ -4,8 +4,8 @@
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import { onMount } from 'svelte'
-  import { Button } from '$lib/components/ui/button'
-  import { m } from '$lib/paraglide/messages.js'
+  import { Button } from 'eigen-sdk/official/ui'
+  import { m } from '../../../ui/m'
   import { mediaUrl } from './social-api'
 
   /**

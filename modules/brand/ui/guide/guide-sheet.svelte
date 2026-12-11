@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { GuideState } from '../../guide/guide-state.svelte'
   import type { Snippet } from 'svelte'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../m'
   import { pictureUrl } from '../../guide/picture'
   import { filledRows, has, listOf, statusOf, textOf, type GuidePerson } from '../../guide/progress'
   import { stepById, type Option } from '../../guide/steps'

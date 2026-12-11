@@ -1,12 +1,12 @@
 <script lang="ts">
   /* eslint-disable svelte/no-navigation-without-resolve -- tab hrefs go through appHref(), which calls resolve() */
   import type { Snippet } from 'svelte'
-  import { page } from '$app/state'
-  import CompanyHeader from '$lib/components/page/company-header.svelte'
-  import PageFrame from '$lib/components/page/page-frame.svelte'
-  import { m } from '$lib/paraglide/messages.js'
-  import { BRAND_TABS, currentAreaTab, openableTabs } from '$lib/shell/area-nav'
-  import { appHref } from '$lib/shell/href'
+  import { page } from 'eigen-sdk/official/ui'
+  import { CompanyHeader } from 'eigen-sdk/official/ui'
+  import { PageFrame } from 'eigen-sdk/official/ui'
+  import { m } from '../../ui/m'
+  import { BRAND_TABS, currentAreaTab, openableTabs } from 'eigen-sdk/official/ui'
+  import { appHref } from 'eigen-sdk/official/ui'
 
   /**
    * The Brand area, a Company section (Contribute 8a2ddc1d: company identity, out of

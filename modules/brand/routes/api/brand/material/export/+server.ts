@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit'
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { exportMaterial } from '../../../../../material/export'
 import { MaterialError, materialExportInputSchema } from '../../../../../material/types'
 import { currentCompanyLogo, materialFailure } from '../../../../../server/material'

@@ -1,13 +1,13 @@
 <script lang="ts">
   import type { PdfPages } from './social-pdf'
-  import { resolve } from '$app/paths'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import { Input } from '$lib/components/ui/input'
-  import { Label } from '$lib/components/ui/label'
-  import { Textarea } from '$lib/components/ui/textarea'
-  import type { ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { resolve } from 'eigen-sdk/official/ui'
+  import { ErrorNotice } from 'eigen-sdk/official/ui'
+  import { Button } from 'eigen-sdk/official/ui'
+  import { Input } from 'eigen-sdk/official/ui'
+  import { Label } from 'eigen-sdk/official/ui'
+  import { Textarea } from 'eigen-sdk/official/ui'
+  import type { ShownError } from 'eigen-sdk/official/ui'
+  import { m } from '../../../ui/m'
   import {
     NETWORK_CAPTION_LIMITS,
     SOCIAL_DOCUMENT_TYPES,

@@ -6,7 +6,7 @@
  * preview. Text is re-flowed into each part's box at the same type size.
  */
 
-import { m } from '$lib/paraglide/messages.js'
+import { m } from '../../../ui/m'
 
 const TEXT_PARTS = new Set(['name', 'headline', 'body', 'cta'])
 

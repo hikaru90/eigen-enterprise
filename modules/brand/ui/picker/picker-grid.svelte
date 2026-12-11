@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { resolve } from '$app/paths'
-  import { m } from '$lib/paraglide/messages.js'
+  import { resolve } from 'eigen-sdk/official/ui'
+  import { m } from '../m'
   import { pickerQuery, type PickerCard, type PreviewMode } from './types'
 
   /** Full-width grid of precompiled preview cards (plan/phase-brand-picker.md P1). */

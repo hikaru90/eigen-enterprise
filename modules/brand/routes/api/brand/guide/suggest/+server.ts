@@ -1,4 +1,4 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { guideRoute, parseJsonBody } from '../../handler'
 
 /** POST { step, locale }: suggestions from what the company wrote. */

@@ -1,7 +1,7 @@
 import type { PickerCard } from '../../../ui/picker/types'
 import { error, redirect } from '@sveltejs/kit'
-import type { PageServerLoad } from '$lib/module-kit/types'
-import { getUserRole } from '$lib/server/auth/user-role'
+import type { PageServerLoad } from 'eigen-sdk/official/ui/types'
+import { roleOf } from '../../../auth'
 import { pickerTree } from '../../../server/picker'
 import { defaultBrandStore } from '../../../store'
 
@@ -39,7 +39,7 @@ export const load = (async ({ locals, url, parent }) => {
   const activeNode = activeSet?.pickerNodeId ? tree.get(activeSet.pickerNodeId) : null
 
   return {
-    canChoose: (await getUserRole(user.id)) === 'owner',
+    canChoose: (await roleOf(user.id)) === 'owner',
     current: current ? toCard(current) : null,
     trail: current ? tree.trail(current.id).map(toCard) : [],
     children: tree.children(current?.id ?? null).map(toCard),

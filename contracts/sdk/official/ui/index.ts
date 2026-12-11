@@ -66,3 +66,17 @@ export { default as PageHeader } from '$lib/components/page/page-header.svelte'
 export * as Popover from '$lib/components/ui/popover'
 export { enterSends } from '$lib/components/keys/enter-sends'
 export { invalidate } from '$app/navigation'
+// ── appended (brand on the SDK) ──────────────────────────────────────────────────────────────────
+// The checkbox and the dialog (Material, Social uploads, the design system view), the class helper and
+// its prop types, dictation into a field, and the Company area's header with Brand's tabs (the area nav
+// is the core's shell: Brand's tab list and labels stay there). Showcase-only components (alert, badge,
+// breadcrumb, card, select, switch, table, tabs) are Brand's own copies, not here (bounded vendoring).
+export { Checkbox } from '$lib/components/ui/checkbox'
+export * as Dialog from '$lib/components/ui/dialog'
+export { dialogSurfaceClass } from '$lib/components/ui/dialog/dialog-content.svelte'
+export { cn, type WithElementRef, type WithoutChild, type WithoutChildren, type WithoutChildrenOrChild } from '$lib/utils.js'
+export { default as DictationField } from '$lib/voice/dictation-field.svelte'
+export { default as CompanyHeader } from '$lib/components/page/company-header.svelte'
+export { BRAND_TABS, currentAreaTab, openableTabs, type AreaTab } from '$lib/shell/area-nav'
+export { appHref } from '$lib/shell/href'
+export { replaceState } from '$app/navigation'

@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit'
 import { z } from 'zod'
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { liveGuideStore } from '../../../../../../guide/tools'
 
 /** GET: a picture of the brand guideline (any signed-in member; its content never changes under its id). */

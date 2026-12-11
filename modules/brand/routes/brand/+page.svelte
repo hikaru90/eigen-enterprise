@@ -1,9 +1,9 @@
 <script lang="ts">
   import type { load } from './+page.server'
-  import type { PageProps } from '$lib/module-kit/types'
-  import { m } from '$lib/paraglide/messages.js'
-  import { getLocale } from '$lib/paraglide/runtime.js'
-  import { docTitle } from '$lib/shell/title'
+  import type { PageProps } from 'eigen-sdk/official/ui/types'
+  import { m } from '../../ui/m'
+  import { uiLocale as getLocale } from 'eigen-sdk/official/ui'
+  import { docTitle } from 'eigen-sdk/official/ui'
   import BrandGuide from '../../ui/guide/brand-guide.svelte'
 
   let { data }: { data: PageProps<typeof load>['data'] } = $props()

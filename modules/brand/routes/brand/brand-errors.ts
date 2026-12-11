@@ -1,5 +1,5 @@
-import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
-import { m } from '$lib/paraglide/messages.js'
+import { shownErrorOf, type ShownError } from 'eigen-sdk/official/ui'
+import { m } from '../../ui/m'
 
 /**
  * The brand pages' failed requests in the one error shape: the server's

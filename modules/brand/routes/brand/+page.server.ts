@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit'
-import type { PageServerLoad } from '$lib/module-kit/types'
-import { isUserAdmin } from '$lib/server/auth/user-role'
+import type { PageServerLoad } from 'eigen-sdk/official/ui/types'
+import { isAdmin as isUserAdmin } from '../../auth'
 import { emptyGuide } from '../../guide/progress'
 import { liveDeciders, liveGuideStore } from '../../guide/tools'
 

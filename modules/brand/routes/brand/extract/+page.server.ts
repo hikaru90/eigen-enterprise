@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import type { PageServerLoad } from '$lib/module-kit/types'
-import { requireAdmin } from '$lib/server/auth/require-admin'
-import { appKernel } from '$lib/server/boot'
+import { pageHost } from 'eigen-sdk/official'
+import type { PageServerLoad } from 'eigen-sdk/official/ui/types'
+import { requireAdmin } from '../../../auth'
 
 /**
  * Judge loop surface (phase-2d M2). Owner/admin only; an optional ?session=
@@ -14,8 +14,7 @@ export const load = (async (event) => {
   const sessionId = event.url.searchParams.get('session')
   if (!sessionId) return { initial: null }
 
-  const kernel = await appKernel()
-  const result = (await kernel.registry.execute(
+  const result = (await pageHost().run(
     'brand.extract_session_get',
     { sessionId },
     {

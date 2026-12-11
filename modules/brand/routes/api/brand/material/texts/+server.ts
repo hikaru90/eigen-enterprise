@@ -1,5 +1,5 @@
 import { error, json } from '@sveltejs/kit'
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { liveMaterialChat, suggestMaterialTexts } from '../../../../../material/texts'
 import { MaterialError, materialTextInputSchema } from '../../../../../material/types'
 import { materialFailure } from '../../../../../server/material'

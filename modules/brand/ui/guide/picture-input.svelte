@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { GuideState } from '../../guide/guide-state.svelte'
   import ImagePlus from '@lucide/svelte/icons/image-plus'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../m'
   import { pictureUrl, smallPicture } from '../../guide/picture'
 
   /** One picture: click to choose, click again to replace. The field keeps the stored picture's id. */
