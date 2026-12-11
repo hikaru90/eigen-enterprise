@@ -59,6 +59,18 @@ export const LEGACY_MODULE_TABLES: Readonly<Record<string, readonly string[]>> =
   // drizzle/0136_contribute_share.sql (contribute_outbox, contribute_share_settings). The FKs among
   // them move together; none references "user". The hub's tables (0137) are contribute-hub's.
   contribute: ['contributions', 'contribution_votes', 'contribute_outbox', 'contribute_share_settings'],
+  // drizzle/0072_website_tables.sql (website_content, website_contact; 0102 deletes rows only),
+  // 0085_github_connection.sql (github_connection, github_app_links), 0093_github_connected_repos.sql
+  // (+ 0094 columns), 0095_website_services.sql (+ 0099, 0101, 0165 columns). No FK among them and none
+  // to "user" (no member hook); website_services.mail_key_id keeps its FK to user_api_key (ON DELETE SET NULL).
+  website: [
+    'website_content',
+    'website_contact',
+    'github_connection',
+    'github_app_links',
+    'github_connected_repos',
+    'website_services',
+  ],
 }
 
 /** Every adopted table, by its old name → its name in the module schema (`mod_recap.recap_deliveries`). */
