@@ -2,6 +2,20 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module data: member lifecycle hook + adopting legacy tables (recap first; branch `t3/module-member-lifecycle-adoption`, not merged, not run)
+
+R4 gap: 17 modules' tables still live in the company schema with FKs to `"user"` (inventory §3); recap is the first one moved.
+
+- **Hook** (`contracts/sdk/official/lifecycle.ts`, host `src/lib/module-host/member-lifecycle.ts`): `lifecycle.memberRemoved(ctx, { memberId })` on an official module's definition. `members.remove` (the member store's `removeMember`) calls every loaded module's hook — switched on or off — **before** the account is deleted. It replaces the `ON DELETE CASCADE` from `"user"` (for recap: `recap_member_settings`, `recap_deliveries`; `recap_company_settings.updated_by` had no FK and stays).
+- **Decision: a failing hook blocks the removal.** All hooks run, each failure is logged with its module id, then the removal throws `MemberRemovalBlockedError` naming the modules; the member stays until every hook succeeds (hooks are idempotent, the retry reruns them). A removed member whose module data silently stays behind is the worse failure.
+- **Adoption** (`src/lib/server/module-db-adopt.ts`, called inside `provisionModuleDb`'s owner transaction, so once per install, idempotently, before the module's own migrations): `LOCK` + `ALTER TABLE … SET SCHEMA mod_<id>` + owner → the module role. Data, indexes, constraints move with the table. The core keeps the list (`LEGACY_MODULE_TABLES`: core history). State is read from the catalog; a table in both schemas, or missing, is refused loudly. The FK to `"user"` stays in this release and keeps working across schemas (RI checks run as the referenced table's owner, the cascade as the referencing table's owner, so the module role needs no grant on `"user"`).
+- **Decision (rollback): a compatibility view is left behind.** `public.<t>` becomes `SELECT * FROM mod_<id>.<t>` (auto-updatable, ON CONFLICT included, carries the table's old grants), so a core from before adoption keeps reading and writing recap's data after a rollback; its `CREATE TABLE IF NOT EXISTS` is a no-op. Re-upgrading finds "table + view" and does nothing. Known limit: a rolled-back older core's company **export** fails loudly (its rules name `public.recap_*`, which is now a view), it does not leak.
+- **Export**: an adopted table keeps its core rule under the new name (`planCompanyExport(…, adoptedTableNames())`), so a member's recap stays private-as-meta instead of the "module table, in full" default.
+- **Recap**: `live.ts` uses `ctx.data.db()` (module role, `mod_recap`); `official.ts` has `lifecycle.memberRemoved` → `store.forgetMember`. `ctx.data.companyTables()` stays in the SDK, marked `@deprecated` legacy, for the modules not adopted yet.
+- **Next release — contract step (prepared, NOT applied)**: `drizzle/next-release/recap_adoption_contract.sql` (`-- ee:contract`): drops the recap FKs to `"user"` and the compatibility views, moving the downgrade floor past the adoption release. Same commit must: adopt without a view; refuse a member removal while an installed module with a hook is not loaded (no cascade left to cover it); trim recap's schema note. `drizzle/next-release/README.md` explains how to promote it.
+- Loader touch (outside this stream's files, small): `mount`/`unmount` register/clear the module's lifecycle hooks. `contracts/official-module.ts` and `contracts/sdk/official/module.ts` gained the optional `lifecycle` field — the host surface may need regenerating with the SDK-specifier stream.
+- Specs written, not run: `module-db-adopt.pg.spec.ts`, `member-lifecycle.spec.ts`, recap `db-store.pg.spec.ts` (forgetMember), `memory-store.spec.ts`, `live.spec.ts`, `official.spec.ts`, export `plan.spec.ts`.
+
 ## 2026-12-11 — Module repos: streams B, D, E merged on main (not pushed, not run)
 
 Subagents on low, parallel worktrees (owner: "build with subagents on low, parallelize what you can"). Following the build rule, none of the specs were run; the next release gate runs them.
