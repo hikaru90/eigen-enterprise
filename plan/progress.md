@@ -2,6 +2,26 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: recap pilot on the SDK merged (`d9aec221`, host surface regenerated `4e75c535`; not pushed, not run)
+
+- **Recap imports only the SDK** (`contracts/sdk/official/`: module, tools, events, data, people, llm, push, i18n, ports, dashboard, host, test-kernel, published/).
+  - The host injects implementations per module (`src/lib/module-host/official-sdk.ts`); `toolError` is a global bound under `eigen.official-sdk/1`, and it throws if unbound.
+  - Published types and sections: `modules/<id>/published/` plus byte copies in `contracts/sdk/official/published/<id>/`, kept identical by a spec. This is how `RecapInbox` and the dashboard section reach the core.
+  - `modules/sdk-boundary.spec.ts` lists the modules that must stay on the SDK only.
+- **Behaviour unchanged.**
+  - The dashboard's order comes from kernel sections plus `placeContributions` (throws on a taken id, an unknown anchor or a bad width).
+  - `recap_push_title` moved from the core catalog to recap's own.
+  - `src/lib/ports/recap.ts` is deleted.
+- **Gaps found:**
+  - (1) **Recap's tables are not module-owned yet.** They stay in the company schema (FK + cascade to `user`), reached through `ctx.data.companyTables()`. A copy would lose the cascade, a privacy regression, so → stream G (member-removed hook + table adoption, contract step one release later).
+  - (2) Modules import the SDK by a relative `../../contracts/sdk/official` path, which the extract tooling refuses → stream F (bare `eigen-sdk` specifier).
+  - (3) The dashboard section's markup and its `Inbox.recap` field are still the core's.
+- **Running (low, worktrees):**
+  - F: specifier, SDK-only bundles skip the exact host-surface hash, install from module repos, shim list into the SDK, `officialSourceIds()`, recap comment.
+  - G: data ownership.
+  - Wave 3a: trace-hub, contribute-hub, connect-hub.
+  - Wave 3b: demo, search-console.
+
 ## 2026-12-11 — Module repos: streams B, D, E merged on main (not pushed, not run)
 
 Subagents on low, parallel worktrees (owner: "build with subagents on low, parallelize what you can"). Following the build rule, none of the specs were run; the next release gate runs them.
