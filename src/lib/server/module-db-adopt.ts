@@ -38,6 +38,8 @@ import type postgres from 'postgres'
 export const LEGACY_MODULE_TABLES: Readonly<Record<string, readonly string[]>> = {
   // drizzle/0234_daily_recap.sql
   recap: ['recap_member_settings', 'recap_company_settings', 'recap_deliveries'],
+  // drizzle/0201_trace_export.sql (+ 0204_trace_notice_seen.sql: a column of trace_share_settings)
+  traces: ['trace_share_settings', 'trace_export_cursor', 'trace_batch', 'trace_value_verdict'],
 }
 
 /** Every adopted table, by its old name → its name in the module schema (`mod_recap.recap_deliveries`). */
