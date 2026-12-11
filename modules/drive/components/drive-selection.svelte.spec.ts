@@ -22,7 +22,9 @@ const { invalidateAllMock, invalidateMock, api } = vi.hoisted(() => ({
     readText: vi.fn(),
   },
 }))
-vi.mock('$app/navigation', () => ({
+// The full module (the UI kit re-exports afterNavigate, replaceState…), with this spec's spies over it.
+vi.mock('$app/navigation', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   goto: vi.fn(),
   invalidate: invalidateMock,
   invalidateAll: invalidateAllMock,
@@ -67,11 +69,9 @@ const selectedNames = () =>
     .filter((el) => el.getAttribute('data-selected') === 'true')
     .map((el) => el.getAttribute('data-name'))
 const barActions = () =>
-  page
-    .getByTestId('drive-selection-bar')
-    .element()
-    .querySelectorAll('[data-testid^="drive-bulk-"]')
-const actionIds = () => [...barActions()].map((el) => el.getAttribute('data-testid')!.replace('drive-bulk-', ''))
+  page.getByTestId('drive-selection-bar').element().querySelectorAll('[data-testid^="drive-bulk-"]')
+const actionIds = () =>
+  [...barActions()].map((el) => el.getAttribute('data-testid')!.replace('drive-bulk-', ''))
 
 describe('drive selection: checkboxes, header state, ranges, keyboard', () => {
   beforeEach(() => {
@@ -80,7 +80,9 @@ describe('drive selection: checkboxes, header state, ranges, keyboard', () => {
   })
 
   it('a checkbox per row; the header checkbox goes none → some (indeterminate) → all, and selects the page', async () => {
-    render(DriveBrowser, { props: { company: null, folderId: null, items: [a, b, c], canEdit: true } })
+    render(DriveBrowser, {
+      props: { company: null, folderId: null, items: [a, b, c], canEdit: true },
+    })
     await expect.element(box('alpha.txt')).not.toBeChecked()
     expect(page.getByTestId('drive-selection-bar').elements()).toHaveLength(0)
     await box('bravo.txt').click()
@@ -96,7 +98,9 @@ describe('drive selection: checkboxes, header state, ranges, keyboard', () => {
   })
 
   it('shift-click selects the range from the last clicked row, in the order shown', async () => {
-    render(DriveBrowser, { props: { company: null, folderId: null, items: [a, b, c, d], canEdit: true } })
+    render(DriveBrowser, {
+      props: { company: null, folderId: null, items: [a, b, c, d], canEdit: true },
+    })
     await box('alpha.txt').click()
     await box('charlie.txt').click({ modifiers: ['Shift'] })
     expect(selectedNames()).toEqual(['alpha.txt', 'bravo.txt', 'charlie.txt'])
@@ -113,12 +117,16 @@ describe('drive selection: checkboxes, header state, ranges, keyboard', () => {
   })
 
   it('the selection survives sorting and paging', async () => {
-    const many = Array.from({ length: 250 }, (_, i) => item(`m${i}`, `file-${String(i).padStart(3, '0')}.txt`))
+    const many = Array.from({ length: 250 }, (_, i) =>
+      item(`m${i}`, `file-${String(i).padStart(3, '0')}.txt`),
+    )
     render(DriveBrowser, { props: { company: null, folderId: null, items: many, canEdit: true } })
     await box('file-001.txt').click()
     await page.getByRole('button', { name: 'Name', exact: true }).click()
     await page.getByRole('button', { name: 'Name', exact: true }).click()
-    await expect.element(page.getByTestId('drive-row').first()).toHaveAttribute('data-name', 'file-249.txt')
+    await expect
+      .element(page.getByTestId('drive-row').first())
+      .toHaveAttribute('data-name', 'file-249.txt')
     await page.getByTestId('drive-page-next').click()
     await expect.element(page.getByTestId('drive-selection-count')).toHaveTextContent('1 selected')
     await expect.element(box('file-001.txt')).toBeChecked()
@@ -141,7 +149,9 @@ describe('drive selection bar: only the acts valid for every selected item, per 
   })
 
   it('My drive / a folder: Move, Share, Archive, Trash when all may be managed; Share leaves with an edit-only item', async () => {
-    render(DriveBrowser, { props: { company: null, folderId: null, items: [a, editOnly, viewOnly], canEdit: true } })
+    render(DriveBrowser, {
+      props: { company: null, folderId: null, items: [a, editOnly, viewOnly], canEdit: true },
+    })
     await box('alpha.txt').click()
     expect(actionIds()).toEqual(['move', 'share', 'archive', 'trash'])
     await box('edit-only.txt').click()
@@ -153,7 +163,14 @@ describe('drive selection bar: only the acts valid for every selected item, per 
 
   it('Shared with me (view-only items): nothing to do on them', async () => {
     render(DriveBrowser, {
-      props: { company: null, folderId: null, root: { label: 'Shared with me', href: '/drive/shared' }, items: [viewOnly], canEdit: false, showToolbar: false },
+      props: {
+        company: null,
+        folderId: null,
+        root: { label: 'Shared with me', href: '/drive/shared' },
+        items: [viewOnly],
+        canEdit: false,
+        showToolbar: false,
+      },
     })
     await box('view-only.txt').click()
     expect(actionIds()).toEqual([])
@@ -162,7 +179,15 @@ describe('drive selection bar: only the acts valid for every selected item, per 
   it('the Overview (mixed folders and files): a folder and a file select together', async () => {
     const folder: Row = { ...a, type: 'folder', id: 'f1', name: 'Projects', origin: 'mine' }
     const shared: Row = { ...b, origin: 'shared' }
-    render(DriveBrowser, { props: { company: null, folderId: null, root: { label: 'Overview', href: '/drive' }, items: [folder, shared], canEdit: true } })
+    render(DriveBrowser, {
+      props: {
+        company: null,
+        folderId: null,
+        root: { label: 'Overview', href: '/drive' },
+        items: [folder, shared],
+        canEdit: true,
+      },
+    })
     await pageBox().click()
     await expect.element(page.getByTestId('drive-selection-count')).toHaveTextContent('2 selected')
     expect(actionIds()).toEqual(['move', 'share', 'archive', 'trash'])
@@ -170,7 +195,16 @@ describe('drive selection bar: only the acts valid for every selected item, per 
 
   it('Trash: Restore, and Delete forever only when every item may be managed', async () => {
     const trashed = (r: Row) => ({ ...r, trashedAt: at })
-    render(DriveBrowser, { props: { company: null, folderId: null, items: [trashed(a), trashed(editOnly)], canEdit: false, showToolbar: false, trashView: true } })
+    render(DriveBrowser, {
+      props: {
+        company: null,
+        folderId: null,
+        items: [trashed(a), trashed(editOnly)],
+        canEdit: false,
+        showToolbar: false,
+        trashView: true,
+      },
+    })
     await box('alpha.txt').click()
     expect(actionIds()).toEqual(['restore', 'delete_forever'])
     await box('edit-only.txt').click()
@@ -185,8 +219,13 @@ describe('drive selection bar: bulk acts and their per-item outcome', () => {
   })
 
   it('Move to trash sends the selection once and names every item that failed; those stay selected', async () => {
-    api.trashMany.mockResolvedValue({ trashed: [a, b, c], errors: [{ type: 'file', id: 'd', error: 'Someone is editing it.' }] })
-    render(DriveBrowser, { props: { company: null, folderId: null, items: [a, b, c, d], canEdit: true } })
+    api.trashMany.mockResolvedValue({
+      trashed: [a, b, c],
+      errors: [{ type: 'file', id: 'd', error: 'Someone is editing it.' }],
+    })
+    render(DriveBrowser, {
+      props: { company: null, folderId: null, items: [a, b, c, d], canEdit: true },
+    })
     await pageBox().click()
     await page.getByTestId('drive-bulk-trash').click()
     expect(api.trashMany).toHaveBeenCalledWith([
@@ -195,8 +234,12 @@ describe('drive selection bar: bulk acts and their per-item outcome', () => {
       { type: 'file', id: 'c' },
       { type: 'file', id: 'd' },
     ])
-    await expect.element(page.getByTestId('drive-bulk-failures')).toHaveTextContent('3 moved to the trash, 1 failed:')
-    await expect.element(page.getByTestId('drive-bulk-failure')).toHaveTextContent('delta.txt — Someone is editing it.')
+    await expect
+      .element(page.getByTestId('drive-bulk-failures'))
+      .toHaveTextContent('3 moved to the trash, 1 failed:')
+    await expect
+      .element(page.getByTestId('drive-bulk-failure'))
+      .toHaveTextContent('delta.txt — Someone is editing it.')
     // Only the listing and the storage figure reload, not the whole page.
     expect(invalidateMock).toHaveBeenCalledWith('drive:listing')
     expect(invalidateMock).toHaveBeenCalledWith('drive:storage')
@@ -219,15 +262,35 @@ describe('drive selection bar: bulk acts and their per-item outcome', () => {
     render(DriveBrowser, { props: { company: null, folderId: null, items: [a, b], canEdit: true } })
     await pageBox().click()
     await page.getByTestId('drive-bulk-trash').click()
-    await expect.element(page.getByTestId('drive-bulk-stopped')).toHaveTextContent('Stopped: Drive is not reachable. 2 not tried.')
+    await expect
+      .element(page.getByTestId('drive-bulk-stopped'))
+      .toHaveTextContent('Stopped: Drive is not reachable. 2 not tried.')
     expect(selectedNames()).toEqual(['alpha.txt', 'bravo.txt'])
   })
 
   it('Delete forever (Trash) asks first, stating the count and that it can’t be undone', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
-    api.deleteForeverMany.mockResolvedValue({ deleted: [{ type: 'file', id: 'a', name: 'alpha.txt' }, { type: 'file', id: 'b', name: 'bravo.txt' }], errors: [] })
+    const confirmSpy = vi
+      .spyOn(window, 'confirm')
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true)
+    api.deleteForeverMany.mockResolvedValue({
+      deleted: [
+        { type: 'file', id: 'a', name: 'alpha.txt' },
+        { type: 'file', id: 'b', name: 'bravo.txt' },
+      ],
+      errors: [],
+    })
     const trashed = (r: Row) => ({ ...r, trashedAt: at })
-    render(DriveBrowser, { props: { company: null, folderId: null, items: [trashed(a), trashed(b)], canEdit: false, showToolbar: false, trashView: true } })
+    render(DriveBrowser, {
+      props: {
+        company: null,
+        folderId: null,
+        items: [trashed(a), trashed(b)],
+        canEdit: false,
+        showToolbar: false,
+        trashView: true,
+      },
+    })
     await pageBox().click()
     await page.getByTestId('drive-bulk-delete_forever').click()
     expect(confirmSpy).toHaveBeenLastCalledWith('Delete 2 items forever? This can’t be undone.')
@@ -239,7 +302,12 @@ describe('drive selection bar: bulk acts and their per-item outcome', () => {
   })
 
   it('Move to… picks a folder for all selected items at once', async () => {
-    api.listFolder.mockResolvedValue({ folder: null, path: [], items: [{ ...a, type: 'folder', id: 'dest', name: 'Dest' }], canEdit: true })
+    api.listFolder.mockResolvedValue({
+      folder: null,
+      path: [],
+      items: [{ ...a, type: 'folder', id: 'dest', name: 'Dest' }],
+      canEdit: true,
+    })
     api.moveMany.mockResolvedValue({ moved: [a, b], errors: [] })
     render(DriveBrowser, { props: { company: null, folderId: null, items: [a, b], canEdit: true } })
     await pageBox().click()
@@ -247,7 +315,13 @@ describe('drive selection bar: bulk acts and their per-item outcome', () => {
     await expect.element(page.getByText('Move 2 items')).toBeInTheDocument()
     await page.getByTestId('drive-move-folder').click()
     await page.getByTestId('drive-move-here').click()
-    expect(api.moveMany).toHaveBeenCalledWith([{ type: 'file', id: 'a' }, { type: 'file', id: 'b' }], 'dest')
+    expect(api.moveMany).toHaveBeenCalledWith(
+      [
+        { type: 'file', id: 'a' },
+        { type: 'file', id: 'b' },
+      ],
+      'dest',
+    )
     await expect.element(page.getByTestId('drive-notice')).toHaveTextContent('2 moved')
   })
 })
@@ -258,11 +332,26 @@ describe('archived view selection', () => {
   it('selects across groups and unarchives them in one go, naming what failed', async () => {
     const archived = (r: Row) => ({ ...r, archivedAt: at, archivedByName: null })
     const groups = [
-      { key: 'g1', folder: null, root: { label: 'My drive', href: '/drive' }, path: [], items: [archived(a), archived(b)] },
-      { key: 'g2', folder: { id: 'x', name: 'X' }, root: { label: 'My drive', href: '/drive' }, path: [{ id: 'x', name: 'X' }], items: [archived(c)] },
+      {
+        key: 'g1',
+        folder: null,
+        root: { label: 'My drive', href: '/drive' },
+        path: [],
+        items: [archived(a), archived(b)],
+      },
+      {
+        key: 'g2',
+        folder: { id: 'x', name: 'X' },
+        root: { label: 'My drive', href: '/drive' },
+        path: [{ id: 'x', name: 'X' }],
+        items: [archived(c)],
+      },
     ]
     api.unarchiveMany.mockResolvedValue({
-      unarchived: [{ item: a, stillIn: null }, { item: c, stillIn: null }],
+      unarchived: [
+        { item: a, stillIn: null },
+        { item: c, stillIn: null },
+      ],
       errors: [{ type: 'file', id: 'b', error: 'That file is not archived.' }],
     })
     render(ArchivedView, { props: { groups, suggestDays: 90 } })
@@ -276,7 +365,11 @@ describe('archived view selection', () => {
       { type: 'file', id: 'b' },
       { type: 'file', id: 'c' },
     ])
-    await expect.element(page.getByTestId('drive-bulk-failures')).toHaveTextContent('2 unarchived, 1 failed:')
-    await expect.element(page.getByTestId('drive-bulk-failure')).toHaveTextContent('bravo.txt — That file is not archived.')
+    await expect
+      .element(page.getByTestId('drive-bulk-failures'))
+      .toHaveTextContent('2 unarchived, 1 failed:')
+    await expect
+      .element(page.getByTestId('drive-bulk-failure'))
+      .toHaveTextContent('bravo.txt — That file is not archived.')
   })
 })

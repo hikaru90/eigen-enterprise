@@ -13,7 +13,12 @@ const { gotoMock, api } = vi.hoisted(() => ({
       vi.fn<(id: string) => Promise<{ file: DriveItem; source: DriveItem; notKept: string[] }>>(),
   },
 }))
-vi.mock('$app/navigation', () => ({ goto: gotoMock, beforeNavigate: vi.fn() }))
+// The full module (the UI kit re-exports afterNavigate, replaceState…), with this spec's spies over it.
+vi.mock('$app/navigation', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  goto: gotoMock,
+  beforeNavigate: vi.fn(),
+}))
 vi.mock('$app/paths', () => ({ base: '', resolve: (path: string) => path }))
 vi.mock('../../client/api', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../client/api')>()

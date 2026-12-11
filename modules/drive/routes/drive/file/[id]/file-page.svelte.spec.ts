@@ -10,9 +10,18 @@ const { gotoMock, invalidateAllMock, declareFocusMock, beforeNavigateMock } = vi
   invalidateAllMock: vi.fn(),
   declareFocusMock: vi.fn(),
 }))
-vi.mock('$app/navigation', () => ({ goto: gotoMock, invalidateAll: invalidateAllMock, beforeNavigate: beforeNavigateMock }))
+// The full module (the UI kit re-exports more of it), with this spec's spies over it.
+vi.mock('$app/navigation', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  goto: gotoMock,
+  invalidateAll: invalidateAllMock,
+  beforeNavigate: beforeNavigateMock,
+}))
 // The nucleus layout owns the focus keeper; here the page only has to declare its file.
-vi.mock('$lib/presence/focus.svelte', () => ({ declarePresenceFocus: declareFocusMock }))
+vi.mock('$lib/presence/focus.svelte', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  declarePresenceFocus: declareFocusMock,
+}))
 vi.mock('$app/paths', () => ({ base: '', resolve: (path: string) => path }))
 // The editors (CSV grid, Markdown) pull CommonJS bundles this runner doesn't pre-bundle; not under test here.
 vi.mock('../../../../components/doc-editor.svelte', () => ({ default: () => undefined }))
@@ -75,8 +84,13 @@ describe('drive file page: closing the viewer', () => {
   })
 
   it('goes back to the root when the file sits at the top level', async () => {
-    render(FilePage, props(data({ path: [], root: { label: 'Shared with me', href: '/drive/shared' } })))
-    await expect.element(page.getByTestId('drive-file-close')).toHaveAttribute('href', '/drive/shared')
+    render(
+      FilePage,
+      props(data({ path: [], root: { label: 'Shared with me', href: '/drive/shared' } })),
+    )
+    await expect
+      .element(page.getByTestId('drive-file-close'))
+      .toHaveAttribute('href', '/drive/shared')
     await expect
       .element(page.getByTestId('drive-file-close'))
       .toHaveAccessibleName('Close and go back to Shared with me')
@@ -90,7 +104,15 @@ describe('drive file page: closing the viewer', () => {
   })
 
   it('Escape does not close the viewer while the sharing dialog is open', async () => {
-    render(FilePage, props(data({ canManage: true, described: { ownerName: 'Ada', shared: false, readOnlyFrom: null } })))
+    render(
+      FilePage,
+      props(
+        data({
+          canManage: true,
+          described: { ownerName: 'Ada', shared: false, readOnlyFrom: null },
+        }),
+      ),
+    )
     await page.getByTestId('drive-file-share').click()
     await userEvent.keyboard('{Escape}')
     expect(gotoMock).not.toHaveBeenCalled()
@@ -102,9 +124,15 @@ describe('drive file page: closing the viewer', () => {
     await expect.element(close).toHaveAttribute('href', '/messages?c=c1&t=m1')
     await expect.element(close).toHaveAccessibleName('Close and go back to Messages')
     const crumbs = page.getByTestId('drive-path')
-    await expect.element(crumbs.getByRole('link', { name: 'My drive' })).toHaveAttribute('href', '/drive')
-    await expect.element(crumbs.getByRole('link', { name: 'Archive' })).toHaveAttribute('href', '/drive/folder/f1')
-    await expect.element(crumbs.getByRole('link', { name: 'Photos' })).toHaveAttribute('href', '/drive/folder/f2')
+    await expect
+      .element(crumbs.getByRole('link', { name: 'My drive' }))
+      .toHaveAttribute('href', '/drive')
+    await expect
+      .element(crumbs.getByRole('link', { name: 'Archive' }))
+      .toHaveAttribute('href', '/drive/folder/f1')
+    await expect
+      .element(crumbs.getByRole('link', { name: 'Photos' }))
+      .toHaveAttribute('href', '/drive/folder/f2')
     await userEvent.keyboard('{Escape}')
     expect(gotoMock).toHaveBeenCalledWith('/messages?c=c1&t=m1')
   })
@@ -119,7 +147,12 @@ describe('drive file page: when the file is from', () => {
 
   it('says uploaded when only the upload date is known', async () => {
     const d = data()
-    render(FilePage, props(data({ file: { ...d.file, dated: { at: '2026-11-04T10:00:00.000Z', kind: 'uploaded' } } })))
+    render(
+      FilePage,
+      props(
+        data({ file: { ...d.file, dated: { at: '2026-11-04T10:00:00.000Z', kind: 'uploaded' } } }),
+      ),
+    )
     await expect.element(page.getByTestId('drive-file-dated')).toHaveTextContent('Nov 2026')
     await expect.element(page.getByTestId('drive-file-dated')).toHaveTextContent('uploaded')
   })
@@ -132,14 +165,24 @@ describe('drive file page: text preview limits', () => {
       FilePage,
       props(
         data({
-          file: { ...d.file, name: 'huge.ts', mime: 'text/plain', size: 2 * 1024 * 1024 + 1, dated: null },
+          file: {
+            ...d.file,
+            name: 'huge.ts',
+            mime: 'text/plain',
+            size: 2 * 1024 * 1024 + 1,
+            dated: null,
+          },
           kind: 'text',
           textError: 'This file is too large to preview, download it instead.',
         }),
       ),
     )
-    await expect.element(page.getByTestId('drive-text-too-large')).toHaveTextContent('too large to preview, download')
-    await expect.element(page.getByTestId('drive-file-download')).toHaveAttribute('href', '/api/drive/files/p1/content?download=1')
+    await expect
+      .element(page.getByTestId('drive-text-too-large'))
+      .toHaveTextContent('too large to preview, download')
+    await expect
+      .element(page.getByTestId('drive-file-download'))
+      .toHaveAttribute('href', '/api/drive/files/p1/content?download=1')
     await expect.element(page.getByTestId('drive-text')).not.toBeInTheDocument()
   })
 
@@ -149,13 +192,21 @@ describe('drive file page: text preview limits', () => {
       FilePage,
       props(
         data({
-          file: { ...d.file, name: 'huge.md', mime: 'text/markdown', size: 2 * 1024 * 1024 + 1, dated: null },
+          file: {
+            ...d.file,
+            name: 'huge.md',
+            mime: 'text/markdown',
+            size: 2 * 1024 * 1024 + 1,
+            dated: null,
+          },
           kind: 'markdown',
           textError: 'This file is too large to preview, download it instead.',
         }),
       ),
     )
-    await expect.element(page.getByTestId('drive-text-too-large')).toHaveTextContent('too large to preview, download')
+    await expect
+      .element(page.getByTestId('drive-text-too-large'))
+      .toHaveTextContent('too large to preview, download')
     await expect.element(page.getByText('This document is empty.')).not.toBeInTheDocument()
   })
 })
@@ -176,7 +227,9 @@ describe('drive file page: HTML files render as pages', () => {
     await expect.element(frame).toHaveAttribute('src', '/api/drive/view/tok.sig/report.html')
     await expect.element(frame).toHaveAttribute('sandbox', 'allow-scripts')
     await expect.element(frame).toHaveAttribute('referrerpolicy', 'no-referrer')
-    await expect.element(page.getByRole('button', { name: 'Page' })).toHaveAttribute('aria-pressed', 'true')
+    await expect
+      .element(page.getByRole('button', { name: 'Page' }))
+      .toHaveAttribute('aria-pressed', 'true')
     await expect.element(page.getByTestId('drive-html-source')).not.toBeInTheDocument()
   })
 
@@ -193,13 +246,17 @@ describe('drive file page: HTML files render as pages', () => {
     const frame = page.getByTestId('drive-html')
     await expect.element(frame).toHaveAttribute('sandbox', 'allow-scripts')
     expect(frame.element().getAttribute('sandbox')).not.toContain('allow-same-origin')
-    await expect.element(page.getByTestId('drive-readonly-badge')).toHaveTextContent('GitHub · read-only')
+    await expect
+      .element(page.getByTestId('drive-readonly-badge'))
+      .toHaveTextContent('GitHub · read-only')
   })
 
   it('switches to the source text and back', async () => {
     render(FilePage, props(html()))
     await page.getByRole('button', { name: 'Source' }).click()
-    await expect.element(page.getByTestId('drive-html-source')).toHaveTextContent('<h1>Quarterly</h1>')
+    await expect
+      .element(page.getByTestId('drive-html-source'))
+      .toHaveTextContent('<h1>Quarterly</h1>')
     await expect.element(page.getByTestId('drive-html')).not.toBeInTheDocument()
     await page.getByRole('button', { name: 'Page' }).click()
     await expect.element(page.getByTestId('drive-html')).toBeInTheDocument()
@@ -252,7 +309,10 @@ describe('drive file page: a page people fill in saves as a new version', () => 
   it('offers Save version once the page has changes, saves what the page hands over, and builds the next save on it', async () => {
     const write = vi
       .spyOn(driveApi, 'writeHtml')
-      .mockImplementation(async () => ({ file: fillable().file as never, revision: { id: 'r1', sha256: B } }))
+      .mockImplementation(async () => ({
+        file: fillable().file as never,
+        revision: { id: 'r1', sha256: B },
+      }))
     render(FilePage, props(fillable()))
     await frame().getByText('canSave true').click()
     await expect.element(saveButton()).not.toBeInTheDocument()
@@ -282,7 +342,9 @@ describe('drive file page: a page people fill in saves as a new version', () => 
   })
 
   it('says so when the save is refused, and keeps the changes unsaved', async () => {
-    vi.spyOn(driveApi, 'writeHtml').mockRejectedValue(new Error('“workbook.html” was changed while this edit was made'))
+    vi.spyOn(driveApi, 'writeHtml').mockRejectedValue(
+      new Error('“workbook.html” was changed while this edit was made'),
+    )
     render(FilePage, props(fillable()))
     await type()
     await saveButton().click()
@@ -295,13 +357,18 @@ describe('drive file page: a page people fill in saves as a new version', () => 
     render(FilePage, props(fillable({ viewUrl: doc(true) })))
     await type()
     await saveButton().click()
-    await expect.element(page.getByText(/didn’t hand over its content/), { timeout: 8_000 }).toBeVisible()
+    await expect
+      .element(page.getByText(/didn’t hand over its content/), { timeout: 8_000 })
+      .toBeVisible()
     expect(write).not.toHaveBeenCalled()
   })
 
   it('asks before leaving with unsaved changes', async () => {
     render(FilePage, props(fillable()))
-    const guard = beforeNavigateMock.mock.calls[0]![0] as (nav: { type: string; cancel: () => void }) => void
+    const guard = beforeNavigateMock.mock.calls[0]![0] as (nav: {
+      type: string
+      cancel: () => void
+    }) => void
     const cancel = vi.fn()
     guard({ type: 'link', cancel })
     expect(cancel).not.toHaveBeenCalled()
@@ -357,7 +424,9 @@ describe('drive file page: the details pane can be put away', () => {
     expect(localStorage.getItem('ee.drive.file-details')).toBe('hidden')
     first.unmount()
     render(FilePage, props(data()))
-    await expect.element(page.getByTestId('drive-file-side-toggle')).toHaveAccessibleName('Show details')
+    await expect
+      .element(page.getByTestId('drive-file-side-toggle'))
+      .toHaveAccessibleName('Show details')
     await expect.element(page.getByTestId('drive-file-side')).not.toBeVisible()
   })
 })
@@ -371,7 +440,10 @@ describe('drive file page: full view', () => {
     vi.clearAllMocks()
     localStorage.removeItem('ee.drive.file-details')
     fullscreenElement = null
-    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fullscreenElement })
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      get: () => fullscreenElement,
+    })
     Object.defineProperty(document, 'exitFullscreen', {
       configurable: true,
       value: vi.fn(async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
-import { BROWSER_UNAVAILABLE_MESSAGE } from '../../../extract/capture-errors'
+import { BROWSER_UNAVAILABLE_MESSAGE } from 'eigen-sdk/official'
 import { GUIDE_ACCEPT, GUIDE_LIMITS_TEXT } from '../../../extract/guide'
 import SourceOptions from './source-options.svelte'
 

@@ -17,7 +17,9 @@ const { invalidateAllMock, invalidateMock, send, api } = vi.hoisted(() => ({
   send: vi.fn(),
   api: { createFolder: vi.fn(), readText: vi.fn() },
 }))
-vi.mock('$app/navigation', () => ({
+// The full module (the UI kit re-exports afterNavigate, replaceState…), with this spec's spies over it.
+vi.mock('$app/navigation', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   goto: vi.fn(),
   invalidate: invalidateMock,
   invalidateAll: invalidateAllMock,
@@ -48,16 +50,35 @@ const landedAs = (f: File): UploadResult => ({
   errors: [],
   conflicts: [],
 })
-const props = { company: null, folderId: 'f0', path: [{ id: 'f0', name: 'Top' }], items: [existing], canEdit: true }
+const props = {
+  company: null,
+  folderId: 'f0',
+  path: [{ id: 'f0', name: 'Top' }],
+  items: [existing],
+  canEdit: true,
+}
 
 /** A server whose uploads wait until the test lets each one through. */
 function heldServer() {
-  const pending: Array<{ file: File; release: () => void; signal: AbortSignal; progress: (l: number, t: number) => void }> = []
+  const pending: Array<{
+    file: File
+    release: () => void
+    signal: AbortSignal
+    progress: (l: number, t: number) => void
+  }> = []
   send.mockImplementation(
-    (_folderId: string | null, file: File, _mode: string, progress: (l: number, t: number) => void, signal: AbortSignal) =>
+    (
+      _folderId: string | null,
+      file: File,
+      _mode: string,
+      progress: (l: number, t: number) => void,
+      signal: AbortSignal,
+    ) =>
       new Promise<UploadResult>((ok, fail) => {
         pending.push({ file, release: () => ok(landedAs(file)), signal, progress })
-        signal.addEventListener('abort', () => fail(Object.assign(new Error('cancelled'), { name: 'UploadCancelled' })))
+        signal.addEventListener('abort', () =>
+          fail(Object.assign(new Error('cancelled'), { name: 'UploadCancelled' })),
+        )
       }),
   )
   return pending
@@ -70,7 +91,11 @@ function choose(testid: 'drive-upload-input' | 'drive-upload-folder-input', file
   input.dispatchEvent(new Event('change', { bubbles: true }))
 }
 const files = (...names: string[]) => names.map((n) => new File(['hello'], n))
-const rowNames = () => page.getByTestId('drive-row').elements().map((el) => el.getAttribute('data-name'))
+const rowNames = () =>
+  page
+    .getByTestId('drive-row')
+    .elements()
+    .map((el) => el.getAttribute('data-name'))
 
 beforeEach(() => {
   localStorage.clear()
@@ -84,7 +109,9 @@ describe('the Upload control picks files, at every width', () => {
     it(`${width}px: clicking Upload opens the multi-file picker, never the folder picker`, async () => {
       await page.viewport(width, 800)
       const clicked: HTMLInputElement[] = []
-      vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (this: HTMLInputElement) {
+      vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (
+        this: HTMLInputElement,
+      ) {
         clicked.push(this)
       })
       render(DriveBrowser, { props })
@@ -108,11 +135,15 @@ describe('the Upload control picks files, at every width', () => {
 
   it('the folder picker is the secondary choice: Upload ▾ → Folder…; Files… is there too', async () => {
     const clicked: HTMLInputElement[] = []
-    vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (this: HTMLInputElement) {
+    vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (
+      this: HTMLInputElement,
+    ) {
       clicked.push(this)
     })
     render(DriveBrowser, { props })
-    await expect.element(page.getByTestId('drive-upload-more')).toHaveAccessibleName('More ways to upload')
+    await expect
+      .element(page.getByTestId('drive-upload-more'))
+      .toHaveAccessibleName('More ways to upload')
     await page.getByTestId('drive-upload-more').click()
     await expect.element(page.getByRole('menuitem', { name: 'Files…' })).toBeInTheDocument()
     await page.getByRole('menuitem', { name: 'Folder…' }).click()
@@ -135,7 +166,9 @@ describe('the Upload control picks files, at every width', () => {
       ['f0', 'b.pdf', 'fail'],
     ])
     expect(api.createFolder).not.toHaveBeenCalled()
-    await expect.element(page.getByTestId('drive-upload-note')).toHaveTextContent('Uploaded 2 files.')
+    await expect
+      .element(page.getByTestId('drive-upload-note'))
+      .toHaveTextContent('Uploaded 2 files.')
   })
 
   it('files dropped anywhere on the Drive view (the toolbar too) upload here, with a visible drop target', async () => {
@@ -145,10 +178,18 @@ describe('the Upload control picks files, at every width', () => {
     data.items.add(new File(['x'], 'dropped.txt'))
     const toolbar = page.getByTestId('drive-toolbar').element()
     for (const type of ['dragenter', 'dragover'])
-      toolbar.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }))
-    await expect.element(page.getByTestId('drive-drop-overlay')).toHaveTextContent('Drop to upload to Top')
-    toolbar.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }))
-    await expect.poll(() => send.mock.calls.map(([id, f]) => [id, (f as File).name])).toEqual([['f0', 'dropped.txt']])
+      toolbar.dispatchEvent(
+        new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }),
+      )
+    await expect
+      .element(page.getByTestId('drive-drop-overlay'))
+      .toHaveTextContent('Drop to upload to Top')
+    toolbar.dispatchEvent(
+      new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }),
+    )
+    await expect
+      .poll(() => send.mock.calls.map(([id, f]) => [id, (f as File).name]))
+      .toEqual([['f0', 'dropped.txt']])
   })
 })
 
@@ -170,10 +211,14 @@ describe('uploads never hold the page', () => {
     expect(page.getByRole('button', { disabled: true }).elements()).toHaveLength(0)
     // Another upload while the first runs: queued, not refused.
     choose('drive-upload-input', files('5.txt'))
-    await expect.element(page.getByTestId('drive-upload-summary')).toHaveTextContent('0 of 5 uploaded')
+    await expect
+      .element(page.getByTestId('drive-upload-summary'))
+      .toHaveTextContent('0 of 5 uploaded')
     expect(pending).toHaveLength(3)
     pending[0]!.release()
-    await expect.poll(() => pending.map((p) => p.file.name)).toEqual(['1.txt', '2.txt', '3.txt', '4.txt'])
+    await expect
+      .poll(() => pending.map((p) => p.file.name))
+      .toEqual(['1.txt', '2.txt', '3.txt', '4.txt'])
     expect(page.getByTestId('drive-error').elements()).toHaveLength(0)
   })
 
@@ -186,7 +231,9 @@ describe('uploads never hold the page', () => {
     const job = page.getByTestId('drive-upload-job')
     await expect.element(job).toHaveAttribute('data-status', 'uploading')
     await expect.element(job).toHaveTextContent('25 %')
-    await expect.element(page.getByTestId('drive-upload-total-progress')).toHaveAttribute('value', '25')
+    await expect
+      .element(page.getByTestId('drive-upload-total-progress'))
+      .toHaveAttribute('value', '25')
   })
 
   it('each file shows in the listing the moment it landed; the listing alone refreshes, once for the batch', async () => {
@@ -200,7 +247,9 @@ describe('uploads never hold the page', () => {
     expect(invalidateMock).not.toHaveBeenCalled()
     pending[1]!.release()
     await expect.poll(rowNames).toEqual(['old.txt', 'a.txt', 'b.txt'])
-    await expect.poll(() => invalidateMock.mock.calls.map(([k]) => k)).toEqual(['drive:listing', 'drive:storage'])
+    await expect
+      .poll(() => invalidateMock.mock.calls.map(([k]) => k))
+      .toEqual(['drive:listing', 'drive:storage'])
     expect(invalidateAllMock).not.toHaveBeenCalled()
   })
 
@@ -211,11 +260,15 @@ describe('uploads never hold the page', () => {
     await expect.poll(() => pending.length).toBe(1)
     await page.getByRole('button', { name: 'Cancel uploading a.txt' }).click()
     expect(pending[0]!.signal.aborted).toBe(true)
-    await expect.element(page.getByTestId('drive-upload-job')).toHaveAttribute('data-status', 'cancelled')
+    await expect
+      .element(page.getByTestId('drive-upload-job'))
+      .toHaveAttribute('data-status', 'cancelled')
     await page.getByRole('button', { name: 'Retry uploading a.txt' }).click()
     await expect.poll(() => pending.length).toBe(2)
     pending[1]!.release()
-    await expect.element(page.getByTestId('drive-upload-job')).toHaveAttribute('data-status', 'done')
+    await expect
+      .element(page.getByTestId('drive-upload-job'))
+      .toHaveAttribute('data-status', 'done')
   })
 
   it('Cancel all stops everything running and waiting; finished files stay', async () => {
@@ -226,8 +279,14 @@ describe('uploads never hold the page', () => {
     pending[0]!.release()
     await expect.poll(() => pending.length).toBe(4)
     await page.getByRole('button', { name: 'Cancel all' }).click()
-    const statuses = () => page.getByTestId('drive-upload-job').elements().map((el) => el.getAttribute('data-status'))
-    await expect.poll(statuses).toEqual(['done', 'cancelled', 'cancelled', 'cancelled', 'cancelled'])
+    const statuses = () =>
+      page
+        .getByTestId('drive-upload-job')
+        .elements()
+        .map((el) => el.getAttribute('data-status'))
+    await expect
+      .poll(statuses)
+      .toEqual(['done', 'cancelled', 'cancelled', 'cancelled', 'cancelled'])
     expect(pending.slice(1).every((p) => p.signal.aborted)).toBe(true)
     expect(pending).toHaveLength(4)
     await expect.element(page.getByTestId('drive-upload-cancel-all')).not.toBeInTheDocument()
@@ -238,29 +297,37 @@ describe('uploads never hold the page', () => {
     send.mockRejectedValue(new Error('The connection broke off before “a.txt” was uploaded.'))
     render(DriveBrowser, { props })
     choose('drive-upload-input', files('a.txt'))
-    await expect.element(page.getByTestId('drive-upload-job')).toHaveAttribute('data-status', 'failed')
+    await expect
+      .element(page.getByTestId('drive-upload-job'))
+      .toHaveAttribute('data-status', 'failed')
     await expect
       .element(page.getByTestId('drive-upload-job-status'))
       .toHaveTextContent('The connection broke off before “a.txt” was uploaded.')
-    await expect.element(page.getByTestId('drive-upload-summary')).toHaveTextContent('0 of 1 uploaded · 1 not uploaded')
+    await expect
+      .element(page.getByTestId('drive-upload-summary'))
+      .toHaveTextContent('0 of 1 uploaded · 1 not uploaded')
   })
 
   it('a name clash holds only that file: the dialog asks while the others finish', async () => {
     send.mockImplementation(async (_folderId: string | null, f: File, mode: string) =>
       f.name === 'old.txt' && mode === 'fail'
-        ? { uploaded: [], errors: [], conflicts: [{ name: f.name, error: '“old.txt” already exists in Top.', existing }] }
+        ? {
+            uploaded: [],
+            errors: [],
+            conflicts: [{ name: f.name, error: '“old.txt” already exists in Top.', existing }],
+          }
         : landedAs(f),
     )
     render(DriveBrowser, { props })
     choose('drive-upload-input', files('old.txt', 'new.txt'))
-    await expect.element(page.getByTestId('drive-upload-conflict')).toHaveTextContent('“old.txt” already exists in Top.')
+    await expect
+      .element(page.getByTestId('drive-upload-conflict'))
+      .toHaveTextContent('“old.txt” already exists in Top.')
     await expect.poll(rowNames).toContain('new.txt')
     await page.getByTestId('drive-upload-conflict-keep').click()
-    await expect.poll(() => send.mock.calls.map(([, f, mode]) => `${(f as File).name}:${mode}`)).toEqual([
-      'old.txt:fail',
-      'new.txt:fail',
-      'old.txt:keep_both',
-    ])
+    await expect
+      .poll(() => send.mock.calls.map(([, f, mode]) => `${(f as File).name}:${mode}`))
+      .toEqual(['old.txt:fail', 'new.txt:fail', 'old.txt:keep_both'])
   })
 
   it('uploads outlive the page that started them: another Drive page shows them and gets their rows', async () => {
@@ -271,7 +338,9 @@ describe('uploads never hold the page', () => {
     // Opening another folder: Drive's pages are separate islands; this page goes away.
     first.unmount()
     render(DriveBrowser, { props: { ...props, folderId: 'f0', items: [existing] } })
-    await expect.element(page.getByTestId('drive-upload-job')).toHaveAttribute('data-status', 'uploading')
+    await expect
+      .element(page.getByTestId('drive-upload-job'))
+      .toHaveAttribute('data-status', 'uploading')
     expect(pending[0]!.signal.aborted).toBe(false)
     pending[0]!.release()
     await expect.poll(rowNames).toEqual(['old.txt', 'a.txt'])
@@ -282,7 +351,12 @@ describe('uploads never hold the page', () => {
 type Tree = { [name: string]: string | Tree }
 function entryOf(name: string, node: string | Tree): FileSystemEntry {
   if (typeof node === 'string')
-    return { name, isFile: true, isDirectory: false, file: (ok: (f: File) => void) => setTimeout(() => ok(new File([node], name)), 0) } as unknown as FileSystemEntry
+    return {
+      name,
+      isFile: true,
+      isDirectory: false,
+      file: (ok: (f: File) => void) => setTimeout(() => ok(new File([node], name)), 0),
+    } as unknown as FileSystemEntry
   const kids = Object.entries(node).map(([n, c]) => entryOf(n, c))
   return {
     name,
@@ -313,7 +387,13 @@ function folderDrop(roots: Record<string, string | Tree>) {
       getAsFile: () => (live && entry.isFile ? new File([c as string], n) : null),
     }
   })
-  const data = { types: ['Files'], items, files: [], dropEffect: 'copy', effectAllowed: 'all' } as unknown as DataTransfer
+  const data = {
+    types: ['Files'],
+    items,
+    files: [],
+    dropEffect: 'copy',
+    effectAllowed: 'all',
+  } as unknown as DataTransfer
   return { data, end: () => (live = false) }
 }
 function dropOn(el: Element, data: DataTransfer, end: () => void) {
@@ -329,7 +409,13 @@ describe('one upload path for files and folders, recursive (wish 39774b9d)', () 
   function folderServer() {
     let n = 0
     api.createFolder.mockImplementation(async (parentId: string | null, name: string) => ({
-      type: 'folder', id: `d${++n}-${name}`, name, parentId, ownerId: 'u1', updatedAt: at, trashedAt: null,
+      type: 'folder',
+      id: `d${++n}-${name}`,
+      name,
+      parentId,
+      ownerId: 'u1',
+      updatedAt: at,
+      trashedAt: null,
     }))
     send.mockImplementation(async (_folderId: string | null, f: File) => landedAs(f))
   }
@@ -347,11 +433,15 @@ describe('one upload path for files and folders, recursive (wish 39774b9d)', () 
     dropOn(page.getByTestId('drive-dropzone').element(), data, end)
     await expect.poll(() => send.mock.calls.length, { timeout: 10_000 }).toBe(154)
     const folders = api.createFolder.mock.calls.map(([p, n]) => `${p}>${n}`).sort()
-    expect(folders).toEqual(['d1-Trip>day 1', 'd1-Trip>empty', 'd1-Trip>many', 'd2-day 1>deep', 'f0>Trip'].sort())
+    expect(folders).toEqual(
+      ['d1-Trip>day 1', 'd1-Trip>empty', 'd1-Trip>many', 'd2-day 1>deep', 'f0>Trip'].sort(),
+    )
     const s = sent()
     expect(s).toContain('f0:loose.txt')
     expect(s).toContain('d1-Trip:a.jpg')
-    expect(s.filter((x) => x.startsWith('d') && x.includes('day 1:'))).toEqual([expect.stringMatching(/day 1:b\.jpg$/)])
+    expect(s.filter((x) => x.startsWith('d') && x.includes('day 1:'))).toEqual([
+      expect.stringMatching(/day 1:b\.jpg$/),
+    ])
     expect(s.filter((x) => x.endsWith(':c.jpg'))).toEqual([expect.stringMatching(/deep:c\.jpg$/)])
     expect(s.filter((x) => x.includes('-many:'))).toHaveLength(150)
   })
@@ -359,19 +449,29 @@ describe('one upload path for files and folders, recursive (wish 39774b9d)', () 
   it('several folders dropped in one go all upload, each into its own folder', async () => {
     folderServer()
     render(DriveBrowser, { props })
-    const { data, end } = folderDrop({ One: { 'a.txt': 'a' }, Two: { sub: { 'b.txt': 'b' } }, Three: { 'c.txt': 'c' } })
+    const { data, end } = folderDrop({
+      One: { 'a.txt': 'a' },
+      Two: { sub: { 'b.txt': 'b' } },
+      Three: { 'c.txt': 'c' },
+    })
     dropOn(page.getByTestId('drive-dropzone').element(), data, end)
-    await expect.poll(() => sent().map((s) => s.replace(/^d\d-/, ''))).toEqual(
-      expect.arrayContaining(['One:a.txt', 'sub:b.txt', 'Three:c.txt']),
-    )
-    expect(api.createFolder.mock.calls.filter(([p]) => p === 'f0').map(([, n]) => n)).toEqual(['One', 'Two', 'Three'])
+    await expect
+      .poll(() => sent().map((s) => s.replace(/^d\d-/, '')))
+      .toEqual(expect.arrayContaining(['One:a.txt', 'sub:b.txt', 'Three:c.txt']))
+    expect(api.createFolder.mock.calls.filter(([p]) => p === 'f0').map(([, n]) => n)).toEqual([
+      'One',
+      'Two',
+      'Three',
+    ])
   })
 
   it('Add folder in the tray picks the next folder while the first uploads; the menu says several can be dropped', async () => {
     folderServer()
     const pending = heldServer()
     const clicked: string[] = []
-    vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (this: HTMLInputElement) {
+    vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (
+      this: HTMLInputElement,
+    ) {
       clicked.push(this.dataset.testid!)
     })
     render(DriveBrowser, { props })
@@ -395,13 +495,20 @@ describe('one upload path for files and folders, recursive (wish 39774b9d)', () 
   it('Cancel all ends a drop still being read: the tray shows it, and nothing uploads', async () => {
     folderServer()
     render(DriveBrowser, { props })
-    const never = { name: 'Huge', isFile: false, isDirectory: true, createReader: () => ({ readEntries: () => {} }) }
+    const never = {
+      name: 'Huge',
+      isFile: false,
+      isDirectory: true,
+      createReader: () => ({ readEntries: () => {} }),
+    }
     const data = {
       types: ['Files'],
       items: [{ kind: 'file', webkitGetAsEntry: () => never, getAsFile: () => null }],
     } as unknown as DataTransfer
     dropOn(page.getByTestId('drive-dropzone').element(), data, () => {})
-    await expect.element(page.getByTestId('drive-upload-summary')).toHaveTextContent('Preparing folders…')
+    await expect
+      .element(page.getByTestId('drive-upload-summary'))
+      .toHaveTextContent('Preparing folders…')
     await page.getByTestId('drive-upload-cancel-all').click()
     await expect.element(page.getByTestId('drive-upload-tray')).not.toBeInTheDocument()
     expect(send).not.toHaveBeenCalled()
@@ -413,7 +520,9 @@ describe('one upload path for files and folders, recursive (wish 39774b9d)', () 
     const sub = { ...existing, type: 'folder' as const, id: 'f9', name: 'Inbox' }
     render(DriveBrowser, { props: { ...props, items: [sub] } })
     const { data, end } = folderDrop({ Pics: { 'x.png': 'x' } })
-    const row = page.getByTestId('drive-row').element().querySelector('[data-drop-folder]') ?? page.getByTestId('drive-row').element()
+    const row =
+      page.getByTestId('drive-row').element().querySelector('[data-drop-folder]') ??
+      page.getByTestId('drive-row').element()
     dropOn(row, data, end)
     await expect.poll(() => sent()).toEqual(['d1-Pics:x.png'])
     expect(api.createFolder.mock.calls).toEqual([['f9', 'Pics']])
@@ -421,7 +530,16 @@ describe('one upload path for files and folders, recursive (wish 39774b9d)', () 
 
   it('a folder dropped onto a breadcrumb goes into that ancestor folder', async () => {
     folderServer()
-    render(DriveBrowser, { props: { ...props, folderId: 'f1', path: [{ id: 'f0', name: 'Top' }, { id: 'f1', name: 'Sub' }] } })
+    render(DriveBrowser, {
+      props: {
+        ...props,
+        folderId: 'f1',
+        path: [
+          { id: 'f0', name: 'Top' },
+          { id: 'f1', name: 'Sub' },
+        ],
+      },
+    })
     const { data, end } = folderDrop({ Pics: { 'x.png': 'x' } })
     dropOn(page.getByTestId('drive-path').getByText('Top').element(), data, end)
     await expect.poll(() => sent()).toEqual(['d1-Pics:x.png'])

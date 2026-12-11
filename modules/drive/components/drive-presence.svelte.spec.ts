@@ -6,7 +6,15 @@ import type { CompanyPresence } from 'eigen-sdk/official/ui'
 import { companyWith, onItem } from 'eigen-sdk/official/ui/test-doubles'
 import DriveBrowser from './drive-browser.svelte'
 
-vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidate: vi.fn(), invalidateAll: vi.fn(), afterNavigate: vi.fn(), beforeNavigate: vi.fn() }))
+// The full module (the UI kit re-exports more of it), with this spec's spies over it.
+vi.mock('$app/navigation', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  goto: vi.fn(),
+  invalidate: vi.fn(),
+  invalidateAll: vi.fn(),
+  afterNavigate: vi.fn(),
+  beforeNavigate: vi.fn(),
+}))
 vi.mock('$app/paths', () => ({ base: '', resolve: (path: string) => path }))
 
 const at = '2026-11-04T10:00:00.000Z'
@@ -43,11 +51,17 @@ const directory = [
   { id: 'ben', name: 'Ben Ode' },
 ]
 
-const rowNamed = (name: string) => page.getByTestId('drive-row').elements().find((el) => el.getAttribute('data-name') === name)!
+const rowNamed = (name: string) =>
+  page
+    .getByTestId('drive-row')
+    .elements()
+    .find((el) => el.getAttribute('data-name') === name)!
 const stackIn = (row: Element) => row.querySelector('[data-testid="drive-row-presence"]')
 
 function mount(company: CompanyPresence | null) {
-  render(DriveBrowser, { props: { folderId: null, items: [folder, sheet, plain], canEdit: true, company } })
+  render(DriveBrowser, {
+    props: { folderId: null, items: [folder, sheet, plain], canEdit: true, company },
+  })
 }
 
 describe('drive-browser: who has a row open now (plan/phase-multiplayer-presence.md, in the view)', () => {
@@ -73,14 +87,20 @@ describe('drive-browser: who has a row open now (plan/phase-multiplayer-presence
     )
     mount(company)
     await expect.element(page.getByTestId('drive-list')).toBeInTheDocument()
-    expect(stackIn(rowNamed('Q4 plan.pdf'))?.getAttribute('aria-label')).toBe('Anna Müller has this open')
+    expect(stackIn(rowNamed('Q4 plan.pdf'))?.getAttribute('aria-label')).toBe(
+      'Anna Müller has this open',
+    )
     expect(stackIn(rowNamed('Projects'))?.getAttribute('aria-label')).toBe('Ben Ode has this open')
     // Me on a file is not "someone else here".
     expect(stackIn(rowNamed('notes.bin'))).toBeNull()
   })
 
   it('a folder row is not a file with the same id (the kind is part of the item)', async () => {
-    const company = await companyWith('me', [{ userId: 'anna', where: onItem('drive_file', 'x1', 'x1.txt') }], directory)
+    const company = await companyWith(
+      'me',
+      [{ userId: 'anna', where: onItem('drive_file', 'x1', 'x1.txt') }],
+      directory,
+    )
     mount(company)
     await expect.element(page.getByTestId('drive-list')).toBeInTheDocument()
     expect(stackIn(rowNamed('Projects'))).toBeNull()
@@ -88,10 +108,16 @@ describe('drive-browser: who has a row open now (plan/phase-multiplayer-presence
 
   it('grid: the card shows the same avatars', async () => {
     localStorage.setItem('drive-view', 'grid')
-    const company = await companyWith('me', [{ userId: 'anna', where: onItem('drive_file', 'x2', 'Q4 plan.pdf') }], directory)
+    const company = await companyWith(
+      'me',
+      [{ userId: 'anna', where: onItem('drive_file', 'x2', 'Q4 plan.pdf') }],
+      directory,
+    )
     mount(company)
     await expect.element(page.getByTestId('drive-grid')).toBeInTheDocument()
-    expect(stackIn(rowNamed('Q4 plan.pdf'))?.getAttribute('aria-label')).toBe('Anna Müller has this open')
+    expect(stackIn(rowNamed('Q4 plan.pdf'))?.getAttribute('aria-label')).toBe(
+      'Anna Müller has this open',
+    )
     expect(stackIn(rowNamed('Projects'))).toBeNull()
   })
 })

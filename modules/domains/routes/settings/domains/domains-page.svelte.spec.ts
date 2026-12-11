@@ -4,9 +4,17 @@ import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
 import DomainsPage from './+page.svelte'
 
-vi.mock('$app/navigation', () => ({ invalidateAll: vi.fn() }))
+// The full module (the UI kit re-exports more of it), with this spec's spies over it.
+vi.mock('$app/navigation', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  invalidateAll: vi.fn(),
+}))
 vi.mock('$app/paths', () => ({ base: '', resolve: (path: string) => path }))
-vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => undefined }) }))
+// The full module (the UI kit re-exports more of it), with this spec's spies over it.
+vi.mock('$app/forms', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  enhance: () => ({ destroy: () => undefined }),
+}))
 
 const REGISTRANT = {
   firstName: 'Ada',
@@ -333,8 +341,12 @@ describe('Settings › Domains — the one place', () => {
     )
     const card = page.getByTestId('domains-free-address')
     await expect.element(card).toHaveAccessibleName('Free address')
-    await expect.element(card.getByTestId('free-address-mail')).toHaveTextContent(/acme\.eigenenterprise\.app.*Not used yet/)
-    await expect.element(card.getByTestId('free-address-site')).toHaveTextContent(/www\.acme\.eigenenterprise\.app.*Live/)
+    await expect
+      .element(card.getByTestId('free-address-mail'))
+      .toHaveTextContent(/acme\.eigenenterprise\.app.*Not used yet/)
+    await expect
+      .element(card.getByTestId('free-address-site'))
+      .toHaveTextContent(/www\.acme\.eigenenterprise\.app.*Live/)
     const use = card.getByRole('button', { name: 'Use it for email' })
     await expect.element(use).toBeInTheDocument()
     expect(use.element().closest('form')?.getAttribute('action')).toBe('?/useHosted')
@@ -360,8 +372,12 @@ describe('Settings › Domains — the one place', () => {
     )
     const card = page.getByTestId('domains-free-address')
     await expect.element(card.getByTestId('free-address-mail')).toHaveTextContent(/Being verified/)
-    await expect.element(card.getByTestId('free-address-site')).toHaveTextContent(/Your own domain shows the website/)
-    await expect.element(card.getByRole('button', { name: 'Use it for email' })).not.toBeInTheDocument()
+    await expect
+      .element(card.getByTestId('free-address-site'))
+      .toHaveTextContent(/Your own domain shows the website/)
+    await expect
+      .element(card.getByRole('button', { name: 'Use it for email' }))
+      .not.toBeInTheDocument()
   })
 
   it('no free address (self-hosted): no card', async () => {
@@ -375,7 +391,9 @@ describe('Settings › Domains — the one place', () => {
       DomainsPage,
       props({
         list: list({
-          domains: [{ name: 'acme.eigenenterprise.app', source: 'hosted', bought: null, hosts: [] }],
+          domains: [
+            { name: 'acme.eigenenterprise.app', source: 'hosted', bought: null, hosts: [] },
+          ],
         }),
       }),
     )

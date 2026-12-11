@@ -142,10 +142,11 @@ describe('DocxViewer editing', () => {
   })
 
   it('when someone takes over mid-edit, the unsaved changes stay visible with who took over', async () => {
-    api.heartbeatLock.mockResolvedValue({ state: 'locked', holder: DANA })
     api.writeBytes.mockImplementation(() => new Promise(() => {}))
     await openEditor({ heartbeatMs: 80, saveDelayMs: 10_000 })
     await typeAfter('Hello Word', ' draft')
+    // Dana takes over once the draft is typed (a heartbeat could otherwise land mid-typing on a slow run).
+    api.heartbeatLock.mockResolvedValue({ state: 'locked', holder: DANA })
     await expect.element(page.getByTestId('docx-lock-banner')).toHaveTextContent('Dana took over editing')
     expect(surface().textContent).toContain('Hello Word draft')
     expect(surface().getAttribute('contenteditable')).toBe('false')

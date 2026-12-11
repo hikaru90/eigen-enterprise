@@ -5,7 +5,11 @@ import GitHubPage from './+page.svelte'
 
 vi.mock('$app/paths', () => ({ base: '', resolve: (path: string) => path }))
 // Forms post for real in the app; here only what the page does before posting is under test.
-vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }))
+// The full module (the UI kit re-exports more of it), with this spec's spies over it.
+vi.mock('$app/forms', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  enhance: () => ({ destroy: () => {} }),
+}))
 
 const at = '2026-11-20T12:00:00.000Z'
 
