@@ -2,6 +2,23 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: where it stopped (owner: "stop, i have to go")
+
+- **On origin/main:** `ebbb980b`. All 19 official modules are SDK-only, and typecheck and lint are green. Pushed over HTTPS with the gh login, because SSH to GitHub hung.
+- **v0.5.81, not released:**
+  - The release commit `d3a9a5fe` and the local tag `v0.5.81` are on branch `module-repos` (worktree `.claude/worktrees/module-repos`); the tag is not pushed.
+  - Gate run `20261211T171203-v0581`: lint, check, contract and surface passed; unit failed with 35 spec files (58 tests). The list is in `.git/ee-gate/vitest-unit.json`.
+- **Fixes:**
+  - **C (scripts, contracts, evals):** done on `t3/sdk-tooling-contract-spec-fixes` (`b3e0ef6c`), not merged. All 6 were stale specs.
+  - **A (module specs: drive, brand, website, calendar)** and **B (core specs):** cancelled mid-run when the owner stopped. Their branches may hold partial commits. Restart them from `module-repos`.
+- **Next:**
+  1. Finish A and B.
+  2. Merge A, B and C into `module-repos`.
+  3. Re-run the gate (failed files plus what the fixes touch), then the upgrade rehearsal and e2e.
+  4. Tag v0.5.81 and push it over HTTPS.
+  5. Pilot `hikaru90/ee-mod-recap` (public). The owner sets `EE_RELEASE_SIGNING_KEY`.
+- **Open before extracting more modules:** boxes listing module releases unauthenticated hit GitHub's 60 requests/h per IP. Proposal: the core release carries the module version index.
+
 ## 2026-12-11 — Module repos: origin/main merged, `npm run check` + `npm run lint` green (release prep, not pushed)
 
 - **Merge:** `origin/main` (incl. `5af51228` calendar own-event save without approval + iCalendar REPLY on accept/dismiss of a mailed invitation, and the release lint fixes `b0d37861`) into the module-repos line.
