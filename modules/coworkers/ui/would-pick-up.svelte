@@ -1,10 +1,10 @@
 <script lang="ts">
   import type { PickupCounts, PickupItem } from './pickup-format'
-  import { enhance } from '$app/forms'
-  import { Button } from '$lib/components/ui/button'
-  import { m } from '$lib/paraglide/messages.js'
-  import ActionFeedback from './action-feedback.svelte'
-  import { feedbackFor } from './action-result'
+  import { enhance } from 'eigen-sdk/official/ui'
+  import { Button } from 'eigen-sdk/official/ui'
+  import { m } from '../m'
+  import { ActionFeedback } from 'eigen-sdk/official/ui'
+  import { feedbackFor } from 'eigen-sdk/official/ui'
 
   /**
    * "Would pick up" on an AI co-worker's profile, for owner and admins

@@ -8,6 +8,8 @@ import { composeCoworkerTurns, type ComposeCoworkerTurnsInput } from '../../../.
 import { MemoryRhythmStore } from '../../../../modules/coworkers/server/rhythms'
 import { MemoryCoworkerRunStore } from '../../../../modules/coworkers/server/run-store'
 import { coworkerAgentId, coworkerEmail } from '../../../../modules/coworkers/server/service'
+import { bindCoworkerTestHost } from '../../../../modules/coworkers/server/test-host'
+import { officialSdkAgentRuntime } from '$lib/module-host/official-sdk'
 import { checkCoworkerDelegation, queueTaskWork } from '../../../../modules/coworkers/server/task-work'
 import { createTaskTools } from '../../core-modules/memory/task-tools'
 import { MessagesHub } from '../../../../modules/messages/hub'
@@ -222,3 +224,30 @@ export function turnsFixture(opts: { script: Script; budget?: number; staleAfter
 
   return { ...f, coworkers, registry, runtime, runs, rhythms, taskDeps, notified, hub, typing, handle, calls, costs, settle, thread, loads: () => loads }
 }
+
+/**
+ * The core's decideMany as co-workers ask it since the SDK move (decisionsOf(ctx).pickEach: no current
+ * judge, one row per item): the same shaping the host does (src/lib/module-host/box-traces.ts).
+ */
+export function pickEachVia(
+  decide: (kind: never, items: never, opts: never) => Promise<Array<{ outcome: string; decisionId: string; choice?: unknown; distribution?: Record<string, number> | null; jev?: unknown }>>,
+): import('../../../../modules/coworkers/server/events').EventDecideMany {
+  return async (kind, items, opts) =>
+    (await decide(kind as never, items as never, { requestedBy: opts.requestedBy, judge: { none: true } } as never)).map((r) => ({
+      ...(r.outcome === 'decided'
+        ? { outcome: 'decided' as const, choice: r.choice as 'yes' | 'no', distribution: r.distribution ?? null }
+        : { outcome: r.outcome as 'pending' | 'observed' }),
+      decisionId: r.decisionId,
+      jevAnswered: r.outcome === 'pending' ? true : r.jev !== null,
+    }))
+}
+
+/**
+ * The co-workers module reaches the core's pure rules through its host (agentRuntimeOf(ctx)): these
+ * specs run the module's code with the real ones (the pool, weekly schedules, model-failure sentences).
+ */
+bindCoworkerTestHost({
+  models: officialSdkAgentRuntime.models,
+  schedules: officialSdkAgentRuntime.schedules,
+  modelFailures: officialSdkAgentRuntime.modelFailures,
+})

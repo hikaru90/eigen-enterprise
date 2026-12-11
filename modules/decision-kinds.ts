@@ -8,7 +8,7 @@ import { BRAND_DECISION_KINDS } from './brand/decision-kinds'
 import { isAiTaskId } from '$lib/ai-usage/tasks'
 import { CALENDAR_DECISION_KINDS } from './calendar/decision-kinds'
 import { CALLS_DECISION_SPECS } from './calls/decision-kinds'
-import { coworkerEventMine } from './coworkers/decision-kinds'
+import { COWORKER_EVENT_MINE_DEF } from './coworkers/decision-kinds'
 import { driveFolderFit } from './drive/decision-kinds'
 import { EMAIL_DECISION_KINDS } from '../src/lib/core-modules/email/decision-kinds'
 import { brainMetaLevel } from '../src/lib/core-modules/memory/brain-report'
@@ -29,9 +29,11 @@ import { websitePageAudience as WEBSITE_PAGE_AUDIENCE_DEF } from './website/deci
 export const tracesTraceValue = defineDecisionKind(TRACE_VALUE_DEF)
 /** website is on the SDK too: its page-audience kind is a plain spec, made a kind by the shared sdkKind. */
 export const websitePageAudience = sdkKind(WEBSITE_PAGE_AUDIENCE_DEF)
+/** co-workers is on the SDK: its kind is a plain spec, made a kind by the shared sdkKind. */
+export const coworkerEventMine = sdkKind(COWORKER_EVENT_MINE_DEF as unknown as DecisionKindSpecFull<unknown, string>)
 
 /**
- * calendar, brand, website and calls are on the SDK: their kinds are plain specs (DecisionKindSpecFull) naming their
+ * calendar, brand, website, calls and co-workers are on the SDK: their kinds are plain specs (DecisionKindSpecFull) naming their
  * AI-usage task by id; a task the core does not list fails at load, as defineDecisionKind does for the rest.
  */
 function sdkKind<I, C extends string>(spec: DecisionKindSpecFull<I, C>): DecisionKind<I, C> {

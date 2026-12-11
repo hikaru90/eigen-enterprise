@@ -1,8 +1,8 @@
 <script lang="ts">
-  import type { AiBilling } from '$lib/ai-usage/billing'
-  import type { AiAmounts } from '$lib/ai-usage/overview'
-  import { formatTokens } from '$lib/ai-usage/usage'
-  import { AI_USAGE_PERIODS, formatShown, periodLabel, shownAmount, type AiUsagePeriod } from '$lib/ai-usage/view'
+  import type { AiAmounts } from './profile'
+  import type { AiBilling } from 'eigen-sdk/official/ui'
+  import { formatTokens } from 'eigen-sdk/official/ui'
+  import { AI_USAGE_PERIODS, formatShown, periodLabel, shownAmount, type AiUsagePeriod } from 'eigen-sdk/official/ui'
 
   /**
    * An AI co-worker's AI usage (wish acdb941e): its tokens and what they cost in

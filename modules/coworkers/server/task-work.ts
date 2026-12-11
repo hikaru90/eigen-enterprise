@@ -1,11 +1,10 @@
 import type { CoworkerTurnsHandle } from './live-turns'
 import type { CoworkerRunRow, CoworkerRunStore, NewCoworkerRun } from './run-store'
-import type { AssignedTaskView, CoworkerTaskEvent } from '$lib/server/memory/assigned-tasks/service'
-import { AssignedTaskError } from '$lib/server/memory/assigned-tasks/service'
+import type { CoworkerAssignedTask as AssignedTaskView } from 'eigen-sdk/official'
+import type { CoworkerTaskEvent } from '../published/ports'
 import { CoworkerDelegationError, nextDelegationChain } from './delegation'
 import { taskAssignedKey, taskCommentKey } from './triggers'
-import { appDbAsyncLocal, appReservedSqlAsyncLocal, requestScopeAsyncLocal } from '$lib/server/db/context'
-import { billingUserAsyncLocal, tenantUserAsyncLocal } from '$lib/server/db/tenant-context'
+import { coworkersHost } from './host'
 
 /**
  * Assignments (plan/phase-ai-coworkers.md C6): a task given to an AI co-worker
@@ -59,11 +58,8 @@ export function runningCoworkerTurns(): CoworkerTurnsHandle {
  * Outside the request scope too, so its queries use the background pool (incident 2026-12-03).
  */
 export function outsideRequestDb<T>(fn: () => T): T {
-  return requestScopeAsyncLocal.exit(() =>
-    appDbAsyncLocal.exit(() =>
-      appReservedSqlAsyncLocal.exit(() => tenantUserAsyncLocal.exit(() => billingUserAsyncLocal.exit(fn))),
-    ),
-  )
+  // The host leaves the request scope, its reserved connection and its person's tenant/billing scope.
+  return coworkersHost().tasks.outsideRequest(fn)
 }
 
 /** Starts a queued work run in this process's turns; the turn runs in the background, a failure is logged loud. */
@@ -96,7 +92,7 @@ export async function checkCoworkerDelegation(
   try {
     return nextDelegationChain({ assigner, assigneeId, assignerRunChains: await runs.runningChains(assigner.id) })
   } catch (err) {
-    if (err instanceof CoworkerDelegationError) throw new AssignedTaskError('forbidden', err.message)
+    if (err instanceof CoworkerDelegationError) throw coworkersHost().tasks.forbidden(err.message)
     throw err
   }
 }
@@ -109,14 +105,5 @@ export async function liveCoworkerDelegation(assigner: { id: string; kind: 'huma
 
 /** A task as the co-worker reads it: the live tasks service; null when it is gone or not the co-worker's. */
 export async function liveReadTask(coworkerId: string, taskId: string): Promise<AssignedTaskView | null> {
-  const [{ assignedTaskDeps }, { getTask, AssignedTaskError }] = await Promise.all([
-    import('$lib/server/memory/assigned-tasks/live'),
-    import('$lib/server/memory/assigned-tasks/service'),
-  ])
-  try {
-    return await getTask(await assignedTaskDeps(), coworkerId, taskId)
-  } catch (err) {
-    if (err instanceof AssignedTaskError && err.code === 'not_found') return null
-    throw err
-  }
+  return coworkersHost().tasks.read(coworkerId, taskId)
 }

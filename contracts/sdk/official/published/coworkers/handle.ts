@@ -53,3 +53,27 @@ export function mentionNamesOf(p: MentionPerson): string[] {
   const first = p.name.trim().split(/\s+/)[0] ?? ''
   return [...new Set([p.name, first, p.email.split('@')[0]?.toLowerCase() ?? ''].filter(Boolean))]
 }
+
+/**
+ * Every @handle a person answers to: a co-worker's slug only; a person's email local part, their
+ * name written together and their first name (lower case). Messages decides who a post @mentions
+ * by these (the core's $lib/messages/handles re-exports this; one rule).
+ */
+export function handlesOf(p: MentionPerson): string[] {
+  if (p.kind === 'coworker') return [coworkerSlugFromEmail(p.email, p.id)]
+  const out = new Set<string>()
+  const local = p.email.split('@')[0]?.toLowerCase()
+  if (local) out.add(local)
+  const compact = p.name.replace(/\s+/g, '').toLowerCase()
+  if (compact) out.add(compact)
+  const first = p.name.trim().split(/\s+/)[0]?.toLowerCase()
+  if (first) out.add(first)
+  return [...out]
+}
+
+/** The ids of the people a body's @handles name (structure: the @token syntax, never meaning). */
+export function mentionedIds(body: string, people: readonly MentionPerson[]): string[] {
+  const tokens = new Set([...body.matchAll(/(?:^|[^\w@])@([\w.+-]+)/g)].map((m) => m[1].toLowerCase().replace(/[.]+$/, '')))
+  if (tokens.size === 0) return []
+  return people.filter((p) => handlesOf(p).some((h) => tokens.has(h))).map((p) => p.id)
+}

@@ -177,7 +177,7 @@ export function bindTestPageHost(o: Partial<PageHost> = {}): void {
 import { bindPageActions, type PageActions } from './pages'
 
 /**
- * Page actions for a module's route specs (pages.ts `pageActions`, `pageRefusal`): `runAsClick` fails
+ * Page actions for a module's route specs (pages.ts `pageActions`, `pageRefusal`): `runAsClick` and `runAsPerson` fail
  * loud unless the spec gives it; `refusalReport` builds the refusal shape the way the core does
  * (the person's sentence; the agent half with what was attempted, the tool, input, cause and the
  * spec's next steps).
@@ -185,6 +185,7 @@ import { bindPageActions, type PageActions } from './pages'
 export function bindTestPageActions(o: Partial<PageActions> = {}): void {
   bindPageActions({
     runAsClick: o.runAsClick ?? missing('pageActions.runAsClick'),
+    runAsPerson: o.runAsPerson ?? missing('pageActions.runAsPerson'),
     refusalReport:
       o.refusalReport ??
       ((error, ctx) => ({

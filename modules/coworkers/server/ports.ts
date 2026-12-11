@@ -1,4 +1,4 @@
-import type { CoworkersDirectoryPort, CoworkersNoticesPort, CoworkersPresencePort, CoworkersTasksPort } from '$lib/ports/coworkers'
+import type { CoworkersDirectoryPort, CoworkersNoticesPort, CoworkersPresencePort, CoworkersTasksPort } from '../published/ports'
 import { onCoworkersChanged } from './changes'
 
 /**

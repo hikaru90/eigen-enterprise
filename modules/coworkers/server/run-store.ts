@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { CoworkerRunStatus, CoworkerStopReason, CoworkerTriggerKind } from '$lib/server/db/coworkers.schema'
+import type { CoworkerRunStatus, CoworkerStopReason, CoworkerTriggerKind } from '../published/ports'
 
 /**
  * The co-worker turn queue and run log (coworker_run, migration 0171):

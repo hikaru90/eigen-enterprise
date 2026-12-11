@@ -165,9 +165,8 @@ export {
   type PresenceView,
 } from '$lib/messages/presence'
 /**
- * A co-worker's profile panel (the core's: it reads /api/coworkers/<id>/profile, and its types reach
- * server code, so it is not in the kit): `openCoworkerProfile(id)` asks the page's nucleus layout to
- * open it (Messages, from a co-worker's name).
+ * A co-worker's profile panel (co-workers' embed `coworkers.profile-panel`): `openCoworkerProfile(id)`
+ * asks the page's nucleus layout to open it (`?coworker=<id>`; Messages, from a co-worker's name).
  */
 export { openCoworkerProfile } from '$lib/coworkers/open-profile'
 // ── calls on the SDK (appended): the call feed and the call this browser is in are the core's client
@@ -186,3 +185,16 @@ export {
 } from '$lib/calls/call-presence.svelte'
 export { afterNavigate, beforeNavigate } from '$app/navigation'
 export { isEmail, type EmailGuest } from '$lib/components/event-form/guest-picker.svelte'
+// Appended (co-workers on the SDK; the Company header is above, from brand): the org chart (core: Settings → Org chart shows
+// it too; it posts ?/setPosition to the page that places it) with its action feedback; the @handle chip
+// (shell-wide); the avatar crop; the AI usage period line; a weekly rhythm in words.
+export { default as OrgDiagram } from '$lib/coworkers/org-diagram.svelte'
+export { default as ActionFeedback } from '$lib/coworkers/action-feedback.svelte'
+export { feedbackFor, type ActionFeedback as ActionFeedbackView } from '$lib/coworkers/action-result'
+export { default as MentionHandle } from '$lib/coworkers/mention-handle.svelte'
+export { initialCrop, sourceRect } from '$lib/profile/crop'
+export { AVATAR_SIZE } from '$lib/profile/profile'
+export { formatTokens } from '$lib/ai-usage/format'
+export { AI_USAGE_PERIODS, formatShown, periodLabel, shownAmount, type AiUsagePeriod } from '$lib/ai-usage/period'
+export type { AiBilling } from '$lib/ai-usage/billing'
+export { rhythmLine, WEEKDAY_LABELS } from '$lib/memory/rhythm-line'

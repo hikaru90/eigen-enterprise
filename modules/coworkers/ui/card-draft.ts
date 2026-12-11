@@ -1,5 +1,5 @@
-import { avatarShaFromUrl, presetIdFromAvatarUrl, type CoworkerAvatarPresetId } from './avatar-presets'
-import { shownModel } from './model-family'
+import { avatarShaFromUrl, presetIdFromAvatarUrl, type CoworkerAvatarPresetId } from '../avatar-presets'
+import { shownModel } from '../published/model-family'
 
 /**
  * The role card as the Settings → Co-workers forms edit it

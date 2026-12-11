@@ -1,6 +1,6 @@
 import type { CoworkerMessages } from './turns'
-import { getPort, onPortChange } from '$lib/module-host/ports'
-import type { MessageFrames, MessagesChat, MessagesLive, StreamFrame, TypingBoardPort, TypingEntry } from '$lib/ports/messages'
+import { coworkersContext } from '../context'
+import type { MessageFrames, MessagesChat, MessagesLive, StreamFrame, TypingBoardPort, TypingEntry } from './messages-types'
 
 /**
  * Messages is an official module (plan/phase-module-releases.md §11): the co-workers reach it
@@ -9,7 +9,7 @@ import type { MessageFrames, MessagesChat, MessagesLive, StreamFrame, TypingBoar
  */
 
 /** `messages.chat`, now. */
-export const messagesChatNow = (): Promise<MessagesChat> => getPort<MessagesChat>('messages.chat')
+export const messagesChatNow = (): Promise<MessagesChat> => coworkersContext().ports.get<MessagesChat>('messages.chat')
 
 /** The turns' view of Messages: every read looks the port up when it runs. */
 export const liveCoworkerMessages: CoworkerMessages = {
@@ -25,7 +25,7 @@ export const liveCoworkerMessages: CoworkerMessages = {
 /**
  * The hub frames and typing board of whichever Messages is loaded now. A subscription is held
  * against the hub it was made on; when `messages.live` changes (a Messages load, swap, rollback or
- * failure-restore: onPortChange) `resync()` moves every subscription to the current hub at once,
+ * failure-restore: ctx.ports.onChange) `resync()` moves every subscription to the current hub at once,
  * and the typing board follows: every open "is typing…" entry is cleared from the old board and
  * shown on the new one, and its stop clears it wherever it is shown then. While Messages is
  * withdrawn mid-swap the old ones stay (logged).
@@ -50,8 +50,8 @@ export class LiveMessagesFrames implements MessageFrames {
   private unwatch: () => void = () => {}
 
   static async start(
-    lookup: () => Promise<MessagesLive> = () => getPort<MessagesLive>('messages.live'),
-    watch: (cb: () => void) => () => void = (cb) => onPortChange('messages.live', cb),
+    lookup: () => Promise<MessagesLive> = () => coworkersContext().ports.get<MessagesLive>('messages.live'),
+    watch: (cb: () => void) => () => void = (cb) => coworkersContext().ports.onChange('messages.live', cb),
   ): Promise<LiveMessagesFrames> {
     const live = await lookup()
     const frames = new LiveMessagesFrames(live, await live.hub(), lookup)

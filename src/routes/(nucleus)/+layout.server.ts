@@ -3,6 +3,7 @@ import { error } from '@sveltejs/kit'
 import { isHosted } from '$lib/server/hosted'
 import type { UnreadSeed } from '$lib/messages/unread-count.svelte'
 import { loadEmbed } from '$lib/module-host/embed'
+import type { EmbedPayload } from '$lib/module-host/embed-payload'
 import { getPort } from '$lib/module-host/ports'
 import { pluginOffMessage } from '$lib/plugins/routes'
 import type { MessagesChat } from '$lib/ports/messages'
@@ -41,7 +42,7 @@ async function messagesUnread(userId: string): Promise<UnreadSeed> {
   return (await getPort<MessagesChat>('messages.chat')).unreadSeed(userId)
 }
 
-export const load: LayoutServerLoad = async (event): Promise<{ shell: ShellData | null; liveFeeds?: LiveFeeds; messagesUnread?: UnreadSeed; callWaitingAlerts?: boolean }> => {
+export const load: LayoutServerLoad = async (event): Promise<{ shell: ShellData | null; liveFeeds?: LiveFeeds; messagesUnread?: UnreadSeed; callWaitingAlerts?: boolean; coworkerProfile?: EmbedPayload | null }> => {
   const { locals } = event
   if (!locals.user) return { shell: null }
   // A page of a switched-off plugin (the plugin gate, src/hooks.server.ts): one
@@ -59,6 +60,9 @@ export const load: LayoutServerLoad = async (event): Promise<{ shell: ShellData 
     ...(messagesOn ? { messagesUnread: await messagesUnread(locals.user.id) } : {}),
     // Wish round 12-10: the "people are waiting in your call" card + jingle (Settings → Notifications).
     callWaitingAlerts: callsOn && (await loadCallWaitingAlertsEnabled(locals.user.id)),
+    // A co-worker's profile panel: co-workers' embed `coworkers.profile-panel`, while the address names
+    // one (`?coworker=<id>`, set by openCoworkerProfile); null when co-workers is off (no panel).
+    coworkerProfile: event.url.searchParams.has('coworker') ? await loadEmbed(event, 'coworkers.profile-panel') : null,
     liveFeeds: { calls: callsOn, presence: activations.get('messages') === true },
     shell: {
       companyName: identity.name,

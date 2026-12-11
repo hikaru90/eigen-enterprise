@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte'
   import { browser } from '$app/environment'
-  import { afterNavigate } from '$app/navigation'
+  import { afterNavigate, goto } from '$app/navigation'
   import { page } from '$app/state'
   import { browserPresenceChannel, CallPresence, setCallPresence } from '$lib/calls/call-presence.svelte'
   import { callsClient } from '$lib/calls/client'
   import IncomingCallToast from '$lib/calls/incoming-call-toast.svelte'
   import { LiveCalls, setLiveCalls } from '$lib/calls/live-calls.svelte'
   import AppShell from '$lib/components/app-shell.svelte'
-  import CoworkerProfilePanel from '$lib/coworkers/coworker-profile-panel.svelte'
+  import ModuleEmbed from '$lib/components/module-embed.svelte'
   import { COWORKER_PROFILE_EVENT, type CoworkerProfileRequest } from '$lib/coworkers/open-profile'
   import { PresenceHeartbeat } from '$lib/messages/presence'
   import { SelfPresence, setSelfPresence } from '$lib/messages/self-presence.svelte'
@@ -108,9 +108,13 @@
   })
 
   // A co-worker's profile panel, opened from anywhere on the page (an island too: $lib/coworkers/open-profile).
-  let profileFor = $state<string | null>(null)
+  // The panel is co-workers' embed `coworkers.profile-panel`: the address names the co-worker
+  // (`?coworker=<id>`), the layout's load places the embed, closing it drops the name again.
   const onOpenProfile = (e: Event) => {
-    profileFor = (e as CustomEvent<CoworkerProfileRequest>).detail.coworkerId
+    const next = new URL(page.url)
+    next.searchParams.set('coworker', (e as CustomEvent<CoworkerProfileRequest>).detail.coworkerId)
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- this page's own address plus `coworker`
+    void goto(`${next.pathname}${next.search}${next.hash}`, { replaceState: true, keepFocus: true, noScroll: true })
   }
 
   onMount(() => {
@@ -212,7 +216,9 @@
   {#if closureToasts}
     <ClosureToast toasts={closureToasts} />
   {/if}
-  {#if profileFor}
-    <CoworkerProfilePanel coworkerId={profileFor} onclose={() => (profileFor = null)} />
+  {#if data.coworkerProfile}
+    {#key page.url.searchParams.get('coworker')}
+      <ModuleEmbed embed={data.coworkerProfile} />
+    {/key}
   {/if}
 </div>

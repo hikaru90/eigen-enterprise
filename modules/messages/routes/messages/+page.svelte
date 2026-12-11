@@ -1909,4 +1909,4 @@
   {/snippet}
 </NewDmDialog>
 
-<!-- A co-worker's profile panel is the core's: the nucleus layout opens it (openCoworkerProfile). -->
+<!-- A co-worker's profile panel is co-workers' embed `coworkers.profile-panel`: the nucleus layout places it (openCoworkerProfile sets ?coworker=). -->

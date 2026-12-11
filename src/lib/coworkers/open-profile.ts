@@ -1,9 +1,8 @@
 /**
  * Opening a co-worker's profile panel from anywhere in the app, an island included (Messages opens it
- * from a co-worker's name). The panel is the core's (coworker-profile-panel.svelte: it reads
- * /api/coworkers/<id>/profile); the nucleus layout renders it when this event arrives. An island
- * cannot render the core's component itself (the panel's types reach server code), so it asks the
- * page: a plain DOM event on the window, browser only.
+ * from a co-worker's name). The panel is co-workers' embed `coworkers.profile-panel`; the nucleus
+ * layout, on this event, names the co-worker in the address (`?coworker=<id>`) and places the embed.
+ * With co-workers off there is no panel. A plain DOM event on the window, browser only.
  */
 export const COWORKER_PROFILE_EVENT = 'ee:coworker-profile'
 

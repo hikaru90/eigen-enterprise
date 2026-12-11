@@ -1,4 +1,4 @@
-import type { CoworkerActor, CoworkerView } from './service'
+import type { CoworkerActor, CoworkerView } from '../../../../modules/coworkers/server/service'
 import { sql } from 'drizzle-orm'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -32,7 +32,7 @@ describe.skipIf(!DATABASE_URL)('AI co-workers on Postgres', () => {
   const boss = `cw_admin_${tag}`
   let operator: postgres.Sql
   let db: typeof import('$lib/server/db')
-  let svc: typeof import('./index')
+  let svc: typeof import('../../../../modules/coworkers/server/index')
   let ownerId: string
   let cw: CoworkerView
   let sharedProject: string
@@ -50,7 +50,7 @@ describe.skipIf(!DATABASE_URL)('AI co-workers on Postgres', () => {
     await provideOfficialPortsFromSource(['drive'], {})
     bindPortActivations({ get: async () => true })
     db = await import('$lib/server/db')
-    svc = await import('./index')
+    svc = await import('../../../../modules/coworkers/server/index')
     operator = postgres(DATABASE_URL!, { max: 1, prepare: false })
     for (const [id, role] of [
       [ana, 'member'],

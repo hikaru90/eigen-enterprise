@@ -1,11 +1,11 @@
 import type { CoworkerRunPatch, CoworkerRunRow, CoworkerRunStore, NewCoworkerRun, ThreadRuns } from './run-store'
 import { and, desc, eq, gte, inArray, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm'
-import type { AppDatabase } from '$lib/server/db/context'
-import { coworkerRun, coworkerRunNotice } from '$lib/server/db/coworkers.schema'
+import { coworkersDb, type CoworkersDb } from './db'
+import { coworkerRun, coworkerRunNotice } from '../schema'
 
 /**
  * coworker_run in Postgres (migration 0171). A company-level table without
- * RLS: it runs on the app pool's own connection (never inside a member's RLS
+ * RLS: it runs on the module's own connection, mod_coworkers (never inside a member's RLS
  * session). Claims on one thread hold a transaction-scoped advisory lock on
  * the thread, so every app process decides one thread's next turn in turn.
  */
@@ -15,7 +15,7 @@ export const COWORKER_THREAD_LOCK_NAMESPACE = 0x636f7772
 /** pg_advisory_xact_lock(namespace, hashtext(task id)) — 'cowt' as an int4: a task's runs are claimed one at a time. */
 export const COWORKER_TASK_LOCK_NAMESPACE = 0x636f7774
 
-type Db = Pick<AppDatabase, 'select' | 'insert' | 'update' | 'execute'>
+type Db = Pick<CoworkersDb, 'select' | 'insert' | 'update' | 'execute'>
 
 export const rowOfRun = (r: typeof coworkerRun.$inferSelect): CoworkerRunRow => ({
   id: r.id,
@@ -57,7 +57,7 @@ const threadIs = (conversationId: string, threadRootId: string | null): SQL =>
     threadRootId === null ? isNull(coworkerRun.threadRootId) : eq(coworkerRun.threadRootId, threadRootId),
   )!
 
-export function dbCoworkerRunStore(db: () => Promise<AppDatabase>): CoworkerRunStore {
+export function dbCoworkerRunStore(db: () => Promise<CoworkersDb>): CoworkerRunStore {
   return {
     async enqueue(run: NewCoworkerRun) {
       // Two unique indexes (trigger message, trigger key): any conflict means another process queued it.
@@ -189,11 +189,5 @@ export function dbCoworkerRunStore(db: () => Promise<AppDatabase>): CoworkerRunS
   }
 }
 
-/** The app pool's own connection (company-level table: never a member's RLS session). */
-let pooled: AppDatabase | null = null
-export const liveCoworkerRunStore = dbCoworkerRunStore(async () => {
-  if (pooled) return pooled
-  const { appSql, createScopedDrizzle } = await import('$lib/server/db')
-  pooled = createScopedDrizzle(appSql)
-  return pooled
-})
+/** The module's own connection (mod_coworkers; never a member's RLS session). */
+export const liveCoworkerRunStore = dbCoworkerRunStore(async () => coworkersDb())

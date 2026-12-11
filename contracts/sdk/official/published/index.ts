@@ -62,10 +62,40 @@ export {
   type CoworkersPresencePort,
   type PresenceBoard,
 } from './coworkers/ports'
-export { COWORKER_EMAIL_DOMAIN, coworkerEmail, coworkerSlugFromEmail, mentionHandleOf, mentionNamesOf } from './coworkers/handle'
+export { COWORKER_EMAIL_DOMAIN, coworkerEmail, coworkerSlugFromEmail, handlesOf, mentionedIds, mentionHandleOf, mentionNamesOf } from './coworkers/handle'
 export { callLineLabel, durationLabel, type CallLine } from './calls/format'
 export { CALL_BUTTON_EMBED, type CallButtonEmbedProps } from './calls/embeds'
 // ── calls on the SDK (appended): the types of calls' ports (Calendar books through `calls.scheduler`;
 // the company presence reads `calls.in-call`). Its wire, browser client, devices, call tab and
 // waiting rule are published files too (./calls/*), read by the core's ring layer and voice.
 export type { CallsBooking, CallsInCall, CallsInCallWatcher, CallsRefusalCode, CallsScheduler } from './calls/ports'
+// ── co-workers on the SDK, step 2 (appended): the full co-worker shapes and port types, the run and
+// event closed sets, the refusal class (matched by name across bundles) and the model family.
+export {
+  COWORKER_EVENT_KINDS,
+  COWORKER_EVENT_OUTCOMES,
+  COWORKER_EVENT_ROUTE_OUTCOMES,
+  COWORKER_RUN_STATUSES,
+  COWORKER_STOP_REASONS,
+  COWORKER_TRIGGER_KINDS,
+  type AccountableHuman,
+  type CoworkerEventKind,
+  type CoworkerEventOutcome,
+  type CoworkerEventRouteOutcome,
+  type CoworkerMemberRole,
+  type CoworkerNotice,
+  type CoworkerRunEntry,
+  type CoworkerRunStatus,
+  type CoworkerStopReason,
+  type CoworkersDirectoryPort,
+  type CoworkersNoticesPort,
+  type CoworkersTasksPort,
+  type CoworkerTaskEvent,
+  type CoworkerTriggerKind,
+  type CoworkerUserKind,
+  type CoworkerView,
+  type EventSubscriptionsView,
+  type OrgChartEntry,
+} from './coworkers/ports'
+export { CoworkerError, isCoworkerError, type CoworkerErrorCode } from './coworkers/errors'
+export { chatModelOption, EIGENINFERENCE_LABEL, modelFamily, modelName, shownModel, type ChatModelOption } from './coworkers/model-family'

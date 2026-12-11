@@ -1,11 +1,10 @@
 import type { EventObservationStore, EventSubscriptionStore } from './events'
 import type { CoworkerActor, CoworkerView } from './service'
-import type { EventSubscriptionsView } from '$lib/ports/coworkers'
-import { isAdminRole } from '$lib/server/auth/roles'
+import type { EventSubscriptionsView } from '../published/ports'
 import { COWORKER_EVENT_KINDS, type CoworkerEventKind } from './events'
-import { CoworkerError } from './service'
+import { CoworkerError, isAdminRole } from './service'
 
-export type { EventSubscriptionsView } from '$lib/ports/coworkers'
+export type { EventSubscriptionsView } from '../published/ports'
 
 /**
  * Which company events an AI co-worker notices (C7): coworkers.event_subscriptions_get (every

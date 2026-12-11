@@ -1,12 +1,12 @@
 import type { EventObservationRow, EventObservationStore, EventRouteRow, EventSubscriptionStore } from './events'
 import { and, eq, gte, sql } from 'drizzle-orm'
-import type { AppDatabase } from '$lib/server/db/context'
-import { coworkerEventObservation, coworkerEventRoute, coworkerEventSubscription } from '$lib/server/db/coworker-events.schema'
+import { coworkersDb, type CoworkersDb } from './db'
+import { coworkerEventObservation, coworkerEventRoute, coworkerEventSubscription } from '../schema'
 import { zeroCounts } from './events'
 
 /**
  * coworker_event_subscription, coworker_event_route and coworker_event_observation in Postgres
- * (migrations 0176, 0177). Company-level tables without RLS: the app pool's own connection
+ * (migrations 0176, 0177). Company-level tables without RLS: the module's own connection (mod_coworkers)
  * (never a member's RLS session). A route claim is one transaction: the unique index on
  * (kind, event id) makes every route insert but the first a no-op — so an event is routed once
  * across every app process — and the winner inserts one observation per candidate co-worker
@@ -16,7 +16,7 @@ import { zeroCounts } from './events'
 const rowOf = (r: typeof coworkerEventObservation.$inferSelect): EventObservationRow => ({ ...r })
 const routeOf = (r: typeof coworkerEventRoute.$inferSelect): EventRouteRow => ({ ...r })
 
-export function dbCoworkerEventStores(db: () => Promise<AppDatabase>): EventObservationStore & EventSubscriptionStore {
+export function dbCoworkerEventStores(db: () => Promise<CoworkersDb>): EventObservationStore & EventSubscriptionStore {
   return {
     async claimRoute(input) {
       if (input.coworkerUserIds.length === 0) throw new Error('an event is routed only when some co-worker could be its')
@@ -116,11 +116,5 @@ export function dbCoworkerEventStores(db: () => Promise<AppDatabase>): EventObse
   }
 }
 
-/** The app pool's own connection (company-level tables). */
-let pooled: AppDatabase | null = null
-export const liveCoworkerEventStores = dbCoworkerEventStores(async () => {
-  if (pooled) return pooled
-  const { appSql, createScopedDrizzle } = await import('$lib/server/db')
-  pooled = createScopedDrizzle(appSql)
-  return pooled
-})
+/** The module's own connection (mod_coworkers; company-level tables). */
+export const liveCoworkerEventStores = dbCoworkerEventStores(async () => coworkersDb())

@@ -5,7 +5,7 @@
  */
 
 /** The authenticated route that serves a profile picture by its SHA-256. */
-export const AVATAR_ROUTE = '/api/people/avatar'
+export const AVATAR_ROUTE = '/api/people/avatar' as const
 
 /** Where a person without a complete profile is sent first. */
 export const PROFILE_STEP_PATH = '/welcome/profile'

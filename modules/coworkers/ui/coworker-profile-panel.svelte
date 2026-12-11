@@ -1,15 +1,15 @@
 <script lang="ts">
   import type { CoworkerProfilePayload } from './profile'
   import { onMount } from 'svelte'
-  import { resolve } from '$app/paths'
-  import type { AiUsagePeriod } from '$lib/ai-usage/view'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import * as Dialog from '$lib/components/ui/dialog'
-  import UserAvatar from '$lib/components/user-avatar.svelte'
-  import { m } from '$lib/paraglide/messages.js'
-  import AiMark from './ai-mark.svelte'
+  import { resolve } from 'eigen-sdk/official/ui'
+  import type { AiUsagePeriod } from 'eigen-sdk/official/ui'
+  import { ErrorNotice } from 'eigen-sdk/official/ui'
+  import { Dialog } from 'eigen-sdk/official/ui'
+  import { UserAvatar } from 'eigen-sdk/official/ui'
+  import { m } from '../m'
+  import { AiMark } from 'eigen-sdk/official/ui'
   import CoworkerUsage from './coworker-usage.svelte'
-  import MentionHandle from './mention-handle.svelte'
+  import { MentionHandle } from 'eigen-sdk/official/ui'
 
   /**
    * An AI co-worker's profile inside Messages (wish 7c6db153): click its name

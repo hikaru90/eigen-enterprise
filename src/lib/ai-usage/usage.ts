@@ -1,5 +1,8 @@
 import { z } from 'zod'
 import type { MyAiUsageOutput } from '$lib/kernel/member-ai-cap-tools'
+import { formatAiUsd, formatTokens } from './format'
+
+export { formatAiUsd, formatTokens } from './format'
 
 /**
  * AI budget transparency (proposal 30a8d920): what one assistant reply cost, and a person's
@@ -21,22 +24,6 @@ export type ReplyCost = z.infer<typeof replyCostSchema>
 
 /** The share of the cap from which the meter shows the red zone. */
 export const NEAR_CAP_SHARE = 0.8
-
-/** USD the way the app shows AI cost: cents, or four places below one cent. */
-export function formatAiUsd(usd: number): string {
-  if (!Number.isFinite(usd) || usd < 0) throw new Error(`An AI cost must be a non-negative number, got ${usd}`)
-  if (usd === 0) return '$0.00'
-  if (usd < 0.0001) return '<$0.0001'
-  return usd < 0.01 ? `$${usd.toFixed(4)}` : `$${usd.toFixed(2)}`
-}
-
-/** Tokens briefly: 850 tokens · 1.2k tokens · 3.4M tokens. */
-export function formatTokens(tokens: number): string {
-  const short = (n: number) => n.toFixed(1).replace(/\.0$/, '')
-  if (tokens < 1000) return tokens === 1 ? '1 token' : `${tokens} tokens`
-  if (tokens < 1_000_000) return `${short(tokens / 1000)}k tokens`
-  return `${short(tokens / 1_000_000)}M tokens`
-}
 
 /** The reply's cost line: "$0.0042 · 1.2k tokens" (tokens left out when none were reported). */
 export function replyCostLine(cost: ReplyCost): string {

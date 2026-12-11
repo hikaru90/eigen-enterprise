@@ -1,4 +1,4 @@
-import { defineDecisionKind, type DecisionKindDef } from '$lib/server/decisions/kind'
+import type { DecisionKindSpecFull } from 'eigen-sdk/official'
 import {
   EVENT_LOG_EXCERPT_CHARS,
   EVENT_STATE_BODY_CHARS,
@@ -45,7 +45,7 @@ const eventText = (e: CoworkerEventMineInput['event'], audience: string) =>
     e.body.length > EVENT_STATE_BODY_CHARS ? `${e.body.slice(0, EVENT_STATE_BODY_CHARS)}\n…(truncated)` : e.body,
   ].join('\n')
 
-export const COWORKER_EVENT_MINE_DEF: DecisionKindDef<CoworkerEventMineInput, EventMineChoice> = {
+export const COWORKER_EVENT_MINE_DEF: DecisionKindSpecFull<CoworkerEventMineInput, EventMineChoice> = {
   id: 'coworkers.event_mine',
   module: 'coworkers',
   title: 'Is this event an AI co-worker’s to act on?',
@@ -80,4 +80,5 @@ export const COWORKER_EVENT_MINE_DEF: DecisionKindDef<CoworkerEventMineInput, Ev
   }),
 }
 
-export const coworkerEventMine = defineDecisionKind(COWORKER_EVENT_MINE_DEF)
+/** The kind as the module asks it (a plain spec; the core's catalog, modules/decision-kinds.ts, makes it a kind). */
+export const coworkerEventMine = COWORKER_EVENT_MINE_DEF

@@ -4,18 +4,30 @@ import { InMemoryApprovalModeStore, InMemoryApprovalStore, ModeAwareApprovalPoli
 import { coworkerPrincipal } from '$lib/kernel/principals'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { ToolContext } from '$lib/kernel/types'
-import { COWORKERS_GATED_TOOLS, COWORKERS_TOOL_NAMES, coworkersManifest } from './manifest'
-import { onCoworkersChanged } from './server/changes'
-import { MemoryEventStores } from './server/events'
-import { memoryCoworkerStore } from './server/memory-store'
-import { MemoryRhythmStore } from './server/rhythms'
-import { MemoryCoworkerRunStore } from './server/run-store'
-import { getCoworker, type CoworkerActor, type OrgMember } from './server/service'
-import { createCoworkersTools } from './tools'
-import { bindCoreOfficialHost } from '$lib/module-host/official-sdk'
+import { COWORKERS_GATED_TOOLS, COWORKERS_TOOL_NAMES, coworkersManifest } from '../../../../modules/coworkers/manifest'
+import { onCoworkersChanged } from '../../../../modules/coworkers/server/changes'
+import { MemoryEventStores } from '../../../../modules/coworkers/server/events'
+import { memoryCoworkerStore } from '../../../../modules/coworkers/server/memory-store'
+import { MemoryRhythmStore } from '../../../../modules/coworkers/server/rhythms'
+import { MemoryCoworkerRunStore } from '../../../../modules/coworkers/server/run-store'
+import { getCoworker, type CoworkerActor, type OrgMember } from '../../../../modules/coworkers/server/service'
+import { createCoworkersTools } from '../../../../modules/coworkers/tools'
+import { bindCoreOfficialHost, officialSdkAgentRuntime } from '$lib/module-host/official-sdk'
+import { bindCoworkerTestHost } from '../../../../modules/coworkers/server/test-host'
 
-// The tools refuse through the SDK's toolError: the core's host makes it the kernel's KernelError.
+/**
+ * Moved from modules/coworkers/tools.spec.ts (co-workers on the SDK): the co-workers' tools through
+ * the kernel's real registry and approval policy — the core's side of the contract, so it runs in
+ * the core. The tools refuse through the SDK's toolError: the core's host makes it the kernel's
+ * KernelError. The host's model pool and weekly schedules are the real ones; everything else the
+ * tools reach is given per test.
+ */
 bindCoreOfficialHost()
+bindCoworkerTestHost({
+  models: officialSdkAgentRuntime.models,
+  schedules: officialSdkAgentRuntime.schedules,
+  memberRole: async (id: string) => ({ olga: 'owner', ari: 'admin', mo: 'member' } as Record<string, 'owner' | 'admin' | 'member'>)[id] ?? null,
+})
 
 const at = new Date('2026-11-23T09:00:00Z')
 const person = (id: string, role: OrgMember['role'], minutesBefore: number): OrgMember => ({

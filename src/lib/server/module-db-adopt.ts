@@ -158,6 +158,22 @@ export const LEGACY_MODULE_TABLES: Readonly<Record<string, readonly string[]>> =
     'call_chat_message',
     'call_recap',
   ],
+  // drizzle/0170_ai_coworkers.sql (coworker_run; 0172, 0173, 0174 add columns), 0173_coworker_proactive.sql
+  // (coworker_rhythm, coworker_run_notice), 0176_coworker_event_reactions.sql (coworker_event_subscription,
+  // coworker_event_observation), 0177_coworker_event_routes.sql (coworker_event_route). Parents first
+  // (coworker_run.rhythm_id → coworker_rhythm; notices and observations → coworker_run; observations →
+  // coworker_event_route); the FKs among them move along. The FKs to "user" are replaced by co-workers'
+  // memberRemoved hook and dropped in the contract step; those into Messages (message_conversations,
+  // messages), Memory (assigned_tasks) and decision_log stay. coworker_profile, org_position and
+  // org_position_report stay core (a co-worker is a principal; the org chart seats people too).
+  coworkers: [
+    'coworker_rhythm',
+    'coworker_run',
+    'coworker_run_notice',
+    'coworker_event_subscription',
+    'coworker_event_route',
+    'coworker_event_observation',
+  ],
 }
 
 /** Every adopted table, by its old name → its name in the module schema (`mod_recap.recap_deliveries`). */

@@ -325,6 +325,8 @@ export function officialSdkRegistrar(): Sdk.ModuleRegistrar {
 export function bindCorePageActions(): void {
   bindPageActions({
     runAsClick: async (userId, tool, input) => (await import('$lib/server/website/owner-run')).ownerRun({ id: userId }, tool, input),
+    // co-workers on the SDK: the org chart pages' runner (real roles; an owner's/admin's click approves its own request)
+    runAsPerson: async (userId, tool, input) => (await import('$lib/server/org/person-run')).personRun({ id: userId }, tool, input),
     refusalReport: (error, ctx) => refusalReport(error, ctx),
   })
 }
@@ -796,7 +798,107 @@ export const officialSdkAgentRuntime: Sdk.ModuleAgentRuntimeService = {
     }
   },
   asUser: async (userId, fn) => (await import('$lib/server/db')).withDbUser(userId, () => fn()),
+  // ── co-workers step 2: identity (core tables), avatars, models, failures, tasks, company, ports ──
+  identity: lazyIdentityStore(),
+  avatars: {
+    exists: async (sha256) => (await import('$lib/server/profile/avatar')).avatarBlobs().has(sha256),
+    store: async () => (await import('$lib/server/profile/avatar')).avatarBlobs(),
+    stage: async (bytes, contentType, store) => (await import('$lib/server/profile/avatar')).stageCoworkerAvatar(bytes, contentType, store),
+  },
+  models: {
+    chatModels: () => chatModels(),
+    notInChatPool: (model) => (isPoolModel('chat', model) ? null : new ModelNotInPoolError('chat', model).message),
+    recommendedChat: (provider) => recommendedModel('chat', provider),
+  },
+  modelFailures: {
+    facing: (message, eigenInference) => facingErrorMessage(message, { eigenInference }),
+    emptyReply: (err) => {
+      const empty = findEmptyReplyError(err)
+      return empty ? emptyReplySentence(empty.emptyCause) : null
+    },
+    noText: () => emptyReplySentence('no_text'),
+  },
+  tasks: {
+    read: async (coworkerId, taskId) => {
+      const [{ assignedTaskDeps }, { getTask, AssignedTaskError }] = await Promise.all([
+        import('$lib/server/memory/assigned-tasks/live'),
+        import('$lib/server/memory/assigned-tasks/service'),
+      ])
+      try {
+        return await getTask(await assignedTaskDeps(), coworkerId, taskId)
+      } catch (err) {
+        if (err instanceof AssignedTaskError && err.code === 'not_found') return null
+        throw err
+      }
+    },
+    forbidden: (message) => new AssignedTaskError('forbidden', message),
+    outsideRequest: (fn) =>
+      requestScopeAsyncLocal.exit(() =>
+        appDbAsyncLocal.exit(() => appReservedSqlAsyncLocal.exit(() => tenantUserAsyncLocal.exit(() => billingUserAsyncLocal.exit(fn)))),
+      ),
+  },
+  companyContext: async (coworkerId) => {
+    const [{ foundingCompanyName, foundingInterviewAnswers }, { withDbUser }] = await Promise.all([
+      import('$lib/server/overview/sources'),
+      import('$lib/server/db'),
+    ])
+    return withDbUser(coworkerId, async () => {
+      const answers = await foundingInterviewAnswers()
+      const answer = (key: string) => answers[key]?.trim() || null
+      return { name: await foundingCompanyName(), profile: answer('positioning'), brandVoice: answer('tone') }
+    })
+  },
+  memberRole: async (userId) => (await import('$lib/server/auth/user-role')).getUserRole(userId),
+  schedules: {
+    validate: (input) => {
+      try {
+        return { ok: true, schedule: validateSchedule(input) }
+      } catch (err) {
+        if (err instanceof ReminderScheduleError) return { ok: false, error: err.message }
+        throw err
+      }
+    },
+    next: (s, after) => nextOccurrence(s, after),
+    due: (s, handledThrough, now) => dueOccurrences(s, handledThrough, now),
+  },
 }
+
+// co-workers step 2: pure core helpers the agent-runtime service hands through (no database at import).
+import { AssignedTaskError } from '$lib/server/memory/assigned-tasks/service'
+import { appDbAsyncLocal, appReservedSqlAsyncLocal, requestScopeAsyncLocal } from '$lib/server/db/context'
+import { billingUserAsyncLocal, tenantUserAsyncLocal } from '$lib/server/db/tenant-context'
+import { facingErrorMessage } from '$lib/server/llm/eigen-inference-facing'
+import { emptyReplySentence, findEmptyReplyError } from '$lib/server/llm/empty-reply'
+import { chatModels, isPoolModel, ModelNotInPoolError, recommendedModel } from '$lib/server/llm/model-pool'
+import { dueOccurrences, nextOccurrence, ReminderScheduleError, validateSchedule } from '$lib/server/memory/reminders/schedule'
+
+/** The core's identity store (auth pool), imported when first called (the module host loads without a database in the CLI). */
+function lazyIdentityStore(): Sdk.CoworkerIdentityStore {
+  const store = async () => (await import('$lib/server/coworkers/identity-store')).dbCoworkerIdentityStore
+  return {
+    listMembers: async () => (await store()).listMembers(),
+    listPositions: async () => (await store()).listPositions(),
+    listProfiles: async () => (await store()).listProfiles(),
+    coworkerUser: async (id) => (await store()).coworkerUser(id),
+    slugTaken: async (slug) => (await store()).slugTaken(slug),
+    insertCoworker: async (input) => (await store()).insertCoworker(input),
+    updateCoworker: async (id, patch) => (await store()).updateCoworker(id, patch),
+    upsertPosition: async (row) => (await store()).upsertPosition(row),
+    markRemoved: async (id, at, by, reparentTo) => (await store()).markRemoved(id, at, by, reparentTo),
+    transaction: async (fn) => (await store()).transaction(fn),
+  }
+}
+
+export type _SdkConformanceCoworkersIdentity = [
+  Assert<Same<Sdk.CoworkerIdentityMember['role'], import('$lib/server/auth/roles').MemberRole>>,
+  Assert<Same<Sdk.CoworkerIdentityMember['kind'], import('$lib/server/db/auth.schema').UserKind>>,
+  Assert<Same<Sdk.CoworkerStagedAvatar, import('$lib/server/profile/avatar').StagedAvatar>>,
+  Assert<import('$lib/server/memory/assigned-tasks/service').AssignedTaskView extends Sdk.CoworkerAssignedTask ? true : false>,
+  Assert<Same<Sdk.CoworkerTaskEvent, import('$lib/server/memory/assigned-tasks/service').CoworkerTaskEvent>>,
+  Assert<Same<Parameters<Sdk.CoworkerModels['recommendedChat']>[0], import('$lib/server/llm/model-pool').PoolProvider>>,
+  Assert<Same<Sdk.CoworkerWeekday, import('$lib/server/memory/reminders/schedule').Weekday>>,
+  Assert<Same<Sdk.CoworkerWeeklySchedule, import('$lib/server/memory/reminders/schedule').WeeklySchedule>>,
+]
 
 export type _SdkConformanceCoworkers = [
   // What a module hands the runtime is a kernel agent config / source.
@@ -1072,4 +1174,10 @@ export type _SdkConformanceCalls = [
   Assert<Same<import('../../../contracts/sdk/official/published/calls/ports').CallsScheduler, import('$lib/ports/calls').CallsScheduler>>,
   // The empty-reply error the core throws is the SDK's (one class; the core re-exports it).
   Assert<Same<Sdk.EmptyReplyCause, import('$lib/server/llm/empty-reply').EmptyReplyCause>>,
+]
+
+// ── co-workers on the SDK, step 2 (appended)
+export type _SdkConformanceCoworkersAvatar = [
+  Assert<Same<typeof Sdk.AVATAR_ROUTE, typeof import('$lib/profile/profile').AVATAR_ROUTE>>,
+  Assert<Same<typeof Sdk.avatarUrl, typeof import('$lib/profile/profile').avatarUrl>>,
 ]

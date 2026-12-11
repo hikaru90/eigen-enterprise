@@ -1,3 +1,5 @@
+// The dashboard's Needs you rows (core) read these labels; co-workers' run log has its own copy
+// (modules/coworkers/ui/run-format.ts) — keep both in step until the dashboard's co-worker rows are an embed.
 import { m } from '$lib/paraglide/messages.js'
 
 /**

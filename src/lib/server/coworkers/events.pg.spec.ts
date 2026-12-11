@@ -1,4 +1,5 @@
 import type { CoworkerView } from '../../../../modules/coworkers/server/service'
+import { pickEachVia } from './test-fixtures'
 import type { AddressInfo } from 'node:net'
 import http from 'node:http'
 import { drizzle } from 'drizzle-orm/postgres-js'
@@ -146,7 +147,7 @@ describe.skipIf(!url)('co-worker event reactions (Postgres) + Jev on the mock de
         coworkers: { listEnabled: async () => [view, gtm] },
         spentToday: async (id) => spent[id] ?? 0,
         authorCapRefusal: async () => null,
-        decideMany: (k, items, o) => decideMany(k, items, o, { ask: (i) => llmDecide(i, gateway()), store: liveDecisionStore }),
+        decideMany: pickEachVia((k, items, o) => decideMany(k, items, o, { ask: (i) => llmDecide(i, gateway()), store: liveDecisionStore })),
         queueRun: async () => {
           throw new Error('a shadow kind never queues a run')
         },

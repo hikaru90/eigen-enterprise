@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../m'
   import { costLabel, statusLabel, triggerLabel, type RunItem } from './run-format'
 
   /**

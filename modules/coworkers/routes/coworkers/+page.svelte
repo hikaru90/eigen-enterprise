@@ -2,20 +2,22 @@
   import type { load, actions } from './+page.server'
   import Plus from '@lucide/svelte/icons/plus'
   import X from '@lucide/svelte/icons/x'
-  import { page } from '$app/state'
-  import CompanyHeader from '$lib/components/page/company-header.svelte'
-  import PageFrame from '$lib/components/page/page-frame.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import * as Dialog from '$lib/components/ui/dialog'
-  import ActionFeedback from '$lib/coworkers/action-feedback.svelte'
-  import { feedbackFor } from '$lib/coworkers/action-result'
-  import CoworkerCard from '$lib/coworkers/coworker-card.svelte'
-  import CoworkerCreateForm from '$lib/coworkers/coworker-create-form.svelte'
-  import OrgDiagram from '$lib/coworkers/org-diagram.svelte'
-  import type { PageProps } from '$lib/module-kit/types'
-  import { m } from '$lib/paraglide/messages.js'
+  import {
+    ActionFeedback,
+    Button,
+    CompanyHeader,
+    Dialog,
+    docTitle,
+    feedbackFor,
+    OrgDiagram,
+    page,
+    PageFrame,
+    type PageProps,
+  } from 'eigen-sdk/official/ui'
+  import { m } from '../../m'
+  import CoworkerCard from '../../ui/coworker-card.svelte'
+  import CoworkerCreateForm from '../../ui/coworker-create-form.svelte'
   import { onMount, tick } from 'svelte'
-  import { docTitle } from '$lib/shell/title'
 
   /**
    * The AI Co-workers page (`/coworkers`): visual organization diagram

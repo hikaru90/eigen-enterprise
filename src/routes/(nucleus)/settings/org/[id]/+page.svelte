@@ -2,23 +2,22 @@
   import type { PageProps } from './$types'
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
   import { resolve } from '$app/paths'
+  import ModuleEmbed from '$lib/components/module-embed.svelte'
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import AiMark from '$lib/coworkers/ai-mark.svelte'
   import MentionHandle from '$lib/coworkers/mention-handle.svelte'
   import MessageButton from '$lib/coworkers/message-button.svelte'
   import { modelFamily, modelName, shownModel } from '$lib/coworkers/model-family'
-  import RunLog from '$lib/coworkers/run-log.svelte'
-  import WouldPickUp from '$lib/coworkers/would-pick-up.svelte'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
   /**
    * A seat's profile (plan/phase-ai-coworkers.md C5): the role card, and for an
    * AI co-worker its lens, model and the person it answers to. "Message" opens
-   * the DM. For a co-worker, its run log (coworkers.runs, C6), and for owner
-   * and admins "Would pick up" (C7: its shadow event decisions).
+   * the DM. For a co-worker, co-workers' embed `coworkers.seat-runs`: its run
+   * log (C6) and, for owner and admins, "Would pick up" (C7).
    */
-  let { data, form }: PageProps = $props()
+  let { data }: PageProps = $props()
 
   const p = $derived(data.person)
   const c = $derived(data.coworker)
@@ -130,11 +129,7 @@
   </section>
 
   {#if p.kind === 'coworker'}
-    <RunLog runs={data.runs} />
-  {/if}
-
-  {#if p.kind === 'coworker' && data.wouldPickUp}
-    <WouldPickUp coworkerId={p.id} {...data.wouldPickUp} {form} />
+    <ModuleEmbed embed={data.seatRuns} />
   {/if}
 
   {#if p.kind === 'coworker' && data.me.canManage}

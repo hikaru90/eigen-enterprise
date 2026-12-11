@@ -72,6 +72,20 @@ export function officialDecisions(): Sdk.ModuleDecisions {
       )
       return results.map((r) => asPick<C>(r))
     },
+    pickEach: async <I, C extends string>(spec: Sdk.DecisionKindSpecFull<I, C>, items: readonly Sdk.DecisionItemAbout<I>[], opts: { requestedBy: string }) => {
+      const [kind, { decideMany }] = await Promise.all([catalogKind(spec), import('$lib/server/decisions/decide')])
+      const results = await decideMany(
+        kind,
+        items.map((item) => ({ input: item.input, subjectUserId: item.subjectUserId })),
+        { requestedBy: opts.requestedBy, judge: { none: true } },
+      )
+      return results.map((r) => ({
+        ...asPick<C>(r),
+        decisionId: r.decisionId,
+        // pending carries no Jev view (a person answers); decided/observed say whether Jev answered.
+        jevAnswered: r.outcome === 'pending' ? true : r.jev !== null,
+      }))
+    },
   }
 }
 

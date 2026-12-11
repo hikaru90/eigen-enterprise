@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { isPoolModel } from '$lib/server/llm/model-pool'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { memoryCoworkerStore } from './memory-store'
+import { bindCoworkerTestHost } from './test-host'
 import {
   accountableHumanFor,
   accountableHumansFor,
@@ -19,6 +19,14 @@ import {
   type OrgMember,
 } from './service'
 import { COWORKER_TEMPLATE_IDS, COWORKER_TEMPLATES } from './templates'
+
+/**
+ * The pool check is the host's (agentRuntimeOf(ctx).models.notInChatPool); here a double holding the
+ * models these specs use. That the templates' models are in the real pool is checked by the core
+ * (src/lib/server/coworkers/templates-pool.spec.ts).
+ */
+const POOL = new Set(['openai/gpt-5-mini', '~deepseek/deepseek-flash-latest', ...COWORKER_TEMPLATES.map((t) => t.suggestedModelId)])
+beforeAll(() => bindCoworkerTestHost({ models: { notInChatPool: (id) => (POOL.has(id) ? null : `"${id}" is not in the model pool for the chat slot.`) } }))
 
 const at = new Date('2026-11-23T09:00:00Z')
 const person = (id: string, role: OrgMember['role'], minute: number): OrgMember => ({
@@ -57,7 +65,6 @@ describe('co-worker templates', () => {
       expect(t.accountabilities.length).toBeGreaterThanOrEqual(3)
       expect(t.accountabilities.length).toBeLessThanOrEqual(5)
       expect(t.lens.length).toBeGreaterThan(200)
-      expect(isPoolModel('chat', t.suggestedModelId), `${t.id}: ${t.suggestedModelId}`).toBe(true)
       expect(t.suggestedDailyCapUsd).toBeGreaterThan(0)
     }
   })

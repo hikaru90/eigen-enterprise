@@ -1,6 +1,5 @@
 import type { AccountableHuman, CoworkerDeps, CoworkerView } from './service'
-import { avatarBlobs } from '$lib/server/profile/avatar'
-import { dbCoworkerStore } from './db-store'
+import { coworkersHost } from './host'
 import * as service from './service'
 
 /**
@@ -16,33 +15,36 @@ import * as service from './service'
 export * from './service'
 export { COWORKER_TEMPLATES, COWORKER_TEMPLATE_IDS, coworkerTemplate, type CoworkerTemplate, type CoworkerTemplateId } from './templates'
 
+/** The core's identity store (user rows, profiles, the org chart), through the host (agent-runtime.ts). */
+const store = () => coworkersHost().identity
+
 export function coworkerDeps(): CoworkerDeps {
   return {
-    store: dbCoworkerStore,
-    avatarExists: (sha256) => avatarBlobs().has(sha256),
+    store: store(),
+    avatarExists: (sha256) => coworkersHost().avatars.exists(sha256),
   }
 }
 
 export function listEnabledCoworkers(): Promise<CoworkerView[]> {
-  return service.listEnabledCoworkers(dbCoworkerStore)
+  return service.listEnabledCoworkers(store())
 }
 
 export function listCoworkers(): Promise<CoworkerView[]> {
-  return service.listCoworkers(dbCoworkerStore)
+  return service.listCoworkers(store())
 }
 
 export function getCoworker(userId: string): Promise<CoworkerView> {
-  return service.getCoworker(dbCoworkerStore, userId)
+  return service.getCoworker(store(), userId)
 }
 
 export function accountableHumanFor(coworkerUserId: string): Promise<AccountableHuman> {
-  return service.accountableHumanFor(dbCoworkerStore, coworkerUserId)
+  return service.accountableHumanFor(store(), coworkerUserId)
 }
 
 export function accountableHumansFor(coworkerUserId: string): Promise<AccountableHuman[]> {
-  return service.accountableHumansFor(dbCoworkerStore, coworkerUserId)
+  return service.accountableHumansFor(store(), coworkerUserId)
 }
 
 export function orgChart(): ReturnType<typeof service.orgChart> {
-  return service.orgChart(dbCoworkerStore)
+  return service.orgChart(store())
 }

@@ -52,6 +52,11 @@ export type ModuleDecisions = {
   pickMany<I, C extends string>(kind: DecisionKindSpecFull<I, C>, inputs: readonly I[], opts: DecisionAbout): Promise<ModuleDecisionPick<C>[]>
   /** Appended (website on the SDK): with the module's current judge beside Jev (read with `judgedDecisionsOf(ctx)`). */
   decideJudged?: JudgedDecide
+  /**
+   * Appended (co-workers on the SDK): `pickMany` where each input is about its own person (one Jev call,
+   * one decision row per item, subject = that person), answering each row's id and whether Jev answered.
+   */
+  pickEach<I, C extends string>(kind: DecisionKindSpecFull<I, C>, items: readonly DecisionItemAbout<I>[], opts: { requestedBy: string }): Promise<ModuleDecisionLogged<C>[]>
 }
 
 /** What the host adds to a module's context for this service. */
@@ -110,3 +115,11 @@ export function judgedDecisionsOf(ctx: OfficialModuleContext): JudgedDecide {
   if (!judged) throw new Error(`module ${ctx.moduleId}: its decision service has no judged decide (the core's module host injects ctx.decisions.decideJudged)`)
   return judged
 }
+
+// ── Appended (co-workers on the SDK): a batch whose items are each about their own person ──────────
+
+/** One input of a batch and the person (or co-worker) its decision is about. */
+export type DecisionItemAbout<I> = { input: I; subjectUserId: string }
+
+/** A pick with its decision log row, and whether Jev answered (false: Jev gave no answer; the log says why). */
+export type ModuleDecisionLogged<C extends string> = ModuleDecisionPick<C> & { decisionId: string; jevAnswered: boolean }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { MessageFrames, MessagesLive, StreamFrame, TypingBoardPort, TypingEntry } from '$lib/ports/messages'
+import type { MessageFrames, MessagesLive, StreamFrame, TypingBoardPort, TypingEntry } from './messages-types'
 import { LiveMessagesFrames } from './messages-port'
 
 function fakeLive(name: string, log: string[]): MessagesLive & { sends: Map<string, (f: StreamFrame) => void> } {
@@ -41,7 +41,7 @@ class FakeBoard implements TypingBoardPort {
   }
 }
 
-describe('co-workers follow a Messages swap at once (messages.live, onPortChange)', () => {
+describe('co-workers follow a Messages swap at once (messages.live, ctx.ports.onChange)', () => {
   it('moves every subscription and the typing board to the new Messages when the port changes', async () => {
     const log: string[] = []
     const v1 = fakeLive('v1', log)

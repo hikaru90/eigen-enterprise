@@ -86,6 +86,14 @@ export type PageActions = {
    * Throws as the tool does.
    */
   runAsClick(userId: string, tool: string, input: unknown): Promise<unknown>
+  /**
+   * Appended (co-workers on the SDK): runs a registry tool for a member's own click with their real
+   * kernel roles (permission-checked, audited), as the core's org chart pages do. When the tool waits
+   * for approval, an owner's or admin's click is recorded as their approval of that same request and
+   * the tool runs; a member's stays waiting (throws `approval_required`). A user who is no member
+   * throws: check `pageHost().member` first. (runAsClick runs as admin; this one never elevates.)
+   */
+  runAsPerson(userId: string, tool: string, input: unknown): Promise<unknown>
   /** The one error shape for a refusal that is not an exception (a form sent a bad value). */
   refusalReport(error: string, ctx: PageRefusalContext): PageErrorReport
 }

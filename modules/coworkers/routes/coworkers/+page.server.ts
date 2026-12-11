@@ -1,16 +1,13 @@
 import type { RhythmTarget, RhythmView } from '../../server/rhythms'
 import type { CoworkerView } from '../../server/service'
 import type { CoworkerTemplate } from '../../server/templates'
-import { redirect } from '@sveltejs/kit'
-import type { ChatModelOption } from '$lib/coworkers/model-family'
-import type { Actions, PageServerLoad } from '$lib/module-kit/types'
-import { requireCapability } from '$lib/server/auth/require-capability'
-import { cardInput, seatInput } from '$lib/server/org/form-input'
-import { loadOrgPeople } from '$lib/server/org/org-people'
-import { field, runAction } from '$lib/server/org/page-actions'
-import type { PersonRunner } from '$lib/server/org/person-run'
-import { personRun } from '$lib/server/org/person-run'
+import { error, redirect } from '@sveltejs/kit'
+import { pageHost, timeOf } from 'eigen-sdk/official'
+import type { Actions, PageServerLoad } from 'eigen-sdk/official/ui/types'
+import { coworkersContext } from '../../context'
+import type { ChatModelOption } from '../../published/model-family'
 import { liveCoworkerModelOptions } from '../../server/model-options'
+import { cardInput, field, loadOrgPeople, personRun, runAction, seatInput, type PersonRunner } from '../../server/page-actions'
 
 const REASON = 'Only the owner or an admin manages the AI co-workers.'
 
@@ -22,16 +19,20 @@ export const _coworkersPageDeps: {
   timeZone: (userId: string) => Promise<string>
 } = {
   run: personRun,
-  role: async (userId) => (await import('$lib/server/auth/user-role')).getUserRole(userId),
+  role: async (userId) => (await pageHost().member(userId))?.role ?? null,
   // None on eigenInference: it picks the co-workers' model (wish cd140a7a).
   chatModels: liveCoworkerModelOptions,
-  timeZone: async (userId) => {
-    const [{ withDbUser }, { getUserPreferredTimezone }] = await Promise.all([
-      import('$lib/server/db'),
-      import('$lib/server/memory/user-timezone'),
-    ])
-    return withDbUser(userId, () => getUserPreferredTimezone(userId))
-  },
+  // The person's zone, else the company's anchor zone (Settings → Notifications; as before).
+  timeZone: (userId) => timeOf(coworkersContext()).zoneOf(userId),
+}
+
+/** Route guard (coworkers.manage = owner or admin): signed out → /login; otherwise 403 with the reason. */
+async function requireManager(locals: { user?: { id: string } | null }): Promise<{ user: { id: string } }> {
+  const user = locals.user
+  if (!user) throw redirect(302, '/login')
+  const role = await _coworkersPageDeps.role(user.id)
+  if (role !== 'owner' && role !== 'admin') error(403, REASON)
+  return { user }
 }
 
 export type CoworkerRhythms = { rhythms: RhythmView[]; targets: RhythmTarget[] }
@@ -174,7 +175,7 @@ function inputFor(action: ManageAction, form: FormData): Record<string, unknown>
 
 function manage(action: ManageAction) {
   return async (event: Parameters<Actions[string]>[0]) => {
-    const { user } = await requireCapability(event.locals, 'coworkers.manage', REASON)
+    const { user } = await requireManager(event.locals)
     const form = await event.request.formData()
     const input = inputFor(action, form)
     const userId = action === 'create' ? undefined : field(form, 'user_id')

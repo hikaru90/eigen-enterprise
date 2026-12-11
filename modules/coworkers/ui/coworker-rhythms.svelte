@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { enhance } from '$app/forms'
-  import { Button } from '$lib/components/ui/button'
-  import { Input } from '$lib/components/ui/input'
-  import { Textarea } from '$lib/components/ui/textarea'
-  import { rhythmLine, WEEKDAY_LABELS } from '$lib/memory/reminder-format'
-  import { m } from '$lib/paraglide/messages.js'
-  import ActionFeedback from './action-feedback.svelte'
-  import { feedbackFor } from './action-result'
+  import { enhance } from 'eigen-sdk/official/ui'
+  import { Button } from 'eigen-sdk/official/ui'
+  import { Input } from 'eigen-sdk/official/ui'
+  import { Textarea } from 'eigen-sdk/official/ui'
+  import { rhythmLine, WEEKDAY_LABELS } from 'eigen-sdk/official/ui'
+  import { m } from '../m'
+  import { ActionFeedback } from 'eigen-sdk/official/ui'
+  import { feedbackFor } from 'eigen-sdk/official/ui'
 
   /**
    * An AI co-worker's rhythms in Settings → Co-workers (plan/phase-ai-coworkers.md
