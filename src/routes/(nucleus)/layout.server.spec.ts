@@ -68,7 +68,7 @@ async function kernel(active: string[]) {
   }
 }
 
-const event = (user: { id: string } | null) => ({ parent: async () => ({}), locals: { user } }) as unknown as Parameters<typeof load>[0]
+const event = (user: { id: string } | null) => ({ parent: async () => ({}), locals: { user }, url: new URL('http://os.test/') }) as unknown as Parameters<typeof load>[0]
 
 describe('(nucleus) layout load', () => {
   it('carries no shell for signed-out visitors', async () => {

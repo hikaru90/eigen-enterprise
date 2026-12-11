@@ -342,7 +342,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
     inputSchema,
     permission: ROLES,
     activity: activity as ToolDescriptor['activity'],
-    handler: (ctx, input) => handler(ctx, inputSchema.parse(input) as never),
+    handler: async (ctx, input) => handler(ctx, inputSchema.parse(input) as never),
     ...over,
   })
 
@@ -353,7 +353,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
     auditClass: 'read',
     inputSchema,
     permission,
-    handler: (ctx, input) => handler(ctx, inputSchema.parse(input) as never),
+    handler: async (ctx, input) => handler(ctx, inputSchema.parse(input) as never),
   })
 
   return [

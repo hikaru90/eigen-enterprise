@@ -26,6 +26,7 @@ bindCoreOfficialHost()
 bindCoworkerTestHost({
   models: officialSdkAgentRuntime.models,
   schedules: officialSdkAgentRuntime.schedules,
+  avatars: { stage: officialSdkAgentRuntime.avatars.stage },
   memberRole: async (id: string) => ({ olga: 'owner', ari: 'admin', mo: 'member' } as Record<string, 'owner' | 'admin' | 'member'>)[id] ?? null,
 })
 

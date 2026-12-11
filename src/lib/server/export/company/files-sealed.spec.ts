@@ -13,7 +13,9 @@ type Row = Record<string, unknown>
 function fakeSql(answers: { folders: Row[]; live: Row[]; shas: Row[] }) {
   const sql = (() => Promise.resolve(answers.folders)) as unknown as Record<string, unknown>
   let n = 0
-  sql.unsafe = () => Promise.resolve([answers.live, answers.shas][n++] ?? [])
+  // The catalog probe for where Brand's social media table lives (mod_brand once adopted).
+  sql.unsafe = (query: string) =>
+    Promise.resolve(query.includes('to_regclass') ? [{ brandAdopted: true }] : ([answers.live, answers.shas][n++] ?? []))
   return sql as never
 }
 

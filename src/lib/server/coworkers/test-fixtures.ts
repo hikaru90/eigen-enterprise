@@ -250,4 +250,5 @@ bindCoworkerTestHost({
   models: officialSdkAgentRuntime.models,
   schedules: officialSdkAgentRuntime.schedules,
   modelFailures: officialSdkAgentRuntime.modelFailures,
+  tasks: { forbidden: officialSdkAgentRuntime.tasks.forbidden },
 })

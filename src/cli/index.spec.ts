@@ -214,13 +214,14 @@ describe('runCli: happy paths through the full registry pipeline', () => {
     const recap = data.modules.find((m: { id: string }) => m.id === 'recap')
     expect(recap).toMatchObject({ name: 'Recap', active: true, requires: [] })
     expect(recap.tools).toEqual(['recap.settings_get', 'recap.settings_set', 'recap.run_now', 'recap.latest'])
-    // Calendar: reachable, self-seeded on (its manifest's `system`), its writes gated.
+    // Calendar: reachable, self-seeded on (its manifest's `system`), its writes gated except saving one's own event (owner, 2026-12-11).
     const calendar = data.modules.find((m: { id: string }) => m.id === 'calendar')
     expect(calendar).toMatchObject({ name: 'Calendar', active: true })
     expect(calendar.tools).toEqual(
       expect.arrayContaining(['calendar.list', 'calendar.create_event', 'calendar.accept_proposal']),
     )
-    expect(kernel.registry.isDynamicallyGated('calendar.create_event')).toBe(true)
+    expect(kernel.registry.isDynamicallyGated('calendar.accept_proposal')).toBe(true)
+    expect(kernel.registry.isDynamicallyGated('calendar.create_event')).toBe(false)
     // Product signals too: registered from source, its tools reachable (internal: no module card).
     const traces = data.modules.find((m: { id: string }) => m.id === 'traces')
     expect(traces).toMatchObject({ name: 'Product signals', internal: true })
