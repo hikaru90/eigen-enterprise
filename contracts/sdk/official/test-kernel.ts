@@ -164,8 +164,15 @@ export function bindTestPageHost(o: Partial<PageHost> = {}): void {
             ...(ctx.tool ? { tool: ctx.tool } : {}),
             ...(ctx.input !== undefined ? { input: ctx.input } : {}),
             code,
-            cause: e.message,
-            nextSteps: [...(ctx.nextSteps ?? [])],
+            // A refusal's details, as the core's report carries them (src/lib/server/errors/report.ts detailsOf).
+            ...(e instanceof TestToolError && e.details !== undefined ? { details: e.details } : {}),
+            // The cause chain, as the core's report gives it (src/lib/server/errors/report.ts causeChain).
+            cause: testCauseChain(e),
+            // The spec's steps, then the reproduce step when a tool ran (the core's report adds it too).
+            nextSteps: [
+              ...(ctx.nextSteps ?? []),
+              ...(ctx.tool ? [`Reproduce: \`ee tool run ${ctx.tool} --input '${JSON.stringify(ctx.input ?? {})}' --principal <owner-id>\`.`] : []),
+            ],
           },
         }
       }),
@@ -526,20 +533,26 @@ export function diskBlobStore(root: string, _key?: Uint8Array): StagingBlobStore
       return true
     },
     async stage(source) {
-      const chunks: Uint8Array[] = []
+      // Streamed to the part file chunk by chunk, as the core's store does (memory stays flat).
       const hash = blobHash('sha256')
       let size = 0
-      for await (const c of source) {
-        chunks.push(c)
-        hash.update(c)
-        size += c.byteLength
-      }
-      const bytes = Buffer.concat(chunks)
-      const sha256 = hash.digest('hex')
       const dir = blobJoin(root, STAGING_DIR)
       await blobMkdir(dir, { recursive: true })
       const part = blobJoin(dir, `${blobUuid()}.part`)
-      await blobWriteFile(part, bytes)
+      await blobWriteFile(part, new Uint8Array(0))
+      try {
+        for await (const c of source) {
+          hash.update(c)
+          size += c.byteLength
+          await blobAppendFile(part, c)
+        }
+      } catch (err) {
+        // A body that broke off leaves nothing staged (the core's store removes its part file too).
+        await blobRm(part, { force: true })
+        throw err
+      }
+      const sha256 = hash.digest('hex')
+      const bytes = await blobReadFile(part)
       let done = false
       const staged: StagedBlob = {
         sha256,
@@ -666,4 +679,18 @@ export function testRequireHuman(): Pick<ModuleHosting, 'requireHuman'> {
       return `human:${ctx.principal.id}`
     },
   }
+}
+
+// An import in the appended part (append-only file): the staging double streams to its part file.
+import { appendFile as blobAppendFile } from 'node:fs/promises'
+
+/** The error's message and its causes', newest first, joined as the core's report joins them (at most four). */
+function testCauseChain(err: Error): string {
+  const parts: string[] = []
+  let cur: unknown = err
+  for (let i = 0; i < 4 && cur instanceof Error; i++) {
+    parts.push(cur.message)
+    cur = cur.cause
+  }
+  return parts.join(' ← ')
 }

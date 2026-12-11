@@ -1,9 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { bindTestPageHost, bindTestPageActions } from 'eigen-sdk/official/test-kernel'
+import { bindTestPageHost, bindTestPageActions, officialTestContext } from 'eigen-sdk/official/test-kernel'
+import { bindBrandContext } from '../../../../../context'
 
 // The SDK's page host and page actions (the core's in the app): the one error shape.
 bindTestPageHost()
 bindTestPageActions()
+
+// The context the core's module host binds when it loads Brand; its font cache (ctx.brandFonts) a double.
+bindBrandContext({
+  ...officialTestContext({ moduleId: 'brand' }),
+  brandFonts: { inlineFontFaceCss: async () => '' },
+} as never)
 
 /**
  * The export endpoint over the real export path: the active style and the

@@ -4,8 +4,7 @@ import { officialTestContext } from 'eigen-sdk/official/test-kernel'
 import { DRIVE_MEMORY_REINDEX_JOB } from './memory-reindex'
 
 vi.mock('./index', () => ({ sealDriveBlobsAtStartup: async () => {} }))
-const reindexMemoryDocument = vi.fn(async () => {})
-vi.mock('$lib/server/text-files/service', () => ({ reindexMemoryDocument }))
+const reindexMemoryDocument = vi.fn(async (_fileId: string, _ownerId: string) => {})
 
 const { default: drive } = await import('./official')
 
@@ -30,6 +29,8 @@ const ctxWith = (jobs: ReturnType<typeof jobsDouble>['jobs']) =>
     jobs,
     hub: { background: { provideTick: () => () => {} } },
     brainIntake: { provideBackfill: () => () => {} },
+    // Memory's documents, as the core's module host injects them (ctx.memoryDocuments).
+    memoryDocuments: { isMemoryDocument: async () => true, reindexMemoryDocument },
   }) as never
 
 afterEach(() => drive.stop())

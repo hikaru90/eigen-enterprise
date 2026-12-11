@@ -1,13 +1,20 @@
 import type { MaterialRenderer } from './export'
 import type { MaterialChat } from './texts'
 import { describe, expect, it } from 'vitest'
-import { bindTestHost, TestActivations, testBrainPrincipal, TestToolRegistry } from 'eigen-sdk/official/test-kernel'
+import { bindTestHost, officialTestContext, TestActivations, testBrainPrincipal, TestToolRegistry } from 'eigen-sdk/official/test-kernel'
+import { bindBrandContext } from '../context'
 import type { ToolContext } from 'eigen-sdk/official'
 import { InMemoryBrandStore } from '../store'
 import { createBrandMaterialTools } from './tools'
 
 // toolError / humanDecisionRequired throw the SDK host's refusal: the test host's (code on the error).
 bindTestHost()
+
+// The context the core's module host binds when it loads Brand; its font cache (ctx.brandFonts) a double.
+bindBrandContext({
+  ...officialTestContext({ moduleId: 'brand' }),
+  brandFonts: { inlineFontFaceCss: async () => '' },
+} as never)
 
 /** The company brain acting as Ana (CB3: the principal IS the person). */
 const agentCtx: ToolContext = {
