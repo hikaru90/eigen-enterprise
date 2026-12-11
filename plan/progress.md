@@ -2,6 +2,19 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: brand on the SDK merged (`0215a9a5`, surface `7a59af0d`; not pushed, not run)
+
+- **Merged `t3/brand-sdk-migration` (`6910996e`) into module-repos;** 16 conflicts (append-only lists kept from both sides).
+- **Unified at merge (one implementation each):**
+  - Brand's `BatchDecisionKindSpec` + `batchDecisionsOf(ctx).decideMany` duplicated calendar's `DecisionKindSpecFull` + `decisionsOf(ctx).pickMany`. Removed brand's; `ModuleDecisionPick` gained `confidence` (appended). Brand's guide review now calls `pickMany` (subject = the requester, as calendar does).
+  - `modules/decision-kinds.ts`: one `sdkKind` mapper for calendar's and brand's specs; brand's `task` is now checked against the AI-usage tasks (no AiTaskId cast).
+  - `bindTestPageActions` (test kernel) kept once (calendar's); `Dialog`, `DictationField` kept once in the UI kit.
+  - `official-sdk.ts` / `context.ts` rebuilt as module-repos + brand's block (`companyLogo`, `brandFonts`); brand's batch-decision conformance block dropped (calendar's covers the spec).
+- **Removed:** `src/lib/server/db/brand.schema.ts` (superseded by `modules/brand/schema.ts`); host surface regenerated.
+- **Vendoring:** `sdk-vendor.mjs` on the template: 108 SDK files + 114 core kit files, inside the 128 / 352 KB bound (not raised).
+- **Brand's announced behaviour differences (owner):** (1) the showcase-only components of /brand/system are Brand's own copies in `modules/brand/ui/system-kit/` and no longer follow core edits; (2) Brand has its own pdf.js loader (Social PDF pages); (3) brand queries run on the module's own connection, outside the request transaction (no RLS on these tables, same rows); (4) deciders' names come from the directory (name, else email).
+- Not run (owner rule): tests, check, lint.
+
 ## 2026-12-11 — Module repos: co-workers step 1 merged (`f4b0243f`); data decision (not pushed, not run)
 
 - **Step 1:** co-workers' start/stop, turns and event reactions run through the new `agent-runtime.ts` (`agentRuntimeOf(ctx)`). `coworkerPrincipal` and `invalid_principal` were appended to the SDK. Not yet SDK-only.
