@@ -1,23 +1,23 @@
 <script lang="ts">
-  import { enhance } from '$app/forms'
-  import CopyButton from '$lib/components/email/copy-button.svelte'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import StatusPill from '$lib/components/page/status-pill.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import { STATE_LABEL } from '$lib/domains/contract'
+  import { messageFns } from 'eigen-sdk/official'
+  import { Button, CopyButton, enhance, ErrorNotice, StatusPill, uiLocale } from 'eigen-sdk/official/ui'
+  import { domainsMessages } from '../messages'
   import {
     dnsSummary,
     encodeShows,
     hostReadiness,
     recordsToFix,
     showsLabel,
+    STATE_LABEL,
     targetChoices,
+    type DomainView,
     type HostView,
     type ObservedRecord,
     type ShowsTarget,
-  } from '$lib/domains/host-status'
-  import type { DomainView } from '$lib/domains/list'
-  import { m } from '$lib/paraglide/messages.js'
+  } from '../published/domains'
+
+  // The module's own strings (messages.ts), in the page's UI language.
+  const m = messageFns(domainsMessages, uiLocale)
 
   /**
    * One domain on Settings › Domains (plan/domains-one-claim.md): its

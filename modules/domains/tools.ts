@@ -1,28 +1,21 @@
 import { z } from 'zod'
-import type { BoughtDomain } from '$lib/domains/contract'
-import type { HostedAddressUse } from '$lib/domains/list'
-export type { HostedAddressUse } from '$lib/domains/list'
-import { hostnameSchema } from '$lib/domains/hostname'
-import { KernelError } from '$lib/kernel/errors'
-import type { ToolDescriptor } from '$lib/kernel/types'
-import { DomainsApiError } from '$lib/server/domains/client'
 import {
-  HostTargetError,
-  removeTarget,
-  setHttpsOnly,
-  setTarget,
-  type HttpsChange,
-  type ShowsTarget,
-  type TargetChange,
-} from '$lib/server/domains/targets'
-import {
-  EeClient,
-  SubstrateError,
-  SubstrateUnavailableError,
-  type EeStatus,
-} from '$lib/server/ee/client'
-import { requireHuman } from '$lib/server/ee/human'
-import { errorReport } from '$lib/server/errors/report'
+  pageHost,
+  toolError,
+  type HostedMailUse,
+  type HostingStatus,
+  type ModuleHosting,
+  type ToolDescriptor,
+} from 'eigen-sdk/official'
+import { hostnameSchema } from 'eigen-sdk/official/hostname'
+import type {
+  BoughtDomain,
+  HostedAddressUse,
+  HttpsChange,
+  ShowsTarget,
+  TargetChange,
+} from './published/domains'
+export type { HostedAddressUse } from './published/domains'
 import { cachedResolver, nodeResolver, observe, type CachedResolver } from './dns'
 import { DOMAINS_MODULE_ID } from './manifest'
 import {
@@ -43,13 +36,9 @@ import {
  * requireHuman) — exactly the rule `substrate.*` keeps.
  */
 
-export type DomainsEe = Pick<
-  EeClient,
-  'status' | 'addDomain' | 'removeDomain' | 'retryCertificate' | 'setDomainHttp'
->
-
 export type DomainsToolDeps = {
-  ee?: DomainsEe
+  /** The company's server (ctx.hosting): ee's status, the hostname-target rule, requireHuman. */
+  hosting: ModuleHosting
   /** The email platform's mail domains (wired by the composition root: modules never import each other). */
   mail: () => Promise<MailDomain[]>
   /** The domains bought through eigenEnterprise (state, renewal); [] when this box has no domains service. */
@@ -63,14 +52,8 @@ export type DomainsToolDeps = {
   hostedMail: (mailDomain: string, by: string) => Promise<HostedMailUse>
 }
 
-/** What the email platform did with the hosted mail domain. */
-export type HostedMailUse = {
-  added: boolean
-  /** Amazon has verified the domain: mail can go out. */
-  ready: boolean
-  /** hello@<mailDomain> once it is a sender (verified); null while it waits. */
-  sender: { address: string; isDefault: boolean } | null
-}
+/** What the email platform did with the hosted mail domain (port email.mail-domains). */
+export type { HostedMailUse } from 'eigen-sdk/official'
 
 
 const NO_HOSTED_ADDRESS =
@@ -98,23 +81,25 @@ const setTargetInput = z.object({ host: hostnameSchema, shows: showsSchema }).st
 const setHttpsOnlyInput = z.object({ host: hostnameSchema, httpsOnly: z.boolean() }).strict()
 const hostInput = z.object({ host: hostnameSchema }).strict()
 
-/** HostTargetError and ee failures as the plain sentence the person reads. */
-async function plain<T>(what: string, call: () => Promise<T>): Promise<T> {
+/** The host's target failures and ee failures as the plain sentence the person reads. */
+async function plain<T>(hosting: ModuleHosting, what: string, call: () => Promise<T>): Promise<T> {
   try {
     return await call()
   } catch (err) {
-    if (err instanceof HostTargetError) throw err
-    if (err instanceof SubstrateUnavailableError) {
-      throw new HostTargetError(
+    const failure = hosting.failureOf(err)
+    if (failure?.kind === 'target') throw err
+    if (failure?.kind === 'unavailable') {
+      throw hosting.targetError(
         "This needs the server's deploy agent (ee). This copy of Eigen Enterprise isn't running on a server set up with ee.",
         { cause: err },
       )
     }
-    if (err instanceof SubstrateError) {
-      console.error(`[domains] ee could not ${what}: ${err.status} ${err.message}`)
-      throw new HostTargetError(
-        err.status < 500
-          ? `The server did not ${what}: ${err.message}.`
+    if (failure?.kind === 'server') {
+      const message = (err as Error).message
+      console.error(`[domains] ee could not ${what}: ${failure.status} ${message}`)
+      throw hosting.targetError(
+        failure.status < 500
+          ? `The server did not ${what}: ${message}.`
           : `The server's deploy agent could not ${what}. Try again; if it keeps happening, ask in the chat.`,
         { cause: err },
       )
@@ -124,16 +109,16 @@ async function plain<T>(what: string, call: () => Promise<T>): Promise<T> {
 }
 
 export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
-  const ee: DomainsEe = deps.ee ?? new EeClient()
+  const { hosting } = deps
   const resolver = () => deps.resolver ?? liveResolver()
 
   /** ee's status, or the explicit "not under ee" state (only that becomes managed:false). */
-  async function eeStatus(): Promise<{ status: EeStatus | null; reason: string | null }> {
+  async function eeStatus(): Promise<{ status: HostingStatus | null; reason: string | null }> {
     try {
-      return { status: await ee.status(), reason: null }
+      return { status: await hosting.status(), reason: null }
     } catch (err) {
-      if (err instanceof SubstrateUnavailableError) return { status: null, reason: err.message }
-      return plain('read the server status', () => Promise.reject(err))
+      if (hosting.failureOf(err)?.kind === 'unavailable') return { status: null, reason: (err as Error).message }
+      return plain(hosting, 'read the server status', () => Promise.reject(err))
     }
   }
 
@@ -143,7 +128,7 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
     reason: string | null
   }> {
     const [{ status, reason }, mail] = await Promise.all([eeStatus(), deps.mail()])
-    return { hosts: planHosts({ status, mail }), managed: status !== null, reason }
+    return { hosts: planHosts({ status, mail, hosting }), managed: status !== null, reason }
   }
 
   /** A source that failed, as the one error shape: its plain sentence, and what an agent needs. */
@@ -159,7 +144,7 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
     )
     return {
       source,
-      ...errorReport(err, {
+      ...pageHost().errorReport(err, {
         attempted,
         tool: 'domains.list',
         input: {},
@@ -171,7 +156,7 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
 
   /** Each source on its own: a failed one becomes an entry in `errors`, the rest is still listed. */
   async function listSources(): Promise<{
-    status: EeStatus | null
+    status: HostingStatus | null
     reason: string | null
     mail: MailDomain[]
     bought: BoughtDomain[]
@@ -185,8 +170,8 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
             'server',
             err,
             "Reading the server's hostnames and certificates (ee status)",
-            err instanceof HostTargetError
-              ? err.message
+            hosting.failureOf(err)?.kind === 'target'
+              ? (err as Error).message
               : "The server's hostnames and certificates could not be read just now. Try again in a minute.",
             [
               "ee's GET /v1/status failed (src/lib/server/ee/client.ts). On the box: `systemctl status ee` and `journalctl -u ee` at the time above.",
@@ -215,8 +200,8 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
             'bought',
             err,
             'Listing the domains bought through eigenEnterprise (the control plane)',
-            err instanceof DomainsApiError
-              ? err.message
+            hosting.failureOf(err)?.kind === 'registrar'
+              ? (err as Error).message
               : 'The domains bought through eigenEnterprise could not be listed just now. Try again in a minute.',
             [
               'The list comes from the control plane (EE_DOMAINS_API_BASE); check its health and its logs for this box’s token at the time above.',
@@ -245,7 +230,7 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
       permission: { roles: ['admin', 'agent'] },
       handler: async (): Promise<DomainsList> => {
         const { status, reason, mail, bought, errors } = await listSources()
-        const views = await Promise.all(planHosts({ status, mail }).map(observed))
+        const views = await Promise.all(planHosts({ status, mail, hosting }).map(observed))
         return {
           managed: status !== null,
           reason,
@@ -275,7 +260,7 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
       handler: async (ctx): Promise<HostedAddressUse> => {
         const { status } = await eeStatus()
         const hosted = status?.hostedAddress ?? null
-        if (!hosted) throw new KernelError('not_configured', NO_HOSTED_ADDRESS)
+        if (!hosted) throw toolError('not_configured', NO_HOSTED_ADDRESS)
         const used = await deps.hostedMail(hosted.mailDomain, ctx.principal.id)
         const hello = `hello@${hosted.mailDomain}`
         return {
@@ -302,9 +287,9 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
       inputSchema: setTargetInput,
       permission: { roles: ['admin'] },
       handler: async (ctx, input) => {
-        const author = requireHuman(ctx, 'domains.set_target', WHERE)
+        const author = hosting.requireHuman(ctx, 'domains.set_target', WHERE)
         const i = setTargetInput.parse(input)
-        return setTarget(ee, { host: i.host, shows: i.shows as ShowsTarget, author })
+        return hosting.setTarget({ host: i.host, shows: i.shows as ShowsTarget, author })
       },
     },
     {
@@ -318,8 +303,8 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
       inputSchema: setHttpsOnlyInput,
       permission: { roles: ['admin'] },
       handler: async (ctx, input): Promise<HttpsChange> => {
-        const author = requireHuman(ctx, 'domains.set_https_only', WHERE)
-        return setHttpsOnly(ee, { ...setHttpsOnlyInput.parse(input), author })
+        const author = hosting.requireHuman(ctx, 'domains.set_https_only', WHERE)
+        return hosting.setHttpsOnly({ ...setHttpsOnlyInput.parse(input), author })
       },
     },
     {
@@ -333,8 +318,8 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
       inputSchema: hostInput,
       permission: { roles: ['admin'] },
       handler: async (ctx, input) => {
-        const author = requireHuman(ctx, 'domains.remove', WHERE)
-        return removeTarget(ee, { host: hostInput.parse(input).host, author })
+        const author = hosting.requireHuman(ctx, 'domains.remove', WHERE)
+        return hosting.removeTarget({ host: hostInput.parse(input).host, author })
       },
     },
     {
@@ -348,7 +333,7 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
       handler: async (_ctx, input): Promise<{ host: HostView }> => {
         const { host } = hostInput.parse(input)
         const found = (await planned()).hosts.find((h) => h.host === host)
-        if (!found) throw new HostTargetError(`${host} is not one of this company's hostnames.`)
+        if (!found) throw hosting.targetError(`${host} is not one of this company's hostnames.`)
         const r = resolver()
         for (const name of new Set([host, ...found.expected.map((e) => e.name)])) r.forget(name)
         return { host: await observed(found) }
@@ -365,9 +350,9 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
       inputSchema: hostInput,
       permission: { roles: ['admin'] },
       handler: async (ctx, input) => {
-        const author = requireHuman(ctx, 'domains.retry_certificate', WHERE)
+        const author = hosting.requireHuman(ctx, 'domains.retry_certificate', WHERE)
         const { host } = hostInput.parse(input)
-        return plain(`retry the certificate of ${host}`, () => ee.retryCertificate(host, author))
+        return plain(hosting, `retry the certificate of ${host}`, () => hosting.retryCertificate(host, author))
       },
     },
   ]

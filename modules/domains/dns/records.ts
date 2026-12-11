@@ -5,9 +5,9 @@
  * module's own `dnsRecords()` mapped in through `fromMailRecords`.
  */
 
-// The record shapes are the core's (src/lib/domains/list.ts): domains.list answers them to the core.
-import type { ExpectedRecord } from '$lib/domains/list'
-export type { ExpectedRecord, ObservedRecord, ObservedStatus, RecordType } from '$lib/domains/list'
+// The record shapes are this module's published wire format (published/domains.ts): domains.list answers them.
+import type { ExpectedRecord } from '../published/domains'
+export type { ExpectedRecord, ObservedRecord, ObservedStatus, RecordType } from '../published/domains'
 
 /** Lowercase, no trailing dot; empty is refused. */
 export function normalizeName(host: string): string {
@@ -65,8 +65,8 @@ export function callsRecords(input: { host: string; ipv4: string }): ExpectedRec
 }
 
 /** The fields of the email platform's `DnsRecord` this adapter reads: port email.mail-domains' shape. */
-export type { MailRecordInput } from '$lib/ports/email'
-import type { MailRecordInput } from '$lib/ports/email'
+export type { MailRecordInput } from 'eigen-sdk/official'
+import type { MailRecordInput } from 'eigen-sdk/official'
 
 /**
  * Mail records as expected records. A record whose value ee does not know (a

@@ -1,4 +1,4 @@
-import type { ModuleManifest } from '$lib/kernel/modules'
+import type { OfficialModuleManifestFull } from 'eigen-sdk/official'
 
 export const DOMAINS_MODULE_ID = 'domains'
 
@@ -21,7 +21,7 @@ export const DOMAINS_TOOL_NAMES = [
  * own. A core module (a global setting, Settings › Domains): changes to
  * hosting are a human's own act (D11, requireHuman), like `substrate.*`.
  */
-export const domainsManifest: ModuleManifest = {
+export const domainsManifest: OfficialModuleManifestFull = {
   id: DOMAINS_MODULE_ID,
   name: 'Domains',
   internal: true,
