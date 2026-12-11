@@ -1,4 +1,6 @@
-import type { Inbox } from '$lib/dashboard/inbox'
+import type { Inbox, InboxSection } from '$lib/dashboard/inbox'
+import { KernelError } from '$lib/kernel/errors'
+import { errorReport } from '$lib/server/errors/report'
 import { SECURITY_HREF, type SecurityView } from '$lib/security/types'
 
 /**
@@ -153,20 +155,48 @@ async function security(d: InboxDeps): Promise<Inbox['security']> {
   return { critical: counts.critical, attention: counts.attention, unknown: counts.unknown, checkedAt: lastCheckedAt, href: SECURITY_HREF }
 }
 
-async function when<T>(d: InboxDeps, moduleId: string, read: (d: InboxDeps) => Promise<T>): Promise<T | null> {
-  return (await d.active(moduleId)) ? read(d) : null
+type Failed = Inbox['failed']
+
+/**
+ * One section on its own: a switched-off module is null (its tools are not run); a read that throws
+ * is logged and reported in `failed` (its card shows the error), so the other sections still load.
+ */
+async function section<T>(
+  failed: Failed,
+  id: InboxSection,
+  on: () => Promise<boolean>,
+  read: () => Promise<T>,
+): Promise<T | null> {
+  try {
+    return (await on()) ? await read() : null
+  } catch (err) {
+    console.error(`[dashboard] inbox section ${id} failed`, err)
+    failed.push({
+      section: id,
+      ...errorReport(err, {
+        attempted: `Loading the ${id} section of the dashboard`,
+        tool: 'dashboard.inbox',
+        input: {},
+        plain: (e) => (e instanceof KernelError ? e.message : 'This section could not be loaded. Try again.'),
+        nextSteps: [`The ${id} read in src/lib/server/dashboard/inbox.ts (buildInbox) threw; the cause below names the module tool that failed.`],
+      }),
+    })
+    return null
+  }
 }
 
 export async function buildInbox(d: InboxDeps): Promise<Inbox> {
+  const failed: Failed = []
+  const mod = (moduleId: string) => () => d.active(moduleId)
   const [m, w, c, t, e, f, r, s] = await Promise.all([
-    when(d, 'messages', messages),
-    when(d, 'coworkers', coworkers),
-    when(d, 'calls', calls),
-    when(d, 'calendar', today),
-    when(d, 'email', email),
-    when(d, 'drive', drive),
-    when(d, 'recap', recap),
-    d.admin ? security(d) : null,
+    section(failed, 'messages', mod('messages'), () => messages(d)),
+    section(failed, 'coworkers', mod('coworkers'), () => coworkers(d)),
+    section(failed, 'calls', mod('calls'), () => calls(d)),
+    section(failed, 'today', mod('calendar'), () => today(d)),
+    section(failed, 'email', mod('email'), () => email(d)),
+    section(failed, 'drive', mod('drive'), () => drive(d)),
+    section(failed, 'recap', mod('recap'), () => recap(d)),
+    section(failed, 'security', async () => d.admin, () => security(d)),
   ])
-  return { messages: m, coworkers: w, calls: c, today: t, email: e, drive: f, recap: r, security: s }
+  return { messages: m, coworkers: w, calls: c, today: t, email: e, drive: f, recap: r, security: s, failed }
 }

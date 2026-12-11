@@ -24,7 +24,7 @@ vi.mock('$lib/module-host/island-host-api', async (importOriginal) => ({
  */
 
 const capabilities = Object.fromEntries(CAPABILITIES.map((c) => [c, true])) as Capabilities
-const noInbox: Inbox = { messages: null, coworkers: null, calls: null, today: null, email: null, drive: null, recap: null, security: null }
+const noInbox: Inbox = { messages: null, coworkers: null, calls: null, today: null, email: null, drive: null, recap: null, security: null, failed: [] }
 
 const dashboard: Dashboard = {
   backup: null,

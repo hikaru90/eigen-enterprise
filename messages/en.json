@@ -6102,6 +6102,7 @@
   "domains_renews": "Renews {date}",
   "domains_runs_out": "Runs out {date} (renewal off)",
   "domains_own_dns": "In your own DNS",
+  "domains_hosted_source": "Free address from eigenEnterprise · DNS records written for you",
   "domains_attempted_register_failed": "Registering the bought domain {name} (the control plane reported it failed)",
   "domains_check_now": "Check now",
   "domains_no_hostnames": "No hostnames use this domain yet.",

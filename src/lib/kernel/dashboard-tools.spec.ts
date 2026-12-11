@@ -4,7 +4,7 @@ import { createDashboardTools, type DashboardPort } from './dashboard-tools'
 
 const human: ToolContext = { principal: { id: 'ann', kind: 'human', roles: ['member'] }, requestId: 'r' }
 const agent: ToolContext = { principal: { id: 'bot', kind: 'agent', roles: ['member'] }, requestId: 'r' }
-const emptyInbox = { messages: null, coworkers: null, calls: null, today: null, email: null, drive: null, recap: null, security: null }
+const emptyInbox = { messages: null, coworkers: null, calls: null, today: null, email: null, drive: null, recap: null, security: null, failed: [] }
 
 function setup() {
   const port: DashboardPort = {
