@@ -1,5 +1,6 @@
 import type postgres from 'postgres'
 import type * as Sdk from '../../../contracts/sdk/official'
+import type * as BrandThemeSdk from '../../../contracts/sdk/official/brand-theme'
 import { bindOfficialHost } from '../../../contracts/sdk/official/host'
 import { bindPageHost } from '../../../contracts/sdk/official/pages'
 import { bindPageActions } from '../../../contracts/sdk/official/pages'
@@ -521,4 +522,44 @@ export function officialInstallServices(
 export type _SdkConformanceContribute = [
   Assert<Equal<Sdk.InstallTraceHub, import('$lib/traces/transport').TraceHub>>,
   Assert<Equal<NonNullable<Sdk.JsonChatInput['responseFormat']>, NonNullable<Parameters<typeof import('$lib/server/llm/llm-client').llmChatCompletion>[0]['responseFormat']>>>,
+]
+
+// ── brand on the SDK (appended): the company logo, the box's brand fonts, shared pure helpers ───
+
+/**
+ * `ctx.companyLogo` (contracts/sdk/official/company.ts): the current company logo's bytes (Settings →
+ * Company, its own blob namespace), as Brand › Material's export read it before (server/material.ts).
+ */
+export const officialSdkCompanyLogo: Sdk.ModuleCompanyLogo = {
+  current: async () => {
+    const [{ companyStorage }, { readCompanyLogo }] = await Promise.all([
+      import('$lib/server/company/live'),
+      import('$lib/server/company/service'),
+    ])
+    const deps = companyStorage()
+    const logo = (await deps.store.get())?.logo
+    if (!logo) return null
+    const read = await readCompanyLogo(logo.sha256, deps)
+    if (!read) throw new Error(`company logo ${logo.sha256} is set but could not be read`)
+    return read
+  },
+}
+
+/** `ctx.brandFonts` (contracts/sdk/official/brand-theme.ts): the box's own copies of a style's fonts, inlined. */
+export const officialSdkBrandFonts: BrandThemeSdk.ModuleBrandFonts = {
+  inlineFontFaceCss: async (families) => {
+    const { brandFontCache, inlineBrandFontFaceCss } = await import('$lib/server/brand-theme/font-cache')
+    return inlineBrandFontFaceCss(brandFontCache(), families)
+  },
+}
+
+export type _SdkConformanceBrand = [
+  // The SDK's attachments are the gateway's, and the gateway takes a session pin.
+  Assert<Equal<Sdk.ChatAttachment, import('$lib/server/llm/llm-client').ChatAttachment>>,
+  Assert<Sdk.ChatMessageWithAttachments extends import('$lib/server/llm/llm-client').ChatMessage ? true : false>,
+  Assert<Pick<Sdk.AttachmentChatInput, 'aiSessionId' | 'maxTokens'> extends Pick<Parameters<typeof import('$lib/server/llm/llm-client').llmChatCompletion>[0], 'aiSessionId' | 'maxTokens'> ? true : false>,
+  // The logo the company service reads is what the SDK promises.
+  Assert<NonNullable<Awaited<ReturnType<typeof import('$lib/server/company/service').readCompanyLogo>>> extends Sdk.CompanyLogo ? true : false>,
+  // Drive's side files are what Drive's port provides (the core's port file re-exports the SDK's types).
+  Assert<Equal<Sdk.DriveSideFilesPort, import('$lib/ports/drive').DriveSideFilesPort>>,
 ]

@@ -24,3 +24,22 @@ export function companyOf(ctx: OfficialModuleContext): ModuleCompany {
   if (!company) throw new Error(`module ${ctx.moduleId}: its context has no company service (the core's module host injects ctx.company)`)
   return company
 }
+
+// ── appended (brand on the SDK): the company logo ──────────────────────────────────────────────
+
+/** The company logo (Settings → Company) as bytes and its image type. */
+export type CompanyLogo = { bytes: Uint8Array; mime: string }
+
+export type ModuleCompanyLogo = {
+  /** The current logo; null when none is set. Throws when one is set but its file is missing (never a stand-in). */
+  current(): Promise<CompanyLogo | null>
+}
+
+export type WithCompanyLogo = { companyLogo: ModuleCompanyLogo }
+
+/** The company-logo service of this module's context; throws when the host injected none. */
+export function companyLogoOf(ctx: OfficialModuleContext): ModuleCompanyLogo {
+  const logo = (ctx as OfficialModuleContext & Partial<WithCompanyLogo>).companyLogo
+  if (!logo) throw new Error(`module ${ctx.moduleId}: its context has no company logo service (the core's module host injects ctx.companyLogo)`)
+  return logo
+}

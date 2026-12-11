@@ -1,5 +1,6 @@
 import type postgres from 'postgres'
 import type * as Sdk from '../../../contracts/sdk/official'
+import type * as BrandThemeSdk from '../../../contracts/sdk/official/brand-theme'
 import type { WiredKernel } from '$lib/kernel/wiring'
 import type { HostOAuth } from '$lib/server/oauth'
 import { hostOAuth } from '$lib/server/oauth/live'
@@ -11,7 +12,9 @@ import {
   officialDecisions,
   officialSdkAudit,
   officialSdkAuth,
+  officialSdkBrandFonts,
   officialSdkCompany,
+  officialSdkCompanyLogo,
   officialSdkDirectory,
   officialSdkGitHub,
   officialSdkHosting,
@@ -76,6 +79,10 @@ export type OfficialModuleContext = OfficialToolContext &
     traces: Sdk.BoxTraceServices
     /** A module's Jev decisions (contracts/sdk/official/decisions.ts; official-sdk.ts officialDecisions). */
     decisions: Sdk.ModuleDecisions
+    /** The company logo's bytes (contracts/sdk/official/company.ts; official-sdk.ts officialSdkCompanyLogo). */
+    companyLogo: Sdk.ModuleCompanyLogo
+    /** The box's own copies of a style's fonts (contracts/sdk/official/brand-theme.ts). */
+    brandFonts: BrandThemeSdk.ModuleBrandFonts
     db: () => postgres.Sql
   }
 
@@ -111,5 +118,7 @@ export function officialModuleContext(
     time: officialSdkTime,
     traces: officialBoxTraces(),
     decisions: officialDecisions(),
+    companyLogo: officialSdkCompanyLogo,
+    brandFonts: officialSdkBrandFonts,
   }
 }

@@ -18,35 +18,14 @@ export type {
   DriveSourceWriterPort,
 } from '../../../contracts/sdk/official/drive-source'
 
-/** Areas next to Drive's own files that another module keeps its files in (export and backup cover them). */
-export type DriveSideArea = 'brand-social'
-
-/** One area's files: sealed at rest with Drive's key, addressed by the SHA-256 of their bytes. */
-export type DriveSideFileStore = {
-  put(bytes: Uint8Array): Promise<{ sha256: string; size: number }>
-  get(sha256: string): Promise<Uint8Array>
-  remove(sha256: string): Promise<void>
-}
-
-/**
- * Areas whose files follow Settings → Drive storage (the disk, or the company's S3 bucket under
- * `<prefix>/<area>/`): `mail-assets`, the images and fonts marketing mail links to publicly.
- */
-export type DriveLiveSideArea = 'mail-assets'
-
-/** `drive.side-files`. Both throw when Drive storage (or its key) is not configured, never a default. */
-export type DriveSideFilesPort = {
-  /** `<Drive storage dir>/<area>` as a file store (one per area, built on first use). */
-  store(area: DriveSideArea): DriveSideFileStore
-  /**
-   * A live area's store: like `store`, but on the backend Settings → Drive storage chose (disk or
-   * the company's bucket, reads falling back to the disk), with the plan's storage limit. Drive's
-   * blob sweep never touches it; the area's owner removes its own bytes.
-   */
-  liveStore(area: DriveLiveSideArea): DriveSideFileStore
-  /** Drive's upload limit in bytes (DRIVE_MAX_UPLOAD_BYTES, else Drive's default). */
-  maxUploadBytes(): number
-}
+// `drive.side-files` (Brand › Social's uploads, Mail's public assets): moved into the SDK with the
+// source writer (contracts/sdk/official/drive-source.ts, brand on the SDK), re-exported here.
+export type {
+  DriveLiveSideArea,
+  DriveSideArea,
+  DriveSideFilesPort,
+  DriveSideFileStore,
+} from '../../../contracts/sdk/official/drive-source'
 
 /** Who acts in Drive: a person, or an agent/module by its id. */
 export type DriveActor = { kind: 'user'; userId: string } | { kind: 'agent'; id: string }
