@@ -2,8 +2,8 @@ import type { CoworkerRunRow, NewCoworkerRun } from './run-store'
 import type { CoworkerView } from './service'
 import type { HeardMessage } from './turns'
 import { randomUUID } from 'node:crypto'
-import { mentionedIds } from '$lib/messages/handles'
-import type { Conversation, Person } from '$lib/ports/messages'
+import { mentionedIds } from '../published/handle'
+import type { Conversation, Person } from './messages-types'
 import {
   COWORKER_EVENT_KINDS,
   COWORKER_EVENT_OUTCOMES,
@@ -11,9 +11,8 @@ import {
   type CoworkerEventKind,
   type CoworkerEventOutcome,
   type CoworkerEventRouteOutcome,
-} from '$lib/server/db/coworker-events.schema'
-import type { DecideManyItem, DecideManyOptions, DecisionResult } from '$lib/server/decisions/decide'
-import type { DecisionKind } from '$lib/server/decisions/kind'
+} from '../published/ports'
+import type { DecisionItemAbout, DecisionKindSpecFull, ModuleDecisionLogged } from 'eigen-sdk/official'
 import { threadRootOf } from './triggers'
 
 /**
@@ -309,15 +308,16 @@ export type RouteResult =
   | { outcome: 'duplicate' }
   | { outcome: CoworkerEventRouteOutcome; routeId: string; coworkers: Record<string, CoworkerRouteResult> }
 
+/** One Jev call for every candidate (decisionsOf(ctx).pickEach: no current judge; one decision row per co-worker). */
 export type EventDecideMany = (
-  kind: DecisionKind<CoworkerEventMineInput, EventMineChoice>,
-  items: readonly DecideManyItem<CoworkerEventMineInput>[],
-  opts: DecideManyOptions<CoworkerEventMineInput, EventMineChoice>,
-) => Promise<DecisionResult<EventMineChoice>[]>
+  kind: DecisionKindSpecFull<CoworkerEventMineInput, EventMineChoice>,
+  items: readonly DecisionItemAbout<CoworkerEventMineInput>[],
+  opts: { requestedBy: string },
+) => Promise<ModuleDecisionLogged<EventMineChoice>[]>
 
 export type CoworkerEventRouterDeps = {
   /** The kind decided (modules/coworkers/decision-kinds.ts coworkerEventMine; specs pass an enforced copy). */
-  kind: DecisionKind<CoworkerEventMineInput, EventMineChoice>
+  kind: DecisionKindSpecFull<CoworkerEventMineInput, EventMineChoice>
   subscriptions: Pick<EventSubscriptionStore, 'subscribers'>
   observations: EventObservationStore
   /** The enabled co-workers (the candidates are among them). */
@@ -420,12 +420,12 @@ export class CoworkerEventRouter {
       const results = await this.deps.decideMany(
         this.deps.kind,
         asked.map((view) => ({ input: mineInput(view, event), subjectUserId: view.id })),
-        { requestedBy: event.authorId, judge: { none: true } },
+        { requestedBy: event.authorId },
       )
       for (const [n, view] of asked.entries()) {
         const r = results[n]!
         if (r.outcome === 'observed') {
-          if (r.jev === null) await finish(view.id, 'failed', { decisionId: r.decisionId, error: 'Jev gave no answer (see the decision log)' })
+          if (!r.jevAnswered) await finish(view.id, 'failed', { decisionId: r.decisionId, error: 'Jev gave no answer (see the decision log)' })
           else await finish(view.id, 'observed', { decisionId: r.decisionId })
           continue
         }

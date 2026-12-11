@@ -1,13 +1,13 @@
 import type { RhythmPatch, RhythmRow, RhythmStore } from './rhythms'
 import { and, asc, eq } from 'drizzle-orm'
-import type { AppDatabase } from '$lib/server/db/context'
-import { coworkerRhythm, coworkerRun } from '$lib/server/db/coworkers.schema'
-import type { Weekday } from '$lib/server/memory/reminders/schedule'
+import { coworkersDb, type CoworkersDb } from './db'
+import { coworkerRhythm, coworkerRun } from '../schema'
+import type { CoworkerWeekday as Weekday } from 'eigen-sdk/official'
 import { rowOfRun } from './db-run-store'
 
 /**
  * coworker_rhythm in Postgres (migration 0173). A company-level table without
- * RLS, on the app pool's own connection like coworker_run. takeSlot moves
+ * RLS, on the module's own connection (mod_coworkers) like coworker_run. takeSlot moves
  * last_slot_at with a compare-and-set and inserts the slot's run in the same
  * transaction: one app process wins a slot, the others' updates match nothing.
  */
@@ -32,7 +32,7 @@ function setOf(patch: RhythmPatch): Partial<typeof coworkerRhythm.$inferInsert> 
   return { ...rest, ...(time === undefined ? {} : { localTime: time }) }
 }
 
-export function dbRhythmStore(db: () => Promise<AppDatabase>): RhythmStore {
+export function dbRhythmStore(db: () => Promise<CoworkersDb>): RhythmStore {
   return {
     async list(coworkerUserId) {
       const rows = await (await db())
@@ -93,10 +93,4 @@ export function dbRhythmStore(db: () => Promise<AppDatabase>): RhythmStore {
   }
 }
 
-let pooled: AppDatabase | null = null
-export const liveRhythmStore = dbRhythmStore(async () => {
-  if (pooled) return pooled
-  const { appSql, createScopedDrizzle } = await import('$lib/server/db')
-  pooled = createScopedDrizzle(appSql)
-  return pooled
-})
+export const liveRhythmStore = dbRhythmStore(async () => coworkersDb())

@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { AppDatabase } from '$lib/server/db/context'
+import type { CoworkersDb } from './db'
 import { dbCoworkerRunStore } from './db-run-store'
 
 /**
@@ -14,13 +14,13 @@ const url = process.env.DATABASE_URL?.trim()
 
 describe.skipIf(!url)('co-worker run store (Postgres)', () => {
   let sql: postgres.Sql
-  let db: AppDatabase
+  let db: CoworkersDb
   let coworkerUserId: string
   const runIds: string[] = []
 
   beforeAll(async () => {
     sql = postgres(url!, { max: 1, onnotice: () => {} })
-    db = drizzle(sql) as unknown as AppDatabase
+    db = drizzle(sql) as unknown as CoworkersDb
     const [someone] = await sql<{ id: string }[]>`select id from "user" limit 1`
     if (!someone) throw new Error('the test database has no user to hang a co-worker run on')
     coworkerUserId = someone.id

@@ -1,5 +1,5 @@
 import type { CoworkerView } from './service'
-import type { CoworkerPresencePort, CoworkerPresenceStatus, TypingBoardPort } from '$lib/ports/messages'
+import type { CoworkerPresencePort, CoworkerPresenceStatus, TypingBoardPort } from './messages-types'
 
 /**
  * The co-workers' presence in Messages (Contribute 14aea69d), from facts: a
@@ -39,10 +39,7 @@ export function coworkerPresencePort(deps: {
 
 /** Production: the database co-workers and change bus, and Messages' typing board (Messages passes its own). */
 export async function liveCoworkerPresence(board: Pick<TypingBoardPort, 'busy' | 'subscribe'>): Promise<CoworkerPresencePort> {
-  const [{ listCoworkers }, { onCoworkersChanged }, { ledgerSpentUsdToday }] = await Promise.all([
-    import('./index'),
-    import('./changes'),
-    import('$lib/server/agent/ledger-spend'),
-  ])
-  return coworkerPresencePort({ list: listCoworkers, board, onCoworkersChanged, spentToday: ledgerSpentUsdToday })
+  const [{ listCoworkers }, { onCoworkersChanged }, { coworkersHost }] = await Promise.all([import('./index'), import('./changes'), import('./host')])
+  const agent = coworkersHost()
+  return coworkerPresencePort({ list: listCoworkers, board, onCoworkersChanged, spentToday: (id) => agent.spentUsdToday(id) })
 }

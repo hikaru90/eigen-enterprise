@@ -1,5 +1,5 @@
-import { mentionedIds } from '$lib/messages/handles'
-import type { ConversationKind, Person } from '$lib/ports/messages'
+import { mentionedIds } from '../published/handle'
+import type { ConversationKind, Person } from './messages-types'
 
 /**
  * When a new message asks an AI co-worker for a turn (plan/phase-ai-coworkers.md

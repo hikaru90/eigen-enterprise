@@ -2,7 +2,7 @@ import type { CoworkerRunStore } from './run-store'
 import type { CoworkerView } from './service'
 import { randomUUID } from 'node:crypto'
 import { coworkerPrincipal, type ModuleAgentRuntime, type ModuleAgentRuntimeService, type ModuleAiSource, type OfficialModuleContext } from 'eigen-sdk/official'
-import type { TypingBoardPort } from '$lib/ports/messages'
+import type { TypingBoardPort } from './messages-types'
 import { coworkerAgentSource, CoworkerTriggerListener, type MessageFrames } from './agents'
 import { onCoworkersChanged } from './changes'
 import { ChannelMessageSource, CoworkerEventRouter, type CoworkerEventRouterDeps } from './events'
@@ -149,12 +149,14 @@ export async function liveTurnCost(agent: Pick<ModuleAgentRuntimeService, 'trace
  * session (the call's cost row is RLS-scoped to them; there is no request outside a turn).
  */
 export async function liveEventDeps(agent: ModuleAgentRuntimeService): Promise<Omit<CoworkerEventRouterDeps, 'queueRun'>> {
-  const [{ coworkerEventMine }, { liveCoworkerEventStores }, coworkers, { decideMany }] = await Promise.all([
+  const [{ coworkerEventMine }, { liveCoworkerEventStores }, coworkers, { decisionsOf }, { coworkersContext }] = await Promise.all([
     import('../decision-kinds'),
     import('./db-event-store'),
     import('./index'),
-    import('$lib/server/decisions/decide'),
+    import('eigen-sdk/official'),
+    import('../context'),
   ])
+  const decisions = decisionsOf(coworkersContext())
   return {
     kind: coworkerEventMine,
     subscriptions: liveCoworkerEventStores,
@@ -162,7 +164,7 @@ export async function liveEventDeps(agent: ModuleAgentRuntimeService): Promise<O
     coworkers: { listEnabled: coworkers.listEnabledCoworkers },
     spentToday: (userId) => agent.spentUsdToday(userId),
     authorCapRefusal: (userId) => agent.memberCapRefusal(userId),
-    decideMany: (kind, items, opts) => agent.asUser(opts.requestedBy, () => decideMany(kind, items, opts)),
+    decideMany: (kind, items, opts) => agent.asUser(opts.requestedBy, () => decisions.pickEach(kind, items, opts)),
   }
 }
 

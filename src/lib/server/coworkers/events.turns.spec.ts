@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { pickEachVia } from './test-fixtures'
 import { decideMany, type DecideDeps } from '$lib/server/decisions/decide'
 import { defineDecisionKind } from '$lib/server/decisions/kind'
 import { inMemoryDecisionStore } from '$lib/server/decisions/store'
@@ -42,7 +43,7 @@ function setup(opts: { enforced?: boolean; choice?: 'yes' | 'no'; script?: Scrip
     coworkers: { listEnabled: async () => [...fx.coworkers.values()].filter((c) => c.enabled && !c.removedAt) },
     spentToday: async () => 0,
     authorCapRefusal: async () => null,
-    decideMany: (k, items, o) => decideMany(k, items, o, { ask, store: decisions }),
+    decideMany: pickEachVia((k, items, o) => decideMany(k, items, o, { ask, store: decisions })),
   }
   // Read lazily, once the fixture exists.
   const fx = turnsFixture({ script: opts.script ?? (() => 'I will draft the launch post by Thursday.'), extra: { events } })

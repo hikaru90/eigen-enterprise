@@ -1,6 +1,6 @@
 import type { CoworkerTurns, HeardMessage, TurnPrompts } from './turns'
 import { coworkerPrincipal, type ModuleAgentConfig, type ModuleAgentSource, type ModuleAiSource } from 'eigen-sdk/official'
-import type { StreamFrame } from '$lib/ports/messages'
+import type { StreamFrame } from './messages-types'
 import { COWORKER_DIRECT_TOOLS } from './direct-tools'
 import { presentCoworker, type CoworkerView } from './service'
 

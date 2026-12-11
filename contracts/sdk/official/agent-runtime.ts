@@ -88,6 +88,25 @@ export type ModuleAgentRuntimeService = {
   memberCapRefusal(userId: string): Promise<string | null>
   /** Runs `fn` in `userId`'s own database session (row-level security as them; a model call is billed to them). */
   asUser<T>(userId: string, fn: () => Promise<T>): Promise<T>
+  // ── co-workers step 2 (see the block at the end of this file) ──
+  /** A co-worker's `user` row, its profile and the org chart (core tables), each write in one transaction. */
+  identity: CoworkerIdentityStore
+  /** Profile pictures: the blob store and the core's checks of an uploaded one. */
+  avatars: CoworkerAvatars
+  /** The vetted model pool's chat slot (which models a co-worker may run on). */
+  models: CoworkerModels
+  /** How a model failure reads to a person (the core's gateway sentences). */
+  modelFailures: CoworkerModelFailures
+  /** Memory's assigned tasks as a co-worker works on them. */
+  tasks: CoworkerTasks
+  /** The company as a co-worker's prompt states it (read in the co-worker's own database session). */
+  companyContext(coworkerId: string): Promise<CoworkerCompanyContext>
+  /** A person's stored member role (null: not a member). */
+  memberRole(userId: string): Promise<'owner' | 'admin' | 'member' | null>
+  /** Weekly schedules (fixed weekdays at a wall time in a zone): the reminders' rules, which rhythms share. */
+  schedules: CoworkerWeeklySchedules
+  /** Calls `fn` whenever the provider of port `name` changes (a load, swap, rollback, failure-restore); returns the undo. */
+  onPortChange(name: string, fn: () => void): () => void
 }
 
 /** What the host adds to a module's context for this service. */
@@ -98,4 +117,160 @@ export function agentRuntimeOf(ctx: OfficialModuleContext): ModuleAgentRuntimeSe
   const service = (ctx as OfficialModuleContext & Partial<WithAgentRuntime>).agentRuntime
   if (!service) throw new Error(`module ${ctx.moduleId}: its context has no agent runtime (the core's module host injects ctx.agentRuntime)`)
   return service
+}
+
+// ── co-workers on the SDK, step 2 (appended): identity, avatars, models, tasks, company context ──────
+//
+// coworker_profile, org_position and org_position_report stay core (plan/progress.md, co-workers
+// step 1): a co-worker is a principal (a `user` row plus its profile) and the org chart seats people
+// too. The module reaches them only through `agentRuntimeOf(ctx).identity`, the core's own store
+// (src/lib/server/coworkers/identity-store.ts) on the auth pool: every write is one transaction that
+// first locks org_position, exactly as before the move. The host checks these types against the
+// core's in src/lib/module-host/official-sdk.ts.
+
+/** An active member as the org chart reads it: a production person or a co-worker not removed. */
+export type CoworkerIdentityMember = {
+  id: string
+  name: string
+  email: string
+  role: 'owner' | 'admin' | 'member'
+  kind: 'human' | 'coworker'
+  createdAt: Date
+  image?: string | null
+  avatarSha256?: string | null
+}
+
+/** One seat in the org chart (people and co-workers); reportsToUserIds in order, the first mirrored in reportsToUserId. */
+export type CoworkerOrgPosition = {
+  userId: string
+  title: string | null
+  reportsToUserId: string | null
+  reportsToUserIds: string[]
+  accountabilities: string[]
+  updatedAt: Date
+  updatedBy: string
+}
+
+/** A co-worker's role card and runtime settings (coworker_profile). */
+export type CoworkerProfileRecord = {
+  userId: string
+  slug: string
+  lens: string
+  modelId: string
+  enabled: boolean
+  dailyCapUsd: number
+  templateId: string | null
+  createdBy: string
+  createdAt: Date
+  updatedAt: Date
+  removedAt: Date | null
+  removedBy: string | null
+}
+
+export type NewCoworkerIdentity = {
+  user: { id: string; name: string; email: string; image: string | null; avatarSha256: string | null; createdAt: Date }
+  profile: CoworkerProfileRecord
+  position: CoworkerOrgPosition
+}
+
+export type CoworkerIdentityPatch = {
+  name?: string
+  avatar?: { image: string | null; avatarSha256: string | null }
+  profile?: Partial<Pick<CoworkerProfileRecord, 'lens' | 'modelId' | 'dailyCapUsd' | 'enabled'>> & { updatedAt: Date }
+  position?: CoworkerOrgPosition
+}
+
+export type CoworkerIdentityStore = {
+  /** Active members: production people and co-workers that are not removed. */
+  listMembers(): Promise<CoworkerIdentityMember[]>
+  listPositions(): Promise<CoworkerOrgPosition[]>
+  /** Every co-worker profile, removed ones included. */
+  listProfiles(): Promise<CoworkerProfileRecord[]>
+  /** The user row behind a co-worker, removed ones included (name, email, avatar). */
+  coworkerUser(userId: string): Promise<{ id: string; name: string; email: string; image?: string | null; avatarSha256?: string | null } | null>
+  slugTaken(slug: string): Promise<boolean>
+  /** User row (kind coworker, role member, no account) + profile + org position, together. */
+  insertCoworker(input: NewCoworkerIdentity): Promise<void>
+  updateCoworker(userId: string, patch: CoworkerIdentityPatch): Promise<void>
+  upsertPosition(row: CoworkerOrgPosition): Promise<void>
+  /** Marks the co-worker removed (and off) and moves its direct reports to `reparentTo`. */
+  markRemoved(userId: string, at: Date, by: string, reparentTo: string[]): Promise<void>
+  /** Runs `fn` as one transaction over a store that sees the org chart serialized against every other org write. */
+  transaction<T>(fn: (store: CoworkerIdentityStore) => Promise<T>): Promise<T>
+}
+
+/** Where a staged picture is put (the avatar blob store, or a spec's double). */
+export type CoworkerAvatarStage = { put(bytes: Uint8Array): Promise<{ sha256: string }> }
+export type CoworkerStagedAvatar = { ok: true; sha256: string } | { ok: false; status: 400 | 413 | 415; error: string }
+
+export type CoworkerAvatars = {
+  /** Whether the blob store holds this picture. */
+  exists(sha256: string): Promise<boolean>
+  /** The avatar blob store. */
+  store(): Promise<CoworkerAvatarStage>
+  /** Checks an uploaded picture (square WebP, 64–512 px, at most 256 KB) and puts it in `store`. */
+  stage(bytes: Uint8Array, contentType: string | null, store: CoworkerAvatarStage): Promise<CoworkerStagedAvatar>
+}
+
+export type CoworkerModels = {
+  /** The pool's chat models (id, note, recommended). */
+  chatModels(): Array<{ id: string; note: string; recommended: boolean }>
+  /** Null when `model` is a chat model of the pool, else the pool's refusal sentence (which models it holds). */
+  notInChatPool(model: string): string | null
+  /** The pool's recommended chat model on `provider`. */
+  recommendedChat(provider: 'openrouter' | 'opper'): string
+}
+
+export type CoworkerModelFailures = {
+  /** A model failure's text as a person reads it: on eigenInference no pool provider or model is named. */
+  facing(message: string, eigenInference: boolean): string
+  /** The sentence for an empty model reply found in `err`'s causes, or null when it is not one. */
+  emptyReply(err: unknown): string | null
+  /** The sentence for a reply with no text at all. */
+  noText(): string
+}
+
+/** An assigned task as the co-worker it is given to reads it (Memory's AssignedTaskView). */
+export type CoworkerAssignedTask = {
+  id: string
+  title: string
+  context: string
+  dueOn: string | null
+  status: 'open' | 'done'
+  createdVia: 'person' | 'assistant'
+  createdAt: string
+  completedAt: string | null
+  assigner: { id: string; name: string }
+  assignee: { id: string; name: string }
+  project: { id: string; label: string } | null
+  role: string
+  update: { kind: string; at: string } | null
+  comments: Array<{ id: string; author: { id: string; name: string }; body: string; at: string }>
+}
+
+export type CoworkerTasks = {
+  /** The task as `coworkerId` reads it; null when it is gone or not theirs. */
+  read(coworkerId: string, taskId: string): Promise<CoworkerAssignedTask | null>
+  /** The tasks service's own 'forbidden' refusal (Memory reads it as its tool error), to throw. */
+  forbidden(message: string): Error
+  /** Runs `fn` outside any request's database scope (a run outlives the request that started it). */
+  outsideRequest<T>(fn: () => T): T
+}
+
+/** What a co-worker's prompt says about the company: absent answers stay null, nothing is made up. */
+export type CoworkerCompanyContext = { name: string | null; profile: string | null; brandVoice: string | null }
+
+/** RFC 5545 weekday codes, Monday first (the reminders' WEEKDAYS). */
+export type CoworkerWeekday = 'MO' | 'TU' | 'WE' | 'TH' | 'FR' | 'SA' | 'SU'
+
+/** Fixed weekdays at one wall time (HH:MM, 24 h) in an IANA zone. */
+export type CoworkerWeeklySchedule = { weekdays: CoworkerWeekday[]; time: string; timeZone: string }
+
+export type CoworkerWeeklySchedules = {
+  /** The schedule normalized (weekdays sorted Monday first, deduplicated), or the reminders' sentence naming what is wrong. */
+  validate(s: { weekdays: readonly string[]; time: string; timeZone: string }): { ok: true; schedule: CoworkerWeeklySchedule } | { ok: false; error: string }
+  /** The first slot strictly after `after`. */
+  next(s: CoworkerWeeklySchedule, after: Date): Date
+  /** The slots after `handledThrough` up to `now`: the oldest, the latest and how many; null when none. */
+  due(s: CoworkerWeeklySchedule, handledThrough: Date, now: Date): { oldest: Date; latest: Date; count: number } | null
 }

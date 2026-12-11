@@ -1,10 +1,10 @@
 import type { CoworkerRunRow } from './run-store'
-import { actsAsMember } from '$lib/kernel/principals'
-import type { ToolPrincipal } from '$lib/kernel/types'
-import type { CoworkerRunEntry } from '$lib/ports/coworkers'
+import { actsAsMember } from 'eigen-sdk/official'
+import type { ToolPrincipal } from 'eigen-sdk/official'
+import type { CoworkerRunEntry } from '../published/ports'
 import { messagesChatNow } from './messages-port'
 
-export type { CoworkerRunEntry } from '$lib/ports/coworkers'
+export type { CoworkerRunEntry } from '../published/ports'
 
 /**
  * A co-worker's run log as a reader sees it (coworkers.runs, C3): every run's

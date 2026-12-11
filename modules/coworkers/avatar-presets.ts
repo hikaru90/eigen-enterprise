@@ -1,4 +1,4 @@
-import { AVATAR_ROUTE, isAvatarSha } from '$lib/profile/profile'
+import { AVATAR_ROUTE, isAvatarSha } from 'eigen-sdk/official'
 
 /**
  * Abstract eigenEnterprise CI avatars for AI co-workers (contribution 8cdc80d8).

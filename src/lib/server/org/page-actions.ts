@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit'
-import { CoworkerError } from '$lib/coworkers/errors'
+import { isCoworkerError } from '$lib/coworkers/errors'
 import { KernelError } from '$lib/kernel/errors'
 import { errorReport } from '$lib/server/errors/report'
 import { isWaitingForApproval, NotAMemberError } from './person-run'
@@ -38,7 +38,7 @@ const FIELD_LABELS: Record<string, string> = {
 
 /** The service's own sentence for a refusal (who may, cycles, the pool, …); a field the schema refused, by name. */
 function plain(err: unknown): string {
-  if (err instanceof CoworkerError) return err.message
+  if (isCoworkerError(err)) return err.message
   if (err instanceof NotAMemberError) return 'You are not a member of this company.'
   if (err instanceof KernelError) {
     if (err.code === 'permission_denied') return 'Only the owner or an admin can do this.'
@@ -56,7 +56,7 @@ function plain(err: unknown): string {
 }
 
 function status(err: unknown): number {
-  if (err instanceof CoworkerError) return err.code === 'forbidden' ? 403 : err.code === 'not_found' ? 404 : 400
+  if (isCoworkerError(err)) return err.code === 'forbidden' ? 403 : err.code === 'not_found' ? 404 : 400
   if (err instanceof NotAMemberError) return 403
   if (err instanceof KernelError) return err.code === 'permission_denied' ? 403 : err.code === 'invalid_input' ? 400 : 500
   return 500
@@ -84,7 +84,7 @@ export async function runAction<A extends string>(
         input: ctx.input,
         plain,
         nextSteps: [
-          err instanceof CoworkerError
+          isCoworkerError(err)
             ? `The co-workers service (modules/coworkers/server/service.ts) refused this with CoworkerError "${err.code}"; the sentence says why. Its rules (who may change what, no reporting cycles, pool models only) are intended.`
             : `The ${ctx.tool} tool failed (modules/coworkers/tools.ts → modules/coworkers/server/service.ts).`,
         ],

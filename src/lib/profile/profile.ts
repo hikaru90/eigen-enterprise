@@ -4,8 +4,9 @@
  * profile editor in the browser.
  */
 
-/** The authenticated route that serves a profile picture by its SHA-256. */
-export const AVATAR_ROUTE = '/api/people/avatar'
+/** The picture route and SHA check are the SDK's (contracts/sdk/official/people.ts): one rule for core and modules. */
+import { AVATAR_ROUTE, avatarUrl, isAvatarSha } from '../../../contracts/sdk/official/people'
+export { AVATAR_ROUTE, avatarUrl, isAvatarSha }
 
 /** Where a person without a complete profile is sent first. */
 export const PROFILE_STEP_PATH = '/welcome/profile'
@@ -15,14 +16,6 @@ export const AVATAR_SIZE = 256
 
 export const MAX_NAME_LENGTH = 50
 
-const SHA256 = /^[0-9a-f]{64}$/
-
-export const isAvatarSha = (v: unknown): v is string => typeof v === 'string' && SHA256.test(v)
-
-export function avatarUrl(sha256: string): string {
-  if (!isAvatarSha(sha256)) throw new Error(`not a sha256: ${sha256}`)
-  return `${AVATAR_ROUTE}/${sha256}`
-}
 
 export type ProfileFields = {
   firstName?: string | null

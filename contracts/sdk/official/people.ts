@@ -21,3 +21,20 @@ export type ModulePeople = {
   /** Runs `fn` inside the person's row-level-security scope (a background job acting for them). */
   asPerson<T>(personId: string, fn: () => Promise<T>): Promise<T>
 }
+
+// ── co-workers on the SDK (appended): a profile picture's address. The core's $lib/profile/profile
+// re-exports these (one rule for the server, the browser and modules).
+
+/** The authenticated route that serves a profile picture by its SHA-256. */
+export const AVATAR_ROUTE = '/api/people/avatar'
+
+const SHA256 = /^[0-9a-f]{64}$/
+
+/** Whether `v` is a picture's SHA-256 (64 lowercase hex). */
+export const isAvatarSha = (v: unknown): v is string => typeof v === 'string' && SHA256.test(v)
+
+/** The picture's URL; throws for anything but a SHA-256. */
+export function avatarUrl(sha256: string): string {
+  if (!isAvatarSha(sha256)) throw new Error(`not a sha256: ${sha256}`)
+  return `${AVATAR_ROUTE}/${sha256}`
+}

@@ -1,9 +1,9 @@
 import type { CoworkerRunRow, CoworkerRunStore, NewCoworkerRun } from './run-store'
 import type { CoworkerActor, CoworkerView } from './service'
 import { randomUUID } from 'node:crypto'
-import { isAdminRole } from '$lib/server/auth/roles'
-import { dueOccurrences, nextOccurrence, ReminderScheduleError, validateSchedule, type Weekday, type WeeklySchedule } from '$lib/server/memory/reminders/schedule'
-import { CoworkerError } from './service'
+import type { CoworkerWeekday as Weekday, CoworkerWeeklySchedule as WeeklySchedule } from 'eigen-sdk/official'
+import { coworkersHost } from './host'
+import { CoworkerError, isAdminRole } from './service'
 
 /**
  * A co-worker's rhythms (plan/phase-ai-coworkers.md §2 "proactive too", C6):
@@ -119,12 +119,10 @@ function assertAdmin(actor: CoworkerActor): void {
 }
 
 function schedule(s: { weekdays: readonly string[]; time: string; timeZone: string }): WeeklySchedule {
-  try {
-    return validateSchedule(s)
-  } catch (err) {
-    if (err instanceof ReminderScheduleError) throw new CoworkerError('invalid_input', err.message.replace('A reminder', 'A rhythm'))
-    throw err
-  }
+  // The reminders' rules (the host's weekly schedules); their refusal sentence, said of a rhythm.
+  const checked = coworkersHost().schedules.validate(s)
+  if (!checked.ok) throw new CoworkerError('invalid_input', checked.error.replace('A reminder', 'A rhythm'))
+  return checked.schedule
 }
 
 function instructionOf(text: string): string {
@@ -170,7 +168,7 @@ async function viewOf(d: RhythmDeps, readerId: string, r: RhythmRow): Promise<Rh
     targetTitle: title,
     hidden: title === null,
     enabled: r.enabled,
-    nextAt: r.enabled ? nextOccurrence(scheduleOf(r), after).toISOString() : null,
+    nextAt: r.enabled ? coworkersHost().schedules.next(scheduleOf(r), after).toISOString() : null,
     lastSlotAt: r.lastSlotAt.toISOString(),
     createdBy: r.createdBy,
     createdAt: r.createdAt.toISOString(),
@@ -313,7 +311,7 @@ export async function tickRhythms(d: RhythmDeps): Promise<CoworkerRunRow[]> {
   const queued: CoworkerRunRow[] = []
   for (const r of await d.store.list()) {
     if (!r.enabled) continue
-    const due = dueOccurrences(scheduleOf(r), r.lastSlotAt, now)
+    const due = coworkersHost().schedules.due(scheduleOf(r), r.lastSlotAt, now)
     if (!due) continue
     const view = await d.coworkers.get(r.coworkerUserId)
     const working = view.enabled && view.removedAt === null

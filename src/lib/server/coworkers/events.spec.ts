@@ -1,4 +1,5 @@
 import type { Conversation, Person } from '../../../../modules/messages/store'
+import { pickEachVia } from './test-fixtures'
 import type { CoworkerView } from '../../../../modules/coworkers/server/service'
 import type { HeardMessage } from '../../../../modules/coworkers/server/turns'
 import { describe, expect, it, vi } from 'vitest'
@@ -119,7 +120,7 @@ function setup(
   const started: string[] = []
   const kind = opts.enforced ? defineDecisionKind({ ...COWORKER_EVENT_MINE_DEF, status: 'enforced' }) : coworkerEventMine
   const clock = new Date('2026-11-23T09:00:00Z')
-  const decideFn: EventDecideMany = (k, items, o) => decideMany(k, items, o, { ask, store: decisions })
+  const decideFn: EventDecideMany = pickEachVia((k, items, o) => decideMany(k, items, o, { ask, store: decisions }))
   const make = () =>
     new CoworkerEventRouter({
       kind,

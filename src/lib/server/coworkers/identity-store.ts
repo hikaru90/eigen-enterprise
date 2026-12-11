@@ -1,11 +1,19 @@
-import type { CoworkerProfileRow, CoworkerStore, OrgPositionRow } from './service'
+import type {
+  CoworkerIdentityStore as CoworkerStore,
+  CoworkerOrgPosition as OrgPositionRow,
+  CoworkerProfileRecord as CoworkerProfileRow,
+} from '../../../../contracts/sdk/official/agent-runtime'
 import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import { authDb } from '$lib/server/db/auth-db'
 import { user } from '$lib/server/db/auth.schema'
 import { coworkerProfile, orgPosition, orgPositionReport } from '$lib/server/db/coworkers.schema'
 
 /**
- * The co-workers and the org chart in Postgres (migration 0170, 0182). Users live in
+ * The co-workers' identity and the org chart in Postgres (migration 0170, 0182): core tables
+ * (`user`, coworker_profile, org_position, org_position_report; plan/progress.md co-workers step 1),
+ * which the co-workers module reaches only as `agentRuntimeOf(ctx).identity` (the host's service,
+ * src/lib/module-host/official-sdk.ts). Moved here unchanged from modules/coworkers/server/db-store.ts.
+ * Users live in
  * the Better Auth table, so this runs on the auth pool (the app's RLS role may
  * only read `user`); org_position, org_position_report and coworker_profile are
  * company-level tables without RLS. Every write runs in one transaction that
@@ -229,4 +237,4 @@ function storeOver(db: Db, inTransaction: boolean): CoworkerStore {
   return store
 }
 
-export const dbCoworkerStore: CoworkerStore = storeOver(authDb, false)
+export const dbCoworkerIdentityStore: CoworkerStore = storeOver(authDb, false)

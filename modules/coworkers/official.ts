@@ -3,7 +3,11 @@
 // into modules-dist/coworkers/<version>/ and loaded by the core's module host at boot. Its pages
 // (/coworkers and Settings → Co-workers) are routes/; its services are server/; context.ts holds the
 // context tools(ctx) binds. The org chart pages (Settings → Org chart, a seat's profile) and the
-// co-worker profile endpoint stay in the core and read it through its registry tools.
+// co-worker profile endpoint stay in the core and read it through its registry tools; Messages places
+// the profile panel through the embed `coworkers.profile-panel`. Its own tables (rhythms, runs,
+// notices, event subscriptions/routes/observations) live in mod_coworkers (schema.ts; adopted from the
+// company schema by the host); a co-worker's user row, its profile and the org chart stay core and are
+// written through `agentRuntimeOf(ctx).identity`.
 // Ports it gives the core: `coworkers.directory` (Memory's writer check), `coworkers.tasks` (a task given
 // to a co-worker queues its turn), `coworkers.presence` (Messages) and `coworkers.notices` (Needs you on
 // the dashboard and in the bell). It reads Messages through `messages.chat` / `messages.live` and runs its
@@ -71,6 +75,15 @@ export default defineOfficialModule({
     void startTurns(ctx).catch((err: unknown) => {
       console.error('[coworkers] could not start the AI co-workers:', err)
     })
+  },
+  lifecycle: {
+    // A member left: their "Needs you" notices go and runs they asked for forget the requester (what
+    // the cascade from "user" did; the contract release drops those FKs). A failure throws and blocks
+    // the removal (SDK).
+    memberRemoved: async (_ctx: OfficialModuleContext, { memberId }) => {
+      const [{ coworkersDb }, { forgetMember }] = await Promise.all([import('./server/db'), import('./server/member-removed')])
+      await forgetMember(coworkersDb(), memberId)
+    },
   },
   stop: () => {
     stopped = true

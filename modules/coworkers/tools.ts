@@ -4,13 +4,25 @@ import type { RhythmDeps, RhythmView } from './server/rhythms'
 import type { CoworkerRunRow, CoworkerRunStore } from './server/run-store'
 import type { CoworkerActor, CoworkerDeps, CoworkerView, OrgChartEntry } from './server/service'
 import { z } from 'zod'
-import { COWORKER_AVATAR_PRESET_IDS } from '$lib/coworkers/avatar-presets'
-import { toolError, type ToolContext, type ToolDescriptor, type ToolPrincipal } from 'eigen-sdk/official'
-import { avatarUrl } from '$lib/profile/profile'
-import { COWORKER_EVENT_KINDS, COWORKER_EVENT_OUTCOMES } from '$lib/server/db/coworker-events.schema'
-import { COWORKER_RUN_STATUSES, COWORKER_STOP_REASONS, COWORKER_TRIGGER_KINDS } from '$lib/server/db/coworkers.schema'
-import type { SlotSource } from '$lib/server/llm/slots'
-import type { AvatarStage } from '$lib/server/profile/avatar'
+import { COWORKER_AVATAR_PRESET_IDS } from './avatar-presets'
+import {
+  agentRuntimeOf,
+  avatarUrl,
+  toolError,
+  type CoworkerAvatarStage as AvatarStage,
+  type ModuleAiSource as SlotSource,
+  type ToolContext,
+  type ToolDescriptor,
+  type ToolPrincipal,
+} from 'eigen-sdk/official'
+import { coworkersContext } from './context'
+import {
+  COWORKER_EVENT_KINDS,
+  COWORKER_EVENT_OUTCOMES,
+  COWORKER_RUN_STATUSES,
+  COWORKER_STOP_REASONS,
+  COWORKER_TRIGGER_KINDS,
+} from './published/ports'
 import { COWORKERS_CREATE_TOOL, COWORKERS_MODULE_ID, COWORKERS_REMOVE_TOOL } from './manifest'
 import { notifyCoworkersChanged } from './server/changes'
 import { COWORKER_TEMPLATE_IDS, COWORKER_TEMPLATES } from './server/templates'
@@ -173,6 +185,9 @@ const templateSchema = z.object({
   suggestedDailyCapUsd: z.number(),
 })
 
+/** The host's agent-runtime service (identity, avatars, the model pool, the AI source). */
+const runtime = () => agentRuntimeOf(coworkersContext())
+
 async function liveDeps(): Promise<CoworkerDeps> {
   const { coworkerDeps } = await import('./server')
   return coworkerDeps()
@@ -183,8 +198,7 @@ async function liveActor(ctx: ToolContext): Promise<CoworkerActor> {
   const p = ctx.principal
   if (p.kind === 'coworker') return { id: p.id, role: 'member', kind: 'coworker' }
   if (p.kind === 'human') {
-    const { getUserRole } = await import('$lib/server/auth/user-role')
-    return { id: p.id, role: await getUserRole(p.id), kind: 'person' }
+    return { id: p.id, role: await runtime().memberRole(p.id), kind: 'person' }
   }
   return { id: p.id, role: 'admin', kind: 'agent' }
 }
@@ -305,7 +319,7 @@ const liveRunLocations: RunLocationAccess = async (reader, ids) =>
   (await import('./server/run-log')).liveRunLocations(reader, ids)
 
 /** A change to the co-workers took effect: tell this process (the turns reload their agents). */
-const liveAiSource = async (): Promise<SlotSource> => (await import('$lib/server/llm/slots')).companySlotSource(null)
+const liveAiSource = async (): Promise<SlotSource> => runtime().aiSource()
 
 /**
  * Wish cd140a7a (2026-11-28): on eigenInference nobody picks a co-worker's model, it runs on the
@@ -339,7 +353,7 @@ export function createCoworkersTools(opts: CoworkersToolDeps = {}): ToolDescript
     const [v, source] = await Promise.all([view, aiSource()])
     return (await service()).presentCoworker(v, source)
   }
-  const avatarStore = opts.avatarStore ?? (async () => (await import('$lib/server/profile/avatar')).avatarBlobs())
+  const avatarStore = opts.avatarStore ?? (async () => runtime().avatars.store())
   const eventService = () => import('./server/event-subscriptions')
   const service = () => import('./server/service')
   const rhythmService = () => import('./server/rhythms')
@@ -398,7 +412,6 @@ export function createCoworkersTools(opts: CoworkersToolDeps = {}): ToolDescript
         const onEigenInference = (await aiSource()) === 'eigeninference'
         const refusal = onEigenInference ? eigenInferenceModelRefusal(i.model_id) : null
         if (refusal) throw refusal
-        const { recommendedModel } = await import('$lib/server/llm/model-pool')
         return presented(announced(
           (await service()).createCoworker(
             await actor(ctx),
@@ -408,7 +421,7 @@ export function createCoworkersTools(opts: CoworkersToolDeps = {}): ToolDescript
               title: i.title,
               lens: i.lens,
               accountabilities: i.accountabilities,
-              modelId: onEigenInference ? recommendedModel('chat', 'openrouter') : i.model_id,
+              modelId: onEigenInference ? runtime().models.recommendedChat('openrouter') : i.model_id,
               reportsToUserId: i.reports_to_user_id,
               reportsToUserIds: i.reports_to_user_ids,
               dailyCapUsd: i.daily_cap_usd,
@@ -434,8 +447,7 @@ export function createCoworkersTools(opts: CoworkersToolDeps = {}): ToolDescript
       handler: async (_ctx, input) => {
         const i = avatarUploadInput.parse(input)
         if (!/^[A-Za-z0-9+/]*={0,2}$/.test(i.image_base64)) throw toolError('invalid_input', 'image_base64 is not base64.')
-        const { stageCoworkerAvatar } = await import('$lib/server/profile/avatar')
-        const staged = await stageCoworkerAvatar(new Uint8Array(Buffer.from(i.image_base64, 'base64')), i.mime, await avatarStore())
+        const staged = await runtime().avatars.stage(new Uint8Array(Buffer.from(i.image_base64, 'base64')), i.mime, await avatarStore())
         if (!staged.ok) throw toolError('invalid_input', staged.error)
         return { sha256: staged.sha256, image: avatarUrl(staged.sha256) }
       },

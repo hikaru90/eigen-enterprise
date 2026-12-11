@@ -1,4 +1,4 @@
-import type { CoworkerTriggerKind } from '$lib/server/db/coworkers.schema'
+import type { CoworkerTriggerKind } from '../published/ports'
 
 /**
  * A co-worker's system prompt for one turn (plan/phase-ai-coworkers.md §5):

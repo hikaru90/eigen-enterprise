@@ -11,7 +11,7 @@ import {
   presetIdFromAvatarUrl,
 } from './avatar-presets'
 
-const ROOT = path.resolve(import.meta.dirname, '../../..')
+const ROOT = path.resolve(import.meta.dirname, '../..')
 const CI_HEX = new Set(['#111111', '#FF4632', '#A3D8F4', '#B8E9D0', '#FFC107', '#FE86B1', '#F7F5F0'])
 
 describe('coworker abstract CI avatar presets', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { MessageFrames, MessagesLive, StreamFrame, TypingBoardPort, TypingEntry } from '$lib/ports/messages'
+import type { MessageFrames, MessagesLive, StreamFrame, TypingBoardPort, TypingEntry } from './messages-types'
 import { LiveMessagesFrames } from './messages-port'
 
 function fakeLive(name: string, log: string[]): MessagesLive & { sends: Map<string, (f: StreamFrame) => void> } {

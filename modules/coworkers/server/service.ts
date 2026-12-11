@@ -4,20 +4,32 @@ import {
   isCoworkerAvatarPresetId,
   isCoworkerAvatarPresetUrl,
   type CoworkerAvatarPresetId,
-} from '$lib/coworkers/avatar-presets'
-import { CoworkerError } from '$lib/coworkers/errors'
-import { coworkerEmail } from '$lib/coworkers/handle'
-import { EIGENINFERENCE_LABEL } from '$lib/coworkers/model-family'
-import type { AccountableHuman, CoworkerView, OrgChartEntry } from '$lib/ports/coworkers'
-import { avatarUrl, isAvatarSha } from '$lib/profile/profile'
-import { isAdminRole, type MemberRole } from '$lib/server/auth/roles'
-import type { UserKind } from '$lib/server/db/auth.schema'
-import { assertPoolModel, ModelNotInPoolError } from '$lib/server/llm/model-pool'
-import type { SlotSource } from '$lib/server/llm/slots'
+} from '../avatar-presets'
+import { coworkersHost } from './host'
+import { CoworkerError } from '../published/errors'
+import { coworkerEmail } from '../published/handle'
+import { EIGENINFERENCE_LABEL } from '../published/model-family'
+import type { AccountableHuman, CoworkerMemberRole as MemberRole, CoworkerView, OrgChartEntry } from '../published/ports'
+import {
+  avatarUrl,
+  isAvatarSha,
+  type CoworkerIdentityMember,
+  type CoworkerIdentityPatch,
+  type CoworkerIdentityStore,
+  type CoworkerOrgPosition,
+  type CoworkerProfileRecord,
+  type ModuleAiSource as SlotSource,
+  type NewCoworkerIdentity,
+} from 'eigen-sdk/official'
 import { coworkerTemplate, type CoworkerTemplate } from './templates'
 
-export type { AccountableHuman, CoworkerView, OrgChartEntry } from '$lib/ports/coworkers'
-export { CoworkerError } from '$lib/coworkers/errors'
+export type { AccountableHuman, CoworkerView, OrgChartEntry } from '../published/ports'
+export { CoworkerError } from '../published/errors'
+
+/** Owner and admins run the company (the core's isAdminRole). */
+export function isAdminRole(role: MemberRole | null): boolean {
+  return role === 'owner' || role === 'admin'
+}
 
 /**
  * AI co-workers and the org chart (plan/phase-ai-coworkers.md §3, §4, C1).
@@ -36,7 +48,7 @@ export { CoworkerError } from '$lib/coworkers/errors'
  * leaves the member list and the chart, and its reports move up to its manager.
  */
 
-export { COWORKER_EMAIL_DOMAIN, coworkerEmail } from '$lib/coworkers/handle'
+export { COWORKER_EMAIL_DOMAIN, coworkerEmail } from '../published/handle'
 
 export const NAME_MAX = 80
 export const TITLE_MAX = 120
@@ -46,76 +58,13 @@ export const ACCOUNTABILITIES_MAX = 8
 /** The highest daily cap a co-worker may carry (USD per UTC day): a guard against a typo, not a budget. */
 export const DAILY_CAP_MAX_USD = 1000
 
-export type OrgMember = {
-  id: string
-  name: string
-  email: string
-  role: MemberRole
-  kind: UserKind
-  createdAt: Date
-  image?: string | null
-  avatarSha256?: string | null
-}
-
-export type OrgPositionRow = {
-  userId: string
-  title: string | null
-  reportsToUserId: string | null
-  reportsToUserIds: string[]
-  accountabilities: string[]
-  updatedAt: Date
-  updatedBy: string
-}
-
-export type CoworkerProfileRow = {
-  userId: string
-  slug: string
-  lens: string
-  modelId: string
-  enabled: boolean
-  dailyCapUsd: number
-  templateId: string | null
-  createdBy: string
-  createdAt: Date
-  updatedAt: Date
-  removedAt: Date | null
-  removedBy: string | null
-}
-
-export type NewCoworker = {
-  user: { id: string; name: string; email: string; image: string | null; avatarSha256: string | null; createdAt: Date }
-  profile: CoworkerProfileRow
-  position: OrgPositionRow
-}
-
-export type CoworkerPatch = {
-  name?: string
-  avatar?: { image: string | null; avatarSha256: string | null }
-  profile?: Partial<Pick<CoworkerProfileRow, 'lens' | 'modelId' | 'dailyCapUsd' | 'enabled'>> & { updatedAt: Date }
-  position?: OrgPositionRow
-}
-
-export type CoworkerStore = {
-  /** Active members: production people and co-workers that are not removed. */
-  listMembers(): Promise<OrgMember[]>
-  listPositions(): Promise<OrgPositionRow[]>
-  /** Every co-worker profile, removed ones included. */
-  listProfiles(): Promise<CoworkerProfileRow[]>
-  /** The user row behind a co-worker, removed ones included (name, email, avatar). */
-  coworkerUser(userId: string): Promise<{ id: string; name: string; email: string; image?: string | null; avatarSha256?: string | null } | null>
-  slugTaken(slug: string): Promise<boolean>
-  /** User row (kind coworker, role member, no account) + profile + org position, together. */
-  insertCoworker(input: NewCoworker): Promise<void>
-  updateCoworker(userId: string, patch: CoworkerPatch): Promise<void>
-  upsertPosition(row: OrgPositionRow): Promise<void>
-  /** Marks the co-worker removed (and off) and moves its direct reports to `reparentTo`. */
-  markRemoved(userId: string, at: Date, by: string, reparentTo: string[]): Promise<void>
-  /**
-   * Runs `fn` as one transaction over a store that sees the org chart
-   * serialized against every other org write (cycle checks stay true).
-   */
-  transaction<T>(fn: (store: CoworkerStore) => Promise<T>): Promise<T>
-}
+/** The core's identity store's shapes (agentRuntimeOf(ctx).identity; contracts/sdk/official/agent-runtime.ts). */
+export type OrgMember = CoworkerIdentityMember
+export type OrgPositionRow = CoworkerOrgPosition
+export type CoworkerProfileRow = CoworkerProfileRecord
+export type NewCoworker = NewCoworkerIdentity
+export type CoworkerPatch = CoworkerIdentityPatch
+export type CoworkerStore = CoworkerIdentityStore
 
 export type CoworkerDeps = {
   store: CoworkerStore
@@ -374,13 +323,12 @@ function cleanAccountabilities(values: string[], min: number): string[] {
 }
 
 function chatModel(modelId: string): string {
-  try {
-    return assertPoolModel('chat', modelId.trim())
-  } catch (err) {
-    if (err instanceof ModelNotInPoolError) throw new CoworkerError('invalid_model', err.message)
-    throw err
-  }
+  const id = modelId.trim()
+  const refusal = coworkersHost().models.notInChatPool(id)
+  if (refusal !== null) throw new CoworkerError('invalid_model', refusal)
+  return id
 }
+
 
 function dailyCap(value: number): number {
   if (!Number.isFinite(value) || value <= 0 || value > DAILY_CAP_MAX_USD) {

@@ -7,7 +7,7 @@ import { BRAND_DECISION_KINDS } from './brand/decision-kinds'
 import { isAiTaskId } from '$lib/ai-usage/tasks'
 import { CALENDAR_DECISION_KINDS } from './calendar/decision-kinds'
 import { CALLS_DECISION_KINDS } from './calls/decision-kinds'
-import { coworkerEventMine } from './coworkers/decision-kinds'
+import { COWORKER_EVENT_MINE_DEF } from './coworkers/decision-kinds'
 import { driveFolderFit } from './drive/decision-kinds'
 import { EMAIL_DECISION_KINDS } from '../src/lib/core-modules/email/decision-kinds'
 import { brainMetaLevel } from '../src/lib/core-modules/memory/brain-report'
@@ -31,6 +31,9 @@ export const tracesTraceValue = defineDecisionKind(TRACE_VALUE_DEF)
  * calendar is on the SDK: its kinds are plain specs (DecisionKindSpecFull) naming their AI-usage task
  * by id; a task the core does not list fails at load, as defineDecisionKind does for the rest.
  */
+/** co-workers is on the SDK: its kind is a plain spec (DecisionKindSpecFull), made a kind here. */
+export const coworkerEventMine = defineDecisionKind(COWORKER_EVENT_MINE_DEF as Parameters<typeof defineDecisionKind>[0])
+
 export const CALENDAR_KINDS = CALENDAR_DECISION_KINDS.map((spec) => {
   const { task, ...rest } = spec as typeof spec & { task?: string }
   if (task !== undefined && !isAiTaskId(task)) throw new Error(`Decision kind ${spec.id}: task "${task}" is not an AI-usage task (src/lib/ai-usage/tasks.ts)`)

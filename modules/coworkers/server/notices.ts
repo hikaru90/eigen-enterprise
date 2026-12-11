@@ -1,8 +1,8 @@
 import type { CoworkerRunStore } from './run-store'
-import type { CoworkerNotice } from '$lib/ports/coworkers'
+import type { CoworkerNotice } from '../published/ports'
 import { runEntry } from './run-log'
 
-export type { CoworkerNotice } from '$lib/ports/coworkers'
+export type { CoworkerNotice } from '../published/ports'
 import { CoworkerError } from './service'
 
 /**

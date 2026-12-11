@@ -1,14 +1,12 @@
 import type { RhythmRow } from './rhythms'
 import type { CoworkerRunPatch, CoworkerRunRow, CoworkerRunStore, ThreadKey } from './run-store'
 import type { CoworkerView, OrgChartEntry } from './service'
-import { mentionHandleOf } from '$lib/coworkers/handle'
+import { mentionHandleOf } from '../published/handle'
 import { toolErrorCode } from 'eigen-sdk/official'
-import type { Conversation, MessageDto, MessagesChat, Person } from '$lib/ports/messages'
-import type { CoworkerStopReason } from '$lib/server/db/coworkers.schema'
-import { facingErrorMessage } from '$lib/server/llm/eigen-inference-facing'
-import { emptyReplySentence, findEmptyReplyError } from '$lib/server/llm/empty-reply'
-import type { SlotSource } from '$lib/server/llm/slots'
-import type { AssignedTaskView } from '$lib/server/memory/assigned-tasks/service'
+import type { Conversation, MessageDto, MessagesChat, Person } from './messages-types'
+import type { CoworkerStopReason } from '../published/ports'
+import type { CoworkerAssignedTask as AssignedTaskView, ModuleAiSource as SlotSource } from 'eigen-sdk/official'
+import { coworkersHost } from './host'
 import { assembleCoworkerPrompt, coworkerTurnInput, type CoworkerPromptInput, type PromptPerson } from './prompt'
 import { decideClaim, isThreadTurn } from './run-store'
 import { coworkerRunSessionId, coworkerSessionId, coworkerTaskSessionId, coworkerTriggerFor, TASK_COMMENT_KEY, threadRootOf } from './triggers'
@@ -164,8 +162,8 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message : String
 
 /** What the note says about a failed turn: an empty reply's cause and what to change (wish c37fcfe6), else the error. */
 const noteText = (err: unknown) => {
-  const empty = findEmptyReplyError(err)
-  return empty ? emptyReplySentence(empty.emptyCause) : errorText(err)
+  // The core's sentences for an empty model reply (the host's modelFailures).
+  return coworkersHost().modelFailures.emptyReply(err) ?? errorText(err)
 }
 
 type ThreadView = { messages: MessageDto[]; hasOlder: boolean; lastHumanAt: Date | null }
@@ -425,7 +423,7 @@ export class CoworkerTurns {
       const costUsd = await this.deps.turnCost(run.coworkerUserId, run.id)
       if (!reply.trim()) {
         await this.finish(run, { status: 'failed', stopReason: 'model_error', costUsd, error: 'the model answered with no text' })
-        await this.postNote(run, 'model_error', emptyReplySentence('no_text'), view)
+        await this.postNote(run, 'model_error', coworkersHost().modelFailures.noText(), view)
         return
       }
       try {
@@ -461,7 +459,7 @@ export class CoworkerTurns {
   /** An error's sentence as the company may read it (eigenInference: no model or provider named). */
   private async facing(detail: string | undefined): Promise<string | undefined> {
     if (detail === undefined) return undefined
-    return facingErrorMessage(detail, { eigenInference: (await this.deps.aiSource()) === 'eigeninference' })
+    return coworkersHost().modelFailures.facing(detail, (await this.deps.aiSource()) === 'eigeninference')
   }
 
   private async postNote(run: CoworkerRunRow, reason: StopNoteReason, rawDetail?: string, known?: CoworkerView): Promise<void> {
@@ -652,7 +650,7 @@ export class CoworkerTurns {
       const costUsd = await this.deps.turnCost(run.coworkerUserId, run.id)
       if (!reply.trim()) {
         await this.finish(run, { status: 'failed', stopReason: 'model_error', costUsd, error: 'the model answered with no text' })
-        return await this.afterWork(run, view, 'model_error', emptyReplySentence('no_text'))
+        return await this.afterWork(run, view, 'model_error', coworkersHost().modelFailures.noText())
       }
       let posted: { id: string } | null = null
       try {

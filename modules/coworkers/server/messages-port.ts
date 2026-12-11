@@ -1,6 +1,7 @@
 import type { CoworkerMessages } from './turns'
-import { getPort, onPortChange } from '$lib/module-host/ports'
-import type { MessageFrames, MessagesChat, MessagesLive, StreamFrame, TypingBoardPort, TypingEntry } from '$lib/ports/messages'
+import { coworkersContext } from '../context'
+import { coworkersHost } from './host'
+import type { MessageFrames, MessagesChat, MessagesLive, StreamFrame, TypingBoardPort, TypingEntry } from './messages-types'
 
 /**
  * Messages is an official module (plan/phase-module-releases.md §11): the co-workers reach it
@@ -9,7 +10,7 @@ import type { MessageFrames, MessagesChat, MessagesLive, StreamFrame, TypingBoar
  */
 
 /** `messages.chat`, now. */
-export const messagesChatNow = (): Promise<MessagesChat> => getPort<MessagesChat>('messages.chat')
+export const messagesChatNow = (): Promise<MessagesChat> => coworkersContext().ports.get<MessagesChat>('messages.chat')
 
 /** The turns' view of Messages: every read looks the port up when it runs. */
 export const liveCoworkerMessages: CoworkerMessages = {
@@ -50,8 +51,8 @@ export class LiveMessagesFrames implements MessageFrames {
   private unwatch: () => void = () => {}
 
   static async start(
-    lookup: () => Promise<MessagesLive> = () => getPort<MessagesLive>('messages.live'),
-    watch: (cb: () => void) => () => void = (cb) => onPortChange('messages.live', cb),
+    lookup: () => Promise<MessagesLive> = () => coworkersContext().ports.get<MessagesLive>('messages.live'),
+    watch: (cb: () => void) => () => void = (cb) => coworkersHost().onPortChange('messages.live', cb),
   ): Promise<LiveMessagesFrames> {
     const live = await lookup()
     const frames = new LiveMessagesFrames(live, await live.hub(), lookup)

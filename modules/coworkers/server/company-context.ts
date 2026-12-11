@@ -1,3 +1,4 @@
+import { coworkersHost } from './host'
 import type { CompanyContext } from './turns'
 
 /**
@@ -12,13 +13,6 @@ import type { CompanyContext } from './turns'
  * Read in the co-worker's own database session (a turn has no request).
  */
 export async function liveCompanyContext(coworkerId: string): Promise<CompanyContext> {
-  const [{ foundingCompanyName, foundingInterviewAnswers }, { withDbUser }] = await Promise.all([
-    import('$lib/server/overview/sources'),
-    import('$lib/server/db'),
-  ])
-  return withDbUser(coworkerId, async () => {
-    const answers = await foundingInterviewAnswers()
-    const answer = (key: string) => answers[key]?.trim() || null
-    return { name: await foundingCompanyName(), profile: answer('positioning'), brandVoice: answer('tone') }
-  })
+  // The host reads Settings → Company and the founding interview in the co-worker's own session.
+  return coworkersHost().companyContext(coworkerId)
 }
