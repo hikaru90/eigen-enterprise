@@ -8363,14 +8363,6 @@
       "callTranscriptSegments",
       "calls"
     ],
-    "$lib/server/db/contacts.schema": [
-      "contactCompanySettings",
-      "contactLogEntries",
-      "contactNextUp",
-      "contactPreferences",
-      "contactShares",
-      "contacts"
-    ],
     "$lib/server/db/context": [
       "appDbAsyncLocal",
       "appReservedSqlAsyncLocal",
@@ -8416,46 +8408,7 @@
       "driveSourceItems",
       "driveStorage"
     ],
-    "$lib/server/db/email.schema": [
-      "LAYOUT_FORMATS",
-      "MAIL_SOURCES",
-      "SUPPRESSION_REASONS",
-      "TEMPLATE_FORMATS",
-      "WEBHOOK_CALL_STATUSES",
-      "WEBHOOK_ENDPOINT_STATUSES",
-      "WEBHOOK_OUTBOX_KINDS",
-      "mailDomains",
-      "mailJobs",
-      "mailLayouts",
-      "mailMessageEvents",
-      "mailMessages",
-      "mailQueueState",
-      "mailReputationChecks",
-      "mailReputationLedger",
-      "mailReputationResets",
-      "mailSenders",
-      "mailSuppressions",
-      "mailTemplates",
-      "mailWebhookBusCursor",
-      "mailWebhookCalls",
-      "mailWebhookEndpoints",
-      "mailWebhookOutbox"
-    ],
-    "$lib/server/db/execute-rows": ["rowsFromDbExecute"],
     "$lib/server/db/github.schema": ["githubAppLinks", "githubConnectedRepos", "githubConnection"],
-    "$lib/server/db/inbox.schema": [
-      "inboxAttachments",
-      "inboxDraftAttachments",
-      "inboxDrafts",
-      "inboxLabels",
-      "inboxMessageLabels",
-      "inboxMessages",
-      "inboxTodos",
-      "inboxTriage",
-      "mailboxAddresses",
-      "mailboxCatchAlls",
-      "mailboxes"
-    ],
     "$lib/server/db/messages.schema": [
       "messageAttachments",
       "messageConversationMembers",
@@ -8642,12 +8595,6 @@
       "webhookDeliveryStatusEnum"
     ],
     "$lib/server/db/sheet-live.schema": ["sheetLiveEntry", "sheetLivePeer", "sheetLiveSession"],
-    "$lib/server/db/team.schema": [
-      "accessGrant",
-      "formerMember",
-      "memberGroup",
-      "memberGroupMember"
-    ],
     "$lib/server/db/tenant-context": [
       "billingUserAsyncLocal",
       "resolveBillingUserId",
@@ -8982,7 +8929,6 @@
       "handleMailSend",
       "mailSendBody"
     ],
-    "$lib/server/mail/mailbox-access": ["inboxMailHref", "readableMailboxesOf"],
     "$lib/server/members/account-of": ["accountOf"],
     "$lib/server/members/db-store": ["dbMemberStore"],
     "$lib/server/members/former": ["formerMemberName", "formerMemberNames"],
