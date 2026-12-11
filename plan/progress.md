@@ -2,7 +2,7 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
-## 2026-12-11 — Module repos: drive step 4: Drive is SDK-only (branch `t3/drive-office-sdk-adoption`; not merged, not run)
+## 2026-12-11 — Module repos: drive step 4: Drive is SDK-only (branch `t3/drive-sdk-boundary-finish`; not merged, not run)
 
 - **Result:** no file in `modules/drive/` (specs included) imports `$lib/*`, `$app/*`, `$env/*`, a relative `contracts/` path or another module. `drive` has its row in `modules/sdk-boundary.spec.ts`. (`vi.mock('$app/…')` strings in specs stay, as in repos and domains: mocks, not imports.)
 - **SDK, appended in marked blocks:**
@@ -35,7 +35,7 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
   1. Drive's DB handle inside a request is the request's own connection, as before. Drive's drizzle is now typed with Drive's tables only, without the core's relational schema; nothing used `db.query`.
   2. The stalled-body 408 is a plain `Response` with `content-type: application/json` (kit `json()` before; same body and status).
   3. The specs' ee double and human rule are the test kernel's, the same parsing and rule as the core's; specs bind the test page host for error reports.
-- **Vendoring check:** see below (template without `office/`, drive copy with it).
+- **Vendoring check** (after committing): scratch template 113 SDK files, no office subpath, 124 kit core files (bound 128); scratch copy of `modules/drive` 219 SDK files, 106 of them the office subpath, 124 kit core files.
 - **Left:** data adoption (above, decision first); `LEGACY_MODULE_TABLES` + hook + contract file once decided.
 
 ## 2026-12-11 — Module repos: drive step 3, part 1: the office model is an SDK subpath (branch `t3/drive-office-sdk-adoption`; not merged, not run)
