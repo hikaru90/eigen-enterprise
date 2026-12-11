@@ -87,6 +87,18 @@ describe('official-module UI kit (ui/)', () => {
     const allowed = (spec: string) =>
       spec.startsWith('$lib/components/') ||
       ['$lib/module-kit/types', '$lib/shell/title', '$lib/paraglide/runtime', '$app/forms', '$app/state'].includes(spec) ||
+      // contacts on the SDK: tables, dictation, the error shape, the other shimmed $app names, and the
+      // browser doubles of ui/test-doubles.ts (component specs only).
+      [
+        '$lib/table/sort',
+        '$lib/table/sortable-head.svelte',
+        '$lib/voice/voice-dictation.svelte',
+        '$lib/voice/transcribe-voice-clip',
+        '$lib/errors/agent-report',
+        '$app/navigation',
+        '$app/paths',
+        '$lib/test/voice-doubles',
+      ].includes(spec) ||
       spec.startsWith('./')
     for (const name of readdirSync(path.join(here, 'ui')).filter((n) => n.endsWith('.ts'))) {
       const source = readFileSync(path.join(here, 'ui', name), 'utf8')

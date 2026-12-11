@@ -116,3 +116,36 @@ export class TestLlmHttpError extends Error {
 export function testBrainPrincipal(person: { id: string; roles: string[] }, agentId: string): ToolPrincipal {
   return { id: person.id, kind: 'human', roles: [...person.roles], via: 'brain', agentId }
 }
+
+// An import in the appended part (append-only file); ES imports are hoisted.
+import { bindPageHost, type PageHost } from './pages'
+
+/**
+ * A page host for a module's route and endpoint specs (pages.ts): `member` and `run` fail loud unless
+ * the spec gives them; `errorReport` builds the one error shape the way the core does for a module's
+ * own error (the person's sentence from `plain`, else a generic one; the agent half with the code —
+ * a refusal's code, else the error's name — the message as the cause, and the spec's next steps).
+ */
+export function bindTestPageHost(o: Partial<PageHost> = {}): void {
+  bindPageHost({
+    member: o.member ?? missing('pageHost.member'),
+    run: o.run ?? missing('pageHost.run'),
+    errorReport:
+      o.errorReport ??
+      ((err, ctx) => {
+        const e = err instanceof Error ? err : new Error(String(err))
+        const code = typeof (e as Error & { code?: unknown }).code === 'string' && e.name === 'KernelError' ? (e as Error & { code: string }).code : e.name
+        return {
+          error: ctx.plain ? ctx.plain(err) : 'Something went wrong.',
+          agent: {
+            attempted: ctx.attempted,
+            ...(ctx.tool ? { tool: ctx.tool } : {}),
+            ...(ctx.input !== undefined ? { input: ctx.input } : {}),
+            code,
+            cause: e.message,
+            nextSteps: [...(ctx.nextSteps ?? [])],
+          },
+        }
+      }),
+  })
+}
