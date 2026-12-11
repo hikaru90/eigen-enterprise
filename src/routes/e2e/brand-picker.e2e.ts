@@ -38,7 +38,7 @@ test.beforeAll(async () => {
 })
 
 test.afterAll(async () => {
-  await sql()`delete from brand_visual_sets where picker_node_id is not null`
+  await sql()`delete from mod_brand.brand_visual_sets where picker_node_id is not null`
   if (email) await sql()`update "user" set role = 'member' where email = ${email}`
   if (previousOwnerId) await sql()`update "user" set role = 'owner' where id = ${previousOwnerId}`
   if (previousBrandActive === null) await sql()`delete from kernel_module_activations where module_id = 'brand'`
@@ -57,6 +57,9 @@ test('owner drills genre → style → variant, chooses it, and the app wears th
   // Level 1 — the genres.
   await page.goto('/brand/style')
   await expect(page.getByRole('heading', { name: 'Pick a direction' })).toBeVisible()
+  // The picker is the Brand module's island: its own client entry hydrates after the app does.
+  // Clicked before that, a card is a full page load and the preview switch a dead button.
+  await waitForHydration(page)
   await expect(page.locator('a[data-picker-card]')).toHaveCount(2)
   await expect(page.getByTestId('active-style')).toContainText('No style chosen yet')
   await page.screenshot({ path: `${SHOTS}/1-genres.png`, fullPage: true })
@@ -99,7 +102,7 @@ test('owner drills genre → style → variant, chooses it, and the app wears th
   expect(tokens.radius).toBe('0rem')
   await page.screenshot({ path: `${SHOTS}/5-chosen.png`, fullPage: true })
 
-  const rows = await sql()`select status, css_vars, dark_css_vars from brand_visual_sets where picker_node_id = 'swiss-grid-blue'`
+  const rows = await sql()`select status, css_vars, dark_css_vars from mod_brand.brand_visual_sets where picker_node_id = 'swiss-grid-blue'`
   expect(rows).toHaveLength(1)
   expect(rows[0]!.status).toBe('active')
   const parse = (v: unknown) => (typeof v === 'string' ? JSON.parse(v) : v) as Record<string, string>
@@ -125,7 +128,7 @@ test('owner drills genre → style → variant, chooses it, and the app wears th
   await waitForHydration(page)
   await page.getByRole('button', { name: 'Choose this style' }).click()
   await expect(page.getByTestId('chosen-notice')).toBeVisible()
-  const statuses = await sql()`select picker_node_id, status from brand_visual_sets where picker_node_id is not null order by created_at`
+  const statuses = await sql()`select picker_node_id, status from mod_brand.brand_visual_sets where picker_node_id is not null order by created_at`
   expect(statuses.map((r) => `${r.picker_node_id}:${r.status}`)).toEqual([
     'swiss-grid-blue:retired',
     'editorial-modern-amber:active',

@@ -2,6 +2,11 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — v0.5.81 gate: connection budget + brand picker e2e
+
+- **Decision (connection budget):** Postgres `max_connections` 300 (ee `conf.d/ee.conf`, compose test DB); the app checks its worst case at boot (2 slots × 56 core + modules × 6 + 20 ops = 252 with 20 modules) and refuses to start when the server cannot hold it. Pools unchanged. Arithmetic: `plan/phase-module-tables.md` §5 "Connection budget". **Prod:** cerberus and ee-one keep 100 until ee bootstrap re-runs (or max_connections is raised by hand + Postgres restart); until then a new slot refuses to start and the health gate keeps the old one.
+- **brand-picker.e2e:** the picker is now the Brand module's island, which hydrates after the app; the spec clicked the preview switch before that (a dead button) and read `brand_visual_sets` from the core schema (moved to `mod_brand`). It now waits for hydration and reads `mod_brand.brand_visual_sets`.
+
 ## 2026-12-11 — SEO page shaped like Search Console: numbers first, setup behind a gear (pushed, not run)
 
 - **Owner ask:** the Google sign-in / property setup goes behind settings; the queries and pages take the page; a prominent date picker top right.
