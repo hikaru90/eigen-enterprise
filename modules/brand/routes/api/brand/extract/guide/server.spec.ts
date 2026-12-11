@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { bindTestPageHost, bindTestPageActions } from 'eigen-sdk/official/test-kernel'
+
+// The SDK's page host and page actions (the core's in the app): the one error shape.
+bindTestPageHost()
+bindTestPageActions()
 
 const { executeMock, requireAdminMock } = vi.hoisted(() => ({
   executeMock: vi.fn(),
   requireAdminMock: vi.fn(),
 }))
 
-vi.mock('$lib/server/auth/require-admin', () => ({ requireAdmin: requireAdminMock }))
+vi.mock('../../../../../auth', () => ({ requireAdmin: requireAdminMock }))
 vi.mock('../handler', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../handler')>()),
   executeBrandExtractTool: executeMock,

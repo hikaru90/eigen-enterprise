@@ -1,12 +1,15 @@
 import type { GuideChat } from './suggest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ToolPrincipal } from '$lib/kernel/types'
-import { LlmNotConfiguredError, LlmTimeoutError } from '$lib/server/llm/errors'
+import { bindTestHost, TestLlmNotConfiguredError, TestLlmTimeoutError } from 'eigen-sdk/official/test-kernel'
+import type { ToolPrincipal } from 'eigen-sdk/official'
 import { needsReview, reviewsWanted, statusOf, type Guide } from './progress'
 import { questionsOf, type GuideDecide } from './review'
 import { STEPS, stepById } from './steps'
 import { InMemoryGuideStore } from './store'
 import { createBrandGuideTools } from './tools'
+
+// toolError / humanDecisionRequired throw the SDK host's refusal: the test host's (code on the error).
+bindTestHost()
 
 const mara = { id: 'mara', kind: 'human', roles: ['admin', 'member'] } as ToolPrincipal
 const jo = { id: 'jo', kind: 'human', roles: ['admin', 'member'] } as ToolPrincipal
@@ -162,14 +165,14 @@ describe('brand.guide_* tools', () => {
 
   it('says plainly that no AI is set up; writing and deciding go on without it', async () => {
     await call('guide_save', { answers: KNOWN })
-    decide.mockRejectedValue(new LlmNotConfiguredError('no slot'))
+    decide.mockRejectedValue(new TestLlmNotConfiguredError('no slot'))
     await expect(call('guide_review', { step: 'customers' })).rejects.toMatchObject({ code: 'unavailable', message: expect.stringContaining('no AI set up') })
     expect((await call('guide_decide', { step: 'customers' })).decisions.customers!.tested).toBe(false)
   })
 
   it('says plainly that the AI took too long (a timeout is an upstream failure, not a crash)', async () => {
     await call('guide_save', { answers: KNOWN })
-    decide.mockRejectedValue(new LlmTimeoutError(15_000, 'Decision request'))
+    decide.mockRejectedValue(new TestLlmTimeoutError(15_000, 'Decision request'))
     await expect(call('guide_review', { step: 'customers' })).rejects.toMatchObject({ code: 'upstream', message: expect.stringContaining('took too long') })
   })
 

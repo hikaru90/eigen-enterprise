@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { DriveSideFilesPort } from '$lib/ports/drive'
+import { bindTestPageHost, bindTestPageActions } from 'eigen-sdk/official/test-kernel'
+
+// The SDK's page host and page actions (the core's in the app): the one error shape.
+bindTestPageHost()
+bindTestPageActions()
+import type { DriveSideFilesPort } from 'eigen-sdk/official'
 import { socialMediaFiles } from './social'
 
 describe('socialMediaFiles (Drive’s side files, area brand-social)', () => {

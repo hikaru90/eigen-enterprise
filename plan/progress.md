@@ -2,6 +2,15 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: brand on the SDK (branch `t3/brand-sdk-migration`; not merged, not run)
+
+- **What moved:** every file in `modules/brand/` (specs included) imports only `eigen-sdk/official`, `/ui`, `/ui/types`, `/test-kernel` and two new entries `/brand-theme` (needs culori) and `/browser` (node only) — like `/hostname`. Row added to `modules/sdk-boundary.spec.ts`.
+- **Data:** all 20 brand tables (0076/0079/0080/0127/0153/0254) appended to `LEGACY_MODULE_TABLES` → `mod_brand`; `modules/brand/schema.ts`; stores on `ctx.data.db()`. No FK to `"user"` → **no memberRemoved hook** (nothing cascaded before). Export rules kept. Contract step prepared: `drizzle/next-release/brand_adoption_contract.sql` (drops the views). Core reads of brand tables (active visual set for the re-skin, export blobs of `brand_social_media`, the dev script `export-staged.mjs`) now find the table via `to_regclass`.
+- **SDK (appended / new, CATALOG rows):** `brand-theme.ts` (fonts, font stacks, contrast, emitter — core `$lib/brand-theme/{fonts,font-stack,contrast,emitter}` re-export it; `brandFontsOf` = ctx.brandFonts), `browser.ts` (core `$lib/server/browser/*` re-export it), `file-signature.ts` (core `$lib/files/signature` re-exports), `drive.side-files` port types in `drive-source.ts` (core `$lib/ports/drive` re-exports), `AttachmentChatInput`/`ChatAttachment`, `isLlmTimeout`, `companyLogoOf` (ctx.companyLogo), `isDirectHuman`, `humanDecisionRequired`, `BatchDecisionKindSpec` + `batchDecisionsOf(ctx).decideMany` (on ctx.decisions), test kernel `TestToolRegistry`/`TestActivations`/`TestLlmTimeoutError`/`bindTestPageActions`; UI kit + Checkbox, Dialog, dialogSurfaceClass, cn, DictationField, CompanyHeader, BRAND_TABS/currentAreaTab/openableTabs, appHref, replaceState. Conformance asserts in `official-sdk.ts`.
+- **Strings:** `modules/brand/messages.ts` (397 keys, en+de); 388 removed from `messages/*.json` (9 kept: core still uses them).
+- **Announced differences:** (1) the eight showcase-only components on /brand/system (alert, badge, breadcrumb, card, select+separator, switch, table, tabs) are Brand's own copies (`modules/brand/ui/system-kit/`) to stay inside the kit's vendoring bound — they no longer follow core edits automatically; (2) Brand's own pdf.js loader copy (Social PDF pages) instead of `$lib/office`; (3) brand queries run on the module's own connection, not the request's DB session (no RLS on these tables, so same rows; not inside the request's transaction); (4) deciders' names come from the directory (name, else email).
+- **Gaps:** nothing run (owner rule). Host surface / lock not regenerated: `src/lib/server/db/brand.schema.ts` stays (superseded, still listed by `surface.generated.ts`) — delete on regen. Kit vendoring estimated (~+15 files), not measured by `scripts/sdk-vendor.mjs`. Brand decision kinds' `task` is cast to AiTaskId in `modules/decision-kinds.ts`.
+
 ## 2026-12-11 — Module repos: traces, contribute, email move merged; SDK catalog (not pushed, not run)
 
 - **traces (`e8c77312`):**

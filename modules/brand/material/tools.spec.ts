@@ -1,18 +1,17 @@
 import type { MaterialRenderer } from './export'
 import type { MaterialChat } from './texts'
 import { describe, expect, it } from 'vitest'
-import { InMemoryApprovalStore } from '$lib/kernel/approvals'
-import { InMemoryEventSink } from '$lib/kernel/events'
-import { InMemoryActivationStore } from '$lib/kernel/modules'
-import { delegatedPrincipal } from '$lib/kernel/principals'
-import { KernelRegistry } from '$lib/kernel/registry'
-import type { ToolContext } from '$lib/kernel/types'
+import { bindTestHost, TestActivations, testBrainPrincipal, TestToolRegistry } from 'eigen-sdk/official/test-kernel'
+import type { ToolContext } from 'eigen-sdk/official'
 import { InMemoryBrandStore } from '../store'
 import { createBrandMaterialTools } from './tools'
 
+// toolError / humanDecisionRequired throw the SDK host's refusal: the test host's (code on the error).
+bindTestHost()
+
 /** The company brain acting as Ana (CB3: the principal IS the person). */
 const agentCtx: ToolContext = {
-  principal: delegatedPrincipal({ id: 'ana', roles: ['admin', 'member'] }, 'orchestrator'),
+  principal: testBrainPrincipal({ id: 'ana', roles: ['admin', 'member'] }, 'orchestrator'),
   requestId: 'req-1',
 }
 
@@ -38,14 +37,9 @@ async function wired(chat: MaterialChat = async () => ({ choices: [] })) {
     return { bytes: new Uint8Array([37, 80, 68, 70]), mime: 'application/pdf' }
   }
   const logo = async () => ({ mime: 'image/png', bytes: new Uint8Array([1]) })
-  const activations = new InMemoryActivationStore()
+  const activations = new TestActivations()
   await activations.set('brand', true)
-  const registry = new KernelRegistry({
-    eventSink: new InMemoryEventSink(),
-    activationStore: activations,
-    approvalStore: new InMemoryApprovalStore(),
-    vcsCommitter: null,
-  })
+  const registry = new TestToolRegistry({ activations })
   for (const d of createBrandMaterialTools({ brand, chat, logo, render })) registry.register(d)
   return { registry, htmls }
 }

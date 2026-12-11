@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { InMemoryApprovalStore, StaticApprovalPolicy } from '$lib/kernel/approvals'
-import { InMemoryEventSink } from '$lib/kernel/events'
-import { InMemoryActivationStore } from '$lib/kernel/modules'
-import { KernelRegistry } from '$lib/kernel/registry'
-import type { ToolContext } from '$lib/kernel/types'
+import { bindTestHost, TestActivations, TestToolRegistry } from 'eigen-sdk/official/test-kernel'
+import type { ToolContext } from 'eigen-sdk/official'
 import { InMemoryBrandStore, REQUIRED_VISUAL_ROLES } from '../store'
 import { parsePickerIndex } from '../taxonomy/load-index'
 import fixture from '../taxonomy/test-fixtures/picker-fixture.json'
 import { createBrandPickerChooseTool } from './picker-tool'
+
+// toolError / humanDecisionRequired throw the SDK host's refusal: the test host's (code on the error).
+bindTestHost()
 
 const owner: ToolContext = { principal: { id: 'owner-1', kind: 'human', roles: ['owner', 'admin'] }, requestId: 'r1' }
 const admin: ToolContext = { principal: { id: 'admin-1', kind: 'human', roles: ['admin'] }, requestId: 'r2' }
@@ -15,15 +15,10 @@ const agent: ToolContext = { principal: { id: 'orch', kind: 'agent', roles: ['ow
 
 async function setup() {
   const store = new InMemoryBrandStore()
-  const activations = new InMemoryActivationStore()
+  const activations = new TestActivations()
   await activations.set('brand', true)
   // Even with visual_set_activate gated, the picker choice is the owner's own click (D11) — no approval.
-  const registry = new KernelRegistry({
-    eventSink: new InMemoryEventSink(),
-    activationStore: activations,
-    approvalPolicy: new StaticApprovalPolicy(new Set(['brand.visual_set_activate'])),
-    approvalStore: new InMemoryApprovalStore(),
-  })
+  const registry = new TestToolRegistry({ activations, gated: new Set(['brand.visual_set_activate']) })
   registry.register(createBrandPickerChooseTool({ store, pickerIndex: () => parsePickerIndex(fixture, 'fixture') }))
   return { store, registry }
 }

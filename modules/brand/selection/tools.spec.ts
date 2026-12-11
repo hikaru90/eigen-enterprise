@@ -1,17 +1,17 @@
 import type { CorpusRegistry } from '../corpus/runtime'
 import type { BrandCorpusItem } from '../style-format/corpus'
 import { describe, expect, it } from 'vitest'
-import { InMemoryApprovalStore } from '$lib/kernel/approvals'
-import { InMemoryEventSink } from '$lib/kernel/events'
-import { InMemoryActivationStore } from '$lib/kernel/modules'
-import { KernelRegistry } from '$lib/kernel/registry'
-import type { ToolContext } from '$lib/kernel/types'
+import { bindTestHost, TestActivations, TestToolRegistry } from 'eigen-sdk/official/test-kernel'
+import type { ToolContext } from 'eigen-sdk/official'
 import { knnFor } from '../corpus/clusters'
 import { InMemoryBrandStore, REQUIRED_VISUAL_ROLES } from '../store'
 import { expandSeeds } from '../style-format/expand'
 import { brandSeedsSchema } from '../style-format/seeds'
 import { styleVector } from '../style-format/vector'
 import { createBrandSelectionTools } from './tools'
+
+// toolError / humanDecisionRequired throw the SDK host's refusal: the test host's (code on the error).
+bindTestHost()
 
 const humanAdmin: ToolContext = {
   principal: { id: 'owner-1', kind: 'human', roles: ['admin'] },
@@ -128,7 +128,7 @@ const toyCorpus: CorpusRegistry = (() => {
   }
 })()
 
-const ACTIVATIONS = new InMemoryActivationStore()
+const ACTIVATIONS = new TestActivations()
 
 /** cssVars covering every activation-required role (V9 guard fixture). */
 function completeCssVars(bg = '#e8ede5'): Record<string, string> {
@@ -139,12 +139,7 @@ function completeCssVars(bg = '#e8ede5'): Record<string, string> {
 
 function activatedRegistry() {
   const store = new InMemoryBrandStore()
-  const registry = new KernelRegistry({
-    eventSink: new InMemoryEventSink(),
-    activationStore: ACTIVATIONS,
-    approvalStore: new InMemoryApprovalStore(),
-    vcsCommitter: null,
-  })
+  const registry = new TestToolRegistry({ activations: ACTIVATIONS })
   for (const descriptor of createBrandSelectionTools({ store, corpus: toyCorpus })) {
     registry.register(descriptor)
   }

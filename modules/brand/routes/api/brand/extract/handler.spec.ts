@@ -1,4 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { bindTestPageActions, bindTestPageHost } from 'eigen-sdk/official/test-kernel'
+
+// The SDK's page host and page actions (the core's in the app): the one error shape.
+bindTestPageActions()
 import {
   BROWSER_UNAVAILABLE_MESSAGE,
   BrowserUnavailableError,
@@ -8,9 +12,8 @@ import { GuideUploadError } from '../../../../extract/guide'
 
 const { executeMock } = vi.hoisted(() => ({ executeMock: vi.fn() }))
 
-vi.mock('$lib/server/boot', () => ({
-  appKernel: async () => ({ registry: { execute: executeMock } }),
-}))
+// The SDK's page host runs the tool (the core's registry in the app); the spec's double records it.
+bindTestPageHost({ run: (tool, input, call) => executeMock(tool, input, call) })
 
 const { executeBrandExtractTool } = await import('./handler')
 

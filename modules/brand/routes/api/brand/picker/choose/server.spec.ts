@@ -1,9 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { bindTestPageHost, bindTestPageActions } from 'eigen-sdk/official/test-kernel'
+
+// The SDK's page host and page actions (the core's in the app): the one error shape.
+bindTestPageHost()
+bindTestPageActions()
 import { loadPickerIndex } from '../../../../../taxonomy/load-index'
 
 const { getUserRoleMock, executeMock } = vi.hoisted(() => ({ getUserRoleMock: vi.fn(), executeMock: vi.fn() }))
 
-vi.mock('$lib/server/auth/user-role', () => ({ getUserRole: getUserRoleMock }))
+vi.mock('../../../../../auth', () => ({ roleOf: getUserRoleMock }))
 vi.mock('../../../../../server/picker', () => ({ pickerTree: () => loadPickerIndex('fixture') }))
 vi.mock('../../handler', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../handler')>()),

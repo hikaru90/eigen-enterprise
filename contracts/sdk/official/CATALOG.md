@@ -30,6 +30,6 @@ Import only `eigen-sdk/official` (the barrel), `eigen-sdk/official/ui` (Svelte k
 | Dashboard and shell | `dashboard.ts`, `shell.ts` | published dashboard sections; `published/shell.ts` (routes, icon, blurb, events) |
 | Product signals, hubs | `box-traces.ts`, `trace-wire.ts`, `contribute-wire.ts`, `hub.ts`, `module-hub*.ts` | traces / contribute / hub modules only |
 | UI kit | `ui/index.ts` | ErrorNotice, Button, PageFrame, PageHeader, SectionHeader, StatusPill, CopyButton, Input, Label, Textarea, Checkbox, Dialog (+ dialogSurfaceClass), InfoPopover, Popover, SortableHead + sort, VoiceDictation, DictationField, CompanyHeader + BRAND_TABS / currentAreaTab / openableTabs / appHref, `cn`, domain panels; `enhance`, `deserialize`, `invalidate(All)`, `replaceState`, `resolve`, `page`, `docTitle`, `uiLocale`, `enterSends` |
-| Tests | `test-kernel.ts` | `officialTestContext`, `testToolContext`, `bindTestHost`, `bindTestPageHost`, LLM error doubles, `testBrainPrincipal` |
+| Tests | `test-kernel.ts` | `officialTestContext`, `testToolContext`, `TestToolRegistry` + `TestActivations` (the kernel registry's gates for tool specs), `bindTestPageActions`, `TestLlmTimeoutError`, `bindTestHost`, `bindTestPageHost`, LLM error doubles, `testBrainPrincipal` |
 
 Known overlap to consolidate later (don't add a third): `companyOf(ctx).ownerId` vs `installOf(ctx).company.ownerId`; `directoryOf(ctx)` names vs `installOf(ctx).people.displayNames`.

@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { AppDatabase } from '$lib/server/db/context'
+import type { BrandDb as AppDatabase } from '../context'
 import { DbSocialPostStore, InMemorySocialPostStore, type SocialPostStore } from './store'
 
 /**

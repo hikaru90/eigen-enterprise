@@ -531,18 +531,19 @@ export type _SdkConformanceContribute = [
  * Company, its own blob namespace), as Brand › Material's export read it before (server/material.ts).
  */
 export const officialSdkCompanyLogo: Sdk.ModuleCompanyLogo = {
-  current: async () => {
-    const [{ companyStorage }, { readCompanyLogo }] = await Promise.all([
-      import('$lib/server/company/live'),
-      import('$lib/server/company/service'),
-    ])
-    const deps = companyStorage()
-    const logo = (await deps.store.get())?.logo
-    if (!logo) return null
-    const read = await readCompanyLogo(logo.sha256, deps)
-    if (!read) throw new Error(`company logo ${logo.sha256} is set but could not be read`)
-    return read
-  },
+  current: async () => companyLogoFrom((await import('$lib/server/company/live')).companyStorage()),
+}
+
+/** The current company logo's bytes and type from the company's store and blobs; null when none is set. */
+export async function companyLogoFrom(
+  deps: Pick<import('$lib/server/company/service').CompanyDeps, 'store' | 'blobs'>,
+): Promise<Sdk.CompanyLogo | null> {
+  const { readCompanyLogo } = await import('$lib/server/company/service')
+  const logo = (await deps.store.get())?.logo
+  if (!logo) return null
+  const read = await readCompanyLogo(logo.sha256, deps)
+  if (!read) throw new Error(`company logo ${logo.sha256} is set but could not be read`)
+  return read
 }
 
 /** `ctx.brandFonts` (contracts/sdk/official/brand-theme.ts): the box's own copies of a style's fonts, inlined. */
