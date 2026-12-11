@@ -198,3 +198,23 @@ export { formatTokens } from '$lib/ai-usage/format'
 export { AI_USAGE_PERIODS, formatShown, periodLabel, shownAmount, type AiUsagePeriod } from '$lib/ai-usage/period'
 export type { AiBilling } from '$lib/ai-usage/billing'
 export { rhythmLine, WEEKDAY_LABELS } from '$lib/memory/rhythm-line'
+// ── drive step 2 (appended): Drive's browser code (the checkbox and navigation guards are above,
+// brand's and calls'), and the office format facts (contracts/sdk/official/documents.ts, pure).
+export {
+  hasOfficeSignature,
+  isOfficeKind,
+  OFFICE_KINDS,
+  OFFICE_LABEL,
+  OFFICE_MIME,
+  OfficeNotSupportedError,
+  READ_ONLY_OFFICE_KINDS,
+  XLSM_MIME,
+  type OfficeKind,
+} from '../documents'
+// ── drive step 4 (appended): the alert dialog (the parts Drive's sheet editor uses), and the stale-
+// build check of a lazily loaded chunk with its reload notice (the core's keeper, through the
+// `app.update` client service in an island).
+export * as AlertDialog from './alert-dialog'
+export { AppUpdatedError, loadChunk, type CheckUpdated } from '$lib/app-update/detect'
+export { checkUpdated, reloadPage } from '$lib/app-update/state.svelte'
+export { default as AppUpdatedNotice } from '$lib/components/app-updated-notice.svelte'

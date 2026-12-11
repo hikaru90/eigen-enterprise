@@ -1,12 +1,10 @@
 <script lang="ts">
   import FolderIcon from '@lucide/svelte/icons/folder'
   import { onMount } from 'svelte'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import * as Dialog from '$lib/components/ui/dialog'
-  import { driveApi, type DriveItem } from '$lib/drive/api'
-  import { driveShownError } from '$lib/drive/shown-error'
-  import type { ShownError } from '$lib/errors/agent-report'
+  import { ErrorNotice, Button, Dialog } from 'eigen-sdk/official/ui'
+  import { driveApi, type DriveItem } from '../client/api'
+  import { driveShownError } from '../client/shown-error'
+  import type { ShownError } from 'eigen-sdk/official/ui'
   import { m } from '../m'
 
   /** Pick a target folder: walk My drive's folders, move here — one item (a row) or several (a selection). */

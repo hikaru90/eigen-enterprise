@@ -1,4 +1,4 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { driveAppTool } from '../../../../../app-http'
 
 /** DELETE → drive.app_stop by preview id: "Another app is running: <name>" → Stop it. */

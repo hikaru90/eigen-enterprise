@@ -1,10 +1,9 @@
 import type { DriveService } from './service'
 import { z } from 'zod'
-import { KernelError } from '$lib/kernel/errors'
-import type { ToolDescriptor } from '$lib/kernel/types'
-import { isLlmNotConfiguredError } from '$lib/server/llm/errors'
-import type { ChatAttachment } from '$lib/server/llm/llm-client'
-import { detectImageMime, isPdfBytes, VisionReadError, type llmLookAt } from '$lib/server/llm/vision'
+import { toolError } from 'eigen-sdk/official'
+import type { ToolDescriptor } from 'eigen-sdk/official'
+import { detectImageMime, isLlmNotConfigured, isPdfBytes, isVisionReadError, visionOf, type ChatAttachment, type ModuleVision } from 'eigen-sdk/official'
+import { driveContext } from './context'
 import { DRIVE_MODULE_ID } from './manifest'
 import { actorOf } from './tools'
 
@@ -30,10 +29,13 @@ const viewInput = z
 
 export type DriveImageToolDeps = {
   service: () => Promise<DriveService>
-  lookAt?: () => Promise<typeof llmLookAt>
+  lookAt?: () => Promise<ModuleVision['lookAt']>
 }
 
-const liveLookAt = async () => (await import('$lib/server/llm/vision')).llmLookAt
+const liveLookAt = async (): Promise<ModuleVision['lookAt']> => {
+  const vision = visionOf(driveContext())
+  return (input) => vision.lookAt(input)
+}
 
 export function createDriveImageTools(deps: DriveImageToolDeps): ToolDescriptor[] {
   const lookAt = deps.lookAt ?? liveLookAt
@@ -50,11 +52,11 @@ export function createDriveImageTools(deps: DriveImageToolDeps): ToolDescriptor[
         const i = viewInput.parse(input)
         const { file, bytes } = await (await deps.service()).readFile(actorOf(ctx), i.file_id)
         if (bytes.length > DRIVE_VIEW_MAX_BYTES) {
-          throw new KernelError('invalid_input', `“${file.name}” is ${(bytes.length / 1024 / 1024).toFixed(1)} MB; an image or PDF can be looked at up to 10 MB.`)
+          throw toolError('invalid_input', `“${file.name}” is ${(bytes.length / 1024 / 1024).toFixed(1)} MB; an image or PDF can be looked at up to 10 MB.`)
         }
         const mime = detectImageMime(bytes)
         if (!mime && !isPdfBytes(bytes)) {
-          throw new KernelError('invalid_input', `“${file.name}” is not an image (PNG, JPEG, WebP) or a PDF; read text files with drive.read.`)
+          throw toolError('invalid_input', `“${file.name}” is not an image (PNG, JPEG, WebP) or a PDF; read text files with drive.read.`)
         }
         const base64 = Buffer.from(bytes).toString('base64')
         const attachment: ChatAttachment = mime ? { type: 'image', mime, base64 } : { type: 'pdf', filename: file.name, base64 }
@@ -68,8 +70,8 @@ export function createDriveImageTools(deps: DriveImageToolDeps): ToolDescriptor[
           })
           return { file_id: file.id, name: file.name, kind: mime ? 'image' : 'pdf', text: seen.text }
         } catch (err) {
-          if (err instanceof VisionReadError) throw new KernelError('invalid_input', err.message)
-          if (isLlmNotConfiguredError(err)) throw new KernelError('not_configured', (err as Error).message)
+          if (isVisionReadError(err)) throw toolError('invalid_input', err.message)
+          if (isLlmNotConfigured(err)) throw toolError('not_configured', (err as Error).message)
           throw err
         }
       },

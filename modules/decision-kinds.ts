@@ -44,6 +44,8 @@ function sdkKind<I, C extends string>(spec: DecisionKindSpecFull<I, C>): Decisio
 
 export const CALENDAR_KINDS = CALENDAR_DECISION_KINDS.map((spec) => sdkKind(spec as unknown as DecisionKindSpecFull<unknown, string>))
 const CALLS_KINDS = CALLS_DECISION_SPECS.map((spec) => sdkKind(spec as unknown as DecisionKindSpecFull<unknown, string>))
+/** drive is on the SDK: its kind is a plain spec too (modules/drive/decision-kinds.ts). */
+export const DRIVE_FOLDER_FIT = sdkKind(driveFolderFit as unknown as DecisionKindSpecFull<unknown, string>)
 const BRAND_KINDS = BRAND_DECISION_KINDS.map((spec) => sdkKind(spec as unknown as DecisionKindSpecFull<unknown, string>))
 
-export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, memoryHandoverStatus, memoryInputRoute, memoryThoughtCategory, tracesTraceValue, driveFolderFit, memoryWorthKeeping, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_KINDS, ...CALLS_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_KINDS])
+export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, memoryHandoverStatus, memoryInputRoute, memoryThoughtCategory, tracesTraceValue, DRIVE_FOLDER_FIT, memoryWorthKeeping, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_KINDS, ...CALLS_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_KINDS])

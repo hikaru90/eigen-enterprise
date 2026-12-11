@@ -1,15 +1,8 @@
 import { join } from 'node:path'
-import { resolveMaxUploadBytes } from '$lib/server/drive-files/limits'
-import { liveAreaBlobStore } from '$lib/server/drive-files/live-storage'
-import { diskBlobStore, driveBlobKey, resolveDriveStorageDir } from '$lib/server/drive-files/storage'
-import type {
-  DriveFilesPort,
-  DriveLiveSideArea,
-  DriveSideArea,
-  DriveSideFileStore,
-  DriveSideFilesPort,
-  DriveSourceWriterPort,
-} from '$lib/ports/drive'
+import { blobsOf, resolveMaxUploadBytes, type DriveSourceWriterPort } from 'eigen-sdk/official'
+import { driveContext } from './context'
+import type { DriveLiveSideArea, DriveSideArea, DriveSideFileStore, DriveSideFilesPort } from 'eigen-sdk/official'
+import type { DriveFilesPort } from './published/ports'
 import { driveService, driveSourceWriter } from './index'
 import { DriveError } from './service'
 
@@ -32,7 +25,7 @@ export function driveSourceWriterPort(): DriveSourceWriterPort {
     upsertMany: async (...a) => (await driveSourceWriter()).upsertMany(...a),
     remove: async (...a) => (await driveSourceWriter()).remove(...a),
     list: async (...a) => (await driveSourceWriter()).list(...a),
-    scratchDir: (name) => join(resolveDriveStorageDir(process.env), name),
+    scratchDir: (name) => join(blobsOf(driveContext()).storageDir(), name),
   }
 }
 
@@ -49,7 +42,7 @@ export function driveSideFilesPort(
     store: (area) => {
       let store = stores.get(area)
       if (!store) {
-        store = diskBlobStore(join(resolveDriveStorageDir(env), area), driveBlobKey(env))
+        store = blobsOf(driveContext()).diskAreaStore(area)
         stores.set(area, store)
       }
       return store
@@ -57,7 +50,7 @@ export function driveSideFilesPort(
     liveStore: (area) => {
       let store = liveStores.get(area)
       if (!store) {
-        store = liveAreaBlobStore(area, env)
+        store = blobsOf(driveContext()).areaStore(area)
         liveStores.set(area, store)
       }
       return store

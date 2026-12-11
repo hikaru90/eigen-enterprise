@@ -1,15 +1,11 @@
 import type { Actor, DriveService } from './service'
-import type { ViewScope } from '$lib/server/drive-files/view-token'
+import { blobsOf, type ViewScope, actsAsMember, toolError } from 'eigen-sdk/official'
+import { driveContext } from './context'
 import { z } from 'zod'
-import { KernelError } from '$lib/kernel/errors'
-import { actsAsMember } from '$lib/kernel/principals'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
-import type { ExportPdfDeps } from '$lib/office/xlsx/print-pdf'
+import type { ToolContext, ToolDescriptor } from 'eigen-sdk/official'
+import type { ExportPdfDeps } from './office/xlsx/print-pdf'
 import type { PptxRenderDeps } from './artifact-tools'
-import { roleCan } from '$lib/server/auth/capabilities'
-import type { MemberRole } from '$lib/server/auth/roles'
-import { EeClient } from '$lib/server/ee/client'
-import { requireHuman } from '$lib/server/ee/human'
+import { authOf, hostingOf, isAdminRole, previewsOf, type MemberRole, type ModuleHosting, type ModulePreviews } from 'eigen-sdk/official'
 import type { SheetLive } from './sheet-live/service'
 import { appStatus, PREVIEW_ID, runApp, stopApp, type AppPreviewDeps } from './app-preview'
 import { liveSuggestChat, SUGGEST_DEFAULT_DAYS, SUGGEST_MAX_DAYS, SUGGEST_MIN_DAYS, suggestArchive, type SuggestChat } from './archive-suggest'
@@ -68,8 +64,10 @@ export type DriveToolDeps = {
   /** The gateway call behind drive.suggest_archive (tests inject a fake). */
   chat?: SuggestChat
   now?: () => Date
-  /** ee's control API behind drive.app_* (tests inject a recording transport). */
-  ee?: EeClient
+  /** ee's app previews behind drive.app_* (ctx.previews; tests inject a recording double). */
+  ee?: ModulePreviews
+  /** D11's human rule (ctx.hosting's requireHuman; tests inject the test kernel's). */
+  hosting?: Pick<ModuleHosting, 'requireHuman'>
   /** A person's company role (drive.app_run / app_stop are owner and admins only). */
   roleOf?: (userId: string) => Promise<MemberRole | null>
   /** Where EE_STATE_DIR comes from (the snapshot hand-off dir). */
@@ -87,8 +85,7 @@ export type DriveToolDeps = {
 }
 
 async function liveViewUrl(scope: ViewScope): Promise<string> {
-  const { driveViewUrl } = await import('$lib/server/drive-view')
-  return driveViewUrl(scope)
+  return blobsOf(driveContext()).viewTokens.url(scope)
 }
 
 /** Batch size for one archive/unarchive call (one approval). */
@@ -127,15 +124,20 @@ const stopInput = z.union([folderInput, z.object({ preview_id: z.string().regex(
  * uploaded code on this server, so only a person, and only an owner or admin
  * (the kernel role every signed-in caller carries is not the company role).
  */
-async function requireAppAdmin(ctx: ToolContext, tool: string, roleOf: (userId: string) => Promise<MemberRole | null>): Promise<string> {
-  const author = requireHuman(ctx, tool, 'the folder’s page in Drive')
-  if (!roleCan(await roleOf(ctx.principal.id), 'drive.run_apps')) throw new KernelError('permission_denied', 'Only an owner or admin can run or stop apps in Drive.')
+async function requireAppAdmin(
+  ctx: ToolContext,
+  tool: string,
+  roleOf: (userId: string) => Promise<MemberRole | null>,
+  hosting: Pick<ModuleHosting, 'requireHuman'>,
+): Promise<string> {
+  const author = hosting.requireHuman(ctx, tool, 'the folder’s page in Drive')
+  // drive.run_apps is an owner-or-admin capability (the core's capability rules).
+  if (!isAdminRole(await roleOf(ctx.principal.id))) throw toolError('permission_denied', 'Only an owner or admin can run or stop apps in Drive.')
   return author
 }
 
 async function liveRole(userId: string): Promise<MemberRole | null> {
-  const { getUserRole } = await import('$lib/server/auth/user-role')
-  return getUserRole(userId)
+  return authOf(driveContext()).roleOf(userId)
 }
 
 export function actorOf(ctx: ToolContext): Actor {
@@ -147,8 +149,7 @@ export function actorOf(ctx: ToolContext): Actor {
 const DRIVE_ROLES = ['admin', 'member', 'agent']
 
 async function liveStorageAdmin() {
-  const { liveDriveStorageAdmin } = await import('$lib/server/drive-files/live-storage')
-  return liveDriveStorageAdmin()
+  return blobsOf(driveContext()).storageAdmin()
 }
 
 async function liveService(): Promise<DriveService> {
@@ -174,10 +175,10 @@ export function createDriveTools(opts: DriveToolDeps = {}): ToolDescriptor[] {
     nameFolders: liveNewFolderName,
   }
   const folderSuggest = async (): Promise<FolderSuggestDeps> => ({ drive: await service(), ...folderSuggestParts, ...(opts.now ? { now: opts.now } : {}) })
-  let ee = opts.ee
+  const hosting = (): Pick<ModuleHosting, 'requireHuman'> => opts.hosting ?? hostingOf(driveContext())
   const appDeps = async (): Promise<AppPreviewDeps> => ({
     drive: await service(),
-    ee: (ee ??= new EeClient()),
+    ee: opts.ee ?? previewsOf(driveContext()),
     env: opts.env ?? process.env,
     ...(opts.now ? { now: opts.now } : {}),
   })
@@ -414,7 +415,7 @@ export function createDriveTools(opts: DriveToolDeps = {}): ToolDescriptor[] {
       inputSchema: folderInput,
       permission: { roles: ['admin'] },
       handler: async (ctx, input) => {
-        const author = await requireAppAdmin(ctx, 'drive.app_run', roleOf)
+        const author = await requireAppAdmin(ctx, 'drive.app_run', roleOf, hosting())
         return runApp(await appDeps(), actorOf(ctx), folderInput.parse(input).folder_id, author)
       },
     },
@@ -432,14 +433,14 @@ export function createDriveTools(opts: DriveToolDeps = {}): ToolDescriptor[] {
       inputSchema: stopInput,
       permission: { roles: ['admin'] },
       handler: async (ctx, input) => {
-        const author = await requireAppAdmin(ctx, 'drive.app_stop', roleOf)
+        const author = await requireAppAdmin(ctx, 'drive.app_stop', roleOf, hosting())
         const i = stopInput.parse(input)
         return stopApp(await appDeps(), 'folder_id' in i ? { actor: actorOf(ctx), folderId: i.folder_id } : { previewId: i.preview_id }, author)
       },
     },
     ...createDriveFileTools({ service }),
     ...createDriveRevisionTools({ service, chat }),
-    ...createDriveStorageTools({ admin: liveStorageAdmin, roleOf }),
+    ...createDriveStorageTools({ admin: liveStorageAdmin, roleOf, hosting }),
     ...createDrivePdfTools({ service }),
     ...createDriveImageTools({ service }),
     ...createDrivePdfAnnotateTools({ service }),

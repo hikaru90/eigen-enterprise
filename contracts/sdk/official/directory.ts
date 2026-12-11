@@ -50,3 +50,20 @@ export function directoryOf(ctx: OfficialModuleContext): ModuleDirectory {
     throw new Error(`module ${ctx.moduleId}: its context has no directory service (the core's module host injects ctx.directory)`)
   return directory
 }
+
+// ── drive step 4 (appended): an account's name ───────────────────────────────────────────────────
+/** Who an account is by name: a member or an AI co-worker (not a removed co-worker), as the core's `accountOf`. */
+export type ModuleAccountNames = {
+  /** The account's name ('' when it has none), or null when there is no such account. */
+  nameOf(accountId: string): Promise<string | null>
+}
+
+/** What the host adds to a module's context for account names. */
+export type WithAccountNames = { accountNames: ModuleAccountNames }
+
+/** The account names of this module's context; throws when the host injected none. */
+export function accountNamesOf(ctx: OfficialModuleContext): ModuleAccountNames {
+  const names = (ctx as OfficialModuleContext & Partial<WithAccountNames>).accountNames
+  if (!names) throw new Error(`module ${ctx.moduleId}: its context has no account names (the core's module host injects ctx.accountNames)`)
+  return names
+}

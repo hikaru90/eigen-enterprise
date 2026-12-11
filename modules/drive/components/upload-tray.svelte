@@ -5,8 +5,8 @@
   import FolderUpIcon from '@lucide/svelte/icons/folder-up'
   import RotateCwIcon from '@lucide/svelte/icons/rotate-cw'
   import XIcon from '@lucide/svelte/icons/x'
-  import type { UploadManager, UploadSnapshot } from '$lib/drive/upload-manager'
-  import { batchNote, jobStatusText } from '$lib/drive/upload-notes'
+  import type { UploadManager, UploadSnapshot } from '../client/upload-manager'
+  import { batchNote, jobStatusText } from '../client/upload-notes'
   import { m } from '../m'
 
   /**

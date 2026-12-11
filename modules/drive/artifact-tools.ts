@@ -1,10 +1,8 @@
-import type { BrowserProbe } from '$lib/server/browser/executable'
-import type { ViewScope } from '$lib/server/drive-files/view-token'
+import type { BrowserProbe } from 'eigen-sdk/official/browser'
+import type { ViewScope, ToolContext, ToolDescriptor } from 'eigen-sdk/official'
 import { z } from 'zod'
-import { KernelError } from '$lib/kernel/errors'
-import { actsAsMember } from '$lib/kernel/principals'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
-import type { PdfBrowserLauncher } from '$lib/office/xlsx/print-pdf'
+import { toolError, actsAsMember } from 'eigen-sdk/official'
+import type { PdfBrowserLauncher } from './office/xlsx/print-pdf'
 import {
   applySlideOps,
   applyTextEdits,
@@ -35,7 +33,7 @@ import { DriveError, type Actor, type DriveService } from './service'
 
 export type ArtifactToolDeps = {
   service: () => Promise<DriveService>
-  /** Mints the sandboxed view address for a person (src/lib/server/drive-view.ts). */
+  /** Mints the sandboxed view address for a person (the host's view tokens, blobsOf(ctx).viewTokens). */
   viewUrl?: (scope: ViewScope) => Promise<string>
   pdf?: { browser?: BrowserProbe; launch?: PdfBrowserLauncher }
   pptx?: PptxRenderDeps
@@ -100,7 +98,7 @@ function actorOf(ctx: ToolContext): Actor {
 }
 
 function invalid(err: unknown): never {
-  if (err instanceof ArtifactError) throw new KernelError('invalid_input', err.message)
+  if (err instanceof ArtifactError) throw toolError('invalid_input', err.message)
   throw err
 }
 
@@ -123,7 +121,7 @@ function exportName(artifactName: string, ext: 'pdf' | 'pptx'): string {
 }
 
 async function browserPath(probe: BrowserProbe | undefined, what: string): Promise<string> {
-  const { requireBrowserExecutable, BrowserUnavailableError } = await import('$lib/server/browser/executable')
+  const { requireBrowserExecutable, BrowserUnavailableError } = await import('eigen-sdk/official/browser')
   try {
     return await requireBrowserExecutable(probe)
   } catch (err) {
@@ -328,7 +326,7 @@ export function createArtifactTools(deps: ArtifactToolDeps): ToolDescriptor[] {
         let viewUrl: string | undefined
         if (i.view_url) {
           // The address signs its bearer in as this person on the view route only (an hour): never for an agent's context.
-          if (ctx.principal.kind !== 'human' || !actsAsMember(ctx.principal)) throw new KernelError('permission_denied', 'Only a person opens an artifact’s view address.')
+          if (ctx.principal.kind !== 'human' || !actsAsMember(ctx.principal)) throw toolError('permission_denied', 'Only a person opens an artifact’s view address.')
           if (!deps.viewUrl) throw new Error('artifacts.read: no view address minter wired')
           viewUrl = (await artifactViewFor(await service(), ctx.principal.id, file.id, deps.viewUrl)).viewUrl
         }

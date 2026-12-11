@@ -1,9 +1,10 @@
+import { bindTestPageActions, bindTestPageHost } from 'eigen-sdk/official/test-kernel'
 import type { DriveService } from '../../service'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { diskBlobStore } from '$lib/server/drive-files/storage'
+import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
 import { drivePage, requestActor } from '../../http'
 import { memoryEditLockStore } from '../../locks'
 import { memoryDriveAccess } from '../../memory-access'
@@ -14,6 +15,9 @@ import {
 } from '../../service'
 import { createDriveSourceWriter } from '../../source-writer'
 import { memoryDriveStore } from '../../store'
+// Error reports and refusals are the page host's (seam.ts): the test kernel's stand-ins.
+bindTestPageHost()
+bindTestPageActions()
 
 const { holder } = vi.hoisted(() => ({
   holder: { service: null as DriveService | null },

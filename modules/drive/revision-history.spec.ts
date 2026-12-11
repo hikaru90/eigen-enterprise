@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { memoryEditLockStore } from './locks'
 import { memoryDriveAccess } from './memory-access'
 import { createDriveService, DriveError, type Actor } from './service'
-import { diskBlobStore } from '$lib/server/drive-files/storage'
+import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
 import { memoryDriveStore } from './store'
 
 // Contribute d046cd3f: revisions switchable on or off per file, and the diff between them visible.

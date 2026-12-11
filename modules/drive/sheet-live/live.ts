@@ -1,3 +1,5 @@
+import { accountNamesOf, agentRuntimeOf } from 'eigen-sdk/official'
+import { driveContext } from '../context'
 import type { Actor } from '../seam'
 import { dbSheetLiveStore, SHEET_LIVE_NOTIFY_CHANNEL } from './db-store'
 import { createSheetLive, type LiveMessage, type SheetLive } from './service'
@@ -16,16 +18,16 @@ let livePromise: Promise<SheetLive> | null = null
 let listenPromise: Promise<SheetLive> | null = null
 
 async function nameOf(actor: Actor): Promise<string> {
-  const { accountOf } = await import('$lib/server/members/account-of')
   const id = actor.kind === 'user' ? actor.userId : actor.id
-  const acc = await accountOf(id)
-  if (acc?.name) return acc.name
+  const name = await accountNamesOf(driveContext()).nameOf(id)
+  if (name) return name
   if (actor.kind === 'agent') return actor.id === 'orchestrator' ? 'Assistant' : actor.id
   return 'Someone'
 }
 
 async function publish(message: LiveMessage): Promise<void> {
-  const { appSql } = await import('$lib/server/db')
+  // The pool (LISTEN/NOTIFY fan-out across processes), not a request's handle: as before.
+  const appSql = await driveContext().data.companyTables()
   const compact: LiveMessage =
     message.k === 'save_failed' && message.error.length > 500
       ? { ...message, error: `${message.error.slice(0, 497)}...` }
@@ -36,14 +38,13 @@ async function publish(message: LiveMessage): Promise<void> {
 export function sheetLive(): Promise<SheetLive> {
   livePromise ??= (async () => {
     const { driveService } = await import('../seam')
-    const { onShutdownSignal } = await import('$lib/server/shutdown')
     const live = createSheetLive({
       drive: await driveService(),
       store: dbSheetLiveStore,
       publish,
       nameOf,
     })
-    onShutdownSignal('sheet-live', () => live.stop())
+    agentRuntimeOf(driveContext()).onShutdown('sheet-live', () => live.stop())
     return live
   })().catch((err) => {
     livePromise = null
@@ -55,7 +56,7 @@ export function sheetLive(): Promise<SheetLive> {
 export function sheetLiveListening(): Promise<SheetLive> {
   listenPromise ??= (async () => {
     const live = await sheetLive()
-    const { appSql } = await import('$lib/server/db')
+    const appSql = await driveContext().data.companyTables()
     await appSql.listen(
       SHEET_LIVE_NOTIFY_CHANNEL,
       (payload) => {

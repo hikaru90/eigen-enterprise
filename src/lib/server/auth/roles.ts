@@ -8,10 +8,9 @@
 export const MEMBER_ROLES = ['owner', 'admin', 'member'] as const
 export type MemberRole = (typeof MEMBER_ROLES)[number]
 
-/** Owner and admins run the company (settings, agent, members). */
-export function isAdminRole(role: MemberRole | null): boolean {
-  return role === 'owner' || role === 'admin'
-}
+/** Owner and admins run the company (settings, agent, members): the SDK's rule (drive on the SDK). */
+export { isAdminRole } from '../../../../contracts/sdk/official/auth'
+import { isAdminRole } from '../../../../contracts/sdk/official/auth'
 
 /**
  * A member's KERNEL roles — what the company brain may do as them (CB3: the

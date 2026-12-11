@@ -24,6 +24,8 @@ export type ModuleJobInput = {
   /** A job with the same person and key already queued is not queued again. */
   dedupeKey?: string | null
   payload?: Record<string, unknown>
+  /** How often the queue tries before it gives up (drive step 2: Drive's Memory re-index tries 5 times); else the queue's default. */
+  maxAttempts?: number
 }
 
 export type ModuleJobs = {

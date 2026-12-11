@@ -1,6 +1,6 @@
 import type { SessionRow, SheetLiveStore, SheetLiveTx } from './store'
 import { createHash } from 'node:crypto'
-import { createCalc } from '$lib/office/xlsx/calc'
+import { createCalc } from 'eigen-sdk/official/office/xlsx/calc'
 import {
   peerColor,
   carriesSecret,
@@ -16,10 +16,10 @@ import {
   type StreamEvent,
   type SubmitRequest,
   type SubmitResponse,
-} from '$lib/office/xlsx/collab/protocol'
-import { applyBody, seedOf, toWire } from '$lib/office/xlsx/collab/replica'
-import { prepareSave } from '$lib/office/xlsx/ops'
-import { openWorkbook, type Workbook } from '$lib/office/xlsx/workbook'
+} from 'eigen-sdk/official/office/xlsx/collab/protocol'
+import { applyBody, seedOf, toWire } from '../office/xlsx/collab/replica'
+import { prepareSave } from 'eigen-sdk/official/office/xlsx/ops'
+import { openWorkbook, type Workbook } from 'eigen-sdk/official/office/xlsx/workbook'
 import type { Actor, DriveService, ItemView } from '../seam'
 import { DriveError } from '../seam'
 

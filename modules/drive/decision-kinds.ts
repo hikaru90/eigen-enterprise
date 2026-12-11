@@ -1,4 +1,4 @@
-import { defineDecisionKind } from '$lib/server/decisions/kind'
+import type { DecisionKindSpecFull } from 'eigen-sdk/official'
 
 /**
  * Drive's decision kinds (plan/phase-company-brain.md §5).
@@ -14,6 +14,9 @@ import { defineDecisionKind } from '$lib/server/decisions/kind'
  * ENFORCED from the start: there is no current judge, and nothing is acted on without the
  * person anyway — a suggestion only moves the file when they accept it. Accepting labels the
  * decision `fits`, dismissing labels it `does_not_fit` (agreement in decisions.kinds).
+ *
+ * A plain spec (drive is on the SDK): the core's catalog (modules/decision-kinds.ts) makes it a kind,
+ * checking `task` against its AI-usage tasks; the module asks through `decisionLabelsOf(ctx)`.
  *
  * Jev reads names, types and dates — never a file's content. The log keeps the ids and the
  * names (the owner and admins read it; names are what Drive shows them anyway), never more.
@@ -49,7 +52,7 @@ const folderText = (f: FolderFitInput['folder']) =>
     `Some of what is in it:\n${f.sample.map((n) => `- ${n}`).join('\n') || '(empty)'}`,
   ].join('\n')
 
-export const driveFolderFit = defineDecisionKind<FolderFitInput, FolderFitChoice>({
+export const driveFolderFit: DecisionKindSpecFull<FolderFitInput, FolderFitChoice> = {
   id: 'drive.folder_fit',
   module: 'drive',
   title: 'Does this loose file belong in this folder?',
@@ -69,4 +72,4 @@ export const driveFolderFit = defineDecisionKind<FolderFitInput, FolderFitChoice
     question: (i) => folderText(i.folder),
   },
   logInput: (i) => ({ fileId: i.file.id, fileName: i.file.name, folderId: i.folder.id, folderPath: i.folder.path }),
-})
+}

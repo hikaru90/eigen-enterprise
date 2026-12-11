@@ -46,6 +46,16 @@ import {
   // calls on the SDK
   officialSdkBrainAnswers,
   officialSdkNotificationSettings,
+  officialSdkBlobs,
+  officialSdkDocuments,
+  // drive step 4
+  officialSdkAccessResources,
+  officialSdkDecisionLabels,
+  officialSdkPreviews,
+  officialSdkVision,
+  officialSdkMemoryDocuments,
+  officialSdkAccountNames,
+  officialSdkCompanyHandle,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -137,6 +147,26 @@ export type OfficialModuleContext = OfficialToolContext &
     companyLogo: Sdk.ModuleCompanyLogo
     /** The box's own copies of a style's fonts (contracts/sdk/official/brand-theme.ts). */
     brandFonts: BrandThemeSdk.ModuleBrandFonts
+    // ── drive step 2 ──
+    /** The company's blob store, storage admin and view tokens (contracts/sdk/official/blobs.ts). */
+    blobs: Sdk.ModuleBlobs
+    /** The core's document readers: office text, PDF page images (contracts/sdk/official/documents.ts). */
+    documents: Sdk.ModuleDocuments
+    // ── drive step 4 ──
+    /** Labels on logged decisions (contracts/sdk/official/decisions.ts). */
+    decisionLabels: Sdk.ModuleDecisionLabels
+    /** Looking at images and PDFs through a vision model (contracts/sdk/official/llm.ts). */
+    vision: Sdk.ModuleVision
+    /** ee's app previews (contracts/sdk/official/hosting.ts). */
+    previews: Sdk.ModulePreviews
+    /** The access contract's listings and the system writer's grants (contracts/sdk/official/access.ts). */
+    accessResources: Sdk.ModuleAccessResources
+    /** Memory's documents that are Drive files (contracts/sdk/official/documents.ts). */
+    memoryDocuments: Sdk.ModuleMemoryDocuments
+    /** An account's name, members and live co-workers (contracts/sdk/official/directory.ts). */
+    accountNames: Sdk.ModuleAccountNames
+    /** LEGACY: the request's company handle, for tables still in the company schema (contracts/sdk/official/data.ts). */
+    companyHandle: Sdk.ModuleCompanyHandle
     db: () => postgres.Sql
     // Appended (website on the SDK):
     /** ee's app/source/secret calls, the target rule over a module's ee, usage, pools (contracts/sdk/official/hosting.ts). */
@@ -206,5 +236,16 @@ export function officialModuleContext(
     companySite: officialSdkCompanySite,
     apiKeys: officialSdkApiKeys,
     auditTrail: officialSdkAuditTrail,
+    // drive step 2
+    blobs: officialSdkBlobs,
+    documents: officialSdkDocuments,
+    // drive step 4
+    decisionLabels: officialSdkDecisionLabels,
+    vision: officialSdkVision,
+    previews: officialSdkPreviews(),
+    accessResources: officialSdkAccessResources,
+    memoryDocuments: officialSdkMemoryDocuments,
+    accountNames: officialSdkAccountNames,
+    companyHandle: officialSdkCompanyHandle,
   }
 }

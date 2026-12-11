@@ -704,6 +704,8 @@ export type _SdkConformanceWave5 = [
 export const MODULE_JOB_TYPES: Readonly<Record<string, readonly import('$lib/server/db/schema').UserJobType[]>> = {
   // modules/calendar/mail-scan.ts: read one received mail for an appointment (drizzle/0140, 0190)
   calendar: ['calendar_mail_proposal'],
+  // modules/drive/memory-reindex.ts: re-index a saved Memory document off the save's response (drive step 2)
+  drive: ['drive_memory_reindex'],
 }
 
 function moduleJobType(moduleId: string, jobType: string): import('$lib/server/db/schema').UserJobType {
@@ -718,7 +720,14 @@ export const officialSdkJobs: Sdk.HostJobs = {
   enqueue: async (moduleId, job) => {
     const jobType = moduleJobType(moduleId, job.jobType)
     const { enqueueUserJob } = await import('$lib/server/job-queue/enqueue')
-    return enqueueUserJob({ userId: job.userId, jobType, runAfter: job.runAfter, dedupeKey: job.dedupeKey, payload: job.payload })
+    return enqueueUserJob({
+      userId: job.userId,
+      jobType,
+      runAfter: job.runAfter,
+      dedupeKey: job.dedupeKey,
+      payload: job.payload,
+      ...(job.maxAttempts !== undefined ? { maxAttempts: job.maxAttempts } : {}),
+    })
   },
   provideHandler: (moduleId, jobType, handler) => provideModuleJobHandler(moduleJobType(moduleId, jobType), handler),
 }
@@ -1181,3 +1190,141 @@ export type _SdkConformanceCoworkersAvatar = [
   Assert<Same<typeof Sdk.AVATAR_ROUTE, typeof import('$lib/profile/profile').AVATAR_ROUTE>>,
   Assert<Same<typeof Sdk.avatarUrl, typeof import('$lib/profile/profile').avatarUrl>>,
 ]
+// ── drive step 2 (appended): the blob store (ctx.blobs) and the core's document readers (ctx.documents) ──
+// (Imports of this block sit here, appended; ES imports are hoisted. Stores are built on first use.)
+import { join as joinPath } from 'node:path'
+import * as CoreBlobStorage from '$lib/server/drive-files/storage'
+import * as CoreStorageConfig from '$lib/server/drive-files/storage-config'
+import * as CoreLiveStorage from '$lib/server/drive-files/live-storage'
+import * as CoreViewToken from '$lib/server/drive-files/view-token'
+import * as CoreOfficeKinds from '$lib/office/kinds'
+import * as CoreDriveView from '$lib/server/drive-view'
+
+/**
+ * `ctx.blobs` (contracts/sdk/official/blobs.ts): Drive's store (disk or the company's bucket), side
+ * areas, the startup sealing pass, Settings → Drive storage and the sandboxed-view tokens. The key,
+ * the master key and the S3 secret never leave the core. The live stores are built per call from the
+ * process env, as Drive did itself before (liveDriveBlobStore keeps its own cache).
+ */
+export const officialSdkBlobs: Sdk.ModuleBlobs = {
+  storageDir: () => CoreBlobStorage.resolveDriveStorageDir(process.env),
+  driveStore: () => CoreLiveStorage.liveDriveBlobStore(process.env),
+  areaStore: (area) => CoreLiveStorage.liveAreaBlobStore(area, process.env),
+  diskAreaStore: (area) =>
+    CoreBlobStorage.diskBlobStore(joinPath(CoreBlobStorage.resolveDriveStorageDir(process.env), area), CoreBlobStorage.driveBlobKey(process.env)),
+  sealPlainBlobs: (dir) => CoreBlobStorage.sealPlainBlobs(dir, CoreBlobStorage.driveBlobKey(process.env)),
+  storageAdmin: () => CoreLiveStorage.liveDriveStorageAdmin(process.env),
+  viewTokens: {
+    ttlMs: CoreViewToken.VIEW_TOKEN_TTL_MS,
+    mint: (scope, now) => CoreViewToken.mintViewToken(CoreViewToken.driveViewSecret(), scope, now),
+    read: (token, now) => CoreViewToken.readViewToken(CoreViewToken.driveViewSecret(), token, now),
+    url: (scope, now) => CoreDriveView.driveViewUrl(scope, now),
+    headers: (origin, token) => CoreDriveView.driveViewHeaders(origin, token),
+  },
+}
+
+/** `ctx.documents` (contracts/sdk/official/documents.ts): the core's readers, loaded when first used. */
+export const officialSdkDocuments: Sdk.ModuleDocuments = {
+  extractText: async (kind, bytes) => (await import('../../../contracts/sdk/official/office/text')).extractOfficeText(kind, bytes),
+  pdfPageImages: async (bytes) => (await import('../../../contracts/sdk/official/office/pdf/page-images')).pdfPageImages(bytes),
+}
+
+export type _SdkConformanceDriveStep2 = [
+  // The SDK's store shapes are the core's (the core re-exports them; this pins it stays so).
+  Assert<Same<Sdk.StagingBlobStore, CoreBlobStorage.StagingBlobStore>>,
+  Assert<Same<Sdk.StagedBlob, CoreBlobStorage.StagedBlob>>,
+  Assert<Same<Sdk.S3Settings, CoreStorageConfig.S3Settings>>,
+  Assert<Same<Sdk.DriveStorageView, CoreStorageConfig.DriveStorageView>>,
+  Assert<Same<Sdk.ViewScope, CoreViewToken.ViewScope>>,
+  // The live admin is what the SDK describes.
+  Assert<ReturnType<typeof CoreLiveStorage.liveDriveStorageAdmin> extends Sdk.DriveStorageAdmin ? true : false>,
+  // The readers' signatures are the core's.
+  Assert<Same<Sdk.OfficeKind, CoreOfficeKinds.OfficeKind>>,
+  Assert<Same<Parameters<Sdk.ModuleDocuments['extractText']>, Parameters<typeof import('../../../contracts/sdk/official/office/text').extractOfficeText>>>,
+  Assert<Same<Awaited<ReturnType<Sdk.ModuleDocuments['pdfPageImages']>>, Awaited<ReturnType<typeof import('../../../contracts/sdk/official/office/pdf/page-images').pdfPageImages>>>>,
+  Assert<Same<ReturnType<Sdk.ModuleViewTokens['read']>, ReturnType<typeof CoreViewToken.readViewToken>>>,
+]
+
+// ── drive step 4 (drive on the SDK, appended): decision labels, vision, app previews (embeddings: messages', above),
+// access listings. Each is imported when first called (no database at module load).
+import type * as CoreVision from '$lib/server/llm/vision'
+import type * as CoreEeClient from '$lib/server/ee/client'
+
+/** `ctx.decisionLabels` (contracts/sdk/official/decisions.ts): labels on logged decisions (a batch with decision ids is `pickEach`). */
+export const officialSdkDecisionLabels: Sdk.ModuleDecisionLabels = {
+  label: async (userId, decisionId, choice) => {
+    const { liveDecisionsPort } = await import('$lib/server/decisions/live')
+    await liveDecisionsPort.label(userId, decisionId, choice)
+  },
+}
+
+/** `ctx.vision` (contracts/sdk/official/llm.ts): the core's llmLookAt (a vision model of the pool, through the gateway). */
+export const officialSdkVision: Sdk.ModuleVision = {
+  lookAt: async (input) =>
+    (await import('$lib/server/llm/vision')).llmLookAt(input as Parameters<typeof CoreVision.llmLookAt>[0]),
+}
+
+/**
+ * `ctx.previews` (contracts/sdk/official/hosting.ts): ee's app previews over the box's control socket
+ * (made at the first call); `failureOf` classifies the ee client's own error classes. A spec gives a fake.
+ */
+export function officialSdkPreviews(ee?: Pick<CoreEeClient.EeClient, 'startPreview' | 'previews' | 'preview' | 'previewSeen' | 'stopPreview'>): Sdk.ModulePreviews {
+  let made = ee ?? null
+  const client = () => (made ??= new EeClient())
+  return {
+    startPreview: (i) => client().startPreview(i),
+    previews: () => client().previews(),
+    preview: (id) => client().preview(id),
+    previewSeen: (id) => client().previewSeen(id),
+    stopPreview: (id, i) => client().stopPreview(id, i),
+    failureOf: (err) => {
+      if (err instanceof SubstrateUnavailableError) return { kind: 'unavailable' }
+      if (err instanceof PreviewBusyError) return { kind: 'busy', running: err.running }
+      if (err instanceof SubstrateError) return { kind: 'server', status: err.status, message: err.message }
+      return null
+    },
+  }
+}
+import { PreviewBusyError } from '$lib/server/ee/client'
+
+/** `ctx.accessResources` (contracts/sdk/official/access.ts): the contract's listings, the store's replace and its audit. */
+export const officialSdkAccessResources: Sdk.ModuleAccessResources = {
+  effectiveLevels: async (userId, refs) => (await import('$lib/server/access')).access.effectiveLevels(userId, refs),
+  grantedResources: async (userId, types) => (await import('$lib/server/access')).access.grantedResources(userId, types),
+  participantOnlyFolders: async (ids) => (await import('$lib/server/access')).access.participantOnlyFolders(ids),
+  replaceGrants: async (type, id, grants, grantedBy) =>
+    (await import('$lib/server/access/db-store')).dbAccessStore.replaceGrants(type, id, grants, grantedBy),
+  audit: async (event) => (await import('$lib/server/access')).kernelAudit(event),
+}
+
+export type _SdkConformanceDriveStep4 = [
+  Assert<Equal<Sdk.PreviewView, CoreEeClient.PreviewView>>,
+  Assert<Equal<typeof Sdk.PREVIEW_BUSY, typeof CoreEeClient.PREVIEW_BUSY>>,
+  Assert<Equal<Sdk.ChatAttachment, import('$lib/server/llm/llm-client').ChatAttachment>>,
+  Assert<Equal<Sdk.ImageMime, CoreVision.ImageMime>>,
+  Assert<Equal<Awaited<ReturnType<Sdk.ModuleVision['lookAt']>>, Awaited<ReturnType<typeof CoreVision.llmLookAt>>>>,
+  Assert<Equal<Sdk.MemberRole, import('$lib/server/auth/roles').MemberRole>>,
+]
+
+/** `ctx.memoryDocuments` (contracts/sdk/official/documents.ts): Memory's text-files service, loaded when first used. */
+export const officialSdkMemoryDocuments: Sdk.ModuleMemoryDocuments = {
+  isMemoryDocument: async (fileId, ownerId) => (await import('$lib/server/text-files/service')).isMemoryDocument(fileId, ownerId),
+  reindexMemoryDocument: async (fileId, ownerId) => (await import('$lib/server/text-files/service')).reindexMemoryDocument(fileId, ownerId),
+}
+
+/** `ctx.accountNames` (contracts/sdk/official/directory.ts): the core's accountOf (members and live co-workers). */
+export const officialSdkAccountNames: Sdk.ModuleAccountNames = {
+  nameOf: async (id) => (await (await import('$lib/server/members/account-of')).accountOf(id))?.name ?? null,
+}
+
+/**
+ * `ctx.companyHandle` (contracts/sdk/official/data.ts, legacy tables): the request's scoped handle
+ * (the connection a request reserved, drizzle's `$client`) when there is one, else the pool.
+ */
+export const officialSdkCompanyHandle: Sdk.ModuleCompanyHandle = {
+  current: async () => {
+    const { appDbAsyncLocal, appSql } = await import('$lib/server/db')
+    const scoped = appDbAsyncLocal.getStore() as { $client?: postgres.Sql } | undefined
+    return scoped?.$client ?? appSql
+  },
+}

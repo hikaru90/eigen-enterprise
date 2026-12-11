@@ -86,3 +86,13 @@ export function apiKeysOf(ctx: OfficialModuleContext): ModuleApiKeys {
   if (!keys) throw new Error(`module ${ctx.moduleId}: its context has no API-key service (the core's module host injects ctx.apiKeys)`)
   return keys
 }
+
+// ── drive on the SDK (appended): the company-role rule ──────────────────────────────────────────
+/**
+ * Owner and admins run the company (the core's `isAdminRole`, src/lib/server/auth/roles.ts, which
+ * re-exports this one). Every admin-only capability of the core's capability rules
+ * (src/lib/server/auth/capabilities.ts: `company.manage`, `drive.run_apps`, …) is this rule.
+ */
+export function isAdminRole(role: MemberRole | null): boolean {
+  return role === 'owner' || role === 'admin'
+}

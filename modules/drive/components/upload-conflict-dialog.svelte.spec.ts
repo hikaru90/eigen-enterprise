@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
-import type { DriveItem } from '$lib/drive/api'
-import type { UploadConflict } from '$lib/drive/upload'
+import type { DriveItem } from '../client/api'
+import type { UploadConflict } from '../client/upload'
 import UploadConflictDialog from './upload-conflict-dialog.svelte'
 
 const existing: DriveItem = {

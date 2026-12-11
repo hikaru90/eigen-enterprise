@@ -1,9 +1,8 @@
 import type { SuggestChat } from './archive-suggest'
 import type { Actor, DriveService, ItemView } from './service'
 import { z } from 'zod'
-import type { ToolDescriptor } from '$lib/kernel/types'
-import { isLlmHttpError, isLlmNotConfiguredError } from '$lib/server/llm/errors'
-import { extractChatContent } from '$lib/server/ontology/llm-json'
+import type { ToolDescriptor } from 'eigen-sdk/official'
+import { extractChatContent, isLlmNotConfigured, llmHttpStatus } from 'eigen-sdk/official'
 import { DRIVE_MODULE_ID } from './manifest'
 import { diffAsText } from './revision-diff'
 import { DriveError } from './service'
@@ -63,8 +62,9 @@ export async function summarizeRevisionDiff(
       ],
     })
   } catch (err) {
-    if (isLlmNotConfiguredError(err)) throw new DriveError('unavailable', NO_PROVIDER, undefined, { cause: err })
-    if (isLlmHttpError(err)) throw new DriveError('upstream', `The company’s AI provider refused the request (HTTP ${err.status}); try again later.`, undefined, { cause: err })
+    if (isLlmNotConfigured(err)) throw new DriveError('unavailable', NO_PROVIDER, undefined, { cause: err })
+    const status = llmHttpStatus(err)
+    if (status !== null) throw new DriveError('upstream', `The company’s AI provider refused the request (HTTP ${status}); try again later.`, undefined, { cause: err })
     throw err
   }
   const summary = extractChatContent(response).trim()

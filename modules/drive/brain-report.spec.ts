@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { memoryIntake } from '$lib/server/brain/intake/test-intake'
-import { parseBrainItemReport } from '$lib/server/brain/intake/types'
+import { parseBrainItemReport } from 'eigen-sdk/official'
+import { memoryBrainIntake } from 'eigen-sdk/official/test-kernel'
 import type { Grant } from './access-port'
 import { driveManifest } from './manifest'
 import { DRIVE_BRAIN_KINDS, driveBrainReadable, driveFileAudience, reconcileDriveBrain, type DriveBrainDeps } from './brain-report'
@@ -19,7 +19,7 @@ const user = (resourceType: 'file' | 'folder', resourceId: string, userId: strin
 
 function world() {
   const state = { folders: [] as DriveFolder[], files: [] as DriveFile[], grants: [] as Grant[], groups: [] as Array<{ id: string; memberIds: string[] }>, texts: new Map<string, string>() }
-  const intake = memoryIntake()
+  const intake = memoryBrainIntake()
   const deps: DriveBrainDeps = {
     listAll: async () => ({ folders: state.folders, files: state.files }),
     grantsOn: async (rs) => state.grants.filter((g) => rs.some((r) => r.resourceType === g.resourceType && r.resourceId === g.resourceId)),

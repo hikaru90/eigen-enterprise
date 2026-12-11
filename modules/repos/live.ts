@@ -180,7 +180,7 @@ export function stopRepos(): void {
   timer = null
 }
 
-/** `repos.connected` (published/ports.ts): the synced repos, for the orchestrator's block. */
+/** `repos.connected` (published/ports.ts): the synced repos, for the orchestrator's block; the enabled count, for the Drive header. */
 export const reposConnectedPort: ReposConnectedPort = {
   list: async () =>
     (await (await reposService()).briefs()).map((b) => ({
@@ -191,4 +191,8 @@ export const reposConnectedPort: ReposConnectedPort = {
       summaryStale: b.summaryStale,
       driveFolderId: b.driveFolderId,
     })),
+  enabledCount: async () => {
+    const c = ctx()
+    return (await dbReposStore(() => drizzle(c.data.db())).sources()).filter((s) => s.enabled).length
+  },
 }

@@ -99,3 +99,7 @@ export {
 } from './coworkers/ports'
 export { CoworkerError, isCoworkerError, type CoworkerErrorCode } from './coworkers/errors'
 export { chatModelOption, EIGENINFERENCE_LABEL, modelFamily, modelName, shownModel, type ChatModelOption } from './coworkers/model-family'
+// ── drive step 2 (appended): Drive publishes its port types (`drive.files`; `drive.side-files`' are drive-source.ts's) and
+// the Drive rail's sections (the core's Drive layout reads them, never Drive's code).
+export type { DriveActor, DriveErrorCode, DriveFilesPort, DriveGrantEntry, DriveItemSummary, DriveSourceRootView } from './drive/ports'
+export { GITHUB_PAGE, GITHUB_SOURCE, driveSection, githubButtonLabel, sourceSection, type DriveSection, type SourceSection } from './drive/sections'

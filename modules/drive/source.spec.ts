@@ -7,7 +7,8 @@ import { memoryEditLockStore } from './locks'
 import { memoryDriveAccess } from './memory-access'
 import { createDriveService, type Actor } from './service'
 import { createDriveSourceWriter } from './source-writer'
-import { diskBlobStore, sha256Hex } from '$lib/server/drive-files/storage'
+import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
+import { sha256Hex } from 'eigen-sdk/official'
 import { memoryDriveStore } from './store'
 
 /**

@@ -1,4 +1,4 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { batchMoveBody, driveJson, driveService, parseBody, requestActor } from '../../../../../seam'
 
 /** POST { items, folderId }: the selection bar's Move to… — moves each item the person may edit; says why for the rest (drive.move_many). */

@@ -11,14 +11,9 @@ import { z } from 'zod'
 /** One hour: a page opened for longer is reopened from the Drive. */
 export const VIEW_TOKEN_TTL_MS = 60 * 60 * 1000
 
-export type ViewScope = {
-  userId: string
-  /** The folder whose files the page may load; null for a top-level file (only itself). */
-  folderId: string | null
-  /** The HTML file the page was opened for, and its name (the path that serves it, even without access to its folder). */
-  fileId: string
-  fileName: string
-}
+// The scope's shape lives in the official-module SDK (contracts/sdk/official/blobs.ts).
+import type { ViewScope } from '../../../../contracts/sdk/official/blobs'
+export type { ViewScope }
 
 const payload = z.object({ u: z.string().min(1), f: z.string().min(1).nullable(), p: z.string().min(1), n: z.string().min(1), e: z.number().int() }).strict()
 

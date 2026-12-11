@@ -14,7 +14,7 @@
   import DrivePrivacyNote from '$lib/components/drive/drive-privacy-note.svelte'
   import StatusPill from '$lib/components/page/status-pill.svelte'
   import InfoPopover from '$lib/components/ui/info-popover.svelte'
-  import { driveSection, GITHUB_SOURCE, sourceSection, type DriveSection } from '$lib/drive/sections'
+  import { driveSection, GITHUB_SOURCE, sourceSection, type DriveSection } from '../../../../contracts/sdk/official/published/drive/sections'
   import { ownerModuleBlurb } from '$lib/shell/module-copy'
   import { m } from '$lib/paraglide/messages.js'
 

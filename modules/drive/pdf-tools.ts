@@ -1,8 +1,8 @@
 import type { DriveService, ItemView } from './service'
 import { z } from 'zod'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
-import type { OrganiseResult, PdfSource } from '$lib/office/pdf/organise'
-import { pageRangesLabel } from '$lib/office/pdf/organise-plan'
+import type { ToolContext, ToolDescriptor } from 'eigen-sdk/official'
+import type { OrganiseResult, PdfSource } from './office/pdf/organise'
+import { pageRangesLabel } from './office/pdf/organise-plan'
 import { DRIVE_MODULE_ID } from './manifest'
 import { officeKind } from './preview'
 import { DriveError } from './service'
@@ -96,9 +96,9 @@ const mergeInput = z
   })
   .strict()
 
-type Organise = typeof import('$lib/office/pdf/organise')
+type Organise = typeof import('./office/pdf/organise')
 /** pdf-lib loads only when a PDF is organised, not with the registry. */
-const organise = (): Promise<Organise> => import('$lib/office/pdf/organise')
+const organise = (): Promise<Organise> => import('./office/pdf/organise')
 
 async function readPdf(drive: DriveService, ctx: ToolContext, id: string) {
   const { file, bytes } = await drive.readFile(actorOf(ctx), id)

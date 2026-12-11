@@ -80,3 +80,11 @@ export * from './file-signature'
 // founding, API keys and the audit trail are appended to their existing files).
 // The domains module's published host-status rules and types (website reads them; plan/domains-one-claim.md).
 export * from './published/domains/domains'
+// ── drive step 2 (appended): the blob store (ctx.blobs) and the core's document readers (ctx.documents) ──
+export * from './blobs'
+export * from './documents'
+// Drive's published port types (`drive.files`; the `drive.side-files` types are drive-source.ts's, above).
+export type { DriveActor, DriveErrorCode, DriveFilesPort, DriveGrantEntry, DriveItemSummary, DriveSourceRootView } from './published/drive/ports'
+// ── drive step 3 (appended): UUIDs (the office model's annotate needs them; the core re-exports) ──
+// The office model itself is the subpath eigen-sdk/official/office/..., never re-exported here.
+export * from './random-uuid'

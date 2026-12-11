@@ -20,3 +20,22 @@ export type ModuleData = {
   /** @deprecated Legacy path (see above): use `db()`, the module's own schema. */
   companyTables(): Promise<postgres.Sql>
 }
+
+// ── drive step 4 (appended): the request's own company handle (legacy tables) ──────────────────
+/**
+ * LEGACY, like `companyTables()`: for a module whose tables still live in the company schema
+ * (Drive, until its tables can be adopted; plan/progress.md). Inside a request (or a person's
+ * scoped run) it is that request's own connection — one connection per request, as the core's
+ * stores use it (the 2026-12-03 pool incident) — and outside one the pooled handle.
+ */
+export type ModuleCompanyHandle = { current(): Promise<import('postgres').Sql> }
+
+/** What the host adds to a module's context for it. */
+export type WithCompanyHandle = { companyHandle: ModuleCompanyHandle }
+
+/** The request-scoped company handle of this module's context; throws when the host injected none. */
+export function companyHandleOf(ctx: import('./module').OfficialModuleContext): ModuleCompanyHandle {
+  const h = (ctx as import('./module').OfficialModuleContext & Partial<WithCompanyHandle>).companyHandle
+  if (!h) throw new Error(`module ${ctx.moduleId}: its context has no company handle (the core's module host injects ctx.companyHandle)`)
+  return h
+}

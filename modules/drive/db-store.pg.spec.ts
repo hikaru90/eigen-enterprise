@@ -234,7 +234,7 @@ describe.skipIf(!url)('drive store (Postgres): source folders (0133)', () => {
     const { createDriveSourceWriter } = await import('./source-writer')
     const { memoryDriveAccess } = await import('./memory-access')
     const blobs = new Map<string, Uint8Array>()
-    const { sha256Hex } = await import('$lib/server/drive-files/storage')
+    const { sha256Hex } = await import('eigen-sdk/official')
     const writer = createDriveSourceWriter({
       store,
       access: memoryDriveAccess({ users: {} }),
@@ -295,7 +295,7 @@ describe.skipIf(!url)('drive store (Postgres): source batching (full-mirror M2)'
     const { dbDriveStore: store } = await import('./db-store')
     const { createDriveSourceWriter } = await import('./source-writer')
     const { memoryDriveAccess } = await import('./memory-access')
-    const { diskBlobStore } = await import('$lib/server/drive-files/storage')
+    const { diskBlobStore } = await import('eigen-sdk/official/test-kernel')
     const { mkdtemp } = await import('node:fs/promises')
     const { tmpdir } = await import('node:os')
     const { join } = await import('node:path')
@@ -365,7 +365,7 @@ describe.skipIf(!url)('drive store (Postgres): source batching (full-mirror M2)'
     expect((await writer.list(source, 'repo:1')).map((i) => i.key).filter((k) => k.startsWith('repo:1/'))).toHaveLength(497)
     expect((await writer.list(source, 'repo:2')).map((i) => i.key)).toEqual(['repo:2', 'repo:2/notes.md'])
 
-    const { sha256Hex } = await import('$lib/server/drive-files/storage')
+    const { sha256Hex } = await import('eigen-sdk/official')
     const png = (await store.getSourceItem(source, 'repo:1/logo.png'))!
     expect(png.contentSha).toBe(sha256Hex(Uint8Array.of(0, 255, 1)))
     expect((await store.getFile(png.itemId))!.mime).toBe('image/png')
@@ -380,7 +380,7 @@ describe.skipIf(!url)('drive store (Postgres): source batching (full-mirror M2)'
   it('remove deletes one repo prefix batched; the sweep then releases only unreferenced blobs', async () => {
     const { writer, store, blobsHas, blobs, ageAll } = await makeWriter()
     await writer.ensureRoot(source, 'GitHub')
-    const { sha256Hex } = await import('$lib/server/drive-files/storage')
+    const { sha256Hex } = await import('eigen-sdk/official')
     const { sweepUnreferencedBlobs, BLOB_GC_GRACE_MS } = await import('./blob-gc')
     const shared = bytes('shared bytes')
     const keep = Uint8Array.of(0, 255, 1)

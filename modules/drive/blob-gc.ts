@@ -1,4 +1,4 @@
-import type { BlobStore } from '$lib/server/drive-files/storage'
+import type { BlobStore } from 'eigen-sdk/official'
 import type { DriveStore } from './store'
 
 /**

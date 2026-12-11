@@ -52,3 +52,38 @@ export function accessOf(ctx: OfficialModuleContext): ModuleAccess {
   if (!access) throw new Error(`module ${ctx.moduleId}: its context has no access service (the core's module host injects ctx.access)`)
   return access
 }
+
+// ── drive on the SDK (appended): listings, participant-only folders, the system writer ──────────
+/** A resource with the folders above it, nearest parent first. */
+export type AccessResourceRef = { resourceType: AccessResourceType; resourceId: string; ancestors?: readonly string[] }
+
+/** A grant subject as the contract keys it in its audit (`user:<id>`, `group:<id>`, `company`). */
+export function accessSubjectKey(s: AccessSubject): string {
+  return s.kind === 'user' ? `user:${s.userId}` : s.kind === 'group' ? `group:${s.groupId}` : 'company'
+}
+
+export type ModuleAccessResources = {
+  /** The strongest level the user holds on each ref (keyed `type:id`; absent = none), as canAccess decides with its chain. */
+  effectiveLevels(userId: string, refs: readonly AccessResourceRef[]): Promise<Map<string, AccessLevel>>
+  /** The resources of these types a grant names the user on (directly, via a group or the company); `everything` for owner and admins. */
+  grantedResources(
+    userId: string,
+    resourceTypes: readonly AccessResourceType[],
+  ): Promise<{ everything: boolean; resources: Array<{ resourceType: AccessResourceType; resourceId: string }> }>
+  /** Which of these folder ids are participant-only (a direct message's attachment folder). */
+  participantOnlyFolders(folderIds: readonly string[]): Promise<Set<string>>
+  /** The store's replace of a resource's full grant set, with no actor check (a system writer; the caller audits). */
+  replaceGrants(resourceType: AccessResourceType, resourceId: string, grants: AccessGrant[], grantedBy: string): Promise<void>
+  /** Records an access change in the kernel's event log, as the contract does (source `members`). */
+  audit(event: { type: 'access.grants_set'; principalId: string; payload: Record<string, unknown> }): Promise<void>
+}
+
+/** What the host adds to a module's context for these. */
+export type WithAccessResources = { accessResources: ModuleAccessResources }
+
+/** The access listings of this module's context; throws when the host injected none. */
+export function accessResourcesOf(ctx: OfficialModuleContext): ModuleAccessResources {
+  const r = (ctx as OfficialModuleContext & Partial<WithAccessResources>).accessResources
+  if (!r) throw new Error(`module ${ctx.moduleId}: its context has no access listings (the core's module host injects ctx.accessResources)`)
+  return r
+}

@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import type { ToolDescriptor } from '$lib/kernel/types'
-import type { SheetOp } from '$lib/office/xlsx/ops'
+import type { ToolDescriptor } from 'eigen-sdk/official'
+import type { SheetOp } from 'eigen-sdk/official/office/xlsx/ops'
 import { DRIVE_MODULE_ID } from './manifest'
 import { DriveError } from './service'
 import {
@@ -30,8 +30,8 @@ import {
 /** Filter and pane reading load with the workbook, not with the registry. */
 const arrangeLib = async () => {
   const [filter, panes] = await Promise.all([
-    import('$lib/office/xlsx/filter'),
-    import('$lib/office/xlsx/panes'),
+    import('eigen-sdk/official/office/xlsx/filter'),
+    import('eigen-sdk/official/office/xlsx/panes'),
   ])
   return { filter, panes }
 }

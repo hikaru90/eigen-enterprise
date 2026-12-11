@@ -1,4 +1,4 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { driveJson, listFolderSuggestions, listNewFolderSuggestions, liveFolderSuggestDeps, refreshFolderSuggestions, requestActor } from '../../../../seam'
 
 /** GET: the person's open folder suggestions for their loose files, existing and new folders (drive.folder_suggestions_list). */

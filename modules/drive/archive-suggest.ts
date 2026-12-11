@@ -1,9 +1,6 @@
 import { z } from 'zod'
-import type { AiTaskId } from '$lib/ai-usage/tasks'
-import { isLlmHttpError, isLlmNotConfiguredError } from '$lib/server/llm/errors'
-import type { ChatMessage } from '$lib/server/llm/llm-client'
-import { parseLlmJsonPayload } from '$lib/server/memory/llm-json-content'
-import { extractChatContent } from '$lib/server/ontology/llm-json'
+import { extractChatContent, isLlmNotConfigured, llmHttpStatus, parseLlmJsonPayload, type ChatMessage } from 'eigen-sdk/official'
+import { driveContext } from './context'
 import { DriveError, formatBytes, type Actor, type ArchiveCandidate, type Crumb, type DriveService, type ItemView, type PathRoot } from './service'
 
 /**
@@ -29,7 +26,8 @@ export type SuggestChat = (input: {
   userId: string
   messages: ChatMessage[]
   temperature?: number
-  task: AiTaskId
+  /** A task of the core's AI usage registry (the gateway refuses any other). */
+  task: 'drive.archive_suggest' | 'drive.folder_suggest' | 'drive.revision_summary'
   responseFormat?: 'json_object'
 }) => Promise<unknown>
 
@@ -108,9 +106,10 @@ export function parseSuggestOutput(response: unknown, candidateIds: ReadonlySet<
 
 /** A gateway failure as a plain Drive error; anything that isn't one stays a real failure. */
 export function gatewayError(err: unknown): unknown {
-  if (isLlmNotConfiguredError(err)) return new DriveError('unavailable', NO_PROVIDER_MESSAGE, undefined, { cause: err })
-  if (isLlmHttpError(err)) {
-    return new DriveError('upstream', `The company’s AI provider refused the request (HTTP ${err.status}); try again later.`, undefined, { cause: err })
+  if (isLlmNotConfigured(err)) return new DriveError('unavailable', NO_PROVIDER_MESSAGE, undefined, { cause: err })
+  const status = llmHttpStatus(err)
+  if (status !== null) {
+    return new DriveError('upstream', `The company’s AI provider refused the request (HTTP ${status}); try again later.`, undefined, { cause: err })
   }
   return err
 }
@@ -166,7 +165,6 @@ export async function suggestArchive(
 
 /** The live gateway call: on the company's AI provider (the owner's), attributed to whoever asked. */
 export const liveSuggestChat: SuggestChat = async (input) => {
-  const { llmChatCompletion } = await import('$lib/server/llm/llm-client')
-  const { onCompanyProvider } = await import('$lib/server/llm/company-provider')
-  return onCompanyProvider(() => llmChatCompletion(input))
+  const { llm } = driveContext()
+  return llm.onCompanyProvider(() => llm.chat(input))
 }

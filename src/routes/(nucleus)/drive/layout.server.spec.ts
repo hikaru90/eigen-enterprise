@@ -39,21 +39,23 @@ const { io } = vi.hoisted(() => {
   }
 })
 
-const state = vi.hoisted(() => ({ active: true }))
+const state = vi.hoisted(() => ({ active: true, reposActive: true }))
 
 vi.mock('$lib/server/boot', () => ({
   appKernel: async () => ({
     modules: { get: (id: string) => (id === 'drive' ? { id: 'drive', name: 'Drive' } : id === 'repos' ? { id: 'repos' } : undefined) },
-    activations: { get: (id: string) => io.read(`activation:${id}`, state.active) },
+    activations: { get: (id: string) => io.read(`activation:${id}`, id === 'repos' ? state.reposActive : state.active) },
   }),
 }))
 vi.mock('$lib/server/auth/require-capability', () => ({
   userCapabilities: () => io.read('capabilities', { 'repos.manage': true }),
 }))
-vi.mock('$lib/server/db', () => {
-  const chain = { select: () => chain, from: () => chain, where: () => io.read('repo-count', [{ n: 2 }]) }
-  return { appDbAsyncLocal: { getStore: () => chain }, appSql: {}, createScopedDrizzle: () => chain }
-})
+vi.mock('$lib/module-host/ports', () => ({
+  getPort: async (name: string) => {
+    if (name !== 'repos.connected') throw new Error(`unexpected port ${name}`)
+    return { enabledCount: () => io.read('repo-count', 2) }
+  },
+}))
 vi.mock('$lib/server/drive-files/port', () => ({
   driveFiles: async () => ({
     storageBytes: () => io.read('storage', 2048),
@@ -110,6 +112,17 @@ describe('/drive layout load: reads that do not depend on each other go out toge
       expect(io.startedIn.has('storage')).toBe(false)
     } finally {
       state.active = true
+    }
+  })
+
+  it('repos switched off: no count asked, no GitHub entry (its port answers only while repos is on)', async () => {
+    state.reposActive = false
+    try {
+      const { data } = await run('/drive')
+      expect(data).toMatchObject({ github: null })
+      expect(io.startedIn.has('repo-count')).toBe(false)
+    } finally {
+      state.reposActive = true
     }
   })
 })

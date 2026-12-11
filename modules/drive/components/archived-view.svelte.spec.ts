@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
-import type { ArchiveGroup, DriveItem } from '$lib/drive/api'
+import type { ArchiveGroup, DriveItem } from '../client/api'
 import ArchivedView from './archived-view.svelte'
 
 const { invalidateAllMock, api } = vi.hoisted(() => ({
@@ -14,8 +14,8 @@ const { invalidateAllMock, api } = vi.hoisted(() => ({
 }))
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidateAll: invalidateAllMock }))
 vi.mock('$app/paths', () => ({ base: '', resolve: (path: string) => path }))
-vi.mock('$lib/drive/api', async (importOriginal) => {
-  const real = await importOriginal<typeof import('$lib/drive/api')>()
+vi.mock('../client/api', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../client/api')>()
   return { ...real, driveApi: { ...real.driveApi, ...api } }
 })
 

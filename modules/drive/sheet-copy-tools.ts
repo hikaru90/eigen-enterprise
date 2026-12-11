@@ -1,6 +1,6 @@
 import type { DriveService, ItemView } from './service'
 import { z } from 'zod'
-import type { ToolDescriptor } from '$lib/kernel/types'
+import type { ToolDescriptor } from 'eigen-sdk/official'
 import { DRIVE_MODULE_ID } from './manifest'
 import { actorOf } from './tools'
 
@@ -58,7 +58,7 @@ export function createDriveSheetCopyTools({ service }: DriveSheetCopyToolDeps): 
         const i = input.parse(raw)
         const [drive, { CONVERSION_LOSS_TEXT }] = await Promise.all([
           service(),
-          import('$lib/office/xlsx/convert'),
+          import('eigen-sdk/official/office/xlsx/convert'),
         ])
         const out = await drive.makeXlsxCopy(actorOf(ctx), i.file_id, i.folder_id)
         return {

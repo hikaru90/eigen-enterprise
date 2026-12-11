@@ -1,9 +1,8 @@
 <script lang="ts">
-  import type { PageProps } from '$lib/module-kit/types'
+  import type { PageProps } from 'eigen-sdk/official/ui/types'
   import type { load } from './+page.server'
   import DriveBrowser from '../../../components/drive-browser.svelte'
-  import { getCompanyPresence } from '$lib/presence/company-presence.svelte'
-  import { docTitle } from '$lib/shell/title'
+  import { getCompanyPresence, docTitle } from 'eigen-sdk/official/ui'
   import { m } from '../../../m'
 
   let { data }: PageProps<typeof load> = $props()

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
-import type { DriveItem } from '$lib/drive/api'
-import type { CompanyPresence } from '$lib/presence/company-presence.svelte'
-import { companyWith, onItem } from '$lib/test/company-presence-double'
+import type { DriveItem } from '../client/api'
+import type { CompanyPresence } from 'eigen-sdk/official/ui'
+import { companyWith, onItem } from 'eigen-sdk/official/ui/test-doubles'
 import DriveBrowser from './drive-browser.svelte'
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidate: vi.fn(), invalidateAll: vi.fn(), afterNavigate: vi.fn(), beforeNavigate: vi.fn() }))

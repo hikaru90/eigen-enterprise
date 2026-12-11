@@ -1,16 +1,10 @@
 import type { AccessLevel, DriveAccessPort, Grant, GrantSubject } from './access-port'
-import type { StagedBlob, StagingBlobStore } from '$lib/server/drive-files/storage'
+import type { StagedBlob, StagingBlobStore } from 'eigen-sdk/official'
 import type { DriveFile, DriveFolder, DriveRevision, DriveStore } from './store'
 import { randomUUID } from 'node:crypto'
-import {
-  hasOfficeSignature,
-  OFFICE_LABEL,
-  OFFICE_MIME,
-  OfficeNotSupportedError,
-  READ_ONLY_OFFICE_KINDS,
-} from '$lib/office/kinds'
-import { extractOfficeText } from '$lib/office/text'
-import type { ConversionLoss } from '$lib/office/xlsx/convert'
+import { documentsOf, formatBytes, hasOfficeSignature, OFFICE_LABEL, OFFICE_MIME, OfficeNotSupportedError, READ_ONLY_OFFICE_KINDS, type OfficeKind } from 'eigen-sdk/official'
+import { driveContext } from './context'
+import type { ConversionLoss } from 'eigen-sdk/official/office/xlsx/convert'
 import { LEVEL_RANK } from './access-port'
 import { contentDateOf, contentDateReadsBytes } from './content-date'
 import { holderOf, isLive, LOCK_TTL_MS, type EditLockStore, type LockHolder } from './locks'
@@ -141,6 +135,8 @@ export type DriveDeps = {
   now?: () => Date
   /** Told after a file's content was saved (Memory re-indexes its documents, src/lib/server/text-files). */
   onContentSaved?: (file: { id: string; ownerId: string; sha256: string }) => Promise<void>
+  /** An office file's text (the core's readers, documentsOf(ctx).extractText); else the bound context's. */
+  extractText?: (kind: OfficeKind, bytes: Uint8Array) => Promise<string>
 }
 
 /** What an editor session learns about a file's edit lock. */
@@ -255,9 +251,8 @@ export function presentRevisions(revs: DriveRevision[]): ListedRevision[] {
   })
 }
 
-// The upload limit is core-owned (Messages' composer reads it too): src/lib/server/drive-files/limits.ts.
-export { DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_UPLOAD_BYTES, formatBytes, resolveMaxFileBytes, resolveMaxUploadBytes } from '$lib/server/drive-files/limits'
-import { formatBytes } from '$lib/server/drive-files/limits'
+// The upload limit is the SDK's (Messages' composer reads it too; core re-exports it): drive-source.ts.
+export { DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_UPLOAD_BYTES, formatBytes, resolveMaxFileBytes, resolveMaxUploadBytes } from 'eigen-sdk/official'
 
 
 function cleanName(raw: string): string {
@@ -338,6 +333,7 @@ export function keepBothName(name: string, taken: ReadonlySet<string>): string {
 
 export function createDriveService(deps: DriveDeps) {
   const { store, blobs, access, locks } = deps
+  const extractOfficeText = deps.extractText ?? ((kind: OfficeKind, bytes: Uint8Array) => documentsOf(driveContext()).extractText(kind, bytes))
   const now = deps.now ?? (() => new Date())
   const lockTtl = deps.lockTtlMs ?? LOCK_TTL_MS
 
@@ -1300,7 +1296,7 @@ export function createDriveService(deps: DriveDeps) {
             'invalid',
             'A new spreadsheet starts empty; write its cells with drive.sheet_write after creating it.',
           )
-        const { newWorkbookBytes } = await import('$lib/office/xlsx/new-workbook')
+        const { newWorkbookBytes } = await import('./office/xlsx/new-workbook')
         return fileView(await addFile(actor, folderId, name, newWorkbookBytes(), OFFICE_MIME.xlsx))
       }
       const bytes = new TextEncoder().encode(content ?? '')
@@ -1331,8 +1327,8 @@ export function createDriveService(deps: DriveDeps) {
             : `“${file.name}” is not an Excel 97–2003 (.xls) or OpenDocument (.ods) spreadsheet.`,
         )
       const [{ convertToXlsx, xlsxCopyName }, { XlsxError }] = await Promise.all([
-        import('$lib/office/xlsx/convert'),
-        import('$lib/office/xlsx/workbook'),
+        import('eigen-sdk/official/office/xlsx/convert'),
+        import('eigen-sdk/official/office/xlsx/workbook'),
       ])
       let conversion: Awaited<ReturnType<typeof convertToXlsx>>
       try {

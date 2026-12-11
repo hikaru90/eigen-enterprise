@@ -1,16 +1,11 @@
 <script lang="ts">
-  import type { PageProps } from '$lib/module-kit/types'
+  import type { PageProps } from 'eigen-sdk/official/ui/types'
   import type { load } from './+page.server'
-  import { resolve } from '$app/paths'
-  import { page } from '$app/state'
+  import { resolve, page, Button, getCompanyPresence, declarePresenceFocus, docTitle } from 'eigen-sdk/official/ui'
   import AppPreview from '../../../../components/app-preview.svelte'
   import ArchiveBanner from '../../../../components/archive-banner.svelte'
   import DriveBrowser from '../../../../components/drive-browser.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import { GITHUB_SOURCE, githubButtonLabel } from '$lib/drive/sections'
-  import { getCompanyPresence } from '$lib/presence/company-presence.svelte'
-  import { declarePresenceFocus } from '$lib/presence/focus.svelte'
-  import { docTitle } from '$lib/shell/title'
+  import { GITHUB_SOURCE, githubButtonLabel } from '../../../../published/sections'
   import { m } from '../../../../m'
 
   let { data }: PageProps<typeof load> = $props()

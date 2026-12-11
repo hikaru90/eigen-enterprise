@@ -1,17 +1,15 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import * as Dialog from '$lib/components/ui/dialog'
+  import { ErrorNotice, Button, Dialog } from 'eigen-sdk/official/ui'
   import {
     driveApi,
     type AccessLevel,
     type GrantEntry,
     type GrantSubject,
     type ShareTargets,
-  } from '$lib/drive/api'
-  import { driveShownError } from '$lib/drive/shown-error'
-  import type { ShownError } from '$lib/errors/agent-report'
+  } from '../client/api'
+  import { driveShownError } from '../client/shown-error'
+  import type { ShownError } from 'eigen-sdk/official/ui'
   import { m } from '../m'
 
   /**

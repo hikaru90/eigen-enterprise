@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { LlmHttpError, LlmNotConfiguredError } from '$lib/server/llm/errors'
+import { llmHttpError, llmNotConfiguredError } from 'eigen-sdk/official'
 import {
   buildSuggestMessages,
   parseSuggestOutput,
@@ -13,7 +13,7 @@ import {
 import { memoryEditLockStore } from './locks'
 import { memoryDriveAccess } from './memory-access'
 import { createDriveService, type Actor } from './service'
-import { diskBlobStore } from '$lib/server/drive-files/storage'
+import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
 import { memoryDriveStore } from './store'
 
 /**
@@ -129,7 +129,7 @@ describe('suggestArchive', () => {
   it('no AI provider: says so plainly and does not retry', async () => {
     const { drive, today } = await setup()
     const chat = vi.fn<SuggestChat>(async () => {
-      throw new LlmNotConfiguredError('LLM base URL missing (Settings → AI provider)')
+      throw llmNotConfiguredError('LLM base URL missing (Settings → AI provider)')
     })
     await expect(suggestArchive({ drive, chat, now: () => today }, { actor: alice, olderThanDays: 180 })).rejects.toMatchObject({
       code: 'unavailable',
@@ -141,7 +141,7 @@ describe('suggestArchive', () => {
   it('the provider refusing (e.g. no credits) is a plain upstream error with its status', async () => {
     const { drive, today } = await setup()
     const chat = vi.fn<SuggestChat>(async () => {
-      throw new LlmHttpError(402, 'insufficient credits')
+      throw llmHttpError(402, 'insufficient credits')
     })
     await expect(suggestArchive({ drive, chat, now: () => today }, { actor: alice, olderThanDays: 180 })).rejects.toMatchObject({
       code: 'upstream',

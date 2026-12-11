@@ -1,4 +1,4 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { dismissFolderSuggestions, driveJson, folderSuggestionIdsBody, liveFolderSuggestDeps, parseBody, requestActor } from '../../../../../seam'
 
 /** POST { ids }: drops the suggestions, nothing moves (drive.folder_suggestion_dismiss). */

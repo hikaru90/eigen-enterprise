@@ -1,8 +1,8 @@
 <script lang="ts">
-  import type { PageProps } from '$lib/module-kit/types'
+  import type { PageProps } from 'eigen-sdk/official/ui/types'
   import type { load } from './+page.server'
   import ArchivedView from '../../../components/archived-view.svelte'
-  import { docTitle } from '$lib/shell/title'
+  import { docTitle } from 'eigen-sdk/official/ui'
   import { m } from '../../../m'
 
   let { data }: PageProps<typeof load> = $props()

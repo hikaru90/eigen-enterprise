@@ -3,12 +3,10 @@
   import ExternalLinkIcon from '@lucide/svelte/icons/external-link'
   import SaveIcon from '@lucide/svelte/icons/save'
   import { onMount, type Snippet } from 'svelte'
-  import { beforeNavigate } from '$app/navigation'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import { driveApi, type DriveItem } from '$lib/drive/api'
-  import { driveShownError } from '$lib/drive/shown-error'
-  import type { ShownError } from '$lib/errors/agent-report'
+  import { beforeNavigate, ErrorNotice, Button } from 'eigen-sdk/official/ui'
+  import { driveApi, type DriveItem } from '../client/api'
+  import { driveShownError } from '../client/shown-error'
+  import type { ShownError } from 'eigen-sdk/official/ui'
   import { m } from '../m'
 
   /**

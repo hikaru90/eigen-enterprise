@@ -1,11 +1,7 @@
 /** Drive for routes: the live service and the HTTP seam (implementation in modules/drive). */
 export {
   driveService,
-  driveViewSecret,
-  mintViewToken,
-  readViewToken,
   viewMimeFor,
-  VIEW_TOKEN_TTL_MS,
   type ViewScope,
   DriveError,
   UploadConflictError,
@@ -72,7 +68,7 @@ export {
   uploadsBusyResponse,
 } from './upload-stream'
 // A big file goes up in parts, appended to one staged file (wish 39774b9d).
-export { resolveMaxUploadBytes } from '$lib/server/drive-files/limits'
+export { resolveMaxUploadBytes } from 'eigen-sdk/official'
 export {
   liveUploadSessions,
   MAX_UPLOAD_PART_BYTES,
@@ -87,11 +83,11 @@ export {
   REQUEST_BODY_IDLE_TIMEOUT_MS,
   RequestBodyStalledError,
   requestBodyStalledResponse,
-} from '$lib/server/http/body-deadline'
+} from 'eigen-sdk/official'
 
 import { json, type RequestEvent } from '@sveltejs/kit'
-import type { ErrorReport } from '$lib/errors/agent-report'
-import { errorReport } from '$lib/server/errors/report'
+import type { PageErrorReport as ErrorReport } from 'eigen-sdk/official'
+import { pageHost } from 'eigen-sdk/official'
 import { DRIVE_STATUS, driveErrorBody } from './http'
 import { DriveError as DriveFailure } from './index'
 
@@ -130,7 +126,7 @@ export function driveErrorReport(
   err: DriveFailure,
   ctx: { attempted: string; tool?: string; input?: unknown },
 ): ErrorReport & Record<string, unknown> {
-  const report = errorReport(err, {
+  const report = pageHost().errorReport(err, {
     ...ctx,
     plain: () => err.message,
     nextSteps: DRIVE_STEPS[err.code],

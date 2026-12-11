@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
-import { parseLlmJsonPayload } from '$lib/server/memory/llm-json-content'
+import { decisionLabelsOf, decisionsOf, embeddingsOf, extractChatContent, languageName, parseLlmJsonPayload } from 'eigen-sdk/official'
+import { driveContext } from './context'
 import type { FolderFitChoice, FolderFitInput } from './decision-kinds'
 import { FOLDER_FIT_SAMPLE_NAMES } from './decision-kinds'
 import { DriveError, type Actor, type DriveService, type ItemView } from './service'
@@ -449,7 +450,7 @@ export function memoryFolderSuggestionStore(): FolderSuggestionStore & { rows():
 /** Postgres (drive_folder_suggestion, migration 0209; drive_new_folder_suggestion, 0243). */
 export function dbFolderSuggestionStore(): FolderSuggestionStore {
   const handles = async () => {
-    const [{ driveDb }, { driveFolderSuggestion: t, driveNewFolderSuggestion: n }] = await Promise.all([import('./db'), import('$lib/server/db/drive.schema')])
+    const [{ driveDb }, { driveFolderSuggestion: t, driveNewFolderSuggestion: n }] = await Promise.all([import('./db'), import('./schema')])
     return { db: await driveDb(), t, n }
   }
   return {
@@ -483,44 +484,38 @@ export function dbFolderSuggestionStore(): FolderSuggestionStore {
   }
 }
 
-/** Live: Jev through decideMany (enforced, no current judge), billed to the owner. */
+/** Live: Jev through the host's batch decision (enforced, no current judge), billed to the owner. */
 export const liveFolderFitDecide: FolderFitDecide = async (items, ownerId) => {
-  const [{ decideMany }, { driveFolderFit }] = await Promise.all([import('$lib/server/decisions/decide'), import('./decision-kinds')])
-  const results = await decideMany(
+  const { driveFolderFit } = await import('./decision-kinds')
+  const results = await decisionsOf(driveContext()).pickEach(
     driveFolderFit,
     items.map((input) => ({ input, subjectUserId: ownerId })),
-    { requestedBy: ownerId, judge: { none: true } },
+    { requestedBy: ownerId },
   )
   return results.map((r) => {
     if (r.outcome !== 'decided') throw new Error(`drive.folder_fit: Jev gave no answer (${r.outcome}).`)
     const fits = r.distribution?.fits
     if (typeof fits !== 'number') throw new Error('drive.folder_fit: Jev gave no confidence for "fits".')
-    return { decisionId: r.decisionId, choice: r.choice, confidence: r.choice === 'fits' ? (r.confidence ?? fits) : fits }
+    return { decisionId: r.decisionId, choice: r.choice, confidence: fits }
   })
 }
 
 export const liveFolderFitLabel: FolderSuggestDeps['label'] = async (userId, decisionId, choice) => {
-  const { liveDecisionsPort } = await import('$lib/server/decisions/live')
-  await liveDecisionsPort.label(userId, decisionId, choice)
+  await decisionLabelsOf(driveContext()).label(userId, decisionId, choice)
 }
 
 /** Live: one gateway embedding call for the loose files, on the company's provider, billed to the owner. */
 export const liveNewFolderEmbed: NewFolderEmbed = async (texts, ownerId) => {
-  const [{ createThoughtEmbeddings }, { onCompanyProvider }] = await Promise.all([import('$lib/server/llm/embedding'), import('$lib/server/llm/company-provider')])
-  return onCompanyProvider(() => createThoughtEmbeddings(ownerId, texts, 'drive.folder_suggest'))
+  const ctx = driveContext()
+  return ctx.llm.onCompanyProvider(() => embeddingsOf(ctx).embed(ownerId, texts, 'drive.folder_suggest'))
 }
 
 const NAME_MAX_ATTEMPTS = 3
 
 /** Live: one gateway chat call writes every group's name, in the owner's language. Unreadable after NAME_MAX_ATTEMPTS: a loud error. */
 export const liveNewFolderName: NewFolderName = async (groups, ownerId) => {
-  const [{ liveSuggestChat, gatewayError }, { extractChatContent }, { userOutputLanguage }, { languageName }] = await Promise.all([
-    import('./archive-suggest'),
-    import('$lib/server/ontology/llm-json'),
-    import('$lib/server/llm/user-language'),
-    import('$lib/server/llm/output-language'),
-  ])
-  const language = languageName(await userOutputLanguage(ownerId))
+  const { liveSuggestChat, gatewayError } = await import('./archive-suggest')
+  const language = languageName(await driveContext().company.outputLanguage(ownerId))
   const listed = groups
     .map((g, n) => [`Group ${n + 1}:`, ...g.files.map((f) => `- ${f.name} (type: ${f.type ?? 'unknown'}, dated: ${f.dated ?? 'unknown'})`)].join('\n'))
     .join('\n\n')

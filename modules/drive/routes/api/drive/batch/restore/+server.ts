@@ -1,4 +1,4 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { batchBody, driveJson, driveService, parseBody, requestActor } from '../../../../../seam'
 
 /** POST { items }: the Trash selection's Restore — per item, like the row's Restore (drive.restore_many). */

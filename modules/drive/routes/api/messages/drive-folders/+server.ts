@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit'
-import type { DriveFolderOption } from '$lib/messages/composer'
-import type { RequestHandler } from '$lib/module-kit/types'
-import { errorReport, refusalReport } from '$lib/server/errors/report'
+import type { DriveFolderOption } from 'eigen-sdk/official/published/messages/composer'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
+import { pageActions, pageHost } from 'eigen-sdk/official'
 import { driveJson, driveService, type Actor, DriveError } from '../../../../seam'
 
 const ATTEMPTED = 'Listing Drive folders (/api/messages/drive-folders)'
@@ -9,7 +9,7 @@ const MAX_RESULTS = 50
 
 export const GET: RequestHandler = async (event) => {
   if (!event.locals.user) {
-    return json(refusalReport('sign in first', { attempted: ATTEMPTED }), { status: 401 })
+    return json(pageActions().refusalReport('sign in first', { attempted: ATTEMPTED }), { status: 401 })
   }
   const actor: Actor = { kind: 'user', userId: event.locals.user.id }
   const q = event.url.searchParams.get('q')?.trim() ?? ''
@@ -78,7 +78,7 @@ export const GET: RequestHandler = async (event) => {
   } catch (err) {
     console.error('[messages] drive-folders failed', err)
     return json(
-      errorReport(err, {
+      pageHost().errorReport(err, {
         attempted: ATTEMPTED,
         plain: (e) => (e instanceof Error ? e.message : String(e)),
       }),

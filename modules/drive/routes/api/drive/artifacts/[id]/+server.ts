@@ -1,7 +1,8 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { z } from 'zod'
 import { driveJson, driveService, parseBody, requestActor } from '../../../../../seam'
-import { driveViewUrl } from '$lib/server/drive-view'
+import { blobsOf } from 'eigen-sdk/official'
+import { driveContext } from '../../../../../context'
 import { artifactViewFor } from '../../../../../artifact-tools'
 
 /**
@@ -11,7 +12,7 @@ import { artifactViewFor } from '../../../../../artifact-tools'
 export const GET: RequestHandler = async (event) => {
   const actor = requestActor(event)
   if (actor.kind !== 'user') throw new Error('requestActor returned a non-person actor')
-  return driveJson(event, async () => artifactViewFor(await driveService(), actor.userId, event.params.id, async (s) => driveViewUrl(s)))
+  return driveJson(event, async () => artifactViewFor(await driveService(), actor.userId, event.params.id, async (s) => blobsOf(driveContext()).viewTokens.url(s)))
 }
 
 const body = z.object({ content: z.string().min(1), baseSha256: z.string().regex(/^[0-9a-f]{64}$/) }).strict()

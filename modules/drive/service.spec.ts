@@ -12,7 +12,7 @@ import {
   type Actor,
 } from './service'
 import { createDriveSourceWriter } from './source-writer'
-import { diskBlobStore } from '$lib/server/drive-files/storage'
+import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
 import { memoryDriveStore } from './store'
 
 const dirs: string[] = []

@@ -440,3 +440,230 @@ export class TestToolRegistry {
     return out
   }
 }
+
+// ── drive step 2 (appended): a blob store on disk for specs (blobs.ts) ─────────────────────────
+import { createHash as blobHash, createHmac as blobHmac, randomUUID as blobUuid } from 'node:crypto'
+import { createReadStream as blobReadStream } from 'node:fs'
+import { mkdir as blobMkdir, readdir as blobReaddir, readFile as blobReadFile, rename as blobRename, rm as blobRm, stat as blobStat, utimes as blobUtimes, writeFile as blobWriteFile } from 'node:fs/promises'
+import { join as blobJoin } from 'node:path'
+import { STAGING_DIR, type ModuleBlobs, type StagedBlob, type StagingBlobStore, type ViewScope } from './blobs'
+
+const BLOB_SHA = /^[0-9a-f]{64}$/
+
+/**
+ * A blob store under `root` for specs: content-addressed like the core's (<root>/blobs/aa/bb/<sha256 of
+ * the plaintext>, the same layout), re-put refreshes its time, staging under <root>/staging), but **plain**: the double never
+ * seals. `_key` is accepted so a spec can pass the key it passed the core's store before; it is
+ * ignored. Sealing at rest is the host's and is tested in the core (src/lib/server/drive-files).
+ */
+export function diskBlobStore(root: string, _key?: Uint8Array): StagingBlobStore {
+  const pathOf = (sha: string) => {
+    if (!BLOB_SHA.test(sha)) throw new Error(`not a sha256: ${sha}`)
+    return blobJoin(root, 'blobs', sha.slice(0, 2), sha.slice(2, 4), sha)
+  }
+  const exists = async (path: string) => {
+    try {
+      await blobStat(path)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const write = async (sha: string, bytes: Uint8Array) => {
+    const path = pathOf(sha)
+    if (await exists(path)) {
+      const now = new Date()
+      await blobUtimes(path, now, now)
+      return false
+    }
+    await blobMkdir(blobJoin(root, 'blobs', sha.slice(0, 2), sha.slice(2, 4)), { recursive: true })
+    const tmp = `${path}.${blobUuid()}.tmp`
+    await blobWriteFile(tmp, bytes)
+    await blobRename(tmp, path)
+    return true
+  }
+  const store: StagingBlobStore = {
+    async put(bytes) {
+      const sha256 = blobHash('sha256').update(bytes).digest('hex')
+      return { sha256, size: bytes.byteLength, created: await write(sha256, bytes) }
+    },
+    async get(sha) {
+      return new Uint8Array(await blobReadFile(pathOf(sha)))
+    },
+    async *stream(sha) {
+      for await (const chunk of blobReadStream(pathOf(sha))) yield new Uint8Array(chunk as Buffer)
+    },
+    has: async (sha) => exists(pathOf(sha)),
+    async remove(sha) {
+      await blobRm(pathOf(sha), { force: true })
+    },
+    async list() {
+      const out: Array<{ sha256: string; modifiedAt: Date }> = []
+      const base = blobJoin(root, 'blobs')
+      const ls = async (dir: string) => {
+        try {
+          return await blobReaddir(dir)
+        } catch {
+          return [] as string[]
+        }
+      }
+      for (const a of await ls(base))
+        for (const b of await ls(blobJoin(base, a)))
+          for (const f of await ls(blobJoin(base, a, b))) {
+            if (!BLOB_SHA.test(f)) continue
+            out.push({ sha256: f, modifiedAt: (await blobStat(blobJoin(base, a, b, f))).mtime })
+          }
+      return out
+    },
+    async removeIfOlderThan(sha, before) {
+      const path = pathOf(sha)
+      try {
+        if ((await blobStat(path)).mtime >= before) return false
+      } catch {
+        return false
+      }
+      await blobRm(path, { force: true })
+      return true
+    },
+    async stage(source) {
+      const chunks: Uint8Array[] = []
+      const hash = blobHash('sha256')
+      let size = 0
+      for await (const c of source) {
+        chunks.push(c)
+        hash.update(c)
+        size += c.byteLength
+      }
+      const bytes = Buffer.concat(chunks)
+      const sha256 = hash.digest('hex')
+      const dir = blobJoin(root, STAGING_DIR)
+      await blobMkdir(dir, { recursive: true })
+      const part = blobJoin(dir, `${blobUuid()}.part`)
+      await blobWriteFile(part, bytes)
+      let done = false
+      const staged: StagedBlob = {
+        sha256,
+        size,
+        async commit() {
+          if (done) throw new Error('staged blob already committed or discarded')
+          done = true
+          const created = await write(sha256, bytes)
+          await blobRm(part, { force: true })
+          return { created }
+        },
+        read: async () => new Uint8Array(bytes),
+        async discard() {
+          done = true
+          await blobRm(part, { force: true })
+        },
+      }
+      return staged
+    },
+  }
+  return store
+}
+
+/**
+ * `ctx.blobs` for specs, rooted at `root` (stores are diskBlobStore doubles; areas are sub-folders).
+ * Sealing is a no-op; view tokens are HMAC-signed with a fixed test secret; the storage admin is
+ * whatever the spec passes, else a loud failure.
+ */
+export function testBlobs(root: string, o: { storageAdmin?: ModuleBlobs['storageAdmin'] } = {}): ModuleBlobs {
+  const secret = 'test-kernel view tokens'
+  const sign = (body: string) => blobHmac('sha256', secret).update(body).digest('base64url')
+  const viewTokens: ModuleBlobs['viewTokens'] = {
+    ttlMs: 60 * 60 * 1000,
+    mint: (scope: ViewScope, now: number) => {
+      const body = Buffer.from(JSON.stringify({ ...scope, expiresAt: now + 60 * 60 * 1000 })).toString('base64url')
+      return `${body}.${sign(body)}`
+    },
+    read: (token, now) => {
+      const [body, sig] = token.split('.')
+      if (!body || !sig || sign(body) !== sig) return null
+      const v = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as ViewScope & { expiresAt: number }
+      return v.expiresAt > now ? v : null
+    },
+    url: (scope, now = Date.now()) => `/api/drive/view/${viewTokens.mint(scope, now)}/${encodeURIComponent(scope.fileName)}`,
+    headers: () => ({ 'cache-control': 'private, no-store' }),
+  }
+  return {
+    storageDir: () => root,
+    driveStore: () => diskBlobStore(root),
+    areaStore: (area) => diskBlobStore(blobJoin(root, area)),
+    diskAreaStore: (area) => diskBlobStore(blobJoin(root, area)),
+    sealPlainBlobs: async () => ({ sealed: 0, alreadySealed: 0, state: 'sealed' }),
+    storageAdmin:
+      o.storageAdmin ??
+      (() => {
+        throw new Error('testBlobs: no storage admin in this test (pass storageAdmin)')
+      }),
+    viewTokens,
+  }
+}
+
+// ── drive on the SDK (appended): ee app previews over a fake transport, and D11's human rule ────
+import { PREVIEW_BUSY, type ModuleHosting, type ModulePreviews, type PreviewFailure, type PreviewView } from './hosting'
+import { toolError as hostToolError } from './tools'
+
+/** One fake ee answer (the core's EeTransport): what the control socket would answer. */
+export type EePreviewTransport = (method: string, path: string, body?: unknown) => Promise<{ status: number; data: unknown }>
+
+const EE_UNAVAILABLE = 'TestEeUnavailable'
+const EE_REFUSED = 'TestEeRefused'
+
+/** What a transport throws when there is no ee (the core's SubstrateUnavailableError). */
+export function eeUnavailableError(detail: string): Error {
+  const err = new Error(`this eigenEnterprise is not running under ee (${detail})`)
+  err.name = EE_UNAVAILABLE
+  return err
+}
+
+/**
+ * ee's previews over a fake transport, parsed as the core's ee client parses them: a 4xx/5xx is ee's
+ * refusal (`server`, its detail), PREVIEW_BUSY with the running preview is `busy`, a transport
+ * that throws `eeUnavailableError` is `unavailable`.
+ */
+export function eePreviewDouble(transport: EePreviewTransport): ModulePreviews {
+  const refused = (status: number, message: string, running?: PreviewView) =>
+    Object.assign(new Error(message), { name: EE_REFUSED, status, running })
+  const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
+    const { status, data } = await transport(method, path, body)
+    if (status >= 400) {
+      const problem = data as { detail?: string; type?: string; running?: PreviewView } | null
+      if (problem?.type === PREVIEW_BUSY) {
+        if (!problem.running) throw refused(status, `ee answered ${PREVIEW_BUSY} without the running preview`)
+        throw refused(status, problem.detail ?? `another preview is running: ${problem.running.folderName}`, problem.running)
+      }
+      throw refused(status, problem?.detail ?? `HTTP ${status}`)
+    }
+    return data as T
+  }
+  return {
+    startPreview: (i) => call('POST', '/v1/previews', i),
+    previews: () => call('GET', '/v1/previews'),
+    preview: (id) => call('GET', `/v1/previews/${encodeURIComponent(id)}`),
+    previewSeen: (id) => call('POST', `/v1/previews/${encodeURIComponent(id)}/seen`, {}),
+    stopPreview: (id, i) => call('DELETE', `/v1/previews/${encodeURIComponent(id)}`, i),
+    failureOf: (err): PreviewFailure => {
+      if (!(err instanceof Error)) return null
+      if (err.name === EE_UNAVAILABLE) return { kind: 'unavailable' }
+      if (err.name !== EE_REFUSED) return null
+      const e = err as Error & { status: number; running?: PreviewView }
+      return e.running ? { kind: 'busy', running: e.running } : { kind: 'server', status: e.status, message: e.message }
+    },
+  }
+}
+
+/**
+ * D11's rule as the host's `requireHuman` keeps it: the person at their own keyboard (a human
+ * principal, not the brain acting for them) gets `human:<id>`; anyone else `permission_denied`.
+ */
+export function testRequireHuman(): Pick<ModuleHosting, 'requireHuman'> {
+  return {
+    requireHuman: (ctx, tool, where = 'Settings → Hosting') => {
+      if (ctx.principal.kind !== 'human' || ctx.principal.via !== undefined)
+        throw hostToolError('permission_denied', `${tool} changes this server; only a human can do that (ask the owner to do it in ${where})`)
+      return `human:${ctx.principal.id}`
+    },
+  }
+}

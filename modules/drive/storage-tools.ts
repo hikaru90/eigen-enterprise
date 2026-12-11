@@ -1,11 +1,6 @@
 import { z } from 'zod'
-import { KernelError } from '$lib/kernel/errors'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
-import { roleCan } from '$lib/server/auth/capabilities'
-import type { MemberRole } from '$lib/server/auth/roles'
-import { requireHuman } from '$lib/server/ee/human'
-import type { DriveStorageAdmin } from '$lib/server/drive-files/live-storage'
-import { parseS3Settings, s3SettingsInput } from '$lib/server/drive-files/storage-config'
+import { toolError, parseS3Settings, s3SettingsInput, type DriveStorageAdmin } from 'eigen-sdk/official'
+import { isAdminRole, type MemberRole, type ModuleHosting, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
 import { DRIVE_MODULE_ID } from './manifest'
 
 export { DRIVE_STORAGE_TOOL_NAMES, DRIVE_STORAGE_WRITE_TOOLS } from './manifest'
@@ -26,15 +21,17 @@ const testInput = s3SettingsInput.partial().strict()
 export type DriveStorageToolDeps = {
   admin: () => DriveStorageAdmin | Promise<DriveStorageAdmin>
   roleOf: (userId: string) => Promise<MemberRole | null>
+  /** D11: saving S3 and starting the copy are a person's own act (the host's requireHuman). */
+  hosting: () => Pick<ModuleHosting, 'requireHuman'>
 }
 
 export function createDriveStorageTools(deps: DriveStorageToolDeps): ToolDescriptor[] {
   const requireAdmin = async (ctx: ToolContext) => {
-    if (ctx.principal.kind !== 'human' || !roleCan(await deps.roleOf(ctx.principal.id), 'company.manage'))
-      throw new KernelError('permission_denied', 'Only the owner or an admin can see or change where Drive keeps its files.')
+    if (ctx.principal.kind !== 'human' || !isAdminRole(await deps.roleOf(ctx.principal.id)))
+      throw toolError('permission_denied', 'Only the owner or an admin can see or change where Drive keeps its files.')
   }
   const requireAdminHuman = async (ctx: ToolContext, tool: string) => {
-    const author = requireHuman(ctx, tool, WHERE)
+    const author = deps.hosting().requireHuman(ctx, tool, WHERE)
     await requireAdmin(ctx)
     return author
   }

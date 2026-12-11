@@ -2,7 +2,7 @@ import type { WebApp } from './web-app'
 import { createHash } from 'node:crypto'
 import { mkdir, open, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { EeClient, PreviewBusyError, SubstrateError, SubstrateUnavailableError, type PreviewView } from '$lib/server/ee/client'
+import type { ModulePreviews, PreviewView } from 'eigen-sdk/official'
 import { DriveError, type Actor, type DriveService } from './service'
 import { writeTarGz } from './tar'
 
@@ -42,7 +42,7 @@ export class AppBusyError extends DriveError {
 
 export type AppPreviewDeps = {
   drive: DriveService
-  ee: EeClient
+  ee: ModulePreviews
   env: Record<string, string | undefined>
   now?: () => Date
 }
@@ -58,22 +58,26 @@ export type AppStatus = {
 }
 
 /** ee's failures as Drive's plain sentences: no ee, busy, or ee's own refusal. Anything else is a real failure. */
-function eeFailure(err: unknown): never {
-  if (err instanceof SubstrateUnavailableError) throw new DriveError('unavailable', NO_EE_MESSAGE, undefined, { cause: err })
-  if (err instanceof PreviewBusyError) throw new AppBusyError(err.running, { cause: err })
-  if (err instanceof SubstrateError) throw new DriveError('upstream', `The server could not do that: ${err.message}`, undefined, { cause: err })
+function eeFailure(ee: ModulePreviews, err: unknown): never {
+  const failure = ee.failureOf(err)
+  if (failure?.kind === 'unavailable') throw new DriveError('unavailable', NO_EE_MESSAGE, undefined, { cause: err })
+  if (failure?.kind === 'busy') throw new AppBusyError(failure.running, { cause: err })
+  if (failure?.kind === 'server') throw new DriveError('upstream', `The server could not do that: ${failure.message}`, undefined, { cause: err })
   throw err
 }
 
-async function viaEe<T>(run: () => Promise<T>): Promise<T> {
+async function viaEe<T>(ee: ModulePreviews, run: () => Promise<T>): Promise<T> {
   try {
     return await run()
   } catch (err) {
-    eeFailure(err)
+    eeFailure(ee, err)
   }
 }
 
-const unknown = (err: unknown) => err instanceof SubstrateError && err.status === 404
+const unknown = (ee: ModulePreviews, err: unknown) => {
+  const failure = ee.failureOf(err)
+  return failure?.kind === 'server' && failure.status === 404
+}
 
 /**
  * A folder's web app facts and its preview, as ee has it. While a preview
@@ -88,8 +92,8 @@ export async function appStatus(deps: AppPreviewDeps, actor: Actor, folderId: st
     preview = (await deps.ee.preview(base.previewId)).preview
     preview = (await deps.ee.previewSeen(base.previewId)).preview
   } catch (err) {
-    if (err instanceof SubstrateUnavailableError) return { ...base, managed: false, reason: NO_EE_MESSAGE, preview: null }
-    if (!unknown(err)) eeFailure(err)
+    if (deps.ee.failureOf(err)?.kind === 'unavailable') return { ...base, managed: false, reason: NO_EE_MESSAGE, preview: null }
+    if (!unknown(deps.ee, err)) eeFailure(deps.ee, err)
     preview = null
   }
   return { ...base, managed: true, reason: null, preview }
@@ -105,7 +109,7 @@ export async function runApp(deps: AppPreviewDeps, actor: Actor, folderId: strin
   const { folder, webApp } = await deps.drive.webApp(actor, folderId)
   if (!webApp) throw new DriveError('invalid', `“${folder.name}” has no package.json with a dev or start script, so there is no app to run.`)
   // Ask ee first: without it a big snapshot would be written for nothing.
-  await viaEe(() => deps.ee.previews())
+  await viaEe(deps.ee, () => deps.ee.previews())
   const snap = await deps.drive.snapshotFiles(actor, folderId)
   const id = previewIdFor(folder.id)
   await mkdir(dir, { recursive: true })
@@ -122,7 +126,7 @@ export async function runApp(deps: AppPreviewDeps, actor: Actor, folderId: strin
     } finally {
       await fh.close()
     }
-    const out = await viaEe(() => deps.ee.startPreview({ id, tarball, sha256: hash.digest('hex'), folderName: folder.name, author }))
+    const out = await viaEe(deps.ee, () => deps.ee.startPreview({ id, tarball, sha256: hash.digest('hex'), folderName: folder.name, author }))
     handedOver = true
     return out
   } finally {
@@ -140,7 +144,7 @@ export async function stopApp(deps: AppPreviewDeps, target: { actor: Actor; fold
   try {
     return await deps.ee.stopPreview(id, { author })
   } catch (err) {
-    if (unknown(err)) throw new DriveError('not_found', 'No app is running for this folder.', undefined, { cause: err })
-    eeFailure(err)
+    if (unknown(deps.ee, err)) throw new DriveError('not_found', 'No app is running for this folder.', undefined, { cause: err })
+    eeFailure(deps.ee, err)
   }
 }

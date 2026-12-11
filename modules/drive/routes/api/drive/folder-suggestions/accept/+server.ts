@@ -1,4 +1,4 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { acceptFolderSuggestions, driveJson, folderSuggestionIdsBody, liveFolderSuggestDeps, parseBody, requestActor } from '../../../../../seam'
 
 /** POST { ids }: the person approves — each file moves into its suggested folder; a new-folder suggestion makes the folder first (drive.folder_suggestion_accept). */

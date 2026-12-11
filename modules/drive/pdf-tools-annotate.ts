@@ -1,8 +1,8 @@
 import type { DriveService } from './service'
 import { z } from 'zod'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
-import type { AnnotationEdit, PdfAnnotation, Rect } from '$lib/office/pdf/annotate-model'
-import type { PageBox, PdfEdits } from '$lib/office/pdf/edit'
+import type { ToolContext, ToolDescriptor } from 'eigen-sdk/official'
+import type { AnnotationEdit, PdfAnnotation, Rect } from 'eigen-sdk/official/office/pdf/annotate-model'
+import type { PageBox, PdfEdits } from 'eigen-sdk/official/office/pdf/edit'
 import { DRIVE_MODULE_ID } from './manifest'
 import { officeKind } from './preview'
 import { DriveError } from './service'
@@ -176,12 +176,12 @@ const propertiesInput = z
     'Name at least one property.',
   )
 
-type Edit = typeof import('$lib/office/pdf/edit')
-type Model = typeof import('$lib/office/pdf/annotate-model')
+type Edit = typeof import('eigen-sdk/official/office/pdf/edit')
+type Model = typeof import('eigen-sdk/official/office/pdf/annotate-model')
 /** pdf-lib loads only when a PDF is annotated, not with the registry. */
 const libs = async (): Promise<Edit & Model> => ({
-  ...(await import('$lib/office/pdf/annotate-model')),
-  ...(await import('$lib/office/pdf/edit')),
+  ...(await import('eigen-sdk/official/office/pdf/annotate-model')),
+  ...(await import('eigen-sdk/official/office/pdf/edit')),
 })
 
 async function readPdf(drive: DriveService, ctx: ToolContext, id: string) {
@@ -284,7 +284,7 @@ function toEdits(
     const p = pageOf(pages, e.page)
     const a = e.annotation
     const pt = (q: { x: number; y: number }) => toPdf(p, q.x, q.y)
-    const shape = ((): import('$lib/office/pdf/annotate-model').AnnotationShape => {
+    const shape = ((): import('eigen-sdk/official/office/pdf/annotate-model').AnnotationShape => {
       switch (a.kind) {
         case 'Highlight':
         case 'Underline':
@@ -510,7 +510,7 @@ export function createDrivePdfAnnotateTools({
         const { source } = await readPdf(drive, ctx, i.file_id)
         return run(async (lib) => {
           const { form } = await lib.readPdfContents(source)
-          const { XFA_ONLY_MESSAGE } = await import('$lib/office/pdf/forms')
+          const { XFA_ONLY_MESSAGE } = await import('eigen-sdk/official/office/pdf/forms')
           return {
             kind: form.kind,
             ...(form.kind === 'xfa-only' ? { note: XFA_ONLY_MESSAGE } : {}),

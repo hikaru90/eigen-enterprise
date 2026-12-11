@@ -1,4 +1,4 @@
-import type { ModuleManifest } from '$lib/kernel/modules'
+import type { OfficialModuleManifestFull } from 'eigen-sdk/official'
 
 export const DRIVE_MODULE_ID = 'drive'
 
@@ -233,7 +233,7 @@ export const DRIVE_TOOL_NAMES = [
  * system module (seeded active by the module loader, `system`); the people's surface is /drive, the
  * agent's is these tools — every call access-checked like a page request.
  */
-export const driveManifest: ModuleManifest = {
+export const driveManifest: OfficialModuleManifestFull = {
   id: DRIVE_MODULE_ID,
   name: 'Drive',
   version: '0.4.0',

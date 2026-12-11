@@ -1,4 +1,4 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { driveJson, driveService, requestActor } from '../../../../../../../seam'
 
 /** GET one revision's text (view an older version). */

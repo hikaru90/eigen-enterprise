@@ -4,15 +4,19 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { MemberRole } from '$lib/server/auth/roles'
-import { EeClient, PREVIEW_BUSY, SubstrateUnavailableError, type EeTransport, type PreviewView } from '$lib/server/ee/client'
+import { PREVIEW_BUSY, type MemberRole, type ModulePreviews, type PreviewView } from 'eigen-sdk/official'
+import { eePreviewDouble, eeUnavailableError, testRequireHuman, type EePreviewTransport } from 'eigen-sdk/official/test-kernel'
 import { AppBusyError, NO_EE_MESSAGE, previewIdFor } from './app-preview'
 import { memoryEditLockStore } from './locks'
 import { memoryDriveAccess } from './memory-access'
 import { createDriveService, type Actor } from './service'
-import { diskBlobStore } from '$lib/server/drive-files/storage'
+import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
 import { memoryDriveStore } from './store'
 import { createDriveTools } from './tools'
+import { bindTestHost } from 'eigen-sdk/official/test-kernel'
+
+// Refusals are the host's (toolError): the test kernel binds its stand-in host.
+bindTestHost()
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -27,7 +31,7 @@ function fakeEe() {
   const previews = new Map<string, PreviewView>()
   const calls: Array<{ method: string; path: string; body: unknown }> = []
   const taken: Array<{ tarball: string; bytes: Uint8Array; sha256: string }> = []
-  const transport: EeTransport = async (method, path, body) => {
+  const transport: EePreviewTransport = async (method, path, body) => {
     calls.push({ method, path, body })
     if (method === 'GET' && path === '/v1/previews') return { status: 200, data: { previews: [...previews.values()] } }
     if (method === 'POST' && path === '/v1/previews') {
@@ -64,10 +68,10 @@ function fakeEe() {
     }
     return { status: 405, data: { detail: `${method} ${path}` } }
   }
-  return { client: new EeClient(transport), previews, calls, taken }
+  return { client: eePreviewDouble(transport), previews, calls, taken }
 }
 
-async function setup(opts: { ee?: EeClient; env?: Record<string, string | undefined> } = {}) {
+async function setup(opts: { ee?: ModulePreviews; env?: Record<string, string | undefined> } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'drive-apps-'))
   dirs.push(dir)
   const access = memoryDriveAccess({ users: { owner: { role: 'owner' }, admin: { role: 'admin' }, member: { role: 'member' } } })
@@ -78,6 +82,7 @@ async function setup(opts: { ee?: EeClient; env?: Record<string, string | undefi
   const tools = createDriveTools({
     service: async () => drive,
     ee: opts.ee ?? ee.client,
+    hosting: testRequireHuman(),
     roleOf: async (id) => roles[id] ?? null,
     env: opts.env ?? { EE_STATE_DIR: state },
     now: () => new Date(1_763_632_800_000),
@@ -185,8 +190,8 @@ describe('drive.app_* tools (plan/phase-drive-app-preview.md)', () => {
   })
 
   it('without ee: Run fails loud with the plain sentence before any snapshot; status says managed false', async () => {
-    const down = new EeClient(async () => {
-      throw new SubstrateUnavailableError('ENOENT')
+    const down = eePreviewDouble(async () => {
+      throw eeUnavailableError('ENOENT')
     })
     const { tool, human, shop, state } = await setup({ ee: down })
     await expect(tool('drive.app_run').handler(human('owner'), { folder_id: shop.id })).rejects.toMatchObject({ code: 'unavailable', message: NO_EE_MESSAGE })

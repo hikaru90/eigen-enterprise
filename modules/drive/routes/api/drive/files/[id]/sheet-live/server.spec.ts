@@ -1,15 +1,19 @@
+import { bindTestPageActions, bindTestPageHost } from 'eigen-sdk/official/test-kernel'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { budgetBook } from '$lib/office/xlsx/test-utils/build-xlsx'
+import { budgetBook } from 'eigen-sdk/official/office/xlsx/test-utils/build-xlsx'
 import { createSheetLive, type SheetLive } from '../../../../../../sheet-live/service'
 import { memorySheetLiveStore } from '../../../../../../sheet-live/store'
 import { memoryEditLockStore } from '../../../../../../locks'
 import { memoryDriveAccess } from '../../../../../../memory-access'
 import { createDriveService } from '../../../../../../service'
-import { diskBlobStore } from '$lib/server/drive-files/storage'
+import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
 import { memoryDriveStore } from '../../../../../../store'
+// Error reports and refusals are the page host's (seam.ts): the test kernel's stand-ins.
+bindTestPageHost()
+bindTestPageActions()
 
 const state = vi.hoisted(() => ({ live: null as SheetLive | null }))
 

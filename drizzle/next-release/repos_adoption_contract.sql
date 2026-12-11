@@ -10,10 +10,10 @@
 -- "user" to drop: the repos tables never had one (added_by is a plain member id).
 --
 -- Same commit, code side (or the floor moves with the job half done):
---  - src/routes/(nucleus)/drive/+layout.server.ts: the Drive header's repo count still reads
---    public.repo_sources (through the view) on the app pool. It must read it from the repos module
---    first (a published read: a port or a repos.* read tool that answers while repos is switched
---    off too, as the header does today); dropping the view without that breaks every Drive page.
+--  - (done, drive step 2) src/routes/(nucleus)/drive/+layout.server.ts reads the Drive header's
+--    repo count through repos' port `repos.connected` (`enabledCount()`), not the view: nothing in the
+--    core reads public.repo_sources any more. Difference: with repos switched off the header shows no
+--    count and no "Connect GitHub" entry.
 --  - module-db-adopt.ts: adopt WITHOUT leaving a view (a skipped-release box adopts after this
 --    ran), as for recap's contract step.
 --  - src/lib/server/export/company/rules.ts keeps its repo_* rules (the export reads adopted tables

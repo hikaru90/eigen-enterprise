@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DRIVE_MEMORY_REINDEX_JOB } from '$lib/server/job-queue/constants'
-import { createMemoryReindexHook, runMemoryReindexJob } from './memory-reindex'
+import { createMemoryReindexHook, DRIVE_MEMORY_REINDEX_JOB, runMemoryReindexJob } from './memory-reindex'
 
 const saved = { id: 'f-1', ownerId: 'alice', sha256: 'a'.repeat(64) }
 

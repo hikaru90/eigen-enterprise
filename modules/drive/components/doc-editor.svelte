@@ -4,20 +4,17 @@
   import LoaderIcon from '@lucide/svelte/icons/loader-circle'
   import LockIcon from '@lucide/svelte/icons/lock'
   import { onMount, untrack, type Snippet } from 'svelte'
-  import { beforeNavigate, goto } from '$app/navigation'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import { Textarea } from '$lib/components/ui/textarea'
+  import { beforeNavigate, goto, ErrorNotice, Button, Textarea } from 'eigen-sdk/official/ui'
   import {
     DriveApiError,
     driveApi,
     type DriveItem,
     type LockHolder,
     type Revision,
-  } from '$lib/drive/api'
-  import { createAutosave, LockLostError, type AutosaveState } from '$lib/drive/autosave'
-  import { driveShownError } from '$lib/drive/shown-error'
-  import type { ShownError } from '$lib/errors/agent-report'
+  } from '../client/api'
+  import { createAutosave, LockLostError, type AutosaveState } from '../client/autosave'
+  import { driveShownError } from '../client/shown-error'
+  import type { ShownError } from 'eigen-sdk/official/ui'
   import { m } from '../m'
   import CsvEditor from './csv-editor.svelte'
   import MarkdownEditor from './markdown-editor.svelte'

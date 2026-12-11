@@ -1,4 +1,4 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { requestActor } from '../../../../../../../seam'
 import { sheetLiveStreamResponse } from '../../../../../../../sheet-live/http'
 import { sheetLiveListening } from '../../../../../../../sheet-live/live'

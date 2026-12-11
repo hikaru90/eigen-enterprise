@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ToolDescriptor } from '$lib/kernel/types'
+import type { ToolDescriptor } from 'eigen-sdk/official'
 import { DRIVE_MODULE_ID } from './manifest'
 import {
   DRIVE_ROLES,
@@ -22,8 +22,8 @@ import {
 
 const pivotTableLib = async () => {
   const [tables, pivot] = await Promise.all([
-    import('$lib/office/xlsx/tables'),
-    import('$lib/office/xlsx/pivot'),
+    import('eigen-sdk/official/office/xlsx/tables'),
+    import('eigen-sdk/official/office/xlsx/pivot'),
   ])
   return { tables, pivot }
 }

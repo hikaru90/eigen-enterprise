@@ -2,7 +2,7 @@ import type { ReadableStream as NodeReadableStream } from 'node:stream/web'
 import { Readable } from 'node:stream'
 import Busboy, { type BusboyFileStream } from '@fastify/busboy'
 import { json } from '@sveltejs/kit'
-import type { StagedBlob } from '$lib/server/drive-files/storage'
+import type { StagedBlob } from 'eigen-sdk/official'
 
 /**
  * Drive's HTTP upload body, read as a stream (incident 2026-12-03, P1 steps 6

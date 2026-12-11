@@ -123,3 +123,23 @@ export type DecisionItemAbout<I> = { input: I; subjectUserId: string }
 
 /** A pick with its decision log row, and whether Jev answered (false: Jev gave no answer; the log says why). */
 export type ModuleDecisionLogged<C extends string> = ModuleDecisionPick<C> & { decisionId: string; jevAnswered: boolean }
+
+// ── drive on the SDK (appended): labelling a logged decision ─────────────────────────────────
+// (A batch with each result's decision id is `pickEach`, co-workers'.)
+export type ModuleDecisionLabels = {
+  /**
+   * Labels a logged decision with the right answer, as the person `userId` (the core's
+   * decisions port: a choice of the kind's set, a later label replaces an earlier one).
+   */
+  label(userId: string, decisionId: string, choice: string): Promise<void>
+}
+
+/** What the host adds to a module's context for decision labels. */
+export type WithDecisionLabels = { decisionLabels: ModuleDecisionLabels }
+
+/** The decision labels of this module's context; throws when the host injected none. */
+export function decisionLabelsOf(ctx: import('./module').OfficialModuleContext): ModuleDecisionLabels {
+  const labels = (ctx as import('./module').OfficialModuleContext & Partial<WithDecisionLabels>).decisionLabels
+  if (!labels) throw new Error(`module ${ctx.moduleId}: its context has no decision labels (the core's module host injects ctx.decisionLabels)`)
+  return labels
+}

@@ -3,25 +3,23 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { InMemoryApprovalStore, StaticApprovalPolicy } from '$lib/kernel/approvals'
-import { delegatedPrincipal } from '$lib/kernel/principals'
-import { KernelRegistry } from '$lib/kernel/registry'
-import { cfRulesOf } from '$lib/office/xlsx/cond-format'
-import { hyperlinksOf } from '$lib/office/xlsx/hyperlinks'
-import { listNames } from '$lib/office/xlsx/names'
+import { testBrainPrincipal as delegatedPrincipal } from 'eigen-sdk/official/test-kernel'
+import { cfRulesOf } from 'eigen-sdk/official/office/xlsx/cond-format'
+import { hyperlinksOf } from 'eigen-sdk/official/office/xlsx/hyperlinks'
+import { listNames } from 'eigen-sdk/official/office/xlsx/names'
 import {
   cellProtectionReader,
   sheetProtectionOf,
   workbookProtectionOf,
-} from '$lib/office/xlsx/protection'
-import { buildXlsx, num, row, str } from '$lib/office/xlsx/test-utils/build-xlsx'
-import { validationsOf } from '$lib/office/xlsx/validation'
-import { openWorkbook } from '$lib/office/xlsx/workbook'
+} from 'eigen-sdk/official/office/xlsx/protection'
+import { buildXlsx, num, row, str } from 'eigen-sdk/official/office/xlsx/test-utils/build-xlsx'
+import { validationsOf } from 'eigen-sdk/official/office/xlsx/validation'
+import { openWorkbook } from 'eigen-sdk/official/office/xlsx/workbook'
 import { memoryEditLockStore } from './locks'
 import { DRIVE_SHEET_TOOL_NAMES, DRIVE_SHEET_WRITE_TOOLS, DRIVE_TOOL_NAMES } from './manifest'
 import { memoryDriveAccess } from './memory-access'
 import { createDriveService } from './service'
-import { diskBlobStore } from '$lib/server/drive-files/storage'
+import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
 import { memoryDriveStore } from './store'
 import { createDriveTools } from './tools'
 
@@ -311,37 +309,6 @@ describe('drive.sheet_* rules, links, names and protection tools', () => {
     expect(workbookProtectionOf(wb)).toBeNull()
     expect(cellProtectionReader(wb, 'Data')(0, 1)).toEqual({ locked: false, hidden: true })
   })
-
-  it('an approval of drive.sheet_protect stores no password, and the approved call still protects with it', async () => {
-    const { tool, as, f, reread } = await setup()
-    const store = new InMemoryApprovalStore()
-    const registry = new KernelRegistry({
-      approvalPolicy: new StaticApprovalPolicy(new Set(['drive.sheet_protect'])),
-      approvalStore: store,
-    })
-    registry.register(tool('drive.sheet_protect'))
-    const call = {
-      file_id: f.id,
-      action: 'protect_sheet',
-      sheet: 'Data',
-      password: 'TOP_SECRET_PASSWORD',
-    }
-    await expect(registry.execute('drive.sheet_protect', call, as('alice'))).rejects.toMatchObject({
-      code: 'approval_required',
-    })
-    const [pending] = await store.listPending()
-    expect(JSON.stringify(pending)).not.toContain('TOP_SECRET_PASSWORD')
-    expect(pending!.input).toMatchObject({ action: 'protect_sheet', password: '[REDACTED]' })
-    await store.decide(pending!.id, 'approved', 'owner')
-    await registry.execute('drive.sheet_protect', call, as('alice'))
-    expect(sheetProtectionOf(await reread(), 'Data')?.hasPassword).toBe(true)
-    // The approved call ran with the real password: it unprotects.
-    await tool('drive.sheet_protect').handler(as('alice'), {
-      file_id: f.id,
-      action: 'unprotect_sheet',
-      sheet: 'Data',
-      password: 'TOP_SECRET_PASSWORD',
-    })
-    expect(sheetProtectionOf(await reread(), 'Data')).toBeNull()
-  })
+  // The kernel-approval case (the registry redacts the password) is in the core:
+  // src/lib/module-host/drive-sheet-protect-approval.spec.ts (it runs the real registry).
 })

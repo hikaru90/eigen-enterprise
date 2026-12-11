@@ -220,7 +220,7 @@ export async function readAssistantAttachment(
     text = detected.text
   } else if (detected.kind === 'docx' || detected.kind === 'pptx') {
     // The same extraction drive.read uses: no model call, structure kept as Markdown.
-    const { extractOfficeText } = await import('$lib/office/text')
+    const { extractOfficeText } = await import('../../../../contracts/sdk/official/office/text')
     try {
       text = await extractOfficeText(detected.kind, input.bytes)
     } catch (err) {

@@ -1,11 +1,11 @@
 import { z } from 'zod'
-import type { ToolDescriptor } from '$lib/kernel/types'
-import { CLEAR_WHAT, MERGE_MODES } from '$lib/office/xlsx/cells-edit'
-import { PASTE_MODES } from '$lib/office/xlsx/clip'
-import { FILL_SERIES } from '$lib/office/xlsx/fill'
-import type { SheetOp } from '$lib/office/xlsx/ops'
-import { PAPER_SIZES } from '$lib/office/xlsx/print'
-import type { ExportPdfDeps } from '$lib/office/xlsx/print-pdf'
+import type { ToolDescriptor } from 'eigen-sdk/official'
+import { CLEAR_WHAT, MERGE_MODES } from 'eigen-sdk/official/office/xlsx/cells-edit'
+import { PASTE_MODES } from 'eigen-sdk/official/office/xlsx/clip'
+import { FILL_SERIES } from 'eigen-sdk/official/office/xlsx/fill'
+import type { SheetOp } from 'eigen-sdk/official/office/xlsx/ops'
+import { PAPER_SIZES } from 'eigen-sdk/official/office/xlsx/print'
+import type { ExportPdfDeps } from './office/xlsx/print-pdf'
 import { DRIVE_MODULE_ID } from './manifest'
 import { DriveError } from './service'
 import {
@@ -37,14 +37,14 @@ import {
 
 const editingLib = async () => {
   const [clip, fill, find, cellsEdit, richText, rowsCols, sheetTabs, print] = await Promise.all([
-    import('$lib/office/xlsx/clip'),
-    import('$lib/office/xlsx/fill'),
-    import('$lib/office/xlsx/find'),
-    import('$lib/office/xlsx/cells-edit'),
-    import('$lib/office/xlsx/rich-text'),
-    import('$lib/office/xlsx/rows-cols'),
-    import('$lib/office/xlsx/sheet-tabs'),
-    import('$lib/office/xlsx/print'),
+    import('eigen-sdk/official/office/xlsx/clip'),
+    import('eigen-sdk/official/office/xlsx/fill'),
+    import('eigen-sdk/official/office/xlsx/find'),
+    import('eigen-sdk/official/office/xlsx/cells-edit'),
+    import('eigen-sdk/official/office/xlsx/rich-text'),
+    import('eigen-sdk/official/office/xlsx/rows-cols'),
+    import('eigen-sdk/official/office/xlsx/sheet-tabs'),
+    import('eigen-sdk/official/office/xlsx/print'),
   ])
   return { clip, fill, find, cellsEdit, richText, rowsCols, sheetTabs, print }
 }
@@ -784,7 +784,7 @@ export function createDriveSheetEditingTools({
         const drive = await service()
         const lib = await xlsx()
         const { exportWorkbookPdf, PdfBrowserUnavailableError } =
-          await import('$lib/office/xlsx/print-pdf')
+          await import('./office/xlsx/print-pdf')
         const { file, editor } = await openBook(drive, ctx, i.file_id, lib, sheetLive)
         const hasOverride =
           i.orientation !== undefined ||

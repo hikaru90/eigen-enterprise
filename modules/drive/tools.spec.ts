@@ -3,13 +3,17 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { delegatedPrincipal } from '$lib/kernel/principals'
+import { testBrainPrincipal as delegatedPrincipal } from 'eigen-sdk/official/test-kernel'
 import { memoryEditLockStore } from './locks'
 import { memoryDriveAccess } from './memory-access'
 import { createDriveService } from './service'
-import { diskBlobStore } from '$lib/server/drive-files/storage'
+import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
 import { memoryDriveStore } from './store'
 import { createDriveTools } from './tools'
+import { bindTestHost } from 'eigen-sdk/official/test-kernel'
+
+// Refusals are the host's (toolError): the test kernel binds its stand-in host.
+bindTestHost()
 
 const dirs: string[] = []
 afterEach(async () => {

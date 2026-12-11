@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import type { ToolDescriptor } from '$lib/kernel/types'
-import type { ChartKind, Grouping, LegendPos } from '$lib/office/xlsx/chart-read'
-import type { AxisPatch, LabelPatch, SeriesDef } from '$lib/office/xlsx/chart-write'
+import type { ToolDescriptor } from 'eigen-sdk/official'
+import type { ChartKind, Grouping, LegendPos } from 'eigen-sdk/official/office/xlsx/chart-read'
+import type { AxisPatch, LabelPatch, SeriesDef } from 'eigen-sdk/official/office/xlsx/chart-write'
 import { DRIVE_MODULE_ID } from './manifest'
 import { DriveError } from './service'
 import {

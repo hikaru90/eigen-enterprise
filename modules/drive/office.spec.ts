@@ -2,16 +2,15 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { OfficeNotSupportedError, type OfficeKind } from '$lib/office/kinds'
+import { OfficeNotSupportedError, type OfficeKind } from 'eigen-sdk/official'
 import { memoryEditLockStore } from './locks'
 import { memoryDriveAccess } from './memory-access'
 import { createDriveService, DriveError, type Actor } from './service'
-import { diskBlobStore } from '$lib/server/drive-files/storage'
+import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
 import { memoryDriveStore } from './store'
 
-/** Text extraction is each format's own work (src/lib/office/<kind>/text.ts); here only the dispatch is under test. */
+/** Text extraction is the core's readers' work (documentsOf(ctx).extractText); here only the dispatch is under test. */
 const extract = vi.hoisted(() => ({ fn: vi.fn<(kind: OfficeKind, bytes: Uint8Array) => Promise<string>>() }))
-vi.mock('$lib/office/text', () => ({ extractOfficeText: extract.fn }))
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -33,7 +32,7 @@ async function setup(maxUploadBytes = 1024) {
   const blobs = diskBlobStore(dir, Buffer.alloc(32, 7))
   const access = memoryDriveAccess({ users: { owner: { role: 'owner' }, alice: { role: 'member' }, bob: { role: 'member' } }, groups: {} })
   let t = Date.parse('2026-11-20T10:00:00Z')
-  const drive = createDriveService({ store, blobs, access, maxUploadBytes, locks: memoryEditLockStore(), now: () => new Date((t += 1000)) })
+  const drive = createDriveService({ store, blobs, access, maxUploadBytes, locks: memoryEditLockStore(), now: () => new Date((t += 1000)), extractText: extract.fn })
   return { drive, store, blobs }
 }
 

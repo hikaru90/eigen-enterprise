@@ -40,9 +40,10 @@ export function resolveDriveStorageDir(env: Record<string, string | undefined>):
 
 const SHA256 = /^[0-9a-f]{64}$/
 
-export function sha256Hex(bytes: Uint8Array): string {
-  return createHash('sha256').update(bytes).digest('hex')
-}
+// The store's shapes, STAGING_DIR and sha256Hex live in the official-module SDK (contracts/sdk/official/blobs.ts),
+// so Drive (a module) and the core share one definition.
+import { sha256Hex, STAGING_DIR, type BlobStore, type StagedBlob, type StagingBlobStore } from '../../../../contracts/sdk/official/blobs'
+export { sha256Hex, STAGING_DIR, type BlobStore, type StagedBlob, type StagingBlobStore }
 
 /** The first bytes of every sealed blob ("EEDRIVE-SEALED" + format 0x00 0x01); ee/src/backup/snapshot.ts mirrors it. */
 export const SEAL_MAGIC = Buffer.from('EEDRIVE-SEALED\u0000\u0001', 'latin1')
@@ -94,50 +95,6 @@ export function openSealedBlob(key: Buffer, sha: string, sealed: Uint8Array): Bu
   }
 }
 
-export type BlobStore = {
-  /** Stores the bytes (once per content, sealed) and returns the SHA-256 of the plaintext. */
-  put(bytes: Uint8Array): Promise<{ sha256: string; size: number; created: boolean }>
-  /** The plaintext bytes (unsealed). */
-  get(sha256: string): Promise<Uint8Array>
-  /** The plaintext bytes as a stream (unsealed chunk by chunk; the stream errors at its end if the blob was changed). */
-  stream(sha256: string): AsyncIterable<Uint8Array>
-  has(sha256: string): Promise<boolean>
-  remove(sha256: string): Promise<void>
-  /** Every stored blob with when it was last written or re-put (a put of stored bytes refreshes it). */
-  list(): Promise<Array<{ sha256: string; modifiedAt: Date }>>
-  /**
-   * Removes the blob only while its time is still before `before`; true when
-   * it removed it. A put racing the removal either refreshes the blob first
-   * (it stays) or finds it gone and writes it again.
-   */
-  removeIfOlderThan(sha256: string, before: Date): Promise<boolean>
-}
-
-/**
- * Bytes on their way into the store (an upload streamed from its request):
- * hashed as they arrive and kept in <root>/staging, sealed under a one-off key
- * that lives only in this object, so they are never on disk in the clear.
- * Nothing is in the store until `commit`; whoever stages must commit or
- * discard (a process that dies leaves a .part file behind, unreadable).
- */
-export type StagedBlob = {
-  /** The SHA-256 of the plaintext: the name it is stored under. */
-  readonly sha256: string
-  readonly size: number
-  /** Moves the bytes into the store, sealed under the Drive key, streamed (bytes already stored: refreshes that blob). Once. */
-  commit(): Promise<{ created: boolean }>
-  /** Every plaintext byte at once, for the few readers that need them all (a photo's recorded date). */
-  read(): Promise<Uint8Array>
-  /** Throws the staged bytes away; after commit there is nothing left to throw away. */
-  discard(): Promise<void>
-}
-
-/** A blob store that also takes bytes as a stream (Drive uploads: memory stays flat whatever the file's size). */
-export type StagingBlobStore = BlobStore & {
-  stage(source: AsyncIterable<Uint8Array>): Promise<StagedBlob>
-}
-
-export const STAGING_DIR = 'staging'
 
 const isMissing = (err: unknown) => (err as NodeJS.ErrnoException).code === 'ENOENT'
 

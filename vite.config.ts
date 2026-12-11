@@ -45,11 +45,16 @@ export default defineConfig({
     watch: { ignored: ['**/.claude/**'] },
   },
   optimizeDeps: {
-    // The office viewers (src/lib/office/viewers.ts) load lazily from the file
+    // The office viewers (modules/drive/office/viewers.ts; the office model is the SDK's contracts/sdk/official/office) load lazily from the file
     // page, so everything only they import is discovered at click time; each
     // late find reloads the page mid-interaction (dev-only). The list is
     // derived from their imports so it cannot fall behind (scripts/office-prebundle.mjs).
-    include: officePrebundle(path.resolve(import.meta.dirname, 'src/lib/office')),
+    include: [
+      ...new Set([
+        ...officePrebundle(path.resolve(import.meta.dirname, 'contracts/sdk/official/office')),
+        ...officePrebundle(path.resolve(import.meta.dirname, 'modules/drive/office')),
+      ]),
+    ],
   },
   build: {
     // Hidden maps: uploaded to PostHog for error tracking, not served to browsers.

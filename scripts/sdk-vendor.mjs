@@ -21,6 +21,12 @@
 //    inlang settings with only the message keys the vendored files use (`m.<key>`), into core/src/lib/paraglide;
 //  - core/manifest.json lists every vendored core file with its source path and sha256, the generated
 //    paraglide files and keys, the shim map and the npm packages the copies import (with the core's range).
+//
+// The office model (contracts/sdk/official/office/, ~1.5 MB: xlsx/docx/pptx models, ooxml, pdf edit and
+// annotate, the readers) is an SDK subpath outside the barrel (`eigen-sdk/official/office/...`). It is
+// vendored only into a module whose own code imports that subpath (orchestrator decision 2026-12-11), so
+// other module repos don't carry it. No other SDK file may import it (the barrel never re-exports it),
+// and a module that imports it gets a loud error if the copy is missing.
 // The copy is bounded: only src/lib/** (never a `server` folder or *.server.* file) and
 // contracts/official-module.ts may be reached, at most MAX_FILES files / MAX_BYTES bytes, and any other
 // `$` import fails. Each failure names the import and the chain that reached it.
@@ -71,6 +77,9 @@ const APP_TYPES_NAMES = new Set(['Pathname'])
 export const APP_TYPES_FILE = 'app-types.ts'
 const APP_TYPES_SOURCE = `// Written by the core's scripts/sdk-vendor.mjs: SvelteKit's $app/types for a repo without the core's routes.\nexport type Pathname = string\n`
 const SOURCE = /\.(ts|js|mjs|svelte)$/
+/** The SDK subpath that is vendored only on demand (see the header). */
+export const OFFICE_DIR = 'official/office'
+const OFFICE_SPEC = `eigen-sdk/${OFFICE_DIR}`
 const BUILTINS = new Set(builtinModules)
 
 const isDir = (p) => existsSync(p) && statSync(p).isDirectory()
@@ -332,6 +341,21 @@ export async function vendorUiKit({ repo, dest, commit, shims, compileParaglide 
   return manifest
 }
 
+/** Whether the module's own sources (not vendor/, node_modules/ or dot folders) import eigen-sdk/official/office. */
+export function importsOffice(target) {
+  const walk = (dir) => {
+    for (const name of readdirSync(dir).sort()) {
+      if (name.startsWith('.') || name === 'node_modules' || name === 'vendor') continue
+      const full = path.join(dir, name)
+      if (isDir(full)) {
+        if (walk(full)) return true
+      } else if (SOURCE.test(name) && specifiers(readFileSync(full, 'utf8')).some((s) => s === OFFICE_SPEC || s.startsWith(`${OFFICE_SPEC}/`))) return true
+    }
+    return false
+  }
+  return walk(target)
+}
+
 /**
  * Replaces `<target>/vendor/eigen-sdk/` with the files of `source` (recursively, specs excluded), makes
  * the UI kit self-contained from the core at `repo` (vendorUiKit) and writes .sdk-version and
@@ -345,13 +369,19 @@ export async function vendorSdk({ source, target, coreApi, commit, repo = REPO, 
     throw new Error(`target ${target} is not a module: it has neither release.json nor module.yaml`)
   if (!SEMVER.test(coreApi ?? '')) throw new Error(`coreApi must be MAJOR.MINOR.PATCH, got ${JSON.stringify(coreApi)}`)
   if (!/^[0-9a-f]{40}$/.test(commit ?? '')) throw new Error(`commit must be a 40-hex commit, got ${JSON.stringify(commit)}`)
+  const office = importsOffice(target)
+  if (office && !isDir(path.join(source, OFFICE_DIR)))
+    throw new Error(`${target} imports ${OFFICE_SPEC}, but the SDK source has no ${OFFICE_DIR}/ to vendor`)
   const dest = path.join(target, VENDOR_DIR)
   rmSync(dest, { recursive: true, force: true })
   mkdirSync(dest, { recursive: true })
   const files = []
+  const officeDir = path.join(source, OFFICE_DIR)
+  const inOffice = (src) => src === officeDir || src.startsWith(`${officeDir}${path.sep}`)
   cpSync(source, dest, {
     recursive: true,
     filter: (src) => {
+      if (!office && inOffice(src)) return false
       if (isDir(src)) return true
       if (src.endsWith('.spec.ts')) return false
       files.push(posix(path.relative(source, src)))
@@ -359,6 +389,15 @@ export async function vendorSdk({ source, target, coreApi, commit, repo = REPO, 
     },
   })
   if (!files.length) throw new Error(`SDK source ${source} has no files besides specs`)
+  // The barrel and every other SDK file stay free of the office subpath, so a module without it builds.
+  for (const f of files) {
+    if (f.startsWith(`${OFFICE_DIR}/`) || !SOURCE.test(f)) continue
+    for (const spec of specifiers(readFileSync(path.join(dest, f), 'utf8'))) {
+      const hit = spec === OFFICE_SPEC || spec.startsWith(`${OFFICE_SPEC}/`) || (spec.startsWith('.') && posix(path.relative(dest, path.resolve(path.dirname(path.join(dest, f)), spec))).startsWith(OFFICE_DIR))
+      if (hit) throw new Error(`contracts/sdk/${f} imports ${spec}: only modules may import the office subpath (${OFFICE_SPEC}); the rest of the SDK never does`)
+    }
+  }
+  if (office && !isDir(path.join(dest, OFFICE_DIR))) throw new Error(`${target} imports ${OFFICE_SPEC}, but ${path.join(dest, OFFICE_DIR)} was not vendored`)
   await vendorUiKit({ repo, dest, commit, shims: shims ?? (await coreShimFiles(repo)), ...(compileParaglide ? { compileParaglide } : {}) })
   writeFileSync(path.join(dest, '.sdk-version'), `${coreApi}\n`)
   writeFileSync(path.join(dest, '.sdk-commit'), `${commit}\n`)
@@ -390,7 +429,8 @@ async function main() {
   const manifestFile = path.join(path.resolve(target), VENDOR_DIR, UI_CORE_DIR, 'manifest.json')
   if (!existsSync(manifestFile)) throw new Error(`${manifestFile} was not written: contracts/sdk/${UI_DIR} reaches no core source`)
   const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'))
-  console.log(`✓ vendored ${files.length} SDK files + ${manifest.files.length} core files of the UI kit (coreApi ${coreApiVersion()}) into ${path.join(path.resolve(target), VENDOR_DIR)}`)
+  const office = files.filter((f) => f.startsWith(`${OFFICE_DIR}/`)).length
+  console.log(`✓ vendored ${files.length} SDK files (${office ? `${office} of them the office subpath` : 'no office subpath'}) + ${manifest.files.length} core files of the UI kit (coreApi ${coreApiVersion()}) into ${path.join(path.resolve(target), VENDOR_DIR)}`)
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {

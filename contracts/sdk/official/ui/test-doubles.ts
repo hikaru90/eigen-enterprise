@@ -10,3 +10,6 @@ export { FakeMediaRecorder, installVoiceDoubles } from '$lib/test/voice-doubles'
 export { companyWith, onItem, type DirectoryEntry } from '$lib/test/company-presence-double'
 // ── calls on the SDK (appended): the call presence a spec renders a calls component inside.
 export { callPresenceContext } from '$lib/calls/call-presence.svelte'
+// ── drive step 4 (appended): the shell's side-swipe gesture (app-shell.svelte), for specs of views
+// that must leave the shell a swipe they cannot scroll themselves.
+export { sideSwipe } from '$lib/gestures/side-swipe-action'
