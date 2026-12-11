@@ -156,6 +156,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/email/domains/[id] ?/receiving': tool('email.domain_set_receiving'),
   '/(nucleus)/m/email/domains/[id] ?/recheck': tool('email.domain_recheck'),
   '/(nucleus)/m/email/domains/[id] ?/tracking': tool('email.domain_set_tracking'),
+  '/(nucleus)/m/email/inbox ?/bulk': tool('email.mail_update_many'),
   '/(nucleus)/m/email/inbox ?/createLabel': tool('email.label_create'),
   '/(nucleus)/m/email/inbox ?/createMine': tool('email.mailbox_create_mine'),
   '/(nucleus)/m/email/inbox ?/deleteDraft': tool('email.draft_delete'),

@@ -598,6 +598,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'email.mail_send',
   'email.mail_star',
   'email.mail_todo_to_task',
+  'email.mail_update_many',
   'email.mailbox_list',
   'email.mailbox_set_ai',
   'email.recipient_suggest',

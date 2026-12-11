@@ -28,6 +28,7 @@ export const EMAIL_INBOX_WRITE_TOOLS = [
   'email.mail_move',
   'email.mail_mark_read',
   'email.mail_star',
+  'email.mail_update_many',
   'email.mail_todo_to_task',
   'email.mail_send',
   'email.draft_create',

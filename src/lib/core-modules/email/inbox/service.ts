@@ -662,6 +662,57 @@ export async function moveMessage(deps: InboxDeps, userId: string, input: { mess
   await deps.store.updateMessage(m.id, { folder: input.folder })
 }
 
+/** At most this many mails per bulk change (one list page is MESSAGE_PAGE). */
+export const BULK_MAIL_MAX = 100
+
+/** What a bulk change does to every selected mail; at least one part. */
+export type MailChange = {
+  folder?: MoveTarget
+  read?: boolean
+  starred?: boolean
+  label?: { labelId: string; on: boolean }
+}
+
+export type BulkMailResult = {
+  updated: string[]
+  /** The mails that could not be changed and why (e.g. not yours to read: "No such mail."). */
+  errors: { messageId: string; error: string }[]
+}
+
+/**
+ * The list's selection: one change on several mails. Each mail is checked like
+ * the single-mail call (setRead, setStarred, setMessageLabel, moveMessage); a
+ * refused mail lands in `errors`, the others still change. The move goes last,
+ * so a label or star lands before the mail leaves the folder.
+ */
+export async function updateMany(
+  deps: InboxDeps,
+  userId: string,
+  input: { messageIds: string[]; change: MailChange },
+): Promise<BulkMailResult> {
+  const ids = [...new Set(input.messageIds)]
+  if (ids.length === 0) throw new InboxError('invalid', 'Pick at least one mail.')
+  if (ids.length > BULK_MAIL_MAX) throw new InboxError('invalid', `At most ${BULK_MAIL_MAX} mails at once.`)
+  const { folder, read, starred, label } = input.change
+  if (folder === undefined && read === undefined && starred === undefined && label === undefined) {
+    throw new InboxError('invalid', 'Say what to change: folder, read, starred or label.')
+  }
+  const out: BulkMailResult = { updated: [], errors: [] }
+  for (const messageId of ids) {
+    try {
+      if (read !== undefined) await setRead(deps, userId, { messageId, read })
+      if (starred !== undefined) await setStarred(deps, userId, { messageId, starred })
+      if (label) await setMessageLabel(deps, userId, { messageId, ...label })
+      if (folder !== undefined) await moveMessage(deps, userId, { messageId, folder })
+      out.updated.push(messageId)
+    } catch (err) {
+      if (!(err instanceof InboxError)) throw err
+      out.errors.push({ messageId, error: err.message })
+    }
+  }
+  return out
+}
+
 /** An attachment with its mail, if this person reads the mail's mailbox; otherwise "not found". */
 export async function attachmentFor(
   deps: InboxDeps,

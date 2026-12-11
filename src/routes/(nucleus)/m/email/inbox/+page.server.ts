@@ -27,6 +27,8 @@ import {
   setMessageLabel,
   setRead,
   setStarred,
+  updateMany,
+  type MailChange,
 } from '../../../../../lib/core-modules/email/inbox/service'
 import { preparedReplies, todoToTask, triageOf } from '../../../../../lib/core-modules/email/inbox/todos'
 import { COMPOSE_MODES, type ComposeMode } from '../../../../../lib/core-modules/email/inbox/types'
@@ -219,6 +221,34 @@ const messageAction = (
       return { messageId }
     })
   }) satisfies Actions[string]
+
+/**
+ * The list's selection bar (?/bulk): `do` names the one change, `messageId` repeats per selected mail.
+ * `label:<id>` / `unlabel:<id>` put a label on every selected mail or take it off.
+ */
+function bulkChange(form: FormData): MailChange {
+  const what = field(form, 'do')
+  switch (what) {
+    case 'read':
+      return { read: true }
+    case 'unread':
+      return { read: false }
+    case 'star':
+      return { starred: true }
+    case 'unstar':
+      return { starred: false }
+    case 'inbox':
+    case 'archive':
+    case 'trash':
+    case 'spam':
+      return { folder: what }
+  }
+  const [kind, labelId] = what.split(':')
+  if ((kind === 'label' || kind === 'unlabel') && isUuid(labelId ?? '')) {
+    return { label: { labelId: labelId!, on: kind === 'label' } }
+  }
+  throw new InboxError('invalid', 'No such change for the selected mail.')
+}
 
 /** The compose form's files (empty file inputs post a nameless empty part, which is no attachment). */
 async function uploadsOf(form: FormData): Promise<Upload[]> {
@@ -436,6 +466,15 @@ export const actions: Actions = {
   unstar: messageAction('unstar', async (userId, messageId) =>
     setStarred(await inboxDeps(), userId, { messageId, starred: false }),
   ),
+  /** One change on every selected mail (email.mail_update_many); refused mails come back under `errors`. */
+  bulk: async ({ locals, request }) => {
+    const me = await requireMember(locals)
+    const form = await request.formData()
+    return act('bulk', 'Changing the selected mails in the inbox', async () => {
+      const messageIds = form.getAll('messageId').filter((v): v is string => typeof v === 'string' && isUuid(v))
+      return updateMany(await inboxDeps(), me.userId, { messageIds, change: bulkChange(form) })
+    })
+  },
   move: messageAction('move', async (userId, messageId, form) =>
     moveMessage(await inboxDeps(), userId, {
       messageId,

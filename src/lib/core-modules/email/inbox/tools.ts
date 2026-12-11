@@ -35,6 +35,8 @@ import {
   setMessageLabel,
   setRead,
   setStarred,
+  updateMany,
+  BULK_MAIL_MAX,
 } from './service'
 import { needsAction, preparedReplies, todoToTask, triageOf } from './todos'
 import { COMPOSE_MODES, FOLDERS, LABEL_COLORS, LIST_FILTERS, LIST_SORTS, MOVE_TARGETS } from './types'
@@ -121,6 +123,16 @@ const mailLabelInput = z.object({ messageId, labelId: z.uuid(), on: z.boolean().
 const moveInput = z.object({ messageId, folder: z.enum(MOVE_TARGETS).describe('archive, trash, spam, or back to the inbox') }).strict()
 const markReadInput = z.object({ messageId, read: z.boolean() }).strict()
 const starInput = z.object({ messageId, starred: z.boolean() }).strict()
+const updateManyInput = z
+  .object({
+    messageIds: z.array(z.uuid()).min(1).max(BULK_MAIL_MAX).describe(`mail ids (email.mail_list), at most ${BULK_MAIL_MAX}`),
+    folder: z.enum(MOVE_TARGETS).optional().describe('move each to archive, trash, spam, or back to the inbox'),
+    read: z.boolean().optional().describe('mark each read (true) or unread (false)'),
+    starred: z.boolean().optional().describe('star (true) or unstar (false) each'),
+    label: z.object({ labelId: z.uuid(), on: z.boolean() }).strict().optional().describe('put a label on each (on: true) or take it off'),
+  })
+  .strict()
+  .refine((i) => i.folder !== undefined || i.read !== undefined || i.starred !== undefined || i.label !== undefined, 'give folder, read, starred or label')
 const attachment = z
   .object({
     filename: z.string().min(1),
@@ -591,6 +603,16 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       async (ctx, i: z.infer<typeof starInput>) => {
         await setStarred(await inbox(), actor(ctx), i)
         return { messageId: i.messageId, starred: i.starred }
+      },
+    ),
+    write(
+      'email.mail_update_many',
+      `Change several mails at once (the inbox list's selection): move them (folder), mark them read or unread, star or unstar them, or put a label on or off — at most ${BULK_MAIL_MAX}. Each mail is checked like the single-mail tools; errors names the ones that could not be changed and why, the others still change.`,
+      updateManyInput,
+      (i: z.infer<typeof updateManyInput>) => `Changed ${i.messageIds.length} mail${i.messageIds.length === 1 ? '' : 's'}`,
+      async (ctx, i: z.infer<typeof updateManyInput>) => {
+        const { messageIds, ...change } = i
+        return updateMany(await inbox(), actor(ctx), { messageIds, change })
       },
     ),
     write(

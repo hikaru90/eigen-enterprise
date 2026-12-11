@@ -124,6 +124,29 @@ describe('working mail', () => {
     expect(await deps.store.listLabels(ana.id)).toEqual([])
   })
 
+  it('changes several mails at once; a mail the caller does not read lands in errors', async () => {
+    const { t, deps, mail, ana } = await setup()
+    const label = (await t('email.label_create').handler(as('ana'), { mailboxId: ana.id, name: 'Invoices', color: 'sky' })) as { id: string }
+    const stranger = '00000000-0000-4000-8000-000000000000'
+    const out = (await t('email.mail_update_many').handler(as('ana'), {
+      messageIds: [mail.id, stranger],
+      read: true,
+      starred: true,
+      label: { labelId: label.id, on: true },
+      folder: 'archive',
+    })) as { updated: string[]; errors: { messageId: string }[] }
+    expect(out.updated).toEqual([mail.id])
+    expect(out.errors.map((e) => e.messageId)).toEqual([stranger])
+    const after = await getMessage(deps, 'ana', mail.id)
+    expect([after.readAt !== null, after.starred, after.folder]).toEqual([true, true, 'archive'])
+    expect(await deps.store.messageLabelIds(mail.id)).toEqual([label.id])
+    const refused = (await t('email.mail_update_many').handler(as('ben'), { messageIds: [mail.id], read: false })) as {
+      updated: string[]
+    }
+    expect(refused.updated).toEqual([])
+    await expect(t('email.mail_update_many').handler(as('ana'), { messageIds: [mail.id] })).rejects.toThrow()
+  })
+
   it('never more than the caller: another member cannot touch the mail', async () => {
     const { t, mail } = await setup()
     await expect(t('email.mail_star').handler(as('ben'), { messageId: mail.id, starred: true })).rejects.toMatchObject({ code: 'not_found' })
