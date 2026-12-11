@@ -4,7 +4,8 @@ import type { RelayClient } from './relay'
 import type { GrantRow, GrantVia, OAuthStore } from './store'
 import { randomUUID } from 'node:crypto'
 import { OAuthError } from './errors'
-import { accountEmail, authorizationUrl, exchangeCode, newPkce, newState, refreshAccess, type Fetch } from './protocol'
+import { accountEmail, authorizationUrl, exchangeCode, newPkce, newState, refreshAccess, scopesNotGranted, type Fetch } from './protocol'
+import { MODULE_SCOPES } from './module-uses'
 import {
   OAUTH_PROVIDERS,
   PROVIDER_LABEL,
@@ -178,6 +179,22 @@ function checkReturnTo(returnTo: string): void {
     throw new OAuthError('invalid', `returnTo must be a path on this site (starting with one /), got ${JSON.stringify(returnTo)}`)
 }
 
+/**
+ * A sign-in that came back without a scope the module declared fails here, before a grant is kept:
+ * Google's consent screen lets a person untick a permission, and a grant without it would only fail
+ * later at the API ("insufficient authentication scopes"). Says which features miss out, by name.
+ */
+function requireGranted(provider: OAuthProviderId, needed: readonly string[], granted: readonly string[] | null): void {
+  const missing = scopesNotGranted(needed, granted)
+  if (missing.length === 0) return
+  const label = PROVIDER_LABEL[provider]
+  const named = [...new Set(missing.map((s) => MODULE_SCOPES[provider].find((u) => u.scope === s)?.usedBy ?? s))]
+  throw new OAuthError(
+    'invalid',
+    `${label} did not allow access to ${named.join(' and ')}: on the ${label} screen a permission was left unticked. Start connecting again and tick every box.`,
+  )
+}
+
 export function createHostOAuth(depsOf: () => Promise<HostOAuthDeps>): HostOAuth {
   const declarations = new Map<string, OAuthDeclaration>()
   const nowOf = (d: HostOAuthDeps) => (d.now ? d.now() : new Date())
@@ -347,6 +364,7 @@ export function createHostOAuth(depsOf: () => Promise<HostOAuthDeps>): HostOAuth
       }
       const cfg = await configOf(d, provider)
       const tokens = await exchangeCode(cfg, { code: input.code, verifier: st.codeVerifier, redirectUri: st.redirectUri, scopes: st.scopes }, d.fetch, at)
+      requireGranted(provider, declaration.providers[provider]?.scopes ?? [], tokens.grantedScopes)
       const email = await accountEmail(provider, tokens, d.fetch)
       const existing = await d.store.grant(st.moduleId, st.ownerId, provider)
       const id = existing?.id ?? idOf(d)
@@ -386,6 +404,7 @@ export function createHostOAuth(depsOf: () => Promise<HostOAuthDeps>): HostOAuth
       }
       const tokens = await relayOf(d, provider).redeem(input.handoff)
       if (tokens.provider !== provider) throw new OAuthError('upstream', `The makers’ sign-in relay handed over a ${tokens.provider} sign-in for a ${provider} connect: start connecting again.`)
+      requireGranted(provider, declaration.providers[provider]?.scopes ?? [], tokens.scopes)
       const existing = await d.store.grant(st.moduleId, st.ownerId, provider)
       const id = existing?.id ?? idOf(d)
       const row = await d.store.saveGrant({

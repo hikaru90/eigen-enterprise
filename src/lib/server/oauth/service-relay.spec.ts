@@ -73,6 +73,17 @@ async function relayConnected(h: ReturnType<typeof setup>) {
 }
 
 describe('host OAuth via the makers’ sign-in relay', () => {
+  it('refuses a relay hand-over whose granted scopes miss the module’s, keeping no grant', async () => {
+    const h = setup({
+      handlers: {
+        [`POST ${RELAY_PATHS.redeem}`]: () =>
+          ok({ provider: 'google', accessToken: 'a', refreshToken: 'r', expiresAt: '2026-12-04T13:00:00Z', scopes: ['openid', 'https://www.googleapis.com/auth/userinfo.email'], account: 'ana@example.com' }),
+      },
+    })
+    await expect(relayConnected(h)).rejects.toMatchObject({ code: 'invalid', message: expect.stringMatching(/did not allow access to Search Console/) })
+    expect(h.store.grants.size).toBe(0)
+  })
+
   it('no own app: status says relay; start goes to the relay with the instance state in returnTo', async () => {
     const h = setup()
     const { started, state } = await relayStart(h)

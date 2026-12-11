@@ -217,6 +217,23 @@ describe('the callback', () => {
     await expect(host.completeCallback({ provider: 'google', state, code: 'the-code', signedInAs: 'ana' })).rejects.toThrow(/expired or was used/)
   })
 
+  it('refuses a sign-in whose granted scope misses the module’s (a permission unticked on Google’s screen), keeping no grant', async () => {
+    const { host, store } = setup({ handlers: [googleToken({ scope: 'openid https://www.googleapis.com/auth/userinfo.email' })] })
+    const { state } = await connect(host)
+    await expect(host.completeCallback({ provider: 'google', state, code: 'c', signedInAs: 'ana' })).rejects.toMatchObject({
+      code: 'invalid',
+      message: expect.stringMatching(/did not allow access to Search Console.*tick every box/),
+    })
+    expect(store.grants.size).toBe(0)
+  })
+
+  it('accepts Google’s renamed identity scopes when the module scope is granted', async () => {
+    const { host, store } = setup({ handlers: [googleToken({ scope: `openid https://www.googleapis.com/auth/userinfo.email ${GSC}` })] })
+    const { state } = await connect(host)
+    await host.completeCallback({ provider: 'google', state, code: 'c', signedInAs: 'ana' })
+    expect(store.grants.size).toBe(1)
+  })
+
   it('refuses another signed-in person, a provider mismatch, a provider refusal and a missing refresh token', async () => {
     const { host } = setup({ handlers: [googleToken({ refresh_token: undefined })] })
     const a = await connect(host)

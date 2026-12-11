@@ -37,7 +37,29 @@ export function authorizationUrl(cfg: ClientConfig, input: { redirectUri: string
   return u.href
 }
 
-export type TokenSet = { accessToken: string; refreshToken: string | null; expiresAt: Date; idToken: string | null }
+/**
+ * `grantedScopes`: the token answer's `scope` (space-separated) as the provider granted it. Google's
+ * consent screen lets a person untick a permission, so it can be less than was asked. null = the
+ * answer had no `scope`, which RFC 6749 §5.1 defines as exactly the requested scopes.
+ */
+export type TokenSet = { accessToken: string; refreshToken: string | null; expiresAt: Date; idToken: string | null; grantedScopes: string[] | null }
+
+/** The token answer's `scope` field as a list; null when absent (RFC 6749 §5.1: as requested). */
+export function grantedScopesOf(scope: unknown): string[] | null {
+  if (typeof scope !== 'string') return null
+  return scope.split(/\s+/).filter(Boolean)
+}
+
+/**
+ * The `needed` scopes a sign-in did not grant (none when the provider listed no `scope`: then it
+ * granted exactly what was asked). Only module scopes go in here: identity scopes come back renamed
+ * (Google answers `email` as `…/auth/userinfo.email`), and their presence is checked by the refresh
+ * token and the account address instead.
+ */
+export function scopesNotGranted(needed: readonly string[], granted: readonly string[] | null): string[] {
+  if (granted === null) return []
+  return needed.filter((s) => !granted.includes(s))
+}
 
 type TokenAnswer = { ok: true; tokens: TokenSet } | { ok: false; status: number; error: string; message: string }
 
@@ -70,6 +92,7 @@ async function tokenAnswer(cfg: ClientConfig, body: Record<string, string>, f: F
       refreshToken: typeof data.refresh_token === 'string' ? data.refresh_token : null,
       expiresAt: new Date(now.getTime() + expiresIn * 1000),
       idToken: typeof data.id_token === 'string' ? data.id_token : null,
+      grantedScopes: grantedScopesOf(data.scope),
     },
   }
 }
