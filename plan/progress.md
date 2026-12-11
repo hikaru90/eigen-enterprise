@@ -2,6 +2,15 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: recap extracts locally; repos are public
+
+- **Dry run of `scripts/module-extract.sh recap`:** it passed. The output is `dist/module-extract/ee-mod-recap`, built with `git subtree split` because `git filter-repo` isn't installed: 17 commits of history, the template applied, 25 SDK files vendored (coreApi 1.0.0), the import check clean, and drizzle-orm, postgres, vitest and zod declared. Nothing was created on GitHub and nothing was pushed. Its own `npm run gate` hasn't run (build rule).
+- **Fixed on the way:**
+  - `check-imports.mjs` took the template's placeholder `vendor/eigen-sdk/.sdk-version` for a real vendored SDK when run from the core. It now checks the core path first (`7d314a1f`).
+  - After merging F and G, `modules/recap/live.spec.ts` (from G) still used the relative SDK path. It's rewritten to `eigen-sdk` (`900fba85`).
+- **Decision: module repos are public** (D1 changed). The core repo is public and Apache-2.0, the module code is already public in it, and boxes download releases without a token. `EE_CORE_READ_TOKEN` is dropped from the template and the extract script (`589eeea1`). The only repo secret is `EE_RELEASE_SIGNING_KEY`.
+- **Next for recap:** after a green release gate on this batch, create `hikaru90/ee-mod-recap` (public), push, set the signing-key secret, tag `v1.2.0`, then in one core change remove `modules/recap/` and pin it in `modules.lock.json`.
+
 ## 2026-12-11 — Module repos: one SDK specifier, SDK-only bundles, installs from module repos (merged `191da747`; not pushed, not run)
 
 - **`eigen-sdk/*` is the SDK's only import** (decision): contracts/sdk in the core (svelte.config `kit.alias` → tsconfig paths + Vite/vitest alias; module build `rules.mjs sdkRoot`: a dir inside the core checkout → contracts/sdk, outside → its `vendor/eigen-sdk`, required), vendor/eigen-sdk in a module repo (template tsconfig paths + vitest alias). Recap rewritten; `sdk-boundary.spec`, `check-imports.mjs`, `module-extract.mjs` refuse relative `contracts/` / `vendor/` paths. Rewrite for modules still on the old path: `sed -i '' -E "s#(\.\./)+contracts/sdk/official#eigen-sdk/official#g" modules/<id>/**/*.ts`.
