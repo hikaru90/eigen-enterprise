@@ -297,6 +297,8 @@ async function exportsOfFile(file, seen) {
     if (imp.n.startsWith('.')) target = resolveFile(path.resolve(path.dirname(file), imp.n))
     else if (imp.n.startsWith('$lib/')) target = coreFileOf(imp.n)
     else if (imp.n.startsWith('#')) target = packageImportOf(file, imp.n)
+    // A core file re-exporting the SDK (calls' $lib/calls/devices.ts …): the core's own contracts/sdk/.
+    else if (isSdkSpecifier(imp.n)) target = sdkFileOf(imp.n, path.join(REPO, 'contracts/sdk'))
     if (!target)
       throw new Error(`host surface: cannot follow "export * from '${imp.n}'" in ${file}`)
     for (const n of await exportsOfFile(target, seen)) if (n !== 'default') names.add(n)

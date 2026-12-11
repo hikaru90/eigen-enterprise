@@ -65,3 +65,7 @@ export {
 export { COWORKER_EMAIL_DOMAIN, coworkerEmail, coworkerSlugFromEmail, mentionHandleOf, mentionNamesOf } from './coworkers/handle'
 export { callLineLabel, durationLabel, type CallLine } from './calls/format'
 export { CALL_BUTTON_EMBED, type CallButtonEmbedProps } from './calls/embeds'
+// ── calls on the SDK (appended): the types of calls' ports (Calendar books through `calls.scheduler`;
+// the company presence reads `calls.in-call`). Its wire, browser client, devices, call tab and
+// waiting rule are published files too (./calls/*), read by the core's ring layer and voice.
+export type { CallsBooking, CallsInCall, CallsInCallWatcher, CallsRefusalCode, CallsScheduler } from './calls/ports'

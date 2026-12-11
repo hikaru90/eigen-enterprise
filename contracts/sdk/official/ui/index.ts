@@ -170,3 +170,19 @@ export {
  * open it (Messages, from a co-worker's name).
  */
 export { openCoworkerProfile } from '$lib/coworkers/open-profile'
+// ── calls on the SDK (appended): the call feed and the call this browser is in are the core's client
+// bridges `calls.live` and `calls.presence` (the core owns the bridge state; in an island these
+// specifiers resolve to the bridges), SvelteKit navigation (goto is above), and the guest picker's email rule.
+export { getLiveCalls, type CallStreamSource, type LiveCalls } from '$lib/calls/live-calls.svelte'
+export {
+  browserPresenceChannel,
+  CallPresence,
+  getCallPresence,
+  PRESENCE_CHANNEL,
+  type PresenceChannel,
+  type PresenceMessage,
+  type PresentCall,
+  type TrackedCall,
+} from '$lib/calls/call-presence.svelte'
+export { afterNavigate, beforeNavigate } from '$app/navigation'
+export { isEmail, type EmailGuest } from '$lib/components/event-form/guest-picker.svelte'

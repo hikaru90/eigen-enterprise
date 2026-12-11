@@ -2,6 +2,21 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: messages + calls on the SDK merged (not pushed, not run)
+
+- **Merged `t3/messages-sdk-move` (`1e0c6fda`), then `t3/move-calls-module-to-sdk` (`adfe2885`) into module-repos.** Append-only lists kept from both sides (barrel, `ui/index.ts`, `published/index.ts`, `LEGACY_MODULE_TABLES`, next-release README, `SDK_ONLY_MODULES`, CATALOG rows). `messages/*.json`: key-level 3-way merge, every key removed on any side stays removed (messages −195, calls −276; none still read by the core). `official-sdk.ts` / `context.ts` rebuilt as module-repos + each branch's appended block; no duplicate import ids, exports or `_SdkConformance*` names; barrel and `ui/index.ts` export no name twice (only the known `ModuleMember`).
+- **Unified (one each):**
+  - `directoryOf(ctx).members()`: messages' `people()` and calls' `contacts()` dropped; `DirectoryMember` gains `image` + `kind` (additive) and messages/calls read `members()`. Also fixed module-repos' own `officialSdkDirectory` (unclosed `groups`, undeclared `dbMemberStore`).
+  - Decisions: calls' `decideMany` and its `batch` on the base `DecisionKindSpec` dropped; Calls' agenda judge uses `pickMany` (subject = the asker) with a `DecisionKindSpecFull`; its kind is made by the catalog's `sdkKind` like calendar/brand. The box-traces `decideMany` host method dropped.
+  - Push: one `PushPayload` (`badge` + calls' `actions`/`requireInteraction`); calls' `{ clear }` payload dropped, Calls closes a ringing notification with messages' `ctx.push.clear(person, { tag })`.
+  - `isViaBrain`: one, module-repos' place, now messages' type-guard signature. `bindTestPageActions`: one (calendar's; messages' and calls' identical copies dropped). Kit: `goto` / `replaceState` once (calls adds only `afterNavigate`/`beforeNavigate`).
+  - `brain-intake.ts`: messages' moved `parseBrainItemReport` + website's `report`/`liveVersions` + calls' `brainAnswersOf`. `llm.ts`: brand's timeout + messages' embeddings + calls' empty-reply rule (no other SDK copy existed). `mail.ts`: calls' `company` sender is new.
+  - `scrub.ts`: the core renames nobody in module tables any more (calendar's and calls' `memberRemoved` hooks do).
+- **Call button connects:** Messages loads `calls.call-button` (`embedsOf(ctx).load`) and places `<ModuleEmbed props={{ kind, contextId }} />`; the renderer gives an embed `{ data, form }` with the props joined into `data` once mounted. Calls' `+embed.svelte` now reads `data.kind` / `data.contextId` and renders nothing before mount (no server side). Contract line in `modules/calls/published/embeds.ts` (+ SDK copy).
+- **Announced behaviour differences:** no call button in a DM/channel header with Calls off or not loaded; a removed member's name in call chat/transcripts is renamed by Calls' `memberRemoved` hook, not the core; messages' contract step stays blocked on five core readers of its tables; pgvector type/operator qualified as `public.` in module SQL.
+- **Tooling:** `scripts/module-build/rules.mjs` follows a core `export * from 'eigen-sdk/…'` (calls' `$lib/calls/devices.ts`) when generating the host surface; surface + lock regenerated.
+- **Not run:** tests, check, lint (owner rule). Unverified by types: the unified `members()` and `pickMany` call sites.
+
 ## 2026-12-11 — Module repos: website on the SDK merged (not pushed, not run)
 
 - **Merged `t3/website-sdk-migration` (`dc6d29be`) into module-repos** (merge `7f8478bb`); 11 conflicts. Append-only lists kept from both sides (barrel, CATALOG, `LEGACY_MODULE_TABLES`, `LEGACY_KEY_PURPOSES`, next-release README, `SDK_ONLY_MODULES`); `official-sdk.ts` / `context.ts` rebuilt as module-repos plus website's appended block (no duplicate imports, exports or `_SdkConformance*` names).
@@ -101,6 +116,29 @@ No file in `modules/calendar/` (specs included) imports `$lib/*`, `$app/*`, `$en
   - Drive publishes no port types: `modules/messages/drive-port.ts` declares the part of `drive.files` Messages calls.
   - `src/lib/server/coworkers/turns.integration.spec.ts` now binds messages' context from the host services (not run).
   - Not run: tests, check, lint (owner rule).
+
+## 2026-12-11 — Module repos: calls on the SDK (branch `t3/move-calls-module-to-sdk`; not merged, not run)
+
+- **calls imports only `eigen-sdk/official`, `/ui`, `/ui/types`, `/ui/test-doubles` and `/test-kernel`, its own files and npm packages** (specs included); row added to `modules/sdk-boundary.spec.ts`. It reaches Messages and Calendar only through ports (`requires: ['messages']`); the port shapes it asks for are declared on its side (`context-port.ts`, `live.ts CalendarCallEventsPort`), which Messages' and Calendar's own types satisfy.
+- **`calls.call-button` embed** (`modules/calls/embeds/call-button/+embed.svelte`, props `{ kind, contextId }`): the same `CallButton` (moved to `modules/calls/ui/`), its live call from the core's `calls.live` feed, starting through Calls' published client. Messages places it (its run).
+- **Moved out of `$lib/calls`:**
+  - Published (`modules/calls/published/` + SDK byte copies; the core's `$lib/calls/*` re-export them, since the core's ring layer and voice use them): `wire.ts`, `client.ts` (now also holds `CallProblem`/`problemFromResponse`), `devices.ts`, `call-tab.ts`, `waiting.ts`, `ports.ts` (`$lib/ports/calls` re-exports it). `client.ts` and `waiting.ts` name `./wire`'s types with `import('./wire')` type expressions (no import statement; the sibling is copied with them). **Decision (orchestrator may veto):** the published client inlines the agent-report check instead of importing `$lib/errors/agent-report`.
+  - Into the module: `call-state.ts`, `media-settings.ts`, the rest of `format.ts` (`$lib/calls/format` keeps only the re-export of the published call line), `call-button.svelte` + their specs.
+  - Stays core (bridge state): `live-calls.svelte.ts`, `call-presence.svelte.ts`, `incoming-call-toast.svelte`, `ringtone.ts`.
+- **SDK extended (not added):** `decisions.ts` (`batch` + `decideMany`), `llm.ts` (empty reply: `EmptyReplyError`, `findEmptyReplyError` by name, `emptyReplySentence`, `emptyReplyNextSteps`; core re-exports, keeps `emptyReplyReport`), `directory.ts` (`contacts()`: members with email and picture), `mail.ts` (`mailOf(ctx).company`, the transactional send as system), `push.ts` (payload `actions`/`requireInteraction`, `{ clear }`; `notificationSettingsOf(ctx).callWaitingAlertsEnabled`), `brain-intake.ts` (`brainAnswersOf(ctx).memoryAnswer`, the asker's composeAnswer), UI kit (`getLiveCalls`, `getCallPresence`/`CallPresence`/`browserPresenceChannel`, `goto`/`afterNavigate`/`beforeNavigate`, `isEmail`/`EmailGuest`), test kernel (`bindTestPageActions`; `callPresenceContext` in `ui/test-doubles`). Host: `context.ts`, `official-sdk.ts` (`_SdkConformanceCalls`), `box-traces.ts` (`decideMany`). Calls' Jev kind is a plain spec; `modules/decision-kinds.ts` makes it a kind.
+- **Data:** the ten call tables are in `LEGACY_MODULE_TABLES` (0122/0152/0157/0159/0169/0198/0271) and adopted into `mod_calls`; schema moved to `modules/calls/schema.ts`. None has an FK to `"user"`; what left with a member was the core's GDPR scrub (chat author and transcript speaker → "Former member"), now Calls' `lifecycle.memberRemoved` (`db-store.ts forgetCallsMember`), removed from `src/lib/server/members/scrub.ts`. Export rules unchanged (adopted names via `adoptedTableNames()`). Prepared: `drizzle/next-release/calls_adoption_contract.sql` (drops the views; its header lists the code side: export `dmCall` filter, e2e calls helpers).
+- **Strings:** 278 keys in `modules/calls/messages.ts` (`ui/m.ts`); 276 removed from `messages/*.json`; `calls_form_external_hint|label` stay there too (Calendar's event dialog). The toast's keys stay core.
+- **Behaviour differences (announced):**
+  1. The call-waiting / ring pushes, the Brain, speech, mail, decisions now go through the SDK services, which call the same core functions; no change intended.
+  2. A guest link's origin is read through `hubServices(ctx).origin()` (same `normalizeAuthOrigin(env.ORIGIN)`), once per invitation batch and only when a link of our own is made.
+  3. The GDPR rename of a removed member's chat lines and transcript speaker now runs in Calls' memberRemoved hook — if Calls is not loaded when a member is removed, it does not run (as for contacts' hook).
+  4. Specs: chat images use a fake compressor (the sharp step is the core's to test); route specs bind the SDK's test page host/actions and an audio-upload double (the core's raw-body rules).
+- **Open / for the orchestrator:**
+  - **Merge order with messages:** `$lib/calls/call-button.svelte` is gone (moved into the module); `modules/messages/routes/messages/+page.svelte` still imports it until the messages run places the embed. Merge both together.
+  - Regenerate the host surface (`surface.generated.ts` hand-trimmed: `$lib/calls/call-state`, `media-settings`, `server/db/calls.schema`), `contracts/host-surface.lock.json` and the paraglide output.
+  - Messages has not published `messages.call-contexts` / `messages.call-log` types; once it does, calls can read them instead of its own copies.
+  - Not run (owner rule): tests, check, lint.
+- **Verified:** vendoring into a scratch template succeeds: 108 SDK files + 111 core files of the UI kit (bound 128 files / 352 KB). The core's re-exports of calls' published files name the SDK by its specifier (`eigen-sdk/official/published/calls/*`), as the vendor check requires.
 
 ## 2026-12-11 — Module repos wave 5 groundwork: SDK for messages + calls (branch `t3/sdk-presence-voice-ui-kit`; not merged, not run)
 

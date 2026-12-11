@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DEVICES_KEY, deviceOptions, forget, micConstraints, readRemembered, remember, selectedDevice, type DeviceInfo } from './devices'
+import { DEVICES_KEY, deviceOptions, forget, micConstraints, readRemembered, remember, selectedDevice, type DeviceInfo } from '../published/devices'
 
 const info = (kind: DeviceInfo['kind'], deviceId: string, label = ''): DeviceInfo => ({ kind, deviceId, label })
 

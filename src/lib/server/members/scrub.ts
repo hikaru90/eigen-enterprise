@@ -4,7 +4,6 @@ import { withDbUser } from '$lib/server/db'
 import { authDb } from '$lib/server/db/auth-db'
 import { user } from '$lib/server/db/auth.schema'
 import { canonicalEntity, entityAlias } from '$lib/server/db/brain.schema'
-import { callChatMessages, callTranscriptSegments } from '$lib/server/db/calls.schema'
 import { upsertEntityNode } from '$lib/server/graph/age'
 import { computeLexicalText } from '$lib/server/memory/lexical-text'
 import { avatarBlobs } from '$lib/server/profile/avatar'
@@ -15,9 +14,9 @@ export type RemovedPerson = { id: string; name: string; email: string; avatarSha
  * Wish f3bd0f54 (GDPR): after a member's account is deleted, nothing that
  * identifies them stays in the company. Their own memory goes with the account
  * (foreign keys cascade). What remains elsewhere is anonymized here:
- * - stored display copies of their name/email (call chat authors, call
- *   transcript speakers) → "Former member", email cleared (Calendar's attendee
- *   rows are its own: its memberRemoved hook does the same, before the deletion);
+ * - stored display copies of their name/email: none left in the core (Calendar's attendee rows and
+ *   Calls' chat authors and transcript speakers are the modules' own: their memberRemoved hooks
+ *   rename them, before the deletion; modules/calls/db-store.ts forgetCallsMember);
  * - other members' person entities for them (the exact name or email as the
  *   entity's key or an alias; an identity lookup of known values, not a
  *   judgment) → label "Former member", key per removed id, aliases dropped,
@@ -26,15 +25,6 @@ export type RemovedPerson = { id: string; name: string; email: string; avatarSha
  */
 export async function scrubRemovedMember(p: RemovedPerson): Promise<void> {
   const label = formerMemberLabel()
-  await authDb
-    .update(callChatMessages)
-    .set({ authorName: label })
-    .where(eq(callChatMessages.authorId, p.id))
-  await authDb
-    .update(callTranscriptSegments)
-    .set({ speakerName: label })
-    .where(eq(callTranscriptSegments.speakerId, p.id))
-
   const surfaces = [p.name.trim(), p.email.trim()].filter((s) => s.length > 0)
   if (surfaces.length > 0)
     await anonymizePersonEntities(p.id, label, surfaces, surfaces.map(computeLexicalText))

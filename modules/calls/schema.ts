@@ -11,6 +11,7 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core'
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 
 const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
   dataType: () => 'bytea',
@@ -19,7 +20,10 @@ const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
 })
 
 /**
- * Calls (migrations 0122, 0152, 0157, 0159, 0169, 0207). Company-level tables (no RLS): access is
+ * Calls (migrations 0122, 0152, 0157, 0159, 0169, 0198, 0207, 0271, 0272). Since calls is on the SDK
+ * these tables live in the module's own schema mod_calls (adopted from the company schema by the
+ * module host, src/lib/server/module-db-adopt.ts LEGACY_MODULE_TABLES) and are reached only on the
+ * module's own connection (ctx.data.db()). No foreign key into the core. No RLS: access is
  * decided in the calls service (modules/calls/service.ts). The partial unique
  * index call_live_context_idx (one live call per DM/channel) and the schedule
  * checks live in the SQL. call_guest: people outside the company invited by
@@ -203,3 +207,6 @@ export const callChatMessages = pgTable(
   },
   (t) => [index('call_chat_message_call_idx').on(t.callId, t.seq)],
 )
+
+/** The module's tables on its own connection (live.ts callsDb). */
+export type CallsDb = PostgresJsDatabase<typeof import('./schema')>

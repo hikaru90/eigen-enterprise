@@ -10,7 +10,10 @@
  *   ended/error ─retry→ connecting
  */
 
-import { shownErrorOf, type AgentReport } from '$lib/errors/agent-report'
+import { problemFromResponse, type CallProblem } from '../published/client'
+
+// The problem a refused request shows is decided where the client reads the answer (published/client.ts).
+export { problemFromResponse, type CallProblem }
 
 export type CallPhase = 'connecting' | 'connected' | 'reconnecting' | 'ended' | 'error'
 /** joined_elsewhere: the same person joined from another tab or device. */
@@ -18,15 +21,6 @@ export type EndReason = 'hung_up' | 'call_over' | 'connection_lost' | 'joined_el
 export type Device = 'microphone' | 'camera' | 'screen'
 /** Why a device did not turn on (from the browser's media error, mapped by the room adapter). */
 export type MediaFailure = 'permission_denied' | 'not_found' | 'in_use' | 'other'
-
-/** What stops the call page from joining (fatal until retried). */
-/** unavailable: a part of the call the server has not set up (speech to text for transcripts); the call itself works. */
-/** `agent`: the server's report for a coding or ops agent (null for a browser-side failure). */
-export type CallProblem = {
-  kind: 'not_configured' | 'unavailable' | 'over' | 'failed'
-  message: string
-  agent: AgentReport | null
-}
 
 export type MediaNotice = { device: Device; failure: MediaFailure; message: string }
 
@@ -121,24 +115,6 @@ export function callReducer(s: CallViewState, e: CallEvent): CallViewState {
     case 'dismiss_notice':
       return { ...s, notices: withoutNotice(s.notices, e.device) }
   }
-}
-
-/**
- * A refused /api/calls request → the problem the page shows. Decided by the
- * server's error `code` (CallsError), never by its wording; the wording is
- * shown as it is (e.g. "Calls are not set up on this server").
- */
-export function problemFromResponse(
-  status: number,
-  body: { code?: unknown; error?: unknown; agent?: unknown },
-): CallProblem {
-  const message =
-    typeof body.error === 'string' && body.error ? body.error : `request failed (${status})`
-  const agent = shownErrorOf(body)?.agent ?? null
-  if (body.code === 'not_configured') return { kind: 'not_configured', message, agent }
-  if (body.code === 'unavailable') return { kind: 'unavailable', message, agent }
-  if (body.code === 'conflict' || body.code === 'not_found') return { kind: 'over', message, agent }
-  return { kind: 'failed', message, agent }
 }
 
 /** One person in the room as the call page sees them (the room adapter's snapshot). */

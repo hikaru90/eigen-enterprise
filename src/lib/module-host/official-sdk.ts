@@ -464,6 +464,11 @@ export function officialSdkAudit(kernel: Pick<OfficialToolContext, 'eventSink'>)
 /** `ctx.mail` (contracts/sdk/official/mail.ts): Email's access rules first, then only that mail ($lib/server/mail/mail-with.ts). */
 export const officialSdkMail: Sdk.ModuleMail = {
   mailWith: async (personId, addresses, limit) => (await import('$lib/server/mail/mail-with')).liveModuleMail.mailWith(personId, addresses, limit),
+  // Appended (calls on the SDK): company mail like every transactional send (system source: no body in the log).
+  company: {
+    isConfigured: async () => (await import('$lib/server/mail')).companyMail().isConfigured(),
+    send: async (input) => (await import('$lib/server/mail')).companyMail().send({ ...input, source: 'system' }),
+  },
 }
 
 /** `ctx.time` (contracts/sdk/official/time.ts): the person's zone, else the anchor zone (as Memory's agenda). */
@@ -1041,4 +1046,30 @@ export type _SdkConformanceMessages = [
   // The heartbeat's closure toasts are the core's.
   Assert<Same<Sdk.ClosureCursor, import('$lib/server/tasks/closures').ClosureCursor>>,
   Assert<Same<Sdk.ClosureToast, import('$lib/server/tasks/closures').ClosureToast>>,
+]
+
+// ── calls on the SDK (appended) ──────────────────────────────────────────────────────────────────
+/** `ctx.notificationSettings` (contracts/sdk/official/push.ts): a person's notification switches. */
+export const officialSdkNotificationSettings: Sdk.ModuleNotificationSettings = {
+  callWaitingAlertsEnabled: async (personId) =>
+    (await import('$lib/server/settings/notification-settings')).loadCallWaitingAlertsEnabled(personId),
+}
+
+/** `ctx.brainAnswers` (contracts/sdk/official/brain-intake.ts): the asker's Memory answer (composeAnswer), as text. */
+export const officialSdkBrainAnswers: Sdk.ModuleBrainAnswers = {
+  memoryAnswer: async (personId, question) => {
+    const { composeAnswer, formatComposedAnswerForUser } = await import('$lib/server/qa/compose-answer')
+    return formatComposedAnswerForUser((await composeAnswer({ userId: personId, question })).answer)
+  },
+}
+
+export type _SdkConformanceCalls = [
+  // The push payloads a module sends are what the core's push accepts (closing one: ctx.push.clear).
+  Assert<Sdk.PushPayload extends import('$lib/server/push/send').PushNotificationPayload ? true : false>,
+  // A module's company mail is the core's send input (plus the system source the host adds).
+  Assert<(Sdk.CompanyMailInput & { source: 'system' }) extends Parameters<import('$lib/server/mail/company-mail').CompanyMail['send']>[0] ? true : false>,
+  // Calls' published port types are what the core's consumers read ($lib/ports/calls re-exports them).
+  Assert<Same<import('../../../contracts/sdk/official/published/calls/ports').CallsScheduler, import('$lib/ports/calls').CallsScheduler>>,
+  // The empty-reply error the core throws is the SDK's (one class; the core re-exports it).
+  Assert<Same<Sdk.EmptyReplyCause, import('$lib/server/llm/empty-reply').EmptyReplyCause>>,
 ]

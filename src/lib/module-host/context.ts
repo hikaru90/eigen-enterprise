@@ -43,6 +43,9 @@ import {
   officialSdkAgentRuntime,
   // messages on the SDK
   officialSdkEmbeddings,
+  // calls on the SDK
+  officialSdkBrainAnswers,
+  officialSdkNotificationSettings,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -117,6 +120,11 @@ export type OfficialModuleContext = OfficialToolContext &
     // ── messages on the SDK ──
     /** Text embeddings through the gateway (contracts/sdk/official/llm.ts). */
     embeddings: Sdk.ModuleEmbeddings
+    // ── calls on the SDK ──
+    /** A person's notification switches (contracts/sdk/official/push.ts). */
+    notificationSettings: Sdk.ModuleNotificationSettings
+    /** A person's own Memory answer (contracts/sdk/official/brain-intake.ts). */
+    brainAnswers: Sdk.ModuleBrainAnswers
     /** The per-person job queue, for the module's own job types (contracts/sdk/official/jobs.ts). */
     jobs: Sdk.HostJobs
     /** The host OAuth service with kept callback URLs, onConnected and imports (contracts/sdk/official/oauth.ts). */
@@ -183,6 +191,9 @@ export function officialModuleContext(
     speech: officialSdkSpeech,
     // messages on the SDK
     embeddings: officialSdkEmbeddings,
+    // calls on the SDK
+    notificationSettings: officialSdkNotificationSettings,
+    brainAnswers: officialSdkBrainAnswers,
     jobs: officialSdkJobs,
     oauthKept: officialSdkOAuthKept,
     // co-workers on the SDK
