@@ -51,11 +51,15 @@ const SERVER_ONLY = (p) => p.split('/').includes('server') || /\.server\.[a-z]+$
  * messages/calls groundwork: dialogs, avatar, public frame, PWA badge + notifications banner (push client),
  * event-form sections + guest picker, presence keepers (their bridges' sources), the voice extension
  * (voice messages, clip speech, microphone, dictation field) — 108 files / ~301 KB then; the rest is
- * headroom for the calendar/brand/website kit pieces landing in parallel. Raise again only deliberately,
+ * headroom for the calendar/brand/website kit pieces landing in parallel. Raised a fourth time the same
+ * day to 160 / 448 KB when co-workers merged after messages and calls: the messages/calls kit pieces
+ * (ModuleEmbed and its island host, presence views, call feed/presence bridges) plus co-workers' (org
+ * diagram, action feedback, @handle chip, avatar crop, AI-usage period/format) measured 139 files /
+ * 384,824 bytes; the rest is headroom for drive (the last wave-5 merge). Raise again only deliberately,
  * with the reason here.
  */
-export const MAX_FILES = 128
-export const MAX_BYTES = 352_000
+export const MAX_FILES = 160
+export const MAX_BYTES = 448_000
 const PARAGLIDE = '$lib/paraglide/'
 /**
  * SvelteKit's generated route types. A module repo has no route manifest, so a type-only import of it
