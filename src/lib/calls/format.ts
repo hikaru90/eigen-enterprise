@@ -1,16 +1,8 @@
 import type { CallChatMessageDto, CallDto, TranscriptSegmentDto } from './client'
 
-/** How a call line in a DM/channel reads (structured data from Messages, never parsed text). */
-export type CallLine = { callId: string; outcome: 'ended' | 'missed' | 'declined'; durationSeconds: number | null }
-
-/** "4 min", "1 h 5 min" — a call shorter than a minute still reads "1 min". */
-export function durationLabel(seconds: number): string {
-  const minutes = Math.max(1, Math.round(seconds / 60))
-  if (minutes < 60) return `${minutes} min`
-  const h = Math.floor(minutes / 60)
-  const m = minutes % 60
-  return m === 0 ? `${h} h` : `${h} h ${m} min`
-}
+// The call line and its label are published by the calls module (Messages reads them, never Calls).
+import { callLineLabel, durationLabel, type CallLine } from '../../../contracts/sdk/official/published/calls/format'
+export { callLineLabel, durationLabel, type CallLine }
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -94,10 +86,6 @@ export function readingTurns(
   return turns.map(({ speakerId: _speakerId, ...t }) => t)
 }
 
-export function callLineLabel(line: CallLine): string {
-  if (line.outcome === 'ended') return `Call, ${durationLabel(line.durationSeconds ?? 0)}`
-  return line.outcome === 'missed' ? 'Missed call' : 'Declined call'
-}
 
 export type CallHistory = {
   outcome: string

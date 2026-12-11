@@ -54,3 +54,14 @@ export const PUBLISHED_SHELL = [
 ] as const satisfies readonly ShellContribution[]
 // Appended (repos on the SDK): repos publishes the types of its port `repos.connected` (no dashboard section).
 export type { ConnectedRepoBrief, ReposConnectedPort } from './repos/ports'
+// ── wave 5 groundwork (appended): co-workers' presence port and @handle; calls' call line and its
+// call-button embed (Messages reads these, never Calls' or Co-workers' code).
+export {
+  COWORKERS_PRESENCE_PORT,
+  type CoworkerPresenceStatus,
+  type CoworkersPresencePort,
+  type PresenceBoard,
+} from './coworkers/ports'
+export { COWORKER_EMAIL_DOMAIN, coworkerEmail, coworkerSlugFromEmail, mentionHandleOf, mentionNamesOf } from './coworkers/handle'
+export { callLineLabel, durationLabel, type CallLine } from './calls/format'
+export { CALL_BUTTON_EMBED, type CallButtonEmbedProps } from './calls/embeds'
