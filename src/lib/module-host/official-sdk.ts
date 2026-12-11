@@ -455,7 +455,7 @@ export type _SdkConformanceContacts = [
 // The implementations are in ./box-traces.ts (like ./hub-services.ts); context.ts puts them on ctx.
 export { officialBoxTraces, officialDecisions } from './box-traces'
 
-export type _SdkConformanceWave4a = [
+export type _SdkConformanceTraces = [
   Assert<Equal<Sdk.TraceHub, import('$lib/ports/contribute').ContributeInstallIdentity['traceHub']>>,
   Assert<import('$lib/ports/contribute').ContributeInstallIdentity extends Sdk.TraceHubPort ? true : false>,
   Assert<Equal<Sdk.BoxTraceServices['provideTick'] extends (tick: infer T) => unknown ? T : never, import('$lib/server/job-queue/module-ticks').ModuleTick>>,
