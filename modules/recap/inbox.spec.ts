@@ -28,7 +28,7 @@ describe('recapInbox (the bell’s recap item)', () => {
         kind: 'recap',
         title: 'Dein Tagesrückblick',
         detail: 'Du hast 2 ungelesene Nachrichten.',
-        href: '/',
+        href: '/?section=recap',
         at: '2026-12-09T07:00:00.000Z',
       },
     ])

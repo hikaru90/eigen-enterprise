@@ -45,6 +45,12 @@ export const DEFAULT_SECTION_WIDTH: Record<SectionId, SectionWidth> = {
 export type SectionPrefs = { hidden: SectionId[]; order: SectionId[]; widths?: Partial<Record<SectionId, SectionWidth>> }
 export const DEFAULT_SECTION_PREFS: SectionPrefs = { hidden: [], order: [] }
 
+/** The query parameter that names the section a link lands on (wish 2552fdd6): the dashboard scrolls it into view. */
+export const SECTION_FOCUS_PARAM = 'section'
+
+/** A link to one dashboard section: notifications whose content lives on the dashboard (the daily recap) open here, not at the bare top. */
+export const dashboardSectionHref = (id: SectionId): string => `/?${SECTION_FOCUS_PARAM}=${id}`
+
 export const isSection = (value: unknown): value is SectionId => (DASHBOARD_SECTIONS as readonly unknown[]).includes(value)
 
 function parseList(value: unknown, what: string): { ok: true; list: SectionId[] } | { ok: false; error: string } {

@@ -2,6 +2,13 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Daily recap notification lands on the recap section (wish 2552fdd6, on branch, not released)
+
+- **Bug:** the recap's bell item and push opened `/` and left the person at the top of the dashboard.
+- **Built:** `dashboardSectionHref(id)` (`/?section=<id>`, `src/lib/dashboard/sections.ts`); the recap's `RECAP_HREF` uses it (bell + push, also for already-stored recaps since the href is built at read time). The dashboard reads `?section=` in `afterNavigate` (first load from a push, bell click, already-open dashboard), scrolls the section into view (reduced motion: no smooth scroll) and rings it briefly with `ring-ring` (~1.8 s).
+- **Decision:** a section the person hid is shown for that visit only (saved choice untouched); if the recap module is off there is nothing to show and the page stays at the top.
+- **Other kinds checked:** no other notification links to the bare dashboard (tasks, reminders, questions, messages, calendar invites, co-worker notices all have their own pages), so only the recap needed it; the helper is generic for any future dashboard-only notification.
+
 ## 2026-12-10 — Hide Settings › Sign-in apps on hosted instances (on main, not released)
 
 - **Owner decision:** on hosted (managed) instances, eigenEnterprise Cloud manages sign-in apps (`cloud.eigenenterprise.app/ops/sign-in`); customers must never see a "Sign-in apps" page with hardcoded company redirect URIs. Keep it for self-hosted installs only.

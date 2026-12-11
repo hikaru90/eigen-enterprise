@@ -1,3 +1,4 @@
+import { dashboardSectionHref } from '$lib/dashboard/sections'
 import type { RecapDeps, RecapMember } from './types'
 import { m } from '$lib/paraglide/messages.js'
 import { gatherFacts, hasActivity } from './facts'
@@ -20,7 +21,7 @@ export type RecapOutcome =
   | { status: 'sent'; day: string; text: string; push: 'sent' | 'no_device' | 'failed' }
 
 /** Where a recap's bell item and push open: the dashboard. */
-export const RECAP_HREF = '/'
+export const RECAP_HREF = dashboardSectionHref('recap')
 
 /** Whether the member has the recap on (no choice yet = on). */
 export async function memberEnabled(d: Pick<RecapDeps, 'store'>, memberId: string): Promise<boolean> {

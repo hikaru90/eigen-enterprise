@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DASHBOARD_SECTIONS, DEFAULT_SECTION_WIDTH, moveSection, parseSectionPrefs, placeSection, sectionLayout, sectionWidth } from './sections'
+import { dashboardSectionHref, DASHBOARD_SECTIONS, DEFAULT_SECTION_WIDTH, moveSection, parseSectionPrefs, placeSection, sectionLayout, sectionWidth } from './sections'
 
 describe('dashboard sections (wish 57d4249f)', () => {
   it('Company brain first, even over Needs you (owner wish), then the module sections in sidebar order', () => {
@@ -61,5 +61,11 @@ describe('dashboard sections (wish 57d4249f)', () => {
     expect(placeSection(prefs, 'drive', 'brain').slice(0, 2)).toEqual(['drive', 'brain'])
     expect(placeSection(prefs, 'brain', null).at(-1)).toBe('brain')
     expect(placeSection(prefs, 'brain', 'brain')).toEqual([...DASHBOARD_SECTIONS])
+  })
+})
+
+describe('dashboard section links (wish 2552fdd6)', () => {
+  it('names the section a notification lands on', () => {
+    expect(dashboardSectionHref('recap')).toBe('/?section=recap')
   })
 })

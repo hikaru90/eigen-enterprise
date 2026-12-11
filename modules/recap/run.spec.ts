@@ -73,7 +73,7 @@ describe('runRecapFor', () => {
     expect(f.pushes).toEqual([
       {
         memberId: 'u-anna',
-        payload: { title: 'Dein Tagesrückblick', body: 'Du hast 2 ungelesene Nachrichten in #general.', url: '/', tag: 'recap-2026-12-03' },
+        payload: { title: 'Dein Tagesrückblick', body: 'Du hast 2 ungelesene Nachrichten in #general.', url: '/?section=recap', tag: 'recap-2026-12-03' },
       },
     ])
     expect(await f.store.ofDay('u-anna', '2026-12-03')).toMatchObject({ status: 'sent', body: 'Du hast 2 ungelesene Nachrichten in #general.' })

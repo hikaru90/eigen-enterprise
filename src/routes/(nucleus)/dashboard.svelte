@@ -9,6 +9,8 @@
   import Settings2 from '@lucide/svelte/icons/settings-2'
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
   import { enhance } from '$app/forms'
+  import { afterNavigate } from '$app/navigation'
+  import { tick } from 'svelte'
   import { resolve } from '$app/paths'
   import { canOpen, type Capabilities } from '$lib/access/capabilities'
   import { assistantIfOn } from '$lib/components/assistant/context'
@@ -21,7 +23,7 @@
   import PageHeader from '$lib/components/page/page-header.svelte'
   import { statusLabel, triggerLabel } from '$lib/coworkers/run-format'
   import { moduleNoticeId, type DoneKind } from '$lib/dashboard/needs-you-done'
-  import { moveSection, placeSection, SECTION_MODULE, SECTION_WIDTHS, sectionLayout, sectionWidth, type SectionId, type SectionPrefs, type SectionWidth } from '$lib/dashboard/sections'
+  import { isSection, moveSection, placeSection, SECTION_FOCUS_PARAM, SECTION_MODULE, SECTION_WIDTHS, sectionLayout, sectionWidth, type SectionId, type SectionPrefs, type SectionWidth } from '$lib/dashboard/sections'
   import { metaLine, updateLine } from '$lib/memory/assigned-task-format'
   import { dueLine } from '$lib/memory/reminder-format'
   import { m } from '$lib/paraglide/messages.js'
@@ -263,7 +265,32 @@
   const layout = $derived(sectionLayout(prefs))
   // The customize list offers every section whose module is on (Today even on a free day).
   const customizable = $derived(layout.filter((s) => s.id === 'today' ? inbox.today !== null : available(s.id) || s.id === 'needs_you'))
-  const shownSections = $derived(layout.filter((s) => !s.hidden && available(s.id)).map((s) => s.id))
+  // Wish 2552fdd6: a notification that lands here names its section (`/?section=recap`, see
+  // dashboardSectionHref). The dashboard scrolls it into view and briefly rings it — on first load
+  // (a push opening the app), on an in-app bell click, and when the dashboard is already open
+  // (afterNavigate runs on every navigation, the same-page one included). A section the person
+  // hid is shown for this visit only (their saved choice stays); one whose module is off has
+  // nothing to show, so the page stays at the top.
+  let focused = $state<SectionId | null>(null)
+  let ringed = $state<SectionId | null>(null)
+  let ringTimer: ReturnType<typeof setTimeout> | undefined
+  async function focusSection(id: SectionId) {
+    focused = id
+    await tick()
+    const el = document.querySelector<HTMLElement>(`[data-section-id="${id}"]`)
+    if (!el) return
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' })
+    clearTimeout(ringTimer)
+    ringed = id
+    ringTimer = setTimeout(() => (ringed = null), 1800)
+  }
+  afterNavigate(({ to }) => {
+    const id = to?.url.searchParams.get(SECTION_FOCUS_PARAM)
+    if (isSection(id)) void focusSection(id)
+  })
+
+  const shownSections = $derived(layout.filter((s) => (!s.hidden || s.id === focused) && available(s.id)).map((s) => s.id))
 
   /** The display shows at most two digits, like the website's. */
   const count = (n: number) => (n > 99 ? '99+' : String(n))
@@ -290,7 +317,8 @@
   {@const width = sectionWidth(prefs, id)}
   {@const name = sectionName[id]()}
   <section
-    class="stage {cardStage} h-full min-w-0 items-stretch justify-start gap-3 p-5 {widthSpan[width]} {dragging === id ? 'opacity-50' : ''} {dragging && dropBefore === id ? 'ring-2 ring-ring' : ''}"
+    class="stage {cardStage} h-full min-w-0 items-stretch justify-start gap-3 p-5 {widthSpan[width]} {dragging === id ? 'opacity-50' : ''} {dragging && dropBefore === id ? 'ring-2 ring-ring' : ''} scroll-mt-4 transition-shadow duration-500 {ringed === id ? 'ring-2 ring-ring' : ''}"
+    data-focused={ringed === id ? 'true' : undefined}
     data-testid="dashboard-section-{id}"
     data-section-id={id}
     data-width={width}
