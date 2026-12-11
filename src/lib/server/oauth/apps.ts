@@ -80,6 +80,8 @@ export type OAuthAppEntry = {
   /** How sign-ins go now (plan/phase-connect-relay.md §4): own app, the makers' relay, or null (relayReason says why). */
   via: 'own' | 'relay' | null
   relayReason: string | null
+  /** The technical why behind relayReason (for agents and logs; on hosted, relayReason is only the plain sentence). */
+  relayDetail: string | null
 }
 
 export type OAuthAppsAdminDeps = {
@@ -90,6 +92,8 @@ export type OAuthAppsAdminDeps = {
   origin: () => string
   /** The makers' sign-in relay at CONNECT_RELAY_URL (null: no relay configured). */
   relay: () => RelayClient | null
+  /** A hosted instance (managed by eigenEnterprise Cloud): relayReason never asks for env vars or pasted apps. Omitted = self-hosted. */
+  hosted?: boolean
   now?: () => Date
 }
 
@@ -105,7 +109,7 @@ export async function oauthAppEntry(deps: OAuthAppsAdminDeps, provider: OAuthPro
   const fromEnv = resolveClientSettings(provider, deps.env, null).values
   const scopes = [...identityScopes(provider).map((scope) => ({ scope, usedBy: IDENTITY_USE })), ...MODULE_SCOPES[provider]]
   // Every scope any module asks for: the relay is the way only when it offers all of them.
-  const way = await signInWay(s, deps.relay(), provider, [...new Set(scopes.map((u) => u.scope))])
+  const way = await signInWay(s, deps.relay(), provider, [...new Set(scopes.map((u) => u.scope))], { hosted: Boolean(deps.hosted) })
   return {
     provider,
     label: PROVIDER_LABEL[provider],
@@ -120,6 +124,7 @@ export async function oauthAppEntry(deps: OAuthAppsAdminDeps, provider: OAuthPro
     scopes,
     via: way.via,
     relayReason: way.relayReason,
+    relayDetail: way.relayDetail,
   }
 }
 

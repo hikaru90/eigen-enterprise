@@ -18,7 +18,7 @@ import {
   type Env,
   type OAuthProviderId,
 } from './providers'
-import { signInWay } from './relay'
+import { HOSTED_RELAY_UNAVAILABLE, signInWay } from './relay'
 
 /**
  * The host OAuth service (plan/phase-seo-modules.md S5): every module connects accounts through it.
@@ -138,6 +138,12 @@ export type HostOAuthDeps = {
   isActive: (moduleId: string) => Promise<boolean>
   /** The makers' sign-in relay at CONNECT_RELAY_URL (null: no relay configured). */
   relay: RelayClient | null
+  /**
+   * A hosted instance (managed by eigenEnterprise Cloud, `isHosted()` in $lib/server/hosted): sign-ins
+   * go through Cloud's relay, and nothing tells people to set env vars or open Settings → Sign-in apps
+   * (that page is not there). Omitted = self-hosted.
+   */
+  hosted?: boolean
   now?: () => Date
   newId?: () => string
 }
@@ -187,6 +193,8 @@ export function createHostOAuth(depsOf: () => Promise<HostOAuthDeps>): HostOAuth
   }
 
   function relayOf(d: HostOAuthDeps, provider: OAuthProviderId): RelayClient {
+    if (!d.relay && d.hosted)
+      throw new OAuthError('upstream', HOSTED_RELAY_UNAVAILABLE, { cause: new Error(`hosted instance without CONNECT_RELAY_URL: the ${PROVIDER_LABEL[provider]} sign-in relay is not configured`) })
     if (!d.relay) throw new OAuthError('not_configured', `This ${PROVIDER_LABEL[provider]} account was connected through eigenEnterprise’s sign-in, but no sign-in relay is configured on this server (CONNECT_RELAY_URL) any more: set it again, or connect the account again with your own app.`)
     return d.relay
   }
@@ -194,7 +202,7 @@ export function createHostOAuth(depsOf: () => Promise<HostOAuthDeps>): HostOAuth
   const scopesOf = (provider: OAuthProviderId, decl: OAuthProviderDeclaration) => [...new Set([...identityScopes(provider), ...decl.scopes])]
 
   async function wayOf(d: HostOAuthDeps, provider: OAuthProviderId, decl: OAuthProviderDeclaration) {
-    return signInWay(await settingsOf(d, provider), d.relay, provider, scopesOf(provider, decl))
+    return signInWay(await settingsOf(d, provider), d.relay, provider, scopesOf(provider, decl), { hosted: Boolean(d.hosted) })
   }
 
   async function accessToken(moduleId: string, ownerId: string, provider: OAuthProviderId): Promise<string> {
@@ -229,13 +237,15 @@ export function createHostOAuth(depsOf: () => Promise<HostOAuthDeps>): HostOAuth
           return Promise.all(
             providersOf().map(async (p) => {
               const s = await settingsOf(d, p)
-              const way = await signInWay(s, d.relay, p, scopesOf(p, declaration.providers[p]!))
+              const way = await signInWay(s, d.relay, p, scopesOf(p, declaration.providers[p]!), { hosted: Boolean(d.hosted) })
+              if (way.via === null && d.hosted) console.warn(`[oauth] ${p} sign-in is not available on this hosted instance: ${way.relayDetail}`)
               return {
                 provider: p,
                 label: PROVIDER_LABEL[p],
                 // "Can people connect": the own app or the relay (modules gate their Connect button on it).
                 configured: way.via !== null,
-                missing: s.missing,
+                // Env names to set mean nothing on a hosted instance (nobody sets them there).
+                missing: d.hosted ? [] : s.missing,
                 usesFormerNames: s.usesFormerNames,
                 conflict: s.conflict,
                 source: s.source,
@@ -267,6 +277,10 @@ export function createHostOAuth(depsOf: () => Promise<HostOAuthDeps>): HostOAuth
             return { provider, authorizationUrl: out.authorizationUrl, expiresAt }
           }
           const s = await settingsOf(d, provider)
+          if (way.via === null && d.hosted) {
+            // Hosted: Cloud's relay is the way; when it can't be used, say so plainly (the why goes to the agent report).
+            throw new OAuthError('upstream', HOSTED_RELAY_UNAVAILABLE, { cause: new Error(way.relayDetail) })
+          }
           if (way.via === null && d.relay && !s.conflict) {
             // Neither the own app nor the relay (a hub is configured): say what to set, and why the relay can't.
             throw new OAuthError('not_configured', `${notSetUpMessage(provider)} eigenEnterprise’s sign-in is not available either: ${way.relayReason}`)

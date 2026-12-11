@@ -6619,6 +6619,7 @@
   "search_console_title": "SEO",
   "search_console_intro": "How people find the site on Google and Bing: the last 28 days' top queries and pages.",
   "search_console_google_not_set_up": "Google sign-in isn't set up yet. An admin sets it up in Settings → Sign-in apps.",
+  "oauth_relay_unreachable": "eigenEnterprise’s sign-in isn’t reachable right now. Try again later.",
   "search_console_connect": "Connect Search Console",
   "search_console_connected_as": "Signed in with Google as {account}",
   "search_console_connected_unknown": "Signed in with Google",

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { error, fail } from '@sveltejs/kit'
-import { env } from '$env/dynamic/private'
+import { isHosted } from '$lib/server/hosted'
 import type { Actions, PageServerLoad } from './$types'
 import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext } from '$lib/kernel/types'
@@ -36,7 +36,7 @@ type OAuthApps = { origin: string; providers: OAuthAppEntry[] }
 
 /** Overridable in tests. On hosted (managed) boxes, eigenEnterprise Cloud manages sign-in apps. */
 export const _signInAppsDeps = {
-  isHosted: (): boolean => Boolean(env.EE_FLEET_LOCAL_TOKEN),
+  isHosted,
 }
 
 async function member(locals: App.Locals): Promise<ToolContext> {

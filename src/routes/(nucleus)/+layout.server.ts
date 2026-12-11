@@ -1,6 +1,6 @@
 import type { LayoutServerLoad } from './$types'
 import { error } from '@sveltejs/kit'
-import { env } from '$env/dynamic/private'
+import { isHosted } from '$lib/server/hosted'
 import type { UnreadSeed } from '$lib/messages/unread-count.svelte'
 import { loadEmbed } from '$lib/module-host/embed'
 import { getPort } from '$lib/module-host/ports'
@@ -69,7 +69,7 @@ export const load: LayoutServerLoad = async (event): Promise<{ shell: ShellData 
       dictation: await speechToTextReadiness(locals.user.id),
       // The top bar's "Make a wish" button (the Make a wish module's embed; null: not loaded, no button).
       wish: await loadEmbed(event, 'contribute.wish-button'),
-      hosted: Boolean(env.EE_FLEET_LOCAL_TOKEN),
+      hosted: isHosted(),
     },
   }
 }

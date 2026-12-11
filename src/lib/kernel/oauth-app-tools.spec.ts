@@ -20,6 +20,7 @@ const entry = (provider: 'google' | 'microsoft'): OAuthAppEntryView => ({
   scopes: [],
   via: 'own',
   relayReason: null,
+  relayDetail: null,
 })
 
 function setup(opts: { setError?: Error } = {}) {

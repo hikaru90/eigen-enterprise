@@ -35,6 +35,8 @@ export const oauthAppEntrySchema = z.object({
   via: z.enum(['own', 'relay']).nullable(),
   /** Why the makers' relay is not the way (null when own or relay is used). */
   relayReason: z.string().nullable(),
+  /** The technical why behind relayReason (on a hosted instance relayReason is only the plain sentence people see). */
+  relayDetail: z.string().nullable(),
 })
 export type OAuthAppEntryView = z.infer<typeof oauthAppEntrySchema>
 
@@ -86,7 +88,7 @@ export function createOAuthAppTools(deps: { port: OAuthAppsPort }): ToolDescript
       name: 'settings.oauth_apps_get',
       module: MODULE_ID,
       summary:
-        'Read the company’s sign-in apps (the Google and Microsoft OAuth clients every module connects accounts through, Settings → Sign-in apps): per provider whether it is set up, where it comes from (source: settings = pasted in Settings, server = the server env, null = not set up or conflicting), the client ID, whether a secret is stored (never the secret), the Microsoft tenant, a conflict when the server and Settings disagree, the server env names still unset, what to register at the provider: the exact redirect URIs on this instance’s origin and the scopes with the module that uses each, and how sign-ins go now (via: own = the company’s app, relay = eigenEnterprise’s sign-in through the makers’ relay with no setup, null = not available, relayReason says why).',
+        'Read the company’s sign-in apps (the Google and Microsoft OAuth clients every module connects accounts through, Settings → Sign-in apps): per provider whether it is set up, where it comes from (source: settings = pasted in Settings, server = the server env, null = not set up or conflicting), the client ID, whether a secret is stored (never the secret), the Microsoft tenant, a conflict when the server and Settings disagree, the server env names still unset, what to register at the provider: the exact redirect URIs on this instance’s origin and the scopes with the module that uses each, and how sign-ins go now (via: own = the company’s app, relay = eigenEnterprise’s sign-in through the makers’ relay with no setup, null = not available, relayReason says why in plain words, relayDetail the technical cause).',
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       outputSchema: oauthAppsSchema,
