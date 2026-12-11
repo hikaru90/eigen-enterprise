@@ -7,5 +7,5 @@
     { "prefix": "/api/hub/contributions", "kind": "api" },
     { "prefix": "/api/hub/installs", "kind": "api" }
   ],
-  "ports": ["contribute-hub.board", "contribute-hub.install-auth"]
+  "ports": ["contribute-hub.board", "contribute-hub.install-auth", "contribute-hub.installs"]
 }

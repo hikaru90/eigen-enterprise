@@ -15,6 +15,10 @@ export function dbHubStore(db: ContributeHubDb): HubStore {
       const [row] = await db.select().from(hubInstalls).where(eq(hubInstalls.installId, installId)).limit(1)
       return (row as HubInstall | undefined) ?? null
     },
+    async activeInstallIds() {
+      const rows = await db.select({ id: hubInstalls.installId }).from(hubInstalls).where(isNull(hubInstalls.revokedAt))
+      return rows.map((r) => r.id)
+    },
     async insertInstall({ installId, publicKey, appVersion, at }) {
       const out = await db
         .insert(hubInstalls)

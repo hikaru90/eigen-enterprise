@@ -35,6 +35,8 @@ export type HubUpsertOutcome = 'created' | 'updated' | 'unchanged'
 /** Persistence seam: the DB store in production, the in-memory one in unit tests. */
 export type HubStore = {
   getInstall(installId: string): Promise<HubInstall | null>
+  /** The ids of the registered installs that are not revoked (port contribute-hub.installs). */
+  activeInstallIds(): Promise<string[]>
   /** false when the install id already exists (a concurrent register): nothing is written. */
   insertInstall(install: { installId: string; publicKey: string; appVersion: string; at: Date }): Promise<boolean>
   /** Stamps last_seen_at (and the app version, when given). */

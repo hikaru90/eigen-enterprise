@@ -44,6 +44,9 @@ export function memoryHubStore(): HubStore & {
       const i = installs.get(id)
       return i ? { ...i } : null
     },
+    async activeInstallIds() {
+      return [...installs.values()].filter((i) => i.revokedAt === null).map((i) => i.installId)
+    },
     async insertInstall({ installId, publicKey, appVersion, at }) {
       if (installs.has(installId)) return false
       installs.set(installId, { installId, publicKey, appVersion, registeredAt: at, lastSeenAt: at, revokedAt: null })
