@@ -5,7 +5,7 @@ import { PASTE_MODES } from '$lib/office/xlsx/clip'
 import { FILL_SERIES } from '$lib/office/xlsx/fill'
 import type { SheetOp } from '$lib/office/xlsx/ops'
 import { PAPER_SIZES } from '$lib/office/xlsx/print'
-import type { ExportPdfDeps } from '$lib/office/xlsx/print-pdf'
+import type { ExportPdfDeps } from './office/xlsx/print-pdf'
 import { DRIVE_MODULE_ID } from './manifest'
 import { DriveError } from './service'
 import {
@@ -784,7 +784,7 @@ export function createDriveSheetEditingTools({
         const drive = await service()
         const lib = await xlsx()
         const { exportWorkbookPdf, PdfBrowserUnavailableError } =
-          await import('$lib/office/xlsx/print-pdf')
+          await import('./office/xlsx/print-pdf')
         const { file, editor } = await openBook(drive, ctx, i.file_id, lib, sheetLive)
         const hasOverride =
           i.orientation !== undefined ||

@@ -14,8 +14,8 @@
     type GrantEntry,
     type GrantSubject,
     type ShareTargets,
-  } from '$lib/drive/api'
-  import { driveShownError } from '$lib/drive/shown-error'
+  } from '../client/api'
+  import { driveShownError } from '../client/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
   import { m } from '../m'
 

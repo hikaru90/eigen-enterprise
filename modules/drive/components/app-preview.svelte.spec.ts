@@ -1,18 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
-import type { AppPreview, AppStatus } from '$lib/drive/api'
+import type { AppPreview, AppStatus } from '../client/api'
 import AppPreviewPanel from './app-preview.svelte'
 
 const { api } = vi.hoisted(() => ({
   api: { appStatus: vi.fn(), runApp: vi.fn(), stopApp: vi.fn(), stopPreview: vi.fn() },
 }))
 vi.mock('$app/paths', () => ({ base: '', resolve: (path: string) => path }))
-vi.mock('$lib/drive/api', async (importOriginal) => {
-  const real = await importOriginal<typeof import('$lib/drive/api')>()
+vi.mock('../client/api', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../client/api')>()
   return { ...real, driveApi: { ...real.driveApi, ...api } }
 })
-const { DriveApiError } = await import('$lib/drive/api')
+const { DriveApiError } = await import('../client/api')
 
 const preview = (over: Partial<AppPreview> = {}): AppPreview => ({
   id: 'pv3f9a0c12be47',

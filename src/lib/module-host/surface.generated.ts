@@ -65,8 +65,6 @@ import * as s60 from '$lib/office/ooxml/package'
 import * as s61 from '$lib/office/pdf/annotate-model'
 import * as s62 from '$lib/office/pdf/edit'
 import * as s63 from '$lib/office/pdf/forms'
-import * as s64 from '$lib/office/pdf/organise'
-import * as s65 from '$lib/office/pdf/organise-plan'
 import * as s66 from '$lib/office/pdf/pdfjs'
 import * as s67 from '$lib/office/text'
 import * as s68 from '$lib/office/xlsx/calc'
@@ -75,7 +73,6 @@ import * as s70 from '$lib/office/xlsx/chart-anchor'
 import * as s71 from '$lib/office/xlsx/chart-ops'
 import * as s72 from '$lib/office/xlsx/clip'
 import * as s73 from '$lib/office/xlsx/collab/protocol'
-import * as s74 from '$lib/office/xlsx/collab/replica'
 import * as s75 from '$lib/office/xlsx/collab/transform'
 import * as s76 from '$lib/office/xlsx/cond-format'
 import * as s77 from '$lib/office/xlsx/convert'
@@ -88,12 +85,10 @@ import * as s83 from '$lib/office/xlsx/find'
 import * as s84 from '$lib/office/xlsx/format-cells'
 import * as s85 from '$lib/office/xlsx/hyperlinks'
 import * as s86 from '$lib/office/xlsx/names'
-import * as s87 from '$lib/office/xlsx/new-workbook'
 import * as s88 from '$lib/office/xlsx/ops'
 import * as s89 from '$lib/office/xlsx/panes'
 import * as s90 from '$lib/office/xlsx/pivot'
 import * as s91 from '$lib/office/xlsx/print'
-import * as s92 from '$lib/office/xlsx/print-pdf'
 import * as s93 from '$lib/office/xlsx/protection'
 import * as s94 from '$lib/office/xlsx/read'
 import * as s95 from '$lib/office/xlsx/ref'
@@ -308,8 +303,6 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/office/pdf/annotate-model': s61,
   '$lib/office/pdf/edit': s62,
   '$lib/office/pdf/forms': s63,
-  '$lib/office/pdf/organise': s64,
-  '$lib/office/pdf/organise-plan': s65,
   '$lib/office/pdf/pdfjs': s66,
   '$lib/office/text': s67,
   '$lib/office/xlsx/calc': s68,
@@ -318,7 +311,6 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/office/xlsx/chart-ops': s71,
   '$lib/office/xlsx/clip': s72,
   '$lib/office/xlsx/collab/protocol': s73,
-  '$lib/office/xlsx/collab/replica': s74,
   '$lib/office/xlsx/collab/transform': s75,
   '$lib/office/xlsx/cond-format': s76,
   '$lib/office/xlsx/convert': s77,
@@ -331,12 +323,10 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/office/xlsx/format-cells': s84,
   '$lib/office/xlsx/hyperlinks': s85,
   '$lib/office/xlsx/names': s86,
-  '$lib/office/xlsx/new-workbook': s87,
   '$lib/office/xlsx/ops': s88,
   '$lib/office/xlsx/panes': s89,
   '$lib/office/xlsx/pivot': s90,
   '$lib/office/xlsx/print': s91,
-  '$lib/office/xlsx/print-pdf': s92,
   '$lib/office/xlsx/protection': s93,
   '$lib/office/xlsx/read': s94,
   '$lib/office/xlsx/ref': s95,

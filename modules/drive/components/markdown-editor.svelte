@@ -24,7 +24,7 @@
     createMarkdownEditor,
     type MarkdownAction,
     type MarkdownEditorHandle,
-  } from '$lib/drive/markdown-editor'
+  } from '../client/markdown-editor'
   import { m } from '../m'
 
   /**

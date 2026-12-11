@@ -24,7 +24,7 @@
     setCell,
     width,
     type Grid,
-  } from '$lib/drive/csv-grid'
+  } from '../client/csv-grid'
   import { m } from '../m'
 
   /**

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
-import type { DriveItem, DriveOrigin } from '$lib/drive/api'
-import { DRIVE_UPLOADS_KEY } from '$lib/drive/drive-uploads'
+import type { DriveItem, DriveOrigin } from '../client/api'
+import { DRIVE_UPLOADS_KEY } from '../client/drive-uploads'
 import DriveBrowser from './drive-browser.svelte'
 
 const { gotoMock, invalidateAllMock, invalidateMock, beforeNavigateMock, send, api } = vi.hoisted(() => ({
@@ -29,12 +29,12 @@ vi.mock('$app/navigation', () => ({
   afterNavigate: vi.fn(),
   beforeNavigate: beforeNavigateMock,
 }))
-vi.mock('$lib/drive/upload-xhr', () => ({
+vi.mock('../client/upload-xhr', () => ({
   xhrUpload: (...args: unknown[]) => send(...args),
 }))
 vi.mock('$app/paths', () => ({ base: '', resolve: (path: string) => path }))
-vi.mock('$lib/drive/api', async (importOriginal) => {
-  const real = await importOriginal<typeof import('$lib/drive/api')>()
+vi.mock('../client/api', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../client/api')>()
   return { ...real, driveApi: { ...real.driveApi, ...api } }
 })
 

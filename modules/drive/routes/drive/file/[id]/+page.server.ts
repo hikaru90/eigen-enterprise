@@ -1,5 +1,5 @@
 import type { PageServerLoad } from '$lib/module-kit/types'
-import { safeReturnTo } from '$lib/drive/return-to'
+import { safeReturnTo } from '../../../../client/return-to'
 import {
   driveService,
   drivePage,

@@ -31,8 +31,8 @@
     type DriveItem,
     type DriveOrigin,
     type ItemDescription,
-  } from '$lib/drive/api'
-  import { bulkOutcome, runBulk, type BulkOutcome, type BulkRequest } from '$lib/drive/bulk'
+  } from '../client/api'
+  import { bulkOutcome, runBulk, type BulkOutcome, type BulkRequest } from '../client/bulk'
   import {
     datedLabel,
     driveItemKind,
@@ -41,8 +41,8 @@
     initialsOf,
     shortWhen,
     type DriveItemKind,
-  } from '$lib/drive/display'
-  import { driveUploads } from '$lib/drive/drive-uploads'
+  } from '../client/display'
+  import { driveUploads } from '../client/drive-uploads'
   import {
     bulkActions,
     clickSelect,
@@ -51,10 +51,10 @@
     selKey,
     toggleAll,
     type Selection,
-  } from '$lib/drive/selection'
-  import { driveShownError } from '$lib/drive/shown-error'
-  import { collectDropped, droppedSources, entriesFromPicked, planUpload, type UploadPlan } from '$lib/drive/upload'
-  import { NO_UPLOADS, type UploadManager, type UploadSnapshot } from '$lib/drive/upload-manager'
+  } from '../client/selection'
+  import { driveShownError } from '../client/shown-error'
+  import { collectDropped, droppedSources, entriesFromPicked, planUpload, type UploadPlan } from '../client/upload'
+  import { NO_UPLOADS, type UploadManager, type UploadSnapshot } from '../client/upload-manager'
   import type { ShownError } from '$lib/errors/agent-report'
   import { m } from '../m'
   import type { CompanyPresence } from '$lib/presence/company-presence.svelte'

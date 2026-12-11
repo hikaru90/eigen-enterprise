@@ -9,7 +9,7 @@
   import Share2Icon from '@lucide/svelte/icons/share-2'
   import TrashIcon from '@lucide/svelte/icons/trash'
   import XIcon from '@lucide/svelte/icons/x'
-  import { driveApi, type DriveItem, type Unarchived } from '$lib/drive/api'
+  import { driveApi, type DriveItem, type Unarchived } from '../client/api'
   import { m } from '../m'
   import MoveDialog from './move-dialog.svelte'
   import NameDialog from './name-dialog.svelte'

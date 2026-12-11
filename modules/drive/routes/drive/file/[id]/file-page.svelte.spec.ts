@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
-import { driveApi } from '$lib/drive/api'
+import { driveApi } from '../../../../client/api'
 import FilePage from './+page.svelte'
 
 const { gotoMock, invalidateAllMock, declareFocusMock, beforeNavigateMock } = vi.hoisted(() => ({

@@ -1300,7 +1300,7 @@ export function createDriveService(deps: DriveDeps) {
             'invalid',
             'A new spreadsheet starts empty; write its cells with drive.sheet_write after creating it.',
           )
-        const { newWorkbookBytes } = await import('$lib/office/xlsx/new-workbook')
+        const { newWorkbookBytes } = await import('./office/xlsx/new-workbook')
         return fileView(await addFile(actor, folderId, name, newWorkbookBytes(), OFFICE_MIME.xlsx))
       }
       const bytes = new TextEncoder().encode(content ?? '')

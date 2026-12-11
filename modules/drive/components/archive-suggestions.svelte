@@ -4,9 +4,9 @@
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
-  import { driveApi, formatSize, type ArchiveSuggestions } from '$lib/drive/api'
-  import { shortWhen } from '$lib/drive/display'
-  import { driveShownError } from '$lib/drive/shown-error'
+  import { driveApi, formatSize, type ArchiveSuggestions } from '../client/api'
+  import { shortWhen } from '../client/display'
+  import { driveShownError } from '../client/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
   import { m } from '../m'
 

@@ -7,7 +7,7 @@
   import ArchiveBanner from '../../../../components/archive-banner.svelte'
   import DriveBrowser from '../../../../components/drive-browser.svelte'
   import { Button } from '$lib/components/ui/button'
-  import { GITHUB_SOURCE, githubButtonLabel } from '$lib/drive/sections'
+  import { GITHUB_SOURCE, githubButtonLabel } from '../../../../published/sections'
   import { getCompanyPresence } from '$lib/presence/company-presence.svelte'
   import { declarePresenceFocus } from '$lib/presence/focus.svelte'
   import { docTitle } from '$lib/shell/title'

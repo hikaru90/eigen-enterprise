@@ -75,3 +75,16 @@ export * from './agent-runtime'
 // ── drive step 2 (appended): the blob store (ctx.blobs) and the core's document readers (ctx.documents) ──
 export * from './blobs'
 export * from './documents'
+// Drive's published port types (`drive.files`, `drive.side-files`), for the modules that use them.
+export type {
+  DriveActor,
+  DriveErrorCode,
+  DriveFilesPort,
+  DriveGrantEntry,
+  DriveItemSummary,
+  DriveLiveSideArea,
+  DriveSideArea,
+  DriveSideFileStore,
+  DriveSideFilesPort,
+  DriveSourceRootView,
+} from './published/drive/ports'

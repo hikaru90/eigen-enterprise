@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
-import type { DriveItem, UploadResult } from '$lib/drive/api'
-import { DRIVE_UPLOADS_KEY } from '$lib/drive/drive-uploads'
+import type { DriveItem, UploadResult } from '../client/api'
+import { DRIVE_UPLOADS_KEY } from '../client/drive-uploads'
 import DriveBrowser from './drive-browser.svelte'
 
 /**
@@ -25,11 +25,11 @@ vi.mock('$app/navigation', () => ({
   beforeNavigate: vi.fn(),
 }))
 vi.mock('$app/paths', () => ({ base: '', resolve: (path: string) => path }))
-vi.mock('$lib/drive/api', async (importOriginal) => {
-  const real = await importOriginal<typeof import('$lib/drive/api')>()
+vi.mock('../client/api', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../client/api')>()
   return { ...real, driveApi: { ...real.driveApi, ...api } }
 })
-vi.mock('$lib/drive/upload-xhr', () => ({ xhrUpload: (...args: unknown[]) => send(...args) }))
+vi.mock('../client/upload-xhr', () => ({ xhrUpload: (...args: unknown[]) => send(...args) }))
 
 const at = '2026-12-01T10:00:00.000Z'
 const existing: DriveItem & { canEdit: boolean } = {

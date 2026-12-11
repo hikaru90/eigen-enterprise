@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { driveApi } from '$lib/drive/api'
-  import { parseCsv, type Grid } from '$lib/drive/csv-grid'
+  import { driveApi } from '../client/api'
+  import { parseCsv, type Grid } from '../client/csv-grid'
 
   /**
    * A grid card's glance at a text file: the opening lines (documents, plain

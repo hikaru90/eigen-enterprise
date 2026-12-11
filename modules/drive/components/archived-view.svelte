@@ -15,9 +15,9 @@
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
-  import { driveApi, formatSize, type ArchiveGroup, type DriveItem } from '$lib/drive/api'
-  import { bulkOutcome, runBulk, type BulkOutcome, type BulkRequest } from '$lib/drive/bulk'
-  import { driveItemKind, shortWhen, type DriveItemKind } from '$lib/drive/display'
+  import { driveApi, formatSize, type ArchiveGroup, type DriveItem } from '../client/api'
+  import { bulkOutcome, runBulk, type BulkOutcome, type BulkRequest } from '../client/bulk'
+  import { driveItemKind, shortWhen, type DriveItemKind } from '../client/display'
   import {
     bulkActions,
     clickSelect,
@@ -25,8 +25,8 @@
     selKey,
     toggleAll,
     type Selection,
-  } from '$lib/drive/selection'
-  import { driveShownError } from '$lib/drive/shown-error'
+  } from '../client/selection'
+  import { driveShownError } from '../client/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
   import { m } from '../m'
   import { nextSort, sortRows, type SortState } from '$lib/table/sort'

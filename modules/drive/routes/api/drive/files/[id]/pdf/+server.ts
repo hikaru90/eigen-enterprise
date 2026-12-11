@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { OpcError } from '$lib/office/ooxml/package'
 import { createSheetEditor } from '$lib/office/xlsx/editor'
 import { PAPER_SIZES } from '$lib/office/xlsx/print'
-import { exportWorkbookPdf, PdfBrowserUnavailableError } from '$lib/office/xlsx/print-pdf'
+import { exportWorkbookPdf, PdfBrowserUnavailableError } from '../../../../../../office/xlsx/print-pdf'
 import { XlsxRefError } from '$lib/office/xlsx/ref'
 import { XlsxError } from '$lib/office/xlsx/workbook'
 import {

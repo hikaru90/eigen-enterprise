@@ -5,8 +5,8 @@
   import { invalidateAll } from '$app/navigation'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
-  import { driveApi, type FolderSuggestion, type NewFolderSuggestion } from '$lib/drive/api'
-  import { driveShownError } from '$lib/drive/shown-error'
+  import { driveApi, type FolderSuggestion, type NewFolderSuggestion } from '../client/api'
+  import { driveShownError } from '../client/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
   import { m } from '../m'
 

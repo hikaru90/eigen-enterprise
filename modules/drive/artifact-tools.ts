@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import { actsAsMember } from '$lib/kernel/principals'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
-import type { PdfBrowserLauncher } from '$lib/office/xlsx/print-pdf'
+import type { PdfBrowserLauncher } from './office/xlsx/print-pdf'
 import {
   applySlideOps,
   applyTextEdits,

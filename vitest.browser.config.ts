@@ -88,8 +88,8 @@ export default defineConfig({
     // (in-spec vi.mock) before joining this job.
     include: [
       'src/lib/components/smoke.svelte.spec.ts',
-      'src/lib/office/pdf/pdf-viewer.svelte.spec.ts',
-      'src/lib/office/pptx/pptx-comments.svelte.spec.ts',
+      'modules/drive/office/pdf/pdf-viewer.svelte.spec.ts',
+      'modules/drive/office/pptx/pptx-comments.svelte.spec.ts',
       'src/lib/components/dashboard/brain-slot.svelte.spec.ts',
       'src/lib/components/recap/recap-settings.svelte.spec.ts',
       'src/lib/components/memory/lightning-card.svelte.spec.ts',
@@ -208,6 +208,7 @@ export default defineConfig({
       // Drive: run a web app folder (plan/phase-drive-app-preview.md).
       'modules/drive/components/app-preview.svelte.spec.ts',
       // Office viewers (plan/phase-office-files.md): every format's component specs.
+      'modules/drive/office/**/*.svelte.spec.ts',
       'src/lib/office/**/*.svelte.spec.ts',
       // Stale-build reload notice (bug 593f7e08).
       'src/lib/components/app-updated-banner.svelte.spec.ts',

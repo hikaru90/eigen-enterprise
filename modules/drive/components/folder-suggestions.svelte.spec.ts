@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
-import type { DriveItem } from '$lib/drive/api'
+import type { DriveItem } from '../client/api'
 import FolderSuggestions from './folder-suggestions.svelte'
 
 const { api } = vi.hoisted(() => ({
   api: { folderSuggestions: vi.fn(), refreshFolderSuggestions: vi.fn(), acceptFolderSuggestions: vi.fn(), dismissFolderSuggestions: vi.fn() },
 }))
 vi.mock('$app/navigation', () => ({ invalidateAll: vi.fn(async () => {}), goto: vi.fn(), invalidate: vi.fn(), afterNavigate: vi.fn() }))
-vi.mock('$lib/drive/api', async (importOriginal) => {
-  const real = await importOriginal<typeof import('$lib/drive/api')>()
+vi.mock('../client/api', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../client/api')>()
   return { ...real, driveApi: { ...real.driveApi, ...api } }
 })
 

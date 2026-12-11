@@ -65,3 +65,18 @@ export {
 export { COWORKER_EMAIL_DOMAIN, coworkerEmail, coworkerSlugFromEmail, mentionHandleOf, mentionNamesOf } from './coworkers/handle'
 export { callLineLabel, durationLabel, type CallLine } from './calls/format'
 export { CALL_BUTTON_EMBED, type CallButtonEmbedProps } from './calls/embeds'
+// ── drive step 2 (appended): Drive publishes its port types (`drive.files`, `drive.side-files`) and
+// the Drive rail's sections (the core's Drive layout reads them, never Drive's code).
+export type {
+  DriveActor,
+  DriveErrorCode,
+  DriveFilesPort,
+  DriveGrantEntry,
+  DriveItemSummary,
+  DriveLiveSideArea,
+  DriveSideArea,
+  DriveSideFileStore,
+  DriveSideFilesPort,
+  DriveSourceRootView,
+} from './drive/ports'
+export { GITHUB_PAGE, GITHUB_SOURCE, driveSection, githubButtonLabel, sourceSection, type DriveSection, type SourceSection } from './drive/sections'

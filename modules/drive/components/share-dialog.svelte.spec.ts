@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
-import type { DriveItem, GrantEntry } from '$lib/drive/api'
+import type { DriveItem, GrantEntry } from '../client/api'
 import ShareDialog from './share-dialog.svelte'
 
 const { api } = vi.hoisted(() => ({
@@ -12,7 +12,7 @@ const { api } = vi.hoisted(() => ({
   },
 }))
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidateAll: vi.fn(async () => undefined) }))
-vi.mock('$lib/drive/api', () => ({ driveApi: api }))
+vi.mock('../client/api', () => ({ driveApi: api }))
 
 const item = { type: 'folder', id: 'fo1', name: 'Projects' } as unknown as DriveItem
 const owner: GrantEntry = { subject: { kind: 'user', userId: 'u1' }, level: 'manage' }

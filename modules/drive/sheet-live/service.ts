@@ -17,7 +17,7 @@ import {
   type SubmitRequest,
   type SubmitResponse,
 } from '$lib/office/xlsx/collab/protocol'
-import { applyBody, seedOf, toWire } from '$lib/office/xlsx/collab/replica'
+import { applyBody, seedOf, toWire } from '../office/xlsx/collab/replica'
 import { prepareSave } from '$lib/office/xlsx/ops'
 import { openWorkbook, type Workbook } from '$lib/office/xlsx/workbook'
 import type { Actor, DriveService, ItemView } from '../seam'

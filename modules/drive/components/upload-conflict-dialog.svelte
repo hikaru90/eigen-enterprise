@@ -2,7 +2,7 @@
   import { Button } from '$lib/components/ui/button'
   import { Checkbox } from '$lib/components/ui/checkbox'
   import * as Dialog from '$lib/components/ui/dialog'
-  import type { ConflictDecision, UploadConflict } from '$lib/drive/upload'
+  import type { ConflictDecision, UploadConflict } from '../client/upload'
   import { m } from '../m'
 
   /**

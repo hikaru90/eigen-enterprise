@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
-import type { DriveItem } from '$lib/drive/api'
+import type { DriveItem } from '../client/api'
 import type { CompanyPresence } from '$lib/presence/company-presence.svelte'
 import { companyWith, onItem } from '$lib/test/company-presence-double'
 import DriveBrowser from './drive-browser.svelte'
