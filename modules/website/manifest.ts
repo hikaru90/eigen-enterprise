@@ -1,4 +1,4 @@
-import type { ModuleManifest } from '$lib/kernel/modules'
+import type { OfficialModuleManifestFull } from 'eigen-sdk/official'
 import { APP_AGENT_GATED_TOOLS, APP_TOOL_NAMES } from './apps/manifest'
 import { GITHUB_CONNECT_TOOL_NAMES, GITHUB_TOOL_NAMES } from './github/manifest'
 import { SUBSTRATE_TOOL_NAMES } from './hosting/manifest'
@@ -26,7 +26,7 @@ export const WEBSITE_TOOL_NAMES = [
  * Tool names are unchanged; this module owns all three namespaces. A system
  * module: self-seeded active like the kernel (a box can't forget its hosting).
  */
-export const websiteManifest: ModuleManifest = {
+export const websiteManifest: OfficialModuleManifestFull = {
   id: WEBSITE_MODULE_ID,
   name: 'Website',
   version: '0.2.0',

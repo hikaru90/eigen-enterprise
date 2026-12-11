@@ -76,3 +76,7 @@ export * from './agent-runtime'
 // headless browser are their own entries (`eigen-sdk/official/brand-theme` needs culori,
 // `eigen-sdk/official/browser` loads node:fs).
 export * from './file-signature'
+// Website on the SDK (appended): nothing new here (hosting, GitHub App, judged decisions, the brain intake's report,
+// founding, API keys and the audit trail are appended to their existing files).
+// The domains module's published host-status rules and types (website reads them; plan/domains-one-claim.md).
+export * from './published/domains/domains'

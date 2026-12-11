@@ -1,10 +1,7 @@
 <script lang="ts">
-  import { resolve } from '$app/paths'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import StatusPill from '$lib/components/page/status-pill.svelte'
-  import type { Address } from '$lib/domains/host-status'
-  import type { ErrorReport } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { ErrorNotice, StatusPill, resolve } from 'eigen-sdk/official/ui'
+  import type { Address, PageErrorReport as ErrorReport } from 'eigen-sdk/official'
+  import { m } from '../ui/m'
 
   /**
    * A module page's addresses (plan/domains-one-claim.md: module pages only

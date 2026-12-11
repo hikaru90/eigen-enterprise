@@ -1,8 +1,8 @@
 import type { DiagnoseResult } from '../../../../../../apps/tools'
 import { json } from '@sveltejs/kit'
-import type { RequestHandler } from '$lib/module-kit/types'
-import { requireAdmin } from '$lib/server/auth/require-admin'
-import { ownerRun } from '$lib/server/website/owner-run'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
+import { requireAdmin } from '../../../../../../page-auth'
+import { ownerRun } from '../../../../../../live'
 import { appErrorReport, logAppFailure } from '../../../../../../apps/app-errors'
 
 /** POST { deployId }: "Ask AI what went wrong" — website.app_diagnose (LLM gateway, JSON schema). */

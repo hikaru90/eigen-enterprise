@@ -1,44 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
-import {
-  InMemoryApprovalModeStore,
-  InMemoryApprovalStore,
-  ModeAwareApprovalPolicy,
-} from '$lib/kernel/approvals'
-import { KernelRegistry } from '$lib/kernel/registry'
 import { deployJobs } from '../../../../../../apps/deploy-jobs'
 import { startOwnerDeploy } from '../../../../../../apps/deploy-runner'
 import { InMemoryServiceStore } from '../../../../../../apps/store'
 import { FAKE_CRASH, FakeEe } from '../../../../../../apps/testing'
-import {
-  APP_AGENT_GATED_TOOLS,
-  createAppTools,
-} from '../../../../../../apps/tools'
+import { createAppTools } from '../../../../../../apps/tools'
 import { InMemoryConnectedRepoStore } from '../../../../../../github/repos-store'
+import { bindWebsiteTestHost } from '../../../../../../test-host'
 
 const { holder } = vi.hoisted(() => ({
   holder: {
-    registry: null as unknown,
-    approvals: null as unknown,
   },
 }))
 
-vi.mock('$lib/server/auth/require-admin', () => ({ requireAdmin: async (u: unknown) => u }))
-vi.mock('$lib/server/boot', () => ({ appKernel: async () => ({ registry: holder.registry }) }))
-vi.mock('../../../../../../../index', () => ({
-  bootstrapKernel: () => ({ registry: holder.registry }),
-  ensureSystemModulesActive: async () => undefined,
-}))
-vi.mock('$lib/server/approvals/owner-decision', () => ({
-  decideApprovalAsOwner: async (
-    _r: unknown,
-    user: { id: string },
-    id: string,
-    decision: 'approved',
-  ) => {
-    const approval = await (holder.approvals as InMemoryApprovalStore).decide(id, decision, user.id)
-    return { kind: 'decided', approval }
-  },
-}))
+vi.mock('../../../../../../page-auth', () => ({ requireAdmin: async (u: unknown) => u }))
 
 import { GET } from './+server'
 
@@ -59,24 +33,15 @@ async function setup() {
     deployKeyId: null,
     connectedBy: 'human:u1',
   })
-  const approvals = new InMemoryApprovalStore()
-  // "ask": every gated tool waits — the owner's click must still go through.
-  const registry = new KernelRegistry({
-    approvalPolicy: new ModeAwareApprovalPolicy(
-      new Set(APP_AGENT_GATED_TOOLS),
-      new InMemoryApprovalModeStore('ask'),
-    ),
-    approvalStore: approvals,
-  })
-  for (const t of createAppTools({
+  // The owner's click runs the tool (pageActions().runAsClick: their click is their approval, as live).
+  const tools = createAppTools({
+    ...fakeServerDeps(),
     ee,
     repos,
     services: new InMemoryServiceStore(),
     mintToken: async () => 'x',
-  }))
-    registry.register(t)
-  holder.registry = registry
-  holder.approvals = approvals
+  })
+  bindWebsiteTestHost({ tools })
   return { ee }
 }
 

@@ -1,10 +1,10 @@
 <script lang="ts">
+  import { resolve } from 'eigen-sdk/official/ui'
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right'
   import GitBranch from '@lucide/svelte/icons/git-branch'
   import MessageSquare from '@lucide/svelte/icons/message-square'
-  import { resolve } from '$app/paths'
-  import * as Dialog from '$lib/components/ui/dialog'
-  import { m } from '$lib/paraglide/messages.js'
+  import * as Dialog from '../ui/dialog'
+  import { m } from '../ui/m'
 
   /**
    * The Add dialog behind the Add button on the Website module's front page: the

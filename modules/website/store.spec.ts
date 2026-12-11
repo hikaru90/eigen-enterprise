@@ -1,6 +1,6 @@
 import { getTableName } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import type { AppDatabase } from '$lib/server/db/context'
+import type { WebsiteDb as AppDatabase } from './live'
 import { DbWebsiteStore, InMemoryWebsiteStore, type WebsiteStore } from './store'
 
 /**

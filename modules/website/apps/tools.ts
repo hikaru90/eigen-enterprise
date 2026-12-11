@@ -1,19 +1,27 @@
 import { z } from 'zod'
-import { hostnameSchema } from '$lib/domains/hostname'
-import { KernelError } from '$lib/kernel/errors'
-import { isViaBrain, principalRef } from '$lib/kernel/principals'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
-import { HostTargetError, planTarget, setTarget } from '$lib/server/domains/targets'
 import {
-  EeClient,
-  SubstrateError,
-  SubstrateUnavailableError,
-  type Catalog,
+  githubAppOf,
+  isViaBrain,
+  principalRef,
+  toolError,
+  type EeCatalog as Catalog,
   type EeDeploy,
-  type EeStatus,
-} from '$lib/server/ee/client'
-import { requireHuman } from '$lib/server/ee/human'
-import { GitHubApi } from '$lib/server/github/api'
+  type EeStatusView as EeStatus,
+  type ModuleEe,
+  type ToolContext,
+  type ToolDescriptor,
+} from 'eigen-sdk/official'
+import { hostnameSchema } from 'eigen-sdk/official/hostname'
+import { websiteContext } from '../context'
+import {
+  liveEe,
+  liveEeFailureOf,
+  liveRequireHuman,
+  liveTargets,
+  type EeFailureOf,
+  type RequireHuman,
+  type WebsiteTargets,
+} from '../live'
 import {
   defaultConnectedRepoStore,
   type ConnectedRepo,
@@ -57,7 +65,7 @@ import { suggestContract, type ContractSuggestion, type SuggestChatFn } from './
 
 /** ee's verbs this module uses; a seam so tests fake ee without a socket. */
 export type AppsEe = Pick<
-  EeClient,
+  ModuleEe,
   | 'status'
   | 'catalog'
   | 'fetchSource'
@@ -91,6 +99,12 @@ export type AppToolDeps = {
   chat?: SuggestChatFn
   /** The mail-only key behind "Allow this app to send email" (tests inject a fake). */
   mailKeys?: AppMailKeys
+  /** The hostname-target rule (ctx.server); tests give a double. */
+  targets?: WebsiteTargets
+  /** Which ee failure an error is (ctx.server); tests classify their fake errors. */
+  eeFailureOf?: EeFailureOf
+  /** D11 (ctx.hosting.requireHuman); tests give the SDK rule. */
+  requireHuman?: RequireHuman
 }
 
 const firstLine = (s: string) => s.split('\n')[0] ?? s
@@ -299,10 +313,7 @@ function deployer(ctx: ToolContext, tool: string): string {
   if (isViaBrain(ctx.principal)) return principalRef(ctx.principal)
   if (ctx.principal.kind === 'human') return `human:${ctx.principal.id}`
   if (ctx.principal.kind === 'agent') return `agent:${ctx.principal.id}`
-  throw new KernelError(
-    'permission_denied',
-    `${tool} is run by the owner, or by the agent with the owner's approval`,
-  )
+  throw toolError('permission_denied', `${tool} is run by the owner, or by the agent with the owner's approval`)
 }
 
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
@@ -311,25 +322,26 @@ const urlFor = (kind: ServiceKind, host: string | null | undefined) =>
   kind === 'web' && host ? `https://${host}` : null
 
 /** The shared domain rule's plain sentence as an app error. */
-function asAppError<T>(call: () => T): T {
+function asAppError<T>(targets: WebsiteTargets, call: () => T): T {
   try {
     return call()
   } catch (err) {
-    if (err instanceof HostTargetError) throw new AppUserError(err.message, { cause: err })
+    if (targets.isTargetFailure(err) && err instanceof Error) throw new AppUserError(err.message, { cause: err })
     throw err
   }
 }
 
 /** ee failures in plain words; the original stays in the server log and as `cause`. */
-async function viaEe<T>(what: string, call: () => Promise<T>): Promise<T> {
+async function viaEeWith<T>(failureOf: EeFailureOf, what: string, call: () => Promise<T>): Promise<T> {
   try {
     return await call()
   } catch (err) {
     if (err instanceof AppUserError) throw err
-    if (err instanceof SubstrateUnavailableError)
+    const failure = failureOf(err)
+    if (failure?.kind === 'unavailable')
       throw new AppUserError(EE_UNAVAILABLE_APPS, { cause: err })
-    if (err instanceof SubstrateError) {
-      console.error(`[website/apps] ee could not ${what}: ${err.status} ${err.message}`)
+    if (failure?.kind === 'server') {
+      console.error(`[website/apps] ee could not ${what}: ${failure.status} ${failure.message}`)
       throw new AppUserError(
         `The server's deploy agent could not ${what}. Try again; if it keeps happening, ask in the chat.`,
         {
@@ -355,11 +367,15 @@ function statusFromRow(s: Service): ServiceStatus {
 }
 
 export function createAppTools(deps: AppToolDeps = {}): ToolDescriptor[] {
-  const ee: AppsEe = deps.ee ?? new EeClient()
+  const ee: AppsEe = deps.ee ?? liveEe()
   const repos = deps.repos ?? defaultConnectedRepoStore()
   const services = deps.services ?? defaultServiceStore()
   const mailKeys = deps.mailKeys ?? dbAppMailKeys()
   const now = deps.now ?? (() => new Date())
+  const hostRule = deps.targets ?? liveTargets()
+  const failureOf = deps.eeFailureOf ?? liveEeFailureOf
+  const requireHuman = deps.requireHuman ?? liveRequireHuman
+  const viaEe = <T,>(what: string, call: () => Promise<T>): Promise<T> => viaEeWith(failureOf, what, call)
   const mintToken =
     deps.mintToken ??
     (async (installationId: number) => {
@@ -370,7 +386,7 @@ export function createAppTools(deps: AppToolDeps = {}): ToolDescriptor[] {
           'GitHub is not connected any more — reconnect it under Website → GitHub.',
         )
       const creds = await github.credentials()
-      return new GitHubApi().installationToken(conn.appId, creds.privateKeyPem, installationId)
+      return githubAppOf(websiteContext()).api().installationToken(conn.appId, creds.privateKeyPem, installationId)
     })
 
   async function connectedRepo(fullName: string, branch: string): Promise<ConnectedRepo> {
@@ -423,7 +439,7 @@ export function createAppTools(deps: AppToolDeps = {}): ToolDescriptor[] {
     const given = [...new Set(i.hosts ?? (i.host ? [i.host] : []))]
     // What each address shows now is the domains rule's to judge (it may switch to this app,
     // never the console or calls); checked before anything is built.
-    for (const h of given) asAppError(() => planTarget(status, h, { kind: 'app', app: i.name }))
+    for (const h of given) asAppError(hostRule, () => hostRule.planTarget(status, h, { kind: 'app', app: i.name }))
     let host: string | null = null
     if (kind === 'web') {
       const current = status.routes.find((r) => r.workload === i.name)?.host
@@ -504,17 +520,18 @@ export function createAppTools(deps: AppToolDeps = {}): ToolDescriptor[] {
         author,
       })
       for (const h of host ? [...new Set([host, ...given])] : []) {
-        const change = await setTarget(ee, { host: h, shows: { kind: 'app', app: i.name }, author })
+        const change = await hostRule.setTarget(ee, { host: h, shows: { kind: 'app', app: i.name }, author })
         if (change.changed) addresses.push(change.message)
       }
     } catch (err) {
-      if (err instanceof HostTargetError) {
+      if (hostRule.isTargetFailure(err) && err instanceof Error) {
         await record('failed', err.message, keep)
         throw new AppUserError(err.message, { cause: err })
       }
+      const failure = failureOf(err)
       const plain =
-        err instanceof SubstrateError && err.type === 'urn:ee:catalog_gap'
-          ? gapError((err.body as { missing?: string[] } | null)?.missing ?? [], catalog)
+        failure?.kind === 'server' && failure.type === 'urn:ee:catalog_gap'
+          ? gapError((failure.body as { missing?: string[] } | null)?.missing ?? [], catalog)
           : null
       if (plain) {
         await record('failed', plain.message, keep)
@@ -693,7 +710,7 @@ export function createAppTools(deps: AppToolDeps = {}): ToolDescriptor[] {
         } catch (err) {
           // Only "ee is not there" becomes the explicit managed:false state (the
           // page says so); any other ee problem stays loud, in plain words.
-          if (!(err instanceof SubstrateUnavailableError))
+          if (failureOf(err)?.kind !== 'unavailable')
             await viaEe('read the server status', () => Promise.reject(err))
         }
         const site: SiteOverview = {
@@ -841,7 +858,8 @@ export function createAppTools(deps: AppToolDeps = {}): ToolDescriptor[] {
           const out = await ee.logs(name)
           return { name, lines: out.lines }
         } catch (err) {
-          if (err instanceof SubstrateError && err.status === 404) {
+          const failure = failureOf(err)
+          if (failure?.kind === 'server' && failure.status === 404) {
             throw new AppUserError(`Nothing of ${name} is live yet, so there are no logs.`, {
               cause: err,
             })
@@ -1063,10 +1081,7 @@ export function createAppTools(deps: AppToolDeps = {}): ToolDescriptor[] {
       permission: { roles: ['service'] },
       handler: async (ctx, input) => {
         if (ctx.principal.kind !== 'service') {
-          throw new KernelError(
-            'permission_denied',
-            'website.app_auto_deploy is reserved for the GitHub webhook',
-          )
+          throw toolError('permission_denied', 'website.app_auto_deploy is reserved for the GitHub webhook')
         }
         const i = autoDeployInput.parse(input)
         // By GitHub's numeric id, so a renamed repo still deploys.

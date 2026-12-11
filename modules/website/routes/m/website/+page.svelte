@@ -1,13 +1,10 @@
 <script lang="ts">
+  import { ErrorNotice, SectionHeader, resolve, docTitle } from 'eigen-sdk/official/ui'
+  import type { PageProps } from 'eigen-sdk/official/ui'
   import type { load } from './+page.server'
   import GitBranch from '@lucide/svelte/icons/git-branch'
-  import { resolve } from '$app/paths'
-  import AppCard from '$lib/components/app-card.svelte'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import SectionHeader from '$lib/components/page/section-header.svelte'
-  import type { PageProps } from '$lib/module-kit/types'
-  import { m } from '$lib/paraglide/messages.js'
-  import { docTitle } from '$lib/shell/title'
+  import AppCard from '../../../components/app-card.svelte'
+  import { m } from '../../../ui/m'
   import WebsiteActivityPanel from '../../../components/website-activity-panel.svelte'
 
   let { data }: PageProps<typeof load> = $props()

@@ -1,11 +1,25 @@
 import { z } from 'zod'
-import { principalRef as kernelPrincipalRef } from '$lib/kernel/principals'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
-import { EeClient, SubstrateError, SubstrateUnavailableError } from '$lib/server/ee/client'
-import { requireHuman } from '$lib/server/ee/human'
-import { GitHubApi, GitHubApiError, type LastCommit, type Repo } from '$lib/server/github/api'
-import { asUserError, GitHubUserError, plainGitHubApiMessage } from '$lib/server/github/plain-errors'
+import {
+  principalRef as sdkPrincipalRef,
+  type GitHubAppApi,
+  type GitHubAppRepo as Repo,
+  type GitHubLastCommit as LastCommit,
+  type ModuleEe,
+  type ToolContext,
+  type ToolDescriptor,
+} from 'eigen-sdk/official'
+import {
+  liveEe,
+  liveEeFailureOf,
+  liveGitHubApi,
+  liveGitHubApiFailureOf,
+  liveRequireHuman,
+  type EeFailureOf,
+  type GitHubApiFailureOf,
+  type RequireHuman,
+} from '../live'
 import { WEBSITE_MODULE_ID } from '../manifest'
+import { asUserError as asUserErrorWith, GitHubUserError, plainGitHubApiMessage } from './plain-errors'
 import { parseGitHubRepo } from './repo-url'
 import {
   type ConnectedRepo,
@@ -30,14 +44,18 @@ import { defaultGitHubStore, type GitHubStore } from './store'
  * the owner's own click.
  */
 
-/** ee's deploy-key verbs (src/lib/server/ee/client.ts); a seam so tests need no socket. */
-export type DeployKeyEe = Pick<EeClient, 'createDeployKey' | 'checkDeployKey' | 'deleteDeployKey'>
+/** ee's deploy-key verbs (ctx.server.ee()); a seam so tests need no socket. */
+export type DeployKeyEe = Pick<ModuleEe, 'createDeployKey' | 'checkDeployKey' | 'deleteDeployKey'>
 
 export type GitHubConnectToolDeps = {
   github?: GitHubStore
   repos?: ConnectedRepoStore
-  api?: GitHubApi
+  api?: GitHubAppApi
   ee?: DeployKeyEe
+  /** Which errors are GitHub API failures (ctx.github.app); tests classify their fakes. */
+  apiFailureOf?: GitHubApiFailureOf
+  eeFailureOf?: EeFailureOf
+  requireHuman?: RequireHuman
 }
 
 export const EE_UNAVAILABLE_MESSAGE =
@@ -129,19 +147,20 @@ function displayName(raw: string): string {
   return parsed.ok ? `${parsed.owner}/${parsed.repo}` : raw.trim()
 }
 
-const principalRef = (ctx: ToolContext) => kernelPrincipalRef(ctx.principal)
+const principalRef = (ctx: ToolContext) => sdkPrincipalRef(ctx.principal)
 
 const githubPage = (fullName: string) => `https://github.com/${fullName}`
 const removeKeyUrl = (fullName: string) => `${githubPage(fullName)}/settings/keys`
 
 /** ee failures in plain words; the original stays as `cause` for the server log. */
-async function viaEe<T>(what: string, call: () => Promise<T>): Promise<T> {
+async function viaEeWith<T>(failureOf: EeFailureOf, what: string, call: () => Promise<T>): Promise<T> {
   try {
     return await call()
   } catch (err) {
-    if (err instanceof SubstrateUnavailableError)
+    const failure = failureOf(err)
+    if (failure?.kind === 'unavailable')
       throw new GitHubUserError(EE_UNAVAILABLE_MESSAGE, { cause: err })
-    if (err instanceof SubstrateError)
+    if (failure?.kind === 'server')
       throw new GitHubUserError(
         `The server's deploy agent could not ${what}. Try again; if it keeps happening, ask in the chat.`,
         {
@@ -155,8 +174,14 @@ async function viaEe<T>(what: string, call: () => Promise<T>): Promise<T> {
 export function createGitHubConnectTools(deps: GitHubConnectToolDeps = {}): ToolDescriptor[] {
   const github = deps.github ?? defaultGitHubStore()
   const repos = deps.repos ?? defaultConnectedRepoStore()
-  const api = deps.api ?? new GitHubApi()
-  const ee: DeployKeyEe = deps.ee ?? new EeClient()
+  const api = deps.api ?? liveGitHubApi()
+  const ee: DeployKeyEe = deps.ee ?? liveEe()
+  const apiFailureOf = deps.apiFailureOf ?? liveGitHubApiFailureOf
+  const eeFailureOf = deps.eeFailureOf ?? liveEeFailureOf
+  const requireHuman = deps.requireHuman ?? liveRequireHuman
+  const viaEe = <T,>(what: string, call: () => Promise<T>): Promise<T> => viaEeWith(eeFailureOf, what, call)
+  const asUserError = (err: unknown, what: string): never => asUserErrorWith(apiFailureOf, err, what)
+  const isNotFound = (err: unknown) => apiFailureOf(err)?.status === 404
 
   /** Read-only check through ee: the branches, or the plain reason GitHub refused the key. */
   async function checkKey(
@@ -209,14 +234,14 @@ export function createGitHubConnectTools(deps: GitHubConnectToolDeps = {}): Tool
         found = await api.repo(owner, repo, auth.token)
         token = auth.token
       } catch (err) {
-        if (!(err instanceof GitHubApiError && err.status === 404)) asUserError(err, name)
+        if (!isNotFound(err)) asUserError(err, name)
       }
     }
     if (!found) {
       try {
         found = await api.repo(owner, repo, null)
       } catch (err) {
-        if (err instanceof GitHubApiError && err.status === 404) {
+        if (isNotFound(err)) {
           throw new RepoNotVisibleError(
             name,
             auth !== null,
@@ -281,11 +306,12 @@ export function createGitHubConnectTools(deps: GitHubConnectToolDeps = {}): Tool
           )
           return { ...base, lastCommit: commit, lastCommitError: null }
         } catch (err) {
-          if (err instanceof GitHubApiError) {
+          const failure = apiFailureOf(err)
+          if (failure) {
             return {
               ...base,
               lastCommit: null,
-              lastCommitError: plainGitHubApiMessage(err, `the branch ${r.branch}`),
+              lastCommitError: plainGitHubApiMessage(failure, `the branch ${r.branch}`),
             }
           }
           throw err

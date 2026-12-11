@@ -1,10 +1,12 @@
 import { error, json } from '@sveltejs/kit'
 import { z } from 'zod'
-import type { RequestHandler } from '$lib/module-kit/types'
-import { appKernel } from '$lib/server/boot'
-import { jsonError } from '$lib/server/http/api-error'
-import { handleContactSubmit } from '../../../../contact'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
+import { handleContactSubmit, liveContactEmit } from '../../../../contact'
+import { websiteContext } from '../../../../context'
 import { defaultWebsiteStore } from '../../../../store'
+
+/** The core's API error body (`{ error }`, src/lib/server/http/api-error.ts). */
+const jsonError = (message: string, status: number): Response => json({ error: message }, { status })
 
 export const GET: RequestHandler = async () => {
   error(405, 'Method not allowed')
@@ -19,11 +21,10 @@ export const POST: RequestHandler = async (event) => {
   }
 
   try {
-    // Fails loud (500) when the kernel is not bootable — no silent degradation.
-    const kernel = await appKernel()
+    // Fails loud (500) when the module is not loaded — no silent degradation.
     const result = await handleContactSubmit(body, {
       store: defaultWebsiteStore(),
-      eventSink: kernel.eventSink,
+      emit: liveContactEmit(websiteContext()),
     })
     return json({ id: result.id }, { status: 201 })
   } catch (err) {

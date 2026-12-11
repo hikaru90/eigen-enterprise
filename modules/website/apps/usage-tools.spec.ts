@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { ToolContext } from '$lib/kernel/types'
-import { SubstrateError, SubstrateUnavailableError } from '$lib/server/ee/client'
-import type { AppUsage } from '$lib/server/ee/usage'
-import { fetchAppUsage } from '$lib/server/ee/usage'
+import type { ToolContext } from 'eigen-sdk/official'
+import { FakeEeError as SubstrateError, FakeEeUnavailableError as SubstrateUnavailableError, fakeEeFailureOf } from './testing'
 import { AppUserError } from './contract'
 import { InMemoryServiceStore } from './store'
-import { APP_USAGE_TOOL, createUsageTools } from './usage-tools'
+import { APP_USAGE_TOOL, createUsageTools, type AppUsage } from './usage-tools'
 
 const ctx: ToolContext = {
   principal: { id: 'u1', kind: 'human', roles: ['admin'] },
@@ -37,7 +35,7 @@ async function setup(usage: (n: string) => Promise<AppUsage>) {
     autoDeploy: false,
     createdBy: 'human:u1',
   })
-  const [tool] = createUsageTools({ usage, services })
+  const [tool] = createUsageTools({ usage, services, eeFailureOf: fakeEeFailureOf })
   return (input: unknown) => tool.handler(ctx, input)
 }
 
@@ -67,26 +65,5 @@ describe('website.app_usage (wish 2e591a0e)', () => {
     await expect(down({ name: 'shop' })).rejects.toThrow(/not reachable/)
     const fail = await setup(async () => Promise.reject(new SubstrateError(500, 'boom')))
     await expect(fail({ name: 'shop' })).rejects.toThrow(/boom/)
-  })
-})
-
-describe('fetchAppUsage', () => {
-  it('GETs /v1/usage/<name> and returns the usage', async () => {
-    const seen: string[] = []
-    const u = await fetchAppUsage('shop', async (m, p) => {
-      seen.push(`${m} ${p}`)
-      return { status: 200, data: { usage: sample } }
-    })
-    expect(seen).toEqual(['GET /v1/usage/shop'])
-    expect(u).toEqual(sample)
-  })
-
-  it("throws ee's problem detail", async () => {
-    await expect(
-      fetchAppUsage('shop', async () => ({
-        status: 404,
-        data: { type: 'urn:ee:not_found', detail: 'no workload' },
-      })),
-    ).rejects.toThrow('no workload')
   })
 })

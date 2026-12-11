@@ -1,4 +1,4 @@
-import type { Address } from '$lib/domains/host-status'
+import type { Address } from 'eigen-sdk/official'
 
 /**
  * The company site's address as visitors reach it (wish 2e15fe33). ee's

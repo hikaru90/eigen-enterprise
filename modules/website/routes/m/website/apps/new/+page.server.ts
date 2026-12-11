@@ -6,13 +6,11 @@ import type {
 } from '../../../../../github/connect-tools'
 import { randomBytes } from 'node:crypto'
 import { fail, redirect } from '@sveltejs/kit'
-import type { ErrorReport } from '$lib/errors/agent-report'
-import type { Actions, PageServerLoad } from '$lib/module-kit/types'
-import { requireAdmin } from '$lib/server/auth/require-admin'
-import type { Catalog } from '$lib/server/ee/client'
-import { refusalReport } from '$lib/server/errors/report'
-import { githubErrorReport } from '$lib/server/github/plain-errors'
-import { ownerRun } from '$lib/server/website/owner-run'
+import { pageRefusal as refusalReport, type EeCatalog as Catalog, type PageErrorReport as ErrorReport } from 'eigen-sdk/official'
+import type { Actions, PageServerLoad } from 'eigen-sdk/official/ui/types'
+import { githubErrorReport as githubErrorReportWith } from '../../../../../github/plain-errors'
+import { liveGitHubApiFailureOf, ownerRun } from '../../../../../live'
+import { requireAdmin } from '../../../../../page-auth'
 import { appErrorReport, logAppFailure } from '../../../../../apps/app-errors'
 import { contractFormSchema } from '../../../../../apps/contract'
 import { settleBriefly, startOwnerDeploy } from '../../../../../apps/deploy-runner'
@@ -21,6 +19,10 @@ import { GITHUB_STATE_COOKIE, githubAppManifest } from '../../../../../github/ap
 import { RepoNotVisibleError } from '../../../../../github/connect-tools'
 import { parseGitHubRepo } from '../../../../../github/repo-url'
 import { formContract } from '../form'
+
+/** The one error shape for a GitHub failure (GitHub API failures read through ctx.github.app). */
+const githubErrorReport = (err: unknown, ctx: { attempted: string; tool?: string; input?: unknown }): ErrorReport =>
+  githubErrorReportWith(liveGitHubApiFailureOf, err, ctx)
 
 const SETTLE_MS = 1500
 

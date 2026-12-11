@@ -1,8 +1,9 @@
 import { error, redirect } from '@sveltejs/kit'
-import type { RequestHandler } from '$lib/module-kit/types'
-import { requireAdmin } from '$lib/server/auth/require-admin'
-import { GitHubApi } from '$lib/server/github/api'
+import { githubAppOf } from 'eigen-sdk/official'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
+import { websiteContext } from '../../../../../context'
 import { defaultGitHubStore } from '../../../../../github/store'
+import { requireAdmin } from '../../../../../page-auth'
 
 /**
  * GitHub App setup URL: after the owner installs the app, GitHub sends them here
@@ -19,7 +20,7 @@ export const GET: RequestHandler = async (event) => {
   const conn = await store.connection()
   if (!conn) error(409, 'GitHub is not connected — start from Settings → Hosting')
   const creds = await store.credentials()
-  await new GitHubApi().installation(conn.appId, creds.privateKeyPem, installationId)
+  await githubAppOf(websiteContext()).api().installation(conn.appId, creds.privateKeyPem, installationId)
   await store.setInstallation(installationId)
   throw redirect(303, '/m/website/github')
 }

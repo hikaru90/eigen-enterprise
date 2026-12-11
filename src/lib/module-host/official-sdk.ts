@@ -368,6 +368,8 @@ export const LEGACY_KEY_PURPOSES: Readonly<Record<string, readonly string[]>> = 
   // modules/calendar/sync/seal.ts: calendar_connections tokens sealed before the host OAuth service
   // (drizzle/0237_calendar_sync.sql), only opened to move them into host grants
   calendar: ['calendar-oauth-token'],
+  // modules/website/github/store.ts: the GitHub App's credentials, sealed in github_connection (drizzle/0085)
+  website: ['github-app-credentials'],
 }
 
 /** `ctx.keys` (contracts/sdk/official/keys.ts): sha256(`<purpose>:<master key>`), the derivation those values were sealed with. */
@@ -569,6 +571,15 @@ export const officialSdkBrainIntake: Sdk.HostBrainIntake = {
   provideBackfill: (moduleId, backfill) => provideBrainBackfill(moduleId, backfill),
   reconcile: async (deps) => (await import('$lib/server/brain/intake/reconcile')).reconcileSources(deps),
   parseReport: (report) => parseBrainItemReport(report),
+  // Appended (website on the SDK): the live intake's port and what it holds of a module's kind.
+  report: async (_moduleId, reports) => (await import('$lib/server/brain/intake/port')).reportToBrain(reports),
+  liveVersions: async (moduleId, sourceKind) => {
+    const [{ brainIntakeDb }, { liveSourceVersions }] = await Promise.all([
+      import('$lib/server/brain/intake/port'),
+      import('$lib/server/brain/intake/store'),
+    ])
+    return liveSourceVersions(await brainIntakeDb(), moduleId, sourceKind)
+  },
 }
 
 /**
@@ -811,4 +822,170 @@ export type _SdkConformanceBrandTools = [
 export type _SdkConformanceBrandLlm = [
   // isLlmTimeout recognises the gateway's timeout by its name.
   Assert<import('$lib/server/llm/errors').LlmTimeoutError extends { name: string; timeoutMs: number } ? true : false>,
+]
+
+// ── website on the SDK (appended): ctx.server, ctx.github.app, ctx.companySite,
+// ctx.apiKeys, ctx.auditTrail, ctx.decisions.decideJudged ─────────────────────────────────────
+// (Imports of this block sit here, appended; ES imports are hoisted.)
+import * as DomainTargets from '$lib/server/domains/targets'
+import { GitHubApi, GitHubApiError } from '$lib/server/github/api'
+import { githubAppJwt } from '$lib/server/github/jwt'
+
+/**
+ * `ctx.server` (contracts/sdk/official/hosting.ts, appended): ee's app, source and secret calls (the
+ * box's control socket, made at the first call), per-app usage, the hostname-target rule over the
+ * module's own ee (src/lib/server/domains/targets.ts, the one rule Settings › Domains uses too) and
+ * the app's database pools. Every server service is imported when first called.
+ */
+export function officialSdkServer(): Sdk.ModuleServer {
+  let made: EeClient | null = null
+  const client = (): EeClient => (made ??= new EeClient())
+  // The module's ee answers what the core's client answers (proved below): the rule reads it as such.
+  const asTargetsEe = (ee: Sdk.TargetsEe) => ee as unknown as DomainTargets.TargetsEe
+  return {
+    ee: () => client(),
+    usage: async (workload) => (await import('$lib/server/ee/usage')).fetchAppUsage(workload),
+    eeFailureOf: (err) => {
+      if (err instanceof SubstrateUnavailableError) return { kind: 'unavailable', message: err.message }
+      if (err instanceof SubstrateError) return { kind: 'server', status: err.status, type: err.type, body: err.body, message: err.message }
+      return null
+    },
+    planTarget: (status, host, shows) => DomainTargets.planTarget(status as EeStatus, host, shows),
+    setTarget: (ee, i) => DomainTargets.setTarget(asTargetsEe(ee), i),
+    removeTarget: (ee, i) => DomainTargets.removeTarget(asTargetsEe(ee), i),
+    readStatus: (ee) => DomainTargets.readStatus(ee as Pick<EeClient, 'status'>),
+    describeShows: (s) => DomainTargets.describeShows(s),
+    sameShows: (a, b) => DomainTargets.sameShows(a, b),
+    pools: async () => {
+      const { requestPoolGate, backgroundPoolGate } = await import('$lib/server/db')
+      return [requestPoolGate.stats(), backgroundPoolGate.stats()]
+    },
+    // $env/dynamic/private's ORIGIN, as the website read it (the private env is the process env).
+    consoleOrigin: () => (privateEnv as unknown as Record<string, string | undefined>).ORIGIN,
+  }
+}
+
+/** `ctx.github.app` (contracts/sdk/official/github.ts, appended): the core's GitHub App REST client. */
+export const officialSdkGitHubApp: Sdk.ModuleGitHubApp = {
+  api: () => new GitHubApi(),
+  apiFailureOf: (err) =>
+    err instanceof GitHubApiError
+      ? { status: err.status, path: err.path, githubMessage: err.githubMessage, rateLimited: err.rateLimited, rateLimitReset: err.rateLimitReset }
+      : null,
+  appJwt: (appId, privateKeyPem, now) => githubAppJwt(appId, privateKeyPem, now),
+}
+
+/**
+ * `ctx.companySite` (contracts/sdk/official/company.ts, appended): the founding interview as the
+ * welcome wizard runs it (foundCompanyWebsite on the booted app's registry and journeys), the
+ * onboarding skip, and the active brand visual set's tokens.
+ */
+export const officialSdkCompanySite: Sdk.ModuleCompanySite = {
+  found: async (principal, answers) => {
+    const [{ bootApp }, founding] = await Promise.all([import('$lib/server/boot'), import('$lib/server/onboarding/founding')])
+    const boot = await bootApp()
+    try {
+      return await founding.foundCompanyWebsite({
+        registry: boot.kernel.registry,
+        journeys: boot.journeys,
+        eventSink: boot.kernel.eventSink,
+        sessionId: `tool:${principal.id}`,
+        principal: principal as ToolPrincipal,
+        answers,
+      })
+    } catch (err) {
+      if (err instanceof founding.AlreadyFoundedError) throw new KernelError('invalid_input', err.message)
+      throw err
+    }
+  },
+  skipFounding: async (principalId) => (await import('$lib/server/onboarding/assisted')).skipWebsiteFounding(principalId),
+  visualTokens: async () => (await import('$lib/server/brand-theme/active-visual-set')).findActiveVisualTokens(),
+}
+
+/** `ctx.apiKeys` (contracts/sdk/official/auth.ts, appended): mail-only user_api_key rows (only their hash is kept). */
+export const officialSdkApiKeys: Sdk.ModuleApiKeys = {
+  mintMailKey: async ({ userId, name }) => {
+    const [{ generateApiKey }, { getDb }, { userApiKey }] = await Promise.all([
+      import('$lib/server/api-keys/api-key-utils'),
+      import('$lib/server/db'),
+      import('$lib/server/db/schema'),
+    ])
+    const { raw, prefix, hash } = generateApiKey()
+    const [row] = await getDb()
+      .insert(userApiKey)
+      .values({ userId, name, keyPrefix: prefix, keyHash: hash, mailSend: true, mcp: false })
+      .returning({ id: userApiKey.id })
+    return { id: row.id, raw }
+  },
+  revoke: async (id) => {
+    const [{ eq }, { getDb }, { userApiKey }] = await Promise.all([
+      import('drizzle-orm'),
+      import('$lib/server/db'),
+      import('$lib/server/db/schema'),
+    ])
+    await getDb().update(userApiKey).set({ isActive: false }).where(eq(userApiKey.id, id))
+  },
+}
+
+/** `ctx.auditTrail` (contracts/sdk/official/audit.ts, appended): the newest tool.executed rows. */
+export const officialSdkAuditTrail: Sdk.ModuleAuditTrail = {
+  toolEvents: async (limit) => {
+    const [{ getDb }, { listKernelEvents }] = await Promise.all([
+      import('$lib/server/db'),
+      import('$lib/server/activity/kernel-events'),
+    ])
+    return listKernelEvents(getDb(), { types: ['tool.executed'], limit })
+  },
+}
+
+/**
+ * `ctx.decisions.decideJudged` (contracts/sdk/official/decisions.ts, appended): decide() with the
+ * module's current judge, for a kind in the core's catalog (modules/decision-kinds.ts).
+ */
+export const officialSdkJudgedDecide: Sdk.JudgedDecide = async <I, C extends string>(
+  spec: Sdk.DecisionKindSpec<I, C>,
+  input: I,
+  opts: { requestedBy: string; judge: { current: () => Promise<C> } },
+) => {
+  const [{ DECISION_KINDS }, { decide }] = await Promise.all([
+    import('../../../modules/decision-kinds'),
+    import('$lib/server/decisions/decide'),
+  ])
+  const kind = DECISION_KINDS.get(spec.id)
+  if (!kind || kind.module !== spec.module)
+    throw new Error(`Decision kind "${spec.id}" of module ${spec.module} is not in the core's catalog (modules/decision-kinds.ts)`)
+  const r = await decide(kind, input, { requestedBy: opts.requestedBy, judge: { current: opts.judge.current } })
+  return r.outcome === 'decided'
+    ? { outcome: 'decided' as const, choice: r.choice as C, source: r.source }
+    : { outcome: r.outcome }
+}
+
+export type _SdkConformanceWebsite = [
+  // ee: the module's view is the core's own client and status.
+  Assert<EeClient extends Sdk.ModuleEe ? true : false>,
+  Assert<Equal<Sdk.EeStatusView, EeStatus>>,
+  Assert<Equal<Sdk.EeAppContract, import('$lib/server/ee/client').AppContract>>,
+  Assert<Equal<Sdk.EeCatalog, import('$lib/server/ee/client').Catalog>>,
+  Assert<Equal<Sdk.EeRepoContract, import('$lib/server/ee/client').RepoContract>>,
+  Assert<Equal<Sdk.EeSourceTree, import('$lib/server/ee/client').SourceTree>>,
+  Assert<Equal<Sdk.EeEvent, import('$lib/server/ee/client').EeEvent>>,
+  Assert<Equal<Sdk.EeDeploy, import('$lib/server/ee/client').EeDeploy>>,
+  Assert<Equal<Sdk.EeBackupStatus, import('$lib/server/ee/client').BackupStatus>>,
+  Assert<Equal<Sdk.EeAppUsage, import('$lib/server/ee/usage').AppUsage>>,
+  Assert<Equal<Sdk.ServerPoolStats, import('$lib/server/db/pool-gate').PoolStats>>,
+  // A module's TargetsEe is what the rule calls.
+  Assert<DomainTargets.TargetsEe extends Sdk.TargetsEe ? true : false>,
+  // GitHub App.
+  Assert<GitHubApi extends Sdk.GitHubAppApi ? true : false>,
+  Assert<Equal<Sdk.GitHubAppRepo, import('$lib/server/github/api').Repo>>,
+  Assert<Equal<Sdk.GitHubAppCredentials, import('$lib/server/github/api').GitHubCredentials>>,
+  Assert<Equal<Sdk.GitHubManifestConversion, import('$lib/server/github/api').ManifestConversion>>,
+  // Founding and the public look.
+  Assert<Equal<Sdk.FoundingAnswers, import('$lib/server/onboarding/founding').FoundingInterviewAnswers>>,
+  Assert<Equal<Sdk.FoundingResult, import('$lib/server/onboarding/founding').FoundingRecordResult>>,
+  Assert<Equal<Sdk.CompanyVisualTokens, import('$lib/server/brand-theme/active-visual-set').ActiveVisualTokens>>,
+  // The audit trail.
+  Assert<import('$lib/kernel/events').KernelEvent extends Sdk.AuditTrailEvent ? true : false>,
+  // The SDK's principal rules are the kernel's.
+  Assert<ReturnType<typeof Sdk.principalRef> extends ReturnType<typeof import('$lib/kernel/principals').principalRef> ? true : false>,
 ]

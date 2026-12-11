@@ -1,9 +1,9 @@
 <script lang="ts">
+  import { resolve } from 'eigen-sdk/official/ui'
+  import type { PageProps } from 'eigen-sdk/official/ui'
   import type { load } from './+page.server'
-  import { resolve } from '$app/paths'
-  import PublicSurface from '$lib/components/page/public-surface.svelte'
-  import type { PageProps } from '$lib/module-kit/types'
-  import { m } from '$lib/paraglide/messages.js'
+  import PublicSurface from '../../components/public-surface.svelte'
+  import { m } from '../../ui/m'
 
   /** The public company site's index: for visitors, named after the company. */
   let { data }: PageProps<typeof load> = $props()

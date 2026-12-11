@@ -2,14 +2,14 @@
   /* eslint-disable svelte/no-navigation-without-resolve -- the card href arrives
      resolved from the caller (route pages call resolve()); domain links are
      absolute outbound URLs marked rel="external". */
+  import { uiLocale as getLocale } from 'eigen-sdk/official/ui'
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right'
   import GitBranch from '@lucide/svelte/icons/git-branch'
   import Globe from '@lucide/svelte/icons/globe'
   import Server from '@lucide/svelte/icons/server'
-  import AppStatusDot from '$lib/components/app-status-dot.svelte'
-  import { Badge } from '$lib/components/ui/badge'
-  import { m } from '$lib/paraglide/messages.js'
-  import { getLocale } from '$lib/paraglide/runtime'
+  import AppStatusDot from './app-status-dot.svelte'
+  import { Badge } from '../ui/badge'
+  import { m } from '../ui/m'
 
   /**
    * One card of the Apps overview: a deployed app, a connected repository, or

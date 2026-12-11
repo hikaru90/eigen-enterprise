@@ -65,3 +65,24 @@ export function authOf(ctx: OfficialModuleContext): ModuleAuth {
   if (!auth) throw new Error(`module ${ctx.moduleId}: its context has no auth service (the core's module host injects ctx.auth)`)
   return auth
 }
+
+// ── appended (website on the SDK): mail-only API keys a deployed app sends mail with ─────────────
+
+export type ModuleApiKeys = {
+  /**
+   * A new API key of `userId` with "Can send mail" on and MCP off (user_api_key): the raw key exists
+   * once, on its way to the caller; the core keeps only its hash.
+   */
+  mintMailKey(input: { userId: string; name: string }): Promise<{ id: string; raw: string }>
+  /** Switches the key off (it stops working at once). */
+  revoke(id: string): Promise<void>
+}
+
+export type WithApiKeys = { apiKeys: ModuleApiKeys }
+
+/** The API-key service of this module's context; throws when the host injected none. */
+export function apiKeysOf(ctx: OfficialModuleContext): ModuleApiKeys {
+  const keys = (ctx as OfficialModuleContext & Partial<WithApiKeys>).apiKeys
+  if (!keys) throw new Error(`module ${ctx.moduleId}: its context has no API-key service (the core's module host injects ctx.apiKeys)`)
+  return keys
+}

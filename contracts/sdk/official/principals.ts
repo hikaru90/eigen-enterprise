@@ -39,3 +39,17 @@ export function coworkerPrincipal(userId: string, agentId: string): CoworkerPrin
 export function isDirectHuman(principal: Pick<ToolPrincipal, 'kind' | 'via'>): boolean {
   return principal.kind === 'human' && principal.via === undefined
 }
+
+/** `kind:id`, plus `via brain:<agent>` / `via module:<id>` when something carried the call (the kernel's principalRef). */
+export function principalRef(principal: ToolPrincipal): string {
+  const own = `${principal.kind}:${principal.id}`
+  if (principal.via === 'module' && principal.moduleId) return `${own} via module:${principal.moduleId}`
+  return principal.via === 'brain' ? `${own} via brain:${principal.agentId}` : own
+}
+
+// ── appended (website on the SDK): who a call is in the audit's words ──────────────────────────
+
+/** The company brain carried the call for its person (`via: 'brain'`). */
+export function isViaBrain(principal: Pick<ToolPrincipal, 'via'>): boolean {
+  return principal.via === 'brain'
+}

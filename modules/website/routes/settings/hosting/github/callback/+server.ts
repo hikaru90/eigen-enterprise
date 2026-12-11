@@ -1,9 +1,10 @@
 import { error, redirect } from '@sveltejs/kit'
-import type { RequestHandler } from '$lib/module-kit/types'
-import { requireAdmin } from '$lib/server/auth/require-admin'
-import { GitHubApi } from '$lib/server/github/api'
+import { githubAppOf } from 'eigen-sdk/official'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
+import { websiteContext } from '../../../../../context'
 import { GITHUB_STATE_COOKIE } from '../../../../../github/app-manifest'
 import { defaultGitHubStore } from '../../../../../github/store'
+import { requireAdmin } from '../../../../../page-auth'
 
 /**
  * GitHub App manifest flow, step 2: GitHub redirects here with a one-time code.
@@ -19,7 +20,7 @@ export const GET: RequestHandler = async (event) => {
   if (!state || !expected || state !== expected) error(400, 'GitHub state mismatch — start again from Settings → Hosting')
   event.cookies.delete(GITHUB_STATE_COOKIE, { path: '/settings/hosting/github' })
 
-  const app = await new GitHubApi().convertManifest(code)
+  const app = await githubAppOf(websiteContext()).api().convertManifest(code)
   await defaultGitHubStore().saveConnection(
     { appId: app.id, appSlug: app.slug, clientId: app.client_id, htmlUrl: app.html_url },
     { privateKeyPem: app.pem, webhookSecret: app.webhook_secret, clientSecret: app.client_secret },

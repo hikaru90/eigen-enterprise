@@ -1,7 +1,7 @@
 import { brainEntitySame, GRAPH_EXTRACTION_DECISION_KINDS } from '$lib/server/brain/graph/decision-kinds'
 import { brainEntityDuplicate } from '$lib/server/brain/graph/dedupe-kind'
 import { WIKI_DECISION_KINDS } from '$lib/server/brain/wiki/decision-kinds'
-import { decisionKindCatalog, defineDecisionKind } from '$lib/server/decisions/kind'
+import { decisionKindCatalog, defineDecisionKind, type DecisionKind, type DecisionKindDef } from '$lib/server/decisions/kind'
 import { memoryThoughtCategory } from '$lib/server/ontology/thought-category-kind'
 import type { DecisionKindSpecFull } from '../contracts/sdk/official'
 import { BRAND_DECISION_KINDS } from './brand/decision-kinds'
@@ -16,7 +16,7 @@ import { memoryHandoverStatus } from '../src/lib/core-modules/memory/decision-ki
 import { memoryInputRoute } from '../src/lib/core-modules/memory/input-route'
 import { memoryWorthKeeping } from '../src/lib/core-modules/memory/proactive-capture'
 import { TRACE_VALUE_DEF } from './traces/decision-kinds'
-import { websitePageAudience } from './website/decision-kinds'
+import { websitePageAudience as WEBSITE_PAGE_AUDIENCE_DEF } from './website/decision-kinds'
 
 /**
  * Every declared decision kind (plan/phase-company-brain.md §5, CB2). A module declares its
@@ -27,15 +27,17 @@ import { websitePageAudience } from './website/decision-kinds'
  */
 /** traces is on the SDK: it ships its kind as a plain spec (contracts/sdk/official/decisions.ts), made a kind here. */
 export const tracesTraceValue = defineDecisionKind(TRACE_VALUE_DEF)
+/** website is on the SDK too: its page-audience kind is a plain spec, made a kind by the shared sdkKind. */
+export const websitePageAudience = sdkKind(WEBSITE_PAGE_AUDIENCE_DEF)
 
 /**
- * calendar and brand are on the SDK: their kinds are plain specs (DecisionKindSpecFull) naming their
+ * calendar, brand and website are on the SDK: their kinds are plain specs (DecisionKindSpecFull) naming their
  * AI-usage task by id; a task the core does not list fails at load, as defineDecisionKind does for the rest.
  */
-function sdkKind(spec: DecisionKindSpecFull<unknown, string>) {
+function sdkKind<I, C extends string>(spec: DecisionKindSpecFull<I, C>): DecisionKind<I, C> {
   const { task, ...rest } = spec
   if (task !== undefined && !isAiTaskId(task)) throw new Error(`Decision kind ${spec.id}: task "${task}" is not an AI-usage task (src/lib/ai-usage/tasks.ts)`)
-  return defineDecisionKind({ ...rest, ...(task !== undefined ? { task } : {}) } as Parameters<typeof defineDecisionKind>[0])
+  return defineDecisionKind({ ...rest, ...(task !== undefined ? { task } : {}) } as DecisionKindDef<I, C>)
 }
 
 export const CALENDAR_KINDS = CALENDAR_DECISION_KINDS.map((spec) => sdkKind(spec as unknown as DecisionKindSpecFull<unknown, string>))

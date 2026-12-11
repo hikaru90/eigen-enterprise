@@ -1,6 +1,7 @@
-import type { PageServerLoad } from '$lib/module-kit/types'
-import { isUserAdmin } from '$lib/server/auth/user-role'
-import { foundingCompanyName } from '$lib/server/overview/sources'
+import { installOf } from 'eigen-sdk/official'
+import type { PageServerLoad } from 'eigen-sdk/official/ui/types'
+import { websiteContext } from '../../context'
+import { isAdmin } from '../../page-auth'
 import { isPubliclyRenderable } from '../../render-gate'
 import { defaultWebsiteStore } from '../../store'
 
@@ -10,10 +11,10 @@ import { defaultWebsiteStore } from '../../store'
  */
 export const load = (async ({ locals }) => {
   const userId = locals.user?.id
-  const owner = userId ? await isUserAdmin(userId) : false
+  const owner = userId ? await isAdmin(userId) : false
   const [pages, companyName] = await Promise.all([
     defaultWebsiteStore().listPages({ kind: 'page' }),
-    foundingCompanyName(),
+    installOf(websiteContext()).company.name(),
   ])
   return {
     companyName,

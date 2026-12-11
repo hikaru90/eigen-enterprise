@@ -1,15 +1,13 @@
 <script lang="ts">
+  import { ErrorNotice, SectionHeader, resolve, docTitle } from 'eigen-sdk/official/ui'
   import type {
     HostingData,
     HostingDomainSummary,
   } from '../routes/m/website/settings/settings-data.server'
-  import { resolve } from '$app/paths'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import SectionHeader from '$lib/components/page/section-header.svelte'
-  import * as Alert from '$lib/components/ui/alert'
-  import * as Card from '$lib/components/ui/card'
-  import { m } from '$lib/paraglide/messages.js'
-  import { docTitle } from '$lib/shell/title'
+
+  import * as Alert from '../ui/alert'
+  import * as Card from '../ui/card'
+  import { m } from '../ui/m'
 
   let { data }: { data: HostingData } = $props()
 

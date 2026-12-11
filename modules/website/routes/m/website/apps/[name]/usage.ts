@@ -1,6 +1,6 @@
-import type { ErrorReport } from '$lib/errors/agent-report'
-import type { AppUsage } from '$lib/server/ee/usage'
-import { ownerRun } from '$lib/server/website/owner-run'
+import type { PageErrorReport as ErrorReport } from 'eigen-sdk/official'
+import type { AppUsage } from '../../../../../apps/usage-tools'
+import { ownerRun } from '../../../../../live'
 import { appErrorReport } from '../../../../../apps/app-errors'
 
 /** The Usage card's data (website.app_usage): the figures, or why they could not be read. */

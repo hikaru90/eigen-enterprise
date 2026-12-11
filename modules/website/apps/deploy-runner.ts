@@ -1,5 +1,5 @@
 import type { DeployStatus } from './tools'
-import { ownerRun } from '$lib/server/website/owner-run'
+import { ownerRun } from '../live'
 import { appErrorReport, logAppFailure } from './app-errors'
 import {
   deployFailureAgent,
@@ -14,7 +14,7 @@ import {
 /**
  * The owner's Deploy click runs `website.app_deploy` in the background (it can
  * take minutes: build + health gate); the page follows it by polling
- * progress. The click still counts as the owner's approval (ownerRun).
+ * progress. The click still counts as the owner's approval (ownerRun: pageActions().runAsClick).
  */
 export function startOwnerDeploy(
   user: { id: string },

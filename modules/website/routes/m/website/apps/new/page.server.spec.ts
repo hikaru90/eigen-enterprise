@@ -1,48 +1,21 @@
 import { generateKeyPairSync } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  InMemoryApprovalModeStore,
-  InMemoryApprovalStore,
-  ModeAwareApprovalPolicy,
-} from '$lib/kernel/approvals'
-import { KernelRegistry } from '$lib/kernel/registry'
-import { SubstrateUnavailableError, type EeClient } from '$lib/server/ee/client'
-import { GitHubApi } from '$lib/server/github/api'
+import type { ModuleEe as EeClient, ToolDescriptor } from 'eigen-sdk/official'
+import { FakeEeUnavailableError as SubstrateUnavailableError, fakeServerDeps } from '../../../../../apps/testing'
 import { InMemoryServiceStore } from '../../../../../apps/store'
 import { FakeEe } from '../../../../../apps/testing'
-import {
-  APP_AGENT_GATED_TOOLS,
-  createAppTools,
-} from '../../../../../apps/tools'
+import { createAppTools } from '../../../../../apps/tools'
 import {
   createGitHubConnectTools,
   type DeployKeyEe,
 } from '../../../../../github/connect-tools'
 import { InMemoryConnectedRepoStore } from '../../../../../github/repos-store'
 import { InMemoryGitHubStore } from '../../../../../github/store'
+import { TestGitHubApi as GitHubApi, testGitHubApiFailureOf } from '../../../../../github/testing'
 import { createSubstrateTools } from '../../../../../hosting/tools'
+import { bindWebsiteTestHost } from '../../../../../test-host'
 
-const { holder } = vi.hoisted(() => ({
-  holder: { registry: null as unknown, approvals: null as unknown },
-}))
-
-vi.mock('$lib/server/auth/require-admin', () => ({ requireAdmin: async (u: unknown) => u }))
-vi.mock('$lib/server/boot', () => ({ appKernel: async () => ({ registry: holder.registry }) }))
-vi.mock('../../../../../../index', () => ({
-  bootstrapKernel: () => ({ registry: holder.registry }),
-  ensureSystemModulesActive: async () => undefined,
-}))
-vi.mock('$lib/server/approvals/owner-decision', () => ({
-  decideApprovalAsOwner: async (
-    _r: unknown,
-    user: { id: string },
-    id: string,
-    decision: 'approved',
-  ) => {
-    const approval = await (holder.approvals as InMemoryApprovalStore).decide(id, decision, user.id)
-    return { kind: 'decided', approval }
-  },
-}))
+vi.mock('../../../../../page-auth', () => ({ requireAdmin: async (u: unknown) => u }))
 
 import { deployJobs } from '../../../../../apps/deploy-jobs'
 import { actions, load } from './+page.server'
@@ -160,26 +133,23 @@ beforeEach(async () => {
     autoDeploy: false,
     createdBy: 'human:u1',
   })
-  const approvals = new InMemoryApprovalStore()
-  const registry = new KernelRegistry({
-    approvalPolicy: new ModeAwareApprovalPolicy(
-      new Set(APP_AGENT_GATED_TOOLS),
-      new InMemoryApprovalModeStore('ask'),
-    ),
-    approvalStore: approvals,
-  })
-  for (const t of createAppTools({ ee, repos, services, mintToken: async () => 'x' }))
-    registry.register(t)
-  for (const t of createGitHubConnectTools({
-    github,
-    repos,
-    api: new GitHubApi(fakeFetch()),
-    ee: keyEe,
-  }))
-    registry.register(t)
-  for (const t of createSubstrateTools({ client: ee as unknown as EeClient })) registry.register(t)
-  holder.registry = registry
-  holder.approvals = approvals
+  const server = fakeServerDeps()
+  const tools: ToolDescriptor[] = [
+    ...createAppTools({ ee, repos, services, mintToken: async () => 'x', ...server }),
+    ...createGitHubConnectTools({
+      github,
+      repos,
+      api: new GitHubApi(fakeFetch()),
+      ee: keyEe,
+      apiFailureOf: testGitHubApiFailureOf,
+      eeFailureOf: server.eeFailureOf,
+      requireHuman: server.requireHuman,
+    }),
+    ...createSubstrateTools({ client: ee as unknown as EeClient, ...server }),
+  ]
+  // The owner's clicks run the tools (their click is their approval, as live); GitHub API failures
+  // are read through ctx.github.app.
+  bindWebsiteTestHost({ tools, services: { github: { app: { apiFailureOf: testGitHubApiFailureOf } } } })
 })
 
 function event(form?: Record<string, string>) {

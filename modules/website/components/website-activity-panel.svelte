@@ -2,13 +2,12 @@
   /* eslint-disable svelte/no-navigation-without-resolve -- the hrefs arrive
      from the website.activity tool (/m/website/apps/<workload>); the panel is
      a dumb view and never builds routes itself. */
+  import { ErrorNotice, uiLocale as getLocale } from 'eigen-sdk/official/ui'
+  import type { PageErrorReport as ErrorReport } from 'eigen-sdk/official'
   import type { ActivityKind, ActivityResult } from '../activity-tools'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Badge } from '$lib/components/ui/badge'
-  import * as Card from '$lib/components/ui/card'
-  import type { ErrorReport } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
-  import { getLocale } from '$lib/paraglide/runtime.js'
+  import { Badge } from '../ui/badge'
+  import * as Card from '../ui/card'
+  import { m } from '../ui/m'
 
   /**
    * Recent activity on the Website module page (plan/phase-website-apps-ux.md

@@ -1,5 +1,5 @@
 import type { RepoAuthKind } from '../../../../../github/repos-store'
-import { m } from '$lib/paraglide/messages.js'
+import { m } from '../../../../../ui/m'
 
 /**
  * The app page's one sentence on when this app deploys (decision D-3):

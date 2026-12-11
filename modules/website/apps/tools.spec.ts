@@ -1,17 +1,15 @@
 import type { DiagnoseLlm } from './diagnose'
 import { describe, expect, it } from 'vitest'
-import {
-  InMemoryApprovalModeStore,
-  InMemoryApprovalStore,
-  ModeAwareApprovalPolicy,
-} from '$lib/kernel/approvals'
-import { KernelError } from '$lib/kernel/errors'
-import { KernelRegistry } from '$lib/kernel/registry'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
-import { SubstrateError, SubstrateUnavailableError } from '$lib/server/ee/client'
+import { bindTestHost, TestToolError as KernelError } from 'eigen-sdk/official/test-kernel'
+
+// toolError throws the test kernel's TestToolError (named KernelError, carrying the code).
+bindTestHost()
+import type { ToolContext, ToolDescriptor } from 'eigen-sdk/official'
+import { FakeEeError as SubstrateError, FakeEeUnavailableError as SubstrateUnavailableError, fakeServerDeps } from './testing'
 import { InMemoryConnectedRepoStore, type NewConnectedRepo } from '../github/repos-store'
 import { InMemoryServiceStore } from './store'
 import { FAKE_CRASH, FakeEe } from './testing'
+import { websiteManifest } from '../manifest'
 import { APP_AGENT_GATED_TOOLS, createAppTools } from './tools'
 
 const REV = 'c'.repeat(40)
@@ -98,6 +96,7 @@ async function setup(repo: NewConnectedRepo = publicRepo, diagnoseLlm?: Diagnose
       return 'ghs_SECRET_TOKEN'
     },
     now: () => new Date('2026-10-20T10:00:00Z'),
+    ...fakeServerDeps(),
   })
   const tool = (name: string) => tools.find((t) => t.name === name) as ToolDescriptor
   const run = (name: string, input: unknown, ctx = human) =>
@@ -573,26 +572,11 @@ describe('saved deploy config: Redeploy replays the last working settings', () =
 describe('D11: agent deploys go through approval, never around it', () => {
   // That these tools are on APPROVAL_REQUIRED_TOOLS is held in modules/manifests.spec.ts.
 
-  it("under 'ask' the agent's deploy waits for the owner; nothing reaches ee", async () => {
-    const { ee, tools } = await setup()
-    const registry = new KernelRegistry({
-      approvalPolicy: new ModeAwareApprovalPolicy(
-        new Set(APP_AGENT_GATED_TOOLS),
-        new InMemoryApprovalModeStore('ask'),
-      ),
-      approvalStore: new InMemoryApprovalStore(),
-    })
-    for (const t of tools) registry.register(t)
-    const err = await registry
-      .execute(
-        'website.app_deploy',
-        { repo: 'kindred/shop', branch: 'main', name: 'shop', kind: 'web', contract: form },
-        agent,
-      )
-      .catch((e) => e)
-    expect(err).toBeInstanceOf(KernelError)
-    expect(err.code).toBe('approval_required')
-    expect(ee.calls).toEqual([])
+  it("the agent's deploy waits on the approval gate: every agent-callable server change is approval-gated", () => {
+    // The kernel's approval pipeline holds the call before the handler runs (its own specs; under
+    // 'ask' nothing reaches ee). What the module declares is that the gate applies to these tools.
+    expect(APP_AGENT_GATED_TOOLS).toContain('website.app_deploy')
+    expect(websiteManifest.approvalGated).toEqual(expect.arrayContaining([...APP_AGENT_GATED_TOOLS]))
   })
 
   it('a service principal cannot deploy through website.app_deploy', async () => {
@@ -1114,20 +1098,14 @@ describe('website.app_suggest_contract: the AI reads the repo through ee', () =>
     expect(suggestCalls.at(-1)).toMatchObject({ userId: 'u1' })
   })
 
-  it('owner/admin only: the agent and members are refused before anything reaches ee', async () => {
-    const { ee, tools } = await setup()
-    const registry = new KernelRegistry()
-    for (const t of tools) registry.register(t)
+  it('owner/admin only: the agent is refused before anything reaches ee; members never get the tool', async () => {
+    const { ee, run, tool } = await setup()
+    // The kernel refuses a member by the descriptor's roles (its own specs); the handler refuses the agent (D11).
+    expect(tool('website.app_suggest_contract').permission.roles).toEqual(['admin'])
     const input = { name: 'shop', repo: 'kindred/shop', branch: 'main' }
-    const member: ToolContext = {
-      principal: { id: 'm', kind: 'human', roles: ['member'] },
-      requestId: 'r',
-    }
-    for (const ctx of [agent, member]) {
-      const err = await registry.execute('website.app_suggest_contract', input, ctx).catch((e) => e)
-      expect(err).toBeInstanceOf(KernelError)
-      expect(err.code).toBe('permission_denied')
-    }
+    const err = await run('website.app_suggest_contract', input, agent).catch((e) => e)
+    expect(err).toBeInstanceOf(KernelError)
+    expect(err.code).toBe('permission_denied')
     expect(ee.calls).toEqual([])
   })
 

@@ -1,5 +1,4 @@
 <script lang="ts" module>
-  import type { ErrorReport } from '$lib/errors/agent-report'
   export type GitHubStatusView = {
     connected: boolean
     installed: boolean
@@ -60,20 +59,16 @@
    * to the page's actions through enhance, so the owner's click is their
    * approval and errors arrive as plain sentences.
    */
+  import { ErrorNotice, enhance, resolve, Button, Input, Label, shownErrorOf } from 'eigen-sdk/official/ui'
+  import type { ShownError } from 'eigen-sdk/official/ui'
+  import type { PageErrorReport as ErrorReport } from 'eigen-sdk/official'
   import { onMount } from 'svelte'
-  import { enhance } from '$app/forms'
-  import { resolve } from '$app/paths'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import GitHubAppConnect from '$lib/components/github-app-connect.svelte'
-  import { Badge } from '$lib/components/ui/badge'
-  import { Button } from '$lib/components/ui/button'
-  import { Input } from '$lib/components/ui/input'
-  import { Label } from '$lib/components/ui/label'
-  import { RadioGroup, RadioGroupItem } from '$lib/components/ui/radio-group'
-  import * as Select from '$lib/components/ui/select'
-  import { Switch } from '$lib/components/ui/switch'
-  import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import GitHubAppConnect from './github-app-connect.svelte'
+  import { Badge } from '../ui/badge'
+  import { RadioGroup, RadioGroupItem } from '../ui/radio-group'
+  import * as Select from '../ui/select'
+  import { Switch } from '../ui/switch'
+  import { m } from '../ui/m'
   import { appHost, appSlug, freeName } from '../apps/host'
   import { parseGitHubRepo } from '../github/repo-url'
   import AppBuildForm from './app-build-form.svelte'

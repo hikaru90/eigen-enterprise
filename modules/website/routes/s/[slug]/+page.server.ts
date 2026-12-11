@@ -1,10 +1,10 @@
 import { error, fail, redirect } from '@sveltejs/kit'
-import { grayscaleTint } from '$lib/brand-theme/tint'
-import { KernelError } from '$lib/kernel/errors'
-import type { Actions, PageServerLoad } from '$lib/module-kit/types'
-import { isUserAdmin } from '$lib/server/auth/user-role'
-import { findActiveVisualTokens } from '$lib/server/brand-theme/active-visual-set'
-import { errorReport } from '$lib/server/errors/report'
+import { companySiteOf, pageHost, toolErrorCode } from 'eigen-sdk/official'
+import type { Actions, PageServerLoad } from 'eigen-sdk/official/ui/types'
+import { grayscaleTint } from '../../../components/hero/tint'
+import { websiteContext } from '../../../context'
+import { ownerRun } from '../../../live'
+import { isAdmin, requireAdmin } from '../../../page-auth'
 import { isPubliclyRenderable } from '../../../render-gate'
 import { defaultWebsiteStore } from '../../../store'
 
@@ -27,7 +27,7 @@ export const load = (async (event) => {
   // (rendered with a draft banner); everyone else gets the same 404.
   const draft = !isPubliclyRenderable(page)
   const userId = event.locals.user?.id
-  const admin = userId ? await isUserAdmin(userId) : false
+  const admin = userId ? await isAdmin(userId) : false
   if (draft && !admin) error(404, 'Page not found')
 
   // Phase-2d M5 (V9): the active visual set drives the public hero; the
@@ -35,7 +35,7 @@ export const load = (async (event) => {
   // tenant brands project onto the L axis (grayscaleTint) and keep the flow
   // live instead of tripping the static fallback. Null set = the constants
   // above, byte-identical to the pre-brand hero.
-  const activeVisualSet = await findActiveVisualTokens()
+  const activeVisualSet = await companySiteOf(websiteContext()).visualTokens()
   const heroBg = activeVisualSet?.cssVars['--background'] ?? HERO_BG
   const heroFg = activeVisualSet?.cssVars['--foreground'] ?? HERO_FG
   const h1Color = activeVisualSet?.cssVars['--foreground'] ?? HERO_H1_COLOR
@@ -64,20 +64,17 @@ export const actions = {
    * the tool's always-on approval (ownerRun).
    */
   deletePage: async (event) => {
-    // Lazy: the public page's load never pulls in the kernel boot or auth stack.
-    const { requireAdmin } = await import('$lib/server/auth/require-admin')
     const user = await requireAdmin(event.locals.user)
     const slug = event.params.slug?.trim() ?? ''
     try {
-      const { ownerRun } = await import('$lib/server/website/owner-run')
       await ownerRun(user, 'website.delete_page', { slug })
     } catch (err) {
       console.error(
         `[website/page] delete ${slug} failed: ${err instanceof Error ? err.message : String(err)}`,
       )
-      const denied = err instanceof KernelError && err.code === 'permission_denied'
+      const denied = toolErrorCode(err) === 'permission_denied'
       return fail(denied ? 403 : 400, {
-        ...errorReport(err, {
+        ...pageHost().errorReport(err, {
           attempted: `Deleting the website page /s/${slug}`,
           tool: 'website.delete_page',
           input: { slug },

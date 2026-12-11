@@ -1,11 +1,11 @@
 import type { ActivityResult } from '../../../activity-tools'
 import type { AppListRepository, AppListResult } from '../../../apps/tools'
 import type { ConnectedRepoView } from '../../../github/connect-tools'
-import type { ErrorReport } from '$lib/errors/agent-report'
-import type { PageServerLoad } from '$lib/module-kit/types'
-import { requireAdmin } from '$lib/server/auth/require-admin'
-import { ownerRun } from '$lib/server/website/owner-run'
+import type { PageErrorReport as ErrorReport } from 'eigen-sdk/official'
+import type { PageServerLoad } from 'eigen-sdk/official/ui/types'
 import { appErrorReport, logAppFailure } from '../../../apps/app-errors'
+import { ownerRun } from '../../../live'
+import { requireAdmin } from '../../../page-auth'
 
 /** How many activity rows the right rail shows. */
 const ACTIVITY_ITEMS = 10

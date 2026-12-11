@@ -116,6 +116,10 @@ export type HostBrainIntake = {
   reconcile(deps: BrainReconcileDeps): Promise<ReconcileResult>
   /** Validates a report as the intake would ($lib/server/brain/intake/types parseBrainItemReport); throws on a wrong shape. */
   parseReport(report: unknown): BrainItemReport
+  /** Appended (website on the SDK): sends reports to the live intake (validated there; a malformed report throws). */
+  report(moduleId: string, reports: BrainItemReport | readonly BrainItemReport[]): Promise<unknown>
+  /** Appended (website on the SDK): the items of this module and kind the brain holds now, id → version. */
+  liveVersions(moduleId: string, sourceKind: string): Promise<Map<string, number>>
 }
 
 /** The intake as one module sees it. */
@@ -123,6 +127,8 @@ export type ModuleBrainIntake = {
   provideBackfill(backfill: BrainBackfill): () => void
   reconcile(deps: BrainReconcileDeps): Promise<ReconcileResult>
   parseReport(report: unknown): BrainItemReport
+  report(reports: BrainItemReport | readonly BrainItemReport[]): Promise<unknown>
+  liveVersions(sourceKind: string): Promise<Map<string, number>>
 }
 
 /** What the host adds to a module's context for this service. */
@@ -136,5 +142,7 @@ export function brainIntakeOf(ctx: OfficialModuleContext): ModuleBrainIntake {
     provideBackfill: (backfill) => intake.provideBackfill(ctx.moduleId, backfill),
     reconcile: (deps) => intake.reconcile(deps),
     parseReport: (report) => intake.parseReport(report),
+    report: (reports) => intake.report(ctx.moduleId, reports),
+    liveVersions: (sourceKind) => intake.liveVersions(ctx.moduleId, sourceKind),
   }
 }

@@ -8,12 +8,12 @@ import {
 } from '$lib/server/ee/client'
 import { cachedResolver, type DnsResolver } from '../../../../modules/domains/dns'
 import { createDomainsTools } from '../../../../modules/domains/tools'
-import { bindCoreOfficialHost, bindCorePageHost, officialSdkHosting } from '$lib/module-host/official-sdk'
+import { bindCoreOfficialHost, bindCorePageActions, bindCorePageHost, officialSdkHosting, officialSdkServer } from '$lib/module-host/official-sdk'
 import { createSubstrateTools } from '../../../../modules/website/hosting/tools'
 
 const { holder } = vi.hoisted(() => ({ holder: { registry: null as unknown } }))
 
-vi.mock('$lib/server/auth/require-admin', () => ({ requireAdmin: async (u: unknown) => u }))
+vi.mock('../../../../modules/website/page-auth', () => ({ requireAdmin: async (u: unknown) => u }))
 vi.mock('$lib/server/boot', () => ({ appKernel: async () => ({ registry: holder.registry }) }))
 vi.mock('../../../../modules/index', () => ({
   bootstrapKernel: () => ({ registry: holder.registry }),
@@ -71,7 +71,8 @@ function eeHarness(
 
 function register(registry: KernelRegistry, transport: EeTransport) {
   const ee = new EeClient(transport)
-  for (const t of createSubstrateTools({ client: ee })) registry.register(t)
+  // Website is on the SDK: its ee failures are read through ctx.server (the core's classification).
+  for (const t of createSubstrateTools({ client: ee, eeFailureOf: officialSdkServer().eeFailureOf })) registry.register(t)
   for (const t of createDomainsTools({
     hosting: officialSdkHosting(ee),
     mail: async () => [],
@@ -93,6 +94,8 @@ const event = { locals: { user } } as never
 // The domains tools reach the core through the SDK: tool errors and the error shape of a failed source.
 bindCoreOfficialHost()
 bindCorePageHost({ registry: {} as never })
+// The website page's clicks run as the owner through the core's ownerRun (pageActions().runAsClick).
+bindCorePageActions()
 
 describe('/m/website/site load', () => {
   beforeEach(() => {

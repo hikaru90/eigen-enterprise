@@ -1,14 +1,14 @@
 import { z } from 'zod'
-import type { KernelEvent } from '$lib/kernel/events'
-import type { ToolDescriptor } from '$lib/kernel/types'
-import { listKernelEvents } from '$lib/server/activity/kernel-events'
 import {
-  EeClient,
-  SubstrateError,
-  SubstrateUnavailableError,
-  type EeStatus,
-} from '$lib/server/ee/client'
+  auditTrailOf,
+  type AuditTrailEvent,
+  type EeStatusView,
+  type ModuleEe,
+  type ToolDescriptor,
+} from 'eigen-sdk/official'
 import { AppUserError } from './apps/contract'
+import { websiteContext } from './context'
+import { liveEe, liveEeFailureOf, type EeFailureOf } from './live'
 import { WEBSITE_ACTIVITY_TOOL, WEBSITE_MODULE_ID } from './manifest'
 
 /**
@@ -22,12 +22,12 @@ import { WEBSITE_ACTIVITY_TOOL, WEBSITE_MODULE_ID } from './manifest'
  */
 
 /** ee's read the activity tool needs; a seam so tests fake ee without a socket. */
-export type ActivityEe = Pick<EeClient, 'status'>
+export type ActivityEe = Pick<ModuleEe, 'status'>
 
-/** The kernel audit read (listKernelEvents); a seam so tests fake the trail. */
-export type ToolEventSource = (limit: number) => Promise<KernelEvent[]>
+/** The kernel audit read (ctx.auditTrail); a seam so tests fake the trail. */
+export type ToolEventSource = (limit: number) => Promise<AuditTrailEvent[]>
 
-export type ActivityToolDeps = { ee?: ActivityEe; toolEvents?: ToolEventSource }
+export type ActivityToolDeps = { ee?: ActivityEe; toolEvents?: ToolEventSource; eeFailureOf?: EeFailureOf }
 
 const KINDS = ['deploy', 'domain', 'secret', 'key', 'app', 'page', 'server'] as const
 export type ActivityKind = (typeof KINDS)[number]
@@ -63,18 +63,19 @@ const DEFAULT_LIMIT = 20
 const TOOL_EVENT_SCAN = 200
 
 /** ee failures in plain words; the original stays in the server log and as `cause`. */
-async function viaEe<T>(what: string, call: () => Promise<T>): Promise<T> {
+async function viaEe<T>(failureOf: EeFailureOf, what: string, call: () => Promise<T>): Promise<T> {
   try {
     return await call()
   } catch (err) {
     if (err instanceof AppUserError) throw err
-    if (err instanceof SubstrateUnavailableError)
+    const failure = failureOf(err)
+    if (failure?.kind === 'unavailable')
       throw new AppUserError(
         "Reading the server's activity needs the deploy agent (ee). This copy of Eigen Enterprise isn't running on a server set up with ee.",
         { cause: err },
       )
-    if (err instanceof SubstrateError) {
-      console.error(`[website/activity] ee could not ${what}: ${err.status} ${err.message}`)
+    if (failure?.kind === 'server') {
+      console.error(`[website/activity] ee could not ${what}: ${failure.status} ${failure.message}`)
       throw new AppUserError(
         `The server's deploy agent could not ${what}. Try again; if it keeps happening, ask in the chat.`,
         { cause: err },
@@ -181,7 +182,7 @@ export function toolEventKind(tool: string): ActivityKind {
 }
 
 export function toolEventItem(
-  event: KernelEvent,
+  event: AuditTrailEvent,
   payload: { tool: string; activity?: string },
 ): ActivityItem {
   return {
@@ -208,13 +209,9 @@ function isWorkToShow(payload: { ok: boolean; auditClass?: string; tool: string 
 }
 
 export function createActivityTools(deps: ActivityToolDeps = {}): ToolDescriptor[] {
-  const ee: ActivityEe = deps.ee ?? new EeClient()
-  const toolEvents: ToolEventSource =
-    deps.toolEvents ??
-    (async (limit) => {
-      const { getDb } = await import('$lib/server/db')
-      return listKernelEvents(getDb(), { types: ['tool.executed'], limit })
-    })
+  const ee: ActivityEe = deps.ee ?? liveEe()
+  const failureOf = deps.eeFailureOf ?? liveEeFailureOf
+  const toolEvents: ToolEventSource = deps.toolEvents ?? ((limit) => auditTrailOf(websiteContext()).toolEvents(limit))
 
   async function toolItems(): Promise<ActivityItem[]> {
     const rows = await toolEvents(TOOL_EVENT_SCAN)
@@ -241,14 +238,14 @@ export function createActivityTools(deps: ActivityToolDeps = {}): ToolDescriptor
       handler: async (_ctx, input) => {
         const limit = activityInput.parse(input).limit ?? DEFAULT_LIMIT
         const tools = await toolItems()
-        let status: EeStatus | null = null
+        let status: EeStatusView | null = null
         try {
           status = await ee.status()
         } catch (err) {
           // Only "ee is not there" becomes the explicit managed:false state
           // (the panel says so); any other ee problem stays loud, in plain words.
-          if (!(err instanceof SubstrateUnavailableError))
-            await viaEe('read the server status', () => Promise.reject(err))
+          if (failureOf(err)?.kind !== 'unavailable')
+            await viaEe(failureOf, 'read the server status', () => Promise.reject(err))
         }
         const serverItems = status
           ? status.events.map((e) => serverItem(e.type, e.workload, e.time))

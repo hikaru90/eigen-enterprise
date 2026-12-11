@@ -1,11 +1,9 @@
 import { WEBSITE_MODULE_ID } from '../manifest'
 import { z } from 'zod'
-import { hostnameSchema } from '$lib/domains/hostname'
-import type { ToolDescriptor } from '$lib/kernel/types'
-import { EeClient, SubstrateUnavailableError } from '$lib/server/ee/client'
-import { requireHuman } from '$lib/server/ee/human'
+import type { ModuleEe, ServerPoolStats, ToolDescriptor } from 'eigen-sdk/official'
+import { hostnameSchema } from 'eigen-sdk/official/hostname'
 import { AppUserError } from '../apps/contract'
-import type { PoolStats } from '$lib/server/db/pool-gate'
+import { liveEe, liveEeFailureOf, liveRequireHuman, liveServer, type EeFailureOf, type RequireHuman } from '../live'
 
 /**
  * Kernel descriptors over ee's control API. Reads are open to the agent;
@@ -16,21 +14,20 @@ import type { PoolStats } from '$lib/server/db/pool-gate'
  */
 
 export type SubstrateToolDeps = {
-  client?: EeClient
-  /** The app's DB pools now (request + background); default: the live gates in $lib/server/db. */
-  pools?: () => Promise<PoolStats[]>
+  client?: ModuleEe
+  /** The app's DB pools now (request + background); default: ctx.server's pools. */
+  pools?: () => Promise<ServerPoolStats[]>
+  eeFailureOf?: EeFailureOf
+  requireHuman?: RequireHuman
 }
 
-const livePools = async (): Promise<PoolStats[]> => {
-  const { requestPoolGate, backgroundPoolGate } = await import('$lib/server/db')
-  return [requestPoolGate.stats(), backgroundPoolGate.stats()]
-}
+const livePools = (): Promise<ServerPoolStats[]> => liveServer().pools()
 
 const WATCHDOG_EVENTS = new Set(['workload.watchdog_restarted', 'workload.watchdog_restart_failed', 'workload.watchdog_backoff'])
 /** How many of the newest watchdog events the health read shows. */
 const HEALTH_RESTARTS = 10
 
-/** The one kernel-side hostname rule ($lib/domains/hostname). */
+/** The one hostname rule (eigen-sdk/official/hostname). */
 const HOST = hostnameSchema
 
 const domainAddInput = z.object({
@@ -48,8 +45,13 @@ const secretSetInput = z.object({
 })
 
 export function createSubstrateTools(deps: SubstrateToolDeps = {}): ToolDescriptor[] {
-  const client = deps.client ?? new EeClient()
+  const client = deps.client ?? liveEe()
   const pools = deps.pools ?? livePools
+  const unavailable = (err: unknown): string | null => {
+    const failure = (deps.eeFailureOf ?? liveEeFailureOf)(err)
+    return failure?.kind === 'unavailable' ? failure.message : null
+  }
+  const requireHuman = deps.requireHuman ?? liveRequireHuman
 
   return [
     {
@@ -64,7 +66,8 @@ export function createSubstrateTools(deps: SubstrateToolDeps = {}): ToolDescript
         try {
           return { managed: true as const, ...(await client.status()) }
         } catch (err) {
-          if (err instanceof SubstrateUnavailableError) return { managed: false as const, reason: err.message }
+          const reason = unavailable(err)
+          if (reason !== null) return { managed: false as const, reason }
           throw err
         }
       },
@@ -83,7 +86,8 @@ export function createSubstrateTools(deps: SubstrateToolDeps = {}): ToolDescript
         try {
           status = await client.status()
         } catch (err) {
-          if (err instanceof SubstrateUnavailableError) return { pools: poolView, managed: false as const, reason: err.message }
+          const reason = unavailable(err)
+          if (reason !== null) return { pools: poolView, managed: false as const, reason }
           throw err
         }
         const watchdog: Array<{ time: string; type: string; workload: string; message: string }> = []
@@ -114,7 +118,8 @@ export function createSubstrateTools(deps: SubstrateToolDeps = {}): ToolDescript
         try {
           return { managed: true as const, ...(await client.backups()) }
         } catch (err) {
-          if (err instanceof SubstrateUnavailableError) return { managed: false as const, reason: err.message }
+          const reason = unavailable(err)
+          if (reason !== null) return { managed: false as const, reason }
           throw err
         }
       },

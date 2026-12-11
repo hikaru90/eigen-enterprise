@@ -1,10 +1,8 @@
 <script lang="ts">
+  import { resolve, shownErrorOf, docTitle } from 'eigen-sdk/official/ui'
+  import type { PageProps } from 'eigen-sdk/official/ui'
   import type { actions, load } from './+page.server'
-  import { resolve } from '$app/paths'
-  import { shownErrorOf } from '$lib/errors/agent-report'
-  import type { PageProps } from '$lib/module-kit/types'
-  import { m } from '$lib/paraglide/messages.js'
-  import { docTitle } from '$lib/shell/title'
+  import { m } from '../../../../../ui/m'
   import RepoConnectSteps from '../../../../../components/repo-connect-steps.svelte'
 
   /** /m/website/apps/new — adding an app from a repo (decision D-W4). */

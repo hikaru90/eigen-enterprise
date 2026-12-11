@@ -1,11 +1,14 @@
 import type { NewService } from './store'
 import { describe, expect, it, vi } from 'vitest'
-import { KernelError } from '$lib/kernel/errors'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
-import type { EeStatus } from '$lib/server/ee/client'
+import { bindTestHost, TestToolError as KernelError } from 'eigen-sdk/official/test-kernel'
+
+// toolError throws the test kernel's TestToolError (named KernelError, carrying the code).
+bindTestHost()
+import type { ToolContext, ToolDescriptor } from 'eigen-sdk/official'
+import type { EeStatusView as EeStatus } from 'eigen-sdk/official'
 import { createDomainTools, type DomainEe } from './domain-tools'
 import { InMemoryServiceStore } from './store'
-import { FakeEe } from './testing'
+import { FakeEe, fakeServerDeps } from './testing'
 
 /**
  * D-W2 (plan/phase-website-apps-ux.md): domain assignment is per app. The
@@ -65,7 +68,7 @@ async function setup(services: NewService[] = [shop], extraRoutes: EeStatus['rou
   ]
   const store = new InMemoryServiceStore()
   for (const s of services) await store.upsert(s)
-  const tools = createDomainTools({ ee, services: store })
+  const tools = createDomainTools({ ee, services: store, ...fakeServerDeps() })
   const tool = (name: string) => tools.find((t) => t.name === name) as ToolDescriptor
   const run = (name: string, input: unknown, ctx = human) => tool(name).handler(ctx, input)
   return { ee, store, run }

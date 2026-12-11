@@ -8,7 +8,7 @@ import { KernelRegistry } from '$lib/kernel/registry'
 import { EeClient } from '$lib/server/ee/client'
 import { cachedResolver, type DnsResolver } from '../../../../modules/domains/dns'
 import { createDomainsTools } from '../../../../modules/domains/tools'
-import { bindCoreOfficialHost, bindCorePageHost, officialSdkHosting } from '$lib/module-host/official-sdk'
+import { bindCoreOfficialHost, bindCorePageActions, bindCorePageHost, officialSdkHosting, officialSdkServer } from '$lib/module-host/official-sdk'
 import {
   createDomainTools,
   type DomainEe,
@@ -29,7 +29,7 @@ const { holder } = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('$lib/server/auth/require-admin', () => ({ requireAdmin: async (u: unknown) => u }))
+vi.mock('../../../../modules/website/page-auth', () => ({ requireAdmin: async (u: unknown) => u }))
 vi.mock('$lib/server/boot', () => ({ appKernel: async () => ({ registry: holder.registry }) }))
 vi.mock('../../../../modules/index', () => ({
   bootstrapKernel: () => ({ registry: holder.registry }),
@@ -154,10 +154,28 @@ async function setup() {
       mailKeys.revoked.push(id)
     },
   }
+  // Website is on the SDK: its tools get the core's server services as ctx.server / ctx.hosting
+  // would (the one hostname-target rule, D11, ee failures), over this spec's fake ee.
+  const server = officialSdkServer()
+  const hosting = officialSdkHosting(ee)
+  const websiteDeps = {
+    eeFailureOf: server.eeFailureOf,
+    requireHuman: hosting.requireHuman,
+    showsOf: hosting.showsOf,
+    targets: {
+      planTarget: server.planTarget,
+      setTarget: server.setTarget,
+      removeTarget: server.removeTarget,
+      readStatus: server.readStatus,
+      describeShows: server.describeShows,
+      sameShows: server.sameShows,
+      isTargetFailure: (err: unknown) => hosting.failureOf(err)?.kind === 'target',
+    },
+  }
   for (const t of [
-    ...createAppTools({ ee, repos, services, mintToken: async () => 'x', mailKeys }),
-    ...createDomainTools({ ee, services }),
-    ...createSubstrateTools({ client }),
+    ...createAppTools({ ee, repos, services, mintToken: async () => 'x', mailKeys, ...websiteDeps }),
+    ...createDomainTools({ ee, services, ...websiteDeps }),
+    ...createSubstrateTools({ client, ...websiteDeps }),
     ...createDomainsTools({
       hosting: officialSdkHosting(ee),
       mail: async () => [],
@@ -184,6 +202,8 @@ function formRequest(fields: Record<string, string>) {
 // The domains tools reach the core through the SDK: tool errors and the error shape of a failed source.
 bindCoreOfficialHost()
 bindCorePageHost({ registry: {} as never })
+// The website page's clicks run as the owner through the core's ownerRun (pageActions().runAsClick).
+bindCorePageActions()
 
 describe('/m/website/apps/[name]', () => {
   it("loads the app, its logs, the workload's secret names and the managed state", async () => {

@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { AgentReport, ErrorReport } from '$lib/errors/agent-report'
-import type { EeDeploy, EeDeployStage } from '$lib/server/ee/client'
+import type { EeDeploy, EeDeployStage, PageAgentReport as AgentReport, PageErrorReport as ErrorReport } from 'eigen-sdk/official'
 
 /**
  * A deploy started from a page runs in the background, server-side: the click

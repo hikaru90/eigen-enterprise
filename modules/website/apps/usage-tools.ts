@@ -1,7 +1,6 @@
 import { z } from 'zod'
-import type { ToolDescriptor } from '$lib/kernel/types'
-import { SubstrateError, SubstrateUnavailableError } from '$lib/server/ee/client'
-import { fetchAppUsage, type AppUsage } from '$lib/server/ee/usage'
+import type { EeAppUsage, ToolDescriptor } from 'eigen-sdk/official'
+import { liveEeFailureOf, liveServer, type EeFailureOf } from '../live'
 import { WEBSITE_MODULE_ID } from '../manifest'
 import { AppUserError } from './contract'
 import { defaultServiceStore, type ServiceStore } from './store'
@@ -14,7 +13,9 @@ import { defaultServiceStore, type ServiceStore } from './store'
 
 export const APP_USAGE_TOOL = 'website.app_usage'
 
-export type UsageToolDeps = { usage?: (name: string) => Promise<AppUsage>; services?: ServiceStore }
+export type AppUsage = EeAppUsage
+
+export type UsageToolDeps = { usage?: (name: string) => Promise<AppUsage>; services?: ServiceStore; eeFailureOf?: EeFailureOf }
 
 const nameInput = z
   .object({
@@ -25,8 +26,9 @@ const nameInput = z
   .strict()
 
 export function createUsageTools(deps: UsageToolDeps = {}): ToolDescriptor[] {
-  const usage = deps.usage ?? ((name: string) => fetchAppUsage(name))
+  const usage = deps.usage ?? ((name: string) => liveServer().usage(name))
   const services = deps.services ?? defaultServiceStore()
+  const failureOf = deps.eeFailureOf ?? liveEeFailureOf
   return [
     {
       name: APP_USAGE_TOOL,
@@ -42,16 +44,17 @@ export function createUsageTools(deps: UsageToolDeps = {}): ToolDescriptor[] {
         try {
           return await usage(name)
         } catch (err) {
-          if (err instanceof SubstrateUnavailableError)
+          const failure = failureOf(err)
+          if (failure?.kind === 'unavailable')
             throw new AppUserError(
               "The server's deploy agent is not reachable, so usage cannot be read.",
               { cause: err },
             )
-          if (err instanceof SubstrateError && err.status === 404)
+          if (failure?.kind === 'server' && failure.status === 404)
             throw new AppUserError(`The server runs nothing called ${name}.`, { cause: err })
-          if (err instanceof SubstrateError)
+          if (failure?.kind === 'server')
             throw new AppUserError(
-              `The server's deploy agent could not read the usage of ${name}: ${err.message}`,
+              `The server's deploy agent could not read the usage of ${name}: ${failure.message}`,
               { cause: err },
             )
           throw err

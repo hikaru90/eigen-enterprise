@@ -4,7 +4,7 @@ import { brainWikiContradicts, brainWikiDeservesPage, brainWikiFileWorthy, brain
 import { DECISION_STATUSES } from '$lib/server/db/decisions.schema'
 import { CALENDAR_DECISION_KINDS } from './calendar/decision-kinds'
 import { coworkerEventMine } from './coworkers/decision-kinds'
-import { DECISION_KINDS, tracesTraceValue } from './decision-kinds'
+import { DECISION_KINDS, tracesTraceValue, websitePageAudience } from './decision-kinds'
 import { driveFolderFit } from './drive/decision-kinds'
 import { moduleManifests } from './index'
 import { brainMetaLevel } from '../src/lib/core-modules/memory/brain-report'
@@ -13,7 +13,6 @@ import { memoryHandoverStatus } from '../src/lib/core-modules/memory/decision-ki
 import { memoryInputRoute } from '../src/lib/core-modules/memory/input-route'
 import { memoryWorthKeeping } from '../src/lib/core-modules/memory/proactive-capture'
 import { TRACE_VALUE_DEF } from './traces/decision-kinds'
-import { websitePageAudience } from './website/decision-kinds'
 
 describe('the decision kinds catalog', () => {
   it('declares the calendar’s event_parse kinds (wish baf740d2), all enforced, made from the module’s specs (calendar is on the SDK)', () => {

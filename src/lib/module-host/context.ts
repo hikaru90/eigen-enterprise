@@ -23,6 +23,12 @@ import {
   officialSdkRegistrar,
   type OfficialSdkServices,
   officialSdkTime,
+  officialSdkApiKeys,
+  officialSdkAuditTrail,
+  officialSdkCompanySite,
+  officialSdkGitHubApp,
+  officialSdkJudgedDecide,
+  officialSdkServer,
   // wave 5 groundwork (messages/calls on the SDK)
   officialSdkAccess,
   officialSdkBrainIntake,
@@ -119,6 +125,15 @@ export type OfficialModuleContext = OfficialToolContext &
     /** The box's own copies of a style's fonts (contracts/sdk/official/brand-theme.ts). */
     brandFonts: BrandThemeSdk.ModuleBrandFonts
     db: () => postgres.Sql
+    // Appended (website on the SDK):
+    /** ee's app/source/secret calls, the target rule over a module's ee, usage, pools (contracts/sdk/official/hosting.ts). */
+    server: Sdk.ModuleServer
+    /** The website founding interview, the onboarding skip, the active visual tokens (contracts/sdk/official/company.ts). */
+    companySite: Sdk.ModuleCompanySite
+    /** Mail-only API keys (contracts/sdk/official/auth.ts). */
+    apiKeys: Sdk.ModuleApiKeys
+    /** The newest tool audit rows (contracts/sdk/official/audit.ts). */
+    auditTrail: Sdk.ModuleAuditTrail
   }
 
 /**
@@ -144,7 +159,7 @@ export function officialModuleContext(
     auth: officialSdkAuth(kernel),
     hosting: officialSdkHosting(),
     registrar: officialSdkRegistrar(),
-    github: officialSdkGitHub,
+    github: { ...officialSdkGitHub, app: officialSdkGitHubApp },
     keys: officialSdkKeys,
     company: officialSdkCompany,
     directory: officialSdkDirectory,
@@ -152,7 +167,7 @@ export function officialModuleContext(
     mail: officialSdkMail,
     time: officialSdkTime,
     traces: officialBoxTraces(),
-    decisions: officialDecisions(),
+    decisions: { ...officialDecisions(), decideJudged: officialSdkJudgedDecide },
     // wave 5 groundwork (messages/calls on the SDK)
     presence: officialSdkPresence,
     chatImages: officialSdkChatImages,
@@ -168,5 +183,10 @@ export function officialModuleContext(
     // brand on the SDK
     companyLogo: officialSdkCompanyLogo,
     brandFonts: officialSdkBrandFonts,
+    // website on the SDK
+    server: officialSdkServer(),
+    companySite: officialSdkCompanySite,
+    apiKeys: officialSdkApiKeys,
+    auditTrail: officialSdkAuditTrail,
   }
 }

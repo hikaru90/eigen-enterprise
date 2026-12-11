@@ -1,5 +1,5 @@
+import type { DecisionKindSpec } from 'eigen-sdk/official'
 import type { PageDraft } from './page-audience'
-import { defineDecisionKind } from '$lib/server/decisions/kind'
 
 /**
  * The website's decision kinds (plan/phase-company-brain.md §5, CB2).
@@ -8,11 +8,12 @@ import { defineDecisionKind } from '$lib/server/decisions/kind'
  * two, so a Jev question. The current judge is the chat model's JSON verdict (page-audience.ts,
  * the internal-document guard on agent writes); in shadow both run and the chat judge's answer
  * (and its reason) is what the guard acts on. Jev reads the same page the chat judge reads.
+ * A plain SDK spec: the core's composition root (modules/decision-kinds.ts) makes it a kind.
  */
 
 export const PAGE_AUDIENCE_STATE_BODY_CHARS = 12_000
 
-export const websitePageAudience = defineDecisionKind<PageDraft, 'public_website' | 'internal_document'>({
+export const websitePageAudience: DecisionKindSpec<PageDraft, 'public_website' | 'internal_document'> = {
   id: 'website.page_audience',
   module: 'website',
   title: 'Public website content or an internal document?',
@@ -37,4 +38,4 @@ export const websitePageAudience = defineDecisionKind<PageDraft, 'public_website
     }),
   // The log keeps which page and its shape, never its body (it may be an internal document).
   logInput: (page) => ({ slug: page.slug, title: page.title, kind: page.kind, visibility: page.visibility, bodyChars: page.body.length }),
-})
+}

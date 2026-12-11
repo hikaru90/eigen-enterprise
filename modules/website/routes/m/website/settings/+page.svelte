@@ -1,8 +1,8 @@
 <script lang="ts">
+  import { docTitle } from 'eigen-sdk/official/ui'
+  import type { PageProps } from 'eigen-sdk/official/ui'
   import type { load } from './+page.server'
-  import type { PageProps } from '$lib/module-kit/types'
-  import { m } from '$lib/paraglide/messages.js'
-  import { docTitle } from '$lib/shell/title'
+  import { m } from '../../../../ui/m'
   import WebsiteSettings from '../../../../components/website-settings.svelte'
   let { data }: PageProps<typeof load> = $props()
 </script>

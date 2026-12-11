@@ -1,35 +1,33 @@
 import { z } from 'zod'
-import { hostnameSchema } from '$lib/domains/hostname'
-import type { ToolDescriptor } from '$lib/kernel/types'
-import {
-  describeShows,
-  HostTargetError,
-  readStatus,
-  removeTarget,
-  sameShows,
-  setTarget,
-  showsOf,
-  type Shows,
-} from '$lib/server/domains/targets'
-import { EeClient, type EeStatus } from '$lib/server/ee/client'
-import { requireHuman } from '$lib/server/ee/human'
+import { hostingOf, type EeStatusView, type Shows, type TargetsEe, type ToolDescriptor } from 'eigen-sdk/official'
+import { hostnameSchema } from 'eigen-sdk/official/hostname'
+import { websiteContext } from '../context'
+import { liveEe, liveRequireHuman, liveTargets, type RequireHuman, type WebsiteTargets } from '../live'
 import { WEBSITE_MODULE_ID } from '../manifest'
 import { AppUserError } from './contract'
 import { defaultServiceStore, type Service, type ServiceStore } from './store'
 
 /**
  * Per-app domains (plan/phase-website-apps-ux.md D-W2), now thin calls to the
- * domains module's one rule (plan/domains-one-claim.md D2,
- * `$lib/server/domains/targets`): pointing a host at an app switches it from
+ * domains module's one rule (plan/domains-one-claim.md D2, the core's
+ * hostname-target rule through ctx.server): pointing a host at an app switches it from
  * whatever it showed before — and says so. Both tools stay human-only (D11)
  * and keep their names so agents and the CLI keep working; Settings › Domains
  * (domains.set_target) is the place a person changes addresses.
  */
 
 /** ee's verbs the domain tools use; a seam so tests fake ee without a socket. */
-export type DomainEe = Pick<EeClient, 'status' | 'addDomain' | 'removeDomain'>
+export type DomainEe = TargetsEe
 
-export type DomainToolDeps = { ee?: DomainEe; services?: ServiceStore }
+export type DomainToolDeps = {
+  ee?: DomainEe
+  services?: ServiceStore
+  /** The hostname-target rule (ctx.server); tests give a double. */
+  targets?: WebsiteTargets
+  /** What ee serves on a host (ctx.hosting.showsOf). */
+  showsOf?: (status: EeStatusView, host: string) => Shows
+  requireHuman?: RequireHuman
+}
 
 const NAME = z
   .string()
@@ -46,11 +44,11 @@ const domainSetInput = z
 const domainRemoveInput = z.object({ name: NAME, host: hostnameSchema }).strict()
 
 /** The shared rule's plain sentence as the app pages' error (plainAppMessage reads AppUserError). */
-async function asAppError<T>(call: () => Promise<T>): Promise<T> {
+async function asAppError<T>(targets: WebsiteTargets, call: () => Promise<T>): Promise<T> {
   try {
     return await call()
   } catch (err) {
-    if (err instanceof HostTargetError) throw new AppUserError(err.message, { cause: err })
+    if (targets.isTargetFailure(err) && err instanceof Error) throw new AppUserError(err.message, { cause: err })
     throw err
   }
 }
@@ -63,8 +61,11 @@ export type AppDomainResult = {
 }
 
 export function createDomainTools(deps: DomainToolDeps = {}): ToolDescriptor[] {
-  const ee: DomainEe = deps.ee ?? new EeClient()
+  const ee: DomainEe = deps.ee ?? liveEe()
   const services = deps.services ?? defaultServiceStore()
+  const targets = deps.targets ?? liveTargets()
+  const showsOf = deps.showsOf ?? ((s: EeStatusView, host: string) => hostingOf(websiteContext()).showsOf(s, host))
+  const requireHuman = deps.requireHuman ?? liveRequireHuman
 
   async function mustService(name: string): Promise<Service> {
     const s = await services.get(name)
@@ -72,9 +73,9 @@ export function createDomainTools(deps: DomainToolDeps = {}): ToolDescriptor[] {
     return s
   }
 
-  const status = () => asAppError(() => readStatus(ee))
+  const status = () => asAppError(targets, () => targets.readStatus(ee))
 
-  const domainsOf = (s: EeStatus, name: string) =>
+  const domainsOf = (s: EeStatusView, name: string) =>
     s.routes.filter((r) => r.workload === name).map((r) => r.host)
 
   return [
@@ -101,14 +102,14 @@ export function createDomainTools(deps: DomainToolDeps = {}): ToolDescriptor[] {
         if (replace) {
           // Only the app's own address is replaced here — checked before anything changes.
           const old = showsOf(await status(), replace)
-          if (!sameShows(old, app)) {
+          if (!targets.sameShows(old, app)) {
             throw new AppUserError(
-              `${replace} is not an address of ${i.name} (it shows ${describeShows(old)}), so it can't be replaced here.`,
+              `${replace} is not an address of ${i.name} (it shows ${targets.describeShows(old)}), so it can't be replaced here.`,
             )
           }
         }
         // Keep the working route until its replacement has been accepted and applied.
-        const added = await asAppError(() => setTarget(ee, { host: i.host, shows: app, author }))
+        const added = await asAppError(targets, () => targets.setTarget(ee, { host: i.host, shows: app, author }))
         if (added.reconcileError) {
           throw new AppUserError(
             `The server could not apply ${i.host}. ${replace ? 'The previous address remains in place. ' : ''}Check Website settings for the server error.`,
@@ -116,8 +117,8 @@ export function createDomainTools(deps: DomainToolDeps = {}): ToolDescriptor[] {
         }
         let message = added.message
         if (replace && replace !== i.host) {
-          const removed = await asAppError(() =>
-            removeTarget(ee, { host: replace, author, expect: app }),
+          const removed = await asAppError(targets, () =>
+            targets.removeTarget(ee, { host: replace, author, expect: app }),
           )
           if (removed.reconcileError) {
             throw new AppUserError(
@@ -149,8 +150,8 @@ export function createDomainTools(deps: DomainToolDeps = {}): ToolDescriptor[] {
         if (service.kind === 'web' && domains.includes(i.host) && domains.length <= 1) {
           throw new AppUserError('A web app needs one address; change it instead of removing it')
         }
-        const removed = await asAppError(() =>
-          removeTarget(ee, { host: i.host, author, expect: { kind: 'app', app: i.name } }),
+        const removed = await asAppError(targets, () =>
+          targets.removeTarget(ee, { host: i.host, author, expect: { kind: 'app', app: i.name } }),
         )
         return {
           host: i.host,

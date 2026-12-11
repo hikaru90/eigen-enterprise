@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Catalog, SourceTree } from '$lib/server/ee/client'
+import type { EeCatalog as Catalog, EeSourceTree as SourceTree } from 'eigen-sdk/official'
 import {
   PRESENCE_ONLY_FILES,
   SUGGEST_TOTAL_BYTES,

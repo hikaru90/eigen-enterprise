@@ -1,14 +1,12 @@
 <script lang="ts">
+  import { SectionHeader, resolve, docTitle } from 'eigen-sdk/official/ui'
+  import type { PageProps } from 'eigen-sdk/official/ui'
   import type { load } from './+page.server'
   import ExternalLink from '@lucide/svelte/icons/external-link'
-  import { resolve } from '$app/paths'
-  import HostAddresses from '$lib/components/domains/host-addresses.svelte'
-  import SectionHeader from '$lib/components/page/section-header.svelte'
-  import * as Alert from '$lib/components/ui/alert'
-  import * as Card from '$lib/components/ui/card'
-  import type { PageProps } from '$lib/module-kit/types'
-  import { m } from '$lib/paraglide/messages.js'
-  import { docTitle } from '$lib/shell/title'
+  import HostAddresses from '../../../../components/host-addresses.svelte'
+  import * as Alert from '../../../../ui/alert'
+  import * as Card from '../../../../ui/card'
+  import { m } from '../../../../ui/m'
 
   let { data }: PageProps<typeof load> = $props()
 
