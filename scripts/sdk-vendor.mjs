@@ -44,6 +44,15 @@ const SERVER_ONLY = (p) => p.split('/').includes('server') || /\.server\.[a-z]+$
 export const MAX_FILES = 40
 export const MAX_BYTES = 160_000
 const PARAGLIDE = '$lib/paraglide/'
+/**
+ * SvelteKit's generated route types. A module repo has no route manifest, so a type-only import of it
+ * is vendored as APP_TYPES_FILE (Pathname = string, which the $app/paths shim takes). Any other kind of
+ * import of it, or another name from it, is refused.
+ */
+const APP_TYPES = '$app/types'
+const APP_TYPES_NAMES = new Set(['Pathname'])
+export const APP_TYPES_FILE = 'app-types.ts'
+const APP_TYPES_SOURCE = `// Written by the core's scripts/sdk-vendor.mjs: SvelteKit's $app/types for a repo without the core's routes.\nexport type Pathname = string\n`
 const SOURCE = /\.(ts|js|mjs|svelte)$/
 const BUILTINS = new Set(builtinModules)
 
@@ -123,6 +132,13 @@ function closure({ repo, roots, shims }) {
           if (/\bm\s*\[/.test(text)) throw new Error(`${rel} reads messages as m[…]; the vendored catalog needs literal m.<key> (${where()})`)
           for (const m of text.matchAll(/\bm\.([A-Za-z_$][\w$]*)\s*\(/g)) messageKeys.add(m[1])
         }
+        continue
+      }
+      if (spec === APP_TYPES) {
+        const uses = [...text.matchAll(/\bimport\s+(type\s+)?\{([^}]*)\}\s*from\s*['"]\$app\/types['"]/g)]
+        const names = uses.flatMap((u) => u[2].split(',').map((n) => n.trim()).filter(Boolean))
+        if (!uses.length || uses.some((u) => !u[1]) || names.some((n) => !APP_TYPES_NAMES.has(n)))
+          throw new Error(`${rel} imports ${APP_TYPES} other than as \`import type { ${[...APP_TYPES_NAMES].join(', ')} } from …\` (${where()})`)
         continue
       }
       if (spec === '$lib' || spec.startsWith('$lib/')) target = resolveFile(path.join(repo, 'src/lib', spec.slice(5)))
@@ -227,6 +243,12 @@ export async function vendorUiKit({ repo, dest, commit, shims, compileParaglide 
   const rewrite = (text, at) => {
     const map = new Map()
     for (const spec of specifiers(text)) {
+      if (spec === APP_TYPES) {
+        let rel = posix(path.relative(path.dirname(at), path.join(coreDir, APP_TYPES_FILE)))
+        if (!rel.startsWith('.')) rel = `./${rel}`
+        map.set(spec, rel)
+        continue
+      }
       if (spec !== '$lib' && !spec.startsWith('$lib/')) continue
       let rel = posix(path.relative(path.dirname(at), path.join(libDir, spec.slice(5))))
       if (!rel.startsWith('.')) rel = `./${rel}`
@@ -235,6 +257,8 @@ export async function vendorUiKit({ repo, dest, commit, shims, compileParaglide 
     return rewriteSpecifiers(text, map)
   }
   const manifestFiles = []
+  mkdirSync(coreDir, { recursive: true })
+  writeFileSync(path.join(coreDir, APP_TYPES_FILE), APP_TYPES_SOURCE)
   for (const f of coreFiles.sort()) {
     const source = readFileSync(path.join(repo, f))
     const at = path.join(coreDir, f)
