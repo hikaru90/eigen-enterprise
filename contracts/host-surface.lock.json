@@ -296,19 +296,6 @@
     ],
     "$lib/messages/quote": ["QUOTE_SNIPPET_MAX", "attachmentMarker", "quoteSnippet"],
     "$lib/messages/resumable-stream": ["ResumableStream"],
-    "$lib/module-host/mount-table": [
-      "clearLoadedModules",
-      "failOfficialModules",
-      "getLoadedModule",
-      "listLoadedModules",
-      "markOfficialModulesReady",
-      "matchPattern",
-      "officialModulesLoading",
-      "officialModulesReady",
-      "removeLoadedModule",
-      "resolveRoute",
-      "setLoadedModule"
-    ],
     "$lib/module-host/ports": [
       "bindPortActivations",
       "boundModuleActivations",
@@ -6862,25 +6849,7 @@
       "listKernelEvents",
       "toFeedItem"
     ],
-    "$lib/server/activity/trace-context": [
-      "addTraceTokens",
-      "currentTraceTokens",
-      "getCurrentTraceGroupId",
-      "runWithTrace",
-      "traceStorage"
-    ],
-    "$lib/server/activity/trace-cost": [
-      "aggregateActivityCostByGroupId",
-      "aggregateActivityCostFromRows",
-      "aggregateUserActivityCost"
-    ],
     "$lib/server/agent/ledger-spend": ["createLedgerSpentUsdToday", "ledgerSpentUsdToday"],
-    "$lib/server/agent/runtime-host": [
-      "agentRuntime",
-      "clearAgentRuntime",
-      "provideAgentRuntime",
-      "withdrawAgentRuntime"
-    ],
     "$lib/server/api-keys/api-key-utils": ["generateApiKey", "hashApiKey"],
     "$lib/server/auth": ["auth", "normalizeAuthOrigin"],
     "$lib/server/auth/capabilities": ["capabilitiesFor", "roleCan"],
@@ -7510,15 +7479,6 @@
       "requireGatewayReportedCostUsd",
       "sseDataPayloads",
       "sttCredentialSource"
-    ],
-    "$lib/server/llm/member-daily-cap": [
-      "assertGatewayCallWithinMemberDailyCap",
-      "assertWithinMemberDailyCap",
-      "liveMemberDailyCapDeps",
-      "memberAiUsageToday",
-      "nextUtcMidnight",
-      "parseStoredCapUsd",
-      "utcDayStart"
     ],
     "$lib/server/llm/model-pool": [
       "CHOOSABLE_SLOTS",
