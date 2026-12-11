@@ -5,6 +5,13 @@ import { bigint, bigserial, boolean, index, integer, jsonb, pgTable, primaryKey,
  * Messages core (plan/phase-workspace.md C1, migration 0109). Company-level
  * tables (no RLS): access is decided in the messages service through the
  * access contract (channels) and membership rows (DMs).
+ *
+ * The messages module owns these tables (modules/messages/schema.ts, the same definitions): the host
+ * adopts them into mod_messages and leaves compatibility views under these names. This copy stays for
+ * the core's remaining readers (the co-workers' foreign keys, the access store's existence checks,
+ * the activity patterns, the speech writing samples, the export rules) until they read through
+ * Messages' ports; the contract step (drizzle/next-release/messages_adoption_contract.sql) waits for
+ * that. Change both files together.
  */
 
 export const messageConversations = pgTable('message_conversations', {
