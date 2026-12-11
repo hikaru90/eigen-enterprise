@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { EmbedPayload } from '$lib/module-host/embed'
+  import type { EmbedPayload } from '$lib/module-host/embed-payload'
   import ModuleEmbedIsland from './module-embed-island.svelte'
 
   /**

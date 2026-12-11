@@ -12,7 +12,7 @@
   } from '$app/navigation'
   import { page } from '$app/state'
   import { clientService } from '$lib/module-host/client-services'
-  import type { EmbedPayload } from '$lib/module-host/embed'
+  import type { EmbedPayload } from '$lib/module-host/embed-payload'
   import { coreShallowRouting, createIslandHostApi, embedActionUrl } from '$lib/module-host/island-host-api'
   import {
     createIslandMount,
