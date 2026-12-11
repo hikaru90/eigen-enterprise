@@ -151,6 +151,13 @@ function closure({ repo, roots, shims }) {
       else if (Object.hasOwn(shims, spec)) continue // provided by the build; its implementation is a root of its own
       else if (spec.startsWith('$')) throw new Error(`${rel} imports ${spec}: only $lib/* and the island shims (${Object.keys(shims).join(', ')}) can be vendored (${where()})`)
       else if (spec.startsWith('.')) target = resolveFile(path.resolve(path.dirname(file), spec))
+      else if (spec === 'eigen-sdk' || spec.startsWith('eigen-sdk/')) {
+        // The SDK's one specifier: the module repo maps it to vendor/eigen-sdk/, the core to contracts/sdk/.
+        const sdkFile = resolveFile(path.join(repo, 'contracts/sdk', spec.slice('eigen-sdk'.length)))
+        if (!sdkFile) throw new Error(`${rel} imports ${spec}, which resolves to no file in contracts/sdk (${where()})`)
+        queue.push({ file: sdkFile, chain: [...chain, posix(path.relative(repo, sdkFile))] })
+        continue
+      }
       else {
         if (!spec.startsWith('node:') && !BUILTINS.has(spec)) packages.add(packageOf(spec))
         continue
