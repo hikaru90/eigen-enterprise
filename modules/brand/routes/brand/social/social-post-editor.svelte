@@ -10,7 +10,11 @@
   import { m } from '$lib/paraglide/messages.js'
   import {
     NETWORK_CAPTION_LIMITS,
+    SOCIAL_DOCUMENT_TYPES,
     SOCIAL_FORMATS,
+    SOCIAL_IMAGE_TYPES,
+    SOCIAL_MAX_IMAGES,
+    SOCIAL_VIDEO_TYPES,
     SOCIAL_NETWORK_LABELS,
     SOCIAL_NETWORKS,
     SOCIAL_STATUSES,
@@ -92,6 +96,56 @@
 
   const isGraphic = $derived(post.source === 'graphic')
   const isVideo = $derived(post.media.some((f) => f.mime.startsWith('video/')))
+  const isPdf = $derived(post.media.some((f) => f.mime === 'application/pdf'))
+  /** More files fit only on an image post below the carousel limit (a video or PDF post is one file: replace it). */
+  const canAdd = $derived(!isVideo && !isPdf && post.media.length < SOCIAL_MAX_IMAGES)
+  const accept = [...SOCIAL_IMAGE_TYPES, ...SOCIAL_VIDEO_TYPES, ...SOCIAL_DOCUMENT_TYPES].join(',')
+
+  // Editing an uploaded post's files afterwards (owner wish 61a2ab4a): each change saves at once
+  // through brand.social_media_* and hands the updated post up; the text fields stay as typed.
+  let mediaBusy = $state(false)
+  let mediaError = $state<ShownError | null>(null)
+  let addInput = $state<HTMLInputElement | null>(null)
+  let replaceInput = $state<HTMLInputElement | null>(null)
+  let replacing = $state<string | null>(null)
+
+  async function changeMedia(run: () => Promise<SocialPost>) {
+    mediaBusy = true
+    mediaError = null
+    try {
+      onSaved(await run())
+    } catch (err) {
+      mediaError = brandShownError(err)
+    } finally {
+      mediaBusy = false
+    }
+  }
+
+  function addPicked(e: Event & { currentTarget: HTMLInputElement }) {
+    const files = [...(e.currentTarget.files ?? [])]
+    e.currentTarget.value = ''
+    if (files.length) void changeMedia(() => api.addMedia(post.id, files))
+  }
+
+  function startReplace(mediaId: string) {
+    replacing = mediaId
+    replaceInput?.click()
+  }
+
+  function replacePicked(e: Event & { currentTarget: HTMLInputElement }) {
+    const file = e.currentTarget.files?.[0]
+    e.currentTarget.value = ''
+    const mediaId = replacing
+    replacing = null
+    if (file && mediaId) void changeMedia(() => api.replaceMedia(post.id, mediaId, file))
+  }
+
+  function move(index: number, by: -1 | 1) {
+    const ids = post.media.map((f) => f.id)
+    const [id] = ids.splice(index, 1)
+    ids.splice(index + by, 0, id)
+    void changeMedia(() => api.reorderMedia(post.id, ids))
+  }
 
   /** A status's name in the current locale (SOCIAL_STATUS_LABELS stays the tools' English). */
   const statusLabel = (s: SocialPostStatus): string =>
@@ -240,6 +294,92 @@
       >
     {/if}
   </div>
+
+  {#if !isGraphic}
+    <div class="flex flex-col gap-2" data-testid="social-files">
+      <span class="text-sm font-medium" id="social-files-label">{m.brand_social_files()}</span>
+      <ul class="flex flex-col gap-2" aria-labelledby="social-files-label">
+        {#each post.media as file, i (file.id)}
+          <li
+            class="flex items-center gap-3 rounded-md border border-border p-2"
+            aria-label={m.brand_social_file_label({ position: i + 1, name: file.name })}
+          >
+            <div class="size-12 shrink-0 overflow-hidden rounded bg-muted">
+              {#if file.mime.startsWith('image/')}
+                <img class="size-full object-cover" src={mediaUrl(file.id)} alt="" />
+              {:else if file.mime.startsWith('video/')}
+                <!-- The same first-frame poster as the library (#t=0.1, metadata only). -->
+                <video
+                  class="pointer-events-none size-full object-cover"
+                  src="{mediaUrl(file.id)}#t=0.1"
+                  preload="metadata"
+                  muted
+                  playsinline
+                ></video>
+              {:else}
+                <span class="flex size-full items-center justify-center text-xs text-muted-foreground">PDF</span>
+              {/if}
+            </div>
+            <span class="min-w-0 flex-1 truncate text-sm">{file.name}</span>
+            {#if post.media.length > 1}
+              <Button size="sm" variant="ghost" disabled={mediaBusy || i === 0} onclick={() => move(i, -1)}
+                >{m.brand_social_file_earlier()}</Button
+              >
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={mediaBusy || i === post.media.length - 1}
+                onclick={() => move(i, 1)}>{m.brand_social_file_later()}</Button
+              >
+            {/if}
+            <Button size="sm" variant="outline" disabled={mediaBusy} onclick={() => startReplace(file.id)}
+              >{m.brand_social_file_replace()}</Button
+            >
+            {#if post.media.length > 1}
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={mediaBusy}
+                onclick={() => changeMedia(() => api.removeMedia(post.id, file.id))}>{m.brand_social_file_remove()}</Button
+              >
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      <div class="flex items-center gap-3">
+        {#if canAdd}
+          <Button size="sm" variant="outline" class="w-fit" disabled={mediaBusy} onclick={() => addInput?.click()}
+            >{m.brand_social_files_add()}</Button
+          >
+        {/if}
+        {#if mediaBusy}<span class="text-sm text-muted-foreground" role="status">{m.brand_social_file_working()}</span>{/if}
+      </div>
+      <input
+        bind:this={addInput}
+        class="hidden"
+        type="file"
+        multiple
+        accept={SOCIAL_IMAGE_TYPES.join(',')}
+        data-testid="social-files-add-input"
+        onchange={addPicked}
+      />
+      <input
+        bind:this={replaceInput}
+        class="hidden"
+        type="file"
+        {accept}
+        data-testid="social-files-replace-input"
+        onchange={replacePicked}
+      />
+      {#if mediaError}
+        <ErrorNotice
+          error={mediaError.error}
+          agent={mediaError.agent}
+          attempted="Changing the files of a social post (Brand › Social)"
+        />
+      {/if}
+    </div>
+  {/if}
 
   <div class="flex flex-col gap-1.5">
     <Label for="social-title">{m.brand_social_title()}</Label>

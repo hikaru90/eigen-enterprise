@@ -177,3 +177,25 @@ export class SocialPostError extends Error {
     this.name = 'SocialPostError'
   }
 }
+
+/**
+ * The library's order (owner wish 3b58af09): by the planned day, earliest
+ * first; posts on the same day newest-created first. Posts without a planned
+ * day come after every dated one, newest-created first. The tab, the route
+ * and brand.social_post_list all use this order (the DB store sorts the same
+ * in SQL: planned_for ASC NULLS LAST, created_at DESC).
+ */
+export function compareSocialPosts(
+  a: Pick<SocialPost, 'plannedFor' | 'createdAt'>,
+  b: Pick<SocialPost, 'plannedFor' | 'createdAt'>,
+): number {
+  if (a.plannedFor !== b.plannedFor) {
+    if (a.plannedFor === null) return 1
+    if (b.plannedFor === null) return -1
+    return a.plannedFor < b.plannedFor ? -1 : 1
+  }
+  return b.createdAt.localeCompare(a.createdAt)
+}
+
+/** One slot of an uploaded post's files: keep an existing file (by id) or add newly stored bytes. */
+export type MediaSlot = { keep: string } | { add: { name: string; mime: string; size: number; sha256: string } }

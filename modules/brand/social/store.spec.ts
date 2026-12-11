@@ -94,11 +94,20 @@ function contract(name: string, make: () => SocialPostStore, cleanup?: (ids: str
       await expect(store.update({ postId: post.id, format: 'square' })).rejects.toThrow(/no graphic or format/)
     })
 
-    it('lists newest first, by status', async () => {
-      const all = await store.list()
-      expect(all.length).toBeGreaterThanOrEqual(4)
-      const ours = all.filter((p) => ids.includes(p.id))
-      expect(ours[0].createdAt >= ours[ours.length - 1].createdAt).toBe(true)
+    it('lists by planned day (earliest first), same day newest first, undated last newest first; by status', async () => {
+      const make = async (title: string, plannedFor: string | null) => {
+        const p = await store.createGraphic({ ...graphic, title, plannedFor }, person)
+        ids.push(p.id)
+        return p.id
+      }
+      const undatedOld = await make('undated old', null)
+      const late = await make('late', '2031-03-02')
+      const early = await make('early', '2031-03-01')
+      const sameDayNewer = await make('same day newer', '2031-03-01')
+      const undatedNew = await make('undated new', null)
+      const mine = [undatedOld, late, early, sameDayNewer, undatedNew]
+      const order = (await store.list()).map((p) => p.id).filter((id) => mine.includes(id))
+      expect(order).toEqual([sameDayNewer, early, late, undatedNew, undatedOld])
       const ready = await store.list({ status: 'ready' })
       expect(ready.every((p) => p.status === 'ready')).toBe(true)
     })
@@ -110,6 +119,37 @@ function contract(name: string, make: () => SocialPostStore, cleanup?: (ids: str
       await expect(store.get(post.id)).resolves.toBeNull()
       await expect(store.blobInUse(sha('d'))).resolves.toBe(false)
       await expect(store.remove(post.id)).rejects.toThrow(/No social post/)
+    })
+
+    it('setMedia keeps, reorders, adds and drops files; kept files keep their id', async () => {
+      const post = await store.createUpload(
+        { title: 'Edit me', networks: ['instagram'] },
+        [
+          { name: 'one.jpg', mime: 'image/jpeg', size: 1, sha256: sha('1') },
+          { name: 'two.jpg', mime: 'image/jpeg', size: 2, sha256: sha('2') },
+        ],
+        person,
+      )
+      ids.push(post.id)
+      const [one, two] = post.media
+      const { post: next, dropped } = await store.setMedia(post.id, [
+        { keep: two.id },
+        { add: { name: 'three.jpg', mime: 'image/jpeg', size: 3, sha256: sha('3') } },
+      ])
+      expect(next.media.map((m) => [m.position, m.name])).toEqual([
+        [0, 'two.jpg'],
+        [1, 'three.jpg'],
+      ])
+      expect(next.media[0].id).toBe(two.id)
+      expect(dropped.map((m) => m.id)).toEqual([one.id])
+      await expect(store.get(post.id)).resolves.toMatchObject({ media: [{ id: two.id }, { name: 'three.jpg' }] })
+      await expect(store.blobInUse(sha('1'))).resolves.toBe(false)
+      await expect(store.setMedia(post.id, [])).rejects.toThrow(/at least one file/)
+      await expect(store.setMedia(post.id, [{ keep: one.id }])).rejects.toMatchObject({ code: 'not_found' })
+      await expect(store.setMedia(post.id, [{ keep: two.id }, { keep: two.id }])).rejects.toThrow(/twice/)
+      const g = await store.createGraphic(graphic, person)
+      ids.push(g.id)
+      await expect(store.setMedia(g.id, [{ add: { name: 'x.jpg', mime: 'image/jpeg', size: 1, sha256: sha('4') } }])).rejects.toThrow(/only uploaded posts/)
     })
 
     it('an unknown post is a not_found error', async () => {

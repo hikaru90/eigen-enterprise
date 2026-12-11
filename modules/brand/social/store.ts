@@ -1,13 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { asc, desc, eq, inArray } from 'drizzle-orm'
+import { asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { DbHandle } from '$lib/kernel/db-stores'
 import { brandSocialMedia, brandSocialPosts } from '$lib/server/db/brand.schema'
 import {
   createGraphicPostInputSchema,
+  compareSocialPosts,
   SocialPostError,
   updatePostInputSchema,
   uploadPostFieldsSchema,
   type CreateGraphicPostInput,
+  type MediaSlot,
   type SocialActor,
   type SocialCaptions,
   type SocialMedia,
@@ -28,6 +30,7 @@ import {
 export type NewMedia = { name: string; mime: string; size: number; sha256: string }
 
 export type SocialPostStore = {
+  /** Ordered by planned day (earliest first, undated last; ties newest-created first): compareSocialPosts. */
   list(filter?: { status?: SocialPostStatus }): Promise<SocialPost[]>
   get(postId: string): Promise<SocialPost | null>
   createGraphic(input: CreateGraphicPostInput, actor: SocialActor): Promise<SocialPost>
@@ -37,6 +40,12 @@ export type SocialPostStore = {
   /** Removes the post and its media rows; returns the media it had (the caller frees unreferenced bytes). */
   remove(postId: string): Promise<SocialMedia[]>
   getMedia(mediaId: string): Promise<SocialMedia | null>
+  /**
+   * Sets an uploaded post's files to exactly `slots`, in order (kept rows keep
+   * their id, so their links stay; new bytes get new rows). Returns the post
+   * and the media rows it no longer has (the caller frees unreferenced bytes).
+   */
+  setMedia(postId: string, slots: readonly MediaSlot[]): Promise<{ post: SocialPost; dropped: SocialMedia[] }>
   /** Whether any post still uses these bytes (blobs are content-addressed and shared). */
   blobInUse(sha256: string): Promise<boolean>
 }
@@ -79,6 +88,19 @@ function patched(post: SocialPost, input: ReturnType<typeof updatePostInputSchem
   }
 }
 
+/** The guards both stores share for setMedia: an uploaded post, at least one file, kept ids belong to it, no id twice. */
+function checkSlots(post: SocialPost, slots: readonly MediaSlot[]): void {
+  if (post.source !== 'upload') throw new SocialPostError('invalid', 'A branded graphic has no uploaded files; only uploaded posts take media.')
+  if (slots.length === 0) throw new SocialPostError('invalid', 'An uploaded post keeps at least one file; delete the post instead.')
+  const seen = new Set<string>()
+  for (const s of slots) {
+    if (!('keep' in s)) continue
+    if (!post.media.some((m) => m.id === s.keep)) throw new SocialPostError('not_found', `No file ${s.keep} on social post ${post.id}.`)
+    if (seen.has(s.keep)) throw new SocialPostError('invalid', `File ${s.keep} is listed twice.`)
+    seen.add(s.keep)
+  }
+}
+
 function validateMedia(media: readonly NewMedia[]): void {
   if (media.length === 0) throw new SocialPostError('invalid', 'An uploaded post needs at least one file.')
 }
@@ -96,7 +118,7 @@ export class InMemorySocialPostStore implements SocialPostStore {
   async list(filter: { status?: SocialPostStatus } = {}): Promise<SocialPost[]> {
     return [...this.posts.values()]
       .filter((p) => filter.status === undefined || p.status === filter.status)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .sort(compareSocialPosts)
       .map((p) => structuredClone(p))
   }
 
@@ -173,6 +195,21 @@ export class InMemorySocialPostStore implements SocialPostStore {
     return null
   }
 
+  async setMedia(postId: string, slots: readonly MediaSlot[]): Promise<{ post: SocialPost; dropped: SocialMedia[] }> {
+    const post = this.posts.get(postId) ?? notFound(postId)
+    checkSlots(post, slots)
+    const media: SocialMedia[] = slots.map((s, position) =>
+      'keep' in s
+        ? { ...(post.media.find((m) => m.id === s.keep) as SocialMedia), position }
+        : { id: randomUUID(), postId, position, ...s.add },
+    )
+    const kept = new Set(media.map((m) => m.id))
+    const dropped = post.media.filter((m) => !kept.has(m.id))
+    const next = { ...post, media, updatedAt: this.now() }
+    this.posts.set(postId, next)
+    return { post: structuredClone(next), dropped }
+  }
+
   async blobInUse(sha256: string): Promise<boolean> {
     return [...this.posts.values()].some((p) => p.media.some((m) => m.sha256 === sha256))
   }
@@ -226,6 +263,7 @@ export class DbSocialPostStore implements SocialPostStore {
     const database = await resolveDb(this.db)
     const base = database.select().from(brandSocialPosts)
     const rows = await (filter.status === undefined ? base : base.where(eq(brandSocialPosts.status, filter.status))).orderBy(
+      sql`${brandSocialPosts.plannedFor} asc nulls last`,
       desc(brandSocialPosts.createdAt),
     )
     return this.withMedia(rows)
@@ -323,6 +361,30 @@ export class DbSocialPostStore implements SocialPostStore {
     const database = await resolveDb(this.db)
     const rows = await database.select().from(brandSocialMedia).where(eq(brandSocialMedia.id, mediaId)).limit(1)
     return rows[0] ? toMedia(rows[0]) : null
+  }
+
+  async setMedia(postId: string, slots: readonly MediaSlot[]): Promise<{ post: SocialPost; dropped: SocialMedia[] }> {
+    const current = (await this.get(postId)) ?? notFound(postId)
+    checkSlots(current, slots)
+    const kept = new Set(slots.flatMap((s) => ('keep' in s ? [s.keep] : [])))
+    const dropped = current.media.filter((m) => !kept.has(m.id))
+    const database = await resolveDb(this.db)
+    await database.transaction(async (tx) => {
+      if (dropped.length) await tx.delete(brandSocialMedia).where(inArray(brandSocialMedia.id, dropped.map((m) => m.id)))
+      // Park kept rows on negative positions first so (post_id, position) stays unique while they move.
+      if (kept.size) {
+        await tx
+          .update(brandSocialMedia)
+          .set({ position: sql`-1 - ${brandSocialMedia.position}` })
+          .where(inArray(brandSocialMedia.id, [...kept]))
+      }
+      for (const [position, s] of slots.entries()) {
+        if ('keep' in s) await tx.update(brandSocialMedia).set({ position }).where(eq(brandSocialMedia.id, s.keep))
+        else await tx.insert(brandSocialMedia).values({ postId, position, ...s.add })
+      }
+      await tx.update(brandSocialPosts).set({ updatedAt: new Date() }).where(eq(brandSocialPosts.id, postId))
+    })
+    return { post: (await this.get(postId)) ?? notFound(postId), dropped }
   }
 
   async blobInUse(sha256: string): Promise<boolean> {

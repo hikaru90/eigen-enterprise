@@ -8,6 +8,7 @@
   import {
     SOCIAL_NETWORK_LABELS,
     SOCIAL_STATUSES,
+    compareSocialPosts,
     type SocialPost,
     type SocialPostStatus,
   } from '../../../social/types'
@@ -70,10 +71,13 @@
     Object.fromEntries(SOCIAL_STATUSES.map((s) => [s, posts.filter((p) => p.status === s).length])),
   )
 
+  /** Keeps the library in the tools' order: by planned day, undated last (compareSocialPosts). */
   function replace(post: SocialPost) {
-    posts = posts.some((p) => p.id === post.id)
-      ? posts.map((p) => (p.id === post.id ? post : p))
-      : [post, ...posts]
+    posts = (
+      posts.some((p) => p.id === post.id)
+        ? posts.map((p) => (p.id === post.id ? post : p))
+        : [post, ...posts]
+    ).sort(compareSocialPosts)
   }
 
   async function newGraphic() {

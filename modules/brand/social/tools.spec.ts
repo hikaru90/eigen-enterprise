@@ -45,6 +45,10 @@ describe('brand social tools', () => {
     const by = Object.fromEntries(tools.map((t) => [t.name, t]))
     expect(Object.keys(by).sort()).toEqual([
       'brand.social_caption_suggest',
+      'brand.social_media_add',
+      'brand.social_media_remove',
+      'brand.social_media_reorder',
+      'brand.social_media_replace',
       'brand.social_post_create',
       'brand.social_post_delete',
       'brand.social_post_get',
