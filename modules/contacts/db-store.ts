@@ -1,6 +1,9 @@
 import type { ContactFilter, ContactRow, ContactScope, ContactsStore, NextUpCache } from './store'
 import { and, asc, desc, eq, ilike, inArray, isNotNull, lte, or, sql, type SQL } from 'drizzle-orm'
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { z } from 'zod'
+import type { ContactVocabularyEntry } from './published/ports'
+import type * as schema from './schema'
 import {
   contactCompanySettings,
   contactLogEntries,
@@ -8,13 +11,16 @@ import {
   contactPreferences,
   contacts,
   contactShares,
-} from '$lib/server/db/contacts.schema'
-import type { AppDatabase } from '$lib/server/db/context'
-import { rowsFromDbExecute } from '$lib/server/db/execute-rows'
-import { memberGroupMember } from '$lib/server/db/team.schema'
+} from './schema'
 import { CHANNEL_TYPES } from './types'
 
-/** ContactsStore over Postgres (company-level tables, migrations 0124 + 0139). */
+/** Contacts' tables in Postgres (schema.ts): in mod_contacts, on the module's own connection (ctx.data.db()). */
+export type ContactsDb = PostgresJsDatabase<typeof schema>
+
+/** The member groups a person is in right now (the core's directory: Members › Groups). */
+export type GroupsOf = (userId: string) => Promise<readonly string[]>
+
+/** ContactsStore over Postgres (migrations 0124 + 0139 + 0150, adopted into mod_contacts). */
 
 const storedChannels = z.array(z.object({ type: z.enum(CHANNEL_TYPES), value: z.string().min(1) }).strict())
 
@@ -33,15 +39,21 @@ function containsPattern(text: string): string {
 /**
  * What a person sees, decided in the query itself: their own, the whole
  * team's (contacts.shared — every member, whoever joined when), and the ones
- * shared with them or with a group they are in right now.
+ * shared with them or with a group they are in right now (`groupIds`: the
+ * directory's answer at the time of the query; the module's own connection
+ * cannot read the core's group tables).
  */
-function scoped(scope: ContactScope): SQL | undefined {
+function scoped(scope: ContactScope, groupIds: readonly string[]): SQL | undefined {
   if (scope.kind === 'all') return undefined
   const me = scope.userId
+  const toMe =
+    groupIds.length === 0
+      ? sql`${contactShares.userId} = ${me}`
+      : sql`(${contactShares.userId} = ${me} or ${inArray(contactShares.groupId, [...groupIds])})`
   return or(
     eq(contacts.createdBy, me),
     eq(contacts.shared, true),
-    sql`exists (select 1 from ${contactShares} where ${contactShares.contactId} = ${contacts.id} and (${contactShares.userId} = ${me} or ${contactShares.groupId} in (select ${memberGroupMember.groupId} from ${memberGroupMember} where ${memberGroupMember.userId} = ${me})))`,
+    sql`exists (select 1 from ${contactShares} where ${contactShares.contactId} = ${contacts.id} and ${toMe})`,
   )
 }
 
@@ -58,7 +70,9 @@ function filtered(filter: ContactFilter): SQL[] {
 
 const byName = [asc(sql`lower(${contacts.name})`), asc(contacts.id)]
 
-export function dbContactsStore(db: AppDatabase): ContactsStore {
+export function dbContactsStore(db: ContactsDb, groupsOf: GroupsOf): ContactsStore {
+  const scopedFor = async (scope: ContactScope) =>
+    scoped(scope, scope.kind === 'all' ? [] : await groupsOf(scope.userId))
   return {
     async insert(row) {
       await db.insert(contacts).values(row)
@@ -76,22 +90,22 @@ export function dbContactsStore(db: AppDatabase): ContactsStore {
       const rows = await db
         .select()
         .from(contacts)
-        .where(and(scoped(scope), ...filtered(filter)))
+        .where(and(await scopedFor(scope), ...filtered(filter)))
         .orderBy(...byName)
       return rows.map(toRow)
     },
     async tags(scope) {
-      const where = scoped(scope)
-      const result = await db.execute(
+      const where = await scopedFor(scope)
+      const result = await db.execute<{ tag: string }>(
         sql`select distinct t.tag from ${contacts}, unnest(${contacts.tags}) as t(tag) ${where ? sql`where ${where}` : sql``} order by t.tag`,
       )
-      return rowsFromDbExecute<{ tag: string }>(result).map((r) => r.tag)
+      return Array.from(result, (r) => r.tag)
     },
     async followUps(scope, until) {
       const rows = await db
         .select()
         .from(contacts)
-        .where(and(scoped(scope), isNotNull(contacts.nextFollowUpOn), lte(contacts.nextFollowUpOn, until)))
+        .where(and(await scopedFor(scope), isNotNull(contacts.nextFollowUpOn), lte(contacts.nextFollowUpOn, until)))
         .orderBy(asc(contacts.nextFollowUpOn), ...byName)
       return rows.map(toRow)
     },
@@ -209,7 +223,7 @@ export function dbContactsStore(db: AppDatabase): ContactsStore {
 }
 
 /** NextUpCache over Postgres (migration 0145): one row per person, replaced on every new pick. */
-export function dbNextUpCache(db: AppDatabase): NextUpCache {
+export function dbNextUpCache(db: ContactsDb): NextUpCache {
   return {
     async get(userId) {
       const [r] = await db.select().from(contactNextUp).where(eq(contactNextUp.userId, userId)).limit(1)
@@ -225,4 +239,31 @@ export function dbNextUpCache(db: AppDatabase): NextUpCache {
         })
     },
   }
+}
+
+/**
+ * The port `contacts.vocabulary` (published/ports.ts): the contacts this person added and the team's
+ * shared ones, most recently updated first — the transcription prompt's names (never logged).
+ */
+export async function contactVocabulary(db: ContactsDb, userId: string, limit: number): Promise<ContactVocabularyEntry[]> {
+  return db
+    .select({ name: contacts.name, organisation: contacts.organisation })
+    .from(contacts)
+    .where(or(eq(contacts.createdBy, userId), eq(contacts.shared, true)))
+    .orderBy(desc(contacts.updatedAt))
+    .limit(limit)
+}
+
+/**
+ * A member left (lifecycle.memberRemoved): what the module keeps of them goes — the shares with
+ * them and their default for new contacts (what the cascade from "user" deleted), and their cached
+ * "Next up" pick. The contacts they added, hold or logged stay with the company (they read as
+ * "Former member"), as before. Idempotent.
+ */
+export async function forgetContactsMember(db: ContactsDb, memberId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.delete(contactShares).where(and(eq(contactShares.subjectKind, 'user'), eq(contactShares.userId, memberId)))
+    await tx.delete(contactPreferences).where(eq(contactPreferences.userId, memberId))
+    await tx.delete(contactNextUp).where(eq(contactNextUp.userId, memberId))
+  })
 }

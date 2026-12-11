@@ -1,11 +1,13 @@
 import type { ExtractChat } from './extract'
 import type { NextUpWiring } from './http'
 import { describe, expect, it, vi } from 'vitest'
-import { LlmHttpError, LlmNotConfiguredError } from '$lib/server/llm/errors'
+import { bindTestPageHost, TestLlmHttpError as LlmHttpError, TestLlmNotConfiguredError as LlmNotConfiguredError } from 'eigen-sdk/official/test-kernel'
 import { contactsNextUpResponse } from './http'
 import { memoryNextUpCache } from './memory-store'
 import { createContact } from './service'
 import { fixture } from './test-fixtures'
+
+bindTestPageHost()
 
 /** GET/POST /api/contacts/next-up over the in-memory store and a gateway double. */
 

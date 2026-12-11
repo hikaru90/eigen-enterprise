@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { AppDatabase } from '$lib/server/db/context'
-import { dbContactsStore } from './db-store'
+import * as schema from './schema'
+import { dbContactsStore, type ContactsDb } from './db-store'
 
 /**
  * Who sees a contact, decided by the store's query against real Postgres
@@ -19,7 +19,7 @@ const url = process.env.DATABASE_URL?.trim()
 
 describe.skipIf(!url)('contacts sharing (Postgres)', () => {
   let sql: postgres.Sql
-  let db: AppDatabase
+  let db: ContactsDb
   const run = `share-spec-${randomUUID()}`
   const ana = `${run}-ana`
   const ben = `${run}-ben`
@@ -32,9 +32,13 @@ describe.skipIf(!url)('contacts sharing (Postgres)', () => {
     await sql`insert into "user" (id, name, email) values (${id}, ${id}, ${`${id}@example.test`})`
   }
 
+  /** The directory's answer (Members › Groups now), read the way the core keeps it. */
+  const groupsOf = async (userId: string) =>
+    (await sql<{ group_id: string }[]>`select group_id from member_group_member where user_id = ${userId}`).map((r) => r.group_id)
+
   beforeAll(async () => {
     sql = postgres(url!, { prepare: false, max: 2, onnotice: () => {} })
-    db = drizzle(sql) as unknown as AppDatabase
+    db = drizzle(sql, { schema })
     for (const id of [ana, ben, cleo]) await addUser(id)
     await sql`insert into member_group (id, name, created_by) values (${sales}, ${sales}, ${ana})`
     await sql`insert into member_group_member (group_id, user_id) values (${sales}, ${ben})`
@@ -76,7 +80,7 @@ describe.skipIf(!url)('contacts sharing (Postgres)', () => {
   }
 
   it('whole team: a member who joins after the share sees it; private stays private', async () => {
-    const store = dbContactsStore(db)
+    const store = dbContactsStore(db, groupsOf)
     const team = row({ name: 'Team One' })
     const secret = row({ name: 'Secret One' })
     await store.insert(team)
@@ -94,7 +98,7 @@ describe.skipIf(!url)('contacts sharing (Postgres)', () => {
   })
 
   it('a person share is that person; a group share follows the group as it is when read', async () => {
-    const store = dbContactsStore(db)
+    const store = dbContactsStore(db, groupsOf)
     const forCleo = row({ name: 'For Cleo' })
     const forSales = row({ name: 'For Sales' })
     await store.insert(forCleo)
@@ -135,7 +139,7 @@ describe.skipIf(!url)('contacts sharing (Postgres)', () => {
   })
 
   it('make private drops the whole-team flag and every person and group share, for all of them together', async () => {
-    const store = dbContactsStore(db)
+    const store = dbContactsStore(db, groupsOf)
     const a = row({ name: 'A' })
     const b = row({ name: 'B' })
     await store.insert(a)
@@ -154,7 +158,7 @@ describe.skipIf(!url)('contacts sharing (Postgres)', () => {
   })
 
   it('a removed member loses their shares (cascade)', async () => {
-    const store = dbContactsStore(db)
+    const store = dbContactsStore(db, groupsOf)
     const gone = `${run}-gone`
     await addUser(gone)
     const c = row({ name: 'For Gone' })
@@ -165,7 +169,7 @@ describe.skipIf(!url)('contacts sharing (Postgres)', () => {
   })
 
   it('keeps the person and company defaults for new contacts', async () => {
-    const store = dbContactsStore(db)
+    const store = dbContactsStore(db, groupsOf)
     const before = await store.defaults(ana)
     expect(before.person).toBeNull()
     await store.setPersonDefault(ana, 'team')

@@ -1,8 +1,6 @@
 import type { ContactPatch, ContactRow, ContactScope, ContactsStore, Directory, LogEntryRow, ShareRow, SharingChange } from './store'
 import { randomUUID } from 'node:crypto'
-import type { CoreEventType } from '$lib/kernel/event-catalog'
-import { formerMemberLabel } from '$lib/members/former-member'
-import type { MemberRole } from '$lib/server/auth/user-role'
+import type { MailWithItem, MemberRole } from 'eigen-sdk/official'
 import { ContactsError } from './errors'
 import {
   CHANNEL_TYPES,
@@ -57,10 +55,20 @@ import {
 
 export type Actor = { kind: 'user'; userId: string } | { kind: 'agent'; id: string }
 
-export type ContactsAudit = (event: { type: CoreEventType; principalId: string; payload: Record<string, unknown> }) => Promise<void>
+/** The kernel events of contacts (each in the core event catalog under module contacts). */
+export type ContactsEventType =
+  | 'contacts.created'
+  | 'contacts.updated'
+  | 'contacts.contact_logged'
+  | 'contacts.sharing_changed'
+  | 'contacts.default_visibility_set'
+  | 'contacts.deleted'
+  | 'contacts.imported'
 
-/** One mail with a contact's address, as the mail port found it. */
-export type ContactMail = Omit<Extract<HistoryItem, { kind: 'mail' }>, 'kind' | 'day' | 'at'> & { at: Date }
+export type ContactsAudit = (event: { type: ContactsEventType; principalId: string; payload: Record<string, unknown> }) => Promise<void>
+
+/** One mail with a contact's address, as the mail port found it (the SDK's mail service: Email decides access). */
+export type ContactMail = MailWithItem
 
 /**
  * Mail exchanged with these addresses (lower case) that this person may read:
@@ -313,6 +321,8 @@ type DtoContext = {
   names: Map<string, string>
   /** Removed members' label (Contribute 81f2b4a7): for showing who did what only. */
   former: ReadonlyMap<string, string>
+  /** How a removed member the core no longer lists reads ("Former member"). */
+  formerLabel: string
   groupNames: Map<string, string>
   viewerGroups: Set<string>
   shares: Map<string, ShareRow[]>
@@ -330,6 +340,7 @@ async function dtoContext(d: ContactsDeps, v: Viewer, rows: readonly ContactRow[
   return {
     names,
     former,
+    formerLabel: d.directory.formerLabel(),
     groupNames: new Map(groups.map((g) => [g.id, g.name])),
     viewerGroups: new Set(v.userId === null ? [] : groups.filter((g) => g.memberIds.includes(v.userId!)).map((g) => g.id)),
     shares: byContact,
@@ -337,8 +348,8 @@ async function dtoContext(d: ContactsDeps, v: Viewer, rows: readonly ContactRow[
 }
 
 /** A member's name, a removed member's as "Former member" (no name kept: GDPR, wish f3bd0f54) (Contribute 81f2b4a7). */
-function nameOf(ctx: Pick<DtoContext, 'names' | 'former'>, id: string): string {
-  return ctx.names.get(id) ?? ctx.former.get(id) ?? formerMemberLabel()
+function nameOf(ctx: Pick<DtoContext, 'names' | 'former' | 'formerLabel'>, id: string): string {
+  return ctx.names.get(id) ?? ctx.former.get(id) ?? ctx.formerLabel
 }
 
 function sharedWithOf(row: ContactRow, ctx: DtoContext): SharedWith[] {
@@ -696,7 +707,7 @@ export async function contactHistory(
     d.directory.formerNames(),
     addresses.length > 0 ? opts.mailWith(actor.userId, addresses) : Promise.resolve([]),
   ])
-  const who = (kind: 'user' | 'agent', id: string) => (kind === 'agent' ? 'the agent' : nameOf({ names, former }, id))
+  const who = (kind: 'user' | 'agent', id: string) => (kind === 'agent' ? 'the agent' : nameOf({ names, former, formerLabel: d.directory.formerLabel() }, id))
   const items: HistoryItem[] = [
     { kind: 'added', id: row.id, day: dayOf(row.createdAt), at: row.createdAt.toISOString(), by: who(row.createdByKind, row.createdBy) },
     ...entries.map(

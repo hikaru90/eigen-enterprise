@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('$lib/server/db', () => ({ getDb: vi.fn() }))
 vi.mock('$lib/server/overview/sources', () => ({ foundingCompanyName: vi.fn() }))
 
-const { buildTranscriptionPrompt, STT_PROMPT_MAX_CHARS } = await import('./stt-vocabulary')
+const { buildTranscriptionPrompt, contactNamesFor, STT_CONTACT_NAME_LIMIT, STT_PROMPT_MAX_CHARS } = await import('./stt-vocabulary')
+const { KernelError } = await import('$lib/kernel/errors')
 
 describe('buildTranscriptionPrompt', () => {
   it('names the company, the UI language as a hint (never a forced language) and the names', () => {
@@ -39,5 +40,29 @@ describe('buildTranscriptionPrompt', () => {
     expect(buildTranscriptionPrompt({ companyName: null, uiLanguage: 'zz', names: ['Ada'] })).toBe(
       'Names that may come up: Ada.',
     )
+  })
+})
+
+describe('contactNamesFor (the contacts module\'s port contacts.vocabulary)', () => {
+  it('asks the port for this person, at most STT_CONTACT_NAME_LIMIT names', async () => {
+    const namesFor = vi.fn(async () => [{ name: 'Mara Lind', organisation: 'Northwind' }])
+    expect(await contactNamesFor('u1', async () => ({ namesFor }))).toEqual([{ name: 'Mara Lind', organisation: 'Northwind' }])
+    expect(namesFor).toHaveBeenCalledWith('u1', STT_CONTACT_NAME_LIMIT)
+  })
+
+  it('contacts switched off or not loaded (port_unavailable): no contact names', async () => {
+    const lookup = async () => {
+      throw new KernelError('port_unavailable', 'contacts is switched off')
+    }
+    expect(await contactNamesFor('u1', lookup)).toEqual([])
+  })
+
+  it('any other failure fails the vocabulary', async () => {
+    const lookup = async () => ({
+      namesFor: async () => {
+        throw new Error('db down')
+      },
+    })
+    await expect(contactNamesFor('u1', lookup)).rejects.toThrow('db down')
   })
 })

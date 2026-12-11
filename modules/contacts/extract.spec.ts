@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { LlmHttpError, LlmNotConfiguredError } from '$lib/server/llm/errors'
+import { TestLlmHttpError as LlmHttpError, TestLlmNotConfiguredError as LlmNotConfiguredError } from 'eigen-sdk/official/test-kernel'
 import { ContactsError } from './errors'
 import {
   EXTRACT_MAX_ATTEMPTS,

@@ -8,3 +8,4 @@ entry, and do the code changes its header lists in the same commit.
 | File | Expand step (already shipped) | What it contracts |
 |---|---|---|
 | `recap_adoption_contract.sql` | adoption of recap's 0234 tables into `mod_recap` + `memberRemoved` hook (2026-12-11) | drops the FKs to `"user"` and the compatibility views; moves the downgrade floor |
+| `contacts_adoption_contract.sql` | adoption of contacts' 0124/0139/0145/0150 tables into `mod_contacts` + `memberRemoved` hook (contacts on the SDK) | drops the FKs to `"user"` and the compatibility views (keeps `contact_shares.group_id` → `member_group` until a group hook exists); moves the downgrade floor |

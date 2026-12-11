@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { FollowUpStep, HistoryItem } from '../types'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from './m'
   import { HISTORY_MAIL_LIMIT } from '../types'
   import { relativeDays } from './labels'
 

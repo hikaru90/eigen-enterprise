@@ -1,7 +1,7 @@
 import type { ContactDto } from './types'
 import { describe, expect, it } from 'vitest'
-import { delegatedPrincipal } from '$lib/kernel/principals'
-import type { ToolContext } from '$lib/kernel/types'
+import type { ToolContext } from 'eigen-sdk/official'
+import { testBrainPrincipal as delegatedPrincipal } from 'eigen-sdk/official/test-kernel'
 import {
   createContact,
   getContact,

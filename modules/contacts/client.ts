@@ -1,5 +1,5 @@
 import type { DraftFor, ExtractMode, NextUp, ShareTargets, SharingResult } from './types'
-import { shownErrorOf, type AgentReport } from '$lib/errors/agent-report'
+import { shownErrorOf, type AgentReport } from 'eigen-sdk/official/ui'
 
 /**
  * A contacts request the server refused: the plain sentence (`message`) and,

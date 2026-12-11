@@ -8,6 +8,7 @@ import type { CoreEventType } from '$lib/kernel/event-catalog'
 import { emitKernelEvent } from '$lib/kernel/events'
 import type { ModuleManifest } from '$lib/kernel/modules'
 import type { ToolContext, ToolDescriptor, ToolPrincipal } from '$lib/kernel/types'
+import { formerMemberLabel } from '$lib/members/former-member'
 import type { Locale } from '$lib/paraglide/runtime'
 import { isAdminRole, kernelRolesFor } from '$lib/server/auth/roles'
 import type * as GuestAccess from '$lib/server/demo/guest-access'
@@ -234,4 +235,55 @@ export type _SdkConformanceWave3b = [
   Assert<import('./secrets').ModuleSecrets extends Sdk.ModuleSecrets ? true : false>,
   Assert<Pick<import('$lib/server/oauth').HostOAuth, 'client'> extends Sdk.ModuleOAuth ? true : false>,
   Assert<Equal<Sdk.PageAgentReport, import('$lib/errors/agent-report').AgentReport>>,
+]
+
+// ── contacts on the SDK (appended): directory, audit events, mail ─────────────────────────────
+
+/**
+ * `ctx.directory` (contracts/sdk/official/directory.ts): member and former-member display names and
+ * the member groups, read from the core's members tables. Every service is imported when first called.
+ */
+export const officialSdkDirectory: Sdk.ModuleDirectory = {
+  memberNames: async () => {
+    const { dbMemberStore } = await import('$lib/server/members/db-store')
+    return new Map((await dbMemberStore.listMembers()).map((m) => [m.id, m.name || m.email]))
+  },
+  formerMemberNames: async () => (await import('$lib/server/members/former')).formerMemberNames(),
+  formerMemberLabel: () => formerMemberLabel(),
+  groups: async () => {
+    const { dbGroupStore } = await import('$lib/server/members/groups-db-store')
+    return (await dbGroupStore.listGroups()).map((g) => ({ id: g.id, name: g.name, memberIds: [...g.memberIds] }))
+  },
+}
+
+/**
+ * `ctx.audit` (contracts/sdk/official/audit.ts): a module's event with the principal who caused it,
+ * stamped with the module's source. emitKernelEvent refuses a type outside the core event catalog.
+ */
+export function officialSdkAudit(kernel: Pick<OfficialToolContext, 'eventSink'>): Sdk.ModuleAuditService {
+  return {
+    emit: async (moduleId, { type, principalId, payload }) => {
+      await emitKernelEvent(kernel.eventSink, { type: type as CoreEventType, principalId, source: moduleSource(moduleId), payload })
+    },
+  }
+}
+
+/** `ctx.mail` (contracts/sdk/official/mail.ts): Email's access rules first, then only that mail ($lib/server/mail/mail-with.ts). */
+export const officialSdkMail: Sdk.ModuleMail = {
+  mailWith: async (personId, addresses, limit) => (await import('$lib/server/mail/mail-with')).liveModuleMail.mailWith(personId, addresses, limit),
+}
+
+/** `ctx.time` (contracts/sdk/official/time.ts): the person's zone, else the anchor zone (as Memory's agenda). */
+export const officialSdkTime: Sdk.ModuleTime = {
+  zoneOf: async (personId) => (await import('$lib/server/memory/user-timezone')).getUserPreferredTimezone(personId),
+}
+
+export type _SdkConformanceContacts = [
+  // The SDK's member rule is the kernel's.
+  Assert<Equal<ReturnType<typeof Sdk.actsAsMember>, ReturnType<typeof import('$lib/kernel/principals').actsAsMember>>>,
+  Assert<ToolPrincipal extends Parameters<typeof Sdk.actsAsMember>[0] ? true : false>,
+  // The gateway takes a JSON-object reply request as the SDK passes it on.
+  Assert<'json_object' extends NonNullable<Parameters<typeof import('$lib/server/llm/llm-client').llmChatCompletion>[0]['responseFormat']> ? true : false>,
+  // The gateway's errors carry the names and fields the SDK's predicates read.
+  Assert<import('$lib/server/llm/errors').LlmHttpError extends { name: string; status: number } ? true : false>,
 ]

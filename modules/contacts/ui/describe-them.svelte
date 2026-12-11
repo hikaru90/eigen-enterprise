@@ -1,11 +1,7 @@
 <script lang="ts">
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import type { ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
-  import { appendVoiceTranscript } from '$lib/voice/transcribe-voice-clip'
-  import VoiceDictation from '$lib/voice/voice-dictation.svelte'
+  import { ErrorNotice, Button, type ShownError, appendVoiceTranscript, VoiceDictation } from 'eigen-sdk/official/ui'
+  import { m } from './m'
   import { ContactsRequestError } from '../client'
   import { DESCRIBE_TEXT_MAX } from '../types'
 

@@ -3,7 +3,16 @@ import type * as Sdk from '../../../contracts/sdk/official'
 import type { WiredKernel } from '$lib/kernel/wiring'
 import type { HostOAuth } from '$lib/server/oauth'
 import { hostOAuth } from '$lib/server/oauth/live'
-import { bindCoreOfficialHost, bindCorePageHost, officialSdkAuth, type OfficialSdkServices } from './official-sdk'
+import {
+  bindCoreOfficialHost,
+  bindCorePageHost,
+  officialSdkAudit,
+  officialSdkAuth,
+  officialSdkDirectory,
+  officialSdkMail,
+  officialSdkTime,
+  type OfficialSdkServices,
+} from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
 
@@ -37,6 +46,14 @@ export type OfficialModuleContext = OfficialToolContext &
     secrets: ModuleSecrets
     /** People and sign-in from core auth (contracts/sdk/official/auth.ts; official-sdk.ts officialSdkAuth). */
     auth: Sdk.ModuleAuth
+    /** Member names and groups (contracts/sdk/official/directory.ts; official-sdk.ts officialSdkDirectory). */
+    directory: Sdk.ModuleDirectory
+    /** Events with the principal who caused them (contracts/sdk/official/audit.ts). */
+    audit: Sdk.ModuleAuditService
+    /** Mail a person may read, by Email's rules (contracts/sdk/official/mail.ts). */
+    mail: Sdk.ModuleMail
+    /** A person's zone, else the company's anchor zone (contracts/sdk/official/time.ts). */
+    time: Sdk.ModuleTime
     db: () => postgres.Sql
   }
 
@@ -60,5 +77,9 @@ export function officialModuleContext(
     oauth: { client: (moduleId, declaration) => hostOAuth().client(moduleId, declaration) },
     secrets: hostModuleSecrets,
     auth: officialSdkAuth(kernel),
+    directory: officialSdkDirectory,
+    audit: officialSdkAudit(kernel),
+    mail: officialSdkMail,
+    time: officialSdkTime,
   }
 }

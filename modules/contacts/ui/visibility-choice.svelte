@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { ContactVisibility } from '../types'
   import { untrack } from 'svelte'
-  import { resolve } from '$app/paths'
-  import { m } from '$lib/paraglide/messages.js'
+  import { resolve } from 'eigen-sdk/official/ui'
+  import { m } from './m'
   import { CONTACT_VISIBILITIES } from '../types'
   import { VISIBILITY_LABEL } from './labels'
 

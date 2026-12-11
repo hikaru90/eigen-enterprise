@@ -1,14 +1,8 @@
 <script lang="ts">
   import type { ChannelType, ContactDto, ContactDraft, ContactVisibility } from '../types'
   import { untrack } from 'svelte'
-  import { enhance } from '$app/forms'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import { Input } from '$lib/components/ui/input'
-  import { Label } from '$lib/components/ui/label'
-  import { Textarea } from '$lib/components/ui/textarea'
-  import type { AgentReport } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { enhance, ErrorNotice, Button, Input, Label, Textarea, type AgentReport } from 'eigen-sdk/official/ui'
+  import { m } from './m'
   import { readDescription, type ReadDescription } from '../client'
   import {
     CONTACT_FIELDS,

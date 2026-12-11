@@ -68,10 +68,16 @@ export function liveStandardSource(sql: postgres.Sql): StandardSource {
       return events.map((e) => ({ ...e, attendees: attendees.filter((a) => a.eventId === e.id) }))
     },
     contacts: async function* () {
+      // Where the table is now: the contacts module adopts it into mod_contacts when the host provisions
+      // the module (src/lib/server/module-db-adopt.ts); before that (a box whose module never loaded) it
+      // is still the company schema's. Read from the catalog, like the export plan's adoptedTableNames.
+      const [{ adopted }] = await sql<{ adopted: boolean }[]>`
+        SELECT to_regclass('mod_contacts.contacts') IS NOT NULL AS adopted`
+      const table = adopted ? sql('mod_contacts.contacts') : sql('contacts')
       const cursor = sql<VcfContact[]>`
         SELECT id, name, organisation, title, channels, tags, met_how AS "metHow", why_relevant AS "whyRelevant",
           next_step AS "nextStep", updated_at AS "updatedAt"
-        FROM contacts ORDER BY created_at, id`.cursor(500)
+        FROM ${table} ORDER BY created_at, id`.cursor(500)
       for await (const rows of cursor) yield rows
     },
     now: () => new Date(),

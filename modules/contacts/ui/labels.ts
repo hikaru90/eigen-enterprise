@@ -1,7 +1,7 @@
 import type { CsvSeparator, CsvTarget } from '../import'
 import type { ContactFieldKey, LogFieldKey } from '../prefill'
 import type { ChannelType, ContactDto, ContactVisibility, NextUpKind, PipelineStage, Via } from '../types'
-import { m } from '$lib/paraglide/messages.js'
+import { m } from './m'
 
 /**
  * Contacts' words as the person reads them, in their language (Paraglide).

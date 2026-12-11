@@ -1,67 +1,72 @@
-import type { ContactsAudit, ContactsDeps } from './service'
+import type { OfficialModuleContext } from 'eigen-sdk/official'
+import type { ContactMailPort, ContactsDeps } from './service'
 import type { Directory } from './store'
-import { dbContactsStore } from './db-store'
-import { dayIn } from './types'
+import { drizzle } from 'drizzle-orm/postgres-js'
+import { auditOf, authOf, directoryOf, mailOf, timeOf } from 'eigen-sdk/official'
+import { contactsContext } from './context'
+import { contactVocabulary, dbContactsStore, dbNextUpCache, forgetContactsMember, type ContactsDb } from './db-store'
+import * as schema from './schema'
+import { dayIn, HISTORY_MAIL_LIMIT } from './types'
 
 /**
- * Live wiring: the DB store over the app pool (company-level table, no RLS),
- * company roles, member names and groups from the members tables, kernel events for
- * the audit trail.
+ * Live wiring, all through the SDK context the core's module host injects (plan/phase-module-repos.md
+ * R1, R3): the tables on the module's own connection (ctx.data.db(), schema mod_contacts; no RLS, the
+ * service decides who sees what), company roles from core auth, member names and groups from the
+ * directory, audit events with their principal, a person's mail through the core's mail service
+ * (Email decides access). Imported lazily, so loading the module touches no database.
  */
 
-let depsPromise: Promise<ContactsDeps> | null = null
+const db = (ctx: OfficialModuleContext): ContactsDb => drizzle(ctx.data.db(), { schema })
 
-const directory: Directory = {
-  async names() {
-    const { dbMemberStore } = await import('$lib/server/members/db-store')
-    return new Map((await dbMemberStore.listMembers()).map((m) => [m.id, m.name || m.email]))
-  },
-  async formerNames() {
-    const { formerMemberNames } = await import('$lib/server/members/former')
-    return formerMemberNames()
-  },
-  async groups() {
-    const { dbGroupStore } = await import('$lib/server/members/groups-db-store')
-    return (await dbGroupStore.listGroups()).map((g) => ({
-      id: g.id,
-      name: g.name,
-      memberIds: g.memberIds,
-    }))
-  },
+function directory(ctx: OfficialModuleContext): Directory {
+  const dir = directoryOf(ctx)
+  return {
+    names: () => dir.memberNames(),
+    formerNames: () => dir.formerMemberNames(),
+    formerLabel: () => dir.formerMemberLabel(),
+    groups: () => dir.groups(),
+  }
 }
 
-const kernelAudit: ContactsAudit = async ({ type, principalId, payload }) => {
-  const { appKernel } = await import('$lib/server/boot')
-  const { emitKernelEvent } = await import('$lib/kernel/events')
-  const { moduleSource } = await import('$lib/kernel/cloudevents')
-  const kernel = await appKernel()
-  await emitKernelEvent(kernel.eventSink, { type, principalId, source: moduleSource('contacts'), payload })
-}
-
-export function contactsDeps(): Promise<ContactsDeps> {
-  depsPromise ??= (async (): Promise<ContactsDeps> => {
-    const { appSql, createScopedDrizzle } = await import('$lib/server/db')
-    const { getUserRole } = await import('$lib/server/auth/user-role')
-    return {
-      store: dbContactsStore(createScopedDrizzle(appSql)),
-      directory,
-      roleOf: getUserRole,
-      audit: kernelAudit,
-    }
-  })().catch((err) => {
-    depsPromise = null
-    throw err
+export function contactsDeps(ctx: OfficialModuleContext = contactsContext()): Promise<ContactsDeps> {
+  const dir = directory(ctx)
+  const audit = auditOf(ctx)
+  return Promise.resolve({
+    store: dbContactsStore(db(ctx), async (userId) =>
+      (await dir.groups()).filter((g) => g.memberIds.includes(userId)).map((g) => g.id),
+    ),
+    directory: dir,
+    roleOf: (userId) => authOf(ctx).roleOf(userId),
+    audit: ({ type, principalId, payload }) => audit.emit({ type, principalId, payload }),
   })
-  return depsPromise
 }
 
-/** Where this person lives: their preferred timezone, as Memory's agenda uses it. */
-export async function timeZoneFor(userId: string): Promise<string> {
-  const { getUserPreferredTimezone } = await import('$lib/server/memory/user-timezone')
-  return getUserPreferredTimezone(userId)
+/** The "Next up" cache on the module's own connection. */
+export function liveNextUpCache(ctx: OfficialModuleContext = contactsContext()) {
+  return dbNextUpCache(db(ctx))
+}
+
+/** Mail in a contact's history: the core's mail service decides what this person reads (Email's rules). */
+export function liveContactMail(ctx: OfficialModuleContext = contactsContext()): ContactMailPort {
+  return (userId, addresses) => mailOf(ctx).mailWith(userId, addresses, HISTORY_MAIL_LIMIT)
+}
+
+/** The port contacts.vocabulary (published/ports.ts). */
+export function liveVocabulary(ctx: OfficialModuleContext, userId: string, limit: number) {
+  return contactVocabulary(db(ctx), userId, limit)
+}
+
+/** lifecycle.memberRemoved: what contacts keeps of a member who left. */
+export function liveForgetMember(ctx: OfficialModuleContext, memberId: string): Promise<void> {
+  return forgetContactsMember(db(ctx), memberId)
+}
+
+/** Where this person lives: their preferred timezone (else the company's anchor zone), as Memory's agenda uses it. */
+export async function timeZoneFor(userId: string, ctx: OfficialModuleContext = contactsContext()): Promise<string> {
+  return timeOf(ctx).zoneOf(userId)
 }
 
 /** Today (`YYYY-MM-DD`) where this person lives. */
-export async function todayFor(userId: string, at: Date = new Date()): Promise<string> {
-  return dayIn(await timeZoneFor(userId), at)
+export async function todayFor(userId: string, at: Date = new Date(), ctx: OfficialModuleContext = contactsContext()): Promise<string> {
+  return dayIn(await timeZoneFor(userId, ctx), at)
 }

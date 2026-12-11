@@ -3,7 +3,7 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { AppDatabase } from '$lib/server/db/context'
-import { companyMailTo, mailboxMailWith } from './mail-history'
+import { companyMailTo, mailboxMailWith } from './mail-with'
 
 const hrefOf = (m: { mailboxId: string; folder: string; id: string }) => `/inbox?box=${m.mailboxId}&folder=${m.folder}&m=${m.id}`
 
@@ -17,7 +17,7 @@ const hrefOf = (m: { mailboxId: string; folder: string; id: string }) => `/inbox
 
 const url = process.env.DATABASE_URL?.trim()
 
-describe.skipIf(!url)('contact history mail (Postgres)', () => {
+describe.skipIf(!url)('mail with addresses (Postgres)', () => {
   let sql: postgres.Sql
   let db: AppDatabase
   const run = randomUUID().slice(0, 8)

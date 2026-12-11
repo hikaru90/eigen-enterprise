@@ -1,6 +1,6 @@
-import { actsAsMember } from '$lib/kernel/principals'
+import { actsAsMember, authOf, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
 import { z } from 'zod'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import { contactsContext } from './context'
 import { CONTACTS_MODULE_ID } from './manifest'
 import {
   createContact,
@@ -198,10 +198,9 @@ async function liveDeps(): Promise<ContactsDeps> {
   return contactsDeps()
 }
 
-/** An agent principal that IS a person (their API key): that member's id, else null. */
+/** An agent principal that IS a person (their API key): that member's id, else null (core auth's role). */
 async function liveAgentPerson(ctx: ToolContext): Promise<string | null> {
-  const { getUserRole } = await import('$lib/server/auth/user-role')
-  return (await getUserRole(ctx.principal.id)) ? ctx.principal.id : null
+  return (await authOf(contactsContext()).roleOf(ctx.principal.id)) ? ctx.principal.id : null
 }
 
 const utcToday = () => new Date().toISOString().slice(0, 10)

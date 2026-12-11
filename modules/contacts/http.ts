@@ -1,7 +1,7 @@
 import type { NextUpPorts } from './next-up'
 import type { Actor, ContactInput, ContactsDeps } from './service'
 import { error, fail, json, redirect } from '@sveltejs/kit'
-import { errorReport } from '$lib/server/errors/report'
+import { pageHost, type PageReportContext } from 'eigen-sdk/official'
 import { ContactsError, ERROR_STATUS } from './errors'
 import { contactTags, makeContactsPrivate, shareContacts } from './service'
 import { EXTRACT_MODES } from './types'
@@ -102,8 +102,11 @@ export function formPipelineInput(form: FormData): ContactInput {
   return out
 }
 
+/** The one error shape, from the core through the SDK page host (secrets redacted there). */
+const errorReport = (err: unknown, ctx: PageReportContext) => pageHost().errorReport(err, ctx)
+
 /**
- * The one error shape ($lib/errors/agent-report) for a ContactsError: its own
+ * The one error shape (the core's AgentReport) for a ContactsError: its own
  * sentence for the person, the agent half with its code and status.
  */
 export function contactsErrorReport(err: ContactsError, attempted: string) {

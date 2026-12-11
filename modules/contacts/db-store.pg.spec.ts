@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { AppDatabase } from '$lib/server/db/context'
-import { dbContactsStore, dbNextUpCache } from './db-store'
+import * as schema from './schema'
+import { contactVocabulary, dbContactsStore, dbNextUpCache, forgetContactsMember, type ContactsDb } from './db-store'
 
 /**
  * The DB store against real Postgres (the test DB, :5433). Needs DATABASE_URL
@@ -16,14 +16,18 @@ const url = process.env.DATABASE_URL?.trim()
 
 describe.skipIf(!url)('contacts store (Postgres)', () => {
   let sql: postgres.Sql
-  let db: AppDatabase
+  let db: ContactsDb
   const run = `pg-spec-${randomUUID()}`
   const other = `${run}-other`
   const mine = { kind: 'person' as const, userId: run }
 
+  /** The directory's answer (Members › Groups now), read the way the core keeps it. */
+  const groupsOf = async (userId: string) =>
+    (await sql<{ group_id: string }[]>`select group_id from member_group_member where user_id = ${userId}`).map((r) => r.group_id)
+
   beforeAll(() => {
     sql = postgres(url!, { prepare: false, max: 2, onnotice: () => {} })
-    db = drizzle(sql) as unknown as AppDatabase
+    db = drizzle(sql, { schema })
   })
 
   afterAll(async () => {
@@ -60,7 +64,7 @@ describe.skipIf(!url)('contacts store (Postgres)', () => {
   }
 
   it('round-trips every field (channels as JSON, tags as text[], days as YYYY-MM-DD)', async () => {
-    const store = dbContactsStore(db)
+    const store = dbContactsStore(db, groupsOf)
     const r = row({
       organisation: 'Northwind',
       title: 'Partner',
@@ -82,7 +86,7 @@ describe.skipIf(!url)('contacts store (Postgres)', () => {
   })
 
   it('round-trips the pipeline fields (0144); the DB refuses a wait without waiting and an unknown stage', async () => {
-    const store = dbContactsStore(db)
+    const store = dbContactsStore(db, groupsOf)
     const r = row({ stage: 'waiting', ownerId: run, via: 'meeting', latestStatus: 'Sent the deck', waitingSince: '2026-11-10' })
     await store.insert(r)
     expect(await store.get(r.id)).toMatchObject({ stage: 'waiting', ownerId: run, via: 'meeting', latestStatus: 'Sent the deck', waitingSince: '2026-11-10' })
@@ -93,7 +97,7 @@ describe.skipIf(!url)('contacts store (Postgres)', () => {
   })
 
   it('scopes, filters by tag, searches name and organisation literally, and orders by name', async () => {
-    const store = dbContactsStore(db)
+    const store = dbContactsStore(db, groupsOf)
     const jon = row({ name: 'jon Park', organisation: 'Atelier Print', tags: ['production', 'printing'] })
     const mara = row({ name: 'Mara Voss', organisation: 'Northwind', tags: ['investor'] })
     const zoe = row({ name: 'Zoë 100% Real', tags: ['customer'] })
@@ -117,7 +121,7 @@ describe.skipIf(!url)('contacts store (Postgres)', () => {
   })
 
   it('lists follow-ups up to a day, soonest first; updates and deletes', async () => {
-    const store = dbContactsStore(db)
+    const store = dbContactsStore(db, groupsOf)
     const a = row({ name: 'b later', nextFollowUpOn: '2026-11-20' })
     const b = row({ name: 'A first', nextFollowUpOn: '2026-11-12' })
     const c = row({ name: 'C beyond', nextFollowUpOn: '2026-12-31' })
@@ -135,7 +139,7 @@ describe.skipIf(!url)('contacts store (Postgres)', () => {
   })
 
   it('the database refuses what the service would: empty names, too many tags', async () => {
-    const store = dbContactsStore(db)
+    const store = dbContactsStore(db, groupsOf)
     await expect(store.insert(row({ name: '  ' }))).rejects.toThrow()
     await expect(store.insert(row({ tags: Array.from({ length: 21 }, (_, i) => `t${i}`) }))).rejects.toThrow()
   })
@@ -156,7 +160,7 @@ describe.skipIf(!url)('contacts store (Postgres)', () => {
   })
 
   it('records a log entry with the contact’s patch, lists entries newest day first, and deletes them with the contact', async () => {
-    const store = dbContactsStore(db)
+    const store = dbContactsStore(db, groupsOf)
     const r = row({ nextFollowUpOn: '2026-11-10', nextStep: 'Send the deck' })
     await store.insert(r)
     const first = entry(r.id, { on: '2026-11-05', note: 'Coffee', answeredFollowUpOn: '2026-11-04', answeredStep: 'Ask', createdAt: new Date('2026-11-12T10:00:00Z') })
@@ -173,7 +177,7 @@ describe.skipIf(!url)('contacts store (Postgres)', () => {
   })
 
   it('a bad entry leaves the contact unchanged (one transaction)', async () => {
-    const store = dbContactsStore(db)
+    const store = dbContactsStore(db, groupsOf)
     const r = row()
     await store.insert(r)
     await expect(store.recordLog(entry(r.id, { note: '  ' }), { lastContactedOn: '2026-11-11', updatedAt: new Date() })).rejects.toThrow()
@@ -181,7 +185,7 @@ describe.skipIf(!url)('contacts store (Postgres)', () => {
   })
 
   it('inserts many contacts together, or none when one is refused', async () => {
-    const store = dbContactsStore(db)
+    const store = dbContactsStore(db, groupsOf)
     const a = row({ name: 'Import A' })
     const b = row({ name: 'Import B' })
     await store.insertMany([a, b])
@@ -200,7 +204,7 @@ describe.skipIf(!url)('contacts next-up cache (Postgres, migration 0145)', () =>
 
   beforeAll(() => {
     sql = postgres(url!, { prepare: false, max: 2, onnotice: () => {} })
-    cache = dbNextUpCache(drizzle(sql) as unknown as AppDatabase)
+    cache = dbNextUpCache(drizzle(sql, { schema }))
   })
 
   afterAll(async () => {
@@ -221,5 +225,62 @@ describe.skipIf(!url)('contacts next-up cache (Postgres, migration 0145)', () =>
     const second = { userId, day: '2026-11-13', generatedAt: new Date('2026-11-13T08:00:00Z'), suggestions: [] }
     await cache.put(second)
     expect(await cache.get(userId)).toEqual(second)
+  })
+})
+
+describe.skipIf(!url)('contacts: the vocabulary port and a member who left (Postgres)', () => {
+  let sql: postgres.Sql
+  let db: ContactsDb
+  const run = `pg-spec-forget-${randomUUID()}`
+  const ana = `${run}-ana`
+  const ben = `${run}-ben`
+
+  beforeAll(async () => {
+    sql = postgres(url!, { prepare: false, max: 2, onnotice: () => {} })
+    db = drizzle(sql, { schema })
+    for (const id of [ana, ben]) await sql`insert into "user" (id, name, email) values (${id}, ${id}, ${`${id}@example.test`})`
+  })
+
+  afterAll(async () => {
+    await sql`delete from contacts where created_by in (${ana}, ${ben})`
+    await sql`delete from contact_next_up where user_id in (${ana}, ${ben})`
+    await sql`delete from "user" where id in (${ana}, ${ben})`
+    await sql.end()
+  })
+
+  const contact = async (createdBy: string, name: string, shared: boolean, updatedAt: string) => {
+    const id = randomUUID()
+    await sql`insert into contacts (id, name, organisation, created_by, created_by_kind, shared, updated_at)
+      values (${id}, ${name}, ${name === 'Mara' ? 'Northwind' : null}, ${createdBy}, 'user', ${shared}, ${updatedAt})`
+    return id
+  }
+
+  it('vocabulary: own and team-shared contacts, newest first, at most the limit; never another person’s private one', async () => {
+    await contact(ana, 'Mara', false, '2026-12-01T10:00:00Z')
+    await contact(ben, 'Jonas', true, '2026-12-02T10:00:00Z')
+    await contact(ben, 'Secret', false, '2026-12-03T10:00:00Z')
+    expect(await contactVocabulary(db, ana, 10)).toEqual([
+      { name: 'Jonas', organisation: null },
+      { name: 'Mara', organisation: 'Northwind' },
+    ])
+    expect(await contactVocabulary(db, ana, 1)).toEqual([{ name: 'Jonas', organisation: null }])
+  })
+
+  it('forgetting a member deletes the shares with them, their default and their Next up pick; their contacts stay; twice is fine', async () => {
+    const theirs = await contact(ana, 'Kept', false, '2026-12-04T10:00:00Z')
+    const bens = await contact(ben, 'Shared with Ana', false, '2026-12-04T10:00:00Z')
+    await sql`insert into contact_shares (contact_id, subject_kind, user_id, granted_by) values (${bens}, 'user', ${ana}, ${ben})`
+    await sql`insert into contact_preferences (user_id, default_visibility) values (${ana}, 'team')`
+    await sql`insert into contact_next_up (user_id, day, generated_at) values (${ana}, '2026-12-04', now())`
+    await sql`insert into contact_next_up (user_id, day, generated_at) values (${ben}, '2026-12-04', now())`
+
+    await forgetContactsMember(db, ana)
+    await forgetContactsMember(db, ana)
+
+    expect(await sql`select 1 from contact_shares where user_id = ${ana}`).toHaveLength(0)
+    expect(await sql`select 1 from contact_preferences where user_id = ${ana}`).toHaveLength(0)
+    expect(await sql`select 1 from contact_next_up where user_id = ${ana}`).toHaveLength(0)
+    expect(await sql`select 1 from contact_next_up where user_id = ${ben}`).toHaveLength(1)
+    expect(await sql`select 1 from contacts where id = ${theirs}`).toHaveLength(1)
   })
 })

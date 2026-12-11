@@ -2,9 +2,8 @@
   /* eslint-disable svelte/no-navigation-without-resolve -- Edit links add the #details anchor to resolve() */
   import type { ChangeSharing } from '../client'
   import type { ContactDto, ShareChoices, SharingResult } from '../types'
-  import { enhance } from '$app/forms'
-  import { resolve } from '$app/paths'
-  import { m } from '$lib/paraglide/messages.js'
+  import { enhance, resolve } from 'eigen-sdk/official/ui'
+  import { m } from './m'
   import { relativeDays, STAGE_LABEL, STAGE_ORDER, STAGE_TONE, visibilityLabel } from './labels'
   import ChannelLinks from './channel-links.svelte'
   import SharingBar from './sharing-bar.svelte'
