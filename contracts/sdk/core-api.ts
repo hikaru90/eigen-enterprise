@@ -536,6 +536,44 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "brand.social_media_add": {
+    input: {
+      "at"?: number
+      "files": Array<{
+        "dataB64": string
+        "filename": string
+        "mime": string
+      }>
+      "postId": string
+    }
+    output: unknown
+  }
+  "brand.social_media_remove": {
+    input: {
+      "mediaId": string
+      "postId": string
+    }
+    output: unknown
+  }
+  "brand.social_media_reorder": {
+    input: {
+      "mediaIds": Array<string>
+      "postId": string
+    }
+    output: unknown
+  }
+  "brand.social_media_replace": {
+    input: {
+      "file": {
+        "dataB64": string
+        "filename": string
+        "mime": string
+      }
+      "mediaId": string
+      "postId": string
+    }
+    output: unknown
+  }
   "brand.social_post_create": {
     input: {
       "captions"?: Record<string, string>
@@ -7448,6 +7486,7 @@ export type CoreApiTools = {
       "missing": Array<string>
       "provider": "google" | "microsoft"
       "redirectUris": Array<string>
+      "relayDetail": string | null
       "relayReason": string | null
       "scopes": Array<{
         "scope": string
@@ -7471,6 +7510,7 @@ export type CoreApiTools = {
         "missing": Array<string>
         "provider": "google" | "microsoft"
         "redirectUris": Array<string>
+        "relayDetail": string | null
         "relayReason": string | null
         "scopes": Array<{
           "scope": string
@@ -8147,6 +8187,10 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "brand.set_list",
   "brand.set_update",
   "brand.social_caption_suggest",
+  "brand.social_media_add",
+  "brand.social_media_remove",
+  "brand.social_media_reorder",
+  "brand.social_media_replace",
   "brand.social_post_create",
   "brand.social_post_delete",
   "brand.social_post_get",
