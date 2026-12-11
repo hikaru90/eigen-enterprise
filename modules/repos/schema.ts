@@ -2,10 +2,18 @@ import { sql } from 'drizzle-orm'
 import { bigint, boolean, index, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 
 /**
- * GitHub repos in Drive (migrations 0134, 0135, 0161, plan/github-drive.md and
- * plan/github-drive-full-mirror.md). Not wired into schema.ts; consumed only by
- * modules/repos. The token lives sealed in one column (AAD = the row id) and is
- * never selected outside the poller.
+ * GitHub repos in Drive (migrations 0134, 0135, 0161, 0242, plan/github-drive.md and
+ * plan/github-drive-full-mirror.md), owned by the module (plan/phase-module-repos.md R4). The token
+ * lives sealed in one column (AAD = the row id) and is never selected outside the poller.
+ *
+ * Where they live: core migrations created them in the company schema before module schemas
+ * existed; the host adopts them into mod_repos with their data when it provisions the module
+ * (src/lib/server/module-db-adopt.ts LEGACY_MODULE_TABLES), leaving compatibility views in the
+ * company schema for a rollback to an older core. The module reaches them on its own connection
+ * (`ctx.data.db()`, search_path mod_repos, so the names here stay unqualified). Their foreign keys
+ * point only at each other (tokens ← sources ← files, ON DELETE CASCADE) and move with them; none
+ * points at the core's "user": `added_by` is a member id without a foreign key (no cascade before
+ * either), so a member's removal leaves the company's tokens in place, as it did.
  */
 export const repoSourceTokens = pgTable('repo_source_tokens', {
   id: uuid('id').primaryKey(),

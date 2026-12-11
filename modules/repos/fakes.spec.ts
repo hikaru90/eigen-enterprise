@@ -3,8 +3,7 @@ import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { gitBlobSha } from '$lib/server/github/git'
-import { readTarGz } from '$lib/server/github/tar'
+import { gitBlobSha } from './git'
 import { REPOS_DRIVE_SOURCE as SRC } from './manifest'
 import { TOKEN, setup } from './test-setup'
 import { FakeDrivePort, FakeGitHub, FakeTarReader, sampleRepo, writeTarGz } from './testing'
@@ -33,7 +32,7 @@ describe('FakeGitHub.blobBytes and tarball (the fake is honest)', () => {
     const path = await t.deps.client(TOKEN).tarball('kindred/shop', head)
     try {
       const entries: Array<{ path: string; bytes: Uint8Array }> = []
-      for await (const e of readTarGz(path, { want: () => true })) entries.push({ path: e.path, bytes: e.bytes })
+      for await (const e of new FakeTarReader().read(path, { want: () => true })) entries.push({ path: e.path, bytes: e.bytes })
       const top = `kindred-shop-${head}`
       // Like codeload's: every regular file of the commit — the LFS pointer,
       // the backslash path and the 21 MB file included (the sync's pick logic
@@ -79,11 +78,14 @@ describe('FakeTarReader and writeTarGz (the reader contract M1 ships)', () => {
   }
   const long = `top/${'nested/'.repeat(20)}file.ts`
 
-  it('writes long paths as pax records that the production reader reads back whole', async () => {
+  // The production reader (the core's src/lib/server/github/tar.ts, the host's ctx.github.readTarGz) is
+  // out of a module's reach (plan/phase-module-repos.md R1); its own spec (tar.spec.ts) pins pax long
+  // paths, ustar headers and gzip the way this writer produces them. Here the fake reader reads back.
+  it('writes long paths as pax records that read back whole', async () => {
     const p = file(writeTarGz([{ path: long, bytes: new TextEncoder().encode('x') }, { path: 'top/a.ts', bytes: new Uint8Array([1]) }]))
     try {
       const seen: string[] = []
-      for await (const e of readTarGz(p, { want: () => true })) seen.push(e.path)
+      for await (const e of new FakeTarReader().read(p, { want: () => true })) seen.push(e.path)
       expect(seen).toEqual([long, 'top/a.ts'])
     } finally {
       await rm(p, { force: true })

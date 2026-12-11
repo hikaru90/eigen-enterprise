@@ -1,4 +1,4 @@
-import type { ModuleManifest } from '$lib/kernel/modules'
+import type { OfficialModuleManifest } from 'eigen-sdk/official'
 
 export const REPOS_MODULE_ID = 'repos'
 
@@ -10,10 +10,9 @@ export const REPOS_DRIVE_SOURCE = REPOS_MODULE_ID
 
 /**
  * GitHub repos (plan/github-drive.md): read-only copies of selected repos in
- * Drive, kept in sync through a fine-grained token. S0 stub: not registered
- * in modules/index.ts yet — S3 registers it together with its tools.
+ * Drive, kept in sync through a fine-grained token.
  */
-export const reposManifest: ModuleManifest = {
+export const reposManifest: OfficialModuleManifest = {
   id: REPOS_MODULE_ID,
   name: 'GitHub repos',
   version: '0.1.0',

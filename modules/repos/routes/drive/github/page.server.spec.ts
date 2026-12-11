@@ -1,5 +1,6 @@
 import type { ReposService } from '../../../service'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { bindPageHost, type PageErrorReport, type PageHost, type PageRefusals } from 'eigen-sdk/official'
 import { CLASSIC_TOKEN_MESSAGE } from '../../../errors'
 import { TOKEN, setup } from '../../../test-setup'
 
@@ -7,13 +8,38 @@ const { holder, adminMock } = vi.hoisted(() => ({
   holder: { service: null as unknown },
   adminMock: vi.fn(async (_id: string) => true),
 }))
-vi.mock('$lib/server/auth/user-role', () => ({ isUserAdmin: adminMock }))
-vi.mock('$lib/server/boot', () => ({
-  appKernel: async () => ({ activations: { get: async (id: string) => id === 'repos' } }),
-}))
 vi.mock('../../../live', () => ({
   reposService: () => holder.service as ReposService,
+  reposActive: async () => true,
 }))
+
+/**
+ * The SDK page host as the core binds it, reduced to what this page uses: the member's admin flag
+ * (adminMock), and the one error shape built from the context the page passes (the core's
+ * errorReport/refusalReport add the reproduce and journal steps and redact the input).
+ */
+const report = (error: string, ctx: { attempted: string; tool?: string; input?: unknown; cause?: string }): PageErrorReport => ({
+  error,
+  agent: {
+    attempted: ctx.attempted,
+    ...(ctx.tool ? { tool: ctx.tool } : {}),
+    ...(ctx.input !== undefined ? { input: ctx.input } : {}),
+    ...(ctx.cause ? { cause: ctx.cause } : {}),
+    nextSteps: [],
+  },
+})
+const host: PageHost & PageRefusals = {
+  member: async (userId) =>
+    (await adminMock(userId))
+      ? { id: userId, role: 'admin', roles: ['admin'], admin: true }
+      : { id: userId, role: 'member', roles: ['member'], admin: false },
+  run: async () => {
+    throw new Error('this page runs no registry tool')
+  },
+  errorReport: (err, ctx) => report(ctx.plain ? ctx.plain(err) : 'Something went wrong.', ctx),
+  refusalReport: (error, ctx) => report(error, ctx),
+}
+bindPageHost(host)
 
 const { load, actions } = await import('./+page.server')
 

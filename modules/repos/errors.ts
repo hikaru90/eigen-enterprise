@@ -1,4 +1,4 @@
-import type { GitHubTokenError, GitHubTokenErrorKind, TokenPermission } from '$lib/server/github/token-client'
+import type { GitHubTokenError, GitHubTokenErrorKind, TokenPermission } from 'eigen-sdk/official'
 
 /** A problem the admin can fix, in plain words (shown on /drive/github and returned by tools). */
 export class ReposError extends Error {

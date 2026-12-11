@@ -1,11 +1,18 @@
 import type { HighlightKind, PullSnap, RepoSnapshot, RepoSummary } from './snapshot-types'
 import { z } from 'zod'
-import type { AiTaskId } from '$lib/ai-usage/tasks'
-import { isLlmHttpError, isLlmNotConfiguredError } from '$lib/server/llm/errors'
-import type { ChatMessage } from '$lib/server/llm/llm-client'
-import { assertOutputScript, OutputScriptError, outputLanguageInstruction } from '$lib/server/llm/output-language'
-import { parseLlmJsonPayload } from '$lib/server/memory/llm-json-content'
-import { extractChatContent } from '$lib/server/ontology/llm-json'
+import {
+  assertOutputScript,
+  companyOf,
+  extractChatContent,
+  isLlmNotConfigured,
+  llmHttpStatus,
+  OutputScriptError,
+  outputLanguageInstruction,
+  parseLlmJsonPayload,
+  type ChatJsonInput,
+  type ChatMessage,
+  type OfficialModuleContext,
+} from 'eigen-sdk/official'
 import { HIGHLIGHT_KINDS } from './snapshot-types'
 
 /**
@@ -211,13 +218,8 @@ export function parseSummaryOutput(response: unknown): SummaryOutput {
 
 // ── the call ──────────────────────────────────────────────────────────────────
 
-export type SummaryChat = (input: {
-  userId: string
-  messages: ChatMessage[]
-  temperature?: number
-  task: AiTaskId
-  responseFormat?: 'json_object'
-}) => Promise<unknown>
+/** One gateway call in JSON mode; `task` is the AI usage task (`repos.summary`, cost tracked as `repos_summary`). */
+export type SummaryChat = (input: ChatJsonInput) => Promise<unknown>
 
 export type SummaryResult = ({ status: 'written' } & SummaryOutput) | { status: 'no_model'; message: string }
 
@@ -254,7 +256,7 @@ export function createSummarizer(deps: {
       try {
         response = await deps.chat({ userId, messages, temperature: 0, task: 'repos.summary', responseFormat: 'json_object' })
       } catch (err) {
-        if (isLlmNotConfiguredError(err)) return { status: 'no_model', message: NO_MODEL_MESSAGE }
+        if (isLlmNotConfigured(err)) return { status: 'no_model', message: NO_MODEL_MESSAGE }
         throw err
       }
       let output: SummaryOutput
@@ -275,25 +277,22 @@ export function createSummarizer(deps: {
 
 /** A plain line for the page and Overview.md — never the provider's own text. */
 export function summaryFailureMessage(err: unknown): string {
-  if (isLlmHttpError(err)) return `The AI provider refused the request (HTTP ${err.status}).`
+  const status = llmHttpStatus(err)
+  if (status !== null) return `The AI provider refused the request (HTTP ${status}).`
   if (err instanceof SummaryUnreadableError) return "The AI's answer could not be read."
   if (err instanceof OutputScriptError) return `The AI wrote the summary partly in another writing system (${err.scripts.join(', ')}), so it was not stored.`
   return 'Writing the summary failed.'
 }
 
-/** The live gateway call: the company's AI provider (the owner's account), cost tracked as `repos_summary`. */
-export function liveSummarizer(): ReposSummarizer {
+/**
+ * The live gateway call (through the SDK context): the company's AI provider (the owner's account),
+ * cost tracked as `repos_summary`; the owner's output language read in their own DB session.
+ */
+export function liveSummarizer(ctx: OfficialModuleContext): ReposSummarizer {
+  const company = companyOf(ctx)
   return createSummarizer({
-    chat: async (input) => {
-      const { llmChatCompletion } = await import('$lib/server/llm/llm-client')
-      const { onCompanyProvider } = await import('$lib/server/llm/company-provider')
-      return onCompanyProvider(() => llmChatCompletion(input))
-    },
-    account: async () => (await import('$lib/server/llm/company-provider')).companyOwnerId(),
-    language: async (userId) => {
-      const { withDbUser } = await import('$lib/server/db')
-      const { userOutputLanguage } = await import('$lib/server/llm/user-language')
-      return withDbUser(userId, () => userOutputLanguage(userId))
-    },
+    chat: (input) => ctx.llm.onCompanyProvider(() => ctx.llm.chat(input)),
+    account: () => company.ownerId(),
+    language: (userId) => company.outputLanguage(userId),
   })
 }

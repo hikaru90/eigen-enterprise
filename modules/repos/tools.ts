@@ -1,6 +1,6 @@
 import type { ReposService, SourceView } from './service'
 import { z } from 'zod'
-import type { ToolDescriptor } from '$lib/kernel/types'
+import type { ToolDescriptor } from 'eigen-sdk/official'
 import { REPOS_MODULE_ID, REPOS_TOOL_NAMES } from './manifest'
 
 /**

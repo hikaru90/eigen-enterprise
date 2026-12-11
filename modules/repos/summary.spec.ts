@@ -1,8 +1,6 @@
 import type { RepoSnapshot } from './snapshot-types'
 import { describe, expect, it, vi } from 'vitest'
-import { aiTaskOperation } from '$lib/ai-usage/tasks'
-import { LlmHttpError, LlmNotConfiguredError } from '$lib/server/llm/errors'
-import { OutputScriptError } from '$lib/server/llm/output-language'
+import { llmHttpError, llmNotConfiguredError, OutputScriptError } from 'eigen-sdk/official'
 import { takeSnapshot } from './snapshot'
 import {
   buildSummaryMessages,
@@ -134,12 +132,11 @@ describe('the summarizer (one gateway call, cost attributed to repos)', () => {
     expect(await summarize(await input())).toEqual({ status: 'written', ...GOOD })
     expect(chat).toHaveBeenCalledTimes(1)
     expect(chat.mock.calls[0]![0]).toMatchObject({ userId: 'owner-1', task: 'repos.summary', responseFormat: 'json_object', temperature: 0 })
-    expect(aiTaskOperation('repos.summary')).toBe('repos_summary')
   })
 
   it('no model selected (the gateway refuses before any request) → no_model, not an error', async () => {
     const chat = vi.fn(async () => {
-      throw new LlmNotConfiguredError('No chat model configured')
+      throw llmNotConfiguredError('No chat model configured')
     })
     expect(await createSummarizer({ chat, account: async () => 'owner-1', language: async () => 'en' })(await input())).toMatchObject({ status: 'no_model' })
     expect(await createSummarizer({ chat, account: async () => null, language: async () => 'en' })(await input())).toMatchObject({ status: 'no_model' })
@@ -150,9 +147,9 @@ describe('the summarizer (one gateway call, cost attributed to repos)', () => {
     await expect(createSummarizer({ chat: bad, account: async () => 'o', language: async () => 'en' })(await input())).rejects.toThrow(/could not be read/)
     expect(bad).toHaveBeenCalledTimes(SUMMARY_MAX_ATTEMPTS)
     const refused = vi.fn(async () => {
-      throw new LlmHttpError(500, 'boom')
+      throw llmHttpError(500, 'boom')
     })
-    await expect(createSummarizer({ chat: refused, account: async () => 'o', language: async () => 'en' })(await input())).rejects.toThrow(LlmHttpError)
+    await expect(createSummarizer({ chat: refused, account: async () => 'o', language: async () => 'en' })(await input())).rejects.toMatchObject({ name: 'LlmHttpError', status: 500 })
     expect(refused).toHaveBeenCalledTimes(1)
   })
 })

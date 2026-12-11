@@ -45,6 +45,8 @@ describe('AI task catalog', () => {
     expect(aiTaskOperation('coworkers.turn')).toBe('durable_agent')
     expect(aiTaskOperation('website.page_audience')).toBe('website_page_audience')
     expect(aiTaskOperation('branding.extract')).toBe('brand_extract')
+    // The GitHub repos module's summaries (its own spec cannot read the core's catalog).
+    expect(aiTaskOperation('repos.summary')).toBe('repos_summary')
     // calls that never named themselves logged as llm.chat.chat.*
     expect(aiTaskOperation('memory.split_capture')).toBe('chat')
   })

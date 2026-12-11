@@ -1,8 +1,8 @@
 import type { DriveSourceBatchItem, DriveSourceItem, DriveSourcePort } from './drive-port'
 import type { FileSnap, NotCopied, RepoSnapshot, SummaryState, TreePlan, TreeSnap } from './snapshot-types'
 import { rm } from 'node:fs/promises'
-import { gitBlobSha, verifyGitBlobSha } from '$lib/server/github/git'
-import type { GitHubTokenClient } from '$lib/server/github/token-client'
+import { gitBlobSha, verifyGitBlobSha } from './git'
+import type { GitHubTokenClient } from 'eigen-sdk/official'
 import { branchTreesOf, mirroredBranches } from './branch-trees'
 import { isGitHubTokenError, tokenMessages } from './errors'
 import { REPOS_DRIVE_SOURCE } from './manifest'
@@ -67,7 +67,7 @@ export type SyncDeps = {
   /** Removes tarball temp files older than a given age (M1's sweepTarballs; see tarball.ts). */
   sweepTarballs: TarballSweeper
   /** The sealing key (fails loud without TENANT_MASTER_KEY). */
-  key: () => Buffer
+  key: () => Uint8Array
   now: () => Date
   /** This process's claim owner id (both blue-green slots tick). */
   owner: string

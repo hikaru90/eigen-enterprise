@@ -1,7 +1,7 @@
 import type { CopyMode } from './snapshot-types'
 import type { SourceRow, TokenRow } from './store'
 import { randomUUID } from 'node:crypto'
-import type { TokenIdentity, TokenRepo } from '$lib/server/github/token-client'
+import type { TokenIdentity, TokenRepo } from 'eigen-sdk/official'
 import { branchTreesOf, mirroredBranches } from './branch-trees'
 import { CLASSIC_TOKEN_MESSAGE, isGitHubTokenError, ReposError, tokenMessages } from './errors'
 import { REPOS_DRIVE_SOURCE } from './manifest'

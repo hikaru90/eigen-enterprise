@@ -37,8 +37,12 @@ vi.mock('$lib/server/website/owner-run', () => ({
   ownerRun: async () => ({ repositories: [], activity: [] }),
 }))
 // Settings → Modules reads the kernel (kernel.module_list and kernel.module_data_list, past its guard).
-// Drive → GitHub reads its activation and the (empty) connected tokens past its guard.
-vi.mock('../../../modules/repos/live', () => ({ reposService: async () => ({ tokens: async () => [] }) }))
+// Drive → GitHub reads its activation and the (empty) connected tokens past its guard; its admin
+// check is the SDK page host's member (bound below, over the mocked role).
+vi.mock('../../../modules/repos/live', () => ({
+  reposService: async () => ({ tokens: async () => [] }),
+  reposActive: async () => true,
+}))
 vi.mock('$lib/server/boot', () => ({
   appKernel: async () => ({
     activations: { get: async () => true },
@@ -78,6 +82,11 @@ import { load as brandEditor } from '../../../modules/brand/routes/brand/editor/
 import { load as brandExtract } from '../../../modules/brand/routes/brand/extract/+page.server'
 import { load as domains } from '../../../modules/domains/routes/settings/domains/+page.server'
 import { load as driveGithub } from '../../../modules/repos/routes/drive/github/+page.server'
+import { bindCorePageHostWithRefusals } from '$lib/module-host/official-sdk'
+
+// What the module host binds when it loads official modules: SDK-only pages (Drive → GitHub) ask it
+// who the signed-in member is (the mocked role above).
+bindCorePageHostWithRefusals({ registry: { execute: async () => undefined } } as never)
 import { load as website } from '../../../modules/website/routes/m/website/+page.server'
 import { load as brainOverview } from './m/memory/overview/+page.server'
 import { _backupsDeps, load as backups } from './settings/backups/+page.server'

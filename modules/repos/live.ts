@@ -1,26 +1,31 @@
-import type { OfficialModuleContext } from '$lib/module-host/context'
-import type { DriveSourcePort, DriveSourceWriterPort } from '$lib/ports/drive'
-import type { ReposConnectedPort } from '$lib/ports/repos'
-import type { ReposSyncedPayload, SyncLog, TickResult, TokenClientFactory } from './sync'
 import { hostname } from 'node:os'
-import { env } from '$lib/server/env/private-env'
-import { createGitHubTokenClient } from '$lib/server/github/token'
-import { pluginOn } from '$lib/server/plugins/background'
-import { redactForLog } from '$lib/server/observability/redact-for-log'
+import { drizzle } from 'drizzle-orm/postgres-js'
+import {
+  githubOf,
+  keysOf,
+  redactForLog,
+  type DriveSourcePort,
+  type DriveSourceWriterPort,
+  type OfficialModuleContext,
+  type ReposConnectedPort,
+} from 'eigen-sdk/official'
+import type { ReposSyncedPayload, SyncLog, TickResult, TokenClientFactory } from './sync'
 import { dbReposStore } from './db-store'
-import { REPOS_MODULE_ID } from './manifest'
-import { tokenSealKey } from './seal'
+import { REPOS_MODULE_ID, reposManifest } from './manifest'
+import { TOKEN_KEY_PURPOSE } from './seal'
 import { createReposService, type ReposService } from './service'
 import { liveSummarizer } from './summary'
 import { REPOS_SYNCED_EVENT } from './sync'
-import { liveTarballReader, liveTarballSweeper } from './tarball'
+import type { TarballReader, TarballSweeper } from './tarball'
 
 /**
- * Live wiring of the GitHub repos module: the Postgres store, the sealing key from
- * TENANT_MASTER_KEY (read at use time, fails loud without it), Drive's source writer through the
- * port `drive.source-writer` (plan/phase-module-releases.md §11; looked up on every call, never
- * cached, so a Drive swap is picked up), and the core's GitHub token client ($lib/server/github/token,
- * reached through the host surface: core code, not another module, so no port is needed).
+ * Live wiring of the GitHub repos module, all through the SDK context the core's module host
+ * injects (plan/phase-module-repos.md R1, R3): its tables on its own connection (ctx.data.db(),
+ * schema mod_repos), the token-sealing key from the host (`ctx.keys`, derived from TENANT_MASTER_KEY
+ * at use time, fails loud without it), Drive's source writer through the port `drive.source-writer`
+ * (plan/phase-module-releases.md §11; looked up on every call, never cached, so a Drive swap is
+ * picked up), GitHub's token client, tarball reader and sweeper from `ctx.github`, and the summary
+ * on the core's gateway (`ctx.llm`, `ctx.company`).
  */
 
 const GITHUB_TIMEOUT_MS = 20_000
@@ -62,46 +67,61 @@ const drivePort: DriveSourcePort = {
   list: async (...a) => (await driveWriter()).list(...a),
 }
 
+/** The host's token client (it adds fetch and the GitHub origins, incl. the e2e mock GitHub's seams). */
 const tokenClient = (tarballDir: string): TokenClientFactory => (token) =>
-  createGitHubTokenClient({
+  githubOf(ctx()).tokenClient({
     token,
-    fetch,
     timeoutMs: GITHUB_TIMEOUT_MS,
     tarballDir,
     tarballTimeoutMs: GITHUB_TARBALL_TIMEOUT_MS,
     tarballMaxBytes: GITHUB_TARBALL_MAX_BYTES,
-    // Test seam (the e2e mock GitHub); same precedent as llm/oauth/github-copilot.ts.
-    apiBase: process.env.GITHUB_TOKEN_API_BASE_URL?.trim() || 'https://api.github.com',
-    codeloadOrigin: process.env.GITHUB_CODELOAD_BASE_URL?.trim() || 'https://codeload.github.com',
   })
+
+/** The streaming tar reader and the temp-file sweeper (the host's GitHub service, via tarball.ts's shapes). */
+const tarballReader: TarballReader = (filePath, opts) => githubOf(ctx()).readTarGz(filePath, opts)
+const tarballSweeper: TarballSweeper = (dir, olderThanMs, now) => githubOf(ctx()).sweepTarballs(dir, olderThanMs, now)
 
 const log: SyncLog = (message, fields) => console.warn(message, redactForLog(fields))
 
-/** `repos.synced` on the kernel's event sink (CloudEvents source urn:eigenenterprise:module:repos). */
+/** `repos.synced` through the SDK (the host stamps source urn:eigenenterprise:module:repos). */
 async function emitSynced(payload: ReposSyncedPayload): Promise<void> {
-  const { emitKernelEvent } = await import('$lib/kernel/events')
-  const { moduleSource } = await import('$lib/kernel/cloudevents')
-  await emitKernelEvent(ctx().eventSink, { type: REPOS_SYNCED_EVENT, source: moduleSource(REPOS_MODULE_ID), payload })
+  await ctx().events.emit(REPOS_SYNCED_EVENT, payload)
+}
+
+/**
+ * The token-sealing key, asked of the host when the service is wired; a failure (no master key)
+ * is kept and thrown where the key is used, as before (listing works, storing a token fails loud).
+ */
+async function sealKey(): Promise<() => Uint8Array> {
+  try {
+    const key = await keysOf(ctx()).legacyKey(TOKEN_KEY_PURPOSE)
+    return () => key
+  } catch (err) {
+    return () => {
+      throw err
+    }
+  }
 }
 
 /** The repos service, wired now (the Drive port and its scratch dir are resolved on every call). */
 export async function reposService(): Promise<ReposService> {
+  const c = ctx()
   const tarballDir = (await driveWriter()).scratchDir(GITHUB_TARBALL_SCRATCH)
   return createReposService({
-    store: dbReposStore(),
+    store: dbReposStore(() => drizzle(c.data.db())),
     drive: drivePort,
     client: tokenClient(tarballDir),
-    // The streaming tar reader and the temp-file sweeper (M1, via tarball.ts):
+    // The streaming tar reader and the temp-file sweeper (the host's, via tarball.ts):
     // the sync's only way to consume and clean up downloaded tarballs.
-    readTarball: liveTarballReader,
-    sweepTarballs: liveTarballSweeper,
+    readTarball: tarballReader,
+    sweepTarballs: tarballSweeper,
     tarballDir,
     tarballMaxBytes: GITHUB_TARBALL_MAX_BYTES,
-    key: () => tokenSealKey(env.TENANT_MASTER_KEY),
+    key: await sealKey(),
     now: () => new Date(),
     owner: `${hostname()}:${process.pid}`,
     log,
-    summarizer: liveSummarizer(),
+    summarizer: liveSummarizer(c),
     emitSynced,
   })
 }
@@ -118,12 +138,27 @@ export const REPOS_TICK_MS = 60_000
 let timer: ReturnType<typeof setInterval> | null = null
 let ticking = false
 
+/** Whether the module is switched on (the page's status pill; the tick's gate). */
+export async function reposActive(): Promise<boolean> {
+  return ctx().activations.get(REPOS_MODULE_ID)
+}
+
+/**
+ * Whether background work may run now; false = skipped, logged once for this run (the line the
+ * core's pluginOn wrote: "<plugin name> is switched off: skipped <work>").
+ */
+async function moduleOn(work: string): Promise<boolean> {
+  if (await reposActive()) return true
+  console.info(`[plugins] ${reposManifest.name} is switched off: skipped ${work}`)
+  return false
+}
+
 /** One tick: only while the module is on; a failure is logged loudly and the next tick runs anyway. */
 export async function runReposTick(): Promise<void> {
   if (ticking) return
   ticking = true
   try {
-    if (await pluginOn(REPOS_MODULE_ID, 'GitHub repo sync')) await reposTick()
+    if (await moduleOn('GitHub repo sync')) await reposTick()
   } catch (err) {
     console.error('[repos] background tick failed', { message: err instanceof Error ? err.message : String(err) })
   } finally {
@@ -145,7 +180,7 @@ export function stopRepos(): void {
   timer = null
 }
 
-/** `repos.connected` (src/lib/ports/repos.ts): the synced repos, for the orchestrator's block. */
+/** `repos.connected` (published/ports.ts): the synced repos, for the orchestrator's block. */
 export const reposConnectedPort: ReposConnectedPort = {
   list: async () =>
     (await (await reposService()).briefs()).map((b) => ({
