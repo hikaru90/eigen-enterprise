@@ -184,10 +184,10 @@ describe('vendorSdk: the UI kit (a fixture core)', () => {
   })
 
   it('compiles only the message keys the vendored files use', async () => {
-    write(path.join(core, 'src/lib/a/x.ts'), "import { m } from '$lib/paraglide/messages.js'\nexport const x = () => m.hello()\n")
+    write(path.join(core, 'src/lib/a/x.ts'), "import { m } from '$lib/paraglide/messages.js'\nexport const x = () => [m.hello(), read(m.passed), { A: m.mapped }, item.m.notAKey]\n")
     let seen: { keys?: string[] } = {}
     write(path.join(core, 'project.inlang/settings.json'), JSON.stringify({ baseLocale: 'en', locales: ['en'], 'plugin.inlang.messageFormat': { pathPattern: './messages/{locale}.json' } }))
-    write(path.join(core, 'messages/en.json'), JSON.stringify({ $schema: 's', hello: 'Hi', other: 'No' }))
+    write(path.join(core, 'messages/en.json'), JSON.stringify({ $schema: 's', hello: 'Hi', mapped: 'M', other: 'No', passed: 'P' }))
     await kit({
       compileParaglide: async (_repo: string, project: string, outdir: string) => {
         seen = { keys: Object.keys(JSON.parse(readFileSync(path.join(project, '..', 'messages/en.json'), 'utf8'))) }
@@ -196,12 +196,37 @@ describe('vendorSdk: the UI kit (a fixture core)', () => {
         return '2.0.0'
       },
     })
-    expect(seen.keys).toEqual(['$schema', 'hello'])
+    expect(seen.keys).toEqual(['$schema', 'hello', 'mapped', 'passed'])
     const dest = path.join(target, 'vendor/eigen-sdk/official/ui/core')
     expect(existsSync(path.join(dest, 'src/lib/paraglide/messages.js'))).toBe(true)
     expect(existsSync(path.join(dest, 'src/lib/paraglide/.gitignore'))).toBe(false)
     expect(readFileSync(path.join(dest, 'src/lib/a/x.ts'), 'utf8')).toContain("from '../paraglide/messages.js'")
-    expect(JSON.parse(readFileSync(path.join(dest, 'manifest.json'), 'utf8')).generated.paraglide.messages).toEqual(['hello'])
+    expect(JSON.parse(readFileSync(path.join(dest, 'manifest.json'), 'utf8')).generated.paraglide.messages).toEqual(['hello', 'mapped', 'passed'])
+  })
+
+  it('fails loudly when a vendored file names a message key the base catalog lacks', async () => {
+    write(path.join(core, 'src/lib/a/x.ts'), "import { m } from '$lib/paraglide/messages.js'\nexport const x = { A: m.gone }\n")
+    write(path.join(core, 'project.inlang/settings.json'), JSON.stringify({ baseLocale: 'en', locales: ['en'], 'plugin.inlang.messageFormat': { pathPattern: './messages/{locale}.json' } }))
+    write(path.join(core, 'messages/en.json'), JSON.stringify({ $schema: 's', hello: 'Hi' }))
+    await expect(kit({ compileParaglide: async () => '2.0.0' })).rejects.toThrow(/message gone is used by the vendored UI kit but missing/)
+  })
+
+  it("records the npm packages the SDK's own files import, with their @types range and the core's declaration file", async () => {
+    write(path.join(sdk(), 'official/brand-theme.ts'), "import { parse } from 'culori'\nimport yaml from 'js-yaml'\nexport const p = [parse, yaml]\n")
+    write(path.join(sdk(), 'core-api.ts'), 'export type A = {\n  "contacts.import": {\n    input: string\n  }\n}\n')
+    write(path.join(core, 'package.json'), JSON.stringify({ dependencies: { clsx: '^2.1.1', culori: '^4.0.2', 'js-yaml': '^5' }, devDependencies: { '@types/js-yaml': '^4' } }))
+    write(path.join(core, 'src/types/culori.d.ts'), "declare module 'culori' {}\n")
+    await kit()
+    const dest = path.join(target, 'vendor/eigen-sdk')
+    const manifest = JSON.parse(readFileSync(path.join(dest, 'official/ui/core/manifest.json'), 'utf8'))
+    expect(manifest.packages).toEqual({ '@types/js-yaml': '^4', clsx: '^2.1.1', culori: '^4.0.2', 'js-yaml': '^5' })
+    expect(manifest.types.map((t: { path: string; source: string }) => [t.path, t.source])).toEqual([['types/culori.d.ts', 'src/types/culori.d.ts']])
+    expect(readFileSync(path.join(dest, 'types/culori.d.ts'), 'utf8')).toContain("declare module 'culori'")
+  })
+
+  it('fails loudly when an SDK file imports a package the core does not declare', async () => {
+    write(path.join(sdk(), 'official/brand-theme.ts'), "import { parse } from 'culori'\nexport const p = parse\n")
+    await expect(kit()).rejects.toThrow(/imports the npm package culori, which the core neither declares nor has installed/)
   })
 })
 
@@ -219,6 +244,12 @@ describe('vendorSdk: the real SDK into a temp module', () => {
     expect(Object.keys(manifest.shims).sort()).toEqual([...shims].sort())
     for (const file of Object.values(manifest.shims) as string[]) expect(existsSync(path.join(dest, file))).toBe(true)
   }, 120_000)
+})
+
+describe('specifiers', () => {
+  it('never reads a specifier across lines (a quoted "x.import" key in a type is no import)', () => {
+    expect(specifiers('type A = {\n  "contacts.import": {\n    input: { "id": string }\n  }\n}\nimport "./side"\n')).toEqual(['./side'])
+  })
 })
 
 describe('coreApiVersion', () => {

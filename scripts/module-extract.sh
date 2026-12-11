@@ -4,7 +4,7 @@
 # 1. refuses a module that still imports $lib/* (or anything outside the SDK, its own files and npm packages)
 # 2. refuses uncommitted changes under modules/<id>/ (history is taken from HEAD)
 # 3. history: git filter-repo when installed, else git subtree split; neither → it stops
-# 4. lays templates/module-repo/ over it (the module's own files win), writes package.json, vendors the SDK
+# 4. lays templates/module-repo/ over it (the module's own files win), vendors the SDK, writes package.json
 # 5. commits in the new repo. It never creates the GitHub repo and never pushes: it prints the commands.
 set -eu
 ID="${1:-}"
@@ -61,9 +61,10 @@ echo "→ template: templates/module-repo/ (the module's own files win)"
     cp "$TEMPLATE/$f" "$DEST/$f"
   fi
 done
-node "$ROOT/scripts/module-extract.mjs" package "$ROOT/$SRC" "$DEST"
 echo "→ SDK: vendor/eigen-sdk/"
 node "$ROOT/scripts/sdk-vendor.mjs" "$DEST"
+# After the vendor: package.json also declares the npm packages the vendored SDK imports.
+node "$ROOT/scripts/module-extract.mjs" package "$ROOT/$SRC" "$DEST"
 node "$DEST/scripts/check-imports.mjs" "$DEST"
 
 VERSION=$(node -p "require('$DEST/release.json').version")

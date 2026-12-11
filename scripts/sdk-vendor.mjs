@@ -88,9 +88,10 @@ const sha256 = (buf) => createHash('sha256').update(buf).digest('hex')
 
 // Import syntax only (structure, not meaning), as templates/module-repo/scripts/check-imports.mjs.
 const PATTERNS = [
-  /\b(?:import|export)\s[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]/g,
-  /\bimport\s*['"]([^'"]+)['"]/g,
-  /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
+  // A specifier never spans lines (`"contacts.import": {` in a type is no import).
+  /\b(?:import|export)\s[^'"`;]*?\bfrom\s*['"]([^'"\n]+)['"]/g,
+  /\bimport\s*['"]([^'"\n]+)['"]/g,
+  /\bimport\s*\(\s*['"]([^'"\n]+)['"]\s*\)/g,
 ]
 export function specifiers(text) {
   const out = new Set()
@@ -156,7 +157,8 @@ function closure({ repo, roots, shims }) {
           if (!/\bimport\s*\{\s*m\s*\}\s*from\s*['"]\$lib\/paraglide\/messages/.test(text))
             throw new Error(`${rel} imports ${spec} other than as \`import { m } from …\`; the vendored catalog is cut to the m.<key> it names (${where()})`)
           if (/\bm\s*\[/.test(text)) throw new Error(`${rel} reads messages as m[…]; the vendored catalog needs literal m.<key> (${where()})`)
-          for (const m of text.matchAll(/\bm\.([A-Za-z_$][\w$]*)\s*\(/g)) messageKeys.add(m[1])
+          // Every m.<key>, called or passed on (`readError(res, m.key)`, `{ A: m.key }`).
+          for (const m of text.matchAll(/(?<![\w$.])m\.([A-Za-z_$][\w$]*)/g)) messageKeys.add(m[1])
         }
         continue
       }
@@ -250,7 +252,7 @@ const listFiles = (dir, base = dir, out = []) => {
  * Makes the vendored UI kit self-contained (see the header). `dest` is vendor/eigen-sdk/. Returns the
  * manifest it wrote.
  */
-export async function vendorUiKit({ repo, dest, commit, shims, compileParaglide = coreParaglideCompile }) {
+export async function vendorUiKit({ repo, dest, commit, shims, sdkPackages = [], compileParaglide = coreParaglideCompile }) {
   // Which vendored SDK files reach the core: only the kit may.
   const sdkFiles = listFiles(dest).filter((f) => SOURCE.test(f))
   const roots = []
@@ -323,10 +325,23 @@ export async function vendorUiKit({ repo, dest, commit, shims, compileParaglide 
   const ranges = { ...corePkg.dependencies, ...corePkg.devDependencies }
   const lock = existsSync(path.join(repo, 'package-lock.json')) ? JSON.parse(readFileSync(path.join(repo, 'package-lock.json'), 'utf8')) : { packages: {} }
   const npm = {}
-  for (const name of [...packages].sort()) {
+  const types = []
+  // Every npm package a vendored file imports (the kit's core sources and the SDK's own files, e.g.
+  // brand-theme → culori), with what types it: the core's @types/<pkg> range or its src/types/<pkg>.d.ts
+  // (copied to vendor/eigen-sdk/types/). The module repo declares them all (scripts/module-extract.mjs).
+  for (const name of [...new Set([...packages, ...sdkPackages])].sort()) {
     const range = ranges[name] ?? (lock.packages?.[`node_modules/${name}`]?.version && `^${lock.packages[`node_modules/${name}`].version}`)
-    if (!range) throw new Error(`the vendored UI kit imports the npm package ${name}, which the core neither declares nor has installed`)
+    if (!range) throw new Error(`the vendored SDK imports the npm package ${name}, which the core neither declares nor has installed`)
     npm[name] = range
+    const typesPkg = `@types/${name.startsWith('@') ? name.slice(1).replace('/', '__') : name}`
+    if (ranges[typesPkg]) npm[typesPkg] = ranges[typesPkg]
+    const decl = path.join(repo, 'src/types', `${name}.d.ts`)
+    if (existsSync(decl)) {
+      const at = path.join(dest, 'types', `${name}.d.ts`)
+      mkdirSync(path.dirname(at), { recursive: true })
+      cpSync(decl, at)
+      types.push({ path: posix(path.relative(dest, at)), source: posix(path.relative(repo, decl)), sha256: sha256(readFileSync(decl)) })
+    }
   }
   const manifest = {
     $comment: 'Written by the core\'s scripts/sdk-vendor.mjs: the core sources the UI kit reaches, copied with $lib rewritten to relative paths. Never edit; re-vendor.',
@@ -335,6 +350,7 @@ export async function vendorUiKit({ repo, dest, commit, shims, compileParaglide 
     generated,
     shims: Object.fromEntries(Object.entries(shims).map(([spec, f]) => [spec, posix(path.join(UI_CORE_DIR, f))])),
     packages: npm,
+    types,
   }
   writeFileSync(path.join(coreDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
   return manifest
@@ -397,7 +413,13 @@ export async function vendorSdk({ source, target, coreApi, commit, repo = REPO, 
     }
   }
   if (office && !isDir(path.join(dest, OFFICE_DIR))) throw new Error(`${target} imports ${OFFICE_SPEC}, but ${path.join(dest, OFFICE_DIR)} was not vendored`)
-  await vendorUiKit({ repo, dest, commit, shims: shims ?? (await coreShimFiles(repo)), ...(compileParaglide ? { compileParaglide } : {}) })
+  const sdkPackages = new Set()
+  for (const f of files) {
+    if (!SOURCE.test(f)) continue
+    for (const spec of specifiers(readFileSync(path.join(dest, f), 'utf8')))
+      if (!/^[.$]/.test(spec) && spec !== 'eigen-sdk' && !spec.startsWith('eigen-sdk/') && !spec.startsWith('node:') && !BUILTINS.has(spec)) sdkPackages.add(packageOf(spec))
+  }
+  await vendorUiKit({ repo, dest, commit, shims: shims ?? (await coreShimFiles(repo)), sdkPackages: [...sdkPackages], ...(compileParaglide ? { compileParaglide } : {}) })
   writeFileSync(path.join(dest, '.sdk-version'), `${coreApi}\n`)
   writeFileSync(path.join(dest, '.sdk-commit'), `${commit}\n`)
   return files.sort()

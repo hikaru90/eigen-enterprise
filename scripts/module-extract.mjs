@@ -7,8 +7,10 @@
 //       templates/module-repo/scripts/check-imports.mjs, the same file the module repo's gate runs.
 //   node scripts/module-extract.mjs package <module dir> <repo dir>
 //       writes <repo dir>/package.json from the template, declaring each npm package the module imports
-//       at the version the core's package.json pins (the core resolves them at runtime: same range).
-import { readFileSync, writeFileSync } from 'node:fs'
+//       at the version the core's package.json pins (the core resolves them at runtime: same range), and
+//       each package the vendored SDK imports (vendor/eigen-sdk/official/ui/core/manifest.json `packages`,
+//       so run scripts/sdk-vendor.mjs first): the repo installs everything it typechecks and tests.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { checkImports } from '../templates/module-repo/scripts/check-imports.mjs'
 
@@ -27,8 +29,11 @@ export function classify(problems) {
   return { refused, packages: [...packages].sort() }
 }
 
-/** The module repo's package.json: the template's, named ee-mod-<id>, with the module's packages. */
-export function modulePackageJson(id, packages, corePkg, templatePkg) {
+/**
+ * The module repo's package.json: the template's, named ee-mod-<id>, with the module's packages and the
+ * vendored SDK's (`sdkPackages`, name → range from the vendor manifest).
+ */
+export function modulePackageJson(id, packages, corePkg, templatePkg, sdkPackages = {}) {
   const coreDeps = { ...corePkg.devDependencies, ...corePkg.dependencies }
   const pkg = structuredClone(templatePkg)
   pkg.name = `ee-mod-${id}`
@@ -41,6 +46,7 @@ export function modulePackageJson(id, packages, corePkg, templatePkg) {
   }
   if (missing.length)
     throw new Error(`the module imports ${missing.join(', ')}, which the core's package.json does not declare: the core could not resolve them at runtime`)
+  for (const [name, range] of Object.entries(sdkPackages)) if (!devDeps[name]) devDeps[name] = range
   pkg.devDependencies = Object.fromEntries(Object.entries(devDeps).sort(([a], [b]) => a.localeCompare(b)))
   return pkg
 }
@@ -59,14 +65,18 @@ function main() {
     const release = JSON.parse(readFileSync(path.join(moduleDir, 'release.json'), 'utf8'))
     const { refused, packages } = classify(checkImports(moduleDir))
     if (refused.length) throw new Error('run `check` first: the module still has refused imports')
+    const manifestFile = path.join(repoDir, 'vendor/eigen-sdk/official/ui/core/manifest.json')
+    if (!existsSync(manifestFile)) throw new Error(`${manifestFile} does not exist: vendor the SDK (scripts/sdk-vendor.mjs) before writing package.json`)
+    const sdkPackages = JSON.parse(readFileSync(manifestFile, 'utf8')).packages
     const pkg = modulePackageJson(
       release.id,
       packages,
       JSON.parse(readFileSync(path.join(REPO, 'package.json'), 'utf8')),
       JSON.parse(readFileSync(path.join(TEMPLATE, 'package.json'), 'utf8')),
+      sdkPackages,
     )
     writeFileSync(path.join(repoDir, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`)
-    console.log(`✓ package.json: ${packages.length ? packages.join(', ') : 'no npm packages'} declared`)
+    console.log(`✓ package.json: ${packages.length ? packages.join(', ') : 'no npm packages'} declared for the module, ${Object.keys(sdkPackages).join(', ')} for the vendored SDK`)
   } else {
     console.error('usage: module-extract.mjs check <module dir> | package <module dir> <repo dir>')
     process.exit(2)

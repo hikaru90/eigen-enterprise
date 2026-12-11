@@ -7,8 +7,8 @@ describe('InMemoryRecapStore.forgetMember', () => {
     const at = new Date('2026-12-03T07:30:00Z')
     const claim = (memberId: string, day: string) =>
       store.claim({ memberId, day, timeZone: 'UTC', windowStart: at, windowEnd: at, at })
-    await store.setMemberEnabled('a', false, at)
-    await store.setMemberEnabled('b', true, at)
+    await store.setMemberEnabled('a', false)
+    await store.setMemberEnabled('b', true)
     await claim('a', '2026-12-03')
     await claim('a', '2026-12-04')
     await claim('b', '2026-12-03')

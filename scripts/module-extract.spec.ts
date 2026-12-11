@@ -73,6 +73,12 @@ describe('modulePackageJson', () => {
     expect(pkg.name).toBe('ee-mod-recap')
     expect(pkg.devDependencies).toEqual({ 'drizzle-orm': '^0.44.0', vitest: '^4.1.3' })
   })
+  it("declares the vendored SDK's packages at the vendor manifest's ranges, the template's own winning", () => {
+    const pkg = modulePackageJson('recap', [], { dependencies: {} }, template, { culori: '^4.0.2', vitest: '^0' })
+    expect(pkg.devDependencies.culori).toBe('^4.0.2')
+    expect(pkg.devDependencies.vitest).toBe(template.devDependencies.vitest)
+  })
+
   it('refuses a package the core does not declare', () => {
     expect(() => modulePackageJson('recap', ['left-pad'], { dependencies: {} }, template)).toThrow(/left-pad/)
   })
