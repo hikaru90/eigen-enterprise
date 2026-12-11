@@ -162,6 +162,21 @@
       "modelName",
       "shownModel"
     ],
+    "$lib/dashboard/sections": [
+      "DASHBOARD_SECTIONS",
+      "DEFAULT_SECTION_PREFS",
+      "DEFAULT_SECTION_WIDTH",
+      "SECTION_FOCUS_PARAM",
+      "SECTION_MODULE",
+      "SECTION_WIDTHS",
+      "dashboardSectionHref",
+      "isSection",
+      "moveSection",
+      "parseSectionPrefs",
+      "placeSection",
+      "sectionLayout",
+      "sectionWidth"
+    ],
     "$lib/domains/contract": [
       "DOMAIN_STATES",
       "MAIL_READY_STATES",
@@ -9438,6 +9453,14 @@
       "decodeClip"
     ],
     "$lib/voice/dictation-insert": ["dictateInto", "inputTakesDictation", "spliceTranscript"],
+    "$lib/voice/microphone": [
+      "ChosenMicrophoneUnavailable",
+      "STALE_MICROPHONE_NOTE",
+      "browserDeviceStorage",
+      "browserMicrophoneDeps",
+      "chosenMicrophoneMessage",
+      "openMicrophone"
+    ],
     "$lib/voice/transcribe-voice-clip": [
       "TranscribeRequestError",
       "VOICE_TRANSCRIBE_URL",
