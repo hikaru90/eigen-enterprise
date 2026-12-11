@@ -22,7 +22,15 @@ export type ModuleDirectory = {
   formerMemberLabel(): string
   /** Every member group with its members as they are now. */
   groups(): Promise<DirectoryGroup[]>
+  /**
+   * Appended (calendar on the SDK): every member of the company (people and AI co-workers, as
+   * Settings → Members lists them) with their name and sign-in address.
+   */
+  members(): Promise<DirectoryMember[]>
 }
+
+/** A member as the directory lists them (appended, calendar on the SDK). */
+export type DirectoryMember = { id: string; name: string; email: string }
 
 /** What the host adds to a module's context for this service. */
 export type WithDirectory = { directory: ModuleDirectory }

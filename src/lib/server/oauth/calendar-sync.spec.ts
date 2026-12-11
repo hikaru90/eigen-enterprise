@@ -1,16 +1,22 @@
-import type { EventRow } from '../store'
+/**
+ * Calendar sync (modules/calendar/sync/) over the real host OAuth service: moved here from the module
+ * when calendar went onto the SDK (plan/phase-module-repos.md), because it runs the core's side for
+ * real (the host service, its store and seal, PKCE), which a module's own specs never import. The
+ * module's code under test is unchanged.
+ */
+import type { EventRow } from '../../../../modules/calendar/store'
 import { describe, expect, it } from 'vitest'
-import { pkceChallenge } from '$lib/server/oauth/protocol'
-import { grantSeal } from '$lib/server/oauth/seal'
-import { createHostOAuth } from '$lib/server/oauth/service'
-import { memoryOAuthStore } from '$lib/server/oauth/store'
-import { CalendarError } from '../errors'
-import { connectionFromGrant, connectStart, disconnect, importLegacyTokens, listConnections, providerStatus, syncNow, type ConnectionsDeps } from './connections'
-import { outboxHook, resolveConflict, syncConnection, syncDue, type ConflictLog } from './engine'
-import { calendarOAuthDeclaration, LEGACY_GRANTED_SCOPES, type SyncProvider } from './oauth'
-import { mapGoogleEvent, mapGraphEvent } from './providers'
-import { tokenSeal } from './seal'
-import { memorySyncStore, type ConnectionRow } from './store'
+import { pkceChallenge } from './protocol'
+import { grantSeal } from './seal'
+import { createHostOAuth } from './service'
+import { memoryOAuthStore } from './store'
+import { CalendarError } from '../../../../modules/calendar/errors'
+import { connectionFromGrant, connectStart, disconnect, importLegacyTokens, listConnections, providerStatus, syncNow, type ConnectionsDeps } from '../../../../modules/calendar/sync/connections'
+import { outboxHook, resolveConflict, syncConnection, syncDue, type ConflictLog } from '../../../../modules/calendar/sync/engine'
+import { calendarOAuthDeclaration, LEGACY_GRANTED_SCOPES, type SyncProvider } from '../../../../modules/calendar/sync/oauth'
+import { mapGoogleEvent, mapGraphEvent } from '../../../../modules/calendar/sync/providers'
+import { tokenSeal, tokenSealKey } from '../../../../modules/calendar/sync/seal'
+import { memorySyncStore, type ConnectionRow } from '../../../../modules/calendar/sync/store'
 
 /** Mocked HTTP: each call is matched by a handler; unmatched calls fail the test loudly. */
 type Call = { method: string; url: URL; headers: Record<string, string>; body: string }
@@ -272,7 +278,7 @@ describe('connect (authorization code + PKCE)', () => {
 describe('connections from before the host OAuth service (no reconnect)', () => {
   it('their tokens move into host grants once, same id and scopes, and sync keeps working with them', async () => {
     const t = setup({ handlers: [emptyGoogleList] })
-    const legacy = tokenSeal('master-key-for-tests')
+    const legacy = tokenSeal(tokenSealKey('master-key-for-tests'))
     const row: ConnectionRow = {
       id: 'old-1',
       memberId: 'ana',
@@ -303,7 +309,7 @@ describe('connections from before the host OAuth service (no reconnect)', () => 
     const t = setup()
     connection(t, { id: 'old-2', refreshTokenSealed: 'garbage' })
     t.oauthStore.grants.clear()
-    await expect(importLegacyTokens(t.deps, tokenSeal('master-key-for-tests'))).rejects.toThrow()
+    await expect(importLegacyTokens(t.deps, tokenSeal(tokenSealKey('master-key-for-tests')))).rejects.toThrow()
   })
 })
 
@@ -578,8 +584,8 @@ describe('the background pass', () => {
   })
 
   it('the calendar service tells sync: create/change → changed(row), delete → deleted(row) before the row goes', async () => {
-    const { createEvent, updateEvent, deleteEvent } = await import('../service')
-    const { fixture, timed, user } = await import('../test-fixtures')
+    const { createEvent, updateEvent, deleteEvent } = await import('../../../../modules/calendar/service')
+    const { fixture, timed, user } = await import('../../../../modules/calendar/test-fixtures')
     const f = fixture()
     const seen: string[] = []
     f.deps.sync = {
@@ -593,7 +599,7 @@ describe('the background pass', () => {
   })
 
   it('tools: the person’s own connections and providers; an agent of no one is refused', async () => {
-    const { createCalendarSyncTools } = await import('./tools')
+    const { createCalendarSyncTools } = await import('../../../../modules/calendar/sync/tools')
     const t = setup({ env: { GOOGLE_OAUTH_CLIENT_ID: 'gid', GOOGLE_OAUTH_CLIENT_SECRET: 's' } })
     const { deps } = t
     connection(t)

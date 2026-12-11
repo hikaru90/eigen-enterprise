@@ -68,3 +68,5 @@ export * from './chat-image'
 export * from './brain-intake'
 export * from './access'
 export * from './questions'
+// Calendar on the SDK: the per-person job queue (ctx.jobs).
+export * from './jobs'

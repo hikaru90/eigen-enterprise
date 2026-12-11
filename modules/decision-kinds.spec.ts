@@ -16,10 +16,11 @@ import { TRACE_VALUE_DEF } from './traces/decision-kinds'
 import { websitePageAudience } from './website/decision-kinds'
 
 describe('the decision kinds catalog', () => {
-  it('declares the calendar’s event_parse kinds (wish baf740d2), all enforced', () => {
-    for (const kind of CALENDAR_DECISION_KINDS) {
-      expect(DECISION_KINDS.get(kind.id)).toBe(kind)
-      expect(kind.status).toBe('enforced')
+  it('declares the calendar’s event_parse kinds (wish baf740d2), all enforced, made from the module’s specs (calendar is on the SDK)', () => {
+    for (const spec of CALENDAR_DECISION_KINDS) {
+      const kind = DECISION_KINDS.get(spec.id)
+      expect(kind).toMatchObject({ id: spec.id, module: 'calendar', choices: [...spec.choices], status: 'enforced', task: 'calendar.event_parse' })
+      expect(Boolean(kind?.batch)).toBe(Boolean((spec as { batch?: unknown }).batch))
     }
   })
 

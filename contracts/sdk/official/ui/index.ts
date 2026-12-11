@@ -121,3 +121,8 @@ export {
 } from '$lib/voice/microphone'
 export { default as DictationField } from '$lib/voice/dictation-field.svelte'
 export { dictateInto, inputTakesDictation, spliceTranscript, type DictationTarget } from '$lib/voice/dictation-insert'
+// Appended (calendar on the SDK): the dialog, the event form's shared sections (notes, guests; Calls'
+// new-call form uses them too), the calendar's swipe gesture and goto (island shim).
+export { swipe } from '$lib/gestures/swipe-action'
+export type { Swipe } from '$lib/gestures/swipe'
+export { goto } from '$app/navigation'

@@ -58,5 +58,33 @@ export function officialDecisions(): Sdk.ModuleDecisions {
       const r = await decide(kind, input, { requestedBy: opts.requestedBy, judge: { none: true } })
       return r.outcome === 'decided' ? { outcome: 'decided' as const, choice: r.choice as C } : { outcome: r.outcome }
     },
+    // Appended (calendar on the SDK): about a person, with Jev's distribution; a batch in one call.
+    pick: async <I, C extends string>(spec: Sdk.DecisionKindSpecFull<I, C>, input: I, opts: Sdk.DecisionAbout) => {
+      const [kind, { decide }] = await Promise.all([catalogKind(spec), import('$lib/server/decisions/decide')])
+      return asPick<C>(await decide(kind, input, { requestedBy: opts.requestedBy, subjectUserId: opts.subjectUserId, judge: { none: true } }))
+    },
+    pickMany: async <I, C extends string>(spec: Sdk.DecisionKindSpecFull<I, C>, inputs: readonly I[], opts: Sdk.DecisionAbout) => {
+      const [kind, { decideMany }] = await Promise.all([catalogKind(spec), import('$lib/server/decisions/decide')])
+      const results = await decideMany(
+        kind,
+        inputs.map((input) => ({ input, subjectUserId: opts.subjectUserId })),
+        { requestedBy: opts.requestedBy, judge: { none: true } },
+      )
+      return results.map((r) => asPick<C>(r))
+    },
   }
+}
+
+/** The core's kind for a module's spec (modules/decision-kinds.ts); a spec the catalog lacks fails loud. */
+async function catalogKind<I, C extends string>(spec: Sdk.DecisionKindSpec<I, C>) {
+  const { DECISION_KINDS } = await import('../../../modules/decision-kinds')
+  const kind = DECISION_KINDS.get(spec.id)
+  if (!kind || kind.module !== spec.module)
+    throw new Error(`Decision kind "${spec.id}" of module ${spec.module} is not in the core's catalog (modules/decision-kinds.ts)`)
+  return kind as unknown as import('$lib/server/decisions/kind').DecisionKind<I, C>
+}
+
+function asPick<C extends string>(r: { outcome: string; choice?: unknown; distribution?: Record<string, number> | null }): Sdk.ModuleDecisionPick<C> {
+  if (r.outcome === 'decided') return { outcome: 'decided', choice: r.choice as C, distribution: r.distribution ?? null }
+  return { outcome: r.outcome as 'pending' | 'observed' }
 }

@@ -28,6 +28,8 @@ import {
   officialSdkHttp,
   officialSdkPresence,
   officialSdkSpeech,
+  officialSdkJobs,
+  officialSdkOAuthKept,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -99,6 +101,10 @@ export type OfficialModuleContext = OfficialToolContext &
     embeds: Sdk.ModuleEmbeds
     /** Speech to text through the gateway (contracts/sdk/official/llm.ts). */
     speech: Sdk.ModuleSpeech
+    /** The per-person job queue, for the module's own job types (contracts/sdk/official/jobs.ts). */
+    jobs: Sdk.HostJobs
+    /** The host OAuth service with kept callback URLs, onConnected and imports (contracts/sdk/official/oauth.ts). */
+    oauthKept: Sdk.ModuleOAuthKept
     db: () => postgres.Sql
   }
 
@@ -142,5 +148,7 @@ export function officialModuleContext(
     http: officialSdkHttp,
     embeds: officialSdkEmbeds,
     speech: officialSdkSpeech,
+    jobs: officialSdkJobs,
+    oauthKept: officialSdkOAuthKept,
   }
 }

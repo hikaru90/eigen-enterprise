@@ -4,6 +4,7 @@ import { WIKI_DECISION_KINDS } from '$lib/server/brain/wiki/decision-kinds'
 import { decisionKindCatalog, defineDecisionKind } from '$lib/server/decisions/kind'
 import { memoryThoughtCategory } from '$lib/server/ontology/thought-category-kind'
 import { BRAND_DECISION_KINDS } from './brand/decision-kinds'
+import { isAiTaskId } from '$lib/ai-usage/tasks'
 import { CALENDAR_DECISION_KINDS } from './calendar/decision-kinds'
 import { CALLS_DECISION_KINDS } from './calls/decision-kinds'
 import { coworkerEventMine } from './coworkers/decision-kinds'
@@ -26,4 +27,14 @@ import { websitePageAudience } from './website/decision-kinds'
 /** traces is on the SDK: it ships its kind as a plain spec (contracts/sdk/official/decisions.ts), made a kind here. */
 export const tracesTraceValue = defineDecisionKind(TRACE_VALUE_DEF)
 
-export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, memoryHandoverStatus, memoryInputRoute, memoryThoughtCategory, tracesTraceValue, driveFolderFit, memoryWorthKeeping, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_DECISION_KINDS, ...CALLS_DECISION_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_DECISION_KINDS])
+/**
+ * calendar is on the SDK: its kinds are plain specs (DecisionKindSpecFull) naming their AI-usage task
+ * by id; a task the core does not list fails at load, as defineDecisionKind does for the rest.
+ */
+export const CALENDAR_KINDS = CALENDAR_DECISION_KINDS.map((spec) => {
+  const { task, ...rest } = spec as typeof spec & { task?: string }
+  if (task !== undefined && !isAiTaskId(task)) throw new Error(`Decision kind ${spec.id}: task "${task}" is not an AI-usage task (src/lib/ai-usage/tasks.ts)`)
+  return defineDecisionKind({ ...rest, ...(task !== undefined ? { task } : {}) } as Parameters<typeof defineDecisionKind>[0])
+})
+
+export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, memoryHandoverStatus, memoryInputRoute, memoryThoughtCategory, tracesTraceValue, driveFolderFit, memoryWorthKeeping, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_KINDS, ...CALLS_DECISION_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_DECISION_KINDS])

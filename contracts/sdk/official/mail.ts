@@ -44,3 +44,65 @@ export function mailOf(ctx: OfficialModuleContext): ModuleMail {
   if (!mail) throw new Error(`module ${ctx.moduleId}: its context has no mail service (the core's module host injects ctx.mail)`)
   return mail
 }
+
+// ── Appended (calendar on the SDK): the types of port `email.personal-mail` ──────────────────────
+
+/**
+ * `email.personal-mail` (Email, core): Calendar reads appointments from a member's own mail and
+ * sends the invitation of an accepted one from their mailbox (plan/calendar.md §7, K4, K7). Looked up
+ * at call time with `ctx.ports.get('email.personal-mail')`. `$lib/ports/email` re-exports these.
+ */
+export type MailPersonRef = { name: string | null; address: string }
+
+/** A mail in a member's own personal mailbox, as the appointment reading needs it. */
+export type PersonalMailRef = {
+  mailbox: { id: string; address: string; aliases: string[] }
+  message: {
+    id: string
+    mailboxId: string
+    folder: string
+    subject: string
+    from: MailPersonRef
+    to: MailPersonRef[]
+    cc: MailPersonRef[]
+    receivedAt: Date
+    textBody: string | null
+    htmlBody: string | null
+  }
+}
+
+/** An invitation sent from the member's own mailbox (the iCalendar REQUEST built for it as organizer). */
+export type PersonalInvitation = {
+  mailboxId: string
+  to: MailPersonRef[]
+  subject: string
+  text: string
+  ics: (organizer: MailPersonRef) => string
+}
+
+/** A mail in any mailbox the person reads, as the invitation reading needs it. */
+export type InvitationMailRef = {
+  messageId: string
+  folder: string
+  /** `addresses`: its own and its aliases, lower case. */
+  mailbox: { id: string; kind: 'personal' | 'shared'; addresses: string[] }
+}
+
+export type PersonalMail = {
+  /** Who reads the mailbox: its holder, or the people of a shared one's group. */
+  readers(mailboxId: string): Promise<string[]>
+  /** The mail when this person may read its mailbox now (shared ones included); null otherwise. */
+  invitationMail(userId: string, messageId: string): Promise<InvitationMailRef | null>
+  /** The text of that mail's text/calendar parts, in order. */
+  calendarParts(userId: string, messageId: string): Promise<string[]>
+  /** The mail when it sits in this member's own personal mailbox; null otherwise (shared, someone else's, gone). */
+  personalMail(userId: string, messageId: string): Promise<PersonalMailRef | null>
+  /**
+   * Sends from the member's mailbox. A refusal of the mail service (a disabled mailbox, an
+   * unverified domain, a suppressed address …) is `{ sent: false, reason }`; anything else throws.
+   */
+  sendInvitation(
+    userId: string,
+    mail: PersonalInvitation,
+  ): Promise<{ sent: true } | { sent: false; reason: string }>
+}

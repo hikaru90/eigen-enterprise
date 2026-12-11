@@ -11,7 +11,6 @@ import { companyDb } from '$lib/server/db'
 import { authDb } from '$lib/server/db/auth-db'
 import { passkey, session, user, userBackupEmail } from '$lib/server/db/auth.schema'
 import { userApiKey } from '$lib/server/db/brain.schema'
-import { calendarBookingPages } from '$lib/server/db/calendar.schema'
 import { EeClient } from '$lib/server/ee/client'
 import type { InboxSourceItem } from '$lib/server/notifications/inbox'
 import { CheckUnavailableError, type SecurityKey, type SecurityPerson, type SecuritySources } from './checks'
@@ -108,10 +107,9 @@ export function liveSecuritySources(now: Date, client = new EeClient()): Securit
     consoleHttp: async () => httpAnswer(await consoleHost()),
     bookingPages: async () => {
       if (!(await (await kernel()).activations.get('calendar'))) return null
-      return companyDb()
-        .select({ id: calendarBookingPages.id, title: calendarBookingPages.title, slug: calendarBookingPages.slug })
-        .from(calendarBookingPages)
-        .where(eq(calendarBookingPages.active, true))
+      // Calendar's own tables (mod_calendar): read through its port, never the table.
+      const { getPort } = await import('$lib/module-host/ports')
+      return (await getPort<import('$lib/ports/calendar').CalendarBookingPages>('calendar.booking-pages')).active()
     },
   }
 }

@@ -103,3 +103,56 @@ export function secretsOf(ctx: OfficialModuleContext): ModuleSecrets {
   if (!secrets) throw new Error(`module ${ctx.moduleId}: its context has no secrets service (the core's module host injects ctx.secrets)`)
   return secrets
 }
+
+// ── Appended (calendar on the SDK): sign-in URLs a module kept from before the host service ──────
+
+/**
+ * A provider as a module that predates the host OAuth service declares it: its scopes, and the
+ * callback path it must keep (registered at the provider; a path under /api/). Default: the generic one.
+ */
+export type OAuthProviderDeclarationKept = OAuthProviderDeclaration & { callbackPath?: string }
+
+export type OAuthDeclarationKept = {
+  providers: Partial<Record<OAuthProviderId, OAuthProviderDeclarationKept>>
+  /** Called after a sign-in stored the grant, before the person is sent back (a failure is shown to them). */
+  onConnected?: (grant: OAuthGrant) => Promise<void>
+}
+
+/** Access a module stored itself before the host service, moved into a host grant (never overwrites one). */
+export type OAuthImportGrant = {
+  /** The id the module used for this access (kept, so the module's rows still line up). */
+  id: string
+  ownerId: string
+  provider: OAuthProviderId
+  scopes: string[]
+  accountEmail: string | null
+  refreshToken: string
+  accessToken: string | null
+  accessExpiresAt: Date | null
+  createdAt: Date
+}
+
+export type ModuleOAuthClientKept = ModuleOAuthClient & {
+  importGrant(input: OAuthImportGrant): Promise<'imported' | 'exists'>
+}
+
+export type ModuleOAuthKept = {
+  /** As `oauthOf(ctx).client`, with a kept callback path, the connected hook and the import of old access. */
+  client(moduleId: string, declaration: OAuthDeclarationKept): ModuleOAuthClientKept
+  /**
+   * The provider's answer on a kept callback URL (`?code&state`, or `?error`): the host stores the
+   * grant, calls `onConnected` and returns where to send the person. A refusal is thrown as the
+   * page's HTTP error (shown, never swallowed).
+   */
+  callbackLocation(input: { provider: string | undefined; url: URL; signedInAs: string | null }): Promise<string>
+}
+
+/** What the host adds to a module's context for this service. */
+export type WithOAuthKept = { oauthKept: ModuleOAuthKept }
+
+/** The kept-callback OAuth service of this module's context; throws when the host injected none. */
+export function oauthKeptOf(ctx: OfficialModuleContext): ModuleOAuthKept {
+  const kept = (ctx as OfficialModuleContext & Partial<WithOAuthKept>).oauthKept
+  if (!kept) throw new Error(`module ${ctx.moduleId}: its context has no oauthKept service (the core's module host injects ctx.oauthKept)`)
+  return kept
+}

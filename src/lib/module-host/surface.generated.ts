@@ -148,7 +148,6 @@ import * as s143 from '$lib/server/db'
 import * as s144 from '$lib/server/db/auth-db'
 import * as s145 from '$lib/server/db/auth.schema'
 import * as s146 from '$lib/server/db/brand.schema'
-import * as s147 from '$lib/server/db/calendar.schema'
 import * as s148 from '$lib/server/db/calls.schema'
 import * as s149 from '$lib/server/db/context'
 import * as s150 from '$lib/server/db/coworker-events.schema'
@@ -401,7 +400,6 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/server/db/auth-db': s144,
   '$lib/server/db/auth.schema': s145,
   '$lib/server/db/brand.schema': s146,
-  '$lib/server/db/calendar.schema': s147,
   '$lib/server/db/calls.schema': s148,
   '$lib/server/db/context': s149,
   '$lib/server/db/coworker-events.schema': s150,

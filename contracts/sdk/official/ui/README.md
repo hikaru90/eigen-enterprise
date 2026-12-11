@@ -83,3 +83,12 @@ each module ships its own (`defineMessages`) and translates with `uiLocale()`.
 | `resolve`                                      | `$app/paths` (island shim)                    |
 
 Component specs take browser doubles (the microphone) from `ui/test-doubles.ts`, never a page.
+
+### Appended (calendar on the SDK)
+
+| export                                         | core source                                   |
+| ---------------------------------------------- | --------------------------------------------- |
+| `Dialog` (namespace)                           | `$lib/components/ui/dialog`                   |
+| `EventFormSections`                            | `$lib/components/event-form/event-form-sections.svelte` (Calls' new-call form uses it too) |
+| `swipe`, `Swipe`                               | `$lib/gestures/swipe-action`, `$lib/gestures/swipe` |
+| `goto`                                         | `$app/navigation` (island shim)               |

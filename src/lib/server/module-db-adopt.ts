@@ -59,6 +59,27 @@ export const LEGACY_MODULE_TABLES: Readonly<Record<string, readonly string[]>> =
   // drizzle/0136_contribute_share.sql (contribute_outbox, contribute_share_settings). The FKs among
   // them move together; none references "user". The hub's tables (0137) are contribute-hub's.
   contribute: ['contributions', 'contribution_votes', 'contribute_outbox', 'contribute_share_settings'],
+  // drizzle/0138_calendar.sql (calendar_events, calendar_attendees, calendar_preferences, calendar_company_settings),
+  // 0140_calendar_proposals.sql, 0185_calendar_reminders.sql (calendar_reminders_sent),
+  // 0212_calendar_booking_pages.sql (calendar_booking_pages, calendar_bookings), 0237_calendar_sync.sql
+  // (calendar_connections, calendar_oauth_states, calendar_sync_outbox), 0252 (calendar_mail_invites;
+  // 0154, 0255, 0262 add or change columns). Parents first; the FKs among them move along. None
+  // references "user". calendar_proposals and calendar_mail_invites keep their FKs into Email's
+  // mailboxes / inbox_messages (ON DELETE CASCADE) until the contract step.
+  calendar: [
+    'calendar_connections',
+    'calendar_events',
+    'calendar_attendees',
+    'calendar_preferences',
+    'calendar_company_settings',
+    'calendar_reminders_sent',
+    'calendar_proposals',
+    'calendar_mail_invites',
+    'calendar_booking_pages',
+    'calendar_bookings',
+    'calendar_oauth_states',
+    'calendar_sync_outbox',
+  ],
 }
 
 /** Every adopted table, by its old name → its name in the module schema (`mod_recap.recap_deliveries`). */
