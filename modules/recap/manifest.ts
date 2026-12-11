@@ -1,4 +1,4 @@
-import type { OfficialModuleManifest } from '../../contracts/sdk/official'
+import type { OfficialModuleManifest } from 'eigen-sdk/official'
 import { RECAP_MODULE_ID, RECAP_TOOL_NAMES } from './types'
 
 /**

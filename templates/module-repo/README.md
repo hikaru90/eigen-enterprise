@@ -14,7 +14,7 @@ This folder is the template (`templates/module-repo/` in eigen-enterprise). Don'
 | `release.json` | `id`, `version` (semver), `coreApi` (range), `mounts`, optional `ports`: what the build reads |
 | `official.ts` | `{ manifest, tools(ctx), ports?, start?, stop? }` (the core's `contracts/official-module.ts`) |
 | `routes/`, `embeds/`, `migrations/` | pages and endpoints, embeds, the module's own schema (the core's `scripts/module-build/README.md`) |
-| `*.spec.ts` | unit tests (vitest), against `vendor/eigen-sdk/test-kernel.ts` |
+| `*.spec.ts` | unit tests (vitest), against the vendored test kernel (`eigen-sdk/official/test-kernel`) |
 | `vendor/eigen-sdk/` | the SDK, copied from the core; `.sdk-version` = `coreApi`, `.sdk-commit` = the core commit it came from |
 | `scripts/check-imports.mjs` | R1: only the SDK, own files and npm packages declared in `package.json` |
 
@@ -25,9 +25,11 @@ npm install
 npm run gate              # check:imports + check:types + test: no core checkout needed
 ```
 
-Allowed imports: `./…` inside this repo, `vendor/eigen-sdk/…`, `node:*`, packages in `package.json`, and
-the island shims the module build provides (`$app/navigation|forms|state|stores|paths|environment`,
-`$env/dynamic/public`). Never `$lib/*`, never another module (use its port or embed, R5).
+Allowed imports: `./…` inside this repo, the SDK as `eigen-sdk/…` (`eigen-sdk/official`,
+`eigen-sdk/official/test-kernel`; tsconfig paths, the vitest alias and the release build resolve it to
+`vendor/eigen-sdk/`, the core to `contracts/sdk/`; never a relative path into `vendor/`), `node:*`,
+packages in `package.json`, and the island shims the module build provides (the SDK's
+`island-shims.json`). Never `$lib/*`, never another module (use its port or embed, R5).
 npm packages must be ones the core also ships, at the core's range: the bundle resolves them from the
 core at runtime.
 

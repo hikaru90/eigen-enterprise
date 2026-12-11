@@ -1,6 +1,6 @@
 import type { RecapDeps, RecapMember } from './types'
 import { z } from 'zod'
-import { toolError, type ToolContext, type ToolDescriptor } from '../../contracts/sdk/official'
+import { toolError, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
 import { memberEnabled, recapTimeZone, runRecapFor } from './run'
 import { assertTimeZone, localClock, localInstant, nextDay } from './time'
 import { MAX_ATTEMPTS, RECAP_FROM_MINUTES, RECAP_MODULE_ID, RECAP_UNTIL_MINUTES } from './types'

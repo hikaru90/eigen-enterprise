@@ -1,7 +1,7 @@
 import type { RecapDeps, RecapMember } from './types'
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { ToolContext, ToolDescriptor } from '../../contracts/sdk/official'
-import { bindTestHost } from '../../contracts/sdk/official/test-kernel'
+import type { ToolContext, ToolDescriptor } from 'eigen-sdk/official'
+import { bindTestHost } from 'eigen-sdk/official/test-kernel'
 import { InMemoryRecapStore } from './memory-store'
 import { createRecapTools } from './tools'
 

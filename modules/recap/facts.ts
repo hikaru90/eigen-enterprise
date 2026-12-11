@@ -128,7 +128,7 @@ export async function gatherFacts(d: FactsDeps, member: RecapMember, w: FactsWin
   const [m, c, t, f, k, today_] = await Promise.all([
     when(d, 'messages', () => messages(d, member)),
     when(d, 'calls', () => calls(d, member, w)),
-    // Tasks are Memory's (modules/memory/task-tools.ts).
+    // Tasks are Memory's (src/lib/core-modules/memory/task-tools.ts).
     when(d, 'memory', () => tasks(d, member, w)),
     when(d, 'drive', () => drive(d, member, w)),
     when(d, 'coworkers', () => coworkers(d, member, w)),

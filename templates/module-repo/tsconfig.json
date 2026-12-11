@@ -10,7 +10,11 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "isolatedModules": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "eigen-sdk": ["./vendor/eigen-sdk"],
+      "eigen-sdk/*": ["./vendor/eigen-sdk/*"]
+    }
   },
   "include": ["**/*.ts"],
   "exclude": ["node_modules", "dist", ".core"]

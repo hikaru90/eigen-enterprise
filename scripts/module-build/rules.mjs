@@ -19,8 +19,46 @@ const ROOT_PKG = JSON.parse(readFileSync(path.join(REPO, 'package.json'), 'utf8'
 const RUNTIME_DEPS = Object.keys(ROOT_PKG.dependencies ?? {})
 const BUILTINS = new Set(builtinModules)
 
+/** The SDK's one import specifier (`eigen-sdk/official`, …; svelte.config.js kit.alias in the core). */
+export const SDK_SPECIFIER = 'eigen-sdk'
+export const isSdkSpecifier = (spec) => spec === SDK_SPECIFIER || spec.startsWith(`${SDK_SPECIFIER}/`)
+
+/**
+ * Where `eigen-sdk` resolves for the module at `dir`: a module inside this core checkout (modules/<id>,
+ * the contract fixtures) uses the core's contracts/sdk/; a module repo (a dir outside it:
+ * scripts/module-release.sh builds it from the core checkout of its .sdk-commit) uses its vendored
+ * vendor/eigen-sdk/, which must be there.
+ */
+export function sdkRoot(dir) {
+  const abs = path.resolve(dir)
+  if (abs.startsWith(REPO + path.sep)) return path.join(REPO, 'contracts/sdk')
+  const vendored = path.join(abs, 'vendor/eigen-sdk')
+  if (!existsSync(path.join(vendored, '.sdk-version')))
+    throw new Error(`${abs} is outside the core checkout and has no vendored SDK (vendor/eigen-sdk/.sdk-version): run scripts/sdk-vendor.mjs`)
+  return vendored
+}
+
+/** `eigen-sdk[/sub]` → the file it names under `root` (sdkRoot); throws when there is none. */
+export function sdkFileOf(spec, root) {
+  const file = resolveFile(path.join(root, spec.slice(SDK_SPECIFIER.length)))
+  if (!file) throw new Error(`"${spec}" names no file under ${root}`)
+  return file
+}
+
+/** The island shim names, the SDK's one list (contracts/sdk/island-shims.json; check-imports.mjs reads it too). */
+export const ISLAND_SHIM_NAMES = readIslandShims(path.join(REPO, 'contracts/sdk/island-shims.json'))
+
+/** Reads an island-shims.json (core or vendored SDK); throws when it is missing or malformed. */
+export function readIslandShims(file) {
+  if (!existsSync(file)) throw new Error(`${file} does not exist (the SDK's island shim list)`)
+  const { shims } = JSON.parse(readFileSync(file, 'utf8'))
+  if (!Array.isArray(shims) || !shims.length || shims.some((s) => typeof s !== 'string' || !/^\$(app|env)\//.test(s)))
+    throw new Error(`${file}: "shims" must be a non-empty list of $app/* / $env/* specifiers`)
+  return shims
+}
+
 /** `$app/*` the client build maps to src/lib/module-kit/shims (the island has no SvelteKit router). */
-export const CLIENT_SHIMS = {
+const CLIENT_SHIM_FILES = {
   '$app/navigation': 'navigation.ts',
   '$app/forms': 'forms.ts',
   '$app/state': 'state.ts',
@@ -29,6 +67,13 @@ export const CLIENT_SHIMS = {
   '$app/environment': 'environment.ts',
   '$env/dynamic/public': 'env-public.ts',
 }
+{
+  const listed = [...ISLAND_SHIM_NAMES].sort().join(', ')
+  const mapped = Object.keys(CLIENT_SHIM_FILES).sort().join(', ')
+  if (listed !== mapped)
+    throw new Error(`module-build: contracts/sdk/island-shims.json lists [${listed}] but the build has shim files for [${mapped}]`)
+}
+export const CLIENT_SHIMS = Object.fromEntries(ISLAND_SHIM_NAMES.map((spec) => [spec, CLIENT_SHIM_FILES[spec]]))
 
 /**
  * §13: core client state an island reaches as a client service. In the CLIENT build each specifier
@@ -289,6 +334,7 @@ export function moduleDirs({ withFixtures = true } = {}) {
 
 /** Host specifiers a module's server side imports (official.ts + routes/ + embeds/ + what they import, transitively). */
 export async function hostSpecifiersOf(dir) {
+  const sdk = sdkRoot(dir)
   const entries = [path.join(dir, 'official.ts')]
   for (const tree of ['routes', 'embeds']) {
     const root = path.join(dir, tree)
@@ -309,6 +355,7 @@ export async function hostSpecifiersOf(dir) {
       let next = null
       if (spec.startsWith('.')) next = resolveFile(path.resolve(path.dirname(file), spec))
       else if (spec.startsWith('$lib/')) next = resolveFile(path.join(SRC_LIB, spec.slice(5)))
+      else if (isSdkSpecifier(spec)) next = sdkFileOf(spec, sdk)
       if (next && !next.includes('/node_modules/')) queue.push(next)
     }
   }

@@ -2,7 +2,8 @@
 // The node half of scripts/module-extract.sh (plan/phase-module-repos.md §4 step 2):
 //   node scripts/module-extract.mjs check <module dir>
 //       exit 1 when the module still reaches the core ($lib/*, any other `$` alias but the build's
-//       island shims) or leaves its directory (another module, src/); the R1 check of
+//       island shims) or leaves its directory (another module, src/, a relative contracts/sdk path: the
+//       SDK is imported as `eigen-sdk/…`, which resolves to vendor/eigen-sdk/ in the repo); the R1 check of
 //       templates/module-repo/scripts/check-imports.mjs, the same file the module repo's gate runs.
 //   node scripts/module-extract.mjs package <module dir> <repo dir>
 //       writes <repo dir>/package.json from the template, declaring each npm package the module imports
@@ -50,7 +51,7 @@ function main() {
     const { refused } = classify(checkImports(moduleDir))
     for (const p of refused) console.error(`✗ ${p.file}: "${p.spec}" ${p.reason}`)
     if (refused.length) {
-      console.error(`✗ ${path.basename(moduleDir)} still has ${refused.length} import(s) outside the SDK and its own files: move them onto contracts/sdk/ first (R1, R5)`)
+      console.error(`✗ ${path.basename(moduleDir)} still has ${refused.length} import(s) outside the SDK and its own files: move them onto contracts/sdk/ and import it as eigen-sdk/… first (R1, R5)`)
       process.exit(1)
     }
     console.log(`✓ ${path.basename(moduleDir)} imports only the SDK, its own files and npm packages`)

@@ -5,7 +5,7 @@ const liveRecapDeps = vi.fn(async () => {
 })
 vi.mock('./live', () => ({ liveRecapDeps }))
 
-import { officialTestContext } from '../../contracts/sdk/official/test-kernel'
+import { officialTestContext } from 'eigen-sdk/official/test-kernel'
 import recap, { recapTick } from './official'
 
 // The SDK test kernel: no core, no database; every service the test did not give fails loud.

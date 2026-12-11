@@ -4,15 +4,17 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 /**
- * R1 of plan/phase-module-repos.md: a module on the SDK imports the SDK (contracts/sdk/official),
- * its own files and npm packages — never the core (`$lib/*`, `$app/*`, `$env/*`, any other repo
- * path) and never another module. Specs included: its tests run against the SDK test kernel.
+ * R1 of plan/phase-module-repos.md: a module on the SDK imports the SDK through its one specifier
+ * (`eigen-sdk/*`: contracts/sdk in the core, vendor/eigen-sdk in a module repo), its own files and
+ * npm packages — never the core (`$lib/*`, `$app/*`, `$env/*`, any other repo path, a relative path
+ * into contracts/ included) and never another module. Specs included: its tests run against the SDK test kernel.
  * One row per extracted module; the next extraction adds its id here.
  */
 const SDK_ONLY_MODULES = ['recap'] as const
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
-const SDK_DIR = 'contracts/sdk/official'
+/** The SDK's one specifier (svelte.config.js kit.alias; templates/module-repo tsconfig + vitest). */
+const SDK_SPECIFIER = 'eigen-sdk'
 
 const IMPORT = /(?:^|[\s;])(?:import|export)\s[^'"`;]*?from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)|^\s*import\s+['"]([^'"]+)['"]/gm
 
@@ -39,11 +41,10 @@ export function boundaryBreaks(id: string, file: string, source: string): string
       hits.push(where)
       continue
     }
+    if (spec === SDK_SPECIFIER || spec.startsWith(`${SDK_SPECIFIER}/`)) continue
     if (!spec.startsWith('.') && !spec.startsWith('/')) continue // an npm package or node:*
-    const target = path.relative(root, path.resolve(path.dirname(file), spec)).split(path.sep).join('/')
     const inOwn = !path.relative(moduleDir, path.resolve(path.dirname(file), spec)).startsWith('..')
     if (inOwn) continue
-    if (target === SDK_DIR || target.startsWith(`${SDK_DIR}/`)) continue
     hits.push(where)
   }
   return hits
@@ -55,7 +56,7 @@ describe('modules on the SDK import only the SDK, their own files and npm packag
     expect(hits).toEqual([])
   })
 
-  it('the detector sees core, other-module and non-SDK repo imports, static and dynamic, and lets the SDK through', () => {
+  it('the detector sees core, other-module and non-SDK repo imports (relative contracts/sdk paths too), static and dynamic, and lets eigen-sdk/* through', () => {
     const f = path.join(root, 'modules/recap/x.ts')
     const src = [
       "import { a } from '$lib/kernel/errors'",
@@ -64,12 +65,14 @@ describe('modules on the SDK import only the SDK, their own files and npm packag
       "import { d } from '../../src/lib/kernel/types'",
       "import { e } from '../../contracts/official-module'",
       "import '$env/dynamic/private'",
-      "import { ok } from '../../contracts/sdk/official'",
-      "import { ok2 } from '../../contracts/sdk/official/test-kernel'",
+      "import { old } from '../../contracts/sdk/official'",
+      "import { old2 } from '../../contracts/sdk/official/test-kernel'",
+      "import { ok } from 'eigen-sdk/official'",
+      "import { ok2 } from 'eigen-sdk/official/test-kernel'",
       "import { own } from './types'",
       "import { z } from 'zod'",
       "import { randomUUID } from 'node:crypto'",
     ].join('\n')
-    expect(boundaryBreaks('recap', f, src)).toHaveLength(6)
+    expect(boundaryBreaks('recap', f, src)).toHaveLength(8)
   })
 })

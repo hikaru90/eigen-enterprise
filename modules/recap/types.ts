@@ -14,7 +14,7 @@
  * recap.settings_set. Idempotent per member per local day (recap_deliveries' unique key).
  */
 
-import type { Locale, ModuleMember } from '../../contracts/sdk/official'
+import type { Locale, ModuleMember } from 'eigen-sdk/official'
 
 export const RECAP_MODULE_ID = 'recap'
 
