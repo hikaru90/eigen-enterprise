@@ -2,6 +2,28 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: calendar on the SDK (branch `t3/calendar-sdk-migration`; not merged, not run)
+
+No file in `modules/calendar/` (specs included) imports `$lib/*`, `$app/*`, `$env/*`, a relative `contracts/` path or another module; calendar is a row in `modules/sdk-boundary.spec.ts`. It imports `eigen-sdk/official`, `/ui`, `/test-kernel`, plus `/ui/types` (route types) and `/ui/locale` (its `m` without the Svelte kit), as contacts and contribute do.
+
+- **SDK pieces extended (appended):**
+  - `decisions.ts`: `pick` / `pickMany` on `ctx.decisions` (about a person, with Jev's distribution, batches) and `DecisionKindSpecFull` (`task`, `batch`). Calendar's nine event-parse kinds are plain specs; `modules/decision-kinds.ts` makes them kinds and checks `task` against the AI-usage tasks.
+  - `oauth.ts`: `oauthKeptOf(ctx)` (`ctx.oauthKept`) for a module that keeps its pre-host callback URLs: `callbackPath`, `onConnected`, `importGrant`, `callbackLocation`.
+  - `mail.ts`: the `email.personal-mail` port types (moved from `$lib/ports/email`, which re-exports them).
+  - `directory.ts`: `members()` (id, name, address; the members list as Settings shows it).
+  - `test-kernel.ts`: `bindTestPageActions`. UI kit: `Dialog`, `EventFormSections`, `swipe`/`Swipe`, `goto` (allowlist in `official-sdk.spec.ts` grew by the two gesture paths).
+  - `official-sdk.ts`: `LEGACY_KEY_PURPOSES.calendar = ['calendar-oauth-token']` (only to move pre-host tokens into host grants).
+- **New SDK piece: `jobs.ts`** (`jobsOf(ctx)`, `ctx.jobs`): the per-person job queue (`enqueue`, `provideHandler`), limited to the job types the core lists per module (`MODULE_JOB_TYPES`: `calendar: ['calendar_mail_proposal']`). No row covered a person's queued job (`hubServices(ctx).background.provideTick` is ticks only; the sync tick uses it). Row added to `CATALOG.md`.
+- **Ports:** calendar publishes its port types (`modules/calendar/published/ports.ts` + SDK copy; `$lib/ports/calendar` re-exports). New port **`calendar.booking-pages`**: the security check reads the active public booking pages through it instead of the table. Calls is reached only through `calls.scheduler`; its types are a local consumer copy (`modules/calendar/calls-port.ts`) until Calls publishes them (the calls wave runs in parallel).
+- **Data:** all twelve calendar tables are in `LEGACY_MODULE_TABLES` (0138/0140/0185/0212/0237/0252) and adopted into `mod_calendar`; the schema moved to `modules/calendar/schema.ts` (`src/lib/server/db/calendar.schema.ts` is gone; its one generated-surface entry was trimmed by hand). No calendar table references `"user"`, so nothing cascaded. **`memberRemoved` hook:** it anonymizes the member's attendee rows ("Former member", no address), which `members/scrub.ts` did before. The export reads `mod_calendar` once it is adopted, and keeps its rules. Prepared, not applied: `drizzle/next-release/calendar_adoption_contract.sql` (drops the views). **Decision:** the FKs from `calendar_proposals` / `calendar_mail_invites` into Email's `mailboxes` / `inbox_messages` (ON DELETE CASCADE) stay, because Email has no event yet. Before the contract step ships, the export rules' `calendar_events` subqueries must be qualified.
+- **Strings:** 251 keys are in `modules/calendar/messages.ts` (`m.ts` keeps the `m.key(params, { locale })` shape). 248 were removed from `messages/*.json`. 3 stay because others use them: `calls_form_external_hint|label` (calls), `settings_sign_in_apps_title`.
+- **Specs moved, not dropped:** `sync/sync.spec.ts` → `src/lib/server/oauth/calendar-sync.spec.ts`. It runs the real host OAuth service, which a module never imports.
+- **Behaviour differences (announced):**
+  1. A removed member's attendee rows are anonymized by calendar's hook, before the account is deleted, and only while calendar is loaded. Before, the core's scrub did it after the deletion. A removal blocked by another module's hook leaves them anonymized already.
+  2. The security check fails loud (`port_unavailable`) if calendar is switched on but not loaded. Before, it read the table anyway.
+  3. A missing `TENANT_MASTER_KEY` while moving pre-host tokens fails with the host's message, not calendar's.
+- **Not done here (orchestrator):** regenerate the host surface and lock (`$lib/server/decisions/kind`, `$lib/server/mail/api-send`, `$lib/server/oauth/callback` and the removed paraglide keys may drop out) and the paraglide output. Check the sdk-vendor kit bound: the kit grew by Dialog, EventFormSections and swipe. Not run (owner rule): tests, check, lint, generators.
+
 ## 2026-12-11 — Module repos: traces, contribute, email move merged; SDK catalog (not pushed, not run)
 
 - **traces (`e8c77312`):**
