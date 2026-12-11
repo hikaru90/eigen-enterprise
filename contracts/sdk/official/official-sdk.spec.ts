@@ -25,11 +25,11 @@ function files(dir: string): string[] {
 }
 
 describe('official-module SDK', () => {
-  it('imports only its own files, node:* and the zod / postgres / drizzle packages (no core, no module)', () => {
+  it('imports only its own files, node:* and the zod / postgres / js-yaml packages (no core, no module)', () => {
     for (const file of files(here)) {
       const specs = [...readFileSync(file, 'utf8').matchAll(/(?:from|import\()\s*['"]([^'"]+)['"]/g)].map((m) => m[1]!)
       for (const spec of specs) {
-        const ok = spec.startsWith('node:') || ['zod', 'postgres'].includes(spec) || (spec.startsWith('.') && !path.relative(here, path.resolve(path.dirname(file), spec)).startsWith('..'))
+        const ok = spec.startsWith('node:') || ['zod', 'postgres', 'js-yaml'].includes(spec) || (spec.startsWith('.') && !path.relative(here, path.resolve(path.dirname(file), spec)).startsWith('..'))
         expect(ok, `${path.relative(repo, file)}: ${spec}`).toBe(true)
       }
     }
@@ -105,5 +105,22 @@ describe('official-module UI kit (ui/)', () => {
       for (const [, spec] of source.matchAll(/(?:from|import\()\s*['"]([^'"]+)['"]/g))
         expect(allowed(spec!), `contracts/sdk/official/ui/${name}: ${spec}`).toBe(true)
     }
+  })
+})
+
+describe('the module hub’s U2 contracts (./u2)', () => {
+  // Byte copies, so a module repo has them without the core; the core's own files stay the source.
+  const COPIES: Record<string, string> = {
+    'module-bundle.ts': 'contracts/module-bundle.ts',
+    'module-manifest.ts': 'contracts/module-manifest.ts',
+    'module-receipt.ts': 'contracts/module-receipt.ts',
+    'module-workload.ts': 'contracts/module-workload.ts',
+    'module-hub-test-key.ts': 'contracts/fixtures/module-hub-test-key.ts',
+    'oss-operator-secret-keys.mjs': 'scripts/oss-operator-secret-keys.mjs',
+  }
+  it('every file in u2/ is a byte copy of its core source (and nothing else is there)', () => {
+    expect(readdirSync(path.join(here, 'u2')).sort()).toEqual(Object.keys(COPIES).sort())
+    for (const [name, source] of Object.entries(COPIES))
+      expect(readFileSync(path.join(here, 'u2', name), 'utf8'), name).toBe(readFileSync(path.join(repo, source), 'utf8'))
   })
 })

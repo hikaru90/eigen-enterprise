@@ -5,6 +5,7 @@ import {
   hubRegisterV1,
   verifyHubRequest,
 } from '$lib/contribute/contract'
+import { moduleHubCatalog } from '$lib/module-hub/catalog'
 /**
  * The mock central Contribute board's logic (scripts/mock-hub.ts serves it).
  * It speaks the hub API of src/lib/contribute/contract.ts with the
@@ -28,7 +29,6 @@ import { HUB_ERROR_STATUS, HubError } from '../modules/contribute-hub/errors'
 import { memoryHubStore } from '../modules/contribute-hub/memory-store'
 import { authenticate } from '../modules/contribute-hub/service'
 import { memoryBundleStorage } from '../modules/module-hub/bundles'
-import { lockCatalog } from '../modules/module-hub/checks'
 import { MODULE_HUB_ERROR_STATUS, ModuleHubError } from '../modules/module-hub/errors'
 import { memoryModuleHubStore } from '../modules/module-hub/memory-store'
 import {
@@ -98,7 +98,7 @@ export function createMockHub(now: () => number = Date.now, opts: { origin?: str
     bundles,
     signingKey: () => TEST_ONLY_MODULE_HUB_PRIVATE_KEY_PKCS8,
     origin: () => opts.origin ?? TEST_ONLY_MODULE_HUB_ORIGIN,
-    catalog: lockCatalog(),
+    catalog: moduleHubCatalog(),
     enqueueSummary: async (sha) => {
       summaryQueue.push(sha)
     },

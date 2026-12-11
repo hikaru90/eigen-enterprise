@@ -95,3 +95,12 @@ export type HubInstallAuthResult = { ok: true; installId: string } | { ok: false
 export type HubInstallAuth = {
   authenticate(req: HubInstallRequest): Promise<HubInstallAuthResult>
 }
+
+/**
+ * Port `contribute-hub.installs`: the installs the board knows, for the other makers' hubs that list
+ * per install (the module hub hides the modules of revoked and unknown installs).
+ */
+export type HubInstallDirectory = {
+  /** The ids of the registered installs that are not revoked. */
+  activeInstallIds(): Promise<string[]>
+}

@@ -60,3 +60,4 @@ export { appendVoiceTranscript, VOICE_TRANSCRIBE_URL } from '$lib/voice/transcri
 export { shownErrorOf, type AgentReport, type ShownError } from '$lib/errors/agent-report'
 export { deserialize } from '$app/forms'
 export { resolve } from '$app/paths'
+export { default as PageHeader } from '$lib/components/page/page-header.svelte'

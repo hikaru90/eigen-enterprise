@@ -1,5 +1,5 @@
 import type { HubDeps, HubRequest } from './service'
-import type { HubInstallAuth } from './published/wire'
+import type { HubInstallAuth, HubInstallDirectory } from './published/wire'
 import { HUB_ERROR_STATUS, HubError } from './errors'
 import { authenticate } from './service'
 
@@ -20,4 +20,9 @@ export function installAuth(deps: () => Promise<HubDeps>): HubInstallAuth {
       }
     },
   }
+}
+
+/** Port contribute-hub.installs (published/wire.ts): the registered installs that are not revoked. */
+export function installDirectory(deps: () => Promise<HubDeps>): HubInstallDirectory {
+  return { activeInstallIds: async () => (await deps()).store.activeInstallIds() }
 }

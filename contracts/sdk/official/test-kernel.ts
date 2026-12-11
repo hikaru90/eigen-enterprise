@@ -149,3 +149,5 @@ export function bindTestPageHost(o: Partial<PageHost> = {}): void {
       }),
   })
 }
+/** TEST ONLY: the module hub's test receipt key and origin (a byte copy of contracts/fixtures/module-hub-test-key.ts). */
+export * from './u2/module-hub-test-key'

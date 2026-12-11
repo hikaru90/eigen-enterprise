@@ -41,7 +41,7 @@ export function bindCoreOfficialHost(): void {
 /** The SDK part of one module's context. `db` is the module's own connection (throws where there is none). */
 export type OfficialSdkServices = Pick<Sdk.OfficialModuleContext, 'moduleId' | 'events' | 'data' | 'people' | 'llm' | 'push'> & {
   /** The makers' hub modules' services (contracts/sdk/official/hub.ts, read with hubServices(ctx)). */
-  hub: Sdk.HubServices
+  hub: Sdk.HubServices & { moduleHub: Sdk.ModuleHubServices }
 }
 
 export function officialSdkServices(

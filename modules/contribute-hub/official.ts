@@ -4,10 +4,11 @@
 // /api/hub/installs/**) are routes/ (the core keeps one forwarder per mount). Its tables stay in the
 // company schema (schema.ts, reached through ctx.data.companyTables()). Never self-seeded: off until the
 // owner switches it on, on the makers' instance only. Ports: contribute-hub.board (Make a wish's "All
-// installs" tab) and contribute-hub.install-auth (the install identity the other makers' hubs check).
+// installs" tab), contribute-hub.install-auth (the install identity the other makers' hubs check) and
+// contribute-hub.installs (the installs that are not revoked, for the module hub's listing).
 import { defineOfficialModule, type OfficialModuleContext } from 'eigen-sdk/official'
 import { bindContributeHubContext } from './context'
-import { installAuth } from './install-auth'
+import { installAuth, installDirectory } from './install-auth'
 import { contributeHubManifest } from './manifest'
 import { createContributeHubTools } from './tools'
 
@@ -22,7 +23,11 @@ export default defineOfficialModule({
   ports: async (ctx: OfficialModuleContext): Promise<Record<string, unknown>> => {
     bindContributeHubContext(ctx)
     const { contributeHubBoardPort } = await import('./live')
-    return { 'contribute-hub.board': contributeHubBoardPort(ctx), 'contribute-hub.install-auth': installAuth(deps(ctx)) }
+    return {
+      'contribute-hub.board': contributeHubBoardPort(ctx),
+      'contribute-hub.install-auth': installAuth(deps(ctx)),
+      'contribute-hub.installs': installDirectory(deps(ctx)),
+    }
   },
   start: (ctx: OfficialModuleContext) => {
     bindContributeHubContext(ctx)

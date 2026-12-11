@@ -1,5 +1,8 @@
 import type * as Sdk from '../../../contracts/sdk/official'
 import { provideModuleTick } from '$lib/server/job-queue/module-ticks'
+import { provideModuleJobHandler } from '$lib/server/job-queue/module-jobs'
+import { outputLanguageInstruction } from '$lib/server/llm/output-language'
+import { moduleHubCatalog } from '$lib/module-hub/catalog'
 import { OAuthError } from '$lib/server/oauth/errors'
 import { accountEmail, authorizationUrl, exchangeCode, newPkce, newState, refreshGrant } from '$lib/server/oauth/protocol'
 import { clientConfig, identityScopes, OAUTH_PROVIDERS, PROVIDER_LABEL, type ClientSettings } from '$lib/server/oauth/providers'
@@ -43,7 +46,7 @@ export const hostOAuthRelay: Sdk.OAuthRelay = {
   oauthError: (err) => (err instanceof OAuthError ? { code: err.code, message: err.message } : null),
 }
 
-export function officialHubServices(moduleId: string): Sdk.HubServices {
+export function officialHubServices(moduleId: string): Sdk.HubServices & { moduleHub: Sdk.ModuleHubServices } {
   return {
     background: { provideTick: (tick) => provideModuleTick(moduleId, () => tick()) },
     traceVocabulary: async () => {
@@ -55,6 +58,7 @@ export function officialHubServices(moduleId: string): Sdk.HubServices {
       return normalizeAuthOrigin(env.ORIGIN)
     },
     oauthRelay: hostOAuthRelay,
+    moduleHub: hostModuleHubServices,
   }
 }
 
@@ -67,3 +71,28 @@ export type _HubConformance = [
   Assert<Equal<Sdk.RelaySeal, import('$lib/server/oauth/seal').RelaySeal>>,
   Assert<Sdk.HubModuleManifest extends import('$lib/kernel/modules').ModuleManifest ? true : false>,
 ]
+
+// ── the module hub (contracts/sdk/official/module-hub.ts) ──────────────────────────────────────
+
+/** The module hub's host services; env, the owner and the job queue resolve at use and fail loud when unset. */
+export const hostModuleHubServices: Sdk.ModuleHubServices = {
+  // The running core's lock, core-api version and deprecations (src/lib/module-hub/catalog.ts).
+  catalog: () => moduleHubCatalog(),
+  signingKey: async () => {
+    const { env } = await import('$lib/server/env/private-env')
+    const key = env.MODULE_HUB_SIGNING_KEY?.trim()
+    if (!key) throw new Error('the module hub signing key is not set (MODULE_HUB_SIGNING_KEY, an ee secret on the hub box): no receipt can be issued')
+    return key
+  },
+  stateDir: async () => (await import('$lib/server/env/private-env')).env.EE_STATE_DIR,
+  companyOwnerId: async () => (await import('$lib/server/llm/company-provider')).companyOwnerId(),
+  outputLanguage: async (personId) => (await import('$lib/server/llm/user-language')).userOutputLanguage(personId),
+  outputLanguageInstruction: (language) => outputLanguageInstruction(language),
+  jobs: {
+    provide: (jobType, handler) => provideModuleJobHandler(jobType, (job) => handler(job)),
+    enqueueForPerson: async ({ personId, jobType, runAfter, dedupeKey, payload }) => {
+      const { enqueueUserJob } = await import('$lib/server/job-queue/enqueue')
+      await enqueueUserJob({ userId: personId, jobType, runAfter, dedupeKey, payload })
+    },
+  },
+}
