@@ -16,10 +16,10 @@ const moduleDir = path.dirname(fileURLToPath(import.meta.url))
  * No network, no DB — collaborators are injected fakes.
  */
 export default defineConfig({
-  root: path.resolve(moduleDir, '../..'),
+  root: path.resolve(moduleDir, '../../../..'),
   resolve: {
     alias: {
-      $lib: path.resolve(moduleDir, '../../src/lib'),
+      $lib: path.resolve(moduleDir, '../..'),
     },
   },
   test: {
