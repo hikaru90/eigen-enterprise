@@ -33,7 +33,7 @@ export function readOfficialRelease(dir) {
   try {
     raw = JSON.parse(readFileSync(file, 'utf8'))
   } catch (e) {
-    throw new Error(`${file}: not JSON (${e instanceof Error ? e.message : String(e)})`)
+    throw new Error(`${file}: not JSON (${e instanceof Error ? e.message : String(e)})`, { cause: e })
   }
   const parsed = officialRelease.safeParse(raw)
   if (!parsed.success) throw new Error(`${file}: invalid release.json: ${parsed.error.message}`)

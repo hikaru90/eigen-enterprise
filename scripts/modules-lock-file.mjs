@@ -47,7 +47,7 @@ export function readModulesLock(file = LOCK_FILE) {
   try {
     parsed = JSON.parse(readFileSync(file, 'utf8'))
   } catch (err) {
-    throw new Error(`${file} is not valid JSON: ${err instanceof Error ? err.message : err}`)
+    throw new Error(`${file} is not valid JSON: ${err instanceof Error ? err.message : err}`, { cause: err })
   }
   return validateLock(parsed)
 }

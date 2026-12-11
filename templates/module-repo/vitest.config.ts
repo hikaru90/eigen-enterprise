@@ -19,7 +19,7 @@ let manifest: { shims: Record<string, string> }
 try {
   manifest = JSON.parse(readFileSync(manifestFile, 'utf8'))
 } catch (err) {
-  throw new Error(`${manifestFile} is unreadable (${err instanceof Error ? err.message : err}); vendor the SDK: node scripts/sdk-vendor.mjs <this repo> from an eigen-enterprise checkout`)
+  throw new Error(`${manifestFile} is unreadable (${err instanceof Error ? err.message : err}); vendor the SDK: node scripts/sdk-vendor.mjs <this repo> from an eigen-enterprise checkout`, { cause: err })
 }
 const shims = Object.entries(manifest.shims).map(([find, file]) => ({ find, replacement: path.join(sdk, file) }))
 const exclude = ['node_modules/**', 'vendor/**', 'dist/**', '.core/**']

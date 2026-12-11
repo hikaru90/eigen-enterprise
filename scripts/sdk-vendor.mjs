@@ -136,7 +136,7 @@ function closure({ repo, roots, shims }) {
     const text = readFileSync(file, 'utf8')
     const where = () => chain.join(' → ')
     for (const spec of specifiers(text)) {
-      let target = null
+      let target
       if (spec.startsWith(PARAGLIDE)) {
         paraglide.add(spec)
         if (/^\$lib\/paraglide\/messages(\.js)?$/.test(spec)) {
@@ -238,7 +238,6 @@ const listFiles = (dir, base = dir, out = []) => {
  * manifest it wrote.
  */
 export async function vendorUiKit({ repo, dest, commit, shims, compileParaglide = coreParaglideCompile }) {
-  const ui = path.join(dest, UI_DIR)
   // Which vendored SDK files reach the core: only the kit may.
   const sdkFiles = listFiles(dest).filter((f) => SOURCE.test(f))
   const roots = []
