@@ -2,6 +2,22 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: module-hub merged (`00f0858a`, surface `4b490b6a`; not pushed, not run)
+
+- **module-hub is on the SDK.**
+  - The `hub_installs` join is replaced by a narrow contribute-hub port, `contribute-hub.installs`.
+  - Summaries go through `ctx.llm`, run as the owner.
+  - The page uses the UI kit, and 28 keys moved into the module's catalog.
+  - Its tables are not adopted yet (hub data, no member cascade).
+- **Decision at merge: `eigen-sdk/official/hub-kit`.** module-hub's SDK pieces (the U2 contract copies in `contracts/sdk/official/u2/`, the box ↔ hub wire, hub services) need `js-yaml`. Putting them in the main barrel would have pulled `js-yaml` into every module's bundle and browser islands. They now sit in their own entry, `hub-kit.ts` (barrel plus hub pieces), which module-hub's server files import; its page imports the plain barrel.
+- **Other fixes at merge:**
+  - In `messages/*.json`, both the module-hub and repos keys are removed.
+  - `llm.ts` keeps contacts' `JsonChatInput` (optional `responseFormat`).
+  - `PageHeader` was added to the UI kit.
+- **Small behaviour difference:** a receipt's origin uses the host's `normalizeAuthOrigin`, so an `ORIGIN` without a scheme now gets `https://` instead of failing.
+- **Vendoring check (`scripts/sdk-vendor.mjs` on a scratch template) fails.** The domains panels in the UI kit reach `modules/email/platform/dns.ts`. Five core files reached by the kit imported the SDK by a relative path; they now use `eigen-sdk/…`.
+  - → Stream I: email moves to `src/lib/core-modules/email/`, as in wave 3c (the last core item left in `modules/`), the vendor closure accepts core non-server code there, and the bound is raised deliberately if needed.
+
 ## 2026-12-11 — Module repos: contacts merged (`0d6dde07`, surface `bc161bb3`; not pushed, not run)
 
 - **contacts is on the SDK.**
