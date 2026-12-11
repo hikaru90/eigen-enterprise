@@ -1,6 +1,4 @@
-import type { ModuleManifestV1 } from '../../../../contracts/module-manifest'
-import type { ModuleReceiptV1 } from '../../../../contracts/module-receipt'
-import type { ModuleRunState } from '../../../../contracts/module-workload'
+import type { ModuleManifestV1, ModuleReceiptV1, ModuleRunState } from 'eigen-sdk/official'
 import { index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 
 /** What the LLM wrote about one published version: new text, no decision. */
@@ -17,6 +15,9 @@ export type ModuleSummaryDto = {
 export type HubFileDto = { path: string; size: number; mode: number }
 
 /**
+ * The module hub's tables (created by core migration 0180; their definitions ship in this module,
+ * plan/phase-module-repos.md R4; reached through ctx.data.companyTables()).
+ *
  * The module hub (migration 0180, plan/phase-upgrades-u2.md §7): every module
  * version installs published, used only where the module-hub module is active
  * (the central box). Company-level tables, no RLS. `install_id` is the
