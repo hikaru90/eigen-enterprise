@@ -1912,6 +1912,19 @@ export type CoreApiTools = {
         }>
         "unread": number
       }) | null
+      "failed": Array<{
+        "agent": {
+          "attempted": string
+          "cause"?: string
+          "code"?: string
+          "details"?: unknown
+          "input"?: unknown
+          "nextSteps": Array<string>
+          "tool"?: string
+        }
+        "error": string
+        "section": "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "recap" | "security"
+      }>
       "messages": ({
         "conversations": Array<{
           "at": string | null

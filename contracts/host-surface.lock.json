@@ -2845,6 +2845,7 @@
       "domains_encryption_of_host",
       "domains_failed_nothing_charged",
       "domains_first_name",
+      "domains_hosted_source",
       "domains_http_allowed",
       "domains_http_allowed_confirm",
       "domains_http_failed",
@@ -9021,6 +9022,14 @@
       "RequestBodyStalledError",
       "readBodyWithIdleDeadline",
       "requestBodyStalledResponse"
+    ],
+    "$lib/server/images/chat-image": [
+      "CHAT_IMAGE_MAX_EDGE",
+      "CHAT_IMAGE_QUALITY",
+      "MAX_CHAT_IMAGE_UPLOAD_BYTES",
+      "chatImageTooLargeMessage",
+      "compressChatImage",
+      "isCompressibleChatImage"
     ],
     "$lib/server/job-queue/constants": [
       "CALENDAR_MAIL_PROPOSAL_JOB",

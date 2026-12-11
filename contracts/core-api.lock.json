@@ -11563,6 +11563,66 @@
               }
             ]
           },
+          "failed": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "agent": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "attempted": {
+                      "type": "string"
+                    },
+                    "cause": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "details": {},
+                    "input": {},
+                    "nextSteps": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "tool": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "attempted",
+                    "nextSteps"
+                  ],
+                  "type": "object"
+                },
+                "error": {
+                  "type": "string"
+                },
+                "section": {
+                  "enum": [
+                    "messages",
+                    "coworkers",
+                    "calls",
+                    "today",
+                    "email",
+                    "drive",
+                    "recap",
+                    "security"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "agent",
+                "error",
+                "section"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "messages": {
             "anyOf": [
               {
@@ -11808,6 +11868,7 @@
           "coworkers",
           "drive",
           "email",
+          "failed",
           "messages",
           "recap",
           "security",
