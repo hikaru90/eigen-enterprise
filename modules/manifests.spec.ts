@@ -341,6 +341,9 @@ describe('merged module manifests', () => {
       .list()
       .filter((m) => m.system === true)
       .map((m) => m.id)
+    // Hand-written on purpose, not derived from modules/*/release.json: the system (seeded-on) set is a
+    // different set — it includes core modules without a release.json (email, members, memory, assistant,
+    // company-modules) and leaves out official modules that start off (demo, module-hub, search-console).
     expect([...SYSTEM_MODULE_IDS, ...system].sort()).toEqual(
       [
         'website',

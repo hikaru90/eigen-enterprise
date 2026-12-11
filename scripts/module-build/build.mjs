@@ -25,8 +25,8 @@ import {
   OFFICIAL_MODULE_FORMAT,
   officialModuleAssetUrl,
   officialModuleJson,
-  officialModuleMount,
 } from '../../contracts/official-module.ts'
+import { readOfficialRelease } from './official-modules.mjs'
 import { entryName, scanEmbeds, scanRoutes, underPrefix } from './routes.mjs'
 import {
   CLIENT_BRIDGES,
@@ -57,25 +57,9 @@ export function resolveModuleDir(arg) {
   )
 }
 
+/** A module's release.json, validated by the one schema (official-modules.mjs); throws when malformed. */
 function readRelease(dir) {
-  const release = JSON.parse(readFileSync(path.join(dir, 'release.json'), 'utf8'))
-  const keys = Object.keys(release)
-    .filter((k) => k !== 'ports')
-    .sort()
-    .join(',')
-  if (keys !== 'coreApi,id,mounts,version') {
-    throw new Error(
-      `${dir}/release.json: expected id, version, coreApi, mounts and optionally ports (got ${Object.keys(release).sort().join(',')})`,
-    )
-  }
-  if (
-    release.ports !== undefined &&
-    (!Array.isArray(release.ports) || release.ports.some((p) => typeof p !== 'string'))
-  ) {
-    throw new Error(`${dir}/release.json: ports must be an array of port names (<id>.<name>)`)
-  }
-  release.mounts = release.mounts.map((m) => officialModuleMount.parse(m))
-  return release
+  return readOfficialRelease(dir)
 }
 
 /** Migrations: NNNN_name.sql files must be exactly the journal's tags, in order. */

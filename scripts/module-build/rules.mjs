@@ -6,6 +6,7 @@ import path from 'node:path'
 import { init, parse } from 'es-module-lexer'
 import { transform } from 'esbuild'
 import { ISLAND_CLIENT_SERVICES } from '../../contracts/official-module.ts'
+import { officialModuleDirs } from './official-modules.mjs'
 
 export const REPO = path.resolve(import.meta.dirname, '../..')
 export const SRC_LIB = path.join(REPO, 'src/lib')
@@ -276,14 +277,12 @@ function packageImportOf(file, spec) {
   return null
 }
 
-/** Every module source dir: modules/<id>/ with a release.json, plus the fixtures. */
+/**
+ * Every module source dir: modules/<id>/ with a release.json (validated, from official-modules.mjs,
+ * the one source of the list), plus the fixtures.
+ */
 export function moduleDirs({ withFixtures = true } = {}) {
-  const dirs = []
-  const root = path.join(REPO, 'modules')
-  for (const name of readdirSync(root).sort()) {
-    const dir = path.join(root, name)
-    if (existsSync(path.join(dir, 'release.json'))) dirs.push(dir)
-  }
+  const dirs = officialModuleDirs()
   if (withFixtures) dirs.push(...FIXTURE_DIRS)
   return dirs
 }

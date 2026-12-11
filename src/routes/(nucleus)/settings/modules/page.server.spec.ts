@@ -145,6 +145,9 @@ describe('Settings → Plugins (owner and admins)', () => {
     async (role) => {
       roleMock.mockResolvedValue(role)
       const data = await loaded()
+      // Hand-written on purpose, not derived from modules/*/release.json: the plugin/core split is a
+      // different set (core modules without a release.json are in it; official ones shown in the core line,
+      // or not listed like demo and module-hub, are not plugins).
       expect(data.plugins.map((p) => p.id).sort()).toEqual(
         [
           'assistant',
