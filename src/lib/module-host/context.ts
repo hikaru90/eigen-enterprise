@@ -3,8 +3,18 @@ import type * as Sdk from '../../../contracts/sdk/official'
 import type { WiredKernel } from '$lib/kernel/wiring'
 import type { HostOAuth } from '$lib/server/oauth'
 import { hostOAuth } from '$lib/server/oauth/live'
-import { bindCoreOfficialHost, bindCorePageHost, officialSdkAuth, type OfficialSdkServices } from './official-sdk'
-import { bindCorePageActions, officialSdkHosting, officialSdkRegistrar } from './official-sdk'
+import {
+  bindCoreOfficialHost,
+  bindCorePageActions,
+  bindCorePageHost,
+  officialSdkAuth,
+  officialSdkCompany,
+  officialSdkGitHub,
+  officialSdkHosting,
+  officialSdkKeys,
+  officialSdkRegistrar,
+  type OfficialSdkServices,
+} from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
 
@@ -42,6 +52,12 @@ export type OfficialModuleContext = OfficialToolContext &
     hosting: Sdk.ModuleHosting
     /** Domains bought through eigenEnterprise (the control plane's domains service). */
     registrar: Sdk.ModuleRegistrar
+    /** GitHub's token client, tarball reader and sweeper (contracts/sdk/official/github.ts). */
+    github: Sdk.ModuleGitHub
+    /** Keys a module sealed with before the SDK, for the purposes the core lists (contracts/sdk/official/keys.ts). */
+    keys: Sdk.HostKeys
+    /** The company's owner and a person's output language (contracts/sdk/official/company.ts). */
+    company: Sdk.ModuleCompany
     db: () => postgres.Sql
   }
 
@@ -68,5 +84,8 @@ export function officialModuleContext(
     auth: officialSdkAuth(kernel),
     hosting: officialSdkHosting(),
     registrar: officialSdkRegistrar(),
+    github: officialSdkGitHub,
+    keys: officialSdkKeys,
+    company: officialSdkCompany,
   }
 }

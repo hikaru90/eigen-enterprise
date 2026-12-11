@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { getTableColumns } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { repoSources } from '$lib/server/db/repos.schema'
+import { repoSources } from './schema'
 import { isDriveName, treeFolderName } from './names'
 import { mimeForFile, pickFiles } from './snapshot'
 

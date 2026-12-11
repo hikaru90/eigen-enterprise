@@ -1,4 +1,13 @@
-import { OFFICE_MIME } from '$lib/office/kinds'
+/**
+ * The office types Drive gives these extensions (the core's OFFICE_MIME in src/lib/office/kinds.ts,
+ * which belongs to Drive's office code): repos only labels copied files, it never reads or writes
+ * office documents, so it keeps the three standard MIME strings rather than import office code.
+ */
+const OFFICE_MIME = {
+  pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+} as const
 
 /**
  * The MIME type by extension, copied from Drive's `MIME_BY_EXT` in

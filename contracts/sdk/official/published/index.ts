@@ -52,3 +52,5 @@ export const PUBLISHED_SHELL = [
   tracesShell,
   websiteShell,
 ] as const satisfies readonly ShellContribution[]
+// Appended (repos on the SDK): repos publishes the types of its port `repos.connected` (no dashboard section).
+export type { ConnectedRepoBrief, ReposConnectedPort } from './repos/ports'

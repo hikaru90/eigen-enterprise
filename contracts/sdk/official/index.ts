@@ -39,3 +39,12 @@ export * from './published/contribute-hub/wire'
 // The hostname rule needs the npm package tldts, so it is its own entry: `eigen-sdk/official/hostname`.
 export * from './hosting'
 export * from './mail-domains'
+// Appended (repos on the SDK): GitHub, legacy keys, the company, JSON model answers, the output
+// language rule, Drive's source-writer port types.
+export * from './github'
+export * from './keys'
+export * from './company'
+export * from './llm-json'
+export * from './output-language'
+export * from './drive-source'
+export * from './redact-for-log'

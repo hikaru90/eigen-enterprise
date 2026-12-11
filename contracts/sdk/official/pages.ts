@@ -101,3 +101,34 @@ export function pageActions(): PageActions {
   if (!actions) throw new Error(`${PAGE_ACTIONS_FORMAT}: no page actions are bound — official module pages run inside the core's module host`)
   return actions
 }
+
+// ── appended (repos on the SDK): a refusal by name, and reading an error on the page ────────────────────
+
+/**
+ * A refusal in the one error shape: a request the page refuses before any tool or service ran (a
+ * malformed form field). The same as `pageActions().refusalReport` (one mechanism, wave 4a); kept as
+ * the name repos calls.
+ */
+export function pageRefusal(error: string, ctx: PageRefusalContext): PageErrorReport {
+  return pageActions().refusalReport(error, ctx)
+}
+
+/** An error as a page shows it: the sentence, and the agent report when the server sent one (the core's ShownError). */
+export type PageShownError = { error: string; agent: PageAgentReport | null }
+
+function isPageAgentReport(v: unknown): v is PageAgentReport {
+  if (!v || typeof v !== 'object') return false
+  const a = v as Record<string, unknown>
+  return typeof a.attempted === 'string' && Array.isArray(a.nextSteps)
+}
+
+/**
+ * The error half of an action or JSON answer (`{ error, agent }`), read on the client (the core's
+ * shownErrorOf): null when there is no error sentence; `agent` null when it is missing or not a report.
+ */
+export function shownErrorOf(d: unknown): PageShownError | null {
+  if (!d || typeof d !== 'object') return null
+  const o = d as Record<string, unknown>
+  if (typeof o.error !== 'string' || o.error === '') return null
+  return { error: o.error, agent: isPageAgentReport(o.agent) ? o.agent : null }
+}

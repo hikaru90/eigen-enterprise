@@ -1,10 +1,10 @@
 import type { LayoutServerLoad } from './$types'
 import { error, redirect } from '@sveltejs/kit'
-import { count, eq } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import type { DriveActor, DriveFilesPort } from '$lib/ports/drive'
 import { userCapabilities } from '$lib/server/auth/require-capability'
 import { appKernel } from '$lib/server/boot'
-import { repoSources } from '$lib/server/db/repos.schema'
+import { rowsFromDbExecute } from '$lib/server/db/execute-rows'
 import { formatBytes } from '$lib/server/drive-files/limits'
 import { driveFiles } from '$lib/server/drive-files/port'
 
@@ -15,17 +15,19 @@ const DRIVE_MODULE_ID = 'drive'
 const REPOS_MODULE_ID = 'repos'
 
 /**
- * How many repos sync into Drive (the repos module's tokens' enabled repos), read from the tables
- * the core schema keeps for it: the Drive header shows this on every Drive page, whether or not the
- * module is switched on, as before it moved out of the core.
+ * How many repos sync into Drive (the repos module's tokens' enabled repos): the Drive header shows
+ * this on every Drive page, whether or not the module is switched on, as before it moved out of the
+ * core. The table is the module's now (adopted into mod_repos, modules/repos/schema.ts; the core
+ * never imports a module's schema), read through the compatibility view the adoption leaves at its
+ * old name. drizzle/next-release/repos_adoption_contract.sql drops that view: this read moves to the
+ * module before it ships.
  */
 async function connectedRepoCount(): Promise<number> {
   const { appDbAsyncLocal, appSql, createScopedDrizzle } = await import('$lib/server/db')
   const db = appDbAsyncLocal.getStore() ?? createScopedDrizzle(appSql)
-  const [row] = await db
-    .select({ n: count() })
-    .from(repoSources)
-    .where(eq(repoSources.enabled, true))
+  const [row] = rowsFromDbExecute<{ n: number }>(
+    await db.execute(sql`SELECT count(*)::int AS n FROM repo_sources WHERE enabled`),
+  )
   return row?.n ?? 0
 }
 

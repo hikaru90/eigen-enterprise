@@ -1,14 +1,14 @@
 import type { CopyMode, FileSnap, RepoSnapshot, RepoSummary } from './snapshot-types'
 import { and, asc, eq, inArray, ne, notInArray, sql } from 'drizzle-orm'
-import type { AppDatabase } from '$lib/server/db/context'
-import { repoSourceFiles, repoSources, repoSourceTokens } from '$lib/server/db/repos.schema'
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
+import { repoSourceFiles, repoSources, repoSourceTokens } from './schema'
 import { DEFAULT_TREE, FRESH_STATE, type NewSource, type ReposStore, type SourcePatch, type SourceRow, type TokenPatch, type TokenRow } from './store'
 
-/** The repos tables carry no RLS (company-level data): the request-scoped handle when there is one, the pooled app handle otherwise. */
-export async function reposDb(): Promise<AppDatabase> {
-  const { appDbAsyncLocal, appSql, createScopedDrizzle } = await import('$lib/server/db')
-  return appDbAsyncLocal.getStore() ?? createScopedDrizzle(appSql)
-}
+/**
+ * The repos tables (schema.ts) carry no RLS (company-level data). They live in mod_repos, reached
+ * on the module's own connection (ctx.data.db(), live.ts), never the core's pool.
+ */
+export type ReposDb = PostgresJsDatabase
 
 type SourceDbRow = typeof repoSources.$inferSelect
 
@@ -31,7 +31,7 @@ const toSource = (r: SourceDbRow): SourceRow => {
 }
 
 export class DbReposStore implements ReposStore {
-  constructor(private readonly db: () => Promise<AppDatabase> = reposDb) {}
+  constructor(private readonly db: () => Promise<ReposDb>) {}
 
   async insertToken(row: TokenRow) {
     await (await this.db()).insert(repoSourceTokens).values(row)
@@ -159,4 +159,5 @@ export class DbReposStore implements ReposStore {
   }
 }
 
-export const dbReposStore = (): ReposStore => new DbReposStore()
+/** The store on the module's own connection, opened where the query runs (`db` throws without a database). */
+export const dbReposStore = (db: () => ReposDb): ReposStore => new DbReposStore(async () => db())

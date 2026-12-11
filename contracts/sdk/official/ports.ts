@@ -9,3 +9,6 @@
 export type PortAccess = { get: <T = unknown>(name: string) => Promise<T> }
 
 export type { RecapInbox, RecapInboxItem } from './published/recap/ports'
+
+// Appended (repos on the SDK): the GitHub repos module's port `repos.connected` (the orchestrator reads it).
+export type { ConnectedRepoBrief, ReposConnectedPort } from './published/repos/ports'

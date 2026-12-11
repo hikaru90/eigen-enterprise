@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gitBlobSha } from '$lib/server/github/git'
+import { gitBlobSha } from './git'
 import { REPOS_DRIVE_SOURCE as SRC } from './manifest'
 import { BUDGET_FLOOR, MAX_ARCHIVE_RECOVERIES } from './snapshot'
 import { SYNC_EVERY_MS, TARBALL_SWEEP_AGE_MS } from './sync'

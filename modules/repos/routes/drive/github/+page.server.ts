@@ -1,12 +1,8 @@
-import type { Actions, PageServerLoad } from '$lib/module-kit/types'
 import { error, fail, redirect } from '@sveltejs/kit'
-import type { ErrorReport } from '$lib/errors/agent-report'
-import { isUserAdmin } from '$lib/server/auth/user-role'
-import { appKernel } from '$lib/server/boot'
-import { errorReport, refusalReport } from '$lib/server/errors/report'
+import { pageHost, pageRefusal, type PageErrorReport } from 'eigen-sdk/official'
+import type { Actions, ModuleRequestEvent, PageServerLoad } from 'eigen-sdk/official/ui/types'
 import { ReposError } from '../../../errors'
-import { reposService } from '../../../live'
-import { REPOS_MODULE_ID } from '../../../manifest'
+import { reposActive, reposService } from '../../../live'
 
 /**
  * GitHub repos (plan/github-drive.md §1, §2): admin only. The token is pasted
@@ -15,10 +11,11 @@ import { REPOS_MODULE_ID } from '../../../manifest'
  * this page returns the token, only its last four characters.
  */
 
-async function requireAdmin(locals: App.Locals): Promise<{ userId: string }> {
+async function requireAdmin(locals: ModuleRequestEvent['locals']): Promise<{ userId: string }> {
   const user = locals.user
   if (!user) throw redirect(302, '/login')
-  if (!(await isUserAdmin(user.id)))
+  // Owner or admin (the SDK page host reads the member's role, as isUserAdmin did).
+  if (!(await pageHost().member(user.id))?.admin)
     error(403, 'Only the owner or an admin can connect GitHub repos.')
   return { userId: user.id }
 }
@@ -45,18 +42,17 @@ async function act<T extends Record<string, unknown>>(
     return { action, ok: true as const, ...(await run()) }
   } catch (err) {
     if (err instanceof ReposError)
-      return fail(400, { action, ...errorReport(err, { ...ctx, plain: () => err.message }) })
+      return fail(400, { action, ...pageHost().errorReport(err, { ...ctx, plain: () => err.message }) })
     throw err
   }
 }
 
 const refuse = (action: string, sentence: string, ctx: Ctx & { cause: string }) =>
-  fail(400, { action, ...refusalReport(sentence, ctx) })
+  fail(400, { action, ...pageRefusal(sentence, ctx) })
 
 export const load = (async ({ locals }) => {
   await requireAdmin(locals)
-  const kernel = await appKernel()
-  const active = (await kernel.activations.get(REPOS_MODULE_ID)) === true
+  const active = (await reposActive()) === true
   const repos = await service()
   const tokens = await repos.tokens()
   return {
@@ -72,7 +68,7 @@ export const load = (async ({ locals }) => {
           archived: boolean
           syncing: boolean
         }> = []
-        let visibleError: ErrorReport | null = null
+        let visibleError: PageErrorReport | null = null
         if (!t.lastError && !t.expired) {
           try {
             visible = (await repos.visibleRepos(t.id)).map((r) => ({
@@ -84,7 +80,7 @@ export const load = (async ({ locals }) => {
             }))
           } catch (err) {
             if (!(err instanceof ReposError)) throw err
-            visibleError = errorReport(err, {
+            visibleError = pageHost().errorReport(err, {
               attempted: `Listing the GitHub repos the token of ${t.login} can see (Drive › GitHub)`,
               plain: () => err.message,
             })

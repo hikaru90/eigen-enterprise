@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'fflate'
-import { gitBlobSha } from '$lib/server/github/git'
+import { gitBlobSha } from './git'
 import type {
   Conditional,
   GitHubTokenClient,
@@ -20,7 +20,7 @@ import type {
   TokenPull,
   TokenRepo,
   TokenTreeMode,
-} from '$lib/server/github/token-client'
+} from 'eigen-sdk/official'
 
 /**
  * Test fakes for the contracts: a GitHub that answers the token client calls

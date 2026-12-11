@@ -1,19 +1,25 @@
 <script lang="ts">
-  import type { PageProps } from '$lib/module-kit/types'
   import type { actions, load } from './+page.server'
   import type { SubmitFunction } from '@sveltejs/kit'
-  import { enhance } from '$app/forms'
-  import { resolve } from '$app/paths'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import PageFrame from '$lib/components/page/page-frame.svelte'
-  import SectionHeader from '$lib/components/page/section-header.svelte'
-  import StatusPill from '$lib/components/page/status-pill.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import { Input } from '$lib/components/ui/input'
-  import { Label } from '$lib/components/ui/label'
-  import { shownErrorOf } from '$lib/errors/agent-report'
-  import { docTitle } from '$lib/shell/title'
-  import { m } from '$lib/paraglide/messages.js'
+  import { messageFns, shownErrorOf } from 'eigen-sdk/official'
+  import {
+    Button,
+    docTitle,
+    enhance,
+    ErrorNotice,
+    Input,
+    Label,
+    PageFrame,
+    resolve,
+    SectionHeader,
+    StatusPill,
+    uiLocale,
+    type PageProps,
+  } from 'eigen-sdk/official/ui'
+  import { reposMessages } from '../../../messages'
+
+  /** The module's own strings, in the page's language (read at every call). */
+  const m = messageFns(reposMessages, uiLocale)
 
   /** GitHub repos: paste a read-only token, pick repos, see how each sync went. Admin only. */
   let { data, form }: PageProps<typeof load, typeof actions> = $props()

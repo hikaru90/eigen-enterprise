@@ -1,5 +1,5 @@
 import type { BranchSnap, CommitLite, CopyMode, FileSnap, NotCopied, PendingSnapshot, PullSnap, RepoSnapshot, TreePlan, TreeSnap } from './snapshot-types'
-import type { GitHubTokenClient, TokenCommit, TokenPull, TokenRepo } from '$lib/server/github/token-client'
+import type { GitHubTokenClient, TokenCommit, TokenPull, TokenRepo } from 'eigen-sdk/official'
 import { extensionOf, MIME_BY_EXT } from './mime'
 import { isDriveName } from './names'
 
