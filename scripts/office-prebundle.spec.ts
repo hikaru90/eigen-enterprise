@@ -52,5 +52,8 @@ describe('office pre-bundle list (dev only: no mid-interaction reloads)', () => 
     for (const dep of ['@lucide/svelte/icons/sticky-note', '@lucide/svelte/icons/message-square-plus', 'pdf-lib/dist/pdf-lib.esm.js', 'prosemirror-view', '@xmldom/xmldom']) {
       expect(list).toContain(dep)
     }
+    // The SDK is aliased source (pre-bundling it parses TypeScript as JS), and the server-only
+    // PDF print (playwright) never loads in the browser.
+    expect(list.filter((dep) => dep === 'eigen-sdk' || dep.startsWith('eigen-sdk/') || dep === 'playwright')).toEqual([])
   })
 })

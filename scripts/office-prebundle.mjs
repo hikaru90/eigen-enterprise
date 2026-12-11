@@ -22,6 +22,8 @@ export function bareImports(source) {
     const spec = m[2] ?? m[3]
     if (!spec || typeOnly) continue
     if (spec.startsWith('.') || spec.startsWith('/') || spec.startsWith('$') || spec.startsWith('node:')) continue
+    // The SDK is source under an alias (svelte.config.js kit.alias), not a package: never pre-bundled.
+    if (spec === 'eigen-sdk' || spec.startsWith('eigen-sdk/')) continue
     if (spec.includes('?')) continue // asset imports (?url, ?raw) are not pre-bundled deps
     out.add(spec)
   }
@@ -31,9 +33,10 @@ export function bareImports(source) {
 /**
  * Files under <format>/ that only the server loads, never the browser: text.ts, the agent text
  * (plan/phase-office-files.md §3), and page-images.ts, PDF pages drawn for the vision model with a
- * native library (@napi-rs/canvas) that cannot be pre-bundled.
+ * native library (@napi-rs/canvas) that cannot be pre-bundled, and print-pdf.ts, a sheet printed
+ * to PDF by the headless browser (playwright) for Drive's server tools and its /pdf endpoint.
  */
-const SERVER_ONLY = new Set(['text.ts', 'page-images.ts'])
+const SERVER_ONLY = new Set(['text.ts', 'page-images.ts', 'print-pdf.ts'])
 
 /**
  * Every bare import under `dir` in shipped office code (no specs, no test utils), sorted.
