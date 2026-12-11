@@ -2,9 +2,9 @@ import type { RequestHandler } from './$types'
 import {
   attachmentHeaders,
   downloadAttachment,
-} from '../../../../../../../../modules/email/inbox/attachments'
-import { InboxError } from '../../../../../../../../modules/email/inbox/errors'
-import { isUuid } from '../../../../../../../../modules/email/inbox/url'
+} from '../../../../../../../lib/core-modules/email/inbox/attachments'
+import { InboxError } from '../../../../../../../lib/core-modules/email/inbox/errors'
+import { isUuid } from '../../../../../../../lib/core-modules/email/inbox/url'
 
 /**
  * One attachment of a received mail (S4): access-checked through the mail's
@@ -15,7 +15,7 @@ import { isUuid } from '../../../../../../../../modules/email/inbox/url'
 export const GET: RequestHandler = async ({ locals, params, url }) => {
   if (!locals.user) return text(401, 'Sign in first.')
   if (!isUuid(params.id)) return text(404, 'No such attachment.')
-  const { downloadDeps } = await import('../../../../../../../../modules/email/inbox/live')
+  const { downloadDeps } = await import('../../../../../../../lib/core-modules/email/inbox/live')
   try {
     const file = await downloadAttachment(await downloadDeps(), locals.user.id, params.id, {
       inline: url.searchParams.get('inline') === '1',

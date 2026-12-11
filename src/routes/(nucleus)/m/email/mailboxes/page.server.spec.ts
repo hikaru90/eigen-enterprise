@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fixture } from '../../../../../../modules/email/inbox/test-fixtures'
+import { fixture } from '../../../../../lib/core-modules/email/inbox/test-fixtures'
 
 /** Setup › Mailboxes over the real inbox service on the in-memory store. */
 
@@ -9,8 +9,8 @@ let me = { userId: 'olga', email: 'olga@home.example', isAdmin: true }
 let syncAnswer: string | null = null
 const syncs = vi.fn(async () => syncAnswer)
 
-vi.mock('../../../../../../modules/email/inbox/live', () => ({ inboxDeps: async () => f.deps }))
-vi.mock('../../../../../../modules/email/platform/receiving-sync', () => ({
+vi.mock('../../../../../lib/core-modules/email/inbox/live', () => ({ inboxDeps: async () => f.deps }))
+vi.mock('../../../../../lib/core-modules/email/platform/receiving-sync', () => ({
   syncMailReceiving: () => syncs(),
 }))
 vi.mock('../access.server', async (orig) => {

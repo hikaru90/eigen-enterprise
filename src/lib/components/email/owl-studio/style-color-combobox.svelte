@@ -1,6 +1,6 @@
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js'
-  import { hexForColorInput, type BrandColorOption } from '../../../../../modules/email/platform/templates/owl/colors'
+  import { hexForColorInput, type BrandColorOption } from '../../../core-modules/email/platform/templates/owl/colors'
   import SearchCombobox, { type ComboboxOption } from './search-combobox.svelte'
 
   /** A colour value: the picker, a typed value or one of the brand's colours (swatches). */

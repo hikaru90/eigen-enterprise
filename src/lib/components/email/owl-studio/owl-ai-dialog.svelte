@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { OwlDoc } from '../../../../../modules/email/platform/templates/owl/studio'
+  import type { OwlDoc } from '../../../core-modules/email/platform/templates/owl/studio'
 
   /** What the AI works on: the whole email, one section, or one element (or its section). */
   export type OwlAiTarget =
@@ -19,7 +19,7 @@
   import { Textarea } from '$lib/components/ui/textarea'
   import { applyAiStreamEvent, createAiFeedReducer, readAiStream, type AiFeedLine, type AiStreamEvent } from '$lib/ai/stream-feed'
   import { m } from '$lib/paraglide/messages.js'
-  import { serializeOwlDoc } from '../../../../../modules/email/platform/templates/owl/studio'
+  import { serializeOwlDoc } from '../../../core-modules/email/platform/templates/owl/studio'
 
   /**
    * The builder's AI panel (Owlery's hammer modal and component Pi modal, on the gateway): for

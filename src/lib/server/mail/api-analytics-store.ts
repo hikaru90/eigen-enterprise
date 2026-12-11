@@ -1,5 +1,5 @@
 import { json, type RequestEvent } from '@sveltejs/kit'
-import { mailAnalytics } from '../../../../modules/email/platform/analytics/service'
+import { mailAnalytics } from '../../core-modules/email/platform/analytics/service'
 import { mailKeyScopes } from '$lib/server/api-keys/mail-scopes'
 import { handleAnalytics, type MailAnalyticsApiDeps } from './api-analytics'
 

@@ -3,8 +3,8 @@ import { error, redirect } from '@sveltejs/kit'
 import {
   CampaignError,
   CampaignNotFoundError,
-} from '../../../../../../../../modules/email/platform/campaigns/service'
-import { emailPlatform } from '../../../../../../../../modules/email/platform/service'
+} from '../../../../../../../lib/core-modules/email/platform/campaigns/service'
+import { emailPlatform } from '../../../../../../../lib/core-modules/email/platform/service'
 import { act, field, requireAdmin, requireMember } from '../../../access.server'
 
 /**

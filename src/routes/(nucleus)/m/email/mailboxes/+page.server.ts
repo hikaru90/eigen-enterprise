@@ -1,6 +1,6 @@
 import type { Actions, PageServerLoad } from './$types'
 import type { ErrorReport } from '$lib/errors/agent-report'
-import { inboxDeps } from '../../../../../../modules/email/inbox/live'
+import { inboxDeps } from '../../../../../lib/core-modules/email/inbox/live'
 import {
   addAlias,
   assignPersonalMailbox,
@@ -14,8 +14,8 @@ import {
   setMailboxAi,
   setMailboxDisabled,
   setMailboxOwner,
-} from '../../../../../../modules/email/inbox/service'
-import { syncMailReceiving } from '../../../../../../modules/email/platform/receiving-sync'
+} from '../../../../../lib/core-modules/email/inbox/service'
+import { syncMailReceiving } from '../../../../../lib/core-modules/email/platform/receiving-sync'
 import { act, field, receivingReport, requireAdmin, requireMember } from '../access.server'
 
 /**

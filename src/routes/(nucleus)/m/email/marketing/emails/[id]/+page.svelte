@@ -10,8 +10,8 @@
   import { Label } from '$lib/components/ui/label'
   import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
-  import { owlDocTexts, serializeOwlDoc, type OwlDoc } from '../../../../../../../../modules/email/platform/templates/owl/studio'
-  import { templateVariables } from '../../../../../../../../modules/email/platform/templates/variables'
+  import { owlDocTexts, serializeOwlDoc, type OwlDoc } from '../../../../../../../lib/core-modules/email/platform/templates/owl/studio'
+  import { templateVariables } from '../../../../../../../lib/core-modules/email/platform/templates/variables'
   import { m } from '$lib/paraglide/messages.js'
 
   /**

@@ -2,8 +2,8 @@ import type { Actions, PageServerLoad } from './$types'
 import { error, fail } from '@sveltejs/kit'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
 import { createMemoryRateLimiter } from '$lib/server/mail/api-send'
-import { AudienceError } from '../../../../../modules/email/platform/flows/service'
-import { emailPlatform } from '../../../../../modules/email/platform/service'
+import { AudienceError } from '../../../../lib/core-modules/email/platform/flows/service'
+import { emailPlatform } from '../../../../lib/core-modules/email/platform/service'
 
 /**
  * /mail/subscribe/<list id> — the public sign-up page of a list (only when the

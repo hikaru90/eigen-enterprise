@@ -1,7 +1,7 @@
 import type { RequestHandler } from './$types'
 import { error } from '@sveltejs/kit'
-import { emailPlatform } from '../../../../../../../../../modules/email/platform/service'
-import { TemplateError, TemplateRenderError } from '../../../../../../../../../modules/email/platform/templates/service'
+import { emailPlatform } from '../../../../../../../../lib/core-modules/email/platform/service'
+import { TemplateError, TemplateRenderError } from '../../../../../../../../lib/core-modules/email/platform/templates/service'
 import { requireMember } from '../../../../access.server'
 
 /**

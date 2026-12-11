@@ -37,13 +37,13 @@ import { telegramClientFromEnv } from '../src/lib/core-modules/chat-gateway/tele
 import { liveCompanyModules } from '../src/lib/core-modules/company-modules/live'
 import { COMPANY_MODULES_MODULE_ID, companyModulesManifest } from '../src/lib/core-modules/company-modules/manifest'
 import { COMPANY_MODULES_GATED_TOOLS, createCompanyModulesTools } from '../src/lib/core-modules/company-modules/tools'
-import { EMAIL_INBOX_WRITE_TOOLS } from './email/inbox/tool-names'
-import { createInboxTools } from './email/inbox/tools'
-import { EMAIL_MODULE_ID, emailManifest } from './email/manifest'
-import { createOwleryTools } from './email/owlery/tools'
-import { EMAIL_PLATFORM_WRITE_TOOLS } from './email/platform/tool-names'
-import { createEmailPlatformTools } from './email/platform/tools'
-import { createEmailTools } from './email/tools'
+import { EMAIL_INBOX_WRITE_TOOLS } from '../src/lib/core-modules/email/inbox/tool-names'
+import { createInboxTools } from '../src/lib/core-modules/email/inbox/tools'
+import { EMAIL_MODULE_ID, emailManifest } from '../src/lib/core-modules/email/manifest'
+import { createOwleryTools } from '../src/lib/core-modules/email/owlery/tools'
+import { EMAIL_PLATFORM_WRITE_TOOLS } from '../src/lib/core-modules/email/platform/tool-names'
+import { createEmailPlatformTools } from '../src/lib/core-modules/email/platform/tools'
+import { createEmailTools } from '../src/lib/core-modules/email/tools'
 import { MEMBERS_MODULE_ID, membersManifest } from '../src/lib/core-modules/members/manifest'
 import { createMembersTools } from '../src/lib/core-modules/members/tools'
 import { MEMORY_MODULE_ID, memoryManifest } from '../src/lib/core-modules/memory/manifest'
@@ -262,7 +262,7 @@ export type BootstrapKernelOptions = {
 function emailMailDomainsPort(): EmailMailDomains {
   return {
     list: async () => {
-      const { emailPlatform } = await import('./email/platform/service')
+      const { emailPlatform } = await import('../src/lib/core-modules/email/platform/service')
       return (await emailPlatform().listDomains()).map((d) => ({
         name: d.name,
         sendable: d.sendable,
@@ -271,13 +271,13 @@ function emailMailDomainsPort(): EmailMailDomains {
       }))
     },
     mode: async () => {
-      const { emailPlatform } = await import('./email/platform/service')
+      const { emailPlatform } = await import('../src/lib/core-modules/email/platform/service')
       return emailPlatform().owlery.mode()
     },
     // "Use the free address" (plan/hosted-address.md H4); its refusals become the plain sentence Domains answers with.
     useHosted: async (mailDomain, by) => {
       const [{ emailPlatform, EmailPlatformError }, { HostTargetError }] = await Promise.all([
-        import('./email/platform/service'),
+        import('../src/lib/core-modules/email/platform/service'),
         import('$lib/server/domains/targets'),
       ])
       try {

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { SendMailInput, SendMailResult } from '../company-mail'
 import { createMemoryRateLimiter } from '../api-send'
-import { TemplateRenderError } from '../../../../../modules/email/platform/templates/service'
+import { TemplateRenderError } from '../../../core-modules/email/platform/templates/service'
 import { serializeEmail, v1BatchSchema, v1SendOne, v1SendSchema, type V1SendDeps } from './emails'
-import type { MessageRow } from '../../../../../modules/email/platform/store'
+import type { MessageRow } from '../../../core-modules/email/platform/store'
 
 const key = { id: 'k1', name: 'shop', userId: 'u1', isAdmin: false }
 const TPL = '00000000-0000-4000-8000-000000000001'

@@ -23,15 +23,15 @@
  */
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
-import type { CampaignService } from '../../../../modules/email/platform/campaigns/service'
-import { CampaignError, CampaignNotFoundError } from '../../../../modules/email/platform/campaigns/service'
+import type { CampaignService } from '../../core-modules/email/platform/campaigns/service'
+import { CampaignError, CampaignNotFoundError } from '../../core-modules/email/platform/campaigns/service'
 import {
   campaignCreateInput,
   campaignOut,
   campaignUpdateInput,
   draftPatch,
   recipientOut,
-} from '../../../../modules/email/platform/campaigns/tools'
+} from '../../core-modules/email/platform/campaigns/tools'
 import { RECIPIENT_STATUSES } from '$lib/server/db/email-campaigns.schema'
 import { fieldErrors, type RateLimiter } from './api-send'
 import { fromAllowed, type MailKeyScopes } from '../api-keys/mail-scopes'

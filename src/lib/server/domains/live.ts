@@ -4,7 +4,7 @@ import { MailNotConfiguredError, MailSetupError } from '$lib/server/mail/company
 import { hostedAddressRoute } from '$lib/server/onboarding/hosted-address'
 import { managedSenderRoute } from '$lib/server/onboarding/managed-sender'
 import { ownerRun } from '$lib/server/website/owner-run'
-import { EmailPlatformError, emailPlatform } from '../../../../modules/email/platform/service'
+import { EmailPlatformError, emailPlatform } from '../../core-modules/email/platform/service'
 import { domainsClient } from './client'
 import { connectRoutes } from './connect-http'
 import { domainsFromEnv } from './env'

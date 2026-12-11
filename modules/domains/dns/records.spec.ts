@@ -60,7 +60,7 @@ describe('callsRecords', () => {
 })
 
 describe('fromMailRecords', () => {
-  // The shape modules/email/platform/dns.ts dnsRecords() returns (extra fields are ignored).
+  // The shape src/lib/core-modules/email/platform/dns.ts dnsRecords() returns (extra fields are ignored).
   const mail: MailRecordInput[] = [
     {
       purpose: 'dkim',

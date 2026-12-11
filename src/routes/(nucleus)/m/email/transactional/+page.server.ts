@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types'
-import { MARKETING_SOURCES } from '../../../../../../modules/email/platform/status'
+import { MARKETING_SOURCES } from '../../../../../lib/core-modules/email/platform/status'
 import { loadAnalytics } from '../analytics.server'
 import { loadOutbox } from '../outbox.server'
 

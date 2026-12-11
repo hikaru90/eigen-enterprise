@@ -1,5 +1,5 @@
 import type { CompanyMail } from './company-mail'
-import { owleryService } from '../../../../modules/email/owlery/service'
+import { owleryService } from '../../core-modules/email/owlery/service'
 
 export {
   MailNotConfiguredError,

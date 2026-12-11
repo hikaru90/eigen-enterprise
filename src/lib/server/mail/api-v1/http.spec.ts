@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { MailNotConfiguredError, MailSetupError } from '../company-mail'
-import { AudienceError } from '../../../../../modules/email/platform/flows/service'
-import { TemplateError, TemplateRenderError } from '../../../../../modules/email/platform/templates/service'
+import { AudienceError } from '../../../core-modules/email/platform/flows/service'
+import { TemplateError, TemplateRenderError } from '../../../core-modules/email/platform/templates/service'
 import { parseInput, requireV1Key, V1Error, v1ErrorOf, v1Run } from './http'
 
 const user = { id: 'u1', email: '', name: '', emailVerified: false, createdAt: new Date(), updatedAt: new Date(), image: null }

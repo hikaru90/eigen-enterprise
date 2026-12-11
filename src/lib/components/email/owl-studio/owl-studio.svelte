@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { OwlIssue, OwlSlot } from '../../../../../modules/email/platform/templates/owl/format'
+  import type { OwlIssue, OwlSlot } from '../../../core-modules/email/platform/templates/owl/format'
 
   /** What a compile of the current doc gives the builder (the preview API's owl answer). */
   export type OwlStudioPreview = {
@@ -36,13 +36,13 @@
     brandColorOptions,
     orderColorOptions,
     type BrandColorOption,
-  } from '../../../../../modules/email/platform/templates/owl/colors'
-  import { OWL } from '../../../../../modules/email/platform/templates/owl/format'
+  } from '../../../core-modules/email/platform/templates/owl/colors'
+  import { OWL } from '../../../core-modules/email/platform/templates/owl/format'
   import {
     findPreviewElByOwlId,
     syncInlinePreviewOutlines,
-  } from '../../../../../modules/email/platform/templates/owl/preview-outline'
-  import { newSectionId, type OwlDoc, type OwlSection } from '../../../../../modules/email/platform/templates/owl/studio'
+  } from '../../../core-modules/email/platform/templates/owl/preview-outline'
+  import { newSectionId, type OwlDoc, type OwlSection } from '../../../core-modules/email/platform/templates/owl/studio'
   import {
     applyInspectorPatch,
     applyShellInspectorPatch,
@@ -70,8 +70,8 @@
     type InspectorPatch,
     type InspectorSnapshot,
     type StyleRow,
-  } from '../../../../../modules/email/platform/templates/owl/studio-client'
-  import { tokenRefs } from '../../../../../modules/email/platform/templates/owl/token-refs'
+  } from '../../../core-modules/email/platform/templates/owl/studio-client'
+  import { tokenRefs } from '../../../core-modules/email/platform/templates/owl/token-refs'
   import * as Dialog from '$lib/components/ui/dialog'
   import AssetPicker, { type OwlStudioAsset } from './asset-picker.svelte'
   import OwlAiDialog, { type OwlAiResult, type OwlAiTarget } from './owl-ai-dialog.svelte'

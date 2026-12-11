@@ -19,7 +19,7 @@ vi.mock('$lib/server/mail', async () => {
 })
 
 const eventOrigins: string[] = []
-vi.mock('../../../../../modules/email/owlery/service', () => ({
+vi.mock('../../../../lib/core-modules/email/owlery/service', () => ({
   owleryService: () => ({
     setupEvents: async (origin: string) => {
       eventOrigins.push(origin)

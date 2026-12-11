@@ -5,7 +5,7 @@ import { errorReport, refusalReport } from '$lib/server/errors/report'
 import {
   EmailPlatformError,
   emailPlatform,
-} from '../../../../../../../modules/email/platform/service'
+} from '../../../../../../lib/core-modules/email/platform/service'
 import { act, field, receivingReport, requireAdmin, requireMember } from '../../access.server'
 
 /**

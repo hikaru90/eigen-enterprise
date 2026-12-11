@@ -3,7 +3,7 @@ import { dbIdempotencyStore, idempotent } from '$lib/server/mail/api-v1/idempote
 import { parseInput, readBody, v1Audit, v1Json, v1Route } from '$lib/server/mail/api-v1/http'
 import { serializeEmail, v1SendOne, v1SendSchema } from '$lib/server/mail/api-v1/emails'
 import { liveV1SendDeps } from '$lib/server/mail/api-v1/live'
-import { emailPlatform } from '../../../../../modules/email/platform/service'
+import { emailPlatform } from '../../../../lib/core-modules/email/platform/service'
 
 /**
  * Owlery's /api/v1/emails: GET the sent-mail log, newest first (?limit, ?cursor),

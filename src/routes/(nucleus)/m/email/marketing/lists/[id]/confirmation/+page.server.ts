@@ -1,7 +1,7 @@
 import type { Actions, PageServerLoad } from './$types'
 import { error, redirect } from '@sveltejs/kit'
-import { AudienceError } from '../../../../../../../../../modules/email/platform/flows/service'
-import { emailPlatform } from '../../../../../../../../../modules/email/platform/service'
+import { AudienceError } from '../../../../../../../../lib/core-modules/email/platform/flows/service'
+import { emailPlatform } from '../../../../../../../../lib/core-modules/email/platform/service'
 import { act, field, requireAdmin, requireMember } from '../../../../access.server'
 
 /**

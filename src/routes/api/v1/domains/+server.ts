@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { domainOut } from '$lib/server/mail/api-v1/books'
 import { parseBody, V1Error, v1Audit, v1Json, v1Route } from '$lib/server/mail/api-v1/http'
 import { domainAllowed } from '$lib/server/api-keys/mail-scopes'
-import { emailPlatform } from '../../../../../modules/email/platform/service'
+import { emailPlatform } from '../../../../lib/core-modules/email/platform/service'
 
 const createSchema = z.object({ name: z.string().trim().min(1).max(253), region: z.string().max(40).optional() }).strict()
 

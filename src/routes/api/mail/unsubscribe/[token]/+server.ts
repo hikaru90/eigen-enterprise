@@ -1,6 +1,6 @@
 import type { RequestHandler } from './$types'
 import { json } from '@sveltejs/kit'
-import { emailPlatform } from '../../../../../../modules/email/platform/service'
+import { emailPlatform } from '../../../../../lib/core-modules/email/platform/service'
 
 /**
  * POST /api/mail/unsubscribe/<token> — RFC 8058 one-click unsubscribe, the

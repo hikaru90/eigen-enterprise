@@ -1,7 +1,7 @@
 import type { Actions, PageServerLoad } from './$types'
 import { error, redirect } from '@sveltejs/kit'
 import { WEBHOOK_CALL_STATUSES, type WebhookCallStatus } from '$lib/server/db/email.schema'
-import { emailPlatform, mailWebhooks } from '../../../../../../../modules/email/platform/service'
+import { emailPlatform, mailWebhooks } from '../../../../../../lib/core-modules/email/platform/service'
 import { act, field, requireAdmin, requireMember } from '../../access.server'
 
 const PAGE = 30

@@ -1,7 +1,7 @@
 import { moduleSource } from '$lib/kernel/cloudevents'
 import { emitKernelEvent } from '$lib/kernel/events'
 import { appKernel } from '$lib/server/boot'
-import { emailPlatform } from '../../../../modules/email/platform/service'
+import { emailPlatform } from '../../core-modules/email/platform/service'
 import type { CampaignApiDeps, CampaignIdempotencyStore } from './api-campaigns'
 import { createMemoryRateLimiter } from './api-send'
 import { mailKeyScopes } from '$lib/server/api-keys/mail-scopes'

@@ -1,8 +1,8 @@
 import type { RequestHandler } from './$types'
 import { json } from '@sveltejs/kit'
 import { z } from 'zod'
-import { emailPlatform } from '../../../../../modules/email/platform/service'
-import { TemplateError, TemplateRenderError } from '../../../../../modules/email/platform/templates/service'
+import { emailPlatform } from '../../../../lib/core-modules/email/platform/service'
+import { TemplateError, TemplateRenderError } from '../../../../lib/core-modules/email/platform/templates/service'
 
 /**
  * POST /api/mail/to-html — render email content to mail HTML (Owlery's /api/to-html): an API key

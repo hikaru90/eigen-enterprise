@@ -1,6 +1,6 @@
 import type { Actions, PageServerLoad } from './$types'
 import { error, redirect } from '@sveltejs/kit'
-import { emailPlatform } from '../../../../../../../modules/email/platform/service'
+import { emailPlatform } from '../../../../../../lib/core-modules/email/platform/service'
 import { act, field, requireAdmin, requireMember } from '../../access.server'
 
 /** The layout editor: source with its {{ content }} slot, brand tokens, live preview. */

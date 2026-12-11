@@ -3,9 +3,9 @@ import {
   REPUTATION_THRESHOLDS,
   REPUTATION_VOLUME,
   REPUTATION_WINDOW,
-} from '../../../../../../modules/email/platform/reputation'
-import { reputationOut } from '../../../../../../modules/email/platform/reputation-service'
-import { emailPlatform } from '../../../../../../modules/email/platform/service'
+} from '../../../../../lib/core-modules/email/platform/reputation'
+import { reputationOut } from '../../../../../lib/core-modules/email/platform/reputation-service'
+import { emailPlatform } from '../../../../../lib/core-modules/email/platform/service'
 import { act, field, requireAdmin, requireMember } from '../access.server'
 
 /**

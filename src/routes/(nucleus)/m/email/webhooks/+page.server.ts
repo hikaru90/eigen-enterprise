@@ -1,5 +1,5 @@
 import type { Actions, PageServerLoad } from './$types'
-import { emailPlatform, mailWebhooks } from '../../../../../../modules/email/platform/service'
+import { emailPlatform, mailWebhooks } from '../../../../../lib/core-modules/email/platform/service'
 import { act, field, requireAdmin, requireMember } from '../access.server'
 
 /**

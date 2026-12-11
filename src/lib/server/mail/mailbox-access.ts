@@ -1,4 +1,4 @@
-import { inboxHref, type InboxState } from '../../../../modules/email/inbox/url'
+import { inboxHref, type InboxState } from '../../core-modules/email/inbox/url'
 
 /**
  * Email's access answers for other modules (Contacts' mail history), so an official module never
@@ -11,8 +11,8 @@ export async function readableMailboxesOf(
   userId: string,
 ): Promise<Array<{ id: string; address: string }>> {
   const [{ inboxDeps }, { readableMailboxes }] = await Promise.all([
-    import('../../../../modules/email/inbox/live'),
-    import('../../../../modules/email/inbox/service'),
+    import('../../core-modules/email/inbox/live'),
+    import('../../core-modules/email/inbox/service'),
   ])
   return readableMailboxes(await inboxDeps(), userId)
 }

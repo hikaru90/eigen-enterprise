@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   assignPersonalMailbox,
   createSharedMailbox,
-} from '../../../../../../modules/email/inbox/service'
-import { fixture, message } from '../../../../../../modules/email/inbox/test-fixtures'
+} from '../../../../../lib/core-modules/email/inbox/service'
+import { fixture, message } from '../../../../../lib/core-modules/email/inbox/test-fixtures'
 
 /** Email › Inbox over the real inbox service on the in-memory store. */
 
@@ -11,7 +11,7 @@ let f = fixture()
 let me = { userId: 'ana', email: 'ana@home.example', isAdmin: false }
 
 let sent: Array<{ fromAddress: string; recipients: unknown }> = []
-vi.mock('../../../../../../modules/email/inbox/live', () => ({
+vi.mock('../../../../../lib/core-modules/email/inbox/live', () => ({
   inboxDeps: async () => f.deps,
   sendDeps: async () => ({
     inbox: f.deps,
@@ -42,11 +42,11 @@ const platform = vi.hoisted(() => ({
   domains: [] as Array<{ id: string; name: string; receiving: boolean }>,
   synced: 0,
 }))
-vi.mock('../../../../../../modules/email/platform/service', async (orig) => ({
-  ...(await orig<typeof import('../../../../../../modules/email/platform/service')>()),
+vi.mock('../../../../../lib/core-modules/email/platform/service', async (orig) => ({
+  ...(await orig<typeof import('../../../../../lib/core-modules/email/platform/service')>()),
   emailPlatform: () => ({ listDomains: async () => platform.domains }),
 }))
-vi.mock('../../../../../../modules/email/platform/receiving-sync', () => ({
+vi.mock('../../../../../lib/core-modules/email/platform/receiving-sync', () => ({
   syncMailReceiving: async () => {
     platform.synced++
     return null

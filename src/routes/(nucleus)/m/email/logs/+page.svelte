@@ -11,7 +11,7 @@
   import { docTitle } from '$lib/shell/title'
   import { nextSort, sortRows, type SortState } from '$lib/table/sort'
   import SortableHead from '$lib/table/sortable-head.svelte'
-  import { MESSAGE_STATUSES } from '../../../../../../modules/email/platform/status'
+  import { MESSAGE_STATUSES } from '../../../../../lib/core-modules/email/platform/status'
   import { sourceLabel, statusLabel } from '$lib/components/email/status-labels'
   import { m } from '$lib/paraglide/messages.js'
 

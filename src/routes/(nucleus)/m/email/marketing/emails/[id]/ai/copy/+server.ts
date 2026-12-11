@@ -1,9 +1,9 @@
 import type { RequestHandler } from './$types'
 import { error } from '@sveltejs/kit'
 import { z } from 'zod'
-import { readOwlDoc } from '../../../../../../../../../../modules/email/platform/templates/owl/doc-schema'
-import { liveOwlAi } from '../../../../../../../../../../modules/email/platform/design/ai-live'
-import { aiStreamResponse } from '../../../../../../../../../../modules/email/platform/design/sse'
+import { readOwlDoc } from '../../../../../../../../../lib/core-modules/email/platform/templates/owl/doc-schema'
+import { liveOwlAi } from '../../../../../../../../../lib/core-modules/email/platform/design/ai-live'
+import { aiStreamResponse } from '../../../../../../../../../lib/core-modules/email/platform/design/sse'
 import { requireAdmin } from '../../../../../access.server'
 
 /**

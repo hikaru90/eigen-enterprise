@@ -70,7 +70,7 @@ vi.mock('$lib/server/org/person-run', () => ({
 // Settings → Domains reads the mail domains and (on a managed box) the control plane, past its guard.
 vi.mock('../../../modules/coworkers/server/model-options', () => ({ liveCoworkerModelOptions: async () => [] }))
 vi.mock('$lib/server/domains/env', () => ({ domainsFromEnv: () => null }))
-vi.mock('../../../modules/email/platform/service', () => ({
+vi.mock('../../lib/core-modules/email/platform/service', () => ({
   emailPlatform: () => ({ listDomains: async () => [], owlery: { mode: async () => null } }),
 }))
 // Domains is an official module: its page reads Email's mail domains through port email.mail-domains.

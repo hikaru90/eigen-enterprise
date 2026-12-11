@@ -1,14 +1,14 @@
-import type { AttachmentRow, MessageRow } from '../../../../../../modules/email/inbox/store'
+import type { AttachmentRow, MessageRow } from '../../../../../lib/core-modules/email/inbox/store'
 import type { RequestHandler } from './$types'
 import { randomUUID } from 'node:crypto'
 import { error, json } from '@sveltejs/kit'
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { e2eHarness } from '$lib/server/e2e/harness-mode'
-import { buildMime } from '../../../../../../modules/email/inbox/compose'
-import { parseMime, snippetOf } from '../../../../../../modules/email/inbox/mime'
-import { processFakeRawMailSource } from '../../../../../../modules/email/inbox/raw-source'
-import { FOLDERS } from '../../../../../../modules/email/inbox/types'
+import { buildMime } from '../../../../../lib/core-modules/email/inbox/compose'
+import { parseMime, snippetOf } from '../../../../../lib/core-modules/email/inbox/mime'
+import { processFakeRawMailSource } from '../../../../../lib/core-modules/email/inbox/raw-source'
+import { FOLDERS } from '../../../../../lib/core-modules/email/inbox/types'
 
 /**
  * Dev/e2e only (S4): seeds received mail for a test user straight through the
@@ -59,10 +59,10 @@ const body = z
 
 /** The fake transport's company SES account and inbound bucket (MAIL_TRANSPORT=fake only). */
 async function connectFakeMail(): Promise<string> {
-  const { configuredMailTransport, owleryService } = await import('../../../../../../modules/email/owlery/service')
+  const { configuredMailTransport, owleryService } = await import('../../../../../lib/core-modules/email/owlery/service')
   if (configuredMailTransport() !== 'fake') error(409, 'connectMail needs the app to run with MAIL_TRANSPORT=fake')
-  const { defaultFakeMailStore } = await import('../../../../../../modules/email/owlery/fake-store')
-  const { defaultOwleryStore } = await import('../../../../../../modules/email/owlery/store')
+  const { defaultFakeMailStore } = await import('../../../../../lib/core-modules/email/owlery/fake-store')
+  const { defaultOwleryStore } = await import('../../../../../lib/core-modules/email/owlery/store')
   const owlery = owleryService()
   if (!(await owlery.isConfigured())) {
     const sender = `company@${E2E_INBOX_DOMAIN}`
@@ -102,7 +102,7 @@ export const POST: RequestHandler = async ({ request }) => {
   if (!person) error(404, `No user ${input.email}`)
 
   const { appSql, createScopedDrizzle } = await import('$lib/server/db')
-  const { dbInboxStore } = await import('../../../../../../modules/email/inbox/db-store')
+  const { dbInboxStore } = await import('../../../../../lib/core-modules/email/inbox/db-store')
   const store = dbInboxStore(createScopedDrizzle(appSql))
   // The state of a domain Amazon has fully verified: SUCCESS everywhere and no background
   // re-checks (is_verifying false). With is_verifying left at its default, the email tick

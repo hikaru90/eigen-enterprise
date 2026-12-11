@@ -1,7 +1,7 @@
 import type { RequestEvent, RequestHandler } from './$types'
 import { contactInputSchema, contactPatchSchema, contactV1, propertiesIn } from '$lib/server/mail/api-v1/books'
 import { parseBody, V1Error, v1Audit, v1Json, v1Route } from '$lib/server/mail/api-v1/http'
-import { emailPlatform } from '../../../../../../../../modules/email/platform/service'
+import { emailPlatform } from '../../../../../../../lib/core-modules/email/platform/service'
 
 /** The contact of this book, or a 404 (the book first, as Owlery). */
 async function contact(listId: string, contactId: string) {

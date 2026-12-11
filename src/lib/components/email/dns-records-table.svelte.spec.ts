@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
-import type { DnsRecord } from '../../../../modules/email/platform/dns'
+import type { DnsRecord } from '../../core-modules/email/platform/dns'
 import DnsRecordsTable from './dns-records-table.svelte'
 
 const cname: DnsRecord = {

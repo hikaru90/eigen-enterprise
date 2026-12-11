@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import type { ContactRow, ListView } from '../../../../../modules/email/platform/flows/service'
-import type { DomainView } from '../../../../../modules/email/platform/service'
+import type { ContactRow, ListView } from '../../../core-modules/email/platform/flows/service'
+import type { DomainView } from '../../../core-modules/email/platform/service'
 
 /**
  * Owlery's contact books, contacts and domains as the v1 API shows them (its

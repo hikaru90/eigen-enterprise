@@ -2,7 +2,7 @@ import type { RequestHandler } from './$types'
 import { json } from '@sveltejs/kit'
 import { isUserAdmin } from '$lib/server/auth/user-role'
 import { companyMail, MailSetupError, SenderNotVerifiedError } from '$lib/server/mail'
-import { owleryService } from '../../../../../modules/email/owlery/service'
+import { owleryService } from '../../../../lib/core-modules/email/owlery/service'
 
 /**
  * Connect Amazon SES — the welcome wizard's email step and the Email page's

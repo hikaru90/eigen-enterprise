@@ -2,7 +2,7 @@ import type { RequestEvent, RequestHandler } from './$types'
 import { contactInputSchema, contactV1, propertiesIn } from '$lib/server/mail/api-v1/books'
 import { parseBody, V1Error, v1Audit, v1Json, v1Route } from '$lib/server/mail/api-v1/http'
 import { CONTACT_STATUSES, type ContactStatus } from '$lib/server/db/email-contacts.schema'
-import { emailPlatform } from '../../../../../../../modules/email/platform/service'
+import { emailPlatform } from '../../../../../../lib/core-modules/email/platform/service'
 
 async function book(id: string) {
   const a = emailPlatform().audience

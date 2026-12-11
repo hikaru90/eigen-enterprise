@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { UUID, parseBody, V1Error, v1Audit, v1Json, v1Route, type V1Key } from '$lib/server/mail/api-v1/http'
 import { fromAllowed } from '$lib/server/api-keys/mail-scopes'
 import { serializeEmail } from '$lib/server/mail/api-v1/emails'
-import { emailPlatform } from '../../../../../../modules/email/platform/service'
+import { emailPlatform } from '../../../../../lib/core-modules/email/platform/service'
 
 const patchSchema = z.object({ scheduledAt: z.iso.datetime({ offset: true }) }).strict()
 

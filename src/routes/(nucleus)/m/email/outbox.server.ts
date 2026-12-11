@@ -1,7 +1,7 @@
 import type { MailSource } from '$lib/server/db/email.schema'
-import type { MessageStatus } from '../../../../../modules/email/platform/status'
-import type { MessageRow } from '../../../../../modules/email/platform/store'
-import { emailPlatform } from '../../../../../modules/email/platform/service'
+import type { MessageStatus } from '../../../../lib/core-modules/email/platform/status'
+import type { MessageRow } from '../../../../lib/core-modules/email/platform/store'
+import { emailPlatform } from '../../../../lib/core-modules/email/platform/service'
 import { requireAdmin } from './access.server'
 
 /** Sends that have not left yet: waiting for their time, or in the send queue. */

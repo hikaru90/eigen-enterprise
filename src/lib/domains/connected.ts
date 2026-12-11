@@ -1,4 +1,4 @@
-import type { DnsRecord } from '../../../modules/email/platform/dns'
+import type { DnsRecord } from '../core-modules/email/platform/dns'
 
 /**
  * A mail domain as the records view shows it (the Domain act's "I already

@@ -1,6 +1,6 @@
 import type { Actions, PageServerLoad } from './$types'
 import { error } from '@sveltejs/kit'
-import { emailPlatform } from '../../../../../modules/email/platform/service'
+import { emailPlatform } from '../../../../lib/core-modules/email/platform/service'
 
 /**
  * /mail/unsubscribe/<token> — the link in every list mail ({{ unsubscribe_url }}).

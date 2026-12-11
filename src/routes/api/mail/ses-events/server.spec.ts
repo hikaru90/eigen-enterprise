@@ -1,9 +1,9 @@
 import { createSign, generateKeyPairSync } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { stringToSign, type SnsMessage } from '../../../../../modules/email/platform/sns-signature'
+import { stringToSign, type SnsMessage } from '../../../../lib/core-modules/email/platform/sns-signature'
 
 const handled: SnsMessage[] = []
-vi.mock('../../../../../modules/email/platform/service', () => ({
+vi.mock('../../../../lib/core-modules/email/platform/service', () => ({
   emailPlatform: () => ({
     handleSnsMessage: async (m: SnsMessage) => {
       handled.push(m)

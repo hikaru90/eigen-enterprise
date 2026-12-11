@@ -8,7 +8,7 @@
     type AnalyticsMetric,
     type EmailTimeSeries,
     type ReputationMetrics,
-  } from '../../../../modules/email/platform/analytics/series'
+  } from '../../core-modules/email/platform/analytics/series'
 
   /**
    * One kind of mail's numbers (Owlery's dashboard): six totals over the period — each a button that puts its

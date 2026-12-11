@@ -3,9 +3,9 @@ import { redirect } from '@sveltejs/kit'
 import type { ErrorReport } from '$lib/errors/agent-report'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
 import { MailSetupError } from '$lib/server/mail/company-mail'
-import { receivingIamPolicy } from '../../../../../../modules/email/owlery/receiving'
-import { describeSesError } from '../../../../../../modules/email/owlery/ses'
-import { emailPlatform } from '../../../../../../modules/email/platform/service'
+import { receivingIamPolicy } from '../../../../../lib/core-modules/email/owlery/receiving'
+import { describeSesError } from '../../../../../lib/core-modules/email/owlery/ses'
+import { emailPlatform } from '../../../../../lib/core-modules/email/platform/service'
 import { act, field, requireAdmin, requireMember } from '../access.server'
 
 /** Statuses that prove a mail actually left (the "send a test email" step is done). */

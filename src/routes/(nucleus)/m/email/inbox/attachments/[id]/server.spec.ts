@@ -1,17 +1,17 @@
-import type { DownloadDeps } from '../../../../../../../../modules/email/inbox/attachments'
+import type { DownloadDeps } from '../../../../../../../lib/core-modules/email/inbox/attachments'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ingestReceived, parseReceipt } from '../../../../../../../../modules/email/inbox/ingest'
+import { ingestReceived, parseReceipt } from '../../../../../../../lib/core-modules/email/inbox/ingest'
 import {
   PDF_BYTES,
   WITH_ATTACHMENT,
-} from '../../../../../../../../modules/email/inbox/mime-fixtures'
-import { fakeRawMailSource } from '../../../../../../../../modules/email/inbox/raw-source'
-import { BUCKET, received } from '../../../../../../../../modules/email/inbox/receipt-fixtures'
-import { assignPersonalMailbox } from '../../../../../../../../modules/email/inbox/service'
-import { fixture } from '../../../../../../../../modules/email/inbox/test-fixtures'
+} from '../../../../../../../lib/core-modules/email/inbox/mime-fixtures'
+import { fakeRawMailSource } from '../../../../../../../lib/core-modules/email/inbox/raw-source'
+import { BUCKET, received } from '../../../../../../../lib/core-modules/email/inbox/receipt-fixtures'
+import { assignPersonalMailbox } from '../../../../../../../lib/core-modules/email/inbox/service'
+import { fixture } from '../../../../../../../lib/core-modules/email/inbox/test-fixtures'
 
 let deps: DownloadDeps
-vi.mock('../../../../../../../../modules/email/inbox/live', () => ({
+vi.mock('../../../../../../../lib/core-modules/email/inbox/live', () => ({
   downloadDeps: async () => deps,
 }))
 

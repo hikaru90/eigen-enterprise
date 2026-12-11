@@ -37,7 +37,7 @@ export async function performDoesTask(item: DoesItem, company: EvalCompany, f: C
     case 'mail_reply_sent': {
       const { randomUUID } = await import('node:crypto')
       const { appSql, createScopedDrizzle } = await import('$lib/server/db')
-      const { dbInboxStore } = await import('../../modules/email/inbox/db-store')
+      const { dbInboxStore } = await import('../../src/lib/core-modules/email/inbox/db-store')
       const mail = f.mail.find((x) => x.id === s.inReplyToMailId)!
       const store = dbInboxStore(createScopedDrizzle(appSql))
       const original = await store.getMessage(id(mail.id))

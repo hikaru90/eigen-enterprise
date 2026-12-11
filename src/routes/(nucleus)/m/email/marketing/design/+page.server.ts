@@ -1,7 +1,7 @@
 import type { Actions, PageServerLoad } from './$types'
 import { fail } from '@sveltejs/kit'
-import { mailDesign } from '../../../../../../../modules/email/platform/design/live'
-import { EMAIL_TOKEN_NAMES } from '../../../../../../../modules/email/platform/templates/brand'
+import { mailDesign } from '../../../../../../lib/core-modules/email/platform/design/live'
+import { EMAIL_TOKEN_NAMES } from '../../../../../../lib/core-modules/email/platform/templates/brand'
 import { act, field, requireAdmin, requireMember } from '../../access.server'
 
 /**

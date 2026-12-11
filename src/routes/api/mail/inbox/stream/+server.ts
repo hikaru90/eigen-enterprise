@@ -1,6 +1,6 @@
 import type { RequestHandler } from './$types'
 import { json } from '@sveltejs/kit'
-import { inboxStreamResponse } from '../../../../../../modules/email/inbox/hub'
+import { inboxStreamResponse } from '../../../../../lib/core-modules/email/inbox/hub'
 
 /**
  * The signed-in person's live mail (SSE, S4): `event: mailbox` with
@@ -9,6 +9,6 @@ import { inboxStreamResponse } from '../../../../../../modules/email/inbox/hub'
  */
 export const GET: RequestHandler = async ({ locals, request }) => {
   if (!locals.user) return json({ error: 'sign in first' }, { status: 401 })
-  const { inboxHub } = await import('../../../../../../modules/email/inbox/live')
+  const { inboxHub } = await import('../../../../../lib/core-modules/email/inbox/live')
   return inboxStreamResponse(await inboxHub(), locals.user.id, request.signal)
 }

@@ -5,7 +5,7 @@ const { getDbMock } = vi.hoisted(() => ({
 }))
 
 vi.mock('$lib/server/db', () => ({ getDb: getDbMock }))
-vi.mock('../../../../../modules/email/platform/service', () => ({
+vi.mock('../../../../lib/core-modules/email/platform/service', () => ({
   emailPlatform: () => ({ store: { listDomains: async () => [{ name: 'kindred.com' }] } }),
 }))
 
