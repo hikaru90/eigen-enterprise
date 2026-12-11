@@ -1,3 +1,6 @@
+// Published by the messages module (plan/phase-module-repos.md R5): its live feed's reconnect rule,
+// which the core's mail inbox uses too. Imports nothing; the SDK carries a byte copy in
+// contracts/sdk/official/published/messages/. The core's $lib/messages/resumable-stream re-exports it.
 /**
  * The Messages live feed (SSE) that survives a phone sleeping. The browser
  * reconnects an EventSource on its own while it is CONNECTING, but gives up
