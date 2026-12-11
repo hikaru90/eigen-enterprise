@@ -45,6 +45,10 @@ export const dbMemberStore: MemberStore = {
     if (rows.length !== 1) throw new Error(`role change for ${id} matched ${rows.length} rows`)
   },
   async removeMember(id) {
+    // First every official module deletes what it keeps of this member in its own schema
+    // (contracts/sdk/official/lifecycle.ts; replaces the FK cascade from "user"). A failing module
+    // blocks the removal, loudly: the member stays until no module data of theirs is left behind.
+    await (await import('$lib/module-host/member-lifecycle')).runMemberRemoved(id)
     // The account goes (access ends); former_member keeps only that someone was removed, no name or
     // email (wish f3bd0f54, GDPR), then every stored trace of who they were is anonymized.
     const gone = await authDb.transaction(async (tx) => {

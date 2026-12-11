@@ -24,6 +24,7 @@ import {
 } from './context'
 import { seedSystemModule } from './kernel-glue'
 import { inModuleLifecycle } from './lifecycle-queue'
+import { clearMemberLifecycle, setMemberLifecycle } from './member-lifecycle'
 import { applyModuleMigrations, readModuleMigrations } from './migrations'
 import { officialSdkServices } from './official-sdk'
 import { removeLoadedModule, setLoadedModule, type LoadedModule } from './mount-table'
@@ -294,7 +295,9 @@ export function createModuleLoader(deps: {
     try {
       registerModuleTools(kernel.registry, kernel.modules, v.tools, { removable: true })
       for (const [name, impl] of Object.entries(v.ports)) providePort(name, impl, v.module.id)
+      setMemberLifecycle(v.module.id, v.module.definition.lifecycle, v.ctx)
     } catch (err) {
+      clearMemberLifecycle(v.module.id)
       withdrawPorts(v.module.id)
       for (const t of v.tools)
         if (kernel.registry.get(t.name)?.module === v.module.id) kernel.registry.unregister(t.name)
@@ -304,6 +307,7 @@ export function createModuleLoader(deps: {
   }
 
   function unmount(v: Live): void {
+    clearMemberLifecycle(v.module.id)
     withdrawPorts(v.module.id)
     for (const t of v.tools) if (kernel.registry.get(t.name)) kernel.registry.unregister(t.name)
     kernel.modules.unregisterOfficialModule(v.module.id)

@@ -1,5 +1,6 @@
 import type { ModuleData } from './data'
 import type { ModuleEvents } from './events'
+import type { ModuleLifecycle } from './lifecycle'
 import type { ModuleLlm } from './llm'
 import type { ModuleMember, ModulePeople } from './people'
 import type { PortAccess } from './ports'
@@ -54,6 +55,8 @@ export type OfficialModuleDefinition<Ctx extends OfficialModuleContext = Officia
   /** Background work (a tick) — never at import time. */
   start?: (ctx: Ctx) => void | Promise<void>
   stop?: () => void | Promise<void>
+  /** Member lifecycle hooks (lifecycle.ts): `memberRemoved` deletes the member's rows in the module's own schema. */
+  lifecycle?: ModuleLifecycle<Ctx>
 }
 
 /** The module's default export. Identity at runtime; it checks the definition against the SDK and keeps its own types. */
