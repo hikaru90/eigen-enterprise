@@ -2,6 +2,23 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: integration moves to branch `module-repos`; calendar + drive step 1 merged (not pushed, not run)
+
+- **Why a branch:** a parallel session is working uncommitted in the main checkout (email bulk select). Module-repos merges now land on `module-repos` (worktree `.claude/worktrees/module-repos`), which merges into `main` once that session has committed.
+  - **My mistake, recorded:** my `git commit -am` for `711161ca` swept that session's uncommitted email backend into a "regenerate host surface" commit. From now on I commit named paths only.
+  - Their note found a real bug: `_SdkConformanceWave4a` was declared twice (domains and traces). Fixed on main in `3b5e461b` (traces' block is `_SdkConformanceTraces`).
+- **calendar merged (`d7d9b7b5`):**
+  - 12 tables adopted into `mod_calendar`, with the attendee anonymisation now calendar's `memberRemoved` hook.
+  - 251 keys moved into the module's catalog.
+  - New `jobs.ts` (`jobsOf(ctx)`, only the job types the core lists in `MODULE_JOB_TYPES`).
+  - Extended: `decisions.ts` (`pick`/`pickMany`), `oauth.ts` (`oauthKeptOf`), `mail.ts` (`email.personal-mail`), `directory.ts` (`members()`).
+  - Behaviour changes, announced: the security check reads booking pages through the port `calendar.booking-pages` (`port_unavailable` if calendar is on but not loaded); a removed member's attendee rows are anonymised by the hook before the account is deleted.
+  - Merge fixes: Dialog and EventFormSections were re-exported by both calendar and the groundwork (kept once); `CATALOG.md` rows merged.
+- **drive step 1 merged (`8ed589bd`):** 503 keys moved into the module's catalog (442 left the core). Nothing else moved yet.
+- **Decisions for drive step 2 (orchestrator, owner may veto):**
+  - (1) **Office splits.** The *readers* stay core: text extraction, PDF page images, pdfjs, and the collab protocol types are general document infrastructure. Core chat attachments, the LLM client and brand use them, and must work with Drive off. They reach modules through a new SDK `documentsOf(ctx)`. The *viewers/editors* and `$lib/drive/*` move into Drive. The `sheet-live` schema moves with Drive's data adoption.
+  - (2) **The Drive header's repo count** gets a required `enabledCount()` on repos' port `repos.connected`, implemented in repos in the same change.
+
 ## 2026-12-11 — Module repos: calendar on the SDK (branch `t3/calendar-sdk-migration`; not merged, not run)
 
 No file in `modules/calendar/` (specs included) imports `$lib/*`, `$app/*`, `$env/*`, a relative `contracts/` path or another module; calendar is a row in `modules/sdk-boundary.spec.ts`. It imports `eigen-sdk/official`, `/ui`, `/test-kernel`, plus `/ui/types` (route types) and `/ui/locale` (its `m` without the Svelte kit), as contacts and contribute do.
