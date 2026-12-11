@@ -98,6 +98,9 @@ describe('official-module UI kit (ui/)', () => {
         '$app/navigation',
         '$app/paths',
         '$lib/test/voice-doubles',
+        // calendar on the SDK: its swipe gesture.
+        '$lib/gestures/swipe-action',
+        '$lib/gestures/swipe',
       ].includes(spec) ||
       spec.startsWith('./')
     for (const name of readdirSync(path.join(here, 'ui')).filter((n) => n.endsWith('.ts'))) {

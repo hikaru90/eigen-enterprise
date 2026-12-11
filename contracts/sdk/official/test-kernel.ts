@@ -149,5 +149,34 @@ export function bindTestPageHost(o: Partial<PageHost> = {}): void {
       }),
   })
 }
+// ── appended (calendar on the SDK): page actions for route specs ─────────────────────────────────
+
+// An import in the appended part (append-only file); ES imports are hoisted.
+import { bindPageActions, type PageActions } from './pages'
+
+/**
+ * Page actions for a module's route specs (pages.ts `pageActions`, `pageRefusal`): `runAsClick` fails
+ * loud unless the spec gives it; `refusalReport` builds the refusal shape the way the core does
+ * (the person's sentence; the agent half with what was attempted, the tool, input, cause and the
+ * spec's next steps).
+ */
+export function bindTestPageActions(o: Partial<PageActions> = {}): void {
+  bindPageActions({
+    runAsClick: o.runAsClick ?? missing('pageActions.runAsClick'),
+    refusalReport:
+      o.refusalReport ??
+      ((error, ctx) => ({
+        error,
+        agent: {
+          attempted: ctx.attempted,
+          ...(ctx.tool ? { tool: ctx.tool } : {}),
+          ...(ctx.input !== undefined ? { input: ctx.input } : {}),
+          ...(ctx.cause ? { cause: ctx.cause } : {}),
+          nextSteps: [...(ctx.nextSteps ?? [])],
+        },
+      })),
+  })
+}
+
 /** TEST ONLY: the module hub's test receipt key and origin (a byte copy of contracts/fixtures/module-hub-test-key.ts). */
 export * from './u2/module-hub-test-key'

@@ -14,3 +14,16 @@ export type { RecapInbox, RecapInboxItem } from './published/recap/ports'
 export type { ConnectedRepoBrief, ReposConnectedPort } from './published/repos/ports'
 export type { ContactsVocabulary, ContactVocabularyEntry } from './published/contacts/ports'
 export type { ContributeInstallIdentity, ContributeInstallKey, InstallTraceHub } from './published/contribute/ports'
+// Appended (calendar on the SDK): the types of calendar's ports.
+export type {
+  CalendarActiveBookingPage,
+  CalendarBookingPages,
+  CalendarCallEvent,
+  CalendarCallEvents,
+  CalendarInviteItem,
+  CalendarInvites,
+  CalendarMailScan,
+  CalendarReminderPass,
+  CalendarReminders,
+  StoredMailRef,
+} from './published/calendar/ports'

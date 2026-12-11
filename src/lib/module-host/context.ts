@@ -20,6 +20,8 @@ import {
   officialSdkRegistrar,
   type OfficialSdkServices,
   officialSdkTime,
+  officialSdkJobs,
+  officialSdkOAuthKept,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -76,6 +78,10 @@ export type OfficialModuleContext = OfficialToolContext &
     traces: Sdk.BoxTraceServices
     /** A module's Jev decisions (contracts/sdk/official/decisions.ts; official-sdk.ts officialDecisions). */
     decisions: Sdk.ModuleDecisions
+    /** The per-person job queue, for the module's own job types (contracts/sdk/official/jobs.ts). */
+    jobs: Sdk.HostJobs
+    /** The host OAuth service with kept callback URLs, onConnected and imports (contracts/sdk/official/oauth.ts). */
+    oauthKept: Sdk.ModuleOAuthKept
     db: () => postgres.Sql
   }
 
@@ -111,5 +117,7 @@ export function officialModuleContext(
     time: officialSdkTime,
     traces: officialBoxTraces(),
     decisions: officialDecisions(),
+    jobs: officialSdkJobs,
+    oauthKept: officialSdkOAuthKept,
   }
 }

@@ -26,6 +26,9 @@ import { decryptEnvelope, encryptEnvelope } from '$lib/server/crypto/envelope'
 import { env as privateEnv } from '$lib/server/env/private-env'
 import type { OfficialToolContext } from './context'
 import { officialHubServices } from './hub-services'
+// calendar on the SDK (ctx.jobs, ctx.oauthKept, below):
+import { provideModuleJobHandler } from '$lib/server/job-queue/module-jobs'
+import { hostOAuth as hostOAuthLive } from '$lib/server/oauth/live'
 
 /**
  * The core side of the official-module SDK (contracts/sdk/official, plan/phase-module-repos.md R3):
@@ -361,6 +364,9 @@ export const LEGACY_KEY_PURPOSES: Readonly<Record<string, readonly string[]>> = 
   repos: ['repo-source-token'],
   // modules/contribute/share/identity.ts: the install's Ed25519 key, sealed beside the company keys
   contribute: ['contribute-install-key'],
+  // modules/calendar/sync/seal.ts: calendar_connections tokens sealed before the host OAuth service
+  // (drizzle/0237_calendar_sync.sql), only opened to move them into host grants
+  calendar: ['calendar-oauth-token'],
 }
 
 /** `ctx.keys` (contracts/sdk/official/keys.ts): sha256(`<purpose>:<master key>`), the derivation those values were sealed with. */
@@ -416,6 +422,11 @@ export const officialSdkDirectory: Sdk.ModuleDirectory = {
   groups: async () => {
     const { dbGroupStore } = await import('$lib/server/members/groups-db-store')
     return (await dbGroupStore.listGroups()).map((g) => ({ id: g.id, name: g.name, memberIds: [...g.memberIds] }))
+  },
+  // Appended (calendar on the SDK): the members list as Settings shows it, with addresses.
+  members: async () => {
+    const { dbMemberStore } = await import('$lib/server/members/db-store')
+    return (await dbMemberStore.listMembers()).map((m) => ({ id: m.id, name: m.name, email: m.email }))
   },
 }
 
@@ -521,4 +532,53 @@ export function officialInstallServices(
 export type _SdkConformanceContribute = [
   Assert<Equal<Sdk.InstallTraceHub, import('$lib/traces/transport').TraceHub>>,
   Assert<Equal<NonNullable<Sdk.JsonChatInput['responseFormat']>, NonNullable<Parameters<typeof import('$lib/server/llm/llm-client').llmChatCompletion>[0]['responseFormat']>>>,
+]
+
+// ── calendar on the SDK (appended): ctx.jobs, ctx.oauthKept ──────────────────────────────────────
+
+/**
+ * The per-person job types each module queues and handles (contracts/sdk/official/jobs.ts): a module
+ * can never queue or handle another's. Each is a value of the queue's job-type enum (brain.schema.ts).
+ */
+export const MODULE_JOB_TYPES: Readonly<Record<string, readonly import('$lib/server/db/schema').UserJobType[]>> = {
+  // modules/calendar/mail-scan.ts: read one received mail for an appointment (drizzle/0140, 0190)
+  calendar: ['calendar_mail_proposal'],
+}
+
+function moduleJobType(moduleId: string, jobType: string): import('$lib/server/db/schema').UserJobType {
+  const allowed = MODULE_JOB_TYPES[moduleId] ?? []
+  const found = allowed.find((t) => t === jobType)
+  if (!found) throw new Error(`module ${moduleId} has no job type "${jobType}" (src/lib/module-host/official-sdk.ts MODULE_JOB_TYPES)`)
+  return found
+}
+
+/** `ctx.jobs` (contracts/sdk/official/jobs.ts): the core's per-person queue and its module handlers. */
+export const officialSdkJobs: Sdk.HostJobs = {
+  enqueue: async (moduleId, job) => {
+    const jobType = moduleJobType(moduleId, job.jobType)
+    const { enqueueUserJob } = await import('$lib/server/job-queue/enqueue')
+    return enqueueUserJob({ userId: job.userId, jobType, runAfter: job.runAfter, dedupeKey: job.dedupeKey, payload: job.payload })
+  },
+  provideHandler: (moduleId, jobType, handler) => provideModuleJobHandler(moduleJobType(moduleId, jobType), handler),
+}
+
+/**
+ * `ctx.oauthKept` (contracts/sdk/official/oauth.ts): the host OAuth service for a module that keeps
+ * the callback URLs it had before it (registered at the provider), with onConnected and the import
+ * of the access it stored itself.
+ */
+export const officialSdkOAuthKept: Sdk.ModuleOAuthKept = {
+  client: (moduleId, declaration) => hostOAuthLive().client(moduleId, declaration),
+  callbackLocation: async (input) => (await import('$lib/server/oauth/callback')).oauthCallbackLocation(input),
+}
+
+export type _SdkConformanceCalendar = [
+  // The SDK's job shape is the queue's.
+  Assert<Equal<Sdk.ModuleJob, import('$lib/server/job-queue/module-jobs').ModuleJob>>,
+  // The kept OAuth declaration and import are the host service's.
+  Assert<Equal<Sdk.OAuthImportGrant, import('$lib/server/oauth/service').ImportGrantInput>>,
+  Assert<Sdk.OAuthDeclarationKept extends import('$lib/server/oauth').OAuthDeclaration ? true : false>,
+  Assert<import('$lib/server/oauth').OAuthClient extends Sdk.ModuleOAuthClientKept ? true : false>,
+  // A calendar kind spec is a core kind definition once its task is an AI-usage task id.
+  Assert<Omit<Sdk.DecisionKindSpecFull<{ a: string }, 'x' | 'y'>, 'task'> extends Omit<import('$lib/server/decisions/kind').DecisionKindDef<{ a: string }, 'x' | 'y'>, 'task'> ? true : false>,
 ]

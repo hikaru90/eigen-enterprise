@@ -40,6 +40,16 @@ export type ModuleDecisions = {
    * `requestedBy`. Throws when the core's catalog has no such kind of this module.
    */
   decide<I, C extends string>(kind: DecisionKindSpec<I, C>, input: I, opts: { requestedBy: string }): Promise<ModuleDecisionResult<C>>
+  /**
+   * Appended (calendar on the SDK): one decision about a person (`subjectUserId`), with Jev's
+   * distribution over the choices (null when the answer came from a person or an earlier question).
+   */
+  pick<I, C extends string>(kind: DecisionKindSpecFull<I, C>, input: I, opts: DecisionAbout): Promise<ModuleDecisionPick<C>>
+  /**
+   * Appended (calendar on the SDK): many inputs of a batch kind (`batch` declared) about one state in one
+   * Jev call, one result per input in order, each logged as its own decision.
+   */
+  pickMany<I, C extends string>(kind: DecisionKindSpecFull<I, C>, inputs: readonly I[], opts: DecisionAbout): Promise<ModuleDecisionPick<C>[]>
 }
 
 /** What the host adds to a module's context for this service. */
@@ -51,3 +61,24 @@ export function decisionsOf(ctx: OfficialModuleContext): ModuleDecisions {
   if (!decisions) throw new Error(`module ${ctx.moduleId}: its context has no decision service (the core's module host injects ctx.decisions)`)
   return decisions
 }
+
+// ── Appended (calendar on the SDK): batches, the task a kind is billed under, Jev's distribution ──
+
+/**
+ * A kind spec with the optional parts a module may declare beyond DecisionKindSpec: `task`, the
+ * AI-usage task its Jev calls are counted under (an id of the core's task list, src/lib/ai-usage/tasks.ts;
+ * the core's catalog checks it when it makes the kind), and `batch`, a shared state plus a per-input
+ * question, so `pickMany` asks many inputs about one state in one call.
+ */
+export type DecisionKindSpecFull<I, C extends string> = DecisionKindSpec<I, C> & {
+  task?: string
+  batch?: { state: (input: I) => string; question: (input: I) => string }
+}
+
+/** Who asks (billed) and whom the decision is about. */
+export type DecisionAbout = { requestedBy: string; subjectUserId: string }
+
+/** A decision with Jev's distribution over the choices (null when no Jev answer stands behind it). */
+export type ModuleDecisionPick<C extends string> =
+  | { outcome: 'decided'; choice: C; distribution: Record<string, number> | null }
+  | { outcome: 'pending' | 'observed' }
