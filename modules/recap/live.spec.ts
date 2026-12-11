@@ -1,6 +1,6 @@
 import postgres from 'postgres'
 import { describe, expect, it, vi } from 'vitest'
-import { officialTestContext } from '../../contracts/sdk/official/test-kernel'
+import { officialTestContext } from 'eigen-sdk/official/test-kernel'
 import { liveRecapDeps } from './live'
 
 /**

@@ -2,7 +2,7 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
-## 2026-12-11 — Module repos: one SDK specifier, SDK-only bundles, installs from module repos (branch t3/eigen-sdk-specifier-module-repo-install; not run, not merged)
+## 2026-12-11 — Module repos: one SDK specifier, SDK-only bundles, installs from module repos (merged `191da747`; not pushed, not run)
 
 - **`eigen-sdk/*` is the SDK's only import** (decision): contracts/sdk in the core (svelte.config `kit.alias` → tsconfig paths + Vite/vitest alias; module build `rules.mjs sdkRoot`: a dir inside the core checkout → contracts/sdk, outside → its `vendor/eigen-sdk`, required), vendor/eigen-sdk in a module repo (template tsconfig paths + vitest alias). Recap rewritten; `sdk-boundary.spec`, `check-imports.mjs`, `module-extract.mjs` refuse relative `contracts/` / `vendor/` paths. Rewrite for modules still on the old path: `sed -i '' -E "s#(\.\./)+contracts/sdk/official#eigen-sdk/official#g" modules/<id>/**/*.ts`.
 - **SDK-only bundles skip the exact host-surface hash** (decision, contract change): module.json `usesHostSurface` (build records whether the server bundle resolves any host specifier). `false` → no `hostSurface`, loader checks `coreApi` only; `true`/absent (older bundles) → exact hash as before. Inconsistent flag/hash is refused (`officialModuleJson`, `modules-lock.mjs checkModuleJson`).
