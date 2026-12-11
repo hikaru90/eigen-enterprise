@@ -3,7 +3,7 @@ import {
   BrowserUnavailableError,
   requireBrowserExecutable,
   type BrowserProbe,
-} from '$lib/server/browser/executable'
+} from 'eigen-sdk/official/browser'
 import { renderWorkbookHtml, type RenderHtmlOptions } from 'eigen-sdk/official/office/xlsx/print'
 
 /** The browser capability's own error, re-exported so module code and specs need no cross-module import. */

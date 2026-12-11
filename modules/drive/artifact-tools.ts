@@ -1,4 +1,4 @@
-import type { BrowserProbe } from '$lib/server/browser/executable'
+import type { BrowserProbe } from 'eigen-sdk/official/browser'
 import type { ViewScope, ToolContext, ToolDescriptor } from 'eigen-sdk/official'
 import { z } from 'zod'
 import { toolError, actsAsMember } from 'eigen-sdk/official'
@@ -121,7 +121,7 @@ function exportName(artifactName: string, ext: 'pdf' | 'pptx'): string {
 }
 
 async function browserPath(probe: BrowserProbe | undefined, what: string): Promise<string> {
-  const { requireBrowserExecutable, BrowserUnavailableError } = await import('$lib/server/browser/executable')
+  const { requireBrowserExecutable, BrowserUnavailableError } = await import('eigen-sdk/official/browser')
   try {
     return await requireBrowserExecutable(probe)
   } catch (err) {
