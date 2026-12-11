@@ -8,7 +8,7 @@
   import { driveApi, type FolderSuggestion, type NewFolderSuggestion } from '$lib/drive/api'
   import { driveShownError } from '$lib/drive/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../m'
 
   /**
    * "Suggested folders" (wish b6549cf1): loose files at the top of My drive, each with the

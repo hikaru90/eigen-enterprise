@@ -17,7 +17,7 @@
   } from '$lib/drive/api'
   import { driveShownError } from '$lib/drive/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../m'
 
   /**
    * Share a folder or file with people, groups or everyone in the company, at

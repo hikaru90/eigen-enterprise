@@ -3,7 +3,7 @@
   import { Checkbox } from '$lib/components/ui/checkbox'
   import * as Dialog from '$lib/components/ui/dialog'
   import type { ConflictDecision, UploadConflict } from '$lib/drive/upload'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../m'
 
   /**
    * An upload's name is already in its folder (bug f45acdef): Replace (the

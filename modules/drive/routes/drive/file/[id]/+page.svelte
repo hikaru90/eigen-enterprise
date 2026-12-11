@@ -33,7 +33,7 @@
   import { OFFICE_VIEWERS } from '$lib/office/viewers'
   import { declarePresenceFocus } from '$lib/presence/focus.svelte'
   import { docTitle } from '$lib/shell/title'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../../../m'
 
   /**
    * Open a file, full width (P-3): the path and the file's name across the

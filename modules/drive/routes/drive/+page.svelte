@@ -5,7 +5,7 @@
   import FolderSuggestions from '../../components/folder-suggestions.svelte'
   import { getCompanyPresence } from '$lib/presence/company-presence.svelte'
   import { docTitle } from '$lib/shell/title'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
 
   let { data }: PageProps<typeof load> = $props()
   /** Who has which row open (plan/phase-multiplayer-presence.md); null while the presence feed is off. */

@@ -12,7 +12,7 @@
   } from '$lib/drive/api'
   import { driveShownError } from '$lib/drive/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../m'
 
   /**
    * Share several selected items at once (drive.share_many): pick people,

@@ -15,7 +15,7 @@
   } from '$lib/drive/api'
   import { driveShownError } from '$lib/drive/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../m'
 
   /**
    * A web app folder on its folder page (plan/phase-drive-app-preview.md):

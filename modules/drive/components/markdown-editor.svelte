@@ -25,7 +25,7 @@
     type MarkdownAction,
     type MarkdownEditorHandle,
   } from '$lib/drive/markdown-editor'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../m'
 
   /**
    * WYSIWYG Markdown (Milkdown): the toolbar, Milkdown's own shortcuts

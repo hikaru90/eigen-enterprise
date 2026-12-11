@@ -18,7 +18,7 @@
   import { createAutosave, LockLostError, type AutosaveState } from '$lib/drive/autosave'
   import { driveShownError } from '$lib/drive/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../m'
   import CsvEditor from './csv-editor.svelte'
   import MarkdownEditor from './markdown-editor.svelte'
   import RevisionsPanel from './revisions-panel.svelte'
