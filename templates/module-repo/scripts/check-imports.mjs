@@ -24,10 +24,11 @@ const isSdk = (spec) => spec === SDK_SPECIFIER || spec.startsWith(`${SDK_SPECIFI
  * placeholder) contracts/sdk/. Neither → a loud error.
  */
 export function islandShimsFile(scriptDir = import.meta.dirname) {
-  const vendored = path.join(scriptDir, '..', 'vendor', 'eigen-sdk')
-  if (existsSync(path.join(vendored, '.sdk-version'))) return path.join(vendored, 'island-shims.json')
+  // The template inside a core checkout first: its vendor/ holds only a placeholder .sdk-version.
   const core = path.join(scriptDir, '..', '..', '..', 'contracts', 'sdk')
   if (path.basename(path.resolve(scriptDir, '..')) === 'module-repo' && existsSync(core)) return path.join(core, 'island-shims.json')
+  const vendored = path.join(scriptDir, '..', 'vendor', 'eigen-sdk')
+  if (existsSync(path.join(vendored, '.sdk-version'))) return path.join(vendored, 'island-shims.json')
   throw new Error(`no SDK next to ${scriptDir}: vendor/eigen-sdk/ has no .sdk-version (run scripts/sdk-vendor.mjs from an eigen-enterprise checkout)`)
 }
 
