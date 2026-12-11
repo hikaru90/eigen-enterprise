@@ -26,6 +26,7 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
   - `live-calls` stays a core client bridge (`calls.live`).
   - `callLineLabel` is a pure published function of calls.
   - The call button becomes an embed `calls.call-button` that calls provides and messages places (props `{ kind, contextId }`), so messages never imports calls.
+- **Kit bound raised (on purpose; reason in `scripts/sdk-vendor.mjs`):** now 128 files / 352 KB. Verified: vendoring into a scratch template succeeds with 102 SDK files and 108 core files (~301 KB).
 - **Not in the kit:**
   - `coworker-profile-panel.svelte` fetches `/api/coworkers/...` on mount, so it is not pure presentation. Make it a co-workers embed, or keep it core.
   - Nested embeds inside an island (`ModuleEmbed` in a module page) are untested; left to the messages run.
