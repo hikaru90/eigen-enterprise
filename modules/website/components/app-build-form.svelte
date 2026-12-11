@@ -9,10 +9,10 @@
    * fields. It fills them, marks what it set, and shows its reasons; the owner
    * edits freely before deploying.
    */
+  import { ErrorNotice, shownErrorOf } from 'eigen-sdk/official/ui'
+  import type { ShownError } from 'eigen-sdk/official/ui'
   import type { ContractSuggestion, SuggestedFields } from '../apps/suggest'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../ui/m'
 
   type Fields = Omit<SuggestedFields, 'runtime'> & { runtime: string }
   type Target = { name: string; repo?: string; branch?: string }

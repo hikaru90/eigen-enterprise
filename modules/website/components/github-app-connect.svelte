@@ -15,12 +15,10 @@
    * add-an-app flow (/m/website/apps/new) — the App is only for the extras:
    * picking repos without pasting links, and deploying on push.
    */
-  import { Badge } from '$lib/components/ui/badge'
-  import { Button } from '$lib/components/ui/button'
-  import * as Card from '$lib/components/ui/card'
-  import { Input } from '$lib/components/ui/input'
-  import { Label } from '$lib/components/ui/label'
-  import { m } from '$lib/paraglide/messages.js'
+  import { Button, Input, Label } from 'eigen-sdk/official/ui'
+  import { Badge } from '../ui/badge'
+  import * as Card from '../ui/card'
+  import { m } from '../ui/m'
 
   let {
     github,

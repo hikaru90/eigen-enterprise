@@ -27,10 +27,10 @@
 </script>
 
 <script lang="ts">
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import * as Card from '$lib/components/ui/card'
-  import type { ErrorReport } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { ErrorNotice } from 'eigen-sdk/official/ui'
+  import type { PageErrorReport as ErrorReport } from 'eigen-sdk/official'
+  import * as Card from '../ui/card'
+  import { m } from '../ui/m'
 
   let { usage, usageError }: { usage: AppUsageView | null; usageError: ErrorReport | null } =
     $props()

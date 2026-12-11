@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../ui/m'
 
   let { status }: { status: 'healthy' | 'deploying' | 'failed' } = $props()
   const label = $derived(

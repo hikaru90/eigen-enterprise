@@ -1,6 +1,7 @@
 <script lang="ts" module>
-  import type { AgentReport } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { ErrorNotice, shownErrorOf } from 'eigen-sdk/official/ui'
+  import type { AgentReport, ShownError } from 'eigen-sdk/official/ui'
+  import { m } from '../ui/m'
   export type DeployStage = 'fetching' | 'building' | 'starting' | 'health' | 'live' | 'failed'
 
   /** What the deploy-progress route returns (modules/website/apps/deploy-jobs.ts). */
@@ -50,8 +51,6 @@
 </script>
 
 <script lang="ts">
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
   /**
    * A deploy in progress (spinner, current stage, live log), and on failure
    * the plain cause, the log tail and "Ask AI what went wrong". Polling is
