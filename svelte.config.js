@@ -24,6 +24,14 @@ const config = {
     paths: {
       relative: false,
     },
+    // The SDK's one specifier (plan/phase-module-repos.md R1): modules import `eigen-sdk/official`,
+    // `eigen-sdk/official/test-kernel`. In the core it is contracts/sdk; in a module repo the
+    // vendored copy (templates/module-repo: tsconfig paths, vitest alias; the module build resolves it
+    // per module dir, scripts/module-build/rules.mjs sdkRoot). Feeds tsconfig paths and the Vite alias.
+    alias: {
+      'eigen-sdk': 'contracts/sdk',
+      'eigen-sdk/*': 'contracts/sdk/*',
+    },
     typescript: {
       config: (config) => ({
         ...config,

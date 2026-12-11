@@ -97,7 +97,7 @@ export function createModuleReleaseTools(deps: { port: ModuleReleasePort }): Too
       name: 'kernel.module_release_install',
       module: 'kernel',
       summary:
-        'Load another version of one official module into the running app, with no restart: its migrations run, its tools and pages swap in, and the version that ran before is kept as the rollback target. A version on this server (kernel.module_release_status’s `available`) loads as is; any other is downloaded from this server’s release source (kernel.module_release_available’s `released`), refused unless its signature and checksum are the eigenEnterprise release key’s, and unpacked first. Owner or admin; waits for a person’s approval.',
+        'Load another version of one official module into the running app, with no restart: its migrations run, its tools and pages swap in, and the version that ran before is kept as the rollback target. A version on this server (kernel.module_release_status’s `available`) loads as is; any other is downloaded from where the module releases (kernel.module_release_available’s `released`): its own repo when modules.lock.json pins it, else this server’s release source, refused unless its signature and checksum are the eigenEnterprise release key’s, and unpacked first. Owner or admin; waits for a person’s approval.',
       auditClass: 'mutate',
       approvalRisk: 'destructive',
       approvalAlways: true,
@@ -139,7 +139,7 @@ export function createModuleReleaseTools(deps: { port: ModuleReleasePort }): Too
       name: 'kernel.module_release_available',
       module: 'kernel',
       summary:
-        'Read which versions of one official module are released at this server’s release source (`released`, oldest first; for a GitHub source the mod/<id>/v<version> releases), and which are already on this server (`local`). kernel.module_release_install takes any of them. Owner or admin.',
+        'Read which versions of one official module are released (`released`, oldest first): at its own repo’s v<version> releases when modules.lock.json pins it, else at this server’s release source (for a GitHub source the mod/<id>/v<version> releases), and which are already on this server (`local`). kernel.module_release_install takes any of them. Owner or admin.',
       auditClass: 'read',
       inputSchema: availableInput,
       outputSchema: z.object({

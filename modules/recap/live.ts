@@ -1,7 +1,7 @@
 import type { RecapDeps } from './types'
 import { randomUUID } from 'node:crypto'
 import { drizzle } from 'drizzle-orm/postgres-js'
-import type { OfficialModuleContext } from '../../contracts/sdk/official'
+import type { OfficialModuleContext } from 'eigen-sdk/official'
 import { dbRecapStore } from './db-store'
 import * as schema from './schema'
 import { RECAP_COMPLETED_EVENT, RECAP_MODULE_ID } from './types'

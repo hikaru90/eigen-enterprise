@@ -111,6 +111,13 @@ describe('checkModuleJson', () => {
   })
   it('refuses a bundle built against another host surface', () => {
     expect(() => checkModuleJson(entry, { id: 'recap', version: '1.2.0', hostSurface: 'old' }, 'new')).toThrow(/the loader would refuse it/)
+    expect(() => checkModuleJson(entry, { id: 'recap', version: '1.2.0', usesHostSurface: true, hostSurface: 'old' }, 'new')).toThrow(/the loader would refuse it/)
+  })
+  it('accepts a bundle on the SDK only whatever this core host surface is', () => {
+    expect(() => checkModuleJson(entry, { id: 'recap', version: '1.2.0', usesHostSurface: false }, 'new')).not.toThrow()
+  })
+  it('refuses an inconsistent module.json', () => {
+    expect(() => checkModuleJson(entry, { id: 'recap', version: '1.2.0', usesHostSurface: false, hostSurface: 'h' }, 'h')).toThrow(/inconsistent/)
   })
 })
 

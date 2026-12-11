@@ -1,9 +1,10 @@
-import { existsSync, readdirSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ModuleManifest } from '$lib/kernel/modules'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { registerModuleTools } from '$lib/kernel/wiring'
+import { MODULES_DIR, officialModuleIds } from '../../../scripts/module-build/official-modules.mjs'
 import { officialModuleContext, type OfficialToolContext } from './context'
 import { seedSystemModule } from './kernel-glue'
 import { officialSdkServices } from './official-sdk'
@@ -25,18 +26,16 @@ type OfficialSource = {
   }
 }
 
-const MODULES_DIR = resolve(import.meta.dirname, '../../../modules')
-
-/** The ids of the official modules under modules/ (each has a release.json and an official.ts). */
+/**
+ * The ids of the official modules under modules/ (each has a release.json and an official.ts), from
+ * the one validated list (scripts/module-build/official-modules.mjs).
+ */
 export function officialSourceIds(): string[] {
-  return readdirSync(MODULES_DIR)
-    .filter((id) => existsSync(join(MODULES_DIR, id, 'release.json')))
-    .map((id) => {
-      if (!existsSync(join(MODULES_DIR, id, 'official.ts')))
-        throw new Error(`modules/${id} has a release.json but no official.ts`)
-      return id
-    })
-    .sort()
+  return officialModuleIds().map((id: string) => {
+    if (!existsSync(join(MODULES_DIR, id, 'official.ts')))
+      throw new Error(`modules/${id} has a release.json but no official.ts`)
+    return id
+  })
 }
 
 async function loadSource(id: string): Promise<OfficialSource['default']> {

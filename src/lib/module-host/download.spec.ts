@@ -100,6 +100,37 @@ describe('downloadModuleRelease', () => {
   })
 })
 
+describe('a module extracted into its own repo (modules.lock.json repo)', () => {
+  const REPO_BASE = 'https://github.com/o/ee-mod-relfix/releases/download/v0.2.0'
+  it('downloads the three files from the module repo release v<version>', async () => {
+    const fetch = served({
+      [`${REPO_BASE}/SHA256SUMS`]: 'sums',
+      [`${REPO_BASE}/SHA256SUMS.sig`]: 'sig',
+      [`${REPO_BASE}/relfix-0.2.0.tar.gz`]: Buffer.from([3]),
+    })
+    const source = { kind: 'module-repo', repo: 'o/ee-mod-relfix' } as const
+    expect(moduleReleaseBase(source, 'relfix', '0.2.0')).toBe(REPO_BASE)
+    expect(await downloadModuleRelease({ source, id: 'relfix', version: '0.2.0', fetch })).toEqual({
+      sums: 'sums',
+      signature: 'sig',
+      tarball: Buffer.from([3]),
+    })
+  })
+  it('lists the module repo v<version> releases only, oldest first, skipping drafts', async () => {
+    const fetch = served({
+      'https://api.github.com/repos/o/ee-mod-relfix/releases?per_page=100&page=1': JSON.stringify([
+        { tag_name: 'v0.10.0' },
+        { tag_name: 'v0.2.0' },
+        { tag_name: 'v0.3.0', draft: true },
+        { tag_name: 'mod/relfix/v9.0.0' },
+      ]),
+    })
+    expect(
+      await listModuleReleaseVersions({ source: { kind: 'module-repo', repo: 'o/ee-mod-relfix' }, id: 'relfix', fetch }),
+    ).toEqual(['0.2.0', '0.10.0'])
+  })
+})
+
 describe('listModuleReleaseVersions', () => {
   it('lists the mod/<id>/v* GitHub releases of that module only, oldest first, skipping drafts', async () => {
     const fetch = served({

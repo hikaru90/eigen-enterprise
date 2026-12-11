@@ -5,7 +5,7 @@
 // the core's generic module overview; the switch is in Settings → Account). start() arms the tick
 // (every 5 minutes, outside any request, so on the background pool): while recap is on, every member
 // whose local morning it is gets today's recap, once. stop() clears it.
-import { defineOfficialModule, type OfficialModuleContext } from '../../contracts/sdk/official'
+import { defineOfficialModule, type OfficialModuleContext } from 'eigen-sdk/official'
 import { recapInbox } from './inbox'
 import { recapManifest } from './manifest'
 import type { RecapInbox } from './published/ports'

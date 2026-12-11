@@ -65,8 +65,18 @@ export const officialModuleJson = z
     version: officialModuleVersion,
     /** The core-api range it was built for (caret only). The loader refuses a core outside it. */
     coreApi: z.string().regex(CARET),
-    /** sha256 of `contracts/host-surface.lock.json` at build time. The loader refuses another surface. */
-    hostSurface: z.string().regex(HEX64),
+    /**
+     * Does the bundle resolve any host-surface specifier (`$lib/*`, `$app/*`, `@sveltejs/kit`, …)? The
+     * build records it. `false`: the bundle is on the SDK only, carries no `hostSurface`, and loads on
+     * any core inside its `coreApi` range. `true`: it carries `hostSurface`. Absent in bundles built
+     * before this field existed; those carry `hostSurface` and are checked exactly as `true`.
+     */
+    usesHostSurface: z.boolean().optional(),
+    /**
+     * sha256 of `contracts/host-surface.lock.json` at build time, for a bundle that uses the host
+     * surface (above). The loader refuses another surface.
+     */
+    hostSurface: z.string().regex(HEX64).optional(),
     /** The commit it was built from. */
     commit: z.string().regex(HEX40),
     mounts: z.array(officialModuleMount).max(16),
@@ -87,6 +97,18 @@ export const officialModuleJson = z
   })
   .strict()
   .superRefine((json, ctx) => {
+    if (json.usesHostSurface === false && json.hostSurface !== undefined)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['hostSurface'],
+        message: 'a bundle with usesHostSurface: false reads no host surface and must carry no hostSurface',
+      })
+    if (json.usesHostSurface !== false && json.hostSurface === undefined)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['hostSurface'],
+        message: 'a bundle that uses the host surface (usesHostSurface true or absent) must carry hostSurface',
+      })
     for (const port of json.ports ?? []) {
       const [owner, ...rest] = port.split('.')
       if (owner !== json.id || rest.length !== 1 || !LOCAL_NAME.test(rest[0]))
@@ -98,6 +120,13 @@ export const officialModuleJson = z
     }
   })
 export type OfficialModuleJson = z.infer<typeof officialModuleJson>
+
+/** The host-surface hash a bundle is tied to, or null when it is on the SDK only (usesHostSurface: false). */
+export function bundleHostSurface(json: Pick<OfficialModuleJson, 'usesHostSurface' | 'hostSurface'>): string | null {
+  if (json.usesHostSurface === false) return null
+  if (!json.hostSurface) throw new Error('module.json uses the host surface but carries no hostSurface')
+  return json.hostSurface
+}
 
 // ─── The server entry (default export of server.mjs) ────────────────────────────────────────
 

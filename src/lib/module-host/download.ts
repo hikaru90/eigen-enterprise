@@ -16,19 +16,32 @@ import { MAX_MODULE_RELEASE_BYTES, moduleTarballName } from './verify'
  *   url     <base>/mod/<id>/v<version>/<file>
  *
  * dir and url hold the files of dist/module-release/ copied under mod/<id>/v<version>/.
+ *
+ * A module extracted into its own repo (modules.lock.json, module-repos.ts) releases there instead,
+ * with the same three files and the same signature, on its own tag v<version>:
+ *
+ *   module-repo  https://github.com/<owner>/ee-mod-<id>/releases/download/v<version>/<file>
+ *
+ * Which of the two a module uses is decided by the lock, never by trying one after the other.
  */
+
+/** Where one module's releases are: the box's release source, or the module's own repo (the lock's `repo`). */
+export type ModuleReleaseSource = ReleaseSource | { kind: 'module-repo'; repo: string }
 
 export type FetchLike = (url: string) => Promise<Response>
 
 export const MODULE_RELEASE_FILES = (id: string, version: string) =>
   ['SHA256SUMS', 'SHA256SUMS.sig', moduleTarballName(id, version)] as const
 
-export function describeSource(s: ReleaseSource): string {
-  return s.kind === 'github' ? `github.com/${s.repo}` : s.kind === 'dir' ? s.path : s.base
+export function describeSource(s: ModuleReleaseSource): string {
+  if (s.kind === 'github' || s.kind === 'module-repo') return `github.com/${s.repo}`
+  return s.kind === 'dir' ? s.path : s.base
 }
 
 /** Where the files of module `id` `version` are, by source kind. */
-export function moduleReleaseBase(s: ReleaseSource, id: string, version: string): string {
+export function moduleReleaseBase(s: ModuleReleaseSource, id: string, version: string): string {
+  if (s.kind === 'module-repo')
+    return `https://github.com/${s.repo}/releases/download/${encodeURIComponent(`v${version}`)}`
   if (s.kind === 'github')
     return `https://github.com/${s.repo}/releases/download/${encodeURIComponent(`mod/${id}/v${version}`)}`
   if (s.kind === 'dir') return join(s.path, 'mod', id, `v${version}`)
@@ -36,7 +49,7 @@ export function moduleReleaseBase(s: ReleaseSource, id: string, version: string)
 }
 
 async function readOne(
-  s: ReleaseSource,
+  s: ModuleReleaseSource,
   base: string,
   file: string,
   fetchFn: FetchLike,
@@ -76,7 +89,7 @@ async function readOne(
 
 /** The three files of one module release, unverified (verify.ts checks them). */
 export async function downloadModuleRelease(input: {
-  source: ReleaseSource
+  source: ModuleReleaseSource
   id: string
   version: string
   fetch?: FetchLike
@@ -101,11 +114,12 @@ const bySemver = (a: string, b: string): number => {
 
 /**
  * The versions of module `id` released at the source, oldest first. github: the repo's releases
- * via the public GitHub API (unauthenticated: 60 requests an hour per server address); dir: the
+ * tagged mod/<id>/v<version>, via the public GitHub API (unauthenticated: 60 requests an hour per
+ * server address); module-repo: the module repo's releases tagged v<version>, the same way; dir: the
  * v<version> folders under <path>/mod/<id>/; url: a plain URL cannot be listed, which says so.
  */
 export async function listModuleReleaseVersions(input: {
-  source: ReleaseSource
+  source: ModuleReleaseSource
   id: string
   fetch?: FetchLike
 }): Promise<string[]> {
@@ -113,9 +127,10 @@ export async function listModuleReleaseVersions(input: {
   const fetchFn =
     input.fetch ??
     ((url: string) => fetch(url, { headers: { accept: 'application/vnd.github+json' } }))
-  const tag = new RegExp(
-    `^mod/${id.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')}/v(\\d+\\.\\d+\\.\\d+)$`,
-  )
+  const tag =
+    source.kind === 'module-repo'
+      ? /^v(\d+\.\d+\.\d+)$/
+      : new RegExp(`^mod/${id.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')}/v(\\d+\\.\\d+\\.\\d+)$`)
   if (source.kind === 'url')
     throw new Error(
       `the release source ${source.base} is a plain URL, which cannot list its module releases; install a version you know with kernel.module_release_install`,

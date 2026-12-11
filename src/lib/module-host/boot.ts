@@ -19,6 +19,7 @@ import {
   downloadModuleRelease,
   listModuleReleaseVersions,
   type FetchLike,
+  type ModuleReleaseSource,
 } from './download'
 import { inModuleLifecycle } from './lifecycle-queue'
 import {
@@ -28,6 +29,7 @@ import {
   type ModuleLoader,
   type OfficialToolContext,
 } from './loader'
+import { readModuleRepos } from './module-repos'
 import { isContractMigration, readModuleMigrations } from './migrations'
 import { getLoadedModule, listLoadedModules } from './mount-table'
 import {
@@ -102,6 +104,12 @@ export function createOfficialModuleHost(deps: {
   installedRoot?: string | null
   /** The box's release source (ee's settings.releaseSource); default asks ee over its socket. */
   releaseSource?: () => Promise<ReleaseSource | null>
+  /**
+   * Modules extracted into their own repos, id → `<owner>/ee-mod-<id>` (modules.lock.json); their
+   * releases come from that repo, every other module's from the release source. Default reads the
+   * lock the release shipped (module-repos.ts).
+   */
+  moduleRepos?: () => Map<string, string>
   fetch?: FetchLike
   /** The trusted release keys; default the ones embedded in ee/src/release-key.ts. */
   releaseKeys?: ReleaseKeys
@@ -120,6 +128,7 @@ export function createOfficialModuleHost(deps: {
     deps.installedRoot === undefined ? defaultInstalledRoot() : deps.installedRoot
   const coreNodeModules = deps.coreNodeModules ?? join(process.cwd(), 'node_modules')
   const releaseSource = deps.releaseSource ?? liveReleaseSource
+  const moduleRepos = deps.moduleRepos ?? (() => readModuleRepos())
 
   const locate = (id: string, version: string): string | null => {
     for (const r of [root, installedRoot]) {
@@ -157,6 +166,15 @@ export function createOfficialModuleHost(deps: {
     return source
   }
 
+  /**
+   * Where module `id`'s releases are: its own repo when modules.lock.json pins it, else the box's
+   * release source. The lock decides; nothing falls back from one to the other.
+   */
+  const sourceFor = async (id: string, what: string): Promise<ModuleReleaseSource> => {
+    const repo = moduleRepos().get(id)
+    return repo ? { kind: 'module-repo', repo } : requireSource(what)
+  }
+
   /** Downloads, verifies and unpacks `id` `version` into the installed root; returns its dir. */
   const fetchRelease = async (id: string, version: string): Promise<string> => {
     const what = `module ${id} ${version} is not on this server and cannot be downloaded`
@@ -164,7 +182,7 @@ export function createOfficialModuleHost(deps: {
       throw new Error(
         `${what}: this server does not run under ee ($EE_STATE_DIR is not set), so it has nowhere to install it`,
       )
-    const source = await requireSource(what)
+    const source = await sourceFor(id, what)
     const files = await downloadModuleRelease({ source, id, version, fetch: deps.fetch })
     verifyModuleRelease({ id, version, ...files, keys: deps.releaseKeys })
     const final = bundleDir(installedRoot, id, version)
@@ -175,7 +193,7 @@ export function createOfficialModuleHost(deps: {
       const json = await readModuleJson(tmp)
       if (json.id !== id || json.version !== version)
         throw new Error(
-          `the signed release mod/${id}/v${version} holds module ${json.id} ${json.version}, not ${id} ${version}`,
+          `the signed release of ${id} ${version} at ${describeSource(source)} holds module ${json.id} ${json.version}, not ${id} ${version}`,
         )
       if (existsSync(final)) rmSync(final, { recursive: true, force: true })
       renameSync(tmp, final)
@@ -205,7 +223,7 @@ export function createOfficialModuleHost(deps: {
   return {
     loader,
     async available(id) {
-      const source = await requireSource(`the released versions of module ${id} cannot be listed`)
+      const source = await sourceFor(id, `the released versions of module ${id} cannot be listed`)
       return {
         id,
         source: describeSource(source),

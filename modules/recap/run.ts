@@ -1,4 +1,4 @@
-import { dashboardSectionHref } from '../../contracts/sdk/official'
+import { dashboardSectionHref } from 'eigen-sdk/official'
 import type { RecapDeps, RecapMember } from './types'
 import { recapMessages } from './messages'
 import { dashboardSections } from './published/dashboard'
