@@ -4,7 +4,7 @@ import { brainWikiContradicts, brainWikiDeservesPage, brainWikiFileWorthy, brain
 import { DECISION_STATUSES } from '$lib/server/db/decisions.schema'
 import { CALENDAR_DECISION_KINDS } from './calendar/decision-kinds'
 import { coworkerEventMine } from './coworkers/decision-kinds'
-import { DECISION_KINDS } from './decision-kinds'
+import { DECISION_KINDS, tracesTraceValue } from './decision-kinds'
 import { driveFolderFit } from './drive/decision-kinds'
 import { moduleManifests } from './index'
 import { brainMetaLevel } from '../src/lib/core-modules/memory/brain-report'
@@ -12,7 +12,7 @@ import { brainEntitySame } from '$lib/server/brain/graph/decision-kinds'
 import { memoryHandoverStatus } from '../src/lib/core-modules/memory/decision-kinds'
 import { memoryInputRoute } from '../src/lib/core-modules/memory/input-route'
 import { memoryWorthKeeping } from '../src/lib/core-modules/memory/proactive-capture'
-import { tracesTraceValue } from './traces/decision-kinds'
+import { TRACE_VALUE_DEF } from './traces/decision-kinds'
 import { websitePageAudience } from './website/decision-kinds'
 
 describe('the decision kinds catalog', () => {
@@ -59,6 +59,8 @@ describe('the decision kinds catalog', () => {
 
   it('declares the traces trace_value kind (T1b): usage_meta | personal_or_content, enforced', () => {
     expect(DECISION_KINDS.get('traces.trace_value')).toBe(tracesTraceValue)
+    // Made from the module's own spec (traces is on the SDK).
+    expect(tracesTraceValue).toMatchObject({ id: TRACE_VALUE_DEF.id, choices: ['usage_meta', 'personal_or_content'], status: 'enforced' })
   })
 
   it('declares the brain’s meta_level kind (W1): shared | abstract | private, in shadow, owned by Memory’s brain namespace', () => {

@@ -7,6 +7,8 @@ import {
   bindCoreOfficialHost,
   bindCorePageActions,
   bindCorePageHost,
+  officialBoxTraces,
+  officialDecisions,
   officialSdkAudit,
   officialSdkAuth,
   officialSdkCompany,
@@ -16,8 +18,8 @@ import {
   officialSdkKeys,
   officialSdkMail,
   officialSdkRegistrar,
-  officialSdkTime,
   type OfficialSdkServices,
+  officialSdkTime,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -70,6 +72,10 @@ export type OfficialModuleContext = OfficialToolContext &
     mail: Sdk.ModuleMail
     /** A person's zone, else the company's anchor zone (contracts/sdk/official/time.ts). */
     time: Sdk.ModuleTime
+    /** The box side of product signals (contracts/sdk/official/box-traces.ts; official-sdk.ts officialBoxTraces). */
+    traces: Sdk.BoxTraceServices
+    /** A module's Jev decisions (contracts/sdk/official/decisions.ts; official-sdk.ts officialDecisions). */
+    decisions: Sdk.ModuleDecisions
     db: () => postgres.Sql
   }
 
@@ -103,5 +109,7 @@ export function officialModuleContext(
     audit: officialSdkAudit(kernel),
     mail: officialSdkMail,
     time: officialSdkTime,
+    traces: officialBoxTraces(),
+    decisions: officialDecisions(),
   }
 }

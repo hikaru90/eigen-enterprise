@@ -53,3 +53,6 @@ export * from './directory'
 export * from './audit'
 export * from './mail'
 export * from './time'
+// Wave 4a (traces): the box side of product signals, and decision kinds of a module.
+export * from './box-traces'
+export * from './decisions'

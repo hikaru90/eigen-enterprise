@@ -53,6 +53,8 @@ export const LEGACY_MODULE_TABLES: Readonly<Record<string, readonly string[]>> =
     'contact_preferences',
     'contact_company_settings',
   ],
+  // drizzle/0201_trace_export.sql (+ 0204_trace_notice_seen.sql: a column of trace_share_settings)
+  traces: ['trace_share_settings', 'trace_export_cursor', 'trace_batch', 'trace_value_verdict'],
 }
 
 /** Every adopted table, by its old name → its name in the module schema (`mod_recap.recap_deliveries`). */
