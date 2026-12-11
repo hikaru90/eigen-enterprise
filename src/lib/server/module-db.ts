@@ -22,13 +22,21 @@ import { adoptLegacyTables } from './module-db-adopt'
  */
 
 export const MODULE_DB_PREFIX = 'mod_'
+export const MODULE_DB_POOL_MAX = 2
+/**
+ * Postgres LISTEN connections one official module holds per core process, outside its pool:
+ * postgres.js opens a dedicated connection for `sql.listen()` that `max` does not count
+ * (Messages' ee_messages, Calls' ee_calls_chat).
+ */
+export const MODULE_DB_LISTEN_CONNECTIONS = 1
 /**
  * Connections one module's role may hold at once (incidents 2026-12-03 and 2026-12-07: nothing may
- * use up the company's database). An official module's pool holds at most MODULE_DB_POOL_MAX per
- * core slot, so two slots during a blue/green switch fit.
+ * use up the company's database). Per core process a module holds its pool (MODULE_DB_POOL_MAX)
+ * plus its LISTEN connection; two processes must fit — both slots during a blue/green switch (and
+ * the e2e harness's two shards, whose databases share the cluster's roles). 4 left no room for the
+ * LISTEN connections: the second process got "too many connections for role mod_messages".
  */
-export const MODULE_DB_CONNECTION_LIMIT = 4
-export const MODULE_DB_POOL_MAX = 2
+export const MODULE_DB_CONNECTION_LIMIT = 2 * (MODULE_DB_POOL_MAX + MODULE_DB_LISTEN_CONNECTIONS)
 
 const KERNEL_ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 const NAME = /^mod_[a-z][a-z0-9]*(_[a-z0-9]+)*$/
