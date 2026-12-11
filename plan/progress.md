@@ -2,6 +2,46 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: drive step 3, part 1: the office model is an SDK subpath (branch `t3/drive-office-sdk-adoption`; not merged, not run)
+
+- **Decision (orchestrator, logged):** the pure document model is the SDK subpath **`eigen-sdk/official/office`** (`contracts/sdk/official/office/`), outside the barrel. The core readers (`documentsOf`'s text extraction and PDF page images, chat attachments, `llm-client`, the `sheet-live` schema's collab types) and Drive use this one copy. `scripts/sdk-vendor.mjs` vendors `official/office/` only into a module whose own code imports the subpath; it fails loudly when such a module meets an SDK without the folder, and when any other SDK file imports the subpath.
+- **Moved (`fb931c00`):**
+  - All of `src/lib/office/` except `kinds.ts` (a re-export of `documents.ts`) → `contracts/sdk/official/office/`: 106 files plus specs, including the readers and the test fixtures (`*/test-utils/`, `pdf/fixtures.ts`) the specs import. Their `kinds` imports now name `../documents`.
+  - `src/lib/random-uuid.ts` (and its spec) → `contracts/sdk/official/random-uuid.ts`, exported from the barrel in a marked block (kit gap closed). The core path re-exports it.
+  - Kept as a core re-export: `src/lib/office/pdf/pdfjs.ts`, because brand's `social-pdf.ts` imports it and brand's folder is outside this change. It goes once brand imports `eigen-sdk/official/office/pdf/pdfjs`.
+  - Rewired: Drive (493 imports → `eigen-sdk/official/office/…`), `official-sdk.ts` (documents host), attachments (+spec), `llm-client`, `sheet-live.schema`, the drive-office e2e fixtures, `vite.config.ts` prebundle, `vitest.browser.config.ts` spec glob. The host surface was regenerated (`surface.mjs`).
+  - CATALOG rows were added for the office subpath and for UUIDs.
+  - Spec cases in `scripts/sdk-vendor.spec.ts`: the subpath is skipped / vendored / ignores `vendor/` and `node_modules/` / fails when missing / is refused from other SDK files.
+- **Strings (`fac50891`):** 604 keys used by the moved editors are now in `modules/drive/messages.ts` (en + de). 601 left `messages/*.json`; 3 stay as copies because core still uses them. The sheet's locale reads `uiLocale`. No `$lib/paraglide` remains in Drive.
+- **Error reports (`c3d87468`):** `ShownError`, `AgentReport` and `shownErrorOf` come from the UI kit; `seam.ts` uses `PageErrorReport`.
+- **Kit and spec imports (`f848c6bd`, `49233159`):** `DictationField` and `enterSends` come from the kit, `randomUuid` from the SDK. Specs use `testBrainPrincipal` (test-kernel) for `delegatedPrincipal`.
+- **Vendoring check:** on the scratch template, 110 SDK files with no office subpath and 112 kit core files (bound 128). On a scratch copy of `modules/drive`, 216 SDK files, 106 of them the office subpath.
+- **Behaviour differences:** none intended. The specs' delegated principal no longer validates its input (the test double builds the same shape).
+- **Left (precisely; 53 Drive files still import `$lib`/`$app`):**
+  - `$app/paths` and `$app/navigation` (10 each) → the kit's `resolve` and `goto`.
+  - Server deps, mapped as decided:
+    - access, `access/db-store`, `memory-store`, `service` → `accessOf` / `memoryAccess()`;
+    - `db`, `db/context`, `drive.schema`, `sheet-live.schema` → data adoption;
+    - `ee/client`, `ee/human` → `hostingOf` / `serverOf`;
+    - `auth/roles`, `capabilities`, `user-role` → `principals.ts`;
+    - `llm/errors`, `llm-client`, `vision`, `embedding`, `company-provider`, `user-language`, `output-language`, `ontology/llm-json`, `memory/llm-json-content` → `llm.ts` / `llm-json.ts` / `output-language.ts`;
+    - `decisions/kind`, `decide`, `live` → `decisions.ts`;
+    - `brain/intake/types`, `reconcile`, `test-intake` → `brain-intake.ts`;
+    - `members/db-store`, `groups-db-store`, `account-of` → `directory.ts`;
+    - `text-files/service` → a Memory tool or port;
+    - `errors/report` and `kernel/errors` (app-http's `KernelError` mapping) → `toolErrorCode` / `pageHost`;
+    - `http/body-deadline` → `httpOf`;
+    - `browser/executable` → `browser.ts`;
+    - `boot` and `shutdown` → `agentRuntimeOf` / `backgroundOf`;
+    - `kernel/registry`, `modules`, `approvals` (specs) → `test-kernel.ts`;
+    - `drive-files/storage`, `storage-config`, `s3-store`, `live-storage`, `drive-view` → `blobsOf`;
+    - `messages/composer` types → published types;
+    - `presence/focus` → the kit's presence.
+  - Kit gaps: `alert-dialog`, `app-update` (state, detect, notice), `side-swipe-action`, `ai-usage/tasks`.
+  - Data adoption: `LEGACY_MODULE_TABLES`, the schema and the `sheet-live` schema into the module, `memberRemoved`, export rules, `drive_adoption_contract.sql` plus a README row.
+  - The boundary row.
+  - Brand's `pdfjs` import, then removal of the core re-export.
+
 ## 2026-12-11 — Module repos: drive step 2, part 1 (branch `t3/drive-sdk-migration-1`; not merged, not run)
 
 Stopped at a consistent point. Drive is NOT yet SDK-only, so it has no row in `modules/sdk-boundary.spec.ts`.
