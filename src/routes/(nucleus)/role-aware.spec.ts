@@ -70,10 +70,18 @@ vi.mock('../../../modules/email/platform/service', () => ({
   emailPlatform: () => ({ listDomains: async () => [], owlery: { mode: async () => null } }),
 }))
 // Domains is an official module: its page reads Email's mail domains through port email.mail-domains.
-vi.mock('../../../modules/domains/live', () => ({
-  mailDomains: async () => ({ list: async () => [], mode: async () => null }),
-}))
+// Its context services (ctx.hosting, ctx.registrar) are the core's own; the page host and page actions
+// (member check, ownerRun) are bound below, as the module host binds them.
+vi.mock('../../../modules/domains/live', async () => {
+  const sdk = await import('$lib/module-host/official-sdk')
+  return {
+    mailDomains: async () => ({ list: async () => [], mode: async () => null }),
+    hosting: () => sdk.officialSdkHosting(),
+    registrar: () => sdk.officialSdkRegistrar(),
+  }
+})
 
+import { bindCorePageActions, bindCorePageHost } from '$lib/module-host/official-sdk'
 import { load as brandEditor } from '../../../modules/brand/routes/brand/editor/[setId]/+page.server'
 import { load as brandExtract } from '../../../modules/brand/routes/brand/extract/+page.server'
 import { load as domains } from '../../../modules/domains/routes/settings/domains/+page.server'
@@ -90,6 +98,10 @@ import { load as modules } from './settings/modules/+page.server'
 import { _securityDeps, load as security } from './settings/security/+page.server'
 import { load as signInApps } from './settings/sign-in-apps/+page.server'
 import { _updatesDeps, load as updates } from './settings/updates/+page.server'
+
+// Official module pages (Settings › Domains) reach the core through the SDK page host and page actions.
+bindCorePageHost({ registry: { execute: async () => undefined } as never })
+bindCorePageActions()
 
 type Load = (event: never) => Promise<unknown>
 

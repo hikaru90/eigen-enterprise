@@ -1,4 +1,4 @@
-import type { HostedAddressUse } from '$lib/domains/list'
+import type { HostedAddressUse } from '../../../../contracts/sdk/official/published/domains/domains'
 import { getUserRole } from '$lib/server/auth/user-role'
 import { MailNotConfiguredError, MailSetupError } from '$lib/server/mail/company-mail'
 import { hostedAddressRoute } from '$lib/server/onboarding/hosted-address'

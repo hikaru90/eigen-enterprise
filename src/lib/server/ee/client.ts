@@ -1,6 +1,11 @@
 import { request } from 'node:http'
 import { z } from 'zod'
 import { HOSTNAME as HOSTNAME_RULE } from '$lib/domains/hostname'
+// HostedAddress and EeCertificate are the domains module's published shapes (modules/domains/published/domains.ts).
+import type {
+  HostCertificate,
+  HostedAddress as PublishedHostedAddress,
+} from '../../../../contracts/sdk/official/published/domains/domains'
 import {
   deployModuleRequestSchema,
   dryRunAnswerSchema,
@@ -182,7 +187,7 @@ export type EeStatus = {
 }
 
 /** The free `<slug>.eigenenterprise.app` a hosted company gets (plan/hosted-address.md H1): mail on mailDomain, the website on siteHost. */
-export type HostedAddress = { mailDomain: string; siteHost: string }
+export type HostedAddress = PublishedHostedAddress
 
 const hostedAddressSchema = z
   .object({ mailDomain: z.string().regex(HOSTNAME_RULE), siteHost: z.string().regex(HOSTNAME_RULE) })
@@ -238,13 +243,7 @@ export type DomainSetResult = ChangeResult & { replaced: string | null }
  * (no valid one; Caddy's last attempt failed), pending (no valid one yet, no failure
  * seen). lastError is Caddy's own text; nextRetryAt null = not known or not waiting.
  */
-export type EeCertificate = {
-  host: string
-  state: 'issued' | 'pending' | 'failing'
-  lastError: string | null
-  nextRetryAt: string | null
-  notAfter: string | null
-}
+export type EeCertificate = HostCertificate
 
 /** A custom host is routed on a managed box only once `txtName` (`_ee-verify.<host>`) holds `txtValue` (fleet protocol `desired.claims`). */
 export type EeClaim = {

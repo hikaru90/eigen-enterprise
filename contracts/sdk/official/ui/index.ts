@@ -32,3 +32,14 @@ export { getLocale as uiLocale } from '$lib/paraglide/runtime'
 export { enhance } from '$app/forms'
 export { page } from '$app/state'
 export type * from './types'
+
+// wave 4a (appended): what Settings › Domains uses. The buy / connect / progress panels are core UI
+// because the welcome wizard (core onboarding) shows them too; they post to the core's /api/domains.
+export { invalidateAll } from '$app/navigation'
+export { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
+export { default as StatusPill } from '$lib/components/page/status-pill.svelte'
+export { default as CopyButton } from '$lib/components/email/copy-button.svelte'
+export { default as DomainBuy } from '$lib/components/domains/domain-buy.svelte'
+export { default as DomainConnect } from '$lib/components/domains/domain-connect.svelte'
+export { default as DomainProgress } from '$lib/components/domains/domain-progress.svelte'
+export { EMPTY_REGISTRANT } from '$lib/domains/registrant-defaults'

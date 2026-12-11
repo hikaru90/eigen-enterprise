@@ -35,3 +35,7 @@ export type { StatsGroup, StatsRow, HubStats } from './published/trace-hub/stats
 export { STATS_GROUPS } from './published/trace-hub/stats'
 export * from './published/contribute-hub/wire'
 
+// wave 4a (appended): the company's server (ee, the control plane's domains) and port email.mail-domains.
+// The hostname rule needs the npm package tldts, so it is its own entry: `eigen-sdk/official/hostname`.
+export * from './hosting'
+export * from './mail-domains'

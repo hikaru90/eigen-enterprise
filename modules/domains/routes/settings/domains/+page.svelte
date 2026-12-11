@@ -1,18 +1,22 @@
 <script lang="ts">
   import type { load, actions } from './+page.server'
-  import { enhance } from '$app/forms'
-  import { invalidateAll } from '$app/navigation'
-  import DomainBuy from '$lib/components/domains/domain-buy.svelte'
-  import DomainConnect from '$lib/components/domains/domain-connect.svelte'
-  import DomainProgress from '$lib/components/domains/domain-progress.svelte'
-  import DomainSection from '$lib/components/domains/domain-section.svelte'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import { EMPTY_REGISTRANT } from '$lib/domains/registrant-defaults'
-  import { shownErrorOf } from '$lib/errors/agent-report'
-  import type { PageProps } from '$lib/module-kit/types'
-  import { m } from '$lib/paraglide/messages.js'
-  import { docTitle } from '$lib/shell/title'
+  import { messageFns } from 'eigen-sdk/official'
+  import {
+    Button,
+    docTitle,
+    DomainBuy,
+    DomainConnect,
+    DomainProgress,
+    EMPTY_REGISTRANT,
+    enhance,
+    ErrorNotice,
+    invalidateAll,
+    shownErrorOf,
+    uiLocale,
+    type PageProps,
+  } from 'eigen-sdk/official/ui'
+  import DomainSection from '../../../components/domain-section.svelte'
+  import { domainsMessages } from '../../../messages'
 
   /**
    * Settings › Domains — the one place (plan/domains-one-claim.md): every
@@ -23,6 +27,9 @@
    * and "Connect one you have" stay as they were.
    */
   let { data, form }: PageProps<typeof load, typeof actions> = $props()
+
+  // The module's own strings (messages.ts), in the page's UI language.
+  const m = messageFns(domainsMessages, uiLocale)
 
   let panel = $state<'buy' | 'connect' | null>(null)
   /** A purchase just made here: its progress shows until it is ready. */

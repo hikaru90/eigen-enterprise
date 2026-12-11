@@ -8,7 +8,7 @@ import {
   targetChoices,
   type HostView,
   type ObservedRecord,
-} from './host-status'
+} from './published/domains'
 
 const rec = (status: ObservedRecord['status'], name = 'acme.eu'): ObservedRecord => ({
   name,

@@ -1,10 +1,14 @@
 import { isIP } from 'node:net'
-import type { BoughtDomain } from '$lib/domains/contract'
-import { registrableDomainOf } from '$lib/domains/hostname'
-import type { DomainView, HostedAddressView, HostView } from '$lib/domains/list'
-import { KernelError } from '$lib/kernel/errors'
-import { httpsOnlyOf, showsOf, type Shows } from '$lib/server/domains/targets'
-import type { EeStatus, HostedAddress } from '$lib/server/ee/client'
+import { toolError, type HostingStatus, type MailDomain, type ModuleHosting } from 'eigen-sdk/official'
+import { registrableDomainOf } from 'eigen-sdk/official/hostname'
+import type {
+  BoughtDomain,
+  DomainView,
+  HostedAddress,
+  HostedAddressView,
+  HostView,
+  Shows,
+} from './published/domains'
 import {
   callsRecords,
   claimRecord,
@@ -21,11 +25,10 @@ import {
  */
 
 /** A mail domain as the email platform keeps it (port email.mail-domains; modules don't import each other). */
-export type { MailDomain } from '$lib/ports/email'
-import type { MailDomain } from '$lib/ports/email'
+export type { MailDomain } from 'eigen-sdk/official'
 
-// The view's shapes are the core's (src/lib/domains/list.ts): domains.list answers them to the core.
-export type { DomainsList, DomainsSourceError, DomainView, HostedAddressView, HostEmail, HostView } from '$lib/domains/list'
+// The view's shapes are this module's published wire format (published/domains.ts): domains.list answers them.
+export type { DomainsList, DomainsSourceError, DomainView, HostedAddressView, HostEmail, HostView } from './published/domains'
 
 /** A host before its records are looked up. */
 export type PlannedHost = Omit<HostView, 'records'> & { expected: ExpectedRecord[] }
@@ -36,11 +39,11 @@ export type PlannedHost = Omit<HostView, 'records'> & { expected: ExpectedRecord
  * (`ee bootstrap --node-ip`, never guessed) — the address browsers reach this
  * server on, through a router too. Missing → loud: no record is invented.
  */
-export function boxAddress(status: EeStatus): { ip: string; family: 4 | 6 } {
+export function boxAddress(status: HostingStatus): { ip: string; family: 4 | 6 } {
   const raw: unknown = (status.settings as Record<string, unknown>).rtcNodeIp
   const family = typeof raw === 'string' ? isIP(raw) : 0
   if (typeof raw !== 'string' || family === 0) {
-    throw new KernelError(
+    throw toolError(
       'not_configured',
       "This server has no public address on record (ee's settings.rtcNodeIp, set with `ee bootstrap --node-ip`), so the DNS records its web addresses need cannot be computed.",
     )
@@ -61,10 +64,12 @@ function addressRecords(
 
 /** Every host the company uses, with what it shows, its email, its expected records and its certificate. */
 export function planHosts(input: {
-  status: EeStatus | null
+  status: HostingStatus | null
   mail: readonly MailDomain[]
+  /** The host's rules for what ee serves on a host (ctx.hosting). */
+  hosting: Pick<ModuleHosting, 'showsOf' | 'httpsOnlyOf'>
 }): PlannedHost[] {
-  const { status } = input
+  const { status, hosting } = input
   const hosts = new Set<string>()
   if (status) {
     const s = status.settings
@@ -83,10 +88,10 @@ export function planHosts(input: {
   for (const name of mailByName.keys()) hosts.add(name)
 
   let box: { ip: string; family: 4 | 6 } | null = null
-  const address = (s: EeStatus) => (box ??= boxAddress(s))
+  const address = (s: HostingStatus) => (box ??= boxAddress(s))
 
   return [...hosts].sort().map((host): PlannedHost => {
-    const shows: Shows = status ? showsOf(status, host) : { kind: 'nothing' }
+    const shows: Shows = status ? hosting.showsOf(status, host) : { kind: 'nothing' }
     const mail = mailByName.get(host) ?? null
     const expected: ExpectedRecord[] = []
     if (status && shows.kind === 'calls')
@@ -103,7 +108,7 @@ export function planHosts(input: {
       claim: claim ? { verified: claim.verified } : null,
       expected,
       certificate: status?.certificates?.find((c) => c.host === host) ?? null,
-      httpsOnly: status ? httpsOnlyOf(status, host) : null,
+      httpsOnly: status ? hosting.httpsOnlyOf(status, host) : null,
     }
   })
 }
@@ -119,7 +124,7 @@ export function domainOf(host: string, hosted: HostedAddress | null = null): str
 }
 
 /** The hosted address with its state, from ee's settings and the mail domains. */
-export function hostedView(status: EeStatus | null, mail: readonly MailDomain[]): HostedAddressView | null {
+export function hostedView(status: HostingStatus | null, mail: readonly MailDomain[]): HostedAddressView | null {
   const hosted = status?.hostedAddress ?? null
   if (!hosted) return null
   const m = mail.find((d) => normalizeName(d.name) === hosted.mailDomain)

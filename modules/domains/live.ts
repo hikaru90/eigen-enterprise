@@ -1,11 +1,18 @@
-import type { BoughtDomain } from '$lib/domains/contract'
-import type { OfficialModuleContext } from '$lib/module-host/context'
-import type { EmailMailDomains } from '$lib/ports/email'
+import {
+  EMAIL_MAIL_DOMAINS_PORT,
+  hostingOf,
+  registrarOf,
+  type EmailMailDomains,
+  type ModuleHosting,
+  type ModuleRegistrar,
+  type OfficialModuleContext,
+} from 'eigen-sdk/official'
 
 /**
  * The domains module's live wiring (plan/phase-module-releases.md §10, §11): the module context the
- * module host binds (official.ts), Email's port `email.mail-domains` looked up at call time, and the
- * domains bought through eigenEnterprise.
+ * module host binds (official.ts), Email's port `email.mail-domains` looked up at call time, the
+ * company's server (ctx.hosting: ee) and the domains bought through eigenEnterprise (ctx.registrar).
+ * Its page's server files read them here.
  */
 let context: OfficialModuleContext | null = null
 
@@ -20,14 +27,10 @@ function ctx(): OfficialModuleContext {
 }
 
 /** Email's mail domains and sending mode (port email.mail-domains), resolved on every call. */
-export const mailDomains = (): Promise<EmailMailDomains> => ctx().ports.get<EmailMailDomains>('email.mail-domains')
+export const mailDomains = (): Promise<EmailMailDomains> => ctx().ports.get<EmailMailDomains>(EMAIL_MAIL_DOMAINS_PORT)
+
+/** The company's server (ee): status, what each hostname shows, certificates. */
+export const hosting = (): ModuleHosting => hostingOf(ctx())
 
 /** Domains bought through eigenEnterprise; a box without the domains service (EE_DOMAINS_* unset) has none. */
-export async function liveBoughtDomains(): Promise<BoughtDomain[]> {
-  const [{ domainsFromEnv }, { domainsClient }] = await Promise.all([
-    import('$lib/server/domains/env'),
-    import('$lib/server/domains/client'),
-  ])
-  const config = domainsFromEnv()
-  return config ? domainsClient(config).list() : []
-}
+export const registrar = (): ModuleRegistrar => registrarOf(ctx())

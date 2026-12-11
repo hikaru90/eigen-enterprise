@@ -69,3 +69,35 @@ export function pageHost(): PageHost {
   if (!host) throw new Error(`${PAGE_HOST_FORMAT}: no page host is bound — official module pages run inside the core's module host`)
   return host
 }
+
+// ── wave 4a (appended): a click is the person's own decision; refusals without an exception ──────
+
+export const PAGE_ACTIONS_FORMAT = 'eigen.official-sdk.page-actions/1'
+const ACTIONS_KEY = Symbol.for(PAGE_ACTIONS_FORMAT)
+
+/** `refusalReport`'s context: what the person was doing, and why it was refused. */
+export type PageRefusalContext = Omit<PageReportContext, 'plain'> & { cause?: string }
+
+export type PageActions = {
+  /**
+   * Runs a registry tool for an owner or admin's own click on a settings page, as the core's own
+   * settings pages do (permission-checked, audited): the click IS their decision, so when the
+   * approval mode gates the tool, the click is recorded as their approval and the tool runs.
+   * Throws as the tool does.
+   */
+  runAsClick(userId: string, tool: string, input: unknown): Promise<unknown>
+  /** The one error shape for a refusal that is not an exception (a form sent a bad value). */
+  refusalReport(error: string, ctx: PageRefusalContext): PageErrorReport
+}
+
+/** Installs the page actions (the core at module load). Replaces earlier ones. */
+export function bindPageActions(actions: PageActions): void {
+  ;(globalThis as Record<symbol, unknown>)[ACTIONS_KEY] = actions
+}
+
+/** The bound page actions; throws when none are bound (a page run outside the core). */
+export function pageActions(): PageActions {
+  const actions = (globalThis as Record<symbol, unknown>)[ACTIONS_KEY] as PageActions | undefined
+  if (!actions) throw new Error(`${PAGE_ACTIONS_FORMAT}: no page actions are bound — official module pages run inside the core's module host`)
+  return actions
+}

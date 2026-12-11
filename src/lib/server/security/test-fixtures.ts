@@ -1,5 +1,5 @@
 import type { SecurityPerson, SecuritySources } from './checks'
-import type { DomainsList, HostView } from '$lib/domains/list'
+import type { DomainsList, HostView } from '../../../../contracts/sdk/official/published/domains/domains'
 import type { BackupStatus } from '$lib/server/ee/client'
 
 export const NOW = new Date('2026-12-07T06:00:00.000Z')

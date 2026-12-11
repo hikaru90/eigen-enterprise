@@ -44,6 +44,12 @@ shim implementations (`core/manifest.json`). The release build still uses the re
 | `enhance`                                  | `$app/forms` (island shim)               |
 | `page`                                     | `$app/state` (island shim)               |
 | `PageProps`, `PageServerLoad`, `Actions`, … | `$lib/module-kit/types` (types only)     |
+| `invalidateAll`                            | `$app/navigation` (island shim)          |
+| `shownErrorOf`, `ShownError`               | `$lib/errors/agent-report`               |
+| `StatusPill`                               | `$lib/components/page/status-pill.svelte` |
+| `CopyButton`                               | `$lib/components/email/copy-button.svelte` |
+| `DomainBuy`, `DomainConnect`, `DomainProgress` | `$lib/components/domains/*` (shared with the welcome wizard) |
+| `EMPTY_REGISTRANT`                         | `$lib/domains/registrant-defaults`       |
 
 Adding one: a re-export line in `index.ts` and a row here. Only names the island shims export may be
 re-exported from `$app/*` (the build fails on any other). Strings never come from the core catalog:

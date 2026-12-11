@@ -1,4 +1,4 @@
-import type { HostedAddressUse } from '../../../../modules/domains/tools'
+import type { HostedAddressUse } from '../../../../contracts/sdk/official/published/domains/domains'
 import { describe, expect, it, vi } from 'vitest'
 import { KernelError } from '$lib/kernel/errors'
 import { HostTargetError } from '$lib/server/domains/targets'
