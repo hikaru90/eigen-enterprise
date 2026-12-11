@@ -7088,3 +7088,20 @@ was an LLM promise with no execution behind it.
   CI gate green for 8311395b; pushed.
 - Not yet released: ships with the next release run.
 - 2026-12-11 — **OAuth scope check** (8f906cb3, Cloud 9a00044): relay sign-in on ee-one worked but Search Console failed 'insufficient authentication scopes' — Google's consent screen lets a permission be unticked and both the relay hand-over and the instance claimed every requested scope. Cloud now hands over the granted `scope`; instance own + relay paths refuse a sign-in missing a module scope (names the feature, keeps no grant); SC API ACCESS_TOKEN_SCOPE_INSUFFICIENT says connect again and tick every box. Rides the next release tag; Cloud needs a Coolify redeploy. connect.eigenenterprise.app live with LE cert.
+
+## 2026-12-11 — wave 5c drive onto the SDK: step 1 of n (branch t3/drive-sdk-migration)
+- Shipped: Drive's own message catalog `modules/drive/messages.ts` (503 keys, en + de) read through
+  `modules/drive/m.ts`; 26 pages/components no longer import `$lib/paraglide`. 442 drive-only keys left
+  `messages/*.json`; 61 stay as copies because core code still uses them (office viewers, `$lib/drive/*`).
+- Found: `$lib/office/*` (≈35 files) imports `$lib/drive/*`, and core features need office code
+  (chat attachments `office/text` → whole xlsx/docx/pptx/pdf reader closure, `llm-client` pdf page
+  images, `sheet-live.schema` collab types, brand `pdf/pdfjs`). So `$lib/drive` and `$lib/office` move
+  together, and only after those four core users reach the code another way (a drive port such as
+  `drive.office` with `extractText` / `pdfPageImages`, the sheet-live schema moving with data adoption,
+  brand via a drive tool or port). Decision needed before that step.
+- Repo count: `repos.connected` has only `list()` (capped, synced repos only — not the enabled count).
+  A new required method in `modules/repos/published/ports.ts` breaks repos' `live.ts`; an optional one
+  would be a fallback. Needs repos to implement e.g. `enabledCount()` in the same change.
+- Left: blob store SDK service (`blobs.ts` + CATALOG row, host impl, Same-asserts, test-kernel
+  `diskBlobStore`), office+client move, remaining `$lib`/`$app` imports (~180 files), data adoption
+  (`LEGACY_MODULE_TABLES`, memberRemoved, `drive_adoption_contract.sql`), sdk-boundary row.
