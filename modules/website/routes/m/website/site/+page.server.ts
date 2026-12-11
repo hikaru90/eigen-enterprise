@@ -1,10 +1,8 @@
-import type { Address } from '$lib/domains/host-status'
-import type { ErrorReport } from '$lib/errors/agent-report'
-import type { PageServerLoad } from '$lib/module-kit/types'
-import { requireAdmin } from '$lib/server/auth/require-admin'
-import { addressesShowing } from '$lib/server/domains/addresses'
-import type { EeStatus } from '$lib/server/ee/client'
-import { ownerRun } from '$lib/server/website/owner-run'
+import type { Address, EeStatusView as EeStatus, PageErrorReport as ErrorReport } from 'eigen-sdk/official'
+import type { PageServerLoad } from 'eigen-sdk/official/ui/types'
+import { addressesShowing } from '../../../../addresses'
+import { ownerRun } from '../../../../live'
+import { requireAdmin } from '../../../../page-auth'
 import { liveSiteUrl } from '../../../../site-url'
 
 /**

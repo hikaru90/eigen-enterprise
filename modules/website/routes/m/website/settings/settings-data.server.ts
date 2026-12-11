@@ -1,15 +1,15 @@
-import type { RequestEvent } from '@sveltejs/kit'
-import { requireAdmin } from '$lib/server/auth/require-admin'
-import { showsOf } from '$lib/server/domains/targets'
-import type { EeStatus } from '$lib/server/ee/client'
-import { ownerRun } from '$lib/server/website/owner-run'
+import { hostingOf, type EeStatusView as EeStatus, type Shows } from 'eigen-sdk/official'
+import type { ModuleRequestEvent } from 'eigen-sdk/official/ui/types'
+import { websiteContext } from '../../../../context'
+import { ownerRun } from '../../../../live'
+import { requireAdmin } from '../../../../page-auth'
 
 /**
  * /m/website/settings: this server, read-only (D-W3). The domains themselves —
  * every hostname, what it shows, its DNS and certificate — are a global
  * setting in Settings › Domains (plan/domains-one-claim.md D5); this page
  * gives a short summary of what points here and links there. What each host
- * shows is the domains rule's answer (showsOf), never guessed from text.
+ * shows is the domains rule's answer (showsOf, ctx.hosting), never guessed from text.
  */
 
 type Status = ({ managed: true } & EeStatus) | { managed: false; reason: string }
@@ -39,7 +39,8 @@ export type HostingData =
     }
 
 export const loadWebsiteSettings = async (
-  event: Pick<RequestEvent, 'locals'>,
+  event: Pick<ModuleRequestEvent, 'locals'>,
+  showsOf: (status: EeStatus, host: string) => Shows = (status, host) => hostingOf(websiteContext()).showsOf(status, host),
 ): Promise<HostingData> => {
   const user = await requireAdmin(event.locals.user)
   const status = await ownerRun<Status>(user, 'substrate.status', {})

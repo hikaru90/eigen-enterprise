@@ -1,10 +1,9 @@
 import type { ContractSuggestion } from '../../../../../apps/suggest'
 import { json } from '@sveltejs/kit'
-import { KernelError } from '$lib/kernel/errors'
-import type { RequestHandler } from '$lib/module-kit/types'
-import { requireAdmin } from '$lib/server/auth/require-admin'
-import { errorReport, refusalReport } from '$lib/server/errors/report'
-import { ownerRun } from '$lib/server/website/owner-run'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
+import { requireAdmin } from '../../../../../page-auth'
+import { pageHost, pageRefusal as refusalReport, toolErrorCode } from 'eigen-sdk/official'
+import { ownerRun } from '../../../../../live'
 import { logAppFailure } from '../../../../../apps/app-errors'
 import { AppUserError } from '../../../../../apps/contract'
 
@@ -19,10 +18,9 @@ const FALLBACK_MESSAGE =
 
 function plainSuggestMessage(err: unknown): string {
   if (err instanceof AppUserError) return err.message
-  if (err instanceof KernelError) {
-    if (err.code === 'permission_denied') return 'Only an admin can do this.'
-    if (err.code === 'invalid_input') return 'Pick the repo and a valid app name first.'
-  }
+  const code = toolErrorCode(err)
+  if (code === 'permission_denied') return 'Only an admin can do this.'
+  if (code === 'invalid_input') return 'Pick the repo and a valid app name first.'
   return FALLBACK_MESSAGE
 }
 
@@ -53,7 +51,7 @@ export const POST: RequestHandler = async (event) => {
   } catch (err) {
     logAppFailure('website.app_suggest_contract', err)
     return json(
-      errorReport(err, {
+      pageHost().errorReport(err, {
         attempted: 'Letting the AI fill in the build form',
         tool: 'website.app_suggest_contract',
         input,

@@ -1,13 +1,11 @@
 import type { DeployProgress } from '../../../../../apps/deploy-jobs'
 import type { DeployStatus, ServiceView } from '../../../../../apps/tools'
 import { error, fail, redirect } from '@sveltejs/kit'
-import type { ErrorReport } from '$lib/errors/agent-report'
-import type { Actions, PageServerLoad } from '$lib/module-kit/types'
-import { requireAdmin } from '$lib/server/auth/require-admin'
-import { addressesShowing } from '$lib/server/domains/addresses'
-import type { EeStatus } from '$lib/server/ee/client'
-import { refusalReport } from '$lib/server/errors/report'
-import { ownerRun } from '$lib/server/website/owner-run'
+import { pageRefusal as refusalReport, type EeStatusView as EeStatus, type PageErrorReport as ErrorReport } from 'eigen-sdk/official'
+import type { Actions, PageServerLoad } from 'eigen-sdk/official/ui/types'
+import { addressesShowing } from '../../../../../addresses'
+import { ownerRun } from '../../../../../live'
+import { requireAdmin } from '../../../../../page-auth'
 import { appErrorReport, logAppFailure, plainAppMessage } from '../../../../../apps/app-errors'
 import {
   contractFormSchema,

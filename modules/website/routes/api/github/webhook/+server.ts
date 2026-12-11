@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { error, json } from '@sveltejs/kit'
-import type { RequestHandler } from '$lib/module-kit/types'
-import { systemModulesKernel } from '$lib/server/website/owner-run'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
+import { websiteContext } from '../../../../context'
 import { defaultGitHubStore } from '../../../../github/store'
 import { pushTarget, verifyGitHubSignature, type PushEvent } from './handler'
 
@@ -26,20 +26,21 @@ export const POST: RequestHandler = async ({ request }) => {
   const target = pushTarget(JSON.parse(body) as PushEvent)
   if (!target) return json({ ok: true, ignored: 'not a branch push' })
 
-  const kernel = await systemModulesKernel()
+  // The registry of the module's context (the app's kernel; website is a system module, always on).
+  const { registry } = websiteContext()
   const ctx = () => ({
     principal: { id: 'github-webhook', kind: 'service' as const, roles: ['service'] },
     requestId: randomUUID(),
   })
   const { repoId, ...byName } = target
   // Legacy links (github.app_create) match by name; services match by GitHub's repo id + branch.
-  const legacy = (await kernel.registry.execute('github.auto_deploy', byName, ctx())) as {
+  const legacy = (await registry.execute('github.auto_deploy', byName, ctx())) as {
     deployed: unknown[]
   }
   const services =
     repoId === undefined
       ? { deployed: [] }
-      : ((await kernel.registry.execute(
+      : ((await registry.execute(
           'website.app_auto_deploy',
           { repoId, ...byName },
           ctx(),

@@ -1,4 +1,4 @@
-import type { PageServerLoad } from '$lib/module-kit/types'
+import type { PageServerLoad } from 'eigen-sdk/official/ui/types'
 import { loadWebsiteSettings } from './settings-data.server'
 
-export const load = loadWebsiteSettings satisfies PageServerLoad
+export const load = ((event) => loadWebsiteSettings(event)) satisfies PageServerLoad
