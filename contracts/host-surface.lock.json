@@ -39,7 +39,6 @@
       "loadChunk",
       "watchStaleChunks"
     ],
-    "$lib/app-version": ["APP_VERSION"],
     "$lib/brand-theme/emitter": [
       "accessibleTokens",
       "activeVisualSetCss",
@@ -117,25 +116,6 @@
       "videoEncodingOf"
     ],
     "$lib/calls/waiting": ["inTheRoom", "waitingForMe"],
-    "$lib/contribute/contract": [
-      "HUB_CONTRIBUTION_KEYS",
-      "HUB_HEADERS",
-      "HUB_MAX_SKEW_MS",
-      "HUB_PATHS",
-      "hubContributionV1",
-      "hubRegisterV1",
-      "signHubRequest",
-      "verifyHubRequest"
-    ],
-    "$lib/contribute/hub-board": ["groupHubProposals"],
-    "$lib/contribute/types": [
-      "CONTRIBUTION_AREAS",
-      "CONTRIBUTION_KINDS",
-      "CONTRIBUTION_MAX_LENGTH",
-      "CONTRIBUTION_NOTE_MAX_LENGTH",
-      "CONTRIBUTION_STATUSES",
-      "OPEN_STATUSES"
-    ],
     "$lib/coworkers/action-result": ["feedbackFor"],
     "$lib/coworkers/avatar-presets": [
       "COWORKER_AVATAR_PRESETS",
@@ -8362,12 +8342,6 @@
       "inActiveRequest",
       "requestScopeAsyncLocal"
     ],
-    "$lib/server/db/contribute.schema": [
-      "contributeOutbox",
-      "contributeShareSettings",
-      "contributionVotes",
-      "contributions"
-    ],
     "$lib/server/db/coworker-events.schema": [
       "COWORKER_EVENT_KINDS",
       "COWORKER_EVENT_OUTCOMES",
@@ -8591,12 +8565,6 @@
       "resolveTenantUserId",
       "tenantUserAsyncLocal"
     ],
-    "$lib/server/db/traces.schema": [
-      "traceBatch",
-      "traceExportCursor",
-      "traceShareSettings",
-      "traceValueVerdict"
-    ],
     "$lib/server/db/website-services.schema": ["websiteServices"],
     "$lib/server/db/website.schema": ["websiteContact", "websiteContent"],
     "$lib/server/decisions/decide": [
@@ -8718,20 +8686,6 @@
       "plainGitHubApiMessage",
       "plainGitHubTokenMessage",
       "plainMessage"
-    ],
-    "$lib/server/gitstore/keys": [
-      "CompanyKeyError",
-      "KeyRing",
-      "RECIPIENTS_PATH",
-      "SealedRootKeyStore",
-      "ageDecrypt",
-      "ageEncrypt",
-      "assertScope",
-      "deriveBackupKey",
-      "generateRootKey",
-      "recoveryCodeFromIdentity",
-      "resolveCompanyKeysDir",
-      "rootKeyFromRecoveryCode"
     ],
     "$lib/server/http/api-error": ["isApiErrorBody", "jsonError"],
     "$lib/server/http/body-deadline": [
@@ -8878,7 +8832,6 @@
       "languageName",
       "outputLanguageInstruction"
     ],
-    "$lib/server/llm/provider-ready": ["isCompanyProviderReady", "isUserProviderReady"],
     "$lib/server/llm/slots": [
       "companyPoolProvider",
       "companySlotSource",
@@ -9094,8 +9047,6 @@
       "unlinkTextFileFromThought",
       "updateTextFile"
     ],
-    "$lib/server/traces/contribute-hub": ["contributeTraceHub", "isTracesHubInstall"],
-    "$lib/server/traces/upgrades": ["upgradeRowsFrom", "upgradeTraceRows"],
     "$lib/server/website/owner-run": ["ownerRun", "systemModulesKernel"],
     "$lib/shell/area-nav": [
       "ASSISTANT_TABS",
@@ -9118,30 +9069,6 @@
     "$lib/shell/title": ["PRODUCT_NAME", "docTitle"],
     "$lib/svelte/change-feed": ["ChangeFeed"],
     "$lib/table/sort": ["ariaSort", "nextSort", "sortRows"],
-    "$lib/traces/enums": [
-      "AUDIT_CLASSES",
-      "CORE_TOOL_NAMES",
-      "ERROR_CODES",
-      "JOB_TYPES",
-      "KERNEL_ERROR_CODES",
-      "LOG_CONTEXTS",
-      "OPEN_FIELDS",
-      "OPEN_VALUE_SHAPES",
-      "PROVIDER_KINDS",
-      "RUN_KINDS",
-      "SPAN_KINDS",
-      "SPAN_OUTCOMES",
-      "UPGRADE_STEPS",
-      "VERSION_SHAPE",
-      "VIAS"
-    ],
-    "$lib/traces/payload": [
-      "HUB_SPAN_KEYS",
-      "MAX_SPANS_PER_BATCH",
-      "hubSpanV1",
-      "hubTraceBatchV1",
-      "toHubSpansV1"
-    ],
     "$lib/utils": ["cn"],
     "$lib/utils.js": ["cn"],
     "$lib/voice/clip-speech": [
