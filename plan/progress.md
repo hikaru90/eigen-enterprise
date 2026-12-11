@@ -2,6 +2,12 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: shell contributions (branch `t3/module-shell-contributions`; not merged, not run)
+
+- **What:** every official module (release.json) publishes `published/shell.ts` — plugin routes, icon (a lucide name from `SHELL_ICONS`), owner blurb, emitted events — typed by `contracts/sdk/official/shell.ts`, byte-copied to `contracts/sdk/official/published/<id>/`, collected in `PUBLISHED_SHELL`. `plugins/routes.ts`, `shell/module-icon.ts`, `shell/module-copy.ts` and `kernel/event-catalog.ts` keep only core entries and merge the published ones (a duplicate throws). New `src/lib/shell/published-shell.spec.ts` derives the list from `official-modules.mjs`.
+- **Unchanged by design:** same routes, icons, blurbs (English-only before and after) and event types; the core-api lock sorts events, so it does not move. `substrate.watchdog_restarted` keeps `module: 'website'` and now sits in website's contribution.
+- **Left in core (decision):** `kernel/ui-parity.ts` — keys are core route files under `src/routes`, so an entry moves with its route when that route moves into the module, not before. `ai-usage/tasks.ts` — product ids are not module ids (`branding`, `handover`) and the products' order is the AI overview's display order; moving would reorder it. `shell/nav.ts`, `company-nav.ts`, `settings-nav.ts`, `module-name.ts`, `dashboard/inbox.ts`: not part of this change.
+
 ## 2026-12-11 — Module repos: recap extracts locally; repos are public
 
 - **Dry run of `scripts/module-extract.sh recap`:** it passed. The output is `dist/module-extract/ee-mod-recap`, built with `git subtree split` because `git filter-repo` isn't installed: 17 commits of history, the template applied, 25 SDK files vendored (coreApi 1.0.0), the import check clean, and drizzle-orm, postgres, vitest and zod declared. Nothing was created on GitHub and nothing was pushed. Its own `npm run gate` hasn't run (build rule).

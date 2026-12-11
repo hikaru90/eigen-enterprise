@@ -9,12 +9,35 @@
  * payload JSON Schema; no event declares one yet, so each records `null`
  * explicitly and the lock says so.
  */
+import { PUBLISHED_SHELL } from '../../../contracts/sdk/official/published'
+
 export type CoreEventDefinition = {
   module: string
   payload: null
 }
 
-export const CORE_EVENTS = {
+type UnionToIntersection<U> = (U extends unknown ? (k: U) => void : never) extends (k: infer I) => void ? I : never
+type PublishedEvents = UnionToIntersection<(typeof PUBLISHED_SHELL)[number]['events']>
+
+/**
+ * The official modules' events: each declares its own in its published shell contribution
+ * (contracts/sdk/official/shell.ts). A type declared twice is a loud error, never a silent overwrite.
+ */
+function publishedEvents(kernel: Record<string, CoreEventDefinition>): PublishedEvents {
+  const out: Record<string, CoreEventDefinition> = {}
+  for (const shell of PUBLISHED_SHELL) {
+    for (const [type, def] of Object.entries(shell.events as Record<string, CoreEventDefinition>)) {
+      if (Object.hasOwn(out, type) || Object.hasOwn(kernel, type)) {
+        throw new Error(`event-catalog: ${type} is declared twice (again by ${shell.module})`)
+      }
+      out[type] = def
+    }
+  }
+  return out as PublishedEvents
+}
+
+/** The core's own events (the kernel and the core modules). */
+export const KERNEL_EVENTS = {
   // The kernel: tool calls, approvals, the agent runtime and the harness.
   'agent.budget_exceeded': { module: 'kernel', payload: null },
   'agent.dispatched': { module: 'kernel', payload: null },
@@ -45,52 +68,15 @@ export const CORE_EVENTS = {
   'backup.alert': { module: 'backups', payload: null },
   'backup.run_failed': { module: 'backups', payload: null },
   'backup.run_succeeded': { module: 'backups', payload: null },
-  // The server: ee's watchdog restarted a hung slot (src/lib/server/substrate/watchdog-notice.ts).
-  'substrate.watchdog_restarted': { module: 'website', payload: null },
   // Members: access grants, groups, open join.
   'access.grants_set': { module: 'members', payload: null },
   'members.group_created': { module: 'members', payload: null },
   'members.group_deleted': { module: 'members', payload: null },
   'members.group_updated': { module: 'members', payload: null },
   'members.open_join_changed': { module: 'members', payload: null },
-  // Calendar.
-  'calendar.call_added': { module: 'calendar', payload: null },
-  'calendar.call_guests_invited': { module: 'calendar', payload: null },
-  'calendar.booking_page_created': { module: 'calendar', payload: null },
-  'calendar.booking_page_updated': { module: 'calendar', payload: null },
-  'calendar.booking_made': { module: 'calendar', payload: null },
-  'calendar.call_removed': { module: 'calendar', payload: null },
-  'calendar.default_visibility_set': { module: 'calendar', payload: null },
-  'calendar.event_created': { module: 'calendar', payload: null },
-  'calendar.event_deleted': { module: 'calendar', payload: null },
-  'calendar.event_updated': { module: 'calendar', payload: null },
-  'calendar.proposal_accepted': { module: 'calendar', payload: null },
-  'calendar.proposal_dismissed': { module: 'calendar', payload: null },
-  'calendar.proposal_filed': { module: 'calendar', payload: null },
-  'calendar.reminder_set': { module: 'calendar', payload: null },
-  'calendar.week_numbers_set': { module: 'calendar', payload: null },
-  'calendar.week_view_set': { module: 'calendar', payload: null },
-  'calendar.show_colleagues_set': { module: 'calendar', payload: null },
-  'calendar.work_days_set': { module: 'calendar', payload: null },
-  'calendar.sync_connected': { module: 'calendar', payload: null },
-  'calendar.sync_disconnected': { module: 'calendar', payload: null },
-  'calendar.sync_conflict': { module: 'calendar', payload: null },
   // Chat gateway (Telegram).
   'gateway.telegram.denied': { module: 'chat-gateway', payload: null },
   'gateway.telegram.message': { module: 'chat-gateway', payload: null },
-  // Contacts.
-  'contacts.contact_logged': { module: 'contacts', payload: null },
-  'contacts.created': { module: 'contacts', payload: null },
-  'contacts.default_visibility_set': { module: 'contacts', payload: null },
-  'contacts.deleted': { module: 'contacts', payload: null },
-  'contacts.imported': { module: 'contacts', payload: null },
-  'contacts.sharing_changed': { module: 'contacts', payload: null },
-  'contacts.updated': { module: 'contacts', payload: null },
-  // Contribute.
-  'contribute.proposed': { module: 'contribute', payload: null },
-  'contribute.status_changed': { module: 'contribute', payload: null },
-  // Demo company.
-  'demo.guest_access_changed': { module: 'demo', payload: null },
   // Email (the inbox's mailboxes).
   'email.mailbox_alias_added': { module: 'email', payload: null },
   'email.mailbox_alias_removed': { module: 'email', payload: null },
@@ -120,12 +106,11 @@ export const CORE_EVENTS = {
   'email.campaign_mail_bounced': { module: 'email', payload: null },
   'email.campaign_mail_complained': { module: 'email', payload: null },
   'email.campaign_mail_unsubscribed': { module: 'email', payload: null },
-  // Messages.
-  'messages.message_moderated': { module: 'messages', payload: null },
-  // Recap, repos, website.
-  'recap.completed': { module: 'recap', payload: null },
-  'repos.synced': { module: 'repos', payload: null },
-  'website.contact.captured': { module: 'website', payload: null },
+} as const satisfies Record<string, CoreEventDefinition>
+
+export const CORE_EVENTS = {
+  ...KERNEL_EVENTS,
+  ...publishedEvents(KERNEL_EVENTS),
 } as const satisfies Record<string, CoreEventDefinition>
 
 export type CoreEventType = keyof typeof CORE_EVENTS
