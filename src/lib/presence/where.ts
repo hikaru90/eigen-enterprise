@@ -16,4 +16,4 @@ export {
   type WhereItemKind,
   type WhereReport,
   type WhereView,
-} from '../../../contracts/sdk/official/presence'
+} from 'eigen-sdk/official/presence'
