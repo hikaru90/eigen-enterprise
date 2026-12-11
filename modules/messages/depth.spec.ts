@@ -14,10 +14,13 @@ import {
   uploadAttachments,
 } from './service'
 import { depthFixture } from './test-fixtures'
+import { compressChatImage } from '$lib/server/images/chat-image'
 
 /** C2: threads, reactions, edit/delete + moderation, attachments → Drive. */
 
-const png = (n = 10) => ({ name: 'shot.png', mime: 'image/png', bytes: new Uint8Array(n) })
+/** A real 1×1 PNG: chat images are decoded and compressed on upload (wish bda5c6b4). */
+const png = () => ({ name: 'shot.png', mime: 'image/png', bytes: new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')) })
+const blob = (n: number) => ({ name: 'shot.bin', mime: 'application/octet-stream', bytes: new Uint8Array(n) })
 const md = { name: 'notes.md', mime: 'text/markdown', bytes: new TextEncoder().encode('# hi') }
 
 function live() {
@@ -254,7 +257,7 @@ describe('attachments → Drive', () => {
     const { uploaded, errors } = await uploadAttachments(deps, 'bea', ch.id, [png(), md])
     expect(errors).toEqual([])
     expect(uploaded.map((u) => [u.name, u.image])).toEqual([
-      ['shot.png', true],
+      [(await compressChatImage(png())).name, true],
       ['notes.md', false],
     ])
     const root = drive.folders.find((f) => f.name === 'Messages')!
@@ -275,7 +278,7 @@ describe('attachments → Drive', () => {
     const ch = await createChannel(deps, 'bea', { name: 'lead', private: true, userIds: ['owner'] })
     const { uploaded } = await uploadAttachments(deps, 'bea', ch.id, [png(), md])
     const { message } = await postMessage(deps, 'bea', ch.id, '', { attachmentIds: uploaded.map((u) => u.fileId) })
-    expect(message.attachments.map((a) => a.name)).toEqual(['shot.png', 'notes.md'])
+    expect(message.attachments.map((a) => a.name)).toEqual([(await compressChatImage(png())).name, 'notes.md'])
     expect((await listMessages(deps, 'owner', ch.id)).messages[0].attachments).toHaveLength(2)
     // carl is not in #lead: the Drive refuses the file too.
     expect(await drive.fileInfo('carl', uploaded[0].fileId)).toBeNull()
@@ -298,9 +301,20 @@ describe('attachments → Drive', () => {
   it('the Drive size limit refuses per file, in its own words', async () => {
     const { deps } = depthFixture()
     const ch = await createChannel(deps, 'owner', { name: 'general', private: false })
-    const { uploaded, errors } = await uploadAttachments(deps, 'bea', ch.id, [png(5000), md])
+    const { uploaded, errors } = await uploadAttachments(deps, 'bea', ch.id, [blob(5000), md])
     expect(uploaded.map((u) => u.name)).toEqual(['notes.md'])
-    expect(errors).toEqual(['“shot.png” is too large; files can be at most 1000 B.'])
+    expect(errors).toEqual(['“shot.bin” is too large; files can be at most 1000 B.'])
+  })
+
+  it('refuses a chat image above the cap before compressing it, and an unreadable one, per file', async () => {
+    const { deps } = depthFixture()
+    const ch = await createChannel(deps, 'owner', { name: 'general', private: false })
+    const huge = { name: 'huge.jpg', mime: 'image/jpeg', bytes: new Uint8Array(25 * 1024 * 1024 + 1) }
+    const broken = { name: 'broken.png', mime: 'image/png', bytes: new Uint8Array(10) }
+    const { uploaded, errors } = await uploadAttachments(deps, 'bea', ch.id, [huge, broken, md])
+    expect(uploaded.map((u) => u.name)).toEqual(['notes.md'])
+    expect(errors[0]).toBe('“huge.jpg” is 25 MB; an image in a chat can be at most 25 MB.')
+    expect(errors[1]).toMatch(/^“broken\.png” is not a readable image/)
   })
 
   it('refuses attaching files from elsewhere or someone else’s upload, and uploads to private channels by outsiders', async () => {

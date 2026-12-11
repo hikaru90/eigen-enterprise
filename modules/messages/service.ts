@@ -6,6 +6,7 @@ import { formerMemberLabel } from '$lib/members/former-member'
 import { isSingleEmoji } from '$lib/messages/emoji'
 import { attachmentMarker, quoteSnippet, type ReplyQuote } from '$lib/messages/quote'
 import type { AttachmentDto, ConversationSummary, MessageDto, MessagePage, SentBy } from '$lib/ports/messages'
+import { chatImageTooLargeMessage, compressChatImage, isCompressibleChatImage, MAX_CHAT_IMAGE_UPLOAD_BYTES } from '$lib/server/images/chat-image'
 import { mentionedIds } from './handles'
 import { CALL_OUTCOMES, type Attachment, type CallSummary, type Conversation, type Directory, type Message, type MessagesStore, type Person } from './store'
 import { startVoiceSummary, type VoiceSummaryPort } from './voice-summary'
@@ -655,7 +656,7 @@ export async function conversationFolder(d: MessagesDeps, actorId: string, c: Co
 
 export type UploadedAttachment = AttachmentDto
 
-/** Uploads files into the conversation's Drive folder (the Drive's size limit applies per file). */
+/** Uploads files into the conversation's Drive folder (the Drive's size limit applies per file; images are capped and compressed first). */
 export async function uploadAttachments(
   d: MessagesDeps,
   actorId: string,
@@ -669,7 +670,19 @@ export async function uploadAttachments(
   const folderId = await conversationFolder(d, actorId, c)
   const uploaded: UploadedAttachment[] = []
   const errors: string[] = []
-  for (const f of files) {
+  for (const raw of files) {
+    // Chat images: capped, then shrunk (long edge, WebP q90 / lossless with transparency) — wish bda5c6b4.
+    if (isCompressibleChatImage(raw.mime) && raw.bytes.byteLength > MAX_CHAT_IMAGE_UPLOAD_BYTES) {
+      errors.push(chatImageTooLargeMessage(raw.name, raw.bytes.byteLength))
+      continue
+    }
+    let f = raw
+    try {
+      f = await compressChatImage(raw)
+    } catch (err) {
+      errors.push(`“${raw.name}” is not a readable image (${err instanceof Error ? err.message : String(err)}).`)
+      continue
+    }
     const r = await drive.upload(actorId, folderId, f)
     if (r.ok) uploaded.push({ fileId: r.file.id, name: r.file.name, mime: r.file.mime, size: r.file.size, image: isInlineImage(r.file.mime), link: false })
     else errors.push(r.error)
