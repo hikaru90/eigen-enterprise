@@ -38,6 +38,9 @@ import type postgres from 'postgres'
 export const LEGACY_MODULE_TABLES: Readonly<Record<string, readonly string[]>> = {
   // drizzle/0234_daily_recap.sql
   recap: ['recap_member_settings', 'recap_company_settings', 'recap_deliveries'],
+  // drizzle/0134_repos.sql (tokens, sources), 0161_repo_files.sql (files; 0135, 0242 add columns).
+  // Parents first; their foreign keys point only at each other and move with them.
+  repos: ['repo_source_tokens', 'repo_sources', 'repo_source_files'],
 }
 
 /** Every adopted table, by its old name → its name in the module schema (`mod_recap.recap_deliveries`). */
