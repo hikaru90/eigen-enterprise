@@ -2,6 +2,17 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Owner decisions: calendar Save without approval, answers to invitations → v0.5.81
+
+Owner answered the two items skipped in round 12-11b: (1) "yes" — saving your own event skips approval for `ee` and the agent too; (2) accepting an invitation answers its organiser, and (correction) "declination should also get sent". Code `5af51228`.
+
+- **Calendar Save:** `calendar.create_event` and `calendar.update_event` leave the manifest's `approvalGated` (`CALENDAR_UNGATED_SAVE_TOOLS`): saving your own event never waits, for the person, `ee` or the assistant acting as them, like the app always did. **Still gated:** delete, accept/dismiss, calls on events, booking pages, settings, connect/disconnect. /m/calendar's Save now runs those two registry tools as the person (`asPerson` in `+page.server.ts`, `eventToolFields` maps the dialog's fields; a schema refusal comes back as the dialog's error); accepting an edited mail appointment still calls the service directly (accept stays gated for the agent). `parse` uses the same helper.
+- **Answers to invitations (iMIP REPLY):** for a proposal made from a mailed calendar invitation (`calendar_invites.proposal_id`, new `InviteStore.forProposal`), Accept sends "Accepted: <title>" with `PARTSTAT=ACCEPTED` and Dismiss sends "Declined: <title>" with `PARTSTAT=DECLINED`, from the mailbox it came to, to the organiser (`replyIcs`: UID, RECURRENCE-ID, SEQUENCE of the invitation). Appointments read from a mail's words have no organiser → nothing sent. A refused send undoes: accept removes the event and reopens; dismiss reopens ("… so the appointment is still open"). Automatic closes (a cancellation, a newer version) send nothing. `calendar.dismiss_proposal` is now `external` / approvalRisk `external` (it sends mail). Audit payloads carry `answered`.
+- **Email port:** `PersonalInvitation.method?: 'REQUEST' | 'REPLY'` (left out = REQUEST, the port's first shape that published calendar bundles send); the composer emits `text/calendar; method=REPLY` (`reply.ics`).
+- **Generated files regenerated at release:** `core-api.lock` (+ `email.mail_update_many` from `711161ca`, this round's tool summaries), host surface (contacts' strings moved to their module, `chat_briefing_title_weekly` gone) — other sessions' commits had left them stale.
+- **Not run while building** (build rule); specs added/changed: `invites.spec.ts` (reply on accept, decline on dismiss, refused send keeps it open), `tools.spec.ts` (gating), `page.server.spec.ts` (Save through a registry stand-in), fixtures for `ProposalDeps.invites`. **Not tried with a real organiser's mail client.**
+- **No removals.**
+
 ## 2026-12-11 — Module repos wave 5 groundwork: SDK for messages + calls (branch `t3/sdk-presence-voice-ui-kit`; not merged, not run)
 
 - **SDK only:** no messages or calls code moved; those are separate runs. Every piece has a row in `contracts/sdk/official/CATALOG.md`; appends are marked "wave 5 groundwork".
