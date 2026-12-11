@@ -180,8 +180,8 @@ type Outgoing = {
   references: string[]
   /** The parent's thread (a reply or forward); null starts a new one. */
   threadId: string | null
-  /** An iCalendar REQUEST (calendar K4). */
-  icalEvent: string | null
+  /** An iCalendar REQUEST (calendar K4) or REPLY (an answer to an invitation). */
+  icalEvent: { method: 'REQUEST' | 'REPLY'; content: string } | null
 }
 
 /** Builds the raw mail, sends it through owlery and files the read copy in Sent. */
@@ -270,8 +270,10 @@ export type InvitationInput = {
   to: MailPerson[]
   subject: string
   text: string
-  /** The iCalendar REQUEST, built for the sending mailbox as the organizer. */
-  ics: (organizer: MailPerson) => string
+  /** REQUEST (left out): an invitation; REPLY: the member's answer to an invitation they got. */
+  method?: 'REQUEST' | 'REPLY'
+  /** The iCalendar, built for the sending mailbox (the organizer of a REQUEST, the attendee of a REPLY). */
+  ics: (sender: MailPerson) => string
 }
 
 /**
@@ -286,7 +288,7 @@ export async function sendInvitation(deps: SendDeps, userId: string, input: Invi
   if (sender.box.kind !== 'personal' || sender.box.ownerUserId !== userId) {
     throw new InboxError('forbidden', 'Invitations go out from your own mailbox only.')
   }
-  if (input.to.length === 0) throw new InboxError('invalid', 'An invitation needs at least one guest.')
+  if (input.to.length === 0) throw new InboxError('invalid', 'An invitation needs at least one recipient.')
   const recipients = dedupeRecipients({ to: input.to.map((p) => ({ name: p.name, address: p.address.trim().toLowerCase() })), cc: [], bcc: [] })
   return deliver(deps, sender, {
     recipients,
@@ -296,7 +298,7 @@ export async function sendInvitation(deps: SendDeps, userId: string, input: Invi
     inReplyTo: null,
     references: [],
     threadId: null,
-    icalEvent: input.ics(sender.from),
+    icalEvent: { method: input.method ?? 'REQUEST', content: input.ics(sender.from) },
   })
 }
 
