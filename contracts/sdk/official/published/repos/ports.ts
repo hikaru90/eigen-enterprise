@@ -1,3 +1,6 @@
+// Published by the GitHub repos module (plan/phase-module-repos.md R5): the types of its ports.
+// Imports nothing; the SDK carries a byte copy in contracts/sdk/official/published/repos/ (published.spec).
+
 /**
  * Ports GitHub repos provides (plan/phase-module-releases.md §11): types only.
  *

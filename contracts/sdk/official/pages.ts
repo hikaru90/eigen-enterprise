@@ -69,3 +69,43 @@ export function pageHost(): PageHost {
   if (!host) throw new Error(`${PAGE_HOST_FORMAT}: no page host is bound — official module pages run inside the core's module host`)
   return host
 }
+
+// ── appended (repos on the SDK): refusals and reading an error on the page ────────────────────
+
+/**
+ * The page host's refusal report (the core's refusalReport): a request the page refuses before any
+ * tool or service ran (a malformed form field) — the sentence a person reads, and for the agent what
+ * was attempted and why (`cause`). The core binds it with the page host (official-sdk.ts
+ * bindCorePageHostWithRefusals); a host without it fails loud.
+ */
+export type PageRefusals = {
+  refusalReport(error: string, ctx: Omit<PageReportContext, 'plain'> & { cause?: string }): PageErrorReport
+}
+
+/** A refusal in the one error shape (see PageRefusals); throws when the bound page host has none. */
+export function pageRefusal(error: string, ctx: Omit<PageReportContext, 'plain'> & { cause?: string }): PageErrorReport {
+  const host = pageHost() as PageHost & Partial<PageRefusals>
+  if (typeof host.refusalReport !== 'function')
+    throw new Error(`${PAGE_HOST_FORMAT}: the bound page host has no refusalReport (a core from before repos moved onto the SDK)`)
+  return host.refusalReport(error, ctx)
+}
+
+/** An error as a page shows it: the sentence, and the agent report when the server sent one (the core's ShownError). */
+export type PageShownError = { error: string; agent: PageAgentReport | null }
+
+function isPageAgentReport(v: unknown): v is PageAgentReport {
+  if (!v || typeof v !== 'object') return false
+  const a = v as Record<string, unknown>
+  return typeof a.attempted === 'string' && Array.isArray(a.nextSteps)
+}
+
+/**
+ * The error half of an action or JSON answer (`{ error, agent }`), read on the client (the core's
+ * shownErrorOf): null when there is no error sentence; `agent` null when it is missing or not a report.
+ */
+export function shownErrorOf(d: unknown): PageShownError | null {
+  if (!d || typeof d !== 'object') return null
+  const o = d as Record<string, unknown>
+  if (typeof o.error !== 'string' || o.error === '') return null
+  return { error: o.error, agent: isPageAgentReport(o.agent) ? o.agent : null }
+}

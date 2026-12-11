@@ -9,3 +9,6 @@ import { dashboardSections as recapSections } from './recap/dashboard'
 
 /** Every published dashboard section, in module order (the core places each after its `after`). */
 export const PUBLISHED_DASHBOARD_SECTIONS = [...recapSections] as const satisfies readonly DashboardSectionContribution[]
+
+// Appended (repos on the SDK): repos publishes the types of its port `repos.connected` (no dashboard section).
+export type { ConnectedRepoBrief, ReposConnectedPort } from './repos/ports'

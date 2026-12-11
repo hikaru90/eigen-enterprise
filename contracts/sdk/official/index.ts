@@ -24,3 +24,11 @@ export { bindOfficialHost, officialHost, OFFICIAL_HOST_FORMAT, type OfficialHost
 export * from './auth'
 export * from './oauth'
 export * from './pages'
+// Appended (repos on the SDK): GitHub, legacy keys, the company, JSON model answers, the output
+// language rule, Drive's source-writer port types.
+export * from './github'
+export * from './keys'
+export * from './company'
+export * from './llm-json'
+export * from './output-language'
+export * from './drive-source'

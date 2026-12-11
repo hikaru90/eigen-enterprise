@@ -41,6 +41,9 @@ with the SDK (the core's component sources come with it, as the build bundles th
 | `enhance`                                  | `$app/forms` (island shim)               |
 | `page`                                     | `$app/state` (island shim)               |
 | `PageProps`, `PageServerLoad`, `Actions`, … | `$lib/module-kit/types` (types only)     |
+| `PageFrame`, `SectionHeader`, `StatusPill`  | `$lib/components/page/*.svelte`          |
+| `Input`, `Label`                           | `$lib/components/ui/{input,label}`       |
+| `resolve`                                  | `$app/paths` (island shim)               |
 
 Adding one: a re-export line in `index.ts` and a row here. Only names the island shims export may be
 re-exported from `$app/*` (the build fails on any other). Strings never come from the core catalog:

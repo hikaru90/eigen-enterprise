@@ -3,7 +3,15 @@ import type * as Sdk from '../../../contracts/sdk/official'
 import type { WiredKernel } from '$lib/kernel/wiring'
 import type { HostOAuth } from '$lib/server/oauth'
 import { hostOAuth } from '$lib/server/oauth/live'
-import { bindCoreOfficialHost, bindCorePageHost, officialSdkAuth, type OfficialSdkServices } from './official-sdk'
+import {
+  bindCoreOfficialHost,
+  bindCorePageHostWithRefusals,
+  officialSdkAuth,
+  officialSdkCompany,
+  officialSdkGitHub,
+  officialSdkKeys,
+  type OfficialSdkServices,
+} from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
 
@@ -37,6 +45,12 @@ export type OfficialModuleContext = OfficialToolContext &
     secrets: ModuleSecrets
     /** People and sign-in from core auth (contracts/sdk/official/auth.ts; official-sdk.ts officialSdkAuth). */
     auth: Sdk.ModuleAuth
+    /** GitHub's token client, tarball reader and sweeper (contracts/sdk/official/github.ts). */
+    github: Sdk.ModuleGitHub
+    /** Keys a module sealed with before the SDK, for the purposes the core lists (contracts/sdk/official/keys.ts). */
+    keys: Sdk.HostKeys
+    /** The company's owner and a person's output language (contracts/sdk/official/company.ts). */
+    company: Sdk.ModuleCompany
     db: () => postgres.Sql
   }
 
@@ -49,7 +63,7 @@ export function officialModuleContext(
 ): Omit<OfficialModuleContext, 'db' | keyof OfficialSdkServices> {
   bindPortActivations(kernel.activations)
   bindCoreOfficialHost()
-  bindCorePageHost(kernel)
+  bindCorePageHostWithRefusals(kernel)
   return {
     registry: kernel.registry,
     modules: kernel.modules,
@@ -60,5 +74,8 @@ export function officialModuleContext(
     oauth: { client: (moduleId, declaration) => hostOAuth().client(moduleId, declaration) },
     secrets: hostModuleSecrets,
     auth: officialSdkAuth(kernel),
+    github: officialSdkGitHub,
+    keys: officialSdkKeys,
+    company: officialSdkCompany,
   }
 }

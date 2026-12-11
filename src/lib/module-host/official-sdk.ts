@@ -235,3 +235,87 @@ export type _SdkConformanceWave3b = [
   Assert<Pick<import('$lib/server/oauth').HostOAuth, 'client'> extends Sdk.ModuleOAuth ? true : false>,
   Assert<Equal<Sdk.PageAgentReport, import('$lib/errors/agent-report').AgentReport>>,
 ]
+
+// ── appended (repos on the SDK): GitHub, legacy keys, the company, page refusals ─────────────
+// (Imports of this block sit here, appended; ES imports are hoisted.)
+import { createHash } from 'node:crypto'
+import { pageHost } from '../../../contracts/sdk/official/pages'
+import type * as CoreGitHub from '$lib/server/github/token-client'
+import { readTarGz, type TarEntry, type TarHeader } from '$lib/server/github/tar'
+import { createGitHubTokenClient, sweepTarballs } from '$lib/server/github/token'
+import type { llmChatCompletion } from '$lib/server/llm/llm-client'
+import { refusalReport } from '$lib/server/errors/report'
+
+/**
+ * `ctx.github` (contracts/sdk/official/github.ts): the core's read-only token client, tarball reader
+ * and sweeper. The host supplies `fetch` and the GitHub origins; GITHUB_TOKEN_API_BASE_URL and
+ * GITHUB_CODELOAD_BASE_URL are the e2e mock GitHub's test seams (as before, when repos read them).
+ */
+export const officialSdkGitHub: Sdk.ModuleGitHub = {
+  tokenClient: (o) =>
+    createGitHubTokenClient({
+      ...o,
+      fetch,
+      apiBase: process.env.GITHUB_TOKEN_API_BASE_URL?.trim() || 'https://api.github.com',
+      codeloadOrigin: process.env.GITHUB_CODELOAD_BASE_URL?.trim() || 'https://codeload.github.com',
+    }),
+  readTarGz: (filePath, opts) => readTarGz(filePath, opts),
+  sweepTarballs: (dir, olderThanMs, now) => sweepTarballs(dir, olderThanMs, now),
+}
+
+/**
+ * The purposes each module derived keys for from TENANT_MASTER_KEY before the SDK (core history,
+ * like LEGACY_MODULE_TABLES): `ctx.keys` derives only these, and only for that module.
+ */
+export const LEGACY_KEY_PURPOSES: Readonly<Record<string, readonly string[]>> = {
+  // modules/repos/seal.ts: the pasted GitHub tokens (drizzle/0134_repos.sql)
+  repos: ['repo-source-token'],
+}
+
+/** `ctx.keys` (contracts/sdk/official/keys.ts): sha256(`<purpose>:<master key>`), the derivation those values were sealed with. */
+export const officialSdkKeys: Sdk.HostKeys = {
+  legacyKey: async (moduleId, purpose) => {
+    if (!(LEGACY_KEY_PURPOSES[moduleId] ?? []).includes(purpose))
+      throw new Error(`module ${moduleId} has no legacy key "${purpose}" (src/lib/module-host/official-sdk.ts LEGACY_KEY_PURPOSES)`)
+    const { env } = await import('$lib/server/env/private-env')
+    const master = env.TENANT_MASTER_KEY?.trim()
+    if (!master) throw new Error(`TENANT_MASTER_KEY is required for module ${moduleId}'s key "${purpose}"`)
+    return createHash('sha256').update(`${purpose}:${master}`, 'utf8').digest()
+  },
+}
+
+/** `ctx.company` (contracts/sdk/official/company.ts). */
+export const officialSdkCompany: Sdk.ModuleCompany = {
+  ownerId: async () => (await import('$lib/server/llm/company-provider')).companyOwnerId(),
+  outputLanguage: async (personId) => {
+    const [{ withDbUser }, { userOutputLanguage }] = await Promise.all([
+      import('$lib/server/db'),
+      import('$lib/server/llm/user-language'),
+    ])
+    // Read in the person's own DB session (their preference row), as repos did before.
+    return withDbUser(personId, () => userOutputLanguage(personId))
+  },
+}
+
+/** The page host plus refusals (contracts/sdk/official/pages.ts PageRefusals); context.ts binds this one. */
+export function bindCorePageHostWithRefusals(kernel: Pick<OfficialToolContext, 'registry'>): void {
+  bindCorePageHost(kernel)
+  const host: Sdk.PageHost & Sdk.PageRefusals = {
+    ...pageHost(),
+    refusalReport: (error, ctx) => refusalReport(error, ctx),
+  }
+  bindPageHost(host)
+}
+
+export type _SdkConformanceRepos = [
+  Assert<Equal<Sdk.GitHubTokenClient, CoreGitHub.GitHubTokenClient>>,
+  Assert<Equal<Sdk.GitHubTokenError, CoreGitHub.GitHubTokenError>>,
+  Assert<Equal<Sdk.TokenPermission, CoreGitHub.TokenPermission>>,
+  Assert<Equal<Sdk.TarHeader, TarHeader>>,
+  Assert<Equal<Sdk.TarEntry, TarEntry>>,
+  Assert<Sdk.GitHubTokenClientOptions extends Omit<Parameters<typeof createGitHubTokenClient>[0], 'fetch' | 'apiBase' | 'codeloadOrigin'> ? true : false>,
+  // JSON mode reaches the gateway: the host's llm.chat forwards the whole input to llmChatCompletion.
+  Assert<Pick<Sdk.ChatJsonInput, 'responseFormat'> extends Pick<Parameters<typeof llmChatCompletion>[0], 'responseFormat'> ? true : false>,
+  Assert<Equal<Sdk.PageShownError, import('$lib/errors/agent-report').ShownError>>,
+  Assert<Equal<ReturnType<Sdk.PageRefusals['refusalReport']>, ReturnType<typeof refusalReport>>>,
+]

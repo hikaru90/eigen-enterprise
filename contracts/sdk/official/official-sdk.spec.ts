@@ -86,7 +86,7 @@ describe('official-module UI kit (ui/)', () => {
   it('re-exports only core components, the route types, the title, the locale and the island-shimmed $app names', () => {
     const allowed = (spec: string) =>
       spec.startsWith('$lib/components/') ||
-      ['$lib/module-kit/types', '$lib/shell/title', '$lib/paraglide/runtime', '$app/forms', '$app/state'].includes(spec) ||
+      ['$lib/module-kit/types', '$lib/shell/title', '$lib/paraglide/runtime', '$app/forms', '$app/state', '$app/paths'].includes(spec) ||
       spec.startsWith('./')
     for (const name of readdirSync(path.join(here, 'ui')).filter((n) => n.endsWith('.ts'))) {
       const source = readFileSync(path.join(here, 'ui', name), 'utf8')
