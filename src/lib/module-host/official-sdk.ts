@@ -240,3 +240,15 @@ export type _SdkConformanceWave3b = [
   Assert<Pick<import('$lib/server/oauth').HostOAuth, 'client'> extends Sdk.ModuleOAuth ? true : false>,
   Assert<Equal<Sdk.PageAgentReport, import('$lib/errors/agent-report').AgentReport>>,
 ]
+
+// ── wave 4a (appended): the box side of product signals, and module decision kinds ─────────────
+// The implementations are in ./box-traces.ts (like ./hub-services.ts); context.ts puts them on ctx.
+export { officialBoxTraces, officialDecisions } from './box-traces'
+
+export type _SdkConformanceWave4a = [
+  Assert<Equal<Sdk.TraceHub, import('$lib/ports/contribute').ContributeInstallIdentity['traceHub']>>,
+  Assert<import('$lib/ports/contribute').ContributeInstallIdentity extends Sdk.TraceHubPort ? true : false>,
+  Assert<Equal<Sdk.BoxTraceServices['provideTick'] extends (tick: infer T) => unknown ? T : never, import('$lib/server/job-queue/module-ticks').ModuleTick>>,
+  Assert<Sdk.DecisionKindSpec<{ a: string }, 'x' | 'y'> extends import('$lib/server/decisions/kind').DecisionKindDef<{ a: string }, 'x' | 'y'> ? true : false>,
+  Assert<Equal<Sdk.DecisionKindSpec<unknown, string>['status'], import('$lib/server/decisions/kind').DecisionStatus>>,
+]

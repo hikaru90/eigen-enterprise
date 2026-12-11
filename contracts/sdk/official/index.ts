@@ -35,3 +35,6 @@ export type { StatsGroup, StatsRow, HubStats } from './published/trace-hub/stats
 export { STATS_GROUPS } from './published/trace-hub/stats'
 export * from './published/contribute-hub/wire'
 
+// Wave 4a (traces): the box side of product signals, and decision kinds of a module.
+export * from './box-traces'
+export * from './decisions'

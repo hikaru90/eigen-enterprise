@@ -3,7 +3,7 @@ import type * as Sdk from '../../../contracts/sdk/official'
 import type { WiredKernel } from '$lib/kernel/wiring'
 import type { HostOAuth } from '$lib/server/oauth'
 import { hostOAuth } from '$lib/server/oauth/live'
-import { bindCoreOfficialHost, bindCorePageHost, officialSdkAuth, type OfficialSdkServices } from './official-sdk'
+import { bindCoreOfficialHost, bindCorePageHost, officialBoxTraces, officialDecisions, officialSdkAuth, type OfficialSdkServices } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
 
@@ -37,6 +37,10 @@ export type OfficialModuleContext = OfficialToolContext &
     secrets: ModuleSecrets
     /** People and sign-in from core auth (contracts/sdk/official/auth.ts; official-sdk.ts officialSdkAuth). */
     auth: Sdk.ModuleAuth
+    /** The box side of product signals (contracts/sdk/official/box-traces.ts; official-sdk.ts officialBoxTraces). */
+    traces: Sdk.BoxTraceServices
+    /** A module's Jev decisions (contracts/sdk/official/decisions.ts; official-sdk.ts officialDecisions). */
+    decisions: Sdk.ModuleDecisions
     db: () => postgres.Sql
   }
 
@@ -60,5 +64,7 @@ export function officialModuleContext(
     oauth: { client: (moduleId, declaration) => hostOAuth().client(moduleId, declaration) },
     secrets: hostModuleSecrets,
     auth: officialSdkAuth(kernel),
+    traces: officialBoxTraces(),
+    decisions: officialDecisions(),
   }
 }
