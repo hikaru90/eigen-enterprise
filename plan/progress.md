@@ -2,6 +2,26 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos wave 4a: domains on the SDK (branch `t3/domains-sdk-migration`; not merged, not pushed, not run)
+
+- **Domains imports only the SDK** (`eigen-sdk/official`, `/ui`, `/hostname`); `modules/sdk-boundary.spec.ts` has its row. No behaviour change: the same page, look, seven tools, URLs, hosted-address use and certificate flows.
+- **What moved into the module:** `domain-section.svelte` → `modules/domains/components/`, `$lib/domains/rows.ts` (+spec) and the host-status spec. The page and section strings are the module's own catalog (`messages.ts`, `messageFns`). 61 `domains_*` keys left `messages/*.json`; shared keys (`coworkers_saved`, `wish_area_*`, `graph_cancel`, `nav_calls`, `one_door_change`, `domains_add`) stay in the core too.
+- **Published wire format** (`modules/domains/published/domains.ts` + SDK byte copy): `DomainsList` and its parts, `Shows`/`ShowsTarget`/`TargetChange`/`HttpsChange`, `HostCertificate`, `HostedAddress`, bought-domain states (`DOMAIN_STATES`, `MAIL_READY_STATES`, `STATE_LABEL`, `BoughtDomain`), `HostedAddressUse`, and the host-status helpers. `$lib/domains/list.ts` is gone. The core (security, onboarding, ee client, targets, control-plane contract) and the website now read the SDK copy. `$lib/domains/host-status.ts` re-exports it for the website, which isn't on the SDK yet.
+- **New SDK pieces** (new files, plus appended lines in the existing ones):
+  - `hosting.ts`: `ctx.hosting` (ee status, showsOf/httpsOnlyOf, setTarget/removeTarget/setHttpsOnly over the core's one target rule, retryCertificate, requireHuman, targetError, `failureOf`, which classifies the host's own error classes) and `ctx.registrar` (configured, bought, registrantDefaults).
+  - `mail-domains.ts`: types of port `email.mail-domains`; `$lib/ports/email` re-exports them.
+  - `hostname.ts`: the one hostname rule, moved there; needs npm `tldts`, so it is its own entry and not in the barrel. `$lib/domains/hostname` re-exports it.
+  - `pages.ts` (appended): `pageActions()`, with `runAsClick` (ownerRun: the click is the owner's approval) and `refusalReport`.
+  - `ui/` (appended): `invalidateAll`, `shownErrorOf`, `StatusPill`, `CopyButton`, `DomainBuy`/`DomainConnect`/`DomainProgress`, `EMPTY_REGISTRANT`.
+  - Host side in `official-sdk.ts` (`officialSdkHosting`, `officialSdkRegistrar`, `bindCorePageActions`, wave-4a conformance). `context.ts` injects them.
+- **Decisions:**
+  - Buy/connect/progress panels stay core UI. The welcome wizard (core onboarding) shows them too, so the module reaches them through the UI kit. `components/domains/host-addresses.svelte` stays for the website.
+  - `$lib/server/domains/*` stays core: control-plane client, `/api/domains` routes, the onboarding hosted address and sender, the mail-sync tick, targets shared with the website. The module reaches it only through `ctx.hosting` / `ctx.registrar`.
+  - The two specs that run the core's side for real (tools over the real targets, the page over the real page host and ownerRun) moved to `src/lib/server/domains/{module-tools,settings-page}.spec.ts`. The page's component spec and the dns/rows/host-status specs stay in the module.
+- **Data:** domains has no tables (it composes ee, mail domains and the control plane), so nothing to adopt and no contract file.
+- **Hand edits to generated files:** `$lib/domains/rows` was removed from `surface.generated.ts` and `host-surface.lock.json`; the file moved into the module. Regenerate the host surface at merge, since the module now reaches some core UI through the kit.
+- **Not run** (owner rule): tests, check, lint, generators.
+
 ## 2026-12-11 — Module repos: recap extracts locally; repos are public
 
 - **Dry run of `scripts/module-extract.sh recap`:** it passed. The output is `dist/module-extract/ee-mod-recap`, built with `git subtree split` because `git filter-repo` isn't installed: 17 commits of history, the template applied, 25 SDK files vendored (coreApi 1.0.0), the import check clean, and drizzle-orm, postgres, vitest and zod declared. Nothing was created on GitHub and nothing was pushed. Its own `npm run gate` hasn't run (build rule).
