@@ -1,5 +1,5 @@
 import { type OfficialModuleContext, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
-import { bindTestPageActions, bindTestPageHost, officialTestContext, type OfficialTestContextOptions } from 'eigen-sdk/official/test-kernel'
+import { bindTestPageActions, bindTestPageHost, officialTestContext, TestToolError, type OfficialTestContextOptions } from 'eigen-sdk/official/test-kernel'
 import { bindWebsiteContext } from './context'
 import { WEBSITE_MODULE_ID } from './manifest'
 
@@ -30,7 +30,13 @@ export function bindWebsiteTestHost(
     const t = (o.tools ?? []).find((x) => x.name === tool)
     if (!t) throw new Error(`website test host: no tool ${tool}`)
     calls.push({ tool, input, principalId: ctx.principal.id })
-    return t.handler(ctx, t.inputSchema.parse(input))
+    // The input against its schema, refused as the core's registry refuses it (invalid_input, details { tool, issues }).
+    const parsed = t.inputSchema.safeParse(input)
+    if (!parsed.success) {
+      const issues = parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }))
+      throw new TestToolError('invalid_input', `invalid input for tool ${tool}: ${issues.map((i) => `${i.path}: ${i.message}`).join('; ')}`, { tool, issues })
+    }
+    return t.handler(ctx, parsed.data)
   }
   const owner = (userId: string): ToolContext => ({
     principal: { id: userId, kind: 'human', roles: ['admin'] },

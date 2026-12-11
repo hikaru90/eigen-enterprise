@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { bindTestHost } from 'eigen-sdk/official/test-kernel'
 import { WEBSITE_SKIP_FOUNDING_TOOL, createWebsiteFoundingTools, type FoundingPort } from './founding-tools'
+
+// toolError throws the SDK host's refusal: the test host's (code on the error).
+bindTestHost()
 
 function setup(admin = true) {
   const calls: unknown[] = []

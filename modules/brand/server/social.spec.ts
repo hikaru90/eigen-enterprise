@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { bindTestPageHost, bindTestPageActions } from 'eigen-sdk/official/test-kernel'
+import { bindTestPageHost, bindTestPageActions, officialTestContext } from 'eigen-sdk/official/test-kernel'
+import { bindBrandContext } from '../context'
 
 // The SDK's page host and page actions (the core's in the app): the one error shape.
 bindTestPageHost()
 bindTestPageActions()
+// The context the core's module host binds; it gives no ports here, so Drive's is unavailable.
+bindBrandContext(officialTestContext({ moduleId: 'brand' }))
 import type { DriveSideFilesPort } from 'eigen-sdk/official'
 import { socialMediaFiles } from './social'
 

@@ -1,4 +1,4 @@
-import { bindTestPageActions, bindTestPageHost } from 'eigen-sdk/official/test-kernel'
+import { bindTestPageActions, bindTestPageHost, officialTestContext } from 'eigen-sdk/official/test-kernel'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 // Error reports and refusals are the page host's (seam.ts): the test kernel's stand-ins.
 bindTestPageHost()
@@ -10,7 +10,12 @@ vi.mock('../../../../seam', async (importOriginal) => {
   return { ...actual, driveService: async () => holder.drive }
 })
 
-vi.mock('$lib/server/drive-view', () => ({ driveViewUrl: () => '/api/drive/view/token/site.html' }))
+// The view link is the core's blobs service (ctx.blobs.viewTokens), bound as the module host binds it.
+const { bindDriveContext } = await import('../../../../context')
+bindDriveContext({
+  ...officialTestContext({ moduleId: 'drive' }),
+  blobs: { viewTokens: { url: () => '/api/drive/view/token/site.html' } },
+} as never)
 
 const { load } = await import('./+page.server')
 const { TEXT_PREVIEW_MAX_BYTES } = await import('../../../../seam')

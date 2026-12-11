@@ -18,6 +18,7 @@ import { createDriveService } from './service'
 import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
 import { memoryDriveStore } from './store'
 import { createDriveTools } from './tools'
+import { extractOfficeText } from 'eigen-sdk/official/office/text'
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -39,6 +40,8 @@ async function setup() {
     access,
     maxUploadBytes: 1 << 22,
     locks: memoryEditLockStore(),
+    // The core's office reader (ctx.documents.extractText in the module host).
+    extractText: extractOfficeText,
   })
   const tools = createDriveTools({ service: async () => drive })
   const tool = (n: string) => tools.find((t) => t.name === n)!
