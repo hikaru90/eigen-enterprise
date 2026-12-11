@@ -51,6 +51,14 @@ echo "→ bundling ee"
 cp "$ROOT/ee/dist/ee.mjs" "$OUT/ee.mjs"
 cp "$ROOT/ee/install.sh" "$OUT/install.sh"
 
+# Official modules pinned in modules.lock.json ship from their own repos' signed release assets
+# (plan/phase-module-repos.md §3): downloaded here (gh, private repos), verified against the pinned sha256,
+# the release signature and this core's host surface, then copied into modules-dist/ in the container.
+# Every module not in the lock builds from source below, as before.
+echo "→ fetching the modules pinned in modules.lock.json"
+node "$ROOT/scripts/modules-lock.mjs" validate
+node "$ROOT/scripts/modules-lock.mjs" fetch --out "$OUT/modules-locked"
+
 echo "→ building $NAME in a linux/$ARCH container"
 # -co: tracked + untracked-but-not-ignored. Files deleted in the worktree but
 # not yet committed still come back from ls-files — keep only what exists.
@@ -70,6 +78,7 @@ docker run --rm --platform "linux/$ARCH" -e EE_BUILD_COMMIT="$(git -C "$ROOT" re
   rm -rf modules-dist
   node scripts/module-build/build.mjs --all
   [ -f modules-dist/DISTRIBUTION.json ] || { mkdir -p modules-dist && printf '{\"modules\":{}}\n' > modules-dist/DISTRIBUTION.json; }
+  node scripts/modules-lock.mjs distribute --from /out/modules-locked --dist modules-dist
   mkdir -p /stage
   cp -r build drizzle scripts modules-dist package.json package-lock.json ee.json /stage/
   mkdir -p /stage/src/lib/server/db && cp src/lib/server/db/enable_rls.sql /stage/src/lib/server/db/
@@ -82,6 +91,7 @@ docker run --rm --platform "linux/$ARCH" -e EE_BUILD_COMMIT="$(git -C "$ROOT" re
   tar -czf /out/$NAME.tar.gz -C /stage .
 "
 rm -f "$OUT/src.tar"
+rm -rf "$OUT/modules-locked"
 # Keep only this release for the arch, so installers pick it unambiguously.
 find "$OUT" -name "eigenenterprise-*-linux-${NODE_ARCH}.tar.gz*" ! -name "$NAME.tar.gz*" -delete
 (cd "$OUT" && shasum -a 256 "$NAME.tar.gz" > "$NAME.tar.gz.sha256" && shasum -a 256 ee.mjs > ee.mjs.sha256)
