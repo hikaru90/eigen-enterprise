@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { CampaignView } from '../../../../modules/email/platform/campaigns/service'
-import { CampaignError, CampaignNotFoundError } from '../../../../modules/email/platform/campaigns/service'
+import type { CampaignView } from '../../core-modules/email/platform/campaigns/service'
+import { CampaignError, CampaignNotFoundError } from '../../core-modules/email/platform/campaigns/service'
 import { handleCampaignApi, type CampaignApiDeps, type CampaignApiService, type CampaignIdempotencyStore } from './api-campaigns'
 import { createMemoryRateLimiter } from './api-send'
 

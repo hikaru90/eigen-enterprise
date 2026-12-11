@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { isProblemStatus, type MessageStatus } from '../../../../modules/email/platform/status'
+  import { isProblemStatus, type MessageStatus } from '../../core-modules/email/platform/status'
   import { statusLabel } from './status-labels'
 
   /** One sent-mail status as a small pill: problems in the destructive tone, progress muted, delivery on. */

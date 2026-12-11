@@ -1,6 +1,6 @@
 import type { Actions, PageServerLoad } from './$types'
 import { redirect } from '@sveltejs/kit'
-import { emailPlatform } from '../../../../../../../modules/email/platform/service'
+import { emailPlatform } from '../../../../../../lib/core-modules/email/platform/service'
 import { act, field, requireAdmin, requireMember } from '../../access.server'
 
 /** Email › Lists (route /m/email/marketing/lists; /m/email/contacts until 2026-11-16): lists of people who get your mail, with their subscription state. */

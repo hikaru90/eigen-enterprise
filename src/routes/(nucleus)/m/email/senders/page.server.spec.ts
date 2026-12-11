@@ -11,7 +11,7 @@ vi.mock('../access.server', () => ({
   act: vi.fn(),
   field: vi.fn(),
 }))
-vi.mock('../../../../../../modules/email/platform/service', () => ({
+vi.mock('../../../../../lib/core-modules/email/platform/service', () => ({
   emailPlatform: () => ({
     owlery: { settings: settingsMock },
     listSenders: listSendersMock,

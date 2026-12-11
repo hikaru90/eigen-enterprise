@@ -2,9 +2,9 @@ import type { RequestEvent } from '@sveltejs/kit'
 import { json } from '@sveltejs/kit'
 import type { z } from 'zod'
 import { MailNotConfiguredError, MailSetupError } from '../company-mail'
-import { AudienceError } from '../../../../../modules/email/platform/flows/service'
-import { EmailPlatformError } from '../../../../../modules/email/platform/service'
-import { TemplateError, TemplateRenderError } from '../../../../../modules/email/platform/templates/service'
+import { AudienceError } from '../../../core-modules/email/platform/flows/service'
+import { EmailPlatformError } from '../../../core-modules/email/platform/service'
+import { TemplateError, TemplateRenderError } from '../../../core-modules/email/platform/templates/service'
 
 /**
  * Owlery's public REST API v1 (/api/v1/emails, /contactBooks, /domains) on

@@ -2,8 +2,8 @@ import type { RequestHandler } from './$types'
 import { json } from '@sveltejs/kit'
 import { isUserAdmin } from '$lib/server/auth/user-role'
 import { errorReport } from '$lib/server/errors/report'
-import { mailDesign } from '../../../../../modules/email/platform/design/live'
-import { MailDesignError } from '../../../../../modules/email/platform/design/service'
+import { mailDesign } from '../../../../lib/core-modules/email/platform/design/live'
+import { MailDesignError } from '../../../../lib/core-modules/email/platform/design/service'
 
 /**
  * POST /api/mail/asset-upload — the builder's and Marketing mail › Design's upload (drop or pick a

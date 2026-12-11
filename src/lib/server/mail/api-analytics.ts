@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import type { MailAnalyticsService } from '../../../../modules/email/platform/analytics/service'
-import { MAIL_KIND_FILTERS } from '../../../../modules/email/platform/analytics/series'
+import type { MailAnalyticsService } from '../../core-modules/email/platform/analytics/service'
+import { MAIL_KIND_FILTERS } from '../../core-modules/email/platform/analytics/series'
 import { domainAllowed, fromAllowed, type MailKeyScopes } from '../api-keys/mail-scopes'
 
 /**

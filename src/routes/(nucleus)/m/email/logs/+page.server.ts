@@ -1,10 +1,10 @@
 import type { Actions, PageServerLoad } from './$types'
-import { mailAnalytics } from '../../../../../../modules/email/platform/analytics/service'
-import { emailPlatform } from '../../../../../../modules/email/platform/service'
+import { mailAnalytics } from '../../../../../lib/core-modules/email/platform/analytics/service'
+import { emailPlatform } from '../../../../../lib/core-modules/email/platform/service'
 import {
   MESSAGE_STATUSES,
   type MessageStatus,
-} from '../../../../../../modules/email/platform/status'
+} from '../../../../../lib/core-modules/email/platform/status'
 import { act, field, requireAdmin, requireMember } from '../access.server'
 
 const PAGE = 50

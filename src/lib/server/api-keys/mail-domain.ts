@@ -8,7 +8,7 @@ export const INVALID = Symbol('invalid mail domain')
 export async function parseMailDomain(raw: unknown): Promise<string | null | typeof INVALID> {
   if (raw === undefined || raw === null || raw === '') return null
   if (typeof raw !== 'string') return INVALID
-  const { emailPlatform } = await import('../../../../modules/email/platform/service')
+  const { emailPlatform } = await import('../../core-modules/email/platform/service')
   const domain = await emailPlatform().store.getDomainByName(raw.trim().toLowerCase())
   return domain ? domain.name : INVALID
 }

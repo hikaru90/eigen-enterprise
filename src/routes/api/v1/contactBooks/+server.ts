@@ -1,7 +1,7 @@
 import type { RequestEvent, RequestHandler } from './$types'
 import { bookCreateSchema, bookOut } from '$lib/server/mail/api-v1/books'
 import { parseBody, v1Audit, v1Json, v1Route } from '$lib/server/mail/api-v1/http'
-import { emailPlatform } from '../../../../../modules/email/platform/service'
+import { emailPlatform } from '../../../../lib/core-modules/email/platform/service'
 
 /** Owlery's /api/v1/contactBooks: the contact lists (?search by name) and creating one. */
 export const GET: RequestHandler = v1Route({ manage: true }, async ({ url }: RequestEvent) => {

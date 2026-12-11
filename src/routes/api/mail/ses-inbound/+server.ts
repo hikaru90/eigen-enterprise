@@ -1,9 +1,9 @@
 import type { RequestHandler } from './$types'
 import { json } from '@sveltejs/kit'
 import { queueAppointmentScan } from '$lib/server/calendar/mail-scan-hook'
-import { handleInboundSns } from '../../../../../modules/email/inbox/inbound'
-import { inboundDeps } from '../../../../../modules/email/inbox/live'
-import { cachedCertFetcher, SnsSignatureError, verifySnsMessage } from '../../../../../modules/email/platform/sns-signature'
+import { handleInboundSns } from '../../../../lib/core-modules/email/inbox/inbound'
+import { inboundDeps } from '../../../../lib/core-modules/email/inbox/live'
+import { cachedCertFetcher, SnsSignatureError, verifySnsMessage } from '../../../../lib/core-modules/email/platform/sns-signature'
 
 /**
  * POST /api/mail/ses-inbound (INBOUND_CALLBACK_PATH) — Amazon SNS delivers the

@@ -1,7 +1,7 @@
 import { companyMail } from '..'
 import { createMemoryRateLimiter } from '../api-send'
-import { emailPlatform } from '../../../../../modules/email/platform/service'
-import { htmlToText } from '../../../../../modules/email/platform/templates/render'
+import { emailPlatform } from '../../../core-modules/email/platform/service'
+import { htmlToText } from '../../../core-modules/email/platform/templates/render'
 import type { V1SendDeps } from './emails'
 
 /** 60 mails per key per minute, like POST /api/mail/send (in process memory; see createMemoryRateLimiter). */

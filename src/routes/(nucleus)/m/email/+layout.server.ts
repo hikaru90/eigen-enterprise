@@ -1,6 +1,6 @@
 import type { LayoutServerLoad } from './$types'
 import { appKernel } from '$lib/server/boot'
-import { EMAIL_MODULE_ID } from '../../../../../modules/email/manifest'
+import { EMAIL_MODULE_ID } from '../../../../lib/core-modules/email/manifest'
 import { requireMember } from './access.server'
 
 /**

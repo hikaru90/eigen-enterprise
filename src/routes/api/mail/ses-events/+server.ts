@@ -1,7 +1,7 @@
 import type { RequestHandler } from './$types'
 import { json } from '@sveltejs/kit'
-import { emailPlatform } from '../../../../../modules/email/platform/service'
-import { cachedCertFetcher, SnsSignatureError, verifySnsMessage } from '../../../../../modules/email/platform/sns-signature'
+import { emailPlatform } from '../../../../lib/core-modules/email/platform/service'
+import { cachedCertFetcher, SnsSignatureError, verifySnsMessage } from '../../../../lib/core-modules/email/platform/sns-signature'
 
 /**
  * POST /api/mail/ses-events — Amazon SNS delivers the SES delivery events of

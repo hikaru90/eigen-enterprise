@@ -199,7 +199,7 @@ async function dispatchJob(job: ClaimedJob): Promise<void> {
       return
     }
     case EMAIL_MAIL_TRIAGE_JOB: {
-      const { processMailTriageJob } = await import('../../../../modules/email/inbox/triage-live')
+      const { processMailTriageJob } = await import('../../core-modules/email/inbox/triage-live')
       await processMailTriageJob(job)
       return
     }

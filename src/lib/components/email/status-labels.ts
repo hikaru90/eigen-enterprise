@@ -1,5 +1,5 @@
 import { m } from '$lib/paraglide/messages.js'
-import type { MessageStatus } from '../../../../modules/email/platform/status'
+import type { MessageStatus } from '../../core-modules/email/platform/status'
 
 /**
  * The sent-mail log's status and source names in the reader's language (Paraglide). The English originals stay

@@ -246,7 +246,7 @@ export default defineConfig({
       'src/lib/brand-theme/active-style-cascade.svelte.spec.ts',
       'modules/contacts/ui/*.svelte.spec.ts',
       'modules/calendar/ui/*.svelte.spec.ts',
-      'modules/email/inbox/ui/*.svelte.spec.ts',
+      'src/lib/core-modules/email/inbox/ui/*.svelte.spec.ts',
       'src/lib/components/email/*.svelte.spec.ts',
       'modules/brand/ui/picker/picker.svelte.spec.ts',
       'modules/brand/guide/guide-state.svelte.spec.ts',

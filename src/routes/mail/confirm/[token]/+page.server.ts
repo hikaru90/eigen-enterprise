@@ -1,6 +1,6 @@
 import type { Actions, PageServerLoad } from './$types'
 import { error } from '@sveltejs/kit'
-import { emailPlatform } from '../../../../../modules/email/platform/service'
+import { emailPlatform } from '../../../../lib/core-modules/email/platform/service'
 
 /**
  * /mail/confirm/<token> — double opt-in. Opening the link only asks (mail

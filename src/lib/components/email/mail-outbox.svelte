@@ -4,7 +4,7 @@
   import SectionHeader from '$lib/components/page/section-header.svelte'
   import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
-  import { SOURCE_LABEL } from '../../../../modules/email/platform/status'
+  import { SOURCE_LABEL } from '../../core-modules/email/platform/status'
 
   type Row = {
     id: string

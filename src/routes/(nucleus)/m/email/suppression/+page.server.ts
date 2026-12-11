@@ -1,6 +1,6 @@
 import type { Actions, PageServerLoad } from './$types'
 import { SUPPRESSION_REASONS, type SuppressionReason } from '$lib/server/db/email.schema'
-import { emailPlatform } from '../../../../../../modules/email/platform/service'
+import { emailPlatform } from '../../../../../lib/core-modules/email/platform/service'
 import { act, field, requireAdmin, requireMember } from '../access.server'
 
 const PAGE = 50

@@ -1,14 +1,14 @@
-import type { InboundDeps } from '../../../../../modules/email/inbox/inbound'
-import type { SnsMessage } from '../../../../../modules/email/platform/sns-signature'
+import type { InboundDeps } from '../../../../lib/core-modules/email/inbox/inbound'
+import type { SnsMessage } from '../../../../lib/core-modules/email/platform/sns-signature'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CSRF_EXEMPT_PATHS } from '$lib/server/csrf'
-import { PLAIN } from '../../../../../modules/email/inbox/mime-fixtures'
-import { fakeRawMailSource } from '../../../../../modules/email/inbox/raw-source'
-import { BUCKET, received, signed, SIGNING_PEM, TOPIC } from '../../../../../modules/email/inbox/receipt-fixtures'
-import { INBOUND_CALLBACK_PATH } from '../../../../../modules/email/inbox/receiving-contract'
-import { assignPersonalMailbox } from '../../../../../modules/email/inbox/service'
-import { fixture } from '../../../../../modules/email/inbox/test-fixtures'
-import { InMemoryOwleryStore, NO_EVENTS, NO_RECEIVING } from '../../../../../modules/email/owlery/store'
+import { PLAIN } from '../../../../lib/core-modules/email/inbox/mime-fixtures'
+import { fakeRawMailSource } from '../../../../lib/core-modules/email/inbox/raw-source'
+import { BUCKET, received, signed, SIGNING_PEM, TOPIC } from '../../../../lib/core-modules/email/inbox/receipt-fixtures'
+import { INBOUND_CALLBACK_PATH } from '../../../../lib/core-modules/email/inbox/receiving-contract'
+import { assignPersonalMailbox } from '../../../../lib/core-modules/email/inbox/service'
+import { fixture } from '../../../../lib/core-modules/email/inbox/test-fixtures'
+import { InMemoryOwleryStore, NO_EVENTS, NO_RECEIVING } from '../../../../lib/core-modules/email/owlery/store'
 
 const { POST, _deps } = await import('./+server')
 

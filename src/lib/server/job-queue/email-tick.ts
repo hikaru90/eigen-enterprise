@@ -6,7 +6,7 @@
  */
 export async function tickEmailPlatform(): Promise<void> {
   try {
-    const { emailPlatform } = await import('../../../../modules/email/platform/service')
+    const { emailPlatform } = await import('../../core-modules/email/platform/service')
     const out = await emailPlatform().tick()
     const campaignWork = 'error' in out.campaigns || out.campaigns.started > 0 || out.campaigns.sent > 0 || out.campaigns.finished > 0
     if (out.domains > 0 || out.jobs.done > 0 || out.jobs.failed > 0 || campaignWork) console.info('[email] background tick', out)

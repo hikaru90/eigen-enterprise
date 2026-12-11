@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { InboxHub } from '../../../../../../modules/email/inbox/hub'
-import { assignPersonalMailbox } from '../../../../../../modules/email/inbox/service'
-import { fixture } from '../../../../../../modules/email/inbox/test-fixtures'
+import { InboxHub } from '../../../../../lib/core-modules/email/inbox/hub'
+import { assignPersonalMailbox } from '../../../../../lib/core-modules/email/inbox/service'
+import { fixture } from '../../../../../lib/core-modules/email/inbox/test-fixtures'
 
 const f = fixture()
 const hub = new InboxHub(f.deps)
-vi.mock('../../../../../../modules/email/inbox/live', () => ({ inboxHub: async () => hub }))
+vi.mock('../../../../../lib/core-modules/email/inbox/live', () => ({ inboxHub: async () => hub }))
 
 const { GET } = await import('./+server')
 

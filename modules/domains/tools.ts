@@ -188,7 +188,7 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
             'Reading the mail domains (the email platform)',
             'The mail domains could not be read just now, so their email records are not shown. Try again in a minute.',
             [
-              'emailPlatform().listDomains() failed (modules/email/platform/service.ts); check the database and the email platform logs.',
+              'emailPlatform().listDomains() failed (src/lib/core-modules/email/platform/service.ts); check the database and the email platform logs.',
             ],
           ),
         )

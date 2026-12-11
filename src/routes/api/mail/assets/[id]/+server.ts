@@ -1,7 +1,7 @@
 import type { RequestHandler } from './$types'
 import { error } from '@sveltejs/kit'
-import { MAIL_ASSET_ID } from '../../../../../../modules/email/platform/design/asset-urls'
-import { mailDesign } from '../../../../../../modules/email/platform/design/live'
+import { MAIL_ASSET_ID } from '../../../../../lib/core-modules/email/platform/design/asset-urls'
+import { mailDesign } from '../../../../../lib/core-modules/email/platform/design/live'
 
 /**
  * GET /api/mail/assets/<id> — a file of the email asset library (Owlery's /api/design-asset),

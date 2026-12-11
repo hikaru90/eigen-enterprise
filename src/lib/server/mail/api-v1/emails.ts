@@ -1,9 +1,9 @@
 import { z } from 'zod'
 import type { CompanyMail, SendMailInput } from '../company-mail'
 import { MAX_SCHEDULE_MS, type RateLimiter } from '../api-send'
-import { MAX_ATTACHMENT_BYTES, MAX_RECIPIENTS } from '../../../../../modules/email/inbox/compose'
-import { escapeHtml } from '../../../../../modules/email/platform/templates/variables'
-import type { MessageEventRow, MessageRow } from '../../../../../modules/email/platform/store'
+import { MAX_ATTACHMENT_BYTES, MAX_RECIPIENTS } from '../../../core-modules/email/inbox/compose'
+import { escapeHtml } from '../../../core-modules/email/platform/templates/variables'
+import type { MessageEventRow, MessageRow } from '../../../core-modules/email/platform/store'
 import { V1Error, type V1Key } from './http'
 import { fromAllowed } from '../../api-keys/mail-scopes'
 

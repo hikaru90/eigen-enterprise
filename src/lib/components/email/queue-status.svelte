@@ -4,7 +4,7 @@
   import { Button } from '$lib/components/ui/button'
   import type { ShownError } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
-  import type { QueueStatus } from '../../../../modules/email/platform/analytics/service'
+  import type { QueueStatus } from '../../core-modules/email/platform/analytics/service'
 
   /**
    * The email job queue (Owlery's worker status): running, paused or offline, the last background tick, jobs

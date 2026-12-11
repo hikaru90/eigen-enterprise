@@ -36,7 +36,7 @@ import { pluginHandle } from '$lib/server/plugins/handle'
 import { handleRouteRedirects } from '$lib/server/route-redirects'
 import { livePluginGateDeps } from '$lib/server/plugins/live'
 import { installPromptShutdown } from '$lib/server/shutdown'
-import { configuredMailTransport, configuredManagedMail } from '../modules/email/owlery/service'
+import { configuredMailTransport, configuredManagedMail } from './lib/core-modules/email/owlery/service'
 
 if (!building) {
   // SIGTERM exits promptly; in-flight agent turns resume on reopen (D3).

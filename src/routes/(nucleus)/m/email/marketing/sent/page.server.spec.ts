@@ -6,7 +6,7 @@ const { settingsMock, listMock, requireAdminMock } = vi.hoisted(() => ({
   requireAdminMock: vi.fn(async () => ({ userId: 'u1', email: 'me@x.co' })),
 }))
 vi.mock('../../access.server', () => ({ requireAdmin: requireAdminMock }))
-vi.mock('../../../../../../../modules/email/platform/service', () => ({
+vi.mock('../../../../../../lib/core-modules/email/platform/service', () => ({
   emailPlatform: () => ({
     owlery: { settings: settingsMock },
     store: { listMessages: listMock },

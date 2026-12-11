@@ -10,14 +10,14 @@ import type { PersonalMail } from '$lib/ports/email'
 export function personalMailPort(): PersonalMail {
   return {
     async readers(mailboxId) {
-      const { inboxDeps } = await import('../../../../modules/email/inbox/live')
-      const { mailboxReaders } = await import('../../../../modules/email/inbox/service')
+      const { inboxDeps } = await import('../../core-modules/email/inbox/live')
+      const { mailboxReaders } = await import('../../core-modules/email/inbox/service')
       return mailboxReaders(await inboxDeps(), mailboxId)
     },
     async invitationMail(userId, messageId) {
-      const { inboxDeps } = await import('../../../../modules/email/inbox/live')
-      const { getMessage, readableMailbox } = await import('../../../../modules/email/inbox/service')
-      const { InboxError } = await import('../../../../modules/email/inbox/errors')
+      const { inboxDeps } = await import('../../core-modules/email/inbox/live')
+      const { getMessage, readableMailbox } = await import('../../core-modules/email/inbox/service')
+      const { InboxError } = await import('../../core-modules/email/inbox/errors')
       const deps = await inboxDeps()
       try {
         const message = await getMessage(deps, userId, messageId)
@@ -33,9 +33,9 @@ export function personalMailPort(): PersonalMail {
       }
     },
     async calendarParts(userId, messageId) {
-      const { downloadDeps } = await import('../../../../modules/email/inbox/live')
-      const { downloadAttachment } = await import('../../../../modules/email/inbox/attachments')
-      const { isCalendarPart } = await import('../../../../modules/email/inbox/mime')
+      const { downloadDeps } = await import('../../core-modules/email/inbox/live')
+      const { downloadAttachment } = await import('../../core-modules/email/inbox/attachments')
+      const { isCalendarPart } = await import('../../core-modules/email/inbox/mime')
       const deps = await downloadDeps()
       const out: string[] = []
       for (const a of (await deps.inbox.store.listAttachments(messageId)).filter(isCalendarPart))
@@ -43,9 +43,9 @@ export function personalMailPort(): PersonalMail {
       return out
     },
     async personalMail(userId, messageId) {
-      const { inboxDeps } = await import('../../../../modules/email/inbox/live')
-      const { readableMailbox } = await import('../../../../modules/email/inbox/service')
-      const { InboxError } = await import('../../../../modules/email/inbox/errors')
+      const { inboxDeps } = await import('../../core-modules/email/inbox/live')
+      const { readableMailbox } = await import('../../core-modules/email/inbox/service')
+      const { InboxError } = await import('../../core-modules/email/inbox/errors')
       const deps = await inboxDeps()
       const message = await deps.store.getMessage(messageId)
       if (!message) return null
@@ -63,9 +63,9 @@ export function personalMailPort(): PersonalMail {
       return { mailbox: { id: view.id, address: view.address, aliases: view.aliases }, message }
     },
     async sendInvitation(userId, mail) {
-      const { sendDeps } = await import('../../../../modules/email/inbox/live')
-      const { sendInvitation } = await import('../../../../modules/email/inbox/send')
-      const { InboxError } = await import('../../../../modules/email/inbox/errors')
+      const { sendDeps } = await import('../../core-modules/email/inbox/live')
+      const { sendInvitation } = await import('../../core-modules/email/inbox/send')
+      const { InboxError } = await import('../../core-modules/email/inbox/errors')
       const { MailNotConfiguredError, MailSetupError } = await import(
         '$lib/server/mail/company-mail'
       )

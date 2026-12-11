@@ -1,5 +1,5 @@
-import { mailAnalytics } from '../../../../../modules/email/platform/analytics/service'
-import { ANALYTICS_PERIODS, type AnalyticsPeriod } from '../../../../../modules/email/platform/analytics/series'
+import { mailAnalytics } from '../../../../lib/core-modules/email/platform/analytics/service'
+import { ANALYTICS_PERIODS, type AnalyticsPeriod } from '../../../../lib/core-modules/email/platform/analytics/series'
 
 /** The period (?days=7|30|90, default 30) and the sender (?sender=, one from-address) of an overview. */
 export function analyticsQuery(url: URL): { days: AnalyticsPeriod; sender: string | undefined } {

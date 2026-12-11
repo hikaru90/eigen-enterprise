@@ -1,7 +1,7 @@
 import type { Actions, PageServerLoad } from './$types'
 import { error } from '@sveltejs/kit'
 import { refusalReport } from '$lib/server/errors/report'
-import { emailPlatform } from '../../../../../../../modules/email/platform/service'
+import { emailPlatform } from '../../../../../../lib/core-modules/email/platform/service'
 import { act, requireAdmin, requireMember } from '../../access.server'
 
 /** One sent mail: who, what, from where, and its status timeline. */

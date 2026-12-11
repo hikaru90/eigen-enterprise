@@ -2,11 +2,11 @@ import type { RequestHandler } from './$types'
 import { json } from '@sveltejs/kit'
 import { z } from 'zod'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
-import { emailPlatform } from '../../../../../../modules/email/platform/service'
+import { emailPlatform } from '../../../../../lib/core-modules/email/platform/service'
 import {
   TemplateError,
   TemplateRenderError,
-} from '../../../../../../modules/email/platform/templates/service'
+} from '../../../../../lib/core-modules/email/platform/templates/service'
 
 /**
  * POST /api/mail/templates/preview — the editors' live preview (signed-in

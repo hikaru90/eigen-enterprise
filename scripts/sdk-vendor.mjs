@@ -41,9 +41,24 @@ const UI_DIR = 'official/ui'
 /** Core paths the kit may reach (repo-relative). */
 const ALLOWED = [(p) => p.startsWith('src/lib/'), (p) => p === 'contracts/official-module.ts']
 const SERVER_ONLY = (p) => p.split('/').includes('server') || /\.server\.[a-z]+$/.test(p)
-export const MAX_FILES = 40
-export const MAX_BYTES = 160_000
+/**
+ * The kit's reach, bounded so a stray import can't drag half the core into every module repo. Raised
+ * from 40 / 160 KB (2026-12-11) once the kit held the domain panels (DNS records via email/platform/dns),
+ * PageHeader (area tabs, capabilities), voice dictation (microphone, clips) and sortable tables: 64 files /
+ * ~204 KB then, with headroom for small growth. Raise again only deliberately, with the reason here.
+ */
+export const MAX_FILES = 72
+export const MAX_BYTES = 224_000
 const PARAGLIDE = '$lib/paraglide/'
+/**
+ * SvelteKit's generated route types. A module repo has no route manifest, so a type-only import of it
+ * is vendored as APP_TYPES_FILE (Pathname = string, which the $app/paths shim takes). Any other kind of
+ * import of it, or another name from it, is refused.
+ */
+const APP_TYPES = '$app/types'
+const APP_TYPES_NAMES = new Set(['Pathname'])
+export const APP_TYPES_FILE = 'app-types.ts'
+const APP_TYPES_SOURCE = `// Written by the core's scripts/sdk-vendor.mjs: SvelteKit's $app/types for a repo without the core's routes.\nexport type Pathname = string\n`
 const SOURCE = /\.(ts|js|mjs|svelte)$/
 const BUILTINS = new Set(builtinModules)
 
@@ -125,10 +140,24 @@ function closure({ repo, roots, shims }) {
         }
         continue
       }
+      if (spec === APP_TYPES) {
+        const uses = [...text.matchAll(/\bimport\s+(type\s+)?\{([^}]*)\}\s*from\s*['"]\$app\/types['"]/g)]
+        const names = uses.flatMap((u) => u[2].split(',').map((n) => n.trim()).filter(Boolean))
+        if (!uses.length || uses.some((u) => !u[1]) || names.some((n) => !APP_TYPES_NAMES.has(n)))
+          throw new Error(`${rel} imports ${APP_TYPES} other than as \`import type { ${[...APP_TYPES_NAMES].join(', ')} } from …\` (${where()})`)
+        continue
+      }
       if (spec === '$lib' || spec.startsWith('$lib/')) target = resolveFile(path.join(repo, 'src/lib', spec.slice(5)))
       else if (Object.hasOwn(shims, spec)) continue // provided by the build; its implementation is a root of its own
       else if (spec.startsWith('$')) throw new Error(`${rel} imports ${spec}: only $lib/* and the island shims (${Object.keys(shims).join(', ')}) can be vendored (${where()})`)
       else if (spec.startsWith('.')) target = resolveFile(path.resolve(path.dirname(file), spec))
+      else if (spec === 'eigen-sdk' || spec.startsWith('eigen-sdk/')) {
+        // The SDK's one specifier: the module repo maps it to vendor/eigen-sdk/, the core to contracts/sdk/.
+        const sdkFile = resolveFile(path.join(repo, 'contracts/sdk', spec.slice('eigen-sdk'.length)))
+        if (!sdkFile) throw new Error(`${rel} imports ${spec}, which resolves to no file in contracts/sdk (${where()})`)
+        queue.push({ file: sdkFile, chain: [...chain, posix(path.relative(repo, sdkFile))] })
+        continue
+      }
       else {
         if (!spec.startsWith('node:') && !BUILTINS.has(spec)) packages.add(packageOf(spec))
         continue
@@ -227,6 +256,12 @@ export async function vendorUiKit({ repo, dest, commit, shims, compileParaglide 
   const rewrite = (text, at) => {
     const map = new Map()
     for (const spec of specifiers(text)) {
+      if (spec === APP_TYPES) {
+        let rel = posix(path.relative(path.dirname(at), path.join(coreDir, APP_TYPES_FILE.replace(/\.ts$/, ''))))
+        if (!rel.startsWith('.')) rel = `./${rel}`
+        map.set(spec, rel)
+        continue
+      }
       if (spec !== '$lib' && !spec.startsWith('$lib/')) continue
       let rel = posix(path.relative(path.dirname(at), path.join(libDir, spec.slice(5))))
       if (!rel.startsWith('.')) rel = `./${rel}`
@@ -235,6 +270,8 @@ export async function vendorUiKit({ repo, dest, commit, shims, compileParaglide 
     return rewriteSpecifiers(text, map)
   }
   const manifestFiles = []
+  mkdirSync(coreDir, { recursive: true })
+  writeFileSync(path.join(coreDir, APP_TYPES_FILE), APP_TYPES_SOURCE)
   for (const f of coreFiles.sort()) {
     const source = readFileSync(path.join(repo, f))
     const at = path.join(coreDir, f)

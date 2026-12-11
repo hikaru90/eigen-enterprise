@@ -134,11 +134,11 @@ describe('findCrossModuleImports', () => {
     const violations = findCrossModuleImports([
       {
         path: 'modules/index.ts',
-        content: "import { createEmailTools } from './email/tools'\n",
+        content: "import { createEmailTools } from '../src/lib/core-modules/email/tools'\n",
       },
       {
         path: 'modules/index.spec.ts',
-        content: "import { emailManifest } from './email/manifest'\n",
+        content: "import { emailManifest } from '../src/lib/core-modules/email/manifest'\n",
       },
     ])
     expect(violations).toEqual([])

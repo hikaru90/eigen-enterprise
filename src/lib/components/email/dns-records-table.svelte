@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { DnsRecord } from '../../../../modules/email/platform/dns'
+  import type { DnsRecord } from '../../core-modules/email/platform/dns'
   import CopyButton from '$lib/components/email/copy-button.svelte'
   import DnsStatus from '$lib/components/email/dns-status.svelte'
   import { m } from '$lib/paraglide/messages.js'

@@ -11,7 +11,7 @@
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
   import DictationField from '$lib/voice/dictation-field.svelte'
-  import { templateVariables } from '../../../../../../../modules/email/platform/templates/variables'
+  import { templateVariables } from '../../../../../../lib/core-modules/email/platform/templates/variables'
   import { m } from '$lib/paraglide/messages.js'
 
   let { data, form }: PageProps = $props()

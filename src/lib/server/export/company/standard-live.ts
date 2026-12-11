@@ -18,7 +18,7 @@ export function liveStandardSource(sql: postgres.Sql): StandardSource {
   let rawDeps: Promise<{ get: (key: string) => Promise<Uint8Array> }> | null = null
   const raw = () =>
     (rawDeps ??= (async () => {
-      const { downloadDeps } = await import('../../../../../modules/email/inbox/live')
+      const { downloadDeps } = await import('../../../core-modules/email/inbox/live')
       const deps = await downloadDeps()
       const bucket = await deps.bucket()
       return { get: (key: string) => deps.raw.getRaw(bucket, key) }

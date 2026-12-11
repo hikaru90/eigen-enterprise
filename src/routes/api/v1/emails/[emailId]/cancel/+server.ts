@@ -1,7 +1,7 @@
 import type { RequestEvent, RequestHandler } from './$types'
 import { UUID, V1Error, v1Audit, v1Json, v1Route } from '$lib/server/mail/api-v1/http'
 import { fromAllowed } from '$lib/server/api-keys/mail-scopes'
-import { emailPlatform } from '../../../../../../../modules/email/platform/service'
+import { emailPlatform } from '../../../../../../lib/core-modules/email/platform/service'
 
 /** Cancel a scheduled mail before it goes out (Owlery's cancelEmail; tool email.log_cancel). */
 export const POST: RequestHandler = v1Route({ manage: false }, async ({ params }: RequestEvent, key) => {

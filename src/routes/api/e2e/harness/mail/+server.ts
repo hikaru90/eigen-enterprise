@@ -1,9 +1,9 @@
 import type { RequestHandler } from './$types'
 import { error, json } from '@sveltejs/kit'
 import { e2eHarness } from '$lib/server/e2e/harness-mode'
-import { defaultFakeMailStore } from '../../../../../../modules/email/owlery/fake-store'
-import { configuredMailTransport, owleryService } from '../../../../../../modules/email/owlery/service'
-import { emailPlatform } from '../../../../../../modules/email/platform/service'
+import { defaultFakeMailStore } from '../../../../../lib/core-modules/email/owlery/fake-store'
+import { configuredMailTransport, owleryService } from '../../../../../lib/core-modules/email/owlery/service'
+import { emailPlatform } from '../../../../../lib/core-modules/email/platform/service'
 
 /**
  * Dev/e2e only: the fake mail transport's inbox (MAIL_TRANSPORT=fake).

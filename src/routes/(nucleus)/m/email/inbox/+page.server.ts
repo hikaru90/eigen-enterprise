@@ -1,17 +1,17 @@
-import type { DraftFields, DraftView } from '../../../../../../modules/email/inbox/drafts'
-import type { ComposeDraft, SavedDraft, Upload } from '../../../../../../modules/email/inbox/send'
-import type { MoveTarget } from '../../../../../../modules/email/inbox/types'
+import type { DraftFields, DraftView } from '../../../../../lib/core-modules/email/inbox/drafts'
+import type { ComposeDraft, SavedDraft, Upload } from '../../../../../lib/core-modules/email/inbox/send'
+import type { MoveTarget } from '../../../../../lib/core-modules/email/inbox/types'
 import type { Actions, PageServerLoad } from './$types'
 import { error, fail } from '@sveltejs/kit'
 import type { ErrorReport } from '$lib/errors/agent-report'
 import { loadEmbed } from '$lib/module-host/embed'
 import { errorReport } from '$lib/server/errors/report'
 import { personRun } from '$lib/server/org/person-run'
-import { sendDraft } from '../../../../../../modules/email/inbox/draft-send'
-import { createDraft, deleteDraft, draftCount, listDrafts, updateDraft } from '../../../../../../modules/email/inbox/drafts'
-import { InboxError } from '../../../../../../modules/email/inbox/errors'
-import { inboxDeps, sendDeps } from '../../../../../../modules/email/inbox/live'
-import { composeDraft, composeSaved, sendMail } from '../../../../../../modules/email/inbox/send'
+import { sendDraft } from '../../../../../lib/core-modules/email/inbox/draft-send'
+import { createDraft, deleteDraft, draftCount, listDrafts, updateDraft } from '../../../../../lib/core-modules/email/inbox/drafts'
+import { InboxError } from '../../../../../lib/core-modules/email/inbox/errors'
+import { inboxDeps, sendDeps } from '../../../../../lib/core-modules/email/inbox/live'
+import { composeDraft, composeSaved, sendMail } from '../../../../../lib/core-modules/email/inbox/send'
 import {
   assignPersonalMailbox,
   createLabel,
@@ -27,19 +27,19 @@ import {
   setMessageLabel,
   setRead,
   setStarred,
-} from '../../../../../../modules/email/inbox/service'
-import { preparedReplies, todoToTask, triageOf } from '../../../../../../modules/email/inbox/todos'
-import { COMPOSE_MODES, type ComposeMode } from '../../../../../../modules/email/inbox/types'
-import { isUuid, parseInboxQuery } from '../../../../../../modules/email/inbox/url'
+} from '../../../../../lib/core-modules/email/inbox/service'
+import { preparedReplies, todoToTask, triageOf } from '../../../../../lib/core-modules/email/inbox/todos'
+import { COMPOSE_MODES, type ComposeMode } from '../../../../../lib/core-modules/email/inbox/types'
+import { isUuid, parseInboxQuery } from '../../../../../lib/core-modules/email/inbox/url'
 import {
   draftItem,
   folderViews,
   labelView,
   listItem,
   readerView,
-} from '../../../../../../modules/email/inbox/view'
-import { syncMailReceiving } from '../../../../../../modules/email/platform/receiving-sync'
-import { emailPlatform } from '../../../../../../modules/email/platform/service'
+} from '../../../../../lib/core-modules/email/inbox/view'
+import { syncMailReceiving } from '../../../../../lib/core-modules/email/platform/receiving-sync'
+import { emailPlatform } from '../../../../../lib/core-modules/email/platform/service'
 import { act, field, receivingReport, requireMember } from '../access.server'
 import { INBOX_DEPENDENCY } from './dependency'
 

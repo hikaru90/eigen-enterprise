@@ -2,7 +2,7 @@ import type { RequestEvent, RequestHandler } from './$types'
 import { domainOut } from '$lib/server/mail/api-v1/books'
 import { UUID, V1Error, v1Audit, v1Json, v1Route, type V1Key } from '$lib/server/mail/api-v1/http'
 import { domainAllowed } from '$lib/server/api-keys/mail-scopes'
-import { emailPlatform } from '../../../../../../modules/email/platform/service'
+import { emailPlatform } from '../../../../../lib/core-modules/email/platform/service'
 
 async function domain(id: string, key: V1Key) {
   const d = UUID.test(id) ? await emailPlatform().getDomain(id) : null

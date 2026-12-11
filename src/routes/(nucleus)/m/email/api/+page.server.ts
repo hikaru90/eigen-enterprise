@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types'
-import { emailPlatform } from '../../../../../../modules/email/platform/service'
+import { emailPlatform } from '../../../../../lib/core-modules/email/platform/service'
 import { requireMember } from '../access.server'
 
 /**

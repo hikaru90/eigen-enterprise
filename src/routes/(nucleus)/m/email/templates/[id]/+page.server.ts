@@ -1,8 +1,8 @@
 import type { Actions, PageServerLoad } from './$types'
 import { error, redirect } from '@sveltejs/kit'
 import { z } from 'zod'
-import { emailPlatform } from '../../../../../../../modules/email/platform/service'
-import { TemplateError } from '../../../../../../../modules/email/platform/templates/service'
+import { emailPlatform } from '../../../../../../lib/core-modules/email/platform/service'
+import { TemplateError } from '../../../../../../lib/core-modules/email/platform/templates/service'
 import { act, field, requireAdmin, requireMember } from '../../access.server'
 
 /** The template editor (MJML / HTML): source, layout, sample values, live preview, test send. */

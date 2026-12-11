@@ -12,7 +12,7 @@ export async function tickManagedDomains(): Promise<void> {
     const [{ domainsClient }, { syncBoughtDomains }, { emailPlatform }] = await Promise.all([
       import('$lib/server/domains/client'),
       import('$lib/server/domains/mail-sync'),
-      import('../../../../modules/email/platform/service'),
+      import('../../core-modules/email/platform/service'),
     ])
     const platform = emailPlatform()
     const added = await syncBoughtDomains({

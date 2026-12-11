@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { InMemoryFakeMailStore } from '../../../../../../modules/email/owlery/fake-store'
+import { InMemoryFakeMailStore } from '../../../../../lib/core-modules/email/owlery/fake-store'
 
 const state = { dev: true, transport: 'fake' as 'fake' | 'ses', settingsForgotten: 0 }
 const fake = new InMemoryFakeMailStore()
@@ -9,11 +9,11 @@ vi.mock('$lib/server/e2e/harness-mode', () => ({
     return state.dev
   },
 }))
-vi.mock('../../../../../../modules/email/owlery/fake-store', async (orig) => ({
-  ...(await orig<typeof import('../../../../../../modules/email/owlery/fake-store')>()),
+vi.mock('../../../../../lib/core-modules/email/owlery/fake-store', async (orig) => ({
+  ...(await orig<typeof import('../../../../../lib/core-modules/email/owlery/fake-store')>()),
   defaultFakeMailStore: () => fake,
 }))
-vi.mock('../../../../../../modules/email/owlery/service', () => ({
+vi.mock('../../../../../lib/core-modules/email/owlery/service', () => ({
   configuredMailTransport: () => state.transport,
   owleryService: () => ({
     forgetSettings: async () => {
@@ -23,7 +23,7 @@ vi.mock('../../../../../../modules/email/owlery/service', () => ({
 }))
 
 const platformCalls: string[] = []
-vi.mock('../../../../../../modules/email/platform/service', () => ({
+vi.mock('../../../../../lib/core-modules/email/platform/service', () => ({
   emailPlatform: () => ({
     applySesEvent: async () => {
       platformCalls.push('event')

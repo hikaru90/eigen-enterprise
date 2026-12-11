@@ -3,18 +3,18 @@ import type { ErrorReport } from '$lib/errors/agent-report'
 import { isUserAdmin } from '$lib/server/auth/user-role'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
 import { MailNotConfiguredError, MailSetupError } from '$lib/server/mail/company-mail'
-import { InboxError } from '../../../../../modules/email/inbox/errors'
-import { MailDesignError } from '../../../../../modules/email/platform/design/service'
-import { MailAnalyticsError } from '../../../../../modules/email/platform/analytics/service'
-import { CampaignError } from '../../../../../modules/email/platform/campaigns/service'
-import { AudienceError } from '../../../../../modules/email/platform/flows/service'
-import { ReputationError } from '../../../../../modules/email/platform/reputation-service'
-import { EmailPlatformError } from '../../../../../modules/email/platform/service'
-import { WebhookError } from '../../../../../modules/email/platform/webhooks/service'
+import { InboxError } from '../../../../lib/core-modules/email/inbox/errors'
+import { MailDesignError } from '../../../../lib/core-modules/email/platform/design/service'
+import { MailAnalyticsError } from '../../../../lib/core-modules/email/platform/analytics/service'
+import { CampaignError } from '../../../../lib/core-modules/email/platform/campaigns/service'
+import { AudienceError } from '../../../../lib/core-modules/email/platform/flows/service'
+import { ReputationError } from '../../../../lib/core-modules/email/platform/reputation-service'
+import { EmailPlatformError } from '../../../../lib/core-modules/email/platform/service'
+import { WebhookError } from '../../../../lib/core-modules/email/platform/webhooks/service'
 import {
   TemplateError,
   TemplateRenderError,
-} from '../../../../../modules/email/platform/templates/service'
+} from '../../../../lib/core-modules/email/platform/templates/service'
 
 /**
  * Who may do what in the Email area: every signed-in member reads; the owner

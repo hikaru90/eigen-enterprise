@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { MailAnalyticsService } from '../../../../modules/email/platform/analytics/service'
+import type { MailAnalyticsService } from '../../core-modules/email/platform/analytics/service'
 import { handleAnalytics, type MailAnalyticsApiDeps } from './api-analytics'
 
 /** Owlery's /api/v1/analytics/* server tests, on eigenEnterprise's mail keys. */
