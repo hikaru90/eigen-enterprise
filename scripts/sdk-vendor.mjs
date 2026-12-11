@@ -41,8 +41,14 @@ const UI_DIR = 'official/ui'
 /** Core paths the kit may reach (repo-relative). */
 const ALLOWED = [(p) => p.startsWith('src/lib/'), (p) => p === 'contracts/official-module.ts']
 const SERVER_ONLY = (p) => p.split('/').includes('server') || /\.server\.[a-z]+$/.test(p)
-export const MAX_FILES = 40
-export const MAX_BYTES = 160_000
+/**
+ * The kit's reach, bounded so a stray import can't drag half the core into every module repo. Raised
+ * from 40 / 160 KB (2026-12-11) once the kit held the domain panels (DNS records via email/platform/dns),
+ * PageHeader (area tabs, capabilities), voice dictation (microphone, clips) and sortable tables: 64 files /
+ * ~204 KB then, with headroom for small growth. Raise again only deliberately, with the reason here.
+ */
+export const MAX_FILES = 72
+export const MAX_BYTES = 224_000
 const PARAGLIDE = '$lib/paraglide/'
 /**
  * SvelteKit's generated route types. A module repo has no route manifest, so a type-only import of it
