@@ -1,10 +1,15 @@
 import type { ConnectHubStore, CountKind } from './store'
 import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
-import { OAuthError } from '$lib/server/oauth/errors'
-import { accountEmail, authorizationUrl, exchangeCode, newPkce, newState, refreshGrant, type Fetch } from '$lib/server/oauth/protocol'
-import { clientConfig, identityScopes, OAUTH_PROVIDERS, PROVIDER_LABEL, type ClientConfig, type ClientSettings, type OAuthProviderId } from '$lib/server/oauth/providers'
-import type { RelaySeal } from '$lib/server/oauth/seal'
+import {
+  OAUTH_PROVIDERS,
+  type OAuthClient,
+  type OAuthClientSettings,
+  type OAuthFetch,
+  type OAuthProviderId,
+  type OAuthRelay,
+  type RelaySeal,
+} from '../../contracts/sdk/official'
 import { checkReturnTo, RELAY_SCOPES, relayCallbackPath, scopesNotOffered } from './scopes'
 
 /**
@@ -29,12 +34,14 @@ export type ConnectHubDeps = {
   /** The hub's signed-request check; throws a HubError (401/403/429) when it does not hold. */
   authenticate: (req: ConnectHubRequest) => Promise<{ installId: string }>
   /** Seals state verifiers and handoff payloads (TENANT_MASTER_KEY); a getter so a missing key fails at use. */
-  seal: () => RelaySeal
+  seal: () => RelaySeal | Promise<RelaySeal>
   /** This instance's resolved client of a provider (Settings → Sign-in apps or env): the relay's own app. */
-  settings: (provider: OAuthProviderId) => Promise<ClientSettings>
+  settings: (provider: OAuthProviderId) => Promise<OAuthClientSettings>
+  /** The host's OAuth protocol (provider endpoints, PKCE, token answers): the SDK's OAuthRelay. */
+  oauth: OAuthRelay
   /** This instance's origin: the relay callback is `<origin>/api/hub/connect/<provider>/callback`. */
   origin: () => string
-  fetch: Fetch
+  fetch: OAuthFetch
   now: () => number
   /** Random ids (state + handoff); injected so specs pin them. */
   newId?: () => string
@@ -93,15 +100,22 @@ function strict<T>(schema: z.ZodType<T>, body: string): T {
   return parsed.data
 }
 
-async function relayClient(deps: ConnectHubDeps, p: OAuthProviderId): Promise<ClientConfig> {
+async function relayClient(deps: ConnectHubDeps, p: OAuthProviderId): Promise<OAuthClient> {
   const s = await deps.settings(p)
-  if (!s.configured) throw new ConnectHubError('not_offered', `${PROVIDER_LABEL[p]} sign-in is not offered by this relay right now`)
-  return clientConfig(p, s)
+  if (!s.configured) throw new ConnectHubError('not_offered', `${deps.oauth.label(p)} sign-in is not offered by this relay right now`)
+  return deps.oauth.client(p, s)
 }
 
-function requireOffered(p: OAuthProviderId, scopes: readonly string[]): void {
+function requireOffered(deps: ConnectHubDeps, p: OAuthProviderId, scopes: readonly string[]): void {
   const missing = scopesNotOffered(p, scopes)
-  if (missing.length > 0) throw new ConnectHubError('scope_not_offered', `${PROVIDER_LABEL[p]} scopes not offered by the relay: ${missing.join(', ')}`)
+  if (missing.length > 0) throw new ConnectHubError('scope_not_offered', `${deps.oauth.label(p)} scopes not offered by the relay: ${missing.join(', ')}`)
+}
+
+/** A relay refusal or the host's OAuth failure, as code + message; null for any other error. */
+function knownFailure(deps: ConnectHubDeps, err: unknown): { code: string; message: string; status: number } | null {
+  if (err instanceof ConnectHubError) return { code: err.code, message: err.message, status: CONNECT_HUB_ERROR_STATUS[err.code] }
+  const oauth = deps.oauth.oauthError(err)
+  return oauth ? { ...oauth, status: 502 } : null
 }
 
 const callbackUri = (deps: ConnectHubDeps, p: OAuthProviderId) => `${deps.origin()}${relayCallbackPath(p)}`
@@ -124,7 +138,7 @@ async function tracked(
     log({ installId, provider: p, route, outcome: 'ok' })
     return out
   } catch (err) {
-    const code = err instanceof ConnectHubError || err instanceof OAuthError ? err.code : err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : 'error'
+    const code = knownFailure(deps, err)?.code ?? (err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : 'error')
     log({ installId, provider: p, route, outcome: code })
     await deps.store.count(dayOf(deps.now()), 'failure')
     throw err
@@ -136,15 +150,15 @@ export function start(deps: ConnectHubDeps, req: ConnectHubRequest): Promise<Con
   return tracked(deps, 'start', 'start', req, async (installId, setProvider) => {
     const input = strict(startInput, req.body)
     setProvider(input.provider)
-    requireOffered(input.provider, input.scopes)
+    requireOffered(deps, input.provider, input.scopes)
     const back = checkReturnTo(input.provider, input.returnTo)
     if (!back.ok) throw new ConnectHubError('invalid', back.reason)
     const cfg = await relayClient(deps, input.provider)
     // The identity scopes give the account's address and a refresh token; all are on the allowlist.
-    const scopes = [...new Set([...identityScopes(input.provider), ...input.scopes])]
-    requireOffered(input.provider, scopes)
-    const id = deps.newId ? deps.newId() : newState()
-    const pkce = newPkce()
+    const scopes = [...new Set([...deps.oauth.identityScopes(input.provider), ...input.scopes])]
+    requireOffered(deps, input.provider, scopes)
+    const id = deps.newId ? deps.newId() : deps.oauth.newState()
+    const pkce = deps.oauth.newPkce()
     const expiresAt = new Date(deps.now() + STATE_TTL_MS)
     await deps.store.insertState({
       id,
@@ -152,10 +166,10 @@ export function start(deps: ConnectHubDeps, req: ConnectHubRequest): Promise<Con
       provider: input.provider,
       scopes,
       returnTo: back.url.href,
-      verifierSealed: deps.seal().seal(pkce.verifier, 'state_verifier', id, installId),
+      verifierSealed: (await deps.seal()).seal(pkce.verifier, 'state_verifier', id, installId),
       expiresAt,
     })
-    const url = authorizationUrl(cfg, { redirectUri: callbackUri(deps, input.provider), scopes, state: id, challenge: pkce.challenge })
+    const url = deps.oauth.authorizationUrl(cfg, { redirectUri: callbackUri(deps, input.provider), scopes, state: id, challenge: pkce.challenge })
     return { status: 200, body: { authorizationUrl: url, expiresAt: expiresAt.toISOString() } }
   })
 }
@@ -187,16 +201,16 @@ export async function callback(deps: ConnectHubDeps, rawProvider: string, url: U
   if (state.provider !== p) return fail(state.installId, 400, 'provider_mismatch', stale)
   if (state.expiresAt.getTime() <= deps.now()) return fail(state.installId, 400, 'expired_state', stale)
   const providerError = url.searchParams.get('error')
-  if (providerError) return fail(state.installId, 400, 'provider_error', `${PROVIDER_LABEL[p]} did not complete the sign-in (${providerError.slice(0, 100)}). Start Connect again from your eigenEnterprise.`)
+  if (providerError) return fail(state.installId, 400, 'provider_error', `${deps.oauth.label(p)} did not complete the sign-in (${providerError.slice(0, 100)}). Start Connect again from your eigenEnterprise.`)
   const code = url.searchParams.get('code')
-  if (!code) return fail(state.installId, 400, 'no_code', `${PROVIDER_LABEL[p]} sent no sign-in code. Start Connect again from your eigenEnterprise.`)
+  if (!code) return fail(state.installId, 400, 'no_code', `${deps.oauth.label(p)} sent no sign-in code. Start Connect again from your eigenEnterprise.`)
   try {
     const cfg = await relayClient(deps, p)
-    const seal = deps.seal()
+    const seal = await deps.seal()
     const verifier = seal.open(state.verifierSealed, 'state_verifier', state.id, state.installId)
     const now = new Date(deps.now())
-    const tokens = await exchangeCode(cfg, { code, verifier, redirectUri: callbackUri(deps, p), scopes: state.scopes }, deps.fetch, now)
-    const account = await accountEmail(p, tokens, deps.fetch)
+    const tokens = await deps.oauth.exchangeCode(cfg, { code, verifier, redirectUri: callbackUri(deps, p), scopes: state.scopes }, deps.fetch, now)
+    const account = await deps.oauth.accountEmail(p, tokens, deps.fetch)
     const id = deps.newId ? deps.newId() : randomId()
     const payload: HandoffPayload = {
       provider: p,
@@ -218,7 +232,8 @@ export async function callback(deps: ConnectHubDeps, rawProvider: string, url: U
     log({ installId: state.installId, provider: p, route: 'callback', outcome: 'ok' })
     return { kind: 'redirect', location: back.href }
   } catch (err) {
-    if (err instanceof ConnectHubError || err instanceof OAuthError) return fail(state.installId, err instanceof ConnectHubError ? CONNECT_HUB_ERROR_STATUS[err.code] : 502, err.code, `${err.message}. Start Connect again from your eigenEnterprise.`)
+    const known = knownFailure(deps, err)
+    if (known) return fail(state.installId, known.status, known.code, `${known.message}. Start Connect again from your eigenEnterprise.`)
     log({ installId: state.installId, provider: p, route: 'callback', outcome: 'error' })
     await deps.store.count(dayOf(deps.now()), 'failure')
     throw err
@@ -232,7 +247,7 @@ export function redeem(deps: ConnectHubDeps, req: ConnectHubRequest): Promise<Co
     const row = await deps.store.takeHandoff(input.handoff, installId, new Date(deps.now()))
     if (!row) throw new ConnectHubError('not_found', 'no such handoff for this install (unknown, already redeemed, or expired)')
     setProvider(row.provider)
-    const payload = JSON.parse(deps.seal().open(row.payloadSealed, 'handoff_payload', row.id, row.installId)) as HandoffPayload
+    const payload = JSON.parse((await deps.seal()).open(row.payloadSealed, 'handoff_payload', row.id, row.installId)) as HandoffPayload
     return { status: 200, body: { ...payload } }
   })
 }
@@ -242,10 +257,10 @@ export function refresh(deps: ConnectHubDeps, req: ConnectHubRequest): Promise<C
   return tracked(deps, 'refresh', 'refresh', req, async (_installId, setProvider) => {
     const input = strict(refreshInput, req.body)
     setProvider(input.provider)
-    if (input.scopes) requireOffered(input.provider, input.scopes)
+    if (input.scopes) requireOffered(deps, input.provider, input.scopes)
     const cfg = await relayClient(deps, input.provider)
-    const out = await refreshGrant(cfg, input.refreshToken, input.scopes ?? null, deps.fetch, new Date(deps.now()))
-    if (out.kind === 'revoked') throw new ConnectHubError('grant_revoked', `${PROVIDER_LABEL[input.provider]} no longer accepts this connection: connect again`)
+    const out = await deps.oauth.refreshGrant(cfg, input.refreshToken, input.scopes ?? null, deps.fetch, new Date(deps.now()))
+    if (out.kind === 'revoked') throw new ConnectHubError('grant_revoked', `${deps.oauth.label(input.provider)} no longer accepts this connection: connect again`)
     if (out.kind === 'refused') throw new ConnectHubError('upstream', out.message)
     const body: Record<string, unknown> = { accessToken: out.tokens.accessToken, expiresAt: out.tokens.expiresAt.toISOString() }
     // Microsoft rotates refresh tokens: the new one goes back to the install (the relay keeps none).

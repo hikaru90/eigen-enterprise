@@ -1,8 +1,29 @@
 import { describe, expect, it, vi } from 'vitest'
 import { resolveClientSettings, type OAuthProviderId } from '$lib/server/oauth/providers'
 import { relaySeal } from '$lib/server/oauth/seal'
-import { memoryConnectHubStore } from './memory-store'
-import { callback, ConnectHubError, HANDOFF_TTL_MS, offer, redeem, refresh, start, STATE_TTL_MS, status, sweep, type ConnectHubDeps, type RelayLog } from './service'
+import { memoryConnectHubStore } from '../../../modules/connect-hub/memory-store'
+import {
+  callback,
+  ConnectHubError,
+  HANDOFF_TTL_MS,
+  offer,
+  redeem,
+  refresh,
+  start,
+  STATE_TTL_MS,
+  status,
+  sweep,
+  type ConnectHubDeps,
+  type RelayLog,
+} from '../../../modules/connect-hub/service'
+import { hostOAuthRelay } from './hub-services'
+
+/**
+ * The sign-in relay end to end on this side of the SDK: connect-hub's relay logic (an official module
+ * on the SDK) with the host's real OAuth protocol (hostOAuthRelay: Google / Microsoft endpoints, PKCE,
+ * token answers) and the real relay seal; the providers answer through a fake fetch. Here in the core
+ * because it composes the host's protocol, which a module's own specs cannot import.
+ */
 
 /** Stands in for the hub's signature error (the core injects the real check; connect-hub never imports Contribute). */
 class SignatureRefused extends Error {
@@ -51,6 +72,7 @@ function fixture(opts: { configured?: OAuthProviderId[]; fetch?: typeof fetch; a
     authenticate: opts.authenticate ?? (async () => ({ installId: INSTALL })),
     seal: () => relaySeal('test-master-key'),
     settings: async (p) => resolveClientSettings(p, configured.includes(p) ? env : {}, null),
+    oauth: hostOAuthRelay,
     origin: () => ORIGIN,
     fetch: opts.fetch ?? (vi.fn() as unknown as typeof fetch),
     now: () => clock.now,

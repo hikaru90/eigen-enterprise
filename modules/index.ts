@@ -37,9 +37,6 @@ import { telegramClientFromEnv } from '../src/lib/core-modules/chat-gateway/tele
 import { liveCompanyModules } from '../src/lib/core-modules/company-modules/live'
 import { COMPANY_MODULES_MODULE_ID, companyModulesManifest } from '../src/lib/core-modules/company-modules/manifest'
 import { COMPANY_MODULES_GATED_TOOLS, createCompanyModulesTools } from '../src/lib/core-modules/company-modules/tools'
-import { contributeHubBoardPort } from './contribute-hub/live'
-import { CONTRIBUTE_HUB_MODULE_ID, contributeHubManifest } from './contribute-hub/manifest'
-import { createContributeHubTools } from './contribute-hub/tools'
 import { EMAIL_INBOX_WRITE_TOOLS } from './email/inbox/tool-names'
 import { createInboxTools } from './email/inbox/tools'
 import { EMAIL_MODULE_ID, emailManifest } from './email/manifest'
@@ -58,10 +55,6 @@ import { createRepoTools, type RepoEngine } from '../src/lib/core-modules/orches
 import { provideConnectedReposPort } from '../src/lib/core-modules/orchestrator/repos-context'
 import { createRoadmapTools } from '../src/lib/core-modules/orchestrator/roadmap/tools'
 import { createWebTools } from '../src/lib/core-modules/orchestrator/web/tools'
-import { traceHubManifest } from './trace-hub/manifest'
-import { connectHubManifest } from './connect-hub/manifest'
-import { createConnectHubTools } from './connect-hub/tools'
-import { createTraceHubTools } from './trace-hub/tools'
 
 export { registerModuleTools, type WiredKernel } from '$lib/kernel/wiring'
 export { providePublishPort, startCompanyModules } from '../src/lib/core-modules/company-modules/live'
@@ -104,15 +97,11 @@ export const moduleManifests = [
   // registered from its bundle; its approval gate is its manifest's approvalGated.
   // Calendar (plan/calendar.md) and GitHub repos (plan/github-drive.md) are official modules (plan/phase-module-releases.md §10):
   // registered from their bundles, self-seeded by their manifests (`system`).
-  // The central Contribute board (plan/contribute-phone-home.md §3): registered everywhere, never
-  // self-seeded — off until the owner switches it on, on os.cerberusblue.com only.
-  contributeHubManifest,
-  // The makers' trace hub (plan/traces-phone-home.md T3): like the Contribute board, registered
-  // everywhere, never self-seeded — off until the owner switches it on, on the makers' box only.
-  traceHubManifest,
-  // The makers' sign-in relay (plan/phase-connect-relay.md R1): like the Contribute board, registered
-  // everywhere, never self-seeded — off until the owner switches it on, on the makers' instance only.
-  connectHubManifest,
+  // The makers' hubs — the central Contribute board (plan/contribute-phone-home.md §3), the trace hub
+  // (plan/traces-phone-home.md T3) and the sign-in relay (plan/phase-connect-relay.md R1) — are official
+  // modules on the SDK (modules/contribute-hub, trace-hub, connect-hub; plan/phase-module-repos.md wave 3a):
+  // registered everywhere from their bundles, never self-seeded — off until the owner switches them on,
+  // on the makers' instance only.
   // The central module hub (plan/phase-upgrades-u2.md §7) is an official module (modules/module-hub,
   // plan/phase-module-releases.md §10): registered everywhere from its bundle, never self-seeded.
   assistantManifest,
@@ -374,9 +363,6 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...createMembersTools(),
     ...createAssistantTools(),
     ...createFollowUpTools(),
-    ...createTraceHubTools(),
-    ...createContributeHubTools(),
-    ...createConnectHubTools(),
     // The company's own modules (plan/phase-upgrades-u2.md §8): lazy, so composing touches nothing.
     ...createCompanyModulesTools(
       liveCompanyModules({ registry, modules, activations, eventSink, db }).service,
@@ -389,10 +375,7 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
   // member's own mail for appointments and sends the invitation. (Messages gives Calls its
   // conversations and call lines from its own official.ts.)
   providePort('email.personal-mail', personalMailPort(), EMAIL_MODULE_ID)
-  // The central Contribute board gives Make a wish (an official module) what every install shared:
-  // the "All installs" tab and contribute.list's allInstalls. Switched off (everywhere but the
-  // central board's install): the port is unavailable, and Make a wish shows no such tab.
-  providePort('contribute-hub.board', contributeHubBoardPort(), CONTRIBUTE_HUB_MODULE_ID)
+  // contribute-hub.board (what every install shared, for Make a wish) comes from contribute-hub's official.ts.
   providePort('email.mail-domains', emailMailDomainsPort(), EMAIL_MODULE_ID)
 
   return {

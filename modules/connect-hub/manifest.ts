@@ -1,4 +1,4 @@
-import type { ModuleManifest } from '$lib/kernel/modules'
+import type { HubModuleManifest } from '../../contracts/sdk/official'
 
 export const CONNECT_HUB_MODULE_ID = 'connect-hub'
 
@@ -12,7 +12,7 @@ export const CONNECT_HUB_TOOL_NAMES = ['connect_hub.status'] as const
  * stays off everywhere until the owner switches it on (kernel.module_activate). While it is off
  * its API answers 404. Internal: no sidebar entry, no page.
  */
-export const connectHubManifest: ModuleManifest = {
+export const connectHubManifest: HubModuleManifest = {
   id: CONNECT_HUB_MODULE_ID,
   name: 'Sign-in relay',
   internal: true,

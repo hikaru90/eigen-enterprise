@@ -384,9 +384,6 @@ describe('moduleManifests', () => {
       'email',
       'orchestrator',
       'members',
-      'contribute-hub',
-      'trace-hub',
-      'connect-hub',
       'assistant',
       'company-modules',
     ])
@@ -403,9 +400,6 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
       'email',
       'orchestrator',
       'members',
-      'contribute-hub',
-      'trace-hub',
-      'connect-hub',
       'assistant',
       'company-modules',
       // Official modules, after the compiled-in ones (the loader adds them at boot; pinned in official-modules.spec.ts).

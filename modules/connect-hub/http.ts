@@ -1,20 +1,33 @@
-import type { CallbackResult, ConnectHubDeps, ConnectHubReply, ConnectHubRequest } from '../../../../modules/connect-hub/service'
+import type { CallbackResult, ConnectHubDeps, ConnectHubReply, ConnectHubRequest } from './service'
 import { json } from '@sveltejs/kit'
-import { HUB_ERROR_STATUS, HubError } from '../../../../modules/contribute-hub/errors'
-import { CONNECT_HUB_ERROR_STATUS, ConnectHubError } from '../../../../modules/connect-hub/service'
+import { connectHubContext } from './context'
+import { callback, CONNECT_HUB_ERROR_STATUS, ConnectHubError } from './service'
 
 /**
  * /api/hub/connect/* plumbing (plan/phase-connect-relay.md §3): machine endpoints called by
- * installs without a session, authenticated by their hub signature. While connect-hub is off
- * they answer 404 and do nothing else. HubError / ConnectHubError → their status; anything else
- * is a logged 500 (the message only: a request body may carry a token, it is never logged).
+ * installs without a session, authenticated by their hub signature (the Contribute hub's check,
+ * through its port). While connect-hub is off they answer 404 and do nothing else. A refused
+ * signature / ConnectHubError → their status; anything else is a logged 500 (the message only: a
+ * request body may carry a token, it is never logged).
  */
+
+/** The Contribute hub refused the install's signed request (401 / 403 / 429): its status, code and message as is. */
+export class InstallRefused extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message)
+    this.name = 'InstallRefused'
+  }
+}
 
 export type ConnectHubRuntime = { active: () => Promise<boolean>; deps: () => Promise<ConnectHubDeps> }
 
 export const liveConnectHubRuntime: ConnectHubRuntime = {
-  active: async () => (await import('../../../../modules/connect-hub/live')).connectHubActive(),
-  deps: async () => (await import('../../../../modules/connect-hub/live')).connectHubDeps(),
+  active: async () => (await import('./live')).connectHubActive(connectHubContext()),
+  deps: async () => (await import('./live')).connectHubDeps(connectHubContext()),
 }
 
 const notFound = () => json({ error: 'Not found', code: 'not_found' }, { status: 404 })
@@ -32,7 +45,7 @@ export async function connectHubRoute(
     const out = await run(await runtime.deps(), { method: request.method, path: url.pathname, headers: request.headers, body })
     return json(out.body, { status: out.status, headers: { 'cache-control': 'no-store' } })
   } catch (err) {
-    if (err instanceof HubError) return json({ error: err.message, code: err.code }, { status: HUB_ERROR_STATUS[err.code] })
+    if (err instanceof InstallRefused) return json({ error: err.message, code: err.code }, { status: err.status })
     if (err instanceof ConnectHubError) return json({ error: err.message, code: err.code }, { status: CONNECT_HUB_ERROR_STATUS[err.code] })
     console.error('[connect-hub] request failed', { route: url.pathname, message: err instanceof Error ? err.message : String(err) })
     return json({ error: 'internal error' }, { status: 500 })
@@ -50,7 +63,6 @@ export function callbackResponse(result: CallbackResult): Response {
 
 export async function connectHubCallbackRoute(runtime: ConnectHubRuntime, provider: string, url: URL): Promise<Response> {
   if (!(await runtime.active())) return notFound()
-  const { callback } = await import('../../../../modules/connect-hub/service')
   try {
     return callbackResponse(await callback(await runtime.deps(), provider, url))
   } catch (err) {

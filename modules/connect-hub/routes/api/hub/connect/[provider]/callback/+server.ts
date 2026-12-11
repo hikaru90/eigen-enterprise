@@ -1,5 +1,5 @@
-import type { RequestHandler } from './$types'
-import { connectHubCallbackRoute, liveConnectHubRuntime } from '$lib/server/connect/hub-route'
+import type { RequestHandler } from '../../../../../../../../contracts/sdk/official'
+import { connectHubCallbackRoute, liveConnectHubRuntime } from '../../../../../../http'
 
 /**
  * GET /api/hub/connect/<provider>/callback?code&state (plan/phase-connect-relay.md §3): the person's
@@ -10,4 +10,4 @@ import { connectHubCallbackRoute, liveConnectHubRuntime } from '$lib/server/conn
 /** Overridable in tests. */
 export const _deps = { runtime: liveConnectHubRuntime }
 
-export const GET: RequestHandler = ({ params, url }) => connectHubCallbackRoute(_deps.runtime, params.provider, url)
+export const GET: RequestHandler<{ provider: string }> = ({ params, url }) => connectHubCallbackRoute(_deps.runtime, params.provider, url)

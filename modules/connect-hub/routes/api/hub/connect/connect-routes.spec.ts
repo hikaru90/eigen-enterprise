@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { ConnectHubRuntime } from '$lib/server/connect/hub-route'
-import type { ConnectHubDeps } from '../../../../../modules/connect-hub/service'
-import { HubError } from '../../../../../modules/contribute-hub/errors'
-import { memoryConnectHubStore } from '../../../../../modules/connect-hub/memory-store'
+import type { OAuthRelay } from '../../../../../../contracts/sdk/official'
+import { InstallRefused, type ConnectHubRuntime } from '../../../../http'
+import { memoryConnectHubStore } from '../../../../memory-store'
+import type { ConnectHubDeps } from '../../../../service'
 import { _deps as cb, GET as callbackGET } from './[provider]/callback/+server'
 import { _deps as off, GET as offerGET } from './offer/+server'
 import { _deps as rd, POST as redeemPOST } from './redeem/+server'
@@ -11,6 +11,13 @@ import { _deps as st, POST as startPOST } from './start/+server'
 
 const INSTALL = '11111111-1111-4111-8111-111111111111'
 
+/** The host's OAuth protocol as far as these routes reach it: names only (no provider is configured here). */
+const oauth = {
+  label: (p: string) => (p === 'google' ? 'Google' : 'Microsoft'),
+  identityScopes: () => [],
+  oauthError: () => null,
+} as unknown as OAuthRelay
+
 function runtime(active = true, over: Partial<ConnectHubDeps> = {}): ConnectHubRuntime & { deps: () => Promise<ConnectHubDeps> } {
   const deps: ConnectHubDeps = {
     store: memoryConnectHubStore(),
@@ -18,7 +25,8 @@ function runtime(active = true, over: Partial<ConnectHubDeps> = {}): ConnectHubR
     seal: () => {
       throw new Error('no seal in this spec')
     },
-    settings: async () => ({ configured: false, source: null, missing: ['X'], usesFormerNames: false, conflict: null, values: null }),
+    settings: async () => ({ configured: false }),
+    oauth,
     origin: () => 'https://os.makers.example',
     fetch: vi.fn() as unknown as typeof fetch,
     now: () => Date.now(),
@@ -46,7 +54,7 @@ describe('/api/hub/connect/* (plan/phase-connect-relay.md §3)', () => {
   it('a bad signature is 401; a scope off the allowlist is 400 scope_not_offered', async () => {
     st.runtime = runtime(true, {
       authenticate: async () => {
-        throw new HubError('unauthorized', 'request not accepted: bad signature')
+        throw new InstallRefused(401, 'unauthorized', 'request not accepted: bad signature')
       },
     })
     expect((await post(startPOST, '/api/hub/connect/start', '{}')).status).toBe(401)

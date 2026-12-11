@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ToolDescriptor } from '$lib/kernel/types'
+import type { ToolDescriptor } from '../../contracts/sdk/official'
 import { CONNECT_HUB_MODULE_ID } from './manifest'
 import { status, type ConnectHubDeps, type ConnectHubStatus } from './service'
 
@@ -13,11 +13,8 @@ const statusInput = z.object({}).strict()
 
 type StatusDeps = Pick<ConnectHubDeps, 'store' | 'settings' | 'origin' | 'now'>
 
-export function createConnectHubTools(
-  opts: { deps?: () => Promise<StatusDeps>; active?: () => Promise<boolean> } = {},
-): ToolDescriptor[] {
-  const deps = opts.deps ?? (async () => (await import('./live')).connectHubDeps())
-  const active = opts.active ?? (async () => (await import('./live')).connectHubActive())
+export function createConnectHubTools(opts: { deps: () => Promise<StatusDeps>; active: () => Promise<boolean> }): ToolDescriptor[] {
+  const { deps, active } = opts
   return [
     {
       name: 'connect_hub.status',

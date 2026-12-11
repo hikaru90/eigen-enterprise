@@ -1,9 +1,14 @@
 import { date, index, integer, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
 /**
- * The sign-in relay (migration 0267, plan/phase-connect-relay.md R1): used only where the
- * connect-hub module is on (the makers' instance). Company-level tables, no RLS: the signed hub
- * routes decide. Nothing here outlives a sign-in by more than minutes; the counts are numbers only.
+ * The sign-in relay's tables, owned by the module (plan/phase-module-repos.md R4; migration 0267,
+ * plan/phase-connect-relay.md R1): used only where the connect-hub module is on (the makers'
+ * instance). Company-level tables, no RLS: the signed hub routes decide. Nothing here outlives a
+ * sign-in by more than minutes; the counts are numbers only.
+ *
+ * Where they live: core migration 0267 created them in the company schema before module schemas
+ * existed; the module reaches them through the SDK's `ctx.data.companyTables()`. Moving them into
+ * mod_connect_hub is a later contract release.
  */
 
 /** A sign-in in flight (ten minutes): the install, provider, scopes, where to hand back, the sealed PKCE verifier. */
