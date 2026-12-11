@@ -44,7 +44,11 @@ describe('office pre-bundle list (dev only: no mid-interaction reloads)', () => 
   })
 
   it('the real office code: every icon the M3 editors use is covered', () => {
-    const list = officePrebundle(path.join(process.cwd(), 'src/lib/office'))
+    // What vite.config.ts scans: the SDK's office model and Drive's editors.
+    const list = [
+      ...officePrebundle(path.join(process.cwd(), 'contracts/sdk/official/office')),
+      ...officePrebundle(path.join(process.cwd(), 'modules/drive/office')),
+    ]
     for (const dep of ['@lucide/svelte/icons/sticky-note', '@lucide/svelte/icons/message-square-plus', 'pdf-lib/dist/pdf-lib.esm.js', 'prosemirror-view', '@xmldom/xmldom']) {
       expect(list).toContain(dep)
     }

@@ -36,7 +36,7 @@ describe('checkImports (R1)', () => {
   it('accepts the SDK, own files, builtins, island shims and declared packages', () => {
     write('package.json', JSON.stringify({ devDependencies: { 'drizzle-orm': '1' } }))
     write('vendor/eigen-sdk/module-runtime.ts', `import { x } from '$lib/never-scanned'`)
-    write('tools.ts', `import { m } from './vendor/eigen-sdk/module-runtime.ts'\nimport { eq } from 'drizzle-orm/sql'\nimport { readFileSync } from 'node:fs'`)
+    write('tools.ts', `import { m } from 'eigen-sdk/module-runtime'\nimport { eq } from 'drizzle-orm/sql'\nimport { readFileSync } from 'node:fs'`)
     write('routes/m/recap/+page.svelte', `<script>import { page } from '$app/state'</script>`)
     expect(checkImports(mod)).toEqual([])
   })
