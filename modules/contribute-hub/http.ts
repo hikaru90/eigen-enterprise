@@ -1,5 +1,6 @@
 import type { HubDeps, HubReply, HubRequest } from './service'
 import { json } from '@sveltejs/kit'
+import { contributeHubContext } from './context'
 import { HUB_ERROR_STATUS, HubError } from './errors'
 
 /**
@@ -16,8 +17,17 @@ export type HubRuntime = {
 }
 
 export const liveHubRuntime: HubRuntime = {
-  active: async () => (await import('./live')).contributeHubActive(),
-  deps: async () => (await import('./live')).contributeHubDeps(),
+  active: async () => (await import('./live')).contributeHubActive(contributeHubContext()),
+  deps: async () => (await import('./live')).contributeHubDeps(contributeHubContext()),
+}
+
+/** The sign-in relay's id: installs register with this board's identity for it too (it is never imported). */
+const CONNECT_HUB_MODULE_ID = 'connect-hub'
+
+/** /api/hub/register: open while the board or the sign-in relay is on (both use this identity). */
+export const liveRegisterRuntime: HubRuntime = {
+  active: async () => (await liveHubRuntime.active()) || (await contributeHubContext().activations.get(CONNECT_HUB_MODULE_ID)),
+  deps: () => liveHubRuntime.deps(),
 }
 
 export async function hubRoute(

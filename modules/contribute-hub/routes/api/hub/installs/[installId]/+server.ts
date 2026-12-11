@@ -1,6 +1,6 @@
-import type { RequestHandler } from './$types'
-import { hubRoute, liveHubRuntime } from '../../../../../../modules/contribute-hub/http'
-import { deleteInstall } from '../../../../../../modules/contribute-hub/service'
+import type { RequestHandler } from '../../../../../../../contracts/sdk/official'
+import { hubRoute, liveHubRuntime } from '../../../../../http'
+import { deleteInstall } from '../../../../../service'
 
 /**
  * DELETE /api/hub/installs/:installId — an install withdraws everything it
@@ -11,5 +11,5 @@ import { deleteInstall } from '../../../../../../modules/contribute-hub/service'
 /** Overridable in tests. */
 export const _deps = { runtime: liveHubRuntime }
 
-export const DELETE: RequestHandler = ({ request, url, params }) =>
+export const DELETE: RequestHandler<{ installId: string }> = ({ request, url, params }) =>
   hubRoute(_deps.runtime, request, url, (deps, req) => deleteInstall(deps, req, params.installId))

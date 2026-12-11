@@ -1,4 +1,4 @@
-import type { ContributionArea, ContributionKind, ContributionStatus } from '$lib/contribute/types'
+import type { ContributionArea, ContributionKind, ContributionStatus } from './published/wire'
 
 /** A registered install (hub_installs). */
 export type HubInstall = {

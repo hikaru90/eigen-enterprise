@@ -1,4 +1,4 @@
-import type { ModuleManifest } from '$lib/kernel/modules'
+import type { HubModuleManifest } from '../../contracts/sdk/official'
 
 export const CONTRIBUTE_HUB_MODULE_ID = 'contribute-hub'
 
@@ -14,7 +14,7 @@ export const CONTRIBUTE_HUB_TOOL_NAMES = ['contribute_hub.list', 'contribute_hub
  * answers 404 and the "All installs" tab is not shown. Internal: no sidebar
  * entry and no Plugins card; it lives as a tab on /contribute.
  */
-export const contributeHubManifest: ModuleManifest = {
+export const contributeHubManifest: HubModuleManifest = {
   id: CONTRIBUTE_HUB_MODULE_ID,
   name: 'Make a wish hub',
   internal: true,

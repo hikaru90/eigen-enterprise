@@ -25,6 +25,6 @@ export async function contributeTraceHub(): Promise<TraceHub> {
 /** The makers' own install (the central Contribute board is on): it sends nothing. */
 export async function isTracesHubInstall(): Promise<boolean> {
   const { appKernel } = await import('$lib/server/boot')
-  const { CONTRIBUTE_HUB_MODULE_ID } = await import('../../../../modules/contribute-hub/manifest')
-  return (await appKernel()).activations.get(CONTRIBUTE_HUB_MODULE_ID)
+  // contribute-hub is an official module on the SDK: the core names its id, never imports it.
+  return (await appKernel()).activations.get('contribute-hub')
 }

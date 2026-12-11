@@ -1,6 +1,7 @@
 import type { HubDeps, HubRequest } from './service'
 import { generateKeyPairSync, randomUUID } from 'node:crypto'
-import { HUB_PATHS, signHubRequest, type HubContributionV1 } from '$lib/contribute/contract'
+import { signHubRequest, type HubContributionV1 } from '../../contracts/sdk/official'
+import { HUB_PATHS } from './published/wire'
 import { memoryHubStore } from './memory-store'
 
 /** One install's identity: a fresh Ed25519 keypair (SPKI / PKCS8 DER, base64) and a random id. */

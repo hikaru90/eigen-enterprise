@@ -4,11 +4,13 @@ import {
   TEST_ONLY_MODULE_HUB_ORIGIN,
   TEST_ONLY_MODULE_HUB_PRIVATE_KEY_PKCS8,
 } from '../../../../contracts/fixtures/module-hub-test-key'
-import { authenticate, register } from '../../../../modules/contribute-hub/service'
+import { installAuth } from '../../../../modules/contribute-hub/install-auth'
+import { register } from '../../../../modules/contribute-hub/service'
 import { fixture as contributeHubFixture, registerBody, signed, type TestInstall } from '../../../../modules/contribute-hub/test-fixtures'
 import { memoryBundleStorage } from '../../../../modules/module-hub/bundles'
 import { lockCatalog } from '../../../../modules/module-hub/checks'
 import { memoryModuleHubStore } from '../../../../modules/module-hub/memory-store'
+import { HubInstallRefused } from './http'
 
 /**
  * The composed module hub for specs: the module-hub service over memory
@@ -22,7 +24,12 @@ export function composedModuleHubFixture() {
   const bundles = memoryBundleStorage()
   const summaries: string[] = []
   const deps: ModuleHubDeps = {
-    authenticate: (req) => authenticate(base.deps, req),
+    // The composition of http.ts: contribute-hub's port contribute-hub.install-auth, its refusal answered as is.
+    authenticate: async (req) => {
+      const out = await installAuth(async () => base.deps).authenticate(req)
+      if (!out.ok) throw new HubInstallRefused(out.status, out.code, out.message)
+      return { installId: out.installId }
+    },
     now: base.deps.now,
     store,
     bundles,

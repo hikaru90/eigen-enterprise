@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { CONTRIBUTION_STATUSES, OPEN_STATUSES, type ContributionStatus } from '$lib/contribute/types'
-import type { ToolDescriptor } from '$lib/kernel/types'
+import type { ToolDescriptor } from '../../contracts/sdk/official'
+import { CONTRIBUTION_STATUSES, OPEN_STATUSES, type ContributionStatus } from './published/wire'
 import { CONTRIBUTE_HUB_MODULE_ID } from './manifest'
 import { getHubProposal, listHubProposals, revokeInstall, type HubDeps } from './service'
 
@@ -22,13 +22,7 @@ const listInput = z
 const getInput = z.object({ install_id: z.uuid(), remote_id: z.uuid() }).strict()
 const revokeInput = z.object({ install_id: z.uuid() }).strict()
 
-async function liveDeps(): Promise<HubDeps> {
-  const { contributeHubDeps } = await import('./live')
-  return contributeHubDeps()
-}
-
-export function createContributeHubTools(opts: { deps?: () => Promise<HubDeps> } = {}): ToolDescriptor[] {
-  const deps = opts.deps ?? liveDeps
+export function createContributeHubTools(deps: () => Promise<HubDeps>): ToolDescriptor[] {
   return [
     {
       name: 'contribute_hub.list',

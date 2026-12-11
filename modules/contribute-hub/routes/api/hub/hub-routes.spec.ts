@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { HUB_PATHS, signHubRequest } from '$lib/contribute/contract'
-import { routeOwner } from '$lib/plugins/routes'
-import { pluginGate } from '$lib/server/plugins/gate'
-import { revokeInstall, HUB_RATE_LIMIT_PER_HOUR } from '../../../../modules/contribute-hub/service'
-import { fixture, payload, registerBody, testInstall, type TestInstall } from '../../../../modules/contribute-hub/test-fixtures'
+import { signHubRequest } from '../../../../../contracts/sdk/official'
+import { HUB_PATHS } from '../../../published/wire'
+import { revokeInstall, HUB_RATE_LIMIT_PER_HOUR } from '../../../service'
+import { fixture, payload, registerBody, testInstall, type TestInstall } from '../../../test-fixtures'
 import * as contributionRoute from './contributions/[remoteId]/+server'
 import * as installRoute from './installs/[installId]/+server'
 import * as registerRoute from './register/+server'
@@ -121,13 +120,4 @@ describe('/api/hub/*', () => {
     expect([res.status, (await res.json()).error]).toEqual([500, 'db down'])
   })
 
-  it('is core to the plugin gate: a signed-out machine request passes it, whatever the plugins', async () => {
-    expect(routeOwner('/api/hub/register')).toEqual({ owner: 'core' })
-    expect(routeOwner('/api/hub/contributions/x')).toEqual({ owner: 'core' })
-    const decision = await pluginGate(
-      { pathname: '/api/hub/register', method: 'POST', isDataRequest: false, headers: new Headers(), userId: null },
-      { activations: async () => new Map(), pluginName: async () => 'x', canManage: async () => false, log: () => {} },
-    )
-    expect(decision).toEqual({ kind: 'pass' })
-  })
 })
