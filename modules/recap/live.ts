@@ -10,13 +10,13 @@ import { createRecapWriter } from './writer'
 /**
  * The recap's live deps (imported lazily by official.ts, so loading the module touches no database),
  * all through the SDK context the core's module host injects (plan/phase-module-repos.md R1, R3).
- * Its tables are company-level (schema.ts), on the app pool outside a request (the tick) like
- * before. Every read runs through the kernel registry as the member (principal via module recap),
+ * Its tables live in its own schema mod_recap (schema.ts), on the module's own connection
+ * (ctx.data.db(), the module role; no RLS there, the recap touches only the member's own rows). Every read runs through the kernel registry as the member (principal via module recap),
  * inside their row-level-security scope; the one model call runs on the company's AI provider,
  * billed to the member, declared Memory content (never logged).
  */
 export async function liveRecapDeps(ctx: OfficialModuleContext): Promise<RecapDeps> {
-  const store = dbRecapStore(drizzle(await ctx.data.companyTables(), { schema }))
+  const store = dbRecapStore(drizzle(ctx.data.db(), { schema }))
   const write = createRecapWriter({ complete: (input) => ctx.llm.chat(input) })
 
   return {

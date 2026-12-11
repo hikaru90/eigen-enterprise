@@ -84,6 +84,11 @@ export type RecapStore = {
   fail(id: string, error: string, at: Date): Promise<void>
   /** The member's newest sent recap created at or after `since`. */
   newestSent(memberId: string, since: Date): Promise<RecapDelivery | null>
+  /**
+   * A member left (lifecycle.memberRemoved): deletes their switch and every recap of theirs.
+   * Idempotent. Returns how many rows went.
+   */
+  forgetMember(memberId: string): Promise<{ settings: number; deliveries: number }>
 }
 
 /** A push to a person's devices: 'no_device' when they have none with notifications on. */

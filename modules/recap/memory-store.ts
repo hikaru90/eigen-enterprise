@@ -65,6 +65,16 @@ export class InMemoryRecapStore implements RecapStore {
   async fail(id: string, error: string, at: Date) {
     Object.assign(this.row(id), { status: 'failed', error, updatedAt: at })
   }
+  async forgetMember(memberId: string) {
+    const settings = this.choices.delete(memberId) ? 1 : 0
+    let deliveries = 0
+    for (let i = this.rows.length - 1; i >= 0; i--)
+      if (this.rows[i]!.memberId === memberId) {
+        this.rows.splice(i, 1)
+        deliveries++
+      }
+    return { settings, deliveries }
+  }
   async newestSent(memberId: string, since: Date) {
     const sent = this.rows
       .filter((r) => r.memberId === memberId && r.status === 'sent' && r.createdAt.getTime() >= since.getTime())

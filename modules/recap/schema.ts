@@ -9,11 +9,15 @@ import { boolean, check, index, integer, pgTable, text, timestamp, uniqueIndex, 
  * member's own rows.
  *
  * Where they live: core migration 0234 created them in the company schema before module schemas
- * existed, so every install already has them with their data; the module reaches them through the
- * SDK's `ctx.data.companyTables()`. member_id carries a foreign key to the core's "user" (ON DELETE
- * CASCADE, from 0234) that this file does not declare: a module never imports a core table. Moving
- * them into mod_recap is a later contract release (it needs the FK and the member cascade answered).
- * drizzle.config.ts reads this file too, so drizzle-kit keeps seeing the tables.
+ * existed; the host adopts them into mod_recap with their data when it provisions the module
+ * (src/lib/server/module-db-adopt.ts), leaving a compatibility view in the company schema for a
+ * rollback to an older core. The module reaches them on its own connection (`ctx.data.db()`,
+ * search_path mod_recap, so the names here stay unqualified). A member's rows are deleted by the
+ * module's `lifecycle.memberRemoved` (official.ts). member_id still carries 0234's foreign key to
+ * the core's "user" (ON DELETE CASCADE), undeclared here (a module never imports a core table); the
+ * next release's `-- ee:contract` step drops it (drizzle/next-release/). recap_company_settings.
+ * updated_by is a member id without a foreign key (no cascade before either): it stays when that
+ * member leaves. drizzle.config.ts reads this file too, so drizzle-kit keeps seeing the tables.
  */
 
 export const recapMemberSettings = pgTable('recap_member_settings', {
