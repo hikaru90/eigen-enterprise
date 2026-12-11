@@ -2,21 +2,22 @@ import { randomUUID } from 'node:crypto'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { moduleHubCatalog } from '$lib/module-hub/catalog'
 import { MODULE_HUB_PATHS } from '$lib/module-hub/contract'
 import type { AppDatabase } from '$lib/server/db/context'
 import { TEST_ONLY_MODULE_HUB_ORIGIN, TEST_ONLY_MODULE_HUB_PRIVATE_KEY_PKCS8 } from '../../../../contracts/fixtures/module-hub-test-key'
 import { dbHubStore } from '../../../../modules/contribute-hub/db-store'
+import { installDirectory } from '../../../../modules/contribute-hub/install-auth'
 import { authenticate, register, revokeInstall, type HubDeps } from '../../../../modules/contribute-hub/service'
 import { registerBody, signed, testInstall } from '../../../../modules/contribute-hub/test-fixtures'
 import { memoryBundleStorage } from '../../../../modules/module-hub/bundles'
-import { lockCatalog } from '../../../../modules/module-hub/checks'
 import { dbModuleHubStore } from '../../../../modules/module-hub/db-store'
 import { getHubModule, listHubModules, publishModule, reportModuleRun, type ModuleHubDeps } from '../../../../modules/module-hub/service'
 import { bundleOf, COMMIT_B, helloFiles, publishBody, withFile } from '../../../../modules/module-hub/test-fixtures'
 
 /**
  * The module hub over real Postgres (the test DB, :5433), with the contribute
- * hub's own install store. Needs DATABASE_URL with migrations applied (0180);
+ * hub's own install store (its signature check and its contribute-hub.installs port). Needs DATABASE_URL with migrations applied (0180);
  * skipped without it.
  */
 
@@ -50,11 +51,12 @@ describe.skipIf(!url)('module hub store (Postgres)', () => {
       hub,
       authenticate: (req) => authenticate(hub, req),
       now: () => clock,
-      store: dbModuleHubStore(db),
+      // The listing hides revoked installs through contribute-hub's port contribute-hub.installs.
+      store: dbModuleHubStore(db as unknown as Parameters<typeof dbModuleHubStore>[0], () => installDirectory(async () => hub).activeInstallIds()),
       bundles: memoryBundleStorage(),
       signingKey: () => TEST_ONLY_MODULE_HUB_PRIVATE_KEY_PKCS8,
       origin: () => TEST_ONLY_MODULE_HUB_ORIGIN,
-      catalog: lockCatalog(),
+      catalog: moduleHubCatalog(),
       enqueueSummary: async () => {},
     }
   }

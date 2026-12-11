@@ -2,9 +2,7 @@ import type * as Sdk from '../../../contracts/sdk/official'
 import { provideModuleTick } from '$lib/server/job-queue/module-ticks'
 import { provideModuleJobHandler } from '$lib/server/job-queue/module-jobs'
 import { outputLanguageInstruction } from '$lib/server/llm/output-language'
-import { CORE_API_LOCK } from '$lib/module-hub/core-api-lock'
-import { CORE_API_VERSION } from '../../../contracts/core-api-version'
-import { DEPRECATIONS } from '../../../contracts/deprecations'
+import { moduleHubCatalog } from '$lib/module-hub/catalog'
 import { OAuthError } from '$lib/server/oauth/errors'
 import { accountEmail, authorizationUrl, exchangeCode, newPkce, newState, refreshGrant } from '$lib/server/oauth/protocol'
 import { clientConfig, identityScopes, OAUTH_PROVIDERS, PROVIDER_LABEL, type ClientSettings } from '$lib/server/oauth/providers'
@@ -76,24 +74,10 @@ export type _HubConformance = [
 
 // ── the module hub (contracts/sdk/official/module-hub.ts) ──────────────────────────────────────
 
-/**
- * The running core's catalog for the module hub's `uses` check: contracts/core-api.lock.json,
- * CORE_API_VERSION and DEPRECATIONS (a hub box checks against its own core). Also the core's specs'
- * catalog for the composed module hub (src/lib/server/module-hub/test-fixtures.ts).
- */
-export function hostModuleHubCatalog(): Sdk.ModuleHubCatalog {
-  return {
-    coreApi: CORE_API_VERSION,
-    tools: new Set(CORE_API_LOCK.tools.map((t) => t.name)),
-    events: new Set(CORE_API_LOCK.events.map((e) => e.type)),
-    slots: new Set((CORE_API_LOCK.uiSlots as { name: string }[]).map((s) => s.name)),
-    deprecated: new Set(DEPRECATIONS.map((d) => d.item)),
-  }
-}
-
 /** The module hub's host services; env, the owner and the job queue resolve at use and fail loud when unset. */
 export const hostModuleHubServices: Sdk.ModuleHubServices = {
-  catalog: () => hostModuleHubCatalog(),
+  // The running core's lock, core-api version and deprecations (src/lib/module-hub/catalog.ts).
+  catalog: () => moduleHubCatalog(),
   signingKey: async () => {
     const { env } = await import('$lib/server/env/private-env')
     const key = env.MODULE_HUB_SIGNING_KEY?.trim()
