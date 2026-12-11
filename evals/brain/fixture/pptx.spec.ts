@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { hasOfficeSignature } from '$lib/office/kinds'
-import { readPackage, REL_OFFICE_DOCUMENT } from '$lib/office/ooxml/package'
+import { readPackage, REL_OFFICE_DOCUMENT } from '../../../contracts/sdk/official/office/ooxml/package'
 import { buildPptx } from './pptx'
 
 const SLIDES = [

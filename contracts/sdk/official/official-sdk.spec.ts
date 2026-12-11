@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { specifiers } from '../../../scripts/sdk-vendor.mjs'
 import { defineMessages } from './i18n'
 import { PUBLISHED_DASHBOARD_SECTIONS } from './published'
 import { officialTestContext, testToolContext } from './test-kernel'
@@ -24,12 +25,35 @@ function files(dir: string): string[] {
   })
 }
 
+/** Source without comments, so prose like `from "user"` is never read as an import. */
+const withoutComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+
+// Own SDK entries (eigen-sdk/official/<name>, outside the barrel) may each name the npm package they
+// wrap; the barrel and every other file stay on zod / postgres / js-yaml.
+// A key ending in / is a directory entry (eigen-sdk/official/office/...) and covers every file in it.
+const ENTRY_PACKAGES: Record<string, string[]> = {
+  'hostname.ts': ['tldts'],
+  'brand-theme.ts': ['culori'],
+  'office/': ['@borgar/fx', '@formulajs/formulajs', '@napi-rs/canvas', '@xmldom/xmldom', 'fflate', 'numfmt', 'pdf-lib', 'pdfjs-dist', 'xlsx'],
+}
+
+/** The npm package a bare specifier names (`pdf-lib/dist/x.js?url` → `pdf-lib`, `@borgar/fx/xlsx` → `@borgar/fx`). */
+const packageOf = (spec: string) => spec.split('?')[0]!.split('/').slice(0, spec.startsWith('@') ? 2 : 1).join('/')
+
+/** Whether `file` (relative to the SDK) is an own entry that may import `spec`'s package. */
+const entryAllows = (file: string, spec: string) =>
+  Object.entries(ENTRY_PACKAGES).some(([entry, packages]) => (entry.endsWith('/') ? file.startsWith(entry) : file === entry) && packages.includes(packageOf(spec)))
+
 describe('official-module SDK', () => {
   it('imports only its own files, node:* and the zod / postgres / js-yaml packages (no core, no module)', () => {
     for (const file of files(here)) {
-      const specs = [...readFileSync(file, 'utf8').matchAll(/(?:from|import\()\s*['"]([^'"]+)['"]/g)].map((m) => m[1]!)
+      // The vendoring tool's own import parser, so the check sees exactly what sdk-vendor copies.
+      const specs: string[] = specifiers(withoutComments(readFileSync(file, 'utf8')))
       for (const spec of specs) {
-        const ok = spec.startsWith('node:') || ['zod', 'postgres', 'js-yaml'].includes(spec) || (spec.startsWith('.') && !path.relative(here, path.resolve(path.dirname(file), spec)).startsWith('..'))
+        const ok =
+          spec.startsWith('node:') ||
+          ['zod', 'postgres', 'js-yaml'].includes(spec) ||
+          entryAllows(path.relative(here, file), spec) || (spec.startsWith('.') && !path.relative(here, path.resolve(path.dirname(file), spec)).startsWith('..'))
         expect(ok, `${path.relative(repo, file)}: ${spec}`).toBe(true)
       }
     }
@@ -98,11 +122,54 @@ describe('official-module UI kit (ui/)', () => {
         '$app/navigation',
         '$app/paths',
         '$lib/test/voice-doubles',
+        // domains on the SDK: the registrant form's empty prefill.
+        '$lib/domains/registrant-defaults',
         // calendar on the SDK: its swipe gesture.
         '$lib/gestures/swipe-action',
         '$lib/gestures/swipe',
+        // wave 5 (messages, calls, co-workers, drive, brand, website) on the SDK: their kit pieces, each
+        // a client source the vendoring bound (scripts/sdk-vendor.mjs MAX_FILES) also counts.
+        '$lib/ai-usage/billing',
+        '$lib/ai-usage/format',
+        '$lib/ai-usage/period',
+        '$lib/app-update/detect',
+        '$lib/app-update/state.svelte',
+        '$lib/calls/call-presence.svelte',
+        '$lib/calls/live-calls.svelte',
+        '$lib/coworkers/action-feedback.svelte',
+        '$lib/coworkers/action-result',
+        '$lib/coworkers/ai-mark.svelte',
+        '$lib/coworkers/mention-handle.svelte',
+        '$lib/coworkers/open-profile',
+        '$lib/coworkers/org-diagram.svelte',
+        '$lib/gestures/side-swipe-action',
+        '$lib/members/former-member',
+        '$lib/memory/rhythm-line',
+        '$lib/messages/presence',
+        '$lib/messages/presence-dot.svelte',
+        '$lib/messages/self-presence.svelte',
+        '$lib/presence/company-presence.svelte',
+        '$lib/presence/focus.svelte',
+        '$lib/presence/presence-stack.svelte',
+        '$lib/presence/stack-width',
+        '$lib/presence/where',
+        '$lib/profile/crop',
+        '$lib/profile/profile',
+        '$lib/pwa/badge',
+        '$lib/pwa/notifications-banner.svelte',
+        '$lib/shell/area-nav',
+        '$lib/shell/href',
+        '$lib/test/company-presence-double',
+        '$lib/utils.js',
+        '$lib/voice/clip-speech',
+        '$lib/voice/dictation-field.svelte',
+        '$lib/voice/dictation-insert',
+        '$lib/voice/microphone',
+        '$lib/voice/voice-message',
       ].includes(spec) ||
-      spec.startsWith('./')
+      spec.startsWith('./') ||
+      // the SDK's own files next to the kit (eigen-sdk/official/documents, ...)
+      (spec.startsWith('../') && !path.relative(here, path.resolve(here, 'ui', spec)).startsWith('..'))
     for (const name of readdirSync(path.join(here, 'ui')).filter((n) => n.endsWith('.ts'))) {
       const source = readFileSync(path.join(here, 'ui', name), 'utf8')
       for (const [, spec] of source.matchAll(/(?:from|import\()\s*['"]([^'"]+)['"]/g))

@@ -9,7 +9,8 @@ import { CORE_API_VERSION } from '../contracts/core-api-version'
 import { bundleFromDirectory } from '../contracts/module-bundle'
 import { safeParseModuleManifest, safeParseModuleManifestYaml, type ModuleManifestV1 } from '../contracts/module-manifest'
 import { wideningOf } from '../src/lib/core-modules/company-modules/widening'
-import { checkPublish, lockCatalog } from '../modules/module-hub/checks'
+import { checkPublish } from '../modules/module-hub/checks'
+import { moduleHubCatalog } from '../src/lib/module-hub/catalog'
 import { lintMigrations } from '../scripts/check-migrations.mjs'
 import { bundleMigrations } from '../src/lib/kernel/module-host/migrations'
 import { pgStore } from './dataforseo/src/store-pg.ts'
@@ -72,7 +73,7 @@ describe('company module dataforseo', () => {
         app_version: 'test',
       },
       bytes,
-      lockCatalog(),
+      moduleHubCatalog(),
     )
     const others = checked.problems.filter((p) => !(p.check === 'manifest' && /permissions\.network/.test(`${p.path ?? ''} ${p.message}`)))
     expect(others).toEqual([])

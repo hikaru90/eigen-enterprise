@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, wr
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { coreApiVersion, specifiers, vendorSdk } from './sdk-vendor.mjs'
+import { coreApiVersion, MAX_FILES, specifiers, vendorSdk } from './sdk-vendor.mjs'
 
 const COMMIT = 'a'.repeat(40)
 const REPO = path.resolve(import.meta.dirname, '..')
@@ -170,9 +170,11 @@ describe('vendorSdk: the UI kit (a fixture core)', () => {
   })
 
   it('fails loudly when the kit would vendor more than the bounded set of files', async () => {
-    const many = Array.from({ length: 45 }, (_, i) => `import './f${i}'`).join('\n')
+    // One past the bound, whatever the bound currently is.
+    const over = MAX_FILES + 1
+    const many = Array.from({ length: over }, (_, i) => `import './f${i}'`).join('\n')
     write(path.join(core, 'src/lib/a/x.ts'), `${many}\nexport const x = 1\n`)
-    for (let i = 0; i < 45; i++) write(path.join(core, `src/lib/a/f${i}.ts`), 'export {}\n')
+    for (let i = 0; i < over; i++) write(path.join(core, `src/lib/a/f${i}.ts`), 'export {}\n')
     await expect(kit()).rejects.toThrow(/would vendor \d+ core files/)
   })
 
