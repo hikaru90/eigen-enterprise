@@ -20,7 +20,6 @@ import * as s15 from '$lib/calls/format'
 import * as s16 from '$lib/calls/media-settings'
 import * as s17 from '$lib/calls/waiting'
 import * as s18 from '$lib/contribute/contract'
-import * as s19 from '$lib/contribute/hub-board'
 import * as s20 from '$lib/contribute/types'
 import * as s21 from '$lib/coworkers/action-result'
 import * as s22 from '$lib/coworkers/avatar-presets'
@@ -159,7 +158,6 @@ import * as s154 from '$lib/server/db/calendar.schema'
 import * as s155 from '$lib/server/db/calls.schema'
 import * as s156 from '$lib/server/db/contacts.schema'
 import * as s157 from '$lib/server/db/context'
-import * as s158 from '$lib/server/db/contribute.schema'
 import * as s159 from '$lib/server/db/coworker-events.schema'
 import * as s160 from '$lib/server/db/coworkers.schema'
 import * as s161 from '$lib/server/db/drive.schema'
@@ -304,7 +302,6 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/calls/media-settings': s16,
   '$lib/calls/waiting': s17,
   '$lib/contribute/contract': s18,
-  '$lib/contribute/hub-board': s19,
   '$lib/contribute/types': s20,
   '$lib/coworkers/action-result': s21,
   '$lib/coworkers/avatar-presets': s22,
@@ -443,7 +440,6 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/server/db/calls.schema': s155,
   '$lib/server/db/contacts.schema': s156,
   '$lib/server/db/context': s157,
-  '$lib/server/db/contribute.schema': s158,
   '$lib/server/db/coworker-events.schema': s159,
   '$lib/server/db/coworkers.schema': s160,
   '$lib/server/db/drive.schema': s161,

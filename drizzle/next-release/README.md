@@ -8,3 +8,4 @@ entry, and do the code changes its header lists in the same commit.
 | File | Expand step (already shipped) | What it contracts |
 |---|---|---|
 | `recap_adoption_contract.sql` | adoption of recap's 0234 tables into `mod_recap` + `memberRemoved` hook (2026-12-11) | drops the FKs to `"user"` and the compatibility views; moves the downgrade floor |
+| `contribute_adoption_contract.sql` | adoption of contribute's 0121/0136 tables into `mod_contribute` (2026-12-11; no FK to `"user"`, no hook needed) | drops the compatibility views; moves the downgrade floor |

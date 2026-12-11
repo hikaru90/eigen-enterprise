@@ -38,6 +38,10 @@ import type postgres from 'postgres'
 export const LEGACY_MODULE_TABLES: Readonly<Record<string, readonly string[]>> = {
   // drizzle/0234_daily_recap.sql
   recap: ['recap_member_settings', 'recap_company_settings', 'recap_deliveries'],
+  // drizzle/0121_contributions.sql (contributions, contribution_votes),
+  // drizzle/0136_contribute_share.sql (contribute_outbox, contribute_share_settings). The FKs among
+  // them move together; none references "user". The hub's tables (0137) are contribute-hub's.
+  contribute: ['contributions', 'contribution_votes', 'contribute_outbox', 'contribute_share_settings'],
 }
 
 /** Every adopted table, by its old name → its name in the module schema (`mod_recap.recap_deliveries`). */
