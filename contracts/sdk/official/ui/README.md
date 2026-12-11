@@ -28,7 +28,10 @@ so a component reached through the kit is built exactly as when a module importe
 
 `scripts/module-build/surface.mjs` follows a module's relative imports into this folder, so the lock
 lists what the kit reaches for the modules that use it. A module in its own repo vendors the kit
-with the SDK (the core's component sources come with it, as the build bundles them anyway).
+with the SDK: `scripts/sdk-vendor.mjs` copies the core sources it reaches (transitively, bounded, never
+server code) to `vendor/eigen-sdk/official/ui/core/` with `$lib` rewritten to relative paths, compiles
+the core messages they use, and keeps the island-shim imports, pointing the module repo at the vendored
+shim implementations (`core/manifest.json`). The release build still uses the real core at `.sdk-commit`.
 
 ## What it holds
 

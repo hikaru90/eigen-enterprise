@@ -6,21 +6,290 @@
 //   node scripts/sdk-vendor.mjs <module dir>
 // Fails loudly on a missing source or target, on a target that is not a module (no release.json or
 // module.yaml), and on uncommitted changes under contracts/sdk/ (the commit would not describe the copy).
+//
+// The UI kit (contracts/sdk/official/ui/) re-exports core sources through `$lib/...`, which only the core
+// resolves. So the vendored copy is made self-contained (a module repo typechecks and tests with no core
+// checkout; its release build still uses the real core at .sdk-commit):
+//  - the kit's `$lib` imports and everything they import in turn (relative and `$lib`) are copied to
+//    vendor/eigen-sdk/official/ui/core/<their path in the core>, so relative imports between them hold;
+//    every `$lib/x` in a vendored file is rewritten to the relative path of core/src/lib/x;
+//  - the island shims (contracts/sdk/island-shims.json) stay `$app/*` / `$env/dynamic/public` imports,
+//    as the module build provides them; their implementations (src/lib/module-kit/shims, the files the
+//    build maps them to) are vendored the same way, so a module repo's tsconfig paths and vitest alias
+//    point the names at them (templates/module-repo);
+//  - `$lib/paraglide/*` is generated, not source: the core's paraglide compiler runs on the core's
+//    inlang settings with only the message keys the vendored files use (`m.<key>`), into core/src/lib/paraglide;
+//  - core/manifest.json lists every vendored core file with its source path and sha256, the generated
+//    paraglide files and keys, the shim map and the npm packages the copies import (with the core's range).
+// The copy is bounded: only src/lib/** (never a `server` folder or *.server.* file) and
+// contracts/official-module.ts may be reached, at most MAX_FILES files / MAX_BYTES bytes, and any other
+// `$` import fails. Each failure names the import and the chain that reached it.
+import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { builtinModules, createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const REPO = path.resolve(import.meta.dirname, '..')
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
 export const VENDOR_DIR = path.join('vendor', 'eigen-sdk')
+/** Where the kit's core sources land inside vendor/eigen-sdk/. */
+export const UI_CORE_DIR = 'official/ui/core'
+const UI_DIR = 'official/ui'
+/** Core paths the kit may reach (repo-relative). */
+const ALLOWED = [(p) => p.startsWith('src/lib/'), (p) => p === 'contracts/official-module.ts']
+const SERVER_ONLY = (p) => p.split('/').includes('server') || /\.server\.[a-z]+$/.test(p)
+export const MAX_FILES = 40
+export const MAX_BYTES = 160_000
+const PARAGLIDE = '$lib/paraglide/'
+const SOURCE = /\.(ts|js|mjs|svelte)$/
+const BUILTINS = new Set(builtinModules)
 
 const isDir = (p) => existsSync(p) && statSync(p).isDirectory()
+const posix = (p) => p.split(path.sep).join('/')
+const sha256 = (buf) => createHash('sha256').update(buf).digest('hex')
+
+// Import syntax only (structure, not meaning), as templates/module-repo/scripts/check-imports.mjs.
+const PATTERNS = [
+  /\b(?:import|export)\s[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]/g,
+  /\bimport\s*['"]([^'"]+)['"]/g,
+  /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
+]
+export function specifiers(text) {
+  const out = new Set()
+  for (const re of PATTERNS) for (const m of text.matchAll(re)) out.add(m[1])
+  return [...out]
+}
+const rewriteSpecifiers = (text, map) => {
+  let out = text
+  for (const re of PATTERNS) out = out.replace(re, (whole, spec) => (map.has(spec) ? whole.replace(spec, map.get(spec)) : whole))
+  return out
+}
+const packageOf = (spec) => (spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0])
+
+/** The file a core import path names (TS/Svelte resolution: `.js` → `.ts`, extensionless, index). */
+function resolveFile(base) {
+  const candidates = [base, base.replace(/\.js$/, '.ts'), `${base}.ts`, `${base}.js`, `${base}.svelte.ts`, path.join(base, 'index.ts'), path.join(base, 'index.js')]
+  return candidates.find((c) => existsSync(c) && statSync(c).isFile()) ?? null
+}
+
+/** The core's island-shim implementation files (scripts/module-build/rules.mjs CLIENT_SHIMS). */
+async function coreShimFiles(repo) {
+  const { CLIENT_SHIMS } = await import(pathToFileURL(path.join(repo, 'scripts/module-build/rules.mjs')).href)
+  return Object.fromEntries(Object.entries(CLIENT_SHIMS).map(([spec, file]) => [spec, `src/lib/module-kit/shims/${file}`]))
+}
+
+/** Runs the core's paraglide compiler (its own install) on `project` into `outdir`. */
+async function coreParaglideCompile(repo, project, outdir) {
+  const require = createRequire(path.join(repo, 'package.json'))
+  let entry
+  try {
+    entry = require.resolve('@inlang/paraglide-js')
+  } catch {
+    throw new Error(`@inlang/paraglide-js is not installed in ${repo} (run npm ci there): the kit's $lib/paraglide is generated by it`)
+  }
+  const { compile } = await import(pathToFileURL(entry).href)
+  await compile({ project, outdir })
+  const pkg = JSON.parse(readFileSync(path.join(path.dirname(entry), '..', 'package.json'), 'utf8'))
+  return pkg.version
+}
 
 /**
- * Replaces `<target>/vendor/eigen-sdk/` with the files of `source` (recursively, specs excluded) and
- * writes .sdk-version and .sdk-commit. Returns the vendored relative paths, sorted.
+ * Follows `roots` (absolute files) through their relative and `$lib` imports inside `repo`.
+ * Returns { files: Map<repoRel, chain>, paraglide: Set<'$lib/paraglide/…' specs>, messageKeys: Set, packages: Set }.
  */
-export function vendorSdk({ source, target, coreApi, commit }) {
+function closure({ repo, roots, shims }) {
+  const files = new Map()
+  const paraglide = new Set()
+  const messageKeys = new Set()
+  const packages = new Set()
+  const queue = roots.map((file) => ({ file, chain: [posix(path.relative(repo, file))] }))
+  while (queue.length) {
+    const { file, chain } = queue.shift()
+    const rel = posix(path.relative(repo, file))
+    if (files.has(rel)) continue
+    files.set(rel, chain)
+    const text = readFileSync(file, 'utf8')
+    const where = () => chain.join(' → ')
+    for (const spec of specifiers(text)) {
+      let target = null
+      if (spec.startsWith(PARAGLIDE)) {
+        paraglide.add(spec)
+        if (/^\$lib\/paraglide\/messages(\.js)?$/.test(spec)) {
+          if (!/\bimport\s*\{\s*m\s*\}\s*from\s*['"]\$lib\/paraglide\/messages/.test(text))
+            throw new Error(`${rel} imports ${spec} other than as \`import { m } from …\`; the vendored catalog is cut to the m.<key> it names (${where()})`)
+          if (/\bm\s*\[/.test(text)) throw new Error(`${rel} reads messages as m[…]; the vendored catalog needs literal m.<key> (${where()})`)
+          for (const m of text.matchAll(/\bm\.([A-Za-z_$][\w$]*)\s*\(/g)) messageKeys.add(m[1])
+        }
+        continue
+      }
+      if (spec === '$lib' || spec.startsWith('$lib/')) target = resolveFile(path.join(repo, 'src/lib', spec.slice(5)))
+      else if (Object.hasOwn(shims, spec)) continue // provided by the build; its implementation is a root of its own
+      else if (spec.startsWith('$')) throw new Error(`${rel} imports ${spec}: only $lib/* and the island shims (${Object.keys(shims).join(', ')}) can be vendored (${where()})`)
+      else if (spec.startsWith('.')) target = resolveFile(path.resolve(path.dirname(file), spec))
+      else {
+        if (!spec.startsWith('node:') && !BUILTINS.has(spec)) packages.add(packageOf(spec))
+        continue
+      }
+      if (!target) throw new Error(`${rel} imports ${spec}, which resolves to no file in the core (${where()})`)
+      const targetRel = posix(path.relative(repo, target))
+      if (targetRel.startsWith('contracts/sdk/')) {
+        // Already vendored as part of the SDK; only the SDK's own files may name it relatively.
+        if (!rel.startsWith('contracts/sdk/')) throw new Error(`${rel} imports ${spec} (the SDK) by a relative path, which breaks once vendored (${where()})`)
+        queue.push({ file: target, chain: [...chain, targetRel] })
+        continue
+      }
+      if (targetRel.startsWith('..') || !ALLOWED.some((ok) => ok(targetRel)) || SERVER_ONLY(targetRel) || /\.(spec|test)\./.test(targetRel))
+        throw new Error(`the UI kit would pull in ${targetRel} (${rel} imports ${spec}; ${where()}): only src/lib/** outside server code and contracts/official-module.ts may be vendored`)
+      queue.push({ file: target, chain: [...chain, targetRel] })
+    }
+  }
+  return { files, paraglide, messageKeys, packages }
+}
+
+/** Compiles the core's inlang project, cut to `keys`, and copies the output to `outdir`. */
+async function vendorParaglide({ repo, keys, outdir, compile }) {
+  const settingsFile = path.join(repo, 'project.inlang', 'settings.json')
+  const settings = JSON.parse(readFileSync(settingsFile, 'utf8'))
+  const pattern = settings['plugin.inlang.messageFormat']?.pathPattern
+  if (typeof pattern !== 'string' || !pattern.includes('{locale}')) throw new Error(`${settingsFile}: plugin.inlang.messageFormat.pathPattern must name {locale}`)
+  if (!Array.isArray(settings.locales) || !settings.locales.includes(settings.baseLocale)) throw new Error(`${settingsFile}: locales must include baseLocale`)
+  const tmp = mkdtempSync(path.join(tmpdir(), 'sdk-vendor-paraglide-'))
+  try {
+    const project = path.join(tmp, 'project.inlang')
+    mkdirSync(project)
+    writeFileSync(path.join(project, 'settings.json'), JSON.stringify(settings, null, 2))
+    for (const locale of settings.locales) {
+      const rel = pattern.replace('{locale}', locale)
+      const catalog = JSON.parse(readFileSync(path.resolve(repo, 'project.inlang', '..', rel), 'utf8'))
+      const cut = { $schema: catalog.$schema }
+      for (const key of [...keys].sort()) {
+        if (!Object.hasOwn(catalog, key)) {
+          if (locale === settings.baseLocale) throw new Error(`message ${key} is used by the vendored UI kit but missing from ${rel}`)
+          continue
+        }
+        cut[key] = catalog[key]
+      }
+      const dest = path.resolve(tmp, rel)
+      mkdirSync(path.dirname(dest), { recursive: true })
+      writeFileSync(dest, `${JSON.stringify(cut, null, 2)}\n`)
+    }
+    const out = path.join(tmp, 'out')
+    const version = await compile(repo, project, out)
+    rmSync(outdir, { recursive: true, force: true })
+    // The generator's .gitignore (`*`) would keep the vendored copy out of the module repo's git.
+    const notVendored = new Set(['.gitignore', '.prettierignore', 'README.md'])
+    cpSync(out, outdir, { recursive: true, filter: (src) => !(path.dirname(src) === out && notVendored.has(path.basename(src))) })
+    return version
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+}
+
+const listFiles = (dir, base = dir, out = []) => {
+  for (const name of readdirSync(dir).sort()) {
+    const full = path.join(dir, name)
+    if (isDir(full)) listFiles(full, base, out)
+    else out.push(posix(path.relative(base, full)))
+  }
+  return out
+}
+
+/**
+ * Makes the vendored UI kit self-contained (see the header). `dest` is vendor/eigen-sdk/. Returns the
+ * manifest it wrote.
+ */
+export async function vendorUiKit({ repo, dest, commit, shims, compileParaglide = coreParaglideCompile }) {
+  const ui = path.join(dest, UI_DIR)
+  // Which vendored SDK files reach the core: only the kit may.
+  const sdkFiles = listFiles(dest).filter((f) => SOURCE.test(f))
+  const roots = []
+  for (const f of sdkFiles) {
+    const libSpecs = specifiers(readFileSync(path.join(dest, f), 'utf8')).filter((s) => s === '$lib' || s.startsWith('$lib/'))
+    if (!libSpecs.length) continue
+    if (!f.startsWith(`${UI_DIR}/`)) throw new Error(`contracts/sdk/${f} imports ${libSpecs[0]}: only the UI kit (contracts/sdk/${UI_DIR}/) may reach core sources`)
+    roots.push(f)
+  }
+  if (!roots.length) return null
+  const coreRoots = [...roots.map((f) => path.join(repo, 'contracts/sdk', f)), ...Object.values(shims).map((f) => path.join(repo, f))]
+  for (const f of coreRoots) if (!existsSync(f)) throw new Error(`${f} does not exist`)
+  const { files, paraglide, messageKeys, packages } = closure({ repo, roots: coreRoots, shims })
+  const coreFiles = [...files.keys()].filter((f) => !f.startsWith('contracts/sdk/'))
+  const bytes = coreFiles.reduce((n, f) => n + statSync(path.join(repo, f)).size, 0)
+  if (coreFiles.length > MAX_FILES || bytes > MAX_BYTES)
+    throw new Error(`the UI kit would vendor ${coreFiles.length} core files / ${bytes} bytes (limit ${MAX_FILES} / ${MAX_BYTES}); the largest chains:\n${coreFiles.slice(-5).map((f) => `  ${files.get(f).join(' → ')}`).join('\n')}`)
+
+  const coreDir = path.join(dest, UI_CORE_DIR)
+  rmSync(coreDir, { recursive: true, force: true })
+  const libDir = path.join(coreDir, 'src/lib')
+  const rewrite = (text, at) => {
+    const map = new Map()
+    for (const spec of specifiers(text)) {
+      if (spec !== '$lib' && !spec.startsWith('$lib/')) continue
+      let rel = posix(path.relative(path.dirname(at), path.join(libDir, spec.slice(5))))
+      if (!rel.startsWith('.')) rel = `./${rel}`
+      map.set(spec, rel)
+    }
+    return rewriteSpecifiers(text, map)
+  }
+  const manifestFiles = []
+  for (const f of coreFiles.sort()) {
+    const source = readFileSync(path.join(repo, f))
+    const at = path.join(coreDir, f)
+    mkdirSync(path.dirname(at), { recursive: true })
+    writeFileSync(at, rewrite(source.toString('utf8'), at))
+    manifestFiles.push({ path: posix(path.relative(dest, at)), source: f, sha256: sha256(source) })
+  }
+  for (const f of roots) {
+    const at = path.join(dest, f)
+    writeFileSync(at, rewrite(readFileSync(at, 'utf8'), at))
+  }
+
+  let generated = null
+  if (paraglide.size) {
+    for (const spec of paraglide)
+      if (!/^\$lib\/paraglide\/(runtime|messages)(\.js)?$/.test(spec)) throw new Error(`the UI kit imports ${spec}; only $lib/paraglide/runtime and $lib/paraglide/messages are vendored`)
+    const outdir = path.join(libDir, 'paraglide')
+    const version = await vendorParaglide({ repo, keys: messageKeys, outdir, compile: compileParaglide })
+    generated = {
+      paraglide: {
+        compiler: version,
+        settings: 'project.inlang/settings.json',
+        messages: [...messageKeys].sort(),
+        files: listFiles(outdir).map((f) => ({ path: posix(path.relative(dest, path.join(outdir, f))), sha256: sha256(readFileSync(path.join(outdir, f))) })),
+      },
+    }
+  }
+
+  const corePkg = JSON.parse(readFileSync(path.join(repo, 'package.json'), 'utf8'))
+  const ranges = { ...corePkg.dependencies, ...corePkg.devDependencies }
+  const lock = existsSync(path.join(repo, 'package-lock.json')) ? JSON.parse(readFileSync(path.join(repo, 'package-lock.json'), 'utf8')) : { packages: {} }
+  const npm = {}
+  for (const name of [...packages].sort()) {
+    const range = ranges[name] ?? (lock.packages?.[`node_modules/${name}`]?.version && `^${lock.packages[`node_modules/${name}`].version}`)
+    if (!range) throw new Error(`the vendored UI kit imports the npm package ${name}, which the core neither declares nor has installed`)
+    npm[name] = range
+  }
+  const manifest = {
+    $comment: 'Written by the core\'s scripts/sdk-vendor.mjs: the core sources the UI kit reaches, copied with $lib rewritten to relative paths. Never edit; re-vendor.',
+    commit,
+    files: manifestFiles,
+    generated,
+    shims: Object.fromEntries(Object.entries(shims).map(([spec, f]) => [spec, posix(path.join(UI_CORE_DIR, f))])),
+    packages: npm,
+  }
+  writeFileSync(path.join(coreDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+  return manifest
+}
+
+/**
+ * Replaces `<target>/vendor/eigen-sdk/` with the files of `source` (recursively, specs excluded), makes
+ * the UI kit self-contained from the core at `repo` (vendorUiKit) and writes .sdk-version and
+ * .sdk-commit. Returns the vendored SDK paths (the copy of `source`), sorted.
+ */
+export async function vendorSdk({ source, target, coreApi, commit, repo = REPO, shims, compileParaglide }) {
   if (!isDir(source)) throw new Error(`SDK source ${source} does not exist or is not a directory`)
   if (!readdirSync(source).length) throw new Error(`SDK source ${source} is empty`)
   if (!isDir(target)) throw new Error(`target ${target} does not exist or is not a directory`)
@@ -37,11 +306,12 @@ export function vendorSdk({ source, target, coreApi, commit }) {
     filter: (src) => {
       if (isDir(src)) return true
       if (src.endsWith('.spec.ts')) return false
-      files.push(path.relative(source, src).split(path.sep).join('/'))
+      files.push(posix(path.relative(source, src)))
       return true
     },
   })
   if (!files.length) throw new Error(`SDK source ${source} has no files besides specs`)
+  await vendorUiKit({ repo, dest, commit, shims: shims ?? (await coreShimFiles(repo)), ...(compileParaglide ? { compileParaglide } : {}) })
   writeFileSync(path.join(dest, '.sdk-version'), `${coreApi}\n`)
   writeFileSync(path.join(dest, '.sdk-commit'), `${commit}\n`)
   return files.sort()
@@ -54,29 +324,30 @@ export function coreApiVersion(repo = REPO) {
   return lock.coreApi
 }
 
-function main() {
+async function main() {
   const target = process.argv[2]
   if (!target || process.argv.length > 3) {
     console.error('usage: node scripts/sdk-vendor.mjs <module dir>')
     process.exit(2)
   }
   const git = (...args) => execFileSync('git', args, { cwd: REPO, encoding: 'utf8' }).trim()
-  const dirty = git('status', '--porcelain', '--', 'contracts/sdk')
-  if (dirty) throw new Error(`contracts/sdk/ has uncommitted changes; commit them first so .sdk-commit names the vendored code:\n${dirty}`)
-  const files = vendorSdk({
+  const dirty = git('status', '--porcelain', '--', 'contracts/sdk', 'src/lib', 'contracts/official-module.ts', 'project.inlang', 'messages')
+  if (dirty) throw new Error(`the SDK or the core sources its UI kit vendors have uncommitted changes; commit them first so .sdk-commit names the vendored code:\n${dirty}`)
+  const files = await vendorSdk({
     source: path.join(REPO, 'contracts/sdk'),
     target: path.resolve(target),
     coreApi: coreApiVersion(),
     commit: git('rev-parse', 'HEAD'),
   })
-  console.log(`✓ vendored ${files.length} SDK files (coreApi ${coreApiVersion()}) into ${path.join(path.resolve(target), VENDOR_DIR)}`)
+  const manifestFile = path.join(path.resolve(target), VENDOR_DIR, UI_CORE_DIR, 'manifest.json')
+  if (!existsSync(manifestFile)) throw new Error(`${manifestFile} was not written: contracts/sdk/${UI_DIR} reaches no core source`)
+  const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'))
+  console.log(`✓ vendored ${files.length} SDK files + ${manifest.files.length} core files of the UI kit (coreApi ${coreApiVersion()}) into ${path.join(path.resolve(target), VENDOR_DIR)}`)
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
-  try {
-    main()
-  } catch (err) {
+  main().catch((err) => {
     console.error(`✗ ${err instanceof Error ? err.message : err}`)
     process.exit(1)
-  }
+  })
 }

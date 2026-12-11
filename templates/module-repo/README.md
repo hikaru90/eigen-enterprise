@@ -16,14 +16,23 @@ This folder is the template (`templates/module-repo/` in eigen-enterprise). Don'
 | `routes/`, `embeds/`, `migrations/` | pages and endpoints, embeds, the module's own schema (the core's `scripts/module-build/README.md`) |
 | `*.spec.ts` | unit tests (vitest), against the vendored test kernel (`eigen-sdk/official/test-kernel`) |
 | `vendor/eigen-sdk/` | the SDK, copied from the core; `.sdk-version` = `coreApi`, `.sdk-commit` = the core commit it came from |
+| `vendor/eigen-sdk/official/ui/core/` | the core sources the UI kit reaches, copied by `sdk-vendor.mjs` with `$lib` rewritten; `manifest.json` lists each with its sha256, the generated paraglide files, the island-shim map and the npm packages they need |
 | `scripts/check-imports.mjs` | R1: only the SDK, own files and npm packages declared in `package.json` |
 
 ## Develop and test
 
 ```sh
 npm install
-npm run gate              # check:imports + check:types + test: no core checkout needed
+npx playwright install chromium   # once: component tests run in a real browser
+npm run gate              # check:imports + check:types (svelte-check) + test: no core checkout needed
 ```
+
+Tests: `*.spec.ts` run in node (`unit`), `*.svelte.spec.ts` render real Svelte in Chromium
+(`components`, vitest-browser-svelte). The UI kit (`eigen-sdk/official/ui`) works in both: its core
+components come vendored, and the island shims (`$app/forms`, `$app/state`, …) resolve to their vendored
+implementations (tsconfig `paths`, the vitest alias from the kit's `manifest.json`), as the module build
+maps them. A test that needs an island host sets one or `vi.mock`s the shim. The release build ignores
+the vendored copies and builds against the core at `.sdk-commit`.
 
 Allowed imports: `./…` inside this repo, the SDK as `eigen-sdk/…` (`eigen-sdk/official`,
 `eigen-sdk/official/test-kernel`; tsconfig paths, the vitest alias and the release build resolve it to
@@ -43,7 +52,10 @@ From an eigen-enterprise checkout at the core version you target:
 node scripts/sdk-vendor.mjs /path/to/ee-mod-<id>
 ```
 
-It replaces `vendor/eigen-sdk/` and rewrites `.sdk-version` and `.sdk-commit`. Commit the result. Raise
+It replaces `vendor/eigen-sdk/` and rewrites `.sdk-version` and `.sdk-commit`. It also copies the core
+sources the UI kit re-exports (and their imports) under `official/ui/core/`, compiles the few core
+messages they use, and fails, naming the import, if the kit would reach server code or more than a
+bounded set of files. The packages in that `manifest.json` must be in `package.json` at the core's range. Commit the result. Raise
 `coreApi` in `release.json` when the module starts using something newer.
 
 ## Release
