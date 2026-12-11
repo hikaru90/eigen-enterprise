@@ -16,3 +16,9 @@ import type { ToolPrincipal } from './tools'
 export function actsAsMember(principal: Pick<ToolPrincipal, 'kind'>): boolean {
   return principal.kind === 'human' || principal.kind === 'coworker'
 }
+
+// ── messages on the SDK (appended) ──
+/** The company brain is acting as this person (the core's `isViaBrain`; provenance, never a permission). */
+export function isViaBrain<P extends Pick<ToolPrincipal, 'via' | 'agentId'>>(principal: P): principal is P & { via: 'brain'; agentId: string } {
+  return principal.via === 'brain'
+}

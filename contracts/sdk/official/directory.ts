@@ -22,6 +22,19 @@ export type ModuleDirectory = {
   formerMemberLabel(): string
   /** Every member group with its members as they are now. */
   groups(): Promise<DirectoryGroup[]>
+  // ── messages on the SDK (appended) ──
+  /** Every member (people and AI co-workers) as a chat lists them: name, email, picture route, kind. */
+  people(): Promise<DirectoryPerson[]>
+}
+
+/** A member as a people picker shows them (appended, messages on the SDK). */
+export type DirectoryPerson = {
+  id: string
+  name: string
+  email: string
+  /** The profile picture route, null before the person adds one. */
+  image: string | null
+  kind: 'human' | 'coworker'
 }
 
 /** What the host adds to a module's context for this service. */

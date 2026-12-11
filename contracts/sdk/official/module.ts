@@ -77,4 +77,7 @@ export type OfficialModuleManifestFull = OfficialModuleManifest & {
   internal?: boolean
   /** Tools that wait on the company's approval mode. */
   approvalGated?: string[]
+  // ── messages on the SDK (appended) ──
+  /** The kinds of items the module reports to the company brain (brain-intake.ts; the kernel's `brain.kinds`). */
+  brain?: { kinds: string[] }
 }

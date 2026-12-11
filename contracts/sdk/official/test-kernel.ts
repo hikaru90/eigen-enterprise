@@ -25,8 +25,24 @@ export class TestToolError extends Error {
   }
 }
 
+/** The core's statuses for the SDK's refusal codes (src/lib/kernel/errors.ts PROBLEM_STATUS), for specs. */
+const TEST_PROBLEM_STATUS: Record<string, number> = {
+  permission_denied: 403,
+  invalid_input: 400,
+  not_configured: 409,
+  no_person: 400,
+  module_inactive: 403,
+  module_switched_off: 409,
+  approval_required: 403,
+  data_not_found: 404,
+  data_conflict: 409,
+}
+
 export function bindTestHost(): void {
-  bindOfficialHost({ toolError: (code, message, details) => new TestToolError(code, message, details) })
+  bindOfficialHost({
+    toolError: (code, message, details) => new TestToolError(code, message, details),
+    problemStatus: (code) => TEST_PROBLEM_STATUS[code] ?? 500,
+  })
 }
 
 const missing = (what: string) => () => {
@@ -65,6 +81,8 @@ export function officialTestContext(o: OfficialTestContextOptions): OfficialModu
         if (!o.ports || !(name in o.ports)) throw new TestToolError('port_unavailable', `Port ${name} is not available in this test`)
         return o.ports[name] as T
       },
+      // The test's ports never change provider.
+      onChange: () => () => {},
     },
     events: {
       emit: async (type, payload) => {
@@ -83,7 +101,11 @@ export function officialTestContext(o: OfficialTestContextOptions): OfficialModu
       onCompanyProvider: o.llm?.onCompanyProvider ?? (async (fn) => fn()),
       assertOutputScript: o.llm?.assertOutputScript ?? ((text) => text),
     },
-    push: { toPerson: o.push?.toPerson ?? missing('push.toPerson') },
+    push: {
+      toPerson: o.push?.toPerson ?? missing('push.toPerson'),
+      hasDevice: o.push?.hasDevice ?? missing('push.hasDevice'),
+      clear: o.push?.clear ?? missing('push.clear'),
+    },
   }
 }
 
@@ -316,4 +338,31 @@ export class TestTeamQuestionError extends Error {
     super(message)
     this.name = TEAM_QUESTION_ERROR_NAME
   }
+}
+
+// ── messages on the SDK (appended): page actions for endpoint specs ─────────────────────────────
+import { bindPageActions, type PageActions } from './pages'
+
+/**
+ * Page actions for a module's route and endpoint specs (pages.ts): `runAsClick` fails loud unless the
+ * spec gives it; `refusalReport` builds the one error shape the way the core does for a refusal that is
+ * not an exception (the sentence as given; the agent half with what was attempted, the cause and the
+ * spec's next steps).
+ */
+export function bindTestPageActions(o: Partial<PageActions> = {}): void {
+  bindPageActions({
+    runAsClick: o.runAsClick ?? missing('pageActions.runAsClick'),
+    refusalReport:
+      o.refusalReport ??
+      ((error, ctx) => ({
+        error,
+        agent: {
+          attempted: ctx.attempted,
+          ...(ctx.tool ? { tool: ctx.tool } : {}),
+          ...(ctx.input !== undefined ? { input: ctx.input } : {}),
+          ...(ctx.cause ? { cause: ctx.cause } : {}),
+          nextSteps: [...(ctx.nextSteps ?? [])],
+        },
+      })),
+  })
 }

@@ -15,6 +15,9 @@ const KEY = Symbol.for(OFFICIAL_HOST_FORMAT)
 export type OfficialHost = {
   /** The error a tool throws to refuse a call with a kernel problem code (the host's KernelError). */
   toolError(code: string, message: string, details?: Record<string, unknown>): Error
+  // ── messages on the SDK (appended) ──
+  /** The HTTP status the core answers a refusal with this problem code (500 for a code it has none for). */
+  problemStatus(code: string): number
 }
 
 /** Installs the host (the core at boot, a test kernel per spec). Replaces an earlier one. */

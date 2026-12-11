@@ -92,3 +92,13 @@ export function toolErrorCode(err: unknown): string | null {
 export function toolErrorDetails(err: unknown): Record<string, unknown> | undefined {
   return toolErrorCode(err) === null ? undefined : (err as Error & { details?: Record<string, unknown> }).details
 }
+
+// ── messages on the SDK (appended) ──
+/**
+ * The HTTP status the core answers a refusal with (its problem-code table, through the host), or null
+ * when `err` is no refusal (see toolErrorCode). An endpoint that runs a tool keeps the tool's status.
+ */
+export function toolErrorStatus(err: unknown): number | null {
+  const code = toolErrorCode(err)
+  return code === null ? null : officialHost().problemStatus(code)
+}

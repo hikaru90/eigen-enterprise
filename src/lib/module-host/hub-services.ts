@@ -48,7 +48,11 @@ export const hostOAuthRelay: Sdk.OAuthRelay = {
 
 export function officialHubServices(moduleId: string): Sdk.HubServices & { moduleHub: Sdk.ModuleHubServices } {
   return {
-    background: { provideTick: (tick) => provideModuleTick(moduleId, () => tick()) },
+    background: {
+      provideTick: (tick) => provideModuleTick(moduleId, () => tick()),
+      // messages on the SDK: work that outlives its request must not use that request's connection.
+      outsideRequest: async (run) => (await import('$lib/server/db')).appDbAsyncLocal.exit(run),
+    },
     traceVocabulary: async () => {
       const { ERROR_CODES, LOG_CONTEXTS, RUN_KINDS } = await import('$lib/traces/enums')
       return { runKinds: RUN_KINDS, errorCodes: ERROR_CODES, logContexts: LOG_CONTEXTS }

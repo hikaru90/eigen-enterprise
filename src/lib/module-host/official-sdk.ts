@@ -39,6 +39,7 @@ import { officialHubServices } from './hub-services'
 export function bindCoreOfficialHost(): void {
   bindOfficialHost({
     toolError: (code, message, details) => new KernelError(code as KernelErrorCode, message, details),
+    problemStatus: (code) => new KernelError(code as KernelErrorCode, '').toProblemJson().status,
   })
 }
 
@@ -110,6 +111,11 @@ export function officialSdkServices(
     },
     push: {
       toPerson: async (personId, payload) => (await import('$lib/server/push/person')).pushToPerson(personId, payload),
+      // messages on the SDK (appended): the person's devices, and closing a notification everywhere.
+      hasDevice: async (personId) => (await import('$lib/server/push/person')).personHasPush(personId),
+      clear: async (personId, { tag, badge }) => {
+        await (await import('$lib/server/push/person')).pushToPerson(personId, { clear: tag, badge })
+      },
     },
     hub: officialHubServices(moduleId),
     install: officialInstallServices(moduleId, kernel),
@@ -417,6 +423,20 @@ export const officialSdkDirectory: Sdk.ModuleDirectory = {
     const { dbGroupStore } = await import('$lib/server/members/groups-db-store')
     return (await dbGroupStore.listGroups()).map((g) => ({ id: g.id, name: g.name, memberIds: [...g.memberIds] }))
   },
+  // messages on the SDK (appended): every member as a chat lists them, with the profile picture route.
+  people: async () => {
+    const [{ dbMemberStore }, { avatarUrl, isAvatarSha }] = await Promise.all([
+      import('$lib/server/members/db-store'),
+      import('$lib/profile/profile'),
+    ])
+    return (await dbMemberStore.listMembers()).map((m) => ({
+      id: m.id,
+      name: m.name,
+      email: m.email,
+      image: isAvatarSha(m.avatarSha256) ? avatarUrl(m.avatarSha256) : null,
+      kind: m.kind,
+    }))
+  },
 }
 
 /**
@@ -541,12 +561,29 @@ import type { CoworkersPresencePort as CoreCoworkersPresencePort, PresenceBoard 
 import type { CoworkerPresenceStatus as CoreCoworkerPresenceStatus } from '$lib/ports/messages'
 import type * as PublishedCoworkers from '../../../contracts/sdk/official/published/coworkers/ports'
 import type { EmbedPayload } from './embed'
+import type { AiTaskId } from '$lib/ai-usage/tasks'
 
 /** `ctx.presence` (contracts/sdk/official/presence.ts): the process's tracker, the stored switches, the where parser. */
 export const officialSdkPresence: Sdk.ModulePresence = {
   tracker: async () => (await import('$lib/server/presence')).presence(),
   shareWhere: async () => (await import('$lib/server/presence')).shareWhereStore(),
   parseWhere: (value) => parseWhereReport(value),
+  // messages on the SDK (appended): the heartbeat's closure toasts ($lib/server/tasks/closures).
+  closureToasts: async (viewerId, rawCursor) => {
+    const [{ appSql, createScopedDrizzle }, { closureToastsSince, parseClosureCursor }] = await Promise.all([
+      import('$lib/server/db'),
+      import('$lib/server/tasks/closures'),
+    ])
+    let cursor
+    try {
+      cursor = parseClosureCursor(rawCursor)
+    } catch (err) {
+      const refused = new Error(err instanceof Error ? err.message : String(err))
+      refused.name = 'ClosureCursorError' satisfies typeof Sdk.CLOSURE_CURSOR_ERROR
+      throw refused
+    }
+    return closureToastsSince(createScopedDrizzle(appSql), viewerId, cursor)
+  },
 }
 
 /** `ctx.chatImages` (contracts/sdk/official/chat-image.ts): the core's compression (sharp), imported when first called. */
@@ -630,4 +667,22 @@ export type _SdkConformanceWave5 = [
   Assert<Same<PublishedCoworkers.CoworkerPresenceStatus, CoreCoworkerPresenceStatus>>,
   Assert<Same<PublishedCoworkers.PresenceBoard, CorePresenceBoard>>,
   Assert<Same<PublishedCoworkers.CoworkersPresencePort, CoreCoworkersPresencePort>>,
+]
+
+// ── messages on the SDK (appended): embeddings ────────────────────────────────────────────────
+
+/** `ctx.embeddings` (contracts/sdk/official/llm.ts): the gateway's embedding model, cost-tracked per person and task. */
+export const officialSdkEmbeddings: Sdk.ModuleEmbeddings = {
+  embed: async (userId, inputs, task) =>
+    (await import('$lib/server/llm/embedding')).createThoughtEmbeddings(userId, inputs, task as AiTaskId),
+}
+
+export type _SdkConformanceMessages = [
+  // The published port types are the ones the core's ports re-export (one source), and the member kinds match.
+  Assert<Same<Sdk.DirectoryPerson['kind'], NonNullable<import('$lib/ports/messages').Person['kind']>>>,
+  // The SDK's brain-provenance rule is the kernel's.
+  Assert<Same<Sdk.ToolPrincipal['via'], import('$lib/kernel/types').ToolPrincipal['via']>>,
+  // The heartbeat's closure toasts are the core's.
+  Assert<Same<Sdk.ClosureCursor, import('$lib/server/tasks/closures').ClosureCursor>>,
+  Assert<Same<Sdk.ClosureToast, import('$lib/server/tasks/closures').ClosureToast>>,
 ]

@@ -121,3 +121,36 @@ export {
 } from '$lib/voice/microphone'
 export { default as DictationField } from '$lib/voice/dictation-field.svelte'
 export { dictateInto, inputTakesDictation, spliceTranscript, type DictationTarget } from '$lib/voice/dictation-insert'
+// ── messages on the SDK (appended) ─────────────────────────────────────────────────────────────
+/**
+ * Another module's embed inside a module page (`embedsOf(ctx).load(event, '<id>.<name>')` in the
+ * page's load, then `<ModuleEmbed embed={data.x} props={…} />`): null renders nothing (the module is
+ * not loaded or switched off); a loaded module without that embed throws in the load (loud). `props`
+ * reach the embed as fields of its `data` once the island mounts (the server render has none).
+ */
+export { default as ModuleEmbed } from '$lib/components/module-embed.svelte'
+/** Shallow routing in an island (the island host's replaceState). */
+export { replaceState } from '$app/navigation'
+/** How a removed member reads (never their name), in the page's language. */
+export { formerMemberLabel } from '$lib/members/former-member'
+/** The Enter-sends rule of a single key press (the composer's own key handler). */
+export { isSendKey } from '$lib/components/keys/enter-sends'
+/**
+ * Presence views of the shell (the core's; PresenceStack above draws with the same dot): the status
+ * dot, its words, and the frames of /api/messages/presence/stream folded into a map.
+ */
+export { default as PresenceDot } from '$lib/messages/presence-dot.svelte'
+export {
+  applyPresence,
+  presenceLabel,
+  presenceOf as presenceIn,
+  type PresenceFrame,
+  type PresenceMap,
+  type PresenceStatus,
+  type PresenceView,
+} from '$lib/messages/presence'
+/**
+ * A co-worker's profile (the core's co-workers panel: it reads /api/coworkers/<id>/profile on mount).
+ * Core UI reached through the kit, like the domain panels: Messages opens it from a co-worker's name.
+ */
+export { default as CoworkerProfilePanel } from '$lib/coworkers/coworker-profile-panel.svelte'
