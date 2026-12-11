@@ -1,6 +1,7 @@
 import type postgres from 'postgres'
 import type * as Sdk from '../../../contracts/sdk/official'
 import { bindOfficialHost } from '../../../contracts/sdk/official/host'
+import { bindPageHost } from '../../../contracts/sdk/official/pages'
 import { moduleSource } from '$lib/kernel/cloudevents'
 import { KernelError, type KernelErrorCode } from '$lib/kernel/errors'
 import type { CoreEventType } from '$lib/kernel/event-catalog'
@@ -8,6 +9,9 @@ import { emitKernelEvent } from '$lib/kernel/events'
 import type { ModuleManifest } from '$lib/kernel/modules'
 import type { ToolContext, ToolDescriptor, ToolPrincipal } from '$lib/kernel/types'
 import type { Locale } from '$lib/paraglide/runtime'
+import { isAdminRole, kernelRolesFor } from '$lib/server/auth/roles'
+import type * as GuestAccess from '$lib/server/demo/guest-access'
+import { errorReport } from '$lib/server/errors/report'
 import { assertOutputScript } from '$lib/server/llm/output-language'
 import type { OfficialToolContext } from './context'
 
@@ -103,4 +107,130 @@ export type _SdkConformance = [
   Assert<ToolContext extends Sdk.ToolContext ? true : false>,
   Assert<Sdk.OfficialModuleManifest extends ModuleManifest ? true : false>,
   Assert<Sdk.ToolErrorCode extends KernelErrorCode ? true : false>,
+]
+
+// ── wave 3b (appended): auth, oauth/secrets and the page host ─────────────────────────────────
+
+/** The signed-out DB session a request without a person runs in (hooks.server.ts). */
+const SIGNED_OUT = ''
+
+/**
+ * `ctx.auth` (contracts/sdk/official/auth.ts): accounts, roles, invites and login-free guest access
+ * stay core auth; a module asks here. Every service is imported when first called.
+ */
+export function officialSdkAuth(kernel: Pick<OfficialToolContext, 'eventSink'>): Sdk.ModuleAuth {
+  const roleOf = async (userId: string) => (await import('$lib/server/auth/user-role')).getUserRole(userId)
+  const personOf = async (userId: string): Promise<Sdk.AuthPerson | null> => {
+    const person = await (await import('$lib/server/auth/user-role')).personFor(userId)
+    return person ? { id: person.id, roles: person.roles } : null
+  }
+  const guestDeps = async (): Promise<GuestAccess.DemoGuestDeps> => {
+    const db = await import('$lib/server/demo/guest-access-db')
+    return {
+      store: db.dbDemoGuestStore,
+      demoModuleActive: db.isDemoModuleActiveInDb,
+      findUserById: db.findDemoGuestUserById,
+      findUserByEmail: db.findDemoGuestUserByEmail,
+      audit: async (event) => {
+        if (!kernel.eventSink) return
+        await emitKernelEvent(kernel.eventSink, { ...event, source: 'demo' })
+      },
+    }
+  }
+  return {
+    roleOf,
+    personOf,
+    /**
+     * A person joins the way people do: `by` invites (inviteMember, the service behind
+     * members.invite; no mail: the service's own "mail is not set up" branch), the invite is
+     * accepted in a signed-out session and creates the account with the invited role through
+     * Better Auth's user-create hook (createInvitedAccount; nobody is signed in).
+     */
+    addMember: async (by, m) => {
+      const [{ withDbUser }, { auth }, { humanActor, inviteMember, memberDeps }, { createInvitedAccount }, { dbMemberStore }] =
+        await Promise.all([
+          import('$lib/server/db'),
+          import('$lib/server/auth'),
+          import('$lib/server/members'),
+          import('$lib/server/members/accept'),
+          import('$lib/server/members/db-store'),
+        ])
+      const noMail = {
+        isConfigured: async () => false,
+        send: async () => {
+          throw new Error('addMember never mails an invite')
+        },
+      }
+      // Inviting runs in the inviter's own DB session (Settings → Members as them) …
+      const invite = await withDbUser(by.id, async () =>
+        inviteMember(await humanActor(by.id), { email: m.email, role: m.role }, { ...(await memberDeps()), mail: noMail }),
+      )
+      const token = new URL(invite.url).searchParams.get('token')
+      if (!token) throw new Error(`invite for ${m.email} carries no token`)
+      // … accepting in a signed-out one (the /invite page before the person exists).
+      const authCtx = await auth.$context
+      await withDbUser(SIGNED_OUT, () =>
+        createInvitedAccount(
+          token,
+          { name: m.name },
+          {
+            store: dbMemberStore,
+            // What the email-code sign-in does for a new address, minus the session: the account
+            // (emailVerified, as the code would prove), through the same hooks.
+            createAccount: (email, name) =>
+              authCtx.internalAdapter.createUser({ email, name, emailVerified: true }, { method: 'email-otp' }),
+          },
+        ),
+      )
+      const member = await dbMemberStore.findMemberByEmail(m.email)
+      if (!member) throw new Error(`${m.email} accepted the invite but is no member`)
+      const person = await personOf(member.id)
+      if (!person) throw new Error(`user ${member.id} is not a member`)
+      return person
+    },
+    guestAccess: {
+      read: async (actorId) => {
+        const { readDemoGuestAccess } = await import('$lib/server/demo/guest-access')
+        return readDemoGuestAccess({ id: actorId, role: await roleOf(actorId) }, await guestDeps())
+      },
+      configure: async (actorId, input) => {
+        const { configureDemoGuestAccess } = await import('$lib/server/demo/guest-access')
+        return configureDemoGuestAccess({ id: actorId, role: await roleOf(actorId) }, input, await guestDeps())
+      },
+    },
+  }
+}
+
+/**
+ * The SDK page host (contracts/sdk/official/pages.ts): what a module's route files get from the core
+ * (the signed-in member, registry calls as them, the error shape). Bound when a module context is
+ * made (context.ts), like the SDK host.
+ */
+export function bindCorePageHost(kernel: Pick<OfficialToolContext, 'registry'>): void {
+  bindPageHost({
+    member: async (userId) => {
+      const role = await (await import('$lib/server/auth/user-role')).getUserRole(userId)
+      if (!role) return null
+      return { id: userId, role, roles: kernelRolesFor(role), admin: isAdminRole(role) }
+    },
+    run: (tool, input, call) => kernel.registry.execute(tool, input, call),
+    errorReport: (err, ctx) => errorReport(err, ctx),
+  })
+}
+
+export type _SdkConformanceWave3b = [
+  Assert<Equal<Sdk.MemberRole, import('$lib/server/auth/roles').MemberRole>>,
+  Assert<Equal<Sdk.GuestAccessView, GuestAccess.DemoGuestAccessView>>,
+  Assert<Equal<typeof Sdk.GUEST_ACCESS_DEFAULT_EMAIL, typeof GuestAccess.DEFAULT_DEMO_GUEST_EMAIL>>,
+  Assert<Equal<typeof Sdk.GUEST_ACCESS_DEFAULT_AI_CALLS_PER_IP, typeof GuestAccess.DEFAULT_DEMO_AI_CALLS_PER_IP>>,
+  Assert<Equal<typeof Sdk.GUEST_ACCESS_MAX_AI_CALLS_PER_IP, typeof GuestAccess.MAX_DEMO_AI_CALLS_PER_IP>>,
+  Assert<Sdk.AnyToolErrorCode extends KernelErrorCode ? true : false>,
+  Assert<Equal<Sdk.OAuthErrorCode, import('$lib/server/oauth').OAuthError['code']>>,
+  Assert<Equal<Sdk.OAuthGrant, import('$lib/server/oauth').OAuthGrant>>,
+  Assert<Equal<Sdk.OAuthProviderStatus, import('$lib/server/oauth/service').OAuthProviderStatus>>,
+  // The host's client and secrets are what a module is promised (they may offer more).
+  Assert<import('$lib/server/oauth').OAuthClient extends Sdk.ModuleOAuthClient ? true : false>,
+  Assert<import('./secrets').ModuleSecrets extends Sdk.ModuleSecrets ? true : false>,
+  Assert<Pick<import('$lib/server/oauth').HostOAuth, 'client'> extends Sdk.ModuleOAuth ? true : false>,
+  Assert<Equal<Sdk.PageAgentReport, import('$lib/errors/agent-report').AgentReport>>,
 ]
