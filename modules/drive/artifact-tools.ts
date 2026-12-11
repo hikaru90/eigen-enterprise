@@ -1,8 +1,7 @@
 import type { BrowserProbe } from '$lib/server/browser/executable'
 import type { ViewScope, ToolContext, ToolDescriptor } from 'eigen-sdk/official'
 import { z } from 'zod'
-import { KernelError } from '$lib/kernel/errors'
-import { actsAsMember } from 'eigen-sdk/official'
+import { toolError, actsAsMember } from 'eigen-sdk/official'
 import type { PdfBrowserLauncher } from './office/xlsx/print-pdf'
 import {
   applySlideOps,
@@ -99,7 +98,7 @@ function actorOf(ctx: ToolContext): Actor {
 }
 
 function invalid(err: unknown): never {
-  if (err instanceof ArtifactError) throw new KernelError('invalid_input', err.message)
+  if (err instanceof ArtifactError) throw toolError('invalid_input', err.message)
   throw err
 }
 
@@ -327,7 +326,7 @@ export function createArtifactTools(deps: ArtifactToolDeps): ToolDescriptor[] {
         let viewUrl: string | undefined
         if (i.view_url) {
           // The address signs its bearer in as this person on the view route only (an hour): never for an agent's context.
-          if (ctx.principal.kind !== 'human' || !actsAsMember(ctx.principal)) throw new KernelError('permission_denied', 'Only a person opens an artifact’s view address.')
+          if (ctx.principal.kind !== 'human' || !actsAsMember(ctx.principal)) throw toolError('permission_denied', 'Only a person opens an artifact’s view address.')
           if (!deps.viewUrl) throw new Error('artifacts.read: no view address minter wired')
           viewUrl = (await artifactViewFor(await service(), ctx.principal.id, file.id, deps.viewUrl)).viewUrl
         }

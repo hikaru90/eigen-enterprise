@@ -1,6 +1,6 @@
 import type { DriveService } from './service'
 import { z } from 'zod'
-import { KernelError } from '$lib/kernel/errors'
+import { toolError } from 'eigen-sdk/official'
 import type { ToolDescriptor } from 'eigen-sdk/official'
 import { isLlmNotConfiguredError } from '$lib/server/llm/errors'
 import type { ChatAttachment } from '$lib/server/llm/llm-client'
@@ -50,11 +50,11 @@ export function createDriveImageTools(deps: DriveImageToolDeps): ToolDescriptor[
         const i = viewInput.parse(input)
         const { file, bytes } = await (await deps.service()).readFile(actorOf(ctx), i.file_id)
         if (bytes.length > DRIVE_VIEW_MAX_BYTES) {
-          throw new KernelError('invalid_input', `“${file.name}” is ${(bytes.length / 1024 / 1024).toFixed(1)} MB; an image or PDF can be looked at up to 10 MB.`)
+          throw toolError('invalid_input', `“${file.name}” is ${(bytes.length / 1024 / 1024).toFixed(1)} MB; an image or PDF can be looked at up to 10 MB.`)
         }
         const mime = detectImageMime(bytes)
         if (!mime && !isPdfBytes(bytes)) {
-          throw new KernelError('invalid_input', `“${file.name}” is not an image (PNG, JPEG, WebP) or a PDF; read text files with drive.read.`)
+          throw toolError('invalid_input', `“${file.name}” is not an image (PNG, JPEG, WebP) or a PDF; read text files with drive.read.`)
         }
         const base64 = Buffer.from(bytes).toString('base64')
         const attachment: ChatAttachment = mime ? { type: 'image', mime, base64 } : { type: 'pdf', filename: file.name, base64 }
@@ -68,8 +68,8 @@ export function createDriveImageTools(deps: DriveImageToolDeps): ToolDescriptor[
           })
           return { file_id: file.id, name: file.name, kind: mime ? 'image' : 'pdf', text: seen.text }
         } catch (err) {
-          if (err instanceof VisionReadError) throw new KernelError('invalid_input', err.message)
-          if (isLlmNotConfiguredError(err)) throw new KernelError('not_configured', (err as Error).message)
+          if (err instanceof VisionReadError) throw toolError('invalid_input', err.message)
+          if (isLlmNotConfiguredError(err)) throw toolError('not_configured', (err as Error).message)
           throw err
         }
       },

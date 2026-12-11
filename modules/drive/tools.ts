@@ -1,8 +1,7 @@
 import type { Actor, DriveService } from './service'
-import { blobsOf, type ViewScope, actsAsMember } from 'eigen-sdk/official'
+import { blobsOf, type ViewScope, actsAsMember, toolError } from 'eigen-sdk/official'
 import { driveContext } from './context'
 import { z } from 'zod'
-import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor } from 'eigen-sdk/official'
 import type { ExportPdfDeps } from './office/xlsx/print-pdf'
 import type { PptxRenderDeps } from './artifact-tools'
@@ -128,7 +127,7 @@ const stopInput = z.union([folderInput, z.object({ preview_id: z.string().regex(
  */
 async function requireAppAdmin(ctx: ToolContext, tool: string, roleOf: (userId: string) => Promise<MemberRole | null>): Promise<string> {
   const author = requireHuman(ctx, tool, 'the folder’s page in Drive')
-  if (!roleCan(await roleOf(ctx.principal.id), 'drive.run_apps')) throw new KernelError('permission_denied', 'Only an owner or admin can run or stop apps in Drive.')
+  if (!roleCan(await roleOf(ctx.principal.id), 'drive.run_apps')) throw toolError('permission_denied', 'Only an owner or admin can run or stop apps in Drive.')
   return author
 }
 

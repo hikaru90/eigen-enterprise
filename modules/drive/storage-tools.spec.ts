@@ -8,6 +8,10 @@ import { memoryObjectStore } from '$lib/server/drive-files/s3-store'
 import { memoryDriveStorageRepo } from '$lib/server/drive-files/storage-config'
 import { driveManifest } from './manifest'
 import { createDriveStorageTools, DRIVE_STORAGE_TOOL_NAMES } from './storage-tools'
+import { bindTestHost } from 'eigen-sdk/official/test-kernel'
+
+// Refusals are the host's (toolError): the test kernel binds its stand-in host.
+bindTestHost()
 
 const dirs: string[] = []
 afterEach(async () => {
