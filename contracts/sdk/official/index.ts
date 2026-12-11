@@ -35,3 +35,12 @@ export type { StatsGroup, StatsRow, HubStats } from './published/trace-hub/stats
 export { STATS_GROUPS } from './published/trace-hub/stats'
 export * from './published/contribute-hub/wire'
 
+// The module hub (plan/phase-upgrades-u2.md §6–§7): byte copies of the U2 contracts (./u2; official-sdk.spec
+// checks them against contracts/), the box ↔ hub wire, and the hub's host services.
+export * from './u2/module-bundle'
+export * from './u2/module-manifest'
+export * from './u2/module-receipt'
+export * from './u2/module-workload'
+export { scanSecrets } from './u2/oss-operator-secret-keys.mjs'
+export * from './module-hub-wire'
+export * from './module-hub'

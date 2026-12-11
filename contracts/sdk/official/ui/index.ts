@@ -32,3 +32,6 @@ export { getLocale as uiLocale } from '$lib/paraglide/runtime'
 export { enhance } from '$app/forms'
 export { page } from '$app/state'
 export type * from './types'
+/** The one page frame and page header (title, `info` popover, the part's mark) every area page uses. */
+export { default as PageFrame } from '$lib/components/page/page-frame.svelte'
+export { default as PageHeader } from '$lib/components/page/page-header.svelte'

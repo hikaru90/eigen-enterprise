@@ -43,6 +43,8 @@ shim implementations (`core/manifest.json`). The release build still uses the re
 | `uiLocale` (paraglide `getLocale`)         | `$lib/paraglide/runtime`                 |
 | `enhance`                                  | `$app/forms` (island shim)               |
 | `page`                                     | `$app/state` (island shim)               |
+| `PageFrame`                                | `$lib/components/page/page-frame.svelte` |
+| `PageHeader`                               | `$lib/components/page/page-header.svelte` |
 | `PageProps`, `PageServerLoad`, `Actions`, … | `$lib/module-kit/types` (types only)     |
 
 Adding one: a re-export line in `index.ts` and a row here. Only names the island shims export may be

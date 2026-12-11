@@ -24,3 +24,6 @@ export type ModuleLlm = {
   /** Refuses (throws) a text with letters of a script `language` is not written in and `source` does not contain. */
   assertOutputScript(text: string, opts: { language: string; what: string; source?: string }): string
 }
+
+/** A chat that must answer one JSON object (the gateway passes `responseFormat` to the provider). */
+export type JsonChatInput = ChatInput & { responseFormat: 'json_object' }

@@ -91,3 +91,6 @@ export function officialTestContext(o: OfficialTestContextOptions): OfficialModu
 export function testToolContext(principal: Partial<ToolPrincipal> & { id: string }): ToolContext {
   return { principal: { kind: 'human', roles: ['member'], ...principal }, requestId: 'test-request' }
 }
+
+/** TEST ONLY: the module hub's test receipt key and origin (a byte copy of contracts/fixtures/module-hub-test-key.ts). */
+export * from './u2/module-hub-test-key'
