@@ -2,6 +2,24 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: contribute on the SDK (branch `t3/contribute-sdk-migration`, not merged, not run)
+
+- **contribute imports only `eigen-sdk/*`, its own files and npm packages** (row added to `modules/sdk-boundary.spec.ts`; specs included). Browser code takes the wire vocabulary from `eigen-sdk/official/published/contribute-hub/wire` (pure), server code from the barrel.
+- **New SDK pieces:**
+  - `install.ts`: `ctx.install` / `installOf(ctx)`, with the app version, `CONTRIBUTE_HUB_URL`, the keys dir, a purpose-bound sealer under TENANT_MASTER_KEY (the master key stays in the core; the same derivation, so existing sealed install keys still open), the company name/owner/provider readiness, display names (members + "Former member"), and `activity.emit` (an event with its principal). Host: `officialInstallServices` in `official-sdk.ts`, with conformance checks (TraceHub, `responseFormat`).
+  - `pages.ts`: `pageRefusalHost()` (the core's refusalReport), bound beside the page host.
+  - UI kit: `Popover`, `enterSends`, `VoiceDictation`, `appendVoiceTranscript`, `invalidate`, `resolve`. New `ui/locale.ts` gives `uiLocale` without Svelte.
+  - The port type `contribute.install-identity` is published by the module (`published/ports.ts` + SDK copy); `$lib/ports/contribute` re-exports it.
+- **Moved into the module:** the board's types (`types.ts`), `groupHubProposals` (`ui/hub-board.ts`), the schema (`schema.ts`), and the LLM JSON parsing (`llm-json.ts`, a pure copy). `$lib/contribute/types.ts` and `hub-types.ts` now only re-export contribute-hub's wire. `hub-board.ts` and `server/db/contribute.schema.ts` were removed from the core (moved, not dropped).
+- **Data:** contributions, contribution_votes, contribute_outbox and contribute_share_settings are in `LEGACY_MODULE_TABLES` (0121, 0136) and adopted into mod_contribute. The FKs between them move together. None references `"user"`, so nothing cascaded and **no memberRemoved hook** was added (decision: a removed member's wishes and votes stay, shown as "Former member", as before). The export rules carry over through `adoptedTableNames()`. Prepared, not applied: `drizzle/next-release/contribute_adoption_contract.sql`, which drops the compatibility views. The e2e SQL (contribute/traces phone-home) reads the company schema and works through the views until then.
+- **Strings:** 130 keys are in `modules/contribute/messages.ts`. 121 were removed from `messages/*.json`; 9 stay there too because other surfaces use them (`contribute_cancel`, `contribute_share_state_shared`, `contribute_status_label`, `wish_area_email|settings|website`, `wish_composer_send|too_long`, `wish_name`).
+- **Decisions:**
+  - The sharing tick goes through `hubServices(ctx).background.provideTick`, the same job-queue tick as before.
+  - The "no AI provider" check in the share worker recognises `LlmNotConfiguredError` by name across the bundle, as refusals are.
+  - The scrub's task check moved to `src/lib/ai-usage/tasks.spec.ts`.
+- **Generated, needs the generators (not run):** `surface.generated.ts` was hand-trimmed (removed `$lib/contribute/hub-board`, `$lib/server/db/contribute.schema`). `contracts/host-surface.lock.json` and the paraglide output need regenerating; the module's island now bundles the voice dictation and popover through the kit (check sdk-vendor's 40-file/160 KB bound).
+- Not run (owner rule): tests, check, lint.
+
 ## 2026-12-11 — Module repos: wave 3a merged (trace-hub, contribute-hub, connect-hub; `caec478a`, not pushed, not run)
 
 - **The three hubs are official modules on the SDK only** (they now have `release.json`, so there are 19 official modules).
