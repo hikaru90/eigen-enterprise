@@ -5,7 +5,7 @@
  * Ports GitHub repos provides (plan/phase-module-releases.md §11): types only.
  *
  * `repos.connected`: the synced repos, for the orchestrator's "Connected GitHub repos" block
- * (plan/github-drive.md §6). Its provider being switched off makes the port unavailable.
+ * (plan/github-drive.md §6), and how many repos sync (the Drive header). Its provider being switched off makes the port unavailable.
  */
 
 export type ConnectedRepoBrief = {
@@ -22,4 +22,6 @@ export type ConnectedRepoBrief = {
 export type ReposConnectedPort = {
   /** Repos that have synced (at most BRIEFS_MAX, most recently pushed first). */
   list(): Promise<ConnectedRepoBrief[]>
+  /** How many repos are switched on to sync into Drive (all of them, not capped): the Drive header's count. */
+  enabledCount(): Promise<number>
 }

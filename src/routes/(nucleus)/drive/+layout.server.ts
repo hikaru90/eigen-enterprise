@@ -1,10 +1,10 @@
 import type { LayoutServerLoad } from './$types'
 import { error, redirect } from '@sveltejs/kit'
-import { sql } from 'drizzle-orm'
+import type { ReposConnectedPort } from '../../../../contracts/sdk/official/published/repos/ports'
+import { getPort } from '$lib/module-host/ports'
 import type { DriveActor, DriveFilesPort } from '$lib/ports/drive'
 import { userCapabilities } from '$lib/server/auth/require-capability'
 import { appKernel } from '$lib/server/boot'
-import { rowsFromDbExecute } from '$lib/server/db/execute-rows'
 import { formatBytes } from '$lib/server/drive-files/limits'
 import { driveFiles } from '$lib/server/drive-files/port'
 
@@ -15,20 +15,12 @@ const DRIVE_MODULE_ID = 'drive'
 const REPOS_MODULE_ID = 'repos'
 
 /**
- * How many repos sync into Drive (the repos module's tokens' enabled repos): the Drive header shows
- * this on every Drive page, whether or not the module is switched on, as before it moved out of the
- * core. The table is the module's now (adopted into mod_repos, modules/repos/schema.ts; the core
- * never imports a module's schema), read through the compatibility view the adoption leaves at its
- * old name. drizzle/next-release/repos_adoption_contract.sql drops that view: this read moves to the
- * module before it ships.
+ * How many repos sync into Drive, for the Drive header: the repos module answers through its port
+ * `repos.connected` (`enabledCount`, published by the module; the core never reads its tables). Only
+ * asked while repos is switched on: a switched-off provider makes the port unavailable.
  */
 async function connectedRepoCount(): Promise<number> {
-  const { appDbAsyncLocal, appSql, createScopedDrizzle } = await import('$lib/server/db')
-  const db = appDbAsyncLocal.getStore() ?? createScopedDrizzle(appSql)
-  const [row] = rowsFromDbExecute<{ n: number }>(
-    await db.execute(sql`SELECT count(*)::int AS n FROM repo_sources WHERE enabled`),
-  )
-  return row?.n ?? 0
+  return (await getPort<ReposConnectedPort>('repos.connected')).enabledCount()
 }
 
 /** A folder or file page's id from the URL (/drive/folder/<id>, /drive/file/<id>), else null. */
@@ -59,7 +51,7 @@ async function rootHrefOf(drive: DriveFilesPort, actor: DriveActor, pathname: st
  * read-only source root the person can open (e.g. GitHub), by its name. Drive is a system module; its
  * status comes from the activation the kernel gates its tools on.
  * `github` (Drive → GitHub, the repos settings): only for people who may
- * connect repos (repos.manage) while the GitHub repos plugin is registered —
+ * connect repos (repos.manage) while the GitHub repos module is registered and switched on —
  * with how many repos are connected, for the button's label; null otherwise.
  * `rootHref`: on a folder or file page, where its path starts (the rail marks that section).
  * The layout stays in the core so the repos page (/drive/github, its own module) renders inside it;
@@ -77,10 +69,13 @@ export const load: LayoutServerLoad = async (event) => {
   const actor: DriveActor = { kind: 'user', userId: event.locals.user.id }
   // Every Drive page waits for this load (the page host awaits its parent): reads that don't
   // depend on each other go out together (wish bb02dfb3), two round trips at most.
-  const github = userCapabilities(event.locals.user.id).then(async (capabilities) =>
-    capabilities['repos.manage'] && kernel.modules.get(REPOS_MODULE_ID)
-      ? { connectedRepos: await connectedRepoCount() }
-      : null,
+  // The count comes from repos' port, which answers only while repos is switched on: with repos
+  // off there is no count and no "Connect GitHub" entry (its page is repos' own).
+  const github = Promise.all([
+    userCapabilities(event.locals.user.id),
+    kernel.modules.get(REPOS_MODULE_ID) ? kernel.activations.get(REPOS_MODULE_ID) : false,
+  ]).then(async ([capabilities, reposOn]) =>
+    capabilities['repos.manage'] && reposOn === true ? { connectedRepos: await connectedRepoCount() } : null,
   )
   // Awaited below on every path; this only keeps a failure that lands while the activation read
   // is still out from being reported as unhandled (the load then fails with that error anyway).
