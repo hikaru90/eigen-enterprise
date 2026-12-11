@@ -20,6 +20,8 @@ grep -q '"version": "0.2.0"' "$tmp/hello/release.json" || { echo "hello 0.2.0: r
 grep -q 'module v2<' "$tmp/hello/routes/m/hello/+layout.svelte" || { echo "hello 0.2.0: heading not changed" >&2; exit 1; }
 grep -q 'Hello card v2<' "$tmp/hello/embeds/card/+embed.svelte" || { echo "hello 0.2.0: card heading not changed" >&2; exit 1; }
 # Its own dist root, so DISTRIBUTION.json keeps naming 0.1.0.
+# Outside the core checkout, as in its own repo: it builds against a vendored SDK (scripts/sdk-vendor.mjs).
+node scripts/sdk-vendor.mjs "$tmp/hello"
 node scripts/module-build/build.mjs "$tmp/hello" --out "$tmp/dist"
 mv "$tmp/dist/hello/0.2.0" modules-dist/hello/0.2.0
 node -e '
