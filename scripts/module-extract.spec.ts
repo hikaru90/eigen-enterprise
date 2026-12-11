@@ -1,0 +1,79 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { checkImports, specifiers } from '../templates/module-repo/scripts/check-imports.mjs'
+import { classify, modulePackageJson } from './module-extract.mjs'
+
+let tmp: string
+let mod: string
+const write = (rel: string, text: string) => {
+  mkdirSync(path.dirname(path.join(mod, rel)), { recursive: true })
+  writeFileSync(path.join(mod, rel), text)
+}
+
+beforeEach(() => {
+  tmp = mkdtempSync(path.join(tmpdir(), 'module-extract-'))
+  mod = path.join(tmp, 'recap')
+  mkdirSync(mod)
+})
+afterEach(() => rmSync(tmp, { recursive: true, force: true }))
+
+describe('specifiers', () => {
+  it('finds static, re-export, side-effect and dynamic imports', () => {
+    const text = [
+      `import a from './a'`,
+      `import type { B } from "../vendor/eigen-sdk/b.ts"`,
+      `export { c } from 'drizzle-orm'`,
+      `import 'node:fs'`,
+      `const d = await import('./d')`,
+    ].join('\n')
+    expect(specifiers(text).sort()).toEqual(['../vendor/eigen-sdk/b.ts', './a', './d', 'drizzle-orm', 'node:fs'].sort())
+  })
+})
+
+describe('checkImports (R1)', () => {
+  it('accepts the SDK, own files, builtins, island shims and declared packages', () => {
+    write('package.json', JSON.stringify({ devDependencies: { 'drizzle-orm': '1' } }))
+    write('vendor/eigen-sdk/module-runtime.ts', `import { x } from '$lib/never-scanned'`)
+    write('tools.ts', `import { m } from './vendor/eigen-sdk/module-runtime.ts'\nimport { eq } from 'drizzle-orm/sql'\nimport { readFileSync } from 'node:fs'`)
+    write('routes/m/recap/+page.svelte', `<script>import { page } from '$app/state'</script>`)
+    expect(checkImports(mod)).toEqual([])
+  })
+
+  it('refuses $lib, other core aliases, paths leaving the module and undeclared packages', () => {
+    write('tools.ts', [`import { KernelError } from '$lib/kernel/errors'`, `import { env } from '$env/static/private'`, `import other from '../other/index.ts'`, `import postgres from 'postgres'`].join('\n'))
+    const reasons = checkImports(mod).map((p: { spec: string; reason: string }) => `${p.spec}: ${p.reason}`)
+    expect(reasons).toEqual([
+      expect.stringMatching(/^\$lib\/kernel\/errors: core alias/),
+      expect.stringMatching(/^\$env\/static\/private: core alias/),
+      expect.stringMatching(/^\.\.\/other\/index\.ts: leaves the module directory/),
+      expect.stringMatching(/^postgres: package "postgres" is not in package.json/),
+    ])
+  })
+
+  it('fails loudly on a missing directory', () => {
+    expect(() => checkImports(path.join(tmp, 'nope'))).toThrow(/is not a directory/)
+  })
+})
+
+describe('classify', () => {
+  it('refuses core reach and collects packages to declare', () => {
+    write('a.ts', `import x from '$lib/x'\nimport v from 'vitest'\nimport p from '@scope/pkg/sub'`)
+    const { refused, packages } = classify(checkImports(mod))
+    expect(refused.map((p: { spec: string }) => p.spec)).toEqual(['$lib/x'])
+    expect(packages).toEqual(['@scope/pkg', 'vitest'])
+  })
+})
+
+describe('modulePackageJson', () => {
+  const template = { name: 'ee-mod-__ID__', devDependencies: { vitest: '^4.1.3' } }
+  it('names the repo and declares packages at the core versions', () => {
+    const pkg = modulePackageJson('recap', ['drizzle-orm', 'vitest'], { dependencies: { 'drizzle-orm': '^0.44.0' }, devDependencies: { vitest: '^9' } }, template)
+    expect(pkg.name).toBe('ee-mod-recap')
+    expect(pkg.devDependencies).toEqual({ 'drizzle-orm': '^0.44.0', vitest: '^4.1.3' })
+  })
+  it('refuses a package the core does not declare', () => {
+    expect(() => modulePackageJson('recap', ['left-pad'], { dependencies: {} }, template)).toThrow(/left-pad/)
+  })
+})
