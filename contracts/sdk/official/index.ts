@@ -24,3 +24,7 @@ export { bindOfficialHost, officialHost, OFFICIAL_HOST_FORMAT, type OfficialHost
 export * from './auth'
 export * from './oauth'
 export * from './pages'
+export * from './principals'
+export * from './directory'
+export * from './audit'
+export * from './mail'

@@ -24,3 +24,35 @@ export type ModuleLlm = {
   /** Refuses (throws) a text with letters of a script `language` is not written in and `source` does not contain. */
   assertOutputScript(text: string, opts: { language: string; what: string; source?: string }): string
 }
+
+/**
+ * Appended (contacts on the SDK): a chat input that asks for a JSON object reply (the gateway's
+ * `responseFormat`; the host passes the input through unchanged). `ctx.llm.chat` accepts it.
+ */
+export type JsonChatInput = ChatInput & { responseFormat?: 'json_object' }
+
+/** Walks an error's cause chain (bounded) for an error of this name (the host's classes are not shared with a module bundle). */
+function namedInChain(err: unknown, name: string): Error | null {
+  let current: unknown = err
+  for (let guard = 0; current && guard < 8; guard += 1) {
+    if (current instanceof Error && current.name === name) return current
+    if (typeof current === 'object' && 'cause' in current) {
+      current = (current as { cause?: unknown }).cause
+      continue
+    }
+    break
+  }
+  return null
+}
+
+/** The company has no AI provider set up (the gateway's LlmNotConfiguredError, anywhere in the cause chain). */
+export function isLlmNotConfigured(err: unknown): boolean {
+  return namedInChain(err, 'LlmNotConfiguredError') !== null
+}
+
+/** The provider answered with an HTTP failure (the gateway's LlmHttpError itself): its status, else null. */
+export function llmHttpStatus(err: unknown): number | null {
+  if (!(err instanceof Error) || err.name !== 'LlmHttpError') return null
+  const status = (err as Error & { status?: unknown }).status
+  return typeof status === 'number' ? status : null
+}

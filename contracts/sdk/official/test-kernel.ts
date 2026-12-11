@@ -91,3 +91,28 @@ export function officialTestContext(o: OfficialTestContextOptions): OfficialModu
 export function testToolContext(principal: Partial<ToolPrincipal> & { id: string }): ToolContext {
   return { principal: { kind: 'human', roles: ['member'], ...principal }, requestId: 'test-request' }
 }
+
+// ── appended (contacts on the SDK): doubles of the gateway's errors and the brain's principal ──
+
+/** What the gateway throws when the company has no AI provider (recognised by `isLlmNotConfigured`). */
+export class TestLlmNotConfiguredError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'LlmNotConfiguredError'
+  }
+}
+
+/** What the gateway throws on a provider's HTTP failure (recognised by `llmHttpStatus`). */
+export class TestLlmHttpError extends Error {
+  readonly status: number
+  constructor(status: number, detail: string) {
+    super(`LLM HTTP ${status}: ${detail}`)
+    this.name = 'LlmHttpError'
+    this.status = status
+  }
+}
+
+/** The company brain acting for a person (the principal IS the person, via brain, with its agent id). */
+export function testBrainPrincipal(person: { id: string; roles: string[] }, agentId: string): ToolPrincipal {
+  return { id: person.id, kind: 'human', roles: [...person.roles], via: 'brain', agentId }
+}

@@ -32,3 +32,21 @@ export { getLocale as uiLocale } from '$lib/paraglide/runtime'
 export { enhance } from '$app/forms'
 export { page } from '$app/state'
 export type * from './types'
+
+// ── appended (contacts on the SDK) ────────────────────────────────────────────────────────────
+export { Input } from '$lib/components/ui/input'
+export { Label } from '$lib/components/ui/label'
+export { Textarea } from '$lib/components/ui/textarea'
+export { default as InfoPopover } from '$lib/components/ui/info-popover.svelte'
+export { default as SectionHeader } from '$lib/components/page/section-header.svelte'
+/** Sortable table headers and the sort they drive. */
+export { default as SortableHead } from '$lib/table/sortable-head.svelte'
+export { nextSort, sortRows, type SortState } from '$lib/table/sort'
+/** The microphone button (dictation into a text field) and how a transcript joins a draft. */
+export { default as VoiceDictation } from '$lib/voice/voice-dictation.svelte'
+export { appendVoiceTranscript, VOICE_TRANSCRIBE_URL } from '$lib/voice/transcribe-voice-clip'
+/** The one error shape a page shows (`<ErrorNotice>`), read from a form result or a JSON body. */
+export { shownErrorOf, type AgentReport, type ShownError } from '$lib/errors/agent-report'
+export { deserialize } from '$app/forms'
+export { invalidateAll } from '$app/navigation'
+export { resolve } from '$app/paths'
