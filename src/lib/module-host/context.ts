@@ -28,6 +28,8 @@ import {
   officialSdkHttp,
   officialSdkPresence,
   officialSdkSpeech,
+  // co-workers on the SDK
+  officialSdkAgentRuntime,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -99,6 +101,9 @@ export type OfficialModuleContext = OfficialToolContext &
     embeds: Sdk.ModuleEmbeds
     /** Speech to text through the gateway (contracts/sdk/official/llm.ts). */
     speech: Sdk.ModuleSpeech
+    // ── co-workers on the SDK ──
+    /** The core's agent runtime and the turn-side services (contracts/sdk/official/agent-runtime.ts). */
+    agentRuntime: Sdk.ModuleAgentRuntimeService
     db: () => postgres.Sql
   }
 
@@ -142,5 +147,7 @@ export function officialModuleContext(
     http: officialSdkHttp,
     embeds: officialSdkEmbeds,
     speech: officialSdkSpeech,
+    // co-workers on the SDK
+    agentRuntime: officialSdkAgentRuntime,
   }
 }

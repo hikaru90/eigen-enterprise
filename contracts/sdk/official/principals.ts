@@ -16,3 +16,18 @@ import type { ToolPrincipal } from './tools'
 export function actsAsMember(principal: Pick<ToolPrincipal, 'kind'>): boolean {
   return principal.kind === 'human' || principal.kind === 'coworker'
 }
+
+// ── co-workers on the SDK (appended) ─────────────────────────────────────────────────────────
+import { toolError } from './tools'
+
+export type CoworkerPrincipal = { id: string; kind: 'coworker'; roles: string[]; agentId: string }
+
+/**
+ * The principal an AI co-worker's own calls run as: its user id, the member role, the agent it
+ * runs as (the kernel's `coworkerPrincipal`; official-sdk.ts proves both answer the same shape).
+ */
+export function coworkerPrincipal(userId: string, agentId: string): CoworkerPrincipal {
+  if (typeof userId !== 'string' || userId.trim() === '') throw toolError('invalid_principal', "a co-worker principal names the co-worker's user id")
+  if (typeof agentId !== 'string' || agentId.trim() === '') throw toolError('invalid_principal', 'a co-worker principal names the agent it runs as')
+  return { id: userId, kind: 'coworker', roles: ['member'], agentId }
+}

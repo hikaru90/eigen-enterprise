@@ -631,3 +631,72 @@ export type _SdkConformanceWave5 = [
   Assert<Same<PublishedCoworkers.PresenceBoard, CorePresenceBoard>>,
   Assert<Same<PublishedCoworkers.CoworkersPresencePort, CoreCoworkersPresencePort>>,
 ]
+
+// ── co-workers on the SDK (appended): the agent runtime (ctx.agentRuntime) ─────────────────────
+// (Imports of this block sit here, appended; ES imports are hoisted. Every service is imported when first called.)
+import type { AgentConfig as CoreAgentConfig, CoworkerSource as CoreCoworkerSource } from '$lib/kernel/agent'
+import type { AgentRuntimeHost as CoreAgentRuntimeHost } from '$lib/server/agent/runtime-host'
+
+/**
+ * `ctx.agentRuntime` (contracts/sdk/official/agent-runtime.ts): the process's agent runtime boot
+ * provides ($lib/server/agent/runtime-host), the modules-ready signal, the shutdown signal, the slot
+ * source, cost traces, the cost ledger, the member daily cap and a person's own database session —
+ * the core paths co-workers' turns, rhythms and event reactions ran on before, unchanged.
+ */
+export const officialSdkAgentRuntime: Sdk.ModuleAgentRuntimeService = {
+  runtime: async () => {
+    const runtime: CoreAgentRuntimeHost = await (await import('$lib/server/agent/runtime-host')).agentRuntime()
+    return runtime satisfies Sdk.ModuleAgentRuntime
+  },
+  modulesReady: async () => (await import('./mount-table')).officialModulesReady(),
+  onShutdown: (label, stop) => {
+    // The shutdown registry is in-memory (no database); imported when first called like the rest.
+    let undo: (() => void) | null = null
+    let undone = false
+    void import('$lib/server/shutdown').then(({ onShutdownSignal }) => {
+      if (!undone) undo = onShutdownSignal(label, stop)
+    })
+    return () => {
+      undone = true
+      undo?.()
+    }
+  },
+  aiSource: async () => (await import('$lib/server/llm/slots')).companySlotSource(null),
+  inTrace: async (groupId, fn) => (await import('$lib/server/activity/trace-context')).runWithTrace(groupId, fn),
+  traceCostUsd: async (agentUserId, groupId) => {
+    const [{ withDbUser }, { aggregateActivityCostByGroupId }] = await Promise.all([
+      import('$lib/server/db'),
+      import('$lib/server/activity/trace-cost'),
+    ])
+    return (await withDbUser(agentUserId, (db) => aggregateActivityCostByGroupId(db, agentUserId, groupId))).totalUsd
+  },
+  spentUsdToday: async (userId) => (await import('$lib/server/agent/ledger-spend')).ledgerSpentUsdToday(userId),
+  memberCapRefusal: async (userId) => {
+    const [{ withDbUser }, { assertGatewayCallWithinMemberDailyCap }, { LlmDailyCapError }] = await Promise.all([
+      import('$lib/server/db'),
+      import('$lib/server/llm/member-daily-cap'),
+      import('$lib/server/llm/errors'),
+    ])
+    try {
+      await withDbUser(userId, () => assertGatewayCallWithinMemberDailyCap(userId))
+      return null
+    } catch (err) {
+      if (err instanceof LlmDailyCapError) return err.message
+      throw err
+    }
+  },
+  asUser: async (userId, fn) => (await import('$lib/server/db')).withDbUser(userId, () => fn()),
+}
+
+export type _SdkConformanceCoworkers = [
+  // What a module hands the runtime is a kernel agent config / source.
+  Assert<Sdk.ModuleAgentConfig extends CoreAgentConfig ? true : false>,
+  Assert<Sdk.ModuleAgentSource extends CoreCoworkerSource ? true : false>,
+  // The kernel's runtime is what the SDK describes.
+  Assert<CoreAgentRuntimeHost extends Sdk.ModuleAgentRuntime ? true : false>,
+  Assert<Same<Sdk.ModuleAiSource, import('$lib/server/llm/slots').SlotSource>>,
+]
+
+export type _SdkConformanceCoworkerPrincipal = [
+  Assert<Same<ReturnType<typeof Sdk.coworkerPrincipal>, ReturnType<typeof import('$lib/kernel/principals').coworkerPrincipal>>>,
+]

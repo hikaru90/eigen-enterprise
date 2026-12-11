@@ -68,3 +68,5 @@ export * from './chat-image'
 export * from './brain-intake'
 export * from './access'
 export * from './questions'
+// ── co-workers on the SDK (appended): the core's agent runtime (ctx.agentRuntime) ──────────────
+export * from './agent-runtime'
