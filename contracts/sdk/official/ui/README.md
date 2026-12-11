@@ -92,3 +92,13 @@ Component specs take browser doubles (the microphone) from `ui/test-doubles.ts`,
 | `EventFormSections`                            | `$lib/components/event-form/event-form-sections.svelte` (Calls' new-call form uses it too) |
 | `swipe`, `Swipe`                               | `$lib/gestures/swipe-action`, `$lib/gestures/swipe` |
 | `goto`                                         | `$app/navigation` (island shim)               |
+
+### Appended (drive step 4)
+
+| export                                         | core source                                   |
+| ---------------------------------------------- | --------------------------------------------- |
+| `AlertDialog` (namespace: `Root`, `Content`, `Header`, `Title`, `Description`, `Footer`, `Cancel`) | `$lib/components/ui/alert-dialog/*.svelte` (through `ui/alert-dialog.ts`: only these parts are vendored) |
+| `AppUpdatedError`, `loadChunk`, `CheckUpdated` | `$lib/app-update/detect`                      |
+| `checkUpdated`, `reloadPage`                   | `$lib/app-update/state.svelte` (client service `app.update` in an island) |
+| `AppUpdatedNotice`                             | `$lib/components/app-updated-notice.svelte`   |
+| `sideSwipe` (`ui/test-doubles.ts`, specs only) | `$lib/gestures/side-swipe-action` (the shell's gesture) |

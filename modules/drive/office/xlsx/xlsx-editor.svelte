@@ -38,7 +38,7 @@
   import UploadIcon from '@lucide/svelte/icons/upload'
   import { onMount, tick } from 'svelte'
   import { beforeNavigate, ErrorNotice, Button, Dialog, OFFICE_MIME } from 'eigen-sdk/official/ui'
-  import * as AlertDialog from '$lib/components/ui/alert-dialog'
+  import { AlertDialog } from 'eigen-sdk/official/ui'
   import type { DriveItem } from '../../client/api'
   import { driveApi } from '../../client/api'
   import { driveShownError } from '../../client/shown-error'

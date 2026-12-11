@@ -836,7 +836,7 @@ describe('drive-browser on a phone (wish 730c7a46)', () => {
     const { container } = render(DriveBrowser, overview([long(1)]))
     // The shell's side-swipe (app-shell.svelte) on the page around the listing.
     const onswipe = vi.fn()
-    const { sideSwipe } = await import('$lib/gestures/side-swipe-action')
+    const { sideSwipe } = await import('eigen-sdk/official/ui/test-doubles')
     const handle = sideSwipe(container as HTMLElement, { onswipe })
     try {
       const scroller = page.getByTestId('drive-dropzone').element() as HTMLElement

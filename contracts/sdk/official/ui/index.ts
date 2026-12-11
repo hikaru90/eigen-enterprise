@@ -141,3 +141,10 @@ export {
   XLSM_MIME,
   type OfficeKind,
 } from '../documents'
+// ── drive step 4 (appended): the alert dialog (the parts Drive's sheet editor uses), and the stale-
+// build check of a lazily loaded chunk with its reload notice (the core's keeper, through the
+// `app.update` client service in an island).
+export * as AlertDialog from './alert-dialog'
+export { AppUpdatedError, loadChunk, type CheckUpdated } from '$lib/app-update/detect'
+export { checkUpdated, reloadPage } from '$lib/app-update/state.svelte'
+export { default as AppUpdatedNotice } from '$lib/components/app-updated-notice.svelte'

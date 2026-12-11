@@ -8,3 +8,6 @@ export { FakeMediaRecorder, installVoiceDoubles } from '$lib/test/voice-doubles'
 // Appended (wave 5 groundwork): the company presence keeper with a fixed directory, and a person
 // on an item (`companyWith`, `onItem`), for specs of views that show presence.
 export { companyWith, onItem, type DirectoryEntry } from '$lib/test/company-presence-double'
+// ── drive step 4 (appended): the shell's side-swipe gesture (app-shell.svelte), for specs of views
+// that must leave the shell a swipe they cannot scroll themselves.
+export { sideSwipe } from '$lib/gestures/side-swipe-action'
