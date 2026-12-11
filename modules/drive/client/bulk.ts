@@ -1,4 +1,4 @@
-import { m } from '$lib/paraglide/messages.js'
+import { m } from '../m'
 import { driveApi, type GrantEntry, type ItemRef } from './api'
 import { runBatch, selKey, type BatchResult, type BulkAction } from './selection'
 

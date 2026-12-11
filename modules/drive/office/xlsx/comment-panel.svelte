@@ -14,7 +14,7 @@
   import TrashIcon from '@lucide/svelte/icons/trash'
   import XIcon from '@lucide/svelte/icons/x'
   import { Button, Textarea } from 'eigen-sdk/official/ui'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
 
   /**
    * Side panel for worksheet threaded comments (with company member

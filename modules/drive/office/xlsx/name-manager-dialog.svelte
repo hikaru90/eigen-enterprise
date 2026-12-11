@@ -2,7 +2,7 @@
   import type { NameOp, NameView } from 'eigen-sdk/official/office/xlsx/names'
   import { untrack } from 'svelte'
   import { Button, Dialog } from 'eigen-sdk/official/ui'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
 
   /**
    * Name Manager dialog: lists defined names (workbook-wide and sheet-scoped,

@@ -8,7 +8,7 @@
   import PlusIcon from '@lucide/svelte/icons/plus'
   import { untrack } from 'svelte'
   import { Button, Dialog } from 'eigen-sdk/official/ui'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
   import DictationField from '$lib/voice/dictation-field.svelte'
   import { themeOf } from 'eigen-sdk/official/office/xlsx/chart-color'
   import { CHART_KINDS, readChart } from 'eigen-sdk/official/office/xlsx/chart-read'

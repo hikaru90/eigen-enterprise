@@ -3,7 +3,7 @@
   import type { ChartPlacement } from 'eigen-sdk/official/office/xlsx/chart-anchor'
   import type { SheetLocale } from 'eigen-sdk/official/office/xlsx/format'
   import type { Workbook } from 'eigen-sdk/official/office/xlsx/workbook'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
   import { themeOf } from 'eigen-sdk/official/office/xlsx/chart-color'
   import { plotData, type SeriesData } from 'eigen-sdk/official/office/xlsx/chart-data'
   import { layoutChart } from './chart-layout'

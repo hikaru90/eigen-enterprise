@@ -47,7 +47,7 @@
   import ChevronDownIcon from '@lucide/svelte/icons/chevron-down'
   import FunnelIcon from '@lucide/svelte/icons/funnel'
   import { onMount, tick, type Snippet } from 'svelte'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
   import CfIcon from './cf-icon.svelte'
   import { cycleAbsoluteAt, type FormulaRefHighlight } from './formula-edit'
   import { openableUrl } from 'eigen-sdk/official/office/xlsx/hyperlinks'

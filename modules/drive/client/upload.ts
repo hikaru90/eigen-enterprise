@@ -1,4 +1,4 @@
-import { m } from '$lib/paraglide/messages.js'
+import { m } from '../m'
 import { DriveApiError, formatSize, type DriveItem } from './api'
 
 /**

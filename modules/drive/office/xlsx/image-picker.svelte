@@ -6,7 +6,7 @@
   import { driveApi, type DriveItem } from '../../client/api'
   import { driveShownError } from '../../client/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
 
   /**
    * Choose a PNG, JPEG, GIF or BMP image from Drive folders to insert onto

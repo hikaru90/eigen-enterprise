@@ -1,5 +1,5 @@
 import type { UploadBatchView, UploadJob, UploadJobStatus } from './upload-manager'
-import { m } from '$lib/paraglide/messages.js'
+import { m } from '../m'
 
 /** What a finished upload did, in a sentence or three ("Uploaded 2 files in 1 folder to Projects."). */
 export function batchNote(batch: UploadBatchView, jobs: readonly UploadJob[]): string | null {

@@ -1,4 +1,4 @@
-import { m } from '$lib/paraglide/messages.js'
+import { m } from '../m'
 import { driveApiErrorOf, DriveApiError, type OnConflict, type UploadResult } from './api'
 import {
   MAX_RESEND_WAIT_MS,

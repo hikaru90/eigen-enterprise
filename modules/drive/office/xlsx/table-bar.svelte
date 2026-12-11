@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ExcelTable, UpdateTableOp } from 'eigen-sdk/official/office/xlsx/tables'
   import TableIcon from '@lucide/svelte/icons/table'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
   import { rangeName } from 'eigen-sdk/official/office/xlsx/ref'
   import { isBuiltinTableStyle, TABLE_STYLE_PRESETS } from 'eigen-sdk/official/office/xlsx/tables'
 

@@ -2,7 +2,7 @@
   import type { FindHit } from 'eigen-sdk/official/office/xlsx/find'
   import { untrack } from 'svelte'
   import { Button, Dialog } from 'eigen-sdk/official/ui'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
 
   /**
    * Excel's Find & Replace (`Ctrl+F` / `Ctrl+H`) and Go To (`F5`) dialog.

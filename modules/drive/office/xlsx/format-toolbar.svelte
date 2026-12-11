@@ -18,7 +18,7 @@
   import WrapIcon from '@lucide/svelte/icons/text-wrap'
   import UnderlineIcon from '@lucide/svelte/icons/underline'
   import XIcon from '@lucide/svelte/icons/x'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
 
   /**
    * The spreadsheet's cell format bar: font family and size, bold, italic,

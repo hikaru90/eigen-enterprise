@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { Button, Dialog } from 'eigen-sdk/official/ui'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
   import { PAPER_SIZES, type PageSetup, type PaperSize } from 'eigen-sdk/official/office/xlsx/print'
 
   /** Page Setup + PDF Export dialog. */

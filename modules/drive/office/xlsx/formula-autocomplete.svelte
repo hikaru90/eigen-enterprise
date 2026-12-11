@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ActiveFunctionCall } from './formula-edit'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
   import { signatureText, type FunctionSig } from './function-catalog'
 
   /**

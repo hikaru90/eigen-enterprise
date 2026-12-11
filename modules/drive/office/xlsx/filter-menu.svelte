@@ -5,7 +5,7 @@
   import { onMount, untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { Button } from 'eigen-sdk/official/ui'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
 
   /**
    * An AutoFilter column's menu, as Excel's drop-down: sort the filter range

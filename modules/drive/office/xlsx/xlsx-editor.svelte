@@ -43,8 +43,8 @@
   import { driveApi } from '../../client/api'
   import { driveShownError } from '../../client/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
-  import { getLocale } from '$lib/paraglide/runtime'
+  import { m } from '../../m'
+  import { uiLocale } from 'eigen-sdk/official/ui'
   import { OpcError } from 'eigen-sdk/official/office/ooxml/package'
   import { readCellImages } from 'eigen-sdk/official/office/xlsx/cell-images'
   import { chartsOn } from 'eigen-sdk/official/office/xlsx/chart-anchor'
@@ -178,7 +178,7 @@
     source?: () => Promise<Uint8Array>
   } = $props()
 
-  const locale: SheetLocale = getLocale() === 'de' ? 'de' : 'en'
+  const locale: SheetLocale = uiLocale() === 'de' ? 'de' : 'en'
 
   type View = { status: 'loading' } | ({ status: 'error' } & ShownError) | { status: 'ready' }
   let view = $state<View>({ status: 'loading' })

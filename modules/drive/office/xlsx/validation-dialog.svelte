@@ -2,7 +2,7 @@
   import type { ValidationOp, ValidationRule, ValidationView } from 'eigen-sdk/official/office/xlsx/validation'
   import { untrack } from 'svelte'
   import { Button, Dialog } from 'eigen-sdk/official/ui'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
   import DictationField from '$lib/voice/dictation-field.svelte'
   import {
     ERROR_STYLES,

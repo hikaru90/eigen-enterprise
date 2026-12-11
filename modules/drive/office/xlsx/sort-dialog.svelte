@@ -4,7 +4,7 @@
   import PlusIcon from '@lucide/svelte/icons/plus'
   import { untrack } from 'svelte'
   import { Button, Dialog } from 'eigen-sdk/official/ui'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
   import { colName, rangeName, type Range } from 'eigen-sdk/official/office/xlsx/ref'
 
   /**

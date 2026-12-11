@@ -8,7 +8,7 @@
   import { untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { Button, Dialog } from 'eigen-sdk/official/ui'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
   import { SHEET_ALLOW, type SheetAllow } from 'eigen-sdk/official/office/xlsx/rules-choices'
 
   /**

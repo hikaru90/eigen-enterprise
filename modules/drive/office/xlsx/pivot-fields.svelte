@@ -16,7 +16,7 @@
   import GripVerticalIcon from '@lucide/svelte/icons/grip-vertical'
   import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw'
   import XIcon from '@lucide/svelte/icons/x'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
 
   /**
    * Excel's PivotTable Fields list for the PivotTable the active cell is in:

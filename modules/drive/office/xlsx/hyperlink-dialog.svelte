@@ -2,7 +2,7 @@
   import type { HyperlinkOp, HyperlinkView } from 'eigen-sdk/official/office/xlsx/hyperlinks'
   import { untrack } from 'svelte'
   import { Button, Dialog } from 'eigen-sdk/official/ui'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
   import DictationField from '$lib/voice/dictation-field.svelte'
 
   /**

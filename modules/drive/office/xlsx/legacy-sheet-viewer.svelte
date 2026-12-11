@@ -7,7 +7,7 @@
   import { driveApi } from '../../client/api'
   import { driveShownError } from '../../client/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
   import XlsxEditor from './xlsx-editor.svelte'
 
   /**

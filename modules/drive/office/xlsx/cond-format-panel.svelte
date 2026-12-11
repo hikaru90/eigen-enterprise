@@ -6,7 +6,7 @@
   import XIcon from '@lucide/svelte/icons/x'
   import { untrack } from 'svelte'
   import { Button } from 'eigen-sdk/official/ui'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
   import {
     CF_OPERATORS,
     CF_TYPES,
