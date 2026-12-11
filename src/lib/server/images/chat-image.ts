@@ -31,7 +31,11 @@ function webpName(name: string): string {
   return `${dot > 0 ? name.slice(0, dot) : name}.webp`
 }
 
-/** The normalised image, or the input itself when it is not compressible or would not shrink. */
+/**
+ * The normalised image, or the input itself when it is not compressible, or when it already fits
+ * the edge limit and re-encoding would not shrink it. An image over the edge limit is always the
+ * resized one (the limit holds even when the smaller picture is not a smaller file).
+ */
 export async function compressChatImage(file: ChatImageFile): Promise<ChatImageFile> {
   if (!isCompressibleChatImage(file.mime)) return file
   const input = sharp(file.bytes, { failOn: 'error' })
@@ -42,6 +46,8 @@ export async function compressChatImage(file: ChatImageFile): Promise<ChatImageF
     .resize({ width: CHAT_IMAGE_MAX_EDGE, height: CHAT_IMAGE_MAX_EDGE, fit: 'inside', withoutEnlargement: true })
     .webp(meta.hasAlpha ? { lossless: true, effort: 4 } : { quality: CHAT_IMAGE_QUALITY, effort: 4 })
     .toBuffer()
-  if (out.byteLength >= file.bytes.byteLength) return file
+  // Orientations 5–8 swap width and height; either way the long edge decides.
+  const resized = Math.max(meta.width ?? 0, meta.height ?? 0) > CHAT_IMAGE_MAX_EDGE
+  if (!resized && out.byteLength >= file.bytes.byteLength) return file
   return { name: webpName(file.name), mime: 'image/webp', bytes: new Uint8Array(out) }
 }

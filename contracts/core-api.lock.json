@@ -11579,8 +11579,12 @@
                     "code": {
                       "type": "string"
                     },
-                    "details": {},
-                    "input": {},
+                    "details": {
+                      "description": "Extra facts about the failure (any JSON)."
+                    },
+                    "input": {
+                      "description": "The input the failed read ran with (any JSON)."
+                    },
                     "nextSteps": {
                       "items": {
                         "type": "string"

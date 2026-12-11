@@ -16,9 +16,9 @@ export type InboxSection = (typeof INBOX_SECTIONS)[number]
 const agentReportSchema = z.object({
   attempted: z.string(),
   tool: z.string().optional(),
-  input: z.unknown().optional(),
+  input: z.unknown().optional().describe('The input the failed read ran with (any JSON).'),
   code: z.string().optional(),
-  details: z.unknown().optional(),
+  details: z.unknown().optional().describe('Extra facts about the failure (any JSON).'),
   cause: z.string().optional(),
   nextSteps: z.array(z.string()),
 })
