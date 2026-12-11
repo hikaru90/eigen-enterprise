@@ -8678,9 +8678,6 @@
     ],
     "$lib/server/decisions/live": ["liveDecisionsPort", "needsYouDecisionQuestions"],
     "$lib/server/domains/addresses": ["addressesShowing"],
-    "$lib/server/domains/client": ["DomainsApiError", "domainsClient"],
-    "$lib/server/domains/env": ["domainsFromEnv"],
-    "$lib/server/domains/registrant-defaults": ["registrantDefaults"],
     "$lib/server/domains/targets": [
       "CALLS_WORKLOAD",
       "HostTargetError",
