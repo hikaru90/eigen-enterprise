@@ -26,6 +26,11 @@ export type SocialApi = {
   upload(form: FormData): Promise<SocialPost>
   update(postId: string, patch: Omit<UpdatePostInput, 'postId'>): Promise<SocialPost>
   remove(postId: string): Promise<void>
+  /** An uploaded post's files, edited afterwards (owner wish 61a2ab4a). */
+  addMedia(postId: string, files: readonly File[]): Promise<SocialPost>
+  replaceMedia(postId: string, mediaId: string, file: File): Promise<SocialPost>
+  removeMedia(postId: string, mediaId: string): Promise<SocialPost>
+  reorderMedia(postId: string, mediaIds: string[]): Promise<SocialPost>
   suggestCaptions(
     postId: string,
     body: { networks?: SocialNetwork[]; locale?: string; brief?: string },
@@ -46,6 +51,12 @@ async function read<T>(res: Response): Promise<T> {
   throw new BrandRequestError({ error: message, agent: shownErrorOf(body)?.agent ?? null })
 }
 
+function filesForm(files: readonly File[]): FormData {
+  const form = new FormData()
+  for (const file of files) form.append('files', file)
+  return form
+}
+
 const jsonInit = (method: string, body: unknown): RequestInit => ({
   method,
   headers: { 'content-type': 'application/json' },
@@ -62,6 +73,14 @@ export function socialApi(f: typeof fetch = fetch): SocialApi {
       read(await f(`/api/brand/social/posts/${postId}`, jsonInit('PATCH', patch))),
     remove: async (postId) =>
       read(await f(`/api/brand/social/posts/${postId}`, { method: 'DELETE' })),
+    addMedia: async (postId, files) =>
+      read(await f(`/api/brand/social/posts/${postId}/media`, { method: 'POST', body: filesForm(files) })),
+    replaceMedia: async (postId, mediaId, file) =>
+      read(await f(`/api/brand/social/posts/${postId}/media/${mediaId}`, { method: 'PUT', body: filesForm([file]) })),
+    removeMedia: async (postId, mediaId) =>
+      read(await f(`/api/brand/social/posts/${postId}/media/${mediaId}`, { method: 'DELETE' })),
+    reorderMedia: async (postId, mediaIds) =>
+      read(await f(`/api/brand/social/posts/${postId}/media`, jsonInit('PUT', { mediaIds }))),
     suggestCaptions: async (postId, body) =>
       read(await f(`/api/brand/social/posts/${postId}/captions`, jsonInit('POST', body))),
   }

@@ -74,6 +74,53 @@ describe('social media service', () => {
     await expect(media.readMedia(b.media[0].id)).rejects.toMatchObject({ code: 'not_found' })
   })
 
+  it('edits an uploaded post afterwards: add, replace, reorder, remove (owner wish 61a2ab4a)', async () => {
+    const posts = new InMemorySocialPostStore()
+    const media = createSocialMediaService({ posts, blobs, maxUploadBytes: 1000 })
+    const img = (name: string) => ({ name, mime: 'image/jpeg', bytes: bytes(name) })
+    const post = await media.uploadPost(person, { title: 'C', networks: ['instagram'] }, [img('a.jpg'), img('b.jpg')])
+    const added = await media.addMedia(post.id, [img('c.jpg')], 1)
+    expect(added.media.map((m) => m.name)).toEqual(['a.jpg', 'c.jpg', 'b.jpg'])
+    const reordered = await media.reorderMedia(post.id, [added.media[2].id, added.media[0].id, added.media[1].id])
+    expect(reordered.media.map((m) => m.name)).toEqual(['b.jpg', 'a.jpg', 'c.jpg'])
+    const oldA = reordered.media[1]
+    const replaced = await media.replaceMedia(post.id, oldA.id, img('d.jpg'))
+    expect(replaced.media.map((m) => m.name)).toEqual(['b.jpg', 'd.jpg', 'c.jpg'])
+    expect(blobs.has(oldA.sha256)).toBe(false)
+    const removed = await media.removeMedia(post.id, replaced.media[0].id)
+    expect(removed.media.map((m) => [m.position, m.name])).toEqual([
+      [0, 'd.jpg'],
+      [1, 'c.jpg'],
+    ])
+    await expect(media.reorderMedia(post.id, [removed.media[0].id])).rejects.toThrow(/every file/)
+  })
+
+  it('a file taken off one post keeps its bytes while another post uses them', async () => {
+    const posts = new InMemorySocialPostStore()
+    const media = createSocialMediaService({ posts, blobs, maxUploadBytes: 1000 })
+    const shared = { name: 'shared.png', mime: 'image/png', bytes: bytes('shared') }
+    const a = await media.uploadPost(person, { title: 'A', networks: ['instagram'] }, [shared, { name: 'x.png', mime: 'image/png', bytes: bytes('x') }])
+    await media.uploadPost(person, { title: 'B', networks: ['instagram'] }, [shared])
+    await media.removeMedia(a.id, a.media[0].id)
+    expect(blobs.has(a.media[0].sha256)).toBe(true)
+  })
+
+  it('media edits keep the post valid: one video or PDF alone, the last file stays, graphics have none', async () => {
+    const posts = new InMemorySocialPostStore()
+    const media = createSocialMediaService({ posts, blobs, maxUploadBytes: 1000 })
+    const video = { name: 'v.mp4', mime: 'video/mp4', bytes: bytes('v') }
+    const clip = await media.uploadPost(person, { title: 'V', networks: ['tiktok'] }, [video])
+    await expect(media.addMedia(clip.id, [{ name: 'a.jpg', mime: 'image/jpeg', bytes: bytes('a') }])).rejects.toThrow(/exactly one video/)
+    await expect(media.removeMedia(clip.id, clip.media[0].id)).rejects.toThrow(/only file/)
+    const swapped = await media.replaceMedia(clip.id, clip.media[0].id, { name: 'w.webm', mime: 'video/webm', bytes: bytes('w') })
+    expect(swapped.media.map((m) => m.name)).toEqual(['w.webm'])
+    const g = await posts.createGraphic(
+      { title: 'G', format: 'square', graphic: { headline: 'H', body: '', cta: '', mode: 'light' }, networks: ['x'] },
+      person,
+    )
+    await expect(media.addMedia(g.id, [video])).rejects.toThrow(/only uploaded posts/)
+  })
+
   it('a refused upload stores nothing', async () => {
     const posts = new InMemorySocialPostStore()
     const media = createSocialMediaService({ posts, blobs, maxUploadBytes: 1000 })

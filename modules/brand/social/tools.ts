@@ -90,6 +90,20 @@ const uploadInput = z
   })
   .strict()
 const deleteInput = getInput
+const mediaAddInput = z
+  .object({
+    postId: z.string().uuid(),
+    files: z.array(uploadFile).min(1).max(SOCIAL_MAX_IMAGES),
+    at: z.number().int().min(0).optional().describe('0-based position to insert at; default the end'),
+  })
+  .strict()
+const mediaReplaceInput = z.object({ postId: z.string().uuid(), mediaId: z.string().uuid(), file: uploadFile }).strict()
+const mediaRemoveInput = z.object({ postId: z.string().uuid(), mediaId: z.string().uuid() }).strict()
+const mediaReorderInput = z
+  .object({ postId: z.string().uuid(), mediaIds: z.array(z.string().uuid()).min(1).max(SOCIAL_MAX_IMAGES).describe('every file id of the post, in the new order (the first is the cover)') })
+  .strict()
+
+const toUploadFile = (f: z.infer<typeof uploadFile>) => ({ name: f.filename, mime: f.mime, bytes: new Uint8Array(Buffer.from(f.dataB64, 'base64')) })
 
 const formats = SOCIAL_FORMATS.map((f) => `${f.id} (${f.ratio})`).join(', ')
 
@@ -105,7 +119,7 @@ export function createBrandSocialTools(deps: BrandSocialToolDeps = {}): ToolDesc
     {
       name: 'brand.social_post_list',
       module: 'brand',
-      summary: `List the company's social media posts (Brand › Social), newest first, optionally by status (draft | ready | posted). Each has its networks (${SOCIAL_NETWORKS.join(', ')}), one caption per network, an optional planned day, and either a branded graphic (copy + format) or uploaded files.`,
+      summary: `List the company's social media posts (Brand › Social) by planned day (earliest first; posts without a day last; same day newest first), optionally by status (draft | ready | posted). Each has its networks (${SOCIAL_NETWORKS.join(', ')}), one caption per network, an optional planned day, and either a branded graphic (copy + format) or uploaded files.`,
       auditClass: 'read',
       inputSchema: listInput,
       permission,
@@ -163,8 +177,65 @@ export function createBrandSocialTools(deps: BrandSocialToolDeps = {}): ToolDesc
       handler: async (ctx, input) => {
         const { files, ...rest } = uploadInput.parse(input)
         const fields = uploadPostFieldsSchema.parse(rest)
-        const bytes = files.map((f) => ({ name: f.filename, mime: f.mime, bytes: new Uint8Array(Buffer.from(f.dataB64, 'base64')) }))
-        return withHref(await (await media()).uploadPost(actorOf(ctx), fields, bytes))
+        return withHref(await (await media()).uploadPost(actorOf(ctx), fields, files.map(toUploadFile)))
+      },
+    },
+    {
+      name: 'brand.social_media_add',
+      module: 'brand',
+      summary: `Add files to an uploaded social media post afterwards (Brand › Social): files as { filename, mime, dataB64 } (same types and size limit as brand.social_post_upload), inserted at \`at\` (0-based) or at the end. The post must stay valid: images up to ${SOCIAL_MAX_IMAGES} (a carousel), or exactly one video, or exactly one PDF. Branded graphics have no files.`,
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      activity: (_input: unknown, output?: SocialPost) => (output ? `Added files to the social post “${output.title}”` : 'Added files to a social post'),
+      inputSchema: mediaAddInput,
+      permission,
+      handler: async (_ctx, input) => {
+        const { postId, files, at } = mediaAddInput.parse(input)
+        return withHref(await (await media()).addMedia(postId, files.map(toUploadFile), at))
+      },
+    },
+    {
+      name: 'brand.social_media_replace',
+      module: 'brand',
+      summary:
+        'Replace one file of an uploaded social media post (Brand › Social) with a new one ({ filename, mime, dataB64 }), keeping its place in the order. The old bytes are freed only when no other post uses them.',
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      activity: (_input: unknown, output?: SocialPost) => (output ? `Replaced a file of the social post “${output.title}”` : 'Replaced a file of a social post'),
+      inputSchema: mediaReplaceInput,
+      permission,
+      handler: async (_ctx, input) => {
+        const { postId, mediaId, file } = mediaReplaceInput.parse(input)
+        return withHref(await (await media()).replaceMedia(postId, mediaId, toUploadFile(file)))
+      },
+    },
+    {
+      name: 'brand.social_media_remove',
+      module: 'brand',
+      summary:
+        "Take one file off an uploaded social media post (Brand › Social). A post keeps at least one file (replace it or delete the post instead). The bytes are freed only when no other post uses them.",
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      activity: (_input: unknown, output?: SocialPost) => (output ? `Removed a file from the social post “${output.title}”` : 'Removed a file from a social post'),
+      inputSchema: mediaRemoveInput,
+      permission,
+      handler: async (_ctx, input) => {
+        const { postId, mediaId } = mediaRemoveInput.parse(input)
+        return withHref(await (await media()).removeMedia(postId, mediaId))
+      },
+    },
+    {
+      name: 'brand.social_media_reorder',
+      module: 'brand',
+      summary: "Reorder an uploaded social media post's files (Brand › Social): mediaIds lists every file id of the post once, in the new order; the first is the cover.",
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      activity: (_input: unknown, output?: SocialPost) => (output ? `Reordered the files of the social post “${output.title}”` : 'Reordered the files of a social post'),
+      inputSchema: mediaReorderInput,
+      permission,
+      handler: async (_ctx, input) => {
+        const { postId, mediaIds } = mediaReorderInput.parse(input)
+        return withHref(await (await media()).reorderMedia(postId, mediaIds))
       },
     },
     {

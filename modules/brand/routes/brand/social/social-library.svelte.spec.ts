@@ -42,6 +42,10 @@ describe('brand social: library', () => {
       update: vi.fn(async (id, patch) => post({ id, ...(patch as Partial<SocialPost>) })),
       remove: vi.fn(async () => undefined),
       suggestCaptions: vi.fn(),
+      addMedia: vi.fn(),
+      replaceMedia: vi.fn(),
+      removeMedia: vi.fn(),
+      reorderMedia: vi.fn(),
       ...over,
     } as SocialApi
   }
@@ -128,6 +132,41 @@ describe('brand social: library', () => {
       format: 'portrait',
       graphic: p.graphic,
     })
+  })
+
+  it('sorts by planned day after a save: undated last (owner wish 3b58af09)', async () => {
+    const a = post({ id: 'a', title: 'Alpha', plannedFor: '2027-01-10' })
+    const b = post({ id: 'b', title: 'Bravo', plannedFor: null })
+    const api = fakeApi({ update: vi.fn(async (id, patch) => post({ ...b, id, ...(patch as Partial<SocialPost>) })) })
+    setup({ posts: [a, b], api, selected: 'b' })
+    await page.getByLabelText('Planned for').fill('2027-01-05')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect.element(page.getByRole('status')).toHaveTextContent('Saved')
+    const titles = [...document.querySelectorAll('[data-testid="social-posts"] > li')].map((li) => li.textContent ?? '')
+    expect(titles[0]).toContain('Bravo')
+    expect(titles[1]).toContain('Alpha')
+  })
+
+  it('edits an uploaded post’s files: add, move, replace, remove (owner wish 61a2ab4a)', async () => {
+    const media = (id: string, name: string, position: number) => ({ id, postId: 'u', position, name, mime: 'image/jpeg', size: 3, sha256: 'a'.repeat(64) })
+    const up = post({ id: 'u', source: 'upload', format: null, graphic: null, media: [media('m1', 'one.jpg', 0), media('m2', 'two.jpg', 1)] })
+    const api = fakeApi({
+      reorderMedia: vi.fn(async () => ({ ...up, media: [media('m2', 'two.jpg', 0), media('m1', 'one.jpg', 1)] })),
+      removeMedia: vi.fn(async () => ({ ...up, media: [media('m2', 'two.jpg', 0)] })),
+    })
+    setup({ posts: [up], api, selected: 'u' })
+    const files = page.getByTestId('social-files')
+    await expect.element(files.getByRole('listitem').first()).toHaveTextContent('one.jpg')
+    await expect.element(files.getByRole('button', { name: 'Add files' })).toBeVisible()
+    await files.getByRole('listitem').first().getByRole('button', { name: 'Move later' }).click()
+    expect(api.reorderMedia).toHaveBeenCalledWith('u', ['m2', 'm1'])
+    await expect.element(files.getByRole('listitem').first()).toHaveTextContent('two.jpg')
+    await files.getByRole('listitem').nth(1).getByRole('button', { name: 'Remove' }).click()
+    expect(api.removeMedia).toHaveBeenCalledWith('u', 'm1')
+    await expect.element(files.getByRole('listitem').first()).toHaveTextContent('two.jpg')
+    // The last file can only be replaced, not removed.
+    expect(document.querySelectorAll('[data-testid="social-files"] li button')).toHaveLength(1)
+    await expect.element(files.getByRole('button', { name: 'Replace' })).toBeVisible()
   })
 
   it('suggest captions: three variants per network, one click puts it in the caption', async () => {

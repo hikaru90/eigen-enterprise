@@ -2,6 +2,13 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Brand › Social: sort by planned day + edit a post's files afterwards (wishes 3b58af09, 61a2ab4a; on branch, not released)
+
+- **Sort (3b58af09):** the library, `GET /api/brand/social/posts` and `brand.social_post_list` order by planned day, earliest first; same day newest-created first. **Decision:** posts without a planned day go after every dated one, newest-created first (one shared `compareSocialPosts` in `modules/brand/social/types.ts`; SQL `planned_for ASC NULLS LAST, created_at DESC`). The tab re-sorts after every save.
+- **Edit files (61a2ab4a):** new registry tools `brand.social_media_add` (insert at a position or append), `brand.social_media_replace` (in place), `brand.social_media_remove`, `brand.social_media_reorder` (all `internal`), routes `POST|PUT /api/brand/social/posts/[id]/media` and `PUT|DELETE …/media/[mediaId]` mapped in `ui-parity.ts`; the post editor gets a Files list (thumbnails incl. the video first-frame poster, Move earlier/later, Replace, Remove, Add files). Same upload path/validation as `brand.social_post_upload`; every change is checked against the whole resulting set (≤10 images, or one video, or one PDF); the last file can only be replaced. Store gets `setMedia` (kept rows keep their id/links). Replaced/removed bytes are freed only when no other post references the same content-addressed blob. Graphic posts have no files.
+- **No migration** (existing `brand_social_media.position` carries the order).
+- **Next:** rides the next release tag (gate runs the new store/media/component specs).
+
 ## 2026-12-10 — Hide Settings › Sign-in apps on hosted instances (on main, not released)
 
 - **Owner decision:** on hosted (managed) instances, eigenEnterprise Cloud manages sign-in apps (`cloud.eigenenterprise.app/ops/sign-in`); customers must never see a "Sign-in apps" page with hardcoded company redirect URIs. Keep it for self-hosted installs only.

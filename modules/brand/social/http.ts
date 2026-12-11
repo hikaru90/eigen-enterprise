@@ -40,6 +40,18 @@ export async function readJson(request: Request): Promise<unknown> {
   }
 }
 
+/** The media-edit form: the `files`, and for adding an optional `at` (0-based insert position). */
+export async function parseMediaForm(form: FormData): Promise<{ files: UploadFile[]; at: number | undefined }> {
+  const files: UploadFile[] = []
+  for (const v of form.getAll('files')) {
+    if (typeof v === 'string') continue
+    files.push({ name: v.name, mime: v.type, bytes: new Uint8Array(await v.arrayBuffer()) })
+  }
+  const raw = form.get('at')
+  const at = typeof raw === 'string' && raw !== '' ? z.coerce.number().int().min(0).parse(raw) : undefined
+  return { files, at }
+}
+
 /** The upload form: title, networks[], status, plannedFor, caption_<network>, and the files. */
 export async function parseUploadForm(form: FormData): Promise<{ fields: UploadPostFields; files: UploadFile[] }> {
   const str = (k: string) => {
