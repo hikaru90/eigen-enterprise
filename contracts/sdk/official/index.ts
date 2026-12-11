@@ -6,13 +6,14 @@
  * The module build bundles these files into the module (they import only `zod`/`postgres` types and
  * each other), so they need no host-surface entry.
  *
- * Groups: module (definition + context), tools (descriptors, principals, errors), events, data,
+ * Groups: module (definition + context), tools (descriptors, principals, errors), events, data, lifecycle,
  * people, llm, push, i18n, ports (+ published port types), dashboard (contributions), host binding.
  */
 export * from './module'
 export * from './tools'
 export * from './events'
 export * from './data'
+export * from './lifecycle'
 export * from './people'
 export * from './llm'
 export * from './push'

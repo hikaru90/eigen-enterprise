@@ -108,3 +108,31 @@ describe('planCompanyExport: modules’ own tables (plan/phase-module-tables.md)
     )
   })
 })
+
+describe('planCompanyExport: tables a module adopted from the company schema', () => {
+  const recapRule: TableRule = { export: 'private-as-meta', privateWhen: 'true', meta: ['id', 'member_id'], content: ['body'] }
+  const adopted = { recap_deliveries: 'mod_recap.recap_deliveries' }
+
+  it('before adoption the core rule applies in the company schema', () => {
+    const plan = planCompanyExport({ recap_deliveries: ['id', 'member_id', 'body'] }, { recap_deliveries: recapRule }, {}, adopted)
+    expect(plan[0]).toMatchObject({ table: 'recap_deliveries', hasPrivate: true })
+  })
+
+  it('after adoption the same rule follows the table into mod_recap (a member’s recap stays private)', () => {
+    const plan = planCompanyExport({ 'mod_recap.recap_deliveries': ['id', 'member_id', 'body'] }, { recap_deliveries: recapRule }, {}, adopted)
+    expect(plan).toHaveLength(1)
+    expect(plan[0]).toMatchObject({ table: 'mod_recap.recap_deliveries', hasPrivate: true })
+    expect((plan[0] as { sql: string }).sql).toContain('FROM "mod_recap"."recap_deliveries" t')
+  })
+
+  it('refuses when the table is in both places', () => {
+    expect(() =>
+      planCompanyExport(
+        { recap_deliveries: ['id', 'member_id', 'body'], 'mod_recap.recap_deliveries': ['id', 'member_id', 'body'] },
+        { recap_deliveries: recapRule },
+        {},
+        adopted,
+      ),
+    ).toThrow(ExportPlanError)
+  })
+})

@@ -1,5 +1,6 @@
 import { createHash, createHmac } from 'node:crypto'
 import postgres from 'postgres'
+import { adoptLegacyTables } from './module-db-adopt'
 
 /**
  * Every module's own tables (plan/phase-module-tables.md): one Postgres schema per module in the
@@ -72,7 +73,8 @@ export type ModuleDbInfo = {
 
 /**
  * Creates the module's role and schema, or brings them back to exactly this shape (the password,
- * the limit, the grants, its bookkeeping policy). Idempotent; runs with the owner connection.
+ * the limit, the grants, its bookkeeping policy), and adopts the module's legacy company-schema
+ * tables (module-db-adopt.ts). Idempotent; runs with the owner connection.
  */
 export async function provisionModuleDb(
   owner: postgres.Sql,
@@ -102,6 +104,12 @@ export async function provisionModuleDb(
     await tx.unsafe(
       `CREATE POLICY ${ident(name)} ON drizzle.__ee_module_migrations FOR ALL TO ${ident(name)} USING (module_id = ${literal(kernelId)}) WITH CHECK (module_id = ${literal(kernelId)})`,
     )
+    // Tables a core migration made for this module before module schemas existed move into its
+    // schema now, once, before its own migrations run (module-db-adopt.ts). Same transaction: a
+    // failed adoption leaves nothing half-moved, and the provision (so the module's load) fails loud.
+    const adopted = await adoptLegacyTables(tx, kernelId, name)
+    for (const a of adopted)
+      if (a.outcome === 'adopted') console.info(`[modules] ${kernelId}: adopted table ${a.table} into ${name} (data kept, compatibility view left in the company schema)`)
   })
   return { moduleId: kernelId, name, database }
 }

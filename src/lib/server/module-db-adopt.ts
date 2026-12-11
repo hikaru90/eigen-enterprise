@@ -1,0 +1,124 @@
+import type postgres from 'postgres'
+
+/**
+ * Adopting a module's legacy tables (plan/phase-module-repos.md R4, plan/progress.md 2026-12-11):
+ * tables a CORE migration created in the company schema before module schemas existed move into
+ * the module's own schema `mod_<id>`, with their data, indexes, constraints and sequences, and the
+ * module role becomes their owner. The list is core history (which core migration made which
+ * table), so the core keeps it, not the module.
+ *
+ * Runs inside provisionModuleDb's transaction (owner connection, under the module-db lock), so
+ * once per install and before the module's own migrations; it is idempotent (the state is read
+ * from the catalog, there is no bookkeeping to drift).
+ *
+ * Per table, by what the catalog shows (public = the company schema):
+ *  - public table, nothing in mod_<id>  → adopt: lock, SET SCHEMA, owner → module role, leave a
+ *    compatibility VIEW public.<t> (see "rollback" below) carrying the table's old grants.
+ *  - mod_<id> table + public view       → already adopted, nothing to do.
+ *  - mod_<id> table, nothing in public  → adopted and the view retired (the contract step).
+ *  - a table in BOTH schemas            → refused: the data would be in two places.
+ *  - nothing anywhere, or anything else → refused loudly (a core that has the migration always
+ *    has the table; something else changed it by hand).
+ *
+ * The foreign key to "user" (ON DELETE CASCADE) moves with the table and keeps working: Postgres
+ * runs referential checks as the owner of the referenced table and the cascade as the owner of the
+ * referencing one, so the module role needs no grant on "user". It is dropped one release later in
+ * a `-- ee:contract` migration (drizzle/next-release/), once every core in the field runs the
+ * member lifecycle hook (src/lib/module-host/member-lifecycle.ts) that replaces the cascade.
+ *
+ * Rollback: a core from before adoption reads public.<t> on the app pool. The view is a simple
+ * `SELECT *` view, so it is automatically updatable (SELECT/INSERT/UPDATE/DELETE and INSERT … ON
+ * CONFLICT go through to the moved table, the base table's column defaults apply), and that core's
+ * own `CREATE TABLE IF NOT EXISTS` for it is a no-op (the name is taken). So a rollback keeps
+ * working with the data where it is; upgrading again finds "table + view" and does nothing. The
+ * views go in the contract step, which moves the downgrade floor past this release.
+ */
+
+/** Kernel module id → the company-schema tables of it that core migrations created. */
+export const LEGACY_MODULE_TABLES: Readonly<Record<string, readonly string[]>> = {
+  // drizzle/0234_daily_recap.sql
+  recap: ['recap_member_settings', 'recap_company_settings', 'recap_deliveries'],
+}
+
+/** Every adopted table, by its old name → its name in the module schema (`mod_recap.recap_deliveries`). */
+export function adoptedTableNames(): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const [id, tables] of Object.entries(LEGACY_MODULE_TABLES))
+    for (const t of tables) out[t] = `mod_${id.replaceAll('-', '_')}.${t}`
+  return out
+}
+
+const ident = (s: string) => `"${s.replace(/"/g, '""')}"`
+const literal = (s: string) => `'${s.replace(/'/g, "''")}'`
+const TABLE_PRIVILEGES = new Set(['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'])
+
+export type AdoptionOutcome = { table: string; outcome: 'adopted' | 'already' | 'retired-view' }
+
+async function relkind(tx: postgres.TransactionSql, schema: string, table: string): Promise<string | null> {
+  const [row] = await tx<{ relkind: string }[]>`
+    SELECT c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = ${schema} AND c.relname = ${table}
+  `
+  return row?.relkind ?? null
+}
+
+/**
+ * Moves the module's legacy tables into its schema `name` (see the file comment). `tx` is the
+ * owner's transaction of provisionModuleDb; the schema and role exist already.
+ */
+export async function adoptLegacyTables(
+  tx: postgres.TransactionSql,
+  kernelId: string,
+  name: string,
+  tables: readonly string[] = LEGACY_MODULE_TABLES[kernelId] ?? [],
+): Promise<AdoptionOutcome[]> {
+  const out: AdoptionOutcome[] = []
+  for (const t of tables) {
+    const inModule = await relkind(tx, name, t)
+    const inPublic = await relkind(tx, 'public', t)
+    if (inModule === 'r' && inPublic === 'v') {
+      out.push({ table: t, outcome: 'already' })
+      continue
+    }
+    if (inModule === 'r' && inPublic === null) {
+      out.push({ table: t, outcome: 'retired-view' })
+      continue
+    }
+    if (inModule === 'r' && inPublic === 'r')
+      throw new Error(
+        `module ${kernelId}: table ${t} exists both in the company schema and in ${name}; nothing was moved — compare them and remove the stale one by hand`,
+      )
+    if (inModule !== null || inPublic !== 'r')
+      throw new Error(
+        `module ${kernelId}: cannot adopt table ${t} (company schema: ${inPublic ?? 'missing'}, ${name}: ${inModule ?? 'missing'}; expected a table in the company schema); nothing was moved`,
+      )
+
+    // The old grants (the app roles'), so the compatibility view answers exactly whom the table did.
+    const grants = await tx<{ grantee: string; privilege: string }[]>`
+      SELECT CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE r.rolname END AS grantee, a.privilege_type AS privilege
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        CROSS JOIN LATERAL aclexplode(c.relacl) a
+        LEFT JOIN pg_roles r ON r.oid = a.grantee
+       WHERE n.nspname = 'public' AND c.relname = ${t} AND a.grantee <> c.relowner
+    `
+    const [{ me }] = await tx<{ me: string }[]>`SELECT current_user AS me`
+    await tx.unsafe(`LOCK TABLE public.${ident(t)} IN ACCESS EXCLUSIVE MODE`)
+    await tx.unsafe(`ALTER TABLE public.${ident(t)} SET SCHEMA ${ident(name)}`)
+    await tx.unsafe(`ALTER TABLE ${ident(name)}.${ident(t)} OWNER TO ${ident(name)}`)
+    // The view runs as its owner (the owner connection), which no longer owns the table.
+    await tx.unsafe(`GRANT USAGE ON SCHEMA ${ident(name)} TO ${ident(me)}`)
+    await tx.unsafe(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${ident(name)}.${ident(t)} TO ${ident(me)}`)
+    await tx.unsafe(`CREATE VIEW public.${ident(t)} AS SELECT * FROM ${ident(name)}.${ident(t)}`)
+    await tx.unsafe(
+      `COMMENT ON VIEW public.${ident(t)} IS ${literal(`compatibility view: ${t} is adopted by module ${kernelId} (${name}.${t}); kept for a rollback to an older core, dropped in the next contract release`)}`,
+    )
+    for (const g of grants) {
+      if (!TABLE_PRIVILEGES.has(g.privilege)) continue
+      const to = g.grantee === 'PUBLIC' ? 'PUBLIC' : ident(g.grantee)
+      await tx.unsafe(`GRANT ${g.privilege} ON public.${ident(t)} TO ${to}`)
+    }
+    out.push({ table: t, outcome: 'adopted' })
+  }
+  return out
+}

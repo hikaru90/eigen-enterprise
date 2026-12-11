@@ -5,7 +5,7 @@ import type * as schema from './schema'
 import { recapCompanySettings, recapDeliveries, recapMemberSettings } from './schema'
 import { MAX_ATTEMPTS } from './types'
 
-/** The recap's tables in Postgres (schema.ts; created by core migration 0234). */
+/** The recap's tables in Postgres (schema.ts): in mod_recap, on the module's own connection (ctx.data.db()). */
 export type RecapDb = PostgresJsDatabase<typeof schema>
 
 type Row = typeof recapDeliveries.$inferSelect
@@ -110,6 +110,13 @@ export function dbRecapStore(db: RecapDb): RecapStore {
     },
     async fail(id, error, at) {
       await db.update(recapDeliveries).set({ status: 'failed', error, updatedAt: at }).where(eq(recapDeliveries.id, id))
+    },
+    async forgetMember(memberId) {
+      return db.transaction(async (tx) => {
+        const settings = await tx.delete(recapMemberSettings).where(eq(recapMemberSettings.memberId, memberId)).returning({ id: recapMemberSettings.memberId })
+        const deliveries = await tx.delete(recapDeliveries).where(eq(recapDeliveries.memberId, memberId)).returning({ id: recapDeliveries.id })
+        return { settings: settings.length, deliveries: deliveries.length }
+      })
     },
     async newestSent(memberId, since) {
       const [row] = await db

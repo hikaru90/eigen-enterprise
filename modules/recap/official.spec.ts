@@ -28,4 +28,12 @@ describe('recap as an official module', () => {
     await expect(recapTick(ctx(true))).rejects.toThrow('no live deps in this spec')
     expect(liveRecapDeps).toHaveBeenCalledTimes(1)
   })
+  it('a removed member goes through the live store (lifecycle.memberRemoved); a failure propagates and blocks the removal', async () => {
+    const forgetMember = vi.fn(async () => ({ settings: 1, deliveries: 3 }))
+    liveRecapDeps.mockResolvedValueOnce({ store: { forgetMember } } as never)
+    await recap.lifecycle.memberRemoved(ctx(false), { memberId: 'u1' })
+    expect(forgetMember).toHaveBeenCalledWith('u1')
+    liveRecapDeps.mockRejectedValueOnce(new Error('mod_recap unreachable'))
+    await expect(recap.lifecycle.memberRemoved(ctx(true), { memberId: 'u1' })).rejects.toThrow('mod_recap unreachable')
+  })
 })

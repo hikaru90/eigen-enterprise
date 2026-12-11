@@ -47,4 +47,11 @@ export default defineOfficialModule({
     }, RECAP_TICK_MS)
   },
   stop,
+  lifecycle: {
+    // A member left: their switch and every recap of theirs go (once the cascade from "user" was
+    // this; the contract release drops that FK). A failure throws and blocks the removal (SDK).
+    memberRemoved: async (ctx: OfficialModuleContext, { memberId }) => {
+      await (await deps(ctx)()).store.forgetMember(memberId)
+    },
+  },
 })

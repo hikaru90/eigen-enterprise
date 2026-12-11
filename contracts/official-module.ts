@@ -192,6 +192,11 @@ export type OfficialModuleDefinition = {
   start?: (ctx: unknown) => void | Promise<void>
   /** Undo `start` before a swap or rollback: clear timers, close subscriptions. */
   stop?: () => void | Promise<void>
+  /**
+   * Member lifecycle hooks (contracts/sdk/official/lifecycle.ts), called with the module context:
+   * `memberRemoved` deletes the member's rows in the module's own schema before the account goes.
+   */
+  lifecycle?: { memberRemoved?: (ctx: unknown, event: { memberId: string }) => Promise<void> }
 }
 
 // ─── The island (a module page in the browser) ──────────────────────────────────────────────
