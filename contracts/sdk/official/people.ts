@@ -22,11 +22,12 @@ export type ModulePeople = {
   asPerson<T>(personId: string, fn: () => Promise<T>): Promise<T>
 }
 
-// ── co-workers on the SDK (appended): a profile picture's address. The core's $lib/profile/profile
-// re-exports these (one rule for the server, the browser and modules).
+// ── co-workers on the SDK (appended): a profile picture's address, as the core's $lib/profile/profile
+// has it (the UI kit vendors that file, so it cannot import the SDK); src/lib/module-host/official-sdk.ts
+// checks the route is the same literal, and official-sdk.spec the same answers.
 
 /** The authenticated route that serves a profile picture by its SHA-256. */
-export const AVATAR_ROUTE = '/api/people/avatar'
+export const AVATAR_ROUTE = '/api/people/avatar' as const
 
 const SHA256 = /^[0-9a-f]{64}$/
 

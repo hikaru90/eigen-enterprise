@@ -869,3 +869,8 @@ export type _SdkConformanceCoworkersMessages = [
   Assert<Same<import('../../../modules/coworkers/server/messages-types').StreamFrame, import('$lib/ports/messages').StreamFrame>>,
   Assert<Same<import('../../../modules/coworkers/server/messages-types').CoworkerPresencePort, import('$lib/ports/messages').CoworkerPresencePort>>,
 ]
+
+export type _SdkConformanceCoworkersAvatar = [
+  Assert<Same<typeof Sdk.AVATAR_ROUTE, typeof import('$lib/profile/profile').AVATAR_ROUTE>>,
+  Assert<Same<typeof Sdk.avatarUrl, typeof import('$lib/profile/profile').avatarUrl>>,
+]
