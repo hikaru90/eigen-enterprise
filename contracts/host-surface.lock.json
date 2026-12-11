@@ -9254,7 +9254,7 @@
       "currentCompanySection"
     ],
     "$lib/shell/href": ["appHref"],
-    "$lib/shell/module-copy": ["ownerModuleBlurb"],
+    "$lib/shell/module-copy": ["CORE_BLURBS", "ownerModuleBlurb"],
     "$lib/shell/module-tone": ["isDark", "markOf", "toneOf"],
     "$lib/shell/title": ["PRODUCT_NAME", "docTitle"],
     "$lib/svelte/change-feed": ["ChangeFeed"],
