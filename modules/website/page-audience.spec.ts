@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { KernelError } from '$lib/kernel/errors'
-import { decide } from '$lib/server/decisions/decide'
-import { inMemoryDecisionStore } from '$lib/server/decisions/store'
-import { LlmHttpError, LlmNotConfiguredError } from '$lib/server/llm/errors'
-import { websitePageAudience } from './decision-kinds'
+import { bindTestHost, TestToolError as KernelError } from 'eigen-sdk/official/test-kernel'
+
+// toolError throws the test kernel's TestToolError (named KernelError, carrying the code).
+bindTestHost()
+import { TestLlmHttpError as LlmHttpError, TestLlmNotConfiguredError as LlmNotConfiguredError } from 'eigen-sdk/official/test-kernel'
+import { bindWebsiteTestHost } from './test-host'
 import {
   AUDIENCE_JSON_SCHEMA,
   AUDIENCE_MAX_ATTEMPTS,
@@ -133,80 +134,50 @@ describe('createPageAudienceClassifier', () => {
 })
 
 describe('liveAudienceChat', () => {
-  it('goes through the LLM gateway on the company provider (never a direct provider call)', async () => {
-    const llmChatCompletion = vi.fn().mockResolvedValue(answer({ audience: 'public_website', reason: 'ok' }))
+  it('goes through the LLM gateway (ctx.llm) on the company provider (never a direct provider call)', async () => {
+    const chat = vi.fn().mockResolvedValue(answer({ audience: 'public_website', reason: 'ok' }))
     const onCompanyProvider = vi.fn(<T,>(fn: () => Promise<T>) => fn())
-    vi.doMock('$lib/server/llm/llm-client', () => ({ llmChatCompletion }))
-    vi.doMock('$lib/server/llm/company-provider', () => ({ onCompanyProvider }))
-    try {
-      const input = {
-        userId: 'u1',
-        messages: buildAudienceMessages(pitchDeck),
-        temperature: 0,
-        task: 'website.page_audience',
-        responseFormat: 'json_object' as const,
-      }
-      await expect(liveAudienceChat(input)).resolves.toEqual(answer({ audience: 'public_website', reason: 'ok' }))
-      expect(onCompanyProvider).toHaveBeenCalledTimes(1)
-      expect(llmChatCompletion).toHaveBeenCalledWith(input)
-    } finally {
-      vi.doUnmock('$lib/server/llm/llm-client')
-      vi.doUnmock('$lib/server/llm/company-provider')
+    bindWebsiteTestHost({ llm: { chat, onCompanyProvider } })
+    const input = {
+      userId: 'u1',
+      messages: buildAudienceMessages(pitchDeck),
+      temperature: 0,
+      task: 'website.page_audience',
+      responseFormat: 'json_object' as const,
     }
+    await expect(liveAudienceChat(input)).resolves.toEqual(answer({ audience: 'public_website', reason: 'ok' }))
+    expect(onCompanyProvider).toHaveBeenCalledTimes(1)
+    expect(chat).toHaveBeenCalledWith(input)
   })
 })
 
 describe('shadowedAudienceClassifier (CB2: website.page_audience in shadow)', () => {
-  const jev = (choice: 'public_website' | 'internal_document', confidence: number) =>
-    vi.fn(async () => ({
-      model: 'typesafe/jev-1.13-20260917',
-      answers: { decision: { choice, confidence, distribution: { public_website: 1 - confidence, internal_document: confidence } } },
-      costUsd: 0.000014,
-      durationMs: 300,
-    }))
-
-  it('the guard acts on the chat judge’s verdict (reason included); Jev’s answer is logged next to it', async () => {
-    const store = inMemoryDecisionStore()
+  // With the core's decide and its decision log: modules/website-page-audience.spec.ts.
+  it('shadow: the guard acts on the chat judge’s verdict, reason included', async () => {
     const judge = vi.fn(async () => ({ audience: 'internal_document' as const, reason: 'Investor terms.' }))
-    const ask = jev('public_website', 0.8)
-    const classify = shadowedAudienceClassifier(judge, (kind, input, opts) => decide(kind, input, opts, { ask, store }))
+    const classify = shadowedAudienceClassifier(judge, async (_kind, _input, opts) => ({
+      outcome: 'decided',
+      choice: await opts.judge.current(),
+      source: 'current_judge',
+    }))
     await expect(classify({ userId: 'u1', page: pitchDeck })).resolves.toEqual({ audience: 'internal_document', reason: 'Investor terms.' })
-    expect(judge).toHaveBeenCalledWith({ userId: 'u1', page: pitchDeck })
-    expect(ask).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'u1', task: 'decisions.judge', kindId: 'website.page_audience', state: websitePageAudience.state(pitchDeck) }),
-    )
-    expect(store.rows()[0]).toMatchObject({
-      kind: 'website.page_audience',
-      status: 'shadow',
-      judgeChoice: 'internal_document',
-      jevChoice: 'public_website',
-      usedSource: 'current_judge',
-      requestedBy: 'u1',
-      input: { slug: 'pitch-deck', title: 'Seed pitch deck', kind: 'doc', visibility: 'private', bodyChars: pitchDeck.body.length },
-    })
-    // The page body (an internal document) is never kept in the log.
-    expect(JSON.stringify(store.rows())).not.toContain('pre-money')
   })
 
-  it('a Jev failure leaves the guard exactly as today (the chat judge’s verdict)', async () => {
-    const store = inMemoryDecisionStore()
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  it('enforced: Jev’s choice is used, its criterion is the reason', async () => {
     const classify = shadowedAudienceClassifier(
-      async () => ({ audience: 'public_website' as const, reason: 'A product page.' }),
-      (kind, input, opts) =>
-        decide(kind, input, opts, { ask: vi.fn(async () => Promise.reject(new LlmNotConfiguredError('no decision slot'))), store }),
+      async () => ({ audience: 'public_website' as const, reason: 'unused' }),
+      async () => ({ outcome: 'decided', choice: 'internal_document', source: 'jev' }),
     )
-    await expect(classify({ userId: 'u1', page: pitchDeck })).resolves.toEqual({ audience: 'public_website', reason: 'A product page.' })
-    expect(store.rows()[0]).toMatchObject({ jevError: expect.stringContaining('no decision slot'), usedSource: 'current_judge' })
-    error.mockRestore()
+    const out = await classify({ userId: 'u1', page: pitchDeck })
+    expect(out.audience).toBe('internal_document')
+    expect(out.reason).toMatch(/investors/)
   })
 
-  it('a chat judge failure stays the guard’s failure', async () => {
-    const store = inMemoryDecisionStore()
+  it('no decision fails loud; nothing is changed', async () => {
     const classify = shadowedAudienceClassifier(
-      async () => Promise.reject(new KernelError('not_configured', NO_PROVIDER_MESSAGE)),
-      (kind, input, opts) => decide(kind, input, opts, { ask: jev('public_website', 1), store }),
+      async () => ({ audience: 'public_website' as const, reason: 'x' }),
+      async () => ({ outcome: 'pending' }),
     )
-    await expect(classify({ userId: 'u1', page: pitchDeck })).rejects.toMatchObject({ code: 'not_configured' })
+    await expect(classify({ userId: 'u1', page: pitchDeck })).rejects.toThrow(/gave no decision/)
   })
 })

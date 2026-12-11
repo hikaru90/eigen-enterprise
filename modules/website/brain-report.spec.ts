@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BrainItemReport } from '$lib/server/brain/intake/types'
-import { parseBrainItemReport } from '$lib/server/brain/intake/types'
+import type { BrainItemReport } from 'eigen-sdk/official'
 import { websiteManifest } from './manifest'
 import { InMemoryWebsiteStore } from './store'
 import { WEBSITE_BRAIN_KINDS, websitePageReport, withBrainReports } from './brain-report'
@@ -21,7 +20,7 @@ describe('website → brain reports', () => {
 
     const live = await store.setVisibility('about', 'public')
     const upsert = sent.at(-1)!
-    expect(parseBrainItemReport(upsert)).toEqual(upsert)
+    // The intake's own validator accepts it: modules/website-brain-report.spec.ts (the validator is the core's).
     expect(upsert).toMatchObject({
       op: 'upsert',
       item: { sourceModule: 'website', sourceKind: 'page', sourceId: live.id, ownerUserId: null, audience: { kind: 'company' }, title: 'About', text: 'We build.', ref: '/s/about' },

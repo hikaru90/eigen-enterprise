@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { KernelEvent } from '$lib/kernel/events'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
-import { SubstrateError, SubstrateUnavailableError, type EeEvent } from '$lib/server/ee/client'
+import type { AuditTrailEvent as KernelEvent } from 'eigen-sdk/official'
+import type { ToolContext, ToolDescriptor } from 'eigen-sdk/official'
+import { FakeEeError as SubstrateError, FakeEeUnavailableError as SubstrateUnavailableError, fakeEeFailureOf } from './apps/testing'
+import type { EeEvent } from 'eigen-sdk/official'
 import { createActivityTools } from './activity-tools'
 import { FakeEe } from './apps/testing'
 import { WEBSITE_ACTIVITY_TOOL } from './manifest'
@@ -65,7 +66,7 @@ async function setup(input: { ee?: FakeEe; statusThrows?: Error; events?: Kernel
       }
     : ee
   const toolEvents = async () => input.events ?? []
-  const tools = createActivityTools({ ee: activityEe, toolEvents })
+  const tools = createActivityTools({ ee: activityEe, toolEvents, eeFailureOf: fakeEeFailureOf })
   const tool = tools.find((t) => t.name === WEBSITE_ACTIVITY_TOOL) as ToolDescriptor
   const run = (i: unknown = {}) => tool.handler(human, i)
   return { tool, run }

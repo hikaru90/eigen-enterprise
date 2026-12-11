@@ -7,13 +7,16 @@ const { listPagesMock, isAdminMock } = vi.hoisted(() => ({
 vi.mock('../../store', () => ({
   defaultWebsiteStore: () => ({ listPages: listPagesMock }),
 }))
-vi.mock('$lib/server/auth/user-role', () => ({ isUserAdmin: isAdminMock }))
+vi.mock('../../page-auth', () => ({ isAdmin: isAdminMock }))
 const { companyMock } = vi.hoisted(() => ({
   companyMock: vi.fn(async (): Promise<string | null> => 'Kindred'),
 }))
-vi.mock('$lib/server/overview/sources', () => ({ foundingCompanyName: companyMock }))
 
+import { bindWebsiteTestHost } from '../../test-host'
 import { load } from './+page.server'
+
+// The company's name comes from ctx.install (the founding interview's name).
+bindWebsiteTestHost({ services: { install: { company: { name: () => companyMock() } } } })
 
 const pages = [
   { slug: 'home', title: 'Home', kind: 'page', visibility: 'public' },

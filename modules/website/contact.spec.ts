@@ -1,21 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { ZodError } from 'zod'
-import { InMemoryEventSink, type EventSink } from '$lib/kernel/events'
-import { handleContactSubmit } from './contact'
+import { handleContactSubmit, type ContactEmit } from './contact'
 import { InMemoryWebsiteStore, type CreateContactInput, type WebsiteStore } from './store'
 
 type Deps = {
   store: WebsiteStore
-  eventSink: EventSink
+  emit: ContactEmit
   principalId?: string
 }
 
+type Emitted = Parameters<ContactEmit>[0]
+
 function makeDeps(
   overrides: Partial<Deps> = {},
-): { deps: Deps; store: InMemoryWebsiteStore; sink: InMemoryEventSink } {
+): { deps: Deps; store: InMemoryWebsiteStore; sink: { events: Emitted[] } } {
   const store = new InMemoryWebsiteStore()
-  const sink = new InMemoryEventSink()
-  const deps: Deps = { store, eventSink: sink, ...overrides }
+  const sink = { events: [] as Emitted[] }
+  const deps: Deps = { store, emit: async (e) => void sink.events.push(e), ...overrides }
   return { deps, store, sink }
 }
 

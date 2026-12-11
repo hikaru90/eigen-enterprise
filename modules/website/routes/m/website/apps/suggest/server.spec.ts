@@ -1,22 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { KernelRegistry } from '$lib/kernel/registry'
 import { InMemoryServiceStore } from '../../../../../apps/store'
-import { FakeEe } from '../../../../../apps/testing'
+import { FakeEe, fakeServerDeps } from '../../../../../apps/testing'
 import { createAppTools } from '../../../../../apps/tools'
 import { InMemoryConnectedRepoStore } from '../../../../../github/repos-store'
+import { bindWebsiteTestHost } from '../../../../../test-host'
 
 const { holder } = vi.hoisted(() => ({
-  holder: { registry: null as unknown, admins: new Set<string>(), answer: '' as string },
-}))
-
-// The real requireAdmin runs; only the role lookup is faked.
-vi.mock('$lib/server/auth/user-role', () => ({
-  isUserAdmin: async (id: string) => holder.admins.has(id),
-}))
-vi.mock('$lib/server/boot', () => ({ appKernel: async () => ({ registry: holder.registry }) }))
-vi.mock('../../../../../../index', () => ({
-  bootstrapKernel: () => ({ registry: holder.registry }),
-  ensureSystemModulesActive: async () => undefined,
+  holder: { admins: new Set<string>(), answer: '' as string },
 }))
 
 import { POST } from './+server'
@@ -37,17 +27,17 @@ async function setup(answer: string) {
     deployKeyId: null,
     connectedBy: 'human:u1',
   })
-  const registry = new KernelRegistry()
-  for (const t of createAppTools({
+  const tools = createAppTools({
+    ...fakeServerDeps(),
     ee,
     repos,
     services: new InMemoryServiceStore(),
     mintToken: async () => 'x',
     chat: async () => ({ choices: [{ message: { content: answer } }] }),
-  }))
-    registry.register(t)
-  holder.registry = registry
+  })
   holder.admins = new Set(['owner'])
+  // The real requireAdmin runs (page-auth.ts); only the member's role is faked (the SDK page host).
+  bindWebsiteTestHost({ tools, admins: (id) => holder.admins.has(id) })
   return { ee }
 }
 

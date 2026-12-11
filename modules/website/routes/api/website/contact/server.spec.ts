@@ -1,23 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { handleContactSubmitMock, defaultWebsiteStoreMock, bootstrapKernelMock } = vi.hoisted(() => ({
+const { handleContactSubmitMock, defaultWebsiteStoreMock, liveContactEmitMock } = vi.hoisted(() => ({
   handleContactSubmitMock: vi.fn(),
   defaultWebsiteStoreMock: vi.fn(),
-  bootstrapKernelMock: vi.fn(),
+  liveContactEmitMock: vi.fn(),
 }))
 
 vi.mock('../../../../contact', () => ({
   handleContactSubmit: handleContactSubmitMock,
+  liveContactEmit: liveContactEmitMock,
 }))
 
 vi.mock('../../../../store', () => ({
   defaultWebsiteStore: defaultWebsiteStoreMock,
 }))
 
-vi.mock('$lib/server/boot', () => ({ appKernel: async () => bootstrapKernelMock() }))
-
-import { isApiErrorBody } from '$lib/server/http/api-error'
+import { bindWebsiteTestHost } from '../../../../test-host'
 import { GET, POST } from './+server'
+
+/** The core's API error body: `{ error: string }`. */
+const isApiErrorBody = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && typeof (value as { error?: unknown }).error === 'string'
+
+const host = bindWebsiteTestHost()
 
 function postEvent(body: string | unknown) {
   return {
@@ -32,7 +37,7 @@ function postEvent(body: string | unknown) {
 describe('POST /api/website/contact', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    bootstrapKernelMock.mockReturnValue({ eventSink: { emit: vi.fn() } })
+    liveContactEmitMock.mockReturnValue(vi.fn())
     defaultWebsiteStoreMock.mockReturnValue({ createContact: vi.fn() })
     handleContactSubmitMock.mockResolvedValue({ id: 'contact-1' })
   })
@@ -43,10 +48,10 @@ describe('POST /api/website/contact', () => {
     expect(await res.json()).toEqual({ id: 'contact-1' })
   })
 
-  it('hands the raw body, the default store, and the kernel event sink to handleContactSubmit', async () => {
+  it('hands the raw body, the default store, and the module context’s events to handleContactSubmit', async () => {
     const body = { email: 'jane@example.com' }
-    const sink = { emit: vi.fn() }
-    bootstrapKernelMock.mockReturnValue({ eventSink: sink })
+    const sink = vi.fn()
+    liveContactEmitMock.mockReturnValue(sink)
     const store = { createContact: vi.fn() }
     defaultWebsiteStoreMock.mockReturnValue(store)
 
@@ -56,7 +61,8 @@ describe('POST /api/website/contact', () => {
     const [rawInput, deps] = handleContactSubmitMock.mock.calls[0]
     expect(rawInput).toEqual(body)
     expect(deps.store).toBe(store)
-    expect(deps.eventSink).toBe(sink)
+    expect(deps.emit).toBe(sink)
+    expect(liveContactEmitMock).toHaveBeenCalledWith(host.ctx)
   })
 
   it('rejects invalid JSON with 400 without touching the handler', async () => {

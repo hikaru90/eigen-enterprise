@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { KernelError } from '$lib/kernel/errors'
-import type { ToolContext } from '$lib/kernel/types'
-import { EeClient, type EeTransport } from '$lib/server/ee/client'
+import { bindTestHost, TestToolError as KernelError } from 'eigen-sdk/official/test-kernel'
+
+// toolError throws the test kernel's TestToolError (named KernelError, carrying the code).
+bindTestHost()
+import type { ToolContext } from 'eigen-sdk/official'
+import { FakeEeUnavailableError, fakeServerDeps, transportEe, type EeTransport } from '../apps/testing'
 import { websiteManifest } from '../manifest'
 import { SUBSTRATE_TOOL_NAMES } from './manifest'
 import { createSubstrateTools } from './tools'
@@ -19,7 +22,7 @@ function recordingTransport(answer: { status: number; data: unknown } = { status
 }
 
 function tools(transport: EeTransport) {
-  return new Map(createSubstrateTools({ client: new EeClient(transport) }).map((t) => [t.name, t]))
+  return new Map(createSubstrateTools({ client: transportEe(transport) as never, ...fakeServerDeps() }).map((t) => [t.name, t]))
 }
 
 describe('substrate module', () => {
@@ -33,8 +36,7 @@ describe('substrate module', () => {
 
   it('status reports managed:false explicitly when not running under ee', async () => {
     const t = tools(async () => {
-      const { SubstrateUnavailableError } = await import('$lib/server/ee/client')
-      throw new SubstrateUnavailableError('ENOENT')
+      throw new FakeEeUnavailableError('ENOENT')
     })
     const out = (await t.get('substrate.status')!.handler(agent, {})) as { managed: boolean; reason: string }
     expect(out.managed).toBe(false)
@@ -84,7 +86,8 @@ describe('substrate module', () => {
     }
     const t = new Map(
       createSubstrateTools({
-        client: new EeClient(transport),
+        client: transportEe(transport) as never,
+        ...fakeServerDeps(),
         pools: async () => [
           { pool: 'request', size: 10, inUse: 4, waiting: 1 },
           { pool: 'background', size: 10, inUse: 2, waiting: 0 },
@@ -116,10 +119,10 @@ describe('substrate module', () => {
   it('health off ee: the pools, and managed:false for the rest', async () => {
     const t = new Map(
       createSubstrateTools({
-        client: new EeClient(async () => {
-          const { SubstrateUnavailableError } = await import('$lib/server/ee/client')
-          throw new SubstrateUnavailableError('ENOENT')
-        }),
+        client: transportEe(async () => {
+          throw new FakeEeUnavailableError('ENOENT')
+        }) as never,
+        ...fakeServerDeps(),
         pools: async () => [{ pool: 'request', size: 10, inUse: 0, waiting: 0 }],
       }).map((x) => [x.name, x]),
     )

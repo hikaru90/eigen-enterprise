@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import type { ToolContext } from '$lib/kernel/types'
-import { SubstrateError, SubstrateUnavailableError } from '$lib/server/ee/client'
-import { GitHubApi } from '$lib/server/github/api'
-import { GitHubUserError } from '$lib/server/github/plain-errors'
+import type { ToolContext } from 'eigen-sdk/official'
+import { FakeEeError as SubstrateError, FakeEeUnavailableError as SubstrateUnavailableError, fakeEeFailureOf, testRequireHuman } from '../apps/testing'
+import { TestGitHubApi as GitHubApi, testGitHubApiFailureOf } from './testing'
+import { GitHubUserError } from './plain-errors'
 import { createGitHubConnectTools, type DeployKeyEe } from './connect-tools'
 import { InMemoryConnectedRepoStore } from './repos-store'
 import { InMemoryGitHubStore } from './store'
+
+const githubTestDeps = { apiFailureOf: testGitHubApiFailureOf, eeFailureOf: fakeEeFailureOf, requireHuman: testRequireHuman }
 
 const human: ToolContext = {
   principal: { id: 'u1', kind: 'human', roles: ['admin'] },
@@ -61,7 +63,7 @@ function setup() {
   const ee = new FakeEe()
   const repos = new InMemoryConnectedRepoStore()
   const tools = new Map(
-    createGitHubConnectTools({ github: new InMemoryGitHubStore(), repos, api, ee }).map((t) => [
+    createGitHubConnectTools({ ...githubTestDeps,  github: new InMemoryGitHubStore(), repos, api, ee }).map((t) => [
       t.name,
       t,
     ]),

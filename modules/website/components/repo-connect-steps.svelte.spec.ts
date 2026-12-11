@@ -5,13 +5,15 @@ import RepoConnectSteps, { type RepoConnectData } from './repo-connect-steps.sve
 
 /**
  * The stepper is driven by clicks alone: the current step is $state moved by
- * submit handlers (via a fake `$app/forms` enhance that answers with canned
+ * submit handlers (via a fake kit `enhance` that answers with canned
  * action results) and by plain onclick handlers — never an $effect.
  */
 
 const { results } = vi.hoisted(() => ({ results: new Map<string, unknown>() }))
 
-vi.mock('$app/forms', () => ({
+// The kit's enhance (eigen-sdk/official/ui) answers with canned action results; the rest of the kit is real.
+vi.mock('eigen-sdk/official/ui', async (original) => ({
+  ...(await original<object>()),
   enhance: (form: HTMLFormElement, fn?: () => unknown) => {
     const handler = async (event: Event) => {
       event.preventDefault()

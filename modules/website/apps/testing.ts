@@ -1,5 +1,9 @@
-import { isDirectHuman, toolError, type EeDeploy, type EeEvent, type EeStatusView as EeStatus, type Shows, type ShowsTarget, type TargetChange, type TargetsEe, type ToolContext } from 'eigen-sdk/official'
+import { isDirectHuman, toolError, type EeDeploy, type EeEvent, type ModuleEe, type EeStatusView as EeStatus, type Shows, type ShowsTarget, type TargetChange, type TargetsEe, type ToolContext } from 'eigen-sdk/official'
+import { bindTestHost } from 'eigen-sdk/official/test-kernel'
 import type { EeFailureOf, RequireHuman, WebsiteTargets } from '../live'
+
+// Specs using these doubles refuse through toolError: the SDK test host makes it a TestToolError.
+bindTestHost()
 import type { AppsEe } from './tools'
 import type { RepoContract } from './contract'
 
@@ -49,7 +53,8 @@ export class FakeTargetError extends Error {
 const describeShows = (s: Shows): string =>
   s.kind === 'console' ? 'the console' : s.kind === 'site' ? 'the company website' : s.kind === 'app' ? `the app ${s.app}` : s.kind === 'calls' ? 'calls' : 'nothing'
 const sameShows = (a: Shows, b: Shows) => a.kind === b.kind && (a.kind !== 'app' || (b.kind === 'app' && a.app === b.app))
-const showsOf = (status: Pick<EeStatus, 'settings' | 'routes'>, host: string): Shows => {
+/** What ee serves on a host (ctx.hosting.showsOf: the core's rule, calls and earlier console hosts included). */
+export const fakeShowsOf = (status: Pick<EeStatus, 'settings' | 'routes'>, host: string): Shows => {
   const st = status.settings
   if (host === st.consoleHost) return { kind: 'console' }
   if (st.callsHost && host === st.callsHost) return { kind: 'calls' }
@@ -68,7 +73,7 @@ const showsOf = (status: Pick<EeStatus, 'settings' | 'routes'>, host: string): S
  */
 export function fakeTargets(): WebsiteTargets {
   const plan = (status: Pick<EeStatus, 'settings' | 'routes'>, host: string, _shows: ShowsTarget) => {
-    const before = showsOf(status, host)
+    const before = fakeShowsOf(status, host)
     if (host === status.settings.consoleHost)
       throw new FakeTargetError(`${host} shows the console. Give the console another address first, then ${host} can show something else.`)
     if (before.kind === 'calls') throw new FakeTargetError(`${host} is the calls address: it follows the console address and cannot show anything else.`)
@@ -105,7 +110,7 @@ export function fakeTargets(): WebsiteTargets {
     },
     removeTarget: async (ee, i): Promise<TargetChange> => {
       const status = await readStatus(ee)
-      const before = showsOf(status, i.host)
+      const before = fakeShowsOf(status, i.host)
       if (i.expect && !sameShows(before, i.expect))
         throw new FakeTargetError(`${i.host} shows ${describeShows(before)}, not ${describeShows(i.expect)}, so it is not removed here.`)
       if (before.kind === 'nothing') throw new FakeTargetError(`${i.host} shows nothing on this server; there is nothing to remove.`)
@@ -118,7 +123,7 @@ export function fakeTargets(): WebsiteTargets {
 }
 
 /** What the website's tool specs give every ee-touching tool set: the fakes above. */
-export const fakeServerDeps = () => ({ eeFailureOf: fakeEeFailureOf, targets: fakeTargets(), requireHuman: testRequireHuman })
+export const fakeServerDeps = () => ({ eeFailureOf: fakeEeFailureOf, targets: fakeTargets(), requireHuman: testRequireHuman, showsOf: fakeShowsOf })
 
 /** Test double for ee's control API (used by the tool and page specs). */
 
@@ -309,5 +314,39 @@ export class FakeEe implements AppsEe {
     this.calls.push({ verb: 'removeApp', input: i })
     this.workloads = this.workloads.filter((w) => w.name !== i.name)
     return { rev: 's3', reconcileError: null }
+  }
+}
+
+/** ee's control-API transport (the core's EeTransport), as the specs fake it. */
+export type EeTransport = (method: string, path: string, body?: unknown) => Promise<{ status: number; data: unknown }>
+
+/**
+ * ee over a fake transport, for the specs that check the exact control-API calls a tool makes: the
+ * core's EeClient paths and bodies for the verbs the website's hosting and GitHub tools use; a
+ * status ≥ 400 is a FakeEeError with ee's `detail`, as the core's client throws its SubstrateError.
+ */
+export function transportEe(transport: EeTransport): Pick<
+  ModuleEe,
+  'status' | 'events' | 'backups' | 'addDomain' | 'removeDomain' | 'removeApp' | 'setSecret' | 'fetchSource' | 'createApp' | 'deploy'
+> {
+  const call = async <T,>(method: string, path: string, body?: unknown): Promise<T> => {
+    const { status, data } = await transport(method, path, body)
+    if (status >= 400) {
+      const problem = data as { detail?: string; type?: string } | null
+      throw new FakeEeError(status, problem?.detail ?? `HTTP ${status}`, problem?.type ?? null, data)
+    }
+    return data as T
+  }
+  return {
+    status: () => call('GET', '/v1/status'),
+    events: (workload) => call('GET', `/v1/events?${new URLSearchParams({ workload })}`),
+    backups: () => call('GET', '/v1/backups'),
+    addDomain: (i) => call('POST', '/v1/domains', i),
+    removeDomain: (i) => call('DELETE', '/v1/domains', i),
+    removeApp: (i) => call('DELETE', '/v1/apps', i),
+    setSecret: (i) => call('POST', '/v1/secrets', i),
+    fetchSource: (i) => call('POST', '/v1/sources/fetch', i),
+    createApp: (i) => call('POST', '/v1/apps', i),
+    deploy: (i) => call('POST', '/v1/deploy', i),
   }
 }

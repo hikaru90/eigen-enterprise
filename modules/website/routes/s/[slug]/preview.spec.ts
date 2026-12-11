@@ -8,12 +8,13 @@ const { getPageMock, isAdminMock } = vi.hoisted(() => ({
 vi.mock('../../../store', () => ({
   defaultWebsiteStore: () => ({ getPage: getPageMock }),
 }))
-vi.mock('$lib/server/brand-theme/active-visual-set', () => ({
-  findActiveVisualTokens: async () => null,
-}))
-vi.mock('$lib/server/auth/user-role', () => ({ isUserAdmin: isAdminMock }))
+vi.mock('../../../page-auth', () => ({ isAdmin: isAdminMock, requireAdmin: vi.fn() }))
 
+import { bindWebsiteTestHost } from '../../../test-host'
 import { load } from './+page.server'
+
+// No active visual set (ctx.companySite).
+bindWebsiteTestHost({ services: { companySite: { visualTokens: async () => null } } })
 
 const page = (visibility: string) => ({
   title: 'About',

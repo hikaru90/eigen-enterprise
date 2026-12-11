@@ -1,39 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import {
-  InMemoryApprovalModeStore,
-  InMemoryApprovalStore,
-  ModeAwareApprovalPolicy,
-} from '$lib/kernel/approvals'
-import { KernelRegistry } from '$lib/kernel/registry'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
-import { SubstrateError, SubstrateUnavailableError } from '$lib/server/ee/client'
+import type { ToolContext, ToolDescriptor } from 'eigen-sdk/official'
 import { createActivityTools } from '../../../activity-tools'
 import { InMemoryServiceStore } from '../../../apps/store'
-import { FakeEe } from '../../../apps/testing'
-import {
-  APP_AGENT_GATED_TOOLS,
-  createAppTools,
-  type AppListResult,
-} from '../../../apps/tools'
-import {
-  InMemoryConnectedRepoStore,
-  type NewConnectedRepo,
-} from '../../../github/repos-store'
-
-const { holder } = vi.hoisted(() => ({
-  holder: {
-    registry: null as unknown,
-  },
-}))
-
-vi.mock('$lib/server/auth/require-admin', () => ({ requireAdmin: async (u: unknown) => u }))
-vi.mock('$lib/server/boot', () => ({ appKernel: async () => ({ registry: holder.registry }) }))
-vi.mock('../../../../index', () => ({
-  bootstrapKernel: () => ({ registry: holder.registry }),
-  ensureSystemModulesActive: async () => undefined,
-}))
-
+import { FakeEe, FakeEeError, FakeEeUnavailableError, fakeServerDeps } from '../../../apps/testing'
+import { createAppTools, type AppListResult } from '../../../apps/tools'
+import { InMemoryConnectedRepoStore, type NewConnectedRepo } from '../../../github/repos-store'
+import { bindWebsiteTestHost } from '../../../test-host'
 import { load } from './+page.server'
 
 const form = {
@@ -94,20 +67,13 @@ async function setup() {
       permission: { roles: ['admin'] },
       handler: readRepositories,
     },
-    ...createAppTools({ ee, repos, services, mintToken: async () => 'x' }),
+    ...createAppTools({ ee, repos, services, mintToken: async () => 'x', ...fakeServerDeps() }),
     // The kernel audit read is faked empty: the rail's rows here come from
     // ee's journal (the deploys the spec just made).
-    ...createActivityTools({ ee, toolEvents: async () => [] }),
+    ...createActivityTools({ ee, toolEvents: async () => [], eeFailureOf: fakeServerDeps().eeFailureOf }),
   ]
-  const registry = new KernelRegistry({
-    approvalPolicy: new ModeAwareApprovalPolicy(
-      new Set(APP_AGENT_GATED_TOOLS),
-      new InMemoryApprovalModeStore('ask'),
-    ),
-    approvalStore: new InMemoryApprovalStore(),
-  })
-  for (const t of tools) registry.register(t)
-  holder.registry = registry
+  // The owner's clicks run the tools (pageActions().runAsClick).
+  bindWebsiteTestHost({ tools })
   // The owner's own click is a human action: deploys go through the tool as them.
   const deployAsOwner = async (input: Record<string, unknown>) => {
     const deploy = tools.find((t) => t.name === 'website.app_deploy') as ToolDescriptor
@@ -177,7 +143,7 @@ describe('/m/website: the module front page (apps + activity)', () => {
       contract: form,
     })
     ee.status = async () => {
-      throw new SubstrateUnavailableError('ENOENT')
+      throw new FakeEeUnavailableError('ENOENT')
     }
 
     const data = (await load(event())) as {
@@ -211,7 +177,7 @@ describe('/m/website: the module front page (apps + activity)', () => {
       deployKeyId: 'sealed-key-id',
     })
     ee.status = async () => {
-      throw new SubstrateError(500, 'server-failed', null, null)
+      throw new FakeEeError(500, 'server-failed', null, null)
     }
     const data = (await load(event())) as {
       apps: AppListResult | null
@@ -246,7 +212,7 @@ describe('/m/website: the module front page (apps + activity)', () => {
   it('shows both errors when the server and independent repository inventory fail', async () => {
     const { ee, readRepositories } = await setup()
     ee.status = async () => {
-      throw new SubstrateError(500, 'server-failed', null, null)
+      throw new FakeEeError(500, 'server-failed', null, null)
     }
     readRepositories.mockRejectedValueOnce(new Error('Repository inventory unavailable'))
     const data = (await load(event())) as {

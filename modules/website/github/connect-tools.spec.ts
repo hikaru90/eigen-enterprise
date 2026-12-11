@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { ToolContext } from '$lib/kernel/types'
-import { GitHubApi } from '$lib/server/github/api'
-import { GitHubUserError } from '$lib/server/github/plain-errors'
+import type { ToolContext } from 'eigen-sdk/official'
+import { TestGitHubApi as GitHubApi, testGitHubApiFailureOf } from './testing'
+import { GitHubUserError } from './plain-errors'
+import { fakeEeFailureOf, testRequireHuman } from '../apps/testing'
 import { createGitHubConnectTools } from './connect-tools'
 import { GITHUB_CONNECT_TOOL_NAMES } from './manifest'
 import { InMemoryConnectedRepoStore } from './repos-store'
 import { InMemoryGitHubStore } from './store'
+
+const githubTestDeps = { apiFailureOf: testGitHubApiFailureOf, eeFailureOf: fakeEeFailureOf, requireHuman: testRequireHuman }
 
 const human: ToolContext = {
   principal: { id: 'u1', kind: 'human', roles: ['admin'] },
@@ -78,7 +81,7 @@ function setup(routes: Record<string, Route>, installed: boolean) {
   // The App JWT needs a real key; the installation token itself is what the tests observe.
   api.installationToken = async (appId, _pem, inst) => `tok-${appId}-${inst}`
   const repos = new InMemoryConnectedRepoStore()
-  const tools = new Map(createGitHubConnectTools({ github, repos, api }).map((t) => [t.name, t]))
+  const tools = new Map(createGitHubConnectTools({ ...githubTestDeps,  github, repos, api }).map((t) => [t.name, t]))
   const run = (name: string, input: unknown) => tools.get(name)!.handler(human, input)
   return { tools, repos, run, seen }
 }
@@ -303,7 +306,7 @@ describe('deploy keys shared by connected branches', () => {
         connectedBy: 'human:u1',
       })
     const tools = new Map(
-      createGitHubConnectTools({ github: new InMemoryGitHubStore(), repos, ee }).map((t) => [
+      createGitHubConnectTools({ ...githubTestDeps,  github: new InMemoryGitHubStore(), repos, ee }).map((t) => [
         t.name,
         t,
       ]),

@@ -1,10 +1,13 @@
 import { createVerify, generateKeyPairSync } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { KernelError } from '$lib/kernel/errors'
-import type { ToolContext } from '$lib/kernel/types'
-import { EeClient, type EeTransport } from '$lib/server/ee/client'
-import type { GitHubApi, Repo } from '$lib/server/github/api'
-import { githubAppJwt } from '$lib/server/github/jwt'
+import { bindTestHost, TestToolError as KernelError } from 'eigen-sdk/official/test-kernel'
+
+// toolError throws the test kernel's TestToolError (named KernelError, carrying the code).
+bindTestHost()
+import type { ToolContext } from 'eigen-sdk/official'
+import type { GitHubAppApi as GitHubApi, GitHubAppRepo as Repo } from 'eigen-sdk/official'
+import { fakeServerDeps, transportEe, type EeTransport } from '../apps/testing'
+import { githubAppJwt } from './testing'
 import { GITHUB_TOOL_NAMES } from './manifest'
 import { InMemoryGitHubStore } from './store'
 import { createGitHubTools } from './tools'
@@ -29,7 +32,7 @@ function setup() {
     if (path === '/v1/sources/fetch') return { status: 200, data: { mirror: 'sources/gh-app1.git', ref: 'main', rev: REV } }
     return { status: 200, data: { rev: 'state-rev', reconcileError: null } }
   }
-  const tools = new Map(createGitHubTools({ store, api, ee: new EeClient(transport) }).map((t) => [t.name, t]))
+  const tools = new Map(createGitHubTools({ store, api, ee: transportEe(transport), requireHuman: fakeServerDeps().requireHuman }).map((t) => [t.name, t]))
   return { store, calls, tools }
 }
 

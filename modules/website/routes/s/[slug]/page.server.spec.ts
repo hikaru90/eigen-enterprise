@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { grayscaleTint } from '$lib/brand-theme/tint'
+import { grayscaleTint } from '../../../components/hero/tint'
 
 const { getPageMock, findActiveVisualSetMock } = vi.hoisted(() => ({
   getPageMock: vi.fn(),
@@ -9,11 +9,11 @@ const { getPageMock, findActiveVisualSetMock } = vi.hoisted(() => ({
 vi.mock('../../../store', () => ({
   defaultWebsiteStore: () => ({ getPage: getPageMock }),
 }))
-vi.mock('$lib/server/brand-theme/active-visual-set', () => ({
-  findActiveVisualTokens: findActiveVisualSetMock,
-}))
-
+import { bindWebsiteTestHost } from '../../../test-host'
 import { load } from './+page.server'
+
+// The active visual set's tokens come from ctx.companySite; nobody is signed in here.
+bindWebsiteTestHost({ services: { companySite: { visualTokens: () => findActiveVisualSetMock() } } })
 
 const event = (slug: string) =>
   ({ params: { slug }, locals: {}, cookies: { get: vi.fn(), set: vi.fn() } }) as never

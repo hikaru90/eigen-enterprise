@@ -1,5 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { KernelError } from '$lib/kernel/errors'
+import { bindTestHost, TestToolError as KernelError } from 'eigen-sdk/official/test-kernel'
+
+// toolError throws the test kernel's TestToolError (named KernelError, carrying the code).
+bindTestHost()
 
 const { getPageMock, isUserAdminMock, ownerRunMock } = vi.hoisted(() => ({
   getPageMock: vi.fn(),
@@ -10,19 +13,20 @@ const { getPageMock, isUserAdminMock, ownerRunMock } = vi.hoisted(() => ({
 vi.mock('../../../store', () => ({
   defaultWebsiteStore: () => ({ getPage: getPageMock }),
 }))
-vi.mock('$lib/server/brand-theme/active-visual-set', () => ({
-  findActiveVisualTokens: async () => null,
-}))
-vi.mock('$lib/server/auth/user-role', () => ({ isUserAdmin: isUserAdminMock }))
-vi.mock('$lib/server/auth/require-admin', () => ({
+vi.mock('../../../page-auth', () => ({
+  isAdmin: isUserAdminMock,
   requireAdmin: async (u: unknown) => {
     if (!u) throw new Error('not signed in')
     return u
   },
 }))
-vi.mock('$lib/server/website/owner-run', () => ({ ownerRun: ownerRunMock }))
+vi.mock('../../../live', async (original) => ({ ...(await original<object>()), ownerRun: ownerRunMock }))
 
+import { bindWebsiteTestHost } from '../../../test-host'
 import { actions, load } from './+page.server'
+
+// No active visual set (ctx.companySite); errors take the SDK page host's one shape.
+bindWebsiteTestHost({ services: { companySite: { visualTokens: async () => null } } })
 
 const page = {
   title: 'Old offer',
