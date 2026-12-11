@@ -14,6 +14,7 @@
   } from './dictation-readiness'
   import { transcribeVoiceClip } from './transcribe-voice-clip'
   import { voiceFailureMessage } from './voice-failure-message'
+  import { STALE_MICROPHONE_NOTE } from './microphone'
   import {
     createVoiceMessageSession,
     formatVoiceTimer,
@@ -220,6 +221,15 @@
       >
         <X class="size-4" aria-hidden="true" />
       </button>
+      {#if view.staleMicrophoneCleared}
+        <span
+          class="min-w-0 shrink truncate text-xs text-muted-foreground"
+          role="status"
+          title={STALE_MICROPHONE_NOTE}
+          data-testid="{testid}-stale-mic"
+          >Chosen mic not found, using the default<span class="sr-only">. {STALE_MICROPHONE_NOTE}</span></span
+        >
+      {/if}
       {@render waveform(false)}
       <span
         class="size-1.5 shrink-0 animate-pulse rounded-full bg-destructive motion-reduce:animate-none"
