@@ -552,7 +552,7 @@ export function diskBlobStore(root: string, _key?: Uint8Array): StagingBlobStore
         throw err
       }
       const sha256 = hash.digest('hex')
-      const bytes = await blobReadFile(part)
+      // Read back only when committed or read (the core's store moves the part file, never buffers it).
       let done = false
       const staged: StagedBlob = {
         sha256,
@@ -560,11 +560,11 @@ export function diskBlobStore(root: string, _key?: Uint8Array): StagingBlobStore
         async commit() {
           if (done) throw new Error('staged blob already committed or discarded')
           done = true
-          const created = await write(sha256, bytes)
+          const created = await write(sha256, new Uint8Array(await blobReadFile(part)))
           await blobRm(part, { force: true })
           return { created }
         },
-        read: async () => new Uint8Array(bytes),
+        read: async () => new Uint8Array(await blobReadFile(part)),
         async discard() {
           done = true
           await blobRm(part, { force: true })
