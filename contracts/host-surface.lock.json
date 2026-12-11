@@ -282,14 +282,6 @@
     "$lib/kernel/cloudevents": ["KERNEL_EVENT_SOURCE", "eventType", "moduleSource", "toCloudEvent"],
     "$lib/kernel/errors": ["KernelError", "isKernelErrorCode"],
     "$lib/kernel/events": ["InMemoryEventSink", "emitKernelEvent", "nextEventId"],
-    "$lib/kernel/modules": [
-      "InMemoryActivationStore",
-      "ModuleRegistry",
-      "manifestNamespaces",
-      "moduleInactiveError",
-      "moduleSwitchedOff",
-      "toolNamespace"
-    ],
     "$lib/kernel/principals": [
       "BRAIN_VIA",
       "MODULE_VIA",
@@ -348,7 +340,6 @@
       "providedPorts",
       "withdrawPorts"
     ],
-    "$lib/module-hub/core-api-lock": ["CORE_API_LOCK"],
     "$lib/navigation/resolve-app-path": ["resolveAppPath"],
     "$lib/office/kinds": [
       "OFFICE_KINDS",
@@ -8420,7 +8411,6 @@
       "messageReactions",
       "messages"
     ],
-    "$lib/server/db/module-hub.schema": ["hubModuleRuns", "hubModuleVersions", "hubModules"],
     "$lib/server/db/schema": [
       "BRAIN_CONSUMER_STATUSES",
       "BRAIN_DEDUPE_STATUSES",
@@ -8985,11 +8975,6 @@
     "$lib/server/memory/user-timezone": [
       "getUserEventNotificationPrefs",
       "getUserPreferredTimezone"
-    ],
-    "$lib/server/module-hub/http": [
-      "HubInstallRefused",
-      "authenticateHubInstall",
-      "hubErrorResponse"
     ],
     "$lib/server/oauth": [
       "OAUTH_ERROR_STATUS",
