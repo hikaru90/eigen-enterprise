@@ -14,6 +14,7 @@ import { _profileDeps, actions as profileActions, load as profileLoad } from './
 type Call = { user: string; tool: string; input: unknown }
 let calls: Call[] = []
 let role: string | null = 'member'
+let embeds: string[] = []
 
 const people = [
   {
@@ -78,30 +79,12 @@ const coworker = {
   ],
 }
 
-const counts = { claimed: 0, observed: 0, queued: 0, skipped_rate_limit: 0, skipped_daily_cap: 0, skipped_author_cap: 0, failed: 0 }
-const pickupRow = {
-  id: 'd1',
-  kind: 'coworkers.event_mine',
-  input: { conversationId: 'c-launch', threadRootId: 'm1', channel: 'launch', privateChannel: false, excerpt: 'Draft the post.', at: '2026-11-23T09:00:00.000Z' },
-  jevChoice: 'yes',
-  jevConfidence: 0.81,
-  humanChoice: null,
-  createdAt: '2026-11-23T09:00:01.000Z',
-}
-
 const run = (async (user: { id: string }, tool: string, input: unknown) => {
   calls.push({ user: user.id, tool, input })
   if (tool === 'org.chart') return { people }
   if (tool === 'coworkers.list') return { coworkers: [coworker] }
   if (tool === 'coworkers.get') return coworker
-  if (tool === 'coworkers.runs') return { runs: [{ id: 'run-1', triggerKind: 'rhythm', status: 'done' }] }
   if (tool === 'coworkers.notice_seen') return { runId: 'run-1', seen: true }
-  if (tool === 'coworkers.event_subscriptions_get') {
-    return { userId: 'cw1', kinds: [{ kind: 'channel_message', on: true }], lastHour: counts, lastDay: { ...counts, observed: 3, skipped_author_cap: 1 } }
-  }
-  if (tool === 'decisions.log') return { decisions: [pickupRow] }
-  if (tool === 'decisions.kinds') return { kinds: [{ id: 'coworkers.event_mine', humanCompared: 4, humanAgreed: 3 }] }
-  if (tool === 'coworkers.event_subscriptions_set' || tool === 'decisions.label') return {}
   return people[1]
 }) as typeof _orgDeps.run
 
@@ -112,6 +95,11 @@ beforeEach(() => {
   _orgDeps.role = async () => role
   _profileDeps.run = run
   _profileDeps.role = async () => role
+  embeds = []
+  _profileDeps.embed = (async (_event: unknown, name: string) => {
+    embeds.push(name)
+    return { embed: name } as never
+  }) as typeof _profileDeps.embed
 })
 
 const locals = { user: { id: 'me' } }
@@ -207,11 +195,11 @@ describe('setPosition', () => {
 describe('profile load', () => {
   it("a co-worker's profile: its seat, manager, and role card from coworkers.get", async () => {
     const data = (await profileLoad({ parent: async () => ({}), locals, params: { id: 'cw1' } } as never)) as Record<string, unknown>
-    expect(calls.map((c) => c.tool)).toEqual(['org.chart', 'coworkers.list', 'coworkers.get', 'coworkers.runs'])
+    expect(calls.map((c) => c.tool)).toEqual(['org.chart', 'coworkers.list', 'coworkers.get'])
     expect(calls[2]!.input).toEqual({ user_id: 'cw1' })
-    // C6: its run log.
-    expect(calls[3]!.input).toEqual({ user_id: 'cw1', limit: 30 })
-    expect(data.runs).toEqual([{ id: 'run-1', triggerKind: 'rhythm', status: 'done' }])
+    // C6/C7: its run log and "Would pick up" are co-workers' embed.
+    expect(embeds).toEqual(['coworkers.seat-runs'])
+    expect(data.seatRuns).toEqual({ embed: 'coworkers.seat-runs' })
     expect(data.manager).toEqual({ id: 'owner', name: 'Olga' })
     expect(data.managers).toEqual([
       { id: 'owner', name: 'Olga' },
@@ -234,9 +222,9 @@ describe('profile load', () => {
   it("a person's profile has no co-worker card and lists their direct reports (including secondary reports)", async () => {
     const data = (await profileLoad({ parent: async () => ({}), locals, params: { id: 'owner' } } as never)) as Record<string, unknown>
     expect(calls.map((c) => c.tool)).not.toContain('coworkers.get')
-    expect(calls.map((c) => c.tool)).not.toContain('coworkers.runs')
+    expect(embeds).toEqual([])
     expect(data.coworker).toBeNull()
-    expect(data.runs).toEqual([])
+    expect(data.seatRuns).toBeNull()
     expect(data.reports).toEqual([
       { id: 'me', name: 'Ony', kind: 'human' },
       { id: 'cw1', name: 'Mara', kind: 'coworker' },
@@ -252,59 +240,6 @@ describe('profile load', () => {
     } as never)
     expect(calls).toEqual([expect.objectContaining({ tool: 'coworkers.notice_seen', input: { run_id: 'run-1' } })])
     expect(out).toEqual({ action: 'noticeSeen', ok: true })
-  })
-
-  it('owner and admins see "Would pick up" (C7): subscriptions, the shadow decisions about it, agreement', async () => {
-    role = 'admin'
-    const data = (await profileLoad({ parent: async () => ({}), locals, params: { id: 'cw1' } } as never)) as Record<string, unknown>
-    expect(calls.map((c) => c.tool)).toEqual([
-      'org.chart',
-      'coworkers.list',
-      'coworkers.get',
-      'coworkers.runs',
-      'coworkers.event_subscriptions_get',
-      'decisions.log',
-      'decisions.kinds',
-    ])
-    expect(calls[5]!.input).toEqual({ kind: 'coworkers.event_mine', subject_user_id: 'cw1', limit: 20 })
-    expect(data.wouldPickUp).toEqual({
-      noticing: true,
-      lastDay: { ...counts, observed: 3, skipped_author_cap: 1 },
-      agreement: { agreed: 3, compared: 4 },
-      items: [
-        {
-          id: 'd1',
-          at: '2026-11-23T09:00:00.000Z',
-          channel: 'launch',
-          privateChannel: false,
-          excerpt: 'Draft the post.',
-          threadUrl: '/messages?c=c-launch&t=m1',
-          jevChoice: 'yes',
-          jevConfidence: 0.81,
-          humanChoice: null,
-        },
-      ],
-    })
-  })
-
-  it('a member sees no "Would pick up"', async () => {
-    const data = (await profileLoad({ parent: async () => ({}), locals, params: { id: 'cw1' } } as never)) as Record<string, unknown>
-    expect(data.wouldPickUp).toBeNull()
-    expect(calls.map((c) => c.tool)).not.toContain('decisions.log')
-  })
-
-  it('?/eventSubscriptions → coworkers.event_subscriptions_set with the checked kinds; ?/labelDecision → decisions.label', async () => {
-    const on = await profileActions.eventSubscriptions(ev({ user_id: 'cw1', event_kinds: 'channel_message' }))
-    const off = await profileActions.eventSubscriptions(ev({ user_id: 'cw1' }))
-    const label = await profileActions.labelDecision(ev({ user_id: 'cw1', decision_id: 'd1', choice: 'no' }))
-    expect(calls).toEqual([
-      expect.objectContaining({ user: 'me', tool: 'coworkers.event_subscriptions_set', input: { user_id: 'cw1', event_kinds: ['channel_message'] } }),
-      expect.objectContaining({ tool: 'coworkers.event_subscriptions_set', input: { user_id: 'cw1', event_kinds: [] } }),
-      expect.objectContaining({ tool: 'decisions.label', input: { decision_id: 'd1', choice: 'no' } }),
-    ])
-    expect(on).toEqual({ action: 'eventSubscriptions', ok: true, userId: 'cw1' })
-    expect(off).toEqual({ action: 'eventSubscriptions', ok: true, userId: 'cw1' })
-    expect(label).toEqual({ action: 'labelDecision', ok: true, userId: 'cw1' })
   })
 
   it('answers 404 for someone not in the chart', async () => {

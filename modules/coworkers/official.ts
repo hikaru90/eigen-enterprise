@@ -1,10 +1,11 @@
 // AI co-workers and the org chart as an official module (plan/phase-module-releases.md §10, §11;
 // plan/phase-ai-coworkers.md; on the SDK: plan/phase-module-repos.md): built by scripts/module-build
 // into modules-dist/coworkers/<version>/ and loaded by the core's module host at boot. Its pages
-// (/coworkers and Settings → Co-workers) are routes/; its services are server/; context.ts holds the
-// context tools(ctx) binds. The org chart pages (Settings → Org chart, a seat's profile) and the
-// co-worker profile endpoint stay in the core and read it through its registry tools; Messages places
-// the profile panel through the embed `coworkers.profile-panel`. Its own tables (rhythms, runs,
+// (/coworkers) are routes/, its components ui/, its strings messages.ts (m.ts); its services are server/;
+// context.ts holds the context tools(ctx) binds. The org chart pages (Settings → Org chart, a seat's
+// profile) and the co-worker profile endpoint stay in the core and read it through its registry tools;
+// the org chart itself is core UI (the kit's OrgDiagram). Embeds (embeds/): `coworkers.seat-runs` (its
+// run log and "Would pick up" on a seat's profile) and `coworkers.profile-panel` (for Messages to place). Its own tables (rhythms, runs,
 // notices, event subscriptions/routes/observations) live in mod_coworkers (schema.ts; adopted from the
 // company schema by the host); a co-worker's user row, its profile and the org chart stay core and are
 // written through `agentRuntimeOf(ctx).identity`.

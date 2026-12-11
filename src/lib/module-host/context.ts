@@ -6,6 +6,7 @@ import { hostOAuth } from '$lib/server/oauth/live'
 import {
   bindCoreOfficialHost,
   bindCorePageActions,
+  bindCorePagePersonRun,
   bindCorePageHost,
   officialBoxTraces,
   officialDecisions,
@@ -124,6 +125,7 @@ export function officialModuleContext(
   bindCoreOfficialHost()
   bindCorePageHost(kernel)
   bindCorePageActions()
+  bindCorePagePersonRun() // co-workers on the SDK, step 3
   return {
     registry: kernel.registry,
     modules: kernel.modules,

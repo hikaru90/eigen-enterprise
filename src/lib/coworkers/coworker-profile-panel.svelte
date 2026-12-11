@@ -1,4 +1,6 @@
 <script lang="ts">
+  // TEMPORARY core copy: co-workers provides this panel as the embed `coworkers.profile-panel`
+  // (modules/coworkers/embeds/profile-panel); this copy serves Messages until Messages places the embed, then it goes.
   import type { CoworkerProfilePayload } from './profile'
   import { onMount } from 'svelte'
   import { resolve } from '$app/paths'

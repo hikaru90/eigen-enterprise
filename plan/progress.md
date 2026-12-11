@@ -2,6 +2,24 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: co-workers on the SDK, step 3 (branch `t3/coworkers-sdk-step-3`; not merged, not run)
+
+co-workers is SDK-only: no file in `modules/coworkers/` (specs included) imports `$lib/*`, `$app/*`, `$env/*`, a relative `contracts/` path or another module; it is a row in `modules/sdk-boundary.spec.ts`.
+
+- **Moved into the module (`modules/coworkers/ui/`):** the co-worker card, create form, fields, avatar picker, card draft, model select, rhythms, usage line; the run display (`run-log`, `would-pick-up`, `pickup-format`, plus a `run-format` copy). `src/lib/coworkers/avatar-presets.ts` (temporary copy) is gone. The route (`routes/coworkers`) is on the SDK: `pageHost().member` (role, the `coworkers.manage` guard = owner/admin, same 403 sentence), `timeOf(ctx).zoneOf` (the same `getUserPreferredTimezone`), the module's own `server/page-actions.ts` (person runner, `runAction`, `cardInput`/`seatInput`, `loadOrgPeople`; same sentences, statuses, field labels).
+- **Embeds:** `coworkers.seat-runs` (run log + "Would pick up" with its `eventSubscriptions`/`labelDecision` actions, moved from the core seat profile with its specs; the core seat profile places it for a co-worker's seat, `noticeSeen` stays there for the dashboard) and `coworkers.profile-panel` (`?coworker=<id>` in the host's address; the panel reads `GET /api/coworkers/[id]/profile` as before; closing drops the param) for Messages to place.
+- **SDK pieces (appended):** `pages.ts` `pagePersonRun()` (`bindCorePagePersonRun` in `official-sdk.ts` = the core's `personRun`: real roles, an owner's/admin's click approves its own waiting request; bound in `context.ts`; conformance `_SdkConformanceCoworkersPages`). UI kit: `CompanyHeader`, `OrgDiagram`, `ActionFeedback` + `feedbackFor` (`ActionFeedbackView`), `MentionHandle`, `initialCrop`/`sourceRect`, `AVATAR_SIZE`, `formatTokens`, `AI_USAGE_PERIODS`/`formatShown`/`periodLabel`/`shownAmount`/`AiUsagePeriod`, `AiBilling`, `rhythmLine`/`WEEKDAY_LABELS`. Kit-safe core splits (re-exported, one source): `src/lib/ai-usage/format.ts`, `src/lib/ai-usage/period.ts`, `src/lib/memory/rhythm-line.ts`; `$lib/coworkers/model-family` re-exports through `eigen-sdk/…` (vendorable).
+- **Strings:** `modules/coworkers/messages.ts` (+ `m.ts`): 119 keys; 78 left `messages/*.json` (nothing else used them), 41 are copies the core still uses (org chart, seat profile, dashboard, Messages' panel).
+- **Vendoring:** 107 SDK + 124 kit files, ~351.7 KB of 352 KB — the kit is full; the next kit piece needs a deliberate raise.
+- **Behaviour differences (announced):**
+  1. A co-worker's run log and "Would pick up" on its seat profile render only while co-workers is loaded and on (an embed); their two forms post to `/_embed/coworkers/seat-runs`.
+  2. `MessageButton` is not in the kit: no module uses it (the core seat profile does) and the kit had no room.
+- **Left:**
+  - Messages places `coworkers.profile-panel` (messages wave); then delete the core's `coworker-profile-panel.svelte` (+spec), `coworker-usage.svelte` and `profile.ts` if the API route takes the type from the published ports. Marked TEMPORARY.
+  - The dashboard's co-worker rows in Needs you still use the core's `run-format.ts` (copy of the module's, marked); an embed for those rows removes it.
+  - The core org pages keep their own `src/lib/server/org/{page-actions,org-people,form-input}` (same rules as the module's `page-actions.ts`).
+  - Orchestrator: regenerate the host surface + lock (`$lib/coworkers/*` moved, `$lib/server/org/form-input` lost `cardInput`); the kit README table. Not run (owner rule): tests, check, lint.
+
 ## 2026-12-11 — Module repos: co-workers on the SDK, step 2 (branch `t3/coworkers-sdk-migration`; not merged, not run)
 
 Server side and data are on the SDK; the route page and `$lib/coworkers/*` UI are NOT moved yet, so co-workers has no row in `modules/sdk-boundary.spec.ts`.

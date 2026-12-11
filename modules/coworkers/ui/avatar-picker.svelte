@@ -3,17 +3,17 @@
   import Upload from '@lucide/svelte/icons/upload'
   import X from '@lucide/svelte/icons/x'
   import { onDestroy } from 'svelte'
-  import { Button } from '$lib/components/ui/button'
-  import UserAvatar from '$lib/components/user-avatar.svelte'
-  import { m } from '$lib/paraglide/messages.js'
-  import { initialCrop, sourceRect } from '$lib/profile/crop'
-  import { AVATAR_SIZE, avatarUrl } from '$lib/profile/profile'
+  import { Button } from 'eigen-sdk/official/ui'
+  import { UserAvatar } from 'eigen-sdk/official/ui'
+  import { m } from '../m'
+  import { AVATAR_SIZE, initialCrop, sourceRect } from 'eigen-sdk/official/ui'
+  import { avatarUrl } from 'eigen-sdk/official'
   import {
     COWORKER_AVATAR_PRESETS,
     avatarShaFromUrl,
     coworkerAvatarPresetUrl,
     type CoworkerAvatarPresetId,
-  } from './avatar-presets'
+  } from '../avatar-presets'
 
   /**
    * Avatar picker for AI co-workers (contribution 8cdc80d8): choose from the 8

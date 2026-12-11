@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
  * into contracts/ included) and never another module. Specs included: its tests run against the SDK test kernel.
  * One row per extracted module; the next extraction adds its id here.
  */
-const SDK_ONLY_MODULES = ['recap', 'demo', 'search-console', 'trace-hub', 'contribute-hub', 'connect-hub', 'domains', 'repos', 'contacts', 'module-hub', 'traces', 'contribute', 'calendar'] as const
+const SDK_ONLY_MODULES = ['recap', 'demo', 'search-console', 'trace-hub', 'contribute-hub', 'connect-hub', 'domains', 'repos', 'contacts', 'module-hub', 'traces', 'contribute', 'calendar', 'coworkers'] as const
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 /** The SDK's one specifier (svelte.config.js kit.alias; templates/module-repo tsconfig + vitest). */

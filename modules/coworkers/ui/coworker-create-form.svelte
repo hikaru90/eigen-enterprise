@@ -1,11 +1,11 @@
 <script lang="ts">
-  import type { ActionFeedback as Feedback } from './action-result'
-  import type { ChatModelOption } from './model-family'
+  import type { ActionFeedbackView as Feedback } from 'eigen-sdk/official/ui'
+  import type { ChatModelOption } from '../published/model-family'
   import type { SubmitFunction } from '@sveltejs/kit'
-  import { enhance } from '$app/forms'
-  import { Button } from '$lib/components/ui/button'
-  import { m } from '$lib/paraglide/messages.js'
-  import ActionFeedback from './action-feedback.svelte'
+  import { enhance } from 'eigen-sdk/official/ui'
+  import { Button } from 'eigen-sdk/official/ui'
+  import { m } from '../m'
+  import { ActionFeedback } from 'eigen-sdk/official/ui'
   import { draftFromTemplate, emptyDraft, type CardDraft, type TemplateLike } from './card-draft'
   import CoworkerFields from './coworker-fields.svelte'
 

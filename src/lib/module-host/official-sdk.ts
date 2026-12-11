@@ -874,3 +874,17 @@ export type _SdkConformanceCoworkersAvatar = [
   Assert<Same<typeof Sdk.AVATAR_ROUTE, typeof import('$lib/profile/profile').AVATAR_ROUTE>>,
   Assert<Same<typeof Sdk.avatarUrl, typeof import('$lib/profile/profile').avatarUrl>>,
 ]
+
+// ── co-workers on the SDK, step 3 (appended): a page click as the person (pages.ts PagePersonRun) ──
+import { bindPagePersonRun } from '../../../contracts/sdk/official/pages'
+
+/** The org chart pages' runner (src/lib/server/org/person-run.ts): real roles; an owner's/admin's click approves its own request. */
+export function bindCorePagePersonRun(): void {
+  bindPagePersonRun({
+    run: async (userId, tool, input) => (await import('$lib/server/org/person-run')).personRun({ id: userId }, tool, input),
+  })
+}
+
+export type _SdkConformanceCoworkersPages = [
+  Assert<Same<Sdk.PagePersonRun['run'], (userId: string, tool: string, input: unknown) => Promise<unknown>>>,
+]

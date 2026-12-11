@@ -1,4 +1,6 @@
 <script lang="ts">
+  // TEMPORARY core copy (modules/coworkers/ui/coworker-usage.svelte is the module's): only the core
+  // profile panel above uses it; it goes with that panel.
   import type { AiBilling } from '$lib/ai-usage/billing'
   import type { AiAmounts } from '$lib/ai-usage/overview'
   import { formatTokens } from '$lib/ai-usage/usage'

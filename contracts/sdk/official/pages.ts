@@ -132,3 +132,31 @@ export function shownErrorOf(d: unknown): PageShownError | null {
   if (typeof o.error !== 'string' || o.error === '') return null
   return { error: o.error, agent: isPageAgentReport(o.agent) ? o.agent : null }
 }
+
+// ── appended (co-workers on the SDK): a page click as the person, with their real roles ──────────────
+
+export const PAGE_PERSON_RUN_FORMAT = 'eigen.official-sdk.page-person-run/1'
+const PERSON_RUN_KEY = Symbol.for(PAGE_PERSON_RUN_FORMAT)
+
+export type PagePersonRun = {
+  /**
+   * Runs a registry tool for a member's own click with their real kernel roles (permission-checked,
+   * audited), as the core's org chart pages do. When the tool waits for approval, an owner's or
+   * admin's click is recorded as their approval of that same request and the tool runs; a member's
+   * stays waiting (throws `approval_required`). A user who is no member throws: check
+   * `pageHost().member` first.
+   */
+  run(userId: string, tool: string, input: unknown): Promise<unknown>
+}
+
+/** Installs the person runner (the core at module load). Replaces an earlier one. */
+export function bindPagePersonRun(runner: PagePersonRun): void {
+  ;(globalThis as Record<symbol, unknown>)[PERSON_RUN_KEY] = runner
+}
+
+/** The bound person runner; throws when none is bound (a page run outside the core). */
+export function pagePersonRun(): PagePersonRun {
+  const runner = (globalThis as Record<symbol, unknown>)[PERSON_RUN_KEY] as PagePersonRun | undefined
+  if (!runner) throw new Error(`${PAGE_PERSON_RUN_FORMAT}: no person runner is bound — official module pages run inside the core's module host`)
+  return runner
+}

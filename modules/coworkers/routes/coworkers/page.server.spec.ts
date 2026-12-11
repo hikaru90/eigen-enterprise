@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { roleMock } = vi.hoisted(() => ({
-  roleMock: vi.fn(async (): Promise<string | null> => 'admin'),
-}))
-vi.mock('$lib/server/auth/user-role', () => ({ getUserRole: roleMock }))
-
-import { KernelError } from '$lib/kernel/errors'
+import { toolError } from 'eigen-sdk/official'
+import { bindTestHost, bindTestPageHost } from 'eigen-sdk/official/test-kernel'
 import { CoworkerError } from '../../server/service'
 import { _coworkersPageDeps, actions, load } from './+page.server'
+
+const roleMock = vi.fn(async (): Promise<string | null> => 'admin')
+bindTestHost()
+bindTestPageHost()
 
 type Call = { user: string; tool: string; input: unknown }
 let calls: Call[] = []
@@ -212,7 +212,7 @@ describe('actions', () => {
 
   it('setPosition handles waiting-for-approval, forbidden errors, and signed-out redirects', async () => {
     _coworkersPageDeps.run = (async () => {
-      throw new KernelError('approval_required', 'waiting', {
+      throw toolError('approval_required', 'waiting', {
         approvalId: 'a1',
         tool: 'org.set_position',
       })
@@ -461,7 +461,7 @@ describe('actions', () => {
 
   it('handles approval waiting, CoworkerError, invalid_input field labels, and member 403 refusals', async () => {
     _coworkersPageDeps.run = (async () => {
-      throw new KernelError('approval_required', 'waiting', {
+      throw toolError('approval_required', 'waiting', {
         approvalId: 'a1',
         tool: 'coworkers.remove',
       })
@@ -487,7 +487,7 @@ describe('actions', () => {
     expect(cycleErr.data.agent).toMatchObject({ tool: 'coworkers.update', code: 'CoworkerError' })
 
     _coworkersPageDeps.run = (async () => {
-      throw new KernelError('invalid_input', 'bad', {
+      throw toolError('invalid_input', 'bad', {
         tool: 'coworkers.create',
         issues: [{ path: 'daily_cap_usd', message: 'NaN' }],
       })
