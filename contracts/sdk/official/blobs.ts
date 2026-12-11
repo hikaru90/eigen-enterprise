@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import type { OfficialModuleContext } from './module'
 
@@ -60,10 +59,6 @@ export type StagingBlobStore = BlobStore & {
 /** The staging folder under a store root (a sweep clears what a dead upload left there). */
 export const STAGING_DIR = 'staging'
 
-/** The SHA-256 of bytes, hex: the name a blob is stored under. */
-export function sha256Hex(bytes: Uint8Array): string {
-  return createHash('sha256').update(bytes).digest('hex')
-}
 
 // ── S3 settings (Settings → Drive storage) ──
 

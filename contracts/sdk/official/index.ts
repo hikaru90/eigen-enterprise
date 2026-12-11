@@ -8,6 +8,11 @@
  *
  * Groups: module (definition + context), tools (descriptors, principals, errors), events, data, lifecycle,
  * people, llm, push, i18n, ports (+ published port types), dashboard (contributions), host binding.
+ *
+ * Browser-safe: module islands and Svelte components import values from here, so nothing reachable
+ * from this file may import a Node builtin (`node:*`, official-sdk.spec walks the closure). Node-only
+ * code is its own entry: `eigen-sdk/official/hub-signing` (sign/verify a hub request),
+ * `eigen-sdk/official/blob-hash` (`sha256Hex`), `eigen-sdk/official/browser`.
  */
 export * from './module'
 export * from './tools'
@@ -30,6 +35,7 @@ export * from './routes'
 export * from './hub'
 export * from './trace-wire'
 export * from './contribute-wire'
+// signHubRequest / verifyHubRequest need node:crypto: their own entry, `eigen-sdk/official/hub-signing`.
 export * from './oauth-relay'
 export type { StatsGroup, StatsRow, HubStats } from './published/trace-hub/stats'
 export { STATS_GROUPS } from './published/trace-hub/stats'
@@ -76,12 +82,15 @@ export * from './agent-runtime'
 // headless browser are their own entries (`eigen-sdk/official/brand-theme` needs culori,
 // `eigen-sdk/official/browser` loads node:fs).
 export * from './file-signature'
+// The headless browser's absence (message + error, pure); the probe itself is `eigen-sdk/official/browser`.
+export * from './browser-errors'
 // Website on the SDK (appended): nothing new here (hosting, GitHub App, judged decisions, the brain intake's report,
 // founding, API keys and the audit trail are appended to their existing files).
 // The domains module's published host-status rules and types (website reads them; plan/domains-one-claim.md).
 export * from './published/domains/domains'
 // ── drive step 2 (appended): the blob store (ctx.blobs) and the core's document readers (ctx.documents) ──
 export * from './blobs'
+// sha256Hex needs node:crypto: its own entry, `eigen-sdk/official/blob-hash`.
 export * from './documents'
 // Drive's published port types (`drive.files`; the `drive.side-files` types are drive-source.ts's, above).
 export type { DriveActor, DriveErrorCode, DriveFilesPort, DriveGrantEntry, DriveItemSummary, DriveSourceRootView } from './published/drive/ports'

@@ -40,9 +40,10 @@ export function resolveDriveStorageDir(env: Record<string, string | undefined>):
 
 const SHA256 = /^[0-9a-f]{64}$/
 
-// The store's shapes, STAGING_DIR and sha256Hex live in the official-module SDK (contracts/sdk/official/blobs.ts),
+// The store's shapes, STAGING_DIR and sha256Hex live in the official-module SDK (contracts/sdk/official/blobs.ts, blob-hash.ts),
 // so Drive (a module) and the core share one definition.
-import { sha256Hex, STAGING_DIR, type BlobStore, type StagedBlob, type StagingBlobStore } from '../../../../contracts/sdk/official/blobs'
+import { STAGING_DIR, type BlobStore, type StagedBlob, type StagingBlobStore } from '../../../../contracts/sdk/official/blobs'
+import { sha256Hex } from '../../../../contracts/sdk/official/blob-hash'
 export { sha256Hex, STAGING_DIR, type BlobStore, type StagedBlob, type StagingBlobStore }
 
 /** The first bytes of every sealed blob ("EEDRIVE-SEALED" + format 0x00 0x01); ee/src/backup/snapshot.ts mirrors it. */

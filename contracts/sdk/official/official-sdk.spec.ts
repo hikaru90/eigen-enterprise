@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { builtinModules } from 'node:module'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { specifiers } from '../../../scripts/sdk-vendor.mjs'
@@ -192,5 +193,62 @@ describe('the module hub’s U2 contracts (./u2)', () => {
     expect(readdirSync(path.join(here, 'u2')).sort()).toEqual(Object.keys(COPIES).sort())
     for (const [name, source] of Object.entries(COPIES))
       expect(readFileSync(path.join(here, 'u2', name), 'utf8'), name).toBe(readFileSync(path.join(repo, source), 'utf8'))
+  })
+})
+
+/**
+ * The value-import closure of an SDK entry: every file reached through `import`/`export … from`/
+ * `import()` that is not type-only, followed through relative paths, `eigen-sdk/…` and `$lib/…`
+ * (Svelte files by their scripts). Returns each Node builtin reached, with the file that imports it.
+ */
+function nodeBuiltinsReachedFrom(entry: string): string[] {
+  const builtins = new Set(builtinModules.flatMap((m) => [m, `node:${m}`]))
+  const resolve = (base: string): string => {
+    const candidates = [base, base.replace(/\.js$/, '.ts'), `${base}.ts`, `${base}.js`, `${base}.svelte.ts`, path.join(base, 'index.ts'), path.join(base, 'index.js')]
+    const hit = candidates.find((c) => existsSync(c) && statSync(c).isFile())
+    if (!hit) throw new Error(`cannot resolve ${base}`)
+    return hit
+  }
+  const valueSpecs = (file: string): string[] => {
+    let text = readFileSync(file, 'utf8')
+    if (file.endsWith('.svelte')) text = [...text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n')
+    text = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/[^\n]*/g, '$1')
+    const out: string[] = []
+    for (const m of text.matchAll(/\b(import|export)\s+(type\s+)?([^'";]*?)\s*from\s*['"]([^'"]+)['"]/g)) {
+      if (m[2]) continue // import type / export type
+      const braces = /^\{([\s\S]*)\}$/.exec(m[3].trim())
+      if (braces && braces[1].split(',').map((s) => s.trim()).filter(Boolean).every((s) => s.startsWith('type '))) continue
+      out.push(m[4])
+    }
+    for (const m of text.matchAll(/(?:^|[;\n])\s*import\s*['"]([^'"]+)['"]/g)) out.push(m[1])
+    for (const m of text.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)) out.push(m[1])
+    return out
+  }
+  const seen = new Set<string>()
+  const found: string[] = []
+  const walk = (file: string) => {
+    if (seen.has(file)) return
+    seen.add(file)
+    for (const spec of valueSpecs(file)) {
+      if (builtins.has(spec) || spec.startsWith('node:')) found.push(`${path.relative(repo, file)} → ${spec}`)
+      else if (spec.startsWith('.')) walk(resolve(path.resolve(path.dirname(file), spec)))
+      else if (spec === 'eigen-sdk' || spec.startsWith('eigen-sdk/')) walk(resolve(path.join(repo, 'contracts/sdk', spec.slice('eigen-sdk'.length))))
+      else if (spec === '$lib' || spec.startsWith('$lib/')) walk(resolve(path.join(repo, 'src/lib', spec.slice(4))))
+    }
+  }
+  walk(path.join(repo, entry))
+  return found
+}
+
+describe('browser-safe SDK entries', () => {
+  it('the barrel reaches no Node builtin (Svelte components and module islands import it)', () => {
+    expect(nodeBuiltinsReachedFrom('contracts/sdk/official/index.ts')).toEqual([])
+  })
+  it('the UI kit reaches no Node builtin', () => {
+    expect(nodeBuiltinsReachedFrom('contracts/sdk/official/ui/index.ts')).toEqual([])
+  })
+  it('the walker sees a builtin when one is there (the node-only entries)', () => {
+    expect(nodeBuiltinsReachedFrom('contracts/sdk/official/hub-signing.ts')).toEqual(['contracts/sdk/official/hub-signing.ts → node:crypto'])
+    expect(nodeBuiltinsReachedFrom('contracts/sdk/official/blob-hash.ts')).toEqual(['contracts/sdk/official/blob-hash.ts → node:crypto'])
   })
 })

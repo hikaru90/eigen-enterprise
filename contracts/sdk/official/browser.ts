@@ -10,26 +10,9 @@ import { access } from 'node:fs/promises'
  * the barrel is also read by module pages). Moved verbatim from those two core files.
  */
 
-export const BROWSER_UNAVAILABLE_MESSAGE =
-  "Capturing a website needs a browser on the server, and this install doesn't have one. Upload your brand guide instead."
-
-/**
- * The headless browser is not installed on this server (releases install
- * node_modules with --ignore-scripts and ship no browser). Detected by
- * checking the executable before the launch, never by reading a launch
- * error's text. Callers outside brand capture rewrap it with their own wording.
- */
-export class BrowserUnavailableError extends Error {
-  readonly code = 'browser_unavailable' as const
-  /** Where the browser was expected; null when none is configured. */
-  readonly executablePath: string | null
-
-  constructor(executablePath: string | null) {
-    super(BROWSER_UNAVAILABLE_MESSAGE)
-    this.name = 'BrowserUnavailableError'
-    this.executablePath = executablePath
-  }
-}
+// The message and the error are pure (a module page shows the message): browser-errors.ts, in the barrel.
+import { BROWSER_UNAVAILABLE_MESSAGE, BrowserUnavailableError } from './browser-errors'
+export { BROWSER_UNAVAILABLE_MESSAGE, BrowserUnavailableError }
 
 /** Where the headless browser lives and whether it can run (injectable for tests). */
 export type BrowserProbe = {

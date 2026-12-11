@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { signHubRequest } from 'eigen-sdk/official'
+import { signHubRequest } from 'eigen-sdk/official/hub-signing'
 import { HUB_PATHS } from '../../../published/wire'
 import { revokeInstall, HUB_RATE_LIMIT_PER_HOUR } from '../../../service'
 import { fixture, payload, registerBody, testInstall, type TestInstall } from '../../../test-fixtures'

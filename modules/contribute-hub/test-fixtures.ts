@@ -1,6 +1,7 @@
 import type { HubDeps, HubRequest } from './service'
 import { generateKeyPairSync, randomUUID } from 'node:crypto'
-import { signHubRequest, type HubContributionV1 } from 'eigen-sdk/official'
+import { type HubContributionV1 } from 'eigen-sdk/official'
+import { signHubRequest } from 'eigen-sdk/official/hub-signing'
 import { HUB_PATHS } from './published/wire'
 import { memoryHubStore } from './memory-store'
 

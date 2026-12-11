@@ -1,5 +1,6 @@
 import type { DriveAccessPort } from './access-port'
-import { sha256Hex, type BlobStore } from 'eigen-sdk/official'
+import { type BlobStore } from 'eigen-sdk/official'
+import { sha256Hex } from 'eigen-sdk/official/blob-hash'
 import type { DriveFile, DriveFolder, DriveSourceRow, DriveStore, FilePatch, FolderPatch } from './store'
 import { randomUUID } from 'node:crypto'
 

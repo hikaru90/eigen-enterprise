@@ -8,7 +8,7 @@ import { memoryDriveAccess } from './memory-access'
 import { createDriveService, type Actor } from './service'
 import { createDriveSourceWriter } from './source-writer'
 import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
-import { sha256Hex } from 'eigen-sdk/official'
+import { sha256Hex } from 'eigen-sdk/official/blob-hash'
 import { memoryDriveStore } from './store'
 
 /**
