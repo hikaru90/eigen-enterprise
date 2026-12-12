@@ -20,4 +20,6 @@ jobs:
         run: |
           [ -f vendor/eigen-sdk/.sdk-commit ] || { echo "vendor/eigen-sdk has no .sdk-commit: run scripts/sdk-vendor.mjs from an eigen-enterprise checkout" >&2; exit 1; }
       - run: npm ci --no-audit --no-fund --loglevel=error
+      # The `components` project runs *.svelte.spec.ts in real Chromium (vitest.config.ts).
+      - run: npx playwright install --with-deps chromium
       - run: npm run gate

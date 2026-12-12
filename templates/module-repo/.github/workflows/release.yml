@@ -46,7 +46,7 @@ jobs:
           echo "core=$commit" >> "$GITHUB_OUTPUT"
       - name: The module's own gate passes before it is released
         working-directory: module
-        run: npm ci --no-audit --no-fund --loglevel=error && npm run gate
+        run: npm ci --no-audit --no-fund --loglevel=error && npx playwright install --with-deps chromium && npm run gate
       - name: Check out the core the SDK came from (build tool only)
         uses: actions/checkout@v4
         with:
