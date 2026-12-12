@@ -7,9 +7,16 @@ import { KernelRegistry } from '$lib/kernel/registry'
 import { bindPortActivations, clearPorts } from '$lib/module-host/ports'
 import { sharedTestDriveStore } from '$lib/server/drive-files/test-store'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
-import { dbCoworkerIdentityStore } from './identity-store'
 import { insertTestCoworker, type TestCoworker } from './test-identity'
 import { loadDriveBundle } from '$lib/server/drive-files/drive-bundle-fixture'
+import { InMemoryApprovalModeStore, InMemoryApprovalStore } from '$lib/kernel/approvals'
+import { InMemoryEventSink } from '$lib/kernel/events'
+import { InMemoryActivationStore } from '$lib/kernel/modules'
+import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import { officialModuleContext } from '$lib/module-host/context'
+import { officialSdkServices } from '$lib/module-host/official-sdk'
+import { loadOfficialDefinition } from '$lib/module-host/source'
+import { buildKernel } from '../../../../modules/index'
 
 // Memory documents are Drive files (drizzle/0191): the live Drive keeps their bytes here.
 process.env.DRIVE_STORAGE_DIR ??= sharedTestDriveStore()
@@ -19,15 +26,35 @@ process.env.DRIVE_STORAGE_DIR ??= sharedTestDriveStore()
  * co-worker is a real `user` row that never signs in, the app's RLS scopes it
  * by its own id like a new member — its own rows and what is shared with the
  * company, never a person's private thought — and the org chart refuses
- * self-reporting in Postgres too. The co-worker is written through the core's identity store
- * (test-identity.ts); the module's own rules (templates, the model pool, cycles, the accountable
- * human, remove's re-parenting) are specced in ee-mod-coworkers (server/service.spec.ts).
+ * cycles in Postgres too. The first co-worker is written through the core's identity store
+ * (test-identity.ts); create, the org chart and remove run through the co-workers module's locked
+ * bundle (hikaru90/ee-mod-coworkers, modules.lock.json): its registry tools' handlers as an admin,
+ * on the core's identity store and this database.
  */
 const DATABASE_URL = process.env.DATABASE_URL?.trim()
 
 vi.mock('$lib/server/capture/capture-enrich-worker', () => ({
   scheduleCaptureEnrichWorker: () => {},
 }))
+
+type CoworkersDefinition = { tools: (ctx: unknown) => unknown[] | Promise<unknown[]> }
+
+/** The coworkers bundle's tools with the context the module host gives it (its tables are core tables). */
+async function loadCoworkersTools(): Promise<ToolDescriptor[]> {
+  const kernel = buildKernel({
+    activations: new InMemoryActivationStore(),
+    eventSink: new InMemoryEventSink(),
+    approvalStore: new InMemoryApprovalStore(),
+    approvalMode: new InMemoryApprovalModeStore('ask'),
+    vcsCommitter: null,
+  })
+  await kernel.activations.set('coworkers', true)
+  const db = () => {
+    throw new Error('coworkers.integration.spec: the coworkers module has no module database here (its tables are core tables)')
+  }
+  const definition = (await loadOfficialDefinition('coworkers')) as unknown as CoworkersDefinition
+  return (await definition.tools({ ...officialModuleContext(kernel), db, ...officialSdkServices('coworkers', kernel, db) })) as ToolDescriptor[]
+}
 
 describe.skipIf(!DATABASE_URL)('AI co-workers on Postgres', () => {
   const tag = `${Date.now().toString(36)}_${Math.random().toString(16).slice(2, 8)}`
@@ -43,12 +70,23 @@ describe.skipIf(!DATABASE_URL)('AI co-workers on Postgres', () => {
   let sharedNote: string
   let ownNote: string
   const created: string[] = []
+  let coworkerTools: ToolDescriptor[]
+  let ownerId: string
+  /** Runs coworkers-bundle tool `name` as `userId` with `roles`, past the registry (its handler, parsed input). */
+  async function call<T = Record<string, unknown>>(name: string, input: unknown, userId = boss, roles = ['admin']): Promise<T> {
+    const tool = coworkerTools.find((t) => t.name === name)
+    if (!tool) throw new Error(`coworkers.integration.spec: the coworkers bundle has no tool ${name}`)
+    const ctx: ToolContext = { principal: { id: userId, kind: 'human', roles }, requestId: `cw-${name}` }
+    return (await db.withDbUser(userId, () => tool.handler(ctx, tool.inputSchema.parse(input)))) as T
+  }
 
   beforeAll(async () => {
     // Memory reaches Drive (an official module, its locked bundle) through port drive.files, as boot provides it.
     await loadDriveBundle()
-    bindPortActivations({ get: async () => true })
     db = await import('$lib/server/db')
+    coworkerTools = await loadCoworkersTools()
+    // After the bundles' kernels (each binds its own activations): every port's provider is on.
+    bindPortActivations({ get: async () => true })
     operator = postgres(DATABASE_URL!, { max: 1, prepare: false })
     for (const [id, role] of [
       [ana, 'member'],
@@ -58,6 +96,10 @@ describe.skipIf(!DATABASE_URL)('AI co-workers on Postgres', () => {
         insert into "user" (id, name, email, email_verified, onboarding_completed, role)
         values (${id}, ${`${role} ${tag}`}, ${`${id}@test.local`}, true, true, ${role})`
     }
+
+    const [owner] = await operator`select id from "user" where role = 'owner'`
+    if (!owner) throw new Error('the test database has no owner; a co-worker answers to the owner')
+    ownerId = owner.id as string
 
     cw = await insertTestCoworker({ name: `Mara ${tag}`, slug: `mara-${tag}`.replace(/_/g, '-'), createdBy: boss, title: 'Marketing Manager' })
     created.push(cw.id)
@@ -180,8 +222,43 @@ describe.skipIf(!DATABASE_URL)('AI co-workers on Postgres', () => {
     ).rejects.toThrow(/org_position_not_self/)
   })
 
-  it('removed: the user row and what it wrote stay; it leaves the members', async () => {
-    await dbCoworkerIdentityStore.markRemoved(cw.id, new Date(), boss, [])
+  it('create refuses a model outside the chat pool and leaves nothing behind', async () => {
+    const name = `Nope ${tag}`
+    await expect(call('coworkers.create', { template_id: 'designer', name, model_id: 'anthropic/not-vetted' })).rejects.toMatchObject({
+      code: 'invalid_model',
+    })
+    const rows = await operator`select id from "user" where name = ${name}`
+    expect(rows).toHaveLength(0)
+  })
+
+  it('the org chart: everyone with kind and seat; cycles and self-reporting are refused', async () => {
+    expect(await call('coworkers.get', { user_id: cw.id })).toMatchObject({
+      enabled: true,
+      title: 'Marketing Manager',
+      accountableHuman: { id: ownerId, reason: 'owner' },
+    })
+    const gtm = await call<{ id: string }>('coworkers.create', { template_id: 'go-to-market-manager', name: `Gus ${tag}`, reports_to_user_id: cw.id })
+    created.push(gtm.id)
+    await call('org.set_position', { user_id: cw.id, reports_to_user_id: ana })
+    expect(await call('coworkers.get', { user_id: gtm.id })).toMatchObject({ accountableHuman: { id: ana, reason: 'chain' } })
+    await expect(call('org.set_position', { user_id: ana, reports_to_user_id: gtm.id })).rejects.toMatchObject({ code: 'org_cycle' })
+    await expect(call('org.set_position', { user_id: ana, reports_to_user_id: ana })).rejects.toMatchObject({ code: 'org_cycle' })
+    const [seat] = await operator`select reports_to_user_id from org_position where user_id = ${cw.id}`
+    expect(seat!.reports_to_user_id).toBe(ana)
+    const { people } = await call<{ people: Array<{ id: string }> }>('org.chart', {})
+    const byId = new Map(people.map((p) => [p.id, p]))
+    expect(byId.get(ana)).toMatchObject({ kind: 'human', reportsToUserId: null, accountableHuman: null })
+    expect(byId.get(cw.id)).toMatchObject({ kind: 'coworker', title: 'Marketing Manager', reportsToUserId: ana, accountableHuman: { id: ana } })
+    expect(byId.get(gtm.id)).toMatchObject({ kind: 'coworker', reportsToUserId: cw.id, enabled: true })
+    const { coworkers } = await call<{ coworkers: Array<{ id: string; enabled: boolean }> }>('coworkers.list', {})
+    expect(coworkers.filter((c) => c.enabled).map((c) => c.id)).toEqual(expect.arrayContaining([cw.id, gtm.id]))
+  })
+
+  it('remove keeps the user row and what it wrote, takes it out of members and the chart, and moves its reports up', async () => {
+    const gtm = created[1]!
+    const removed = await call<{ removedAt: string | null }>('coworkers.remove', { user_id: cw.id })
+    expect(removed).toMatchObject({ enabled: false, accountableHuman: null })
+    expect(removed.removedAt).not.toBeNull()
     const [row] = await operator`select kind from "user" where id = ${cw.id}`
     expect(row!.kind).toBe('coworker')
     const [{ n: notes }] = await operator`select count(*)::int as n from memory_document where user_id = ${cw.id}`
@@ -191,6 +268,13 @@ describe.skipIf(!DATABASE_URL)('AI co-workers on Postgres', () => {
     const [profile] = await operator`select enabled, removed_at from coworker_profile where user_id = ${cw.id}`
     expect(profile!.enabled).toBe(false)
     expect(profile!.removed_at).not.toBeNull()
+    const [moved] = await operator`select reports_to_user_id from org_position where user_id = ${gtm}`
+    expect(moved!.reports_to_user_id).toBe(ana)
+    const { people } = await call<{ people: Array<{ id: string }> }>('org.chart', {})
+    expect(people.map((p) => p.id)).not.toContain(cw.id)
+    expect(people.find((p) => p.id === gtm)).toMatchObject({ reportsToUserId: ana, accountableHuman: { id: ana } })
+    const { coworkers } = await call<{ coworkers: Array<{ id: string; enabled: boolean }> }>('coworkers.list', {})
+    expect(coworkers.filter((c) => c.enabled).map((c) => c.id)).not.toContain(cw.id)
   })
 
   it('co-workers are no seat', async () => {
