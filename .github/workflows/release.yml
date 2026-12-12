@@ -44,6 +44,10 @@ jobs:
           [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME does not match package.json version $version" >&2; exit 1; }
       - name: Build the ${{ matrix.arch }} release
         run: bash scripts/release.sh ${{ matrix.arch }}
+        env:
+          # scripts/modules-lock.mjs downloads the pinned modules' releases with gh: unauthenticated it
+          # shares the runner IP's 60 requests/hour (v0.5.83's first build died on HTTP 403 rate limit).
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.arch }}
