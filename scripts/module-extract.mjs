@@ -5,17 +5,69 @@
 //       island shims) or leaves its directory (another module, src/, a relative contracts/sdk path: the
 //       SDK is imported as `eigen-sdk/…`, which resolves to vendor/eigen-sdk/ in the repo); the R1 check of
 //       templates/module-repo/scripts/check-imports.mjs, the same file the module repo's gate runs.
+//   node scripts/module-extract.mjs template <template dir> <repo dir> <id>
+//       lays the template over the repo (the module's own files win; official.ts, release.json and
+//       vendor/ are never laid), substitutes every placeholder (__ID__) and exits 1 when any
+//       __PLACEHOLDER__ is left in a laid file or __ID__ anywhere in the repo.
 //   node scripts/module-extract.mjs package <module dir> <repo dir>
 //       writes <repo dir>/package.json from the template, declaring each npm package the module imports
 //       at the version the core's package.json pins (the core resolves them at runtime: same range), and
 //       each package the vendored SDK imports (vendor/eigen-sdk/official/ui/core/manifest.json `packages`,
 //       so run scripts/sdk-vendor.mjs first): the repo installs everything it typechecks and tests.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { checkImports } from '../templates/module-repo/scripts/check-imports.mjs'
 
 const REPO = path.resolve(import.meta.dirname, '..')
 const TEMPLATE = path.join(REPO, 'templates/module-repo')
+
+/** The template's placeholders and their values for module `id`. */
+export const placeholders = (id) => ({ __ID__: id })
+const PLACEHOLDER = /__[A-Z][A-Z0-9_]*__/g
+const NEVER_LAID = new Set(['official.ts', 'release.json'])
+
+const filesUnder = (dir, rel = '', out = []) => {
+  for (const name of readdirSync(path.join(dir, rel))) {
+    const r = rel ? `${rel}/${name}` : name
+    if (name === '.git' || name === 'node_modules') continue
+    if (statSync(path.join(dir, r)).isDirectory()) filesUnder(dir, r, out)
+    else out.push(r)
+  }
+  return out
+}
+
+/**
+ * Lays `templateDir` over `repoDir` for module `id` and returns the laid paths. Throws when a laid
+ * file keeps an unknown placeholder or any repo file still carries `__ID__`.
+ */
+export function layTemplate(templateDir, repoDir, id) {
+  if (!/^[a-z][a-z0-9-]*$/.test(id)) throw new Error(`"${id}" is not a module id`)
+  const values = placeholders(id)
+  const laid = []
+  for (const rel of filesUnder(templateDir)) {
+    if (NEVER_LAID.has(rel) || rel.startsWith('vendor/')) continue
+    const dest = path.join(repoDir, rel)
+    if (existsSync(dest)) continue
+    mkdirSync(path.dirname(dest), { recursive: true })
+    copyFileSync(path.join(templateDir, rel), dest)
+    laid.push(rel)
+  }
+  const left = []
+  for (const rel of laid) {
+    const file = path.join(repoDir, rel)
+    const text = readFileSync(file, 'utf8')
+    const out = text.replace(PLACEHOLDER, (m) => values[m] ?? m)
+    if (out !== text) writeFileSync(file, out)
+    for (const m of out.match(PLACEHOLDER) ?? []) left.push(`${rel}: ${m}`)
+  }
+  for (const rel of filesUnder(repoDir)) {
+    if (laid.includes(rel)) continue
+    const buf = readFileSync(path.join(repoDir, rel))
+    if (buf.includes('__ID__')) left.push(`${rel}: __ID__`)
+  }
+  if (left.length) throw new Error(`placeholders left after laying the template:\n  ${left.join('\n  ')}`)
+  return laid
+}
 
 /** Splits R1 problems into refusals (core or outside reach) and npm packages to declare. */
 export function classify(problems) {
@@ -52,8 +104,11 @@ export function modulePackageJson(id, packages, corePkg, templatePkg, sdkPackage
 }
 
 function main() {
-  const [cmd, moduleDir, repoDir] = process.argv.slice(2)
-  if (cmd === 'check' && moduleDir) {
+  const [cmd, moduleDir, repoDir, id] = process.argv.slice(2)
+  if (cmd === 'template' && moduleDir && repoDir && id) {
+    const laid = layTemplate(moduleDir, repoDir, id)
+    console.log(`✓ template: ${laid.length} file(s) laid, placeholders substituted`)
+  } else if (cmd === 'check' && moduleDir) {
     const { refused } = classify(checkImports(moduleDir))
     for (const p of refused) console.error(`✗ ${p.file}: "${p.spec}" ${p.reason}`)
     if (refused.length) {
@@ -78,7 +133,7 @@ function main() {
     writeFileSync(path.join(repoDir, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`)
     console.log(`✓ package.json: ${packages.length ? packages.join(', ') : 'no npm packages'} declared for the module, ${Object.keys(sdkPackages).join(', ')} for the vendored SDK`)
   } else {
-    console.error('usage: module-extract.mjs check <module dir> | package <module dir> <repo dir>')
+    console.error('usage: module-extract.mjs template <template dir> <repo dir> <id> | check <module dir> | package <module dir> <repo dir>')
     process.exit(2)
   }
 }

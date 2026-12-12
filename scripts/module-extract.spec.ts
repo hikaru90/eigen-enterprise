@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { checkImports, specifiers } from '../templates/module-repo/scripts/check-imports.mjs'
-import { classify, modulePackageJson } from './module-extract.mjs'
+import { classify, layTemplate, modulePackageJson } from './module-extract.mjs'
 
 let tmp: string
 let mod: string
@@ -81,5 +81,47 @@ describe('modulePackageJson', () => {
 
   it('refuses a package the core does not declare', () => {
     expect(() => modulePackageJson('recap', ['left-pad'], { dependencies: {} }, template)).toThrow(/left-pad/)
+  })
+})
+
+describe('layTemplate', () => {
+  const REPO = path.resolve(import.meta.dirname, '..')
+  const tpl = (rel: string, text: string) => {
+    const file = path.join(tmp, 'tpl', rel)
+    mkdirSync(path.dirname(file), { recursive: true })
+    writeFileSync(file, text)
+  }
+
+  it('substitutes __ID__ in every file laid from the real template (README title included)', () => {
+    write('official.ts', 'export {}\n')
+    const laid = layTemplate(path.join(REPO, 'templates/module-repo'), mod, 'domains')
+    expect(laid).toContain('README.md')
+    expect(readFileSync(path.join(mod, 'README.md'), 'utf8').split('\n')[0]).toBe('# ee-mod-domains')
+    for (const rel of laid) expect(readFileSync(path.join(mod, rel), 'utf8')).not.toMatch(/__[A-Z][A-Z0-9_]*__/)
+    expect(readFileSync(path.join(mod, 'official.ts'), 'utf8')).toBe('export {}\n')
+    expect(existsSync(path.join(mod, 'release.json'))).toBe(false)
+  })
+
+  it("keeps the module's own files", () => {
+    tpl('README.md', '# ee-mod-__ID__\n')
+    write('README.md', '# mine\n')
+    expect(layTemplate(path.join(tmp, 'tpl'), mod, 'recap')).toEqual([])
+    expect(readFileSync(path.join(mod, 'README.md'), 'utf8')).toBe('# mine\n')
+  })
+
+  it('fails loudly on an unknown placeholder in a laid file', () => {
+    tpl('README.md', '# ee-mod-__ID__ by __OWNER__\n')
+    expect(() => layTemplate(path.join(tmp, 'tpl'), mod, 'recap')).toThrow(/README.md: __OWNER__/)
+  })
+
+  it('fails loudly when a module file still carries __ID__', () => {
+    tpl('a.txt', 'x\n')
+    write('notes.md', 'ee-mod-__ID__\n')
+    expect(() => layTemplate(path.join(tmp, 'tpl'), mod, 'recap')).toThrow(/notes.md: __ID__/)
+  })
+
+  it('refuses a malformed id', () => {
+    tpl('a.txt', 'x\n')
+    expect(() => layTemplate(path.join(tmp, 'tpl'), mod, '../x')).toThrow(/not a module id/)
   })
 })

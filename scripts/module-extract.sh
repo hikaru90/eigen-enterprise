@@ -54,13 +54,9 @@ fi
 git -C "$DEST" branch -M main
 
 echo "→ template: templates/module-repo/ (the module's own files win)"
-# The template's placeholders never replace module code: official.ts, release.json and the SDK placeholder.
-(cd "$TEMPLATE" && find . -type f ! -path './official.ts' ! -path './release.json' ! -path './vendor/*' -print) | while IFS= read -r f; do
-  if [ ! -e "$DEST/$f" ]; then
-    mkdir -p "$DEST/$(dirname -- "$f")"
-    cp "$TEMPLATE/$f" "$DEST/$f"
-  fi
-done
+# The template's placeholders never replace module code: official.ts, release.json and vendor/ are never
+# laid; every __ID__ is substituted and a placeholder left anywhere fails the extraction.
+node "$ROOT/scripts/module-extract.mjs" template "$TEMPLATE" "$DEST" "$ID"
 echo "→ SDK: vendor/eigen-sdk/"
 node "$ROOT/scripts/sdk-vendor.mjs" "$DEST"
 # After the vendor: package.json also declares the npm packages the vendored SDK imports.
