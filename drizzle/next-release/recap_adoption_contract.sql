@@ -22,7 +22,8 @@
 --  - module-host/member-lifecycle.ts: with no cascade left, a member removal must also cover a
 --    module that is installed but failed to load (its hook is not registered): refuse the removal
 --    while any installed module with data of members is not loaded, instead of skipping it.
---  - modules/recap/schema.ts: drop the FK note.
+--  - schema.ts in hikaru90/ee-mod-recap (recap left the core, modules.lock.json): drop the FK note
+--    in a recap release, and pin that release in modules.lock.json.
 DO $$
 DECLARE
 	r record;

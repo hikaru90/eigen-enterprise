@@ -2,6 +2,14 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-12 — Module repos: recap pilot shipped as its own repo (not pushed, not released)
+
+- **What:** the core takes recap from its signed GitHub release (hikaru90/ee-mod-recap v1.2.0, sha256 `5280b836…`) instead of building `modules/recap/`. `modules.lock.json` pins it; `modules/recap/` is removed. Nothing removed for owners: recap ships in every core release (bundle from the lock), seeded on as before, `recap.latest` / `recap.run_now` / `recap.settings_get` / `recap.settings_set` still registered (core-api conformance green against the bundle).
+- **Release path:** `scripts/release.sh` → `modules-lock.mjs validate` + `fetch` (gh; sha256, release-key signature, module.json id/version, SDK-only) → in the container `build.mjs --all` (source modules; refuses a locked id with a source dir) → `modules-lock.mjs distribute` → `modules-dist/recap/1.2.0` + `DISTRIBUTION.json` `recap: 1.2.0`, and `modules.lock.json` staged for the app.
+- **Core changes:** processes that run from the repo (unit specs, `contract:check`, `npm run ee`) register a locked module from its fetched bundle (`.modules-locked/<id>/<version>/server.mjs`, gitignored; `src/lib/module-host/source.ts`), loud error naming the fetch command when missing. `scripts/ci-local.sh` fetches before the contract/unit steps; `scripts/e2e.sh` fetches + distributes into a fresh `modules-dist/` like the release. `contracts/sdk/official/published/recap/` is now the core's source of truth for recap's published types (spec: no source dir, imports nothing). `drizzle.config.ts` no longer reads recap's schema; `tablesFilter: ['!recap_*']` keeps drizzle-kit off recap's tables. Specs that imported recap source (boot.spec tick tests, activity.spec, module-manifest.spec, sdk-boundary.spec) now use the bundle or the lock.
+- **Decision (orchestrator):** unit/contract runs need the fetched bundle (gh + network) — no source copy kept, no skip. Historical migrations untouched; `recap_adoption_contract.sql` reads no recap source (its code-side note now points at the recap repo).
+- **Open:** `scripts/upgrade-rehearsal-release.ts` registers the *previous* release's modules from its `modules/` dir. Fine for the next tag (v0.5.81 still has `modules/recap/`); the tag after that needs it to take locked modules from that release's lock.
+
 ## 2026-12-12 — v0.5.81 released: modules on the official SDK
 
 - **Shipped:** `main` = tag `v0.5.81` = `91c446c7` (pushed over HTTPS). Gate run `20261212T000930-97814`: ci-gate green, upgrade rehearsal from v0.5.80 (all 8 steps), module builds + hello, e2e 80 passed / 6 skipped.

@@ -30,7 +30,8 @@ import { createEeAgentTool } from '../../cli/brain-tool'
  * Startup composition root (phase-1b): kernel → orchestrator (the harness
  * runtime, hosting the durable engine via the orchestrator's engine
  * injection seam) → chat gateway + Telegram poll loop. The recap is an official
- * module (modules/recap): the module host loads it and its start() arms its tick.
+ * module (its own repo, pinned in modules.lock.json): the module host loads its bundle and its
+ * start() arms its tick.
  *
  * `bootApp()` is single-flight per process: the first call composes the boot
  * and memoizes the promise; every later call returns the same boot regardless

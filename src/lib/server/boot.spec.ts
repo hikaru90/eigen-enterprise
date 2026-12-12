@@ -246,7 +246,9 @@ describe('recap: an official module, its tick armed by start() and cleared by st
     stop: () => void
   }
   async function recapModule(): Promise<RecapOfficial> {
-    return (await import('../../../modules/recap/official')).default as unknown as RecapOfficial
+    // Recap lives in its own repo (modules.lock.json): its verified bundle, as the loader imports it.
+    const { loadOfficialDefinition } = await import('$lib/module-host/source')
+    return (await loadOfficialDefinition('recap')) as unknown as RecapOfficial
   }
   /** A module context whose recap activation is observable: every scheduler tick asks it first. */
   function recapCtx(isActive: () => Promise<boolean>) {

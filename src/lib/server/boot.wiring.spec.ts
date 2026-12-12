@@ -6,7 +6,7 @@ import { InMemoryActivationStore } from '$lib/kernel/modules'
 import { toolInputJsonSchema } from '$lib/kernel/openapi'
 import { InMemoryJourneyStore } from '$lib/kernel/playbook'
 import type { PersonRef, PrincipalStore } from '$lib/kernel/principals'
-import { officialSourceIds, registerOfficialModulesFromSource } from '$lib/module-host/source'
+import { officialModuleIdsForRepo, registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { COWORKER_DIRECT_TOOLS } from '../../../modules/coworkers/server/direct-tools'
 import { buildKernel } from '../../../modules/index'
 import { ORCHESTRATOR_AGENT_ID, ORCHESTRATOR_DIRECT_TOOLS } from '../core-modules/orchestrator/brain'
@@ -19,7 +19,7 @@ import { bootApp, PRODUCTION_BRAIN_TURN_CONTEXT } from './boot'
 async function loadOfficialModules(
   kernel: Awaited<ReturnType<typeof bootApp>>['kernel'],
 ): Promise<void> {
-  if (officialSourceIds().every((id) => kernel.modules.get(id))) return
+  if (officialModuleIdsForRepo().every((id) => kernel.modules.get(id))) return
   await registerOfficialModulesFromSource(kernel)
 }
 

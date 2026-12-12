@@ -5,6 +5,7 @@ import type { ModuleManifest } from '$lib/kernel/modules'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { registerModuleTools } from '$lib/kernel/wiring'
 import { MODULES_DIR, officialModuleIds } from '../../../scripts/module-build/official-modules.mjs'
+import { lockedBundleDir, readModulesLock } from '../../../scripts/modules-lock-file.mjs'
 import { officialModuleContext, type OfficialToolContext } from './context'
 import { seedSystemModule } from './kernel-glue'
 import { officialSdkServices } from './official-sdk'
@@ -17,6 +18,11 @@ import { providePort } from './ports'
  * ports (§11), then system seeding; `start` is not called (no background work in these processes). For the processes that run from the repository: specs, the core-api contract
  * snapshot and the `npm run ee` CLI (tsx). The running app loads built bundles at boot
  * (boot.ts → loader.ts) and never imports module source.
+ *
+ * A module that left for its own repo (modules.lock.json, plan/phase-module-repos.md §3) has no
+ * source here: these processes take its verified bundle instead (`server.mjs` of
+ * `node scripts/modules-lock.mjs fetch --out .modules-locked`), the same definition the loader
+ * imports at boot. Not fetched = a loud error naming the command, never a module silently missing.
  */
 type OfficialSource = {
   default: {
@@ -38,18 +44,44 @@ export function officialSourceIds(): string[] {
   })
 }
 
+/** The modules pinned in modules.lock.json: registered here from their fetched bundles. */
+export function lockedModuleIds(): string[] {
+  return readModulesLock().map((e: { id: string }) => e.id)
+}
+
+/** Every official module these processes register: the source ones and the locked ones, sorted. */
+export function officialModuleIdsForRepo(): string[] {
+  const source = officialSourceIds()
+  const locked = lockedModuleIds()
+  const both = locked.filter((id) => source.includes(id))
+  if (both.length)
+    throw new Error(`modules.lock.json pins ${both.join(', ')}, which still have modules/<id>/: remove one`)
+  return [...source, ...locked].sort()
+}
+
+/**
+ * One official module's definition (its default export) as these processes take it: from
+ * modules/<id>/official.ts, or from the fetched bundle of a module pinned in modules.lock.json.
+ */
+export async function loadOfficialDefinition(id: string): Promise<OfficialSource['default']> {
+  return loadSource(id)
+}
+
 async function loadSource(id: string): Promise<OfficialSource['default']> {
-  const url = pathToFileURL(join(MODULES_DIR, id, 'official.ts')).href
+  const entry = readModulesLock().find((e: { id: string }) => e.id === id)
+  const url = entry
+    ? pathToFileURL(join(lockedBundleDir(entry), 'server.mjs')).href
+    : pathToFileURL(join(MODULES_DIR, id, 'official.ts')).href
   const mod = (await import(/* @vite-ignore */ url)) as Partial<OfficialSource>
   if (!mod.default || typeof mod.default.tools !== 'function')
-    throw new Error(`modules/${id}/official.ts: default export must be { manifest, tools(ctx) }`)
+    throw new Error(`${url}: default export must be { manifest, tools(ctx) }`)
   return mod.default
 }
 
 /** Every official module's manifest, from source. */
 export async function officialManifestsFromSource(): Promise<ModuleManifest[]> {
   const out: ModuleManifest[] = []
-  for (const id of officialSourceIds()) out.push((await loadSource(id)).manifest as ModuleManifest)
+  for (const id of officialModuleIdsForRepo()) out.push((await loadSource(id)).manifest as ModuleManifest)
   return out
 }
 
@@ -62,7 +94,8 @@ export async function officialManifestsFromSource(): Promise<ModuleManifest[]> {
 export async function provideOfficialPortsFromSource(ids: string[], ctx: unknown): Promise<string[]> {
   const provided: string[] = []
   for (const id of ids) {
-    if (!officialSourceIds().includes(id)) throw new Error(`No official module ${id} in modules/`)
+    if (!officialModuleIdsForRepo().includes(id))
+      throw new Error(`No official module ${id} in modules/ or modules.lock.json`)
     const definition = await loadSource(id)
     if (!definition.ports) throw new Error(`Official module ${id} provides no ports`)
     for (const [name, impl] of Object.entries(await definition.ports(ctx))) {
@@ -84,7 +117,7 @@ export async function registerOfficialModulesFromSource(
   // The context the loader gives a bundle (§11), but no module database: from source there is
   // none (plan/phase-module-tables.md), and a tool that needs its tables says so when called.
   const base = officialModuleContext(kernel)
-  for (const id of officialSourceIds()) {
+  for (const id of officialModuleIdsForRepo()) {
     if (kernel.modules.get(id)) continue
     const db = () => {
       throw new Error(

@@ -57,3 +57,24 @@ export function readModulesLock(file = LOCK_FILE) {
   return validateLock(parsed)
 }
 
+
+/**
+ * Where the processes that run from the repository (specs, the core-api contract, `npm run ee`) find the
+ * locked modules' verified bundles: `node scripts/modules-lock.mjs fetch --out .modules-locked` unpacks
+ * them to <LOCKED_DIR>/<id>/<version>/ (gitignored). The release ships them in modules-dist/ instead.
+ */
+export const LOCKED_DIR = path.join(REPO, '.modules-locked')
+
+/**
+ * A lock entry's fetched bundle dir; throws (naming the fetch command) when it is not there.
+ * @param {{ id: string, version: string }} entry
+ * @param {string} [root]
+ */
+export function lockedBundleDir(entry, root = LOCKED_DIR) {
+  const dir = path.join(root, entry.id, entry.version)
+  if (!existsSync(path.join(dir, 'module.json')))
+    throw new Error(
+      `${entry.id}@${entry.version} (modules.lock.json) is not fetched to ${dir}: run node scripts/modules-lock.mjs fetch --out .modules-locked`,
+    )
+  return dir
+}

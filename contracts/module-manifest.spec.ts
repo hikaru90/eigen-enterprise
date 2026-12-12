@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { CORE_EVENTS } from '$lib/kernel/event-catalog'
 import { CHAT_GATEWAY_MODULE_ID } from '$lib/kernel/gateway'
 import { moduleManifests } from '../modules/index'
-import { RECAP_MODULE_ID } from '../modules/recap/types'
+import { readModulesLock } from '../scripts/modules-lock-file.mjs'
 import { CORE_API_VERSION } from './core-api-version'
 import lock from './core-api.lock.json' with { type: 'json' }
 import {
@@ -385,7 +385,8 @@ describe('CORE_MODULE_IDS stays in step with the core', () => {
     const core = new Set<string>([
       ...moduleManifests.map((m) => m.id),
       CHAT_GATEWAY_MODULE_ID,
-      RECAP_MODULE_ID,
+      // Official modules from their own repos (modules.lock.json; recap first).
+      ...readModulesLock().map((e: { id: string }) => e.id),
       ...Object.values(CORE_EVENTS).map((e) => e.module),
       ...lock.tools.map((t) => t.module),
     ])

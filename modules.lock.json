@@ -1,1 +1,7 @@
-{}
+{
+  "recap": {
+    "version": "1.2.0",
+    "repo": "hikaru90/ee-mod-recap",
+    "sha256": "5280b836e362d2a961bff614fe7d97ff0ba367a2ae665a00e9e2e0f8914b671b"
+  }
+}

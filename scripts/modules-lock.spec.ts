@@ -18,8 +18,10 @@ const good = { recap: { version: '1.2.0', repo: 'hikaru90/ee-mod-recap', sha256:
 const sha256 = (b: Buffer) => createHash('sha256').update(b).digest('hex')
 
 describe('validateLock', () => {
-  it('accepts the shipped empty lock', () => {
-    expect(readModulesLock()).toEqual([])
+  it('accepts the shipped lock: recap 1.2.0 from its own repo (the pilot, plan/phase-module-repos.md §4)', () => {
+    expect(readModulesLock()).toEqual([
+      { id: 'recap', version: '1.2.0', repo: 'hikaru90/ee-mod-recap', sha256: '5280b836e362d2a961bff614fe7d97ff0ba367a2ae665a00e9e2e0f8914b671b' },
+    ])
   })
 
   it('accepts a well-formed entry', () => {

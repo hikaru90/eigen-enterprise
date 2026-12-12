@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { builtinModules } from 'node:module'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { readModulesLock } from '../../../scripts/modules-lock-file.mjs'
 import { specifiers } from '../../../scripts/sdk-vendor.mjs'
 import { defineMessages } from './i18n'
 import { PUBLISHED_DASHBOARD_SECTIONS } from './published'
@@ -64,8 +65,18 @@ describe('official-module SDK', () => {
     const published = path.join(here, 'published')
     const ids = readdirSync(published).filter((n) => statSync(path.join(published, n)).isDirectory())
     expect(ids).toContain('recap')
+    // A module that left for its own repo (modules.lock.json) has no modules/<id>/ here: the copy is the
+    // source of truth in the core (its repo publishes the same files); it still imports nothing.
+    const locked = readModulesLock().map((e: { id: string }) => e.id)
+    expect(locked).toContain('recap')
     for (const id of ids) {
       const own = path.join(repo, 'modules', id, 'published')
+      if (locked.includes(id)) {
+        expect(existsSync(path.join(repo, 'modules', id)), `${id} is locked and must have no source dir`).toBe(false)
+        for (const name of readdirSync(path.join(published, id)))
+          expect(readFileSync(path.join(published, id, name), 'utf8'), `${id}/${name}`).not.toMatch(/^\s*import\s/m)
+        continue
+      }
       expect(readdirSync(path.join(published, id)).sort(), id).toEqual(readdirSync(own).sort())
       for (const name of readdirSync(own))
         expect(readFileSync(path.join(published, id, name), 'utf8'), `${id}/${name}`).toBe(readFileSync(path.join(own, name), 'utf8'))

@@ -38,7 +38,7 @@ The e2e step is ~96 % of the 30-minute release gate. It re-runs nearly every fil
 ## 4. Steps
 
 1. **SDK from the host surface.** Turn what official modules actually use into designed SDK entry points, grouped by concern (types, data, events, i18n, llm, auth/principals, ui, ports/embeds). Each group gets a contract test. Pull-based: each extraction adds exactly what that module needs.
-2. **Pilot: recap.** Small (11 core imports) but exercises the whole contract: tools, events, a port (`recap.inbox`), i18n, a dashboard section, its own schema. Steps: SDK-only imports inside the monorepo → standalone tests (no core checkout) → its own repo → its own release → installed on a box through `kernel.module_release_install` → the core's default set pins it.
+2. **Pilot: recap.** Small (11 core imports) but exercises the whole contract: tools, events, a port (`recap.inbox`), i18n, a dashboard section, its own schema. Steps: SDK-only imports inside the monorepo → standalone tests (no core checkout) → its own repo → its own release → installed on a box through `kernel.module_release_install` → the core's default set pins it. **Done 2026-12-12:** recap 1.2.0 (hikaru90/ee-mod-recap, signed release) pinned in `modules.lock.json`; `modules/recap/` removed from the core.
 3. **Hubs and small modules:** trace-hub, contribute-hub, connect-hub, assistant, chat-gateway, members, demo.
 4. **Mid:** search-console, traces, company-modules, module-hub, orchestrator, domains, contacts, contribute, repos, memory, calendar.
 5. **Large:** calls, email-adjacent pieces, coworkers, brand, messages, website, drive. Drive, Calls and Messages first finish their unfinished 11-30 moves out of the core build.

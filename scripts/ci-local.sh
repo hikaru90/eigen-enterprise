@@ -18,6 +18,9 @@ step lint -- npm run -s lint
 step lint:migrations -- npm run -s lint:migrations
 step assert:svelte-naming -- npm run -s assert:svelte-naming
 step check -- npm run -s check
+# The processes that run from the repo (contract, unit specs, npm run ee) register a module pinned in
+# modules.lock.json from its verified bundle (src/lib/module-host/source.ts): fetched first, never cached.
+scripts/gate-step.sh ci modules:locked -- node scripts/modules-lock.mjs fetch --out .modules-locked
 step contract:check -- npm run -s contract:check
 # The official modules' host surface (plan/phase-module-releases.md §9): the lock and the generated core file match module code.
 step surface:check -- node scripts/module-build/surface.mjs --check

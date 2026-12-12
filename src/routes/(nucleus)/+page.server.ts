@@ -217,7 +217,7 @@ export const actions: Actions = {
           tool: 'recap.run_now',
           input: {},
           plain: (e) => (e instanceof KernelError ? e.message : 'Your recap could not be made. Try again.'),
-          nextSteps: ['recap.run_now (modules/recap/tools.ts → modules/recap/run.ts runRecapFor) refused or failed.'],
+          nextSteps: ['recap.run_now (the recap module, hikaru90/ee-mod-recap: tools.ts → run.ts runRecapFor) refused or failed.'],
         }),
       })
     }

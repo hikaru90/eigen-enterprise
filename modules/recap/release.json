@@ -1,9 +1,0 @@
-{
-  "id": "recap",
-  "version": "1.2.0",
-  "coreApi": "^1.0.0",
-  "mounts": [],
-  "ports": [
-    "recap.inbox"
-  ]
-}

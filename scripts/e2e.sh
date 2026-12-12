@@ -28,8 +28,14 @@ step db:migrate -- node scripts/e2e-databases.mjs create "$E2E_DB_PREFIX" "$E2E_
 # Official modules (plan/phase-module-releases.md §9): the host surface must be current, every
 # module under modules/ is built, and the hello fixture is built twice: 0.1.0 (DISTRIBUTION) and a
 # 0.2.0 variant ("module v2" heading) that official-modules.e2e.ts installs and rolls back live.
+# Modules pinned in modules.lock.json (recap, plan/phase-module-repos.md §3) come from their repos'
+# signed releases exactly as scripts/release.sh ships them: fetched + verified, then distributed into
+# modules-dist/ next to the source builds (a fresh modules-dist, as in the release).
 step modules:surface -- node scripts/module-build/surface.mjs --check
+step modules:clean -- rm -rf modules-dist
 step modules:build -- node scripts/module-build/build.mjs --all
+step modules:locked -- node scripts/modules-lock.mjs fetch --out .modules-locked
+step modules:distribute -- node scripts/modules-lock.mjs distribute --from .modules-locked --dist modules-dist
 step modules:hello -- scripts/e2e-hello-module.sh
 step playwright-install -- npx playwright install
 PLAYWRIGHT_JSON_OUTPUT_NAME="$reports/playwright.json" \

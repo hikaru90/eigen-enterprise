@@ -65,3 +65,4 @@ company-os/build/
 # durable agent state (local dev)
 .ee-agent-state
 .e2e-build/
+/.modules-locked/

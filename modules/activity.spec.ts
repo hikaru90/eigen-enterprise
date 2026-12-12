@@ -10,8 +10,7 @@ import type { AllowlistStore } from '$lib/kernel/gateway'
 import { buildKernel } from './index'
 import { createEmailTools } from '../src/lib/core-modules/email/tools'
 import { createAllowlistAdminTools } from '../src/lib/core-modules/orchestrator/allowlist-tools'
-import { createRecapTools } from './recap/tools'
-import type { RecapDeps } from './recap/types'
+import { loadOfficialDefinition } from '../src/lib/module-host/source'
 import { createSubstrateTools } from './website/hosting/tools'
 import { createWebsiteTools } from './website/tools'
 
@@ -29,7 +28,8 @@ async function allRegisteredTools(): Promise<ToolDescriptor[]> {
     ...kernel.registry.list(),
     ...createAgentAdminTools({ runtime: {} as AgentRuntime }),
     ...createAllowlistAdminTools({} as AllowlistStore, { personFor: async () => null }),
-    ...createRecapTools(async () => ({}) as RecapDeps),
+    // Recap, from its own repo (modules.lock.json): the tools of its verified bundle.
+    ...((await (await loadOfficialDefinition('recap')).tools({})) as ToolDescriptor[]),
   ]
 }
 
