@@ -33,7 +33,7 @@ describe('validateLock', () => {
       { id: 'drive', version: '1.1.0', repo: 'hikaru90/ee-mod-drive', sha256: '7e539dd012dffa3617786328e96040017a400ed785bb65df17bda2052fd0872a' },
       { id: 'messages', version: '1.0.0', repo: 'hikaru90/ee-mod-messages', sha256: '9b1d87757ce4df54347e87a5a0e535ccb5a20e21038012f78c4a8687c4b7c399' },
       { id: 'module-hub', version: '1.0.0', repo: 'hikaru90/ee-mod-module-hub', sha256: '049f05a7eab1efe4b63d2e8188c73d1d41510687a3748b0335abaa5af5978c1f' },
-      { id: 'recap', version: '1.2.0', repo: 'hikaru90/ee-mod-recap', sha256: '5280b836e362d2a961bff614fe7d97ff0ba367a2ae665a00e9e2e0f8914b671b' },
+      { id: 'recap', version: '1.2.1', repo: 'hikaru90/ee-mod-recap', sha256: 'f063469aa74ac20d73fdf5249b7b61ebceb97e81adc359320c421cce44941ab5' },
       { id: 'repos', version: '1.0.0', repo: 'hikaru90/ee-mod-repos', sha256: 'b9372915e05878dff08c47bb03614d5ab27bb129ebf1542cfd266d929c342268' },
       { id: 'search-console', version: '0.2.0', repo: 'hikaru90/ee-mod-search-console', sha256: '859d76e691034f919f0337ab567da6c5df8ac61e5e018723f89987b6a54d1c8f' },
       { id: 'trace-hub', version: '1.0.0', repo: 'hikaru90/ee-mod-trace-hub', sha256: '1a6ffedd4ce9d9315dc0573627d439a54a33eaf65b067289b23ca3390f71c6cd' },
