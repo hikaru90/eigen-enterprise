@@ -183,6 +183,18 @@ describe('resolveChanges (what selection sees instead of the raw change list)', 
     const broken = { ...io, now: (f: string) => (f === 'messages/en.json' ? '{' : io.now(f)) }
     expect(resolveChanges(['messages/en.json'], broken).global).toMatch(/^messages\/en\.json: /)
   })
+  it('a changed modules.lock.json names the modules whose pinned bundle changed', () => {
+    const pin = (version: string) => ({ version, repo: 'hikaru90/ee-mod-recap', sha256: 'a'.repeat(64) })
+    const files: Record<string, [string | null, string | null]> = {
+      'modules.lock.json': [JSON.stringify({ recap: pin('1.2.0') }), JSON.stringify({ recap: pin('1.2.1') })],
+    }
+    const r = resolveChanges(['modules.lock.json'], { before: (f) => files[f]?.[0] ?? null, now: (f) => files[f]?.[1] ?? null, sources: () => [] })
+    expect(r.modules).toEqual(['recap'])
+    expect(r.global).toBeNull()
+    expect(r.notes).toContain('modules.lock.json: new pinned bundle(s) for recap')
+    const broken = resolveChanges(['modules.lock.json'], { before: () => null, now: () => '{}', sources: () => [] })
+    expect(broken.global).toMatch(/modules\.lock\.json/)
+  })
 })
 
 describe('importSpecifiers (the test side of an e2e file)', () => {

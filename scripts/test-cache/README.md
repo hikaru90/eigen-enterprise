@@ -168,6 +168,14 @@ These used to re-run everything; now they count as the code they actually reach:
 - **e2e helpers** (`src/routes/e2e/*.ts` other than the harness): a file runs when its test
   process imports a changed one (`e2eTestDeps` in `lib.mjs`).
 - **Startup code that also runs inside tests**: selected by the tests whose record shows it.
+- **A module pin** (`modules.lock.json`, owner 2026-12-12: a module release must never mean a weaker
+  gate). Official modules come from their own repos as downloaded bundles in
+  `modules-dist/<id>/<version>/`, which git never sees, so the lock is the only change a module
+  release makes in the core. `changedPins` names the modules with a new version or sha256 (or added
+  or removed), and e2e runs every file whose record executed that module's bundle (any version). A
+  changed module that no recorded run executed, or a lock that is missing or does not parse at
+  either end, runs every file. Before this, a pin change ran no e2e at all (v0.5.84: recap 1.2.1
+  ran 0 of 51; brand-wide, memory-page, memory-roadmap and team-invite-passkey had run recap).
 
 Specs that read these files from disk (the migration lint, the message parity checks) are
 matched against the raw change list and still run.

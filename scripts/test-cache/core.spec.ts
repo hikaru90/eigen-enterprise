@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   emptyE2eState,
   expandChanged,
+  changedPins,
   globalTrigger,
   importClosure,
   isVersionBump,
@@ -211,8 +212,42 @@ describe('selectE2e (each file against the commit it last passed on)', () => {
     expect(r.files).toEqual([B, C])
     expect(r.why[B]).toBe('it imports src/lib/office/pdf/fixtures.ts')
   })
+  it('a changed module pin runs the files that ran that module\'s bundle, whatever version they ran', () => {
+    const s2 = {
+      ...state,
+      files: {
+        [A]: { ...state.files[A], deps: [...state.files[A].deps, 'modules-dist/recap/1.2.0/server.mjs'] },
+        [B]: { ...state.files[B], deps: [...state.files[B].deps, 'modules-dist/drive/2.0.0/server.mjs', 'modules-dist/recapx/1.0.0/server.mjs'] },
+      },
+    }
+    const r = selectE2e({ allE2e, state: s2, changesByBase: { c1: { changed: ['modules.lock.json'], global: null, modules: ['recap'] } } })
+    expect(r.files).toEqual([A, C])
+    expect(r.why[A]).toBe('it ran module recap (modules.lock.json pins a new release)')
+  })
+  it('a changed module pin no recorded run executed (a new module, a lost record) runs every file', () => {
+    const r = selectE2e({ allE2e, state, changesByBase: { c1: { changed: ['modules.lock.json'], global: null, modules: ['recap'] } } })
+    expect(r.all).toBe(true)
+    expect(r.why[A]).toBe('modules.lock.json pins a new recap and no recorded e2e run executed it')
+  })
   it('a file whose recorded commit is gone (no changes known for it) runs', () => {
     expect(selectE2e({ allE2e, state, changesByBase: {} }).files).toEqual(allE2e)
+  })
+})
+
+describe('changedPins (modules.lock.json: which pinned module bundles changed)', () => {
+  const pin = (version: string, sha: string) => ({ version, repo: 'hikaru90/ee-mod-x', sha256: sha.repeat(64) })
+  const lock = (o: Record<string, unknown>) => JSON.stringify(o)
+  it('a new version or bundle of a pinned module, an added and a removed module', () => {
+    const before = lock({ recap: pin('1.2.0', 'a'), drive: pin('2.0.0', 'b'), demo: pin('1.0.0', 'c') })
+    const after = lock({ recap: pin('1.2.1', 'd'), drive: pin('2.0.0', 'b'), calls: pin('1.0.0', 'e') })
+    expect(changedPins(before, after)).toEqual({ modules: ['calls', 'demo', 'recap'] })
+  })
+  it('the same pins written differently change nothing', () => {
+    expect(changedPins(lock({ recap: pin('1.2.0', 'a') }), `{\n  "recap": ${lock(pin('1.2.0', 'a'))}\n}\n`)).toEqual({ modules: [] })
+  })
+  it('a lock that is missing or does not parse is a global trigger, never a guess', () => {
+    expect(changedPins(null, lock({}))).toHaveProperty('global')
+    expect(changedPins(lock({}), '{ not json')).toHaveProperty('global')
   })
 })
 

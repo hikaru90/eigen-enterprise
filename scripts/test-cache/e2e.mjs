@@ -33,14 +33,14 @@ const startHead = head()
 const content = startContext('e2e')
 const state = toE2eState(readState('e2e'))
 
-/** @type {Record<string, { changed: string[], global: string | null }>} */
+/** @type {Record<string, { changed: string[], global: string | null, modules: string[] }>} */
 const changesByBase = {}
 /** @type {Record<string, ReturnType<typeof linesSince>>} */
 const linesByBase = {}
 for (const at of new Set(Object.values(state.files).map((r) => r.at))) {
   if (!isCommit(at)) continue
   const r = resolveSince(at, changedSince(at))
-  changesByBase[at] = { changed: r.changed, global: r.global }
+  changesByBase[at] = { changed: r.changed, global: r.global, modules: r.modules }
   if (state.lineMaps?.[at]) linesByBase[at] = linesSince(at, r.messageLines)
   for (const n of r.notes) log(`since ${at.slice(0, 12)}: ${n}`)
 }

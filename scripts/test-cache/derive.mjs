@@ -10,7 +10,7 @@
 //   - drizzle/meta/_journal.json: a pure append of such migrations.
 // Anything this cannot tell stays a global trigger (core.mjs) — never a guess.
 import { splitStatements } from '../check-migrations.mjs'
-import { isVersionBump } from './core.mjs'
+import { changedPins, isVersionBump, MODULES_LOCK } from './core.mjs'
 
 const IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*$/
 
@@ -272,7 +272,8 @@ const JOURNAL = 'drizzle/meta/_journal.json'
  * from the raw list (selectUnitExtras), not from this one.
  * @param {string[]} changed repo-relative, since the base
  * @param {{ before: (f: string) => string | null, now: (f: string) => string | null, sources: () => { file: string, text: string }[] }} io
- * @returns {{ changed: string[], global: string | null, notes: string[], messageLines: Record<string, number[]> }}
+ * `modules`: the pinned modules whose bundle a modules.lock.json change replaced (core.mjs changedPins).
+ * @returns {{ changed: string[], global: string | null, notes: string[], messageLines: Record<string, number[]>, modules: string[] }}
  */
 export function resolveChanges(changed, io) {
   const out = new Set(changed)
@@ -288,7 +289,7 @@ export function resolveChanges(changed, io) {
   const keys = new Set()
   for (const f of changed.filter((c) => MESSAGES.test(c))) {
     const r = changedMessageKeys(io.before(f), io.now(f))
-    if ('global' in r) return { changed: [...out].sort(), global: `${f}: ${r.global}`, notes, messageLines: {} }
+    if ('global' in r) return { changed: [...out].sort(), global: `${f}: ${r.global}`, notes, messageLines: {}, modules: [] }
     for (const k of r.keys) keys.add(k)
     out.delete(f)
   }
@@ -331,7 +332,15 @@ export function resolveChanges(changed, io) {
     } else notes.push(`${f}: additive (new tables/columns only)`)
   }
   if (out.has(JOURNAL) && journalOnly(io.before(JOURNAL), io.now(JOURNAL), additive, renamedAway)) out.delete(JOURNAL)
-  return { changed: [...out].sort(), global: null, notes, messageLines }
+  /** @type {string[]} */
+  let modules = []
+  if (out.has(MODULES_LOCK)) {
+    const pins = changedPins(io.before(MODULES_LOCK), io.now(MODULES_LOCK))
+    if ('global' in pins) return { changed: [...out].sort(), global: pins.global, notes, messageLines, modules: [] }
+    modules = pins.modules
+    if (modules.length > 0) notes.push(`${MODULES_LOCK}: new pinned bundle(s) for ${modules.join(', ')}`)
+  }
+  return { changed: [...out].sort(), global: null, notes, messageLines, modules }
 }
 
 /**

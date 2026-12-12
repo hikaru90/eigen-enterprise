@@ -105,6 +105,38 @@ export function globalTrigger(suite, file, versionBumps) {
   return null
 }
 
+/** The pinned official modules (modules.lock.json); their bundles run from modules-dist/<id>/<version>/. */
+export const MODULES_LOCK = 'modules.lock.json'
+
+/**
+ * Which pinned modules a modules.lock.json change gives a different bundle: a new version or
+ * sha256, an added or a removed module. The bundle itself is downloaded, not in git, so this is
+ * the only way a change to a module's code reaches selection. A side that is missing or does not
+ * parse cannot be compared: a global trigger, never a guess.
+ * @param {string | null} before the lock at the base
+ * @param {string | null} after the lock now
+ * @returns {{ modules: string[] } | { global: string }}
+ */
+export function changedPins(before, after) {
+  /** @param {string | null} text @returns {Record<string, unknown> | null} */
+  const parse = (text) => {
+    if (text == null) return null
+    try {
+      const v = JSON.parse(text)
+      return v && typeof v === 'object' && !Array.isArray(v) ? v : null
+    } catch {
+      return null
+    }
+  }
+  const a = parse(before)
+  const b = parse(after)
+  if (!a || !b) return { global: `${MODULES_LOCK} ${!a ? 'at the base' : 'now'} is missing or not a JSON object: cannot tell which module bundles changed` }
+  const ids = new Set([...Object.keys(a), ...Object.keys(b)])
+  /** @param {any} e */
+  const key = (e) => (e && typeof e === 'object' ? `${e.version}\u0000${e.sha256}` : JSON.stringify(e))
+  return { modules: [...ids].filter((id) => !(id in a) || !(id in b) || key(a[id]) !== key(b[id])).sort() }
+}
+
 /**
  * Unit specs whose result depends on files they read, list or run rather than import
  * (the import graph Vitest's `--changed` follows does not see those).
@@ -239,7 +271,10 @@ export function toE2eState(stored) {
  * functions runs only the tests that executed a changed line; import-only hunks run nothing; a
  * module-level hunk, a file without a line map, or a test recorded without lines falls back to
  * the file (and its importers, expandChanged).
- * @param {{ allE2e: string[], state: E2eState, changesByBase: Record<string, { changed: string[], global: string | null }>, testDeps?: Record<string, string[]>, linesByBase?: Record<string, { hunks: Record<string, { oldStart: number, oldCount: number, newStart: number, newCount: number }[]>, newImportLines: Record<string, Ranges> }> }} input
+ * `changesByBase[at].modules`: pinned modules whose bundle changed (changedPins). A file runs when
+ * its record executed that module's bundle (modules-dist/<id>/, any version); a changed module no
+ * recorded run executed runs every file.
+ * @param {{ allE2e: string[], state: E2eState, changesByBase: Record<string, { changed: string[], global: string | null, modules?: string[] }>, testDeps?: Record<string, string[]>, linesByBase?: Record<string, { hunks: Record<string, { oldStart: number, oldCount: number, newStart: number, newCount: number }[]>, newImportLines: Record<string, Ranges> }> }} input
  * @returns {{ all: boolean, reason: string, files: string[], why: Record<string, string> }}
  */
 export function selectE2e({ allE2e, state, changesByBase, testDeps = {}, linesByBase = {} }) {
@@ -249,7 +284,7 @@ export function selectE2e({ allE2e, state, changesByBase, testDeps = {}, linesBy
   const records = Object.values(state.files)
   const inTests = new Set(records.flatMap((r) => r.deps))
   const startup = new Set(state.startup.filter((f) => !inTests.has(f)))
-  /** @type {Map<string, { global: string | null, changed: Set<string>, touched: Set<string>, fnHunks: Map<string, Ranges> } | null>} */
+  /** @type {Map<string, { global: string | null, changed: Set<string>, touched: Set<string>, fnHunks: Map<string, Ranges>, modules: string[] } | null>} */
   const perBase = new Map()
   const resolve = (at) => {
     if (perBase.has(at)) return perBase.get(at)
@@ -298,7 +333,12 @@ export function selectE2e({ allE2e, state, changesByBase, testDeps = {}, linesBy
           break
         }
       }
-      entry = { global, changed: new Set(c.changed), touched, fnHunks }
+      const modules = c.modules ?? []
+      if (!global) {
+        const unseen = modules.find((id) => !records.some((r) => r.deps.some((d) => d.startsWith(`modules-dist/${id}/`))))
+        if (unseen) global = `${MODULES_LOCK} pins a new ${unseen} and no recorded e2e run executed it`
+      }
+      entry = { global, changed: new Set(c.changed), touched, fnHunks, modules }
     }
     perBase.set(at, entry)
     return entry
@@ -318,7 +358,9 @@ export function selectE2e({ allE2e, state, changesByBase, testDeps = {}, linesBy
     else if ((testDeps[file] ?? []).some((f) => base.changed.has(f))) why[file] = `it imports ${(testDeps[file] ?? []).find((f) => base.changed.has(f))}`
     else {
       const hit = rec.deps.find((f) => base.touched.has(f))
+      const ranModule = base.modules.find((id) => rec.deps.some((d) => d.startsWith(`modules-dist/${id}/`)))
       if (hit) why[file] = `it ran ${hit}`
+      else if (ranModule) why[file] = `it ran module ${ranModule} (${MODULES_LOCK} pins a new release)`
       else
         for (const [f, fn] of base.fnHunks) {
           if (!rec.lines) {
