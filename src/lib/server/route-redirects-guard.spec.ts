@@ -59,8 +59,10 @@ function routePath(file: string): string {
 }
 
 describe('server loads that redirect wait for their layouts first', () => {
+  // Core routes only since the official modules moved to their own repos (modules.lock.json): 99 on
+  // 2026-12-12. Module routes are checked in their repos, not here.
   it('found the route files', () => {
-    expect(files.length).toBeGreaterThan(100)
+    expect(files.length).toBeGreaterThan(90)
   })
 
   it('every load that calls redirect( has awaited parent() before it', () => {

@@ -6,13 +6,14 @@ import { CORE_PLUGIN_ROUTES, PLUGIN_ROUTES } from '$lib/plugins/routes'
 import { CORE_ICONS, iconFor } from './module-icon'
 import { CORE_BLURBS, ownerModuleBlurb } from './module-copy'
 import { CORE_EVENTS, KERNEL_EVENTS } from '$lib/kernel/event-catalog'
+import { readModuleRepos } from '$lib/module-host/module-repos'
 
 /**
  * Shell contributions (contracts/sdk/official/shell.ts): every official module (a modules/<id>/
- * with a release.json) publishes its routes, icon, blurb and events itself, and no core table names
- * an official module any more — so extracting a module edits no core file.
+ * with a release.json, or one pinned in modules.lock.json that releases from its own repo)
+ * publishes its routes, icon, blurb and events itself, and no core table names an official module any more — so extracting a module edits no core file.
  */
-const OFFICIAL: string[] = officialModuleIds()
+const OFFICIAL: string[] = [...new Set([...officialModuleIds(), ...readModuleRepos().keys()])]
 
 describe('published shell contributions', () => {
   it('every official module publishes exactly one, under its own id (and nothing else does)', () => {
