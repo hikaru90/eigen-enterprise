@@ -2,7 +2,7 @@
  * Island props for a module repo's component specs. There `$app/*` resolves to the island shims (as the
  * module build maps them), which read the props the generated client entry's `hydrate` sets and throw
  * before it. A spec has no hydrate, so the template's components setup (templates/module-repo/
- * vitest.components-setup.ts) sets them here before each test and resets them after; a spec overrides
+ * vitest.components-setup.ts) sets them here before each test; a spec overrides
  * with its own `setIslandTestProps({...})`. Test code only — never imported by a page.
  *
  * Defaults are the core's component-test page (src/lib/vitest-stubs/app-state.svelte.ts): the test
