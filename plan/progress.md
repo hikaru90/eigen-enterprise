@@ -2,6 +2,37 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-12 — All 19 official modules live in their own repos (night run; owner: "do everything up until the 0.5.82 release"). On main `e4c7b150`; v0.5.82 NOT tagged
+
+- **Shipped:**
+  - Every official module is a public repo `hikaru90/ee-mod-<id>` with its own gate (imports, svelte-check incl. specs, vitest unit + Chromium components) and a signed release.
+  - The core pins all 19 in `modules.lock.json` and has no module source (`modules/` keeps only core glue: decision-kind copies, boundary specs).
+  - Repos: recap, connect-hub, demo, trace-hub, contribute-hub, search-console, domains, traces, module-hub, repos, contribute, calls, calendar, contacts, coworkers, website, messages, drive, brand.
+  - Core-side commits: afa4786e (recap), 85e88dcc (batch 1), e3edc216 (batch 2), then the follow-ups below.
+- **Tooling fixed on the way:**
+  - App.Locals/App.Error contracts in the SDK and the template `app.d.ts`, conformance-checked in the core.
+  - Placeholder substitution; import scan anchored to statements.
+  - `file:` tarball deps copied (xlsx).
+  - @types for module deps; template tsconfig = core compiler options.
+  - pdf deep-import declarations vendored.
+  - Island test props + test page host; `test-public/` for core static files.
+  - optimizeDeps crawl (cold-cache reloads).
+  - Release build resolves vendored core files to the core's own (`$env/dynamic/public`).
+  - CI installs Chromium.
+- **Coverage:** every removed core spec either lives in its module repo (ported, the gates there pass) or was restored in the core against the locked bundles. Two exceptions, both commented in their specs and logged in the entry below:
+  - turns.spec `stopNote` unit test;
+  - website's internal-document guard block, which injects a classifier inside the bundle.
+- **Owner-visible changes (announced):**
+  - A Drive document switched to private stays in the company brain, visible to its owner only (was: forgotten), because Drive now reports owner-only files.
+  - `npm run brand:previews` needs `--brand <ee-mod-brand checkout>`.
+  - `coworkers.rhythm_create` by a non-admin is refused with `permission_denied` (registry) instead of `forbidden`.
+  - `eval:brain` works again (seeding ported onto the modules' tools).
+- **Known, not fixed:**
+  - `npm run ee` from a checkout (tsx) can't resolve `$lib`/`$env`, already at v0.5.81; the shipped ee binary is unaffected.
+  - `npm run check` (`--incremental`) can report "0 FILES"; use the full `svelte-check` for a real check.
+  - Two module pg specs flake on the shared test DB (drive "system writer over Postgres", calls "inserts and reads back a call").
+- **Next (owner):** tag v0.5.82. It is the first e2e run with all 19 modules from bundles (`.modules-locked/`), so expect journey fixes. It also exercises the rehearsal from v0.5.81 (which still has the module sources). From v0.5.83 the rehearsal takes the previous release's modules from its lock.
+
 ## 2026-12-12 — Module repos follow-up: core integration coverage restored on the locked bundles (branch module-repos, not pushed)
 
 - **Restored (removed in e3edc216), same paths, run against the signed bundles via their tools, ports, routes and start():** coworkers work.spec 15, work.integration 2, turns.spec 15 (was 16), turns.integration 2, events.pg 2, events.turns 7, events.spec (EventRouter 12 + ChannelMessageSource 3), triggers.spec (trigger listener + turn queue 7), rhythm-live 3, tools.registry 23 (fixtures: test-fixtures.ts, events-fixtures.ts); coworkers.integration Postgres checks back (8 -> 10); drive-contract 5, drive-dm-attachments 4, drive-visibility-batch 8; website pipeline registry checks -> src/lib/kernel/website-pipeline.pg.spec.ts (5).
