@@ -5,7 +5,7 @@ import { verifyReceipt } from '../../../../contracts/module-receipt'
 import { createHubPublishPort, type ModuleHubTransport } from '../../core-modules/company-modules/publish/client'
 import { HUB_NOT_CONFIGURED_SENTENCE, HUB_UNAVAILABLE_SENTENCE, PublishPortError } from '../../core-modules/company-modules/publish/port'
 import { generateInstallKey } from '../../../../modules/contribute/share/identity'
-import { bundleOf, COMMIT_A, helloFiles, withFile } from '../../../../modules/module-hub/test-fixtures'
+import { bundleOf, COMMIT_A, helloFiles, withFile } from '../../../../contracts/fixtures/module-hub-bundles'
 import { createMockHub, isModulePath } from '../../../../scripts/mock-hub-core'
 import { installSigner } from './publish-port'
 
@@ -125,7 +125,7 @@ describe('the box PublishPort against the mock hub', () => {
   it('a revoked install is hub_revoked', async () => {
     const { hub, key, port } = setup()
     await port.publish(request())
-    hub.hubStore.installs.get(key.installId)!.revokedAt = new Date(NOW)
+    hub.revoke(key.installId)
     await expect(port.reportRun({ moduleId: 'hello', bundleSha256: bundleOf().sha256, state: 'running' })).rejects.toMatchObject({ code: 'hub_revoked', status: 403 })
   })
 

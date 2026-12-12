@@ -1,10 +1,11 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ModuleManifest } from '$lib/kernel/modules'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { registerModuleTools } from '$lib/kernel/wiring'
 import { MODULES_DIR, officialModuleIds } from '../../../scripts/module-build/official-modules.mjs'
+import { HOST_SURFACE_GLOBAL } from '../../../contracts/official-module'
 import { lockedBundleDir, readModulesLock } from '../../../scripts/modules-lock-file.mjs'
 import { officialModuleContext, type OfficialToolContext } from './context'
 import { seedSystemModule } from './kernel-glue'
@@ -69,9 +70,18 @@ export async function loadOfficialDefinition(id: string): Promise<OfficialSource
 
 async function loadSource(id: string): Promise<OfficialSource['default']> {
   const entry = readModulesLock().find((e: { id: string }) => e.id === id)
-  const url = entry
-    ? pathToFileURL(join(lockedBundleDir(entry), 'server.mjs')).href
-    : pathToFileURL(join(MODULES_DIR, id, 'official.ts')).href
+  let url: string
+  if (entry) {
+    const dir = lockedBundleDir(entry)
+    // A bundle built against the host surface (module.json usesHostSurface, checked by
+    // modules-lock.mjs fetch) reads it while it evaluates: set it as the loader does.
+    const moduleJson = JSON.parse(readFileSync(join(dir, 'module.json'), 'utf8')) as { usesHostSurface?: boolean }
+    if (moduleJson.usesHostSurface !== false) {
+      const { HOST_SURFACE } = await import('./surface.generated')
+      ;(globalThis as Record<symbol, unknown>)[HOST_SURFACE_GLOBAL] = HOST_SURFACE
+    }
+    url = pathToFileURL(join(dir, 'server.mjs')).href
+  } else url = pathToFileURL(join(MODULES_DIR, id, 'official.ts')).href
   const mod = (await import(/* @vite-ignore */ url)) as Partial<OfficialSource>
   if (!mod.default || typeof mod.default.tools !== 'function')
     throw new Error(`${url}: default export must be { manifest, tools(ctx) }`)

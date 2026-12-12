@@ -65,7 +65,6 @@ const DB_FILES = new Set([
   'src/lib/server/db/auth-db.ts',
   'src/lib/module-host/context.ts',
   'src/lib/module-host/migrations.ts',
-  'modules/search-console/db-store.ts',
 ])
 const DB_PACKAGES = new Set(['postgres', 'pg', 'pg-pool', 'drizzle-kit'])
 

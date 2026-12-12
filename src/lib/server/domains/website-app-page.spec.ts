@@ -6,8 +6,7 @@ import {
 } from '$lib/kernel/approvals'
 import { KernelRegistry } from '$lib/kernel/registry'
 import { EeClient } from '$lib/server/ee/client'
-import { cachedResolver, type DnsResolver } from '../../../../modules/domains/dns'
-import { createDomainsTools } from '../../../../modules/domains/tools'
+import { domainsBundleTools, DOMAINS_DNS_TTL_MS, setDns, type DnsResolver } from './domains-bundle-fixture'
 import { bindCoreOfficialHost, bindCorePageActions, bindCorePageHost, officialSdkHosting, officialSdkServer } from '$lib/module-host/official-sdk'
 import {
   createDomainTools,
@@ -21,6 +20,10 @@ import {
 } from '../../../../modules/website/apps/tools'
 import { InMemoryConnectedRepoStore } from '../../../../modules/website/github/repos-store'
 import { createSubstrateTools } from '../../../../modules/website/hosting/tools'
+
+// The domains module (hikaru90/ee-mod-domains, modules.lock.json) runs from its verified bundle; its DNS is the fake below.
+vi.mock('node:dns/promises', async () => (await import('./domains-bundle-fixture')).dnsModule)
+vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
 
 const { holder } = vi.hoisted(() => ({
   holder: {
@@ -79,6 +82,13 @@ class FakeEeWithDomains extends FakeEe implements DomainEe {
     this.routes = this.routes.filter((r) => r.host !== i.host)
     return { rev: 's4', reconcileError: null }
   }
+}
+
+/** The domains bundle's tools on the core's hosting service, with fresh answers from the fake DNS. */
+async function domainsTools(ee: Parameters<typeof officialSdkHosting>[0]) {
+  vi.setSystemTime(Date.now() + DOMAINS_DNS_TTL_MS + 1)
+  setDns(dns)
+  return domainsBundleTools({ hosting: officialSdkHosting(ee), mail: async () => [], bought: async () => [] })
 }
 
 async function setup() {
@@ -176,12 +186,7 @@ async function setup() {
     ...createAppTools({ ee, repos, services, mintToken: async () => 'x', mailKeys, ...websiteDeps }),
     ...createDomainTools({ ee, services, ...websiteDeps }),
     ...createSubstrateTools({ client, ...websiteDeps }),
-    ...createDomainsTools({
-      hosting: officialSdkHosting(ee),
-      mail: async () => [],
-      bought: async () => [],
-      resolver: cachedResolver(dns, 60_000, () => 0),
-    }),
+    ...(await domainsTools(ee)),
   ])
     registry.register(t)
   holder.registry = registry

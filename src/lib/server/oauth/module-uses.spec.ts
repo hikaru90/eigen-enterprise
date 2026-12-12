@@ -1,16 +1,40 @@
 import { describe, expect, it } from 'vitest'
 import { calendarOAuthDeclaration } from '../../../../modules/calendar/sync/oauth'
-import { SEARCH_CONSOLE_SCOPE } from '../../../../modules/search-console/types'
+import { loadOfficialDefinition } from '$lib/module-host/source'
 import { MODULE_CALLBACK_PATHS, MODULE_SCOPES } from './module-uses'
 import { OAUTH_PROVIDERS } from './providers'
 
+/**
+ * The scopes search-console (hikaru90/ee-mod-search-console, pinned in modules.lock.json) declares
+ * through ctx.oauth.client when its verified bundle binds its context, as the loader does.
+ */
+async function searchConsoleScopes(): Promise<string[]> {
+  const declared: string[] = []
+  const unused = new Proxy({}, { get: (_t, k) => (k === 'then' ? undefined : () => { throw new Error('not called here') }) })
+  const ctx = {
+    moduleId: 'search-console',
+    oauth: {
+      client: (_id: string, d: { providers: { google?: { scopes: string[] } } }) => {
+        declared.push(...(d.providers.google?.scopes ?? []))
+        return unused
+      },
+    },
+    secrets: unused,
+    data: unused,
+  }
+  await (await loadOfficialDefinition('search-console')).tools(ctx)
+  if (declared.length === 0) throw new Error('search-console declared no Google scope through ctx.oauth.client')
+  return declared
+}
+
 /** The list Settings → Sign-in apps shows must be what the modules actually declare. */
-describe('module OAuth uses', () => {
+describe('module OAuth uses', async () => {
   const calendar = calendarOAuthDeclaration(async () => {})
+  const searchConsole = await searchConsoleScopes()
   const declared: Record<string, Array<{ scope: string; usedBy: string }>> = {
     google: [
       ...(calendar.providers.google?.scopes ?? []).map((scope) => ({ scope, usedBy: 'Calendar' })),
-      { scope: SEARCH_CONSOLE_SCOPE, usedBy: 'Search Console' },
+      ...searchConsole.map((scope) => ({ scope, usedBy: 'Search Console' })),
     ],
     microsoft: (calendar.providers.microsoft?.scopes ?? []).map((scope) => ({ scope, usedBy: 'Calendar' })),
   }

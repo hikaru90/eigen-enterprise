@@ -4,7 +4,7 @@ import { TEST_ONLY_MODULE_HUB_PUBLIC_KEY_SPKI } from '../contracts/fixtures/modu
 import { verifyReceipt } from '../contracts/module-receipt'
 import { HUB_PATHS, signHubRequest } from '$lib/contribute/contract'
 import { generateInstallKey } from '../modules/contribute/share/identity'
-import { bundleOf, publishBody } from '../modules/module-hub/test-fixtures'
+import { bundleOf, publishBody } from '../contracts/fixtures/module-hub-bundles'
 import { createMockHub } from './mock-hub-core'
 
 const NOW = Date.parse('2026-11-13T12:00:00Z')
@@ -70,7 +70,7 @@ describe('mock hub (contract-checked, signature-verified)', () => {
   })
 })
 
-describe('mock hub: module endpoints (the real module-hub service, TEST-ONLY receipt key)', () => {
+describe('mock hub: module endpoints (the hub wire contract in memory, TEST-ONLY receipt key)', () => {
   it('a registered install publishes hello and gets a receipt under the test key; an unregistered one gets 401', async () => {
     const { hub, key, reg } = setup()
     const body = publishBody(bundleOf())

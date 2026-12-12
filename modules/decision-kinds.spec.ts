@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { lockedBundleDir, readModulesLock } from '../scripts/modules-lock-file.mjs'
 import { officialManifestsFromSource } from '$lib/module-host/source'
 import { brainWikiContradicts, brainWikiDeservesPage, brainWikiFileWorthy, brainWikiGap, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from '$lib/server/brain/wiki/decision-kinds'
 import { DECISION_STATUSES } from '$lib/server/db/decisions.schema'
@@ -12,7 +15,7 @@ import { brainEntitySame } from '$lib/server/brain/graph/decision-kinds'
 import { memoryHandoverStatus } from '../src/lib/core-modules/memory/decision-kinds'
 import { memoryInputRoute } from '../src/lib/core-modules/memory/input-route'
 import { memoryWorthKeeping } from '../src/lib/core-modules/memory/proactive-capture'
-import { TRACE_VALUE_DEF } from './traces/decision-kinds'
+import { TRACE_VALUE_DEF } from './locked-decision-kinds'
 
 describe('the decision kinds catalog', () => {
   it('declares the calendar’s event_parse kinds (wish baf740d2), all enforced, made from the module’s specs (calendar is on the SDK)', () => {
@@ -62,6 +65,15 @@ describe('the decision kinds catalog', () => {
     expect(DECISION_KINDS.get('traces.trace_value')).toBe(tracesTraceValue)
     // Made from the module's own spec (traces is on the SDK).
     expect(tracesTraceValue).toMatchObject({ id: TRACE_VALUE_DEF.id, choices: ['usage_meta', 'personal_or_content'], status: 'enforced' })
+  })
+
+  it("the core's copy of traces' kind (locked-decision-kinds.ts) is the spec the locked traces bundle decides with", () => {
+    // traces left for its own repo (modules.lock.json): its bundle is the source of truth.
+    const entry = readModulesLock().find((e: { id: string }) => e.id === 'traces')!
+    const bundle = readFileSync(join(lockedBundleDir(entry), 'server.mjs'), 'utf8')
+    for (const text of [TRACE_VALUE_DEF.id, TRACE_VALUE_DEF.title, TRACE_VALUE_DEF.instructions, ...Object.values(TRACE_VALUE_DEF.criteria)])
+      expect(bundle, text.slice(0, 60)).toContain(JSON.stringify(text))
+    expect(bundle).toContain(`${JSON.stringify(TRACE_VALUE_DEF.choices).replace(/,/g, ', ')}`)
   })
 
   it('declares the brain’s meta_level kind (W1): shared | abstract | private, in shadow, owned by Memory’s brain namespace', () => {

@@ -251,7 +251,18 @@ const { steps, cleanup } = planRehearsal({
     for (const f of ['upgrade-rehearsal-release.ts', 'upgrade-rehearsal-smoke.mjs']) {
       copyFileSync(join(root, 'scripts', f), join(releaseDir, 'scripts', f))
     }
-    return `${releaseDir}, ${deps}`
+    // The modules that release pins in its modules.lock.json (they left for their own repos): its own
+    // fetch verifies their signed bundles into its checkout, where upgrade-rehearsal-release.ts
+    // registers them (no lock = every official module is under its modules/).
+    let locked = ''
+    if (existsSync(join(releaseDir, 'modules.lock.json'))) {
+      run(`${tag} modules:locked`, process.execPath, ['scripts/modules-lock.mjs', 'fetch', '--out', '.modules-locked'], {
+        cwd: releaseDir,
+        timeoutMs: 5 * MINUTE,
+      })
+      locked = ', its locked modules fetched'
+    }
+    return `${releaseDir}, ${deps}${locked}`
   },
 
   preStart: (side) =>

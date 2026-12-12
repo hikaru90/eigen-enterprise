@@ -29,7 +29,7 @@ import { InMemoryEventSink } from '$lib/kernel/events'
 import type { Brain } from '$lib/kernel/gateway'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
 import type { ToolContext } from '$lib/kernel/types'
-import { officialSourceIds, registerOfficialModulesFromSource } from '$lib/module-host/source'
+import { officialModuleIdsForRepo, registerOfficialModulesFromSource } from '$lib/module-host/source'
 import type { AppDatabase } from '$lib/server/db/context'
 import { REQUIRED_VISUAL_ROLES } from './brand/store'
 import {
@@ -402,7 +402,7 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
       'assistant',
       'company-modules',
       // Official modules, after the compiled-in ones (the loader adds them at boot; pinned in official-modules.spec.ts).
-      ...officialSourceIds(),
+      ...officialModuleIdsForRepo(),
     ])
     const toolNames = kernel.registry.list().map((t) => t.name)
     expect(toolNames).toContain('memory.retrieve_thoughts')

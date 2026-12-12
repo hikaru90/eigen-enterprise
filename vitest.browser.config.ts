@@ -144,7 +144,6 @@ export default defineConfig({
       'src/lib/components/error-notice.svelte.spec.ts',
       'src/routes/(nucleus)/settings/company/company-page.svelte.spec.ts',
       'src/routes/(nucleus)/settings/llm/ai-page.svelte.spec.ts',
-      'modules/domains/routes/settings/domains/domains-page.svelte.spec.ts',
       'src/routes/(nucleus)/settings/modules/plugins-page.svelte.spec.ts',
       'src/routes/(nucleus)/dashboard.svelte.spec.ts',
       'src/lib/components/dashboard/*.svelte.spec.ts',
@@ -215,7 +214,6 @@ export default defineConfig({
       // Stale-build reload notice (bug 593f7e08).
       'src/lib/components/app-updated-banner.svelte.spec.ts',
       'modules/drive/routes/drive/file/\\[id\\]/file-page.svelte.spec.ts',
-      'modules/repos/routes/drive/github/github-page.svelte.spec.ts',
       'src/routes/(nucleus)/m/memory/memory-privacy-note.svelte.spec.ts',
       'src/routes/(nucleus)/m/memory/settings/your-data.svelte.spec.ts',
       'src/routes/(nucleus)/m/memory/tasks/assigned-tasks.svelte.spec.ts',
@@ -237,8 +235,6 @@ export default defineConfig({
       'src/routes/(nucleus)/m/memory/projects/team-projects.svelte.spec.ts',
       // Make a wish (an official module, plan/phase-module-releases.md §10).
       'modules/contribute/components/*.svelte.spec.ts',
-      // Product signals (plan/traces-phone-home.md T4).
-      'modules/traces/embeds/*/*.svelte.spec.ts',
       'src/lib/voice/voice-dictation.svelte.spec.ts',
       'src/lib/voice/dictation-field.svelte.spec.ts',
       'src/lib/components/assistant/voice-output-toggle.svelte.spec.ts',

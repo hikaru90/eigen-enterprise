@@ -1,9 +1,0 @@
-{
-  "id": "module-hub",
-  "version": "1.0.0",
-  "coreApi": "^1.0.0",
-  "mounts": [
-    { "prefix": "/contribute/modules", "kind": "page" },
-    { "prefix": "/api/hub/modules", "kind": "api" }
-  ]
-}

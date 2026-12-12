@@ -6,10 +6,10 @@ import { load, CORE_SCHEMA } from 'js-yaml'
 import postgres from 'postgres'
 import { afterAll, describe, expect, it } from 'vitest'
 import { CORE_API_VERSION } from '../contracts/core-api-version'
-import { bundleFromDirectory } from '../contracts/module-bundle'
-import { safeParseModuleManifest, safeParseModuleManifestYaml, type ModuleManifestV1 } from '../contracts/module-manifest'
+import { bundleFromDirectory, readBundle, type BundleEntry } from '../contracts/module-bundle'
+import { manifestCatalogGaps, safeParseModuleManifest, safeParseModuleManifestYaml, satisfiesCoreApi, type ModuleManifestV1 } from '../contracts/module-manifest'
 import { wideningOf } from '../src/lib/core-modules/company-modules/widening'
-import { checkPublish } from '../modules/module-hub/checks'
+import { scanSecrets } from '../scripts/oss-operator-secret-keys.mjs'
 import { moduleHubCatalog } from '../src/lib/module-hub/catalog'
 import { lintMigrations } from '../scripts/check-migrations.mjs'
 import { bundleMigrations } from '../src/lib/kernel/module-host/migrations'
@@ -20,7 +20,9 @@ import { connectModuleDb, type ModuleDb } from './dataforseo/vendor/eigen-sdk/mo
 /**
  * The company-module checks of the DataForSEO module (company-modules/dataforseo), as eigenEnterprise
  * runs them on a deploy and the Module hub on a publish: module.yaml against the manifest parser,
- * the deploy's widening list, the hub's six checks on the folder's bundle, the add-only lint of its
+ * the deploy's widening list, what the hub's publish checks read in the folder's bundle (the module-hub
+ * module's checkPublish lives in hikaru90/ee-mod-module-hub: here, the bundle, manifest, licence,
+ * core-api, uses and secrets facts it checks, on the core's contracts), the add-only lint of its
  * migrations, its own `test` command, and its Postgres store on the test DB (DATABASE_URL; skipped
  * without it) over migrations/0001_dataforseo.sql.
  */
@@ -58,25 +60,23 @@ describe('company module dataforseo', () => {
     ])
   })
 
-  it("the hub's checks find nothing but permissions.network; its migrations pass the add-only lint", async () => {
+  it("the hub's publish checks find nothing but permissions.network; its migrations pass the add-only lint", async () => {
     const { bytes, sha256 } = await bundleFromDirectory(DIR, new Date('2026-12-09T00:00:00Z'))
-    const checked = checkPublish(
-      {
-        v: 1,
-        module_id: 'dataforseo',
-        version: String(raw.version),
-        commit: 'a'.repeat(40),
-        bundle_sha256: sha256,
-        manifest: raw,
-        bundle_b64: Buffer.from(bytes).toString('base64'),
-        core_api: CORE_API_VERSION,
-        app_version: 'test',
-      },
-      bytes,
-      moduleHubCatalog(),
-    )
-    const others = checked.problems.filter((p) => !(p.check === 'manifest' && /permissions\.network/.test(`${p.path ?? ''} ${p.message}`)))
-    expect(others).toEqual([])
+    // 1. bundle: it reads under the bundle contract (LICENSE and module.yaml in it) with the sha256 made.
+    const read = readBundle(bytes)
+    expect(read.sha256).toBe(sha256)
+    const files = read.entries.filter((e): e is Extract<BundleEntry, { type: 'file' }> => e.type === 'file')
+    expect(files.map((f) => f.path)).toEqual(expect.arrayContaining(['LICENSE', 'module.yaml']))
+    // 2./3. manifest and licence: nothing but permissions.network (above); Apache-2.0.
+    const m = withoutNetwork()
+    expect(raw.license).toBe('Apache-2.0')
+    // 4. core_api: satisfied by this core.
+    expect(satisfiesCoreApi(m.requires['core-api'], CORE_API_VERSION)).toBe(true)
+    // 5. uses: every item in the core's lock.
+    const catalog = moduleHubCatalog()
+    expect(manifestCatalogGaps(m, { tools: catalog.tools, events: catalog.events, slots: catalog.slots })).toEqual([])
+    // 6. secrets: no credential, private key or operator key value in any file.
+    expect(files.flatMap((f) => scanSecrets(new TextDecoder().decode(f.content)).map((x: { line: number; rule: string }) => `${f.path}:${x.line} ${x.rule}`))).toEqual([])
 
     const migrations = bundleMigrations('x-dataforseo', bytes)
     expect(migrations.map((m) => m.tag)).toEqual(['0001_dataforseo'])

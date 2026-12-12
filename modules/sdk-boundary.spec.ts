@@ -9,10 +9,11 @@ import { describe, expect, it } from 'vitest'
  * npm packages — never the core (`$lib/*`, `$app/*`, `$env/*`, any other repo path, a relative path
  * into contracts/ included) and never another module. Specs included: its tests run against the SDK test kernel.
  * One row per extracted module; the next extraction adds its id here. A module that left for its own
- * repo (modules.lock.json: recap) has no source here: its signed bundle must say usesHostSurface: false
- * (scripts/modules-lock.mjs fetch refuses one built against a host surface it does not match).
+ * repo (modules.lock.json: recap, demo, search-console, trace-hub, contribute-hub, connect-hub, domains,
+ * repos, module-hub, traces) has no source here: its repo's lint holds R1, and
+ * scripts/modules-lock.mjs fetch refuses a bundle built against a host surface this core does not match.
  */
-const SDK_ONLY_MODULES = ['demo', 'search-console', 'trace-hub', 'contribute-hub', 'connect-hub', 'domains', 'repos', 'contacts', 'module-hub', 'traces', 'contribute', 'calendar', 'brand', 'website', 'messages', 'calls', 'coworkers', 'drive'] as const
+const SDK_ONLY_MODULES = ['contacts', 'contribute', 'calendar', 'brand', 'website', 'messages', 'calls', 'coworkers', 'drive'] as const
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 /** The SDK's one specifier (svelte.config.js kit.alias; templates/module-repo tsconfig + vitest). */
@@ -59,7 +60,7 @@ describe('modules on the SDK import only the SDK, their own files and npm packag
   })
 
   it('the detector sees core, other-module and non-SDK repo imports (relative contracts/sdk paths too), static and dynamic, and lets eigen-sdk/* through', () => {
-    const f = path.join(root, 'modules/demo/x.ts')
+    const f = path.join(root, 'modules/contacts/x.ts')
     const src = [
       "import { a } from '$lib/kernel/errors'",
       "const b = await import('$lib/server/db')",
@@ -75,6 +76,6 @@ describe('modules on the SDK import only the SDK, their own files and npm packag
       "import { z } from 'zod'",
       "import { randomUUID } from 'node:crypto'",
     ].join('\n')
-    expect(boundaryBreaks('demo', f, src)).toHaveLength(8)
+    expect(boundaryBreaks('contacts', f, src)).toHaveLength(8)
   })
 })
