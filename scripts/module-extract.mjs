@@ -95,6 +95,9 @@ export function modulePackageJson(id, packages, corePkg, templatePkg, sdkPackage
     if (devDeps[name]) continue
     if (!coreDeps[name]) missing.push(name)
     else devDeps[name] = coreDeps[name]
+    // What types the package in the core types it in the module repo too (sdk-vendor does the same for the SDK's).
+    const typesPkg = `@types/${name.startsWith('@') ? name.slice(1).replace('/', '__') : name}`
+    if (coreDeps[typesPkg] && !devDeps[typesPkg]) devDeps[typesPkg] = coreDeps[typesPkg]
   }
   if (missing.length)
     throw new Error(`the module imports ${missing.join(', ')}, which the core's package.json does not declare: the core could not resolve them at runtime`)

@@ -79,6 +79,14 @@ describe('modulePackageJson', () => {
     expect(pkg.devDependencies.vitest).toBe(template.devDependencies.vitest)
   })
 
+  it("declares the core's @types/<pkg> for each module package that has one (papaparse → @types/papaparse)", () => {
+    const core = { dependencies: { papaparse: '^5.5.0', '@scope/lib': '^1' }, devDependencies: { '@types/papaparse': '^5.3.0', '@types/scope__lib': '^1.2' } }
+    const pkg = modulePackageJson('drive', ['@scope/lib', 'papaparse'], core, template)
+    expect(pkg.devDependencies['@types/papaparse']).toBe('^5.3.0')
+    expect(pkg.devDependencies['@types/scope__lib']).toBe('^1.2')
+    expect(Object.keys(pkg.devDependencies)).toEqual(['@scope/lib', '@types/papaparse', '@types/scope__lib', 'papaparse', 'vitest'])
+  })
+
   it('refuses a package the core does not declare', () => {
     expect(() => modulePackageJson('recap', ['left-pad'], { dependencies: {} }, template)).toThrow(/left-pad/)
   })
@@ -142,5 +150,18 @@ describe('layTemplate', () => {
   it('refuses a malformed id', () => {
     tpl('a.txt', 'x\n')
     expect(() => layTemplate(path.join(tmp, 'tpl'), mod, '../x')).toThrow(/not a module id/)
+  })
+})
+
+describe('templates/module-repo/tsconfig.json', () => {
+  it("has the core's effective compilerOptions (tsconfig.json over .svelte-kit/tsconfig.json), but its own paths", () => {
+    const root = path.resolve(import.meta.dirname, '..')
+    const read = (rel: string) => JSON.parse(readFileSync(path.join(root, rel), 'utf8'))
+    const { paths: _p, rootDirs: _r, ...core } = { ...read('.svelte-kit/tsconfig.json').compilerOptions, ...read('tsconfig.json').compilerOptions }
+    const { paths, ...template } = read('templates/module-repo/tsconfig.json').compilerOptions
+    const norm = (o: Record<string, unknown>) =>
+      Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'sourceMap').map(([k, v]) => [k, typeof v === 'string' ? v.toLowerCase() : Array.isArray(v) ? v.map((x) => String(x).toLowerCase()) : v]).sort(([a], [b]) => a.localeCompare(b)))
+    expect(norm(template)).toEqual(norm(core))
+    expect(paths['eigen-sdk/*']).toEqual(['./vendor/eigen-sdk/*'])
   })
 })
