@@ -1,6 +1,12 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { resetIslandTestProps, setIslandTestProps } from '../../../../contracts/sdk/official/ui/island-test'
-import { island } from './island.svelte'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  resetIslandTestHost,
+  resetIslandTestProps,
+  setIslandTestHost,
+  setIslandTestProps,
+} from '../../../../contracts/sdk/official/ui/island-test'
+import { enhance } from './forms'
+import { island, islandHost } from './island.svelte'
 import { page } from './state'
 
 // A module repo's component specs (templates/module-repo/vitest.components-setup.ts) read `$app/state`
@@ -30,5 +36,57 @@ describe('island test props (eigen-sdk/official/ui/island-test)', () => {
     expect(island.props).toBeNull()
     expect(island.coreData).toEqual({})
     expect(() => page.data).toThrow(/no island props/)
+  })
+})
+
+describe('island test host (eigen-sdk/official/ui/island-test)', () => {
+  afterEach(() => {
+    resetIslandTestHost()
+    resetIslandTestProps()
+    document.body.innerHTML = ''
+  })
+
+  const form = () => {
+    const el = document.createElement('form')
+    el.setAttribute('action', '?/update')
+    el.method = 'POST'
+    el.innerHTML = '<input name="name" value="Mara"><input name="tag" value="a"><input name="tag" value="b"><button>Save</button>'
+    document.body.append(el)
+    return el
+  }
+
+  it('records a use:enhance post instead of fetching, and resolves it as success with invalidateAll', async () => {
+    setIslandTestProps()
+    const host = setIslandTestHost()
+    const el = form()
+    let result: unknown
+    enhance(el, () => ({ result: r }) => {
+      result = r
+    })
+    el.querySelector('button')!.click()
+    await vi.waitFor(() => expect(result).toEqual({ type: 'success', status: 200 }))
+    expect(host.submissions).toEqual([
+      { action: '?/update', fields: { name: ['Mara'], tag: ['a', 'b'] }, submitter: el.querySelector('button') },
+    ])
+    await expect(host.invalidateAll()).resolves.toBeUndefined()
+    await expect(host.goto('/x')).resolves.toBeUndefined()
+    host.replaceState('', { open: true })
+    expect(host.pageState()).toEqual({ open: true })
+    expect(() => host.service('calls.live')).toThrow(expect.objectContaining({ code: 'service_unavailable' }))
+  })
+
+  it('takes overrides: a spec returns its own ActionResult', async () => {
+    setIslandTestProps()
+    setIslandTestHost({ submit: () => Promise.resolve({ type: 'failure', status: 400, data: { error: 'no' } }) })
+    const el = form()
+    enhance(el)
+    el.querySelector('button')!.click()
+    await vi.waitFor(() => expect(island.props?.form).toEqual({ error: 'no' }))
+  })
+
+  it('reset leaves no host: the shims throw as in production without a core page host', () => {
+    setIslandTestHost()
+    resetIslandTestHost()
+    expect(() => islandHost()).toThrow(/__eigenIslandHost is missing/)
   })
 })

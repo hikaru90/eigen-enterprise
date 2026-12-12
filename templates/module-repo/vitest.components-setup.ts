@@ -4,6 +4,11 @@
 // afterEach: vitest-browser-svelte (the setup file before this one) unmounts the previous test's component
 // in its own beforeEach, so clearing earlier would make a still-mounted component read the shims and throw.
 import { beforeEach } from 'vitest'
-import { setIslandTestProps } from 'eigen-sdk/official/ui/island-test'
+import { setIslandTestHost, setIslandTestProps } from 'eigen-sdk/official/ui/island-test'
 
-beforeEach(() => setIslandTestProps())
+// Each test also gets the SDK's test page host (no core page here): `use:enhance` posts are recorded,
+// not fetched, as the core's own $app/forms stub never fetches. A spec overrides with setIslandTestHost.
+beforeEach(() => {
+  setIslandTestProps()
+  setIslandTestHost()
+})
