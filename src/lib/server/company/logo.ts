@@ -1,4 +1,4 @@
-import type { UponSanitizeAttributeHook, UponSanitizeElementHook } from 'dompurify'
+import type { UponSanitizeAttributeHook, UponSanitizeElementHook } from 'isomorphic-dompurify'
 import { join } from 'node:path'
 import DOMPurify, { type Config } from 'isomorphic-dompurify'
 import sharp from 'sharp'

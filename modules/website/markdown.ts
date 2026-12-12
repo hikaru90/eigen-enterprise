@@ -1,4 +1,4 @@
-import type { Config } from 'dompurify'
+import type { Config } from 'isomorphic-dompurify'
 import DOMPurify from 'isomorphic-dompurify'
 import { marked } from 'marked'
 
