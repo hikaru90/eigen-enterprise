@@ -31,8 +31,10 @@ type Row = { css_vars: Record<string, string>; dark_css_vars: Record<string, str
 
 export async function findActiveVisualTokens(db?: AppDatabase): Promise<ActiveVisualTokens | null> {
   const database = db ?? (await requestDb())
+  // Adopted yet? Read from the catalog (pg_class), not to_regclass: to_regclass needs USAGE on the schema, and a mod_<id> schema the app role cannot use yet (not adopted) made it throw.
   const [{ adopted }] = (await database.execute(
-    sql`select to_regclass('mod_brand.brand_visual_sets') is not null as adopted`,
+    sql`select exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'mod_brand' and c.relname = 'brand_visual_sets') as adopted`,
   )) as unknown as { adopted: boolean }[]
   const table = adopted ? sql.raw('mod_brand.brand_visual_sets') : sql.raw('public.brand_visual_sets')
   const [row] = (await database.execute(

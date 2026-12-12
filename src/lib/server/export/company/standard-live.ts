@@ -20,7 +20,9 @@ export function liveStandardSource(sql: postgres.Sql): StandardSource {
   // the catalog, like the contacts below.
   // The name, not the sql(...) fragment: an async function cannot return the thenable fragment.
   const calendarTable = async (table: 'calendar_events' | 'calendar_attendees'): Promise<string> => {
-    const [{ adopted }] = await sql<{ adopted: boolean }[]>`SELECT to_regclass(${`mod_calendar.${table}`}) IS NOT NULL AS adopted`
+    // the catalog (pg_class), not to_regclass: to_regclass needs USAGE on the schema, and a mod_<id> schema the app role cannot use yet (not adopted) made it throw.
+    const [{ adopted }] = await sql<{ adopted: boolean }[]>`SELECT EXISTS (SELECT 1 FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'mod_calendar' AND c.relname = ${table}) AS adopted`
     return adopted ? `mod_calendar.${table}` : table
   }
   let rawDeps: Promise<{ get: (key: string) => Promise<Uint8Array> }> | null = null
@@ -80,8 +82,10 @@ export function liveStandardSource(sql: postgres.Sql): StandardSource {
       // Where the table is now: the contacts module adopts it into mod_contacts when the host provisions
       // the module (src/lib/server/module-db-adopt.ts); before that (a box whose module never loaded) it
       // is still the company schema's. Read from the catalog, like the export plan's adoptedTableNames.
+      // the catalog (pg_class), not to_regclass: to_regclass needs USAGE on the schema, and a mod_<id> schema the app role cannot use yet (not adopted) made it throw.
       const [{ adopted }] = await sql<{ adopted: boolean }[]>`
-        SELECT to_regclass('mod_contacts.contacts') IS NOT NULL AS adopted`
+        SELECT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'mod_contacts' AND c.relname = 'contacts') AS adopted`
       const table = adopted ? sql('mod_contacts.contacts') : sql('contacts')
       const cursor = sql<VcfContact[]>`
         SELECT id, name, organisation, title, channels, tags, met_how AS "metHow", why_relevant AS "whyRelevant",
