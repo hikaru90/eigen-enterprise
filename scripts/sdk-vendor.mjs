@@ -89,9 +89,11 @@ const sha256 = (buf) => createHash('sha256').update(buf).digest('hex')
 // Import syntax only (structure, not meaning), as templates/module-repo/scripts/check-imports.mjs.
 const PATTERNS = [
   // A specifier never spans lines (`"contacts.import": {` in a type is no import).
-  /\b(?:import|export)\s[^'"`;]*?\bfrom\s*['"]([^'"\n]+)['"]/g,
-  /\bimport\s*['"]([^'"\n]+)['"]/g,
-  /\bimport\s*\(\s*['"]([^'"\n]+)['"]\s*\)/g,
+  // A statement starts the line (or follows `;`); the import clause holds only names, braces,
+  // commas, `*` and `as`/`type`, so `tools['contacts.import']` or a string "…import" never matches.
+  /(?:^|[\n;])[ \t]*(?:import|export)\s[\w\s{},*$]*?\bfrom\s*['"]([^'"\n]+)['"]/g,
+  /(?:^|[\n;])[ \t]*import\s*['"]([^'"\n]+)['"]/g,
+  /(?<![\w.$])import\s*\(\s*['"]([^'"\n]+)['"]\s*\)/g,
 ]
 export function specifiers(text) {
   const out = new Set()

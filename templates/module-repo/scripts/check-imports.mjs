@@ -43,9 +43,11 @@ function readBuildShims() {
 
 // Import syntax only (structure, not meaning): static import/export … from, bare import, dynamic import().
 const PATTERNS = [
-  /\b(?:import|export)\s[^'"`;]*?\bfrom\s*['"]([^'"\n]+)['"]/g,
-  /\bimport\s*['"]([^'"\n]+)['"]/g,
-  /\bimport\s*\(\s*['"]([^'"\n]+)['"]\s*\)/g,
+  // A statement starts the line (or follows `;`); the import clause holds only names, braces,
+  // commas, `*` and `as`/`type`, so `tools['contacts.import']` or a string "…import" never matches.
+  /(?:^|[\n;])[ \t]*(?:import|export)\s[\w\s{},*$]*?\bfrom\s*['"]([^'"\n]+)['"]/g,
+  /(?:^|[\n;])[ \t]*import\s*['"]([^'"\n]+)['"]/g,
+  /(?<![\w.$])import\s*\(\s*['"]([^'"\n]+)['"]\s*\)/g,
 ]
 
 /** Every import specifier in one source text. */
