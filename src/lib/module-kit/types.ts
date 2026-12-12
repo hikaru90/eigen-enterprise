@@ -6,11 +6,37 @@
 import type { ActionFailure, RequestEvent, ServerLoadEvent } from '@sveltejs/kit'
 
 type Params = Record<string, string>
+
+/**
+ * The signed-in person as a module sees it: the SDK's own contract, so a module repo (no core
+ * src/app.d.ts) types `locals.user` the same as the core. The core's App.Locals user must stay
+ * assignable to it (checked by _SdkConformanceLocals in src/lib/module-host/official-sdk.ts).
+ */
+export type ModuleUser = {
+  id: string
+  email: string
+  name: string
+  emailVerified: boolean
+  image?: string | null
+  createdAt: Date
+  updatedAt: Date
+  onboardingCompleted?: boolean | null
+  role?: string | null
+  firstName?: string | null
+  lastName?: string | null
+  avatarSha256?: string | null
+}
+/** What a module may read from `event.locals` (the core's App.Locals carries more). */
+export type ModuleLocals = {
+  user?: ModuleUser
+}
+
 /** The event a module load, action or endpoint gets (`parent()` returns the merged outer layout data). */
 export type ModuleRequestEvent<P extends Params = Params> = Omit<
   RequestEvent,
-  'params' | 'parent'
+  'params' | 'parent' | 'locals'
 > & {
+  locals: ModuleLocals
   params: P
   parent: () => Promise<Record<string, unknown>>
 }

@@ -1333,3 +1333,10 @@ export const officialSdkCompanyHandle: Sdk.ModuleCompanyHandle = {
     return scoped?.$client ?? appSql
   },
 }
+
+// The module-facing locals (the SDK's ModuleLocals, what a module repo types `locals` as) are a
+// view of the core's App.Locals: the core's user and locals stay assignable to the SDK's.
+export type _SdkConformanceLocals = [
+  Assert<App.Locals extends import('../../../contracts/sdk/official/ui/types').ModuleLocals ? true : false>,
+  Assert<NonNullable<App.Locals['user']> extends import('../../../contracts/sdk/official/ui/types').ModuleUser ? true : false>,
+]

@@ -246,6 +246,39 @@ describe('vendorSdk: the real SDK into a temp module', () => {
   }, 120_000)
 })
 
+describe('vendorSdk: module-facing locals (standalone, no core App.Locals)', () => {
+  it('types event.locals.user from the SDK contract, so a module repo reads locals.user without the core app.d.ts', async () => {
+    const ts = (await import('typescript')).default
+    await vendorSdk({ source: path.join(REPO, 'contracts/sdk'), target, coreApi: coreApiVersion(), commit: COMMIT })
+    const probe = path.join(target, 'probe.ts')
+    writeFileSync(
+      probe,
+      [
+        "import type { ModuleRequestEvent } from './vendor/eigen-sdk/official/ui/types'",
+        "export const who = (locals: ModuleRequestEvent['locals']): string | undefined => locals.user?.id",
+        "export const mail = (e: ModuleRequestEvent): string | undefined => e.locals.user?.email",
+        '',
+      ].join('\n'),
+    )
+    const program = ts.createProgram([probe], {
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      target: ts.ScriptTarget.ES2022,
+      types: [],
+      baseUrl: target,
+      paths: { '@sveltejs/kit': [path.join(REPO, 'node_modules/@sveltejs/kit')], '*': [path.join(REPO, 'node_modules/*')] },
+    })
+    const errors = ts
+      .getPreEmitDiagnostics(program)
+      .filter((d) => d.file?.fileName === probe)
+      .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'))
+    expect(errors).toEqual([])
+  }, 120_000)
+})
+
 describe('specifiers', () => {
   it('never reads a specifier across lines (a quoted "x.import" key in a type is no import)', () => {
     expect(specifiers('type A = {\n  "contacts.import": {\n    input: { "id": string }\n  }\n}\nimport "./side"\n')).toEqual(['./side'])
