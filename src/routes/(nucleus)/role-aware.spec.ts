@@ -37,12 +37,6 @@ vi.mock('$lib/server/website/owner-run', () => ({
   ownerRun: async () => ({ repositories: [], activity: [] }),
 }))
 // Settings → Modules reads the kernel (kernel.module_list and kernel.module_data_list, past its guard).
-// Drive → GitHub reads its activation and the (empty) connected tokens past its guard; its admin
-// check is the SDK page host's member (bound below, over the mocked role).
-vi.mock('../../../modules/repos/live', () => ({
-  reposService: async () => ({ tokens: async () => [] }),
-  reposActive: async () => true,
-}))
 vi.mock('$lib/server/boot', () => ({
   appKernel: async () => ({
     activations: { get: async () => true },
@@ -73,23 +67,11 @@ vi.mock('$lib/server/domains/env', () => ({ domainsFromEnv: () => null }))
 vi.mock('../../lib/core-modules/email/platform/service', () => ({
   emailPlatform: () => ({ listDomains: async () => [], owlery: { mode: async () => null } }),
 }))
-// Domains is an official module: its page reads Email's mail domains through port email.mail-domains.
-// Its context services (ctx.hosting, ctx.registrar) are the core's own; the page host and page actions
-// (member check, ownerRun) are bound below, as the module host binds them.
-vi.mock('../../../modules/domains/live', async () => {
-  const sdk = await import('$lib/module-host/official-sdk')
-  return {
-    mailDomains: async () => ({ list: async () => [], mode: async () => null }),
-    hosting: () => sdk.officialSdkHosting(),
-    registrar: () => sdk.officialSdkRegistrar(),
-  }
-})
-
-import { bindCorePageActions, bindCorePageHost } from '$lib/module-host/official-sdk'
+import { bindCorePageActions, bindCorePageHost, officialSdkHosting, officialSdkRegistrar } from '$lib/module-host/official-sdk'
+import { loadOfficialDefinition } from '$lib/module-host/source'
+import { domainsBundleTools } from '$lib/server/domains/domains-bundle-fixture'
 import { load as brandEditor } from '../../../modules/brand/routes/brand/editor/[setId]/+page.server'
 import { load as brandExtract } from '../../../modules/brand/routes/brand/extract/+page.server'
-import { load as domains } from '../../../modules/domains/routes/settings/domains/+page.server'
-import { load as driveGithub } from '../../../modules/repos/routes/drive/github/+page.server'
 
 import { load as website } from '../../../modules/website/routes/m/website/+page.server'
 import { load as brainOverview } from './m/memory/overview/+page.server'
@@ -109,6 +91,33 @@ bindCorePageHost({ registry: { execute: async () => undefined } as never })
 bindCorePageActions()
 
 type Load = (event: never) => Promise<unknown>
+
+/** What a module page reads past its guard in this spec: the read itself is not what is checked here. */
+class PastTheGuard extends Error {}
+const pastTheGuard = () => {
+  throw new PastTheGuard('a module page read past its guard')
+}
+
+/** A page's load from a locked module's verified bundle (modules.lock.json), as its mount serves it. */
+async function bundlePage(id: string, pattern: string): Promise<Load> {
+  const definition = (await loadOfficialDefinition(id)) as unknown as { routes: Array<{ pattern: string; page?: { load?: Load } }> }
+  const load = definition.routes.find((r) => r.pattern === pattern)?.page?.load
+  if (!load) throw new Error(`${id}'s bundle has no page load at ${pattern}`)
+  return load
+}
+
+// Domains (hikaru90/ee-mod-domains): its context services are the core's own (ctx.hosting,
+// ctx.registrar); Email's mail domains (port email.mail-domains) are empty here.
+await domainsBundleTools({ hosting: officialSdkHosting(), registrar: officialSdkRegistrar(), mail: async () => [], mode: async () => null })
+const domains = await bundlePage('domains', '/settings/domains')
+// GitHub repos (hikaru90/ee-mod-repos): switched on; its service (Drive's port, its tables) is past its guard.
+await (await loadOfficialDefinition('repos')).tools({
+  moduleId: 'repos',
+  activations: { get: async () => true },
+  ports: { get: pastTheGuard },
+  data: { db: pastTheGuard },
+})
+const driveGithub = await bundlePage('repos', '/drive/github')
 
 /** The real load of every guarded page (GUARDED_PAGES), at a path below its prefix. */
 const LOADS: Record<string, { path: string; load: Load }> = {
@@ -144,6 +153,7 @@ async function outcome(load: Load, path: string): Promise<'opens' | 'refuses'> {
     await load(event as never)
     return 'opens'
   } catch (err) {
+    if (err instanceof PastTheGuard) return 'opens'
     const status = (err as { status?: number }).status
     if (status === 404) return 'opens'
     if (status === 403 || status === 303) return 'refuses'

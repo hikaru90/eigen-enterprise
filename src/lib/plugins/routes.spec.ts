@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { CAPABILITIES, type Capabilities } from '$lib/access/capabilities'
-import { officialManifestsFromSource, officialSourceIds } from '$lib/module-host/source'
+import { loadOfficialDefinition, lockedModuleIds, officialManifestsFromSource, officialSourceIds } from '$lib/module-host/source'
 import { buildShellNav, IN_SHELL, NESTED_IN, NOT_IN_SIDEBAR } from '$lib/shell/nav'
 import { chatGatewayManifest } from '../core-modules/chat-gateway/manifest'
 import { moduleManifests } from '../../../modules/index'
@@ -43,10 +43,20 @@ const api = routeDirs(join(ROUTES, 'api'), ['api'])
  * routes/ (served through the core's forwarders, which are catch-alls): real routes all the same.
  */
 const MODULES = fileURLToPath(new URL('../../../modules', import.meta.url))
-const official = officialSourceIds()
-  .map((id) => join(MODULES, id, 'routes'))
-  .filter((dir) => existsSync(dir))
-  .flatMap((dir) => routeDirs(dir))
+/** The route table of a module pinned in modules.lock.json (its own repo): its verified bundle's patterns. */
+async function lockedRouteDirs(id: string): Promise<string[][]> {
+  const d = (await loadOfficialDefinition(id)) as unknown as { routes?: Array<{ pattern: string }> }
+  return (d.routes ?? []).map((r) => r.pattern.split('/').filter(Boolean))
+}
+const locked: string[][] = []
+for (const id of lockedModuleIds()) locked.push(...(await lockedRouteDirs(id)))
+const official = [
+  ...officialSourceIds()
+    .map((id) => join(MODULES, id, 'routes'))
+    .filter((dir) => existsSync(dir))
+    .flatMap((dir) => routeDirs(dir)),
+  ...locked,
+]
   // Shell pages and APIs; the public website (/s) and a guest's call link (/join) and a public booking page (/book), outside the shell, are not plugin routes.
   .filter((d) => d[0] !== 's' && d[0] !== 'join' && d[0] !== 'book')
 const routes = [...nucleus, ...api, ...official].filter((d) => !isCatchAll(d))

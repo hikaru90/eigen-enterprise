@@ -44,8 +44,6 @@ export const TRANSLATED_SCOPES: readonly TranslatedScope[] = [
   { path: 'src/routes/+layout.svelte' },
   { path: 'src/routes/(nucleus)/m/[moduleId]' },
   { path: 'src/routes/(nucleus)/[...missing=page]' },
-  { path: 'modules/repos' },
-  { path: 'modules/module-hub' },
 ]
 
 function excluded(name: string, exclude: readonly string[]): boolean {

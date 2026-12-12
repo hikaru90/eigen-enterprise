@@ -12,9 +12,9 @@ import { InMemoryEventSink } from '$lib/kernel/events'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
 import type { SettingsPort } from '$lib/kernel/settings-tools'
 import { registerModuleTools } from '$lib/kernel/wiring'
-import { registerOfficialModulesFromSource } from '$lib/module-host/source'
+import { lockedModuleIds, loadOfficialDefinition, registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { buildKernel } from '../../../modules/index'
-import { scanRoutes } from './route-scan'
+import { MUTATING_METHODS, scanRoutes } from './route-scan'
 import { DEBT_CEILING, debtSummaryMarkdown, parityKind, UI_PARITY } from './ui-parity'
 
 /**
@@ -59,7 +59,30 @@ async function productionRegistry() {
   }
 }
 
-const scanned = scanRoutes(SRC)
+type BundleRoutes = {
+  routes?: Array<{ pattern: string; page?: { actions?: Record<string, unknown> }; endpoint?: Record<string, unknown> }>
+  embeds?: Array<{ name: string; actions?: Record<string, unknown> }>
+}
+
+/**
+ * The mutating entry points of the modules pinned in modules.lock.json (they left for their own
+ * repos, so scanRoutes finds no modules/<id>/routes for them): read from the route table of each
+ * verified bundle, the one the module host mounts, keyed as scanRoutes keys a module's own routes.
+ */
+async function lockedEntryPoints(): Promise<string[]> {
+  const keys: string[] = []
+  for (const id of lockedModuleIds()) {
+    const d = (await loadOfficialDefinition(id)) as unknown as BundleRoutes
+    for (const r of d.routes ?? []) {
+      for (const action of Object.keys(r.page?.actions ?? {})) keys.push(`/(nucleus)${r.pattern} ?/${action}`)
+      for (const m of MUTATING_METHODS) if (r.endpoint && typeof r.endpoint[m] === 'function') keys.push(`${r.pattern} ${m}`)
+    }
+    for (const e of d.embeds ?? []) for (const action of Object.keys(e.actions ?? {})) keys.push(`/(nucleus)/_embed/${id}/${e.name} ?/${action}`)
+  }
+  return keys
+}
+
+const scanned = [...scanRoutes(SRC), ...(await lockedEntryPoints())]
 const mapped = Object.keys(UI_PARITY)
 
 describe('registry-first: every mutating entry point is mapped (src/lib/kernel/ui-parity.ts)', () => {

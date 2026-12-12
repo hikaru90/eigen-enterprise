@@ -34,7 +34,6 @@ const NO_DICTATION: Record<string, string> = {
   'src/lib/components/auth-code-step.svelte': 'one-time sign-in code',
   'src/lib/components/domains/domain-buy.svelte': 'domain names and the registrant’s legal contact record (addresses, phone)',
   'src/lib/components/domains/domain-connect.svelte': 'a domain name',
-  'modules/domains/components/domain-section.svelte': 'a hostname label (www, shop)',
   'modules/drive/components/csv-editor.svelte': 'spreadsheet cells in a grid',
   'modules/drive/components/drive-browser.svelte': 'search-as-filter by file name',
   'src/lib/components/provider-onboarding.svelte': 'model ids and routing rules; runs before any speech-to-text exists',
@@ -60,7 +59,6 @@ const NO_DICTATION: Record<string, string> = {
   'modules/brand/routes/brand/extract/specimen-mini.svelte': 'a type specimen preview, not a form',
   'modules/messages/routes/messages/+page.svelte':
     'the inline group-chat rename (a short name, Escape cancels), like the run title editor; the composers are their own components with dictation',
-  'modules/module-hub/routes/contribute/modules/+page.svelte': 'search-as-filter by module id or name',
   'src/routes/(nucleus)/m/email/layouts/[id]/+page.svelte': 'MJML/HTML layout source code',
   'src/routes/(nucleus)/m/email/marketing/lists/[id]/+page.svelte': 'CSV import of addresses',
   'src/routes/(nucleus)/settings/backups/+page.svelte': 'storage endpoint, region, bucket, keys and the recovery code',

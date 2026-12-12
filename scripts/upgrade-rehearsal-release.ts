@@ -21,7 +21,9 @@ import type postgres from 'postgres'
  * module's migrations as its role) and a context whose db() is that connection:
  * its own registerOfficialModulesFromSource has no module database (its db()
  * throws), so a module whose tables moved (contacts) could not be seeded or read.
- * A release from before module databases uses registerOfficialModulesFromSource.
+ * A release from before module databases uses registerOfficialModulesFromSource. A module the
+ * release pins in modules.lock.json (it left for its own repo) is registered the same way from its
+ * verified bundle, which the rehearsal fetched into the release checkout.
  *
  *   seed <owner-email>   claim the empty company (first account = owner, as on a
  *                        dev/test instance) and seed the demo company through
@@ -85,23 +87,20 @@ async function registerOfficialModules(kernel: Kernel): Promise<string[]> {
   const databases = await live.liveModuleDatabases()
   const base = context.officialModuleContext(kernel)
   const ids: string[] = []
-  const modulesDir = resolve('modules')
-  for (const id of readdirSync(modulesDir).sort()) {
-    const dir = join(modulesDir, id)
-    if (!existsSync(join(dir, 'release.json')) || kernel.modules.get(id)) continue
-    // What the loader does for a bundle: its schema and role, then its migrations as that role.
+  /** What the loader does for a bundle: its schema and role, its migrations as that role, then its definition. */
+  async function register(id: string, dir: string, migrationTags: string[], definitionUrl: string): Promise<void> {
     const info = await databases.provision(id)
     await migrations.applyModuleMigrations({
       sql: databases.sql(info),
       moduleId: id,
       schema: info.name,
-      migrations: await migrations.readModuleMigrations(dir, sourceMigrationTags(dir)),
-      dir: `modules/${id}/migrations`,
+      migrations: await migrations.readModuleMigrations(dir, migrationTags),
+      dir: join(dir, 'migrations'),
     })
     const db = (): postgres.Sql => databases.sql(info)
     const ctx = { ...base, db, ...(sdk ? sdk.officialSdkServices(id, kernel, db) : {}) }
     const definition = (
-      (await import(/* @vite-ignore */ pathToFileURL(join(dir, 'official.ts')).href)) as {
+      (await import(/* @vite-ignore */ definitionUrl)) as {
         default: {
           manifest: Parameters<Kernel['modules']['registerOfficialModule']>[0]
           tools: (ctx: unknown) => unknown[] | Promise<unknown[]>
@@ -109,8 +108,7 @@ async function registerOfficialModules(kernel: Kernel): Promise<string[]> {
         }
       }
     ).default
-    if (definition.manifest.id !== id)
-      throw new Error(`modules/${id}/official.ts: its manifest says id ${definition.manifest.id}`)
+    if (definition.manifest.id !== id) throw new Error(`${definitionUrl}: its manifest says id ${definition.manifest.id}`)
     kernel.modules.registerOfficialModule(definition.manifest)
     const tools = (await definition.tools(ctx)) as Parameters<typeof wiring.registerModuleTools>[2]
     wiring.registerModuleTools(kernel.registry, kernel.modules, tools, { removable: true })
@@ -118,6 +116,34 @@ async function registerOfficialModules(kernel: Kernel): Promise<string[]> {
       ports.providePort(name, impl, id)
     await glue.seedSystemModule(kernel, definition.manifest)
     ids.push(id)
+  }
+
+  const modulesDir = resolve('modules')
+  for (const id of readdirSync(modulesDir).sort()) {
+    const dir = join(modulesDir, id)
+    if (!existsSync(join(dir, 'release.json')) || kernel.modules.get(id)) continue
+    await register(id, dir, sourceMigrationTags(dir), pathToFileURL(join(dir, 'official.ts')).href)
+  }
+
+  // A release with modules.lock.json (from v0.5.82) takes the modules that left for their own repos
+  // from their verified bundles, fetched into the release checkout by the rehearsal
+  // (scripts/upgrade-rehearsal.mjs: node scripts/modules-lock.mjs fetch --out .modules-locked).
+  if (existsSync(resolve('modules.lock.json'))) {
+    const lockFile = await releaseFile<{
+      readModulesLock: () => Array<{ id: string; version: string }>
+      lockedBundleDir: (entry: { id: string; version: string }) => string
+    }>('scripts/modules-lock-file.mjs')
+    for (const entry of lockFile.readModulesLock()) {
+      if (kernel.modules.get(entry.id)) continue
+      const dir = lockFile.lockedBundleDir(entry)
+      const moduleJson = JSON.parse(readFileSync(join(dir, 'module.json'), 'utf8')) as { migrations?: string[]; usesHostSurface?: boolean }
+      if (moduleJson.usesHostSurface !== false) {
+        // A bundle built against the host surface reads it while it evaluates, as the loader sets it.
+        const surface = await releaseFile<{ HOST_SURFACE: unknown }>('src/lib/module-host/surface.generated.ts')
+        ;(globalThis as Record<symbol, unknown>)[Symbol.for('eigen.host-surface/1')] = surface.HOST_SURFACE
+      }
+      await register(entry.id, dir, moduleJson.migrations ?? [], pathToFileURL(join(dir, 'server.mjs')).href)
+    }
   }
   return ids
 }

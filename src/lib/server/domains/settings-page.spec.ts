@@ -1,5 +1,5 @@
-import type { DomainsList } from '../../../../modules/domains/view'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DomainsList } from '../../../../contracts/sdk/official/published/domains/domains'
 import type { BoughtDomain } from '$lib/domains/contract'
 import { KernelRegistry } from '$lib/kernel/registry'
 import {
@@ -7,43 +7,40 @@ import {
   bindCorePageActions,
   bindCorePageHost,
   officialSdkHosting,
+  officialSdkRegistrar,
   type HostingEe as DomainsEe,
 } from '$lib/module-host/official-sdk'
 import { DomainsApiError } from '$lib/server/domains/client'
 import { SubstrateError, type EeStatus } from '$lib/server/ee/client'
-import { cachedResolver, type DnsResolver } from '../../../../modules/domains/dns'
-import { createDomainsTools } from '../../../../modules/domains/tools'
+import { domainsBundleTools, domainsSettingsPage, DOMAINS_DNS_TTL_MS, setDns, type DnsResolver } from './domains-bundle-fixture'
 
 /**
- * Settings › Domains (modules/domains/routes/settings/domains/+page.server.ts) on the core's real
- * page host, page actions (ownerRun) and hosting service, over a fake ee and registry. Kept in the
- * core because it runs the core's side of the SDK for real.
+ * Settings › Domains (the domains module's routes/settings/domains/+page.server.ts, served from its
+ * verified bundle: hikaru90/ee-mod-domains, pinned in modules.lock.json) on the core's real page host,
+ * page actions (ownerRun), hosting service and registrar, over a fake ee, DNS and registry. Kept in
+ * the core because it runs the core's side of the SDK for real.
  */
 
 const { roleMock, configMock, modeMock, holder } = vi.hoisted(() => ({
   roleMock: vi.fn(async (): Promise<string | null> => 'owner'),
   configMock: vi.fn(),
   modeMock: vi.fn(async (): Promise<'own' | 'managed' | null> => 'managed'),
-  holder: { registry: null as unknown, ee: null as unknown },
+  holder: { registry: null as unknown },
 }))
 
 vi.mock('$lib/server/auth/user-role', () => ({ getUserRole: roleMock }))
 vi.mock('$lib/server/domains/env', () => ({ domainsFromEnv: configMock }))
 vi.mock('$lib/server/overview/sources', () => ({ foundingCompanyName: async () => 'Acme GmbH' }))
-vi.mock('../../../../modules/domains/live', async () => {
-  const sdk = await import('$lib/module-host/official-sdk')
-  return {
-    mailDomains: async () => ({ mode: modeMock, list: async () => [] }),
-    hosting: () => sdk.officialSdkHosting(holder.ee as DomainsEe),
-    registrar: () => sdk.officialSdkRegistrar(),
-  }
-})
+vi.mock('node:dns/promises', async () => (await import('./domains-bundle-fixture')).dnsModule)
 vi.mock('$lib/server/boot', () => ({ appKernel: async () => ({ registry: holder.registry }) }))
 vi.mock('../../../../modules/index', () => ({
   ensureSystemModulesActive: async () => undefined,
 }))
 
-import { actions, load } from '../../../../modules/domains/routes/settings/domains/+page.server'
+const { actions, load } = await domainsSettingsPage()
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+})
 
 const BOX = '203.0.113.7'
 
@@ -108,15 +105,18 @@ let ee: Ee
 let bought: () => Promise<BoughtDomain[]>
 let hostedUses: Array<{ mailDomain: string; by: string }>
 
-function setup() {
+async function setup() {
   hostedUses = []
   const registry = new KernelRegistry()
-  holder.ee = ee
-  for (const t of createDomainsTools({
+  // Fresh DNS answers: the bundle's cache (a minute, on Date.now) holds nothing from an earlier spec.
+  vi.setSystemTime(Date.now() + DOMAINS_DNS_TTL_MS + 1)
+  setDns(dns)
+  const core = officialSdkRegistrar()
+  for (const t of await domainsBundleTools({
     hosting: officialSdkHosting(ee),
     mail: async () => [],
-    bought: () => bought(),
-    resolver: cachedResolver(dns, 60_000, () => 0),
+    mode: modeMock,
+    registrar: { configured: core.configured, bought: () => bought(), registrantDefaults: core.registrantDefaults },
     hostedMail: async (mailDomain, by) => {
       hostedUses.push({ mailDomain, by })
       return { added: true, ready: false, sender: null }
@@ -131,7 +131,7 @@ function setup() {
 
 const user = { id: 'u1', email: 'ada@acme.test', name: 'Ada Lovelace' }
 const event = (u: typeof user | null = user) =>
-  ({ locals: { user: u } }) as unknown as Parameters<typeof load>[0]
+  ({ locals: { user: u } }) as never
 
 function formEvent(fields: Record<string, string | string[]>) {
   const body = new FormData()
@@ -146,7 +146,7 @@ const outOf = (r: unknown) =>
   ((r as { data?: unknown })?.data ?? r) as ActionOut & { agent?: { tool?: string } }
 
 describe('/settings/domains — on domains.list (owner and admins)', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks()
     ee = new Ee()
     bought = async () => [
@@ -161,7 +161,7 @@ describe('/settings/domains — on domains.list (owner and admins)', () => {
     ]
     configMock.mockReturnValue({ base: 'https://cp.test', token: 't' })
     roleMock.mockResolvedValue('owner')
-    setup()
+    await setup()
   })
 
   it('signed out → login; a member → 403', async () => {
@@ -215,13 +215,13 @@ describe('/settings/domains — on domains.list (owner and admins)', () => {
 })
 
 describe('/settings/domains actions — each one the registry tool, answered in its words', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks()
     ee = new Ee()
     bought = async () => []
     configMock.mockReturnValue(null)
     roleMock.mockResolvedValue('owner')
-    setup()
+    await setup()
   })
 
   it('setTarget: domains.set_target as the person; the answer says what it showed before', async () => {

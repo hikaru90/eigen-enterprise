@@ -15,7 +15,7 @@ import { brainMetaLevel } from '../src/lib/core-modules/memory/brain-report'
 import { memoryHandoverStatus } from '../src/lib/core-modules/memory/decision-kinds'
 import { memoryInputRoute } from '../src/lib/core-modules/memory/input-route'
 import { memoryWorthKeeping } from '../src/lib/core-modules/memory/proactive-capture'
-import { TRACE_VALUE_DEF } from './traces/decision-kinds'
+import { TRACE_VALUE_DEF } from './locked-decision-kinds'
 import { websitePageAudience as WEBSITE_PAGE_AUDIENCE_DEF } from './website/decision-kinds'
 
 /**
