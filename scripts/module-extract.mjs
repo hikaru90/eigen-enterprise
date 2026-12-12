@@ -103,6 +103,34 @@ export function modulePackageJson(id, packages, corePkg, templatePkg, sdkPackage
   return pkg
 }
 
+/**
+ * Copies every `file:` dependency the module repo's package.json declares (taken from the core's, e.g.
+ * xlsx's `file:vendor/xlsx-0.20.3.tgz`) from the core checkout into the repo at the same relative path,
+ * so `npm install` works standalone. Fails loud when the core has no such file. These tarballs are npm
+ * packages, not SDK code: they sit outside the SDK vendor bound (scripts/sdk-vendor.mjs MAX_FILES /
+ * MAX_BYTES), and the copy reports their size instead.
+ */
+export function copyFileDeps(pkg, coreRoot, repoDir) {
+  const copied = []
+  for (const deps of [pkg.dependencies, pkg.devDependencies, pkg.optionalDependencies]) {
+    for (const [name, spec] of Object.entries(deps ?? {})) {
+      if (typeof spec !== 'string' || !spec.startsWith('file:')) continue
+      const rel = spec.slice('file:'.length)
+      const from = path.resolve(coreRoot, rel)
+      const relFromCore = path.relative(coreRoot, from)
+      if (relFromCore.startsWith('..') || path.isAbsolute(relFromCore))
+        throw new Error(`${name}: "${spec}" leaves the core checkout; a module repo cannot carry it`)
+      if (!existsSync(from) || !statSync(from).isFile())
+        throw new Error(`${name}: "${spec}" — ${from} does not exist in the core checkout: the module repo's npm install would fail`)
+      const to = path.join(repoDir, relFromCore)
+      mkdirSync(path.dirname(to), { recursive: true })
+      copyFileSync(from, to)
+      copied.push({ name, path: relFromCore, bytes: statSync(to).size })
+    }
+  }
+  return copied
+}
+
 function main() {
   const [cmd, moduleDir, repoDir, id] = process.argv.slice(2)
   if (cmd === 'template' && moduleDir && repoDir && id) {
@@ -131,6 +159,8 @@ function main() {
       sdkPackages,
     )
     writeFileSync(path.join(repoDir, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`)
+    for (const c of copyFileDeps(pkg, REPO, repoDir))
+      console.log(`✓ ${c.path} (${c.name}, ${c.bytes} bytes; a file: package, outside the SDK vendor bound)`)
     console.log(`✓ package.json: ${packages.length ? packages.join(', ') : 'no npm packages'} declared for the module, ${Object.keys(sdkPackages).join(', ')} for the vendored SDK`)
   } else {
     console.error('usage: module-extract.mjs template <template dir> <repo dir> <id> | check <module dir> | package <module dir> <repo dir>')

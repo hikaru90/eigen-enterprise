@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { checkImports, specifiers } from '../templates/module-repo/scripts/check-imports.mjs'
-import { classify, layTemplate, modulePackageJson } from './module-extract.mjs'
+import { classify, copyFileDeps, layTemplate, modulePackageJson } from './module-extract.mjs'
 
 let tmp: string
 let mod: string
@@ -81,6 +81,25 @@ describe('modulePackageJson', () => {
 
   it('refuses a package the core does not declare', () => {
     expect(() => modulePackageJson('recap', ['left-pad'], { dependencies: {} }, template)).toThrow(/left-pad/)
+  })
+})
+
+describe('copyFileDeps', () => {
+  it("copies each file: dependency from the core into the repo at the same relative path", () => {
+    const core = path.join(tmp, 'core')
+    mkdirSync(path.join(core, 'vendor'), { recursive: true })
+    writeFileSync(path.join(core, 'vendor/xlsx-0.20.3.tgz'), 'tarball')
+    const copied = copyFileDeps({ devDependencies: { xlsx: 'file:vendor/xlsx-0.20.3.tgz', vitest: '^4' } }, core, mod)
+    expect(copied).toEqual([{ name: 'xlsx', path: 'vendor/xlsx-0.20.3.tgz', bytes: 7 }])
+    expect(readFileSync(path.join(mod, 'vendor/xlsx-0.20.3.tgz'), 'utf8')).toBe('tarball')
+  })
+
+  it('fails loudly when the core has no such file', () => {
+    expect(() => copyFileDeps({ devDependencies: { xlsx: 'file:vendor/nope.tgz' } }, tmp, mod)).toThrow(/xlsx: "file:vendor\/nope.tgz".*does not exist/)
+  })
+
+  it('refuses a file: dependency outside the core checkout', () => {
+    expect(() => copyFileDeps({ dependencies: { x: 'file:../elsewhere.tgz' } }, path.join(tmp, 'core'), mod)).toThrow(/leaves the core checkout/)
   })
 })
 
