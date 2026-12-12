@@ -26,6 +26,10 @@ const shims = Object.entries(manifest.shims).map(([find, file]) => ({ find, repl
 const exclude = ['node_modules/**', 'vendor/**', 'dist/**', '.core/**']
 
 export default defineConfig({
+  // Files the core serves from its static/ that a component spec loads (e.g. /avatars/coworkers/*.svg):
+  // a module keeps copies under test-public/ as test fixtures; the test browser serves them at the same
+  // URL. They are never bundled (the core serves the real ones).
+  publicDir: path.join(import.meta.dirname, 'test-public'),
   plugins: [
     svelte({
       // `*.svelte.spec.ts` matches the `.svelte.` module infix; it is a test, not a Svelte module.
