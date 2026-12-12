@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { isHttpError, type RequestEvent } from '@sveltejs/kit'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { GET } from './assets'
+import { GET, MODULE_CSS_LAYER_ORDER } from './assets'
 import { clearLoadedModules, setLoadedModule } from './mount-table'
 
 let dir: string
@@ -41,6 +41,15 @@ describe('module assets', () => {
     expect(res.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
     expect(await res.text()).toBe('export const hydrate = 1')
     expect((await get('hello/1.0.0/client/app.css')).headers.get('content-type')).toBe('text/css; charset=utf-8')
+  })
+
+  it("serves a module stylesheet inside the `modules` layer, which ranks after the core's utilities", async () => {
+    mount()
+    const res = await get('hello/1.0.0/client/app.css')
+    const text = await res.text()
+    expect(text).toBe(`${MODULE_CSS_LAYER_ORDER}\n@layer modules {\np{}\n}\n`)
+    expect(MODULE_CSS_LAYER_ORDER).toBe('@layer properties,theme,base,components,utilities,modules;')
+    expect(res.headers.get('content-length')).toBe(String(Buffer.byteLength(text)))
   })
 
   it('404s other versions, unknown modules, files outside client/, traversal and missing files', async () => {

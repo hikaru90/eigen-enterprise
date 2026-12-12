@@ -29,6 +29,16 @@ const TYPES: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
 }
 
+/**
+ * The core's cascade-layer order plus `modules`, last. A module sheet carries only the utilities the
+ * core lacks (scripts/module-build/build.mjs), e.g. `md:w-[260px]` beside the core's `w-full` on
+ * one element. Within one layer the later sheet wins, and SvelteKit puts a page's <svelte:head>
+ * links (the module sheet) before its own stylesheets, so in the shared `utilities` layer the core's
+ * `w-full` beat the module's `md:w-[260px]` on every full page load. In a layer of their own after
+ * `utilities`, a module's utilities win wherever they load.
+ */
+export const MODULE_CSS_LAYER_ORDER = '@layer properties,theme,base,components,utilities,modules;'
+
 export async function GET(event: RequestEvent): Promise<Response> {
   await officialModulesReady()
   const rest = event.params.path ?? ''
@@ -48,6 +58,9 @@ export async function GET(event: RequestEvent): Promise<Response> {
     const code = (err as NodeJS.ErrnoException).code
     if (code === 'ENOENT' || code === 'EISDIR' || code === 'ENOTDIR') throw error(404, 'Not Found')
     throw err
+  }
+  if (type.startsWith('text/css')) {
+    body = Buffer.from(`${MODULE_CSS_LAYER_ORDER}\n@layer modules {\n${body.toString('utf8')}\n}\n`, 'utf8')
   }
   return new Response(new Uint8Array(body), {
     headers: {
