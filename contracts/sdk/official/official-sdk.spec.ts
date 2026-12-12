@@ -134,6 +134,8 @@ describe('official-module UI kit (ui/)', () => {
         '$app/navigation',
         '$app/paths',
         '$lib/test/voice-doubles',
+        // island props for a module repo's component specs (ui/island-test.ts).
+        '$lib/module-kit/shims/island.svelte',
         // domains on the SDK: the registrant form's empty prefill.
         '$lib/domains/registrant-defaults',
         // calendar on the SDK: its swipe gesture.
