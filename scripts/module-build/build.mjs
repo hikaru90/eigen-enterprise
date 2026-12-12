@@ -5,9 +5,11 @@
 // writes <dist root>/<id>/<version>/{module.json, server.mjs, client/, migrations/} and updates
 // <dist root>/DISTRIBUTION.json. Default dist root: modules-dist/ at the repo root.
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   cpSync,
   existsSync,
+  realpathSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -44,6 +46,7 @@ import {
 } from './rules.mjs'
 import { lockSha, readLock } from './surface.mjs'
 import { lockedWithSource, readModulesLock } from '../modules-lock.mjs'
+import { UI_CORE_DIR } from '../sdk-vendor.mjs'
 
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
 const CORE_CSS = path.join(REPO, 'src/routes/layout.css')
@@ -266,6 +269,55 @@ function libResolver() {
 }
 
 /**
+ * A module repo's vendored SDK (vendor/eigen-sdk/, scripts/sdk-vendor.mjs) carries copies of the core
+ * sources its UI kit reaches under official/ui/core/, with every `$lib/x` rewritten to a relative path so
+ * the repo typechecks and tests without a core. Its release builds from the core checkout of its
+ * .sdk-commit, so the build undoes the rewrite: a kit file's import into core/src/lib/x is `$lib/x` again
+ * (and core/<other> is the core's own file). The build then resolves the kit exactly as for a module in
+ * this checkout: host reads stay host reads (island-public-env, whose `$env/dynamic/public` only the core
+ * resolves), bundled core files are the core's, bridges and redirects apply. Returns null for an SDK
+ * without vendored core files (the core's contracts/sdk/). Fails loud when a vendored copy is not this
+ * core's file (re-vendor from the matching core commit).
+ */
+export function vendoredCoreResolver(sdk) {
+  const coreDir = path.join(sdk, UI_CORE_DIR)
+  const manifestFile = path.join(coreDir, 'manifest.json')
+  if (!existsSync(manifestFile)) return null
+  const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'))
+  if (!Array.isArray(manifest.files)) throw new Error(`${manifestFile} lists no files`)
+  const stale = manifest.files.filter((f) => {
+    const source = path.join(REPO, f.source)
+    return !existsSync(source) || createHash('sha256').update(readFileSync(source)).digest('hex') !== f.sha256
+  })
+  if (stale.length)
+    throw new Error(
+      `${sdk}: the vendored core files differ from this core checkout (${stale.map((f) => f.source).join(', ')}): build against the core at vendor/eigen-sdk/.sdk-commit, or re-vendor (scripts/sdk-vendor.mjs)`,
+    )
+  // Vite hands plugins real paths (on macOS /var is /private/var).
+  const roots = [coreDir, ...(existsSync(coreDir) ? [realpathSync(coreDir)] : [])]
+  const libDir = path.join('src', 'lib')
+  return {
+    name: 'eigen-vendored-core',
+    enforce: 'pre',
+    async resolveId(id, importer) {
+      if (!importer || !id.startsWith('.')) return null
+      const full = path.resolve(path.dirname(importer.split('?')[0]), id)
+      const root = roots.find((r) => full.startsWith(r + path.sep))
+      if (!root) return null
+      if (roots.some((r) => importer.startsWith(r + path.sep)))
+        throw new Error(`${importer}: a vendored core file was loaded; the build reads the core's own (${id})`)
+      const rel = path.relative(root, full)
+      const target = rel.startsWith(libDir + path.sep)
+        ? `$lib/${path.relative(libDir, rel).split(path.sep).join('/')}`
+        : path.join(REPO, rel)
+      const resolved = await this.resolve(target, importer, { skipSelf: true })
+      if (!resolved) throw new Error(`${importer}: "${id}" is vendored from the core's ${rel}, which this core checkout cannot resolve`)
+      return resolved
+    },
+  }
+}
+
+/**
  * `eigen-sdk[/sub]` → the SDK the module builds against (rules.mjs sdkRoot): the core's contracts/sdk/
  * for a module in this checkout, the module repo's vendor/eigen-sdk/ for a release from its own repo.
  */
@@ -450,10 +502,12 @@ export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dis
   try {
     const { serverEntry, clientEntries } = generate(dir, routes, embeds, gen)
     const sdk = sdkRoot(dir)
+    const vendored = vendoredCoreResolver(sdk)
+    const sdkPlugins = [sdkResolver(sdk), ...(vendored ? [vendored] : [])]
     const hostUsed = new Set()
 
     await viteBuild({
-      ...baseConfig([sdkResolver(sdk), serverImports(lock, hostUsed), libResolver(), svelte(svelteOptions())]),
+      ...baseConfig([...sdkPlugins, serverImports(lock, hostUsed), libResolver(), svelte(svelteOptions())]),
       ssr: { noExternal: true, target: 'node' },
       build: {
         ssr: serverEntry,
@@ -476,7 +530,7 @@ export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dis
       let first = true
       for (const [name, entryFile] of Object.entries(clientEntries)) {
         await viteBuild({
-          ...baseConfig([sdkResolver(sdk), clientImports(seen), libResolver(), svelte(svelteOptions())]),
+          ...baseConfig([...sdkPlugins, clientImports(seen), libResolver(), svelte(svelteOptions())]),
           // The files land in client/, which is where /_modules serves them: asset URLs (a worker, a
           // font) are base + their path inside outDir.
           base: officialModuleAssetUrl(release.id, release.version, `${OFFICIAL_MODULE_CLIENT_DIR}/`),
