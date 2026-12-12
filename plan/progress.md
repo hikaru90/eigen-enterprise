@@ -3,6 +3,21 @@
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
 
+## 2026-12-12 — v0.5.84: first module-only release after the split (recap 1.2.1), timed; live on os.cerberusblue.com
+
+Owner asked to measure whether a module change now releases faster. recap 1.2.1 is a version bump with no functional change (hikaru90/ee-mod-recap), pinned in `modules.lock.json` (`ceb8f834`), released as v0.5.84 (`db3a924d`). It also carries `401ccc39` (Settings → Updates no longer shows the failed 0.5.80 job).
+
+- Module repo, push → signed release: 1m31s (its own gate + build + sign).
+- Core release gate: 3m28s green. Before that, two failed runs (31s, 2m09s): the fresh release worktree had no `.env` (svelte-check saw no private env keys), and `scripts/modules-lock.spec.ts` keeps a full copy of the shipped lock (`db3a924d` updates recap).
+  - Of the 3m28s, the upgrade rehearsal took 1m51s, fetching the locked modules 47s and unit tests 28s (13 of 1261 files).
+  - e2e ran **0 of 51 files**. A previous full gate took ~24 min; v0.5.83's passing run took 2m20s.
+- GitHub build: 4m35s. os.cerberusblue.com upgrade: ~2m12s to live, then held its 30-min watch; /login 200, recap 1.2.1 in the release's modules-dist.
+- Tag to live: ~15 min of work, including the two gate restarts.
+- Follow-ups:
+  - **No e2e reached the new recap bundle.** The e2e cache does not count a changed pinned bundle as a change. Plan §3 wants the core gate to smoke-test the pinned module set; that smoke step does not exist yet. recap's own gate has unit and types tests but no browser journey.
+  - The modules-lock spec should assert the lock's shape, not its contents, so a module pin does not need a spec edit.
+  - The release worktree needs `.env` copied, or the gate should say so up front.
+
 ## 2026-12-12 — v0.5.82 + v0.5.83 released (first release with all 19 official modules from their own repos); live on os.cerberusblue.com
 
 - **v0.5.82** (`667dcba5`), gate fixes: published-shell + route-redirects specs count modules pinned in modules.lock.json (`d261542e`); module stylesheets served inside a `modules` cascade layer after the core's utilities (`667dcba5`) — SvelteKit links <svelte:head> sheets before its own, so the core's `w-full` beat a module's `md:w-[260px]` on every full page load (Messages layout broke in 9 e2e). Known gap: a core variant beside a module-only base class on one element now loses to the module class.
