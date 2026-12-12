@@ -222,6 +222,34 @@ describe('UpgradeService (Settings → Updates: the app asks ee, ee upgrades)', 
     expect(f.fetched).toEqual([])
   })
 
+  it('info: a finished job is history once the server runs a release it never touched (a later CLI upgrade)', async () => {
+    const f = fake()
+    const old = (over: Partial<UpgradeJob>): UpgradeJob => ({
+      id: '4d685c1a-1104-4e46-9209-e5899d4ea68d',
+      release: 'eigenenterprise-0.5.14-cccccccccccc',
+      from: 'https://github.com/hikaru90/eigen-enterprise/releases/download/v0.5.14',
+      author: 'human:x',
+      status: 'failed',
+      step: 'rolling-back',
+      startedAt: '2026-11-17T12:00:00Z',
+      updatedAt: '2026-11-17T12:20:00Z',
+      endedAt: '2026-11-17T12:20:00Z',
+      installedBefore: 'eigenenterprise-0.5.13-dddddddddddd-linux-arm64.tar.gz',
+      installedAfter: null,
+      safetyCopy: '/var/lib/ee/upgrades/2026-11-17T12-00-00Z',
+      error: 'failed its watch',
+      log: [],
+      announced: true,
+      outcome: null,
+      ...over,
+    })
+    f.disk.set('/var/lib/ee/upgrade.json', JSON.stringify({ version: 1, job: old({}) }))
+    expect((await f.svc.info()).job).toBeNull()
+    // Still the server's last update while it runs the release the job was about.
+    f.disk.set('/var/lib/ee/upgrade.json', JSON.stringify({ version: 1, job: old({ release: RUNNING.replace(/-linux-arm64\.tar\.gz$/, '') }) }))
+    expect((await f.svc.info()).job).toMatchObject({ status: 'failed' })
+  })
+
   it('latest: the newest signed release, its version and its signed notes', async () => {
     const f = fake()
     expect(await f.svc.latest()).toEqual({

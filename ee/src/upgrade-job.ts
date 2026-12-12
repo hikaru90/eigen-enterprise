@@ -191,8 +191,15 @@ export class UpgradeService {
     job: UpgradeJob | null
     lastOutcome: UpgradeOutcome | null
   }> {
-    const [{ managed, releaseSource }, tarball, job] = [await this.d.settings(), await this.d.installed(), await this.job()]
+    const [{ managed, releaseSource }, tarball, recorded] = [await this.d.settings(), await this.d.installed(), await this.job()]
     const lastOutcome = await this.d.lastOutcome()
+    // A finished job is the last update only while this server still runs a release it touched. Once
+    // the server runs another one (a later `ee upgrade` on the CLI, which records no job here), the
+    // job is history: os.cerberusblue.com showed the failed 0.5.80 job of 2026-12-11 while 0.5.83 ran.
+    const named = (r: string) => r.replace(/-linux-[a-z0-9]+\.tar\.gz$/, '')
+    const touched = (j: UpgradeJob, t: string) =>
+      [j.release, j.installedBefore, j.installedAfter].some((r) => r !== null && named(r) === named(t))
+    const job = recorded && recorded.status !== 'running' && tarball && !touched(recorded, tarball) ? null : recorded
     return { installed: tarball ? { tarball, version: releaseVersion(tarball) } : null, managed, source: releaseSource, job, lastOutcome }
   }
 
