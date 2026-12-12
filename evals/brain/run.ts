@@ -176,7 +176,7 @@ async function main(): Promise<void> {
       args.provider === 'mock' && scripted ? { kind: 'mock', gateway: scripted } : args.provider === 'platform' ? { kind: 'platform', embedAs: JUDGE_USER_ID } : { kind: 'static' },
     )
 
-    const cost = args.mode === 'chat' ? await costSince(runStart, COMPANY.members.map((m) => m.id), COMPANY.coworkers.map((c) => c.id)) : null
+    const cost = args.mode === 'chat' ? await costSince(runStart, COMPANY.members.map((m) => m.id), Object.values(company.seeded.coworker)) : null
     const { buildReport, reportFileStem, toMarkdown } = await import('./report')
     const sha = execSync('git rev-parse --short HEAD', { cwd: root, encoding: 'utf8' }).trim()
     const report = buildReport({

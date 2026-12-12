@@ -9,6 +9,8 @@ import { HOST_SURFACE_GLOBAL } from '../../../contracts/official-module'
 import { lockedBundleDir, readModulesLock } from '../../../scripts/modules-lock-file.mjs'
 import { officialModuleContext, type OfficialToolContext } from './context'
 import { seedSystemModule } from './kernel-glue'
+import type { ModuleDatabases } from '$lib/server/module-db'
+import { applyModuleMigrations, readModuleMigrations } from './migrations'
 import { officialSdkServices } from './official-sdk'
 import { providePort } from './ports'
 
@@ -119,20 +121,43 @@ export async function provideOfficialPortsFromSource(ids: string[], ctx: unknown
 /**
  * Registers every official module's source into `kernel` (one already registered there is left as
  * it is, so a process-wide kernel can be passed twice); returns the ids registered now.
+ *
+ * With `databases` (a process on a real database, like the brain eval), each locked module gets
+ * its module database as the loader gives it: its schema and role provisioned, its bundle's
+ * migrations applied, `ctx.db` that role's connection. Without it there is none
+ * (plan/phase-module-tables.md), and a tool that needs its tables says so when called.
  */
 export async function registerOfficialModulesFromSource(
   kernel: OfficialToolContext,
+  opts: { databases?: Pick<ModuleDatabases, 'provision' | 'sql'> } = {},
 ): Promise<string[]> {
   const ids: string[] = []
-  // The context the loader gives a bundle (§11), but no module database: from source there is
-  // none (plan/phase-module-tables.md), and a tool that needs its tables says so when called.
   const base = officialModuleContext(kernel)
+  const locked = new Map(readModulesLock().map((e: { id: string; version: string }) => [e.id, e]))
   for (const id of officialModuleIdsForRepo()) {
     if (kernel.modules.get(id)) continue
-    const db = () => {
-      throw new Error(
-        `module ${id} is registered from source here, which has no module database; its tables are reachable in the running app`,
-      )
+    const entry = locked.get(id)
+    let db: () => ReturnType<ModuleDatabases['sql']>
+    if (opts.databases && entry) {
+      const { databases } = opts
+      const dir = lockedBundleDir(entry)
+      const declared = (JSON.parse(readFileSync(join(dir, 'module.json'), 'utf8')) as { migrations?: string[] }).migrations ?? []
+      const provisioned = await databases.provision(id)
+      await applyModuleMigrations({
+        sql: databases.sql(provisioned),
+        moduleId: id,
+        schema: provisioned.name,
+        migrations: await readModuleMigrations(dir, declared),
+        dir: `modules/${id}/migrations`,
+        log: () => {},
+      })
+      db = () => databases.sql(provisioned)
+    } else {
+      db = () => {
+        throw new Error(
+          `module ${id} is registered from source here, which has no module database; its tables are reachable in the running app`,
+        )
+      }
     }
     const ctx = { ...base, db, ...officialSdkServices(id, kernel, db) }
     const definition = await loadSource(id)

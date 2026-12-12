@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AppBoot } from '$lib/server/boot'
 import { dropEvalBrainDatabase, recreateEvalBrainDatabase } from './db'
-import { notPorted } from './locked-modules'
+import { startLockedCoworkerTurns, type CoworkerTurnsHandle } from './locked-modules'
 
 /**
  * Sets up the eval company: a fresh database (db.ts), a fresh state
@@ -18,9 +18,6 @@ import { notPorted } from './locked-modules'
 // DATABASE_ADMIN_URL: the brain intake and the graph compiler write through the admin pool (W1/W2).
 const REDIRECTING_ENV = ['DRIVE_STORAGE_DIR', 'COMPANY_DATA_DIR', 'EE_AGENT_STATE_DIR', 'DATABASE_ADMIN_URL']
 
-
-/** What the co-workers suite uses of the turns boot starts (CoworkerTurnsHandle in hikaru90/ee-mod-coworkers). */
-type CoworkerTurnsHandle = { stop(): void; turns: { idle(): Promise<void> } }
 
 export type EvalCompany = {
   boot: AppBoot
@@ -40,8 +37,8 @@ export type EvalCompany = {
   /** What a co-worker's turn is offered: its roles' tool surface (toolScope all) plus the `ee` meta tool. */
   coworkerSurfaces: Record<CoworkerKey, string[]>
   /**
-   * Starts the co-worker turns exactly as boot does (startCoworkerTurns: the runtime's co-worker
-   * agents, the Messages trigger listener, the turn queue). Not started at boot here, so the
+   * Starts the co-worker turns exactly as boot does (the coworkers bundle's start(ctx): the runtime's
+   * co-worker agents, the Messages trigger listener, the turn queue). Not started at boot here, so the
    * seeded #launch history triggers nothing; the co-workers suite starts it when it acts.
    */
   startCoworkerTurns: () => Promise<CoworkerTurnsHandle>
@@ -71,13 +68,17 @@ export async function setUpEvalCompany(
   await pointAppEnv({ ...opts.env, DATABASE_URL: await recreateEvalBrainDatabase(testUrl, opts.databaseName), EE_STATE_DIR: stateDir })
 
   const { bootApp } = await import('$lib/server/boot')
-  // The official modules (Drive, Messages, Contacts, Calendar, Co-workers, …) from their source, as
-  // the loader registers their bundles at a production boot: their tools, and the ports the core
-  // reaches them by (coworkers.directory, drive.files, messages.chat, …). This checkout ships no
-  // modules-dist/ bundles to load.
+  // The official modules (Drive, Messages, Contacts, Calendar, Co-workers, …) from their verified
+  // bundles (modules.lock.json), as the loader registers them at a production boot: their tools, the
+  // ports the core reaches them by (coworkers.directory, drive.files, messages.chat, …) and each
+  // one's module database (schema, role, migrations), but not started (no ticks, no turns).
   const boot = await bootApp({ recap: { startTick: false }, brainTurnContext: opts.brainTurnContext, officialModules: { start: false } })
-  const { registerOfficialModulesFromSource } = await import('$lib/module-host/source')
-  await registerOfficialModulesFromSource(boot.kernel)
+  const [{ registerOfficialModulesFromSource }, { liveModuleDatabases }] = await Promise.all([
+    import('$lib/module-host/source'),
+    import('$lib/server/module-db-live'),
+  ])
+  const databases = await liveModuleDatabases()
+  const lockedIds = await registerOfficialModulesFromSource(boot.kernel, { databases })
   const { seedCompany } = await import('./fixture/seed')
   const seeded = await seedCompany(f, { anchor: opts.anchor, enrichThoughts: opts.enrichThoughts, registry: boot.kernel.registry })
   const { ORCHESTRATOR_AGENT_ID } = await import('../../src/lib/core-modules/orchestrator/brain')
@@ -112,11 +113,12 @@ export async function setUpEvalCompany(
     boot.kernel.registry.execute(tool, input, { principal: principalOf(key), requestId: randomUUID() })
   const execAsCoworkerViaEe = async (key: CoworkerKey, tool: string, input: Record<string, unknown>) =>
     ee.execute({ args: ['tool', 'run', tool], input }, { principal: principalOf(key), requestId: randomUUID(), toolScope: 'all' })
-  const startCoworkerTurns = async (): Promise<CoworkerTurnsHandle> => notPorted('coworkers', 'starting the co-worker turns (startCoworkerTurns)')
+  const startCoworkerTurns = (): Promise<CoworkerTurnsHandle> => startLockedCoworkerTurns(boot.kernel)
 
   const tearDown = async ({ dropDatabase }: { dropDatabase: boolean }) => {
     const { closeAppDbPool } = await import('$lib/server/db')
     const { closeAuthDbPool } = await import('$lib/server/db/auth-db')
+    await Promise.all(lockedIds.map((id) => databases.closePool(id)))
     await Promise.all([closeAppDbPool(), closeAuthDbPool()])
     await rm(stateDir, { recursive: true, force: true })
     if (dropDatabase) await dropEvalBrainDatabase(testUrl, opts.databaseName)

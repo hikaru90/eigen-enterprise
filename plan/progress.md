@@ -2,6 +2,27 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-12 — Module repos batch 2, follow-up: eval:brain seeds again; drive-documents brain test on Drive's report (branch module-repos, not pushed)
+
+- **eval:brain restored:** the seed, the Does oracle and the co-worker turns run on the locked bundles through the booted kernel. Co-workers, channels, DMs, messages, calendar events, contacts and Drive files are written by the modules' registry tools, run as the person (`evals/brain/locked-modules.ts` `runAsPerson`). A tool the approval mode gates (coworkers.create in `ask`) is approved by the owner through `kernel.approvals_decide`, as on the approvals screen. On eigenInference the seed leaves `model_id` out, as the form does; the tool refuses one there.
+- **Direct writes left, each documented in `fixture/seed.ts`:**
+  - Message times: `messages.post` stamps now, so conversations, memberships and messages are moved back to their fixture times afterwards.
+  - Ended calls with transcripts: no tool ends a call that never ran, so they are rows in the calls module's tables, as its stores wrote them before.
+- **Co-worker ids:** they come from `coworkers.create`, so the suite and `run.ts` read `seeded.coworker` instead of the fixture's `eb-cw-*` ids.
+- **Turns:** `startCoworkerTurns` runs the coworkers bundle's `start(ctx)`, as the module host does at boot.
+- **Core change (decision, orchestrator):** `registerOfficialModulesFromSource(kernel, { databases })` gives each locked module its module database, as the loader does: schema and role provisioned (adoption included), the bundle's migrations applied, `ctx.db` that role's pool. The eval harness passes `liveModuleDatabases()`. Without the option nothing changes: specs and the CLI keep the loud "no module database" error.
+- **Why Drive went through the kernel:** the eval had loaded Drive through `drive-bundle-fixture`. Its `officialModuleContext` call rebinds the process-wide port activations to an in-memory store where only Drive is on, which hid `coworkers.directory` from Memory. Drive now runs on the booted kernel's tools and port like the rest.
+- **drive-documents.integration:** the brain test now runs Drive's backfill as the host holds it (provided by the bundle's `start()`) and checks the Drive file's brain item: title, text, edits, delete reaching both queues. A private document stays in the brain with audience `owner` (Drive's semantics). The old test expected Memory's forgetting.
+- **Oracle D12 (`call_started`):** `calls.start` needs LiveKit, which the eval doesn't have. So the oracle writes a ringing call as rows in the calls module's tables, as the store did before.
+- **Verified (test DB :5433):**
+  - `npm run eval:brain` (static) runs to the end: leak tests 13/14, Knows reachable 18/22, 5 known leaks (the ratchet), co-workers Keeps 10/10, reach 2/2.
+  - `evals/brain/static.pg.spec.ts` passes 19/19, D12 included.
+  - `evals/brain/coworkers.pg.spec.ts` passes 7/7 (scripted model, turns from the bundle). Its "Co-workers module is not loaded" open item is closed.
+  - drive-documents.integration passes 7/7.
+  - `svelte-check` reports 0 errors (7539 files). `npm run lint` reports 0 errors.
+  - The specs calling `registerOfficialModulesFromSource` pass (boot.wiring, briefing-tools, ui-parity, settings/modules).
+- **Open:** drive-documents.integration is flaky now and then. A lazy app boot inside the vitest process loads the official modules, finds Drive already started by the spec ("module drive already provides a tick"), rolls back and withdraws `drive.files` mid-file. Seen once on the unchanged file too; the trigger was not pinned down.
+
 ## 2026-12-12 — Module repos: batch 2 — all 19 official modules come from their own repos (branch module-repos, not pushed, not released)
 
 - **What:** `modules.lock.json` now pins every official module: batch 2 adds brand 1.1.0, calendar 1.2.0, calls 1.1.0, contacts 1.1.0, contribute 1.0.0, coworkers 1.1.0, drive 1.1.0, messages 1.0.0, website 1.0.0 to recap and batch 1 (connect-hub, contribute-hub, demo, domains, module-hub, repos, search-console, trace-hub, traces). Each is `https://github.com/hikaru90/ee-mod-<id>` (ee-mod-brand, -calendar, -calls, -connect-hub, -contacts, -contribute, -contribute-hub, -coworkers, -demo, -domains, -drive, -messages, -module-hub, -recap, -repos, -search-console, -trace-hub, -traces, -website), signed release, sha256 + signature verified by `modules-lock.mjs fetch`. Their `modules/<id>/` are removed: **`modules/` holds no official module source** (official-modules.spec asserts it). `build.mjs --all` builds none; DISTRIBUTION.json lists the 19 locked modules. Nothing removed for owners: every tool, page, embed, route and port ships from the bundles (ui-parity, plugin routes, CLI registry, core-api contract checked against them).
@@ -32,11 +53,11 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
     - voice-dictation "dictation in the text boxes": message composer, message edit, contribute composer. Gap: no dictation spec in ee-mod-messages or ee-mod-contribute.
     - handle.spec: co-worker handle highlighting in Messages' markdown. Gap: ee-mod-messages `ui/markdown.spec.ts` has given names only.
     - shell-guard "every official module's page titles itself through docTitle": no module repo checks this (gap).
-- **Removed for owners (announced):** `npm run eval:brain` now stops loudly at its seeding step. Co-workers, messages, calls, calendar and contacts seeding used their source services; Drive's checks run on the bundle's tools (`evals/brain/locked-modules.ts`). It needs porting onto those modules' registry tools before the brain eval runs again.
+- **`npm run eval:brain` (restored, same day):** it stopped at its seeding step on e3edc216 (co-workers, messages, calls, calendar and contacts seeding used their source services). Restored by the follow-up below; nothing stays removed for owners.
 - **Verified:** `svelte-check` (7539 files, 0 errors), `npm run check`, `npm run contract:check` (763 tools, lock and SDK current), `npm run lint` (1 error, in `templates/module-repo/app.d.ts`, unchanged since c128123e), unit specs over modules/, scripts/, contracts/ and the touched src areas (one pre-existing failure, below), the DB specs touched (test DB), and the modules gate sequence (surface check, clean, build --all builds none, fetch 19 verified, distribute → DISTRIBUTION.json 19). Not run: e2e, rehearsal.
 - **Open / pre-existing:**
   - `scripts/module-extract.spec.ts` "substitutes __ID__ … (README title included)" fails on b13db822: fe8cf09d starts the template README with an HTML comment.
-  - drive-documents.integration "the company brain takes in what is shared with the company" expects Memory's document report, which Memory stopped on 2026-12-10 (Drive reports files on its tick). The file could not boot before this change, which hid it. Owner decision: rewrite onto Drive's reconcile, or drop.
+  - ~~drive-documents.integration "the company brain takes in what is shared with the company"~~: rewritten onto Drive's report, see the follow-up below.
   - The gaps above belong in their module repos.
 
 ## 2026-12-12 — Module repos: batch 1 — nine more official modules from their own repos (branch pin-batch1, not pushed, not released)

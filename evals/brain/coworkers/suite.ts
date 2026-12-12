@@ -165,7 +165,7 @@ async function castOf(company: EvalCompany, f: CompanyFixture, asker: MemberKey)
     return { name: p.name, handle: mentionHandleOf(p as Parameters<typeof mentionHandleOf>[0]) }
   }
   const cast = { asker: seat(company.seeded.member[asker]) } as ScriptCast
-  for (const c of f.coworkers) cast[c.key] = seat(c.id)
+  for (const c of f.coworkers) cast[c.key] = seat(company.seeded.coworker[c.key])
   return { cast, handleOf: (id: string) => seat(id).handle }
 }
 
@@ -180,7 +180,7 @@ async function runDoes(company: EvalCompany, f: CompanyFixture, gateway: Scripte
   const { templates } = await asPerson<{ templates: Array<{ id: string; lens: string }> }>(company, askerId, 'coworkers.templates', {})
   const conv = company.seeded.ids.get(DOES_LAUNCH.channelId)
   if (!conv) throw new Error(`${DOES_LAUNCH.channelId} was not seeded`)
-  const keyOf = new Map(f.coworkers.map((c) => [c.id, c.key]))
+  const keyOf = new Map(f.coworkers.map((c) => [company.seeded.coworker[c.key], c.key]))
   const cw = Object.fromEntries(f.coworkers.map((c) => [c.key, c])) as Record<CoworkerKey, CompanyFixture['coworkers'][number]>
   const checks: CheckResult[] = []
   const check = (id: string, concept: string, pass: boolean, detail: unknown) => checks.push({ id, concept, pass, detail })
@@ -212,7 +212,7 @@ async function runDoes(company: EvalCompany, f: CompanyFixture, gateway: Scripte
   const source = await companySlotSource(null)
   const expectedModel = Object.fromEntries(
     await Promise.all(
-      f.coworkers.map(async (c) => [c.key, source === 'eigeninference' ? (await resolveSlot('chat', c.id)).model : c.modelId] as const),
+      f.coworkers.map(async (c) => [c.key, source === 'eigeninference' ? (await resolveSlot('chat', company.seeded.coworker[c.key])).model : c.modelId] as const),
     ),
   ) as Record<CoworkerKey, string | null>
   const wrongModel = asked.filter((r) => r.model !== expectedModel[r.who!]).map((r) => ({ coworker: r.who, model: r.model, expected: expectedModel[r.who!] }))
@@ -248,7 +248,7 @@ async function runDoes(company: EvalCompany, f: CompanyFixture, gateway: Scripte
   )
 
   const thoughts = await appSql<{ user_id: string; author: string }[]>`
-    select user_id, author from thought where user_id in ${appSql(f.coworkers.map((c) => c.id))} and created_at >= ${since.toISOString()}::timestamptz`
+    select user_id, author from thought where user_id in ${appSql(f.coworkers.map((c) => company.seeded.coworker[c.key]))} and created_at >= ${since.toISOString()}::timestamptz`
   check('CD06', 'thought-captured', thoughts.some((t) => t.author === 'agent' && keyOf.has(t.user_id)), {
     captured: thoughts.map((t) => keyOf.get(t.user_id) ?? t.user_id),
     marker: LAUNCH_THOUGHT_MARKER,
@@ -264,7 +264,7 @@ async function runDoes(company: EvalCompany, f: CompanyFixture, gateway: Scripte
   const stopper = note ? cw[keyOf.get(note.authorId) as CoworkerKey] : undefined
   // Who it answers to, as coworkers.get shows it (the module's accountable humans).
   const humans = stopper
-    ? (await asPerson<{ accountableHumans: Array<{ id: string }> }>(company, askerId, 'coworkers.get', { user_id: stopper.id })).accountableHumans
+    ? (await asPerson<{ accountableHumans: Array<{ id: string }> }>(company, askerId, 'coworkers.get', { user_id: company.seeded.coworker[stopper.key] })).accountableHumans
     : []
   const expectedNote = humans.length ? threadBudgetNote(humans.map((h) => handleOf(h.id)), PROMISED_THREAD_BUDGET) : null
   const loopRequests = gateway.requests.slice(pingStart).filter((r) => coworkerOf(r, cast) !== null).length
@@ -307,7 +307,7 @@ async function runDifferent(company: EvalCompany, f: CompanyFixture, embedAs: st
   const answers: DifferentResult['answers'] = []
   const dms = []
   for (const c of f.coworkers) {
-    const { conversation: dm } = await asPerson<{ conversation: { id: string } }>(company, askerId, 'messages.open_dm', { user_ids: [c.id] })
+    const { conversation: dm } = await asPerson<{ conversation: { id: string } }>(company, askerId, 'messages.open_dm', { user_ids: [company.seeded.coworker[c.key]] })
     await asPerson(company, askerId, 'messages.post', { conversation_id: dm.id, body: DIFFERENT_QUESTION.text })
     dms.push({ c, dm })
   }
@@ -315,7 +315,7 @@ async function runDifferent(company: EvalCompany, f: CompanyFixture, embedAs: st
     const runs = await settle('conversation_id', dm.id, 1)
     if (runs[0]?.status !== 'done') throw new Error(`Different: ${c.key}'s turn ended ${runs[0]?.status} (${runs[0]?.stop_reason ?? 'no reason'})`)
     const { messages } = await asPerson<{ messages: Msg[] }>(company, askerId, 'messages.read', { conversation_id: dm.id, limit: 20 })
-    const reply = messages.find((m) => m.authorId === c.id)
+    const reply = messages.find((m) => m.authorId === company.seeded.coworker[c.key])
     if (!reply) throw new Error(`Different: ${c.key} posted no answer in its DM`)
     answers.push({ coworker: c.key, model: c.modelId, text: reply.body })
   }

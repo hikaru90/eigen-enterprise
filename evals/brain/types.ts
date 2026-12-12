@@ -133,7 +133,10 @@ export type FixtureThought = SourceBase & { owner: SeatKey; text: string; sensit
  */
 export type FixtureCoworker = {
   key: CoworkerKey
-  /** The user id it is created with (fixed, so the seeded company is reproducible). */
+  /**
+   * The fixture's name for it (checked distinct from members' ids). Not the product id: coworkers.create
+   * picks that, and the seeded id is `SeededIds.coworker[key]`.
+   */
   id: string
   name: string
   templateId: 'marketing-manager' | 'go-to-market-manager' | 'designer'
