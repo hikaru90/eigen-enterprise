@@ -20,6 +20,7 @@ export const MOCK_DECISION_COST_USD = 0.000014
 
 const MARKER = /\[mock-decide:([^=\]]+)=([^@\]]+)@([0-9.]+)\]/g
 
+/** @param {string} state @returns {Map<string, { choice: string, confidence: number }>} */
 function markers(state) {
   const out = new Map()
   for (const m of state.matchAll(MARKER)) {
@@ -32,8 +33,12 @@ function markers(state) {
   return out
 }
 
-const round = (n) => Math.round(n * 1e6) / 1e6
+const round = (/** @type {number} */ n) => Math.round(n * 1e6) / 1e6
 
+/**
+ * @param {Record<string, string>} criteria
+ * @param {{ choice: string, confidence: number } | undefined} picked
+ */
 function answer(criteria, picked) {
   const keys = Object.keys(criteria)
   const choice = picked?.choice ?? keys[0]
@@ -44,9 +49,9 @@ function answer(criteria, picked) {
   return { type: 'choice', choice, probabilities, confidence }
 }
 
-/** @returns {{ status: number, body: any }} */
+/** @param {any} body @returns {{ status: number, body: any }} */
 export function mockDecision(body) {
-  const bad = (message) => ({ status: 400, body: { error: { message, code: 400 } } })
+  const bad = (/** @type {string} */ message) => ({ status: 400, body: { error: { message, code: 400 } } })
   if (!body || typeof body !== 'object') return bad('body is not an object')
   if (typeof body.model !== 'string' || !body.model) return bad('model is required')
   if (typeof body.state !== 'string') return bad('state is required')
