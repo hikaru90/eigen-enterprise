@@ -5,17 +5,98 @@ import { lockedBundleDir, readModulesLock } from '../scripts/modules-lock-file.m
 import { officialManifestsFromSource } from '$lib/module-host/source'
 import { brainWikiContradicts, brainWikiDeservesPage, brainWikiFileWorthy, brainWikiGap, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from '$lib/server/brain/wiki/decision-kinds'
 import { DECISION_STATUSES } from '$lib/server/db/decisions.schema'
-import { CALENDAR_DECISION_KINDS } from './calendar/decision-kinds'
-import { COWORKER_EVENT_MINE_DEF } from './coworkers/decision-kinds'
+import { CALENDAR_DECISION_KINDS } from './locked-decision-kinds/calendar'
+import { COWORKER_EVENT_MINE_DEF } from './locked-decision-kinds/coworkers'
 import { coworkerEventMine, DECISION_KINDS, DRIVE_FOLDER_FIT, tracesTraceValue, websitePageAudience } from './decision-kinds'
-import { driveFolderFit } from './drive/decision-kinds'
+import { driveFolderFit } from './locked-decision-kinds/drive'
 import { moduleManifests } from './index'
 import { brainMetaLevel } from '../src/lib/core-modules/memory/brain-report'
 import { brainEntitySame } from '$lib/server/brain/graph/decision-kinds'
 import { memoryHandoverStatus } from '../src/lib/core-modules/memory/decision-kinds'
 import { memoryInputRoute } from '../src/lib/core-modules/memory/input-route'
 import { memoryWorthKeeping } from '../src/lib/core-modules/memory/proactive-capture'
-import { TRACE_VALUE_DEF } from './locked-decision-kinds'
+import { TRACE_VALUE_DEF } from './locked-decision-kinds/traces'
+import { BRAND_DECISION_KINDS } from './locked-decision-kinds/brand'
+import { CALLS_DECISION_SPECS } from './locked-decision-kinds/calls'
+import { websitePageAudience as WEBSITE_PAGE_AUDIENCE_DEF } from './locked-decision-kinds/website'
+
+/** The text a decision kind is asked with (what Jev reads): its copy must be the bundle's own. */
+type KindText = { id: string; title: string; instructions: string; criteria: Record<string, string>; choices: readonly string[] }
+
+/**
+ * The static text of a copy's string and template literals (comments stripped, `${…}` holes split
+ * out), long enough to be its own: what the module's bundle must hold verbatim. Composed and
+ * generated texts (a shared setting sentence, one criterion per hour) are checked by their parts.
+ */
+function literalTexts(source: string): string[] {
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/^import .*$/gm, '')
+  const out: string[] = []
+  // A small scanner: string literals, and template literals with their (nested) `${…}` holes as code.
+  const holes: number[] = [] // brace depth at which each open hole returns to its template
+  let depth = 0
+  let i = 0
+  const template = () => {
+    let text = ''
+    for (i++; i < code.length; i++) {
+      const c = code[i]
+      if (c === '\\') text += c + code[++i]
+      else if (c === '`') return void out.push(text)
+      else if (c === '$' && code[i + 1] === '{') {
+        out.push(text)
+        holes.push(depth++)
+        i++
+        return
+      } else text += c
+    }
+  }
+  for (; i < code.length; i++) {
+    const c = code[i]
+    if (c === "'" || c === '"') {
+      let text = ''
+      for (i++; i < code.length && code[i] !== c; i++) text += code[i] === '\\' ? code[i] + code[++i] : code[i]
+      out.push(text)
+    } else if (c === '`') template()
+    else if (c === '{') depth++
+    else if (c === '}') {
+      depth--
+      if (holes.length && holes[holes.length - 1] === depth) {
+        holes.pop()
+        i-- // re-enter the template after the hole, as if at its backtick
+        i++
+        let text = ''
+        for (i++; i < code.length; i++) {
+          const t = code[i]
+          if (t === '\\') text += t + code[++i]
+          else if (t === '`') break
+          else if (t === '$' && code[i + 1] === '{') {
+            holes.push(depth++)
+            i++
+            break
+          } else text += t
+        }
+        out.push(text)
+      }
+    }
+  }
+  return out.map((t) => t.trim()).filter((t) => t.length >= 12 && /[a-z]{3}/i.test(t))
+}
+
+/** Whether the bundle's source holds `text` (escapes as written) as it is written there: in a template literal or a double-quoted string. */
+function bundleHas(bundle: string, text: string): boolean {
+  const unquoted = text.replace(/\\'/g, "'")
+  return bundle.includes(unquoted) || bundle.includes(unquoted.replace(/"/g, '\\"'))
+}
+
+/** Each module that left for its own repo and decides: the core's copies of its kinds (modules/locked-decision-kinds/). */
+const LOCKED_KIND_COPIES: Record<string, readonly KindText[]> = {
+  traces: [TRACE_VALUE_DEF],
+  brand: BRAND_DECISION_KINDS,
+  calendar: CALENDAR_DECISION_KINDS,
+  calls: CALLS_DECISION_SPECS,
+  coworkers: [COWORKER_EVENT_MINE_DEF],
+  drive: [driveFolderFit],
+  website: [WEBSITE_PAGE_AUDIENCE_DEF],
+}
 
 describe('the decision kinds catalog', () => {
   it('declares the calendar’s event_parse kinds (wish baf740d2), all enforced, made from the module’s specs (calendar is on the SDK)', () => {
@@ -67,14 +148,22 @@ describe('the decision kinds catalog', () => {
     expect(tracesTraceValue).toMatchObject({ id: TRACE_VALUE_DEF.id, choices: ['usage_meta', 'personal_or_content'], status: 'enforced' })
   })
 
-  it("the core's copy of traces' kind (locked-decision-kinds.ts) is the spec the locked traces bundle decides with", () => {
-    // traces left for its own repo (modules.lock.json): its bundle is the source of truth.
-    const entry = readModulesLock().find((e: { id: string }) => e.id === 'traces')!
-    const bundle = readFileSync(join(lockedBundleDir(entry), 'server.mjs'), 'utf8')
-    for (const text of [TRACE_VALUE_DEF.id, TRACE_VALUE_DEF.title, TRACE_VALUE_DEF.instructions, ...Object.values(TRACE_VALUE_DEF.criteria)])
-      expect(bundle, text.slice(0, 60)).toContain(JSON.stringify(text))
-    expect(bundle).toContain(`${JSON.stringify(TRACE_VALUE_DEF.choices).replace(/,/g, ', ')}`)
-  })
+  for (const [id, kinds] of Object.entries(LOCKED_KIND_COPIES)) {
+    it(`the core's copy of ${id}'s kinds (modules/locked-decision-kinds/${id}.ts) is what the locked ${id} bundle decides with`, () => {
+      // The module left for its own repo (modules.lock.json): its bundle is the source of truth.
+      const entry = readModulesLock().find((e: { id: string }) => e.id === id)
+      expect(entry, `${id} is pinned in modules.lock.json`).toBeDefined()
+      const bundle = readFileSync(join(lockedBundleDir(entry!), 'server.mjs'), 'utf8')
+      expect(kinds.length).toBeGreaterThan(0)
+      for (const kind of kinds) {
+        expect(bundle).toContain(JSON.stringify(kind.id))
+      }
+      // Every text the copy asks with (titles, instructions, criteria, the state it writes) is the bundle's own.
+      const texts = literalTexts(readFileSync(new URL(`./locked-decision-kinds/${id}.ts`, import.meta.url), 'utf8'))
+      expect(texts.length).toBeGreaterThan(kinds.length)
+      for (const text of texts) expect(bundleHas(bundle, text), `${id}: ${text.slice(0, 80)}`).toBe(true)
+    })
+  }
 
   it('declares the brain’s meta_level kind (W1): shared | abstract | private, in shadow, owned by Memory’s brain namespace', () => {
     expect(DECISION_KINDS.get('brain.meta_level')).toBe(brainMetaLevel)

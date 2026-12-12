@@ -28,7 +28,7 @@
 --  - module-db-adopt.ts: adopt WITHOUT leaving a view (as for recap's contract step).
 --  - src/lib/server/traces/source-reader.ts: read mod_coworkers.coworker_run (it reads public.coworker_run,
 --    the view, today).
---  - modules/coworkers/schema.ts: drop the FK note for the "user" references.
+--  - schema.ts in hikaru90/ee-mod-coworkers (its own repo, pinned in modules.lock.json; a new release of it): drop the FK note for the "user" references.
 DO $$
 DECLARE
 	r record;

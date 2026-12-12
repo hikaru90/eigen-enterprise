@@ -1,19 +1,18 @@
-// Moved from modules/drive (drive on the SDK): the Drive storage tools against the core's real
-// storage admin (S3 settings, the copy job), which the module reaches only through ctx.blobs.
+import type { ToolContext } from '../../../contracts/sdk/official'
+// The Drive storage tools (Drive's verified bundle, hikaru90/ee-mod-drive in modules.lock.json) against
+// the core's real storage admin (S3 settings, the copy job), which the module reaches only through
+// ctx.blobs, and the core's own human rule (ctx.hosting).
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { ToolContext } from '../../../contracts/sdk/official'
+import { loadDriveBundle } from '$lib/server/drive-files/drive-bundle-fixture'
 import { createDriveStorageAdmin } from '$lib/server/drive-files/live-storage'
 import { memoryObjectStore } from '$lib/server/drive-files/s3-store'
 import { memoryDriveStorageRepo } from '$lib/server/drive-files/storage-config'
-import { driveManifest } from '../../../modules/drive/manifest'
-import { createDriveStorageTools, DRIVE_STORAGE_TOOL_NAMES } from '../../../modules/drive/storage-tools'
-import { bindTestHost, testRequireHuman } from '../../../contracts/sdk/official/test-kernel'
 
-// Refusals are the host's (toolError): the test kernel binds its stand-in host.
-bindTestHost()
+/** Drive's storage tools (drive/storage-tools.ts in its repo). */
+const DRIVE_STORAGE_TOOL_NAMES = ['drive.storage_get', 'drive.storage_set_s3', 'drive.storage_test', 'drive.storage_migrate_start', 'drive.storage_migrate_status']
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -25,17 +24,24 @@ async function setup(role: 'owner' | 'admin' | 'member' = 'owner') {
   dirs.push(root)
   const repo = memoryDriveStorageRepo()
   const admin = createDriveStorageAdmin({ repo, env: { TENANT_MASTER_KEY: 'k' }, localRoot: () => root, objectsFor: () => memoryObjectStore() })
-  const tools = createDriveStorageTools({ admin: () => admin, roleOf: async () => role, hosting: testRequireHuman })
+  const bundle = await loadDriveBundle((ctx) => ({
+    ...ctx,
+    blobs: { ...(ctx.blobs as object), storageAdmin: () => admin },
+    auth: { ...(ctx.auth as object), roleOf: async () => role },
+  }))
+  const tools = bundle.tools.filter((t) => DRIVE_STORAGE_TOOL_NAMES.includes(t.name))
   const run = (name: string, input: unknown, ctx: Partial<ToolContext> = {}) =>
     tools.find((t) => t.name === name)!.handler({ principal: { id: 'u1', kind: 'human', roles: ['admin'] }, ...ctx } as ToolContext, input)
-  return { admin, run, tools }
+  return { admin, run, tools, manifest: bundle.manifest }
 }
 const input = { bucket: 'acme-drive', region: 'eu-central-1', access_key_id: 'AK', secret_access_key: 'SECRET' }
 
 describe('drive.storage_* tools', () => {
-  it('are registered on the Drive manifest; the writes are approval-gated', () => {
-    for (const n of DRIVE_STORAGE_TOOL_NAMES) expect(driveManifest.tools).toContain(n)
-    expect(driveManifest.approvalGated).toEqual(expect.arrayContaining(['drive.storage_set_s3', 'drive.storage_migrate_start']))
+  it('are registered on the Drive manifest; the writes are approval-gated', async () => {
+    const { tools, manifest } = await setup()
+    expect(tools.map((t) => t.name).sort()).toEqual([...DRIVE_STORAGE_TOOL_NAMES].sort())
+    for (const n of DRIVE_STORAGE_TOOL_NAMES) expect(manifest.tools).toContain(n)
+    expect(manifest.approvalGated).toEqual(expect.arrayContaining(['drive.storage_set_s3', 'drive.storage_migrate_start']))
   })
 
   it('get reads the local default; set_s3 tests and saves; the secret is never in an answer', async () => {

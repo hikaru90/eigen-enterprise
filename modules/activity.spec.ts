@@ -11,8 +11,9 @@ import { buildKernel } from './index'
 import { createEmailTools } from '../src/lib/core-modules/email/tools'
 import { createAllowlistAdminTools } from '../src/lib/core-modules/orchestrator/allowlist-tools'
 import { loadOfficialDefinition } from '../src/lib/module-host/source'
-import { createSubstrateTools } from './website/hosting/tools'
-import { createWebsiteTools } from './website/tools'
+
+/** The website module's tools from its verified bundle (hikaru90/ee-mod-website, modules.lock.json); no handler runs here. */
+const websiteTools = (await (await loadOfficialDefinition('website')).tools({})) as ToolDescriptor[]
 
 /** Every tool the real boot registers (buildKernel + admin + the boot-time extras). */
 async function allRegisteredTools(): Promise<ToolDescriptor[]> {
@@ -65,7 +66,7 @@ describe('activity never carries secrets', () => {
   }
 
   it('substrate.secret_set names the secret, never its value', () => {
-    const tool = createSubstrateTools({ client: {} as never }).find((t) => t.name === 'substrate.secret_set')!
+    const tool = websiteTools.find((t) => t.name === 'substrate.secret_set')!
     const sentence = tool.activity!({ workload: 'shop', name: 'STRIPE_KEY', value: 'sk_live_xyz' }, undefined)
     expect(sentence).toBe('Set the secret STRIPE_KEY for the app “shop”')
     expect(sentence).not.toContain('sk_live_xyz')
@@ -73,7 +74,7 @@ describe('activity never carries secrets', () => {
 })
 
 describe('website activities use the page title, or the slug as-is', () => {
-  const tools = createWebsiteTools({ store: {} as never, origin: () => 'http://x' })
+  const tools = websiteTools
   const publish = tools.find((t) => t.name === 'website.publish_page')!
   const page = { slug: 'about', title: 'About', visibility: 'public' }
 

@@ -1,8 +1,9 @@
+import type { DriveFilesPort } from '../../../../contracts/sdk/official/published/drive/ports'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { bindPortActivations, clearPorts, providePort } from '$lib/module-host/ports'
+import { bindPortActivations, clearPorts, getPort } from '$lib/module-host/ports'
+import { startDriveBundle, type DriveBundle } from '$lib/server/drive-files/drive-bundle-fixture'
 import { sharedTestDriveStore } from '$lib/server/drive-files/test-store'
-import { driveFilesPort } from '../../../../modules/drive/ports'
 
 /**
  * Memory's documents are Drive files (wish f3fc516e, drizzle/0191), on the
@@ -11,6 +12,11 @@ import { driveFilesPort } from '../../../../modules/drive/ports'
  * the company by a view grant or private; the brain's index keeps searching
  * it; old text files are copied over once, links and all.
  */
+/** Drive's port; its readText answers with the file too (name), as Drive's service does. */
+type Drive = Omit<DriveFilesPort, 'readText'> & {
+  readText(...a: Parameters<DriveFilesPort['readText']>): Promise<{ content: string; file: { name: string } }>
+}
+
 const DATABASE_URL = process.env.DATABASE_URL?.trim()
 
 vi.mock('$lib/server/capture/capture-enrich-worker', () => ({
@@ -25,24 +31,20 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
   let operator: postgres.Sql
   let db: typeof import('$lib/server/db')
   let svc: typeof import('./service')
-  let driveMod: typeof import('../../../../modules/drive')
-  let driveOfficial: (typeof import('../../../../modules/drive/official'))['default']
+  let driveBundle: DriveBundle
   let drainUserJobQueue: typeof import('$lib/server/job-queue/drain').drainUserJobQueue
 
   const as = <T>(user: string, fn: () => Promise<T>) => db.withDbUser(user, fn)
   const user = (userId: string) => ({ kind: 'user' as const, userId })
 
   beforeAll(async () => {
-    // Memory reaches Drive (an official module) through port drive.files, as boot provides it.
-    providePort('drive.files', driveFilesPort(), 'drive')
-    bindPortActivations({ get: async () => true })
     process.env.DRIVE_STORAGE_DIR ??= sharedTestDriveStore()
     db = await import('$lib/server/db')
     svc = await import('./service')
-    driveMod = await import('../../../../modules/drive')
-    // Drive's start() provides the drive_memory_reindex job handler, as the module host does at boot.
-    driveOfficial = (await import('../../../../modules/drive/official')).default
-    driveOfficial.start()
+    // Drive ships from its own repo (modules.lock.json): its verified bundle provides port drive.files
+    // (Memory reaches Drive through it) and its start() the drive_memory_reindex job handler, as at boot.
+    driveBundle = await startDriveBundle()
+    bindPortActivations({ get: async () => true })
     drainUserJobQueue = (await import('$lib/server/job-queue/drain')).drainUserJobQueue
     operator = postgres(DATABASE_URL!, { max: 1, prepare: false })
     for (const [id, role] of [
@@ -57,7 +59,7 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
   })
 
   afterAll(async () => {
-    driveOfficial.stop()
+    driveBundle.stop()
     clearPorts()
     await operator`delete from brain_item where owner_user_id in (${ana}, ${ben}, ${boss})`
     await operator`delete from access_grant where resource_type = 'file' and resource_id in (select id from drive_file where owner_id in (${ana}, ${ben}, ${boss}))`
@@ -79,7 +81,7 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
       visibility: 'company',
       editable: true,
     })
-    const drive = await driveMod.driveService()
+    const drive = await getPort<Drive>('drive.files')
     const read = await drive.readText(user(ana), doc.id)
     expect(read.file.name).toBe('Launch - plan.md')
     expect(read.content).toBe('DNS, analytics, redirects')
@@ -102,7 +104,7 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
     const doc = await as(ana, () =>
       svc.createTextFile(ana, { title: 'Salary notes', body: 'my number', visibility: 'private' }),
     )
-    const drive = await driveMod.driveService()
+    const drive = await getPort<Drive>('drive.files')
     await expect(drive.readText(user(ben), doc.id)).rejects.toMatchObject({ code: 'not_found' })
     for (const reader of [ben, boss]) {
       expect(await as(reader, () => svc.getTextFile(reader, doc.id))).toBeNull()
@@ -124,10 +126,10 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
     const doc = await as(ana, () => svc.createTextFile(ana, { title: 'Shopping', body: 'milk' }))
     await as(ana, () => svc.appendTextFile(ana, doc.id, { text: 'bread' }))
     await as(ana, () => svc.updateTextFile(ana, doc.id, { title: 'Groceries' }))
-    const drive = await driveMod.driveService()
+    const drive = await getPort<Drive>('drive.files')
     const read = await drive.readText(user(ana), doc.id)
     expect(read).toMatchObject({ content: 'milk\nbread', file: { name: 'Groceries.md' } })
-    expect((await drive.listRevisions(user(ana), doc.id)).length).toBeGreaterThanOrEqual(2)
+    expect((await driveBundle.call<{ revisions: unknown[] }>('drive.list_revisions', ana, { file_id: doc.id })).revisions.length).toBeGreaterThanOrEqual(2)
     expect(
       (await as(ana, () => svc.searchTextFiles(ana, { query: 'bread' }))).map((h) => h.id),
     ).toContain(doc.id)
@@ -172,8 +174,7 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
 
     expect(await as(ana, () => svc.deleteTextFile(ana, doc.id))).toBe(true)
     expect(await as(ana, () => svc.getTextFile(ana, doc.id))).toBeNull()
-    const drive = await driveMod.driveService()
-    expect((await drive.trash(user(ana))).map((i) => i.id)).toContain(doc.id)
+    expect((await driveBundle.call<{ items: Array<{ id: string }> }>('drive.list_trash', ana, {})).items.map((i) => i.id)).toContain(doc.id)
   })
 
   it('copies every old text file into Drive once: owner, text, sharing, authorship, times and thought links', async () => {
@@ -235,7 +236,7 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
     const diary = (await as(ben, () => svc.getTextFile(ben, privateOld)))!
     expect(diary).toMatchObject({ body: 'private words', visibility: 'private' })
     expect(await as(ana, () => svc.getTextFile(ana, privateOld))).toBeNull()
-    const drive = await driveMod.driveService()
+    const drive = await getPort<Drive>('drive.files')
     await expect(drive.readText(user(ana), diary.id)).rejects.toMatchObject({ code: 'not_found' })
     expect((await drive.readText(user(ben), diary.id)).file.name).toBe('Diary.md')
   })
@@ -248,8 +249,7 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
     const result = await as(ana, () => deleteAllMemoriesForUser(ana))
     expect(result.notesDeleted).toBeGreaterThanOrEqual(1)
     expect(await as(ana, () => svc.listTextFiles(ana, { scope: 'mine' }))).toEqual([])
-    const drive = await driveMod.driveService()
-    expect((await drive.trash(user(ana))).map((i) => i.id)).toContain(doc.id)
+    expect((await driveBundle.call<{ items: Array<{ id: string }> }>('drive.list_trash', ana, {})).items.map((i) => i.id)).toContain(doc.id)
   })
 
   it('the company brain takes in what is shared with the company: edits, a private switch and a delete reach its queues', async () => {

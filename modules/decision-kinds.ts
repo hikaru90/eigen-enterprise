@@ -4,23 +4,24 @@ import { WIKI_DECISION_KINDS } from '$lib/server/brain/wiki/decision-kinds'
 import { decisionKindCatalog, defineDecisionKind, type DecisionKind, type DecisionKindDef } from '$lib/server/decisions/kind'
 import { memoryThoughtCategory } from '$lib/server/ontology/thought-category-kind'
 import type { DecisionKindSpecFull } from '../contracts/sdk/official'
-import { BRAND_DECISION_KINDS } from './brand/decision-kinds'
+import { BRAND_DECISION_KINDS } from './locked-decision-kinds/brand'
 import { isAiTaskId } from '$lib/ai-usage/tasks'
-import { CALENDAR_DECISION_KINDS } from './calendar/decision-kinds'
-import { CALLS_DECISION_SPECS } from './calls/decision-kinds'
-import { COWORKER_EVENT_MINE_DEF } from './coworkers/decision-kinds'
-import { driveFolderFit } from './drive/decision-kinds'
+import { CALENDAR_DECISION_KINDS } from './locked-decision-kinds/calendar'
+import { CALLS_DECISION_SPECS } from './locked-decision-kinds/calls'
+import { COWORKER_EVENT_MINE_DEF } from './locked-decision-kinds/coworkers'
+import { driveFolderFit } from './locked-decision-kinds/drive'
 import { EMAIL_DECISION_KINDS } from '../src/lib/core-modules/email/decision-kinds'
 import { brainMetaLevel } from '../src/lib/core-modules/memory/brain-report'
 import { memoryHandoverStatus } from '../src/lib/core-modules/memory/decision-kinds'
 import { memoryInputRoute } from '../src/lib/core-modules/memory/input-route'
 import { memoryWorthKeeping } from '../src/lib/core-modules/memory/proactive-capture'
-import { TRACE_VALUE_DEF } from './locked-decision-kinds'
-import { websitePageAudience as WEBSITE_PAGE_AUDIENCE_DEF } from './website/decision-kinds'
+import { TRACE_VALUE_DEF } from './locked-decision-kinds/traces'
+import { websitePageAudience as WEBSITE_PAGE_AUDIENCE_DEF } from './locked-decision-kinds/website'
 
 /**
  * Every declared decision kind (plan/phase-company-brain.md §5, CB2). A module declares its
- * kinds next to its code (`modules/<id>/decision-kinds.ts`, defineDecisionKind) and lists them
+ * kinds next to its code (`decision-kinds.ts`, defineDecisionKind; a module in its own repo through its copy in
+ * `modules/locked-decision-kinds/`) and lists them
  * here — the composition root, like modules/index.ts, so no module imports another. The
  * catalog fails at load when two kinds share an id. decisions.kinds reads it; a question in
  * Needs you is answered from its kind's closed set.
@@ -44,7 +45,7 @@ function sdkKind<I, C extends string>(spec: DecisionKindSpecFull<I, C>): Decisio
 
 export const CALENDAR_KINDS = CALENDAR_DECISION_KINDS.map((spec) => sdkKind(spec as unknown as DecisionKindSpecFull<unknown, string>))
 const CALLS_KINDS = CALLS_DECISION_SPECS.map((spec) => sdkKind(spec as unknown as DecisionKindSpecFull<unknown, string>))
-/** drive is on the SDK: its kind is a plain spec too (modules/drive/decision-kinds.ts). */
+/** drive is on the SDK: its kind is a plain spec too (its copy: modules/locked-decision-kinds/drive.ts). */
 export const DRIVE_FOLDER_FIT = sdkKind(driveFolderFit as unknown as DecisionKindSpecFull<unknown, string>)
 const BRAND_KINDS = BRAND_DECISION_KINDS.map((spec) => sdkKind(spec as unknown as DecisionKindSpecFull<unknown, string>))
 

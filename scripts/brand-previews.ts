@@ -1,8 +1,12 @@
 /**
  * Build-time brand preview renderer (plan/phase-brand-picker.md §3.2, B2b).
  *
- *   npm run brand:previews                         # styles.json → static/brand-previews + picker-index.json
- *   npm run brand:previews -- --input <styles.json> --out-dir <dir> --index <picker-index.json> [--force]
+ *   npm run brand:previews -- --brand <ee-mod-brand checkout>   # its styles.json → static/brand-previews + its picker-index.json
+ *   npm run brand:previews -- --brand <dir> --input <styles.json> --out-dir <dir> --index <picker-index.json> [--force]
+ *
+ * The taxonomy and the preview renderer are the brand module's (hikaru90/ee-mod-brand, pinned in
+ * modules.lock.json; taxonomy/ there): run against a checkout of its repo. The previews are served
+ * from the core's static/brand-previews; the picker index is committed in the brand repo.
  *
  * Renders every node × light/dark at 2× DPR (640×440) with Playwright/Chromium,
  * waits for Google Fonts and fails loud when a family did not load, writes WebP
@@ -11,16 +15,9 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import sharp from 'sharp'
-import { pickerIndexSchema } from '../modules/brand/taxonomy/picker-index'
-import {
-  buildPickerIndex,
-  PREVIEW_HEIGHT,
-  PREVIEW_WIDTH,
-  previewDocuments,
-  previewHash,
-} from '../modules/brand/taxonomy/preview/index'
 
 const RENDERER_VERSION = '1'
 
@@ -30,12 +27,29 @@ function arg(name: string, fallback: string): string {
 }
 
 const root = resolve(dirname(new URL(import.meta.url).pathname), '..')
-const input = resolve(arg('input', join(root, 'modules/brand/taxonomy/styles.json')))
+const brandArg = process.argv.indexOf('--brand')
+if (brandArg < 0 || !process.argv[brandArg + 1])
+  throw new Error('brand:previews needs --brand <path to a checkout of hikaru90/ee-mod-brand>: the taxonomy and its renderer live there')
+const brand = resolve(process.argv[brandArg + 1]!)
+if (!existsSync(join(brand, 'taxonomy/preview/index.ts'))) throw new Error(`${brand} is not an ee-mod-brand checkout (no taxonomy/preview/index.ts)`)
+const input = resolve(arg('input', join(brand, 'taxonomy/styles.json')))
 const outDir = resolve(arg('out-dir', join(root, 'static/brand-previews')))
-const indexPath = resolve(arg('index', join(root, 'modules/brand/taxonomy/picker-index.json')))
+const indexPath = resolve(arg('index', join(brand, 'taxonomy/picker-index.json')))
 const force = process.argv.includes('--force')
 
 async function main() {
+  const { pickerIndexSchema } = (await import(pathToFileURL(join(brand, 'taxonomy/picker-index.ts')).href)) as {
+    pickerIndexSchema: { parse(v: unknown): { nodes: unknown[] } }
+  }
+  const { buildPickerIndex, PREVIEW_HEIGHT, PREVIEW_WIDTH, previewDocuments, previewHash } = (await import(
+    pathToFileURL(join(brand, 'taxonomy/preview/index.ts')).href
+  )) as {
+    buildPickerIndex(styles: unknown, format: 'webp'): unknown
+    PREVIEW_HEIGHT: number
+    PREVIEW_WIDTH: number
+    previewDocuments(nodes: unknown[]): Array<{ node: { id: string; fonts: { heading: string; body: string; mono: string } }; mode: string; html: string }>
+    previewHash(html: string, version: string): string
+  }
   if (!existsSync(input)) throw new Error(`styles file not found: ${input}`)
   const styles = JSON.parse(readFileSync(input, 'utf8'))
   // Validate before rendering anything (throws with every error).

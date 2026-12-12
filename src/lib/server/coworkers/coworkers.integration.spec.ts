@@ -1,4 +1,3 @@
-import type { CoworkerActor, CoworkerView } from '../../../../modules/coworkers/server/service'
 import { sql } from 'drizzle-orm'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -6,9 +5,11 @@ import { z } from 'zod'
 import { coworkerPrincipal } from '$lib/kernel/principals'
 import { KernelRegistry } from '$lib/kernel/registry'
 import { bindPortActivations, clearPorts } from '$lib/module-host/ports'
-import { provideOfficialPortsFromSource } from '$lib/module-host/source'
 import { sharedTestDriveStore } from '$lib/server/drive-files/test-store'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
+import { dbCoworkerIdentityStore } from './identity-store'
+import { insertTestCoworker, type TestCoworker } from './test-identity'
+import { loadDriveBundle } from '$lib/server/drive-files/drive-bundle-fixture'
 
 // Memory documents are Drive files (drizzle/0191): the live Drive keeps their bytes here.
 process.env.DRIVE_STORAGE_DIR ??= sharedTestDriveStore()
@@ -18,7 +19,9 @@ process.env.DRIVE_STORAGE_DIR ??= sharedTestDriveStore()
  * co-worker is a real `user` row that never signs in, the app's RLS scopes it
  * by its own id like a new member — its own rows and what is shared with the
  * company, never a person's private thought — and the org chart refuses
- * cycles in Postgres too.
+ * self-reporting in Postgres too. The co-worker is written through the core's identity store
+ * (test-identity.ts); the module's own rules (templates, the model pool, cycles, the accountable
+ * human, remove's re-parenting) are specced in ee-mod-coworkers (server/service.spec.ts).
  */
 const DATABASE_URL = process.env.DATABASE_URL?.trim()
 
@@ -32,9 +35,7 @@ describe.skipIf(!DATABASE_URL)('AI co-workers on Postgres', () => {
   const boss = `cw_admin_${tag}`
   let operator: postgres.Sql
   let db: typeof import('$lib/server/db')
-  let svc: typeof import('../../../../modules/coworkers/server/index')
-  let ownerId: string
-  let cw: CoworkerView
+  let cw: TestCoworker
   let sharedProject: string
   let sharedTask: string
   let privateThought: string
@@ -42,15 +43,12 @@ describe.skipIf(!DATABASE_URL)('AI co-workers on Postgres', () => {
   let sharedNote: string
   let ownNote: string
   const created: string[] = []
-  const admin: CoworkerActor = { id: boss, role: 'admin', kind: 'person' }
 
   beforeAll(async () => {
-    // Memory reaches Drive (an official module) through port drive.files, as boot provides it.
-    // Drive's ports take no context (modules/drive/official.ts).
-    await provideOfficialPortsFromSource(['drive'], {})
+    // Memory reaches Drive (an official module, its locked bundle) through port drive.files, as boot provides it.
+    await loadDriveBundle()
     bindPortActivations({ get: async () => true })
     db = await import('$lib/server/db')
-    svc = await import('../../../../modules/coworkers/server/index')
     operator = postgres(DATABASE_URL!, { max: 1, prepare: false })
     for (const [id, role] of [
       [ana, 'member'],
@@ -60,11 +58,8 @@ describe.skipIf(!DATABASE_URL)('AI co-workers on Postgres', () => {
         insert into "user" (id, name, email, email_verified, onboarding_completed, role)
         values (${id}, ${`${role} ${tag}`}, ${`${id}@test.local`}, true, true, ${role})`
     }
-    const [owner] = await operator`select id from "user" where role = 'owner'`
-    if (!owner) throw new Error('the test database has no owner; a co-worker answers to the owner')
-    ownerId = owner.id as string
 
-    cw = await svc.createCoworker(admin, { templateId: 'marketing-manager', name: `Mara ${tag}` }, svc.coworkerDeps())
+    cw = await insertTestCoworker({ name: `Mara ${tag}`, slug: `mara-${tag}`.replace(/_/g, '-'), createdBy: boss, title: 'Marketing Manager' })
     created.push(cw.id)
 
     const { createUserDeclaredProject } = await import('$lib/server/memory/create-user-project')
@@ -101,7 +96,8 @@ describe.skipIf(!DATABASE_URL)('AI co-workers on Postgres', () => {
     const [{ n: accounts }] = await operator`select count(*)::int as n from account where user_id = ${cw.id}`
     const [{ n: sessions }] = await operator`select count(*)::int as n from session where user_id = ${cw.id}`
     expect([accounts, sessions]).toEqual([0, 0])
-    expect(cw).toMatchObject({ enabled: true, title: 'Marketing Manager', accountableHuman: { id: ownerId, reason: 'owner' } })
+    const [profile] = await operator`select enabled, slug from coworker_profile where user_id = ${cw.id}`
+    expect(profile).toMatchObject({ enabled: true, slug: cw.slug })
     const [person] = await operator`select kind from "user" where id = ${ana}`
     expect(person!.kind).toBe('human')
   })
@@ -176,57 +172,25 @@ describe.skipIf(!DATABASE_URL)('AI co-workers on Postgres', () => {
     expect(row!.role).toBe('member')
   })
 
-  it('create refuses a model outside the chat pool and leaves nothing behind', async () => {
-    const name = `Nope ${tag}`
-    await expect(
-      svc.createCoworker(admin, { templateId: 'designer', name, modelId: 'anthropic/not-vetted' }, svc.coworkerDeps()),
-    ).rejects.toMatchObject({ code: 'invalid_model' })
-    const rows = await operator`select id from "user" where name = ${name}`
-    expect(rows).toHaveLength(0)
-  })
-
-  it('the org chart: everyone with kind and seat; cycles and self-reporting are refused', async () => {
-    const gtm = await svc.createCoworker(
-      admin,
-      { templateId: 'go-to-market-manager', name: `Gus ${tag}`, reportsToUserId: cw.id },
-      svc.coworkerDeps(),
-    )
-    created.push(gtm.id)
-    await svc.setOrgPosition(admin, { userId: cw.id, reportsToUserId: ana }, svc.coworkerDeps())
-    expect(await svc.accountableHumanFor(gtm.id)).toMatchObject({ id: ana, reason: 'chain' })
-    await expect(svc.setOrgPosition(admin, { userId: ana, reportsToUserId: gtm.id }, svc.coworkerDeps())).rejects.toMatchObject({
-      code: 'org_cycle',
-    })
-    await expect(svc.setOrgPosition(admin, { userId: ana, reportsToUserId: ana }, svc.coworkerDeps())).rejects.toMatchObject({
-      code: 'org_cycle',
-    })
-    // The database refuses self-reporting on its own, too.
+  it('the org chart in Postgres: a co-worker has a seat; the database refuses self-reporting on its own', async () => {
+    const [seat] = await operator`select title, reports_to_user_id from org_position where user_id = ${cw.id}`
+    expect(seat).toMatchObject({ title: 'Marketing Manager', reports_to_user_id: null })
     await expect(
       operator`insert into org_position (user_id, reports_to_user_id, updated_by) values (${boss}, ${boss}, ${boss})`,
     ).rejects.toThrow(/org_position_not_self/)
-    const { people } = await svc.orgChart()
-    const byId = new Map(people.map((p) => [p.id, p]))
-    expect(byId.get(ana)).toMatchObject({ kind: 'human', reportsToUserId: null, accountableHuman: null })
-    expect(byId.get(cw.id)).toMatchObject({ kind: 'coworker', title: 'Marketing Manager', reportsToUserId: ana, accountableHuman: { id: ana } })
-    expect(byId.get(gtm.id)).toMatchObject({ kind: 'coworker', reportsToUserId: cw.id, enabled: true })
-    expect((await svc.listEnabledCoworkers()).map((c) => c.id)).toEqual(expect.arrayContaining([cw.id, gtm.id]))
   })
 
-  it('remove keeps the user row and what it wrote, takes it out of members and the chart, and moves its reports up', async () => {
-    const gtm = created[1]!
-    const removed = await svc.removeCoworker(admin, { userId: cw.id }, svc.coworkerDeps())
-    expect(removed).toMatchObject({ enabled: false, accountableHuman: null })
-    expect(removed.removedAt).not.toBeNull()
+  it('removed: the user row and what it wrote stay; it leaves the members', async () => {
+    await dbCoworkerIdentityStore.markRemoved(cw.id, new Date(), boss, [])
     const [row] = await operator`select kind from "user" where id = ${cw.id}`
     expect(row!.kind).toBe('coworker')
     const [{ n: notes }] = await operator`select count(*)::int as n from memory_document where user_id = ${cw.id}`
     expect(notes).toBe(1)
     const { dbMemberStore } = await import('$lib/server/members/db-store')
     expect((await dbMemberStore.listMembers()).map((m) => m.id)).not.toContain(cw.id)
-    const { people } = await svc.orgChart()
-    expect(people.map((p) => p.id)).not.toContain(cw.id)
-    expect(people.find((p) => p.id === gtm)).toMatchObject({ reportsToUserId: ana, accountableHuman: { id: ana } })
-    expect((await svc.listEnabledCoworkers()).map((c) => c.id)).not.toContain(cw.id)
+    const [profile] = await operator`select enabled, removed_at from coworker_profile where user_id = ${cw.id}`
+    expect(profile!.enabled).toBe(false)
+    expect(profile!.removed_at).not.toBeNull()
   })
 
   it('co-workers are no seat', async () => {

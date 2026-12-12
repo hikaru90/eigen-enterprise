@@ -1,75 +1,34 @@
-// Moved from modules/drive/sheet-rules-tools.spec.ts (drive on the SDK): Drive's sheet_protect
-// through the core's REAL registry and approval store — an approval keeps no password.
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+// Drive's sheet_protect (its verified bundle, hikaru90/ee-mod-drive in modules.lock.json) through the
+// core's REAL registry and approval store: an approval keeps no password, and the approved call still
+// reaches the tool with it. That the tool then protects (and unprotects) with that password is Drive's
+// own spec (sheet-rules-tools.spec.ts in its repo).
+import { describe, expect, it, vi } from 'vitest'
 import { InMemoryApprovalStore, StaticApprovalPolicy } from '$lib/kernel/approvals'
 import { KernelRegistry } from '$lib/kernel/registry'
-import { testBrainPrincipal as delegatedPrincipal, diskBlobStore } from '../../../contracts/sdk/official/test-kernel'
-import { sheetProtectionOf } from '../../../contracts/sdk/official/office/xlsx/protection'
-import { buildXlsx, num, row, str } from '../../../contracts/sdk/official/office/xlsx/test-utils/build-xlsx'
-import { openWorkbook } from '../../../contracts/sdk/official/office/xlsx/workbook'
-import { memoryEditLockStore } from '../../../modules/drive/locks'
-import { memoryDriveAccess } from '../../../modules/drive/memory-access'
-import { createDriveService, type Actor } from '../../../modules/drive/service'
-import { memoryDriveStore } from '../../../modules/drive/store'
-import { createDriveTools } from '../../../modules/drive/tools'
+import type { ToolDescriptor } from '$lib/kernel/types'
+import { loadDriveBundle } from '$lib/server/drive-files/drive-bundle-fixture'
+import { testBrainPrincipal as delegatedPrincipal } from '../../../contracts/sdk/official/test-kernel'
 
-const dirs: string[] = []
-afterEach(async () => {
-  for (const d of dirs.splice(0)) await rm(d, { recursive: true, force: true })
+const as = (id: string) => ({
+  principal: delegatedPrincipal({ id, roles: ['member'] }, 'orchestrator'),
+  requestId: 'r',
 })
 
-const alice: Actor = { kind: 'user', userId: 'alice' }
-const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-
-const bookBytes = () =>
-  buildXlsx({
-    strings: ['Label', 'Yes', 'No'],
-    sheets: [
-      {
-        name: 'Data',
-        rows:
-          row(1, str('A1', 0) + num('B1', 10) + num('C1', 50)) +
-          row(2, str('A2', 1) + num('B2', 120) + num('C2', 200)),
-      },
-      { name: 'Notes', rows: row(1, num('A1', 1)) },
-    ],
-  })
-
-async function setup() {
-  const dir = await mkdtemp(join(tmpdir(), 'drive-sheet-rules-'))
-  dirs.push(dir)
-  const drive = createDriveService({
-    store: memoryDriveStore(),
-    blobs: diskBlobStore(dir, Buffer.alloc(32, 7)),
-    access: memoryDriveAccess({ users: { alice: { role: 'member' } } }),
-    maxUploadBytes: 1 << 22,
-    locks: memoryEditLockStore(),
-  })
-  const tools = createDriveTools({ service: async () => drive })
-  const tool = (n: string) => tools.find((t) => t.name === n)!
-  const as = (id: string) => ({
-    principal: delegatedPrincipal({ id, roles: ['member'] }, 'orchestrator'),
-    requestId: 'r',
-  })
-  const f = await drive.upload(alice, null, { name: 'rules.xlsx', bytes: bookBytes(), mime: XLSX }, 'fail')
-  const reread = async () => openWorkbook((await drive.readFile(alice, f.id)).bytes)
-  return { drive, tool, as, f, reread }
-}
-
 describe('drive.sheet_protect through the kernel registry', () => {
-  it('an approval of drive.sheet_protect stores no password, and the approved call still protects with it', async () => {
-    const { tool, as, f, reread } = await setup()
+  it('an approval of drive.sheet_protect stores no password, and the approved call still runs with it', async () => {
+    const { tools } = await loadDriveBundle()
+    const tool = tools.find((t) => t.name === 'drive.sheet_protect')
+    if (!tool) throw new Error('the drive bundle has no drive.sheet_protect')
+    // The tool as Drive declares it (schema, audit class, redaction); its handler records what reaches it.
+    const handler = vi.fn(async () => ({ ok: true }))
     const store = new InMemoryApprovalStore()
     const registry = new KernelRegistry({
       approvalPolicy: new StaticApprovalPolicy(new Set(['drive.sheet_protect'])),
       approvalStore: store,
     })
-    registry.register(tool('drive.sheet_protect'))
+    registry.register({ ...tool, handler } as ToolDescriptor)
     const call = {
-      file_id: f.id,
+      file_id: 'f1',
       action: 'protect_sheet',
       sheet: 'Data',
       password: 'TOP_SECRET_PASSWORD',
@@ -77,19 +36,14 @@ describe('drive.sheet_protect through the kernel registry', () => {
     await expect(registry.execute('drive.sheet_protect', call, as('alice'))).rejects.toMatchObject({
       code: 'approval_required',
     })
+    expect(handler).not.toHaveBeenCalled()
     const [pending] = await store.listPending()
     expect(JSON.stringify(pending)).not.toContain('TOP_SECRET_PASSWORD')
     expect(pending!.input).toMatchObject({ action: 'protect_sheet', password: '[REDACTED]' })
     await store.decide(pending!.id, 'approved', 'owner')
     await registry.execute('drive.sheet_protect', call, as('alice'))
-    expect(sheetProtectionOf(await reread(), 'Data')?.hasPassword).toBe(true)
-    // The approved call ran with the real password: it unprotects.
-    await tool('drive.sheet_protect').handler(as('alice'), {
-      file_id: f.id,
-      action: 'unprotect_sheet',
-      sheet: 'Data',
-      password: 'TOP_SECRET_PASSWORD',
-    })
-    expect(sheetProtectionOf(await reread(), 'Data')).toBeNull()
+    // The approved call ran with the real password, not the redacted copy.
+    expect(handler).toHaveBeenCalledTimes(1)
+    expect(handler.mock.calls[0]![1]).toMatchObject({ action: 'protect_sheet', password: 'TOP_SECRET_PASSWORD' })
   })
 })

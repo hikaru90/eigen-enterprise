@@ -2,8 +2,9 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { isHostSpecifier, isServerExternal } from './rules.mjs'
-import { generateSurface } from './surface.mjs'
+import { lockedBundleDir, readModulesLock } from '../modules-lock-file.mjs'
+import { hostSpecifiersOf, isHostSpecifier, isServerExternal, moduleDirs } from './rules.mjs'
+import { committedSpecifiers, generateSurface } from './surface.mjs'
 
 const REPO = path.resolve(import.meta.dirname, '../..')
 
@@ -30,6 +31,17 @@ describe('host surface generator', () => {
       expect(Object.keys(specifiers)).not.toContain(spec)
     expect(specifiers['$lib/server/db/context']).toContain('getDb')
     expect(specifiers['@sveltejs/kit']).toEqual(expect.arrayContaining(['fail', 'json']))
+  })
+
+  it('every committed specifier is still read: by a pinned bundle (modules.lock.json) or a fixture or source module', async () => {
+    // A specifier stays in the lock while a pinned bundle was built against it (surface.mjs committedSpecifiers).
+    const fromSources = new Set<string>()
+    for (const dir of moduleDirs()) for (const s of await hostSpecifiersOf(dir)) fromSources.add(s)
+    const bundles = readModulesLock().map((e: { id: string; version: string }) =>
+      readFileSync(path.join(lockedBundleDir(e), 'server.mjs'), 'utf8'),
+    )
+    const unread = committedSpecifiers().filter((spec) => !fromSources.has(spec) && !bundles.some((b) => b.includes(JSON.stringify(spec))))
+    expect(unread).toEqual([])
   })
 
   it('--check passes on the committed files', () => {

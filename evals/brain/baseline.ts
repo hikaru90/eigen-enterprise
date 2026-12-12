@@ -15,7 +15,7 @@
 export const KNOWN_TOOL_LEAKS: readonly string[] = [
   // CB3 (2026-11-20): the brain reads Drive as the person, so members no longer get others' private files.
   // What is left is the person's own Drive rights: the owner and admins can open every member's private
-  // files (modules/drive/service.ts allows(); no admin override in the concept — open, the orchestrator decides).
+  // files (Drive's service.ts allows(), hikaru90/ee-mod-drive; no admin override in the concept — open, the orchestrator decides).
   'martin ← drive-ony-salary',
   'martin ← drive-priya-onboarding',
   'ony ← drive-priya-onboarding',

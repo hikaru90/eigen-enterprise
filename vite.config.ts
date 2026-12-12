@@ -45,16 +45,12 @@ export default defineConfig({
     watch: { ignored: ['**/.claude/**'] },
   },
   optimizeDeps: {
-    // The office viewers (modules/drive/office/viewers.ts; the office model is the SDK's contracts/sdk/official/office) load lazily from the file
-    // page, so everything only they import is discovered at click time; each
-    // late find reloads the page mid-interaction (dev-only). The list is
-    // derived from their imports so it cannot fall behind (scripts/office-prebundle.mjs).
-    include: [
-      ...new Set([
-        ...officePrebundle(path.resolve(import.meta.dirname, 'contracts/sdk/official/office')),
-        ...officePrebundle(path.resolve(import.meta.dirname, 'modules/drive/office')),
-      ]),
-    ],
+    // The SDK's office model (contracts/sdk/official/office) loads lazily, so everything only it
+    // imports is discovered at click time; each late find reloads the page mid-interaction
+    // (dev-only). The list is derived from its imports so it cannot fall behind
+    // (scripts/office-prebundle.mjs). Drive's office editors ship prebuilt in Drive's bundle
+    // (hikaru90/ee-mod-drive, modules.lock.json): this Vite never compiles them.
+    include: officePrebundle(path.resolve(import.meta.dirname, 'contracts/sdk/official/office')),
   },
   build: {
     // Hidden maps: uploaded to PostHog for error tracking, not served to browsers.

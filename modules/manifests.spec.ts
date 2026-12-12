@@ -8,7 +8,10 @@ import { MODULE_MERGES } from '$lib/kernel/module-merge'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
 import type { ToolContext } from '$lib/kernel/types'
 import { getPort } from '$lib/module-host/ports'
-import { officialManifestsFromSource, registerOfficialModulesFromSource } from '$lib/module-host/source'
+import type { ModuleManifest } from '$lib/kernel/modules'
+import type { ToolDescriptor } from '$lib/kernel/types'
+import { bindCoreOfficialHost, officialSdkHosting, officialSdkServer } from '$lib/module-host/official-sdk'
+import { loadOfficialDefinition, officialManifestsFromSource, registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { EeClient } from '$lib/server/ee/client'
 import {
   APPROVAL_REQUIRED_TOOLS,
@@ -18,9 +21,19 @@ import {
   moduleManifests,
   SYSTEM_MODULE_IDS,
 } from './index'
-import { APP_AGENT_GATED_TOOLS } from './website/apps/tools'
-import { createSubstrateTools } from './website/hosting/tools'
-import { websiteManifest } from './website/manifest'
+
+// Website left for its own repo (hikaru90/ee-mod-website, modules.lock.json): its manifest and tools
+// are its verified bundle's.
+const website = await loadOfficialDefinition('website')
+const websiteManifest = website.manifest as ModuleManifest
+/** The agent-callable app tools that change the server (D11): the pinned cut, as the website repo declares it (apps/manifest.ts). */
+const APP_AGENT_GATED_TOOLS = ['website.app_deploy', 'website.app_env_set', 'website.app_env_delete'] as const
+/** The website bundle's substrate tools on the core's server service, over `client` (as the host binds them). */
+async function substrateTools(client: EeClient): Promise<ToolDescriptor[]> {
+  bindCoreOfficialHost()
+  const ctx = { moduleId: 'website', server: { ...officialSdkServer(), ee: () => client }, hosting: officialSdkHosting(client) }
+  return ((await website.tools(ctx)) as ToolDescriptor[]).filter((t) => t.name.startsWith('substrate.'))
+}
 
 /** Plan/phase-platform.md step 1: the merged module cut. */
 
@@ -95,7 +108,7 @@ describe('chat-gateway.owner-messenger (the recap, an official module, sends thr
 
 describe('merged module manifests', () => {
   it('owner-facing modules carry a plain name and a one-line description', () => {
-    // Website is an official module (plan/phase-module-releases.md §10): its manifest from source.
+    // Website is an official module from its own repo: its manifest from the locked bundle.
     const byId = new Map([...moduleManifests, websiteManifest].map((m) => [m.id, m]))
     expect(byId.get('website')).toMatchObject({
       name: 'Website',
@@ -529,7 +542,7 @@ describe('D11 stays exactly as strict after the merge', () => {
       const { kernel: k, activations } = await bootedKernel()
       await activations.set('website', true)
       // Swap in the hosting descriptors with a recording ee client (same descriptors, injected transport).
-      const recording = new Map(createSubstrateTools({ client }).map((t) => [t.name, t]))
+      const recording = new Map((await substrateTools(client)).map((t) => [t.name, t]))
       const descriptor = k.registry.get(name)!
       expect(descriptor.module).toBe('website')
       const input =

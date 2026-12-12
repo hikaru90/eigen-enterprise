@@ -1,4 +1,3 @@
-import type { CoworkerActor, CoworkerView } from '../../../../modules/coworkers/server/service'
 import { eq, sql } from 'drizzle-orm'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -8,10 +7,10 @@ import type { ToolContext } from '$lib/kernel/types'
 import { bindPortActivations, clearPorts, providePort } from '$lib/module-host/ports'
 import { sharedTestDriveStore } from '$lib/server/drive-files/test-store'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
-import { coworkersDirectory } from '../../../../modules/coworkers/server/ports'
-import { driveFilesPort } from '../../../../modules/drive/ports'
 import { createMemoryTools } from '../../core-modules/memory/tools'
 import { ORCHESTRATOR_AGENT_ID } from '../../core-modules/orchestrator/brain'
+import { identityDirectory, insertTestCoworker, type TestCoworker } from '../coworkers/test-identity'
+import { loadDriveBundle } from '$lib/server/drive-files/drive-bundle-fixture'
 
 // Memory documents are Drive files (drizzle/0191): the live Drive keeps their bytes here.
 process.env.DRIVE_STORAGE_DIR ??= sharedTestDriveStore()
@@ -101,12 +100,11 @@ describe.skipIf(!DATABASE_URL)('AI co-workers in Memory', () => {
   const boss = `cwm_admin_${tag}`
   let operator: postgres.Sql
   let db: typeof import('$lib/server/db')
-  let mara: CoworkerView
-  let gus: CoworkerView
+  let mara: TestCoworker
+  let gus: TestCoworker
   let maraThought: string
   let anaPrivate: string
   let benPrivate: string
-  const admin: CoworkerActor = { id: boss, role: 'admin', kind: 'person' }
 
   const registry = new KernelRegistry({ principalScope: livePrincipalScope })
   for (const tool of createMemoryTools()) registry.register(tool)
@@ -115,16 +113,17 @@ describe.skipIf(!DATABASE_URL)('AI co-workers in Memory', () => {
     principal: delegatedPrincipal({ id, roles: ['member'] }, ORCHESTRATOR_AGENT_ID),
     requestId: `rb-${id}`,
   })
-  const asCoworker = (cw: CoworkerView): ToolContext => ({ principal: coworkerPrincipal(cw.id, cw.agentId), requestId: `rc-${cw.id}` })
+  const asCoworker = (cw: TestCoworker): ToolContext => ({ principal: coworkerPrincipal(cw.id, cw.agentId), requestId: `rc-${cw.id}` })
   const retrieve = (ctx: ToolContext, input: Record<string, unknown>) =>
     registry.execute('memory.retrieve_thoughts', input, ctx) as Promise<Retrieved>
   const ids = (out: Retrieved) => out.results.map((r) => r.id)
 
   beforeAll(async () => {
     // Memory reads a co-worker's role card through port coworkers.directory (co-workers are an official module), as boot provides it.
-    providePort('coworkers.directory', coworkersDirectory(), 'coworkers')
+    // Here its stored identity answers it (test-identity.ts); the module's port is specced in ee-mod-coworkers.
+    providePort('coworkers.directory', identityDirectory(), 'coworkers')
     // Retrieval reads documents' bodies through Drive (an official module), as boot provides it.
-    providePort('drive.files', driveFilesPort(), 'drive')
+    await loadDriveBundle()
     bindPortActivations({ get: async () => true })
     db = await import('$lib/server/db')
     operator = postgres(DATABASE_URL!, { max: 1, prepare: false })
@@ -137,9 +136,8 @@ describe.skipIf(!DATABASE_URL)('AI co-workers in Memory', () => {
         insert into "user" (id, name, email, email_verified, onboarding_completed, role)
         values (${id}, ${`${role} ${id.slice(4, 7)}`}, ${`${id}@test.local`}, true, true, ${role})`
     }
-    const svc = await import('../../../../modules/coworkers/server')
-    mara = await svc.createCoworker(admin, { templateId: 'marketing-manager', name: `Mara ${tag}` }, svc.coworkerDeps())
-    gus = await svc.createCoworker(admin, { templateId: 'go-to-market-manager', name: `Gus ${tag}` }, svc.coworkerDeps())
+    mara = await insertTestCoworker({ name: `Mara ${tag}`, slug: `mara-${tag}`, createdBy: boss })
+    gus = await insertTestCoworker({ name: `Gus ${tag}`, slug: `gus-${tag}`, createdBy: boss })
 
     const { queueCapture } = await import('$lib/server/capture/queue-capture')
     anaPrivate = await db.withDbUser(ana, async () =>

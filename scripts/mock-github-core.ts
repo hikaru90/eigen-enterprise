@@ -16,7 +16,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto'
 import { crc32, deflateSync } from 'node:zlib'
-import { writeTarGz } from '../modules/drive/tar'
+import { gzipSync } from 'fflate'
 import { gitBlobSha } from '../src/lib/server/github/git'
 
 /** The one token the mock accepts (test-only, never a real GitHub token). */
@@ -165,14 +165,7 @@ export function createMockGitHub(opts: MockGitHubOptions) {
 
   async function buildTarball(): Promise<Uint8Array> {
     const top = `${owner}-${name}-${shortSha}`
-    const chunks: Uint8Array[] = []
-    await writeTarGz(
-      MOCK_FILES.map((f) => ({ path: `${top}/${f.path}`, size: f.bytes.byteLength, mtime: new Date(startedAt), read: async () => f.bytes })),
-      async (c) => {
-        chunks.push(c)
-      },
-    )
-    return new Uint8Array(Buffer.concat(chunks))
+    return tarGz(MOCK_FILES.map((f) => ({ path: `${top}/${f.path}`, bytes: f.bytes })), new Date(startedAt))
   }
   const tarballBytes = () => (tarball ??= buildTarball())
 
@@ -255,4 +248,37 @@ export function createMockGitHub(opts: MockGitHubOptions) {
   }
 
   return { api, codeload, requests, tarballBytes }
+}
+
+/**
+ * A gzip'd ustar archive of regular files (mode 0644, owner 0:0), as GitHub's tarball endpoint
+ * serves a repository: enough for the mock's few short paths. A path longer than the ustar name
+ * field (100 bytes) fails loud: the mock has none, and a pax writer is the real reader's concern.
+ */
+function tarGz(files: Array<{ path: string; bytes: Uint8Array }>, mtime: Date): Uint8Array {
+  const enc = new TextEncoder()
+  const blocks: Uint8Array[] = []
+  const octal = (n: number, width: number) => n.toString(8).padStart(width - 1, '0') + '\0'
+  for (const f of files) {
+    const name = enc.encode(f.path)
+    if (name.byteLength > 100) throw new Error(`mock GitHub tarball: path "${f.path}" is over 100 bytes`)
+    const h = new Uint8Array(512)
+    const put = (offset: number, value: string | Uint8Array) => h.set(typeof value === 'string' ? enc.encode(value) : value, offset)
+    put(0, name)
+    put(100, octal(0o644, 8))
+    put(108, octal(0, 8))
+    put(116, octal(0, 8))
+    put(124, octal(f.bytes.byteLength, 12))
+    put(136, octal(Math.floor(mtime.getTime() / 1000), 12))
+    put(148, '        ')
+    put(156, '0')
+    put(257, 'ustar\0')
+    put(263, '00')
+    let sum = 0
+    for (const b of h) sum += b
+    put(148, sum.toString(8).padStart(6, '0') + '\0 ')
+    blocks.push(h, f.bytes, new Uint8Array((512 - (f.bytes.byteLength % 512)) % 512))
+  }
+  blocks.push(new Uint8Array(1024))
+  return gzipSync(Buffer.concat(blocks))
 }

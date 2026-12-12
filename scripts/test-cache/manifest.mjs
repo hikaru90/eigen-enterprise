@@ -617,11 +617,11 @@ export function componentClosure(spec, files) {
  * - contracts/sdk/official/office/pdf/pdfjs.ts globs `/node_modules/pdfjs-dist/…`: node_modules is not in the
  *   snapshot; the lockfile (toolchain) pins it.
  * - src/lib/kernel/route-scan.ts:262/285/298, src/lib/i18n/translated-scope.ts:58,
- *   src/lib/kernel/module-host/testing/hello.ts:29, modules/module-hub/test-fixtures.ts:26,
- *   modules/brand/corpus/build.ts:63/103, modules/brand/corpus/ingest-tier1.mjs:85/106: only specs
- *   and build scripts call them, never the server.
+ *   src/lib/kernel/module-host/testing/hello.ts:29, modules/module-hub/test-fixtures.ts:26: only specs
+ *   and build scripts call them, never the server. The official modules (modules.lock.json) ship
+ *   prebuilt bundles: their own globs (brand's corpus and picker index) are inside them.
  * - src/lib/module-host/store.ts:76, download.ts:126, src/lib/server/drive-files/storage.ts:203,
- *   src/lib/server/github/token.ts:950, modules/drive/upload-sessions.ts:277: runtime state
+ *   src/lib/server/github/token.ts:950: runtime state
  *   directories ($EE_STATE_DIR, uploads, release source), not repo folders.
  * @type {Record<string, { why: string, test: (file: string) => boolean }>}
  */
@@ -631,18 +631,14 @@ export const E2E_DISCOVERY = {
   routes: { why: 'SvelteKit route files', test: (f) => f.startsWith('src/routes/') && f.slice(f.lastIndexOf('/') + 1).startsWith('+') },
   // SvelteKit param matchers (default kit.files.params = src/params); the whole folder.
   params: { why: 'SvelteKit param matchers', test: (f) => f.startsWith('src/params/') },
-  // modules/brand/corpus/runtime.ts:18 './index.json', :20 './items/*.json'.
-  brandCorpus: { why: 'import.meta.glob in modules/brand/corpus/runtime.ts', test: (f) => f === 'modules/brand/corpus/index.json' || /^modules\/brand\/corpus\/items\/[^/]+\.json$/.test(f) },
-  // modules/brand/taxonomy/load-index.ts:16 './picker-index.json', :17 './test-fixtures/picker-fixture.json'.
-  brandTaxonomy: { why: 'import.meta.glob in modules/brand/taxonomy/load-index.ts', test: (f) => f === 'modules/brand/taxonomy/picker-index.json' || f === 'modules/brand/taxonomy/test-fixtures/picker-fixture.json' },
   // src/lib/module-host/source.ts:31 lists modules/ and keeps ids with a release.json (then needs
   // official.ts). Over-approximated: both files of every module folder.
   officialSources: { why: 'readdirSync(modules) in src/lib/module-host/source.ts', test: (f) => /^modules\/[^/]+\/(release\.json|official\.ts)$/.test(f) },
-  // vite.config.ts:42 optimizeDeps.include = officePrebundle(src/lib/office): scripts/office-prebundle.mjs:47
+  // vite.config.ts optimizeDeps.include = officePrebundle(contracts/sdk/official/office): scripts/office-prebundle.mjs
   // walks it (skips test-utils/), keeps .ts/.svelte that are not .spec/.test.ts or .d.ts.
   officePrebundle: {
-    why: 'vite.config.ts officePrebundle walk of src/lib/office',
-    test: (f) => f.startsWith('src/lib/office/') && !f.includes('/test-utils/') && /\.(ts|svelte)$/.test(f) && !/\.(spec|test)\.ts$/.test(f) && !f.endsWith('.d.ts'),
+    why: 'vite.config.ts officePrebundle walk of contracts/sdk/official/office',
+    test: (f) => f.startsWith('contracts/sdk/official/office/') && !f.includes('/test-utils/') && /\.(ts|svelte)$/.test(f) && !/\.(spec|test)\.ts$/.test(f) && !f.endsWith('.d.ts'),
   },
   // src/lib/module-host/boot.ts:223 lists modules-dist/ (ignored, built for e2e by
   // scripts/e2e-hello-module.sh from this fixture): the whole fixture folder.

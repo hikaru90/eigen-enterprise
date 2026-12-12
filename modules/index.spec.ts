@@ -15,15 +15,6 @@ vi.mock('$lib/server/mcp/tools', () => ({
   runSearchTextFilesTool: vi.fn(),
 }))
 
-// Hermetic brand store for the approval-flow spec: buildKernel wires the
-// default (DB-backed) brand store; the visual_set_activate gate test below
-// swaps in one shared in-memory store so no DATABASE_URL is needed.
-vi.mock('./brand/store', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./brand/store')>()
-  const singleton = new actual.InMemoryBrandStore()
-  return { ...actual, defaultBrandStore: () => singleton }
-})
-
 import { InMemoryApprovalModeStore, InMemoryApprovalStore } from '$lib/kernel/approvals'
 import { InMemoryEventSink } from '$lib/kernel/events'
 import type { Brain } from '$lib/kernel/gateway'
@@ -31,7 +22,6 @@ import { InMemoryActivationStore } from '$lib/kernel/modules'
 import type { ToolContext } from '$lib/kernel/types'
 import { officialModuleIdsForRepo, registerOfficialModulesFromSource } from '$lib/module-host/source'
 import type { AppDatabase } from '$lib/server/db/context'
-import { REQUIRED_VISUAL_ROLES } from './brand/store'
 import {
   APPROVAL_REQUIRED_TOOLS,
   bootstrapChatGateway,
@@ -736,49 +726,40 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
   })
 
   it('brand.visual_set_activate is approval-gated: no execution before the owner decision, activation after it (phase-2d M5/V9)', async () => {
-    // Brand is an official module: gated by its manifest's approvalGated, as the loader registers it.
+    // Brand is an official module (hikaru90/ee-mod-brand, modules.lock.json): gated by its bundle's
+    // manifest approvalGated, as the loader registers it. Its store is the module's own (Postgres); the
+    // gate is the kernel's, so the bundle's descriptor keeps its gate and schema and its handler is a
+    // stand-in that records what reached it (activating a set is ee-mod-brand's store.spec/tools.spec).
     const { kernel, approvalStore } = await makeBootedKernel()
     await kernel.activations.set('brand', true)
+    const name = 'brand.visual_set_activate'
+    const bundled = kernel.registry.get(name)!
+    const gated = kernel.registry.isDynamicallyGated(name)
+    expect(gated).toBe(true)
+    const reached: unknown[] = []
+    kernel.registry.unregister(name)
+    kernel.registry.register(
+      { ...bundled, handler: async (_c, input) => (reached.push(input), { status: 'active' }) },
+      { gated, removable: true },
+    )
+    const setId = '5a000000-0000-4000-8000-00000000000a'
 
-    // Draft a complete visual set through the M4 wizard tool; the gate under
-    // test here is activation (M5).
-    const draft = (await kernel.registry.execute(
-      'brand.visual_set_create',
-      {
-        name: 'Kindred go-live',
-        pickedIds: ['5a000000-0000-4000-8000-00000000000a'],
-        cssVars: Object.fromEntries(
-          REQUIRED_VISUAL_ROLES.map((role) => [
-            `--${role}`,
-            role === 'radius' ? '0.25rem' : '#111111',
-          ]),
-        ),
-      },
-      ctx,
-    )) as { id: string }
-
-    // First activation attempt halts at the approval gate; the store is untouched.
-    await expect(
-      kernel.registry.execute('brand.visual_set_activate', { setId: draft.id }, ctx),
-    ).rejects.toMatchObject({ code: 'approval_required' })
+    // First activation attempt halts at the approval gate; the tool is not reached.
+    await expect(kernel.registry.execute(name, { setId }, ctx)).rejects.toMatchObject({ code: 'approval_required' })
     const pending = await approvalStore.listPending()
     expect(pending).toHaveLength(1)
-    expect(pending[0]).toMatchObject({ toolName: 'brand.visual_set_activate', status: 'pending' })
+    expect(pending[0]).toMatchObject({ toolName: name, status: 'pending' })
 
     // A retry while still pending halts again (no second request, no execution).
-    await expect(
-      kernel.registry.execute('brand.visual_set_activate', { setId: draft.id }, ctx),
-    ).rejects.toMatchObject({ code: 'approval_required' })
+    await expect(kernel.registry.execute(name, { setId }, ctx)).rejects.toMatchObject({ code: 'approval_required' })
     expect(await approvalStore.listPending()).toHaveLength(1)
+    expect(reached).toEqual([])
 
-    // The owner approves; the SAME input now executes and activates.
+    // The owner approves; the SAME input now executes.
     await approvalStore.decide(pending[0]!.id, 'approved', 'owner-1')
-    const activated = (await kernel.registry.execute(
-      'brand.visual_set_activate',
-      { setId: draft.id },
-      ctx,
-    )) as { status: string }
+    const activated = (await kernel.registry.execute(name, { setId }, ctx)) as { status: string }
     expect(activated.status).toBe('active')
+    expect(reached).toEqual([{ setId }])
   })
 
   it('runs owlery tools through the full pipeline (status reads the unset config)', async () => {

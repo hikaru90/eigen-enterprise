@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { calendarOAuthDeclaration } from '../../../../modules/calendar/sync/oauth'
 import { loadOfficialDefinition } from '$lib/module-host/source'
 import { MODULE_CALLBACK_PATHS, MODULE_SCOPES } from './module-uses'
 import { OAUTH_PROVIDERS } from './providers'
@@ -27,9 +26,35 @@ async function searchConsoleScopes(): Promise<string[]> {
   return declared
 }
 
+type KeptDeclaration = { providers: Partial<Record<'google' | 'microsoft', { scopes: readonly string[]; callbackPath: string }>> }
+
+/**
+ * What calendar (hikaru90/ee-mod-calendar, pinned in modules.lock.json) declares through
+ * ctx.oauthKept.client (it keeps its registered callback URLs) when its verified bundle binds its
+ * context, as the loader does.
+ */
+async function calendarDeclaration(): Promise<KeptDeclaration> {
+  let declared: KeptDeclaration | null = null
+  const unused = new Proxy({}, { get: (_t, k) => (k === 'then' ? undefined : () => { throw new Error('not called here') }) })
+  const ctx = {
+    moduleId: 'calendar',
+    oauthKept: {
+      client: (_id: string, d: KeptDeclaration) => {
+        declared = d
+        return unused
+      },
+    },
+    secrets: unused,
+    data: unused,
+  }
+  await (await loadOfficialDefinition('calendar')).tools(ctx)
+  if (!declared) throw new Error('calendar declared no OAuth client through ctx.oauthKept.client')
+  return declared
+}
+
 /** The list Settings → Sign-in apps shows must be what the modules actually declare. */
 describe('module OAuth uses', async () => {
-  const calendar = calendarOAuthDeclaration(async () => {})
+  const calendar = await calendarDeclaration()
   const searchConsole = await searchConsoleScopes()
   const declared: Record<string, Array<{ scope: string; usedBy: string }>> = {
     google: [

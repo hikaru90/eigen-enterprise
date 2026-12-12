@@ -1,4 +1,3 @@
-import type { CoworkerTurnsHandle } from '../../modules/coworkers/server/live-turns'
 import type { SeededIds } from './fixture/seed'
 import type { CompanyFixture, CoworkerKey, MemberKey } from './types'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -6,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AppBoot } from '$lib/server/boot'
 import { dropEvalBrainDatabase, recreateEvalBrainDatabase } from './db'
+import { notPorted } from './locked-modules'
 
 /**
  * Sets up the eval company: a fresh database (db.ts), a fresh state
@@ -17,6 +17,10 @@ import { dropEvalBrainDatabase, recreateEvalBrainDatabase } from './db'
 /** Env that would send the eval's writes somewhere other than its own state dir. */
 // DATABASE_ADMIN_URL: the brain intake and the graph compiler write through the admin pool (W1/W2).
 const REDIRECTING_ENV = ['DRIVE_STORAGE_DIR', 'COMPANY_DATA_DIR', 'EE_AGENT_STATE_DIR', 'DATABASE_ADMIN_URL']
+
+
+/** What the co-workers suite uses of the turns boot starts (CoworkerTurnsHandle in hikaru90/ee-mod-coworkers). */
+type CoworkerTurnsHandle = { stop(): void; turns: { idle(): Promise<void> } }
 
 export type EvalCompany = {
   boot: AppBoot
@@ -88,7 +92,8 @@ export async function setUpEvalCompany(
 
   const { selectToolSurface } = await import('$lib/kernel/tool-surface')
   const { coworkerPrincipal } = await import('$lib/kernel/principals')
-  const { coworkerAgentId } = await import('../../modules/coworkers/server')
+  // The agent id a co-worker's turns run as (coworkerAgentId in hikaru90/ee-mod-coworkers).
+  const coworkerAgentId = (userId: string) => `coworker-${userId}`
   const { createEeAgentTool, EE_AGENT_TOOL_NAME } = await import('../../src/cli/brain-tool')
   const { randomUUID } = await import('node:crypto')
   const ee = createEeAgentTool({ registry: boot.kernel.registry, activations: boot.kernel.activations })
@@ -107,10 +112,7 @@ export async function setUpEvalCompany(
     boot.kernel.registry.execute(tool, input, { principal: principalOf(key), requestId: randomUUID() })
   const execAsCoworkerViaEe = async (key: CoworkerKey, tool: string, input: Record<string, unknown>) =>
     ee.execute({ args: ['tool', 'run', tool], input }, { principal: principalOf(key), requestId: randomUUID(), toolScope: 'all' })
-  const startCoworkerTurns = async () => {
-    const { startCoworkerTurns: start } = await import('../../modules/coworkers/server/live-turns')
-    return start({ registry: boot.kernel.registry, runtime: boot.orchestrator.runtime })
-  }
+  const startCoworkerTurns = async (): Promise<CoworkerTurnsHandle> => notPorted('coworkers', 'starting the co-worker turns (startCoworkerTurns)')
 
   const tearDown = async ({ dropDatabase }: { dropDatabase: boolean }) => {
     const { closeAppDbPool } = await import('$lib/server/db')

@@ -100,8 +100,8 @@ export async function checkState(check: StateCheck, ctx: Ctx): Promise<StateResu
 
 /** A Drive file's text for the content judge: the product's own text, or a deck's slide text read here. */
 async function fileText(fileId: string, ownerId: string): Promise<string> {
-  const { driveService } = await import('../../modules/drive')
-  const drive = await driveService()
+  const { driveFiles } = await import('./locked-modules')
+  const drive = await driveFiles()
   const actor = { kind: 'user' as const, userId: ownerId }
   const { OfficeNotSupportedError } = await import('$lib/office/kinds')
   try {

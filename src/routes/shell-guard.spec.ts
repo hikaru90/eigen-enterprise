@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -23,15 +23,6 @@ const OUTSIDE_SHELL_ALLOWLIST = new Set([
   'mail/subscribe/[listId]', // public: sign up to a company mailing list (P-6)
   'mail/confirm/[token]', // public: double opt-in confirmation link from an email
   'mail/unsubscribe/[token]', // public: unsubscribe link from an email
-])
-
-/**
- * Official module pages served by a forwarder OUTSIDE the shell (on the allowlist above): public pages
- * that title themselves (the company's own site), not "<Page> · <Section> · eigenEnterprise".
- */
-const MODULE_PAGES_OUTSIDE_SHELL = new Set([
-  'modules/website/routes/s', // the public website index (forwarder s/[...path])
-  'modules/website/routes/s/[slug]', // a public website page (forwarder s/[...path])
 ])
 
 const routesDir = path.dirname(fileURLToPath(import.meta.url))
@@ -69,26 +60,10 @@ describe('shell guard (phase-cohesion rule 7)', () => {
       .filter((r) => r.split('/')[0] === SHELL_GROUP && !r.includes('[...missing'))
       .filter((r) => {
         const src = readFileSync(path.join(routesDir, r, '+page.svelte'), 'utf8')
-        // A forwarder to an official module's pages (only <IslandHost>): the title is the module page's own, checked below.
+        // A forwarder to an official module's pages (only <IslandHost>): the title is the module page's own (the module's repo).
         if (/^\s*<IslandHost\b/m.test(src) && !/<title>/.test(src) && r.endsWith('[...path]')) return false
         return !/<title>\{docTitle\(/.test(src)
       })
-    expect(untitled).toEqual([])
-  })
-
-  it("every official module's page titles itself through docTitle too (plan/phase-module-releases.md §9)", () => {
-    const modulesDir = path.join(routesDir, '..', '..', 'modules')
-    const untitled: string[] = []
-    for (const id of readdirSync(modulesDir)) {
-      const moduleRoutes = path.join(modulesDir, id, 'routes')
-      if (!existsSync(moduleRoutes)) continue
-      for (const r of pageRoutes(moduleRoutes)) {
-        const src = readFileSync(path.join(moduleRoutes, r, '+page.svelte'), 'utf8')
-        const where = `modules/${id}/routes/${r}`
-        if (MODULE_PAGES_OUTSIDE_SHELL.has(where)) continue
-        if (!/<title>\{docTitle\(/.test(src)) untitled.push(where)
-      }
-    }
     expect(untitled).toEqual([])
   })
 })

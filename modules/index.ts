@@ -60,14 +60,14 @@ export { registerModuleTools, type WiredKernel } from '$lib/kernel/wiring'
 export { providePublishPort, startCompanyModules } from '../src/lib/core-modules/company-modules/live'
 export type { ChatGatewayBoot } from '../src/lib/core-modules/chat-gateway/index'
 
-/** The traces module's id (modules/traces, an official module: never imported here). */
+/** The traces module's id (hikaru90/ee-mod-traces, an official module pinned in modules.lock.json: never imported here). */
 const TRACES_MODULE_ID = 'traces'
-/** The Make a wish module's id (modules/contribute, an official module: never imported here). */
+/** The Make a wish module's id (hikaru90/ee-mod-contribute, an official module pinned in modules.lock.json: never imported here). */
 const CONTRIBUTE_MODULE_ID = 'contribute'
 const DOMAINS_MODULE_ID = 'domains'
-/** The Calls module's id (modules/calls, an official module: never imported here). */
+/** The Calls module's id (hikaru90/ee-mod-calls, an official module pinned in modules.lock.json: never imported here). */
 const CALLS_MODULE_ID = 'calls'
-/** The AI co-workers module's id (modules/coworkers, an official module: never imported here). */
+/** The AI co-workers module's id (hikaru90/ee-mod-coworkers, an official module pinned in modules.lock.json: never imported here). */
 const COWORKERS_MODULE_ID = 'coworkers'
 
 /**
@@ -76,36 +76,39 @@ const COWORKERS_MODULE_ID = 'coworkers'
  * email = Owlery + transactional send; orchestrator = the agent's internal
  * repo / roadmap tools (no owner-facing card). Tool names are
  * unchanged: merged modules own several tool namespaces.
+ *
+ * Every official module below comes from its own repo's signed release (hikaru90/ee-mod-<id>, pinned
+ * in modules.lock.json, plan/phase-module-repos.md): the loader registers its verified bundle at boot.
  */
 export const moduleManifests = [
   memoryManifest,
   emailManifest,
-  // Website (site, hosting, GitHub, apps) is an official module (modules/website, plan/phase-module-releases.md §10):
+  // Website (site, hosting, GitHub, apps) is an official module (hikaru90/ee-mod-website, plan/phase-module-releases.md §10):
   // registered from its bundle, self-seeded and approval-gated by its manifest.
-  // Brand is an official module (modules/brand, plan/phase-module-releases.md §10): registered from
+  // Brand is an official module (hikaru90/ee-mod-brand, plan/phase-module-releases.md §10): registered from
   // its bundle, self-seeded by its manifest (`system`); the core reads the active visual set itself
   // ($lib/server/brand-theme) to re-skin the app.
   orchestratorManifest,
   membersManifest,
   // AI co-workers and the org chart (plan/phase-ai-coworkers.md) are an official module (modules/coworkers,
   // plan/phase-module-releases.md §10): registered from its bundle; its approval gate is its manifest's approvalGated.
-  // Make a wish (modules/contribute) is an official module (plan/phase-module-releases.md §10):
+  // Make a wish (hikaru90/ee-mod-contribute) is an official module (plan/phase-module-releases.md §10):
   // registered from its bundle; its approval gate is its manifest's approvalGated.
   // Product signals (plan/traces-phone-home.md) is an official module (modules/traces,
   // plan/phase-module-releases.md §10): registered from its bundle, self-seeded from its manifest.
-  // Calls (plan/video-calls.md) is an official module (modules/calls, plan/phase-module-releases.md §10):
+  // Calls (plan/video-calls.md) is an official module (hikaru90/ee-mod-calls, plan/phase-module-releases.md §10):
   // registered from its bundle; its approval gate is its manifest's approvalGated.
   // Calendar (plan/calendar.md) and GitHub repos (plan/github-drive.md) are official modules (plan/phase-module-releases.md §10):
   // registered from their bundles, self-seeded by their manifests (`system`).
   // The makers' hubs — the central Contribute board (plan/contribute-phone-home.md §3), the trace hub
   // (plan/traces-phone-home.md T3) and the sign-in relay (plan/phase-connect-relay.md R1) — are official
-  // modules on the SDK (modules/contribute-hub, trace-hub, connect-hub; plan/phase-module-repos.md wave 3a):
+  // modules on the SDK (hikaru90/ee-mod-contribute-hub, -trace-hub, -connect-hub; plan/phase-module-repos.md wave 3a):
   // registered everywhere from their bundles, never self-seeded — off until the owner switches them on,
   // on the makers' instance only.
   // The central module hub (plan/phase-upgrades-u2.md §7) is an official module (modules/module-hub,
   // plan/phase-module-releases.md §10): registered everywhere from its bundle, never self-seeded.
   assistantManifest,
-  // Domains (plan/domains-one-claim.md D2) is an official module (modules/domains, plan/phase-module-releases.md §10):
+  // Domains (plan/domains-one-claim.md D2) is an official module (hikaru90/ee-mod-domains, plan/phase-module-releases.md §10):
   // registered from its bundle; it reads Email's mail domains through port email.mail-domains.
   // The company's own modules (plan/phase-upgrades-u2.md §8): the modules.* tools.
   companyModulesManifest,

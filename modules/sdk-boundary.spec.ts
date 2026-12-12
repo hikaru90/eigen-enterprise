@@ -2,18 +2,19 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { officialModuleIds } from '../scripts/module-build/official-modules.mjs'
 
 /**
  * R1 of plan/phase-module-repos.md: a module on the SDK imports the SDK through its one specifier
  * (`eigen-sdk/*`: contracts/sdk in the core, vendor/eigen-sdk in a module repo), its own files and
  * npm packages — never the core (`$lib/*`, `$app/*`, `$env/*`, any other repo path, a relative path
  * into contracts/ included) and never another module. Specs included: its tests run against the SDK test kernel.
- * One row per extracted module; the next extraction adds its id here. A module that left for its own
- * repo (modules.lock.json: recap, demo, search-console, trace-hub, contribute-hub, connect-hub, domains,
- * repos, module-hub, traces) has no source here: its repo's lint holds R1, and
- * scripts/modules-lock.mjs fetch refuses a bundle built against a host surface this core does not match.
+ * Every official module left for its own repo (modules.lock.json, 2026-12-12): none has source here,
+ * its repo's lint holds R1, and scripts/modules-lock.mjs fetch refuses a bundle built against a host
+ * surface this core does not match. A module that is ever built from modules/<id>/ again (a
+ * release.json there) is held to R1 here.
  */
-const SDK_ONLY_MODULES = ['contacts', 'contribute', 'calendar', 'brand', 'website', 'messages', 'calls', 'coworkers', 'drive'] as const
+const SDK_ONLY_MODULES: string[] = officialModuleIds()
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 /** The SDK's one specifier (svelte.config.js kit.alias; templates/module-repo tsconfig + vitest). */
@@ -54,8 +55,8 @@ export function boundaryBreaks(id: string, file: string, source: string): string
 }
 
 describe('modules on the SDK import only the SDK, their own files and npm packages', () => {
-  it.each(SDK_ONLY_MODULES)('%s', (id) => {
-    const hits = files(path.join(root, 'modules', id)).flatMap((f) => boundaryBreaks(id, f, readFileSync(f, 'utf8')))
+  it('every official module built from modules/<id>/ (none: all come from their repos)', () => {
+    const hits = SDK_ONLY_MODULES.flatMap((id) => files(path.join(root, 'modules', id)).flatMap((f) => boundaryBreaks(id, f, readFileSync(f, 'utf8'))))
     expect(hits).toEqual([])
   })
 

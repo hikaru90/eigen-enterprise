@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { fail, json } from '@sveltejs/kit'
@@ -274,22 +274,46 @@ describe('module build: the hello fixture', () => {
 })
 
 describe('module build: Svelte components are compiled with the module’s own Svelte', () => {
-  const dist = path.join(REPO, 'node_modules/.cache/module-build-spec', `brand-${process.pid}`)
-  afterAll(() => rmSync(dist, { recursive: true, force: true }))
+  // A module page that renders a lucide icon and the core's module icon (module-icon hands out
+  // lucide components), as brand's pages do (hikaru90/ee-mod-brand builds in its own repo now): written
+  // here, outside modules/ (inside the checkout: a module outside it needs a vendored SDK), and built
+  // like any official module.
+  const work = path.join(REPO, 'node_modules/.cache/module-build-spec', `icons-${process.pid}`)
+  const src = path.join(work, 'icons')
+  const dist = path.join(work, 'dist')
+  afterAll(() => rmSync(work, { recursive: true, force: true }))
 
-  it('brand bundles @lucide/svelte and the module-icon helper (never a host read or an external import)', () => {
-    execFileSync(
-      'node',
-      [
-        path.join(REPO, 'scripts/module-build/build.mjs'),
-        path.join(REPO, 'modules/brand'),
-        '--out',
-        dist,
-      ],
-      { cwd: REPO, stdio: 'pipe' },
+  it('bundles @lucide/svelte and the module-icon helper (never a host read or an external import)', () => {
+    mkdirSync(path.join(src, 'routes/m/icons'), { recursive: true })
+    writeFileSync(
+      path.join(src, 'release.json'),
+      JSON.stringify({ id: 'icons', version: '0.1.0', coreApi: '^1.0.0', mounts: [{ prefix: '/m/icons', kind: 'page' }] }),
     )
-    const { version } = JSON.parse(readFileSync(path.join(REPO, 'modules/brand/release.json'), 'utf8'))
-    const server = readFileSync(path.join(dist, `brand/${version}/server.mjs`), 'utf8')
+    writeFileSync(
+      path.join(src, 'official.ts'),
+      [
+        "import type { ModuleManifest } from '$lib/kernel/modules'",
+        "const manifest: ModuleManifest = { id: 'icons', name: 'Icons', version: '0.1.0', description: 'Build spec module.', tools: [], permissions: { roles: ['owner', 'admin', 'member'] } }",
+        'export default { manifest, tools: () => [] }',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(
+      path.join(src, 'routes/m/icons/+page.svelte'),
+      [
+        '<script lang="ts">',
+        "  import Palette from '@lucide/svelte/icons/palette'",
+        "  import { iconFor } from '$lib/shell/module-icon'",
+        "  const Icon = iconFor('brand')",
+        '</script>',
+        '',
+        '<Palette class="size-4" />',
+        '<Icon class="size-4" />',
+        '',
+      ].join('\n'),
+    )
+    execFileSync('node', [path.join(REPO, 'scripts/module-build/build.mjs'), src, '--out', dist], { cwd: REPO, stdio: 'pipe' })
+    const server = readFileSync(path.join(dist, 'icons/0.1.0/server.mjs'), 'utf8')
     expect(server).not.toContain('"$lib/shell/module-icon"')
     expect(server).not.toMatch(/(?:from|import)\s*["']@lucide\/svelte/)
     expect(server).toContain('lucide')

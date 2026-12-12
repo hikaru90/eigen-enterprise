@@ -2,6 +2,43 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-12 — Module repos: batch 2 — all 19 official modules come from their own repos (branch module-repos, not pushed, not released)
+
+- **What:** `modules.lock.json` now pins every official module: batch 2 adds brand 1.1.0, calendar 1.2.0, calls 1.1.0, contacts 1.1.0, contribute 1.0.0, coworkers 1.1.0, drive 1.1.0, messages 1.0.0, website 1.0.0 to recap and batch 1 (connect-hub, contribute-hub, demo, domains, module-hub, repos, search-console, trace-hub, traces). Each is `https://github.com/hikaru90/ee-mod-<id>` (ee-mod-brand, -calendar, -calls, -connect-hub, -contacts, -contribute, -contribute-hub, -coworkers, -demo, -domains, -drive, -messages, -module-hub, -recap, -repos, -search-console, -trace-hub, -traces, -website), signed release, sha256 + signature verified by `modules-lock.mjs fetch`. Their `modules/<id>/` are removed: **`modules/` holds no official module source** (official-modules.spec asserts it). `build.mjs --all` builds none; DISTRIBUTION.json lists the 19 locked modules. Nothing removed for owners: every tool, page, embed, route and port ships from the bundles (ui-parity, plugin routes, CLI registry, core-api contract checked against them).
+- **Core changes:**
+  - Decision kinds: brand, calendar, calls, co-workers, drive and website kinds are copies in `modules/locked-decision-kinds/<id>.ts` (traces' moved there too). decision-kinds.spec checks every string and template text of each copy against its locked bundle (generated texts included).
+  - Host surface (decision, orchestrator): with no module source left, `surface.mjs` would have shrunk the surface to the hello fixture's and every pinned bundle's hash would stop matching. A specifier in the committed `contracts/host-surface.lock.json` now stays in it; only source modules and fixtures add one. `surface.spec` checks every listed specifier is still read by a pinned bundle or a fixture. Step 6 (drop the exact hash) is unchanged.
+  - `drizzle.config.ts` `tablesFilter`: the batch's company-schema tables (contributions, contribution_votes, contribute_*, call, call_*, calendar_*, contacts, contact_*, coworker_event_*/rhythm/run/run_notice, drive_*, sheet_live_*, brand_*). Messages' and the website's tables stay in the core schema.
+  - `vite.config.ts`: the office pre-bundle scans only `contracts/sdk/official/office` (Drive's editors ship prebuilt in its bundle).
+  - Lists: vitest.browser.config, dictation-coverage, test-cache discovery (brand corpus/taxonomy globs are inside the bundle) and no-google-fonts entries are dropped.
+  - `drizzle/next-release/*_adoption_contract.sql` notes now point at the module repos.
+  - `scripts/brand-previews.ts` (`npm run brand:previews`) now needs `--brand <ee-mod-brand checkout>`: the taxonomy and renderer live there, and it fails loud without one.
+  - New fixtures: `contracts/fixtures/install-key.ts` (an Ed25519 install key for hub specs), `contracts/fixtures/brand-component-set.ts`, `src/lib/server/drive-files/drive-bundle-fixture.ts` (Drive's bundle with the host context; its ports need ctx.blobs), `src/lib/server/coworkers/test-identity.ts` (co-workers through the core identity store).
+- **Moved into the core (owner request):** brand's "uses only the app's existing shadcn components (no parallel ones)" is `modules/brand-component-set.spec.ts`, checked against a snapshot of brand 1.1.0's COMPONENT_SET. The bundle tree-shakes the list out and the published types don't carry it. The spec fails when the brand pin moves, so the snapshot gets re-taken.
+- **Specs moved onto the bundles:** index.spec (brand.visual_set_activate gate: the bundle's descriptor, a recording handler), module-uses (calendar's OAuth declaration from ctx.oauthKept), website-approval, website-site-page, manifests, activity, role-aware (brand + website pages via bundlePage), templates-pool, boot.wiring (co-workers' direct tools from the bundle), official-sdk-drive-storage, drive-sheet-protect-approval, memory integration specs + drive-documents (Drive's ports from the bundle), coworkers.integration (core identity store), dashboard (notices port stub), website-page-audience (the core's decide() with the copied kind), mock-hub-core + publish-client (install-key fixture).
+- **Removed core specs (coverage, or the gap left in the module repo):**
+  - co-workers, none in ee-mod-coworkers (gap): `src/lib/server/coworkers/{events,events.pg,events.turns,triggers,turns,turns.integration,work,work.integration,presence,rhythm-live,tools.registry}.spec.ts` + `test-fixtures.ts`. Covered there: coworkers.integration's service rules (model pool, cycles, accountable human, re-parenting → `server/service.spec.ts`, in memory).
+  - calendar: `src/lib/server/oauth/calendar-sync.spec.ts`, sync engine, connections and providers over the host OAuth service. Gap: ee-mod-calendar has no sync spec; the host service keeps its own (`oauth/service.spec.ts`).
+  - drive (gaps):
+    - `src/lib/server/access/drive-contract.spec.ts`: partly in ee-mod-drive `service.spec.ts` / `source.spec.ts`; the real-contract wiring and grant audit are not.
+    - `drive-dm-attachments.spec.ts`
+    - `drive-visibility-batch.spec.ts`
+  - website:
+    - `src/lib/server/domains/website-app-page.spec.ts`: the app page's load and actions are a gap; the tool-level rules are in `apps/tools.spec.ts`.
+    - `modules/website-pipeline.spec.ts`: the internal-document guard through create/update/publish, delete always asking, and gating are a gap; store and schemas are in `store.spec.ts` / `tools.spec.ts`.
+    - `modules/website-brain-report.spec.ts`: shape is in `brain-report.spec.ts`; validation against the core's `parseBrainItemReport` is a gap.
+  - Single tests removed:
+    - call-presence "tracks a real ActiveCall": ee-mod-calls `ui/active-call.spec.ts` covers ActiveCall; the pairing with CallPresence is a gap.
+    - voice-dictation "dictation in the text boxes": message composer, message edit, contribute composer. Gap: no dictation spec in ee-mod-messages or ee-mod-contribute.
+    - handle.spec: co-worker handle highlighting in Messages' markdown. Gap: ee-mod-messages `ui/markdown.spec.ts` has given names only.
+    - shell-guard "every official module's page titles itself through docTitle": no module repo checks this (gap).
+- **Removed for owners (announced):** `npm run eval:brain` now stops loudly at its seeding step. Co-workers, messages, calls, calendar and contacts seeding used their source services; Drive's checks run on the bundle's tools (`evals/brain/locked-modules.ts`). It needs porting onto those modules' registry tools before the brain eval runs again.
+- **Verified:** `svelte-check` (7539 files, 0 errors), `npm run check`, `npm run contract:check` (763 tools, lock and SDK current), `npm run lint` (1 error, in `templates/module-repo/app.d.ts`, unchanged since c128123e), unit specs over modules/, scripts/, contracts/ and the touched src areas (one pre-existing failure, below), the DB specs touched (test DB), and the modules gate sequence (surface check, clean, build --all builds none, fetch 19 verified, distribute → DISTRIBUTION.json 19). Not run: e2e, rehearsal.
+- **Open / pre-existing:**
+  - `scripts/module-extract.spec.ts` "substitutes __ID__ … (README title included)" fails on b13db822: fe8cf09d starts the template README with an HTML comment.
+  - drive-documents.integration "the company brain takes in what is shared with the company" expects Memory's document report, which Memory stopped on 2026-12-10 (Drive reports files on its tick). The file could not boot before this change, which hid it. Owner decision: rewrite onto Drive's reconcile, or drop.
+  - The gaps above belong in their module repos.
+
 ## 2026-12-12 — Module repos: batch 1 — nine more official modules from their own repos (branch pin-batch1, not pushed, not released)
 
 - **What:** `modules.lock.json` pins connect-hub 1.0.0, contribute-hub 1.0.0, demo 1.0.0, domains 1.2.0, module-hub 1.0.0, repos 1.0.0, search-console 0.2.0, trace-hub 1.0.0, traces 1.0.0 (each `hikaru90/ee-mod-<id>`, signed release, sha256 verified by `modules-lock.mjs fetch`), next to recap. Their `modules/<id>/` are removed from the core. Nothing removed for owners: every tool, page, embed, route and port ships from the bundles (ui-parity, plugin route map and CLI registry checked against them).

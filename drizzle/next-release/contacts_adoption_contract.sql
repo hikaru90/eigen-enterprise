@@ -26,7 +26,7 @@
 -- Same commit, code side (or the floor moves with the job half done):
 --  - module-db-adopt.ts: adopt WITHOUT leaving a view (as for recap's contract step).
 --  - standard-live.ts (vCard export): read mod_contacts.contacts only.
---  - modules/contacts/schema.ts: drop the FK note for user_id.
+--  - schema.ts in hikaru90/ee-mod-contacts (its own repo, pinned in modules.lock.json; a new release of it): drop the FK note for user_id.
 DO $$
 DECLARE
 	r record;

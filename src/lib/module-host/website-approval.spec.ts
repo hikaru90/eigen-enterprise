@@ -10,6 +10,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
  *  - a page's click (pageActions().runAsClick, the core's bindCorePageActions → ownerRun) runs the
  *    tool through the registry as the owner: an always-ask tool's approval is recorded as the owner's
  *    decision, then it runs.
+ * Website left for its own repo (hikaru90/ee-mod-website, modules.lock.json): the tools are its
+ * verified bundle's descriptors (permission, schema, approval gate as it declares them). Nothing here
+ * reaches the website's own handlers: the kernel refuses first, and the click test's delete handler
+ * is a recording stand-in, since what is checked is the core's click path, not the website's store.
  */
 
 const { appKernelMock } = vi.hoisted(() => ({ appKernelMock: vi.fn() }))
@@ -29,12 +33,8 @@ import { KernelError } from '$lib/kernel/errors'
 import { InMemoryActivationStore, ModuleRegistry } from '$lib/kernel/modules'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { ToolContext } from '$lib/kernel/types'
-import { InMemoryConnectedRepoStore } from '../../../modules/website/github/repos-store'
-import { InMemoryServiceStore } from '../../../modules/website/apps/store'
-import { FakeEe, fakeServerDeps } from '../../../modules/website/apps/testing'
-import { APP_AGENT_GATED_TOOLS, createAppTools } from '../../../modules/website/apps/tools'
-import { InMemoryWebsiteStore } from '../../../modules/website/store'
-import { createWebsiteTools } from '../../../modules/website/tools'
+import type { ToolDescriptor } from '$lib/kernel/types'
+import { loadOfficialDefinition } from './source'
 import { bindCoreOfficialHost, bindCorePageActions } from './official-sdk'
 
 // toolError in the website's code throws the kernel's KernelError, as in the live host.
@@ -63,39 +63,35 @@ class ListedApprovalStore extends InMemoryApprovalStore {
   }
 }
 
-async function appTools() {
-  const ee = new FakeEe()
-  const repos = new InMemoryConnectedRepoStore()
-  await repos.add({
-    repoId: 42,
-    fullName: 'kindred/shop',
-    branch: 'main',
-    htmlUrl: 'https://github.com/kindred/shop',
-    cloneUrl: 'https://github.com/kindred/shop.git',
-    visibility: 'public',
-    authKind: 'public',
-    installationId: null,
-    deployKeyId: null,
-    connectedBy: 'human:u1',
-  })
-  const tools = createAppTools({
-    ee,
-    repos,
-    services: new InMemoryServiceStore(),
-    chat: async () => ({ choices: [{ message: { content: '{}' } }] }),
-    mailKeys: { mint: async () => ({ id: 'k', raw: 'r' }), revoke: async () => undefined },
-    mintToken: async () => 'ghs_SECRET_TOKEN',
-    now: () => new Date('2026-10-20T10:00:00Z'),
-    ...fakeServerDeps(),
-  })
-  return { ee, tools }
+/** The website bundle's tools and the gate it declares (manifest.approvalGated). */
+async function websiteBundle(): Promise<{ tools: ToolDescriptor[]; gated: string[] }> {
+  const d = await loadOfficialDefinition('website')
+  const manifest = d.manifest as { approvalGated?: string[] }
+  return { tools: (await d.tools({})) as ToolDescriptor[], gated: manifest.approvalGated ?? [] }
+}
+
+/** Every handler call that got past the kernel (none may, in the refusal tests). */
+function reached(tools: ToolDescriptor[]): { tools: ToolDescriptor[]; calls: string[] } {
+  const calls: string[] = []
+  return {
+    calls,
+    tools: tools.map((t) => ({
+      ...t,
+      handler: async () => {
+        calls.push(t.name)
+        throw new Error(`${t.name}: the kernel let this call through`)
+      },
+    })),
+  }
 }
 
 describe("D11 through the core's registry: agent deploys go through approval, never around it", () => {
   it("under 'ask' the agent's deploy waits for the owner; nothing reaches ee", async () => {
-    const { ee, tools } = await appTools()
+    const bundle = await websiteBundle()
+    expect(bundle.gated).toContain('website.app_deploy')
+    const { tools, calls } = reached(bundle.tools)
     const registry = new KernelRegistry({
-      approvalPolicy: new ModeAwareApprovalPolicy(new Set(APP_AGENT_GATED_TOOLS), new InMemoryApprovalModeStore('ask')),
+      approvalPolicy: new ModeAwareApprovalPolicy(new Set(bundle.gated), new InMemoryApprovalModeStore('ask')),
       approvalStore: new InMemoryApprovalStore(),
     })
     for (const t of tools) registry.register(t)
@@ -104,11 +100,11 @@ describe("D11 through the core's registry: agent deploys go through approval, ne
       .catch((e) => e)
     expect(err).toBeInstanceOf(KernelError)
     expect(err.code).toBe('approval_required')
-    expect(ee.calls).toEqual([])
+    expect(calls).toEqual([])
   })
 
   it('website.app_suggest_contract is owner/admin only: the agent and members are refused before anything reaches ee', async () => {
-    const { ee, tools } = await appTools()
+    const { tools, calls } = reached((await websiteBundle()).tools)
     const registry = new KernelRegistry()
     for (const t of tools) registry.register(t)
     const input = { name: 'shop', repo: 'kindred/shop', branch: 'main' }
@@ -117,24 +113,31 @@ describe("D11 through the core's registry: agent deploys go through approval, ne
       expect(err).toBeInstanceOf(KernelError)
       expect(err.code).toBe('permission_denied')
     }
-    expect(ee.calls).toEqual([])
+    expect(calls).toEqual([])
   })
 })
 
 describe("a website page's click runs through the core's registry as the owner (pageActions().runAsClick)", () => {
-  let store: InMemoryWebsiteStore
+  let pages: Set<string>
   let approvals: ListedApprovalStore
   let registry: KernelRegistry
 
   beforeEach(async () => {
-    store = new InMemoryWebsiteStore()
-    await store.createPage({ slug: 'old', title: 'Old offer', body: 'x', kind: 'page', visibility: 'public' })
+    pages = new Set(['old'])
     approvals = new ListedApprovalStore()
     registry = new KernelRegistry({
       approvalPolicy: new ModeAwareApprovalPolicy(new Set(['website.delete_page']), new InMemoryApprovalModeStore('ask')),
       approvalStore: approvals,
     })
-    for (const t of createWebsiteTools({ store, classify: (async () => ({ audience: 'public_website' })) as never })) registry.register(t)
+    const del = (await websiteBundle()).tools.find((t) => t.name === 'website.delete_page')!
+    registry.register({
+      ...del,
+      handler: async (_ctx, input) => {
+        const { slug } = input as { slug: string }
+        pages.delete(slug)
+        return { slug, title: 'Old offer', kind: 'page', visibility: 'public' }
+      },
+    })
     const activations = new InMemoryActivationStore()
     for (const t of createAdminTools({ tool: (name) => registry.get(name), modules: new ModuleRegistry(activations), activations, approvals }))
       registry.register(t)
@@ -144,7 +147,7 @@ describe("a website page's click runs through the core's registry as the owner (
 
   it("an always-ask delete: the owner's click is recorded as their approval, then the page is deleted", async () => {
     await pageActions().runAsClick('u1', 'website.delete_page', { slug: 'old' })
-    expect(await store.getPage('old')).toBeNull()
+    expect(pages.has('old')).toBe(false)
     const decided = await approvals.list()
     expect(decided).toHaveLength(1)
     expect(decided[0]).toMatchObject({ toolName: 'website.delete_page', status: 'approved', decidedBy: 'u1' })
@@ -154,13 +157,13 @@ describe("a website page's click runs through the core's registry as the owner (
     const err = await registry.execute('website.delete_page', { slug: 'old' }, agent).catch((e) => e)
     expect(err).toBeInstanceOf(KernelError)
     expect(err.code).toBe('approval_required')
-    expect(await store.getPage('old')).not.toBeNull()
+    expect(pages.has('old')).toBe(true)
   })
 
   it('a member is refused by the permission step (the click is not a back door)', async () => {
     const err = await registry.execute('website.delete_page', { slug: 'old' }, member).catch((e) => e)
     expect(err).toBeInstanceOf(KernelError)
     expect(err.code).toBe('permission_denied')
-    expect(await store.getPage('old')).not.toBeNull()
+    expect(pages.has('old')).toBe(true)
   })
 })

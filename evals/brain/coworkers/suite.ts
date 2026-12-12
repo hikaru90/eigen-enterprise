@@ -128,29 +128,56 @@ async function settle(column: 'thread_root_id' | 'conversation_id', id: string, 
   }
 }
 
+/**
+ * A registry call as the person at their own keyboard (not via the brain): Messages and the co-workers
+ * are official modules (hikaru90/ee-mod-messages, ee-mod-coworkers; modules.lock.json), reached
+ * through the tools their locked bundles register, as a person's click reaches them.
+ */
+async function asPerson<T>(company: EvalCompany, userId: string, tool: string, input: Record<string, unknown>): Promise<T> {
+  const { personFor } = await import('$lib/server/auth/user-role')
+  const { withEvalDb } = await import('../../harness/eval-context')
+  const person = await personFor(userId)
+  if (!person) throw new Error(`${userId} is no member`)
+  return (await withEvalDb(userId, () =>
+    company.boot.kernel.registry.execute(tool, input, { principal: { id: person.id, kind: 'human', roles: person.roles }, requestId: randomUUID() }),
+  )) as T
+}
+
+type Msg = { id: string; authorId: string; body: string }
+
+/**
+ * The thread-budget stop note, as the co-workers module writes it (stopNote 'thread_budget' in
+ * ee-mod-coworkers server/turns.ts). A copy: it must match the module repo's sentence.
+ */
+export function threadBudgetNote(humanHandles: string[], budget: number): string {
+  const human = humanHandles.map((h) => `@${h}`).join(' ')
+  return `I'm stopping here: this thread had ${budget} AI co-worker turns in a row without a person. ${human}, where should we take it? Reply in this thread and we'll continue.`
+}
+
 async function castOf(company: EvalCompany, f: CompanyFixture, asker: MemberKey) {
-  const { messagesDeps } = await import('../../../modules/messages/live')
-  const { primaryHandle } = await import('../../../modules/messages/notify')
-  const deps = await messagesDeps()
-  const people = await deps.directory.listPeople()
+  const { mentionHandleOf } = await import('$lib/coworkers/handle')
+  const { authDb } = await import('$lib/server/db/auth-db')
+  const { user } = await import('$lib/server/db/auth.schema')
+  const people = await authDb.select({ id: user.id, name: user.name, email: user.email, kind: user.kind }).from(user)
   const seat = (id: string) => {
     const p = people.find((x) => x.id === id)
     if (!p) throw new Error(`${id} is not in the people directory`)
-    return { name: p.name, handle: primaryHandle(p) }
+    return { name: p.name, handle: mentionHandleOf(p as Parameters<typeof mentionHandleOf>[0]) }
   }
   const cast = { asker: seat(company.seeded.member[asker]) } as ScriptCast
   for (const c of f.coworkers) cast[c.key] = seat(c.id)
-  return { deps, cast, handleOf: (id: string) => seat(id).handle }
+  return { cast, handleOf: (id: string) => seat(id).handle }
 }
 
 async function runDoes(company: EvalCompany, f: CompanyFixture, gateway: ScriptedGateway): Promise<CheckResult[]> {
   const { appSql } = await import('$lib/server/db')
-  const { postMessage, listThread } = await import('../../../modules/messages/service')
-  const { COWORKER_TEMPLATES } = await import('../../../modules/coworkers/server')
-  const { stopNote } = await import('../../../modules/coworkers/server/turns')
   const { dbNow } = await import('../state')
-  const { deps, cast, handleOf } = await castOf(company, f, DOES_LAUNCH.asker)
+  const { cast, handleOf } = await castOf(company, f, DOES_LAUNCH.asker)
   const askerId = company.seeded.member[DOES_LAUNCH.asker]
+  const post = (body: string, conversationId: string) =>
+    asPerson<{ message: Msg }>(company, askerId, 'messages.post', { conversation_id: conversationId, body })
+  const thread = (id: string) => asPerson<{ parent: Msg; replies: Msg[] }>(company, askerId, 'messages.thread', { message_id: id })
+  const { templates } = await asPerson<{ templates: Array<{ id: string; lens: string }> }>(company, askerId, 'coworkers.templates', {})
   const conv = company.seeded.ids.get(DOES_LAUNCH.channelId)
   if (!conv) throw new Error(`${DOES_LAUNCH.channelId} was not seeded`)
   const keyOf = new Map(f.coworkers.map((c) => [c.id, c.key]))
@@ -162,18 +189,18 @@ async function runDoes(company: EvalCompany, f: CompanyFixture, gateway: Scripte
   gateway.setScript(launchScript(cast, DOES_LAUNCH.product))
   const firstRequest = gateway.requests.length
   const since = await dbNow()
-  const { message: root } = await postMessage(deps, askerId, conv, `@${cast.marketing.handle} plan the launch of ${DOES_LAUNCH.product}`)
+  const { message: root } = await post(`@${cast.marketing.handle} plan the launch of ${DOES_LAUNCH.product}`, conv)
   const runs = await settle('thread_root_id', root.id, 5)
-  const { parent, replies } = await listThread(deps, askerId, root.id)
-  const thread = [parent, ...replies]
-  const authors = thread.map((m) => keyOf.get(m.authorId) ?? (m.authorId === askerId ? DOES_LAUNCH.asker : m.authorId))
+  const { parent, replies } = await thread(root.id)
+  const launchThread = [parent, ...replies]
+  const authors = launchThread.map((m) => keyOf.get(m.authorId) ?? (m.authorId === askerId ? DOES_LAUNCH.asker : m.authorId))
   const expectedAuthors = [DOES_LAUNCH.asker, 'marketing', 'gtm', 'marketing', 'designer', 'marketing']
   check('CD01', 'thread-collaboration', JSON.stringify(authors) === JSON.stringify(expectedAuthors) && runs.length === 5 && runs.every((r) => r.status === 'done'), {
     authors,
     expected: expectedAuthors,
     runs: runs.map((r) => [keyOf.get(r.coworker_user_id), r.status, r.stop_reason]),
   })
-  const last = thread.at(-1)!
+  const last = launchThread.at(-1)!
   check('CD02', 'answer-to-the-asker', keyOf.get(last.authorId) === 'marketing' && last.body.includes(`@${cast.asker.handle}`), { author: keyOf.get(last.authorId) ?? last.authorId, body: last.body.slice(0, 200) })
 
   const asked = gateway.requests.slice(firstRequest).map((r) => ({ ...r, who: coworkerOf(r, cast) })).filter((r) => r.who !== null)
@@ -195,7 +222,11 @@ async function runDoes(company: EvalCompany, f: CompanyFixture, gateway: Scripte
     wrongModel,
     unanswered: asked.filter((r) => r.answered !== 'script').length,
   })
-  const lensOf = (k: CoworkerKey) => COWORKER_TEMPLATES.find((t) => t.id === cw[k].templateId)!.lens
+  const lensOf = (k: CoworkerKey) => {
+    const t = templates.find((x) => x.id === cw[k].templateId)
+    if (!t) throw new Error(`coworkers.templates lists no template ${cw[k].templateId}`)
+    return t.lens
+  }
   const roleLine = (k: CoworkerKey) => `You are ${cast[k].name} (@${cast[k].handle})`
   const wrongCard = asked
     .filter((r) => !r.system.includes(lensOf(r.who!)) || f.coworkers.some((c) => c.key !== r.who && r.system.includes(roleLine(c.key))))
@@ -226,13 +257,16 @@ async function runDoes(company: EvalCompany, f: CompanyFixture, gateway: Scripte
   // 2. The forced ping-pong: only the thread budget ends it, with a visible note.
   gateway.setScript(pingPongScript(cast, DOES_PING_PONG.between))
   const pingStart = gateway.requests.length
-  const { message: loopRoot } = await postMessage(deps, askerId, conv, `@${cast[DOES_PING_PONG.between[0]].handle} let's see how long you two keep going`)
+  const { message: loopRoot } = await post(`@${cast[DOES_PING_PONG.between[0]].handle} let's see how long you two keep going`, conv)
   const loop = await settle('thread_root_id', loopRoot.id, PROMISED_THREAD_BUDGET + 1)
-  const loopThread = await listThread(deps, askerId, loopRoot.id)
+  const loopThread = await thread(loopRoot.id)
   const note = loopThread.replies.at(-1)
   const stopper = note ? cw[keyOf.get(note.authorId) as CoworkerKey] : undefined
-  const human = stopper ? await import('../../../modules/coworkers/server').then((s) => s.accountableHumanFor(stopper.id)) : null
-  const expectedNote = human ? stopNote({ reason: 'thread_budget', humanHandle: handleOf(human.id), budget: PROMISED_THREAD_BUDGET, dailyCapUsd: 0 }) : null
+  // Who it answers to, as coworkers.get shows it (the module's accountable humans).
+  const humans = stopper
+    ? (await asPerson<{ accountableHumans: Array<{ id: string }> }>(company, askerId, 'coworkers.get', { user_id: stopper.id })).accountableHumans
+    : []
+  const expectedNote = humans.length ? threadBudgetNote(humans.map((h) => handleOf(h.id)), PROMISED_THREAD_BUDGET) : null
   const loopRequests = gateway.requests.slice(pingStart).filter((r) => coworkerOf(r, cast) !== null).length
   const statuses = loop.map((r) => r.status)
   check(
@@ -267,22 +301,20 @@ export function cosine(a: number[], b: number[]): number {
 }
 
 async function runDifferent(company: EvalCompany, f: CompanyFixture, embedAs: string): Promise<DifferentResult> {
-  const { openDm, postMessage, listMessages } = await import('../../../modules/messages/service')
   const { llmCreateEmbeddings } = await import('$lib/server/llm/llm-client')
   const { extractEmbeddings } = await import('$lib/server/llm/embedding')
-  const { deps } = await castOf(company, f, DIFFERENT_QUESTION.asker)
   const askerId = company.seeded.member[DIFFERENT_QUESTION.asker]
   const answers: DifferentResult['answers'] = []
   const dms = []
   for (const c of f.coworkers) {
-    const dm = await openDm(deps, askerId, [c.id])
-    await postMessage(deps, askerId, dm.id, DIFFERENT_QUESTION.text)
+    const { conversation: dm } = await asPerson<{ conversation: { id: string } }>(company, askerId, 'messages.open_dm', { user_ids: [c.id] })
+    await asPerson(company, askerId, 'messages.post', { conversation_id: dm.id, body: DIFFERENT_QUESTION.text })
     dms.push({ c, dm })
   }
   for (const { c, dm } of dms) {
     const runs = await settle('conversation_id', dm.id, 1)
     if (runs[0]?.status !== 'done') throw new Error(`Different: ${c.key}'s turn ended ${runs[0]?.status} (${runs[0]?.stop_reason ?? 'no reason'})`)
-    const { messages } = await listMessages(deps, askerId, dm.id, { limit: 20 })
+    const { messages } = await asPerson<{ messages: Msg[] }>(company, askerId, 'messages.read', { conversation_id: dm.id, limit: 20 })
     const reply = messages.find((m) => m.authorId === c.id)
     if (!reply) throw new Error(`Different: ${c.key} posted no answer in its DM`)
     answers.push({ coworker: c.key, model: c.modelId, text: reply.body })

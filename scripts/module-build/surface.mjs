@@ -17,9 +17,22 @@ import {
   moduleDirs,
 } from './rules.mjs'
 
-/** The lock (and the generated TS) as they should be for the current module sources. */
+/**
+ * The specifiers the committed lock lists. The official modules pinned in modules.lock.json were built
+ * against this surface (their module.json embeds its sha256; the loader and modules-lock.mjs fetch
+ * refuse any other), and since 2026-12-12 none of them has source here to derive it from: so a
+ * specifier in the lock stays in it. Only a source module (or a fixture) adds one; dropping one is a
+ * new surface every pinned bundle must be rebuilt against (plan/phase-module-repos.md step 6).
+ * surface.spec.ts checks that every listed specifier is still read by a pinned bundle or a fixture.
+ */
+export function committedSpecifiers() {
+  if (!existsSync(LOCK_PATH)) return []
+  return Object.keys(JSON.parse(readFileSync(LOCK_PATH, 'utf8')).specifiers ?? {})
+}
+
+/** The lock (and the generated TS) as they should be: the committed specifiers plus what module sources and fixtures read, with the core's current export names. */
 export async function generateSurface() {
-  const specs = new Set()
+  const specs = new Set(committedSpecifiers())
   for (const dir of moduleDirs()) for (const s of await hostSpecifiersOf(dir)) specs.add(s)
   const specifiers = {}
   for (const spec of [...specs].sort()) specifiers[spec] = await exportNamesOf(spec)

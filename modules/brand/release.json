@@ -1,9 +1,0 @@
-{
-  "id": "brand",
-  "version": "1.1.0",
-  "coreApi": "^1.0.0",
-  "mounts": [
-    { "prefix": "/brand", "kind": "page" },
-    { "prefix": "/api/brand", "kind": "api" }
-  ]
-}

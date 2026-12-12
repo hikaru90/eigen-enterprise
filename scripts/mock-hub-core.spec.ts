@@ -3,7 +3,7 @@ import { MODULE_HUB_PATHS } from '$lib/module-hub/contract'
 import { TEST_ONLY_MODULE_HUB_PUBLIC_KEY_SPKI } from '../contracts/fixtures/module-hub-test-key'
 import { verifyReceipt } from '../contracts/module-receipt'
 import { HUB_PATHS, signHubRequest } from '$lib/contribute/contract'
-import { generateInstallKey } from '../modules/contribute/share/identity'
+import { generateInstallKey } from '../contracts/fixtures/install-key'
 import { bundleOf, publishBody } from '../contracts/fixtures/module-hub-bundles'
 import { createMockHub } from './mock-hub-core'
 

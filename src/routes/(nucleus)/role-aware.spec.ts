@@ -62,7 +62,6 @@ vi.mock('$lib/server/org/person-run', () => ({
 }))
 
 // Settings → Domains reads the mail domains and (on a managed box) the control plane, past its guard.
-vi.mock('../../../modules/coworkers/server/model-options', () => ({ liveCoworkerModelOptions: async () => [] }))
 vi.mock('$lib/server/domains/env', () => ({ domainsFromEnv: () => null }))
 vi.mock('../../lib/core-modules/email/platform/service', () => ({
   emailPlatform: () => ({ listDomains: async () => [], owlery: { mode: async () => null } }),
@@ -70,10 +69,6 @@ vi.mock('../../lib/core-modules/email/platform/service', () => ({
 import { bindCorePageActions, bindCorePageHost, officialSdkHosting, officialSdkRegistrar } from '$lib/module-host/official-sdk'
 import { loadOfficialDefinition } from '$lib/module-host/source'
 import { domainsBundleTools } from '$lib/server/domains/domains-bundle-fixture'
-import { load as brandEditor } from '../../../modules/brand/routes/brand/editor/[setId]/+page.server'
-import { load as brandExtract } from '../../../modules/brand/routes/brand/extract/+page.server'
-
-import { load as website } from '../../../modules/website/routes/m/website/+page.server'
 import { load as brainOverview } from './m/memory/overview/+page.server'
 import { _backupsDeps, load as backups } from './settings/backups/+page.server'
 import { _encryptionDeps, load as encryption } from './settings/encryption/+page.server'
@@ -118,6 +113,18 @@ await (await loadOfficialDefinition('repos')).tools({
   data: { db: pastTheGuard },
 })
 const driveGithub = await bundlePage('repos', '/drive/github')
+// Website (hikaru90/ee-mod-website) and Brand (hikaru90/ee-mod-brand): their tables are past their guards.
+for (const id of ['website', 'brand']) {
+  await (await loadOfficialDefinition(id)).tools({
+    moduleId: id,
+    activations: { get: async () => true },
+    ports: { get: pastTheGuard },
+    data: { db: pastTheGuard },
+  })
+}
+const website = await bundlePage('website', '/m/website')
+const brandExtract = await bundlePage('brand', '/brand/extract')
+const brandEditor = await bundlePage('brand', '/brand/editor/[setId]')
 
 /** The real load of every guarded page (GUARDED_PAGES), at a path below its prefix. */
 const LOADS: Record<string, { path: string; load: Load }> = {

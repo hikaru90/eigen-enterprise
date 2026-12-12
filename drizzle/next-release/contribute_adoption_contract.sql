@@ -17,7 +17,7 @@
 --  - module-db-adopt.ts: adopt WITHOUT leaving a view (shared with recap's contract step).
 --  - src/routes/e2e/contribute-phone-home.e2e.ts and traces-phone-home.e2e.ts: their SQL reads and
 --    writes contribute_* through the company schema; point it at mod_contribute.
---  - modules/contribute/schema.ts: drop the compatibility-view note.
+--  - schema.ts in hikaru90/ee-mod-contribute (its own repo, pinned in modules.lock.json; a new release of it): drop the compatibility-view note.
 DO $$
 DECLARE
 	t text;

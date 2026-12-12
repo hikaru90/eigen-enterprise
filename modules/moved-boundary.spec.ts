@@ -1,7 +1,8 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { officialModuleIdsForRepo } from '$lib/module-host/source'
 
 /**
  * An official module that left the core build (it has modules/<id>/release.json; plan/phase-module-releases.md)
@@ -10,7 +11,8 @@ import { describe, expect, it } from 'vitest'
  * imports a moved module. Core code reaches it through registry tools and events, like any module.
  */
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
-const moved = readdirSync(path.join(root, 'modules')).filter((id) => existsSync(path.join(root, 'modules', id, 'release.json')))
+/** Every official module: built from modules/<id>/ (a release.json there) or pinned in modules.lock.json (its own repo). */
+const moved = officialModuleIdsForRepo()
 
 const IMPORT = /(?:^|[\s;])(?:import|export)\s[^'"`;]*?from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)|^\s*import\s+['"]([^'"]+)['"]/gm
 
@@ -39,7 +41,7 @@ export function movedImports(file: string, source: string, ids: string[]): strin
 }
 
 describe('moved official modules stay out of the core build', () => {
-  it('finds the moved modules (contacts is the pilot)', () => {
+  it('finds the moved modules (contacts was the pilot; it is pinned in modules.lock.json now)', () => {
     expect(moved).toContain('contacts')
   })
   it('no core file imports a moved module', () => {

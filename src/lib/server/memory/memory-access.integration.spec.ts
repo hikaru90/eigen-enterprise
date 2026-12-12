@@ -4,10 +4,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { delegatedPrincipal } from '$lib/kernel/principals'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { ToolContext } from '$lib/kernel/types'
-import { bindPortActivations, clearPorts, providePort } from '$lib/module-host/ports'
+import { bindPortActivations, clearPorts } from '$lib/module-host/ports'
+import { loadDriveBundle } from '$lib/server/drive-files/drive-bundle-fixture'
 import { sharedTestDriveStore } from '$lib/server/drive-files/test-store'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
-import { driveFilesPort } from '../../../../modules/drive/ports'
 import { createMemoryTools } from '../../core-modules/memory/tools'
 import { ORCHESTRATOR_AGENT_ID } from '../../core-modules/orchestrator/brain'
 
@@ -38,7 +38,8 @@ describe.skipIf(!DATABASE_URL)('who can read a person’s Memory', () => {
 
   beforeAll(async () => {
     // Memory reaches Drive (an official module) through port drive.files, as boot provides it.
-    providePort('drive.files', driveFilesPort(), 'drive')
+    // Drive ships from its own repo (modules.lock.json): its verified bundle provides the port.
+    await loadDriveBundle()
     bindPortActivations({ get: async () => true })
     db = await import('$lib/server/db')
     operator = postgres(DATABASE_URL!, { max: 1, prepare: false })

@@ -1,13 +1,14 @@
+import type { DriveFilesPort } from '../../../../contracts/sdk/official/published/drive/ports'
 import { sql } from 'drizzle-orm'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { delegatedPrincipal } from '$lib/kernel/principals'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { ToolContext } from '$lib/kernel/types'
-import { bindPortActivations, clearPorts, providePort } from '$lib/module-host/ports'
+import { bindPortActivations, clearPorts, getPort } from '$lib/module-host/ports'
+import { loadDriveBundle } from '$lib/server/drive-files/drive-bundle-fixture'
 import { sharedTestDriveStore } from '$lib/server/drive-files/test-store'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
-import { driveFilesPort } from '../../../../modules/drive/ports'
 import { createMemoryTools } from '../../core-modules/memory/tools'
 import { ORCHESTRATOR_AGENT_ID } from '../../core-modules/orchestrator/brain'
 
@@ -68,7 +69,8 @@ describe.skipIf(!DATABASE_URL)('shared projects and notes', () => {
 
   beforeAll(async () => {
     // Memory reaches Drive (an official module) through port drive.files, as boot provides it.
-    providePort('drive.files', driveFilesPort(), 'drive')
+    // Drive ships from its own repo (modules.lock.json): its verified bundle provides the port.
+    await loadDriveBundle()
     bindPortActivations({ get: async () => true })
     // Notes are Drive files (drizzle/0191): the live Drive keeps their bytes here.
     process.env.DRIVE_STORAGE_DIR ??= sharedTestDriveStore()
@@ -152,7 +154,7 @@ describe.skipIf(!DATABASE_URL)('shared projects and notes', () => {
   })
 
   it('notes are Drive files: a colleague opens the shared one in Drive, never the private one', async () => {
-    const drive = await (await import('../../../../modules/drive')).driveService()
+    const drive = await getPort<DriveFilesPort>('drive.files')
     expect((await drive.readText({ kind: 'user', userId: ben }, sharedNote)).content).toBe('DNS, analytics, redirects')
     await expect(drive.readText({ kind: 'user', userId: ben }, privateNote)).rejects.toMatchObject({ code: 'not_found' })
   })
@@ -261,7 +263,7 @@ describe.skipIf(!DATABASE_URL)('shared projects and notes', () => {
   })
 
   it('a private note is the owner’s alone; toggling changes its Drive sharing both ways', async () => {
-    const drive = await (await import('../../../../modules/drive')).driveService()
+    const drive = await getPort<DriveFilesPort>('drive.files')
     await registry.execute('memory.set_text_file_visibility', { text_file_id: sharedNote, private: true }, humanCtx(ana))
     expect((await visibleTo(ben)).notes).toEqual([])
     expect((await visibleTo(boss)).notes).toEqual([])

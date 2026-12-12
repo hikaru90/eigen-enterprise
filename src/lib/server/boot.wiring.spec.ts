@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { InMemoryApprovalStore } from '$lib/kernel/approvals'
 import type { EngineContext } from '$lib/kernel/engine'
@@ -7,10 +9,24 @@ import { toolInputJsonSchema } from '$lib/kernel/openapi'
 import { InMemoryJourneyStore } from '$lib/kernel/playbook'
 import type { PersonRef, PrincipalStore } from '$lib/kernel/principals'
 import { officialModuleIdsForRepo, registerOfficialModulesFromSource } from '$lib/module-host/source'
-import { COWORKER_DIRECT_TOOLS } from '../../../modules/coworkers/server/direct-tools'
 import { buildKernel } from '../../../modules/index'
+import { lockedBundleDir, readModulesLock } from '../../../scripts/modules-lock-file.mjs'
 import { ORCHESTRATOR_AGENT_ID, ORCHESTRATOR_DIRECT_TOOLS } from '../core-modules/orchestrator/brain'
 import { bootApp, PRODUCTION_BRAIN_TURN_CONTEXT } from './boot'
+
+/**
+ * A co-worker's pinned core (COWORKER_DIRECT_TOOLS in ee-mod-coworkers server/direct-tools.ts), read
+ * from the locked coworkers bundle (modules.lock.json) that the loader runs: the array literal as the
+ * bundle declares it, parsed as JSON. Not found = the bundle changed shape: fail loud.
+ */
+function coworkerDirectTools(): string[] {
+  const entry = readModulesLock().find((e: { id: string }) => e.id === 'coworkers')
+  if (!entry) throw new Error('modules.lock.json pins no coworkers module')
+  const bundle = readFileSync(join(lockedBundleDir(entry), 'server.mjs'), 'utf8')
+  const m = /COWORKER_DIRECT_TOOLS = (\[[^\]]*\]);/.exec(bundle)
+  if (!m) throw new Error('the locked coworkers bundle declares no COWORKER_DIRECT_TOOLS array')
+  return JSON.parse(m[1]!) as string[]
+}
 
 /**
  * The official modules (Contacts, plan/phase-module-releases.md step 3), registered from source as
@@ -300,6 +316,8 @@ describe('bootApp — the pinned direct tools (progressive disclosure)', () => {
 
     const registered = new Set(boot.kernel.registry.list().map((t) => t.name))
     expect(ORCHESTRATOR_DIRECT_TOOLS.filter((n) => !registered.has(n))).toEqual([])
+    const COWORKER_DIRECT_TOOLS = coworkerDirectTools()
+    expect(COWORKER_DIRECT_TOOLS.length).toBeGreaterThan(0)
     expect(COWORKER_DIRECT_TOOLS.filter((n) => !registered.has(n))).toEqual([])
 
     const owner: PersonRef = { id: 'owner-1', roles: ['admin', 'member'] }

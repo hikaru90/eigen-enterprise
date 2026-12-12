@@ -8,7 +8,8 @@ import {
 } from '$lib/server/ee/client'
 import { domainsBundleTools, DOMAINS_DNS_TTL_MS, setDns, type DnsResolver } from './domains-bundle-fixture'
 import { bindCoreOfficialHost, bindCorePageActions, bindCorePageHost, officialSdkHosting, officialSdkServer } from '$lib/module-host/official-sdk'
-import { createSubstrateTools } from '../../../../modules/website/hosting/tools'
+import { loadOfficialDefinition } from '$lib/module-host/source'
+import type { ToolDescriptor } from '$lib/kernel/types'
 
 // The domains module (hikaru90/ee-mod-domains, modules.lock.json) runs from its verified bundle; its DNS is the fake below.
 vi.mock('node:dns/promises', async () => (await import('./domains-bundle-fixture')).dnsModule)
@@ -16,14 +17,24 @@ vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
 
 const { holder } = vi.hoisted(() => ({ holder: { registry: null as unknown } }))
 
-vi.mock('../../../../modules/website/page-auth', () => ({ requireAdmin: async (u: unknown) => u }))
+// The website module (hikaru90/ee-mod-website, modules.lock.json) runs from its verified bundle: its
+// page's admin check is the core's page host member (bound below), over this role.
+vi.mock('$lib/server/auth/user-role', () => ({ getUserRole: async () => 'owner' }))
 vi.mock('$lib/server/boot', () => ({ appKernel: async () => ({ registry: holder.registry }) }))
 vi.mock('../../../../modules/index', () => ({
   bootstrapKernel: () => ({ registry: holder.registry }),
   ensureSystemModulesActive: async () => undefined,
 }))
 
-import { load } from '../../../../modules/website/routes/m/website/site/+page.server'
+type Load = (event: never) => Promise<unknown>
+/** The website bundle's /m/website/site page load, as its mount serves it. */
+async function sitePageLoad(): Promise<Load> {
+  const d = (await loadOfficialDefinition('website')) as unknown as { routes: Array<{ pattern: string; page?: { load?: Load } }> }
+  const found = d.routes.find((r) => r.pattern === '/m/website/site')?.page?.load
+  if (!found) throw new Error('the website bundle has no /m/website/site page load')
+  return found
+}
+const load: Load = async (event) => (await sitePageLoad())(event)
 
 function eeStatus(overrides: Partial<EeStatus> = {}): EeStatus {
   return {
@@ -74,8 +85,10 @@ function eeHarness(
 
 async function register(registry: KernelRegistry, transport: EeTransport) {
   const ee = new EeClient(transport)
-  // Website is on the SDK: its ee failures are read through ctx.server (the core's classification).
-  for (const t of createSubstrateTools({ client: ee, eeFailureOf: officialSdkServer().eeFailureOf })) registry.register(t)
+  // The website bundle's substrate tools on the core's server service (ctx.server), its ee this spec's.
+  const website = await loadOfficialDefinition('website')
+  const ctx = { moduleId: 'website', server: { ...officialSdkServer(), ee: () => ee }, hosting: officialSdkHosting(ee) }
+  for (const t of (await website.tools(ctx)) as ToolDescriptor[]) if (t.name.startsWith('substrate.')) registry.register(t)
   vi.setSystemTime(Date.now() + DOMAINS_DNS_TTL_MS + 1)
   setDns(dns)
   for (const t of await domainsBundleTools({ hosting: officialSdkHosting(ee), mail: async () => [], bought: async () => [] }))

@@ -4,13 +4,16 @@ import { inMemoryDecisionStore } from '$lib/server/decisions/store'
 import { LlmNotConfiguredError } from '$lib/server/llm/errors'
 import { KernelError } from '$lib/kernel/errors'
 import { websitePageAudience } from './decision-kinds'
-import { NO_PROVIDER_MESSAGE, shadowedAudienceClassifier, type PageDraft } from './website/page-audience'
 
 /**
- * website.page_audience in shadow, with the core's decide() and its decision log (moved here from
- * modules/website/page-audience.spec.ts when website went onto the SDK: decide and its store are the
- * core's; live, the module reaches them through ctx.decisions.decideJudged).
+ * website.page_audience in shadow, with the core's decide() and its decision log. Website left for its
+ * own repo (hikaru90/ee-mod-website, modules.lock.json): its guard (shadowedAudienceClassifier) is
+ * covered there (page-audience.spec.ts); live, it asks through ctx.decisions with exactly these
+ * options (requestedBy, the chat judge as the current judge). This spec keeps the core's half: the
+ * kind from the core's catalog, decide() and what its log keeps.
  */
+
+type PageDraft = { slug: string; title: string; body: string; kind: 'page' | 'doc'; visibility: 'public' | 'private' }
 
 const pitchDeck: PageDraft = {
   slug: 'pitch-deck',
@@ -20,7 +23,10 @@ const pitchDeck: PageDraft = {
   visibility: 'private',
 }
 
-describe('shadowedAudienceClassifier (CB2: website.page_audience in shadow)', () => {
+/** The options the website's guard passes (its page-audience.ts): the chat judge is the current judge. */
+const asTheGuardAsks = (current: () => Promise<'public_website' | 'internal_document'>) => ({ requestedBy: 'u1', judge: { current } })
+
+describe('website.page_audience in shadow (CB2), through the core’s decide()', () => {
   const jev = (choice: 'public_website' | 'internal_document', confidence: number) =>
     vi.fn(async () => ({
       model: 'typesafe/jev-1.13-20260917',
@@ -29,15 +35,13 @@ describe('shadowedAudienceClassifier (CB2: website.page_audience in shadow)', ()
       durationMs: 300,
     }))
 
-  it('the guard acts on the chat judge’s verdict (reason included); Jev’s answer is logged next to it', async () => {
+  it('the chat judge’s verdict is used; Jev’s answer is logged next to it, never the page body', async () => {
     const store = inMemoryDecisionStore()
-    const judge = vi.fn(async () => ({ audience: 'internal_document' as const, reason: 'Investor terms.' }))
     const ask = jev('public_website', 0.8)
-    const classify = shadowedAudienceClassifier(judge, (_kind, input, opts) => decide(websitePageAudience, input, opts, { ask, store }))
-    await expect(classify({ userId: 'u1', page: pitchDeck })).resolves.toEqual({ audience: 'internal_document', reason: 'Investor terms.' })
-    expect(judge).toHaveBeenCalledWith({ userId: 'u1', page: pitchDeck })
+    const result = await decide(websitePageAudience, pitchDeck as never, asTheGuardAsks(async () => 'internal_document') as never, { ask, store })
+    expect(result).toMatchObject({ outcome: 'decided', choice: 'internal_document', source: 'current_judge' })
     expect(ask).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'u1', task: 'decisions.judge', kindId: 'website.page_audience', state: websitePageAudience.state(pitchDeck) }),
+      expect.objectContaining({ userId: 'u1', task: 'decisions.judge', kindId: 'website.page_audience', state: websitePageAudience.state(pitchDeck as never) }),
     )
     expect(store.rows()[0]).toMatchObject({
       kind: 'website.page_audience',
@@ -52,25 +56,21 @@ describe('shadowedAudienceClassifier (CB2: website.page_audience in shadow)', ()
     expect(JSON.stringify(store.rows())).not.toContain('pre-money')
   })
 
-  it('a Jev failure leaves the guard exactly as today (the chat judge’s verdict)', async () => {
+  it('a Jev failure leaves the chat judge’s verdict in force', async () => {
     const store = inMemoryDecisionStore()
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const classify = shadowedAudienceClassifier(
-      async () => ({ audience: 'public_website' as const, reason: 'A product page.' }),
-      (_kind, input, opts) =>
-        decide(websitePageAudience, input, opts, { ask: vi.fn(async () => Promise.reject(new LlmNotConfiguredError('no decision slot'))), store }),
-    )
-    await expect(classify({ userId: 'u1', page: pitchDeck })).resolves.toEqual({ audience: 'public_website', reason: 'A product page.' })
+    const ask = vi.fn(async () => Promise.reject(new LlmNotConfiguredError('no decision slot')))
+    const result = await decide(websitePageAudience, pitchDeck as never, asTheGuardAsks(async () => 'public_website') as never, { ask, store })
+    expect(result).toMatchObject({ outcome: 'decided', choice: 'public_website', source: 'current_judge' })
     expect(store.rows()[0]).toMatchObject({ jevError: expect.stringContaining('no decision slot'), usedSource: 'current_judge' })
     error.mockRestore()
   })
 
-  it('a chat judge failure stays the guard’s failure', async () => {
+  it('a chat judge failure stays the failure', async () => {
     const store = inMemoryDecisionStore()
-    const classify = shadowedAudienceClassifier(
-      async () => Promise.reject(new KernelError('not_configured', NO_PROVIDER_MESSAGE)),
-      (_kind, input, opts) => decide(websitePageAudience, input, opts, { ask: jev('public_website', 1), store }),
-    )
-    await expect(classify({ userId: 'u1', page: pitchDeck })).rejects.toMatchObject({ code: 'not_configured' })
+    const current = async (): Promise<never> => Promise.reject(new KernelError('not_configured', 'no AI provider'))
+    await expect(decide(websitePageAudience, pitchDeck as never, asTheGuardAsks(current) as never, { ask: jev('public_website', 1), store })).rejects.toMatchObject({
+      code: 'not_configured',
+    })
   })
 })

@@ -43,13 +43,11 @@ describe('office pre-bundle list (dev only: no mid-interaction reloads)', () => 
     expect(officePrebundle(root)).toEqual(['@lucide/svelte/icons/x', 'pdf-lib'])
   })
 
-  it('the real office code: every icon the M3 editors use is covered', () => {
-    // What vite.config.ts scans: the SDK's office model and Drive's editors.
-    const list = [
-      ...officePrebundle(path.join(process.cwd(), 'contracts/sdk/official/office')),
-      ...officePrebundle(path.join(process.cwd(), 'modules/drive/office')),
-    ]
-    for (const dep of ['@lucide/svelte/icons/sticky-note', '@lucide/svelte/icons/message-square-plus', 'pdf-lib/dist/pdf-lib.esm.js', 'prosemirror-view', '@xmldom/xmldom']) {
+  it("the real office code: the SDK office model's browser dependencies are covered", () => {
+    // What vite.config.ts scans: the SDK's office model. Drive's office editors ship prebuilt in
+    // Drive's bundle (hikaru90/ee-mod-drive, modules.lock.json); its own repo builds them.
+    const list = officePrebundle(path.join(process.cwd(), 'contracts/sdk/official/office'))
+    for (const dep of ['pdf-lib/dist/pdf-lib.esm.js', '@xmldom/xmldom', 'fflate', 'pdfjs-dist']) {
       expect(list).toContain(dep)
     }
     // The SDK is aliased source (pre-bundling it parses TypeScript as JS), and the server-only

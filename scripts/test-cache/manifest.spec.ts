@@ -210,17 +210,13 @@ describe('e2e discovery listings', () => {
     'src/routes/api/x/+server.ts',
     'src/routes/api/x/util.ts',
     'src/params/slug.ts',
-    'modules/brand/corpus/index.json',
-    'modules/brand/corpus/items/a.json',
-    'modules/brand/corpus/items/sub/b.json',
-    'modules/brand/corpus/runtime.ts',
-    'modules/calls/release.json',
-    'modules/calls/official.ts',
-    'modules/calls/tools.ts',
-    'src/lib/office/sheet/Grid.svelte',
-    'src/lib/office/sheet/grid.spec.ts',
-    'src/lib/office/test-utils/fake.ts',
-    'src/lib/office/types.d.ts',
+    'modules/hello/release.json',
+    'modules/hello/official.ts',
+    'modules/hello/tools.ts',
+    'contracts/sdk/official/office/sheet/Grid.svelte',
+    'contracts/sdk/official/office/sheet/grid.spec.ts',
+    'contracts/sdk/official/office/test-utils/fake.ts',
+    'contracts/sdk/official/office/types.d.ts',
   ]
 
   it('routes: only + files, with their directory path', () => {
@@ -231,18 +227,14 @@ describe('e2e discovery listings', () => {
     ])
   })
 
-  it('import.meta.glob mirrors: brand corpus index + items/*.json, not nested', () => {
-    expect(discovered('brandCorpus', files)).toEqual(['modules/brand/corpus/index.json', 'modules/brand/corpus/items/a.json'])
-  })
-
   it('official sources and office prebundle mirror their filters', () => {
-    expect(discovered('officialSources', files)).toEqual(['modules/calls/official.ts', 'modules/calls/release.json'])
-    expect(discovered('officePrebundle', files)).toEqual(['src/lib/office/sheet/Grid.svelte'])
+    expect(discovered('officialSources', files)).toEqual(['modules/hello/official.ts', 'modules/hello/release.json'])
+    expect(discovered('officePrebundle', files)).toEqual(['contracts/sdk/official/office/sheet/Grid.svelte'])
     expect(discovered('params', files)).toEqual(['src/params/slug.ts'])
   })
 
   it('a new component or helper changes no discovery listing', () => {
-    const more = [...files, 'src/routes/(nucleus)/drive/[id]/Other.svelte', 'modules/calls/helper.ts', 'src/lib/components/New.svelte']
+    const more = [...files, 'src/routes/(nucleus)/drive/[id]/Other.svelte', 'modules/hello/helper.ts', 'src/lib/components/New.svelte']
     for (const k of Object.keys(E2E_DISCOVERY)) expect(discovered(k, more)).toEqual(discovered(k, files))
   })
 

@@ -6,7 +6,7 @@ const { kernelHolder, roleMock, backupsMock, upgradeMock, eventRows, journeyRows
   companyModules: { records: [] as unknown[], sharing: null as unknown },
   assignedTasks: { deps: null as unknown },
   decisions: { questions: null as unknown as (userId: string) => Promise<unknown[]> },
-  notices: { deps: null as unknown },
+  notices: { byUser: new Map<string, unknown[]>() },
   reminders: { deps: null as unknown },
   kernelHolder: { kernel: null as unknown },
   roleMock: vi.fn(async (): Promise<string> => 'admin'),
@@ -64,11 +64,11 @@ vi.mock('$lib/server/db', () => {
 
 vi.mock('$lib/server/memory/assigned-tasks/live', () => ({ assignedTaskDeps: async () => assignedTasks.deps }))
 vi.mock('$lib/server/memory/reminders/live', () => ({ reminderDeps: async () => reminders.deps }))
-// AI co-workers are an official module: the dashboard reads their rows through coworkers.notices (here: their source).
-vi.mock('./coworker-notices', async () => {
-  const { needsYouNotices } = await import('../../../../modules/coworkers/server/notices')
-  return { coworkerNoticesFor: async (userId: string) => needsYouNotices(notices.deps as never, userId) }
-})
+// AI co-workers are an official module (hikaru90/ee-mod-coworkers, modules.lock.json): the dashboard
+// reads their rows through port coworkers.notices; here the port answers what the spec put in it.
+vi.mock('./coworker-notices', () => ({
+  coworkerNoticesFor: async (userId: string) => (notices.byUser as Map<string, unknown[]>).get(userId) ?? [],
+}))
 vi.mock('$lib/server/patterns/dashboard-read', () => ({
   dashboardPatterns: async () => ({ digestId: null, createdAt: null, windowStart: null, windowEnd: null, items: [] }),
 }))
@@ -88,6 +88,7 @@ vi.mock('../../core-modules/company-modules/notices-live', async () => {
   }
 })
 
+import type { CoworkerNotice } from '$lib/ports/coworkers'
 import { decide } from '$lib/server/decisions/decide'
 import { decisionKindCatalog, defineDecisionKind } from '$lib/server/decisions/kind'
 import { decisionsPort } from '$lib/server/decisions/service'
@@ -96,7 +97,6 @@ import { memoryAssignedTaskStore } from '$lib/server/memory/assigned-tasks/memor
 import { assignTask, completeTask, type AssignedTaskDeps } from '$lib/server/memory/assigned-tasks/service'
 import { memoryReminderStore } from '$lib/server/memory/reminders/memory-store'
 import { createReminder, type ReminderDeps } from '$lib/server/memory/reminders/service'
-import { MemoryCoworkerRunStore } from '../../../../modules/coworkers/server/run-store'
 import { loadDashboard } from './dashboard'
 
 const shareKind = defineDecisionKind<{ title: string }, 'share' | 'keep'>({
@@ -147,8 +147,6 @@ function reminderDeps(): ReminderDeps {
 }
 reminderDeps()
 
-const noticeRuns = new MemoryCoworkerRunStore()
-notices.deps = { runs: noticeRuns, nameOf: async () => 'Mara', visible: async (_reader: string, ids: string[]) => new Set(ids) }
 
 async function kernel(active: string[]) {
   const activations = new InMemoryActivationStore()
@@ -325,25 +323,20 @@ describe('the dashboard at / (loadDashboard)', () => {
 
   it('Needs you holds an AI co-worker’s finished proactive work for the people it is for, until they acknowledge it (C6)', async () => {
     kernelHolder.kernel = await kernel(['website'])
-    const run = await noticeRuns.enqueue({
-      coworkerUserId: 'cw-mara',
-      triggerKind: 'rhythm',
-      conversationId: 'conv-marketing',
-      threadRootId: null,
-      triggerMessageId: null,
-      requestedByUserId: 'owner',
-      triggeredAt: new Date('2026-11-23T08:00:00Z'),
-      rhythmId: null,
-      taskId: null,
-      triggerKey: 'rhythm:r1:2026-11-23T08:00:00.000Z',
-    })
-    await noticeRuns.update(run!.id, { status: 'done', threadRootId: 'post-1' })
-    await noticeRuns.addNotices(run!.id, ['owner'], new Date('2026-11-23T08:01:00Z'))
+    // What port coworkers.notices answers for the owner (the module's run log and notices are its own, ee-mod-coworkers).
+    const notice = {
+      run: { triggerKind: 'rhythm', status: 'done' },
+      coworker: { id: 'cw-mara', name: 'Mara' },
+      at: '2026-11-23T08:01:00.000Z',
+      href: '/messages?c=conv-marketing&t=post-1',
+    } as unknown as CoworkerNotice
+    notices.byUser.set('owner', [notice])
     expect((await loadDashboard('owner')).coworkerNotices).toMatchObject([
       { coworker: { id: 'cw-mara', name: 'Mara' }, href: '/messages?c=conv-marketing&t=post-1', run: { triggerKind: 'rhythm', status: 'done' } },
     ])
     expect((await loadDashboard('ony')).coworkerNotices).toEqual([])
-    await noticeRuns.markNoticeSeen(run!.id, 'owner', new Date())
+    // Acknowledged: the port no longer lists it.
+    notices.byUser.set('owner', [])
     expect((await loadDashboard('owner')).coworkerNotices).toEqual([])
   })
 

@@ -4,7 +4,7 @@ import { TEST_ONLY_MODULE_HUB_PUBLIC_KEY_SPKI } from '../../../../contracts/fixt
 import { verifyReceipt } from '../../../../contracts/module-receipt'
 import { createHubPublishPort, type ModuleHubTransport } from '../../core-modules/company-modules/publish/client'
 import { HUB_NOT_CONFIGURED_SENTENCE, HUB_UNAVAILABLE_SENTENCE, PublishPortError } from '../../core-modules/company-modules/publish/port'
-import { generateInstallKey } from '../../../../modules/contribute/share/identity'
+import { generateInstallKey } from '../../../../contracts/fixtures/install-key'
 import { bundleOf, COMMIT_A, helloFiles, withFile } from '../../../../contracts/fixtures/module-hub-bundles'
 import { createMockHub, isModulePath } from '../../../../scripts/mock-hub-core'
 import { installSigner } from './publish-port'

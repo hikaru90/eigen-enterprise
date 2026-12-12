@@ -23,7 +23,7 @@
 --
 -- Same commit, code side:
 --  - module-db-adopt.ts: adopt WITHOUT leaving a view (shared with recap's contract step).
---  - modules/messages/schema.ts: drop the compatibility-view note.
+--  - schema.ts in hikaru90/ee-mod-messages (its own repo, pinned in modules.lock.json; a new release of it): drop the compatibility-view note.
 DO $$
 DECLARE
 	t text;
