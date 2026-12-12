@@ -2,6 +2,16 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+
+## 2026-12-12 — v0.5.82 + v0.5.83 released (first release with all 19 official modules from their own repos); live on os.cerberusblue.com
+
+- **v0.5.82** (`667dcba5`), gate fixes: published-shell + route-redirects specs count modules pinned in modules.lock.json (`d261542e`); module stylesheets served inside a `modules` cascade layer after the core's utilities (`667dcba5`) — SvelteKit links <svelte:head> sheets before its own, so the core's `w-full` beat a module's `md:w-[260px]` on every full page load (Messages layout broke in 9 e2e). Known gap: a core variant beside a module-only base class on one element now loses to the module class.
+- **v0.5.82 upgrade on os.cerberusblue.com failed** (smoke: GET /login 500, previous release kept serving): `to_regclass('mod_brand.…')` needs USAGE on the schema; mod_brand existed owner-only with the tables still public. Fixed in **v0.5.83** (`4ffe5521`): every core adoption check reads pg_class/pg_namespace (brand theme, export brand/calendar/contacts) + pg spec. Follow-up: the upgrade rehearsal should seed a "schema exists, not adopted" box.
+- **v0.5.83 release workflow** failed on GitHub (`gh release download` unauthenticated → runner IP rate limit 403): build step gets `GH_TOKEN` (`d46c91ee`); unpublished tag moved onto the fix.
+- Flake seen twice in brand-wide.e2e (Google Fonts sheet without woff2 once; ECONNRESET on /fonts/brand once); passed on re-run. Not fixed.
+- **Timings:** clean gate 15–24 min (browser e2e 12–20 min; module fetch+verify adds ~48 s twice); GitHub build+sign+publish 4.5 min; `ee upgrade` on os.cerberusblue.com 2 min to live (10:14:35Z → 10:16:37Z) + 30 min post-live watch. Wall clock today 08:45Z → 10:16Z live, mostly two gate failures and the failed upgrade.
+- os.cerberusblue.com runs eigenenterprise-0.5.83-d46c91eebc90 (held its watch). ee-one not upgraded (no shell access; Settings → Updates).
+
 ## 2026-12-12 — All 19 official modules live in their own repos (night run; owner: "do everything up until the 0.5.82 release"). On main `e4c7b150`; v0.5.82 NOT tagged
 
 - **Shipped:**
