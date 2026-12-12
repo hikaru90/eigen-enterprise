@@ -30,6 +30,13 @@ export default defineConfig({
   // a module keeps copies under test-public/ as test fixtures; the test browser serves them at the same
   // URL. They are never bundled (the core serves the real ones).
   publicDir: path.join(import.meta.dirname, 'test-public'),
+  // Dependency pre-bundling crawls every spec and every component of the module before the first test runs.
+  // Left to discover packages as specs import them, Vite re-optimizes mid-run and reloads; the running spec
+  // then holds two Svelte runtimes (effect_orphan, null `nodes`). The components are entries too: one loaded
+  // only through a dynamic import() is not reached from the specs by the scanner.
+  optimizeDeps: {
+    entries: ['**/*.spec.ts', '**/*.svelte', '!node_modules/**', '!vendor/**', '!dist/**', '!.core/**'],
+  },
   plugins: [
     svelte({
       // `*.svelte.spec.ts` matches the `.svelte.` module infix; it is a test, not a Svelte module.
