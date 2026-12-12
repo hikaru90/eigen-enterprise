@@ -123,7 +123,8 @@ describe('layTemplate', () => {
     write('official.ts', 'export {}\n')
     const laid = layTemplate(path.join(REPO, 'templates/module-repo'), mod, 'domains')
     expect(laid).toContain('README.md')
-    expect(readFileSync(path.join(mod, 'README.md'), 'utf8').split('\n')[0]).toBe('# ee-mod-domains')
+    // The README opens with a maintainer HTML comment; its first heading is the repo's title.
+    expect(readFileSync(path.join(mod, 'README.md'), 'utf8').split('\n').find((l) => l.startsWith('# '))).toBe('# ee-mod-domains')
     for (const rel of laid) expect(readFileSync(path.join(mod, rel), 'utf8')).not.toMatch(/__[A-Z][A-Z0-9_]*__/)
     expect(readFileSync(path.join(mod, 'official.ts'), 'utf8')).toBe('export {}\n')
     expect(existsSync(path.join(mod, 'release.json'))).toBe(false)

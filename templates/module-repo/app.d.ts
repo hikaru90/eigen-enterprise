@@ -12,6 +12,8 @@ declare global {
     interface Error {
       agent?: import('eigen-sdk/official').PageAgentReport
     }
+    // Declaration merging into SvelteKit's App.Locals needs an interface; it adds exactly ModuleLocals.
+    // eslint-disable-next-line @typescript-eslint/no-empty-object-type
     interface Locals extends ModuleLocals {}
   }
 }
