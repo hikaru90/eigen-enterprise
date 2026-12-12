@@ -252,34 +252,47 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
     expect((await driveBundle.call<{ items: Array<{ id: string }> }>('drive.list_trash', ana, {})).items.map((i) => i.id)).toContain(doc.id)
   })
 
-  it('the company brain takes in what is shared with the company: edits, a private switch and a delete reach its queues', async () => {
+  it('the company brain takes in what is shared with the company: Drive reports the document, a private switch and a delete reach its queues', async () => {
+    // Memory no longer reports documents (2026-12-10): a document is a Drive file, and Drive reports
+    // its files to the brain from its module tick and its backfill (brain.intake_backfill), which its
+    // start() provides to the host. Run that backfill as the host holds it, as the app runs it.
+    const { brainBackfills } = await import('$lib/server/brain/intake/backfill')
+    const reportDrive = async () => {
+      const backfill = brainBackfills().find(([id]) => id === 'drive')?.[1]
+      if (!backfill) throw new Error('the Drive bundle provided no brain backfill from start()')
+      return backfill()
+    }
     // Title and text are sealed at rest (brain/intake/seal.ts): opened here as the compilers see them.
     const { openBrainValue } = await import('$lib/server/brain/intake/seal')
     const { brainIntakeDb } = await import('$lib/server/brain/intake/port')
     const brainRow = async (id: string) => {
-      const row = (await operator`select title, text, deleted_at, version from brain_item where source_module = 'memory' and source_kind = 'document' and source_id = ${id}`)[0]
+      const row = (await operator`select title, text, deleted_at, version from brain_item where source_module = 'drive' and source_kind = 'file' and source_id = ${id}`)[0]
       if (!row) return row
-      const key = { sourceModule: 'memory', sourceKind: 'document', sourceId: id }
+      const key = { sourceModule: 'drive', sourceKind: 'file', sourceId: id }
       const db = await brainIntakeDb()
       return { ...row, title: await openBrainValue(db, key, 'title', row.title), text: await openBrainValue(db, key, 'text', row.text) }
     }
     const doc = await as(ana, () => svc.createTextFile(ana, { title: 'Pricing', body: 'Per seat.' }))
-    expect(await brainRow(doc.id)).toMatchObject({ title: 'Pricing', text: 'Per seat.', deleted_at: null })
+    await reportDrive()
+    expect(await brainRow(doc.id)).toMatchObject({ title: 'Pricing.md', text: 'Per seat.', deleted_at: null })
     await as(ana, () => svc.updateTextFile(ana, doc.id, { body: 'Per seat, yearly.' }))
+    await reportDrive()
     expect(await brainRow(doc.id)).toMatchObject({ text: 'Per seat, yearly.', deleted_at: null })
 
     // Narrowing company → private: the brain forgets it; widening again brings it back.
     await as(ana, () => svc.setTextFileVisibility(ana, doc.id, 'private'))
-    expect(await brainRow(doc.id)).toMatchObject({ text: '', deleted_at: expect.any(Date) })
+    await reportDrive()
+    expect(await brainRow(doc.id)).toMatchObject({ deleted_at: null })
+    expect((await operator`select audience from brain_item where source_module = 'drive' and source_id = ${doc.id}`)[0]?.audience).toEqual({ kind: 'owner' })
     await as(ana, () => svc.setTextFileVisibility(ana, doc.id, 'company'))
+    await reportDrive()
     expect(await brainRow(doc.id)).toMatchObject({ text: 'Per seat, yearly.', deleted_at: null })
 
-    // A private document is never taken in; deleting a shared one reaches both queues as a delete.
-    const secret = await as(ana, () => svc.createTextFile(ana, { title: 'Diary', body: 'mine', visibility: 'private' }))
-    expect(await brainRow(secret.id)).toBeUndefined()
+    // Deleting a shared one reaches both queues as a delete.
     await as(ana, () => svc.deleteTextFile(ana, doc.id))
+    await reportDrive()
     expect(await brainRow(doc.id)).toMatchObject({ deleted_at: expect.any(Date) })
-    const queues = await operator`select s.consumer, s.status from brain_item_consumer_state s join brain_item i on i.id = s.item_id where i.source_id = ${doc.id} order by s.consumer`
+    const queues = await operator`select s.consumer, s.status from brain_item_consumer_state s join brain_item i on i.id = s.item_id where i.source_module = 'drive' and i.source_id = ${doc.id} order by s.consumer`
     expect(queues.map((q) => [q.consumer, q.status])).toEqual([['graph', 'pending'], ['wiki', 'pending']])
   })
 })
