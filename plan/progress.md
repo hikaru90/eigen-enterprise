@@ -15,6 +15,7 @@ Owner asked to measure whether a module change now releases faster. recap 1.2.1 
 - Tag to live: ~15 min of work, including the two gate restarts.
 - Follow-ups:
   - **No e2e reached the new recap bundle.** The e2e cache does not count a changed pinned bundle as a change. Plan §3 wants the core gate to smoke-test the pinned module set; that smoke step does not exist yet. recap's own gate has unit and types tests but no browser journey.
+    **Fixed** (`test cache: a changed module pin…`): a changed pin now runs the e2e files whose record executed that module's bundle (recap 1.2.1 → brand-wide, memory-page, memory-roadmap, team-invite-passkey); a pinned module that no record executed runs every file. The change touches `scripts/test-cache/`, so the next release gate runs all e2e once.
   - The modules-lock spec should assert the lock's shape, not its contents, so a module pin does not need a spec edit.
   - The release worktree needs `.env` copied, or the gate should say so up front.
 
