@@ -2,6 +2,13 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-12 — Module repos follow-up: core integration coverage restored on the locked bundles (branch module-repos, not pushed)
+
+- **Restored (removed in e3edc216), same paths, run against the signed bundles via their tools, ports, routes and start():** coworkers work.spec 15, work.integration 2, turns.spec 15 (was 16), turns.integration 2, events.pg 2, events.turns 7, events.spec (EventRouter 12 + ChannelMessageSource 3), triggers.spec (trigger listener + turn queue 7), rhythm-live 3, tools.registry 23 (fixtures: test-fixtures.ts, events-fixtures.ts); coworkers.integration Postgres checks back (8 -> 10); drive-contract 5, drive-dm-attachments 4, drive-visibility-batch 8; website pipeline registry checks -> src/lib/kernel/website-pipeline.pg.spec.ts (5).
+- **Not reachable from outside the bundles (announced, no silent removal):** turns.spec `stopNote` unit test (internal fn; post_error/turn_error notes not triggerable; the other stop notes are covered end to end); website internal-document guard block (classifier injected via createWebsiteTools, internal) and module-only website tests (live in ee-mod-website); several spy-on-internal assertions replaced by observable equivalents (listed in the specs' comments).
+- **Flake fixed (root cause):** `kernelAudit` (src/lib/server/access/index.ts) called `appKernel()`, so any grant write booted the whole app lazily; in drive-documents.integration that boot loaded Drive a second time ("already provides a tick"), rolled back and removed drive.files. Audit now writes via its own DbEventSink over companyDb() (same table/sink as the app kernel).
+- **Shared test DB:** fixtures scope co-worker identity to the run's tag and use private channels; leftover co-workers in the DB otherwise fan out turns across parallel files.
+
 ## 2026-12-12 — Module repos batch 2, follow-up: eval:brain seeds again; drive-documents brain test on Drive's report (branch module-repos, not pushed)
 
 - **eval:brain restored:** the seed, the Does oracle and the co-worker turns run on the locked bundles through the booted kernel. Co-workers, channels, DMs, messages, calendar events, contacts and Drive files are written by the modules' registry tools, run as the person (`evals/brain/locked-modules.ts` `runAsPerson`). A tool the approval mode gates (coworkers.create in `ask`) is approved by the owner through `kernel.approvals_decide`, as on the approvals screen. On eigenInference the seed leaves `model_id` out, as the form does; the tool refuses one there.
