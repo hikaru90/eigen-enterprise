@@ -1336,6 +1336,11 @@ export const officialSdkCompanyHandle: Sdk.ModuleCompanyHandle = {
 
 // The module-facing locals (the SDK's ModuleLocals, what a module repo types `locals` as) are a
 // view of the core's App.Locals: the core's user and locals stay assignable to the SDK's.
+// templates/module-repo/app-error.d.ts declares App.Error.agent as the SDK's PageAgentReport for module
+// repos; the core's App.Error must take exactly what a module sends.
+export type _SdkConformanceAppError = [
+  Assert<import('../../../contracts/sdk/official/pages').PageAgentReport extends NonNullable<App.Error['agent']> ? true : false>,
+]
 export type _SdkConformanceLocals = [
   Assert<App.Locals extends import('../../../contracts/sdk/official/ui/types').ModuleLocals ? true : false>,
   Assert<NonNullable<App.Locals['user']> extends import('../../../contracts/sdk/official/ui/types').ModuleUser ? true : false>,
