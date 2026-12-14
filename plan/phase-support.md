@@ -65,7 +65,7 @@ Nothing else. The bot never holds the company's registry.
 
 ### 3.2 The conversation engine
 
-One pi-durable session per conversation (crash-safe, resumable; `plan/durable-findings.md`), running as a **visitor principal with no rights**. Its tool surface is exactly: search support knowledge, ask for email, create contact, offer booking link, escalate. Per-conversation AI cost cap (settings); over the cap → the bot stops answering and says so.
+**A fixed pipeline per visitor message, not an agent** (orchestrator 12-14, replaces "one pi-durable session"): Jev understand → knowledge search → Jev answerable → LLM writes → Jev answer_safe → rules (§2.3). The model gets **no tools at all**; the module's own code takes the bot's actions (§2.4) after Jev's answers. Each step is idempotent per message, so a crashed step is re-run from the job queue. Runs as a visitor principal with no rights. Per-conversation AI cost cap (settings); over the cap → the bot stops answering and says so.
 
 ### 3.3 The Support desk (in eigenEnterprise, `/m/support`)
 
@@ -75,7 +75,7 @@ A real app page (live), so a custom module page:
 - A conversation shows the visitor, tier, Jev's answers per message, and the AI's sources.
 - **Take over** (visitor sees "Alex joined", bot goes quiet), **reply**, **hand back to the AI**, **close**.
 - While a person holds it, the AI drafts replies; the person sends.
-- **File this answer to the knowledge** (one click, through `brain_wiki_file_answer`): next time the AI answers it.
+- **File this answer** (one click): saved into the module's own **desk answers** knowledge (embedded, searched with the allowlisted sources, §4.1), so next time the AI answers it. Not the wiki: a person's answer has no wiki citation, and support knowledge stays an allowlist.
 - **Knowledge gaps**: questions the AI couldn't answer, grouped by area, for the team to answer into the knowledge.
 - Pro conversations escalated outside duty hours: reply by email to the visitor's address (Email module, from the support mailbox).
 
@@ -93,7 +93,7 @@ Style is data: colours, corner radius, position, launcher icon, bot name + avata
 
 ### 4.1 Knowledge is an allowlist, never the whole brain
 
-Support knowledge = the website's published pages + one Drive folder + wiki pages marked "for customers". The brain's private mail, people and judgments are never searched. Every answer links its sources.
+Support knowledge = the website's published pages + one Drive folder + wiki pages marked "for customers" + the module's desk answers (§3.3). The brain's private mail, people and judgments are never searched. Every answer links its sources.
 
 ### 4.2 The bot never
 
@@ -135,10 +135,11 @@ Events: `support.conversation_started`, `support.escalated`, `support.taken_over
 4. **Pro: "Talk to a person" always escalates** (owner 12-14); Jev's `needs_person` escalates on top of it.
 5. **Never-human tiers end honestly** ("can't answer" + docs/booking); the question becomes a Knowledge gap for the team, not a reply to the visitor.
 6. **Knowledge is an allowlist** (website pages, one Drive folder, marked wiki pages).
-7. **The bot runs as a visitor principal with five tools**; visitor text never reaches a tool with rights.
+7. **The bot is a fixed pipeline with no model tools** (§3.2); visitor text never reaches a tool with rights.
 8. **No pickup in 5 min → default person**; do-not-disturb counts as away.
 9. **Retention 12 months** default for visitor chats.
 
 ### 9.1 Open
 
 - **Where eigenEnterprise's own `pro` claim is signed.** The plan comes from the fleet (`EE_PLAN`, set by ee, `src/lib/plan/plan.ts`); a company admin can't change it on our hosting, so the instance's server can sign the claim with a site secret delivered through the fleet's desired state. Self-hosted installs have no plan → `user`. To settle when step 7 starts.
+10. **Filed answers live in the module (desk answers), not the wiki** (§3.3).
