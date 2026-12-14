@@ -157,15 +157,15 @@ describe('the decision kinds catalog', () => {
     expect(tracesTraceValue).toMatchObject({ id: TRACE_VALUE_DEF.id, choices: ['usage_meta', 'personal_or_content'], status: 'enforced' })
   })
 
-  it('declares support’s kinds (plan/phase-support.md §2), all in shadow, from the core’s copy', () => {
+  it('declares support’s kinds (plan/phase-support.md §2), all enforced (no current judge to shadow), from the core’s copy', () => {
     for (const spec of SUPPORT_DECISION_KINDS) {
-      expect(DECISION_KINDS.get(spec.id)).toMatchObject({ id: spec.id, module: 'support', choices: [...spec.choices], status: 'shadow', lowConfidence: 0 })
+      expect(DECISION_KINDS.get(spec.id)).toMatchObject({ id: spec.id, module: 'support', choices: [...spec.choices], status: 'enforced', lowConfidence: 0 })
     }
     expect(DECISION_KINDS.get('support.message_area')).toBe(supportMessageArea)
   })
 
   it('support.message_area offers the company’s own areas per call: only those may be answered, keyed by the area', () => {
-    expect(supportMessageArea).toMatchObject({ id: MESSAGE_AREA.id, choices: [], status: 'shadow' })
+    expect(supportMessageArea).toMatchObject({ id: MESSAGE_AREA.id, choices: [], status: 'enforced' })
     const input = { conversationId: 'c1', messageId: 'm1', text: 'my invoice is wrong', history: [], areas: ['Billing', 'Shipping'] }
     expect(criteriaFor(supportMessageArea, input)).toEqual({ Billing: 'The message is about Billing.', Shipping: 'The message is about Shipping.' })
     // The log keeps ids only, never the visitor's text or the areas' criteria.

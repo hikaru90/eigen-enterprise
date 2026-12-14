@@ -21,6 +21,7 @@ describe('AI task catalog', () => {
       'contribute',
       'email',
       'speech',
+      'support',
       'setup',
     ])
     for (const id of AI_PRODUCT_IDS) {

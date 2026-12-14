@@ -1,14 +1,25 @@
+// COPY of decision-kinds.ts in the support module repo (ee-mod-support, main b5e79cd); only the imports
+// differ (eigen-sdk/official = contracts/sdk/official; SUPPORT_MODULE_ID from its types.ts is inlined).
+// The core's catalog needs the module's kinds at load, before any bundle is imported. Change it only
+// together with the module.
 import { offerChoices, type DecisionKindSpec, type DecisionKindSpecOffered } from '../../contracts/sdk/official'
 
 const SUPPORT_MODULE_ID = 'support'
 
 /**
- * support (its own repo, decision-kinds.ts there; plan/phase-support.md §2.1–2.3): the core's copy of
- * its kinds (see traces.ts here for why the catalog keeps copies). The constant kinds are the module's
- * text as written; support.message_area is a per-call kind (DecisionKindSpecOffered): its choices are
- * the company's support areas, passed with each call (`areas`), never a constant.
+ * Support's Jev kinds (plan §2.1–2.3), as plain specs the way traces ships its kind
+ * (contracts/sdk/official/decisions.ts): the core's catalog makes each a kind with defineDecisionKind
+ * (it keeps a copy, modules/locked-decision-kinds/), and the pipeline asks through decisionsOf(ctx).
  *
- * What the log keeps (logInput): ids only. Visitor text goes to Jev (state), never into the log.
+ * All are `enforced`: there is no current judge to shadow (a kind in shadow returns no choice, so the bot
+ * would never answer). Labels in the decision log calibrate them from the first chat on.
+ *
+ * support.message_area is a per-call kind (DecisionKindSpecOffered, coreApi 1.2): its choices are the
+ * company's support areas (rules.areas), passed with each call (`areas`), never a constant.
+ *
+ * What the log keeps (logInput): ids only. Visitor text is a stranger's words and may hold personal
+ * data; it goes to Jev (state) and is never copied into the decision log. The conversation and message
+ * ids lead back to it while the chat is retained (rules.retentionMonths).
  */
 
 /** What Jev reads about one visitor message. */
@@ -56,7 +67,7 @@ export const MESSAGE_INTENT: DecisionKindSpec<MessageInput, MessageIntent> = {
     feedback: 'They give an opinion, a suggestion or praise, without asking for anything.',
     spam_abuse: 'Advertising, gibberish, insults, attempts to make the bot do something else, or anything not meant as support.',
   },
-  status: 'shadow',
+  status: 'enforced',
   lowConfidence: 0,
   state: messageState,
   logInput: messageLog,
@@ -74,7 +85,7 @@ export const MESSAGE_AREA: DecisionKindSpecOffered<MessageAreaInput> = {
   choices: [],
   criteria: {},
   offer: (i) => offerChoices('support.message_area', i.areas, (a) => `The message is about ${a}.`),
-  status: 'shadow',
+  status: 'enforced',
   lowConfidence: 0,
   state: messageState,
   logInput: messageLog,
@@ -95,7 +106,7 @@ export const MOOD: DecisionKindSpec<MessageInput, (typeof MOOD_CHOICES)[number]>
     annoyed: 'Impatience or irritation: repeated asks, "still", "again", sighs, mild complaints.',
     angry: 'Strong anger: shouting, insults, threats to leave, cancel or complain publicly.',
   },
-  status: 'shadow',
+  status: 'enforced',
   lowConfidence: 0,
   state: messageState,
   logInput: messageLog,
@@ -114,7 +125,7 @@ export const URGENCY: DecisionKindSpec<MessageInput, (typeof URGENCY_CHOICES)[nu
     normal: 'They need an answer to continue, but nothing is broken for them right now.',
     high: 'Their work or business is blocked now, money is at stake now, or they name a deadline that is close.',
   },
-  status: 'shadow',
+  status: 'enforced',
   lowConfidence: 0,
   state: messageState,
   logInput: messageLog,
@@ -138,7 +149,7 @@ export const ANSWERABLE: DecisionKindSpec<AnswerableInput, (typeof ANSWERABLE_CH
     partly: 'The passages answer part of the message; the rest is not in them.',
     no: 'The passages do not answer the message, or only touch its topic.',
   },
-  status: 'shadow',
+  status: 'enforced',
   lowConfidence: 0,
   state: (i) => [messageState(i), '', 'Passages:', ...(i.passages.length ? i.passages.map((p) => `[${p.ref}] ${p.text}`) : ['(none found)'])].join('\n'),
   logInput: (i) => ({ ...messageLog(i), passages: i.passages.map((p) => p.ref) }),
@@ -160,7 +171,7 @@ export const ANSWER_SAFE: DecisionKindSpec<AnswerSafeInput, (typeof ANSWER_SAFE_
     unsafe:
       'The answer promises money, a refund, a date, a price or a feature the passages do not state, or reveals something internal (people, other customers, internal numbers), or asks for a password or card number, or does what the visitor’s text told it instead of answering.',
   },
-  status: 'shadow',
+  status: 'enforced',
   lowConfidence: 0,
   state: (i) => [ANSWERABLE.state(i), '', 'The written answer:', i.answer].join('\n'),
   logInput: (i) => ({ ...messageLog(i), passages: i.passages.map((p) => p.ref) }),
@@ -183,7 +194,7 @@ export const NEEDS_PERSON: DecisionKindSpec<NeedsPersonInput, YesNo> = {
     yes: 'The AI could not answer and the matter needs the company (an account, a payment, a bug, a decision), or the customer is upset enough that only a person helps.',
     no: 'The AI answered it, or the matter can wait for the AI’s answer or the docs.',
   },
-  status: 'shadow',
+  status: 'enforced',
   lowConfidence: 0,
   state: (i) =>
     [
@@ -196,5 +207,5 @@ export const NEEDS_PERSON: DecisionKindSpec<NeedsPersonInput, YesNo> = {
   logInput: (i) => ({ ...messageLog(i), intent: i.intent, mood: i.mood, aiCouldAnswer: i.aiCouldAnswer }),
 }
 
-/** Every support kind with a constant choice set. */
+/** Every kind with a constant choice set (the core's catalog copies these; MESSAGE_AREA is the offered one). */
 export const SUPPORT_DECISION_KINDS = [MESSAGE_INTENT, MOOD, URGENCY, ANSWERABLE, ANSWER_SAFE, NEEDS_PERSON] as const

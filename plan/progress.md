@@ -3,6 +3,16 @@
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
 
+## 2026-12-14 — Support integrated: module branches merged, module and core agree
+
+Branch `support-integrate` (from `support-core-build`; not merged, not pushed; specs updated, not run — owner rule: tests at release). Module repo `ee-mod-support` `main` b5e79cd (local only).
+
+- **Module:** `visitor-surface` and `pipeline` merged (conflicts in `tools.ts`/`live.ts`/`official.ts`/README: `SupportDeps` keeps the visitor feed and takes the pipeline's `fileDeskAnswer` over `fileToWiki` — desk answers replace wiki filing, as the pipeline branch decided; `official.ts` has `publicSurface` plus `start`/`stop` for the tick). SDK re-vendored at coreApi 1.2.0; `release.json` `coreApi ^1.2.0`, `public.static: ["widget.js"]`. Icon `life-buoy`.
+- **Decision (architecture):** every Support kind is `enforced` — no current judge to shadow, and a shadow kind returns no choice so the bot would never answer (calendar did the same). `support.message_area` is a `DecisionKindSpecOffered` (areas offered per call); `messageAreaSpec` is gone. The pipeline names `pending` / `observed` as "couldn't decide": honest reply + gap; pro chats keep "Talk to a person".
+- **Core:** `modules/locked-decision-kinds/support.ts` is now the module's `decision-kinds.ts` (imports only differ); `contracts/sdk/official/published/support/shell.ts` re-copied byte for byte (icon, comment; events unchanged, lock consistent). AI usage: product `support`, tasks `support.answer` (chat) and `support.knowledge` (embeddings) — the module's model calls throw without them.
+- **Verified tool shapes** (ee-mod-website, ee-mod-calendar main): `website.get_page` returns the page with `body` (guess right; `title` is always a string). `calendar.booking_pages` returns `path` (guess right) and **`active`, not `enabled`** (guess wrong; fixed). It lists the caller's own pages, and the pipeline calls as the company owner, so the rules' booking page must be the owner's.
+- **Left:** website source URLs are built on the console origin (`hubServices.origin()`), not the site's own domain (`website.site_info` has it); `published-shell.spec` / `LOCKED_KIND_COPIES` wait for the module's first locked release (see below).
+
 ## 2026-12-14 — Support loads: release.json `public`, static files in the bundle, page CSP merged
 
 Branch `support-core-build` (from `support-core-registration`; not merged, not pushed; tests written, not run — owner rule: tests at release).
