@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { presentOrgChart } from './org'
 import { PRIVACY_OFF, privacyView, type PrivacyLabels, type PrivacyPerson } from './rule'
 
 const labels: PrivacyLabels = { hidden: () => 'Hidden person', unnamed: () => 'Unnamed person' }
@@ -91,5 +92,37 @@ describe('privacy mode on', () => {
         ['u-former', 'Former member'],
       ]),
     )
+  })
+})
+
+describe('presentOrgChart', () => {
+  const chart = [
+    { id: 'u-owner', name: 'Olga Owner', image: '/a/o', reportsToUserId: null, reportsToUserIds: [], accountableHuman: null, accountableHumans: [] },
+    { id: 'u-mia', name: 'Mia Northwind', image: null, reportsToUserId: 'u-owner', reportsToUserIds: ['u-owner'], accountableHuman: null, accountableHumans: [] },
+    {
+      id: 'u-ada',
+      name: 'Ada',
+      image: '/a/a',
+      reportsToUserId: 'u-owner',
+      reportsToUserIds: ['u-owner', 'u-mia'],
+      accountableHuman: { id: 'u-owner', name: 'Olga Owner', reason: 'chain' as const },
+      accountableHumans: [{ id: 'u-owner', name: 'Olga Owner', reason: 'chain' as const }],
+    },
+  ]
+
+  it('off: the chart unchanged', () => {
+    expect(presentOrgChart(PRIVACY_OFF, chart)).toEqual(chart)
+  })
+
+  it('on: hidden seats leave, nobody reports to them, a hidden accountable human is masked', () => {
+    const out = presentOrgChart(on('u-mia'), chart)
+    expect(out.map((p) => p.id)).toEqual(['u-mia', 'u-ada'])
+    expect(out[0]).toMatchObject({ reportsToUserId: null, reportsToUserIds: [] })
+    expect(out[1]).toMatchObject({
+      reportsToUserId: 'u-mia',
+      reportsToUserIds: ['u-mia'],
+      accountableHuman: { id: 'u-owner', name: 'Hidden person', reason: 'chain' },
+      accountableHumans: [{ id: 'u-owner', name: 'Hidden person', reason: 'chain' }],
+    })
   })
 })

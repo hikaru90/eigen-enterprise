@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CoworkerError } from '$lib/coworkers/errors'
 import { KernelError } from '$lib/kernel/errors'
+import { privacyOff } from '$lib/server/privacy/rule'
 import { _orgDeps, actions, load } from './+page.server'
+
+_orgDeps.privacy = privacyOff
 import { _profileDeps, actions as profileActions, load as profileLoad } from './[id]/+page.server'
 
 /**
