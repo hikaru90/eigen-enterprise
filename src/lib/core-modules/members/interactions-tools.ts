@@ -2,6 +2,12 @@ import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import type { InteractionLedger } from '$lib/server/interactions/ledger'
+import {
+  maskInteractionPage,
+  maskInteractionSummaries,
+  visibleQueryAddresses,
+  type InteractionsPrivacy,
+} from '$lib/server/interactions/privacy'
 import { INTERACTION_KINDS, type InteractionBackfillRun } from '$lib/server/interactions/types'
 import { MEMBERS_MODULE_ID } from './manifest'
 
@@ -13,7 +19,8 @@ import { MEMBERS_MODULE_ID } from './manifest'
  *
  * - `interactions.get_my_participation` / `set_my_participation`: a member keeps their own sources
  *   out (and what was stored of them is deleted), or lets them in again (their own backfill is queued).
- * - `interactions.list` / `interactions.summary`: every member reads who/when/channel/which member.
+ * - `interactions.list` / `interactions.summary`: every member reads who/when/channel/which member;
+ *   privacy mode leaves out the members it hides from the reader ($lib/server/interactions/privacy).
  * - `interactions.backfill` / `interactions.backfill_status` (admins): every source module reports
  *   what it already holds, as a background job; idempotent.
  */
@@ -32,6 +39,8 @@ export type InteractionsToolDeps = {
   /** Queues a backfill run as `requestedBy`; `memberUserId` set = only that member's own sources. */
   requestBackfill?: (requestedBy: string, memberUserId: string | null) => Promise<InteractionBackfillRun>
   backfillRuns?: (limit: number) => Promise<InteractionBackfillRun[]>
+  /** Privacy mode for the reader (the members it hides from them, by id and address). */
+  privacy?: (viewerId: string | null) => Promise<InteractionsPrivacy>
 }
 
 async function liveLedger(): Promise<InteractionLedger> {
@@ -40,6 +49,10 @@ async function liveLedger(): Promise<InteractionLedger> {
 
 async function liveRequestBackfill(requestedBy: string, memberUserId: string | null): Promise<InteractionBackfillRun> {
   return (await import('$lib/server/interactions/live')).requestInteractionsBackfill(requestedBy, memberUserId)
+}
+
+async function livePrivacy(viewerId: string | null): Promise<InteractionsPrivacy> {
+  return (await import('$lib/server/interactions/live')).interactionsPrivacyFor(viewerId)
 }
 
 async function liveBackfillRuns(limit: number): Promise<InteractionBackfillRun[]> {
@@ -93,6 +106,7 @@ export function createInteractionsTools(deps: InteractionsToolDeps = {}): ToolDe
   const ledger = deps.ledger ?? liveLedger
   const requestBackfill = deps.requestBackfill ?? liveRequestBackfill
   const backfillRuns = deps.backfillRuns ?? liveBackfillRuns
+  const privacy = deps.privacy ?? livePrivacy
   return [
     {
       name: 'interactions.get_my_participation',
@@ -135,11 +149,14 @@ export function createInteractionsTools(deps: InteractionsToolDeps = {}): ToolDe
       auditClass: 'read',
       inputSchema: listInput,
       permission: { roles: ['admin', 'member'] },
-      handler: async (_ctx, input) => {
+      handler: async (ctx, input) => {
         const q = listInput.parse(input)
-        const page = await asked(async () =>
+        const p = await privacy(ctx.principal.id)
+        const addresses = visibleQueryAddresses(p, q.addresses)
+        if (addresses.length === 0) return { items: [], next: null }
+        const stored = await asked(async () =>
           (await ledger()).list({
-            addresses: q.addresses,
+            addresses,
             kinds: q.kinds,
             since: q.since ? new Date(q.since) : undefined,
             until: q.until ? new Date(q.until) : undefined,
@@ -147,6 +164,7 @@ export function createInteractionsTools(deps: InteractionsToolDeps = {}): ToolDe
             cursor: q.cursor ?? null,
           }),
         )
+        const page = maskInteractionPage(p, stored)
         return { items: page.items.map((i) => ({ ...i, occurredAt: i.occurredAt.toISOString() })), next: page.next }
       },
     },
@@ -158,9 +176,11 @@ export function createInteractionsTools(deps: InteractionsToolDeps = {}): ToolDe
       auditClass: 'read',
       inputSchema: summaryInput,
       permission: { roles: ['admin', 'member'] },
-      handler: async (_ctx, input) => {
-        const { addresses } = summaryInput.parse(input)
-        const rows = await asked(async () => (await ledger()).summary(addresses))
+      handler: async (ctx, input) => {
+        const p = await privacy(ctx.principal.id)
+        const addresses = visibleQueryAddresses(p, summaryInput.parse(input).addresses)
+        if (addresses.length === 0) return { summaries: [] }
+        const rows = maskInteractionSummaries(p, await asked(async () => (await ledger()).summary(addresses)))
         return {
           summaries: rows.map((s) => ({
             ...s,

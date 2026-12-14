@@ -94,3 +94,37 @@ export async function processInteractionsBackfillJob(job: Pick<UserJobQueue, 'id
     runId,
   )
 }
+
+/**
+ * The ledger's privacy for one viewer (./privacy.ts): the members privacy mode hides from them, by
+ * id, with their sign-in addresses and their personal mailboxes' addresses. Off: nothing is read
+ * beyond the mode's own row. Read fresh on every call, like the mode itself.
+ */
+export async function interactionsPrivacyFor(viewerId: string | null): Promise<import('./privacy').InteractionsPrivacy> {
+  const [{ privacyFor }, { INTERACTIONS_PRIVACY_OFF, interactionsPrivacy }] = await Promise.all([
+    import('$lib/server/privacy/live'),
+    import('./privacy'),
+  ])
+  const view = await privacyFor(viewerId)
+  if (!view.on) return INTERACTIONS_PRIVACY_OFF
+  const [{ eq }, { authDb }, { user }] = await Promise.all([
+    import('drizzle-orm'),
+    import('$lib/server/db/auth-db'),
+    import('$lib/server/db/auth.schema'),
+  ])
+  const humans = await authDb.select({ id: user.id, email: user.email }).from(user).where(eq(user.kind, 'human'))
+  const hidden = humans.filter((h) => view.isHidden(h.id))
+  if (hidden.length === 0) return INTERACTIONS_PRIVACY_OFF
+  const [{ appSql, createScopedDrizzle }, { dbInboxStore }] = await Promise.all([
+    import('$lib/server/db'),
+    import('../../core-modules/email/inbox/db-store'),
+  ])
+  const inbox = dbInboxStore(createScopedDrizzle(appSql))
+  const [boxes, addresses] = await Promise.all([inbox.listMailboxes(), inbox.listAddresses()])
+  const ids = new Set(hidden.map((h) => h.id))
+  const theirBoxes = new Set(boxes.filter((b) => b.kind === 'personal' && b.ownerUserId !== null && ids.has(b.ownerUserId)).map((b) => b.id))
+  return interactionsPrivacy(ids, [
+    ...hidden.map((h) => h.email),
+    ...addresses.filter((a) => theirBoxes.has(a.mailboxId)).map((a) => a.address),
+  ])
+}

@@ -16,7 +16,7 @@ import {
 import type { InteractionReport } from './types'
 
 /**
- * The interaction ledger on the test database (migration 0282): idempotent upserts with their
+ * The interaction ledger on the test database (migration 0283): idempotent upserts with their
  * participants replaced, lookups by address in time order with paging, summaries that count one
  * exchange once, withdrawals, the member's opt-out, and backfill runs. Every case runs in a
  * transaction that is rolled back. Needs DATABASE_URL with migrations applied.

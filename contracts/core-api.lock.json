@@ -1,5 +1,5 @@
 {
-  "coreApi": "1.1.0",
+  "coreApi": "1.5.0",
   "events": [
     {
       "module": "members",
@@ -470,6 +470,11 @@
       "module": "repos",
       "payload": null,
       "type": "repos.synced"
+    },
+    {
+      "module": "kernel",
+      "payload": null,
+      "type": "settings.privacy_mode_changed"
     },
     {
       "module": "website",
@@ -49334,6 +49339,134 @@
         "roles": [
           "admin",
           "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "settings.privacy_mode_get",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "shownPeople": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "email": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "email",
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "on",
+          "shownPeople"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": true,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "shown_people": {
+            "items": {
+              "maxLength": 320,
+              "minLength": 3,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "settings.privacy_mode_set",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "shownPeople": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "email": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "email",
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "on",
+          "shownPeople"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
         ]
       }
     },

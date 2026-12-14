@@ -7,6 +7,7 @@ import type { BrainEntityRef, EntityDetail, EntitySummary } from '$lib/server/br
 import type { CompanyEvidence } from '$lib/server/brain/graph/search'
 import type { MergeResult } from '$lib/server/brain/graph/store'
 import type { BrainDedupeStatus } from '$lib/server/db/company-graph.schema'
+import { maskDedupePair, maskEntityDetail, maskEntityList, maskEvidence, type BrainPrivacy } from '$lib/server/privacy/brain'
 import { BRAIN_GRAPH_TOOL_NAMES } from './manifest'
 
 /**
@@ -24,6 +25,10 @@ import { BRAIN_GRAPH_TOOL_NAMES } from './manifest'
  * - `brain.dedupe_status` / `brain.dedupe_suggestions` / `brain.dedupe_decide` (admin): the
  *   background dedupe (src/lib/server/brain/graph/dedupe.ts, round 6 X8) — what it merged and
  *   remembered, the pairs it was not sure about and left apart, and a person's decision on one.
+ *
+ * Privacy mode (owner, 2026-12-14): every read is masked for the caller ($lib/server/privacy/brain) —
+ * a hidden member's entity is left out of the list, reads "Hidden person" when fetched, and their
+ * names and address read "Hidden person" in evidence, activity and dedupe labels. Stored data is untouched.
  */
 
 export { BRAIN_GRAPH_TOOL_NAMES }
@@ -54,6 +59,8 @@ export type BrainGraphToolDeps = {
     choice: 'same' | 'different',
     userId: string,
   ) => Promise<{ status: BrainDedupeStatus; mergedInto: string | null; gone: boolean }>
+  /** Privacy mode on the brain's reads, for the caller (live: $lib/server/privacy). */
+  privacy?: (readerId: string) => Promise<BrainPrivacy>
 }
 
 async function dedupeStore() {
@@ -65,6 +72,7 @@ async function dedupeStore() {
 }
 
 const live: Required<BrainGraphToolDeps> = {
+  privacy: async (readerId) => (await import('$lib/server/privacy')).liveBrainPrivacy(readerId),
   search: async (readerId, query, k) => {
     const [{ companyBrainSearch }, { liveSearchDeps }, { getDb }] = await Promise.all([
       import('$lib/server/brain/graph/search'),
@@ -192,7 +200,8 @@ export function createBrainGraphTools(deps: BrainGraphToolDeps = {}): ToolDescri
       inputSchema: searchInput,
       handler: async (ctx, input) => {
         const { query, k } = searchInput.parse(input ?? {})
-        return { evidence: await d.search(reader(ctx), query, k) }
+        const [evidence, privacy] = await Promise.all([d.search(reader(ctx), query, k), d.privacy(reader(ctx))])
+        return { evidence: maskEvidence(privacy, evidence) }
       },
     },
     {
@@ -202,9 +211,10 @@ export function createBrainGraphTools(deps: BrainGraphToolDeps = {}): ToolDescri
       permission: { roles: MEMBER_ROLES },
       auditClass: 'read',
       inputSchema: listInput,
-      handler: async (ctx, input) => ({
-        entities: await d.list(reader(ctx), listInput.parse(input ?? {})),
-      }),
+      handler: async (ctx, input) => {
+        const [entities, privacy] = await Promise.all([d.list(reader(ctx), listInput.parse(input ?? {})), d.privacy(reader(ctx))])
+        return { entities: maskEntityList(privacy, entities) }
+      },
     },
     {
       name: 'brain.entity_get',
@@ -218,7 +228,7 @@ export function createBrainGraphTools(deps: BrainGraphToolDeps = {}): ToolDescri
         const { id } = getInput.parse(input ?? {})
         const entity = await d.get(reader(ctx), id)
         if (!entity) throw new Error(`No company-brain entity ${id}`)
-        return { entity }
+        return { entity: maskEntityDetail(await d.privacy(reader(ctx)), entity) }
       },
     },
     {
@@ -298,10 +308,10 @@ export function createBrainGraphTools(deps: BrainGraphToolDeps = {}): ToolDescri
       permission: { roles: ['admin'] },
       auditClass: 'read',
       inputSchema: dedupeStatusInput,
-      handler: async (_ctx, input) => {
+      handler: async (ctx, input) => {
         const { limit } = dedupeStatusInput.parse(input ?? {})
-        const [counts, recent] = await Promise.all([d.dedupeCounts(), d.dedupePairs(null, limit)])
-        return { counts, recent: recent.map(pairView) }
+        const [counts, recent, privacy] = await Promise.all([d.dedupeCounts(), d.dedupePairs(null, limit), d.privacy(reader(ctx))])
+        return { counts, recent: recent.map((p) => pairView(maskDedupePair(privacy, p))) }
       },
     },
     {
@@ -312,9 +322,10 @@ export function createBrainGraphTools(deps: BrainGraphToolDeps = {}): ToolDescri
       permission: { roles: ['admin'] },
       auditClass: 'read',
       inputSchema: dedupeSuggestionsInput,
-      handler: async (_ctx, input) => {
+      handler: async (ctx, input) => {
         const { limit } = dedupeSuggestionsInput.parse(input ?? {})
-        return { suggestions: (await d.dedupePairs('waiting', limit)).map(pairView) }
+        const [pairs, privacy] = await Promise.all([d.dedupePairs('waiting', limit), d.privacy(reader(ctx))])
+        return { suggestions: pairs.map((p) => pairView(maskDedupePair(privacy, p))) }
       },
     },
     {

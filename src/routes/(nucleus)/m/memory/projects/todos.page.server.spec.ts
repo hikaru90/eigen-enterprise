@@ -31,6 +31,7 @@ vi.mock('$lib/server/auth/user-role', () => ({
 
 import { assignTask } from '$lib/server/memory/assigned-tasks/service'
 import { actions, load } from './+page.server'
+import { privacyOff } from '$lib/server/privacy/rule'
 
 const people = [
   { id: 'alex', name: 'Alex', email: 'alex@k.co' },
@@ -45,6 +46,7 @@ function setup() {
       get: async (id) => people.find((p) => p.id === id) ?? null,
       list: async () => people,
       formerName: async () => null,
+      privacy: privacyOff,
     },
     notify: vi.fn(async () => {}),
     coworkerWork: async () => {

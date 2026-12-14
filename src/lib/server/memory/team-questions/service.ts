@@ -1,3 +1,4 @@
+import type { PrivacyReader } from '$lib/server/privacy/rule'
 import { inAudience, ONLY_PEOPLE_ASK, type QuestionStatus, type QuestionVia, type QuestionViewer, type TeamQuestion, type TeamQuestionStore } from './store'
 
 /**
@@ -26,6 +27,8 @@ export type QuestionDirectory = {
   list(): Promise<QuestionPerson[]>
   /** A removed member's label ("Former member" (no name kept: GDPR, wish f3bd0f54), Contribute 81f2b4a7); null = not one. Display only. */
   formerName(id: string): Promise<string | null>
+  /** Privacy mode for one viewer ($lib/server/privacy): names on questions and the audience picker go through it. */
+  privacy: PrivacyReader
 }
 
 export type QuestionGroup = { id: string; name: string; memberIds: string[] }
@@ -166,10 +169,13 @@ async function views(d: TeamQuestionDeps, viewer: QuestionViewer, questions: Tea
   if (questions.length === 0) return []
   const answers = await d.store.answers(questions.map((q) => q.id))
   const names = new Map<string, Promise<QuestionPerson>>()
+  const privacy = await d.directory.privacy(viewer.userId)
   const personOf = (id: string) => {
     let p = names.get(id)
     if (!p) {
-      p = d.directory.get(id).then(async (m) => (m ? { id: m.id, name: m.name } : { id, name: (await d.directory.formerName(id)) ?? FORMER_MEMBER }))
+      p = d.directory
+        .get(id)
+        .then(async (m) => (m ? privacy.maskPerson({ id: m.id, name: m.name }) : { id, name: (await d.directory.formerName(id)) ?? FORMER_MEMBER }))
       names.set(id, p)
     }
     return p
@@ -301,8 +307,10 @@ async function withdrawFrom(d: TeamQuestionDeps, q: TeamQuestion, userIds: reado
 }
 
 async function notifyAudience(d: TeamQuestionDeps, q: TeamQuestion, groups: QuestionGroup[], authorName: string): Promise<void> {
-  const n: QuestionNotification = { title: `${q.createdVia === 'system' ? COMPANY_BRAIN : authorName} asks`, body: q.text, url: questionHref(q.id), tag: questionTag(q) }
   for (const userId of await audienceIds(d, q, groups)) {
+    // Privacy mode: a hidden author reads "Hidden person" to this recipient.
+    const author = q.createdVia === 'system' ? COMPANY_BRAIN : (await d.directory.privacy(userId)).maskPerson({ id: q.authorId, name: authorName }).name
+    const n: QuestionNotification = { title: `${author} asks`, body: q.text, url: questionHref(q.id), tag: questionTag(q) }
     try {
       await d.notify(userId, n)
     } catch (err) {
@@ -459,9 +467,9 @@ export async function listQuestionTags(d: TeamQuestionDeps, userId: string): Pro
   }
 }
 
-/** Who a question can be put to: the company's groups and members (the page's audience picker). */
+/** Who a question can be put to: the company's groups and members (the page's audience picker; privacy mode leaves hidden people out). */
 export async function listAudience(d: TeamQuestionDeps, userId: string): Promise<{ groups: Array<{ id: string; name: string }>; people: QuestionPerson[] }> {
   await requireMember(d, userId)
-  const [groups, people] = await Promise.all([d.groups.list(), d.directory.list()])
-  return { groups: groups.map((g) => ({ id: g.id, name: g.name })), people: people.map((p) => ({ id: p.id, name: p.name })) }
+  const [groups, people, privacy] = await Promise.all([d.groups.list(), d.directory.list(), d.directory.privacy(userId)])
+  return { groups: groups.map((g) => ({ id: g.id, name: g.name })), people: privacy.visiblePeople(people).map((p) => ({ id: p.id, name: p.name })) }
 }

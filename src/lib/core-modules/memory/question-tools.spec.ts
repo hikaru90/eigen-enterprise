@@ -4,6 +4,7 @@ import { memoryTeamQuestionStore } from '$lib/server/memory/team-questions/memor
 import type { TeamQuestionDeps, TeamQuestionView } from '$lib/server/memory/team-questions/service'
 import { memoryManifest } from './manifest'
 import { createQuestionTools, QUESTION_TOOL_NAMES } from './question-tools'
+import { privacyOff } from '$lib/server/privacy/rule'
 
 type Writer = { kind: 'self' | 'assistant'; userId: string } | { kind: 'coworker'; userId: string; name: string } | null
 
@@ -18,7 +19,7 @@ function setup(writer: Writer = { kind: 'assistant', userId: 'ony' }) {
     notify: async () => {},
     withdraw: async () => {},
     isAdmin: async () => false,
-    directory: { get: async (id) => members.find((m) => m.id === id) ?? null, list: async () => members, formerName: async () => null },
+    directory: { get: async (id) => members.find((m) => m.id === id) ?? null, list: async () => members, formerName: async () => null, privacy: privacyOff },
     groups: { list: async () => [{ id: 'g-sales', name: 'Sales', memberIds: ['alex'] }] },
     brain: { rememberAnswer: async () => ({ thoughtId: 't-1' }) },
   }

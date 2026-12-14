@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext } from '$lib/kernel/types'
 import type { TeamOverview } from '$lib/server/memory/team-overview'
+import { privacyOff, privacyView } from '$lib/server/privacy/rule'
 import { createTeamTools, TEAM_TOOL_NAMES, type TeamServices } from './team-tools'
 
 const ctx: ToolContext = { principal: { id: 'ann', kind: 'human', roles: ['member'] }, requestId: 'r1' }
@@ -29,6 +30,7 @@ function services(over: Partial<TeamServices> = {}): TeamServices {
       member === 'ben'
         ? { items: [{ kind: 'own', id: 't1', title: 'Call Acme', project: { entityId: 'p1', label: 'Launch' } }], privateCount: 2 }
         : { items: [], privateCount: 0 },
+    privacy: privacyOff,
     ...over,
   }
 }
@@ -96,5 +98,27 @@ describe('memory.company_projects', () => {
     await tool('memory.company_projects', s).handler(ctx, {})
     await tool('memory.company_projects', s).handler(ctx, { who: 'ben' })
     expect(companyProjects.mock.calls).toEqual([['ann', undefined], ['ann', 'ben']])
+  })
+})
+
+describe('memory.team_overview in privacy mode (phase-privacy-mode.md P3)', () => {
+  it('a hidden person gets no row; co-workers stay', async () => {
+    const privacy = async (viewerId: string | null) =>
+      privacyView(
+        { on: true, shownUserIds: ['ben'] },
+        [
+          { id: 'ann', kind: 'human' },
+          { id: 'ben', kind: 'human' },
+          { id: 'bot', kind: 'coworker' },
+        ],
+        viewerId,
+        { hidden: () => 'Hidden person', unnamed: () => 'Unnamed person' },
+      )
+    const asBen: ToolContext = { principal: { id: 'ben', kind: 'human', roles: ['member'] }, requestId: 'r2' }
+    const out = (await tool('memory.team_overview', services({ privacy })).handler(asBen, {})) as TeamOverview
+    expect(out.rows.map((r) => r.id).sort()).toEqual(['ben', 'bot'])
+    // Ann is hidden from everyone but herself.
+    const own = (await tool('memory.team_overview', services({ privacy })).handler(ctx, {})) as TeamOverview
+    expect(own.rows.map((r) => r.id).sort()).toEqual(['ann', 'ben', 'bot'])
   })
 })

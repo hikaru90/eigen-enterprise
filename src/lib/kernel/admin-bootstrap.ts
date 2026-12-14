@@ -23,7 +23,9 @@ import {
 } from './admin-tools'
 import { createAiUsageTools, KERNEL_AI_USAGE_TOOL_NAMES, type AiUsagePort } from './ai-usage-tools'
 import { createDecisionTools, KERNEL_DECISION_TOOL_NAMES, type DecisionsPort } from './decision-tools'
+import { moduleSource } from './cloudevents'
 import { KernelError } from './errors'
+import { emitKernelEvent } from './events'
 import { createExportTools, KERNEL_EXPORT_TOOL_NAMES, type ExportPort } from './export-tools'
 import { createModuleDataTools, KERNEL_MODULE_DATA_TOOL_NAMES, type ModuleDataPort } from './module-data-tools'
 import { createAiCreditTools, KERNEL_AI_CREDIT_TOOL_NAMES, type AiCreditPort } from './ai-credit-tools'
@@ -35,6 +37,7 @@ import {
   type MemberAiCapPort,
 } from './member-ai-cap-tools'
 import { createNotificationTools, KERNEL_NOTIFICATION_TOOL_NAMES, type NotificationsPort } from './notification-tools'
+import { createPrivacyModeTools, KERNEL_PRIVACY_MODE_TOOL_NAMES, type PrivacyModePort } from './privacy-mode-tools'
 import { createOperationsTools, KERNEL_OPERATIONS_TOOL_NAMES, type OperationsPort } from './operations-tools'
 import { createPlanTools, KERNEL_PLAN_TOOL_NAMES, type PlanPort } from './plan-tools'
 import { createPatternTools, KERNEL_PATTERN_TOOL_NAMES, type PatternsPort } from './pattern-tools'
@@ -73,6 +76,8 @@ export type RegisterAdminToolsOptions = {
   moduleSubscriptions?: ModuleSubscriptionPort
   /** Overrides the live daily-AI-cap-per-member port (tests inject fakes). */
   memberAiCap?: MemberAiCapPort
+  /** Overrides the live privacy-mode port (tests inject fakes). */
+  privacyMode?: PrivacyModePort
   aiMonthlyLimit?: AiMonthlyLimitPort
   /** Overrides the live Settings → Sign-in apps port (tests inject fakes). */
   oauthApps?: OAuthAppsPort
@@ -123,6 +128,7 @@ export async function registerAdminTools(
       ...KERNEL_MODULE_RELEASE_TOOL_NAMES,
       ...KERNEL_MODULE_SUBSCRIPTION_TOOL_NAMES,
       ...KERNEL_MEMBER_AI_CAP_TOOL_NAMES,
+      ...KERNEL_PRIVACY_MODE_TOOL_NAMES,
       ...KERNEL_AI_MONTHLY_LIMIT_TOOL_NAMES,
       ...KERNEL_OAUTH_APP_TOOL_NAMES,
       ...KERNEL_AI_CREDIT_TOOL_NAMES,
@@ -160,6 +166,7 @@ export async function registerAdminTools(
     ...createModuleReleaseTools({ port: options.moduleReleases ?? liveModuleReleasePort() }),
     ...createModuleSubscriptionTools({ port: options.moduleSubscriptions ?? liveModuleSubscriptionPort() }),
     ...createMemberAiCapTools({ port: options.memberAiCap ?? liveMemberAiCapPort(), usage: aiUsagePort }),
+    ...createPrivacyModeTools({ port: options.privacyMode ?? livePrivacyModePort(kernel) }),
     ...createAiMonthlyLimitTools({ port: options.aiMonthlyLimit ?? liveAiMonthlyLimitPort() }),
     ...createOAuthAppTools({ port: options.oauthApps ?? liveOAuthAppsPort() }),
     ...createAiCreditTools({ port: options.aiCredit ?? liveAiCreditPort() }),
@@ -235,6 +242,22 @@ function liveMemberAiCapPort(): MemberAiCapPort {
     replyCost: async (userId, messageId, billing) => (await store()).replyCost(userId, messageId, billing),
     billing: async () => (await import('$lib/server/ai-usage/billing-env')).aiBillingFromEnv(),
     eigenInferenceUsdToday: async (userId) => (await store()).eigenInferenceUsdSince(userId, (await cap()).utcDayStart(new Date())),
+  }
+}
+
+/** The live privacy-mode port (company_privacy, the members store, kernel audit), loaded on first use. */
+function livePrivacyModePort(kernel: WiredKernel): PrivacyModePort {
+  const live = () => import('$lib/server/privacy/live')
+  return {
+    read: async () => (await live()).readPrivacySetting(),
+    members: async () => {
+      const { dbMemberStore } = await import('$lib/server/members/db-store')
+      return (await dbMemberStore.listMembers()).map((m) => ({ id: m.id, name: m.name, email: m.email, kind: m.kind }))
+    },
+    write: async (setting, actor) => (await live()).writePrivacySetting(setting, actor),
+    audit: async (event) => {
+      await emitKernelEvent(kernel.eventSink, { ...event, source: moduleSource(KERNEL_MODULE_ID) })
+    },
   }
 }
 

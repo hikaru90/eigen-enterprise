@@ -26,6 +26,8 @@ import {
   type OrgChartPerson,
 } from '$lib/server/onboarding/member-first-run'
 import { personRun, type PersonRunner } from '$lib/server/org/person-run'
+import { livePrivacy, type PrivacyReader } from '$lib/server/privacy'
+import { presentOrgChart } from '$lib/server/privacy/org'
 import { setAccountName } from '$lib/server/onboarding/welcome'
 import { loadAiCredit } from '$lib/server/settings/ai-monthly-limit-page'
 import { dashboardFor } from '$lib/server/overview/dashboard-for'
@@ -140,7 +142,7 @@ export const load: PageServerLoad = async (event) => {
 }
 
 /** Overridable in tests. */
-export const _dashboardDeps: { run: PersonRunner } = { run: personRun }
+export const _dashboardDeps: { run: PersonRunner; privacy: PrivacyReader } = { run: personRun, privacy: livePrivacy }
 
 export const actions: Actions = {
   /**
@@ -280,18 +282,21 @@ async function doneAction(
 
 /**
  * The member first-run's facts: the team from org.chart (the registry read,
- * as the member — every member may read it), the inviter from their accepted
+ * as the member — every member may read it; hidden people left out in privacy mode), the inviter from their accepted
  * invite (null for open join or when the inviter left), the company's name.
  */
 async function memberFirstRunData(
   account: { id: string; email?: string | null },
   firstName: string | null,
 ): Promise<MemberFirstRun> {
-  const [{ people }, inviterId, companyName] = await Promise.all([
+  const [chart, inviterId, companyName, privacy] = await Promise.all([
     _dashboardDeps.run<{ people: OrgChartPerson[] }>(account, 'org.chart', {}),
     inviterIdFor(account.email ?? ''),
     foundingCompanyName(),
+    _dashboardDeps.privacy(account.id),
   ])
+  // Privacy mode: a hidden person is not in the team, and a hidden inviter is not named.
+  const people = presentOrgChart(privacy, chart.people)
   return {
     firstName,
     companyName,

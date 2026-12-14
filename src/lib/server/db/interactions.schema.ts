@@ -3,7 +3,7 @@ import { index, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid }
 import { user } from './auth.schema'
 
 /**
- * The interaction ledger (migration 0282, plan/phase-crm.md §3.1): who talked to whom and when,
+ * The interaction ledger (migration 0283, plan/phase-crm.md §3.1): who talked to whom and when,
  * reported by Email, Calendar and Calls through ctx.interactions. Metadata only — never a subject,
  * body or snippet. Company-level tables (no RLS): every member may read them. Written only by
  * src/lib/server/interactions/store.ts.

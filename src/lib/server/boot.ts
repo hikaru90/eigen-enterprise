@@ -85,11 +85,17 @@ export type BrainTurnContext = 'none' | 'wiki'
  */
 export const PRODUCTION_BRAIN_TURN_CONTEXT: BrainTurnContext = 'none'
 
-/** The wiki's turn block, read as the turn's person (their RLS session). */
+/** The wiki's turn block, read as the turn's person (their RLS session); privacy mode masks hidden members' names in it. */
 async function wikiTurnBlock(personId: string): Promise<string | null> {
-  const [{ wikiTurnContext }, { withDbUser }] = await Promise.all([import('$lib/server/brain/wiki/turn-context'), import('$lib/server/db')])
+  const [{ wikiTurnContext }, { withDbUser }, { liveBrainPrivacy }] = await Promise.all([
+    import('$lib/server/brain/wiki/turn-context'),
+    import('$lib/server/db'),
+    import('$lib/server/privacy'),
+  ])
   const ctx = await withDbUser(personId, (db) => wikiTurnContext(db))
-  return ctx.mode === 'empty' ? null : ctx.markdown
+  if (ctx.mode === 'empty') return null
+  const privacy = await withDbUser(personId, () => liveBrainPrivacy(personId))
+  return privacy.text(ctx.markdown)
 }
 
 export type AppBootStatus = {

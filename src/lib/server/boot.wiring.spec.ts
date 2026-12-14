@@ -1128,6 +1128,8 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'settings.oauth_apps_get',
   'settings.plan_get',
   'settings.plan_upgrade',
+  'settings.privacy_mode_get',
+  'settings.privacy_mode_set',
   'settings.update',
   'substrate.app_remove',
   'substrate.backup_status',

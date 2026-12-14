@@ -104,13 +104,19 @@ export async function liveWikiWrite(req: WikiWriteRequest): Promise<WikiWriteRes
  * Everyone's seat from the org chart (title, accountabilities, reports-to) with their profile name,
  * read through the kernel registry (`org.chart`, the co-workers module's read tool) as the company
  * owner — the core never imports the module. The module inactive or absent: the tool is refused
- * and the people pass fails loud (logged; the item compile still runs).
+ * and the people pass fails loud (logged; the item compile still runs). Privacy mode on: hidden
+ * people get no page — the people pass (and brain.wiki_rebuild) never builds one with their name, and
+ * removes the one they had; until it runs, wiki reads already hide it ($lib/server/privacy/brain).
+ * Switched off again, the next people pass builds it back from the profile.
  */
 export async function liveOrgPeople(): Promise<WikiOrgPerson[]> {
   const [{ companyOwnerId }, { personRun }] = await Promise.all([import('$lib/server/llm/company-provider'), import('$lib/server/org/person-run')])
   const owner = await companyOwnerId()
   if (!owner) throw new Error('The company has no owner yet, so the org chart cannot be read for the wiki.')
-  const { people } = await personRun<{ people: OrgChartEntry[] }>({ id: owner }, 'org.chart', {})
+  const { people: chart } = await personRun<{ people: OrgChartEntry[] }>({ id: owner }, 'org.chart', {})
+  // Privacy mode (phase-privacy-mode.md P3): the wiki is company-wide (no viewer), so every hidden person is left out.
+  const [{ livePrivacy }, { presentOrgChart }] = await Promise.all([import('$lib/server/privacy'), import('$lib/server/privacy/org')])
+  const people = presentOrgChart(await livePrivacy(null), chart)
   return people.map((p) => ({
     userId: p.id,
     name: p.name,

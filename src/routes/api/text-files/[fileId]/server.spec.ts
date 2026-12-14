@@ -9,7 +9,7 @@ const { deleteTextFileMock, getTextFileMock, updateTextFileMock } = vi.hoisted((
 
 // Owner names come from the user table (memory-owners.ts); here every item is u1's.
 vi.mock('$lib/server/memory/memory-owners', () => ({
-  withOwners: vi.fn(async (items: Array<{ ownerId?: string }>) =>
+  withOwners: vi.fn(async (_readerId: string, items: Array<{ ownerId?: string }>) =>
     items.map((item) => ({ ...item, owner: { id: item.ownerId ?? 'u1', name: 'Me' } })),
   ),
 }))

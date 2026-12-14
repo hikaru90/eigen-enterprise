@@ -73,6 +73,7 @@ export async function teamQuestionDeps(): Promise<TeamQuestionDeps> {
         const { formerMemberName } = await import('$lib/server/members/former')
         return formerMemberName(id)
       },
+      privacy: async (viewerId) => (await import('$lib/server/privacy')).livePrivacy(viewerId),
     },
     notify: liveNotify,
     async withdraw(userId, tag) {

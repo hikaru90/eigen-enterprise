@@ -60,6 +60,8 @@ import {
   // CRM groundwork
   officialSdkInteractions,
   officialSdkBrainEntities,
+  // privacy mode
+  officialSdkPrivacy,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -169,6 +171,8 @@ export type OfficialModuleContext = OfficialToolContext &
     memoryDocuments: Sdk.ModuleMemoryDocuments
     /** An account's name, members and live co-workers (contracts/sdk/official/directory.ts). */
     accountNames: Sdk.ModuleAccountNames
+    /** Privacy mode for one viewer: who is hidden, emails withheld (contracts/sdk/official/directory.ts). */
+    privacy: Sdk.ModulePrivacy
     /** LEGACY: the request's company handle, for tables still in the company schema (contracts/sdk/official/data.ts). */
     companyHandle: Sdk.ModuleCompanyHandle
     db: () => postgres.Sql
@@ -264,5 +268,6 @@ export function officialModuleContext(
     interactions: officialSdkInteractions,
     brainEntities: officialSdkBrainEntities,
     plan: officialSdkPlan,
+    privacy: officialSdkPrivacy,
   }
 }

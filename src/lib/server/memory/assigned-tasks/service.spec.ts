@@ -18,6 +18,7 @@ import {
   type AssignedTaskDeps,
   type CoworkerTaskEvent,
 } from './service'
+import { privacyOff, privacyView } from '$lib/server/privacy/rule'
 
 const people = [
   { id: 'alex', name: 'Alex', email: 'alex@k.co' },
@@ -46,6 +47,7 @@ function setup(rows = projectRows) {
       get: async (id) => people.find((p) => p.id === id) ?? null,
       list: async () => people,
       formerName: async () => null,
+      privacy: privacyOff,
     },
     projects: {
       get: async (viewerId, id) => {
@@ -230,7 +232,7 @@ describe('a task given to an AI co-worker (plan/phase-ai-coworkers.md C6)', () =
     const s = setup()
     const deps: AssignedTaskDeps = {
       ...s.deps,
-      directory: { get: async (id) => withCoworker.find((p) => p.id === id) ?? null, list: async () => withCoworker, formerName: async () => null },
+      directory: { get: async (id) => withCoworker.find((p) => p.id === id) ?? null, list: async () => withCoworker, formerName: async () => null, privacy: privacyOff },
     }
     return { ...s, deps }
   }
@@ -353,5 +355,34 @@ describe('assigned tasks in a project (plan/phase-projects-gtd.md, decision 4)',
       },
     ])
     expect((await projectPeople(deps, 'sam')).map((p) => p.projectId).sort()).toEqual(['p-launch', 'p-secret'])
+  })
+})
+
+describe('privacy mode (phase-privacy-mode.md P3)', () => {
+  const labels = { hidden: () => 'Hidden person', unnamed: () => 'Unnamed person' }
+  // Alex (the owner) is hidden; Ony and Sam stay shown.
+  const withPrivacy = (deps: AssignedTaskDeps): AssignedTaskDeps => ({
+    ...deps,
+    directory: {
+      ...deps.directory,
+      privacy: async (viewerId) =>
+        privacyView({ on: true, shownUserIds: ['ony', 'sam'] }, people.map((p) => ({ id: p.id, kind: 'human' as const })), viewerId, labels),
+    },
+  })
+
+  it('the assignee list leaves hidden people out and shows no email', async () => {
+    const deps = withPrivacy(setup().deps)
+    expect(await listAssignees(deps, 'ony')).toEqual([{ id: 'sam', name: 'Sam', email: null }])
+  })
+
+  it('a hidden person reads "Hidden person" on tasks and in notifications; they still see their own name', async () => {
+    const { deps: base, notify } = setup()
+    const deps = withPrivacy(base)
+    const task = await assignTask(deps, alex, { assigneeId: 'ony', title: 'Send the Q4 deck' })
+    expect(notify).toHaveBeenLastCalledWith('ony', expect.objectContaining({ title: 'Hidden person assigned you a task' }))
+    expect(task.assigner.name).toBe('Alex')
+    const seenByOny = await getTask(deps, 'ony', task.id)
+    expect(seenByOny.assigner).toEqual({ id: 'alex', name: 'Hidden person' })
+    expect(seenByOny.assignee).toEqual({ id: 'ony', name: 'Ony' })
   })
 })

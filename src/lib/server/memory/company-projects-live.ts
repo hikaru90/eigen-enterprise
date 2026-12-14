@@ -10,7 +10,7 @@ import {
   type CompanyProjects,
   type ProjectFacts,
 } from '$lib/server/memory/company-projects'
-import { ownerNamesOf } from '$lib/server/memory/memory-owners'
+import { shownOwnerNamesOf } from '$lib/server/memory/memory-owners'
 import { listProjects } from '$lib/server/memory/project-list'
 import { listMilestonesForProject } from '$lib/server/memory/project-timeline'
 import { closureDays } from '$lib/server/tasks/closures'
@@ -71,7 +71,7 @@ export async function loadCompanyProjects(viewerId: string, opts: { who?: string
     for (const d of await closureDays(db, { since: weekAgo })) {
       if (d.projectEntityId) closed.set(d.projectEntityId, (closed.get(d.projectEntityId) ?? 0) + d.closed)
     }
-    const names = await ownerNamesOf([...new Set(rows.map((r) => r.ownerId))])
+    const names = await shownOwnerNamesOf(viewerId, [...new Set(rows.map((r) => r.ownerId))])
 
     const out: ProjectFacts[] = []
     for (const r of rows) {

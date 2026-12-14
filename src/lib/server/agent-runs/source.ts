@@ -57,8 +57,8 @@ export type ChatSessionResult =
 export function createAgentRunsSource(deps: {
   index: DurableConversationIndex
   harness: () => Promise<Pick<DurableHarnessBox, 'events' | 'compact'>>
-  /** Display names for the chatting members' user ids (missing ids are unknown). */
-  memberNames?: (userIds: string[]) => Promise<ReadonlyMap<string, string>>
+  /** Display names for the chatting members' user ids, as the viewer sees them (missing ids are unknown). */
+  memberNames?: (userIds: string[], viewerUserId: string) => Promise<ReadonlyMap<string, string>>
   /** A chat's first message per chat session id (missing ids have none yet). */
   chatTopics?: (sessionIds: string[]) => Promise<ReadonlyMap<string, string>>
 }): AgentRunsSource {
@@ -67,7 +67,7 @@ export function createAgentRunsSource(deps: {
     const chats = rows.filter((r) => !r.runPrincipalId)
     const chatUsers = [...new Set(chats.map((r) => r.llmUserId))]
     const names =
-      deps.memberNames && chatUsers.length > 0 ? await deps.memberNames(chatUsers) : new Map()
+      deps.memberNames && chatUsers.length > 0 ? await deps.memberNames(chatUsers, viewerUserId) : new Map()
     // A chat run's key is `<agentId>:<chat session id>` (durable engine contract).
     const sessionOf = (row: (typeof rows)[number]) =>
       sessionIdOfConversationKey(row.agentId, row.conversationKey)
@@ -169,17 +169,21 @@ function defaultIndex(): DurableConversationIndex {
   })
 }
 
-/** Member display names (name, else email) from the auth user table (company-level, like the members list). */
-async function defaultMemberNames(userIds: string[]): Promise<ReadonlyMap<string, string>> {
+/**
+ * Member display names (name, else email) from the auth user table (company-level, like the members
+ * list). Privacy mode on: a hidden person reads "Hidden person" and nobody falls back to an address.
+ */
+async function defaultMemberNames(userIds: string[], viewerUserId: string): Promise<ReadonlyMap<string, string>> {
   const { getDb } = await import('$lib/server/db')
   const { user } = await import('$lib/server/db/auth.schema')
   const { inArray } = await import('drizzle-orm')
-  const rows = await getDb()
-    .select({ id: user.id, name: user.name, email: user.email })
-    .from(user)
-    .where(inArray(user.id, userIds))
-  // The same display rule as the shell's user menu: the name, else the email.
-  return new Map(rows.map((r) => [r.id, r.name.trim() || r.email]))
+  const { livePrivacy } = await import('$lib/server/privacy')
+  const [rows, privacy] = await Promise.all([
+    getDb().select({ id: user.id, name: user.name, email: user.email }).from(user).where(inArray(user.id, userIds)),
+    livePrivacy(viewerUserId),
+  ])
+  // The same display rule as the shell's user menu: the name, else the email (privacy mode: never the email).
+  return new Map(rows.map((r) => [r.id, privacy.on ? privacy.displayName(r) : r.name.trim() || r.email]))
 }
 
 /** Chat session ids are uuids; anything else cannot name a chat_session row. */

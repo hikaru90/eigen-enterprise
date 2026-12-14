@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { interactionLedger, type LedgerStore } from '$lib/server/interactions/ledger'
+import { INTERACTIONS_PRIVACY_OFF, interactionsPrivacy, type InteractionsPrivacy } from '$lib/server/interactions/privacy'
 import type { InteractionBackfillRun, InteractionPage, InteractionSummary } from '$lib/server/interactions/types'
 import { createInteractionsTools, INTERACTIONS_TOOL_NAMES } from './interactions-tools'
 import { MEMBERS_TOOL_NAMES, membersManifest } from './manifest'
@@ -8,7 +9,7 @@ import { MEMBERS_TOOL_NAMES, membersManifest } from './manifest'
 
 const at = new Date('2026-12-14T09:00:00Z')
 
-function setup() {
+function setup(privacy: InteractionsPrivacy = INTERACTIONS_PRIVACY_OFF) {
   const optedOut = new Set<string>()
   const deleted: string[] = []
   const listed: unknown[] = []
@@ -59,6 +60,7 @@ function setup() {
   }
   const ledger = interactionLedger({ store, recorded: async () => {} })
   const backfills: Array<{ requestedBy: string; memberUserId: string | null }> = []
+  const viewers: Array<string | null> = []
   const run = (memberUserId: string | null): InteractionBackfillRun => ({
     id: `run-${backfills.length}`,
     requestedBy: 'x',
@@ -77,11 +79,12 @@ function setup() {
       return run(memberUserId)
     },
     backfillRuns: async (limit) => [{ ...run(null), status: 'done', counts: { email: { mail: 3 } } }].slice(0, limit),
+    privacy: async (viewerId) => (viewers.push(viewerId), privacy),
   })
   const tool = (name: string) => tools.find((t) => t.name === name)!
   const ana = { principal: { id: 'ana', kind: 'human' as const, roles: ['member'] }, requestId: 'r' }
   const agent = { principal: { id: 'orchestrator', kind: 'agent' as const, roles: ['agent'] }, requestId: 'r' }
-  return { tool, tools, ana, agent, optedOut, deleted, listed, backfills }
+  return { tool, tools, ana, agent, optedOut, deleted, listed, backfills, viewers }
 }
 
 describe('interactions.* tools', () => {
@@ -158,6 +161,22 @@ describe('interactions.* tools', () => {
       ],
     })
     await expect(tool('interactions.list').handler(ana, { addresses: ['nobody'] })).rejects.toMatchObject({ code: 'invalid_input' })
+  })
+
+  it('privacy mode: a member hidden from the reader talked to no one, and their address is asked about in vain', async () => {
+    const { tool, listed, viewers } = setup(interactionsPrivacy(['ana'], ['Ana@Kindred.test']))
+    const ben = { principal: { id: 'ben', kind: 'human' as const, roles: ['member'] }, requestId: 'r' }
+    // Ana's own interaction with Bob is left out; the totals of Bob's summary stay, Ana is not among who knows him.
+    expect(await tool('interactions.list').handler(ben, { addresses: ['bob@acme.test'] })).toEqual({ items: [], next: null })
+    expect(await tool('interactions.summary').handler(ben, { addresses: ['bob@acme.test'] })).toEqual({
+      summaries: [expect.objectContaining({ address: 'bob@acme.test', inbound: 1, members: [] })],
+    })
+    // Asking about Ana herself reads as asking about no one: the ledger is not even asked.
+    listed.length = 0
+    expect(await tool('interactions.list').handler(ben, { addresses: ['ana@kindred.test'] })).toEqual({ items: [], next: null })
+    expect(await tool('interactions.summary').handler(ben, { addresses: ['ANA@kindred.test'] })).toEqual({ summaries: [] })
+    expect(listed).toEqual([])
+    expect(viewers).toEqual(['ben', 'ben', 'ben', 'ben'])
   })
 
   it('admins start a company-wide backfill and read its runs', async () => {

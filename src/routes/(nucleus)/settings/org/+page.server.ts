@@ -4,6 +4,7 @@ import { seatInput } from '$lib/server/org/form-input'
 import { loadOrgPeople } from '$lib/server/org/org-people'
 import { field, runAction } from '$lib/server/org/page-actions'
 import { personRun, type PersonRunner } from '$lib/server/org/person-run'
+import { livePrivacy, type PrivacyReader } from '$lib/server/privacy'
 
 /**
  * Settings → Org chart (plan/phase-ai-coworkers.md C5): every member sees who
@@ -16,8 +17,9 @@ import { personRun, type PersonRunner } from '$lib/server/org/person-run'
  */
 
 /** Overridable in tests. */
-export const _orgDeps: { run: PersonRunner; role: (userId: string) => Promise<string | null> } = {
+export const _orgDeps: { run: PersonRunner; role: (userId: string) => Promise<string | null>; privacy: PrivacyReader } = {
   run: personRun,
+  privacy: livePrivacy,
   role: async (userId) => (await import('$lib/server/auth/user-role')).getUserRole(userId),
 }
 
@@ -26,7 +28,7 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
   await parent()
   const user = locals.user
   if (!user) throw redirect(302, '/login')
-  const [people, role] = await Promise.all([loadOrgPeople(_orgDeps.run, user), _orgDeps.role(user.id)])
+  const [people, role] = await Promise.all([loadOrgPeople(_orgDeps.run, user, _orgDeps.privacy), _orgDeps.role(user.id)])
   return { people, me: { id: user.id, canManage: role === 'owner' || role === 'admin' } }
 }
 

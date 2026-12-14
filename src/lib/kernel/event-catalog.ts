@@ -48,6 +48,8 @@ export const KERNEL_EVENTS = {
   'approval.mode_changed': { module: 'kernel', payload: null },
   'harness.turn_failed': { module: 'kernel', payload: null },
   'tool.executed': { module: 'kernel', payload: null },
+  // Company settings: privacy mode switched (settings.privacy_mode_set, phase-privacy-mode.md P1).
+  'settings.privacy_mode_changed': { module: 'kernel', payload: null },
   // The module host (plan/phase-upgrades-u2.md §4.6): the company's own modules.
   'module.deployed': { module: 'kernel', payload: null },
   'module.failed': { module: 'kernel', payload: null },

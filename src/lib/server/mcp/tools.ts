@@ -11,7 +11,7 @@ import {
 } from '$lib/server/memory/authorship'
 import { generateProjectPlan } from '$lib/server/memory/generate-project-plan'
 import { archiveThoughtForUser } from '$lib/server/memory/lifecycle'
-import { ownerNameOf, thoughtOwnersOf, withOwners, type ThoughtOwner } from '$lib/server/memory/memory-owners'
+import { ownerNameOf, shownThoughtOwnersOf, withOwners, type ThoughtOwner } from '$lib/server/memory/memory-owners'
 import { resolveProjectAccess, setProjectVisibility } from '$lib/server/memory/memory-visibility'
 import {
   listProjectsForUser,
@@ -121,7 +121,7 @@ async function markThoughtOwners<T extends { ownerId: string }>(
   readerId: string,
   rows: T[],
 ): Promise<Array<Omit<T, 'ownerId'> & { owner: ThoughtOwner; editable: boolean }>> {
-  const owners = await thoughtOwnersOf(rows.map((row) => row.ownerId))
+  const owners = await shownThoughtOwnersOf(readerId, rows.map((row) => row.ownerId))
   return rows.map(({ ownerId, ...row }) => ({ ...row, owner: owners.get(ownerId)!, editable: ownerId === readerId }))
 }
 
@@ -211,7 +211,7 @@ async function buildMcpThoughtSnippetRows(
     [...idsByOwner].map(([ownerId, thoughtIds]) => loadTemporalContextByThoughtIds({ userId: ownerId, thoughtIds, now })),
   )
   const contextByThoughtId = new Map(contextMaps.flatMap((map) => [...map]))
-  const owners = await thoughtOwnersOf([...idsByOwner.keys()])
+  const owners = await shownThoughtOwnersOf(userId, [...idsByOwner.keys()])
 
   return rows.map((row) => {
     const ctx = contextByThoughtId.get(row.id)
@@ -335,7 +335,7 @@ export async function runRetrieveThoughtsTool(context: McpToolContext, args: unk
       query,
       topK: effectiveTopK,
       ...(authorFilter ? { authorFilter } : {}),
-    }).then(withOwners),
+    }).then((files) => withOwners(context.userId, files)),
   ])
   void tryRecordRetrievalQualityEvent({
     userId: context.userId,
@@ -645,6 +645,7 @@ export async function runListTextFilesTool(context: McpToolContext, args: unknow
     throw new Error('cursor_updated_at must be a valid ISO timestamp')
   }
   const textFiles = await withOwners(
+    context.userId,
     await listTextFiles(context.userId, { limit, cursor, scope: parseTextFileScope(body) }),
   )
   return sanitizeMcpToolResult({ count: textFiles.length, textFiles })
@@ -656,7 +657,7 @@ export async function runGetTextFileTool(context: McpToolContext, args: unknown)
   if (!textFileId) throw new Error('text_file_id is required')
   const found = await getTextFile(context.userId, textFileId)
   if (!found) throw new Error('Text file not found')
-  const [textFile] = await withOwners([found])
+  const [textFile] = await withOwners(context.userId, [found])
   return sanitizeMcpToolResult({ textFile })
 }
 
@@ -702,6 +703,7 @@ export async function runSearchTextFilesTool(context: McpToolContext, args: unkn
   const topK = typeof body.top_k === 'number' ? body.top_k : undefined
   const authorFilter = parseAuthorScope(body)
   const results = await withOwners(
+    context.userId,
     await searchTextFiles(context.userId, {
       query,
       topK,

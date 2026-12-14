@@ -1924,21 +1924,28 @@
       "idx": 282,
       "version": "7",
       "when": 1795200000282,
-      "tag": "0282_interactions",
+      "tag": "0282_company_privacy",
       "breakpoints": true
     },
     {
       "idx": 283,
       "version": "7",
       "when": 1795200000283,
-      "tag": "0283_entity_identifiers",
+      "tag": "0283_interactions",
       "breakpoints": true
     },
     {
       "idx": 284,
       "version": "7",
       "when": 1795200000284,
-      "tag": "0284_module_event_cursor_errors",
+      "tag": "0284_entity_identifiers",
+      "breakpoints": true
+    },
+    {
+      "idx": 285,
+      "version": "7",
+      "when": 1795200000285,
+      "tag": "0285_module_event_cursor_errors",
       "breakpoints": true
     }
   ]

@@ -36,7 +36,9 @@ vi.mock('$lib/server/members', async () => {
   }
 })
 
-const { actions, load, _planDeps } = await import('./+page.server')
+const { actions, load, _planDeps, _privacyDeps } = await import('./+page.server')
+const privacySetting = { current: { on: false, shownUserIds: [] as string[] } }
+_privacyDeps.read = async () => privacySetting.current
 
 const post = (fields: Record<string, string>, userId = 'o') =>
   ({
@@ -59,6 +61,16 @@ describe('Settings → Members page', () => {
       { id: 'm', email: 'm@k.co', name: 'M', role: 'member', image: null },
     ])
     expect(data.companyName).toBe('Kindred')
+  })
+
+  it('shows privacy mode read-only: off, or on with the people who stay shown (real names and addresses)', async () => {
+    roleOf.value = 'admin'
+    const read = async () => (await load({ parent: async () => ({}), locals: { user: { id: 'o' } } } as never)) as { privacy: unknown }
+    privacySetting.current = { on: false, shownUserIds: [] }
+    expect((await read()).privacy).toEqual({ on: false, shownPeople: [] })
+    privacySetting.current = { on: true, shownUserIds: ['m', 'gone'] }
+    expect((await read()).privacy).toEqual({ on: true, shownPeople: [{ id: 'm', name: 'M', email: 'm@k.co' }] })
+    privacySetting.current = { on: false, shownUserIds: [] }
   })
 
   it('is forbidden to members and sends signed-out visitors to sign in', async () => {

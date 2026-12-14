@@ -6,6 +6,7 @@ import type { CoworkerView } from '$lib/ports/coworkers'
 import { loadOrgPeople } from '$lib/server/org/org-people'
 import { field, runAction } from '$lib/server/org/page-actions'
 import { personRun, type PersonRunner } from '$lib/server/org/person-run'
+import { livePrivacy, type PrivacyReader } from '$lib/server/privacy'
 
 /**
  * A seat's profile (plan/phase-ai-coworkers.md C5), reachable from the org
@@ -27,8 +28,10 @@ export const _profileDeps: {
   run: PersonRunner
   role: (userId: string) => Promise<string | null>
   embed: typeof loadEmbed
+  privacy: PrivacyReader
 } = {
   run: personRun,
+  privacy: livePrivacy,
   role: async (userId) => (await import('$lib/server/auth/user-role')).getUserRole(userId),
   embed: loadEmbed,
 }
@@ -47,7 +50,7 @@ export const load: PageServerLoad = async (event) => {
   await parent()
   const user = locals.user
   if (!user) throw redirect(302, '/login')
-  const [people, role] = await Promise.all([loadOrgPeople(_profileDeps.run, user), _profileDeps.role(user.id)])
+  const [people, role] = await Promise.all([loadOrgPeople(_profileDeps.run, user, _profileDeps.privacy), _profileDeps.role(user.id)])
   const person = people.find((p) => p.id === params.id)
   if (!person) error(404, 'No one with this seat is in the org chart.')
   let coworker: CoworkerCard | null = null
