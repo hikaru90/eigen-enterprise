@@ -17,6 +17,6 @@ describe('official modules', () => {
 
   it('modules/ holds no official module source: every official module is pinned in modules.lock.json', () => {
     expect(officialModuleIds()).toEqual([])
-    expect(lockedModuleIds()).toHaveLength(19)
+    expect(lockedModuleIds()).toHaveLength(20) // 19 moved out of the core + support (born in its own repo, 2026-12-14)
   })
 })

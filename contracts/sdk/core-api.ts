@@ -7988,6 +7988,340 @@ export type CoreApiTools = {
     input: Record<string, never>
     output: unknown
   }
+  "support.booking_pages": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "support.close": {
+    input: {
+      "conversationId": string
+    }
+    output: {
+      "conversation": {
+        "area": string | null
+        "closedAt": string | null
+        "consentAt": string | null
+        "email": string | null
+        "escalatedAt": string | null
+        "holderId": string | null
+        "id": string
+        "identity": ({
+          "email": string | null
+          "name": string | null
+          "userId": string
+        }) | null
+        "language": string | null
+        "lastMessageAt": string
+        "mood": ("calm" | "unsure" | "annoyed" | "angry") | null
+        "siteId": string
+        "startedAt": string
+        "state": "open" | "waiting" | "with_person" | "closed"
+        "tier": "visitor" | "user" | "pro"
+      }
+    }
+  }
+  "support.conversation_get": {
+    input: {
+      "conversationId": string
+    }
+    output: unknown
+  }
+  "support.conversations_list": {
+    input: {
+      "areas"?: Array<string>
+      "limit"?: number
+      "moods"?: Array<"calm" | "unsure" | "annoyed" | "angry">
+      "states"?: Array<"open" | "waiting" | "with_person" | "closed">
+      "tiers"?: Array<"visitor" | "user" | "pro">
+    }
+    output: {
+      "conversations": Array<{
+        "area": string | null
+        "closedAt": string | null
+        "consentAt": string | null
+        "email": string | null
+        "escalatedAt": string | null
+        "holderId": string | null
+        "id": string
+        "identity": ({
+          "email": string | null
+          "name": string | null
+          "userId": string
+        }) | null
+        "language": string | null
+        "lastMessageAt": string
+        "mood": ("calm" | "unsure" | "annoyed" | "angry") | null
+        "siteId": string
+        "startedAt": string
+        "state": "open" | "waiting" | "with_person" | "closed"
+        "tier": "visitor" | "user" | "pro"
+      }>
+      "people": Record<string, string>
+    }
+  }
+  "support.duty_get": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "support.duty_override": {
+    input: {
+      "add"?: {
+        "from": string
+        "personId"?: string
+        "timeZone": string
+        "to": string
+      }
+      "remove"?: string
+    }
+    output: unknown
+  }
+  "support.duty_set": {
+    input: {
+      "defaultPersonId": string | null
+      "slots": Array<{
+        "end": string
+        "personId": string
+        "start": string
+        "timeZone": string
+        "weekday": number
+      }>
+    }
+    output: unknown
+  }
+  "support.file_answer": {
+    input: {
+      "answer": string
+      "gapId"?: string
+      "question": string
+    }
+    output: unknown
+  }
+  "support.gaps_list": {
+    input: {
+      "open"?: boolean
+    }
+    output: {
+      "areas": Array<{
+        "area": string | null
+        "gaps": Array<{
+          "answeredAt": string | null
+          "answeredBy": string | null
+          "area": string | null
+          "conversationId": string
+          "foundAt": string
+          "id": string
+          "question": string
+        }>
+      }>
+    }
+  }
+  "support.hand_back": {
+    input: {
+      "conversationId": string
+    }
+    output: {
+      "conversation": {
+        "area": string | null
+        "closedAt": string | null
+        "consentAt": string | null
+        "email": string | null
+        "escalatedAt": string | null
+        "holderId": string | null
+        "id": string
+        "identity": ({
+          "email": string | null
+          "name": string | null
+          "userId": string
+        }) | null
+        "language": string | null
+        "lastMessageAt": string
+        "mood": ("calm" | "unsure" | "annoyed" | "angry") | null
+        "siteId": string
+        "startedAt": string
+        "state": "open" | "waiting" | "with_person" | "closed"
+        "tier": "visitor" | "user" | "pro"
+      }
+    }
+  }
+  "support.knowledge_sources_get": {
+    input: Record<string, never>
+    output: {
+      "driveFolderId": string | null
+      "websitePages": boolean
+      "wikiPages": Array<string>
+    }
+  }
+  "support.knowledge_sources_set": {
+    input: {
+      "driveFolderId": string | null
+      "websitePages": boolean
+      "wikiPages": Array<string>
+    }
+    output: {
+      "driveFolderId": string | null
+      "websitePages": boolean
+      "wikiPages": Array<string>
+    }
+  }
+  "support.reply": {
+    input: {
+      "conversationId": string
+      "text": string
+    }
+    output: unknown
+  }
+  "support.reply_by_email": {
+    input: {
+      "conversationId": string
+      "text": string
+    }
+    output: unknown
+  }
+  "support.reply_senders": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "support.rules_get": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "support.rules_set": {
+    input: {
+      "areas"?: Array<string>
+      "bookingPageId"?: string | null
+      "costCapCents"?: number
+      "docsUrl"?: string | null
+      "pickupMinutes"?: number
+      "replyFrom"?: string | null
+      "retentionMonths"?: number
+    }
+    output: {
+      "areas": Array<string>
+      "bookingPageId": string | null
+      "costCapCents": number
+      "docsUrl": string | null
+      "pickupMinutes": number
+      "replyFrom": string | null
+      "retentionMonths": number
+    }
+  }
+  "support.site_create": {
+    input: {
+      "allowedOrigins": Array<string>
+      "name": string
+    }
+    output: unknown
+  }
+  "support.site_secret_reveal": {
+    input: {
+      "siteId": string
+    }
+    output: unknown
+  }
+  "support.site_secret_rotate": {
+    input: {
+      "siteId": string
+    }
+    output: unknown
+  }
+  "support.site_update": {
+    input: {
+      "allowedOrigins"?: Array<string>
+      "name"?: string
+      "siteId": string
+    }
+    output: unknown
+  }
+  "support.sites_list": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "support.style_get": {
+    input: {
+      "siteId": string
+    }
+    output: {
+      "siteId": string
+      "style": {
+        "accentColor": string | null
+        "backgroundColor": string | null
+        "botAvatarUrl": string | null
+        "botName": string
+        "greeting": string
+        "launcherIcon": "chat" | "help" | "sparkle"
+        "position": "bottom-right" | "bottom-left"
+        "radius": number
+        "suggestedQuestions": Array<string>
+        "textColor": string | null
+      }
+    }
+  }
+  "support.style_set": {
+    input: {
+      "siteId": string
+      "style": {
+        "accentColor"?: string | null
+        "backgroundColor"?: string | null
+        "botAvatarUrl"?: string | null
+        "botName"?: string
+        "greeting"?: string
+        "launcherIcon"?: "chat" | "help" | "sparkle"
+        "position"?: "bottom-right" | "bottom-left"
+        "radius"?: number
+        "suggestedQuestions"?: Array<string>
+        "textColor"?: string | null
+      }
+    }
+    output: {
+      "siteId": string
+      "style": {
+        "accentColor": string | null
+        "backgroundColor": string | null
+        "botAvatarUrl": string | null
+        "botName": string
+        "greeting": string
+        "launcherIcon": "chat" | "help" | "sparkle"
+        "position": "bottom-right" | "bottom-left"
+        "radius": number
+        "suggestedQuestions": Array<string>
+        "textColor": string | null
+      }
+    }
+  }
+  "support.take_over": {
+    input: {
+      "conversationId": string
+    }
+    output: {
+      "conversation": {
+        "area": string | null
+        "closedAt": string | null
+        "consentAt": string | null
+        "email": string | null
+        "escalatedAt": string | null
+        "holderId": string | null
+        "id": string
+        "identity": ({
+          "email": string | null
+          "name": string | null
+          "userId": string
+        }) | null
+        "language": string | null
+        "lastMessageAt": string
+        "mood": ("calm" | "unsure" | "annoyed" | "angry") | null
+        "siteId": string
+        "startedAt": string
+        "state": "open" | "waiting" | "with_person" | "closed"
+        "tier": "visitor" | "user" | "pro"
+      }
+    }
+  }
+  "support.who_is_on_duty": {
+    input: {
+      "at"?: string
+    }
+    output: unknown
+  }
   "tasks.applaud": {
     input: {
       "closure_id": string
@@ -9151,6 +9485,32 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "substrate.health",
   "substrate.secret_set",
   "substrate.status",
+  "support.booking_pages",
+  "support.close",
+  "support.conversation_get",
+  "support.conversations_list",
+  "support.duty_get",
+  "support.duty_override",
+  "support.duty_set",
+  "support.file_answer",
+  "support.gaps_list",
+  "support.hand_back",
+  "support.knowledge_sources_get",
+  "support.knowledge_sources_set",
+  "support.reply",
+  "support.reply_by_email",
+  "support.reply_senders",
+  "support.rules_get",
+  "support.rules_set",
+  "support.site_create",
+  "support.site_secret_reveal",
+  "support.site_secret_rotate",
+  "support.site_update",
+  "support.sites_list",
+  "support.style_get",
+  "support.style_set",
+  "support.take_over",
+  "support.who_is_on_duty",
   "tasks.applaud",
   "tasks.assign",
   "tasks.assignees",

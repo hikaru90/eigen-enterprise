@@ -79,6 +79,11 @@
     "repo": "hikaru90/ee-mod-search-console",
     "sha256": "085a72660e3a2cf701285a306e60833728cc36312b5cdbd649d99838b0e18d8b"
   },
+  "support": {
+    "version": "0.1.0",
+    "repo": "hikaru90/ee-mod-support",
+    "sha256": "a36355a378b4010815e5a82eb8597ed751226de257d3f273af5251edcb7f07ae"
+  },
   "trace-hub": {
     "version": "1.0.0",
     "repo": "hikaru90/ee-mod-trace-hub",

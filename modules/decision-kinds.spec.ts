@@ -101,6 +101,7 @@ const LOCKED_KIND_COPIES: Record<string, readonly KindText[]> = {
   drive: [driveFolderFit],
   website: [WEBSITE_PAGE_AUDIENCE_DEF],
   'search-console': SEARCH_CONSOLE_DECISION_KINDS,
+  support: [...SUPPORT_DECISION_KINDS, MESSAGE_AREA],
 }
 
 describe('the decision kinds catalog', () => {

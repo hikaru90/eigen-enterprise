@@ -2,6 +2,14 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-14 — Support module 0.1.0 released and pinned (website chat answered by AI, escalated to the person on duty)
+
+- **Shipped:** `hikaru90/ee-mod-support` (new public repo, Apache-2.0) v0.1.0, signed, pinned in `modules.lock.json`. Core: the `/pub/<module>` visitor surface (coreApi 1.1.0), decide-time choices + Support's kinds/events/`life-buoy` (1.2.0), release.json `public.static` + build copy, CSP merge, Support AI usage product. Plan: `plan/phase-support.md`.
+- **Owner decisions:** free users (visitors, app users) never reach a person for now; pro (€30) users can always ask for one and Jev also escalates; escalations answered in the Support desk; the bot may create a contact (after consent) and hand out the owner's booking link.
+- **Found at the release gate (module, first run ever):** chat page had raw U+2028/9 inside regex literals (parse error); desk tool specs didn't bind the SDK test host; messages of one moment could reorder (added `seq`); **the module role has no usage on `public` (core 0256), so `public.vector` would have failed every install** — embeddings are `float8[]`, ranked in the module (small knowledge base). Postgres spec now covers the pipeline store.
+- **Also fixed:** `scripts/modules-lock.spec.ts` still pinned search-console 0.2.0 (main bumped it to 0.3.2).
+- **Open:** reply-by-email needs the Email module's admin role (non-admins on duty can't yet); per-IP abuse tightening; cleanup of expired blocks; Brand colours read via `brand.visual_set_list` (no SDK read yet); moving `/book` onto `/pub` (calendar repo).
+
 ## 2026-12-14 — SEO: site inventory, subpage suggestions and `search_console.keyword_plan` (ee-mod-search-console 0.3.2)
 
 Owner: "write a function to improve the ranking on a specific keyword … research how Google ranks … everything exposed over the MCP"; then "integrate everything that lives in worktrees, commit, push". Two sessions built it (branches `seo-subpages`, `seo-keyword-plan`), integrated here.
