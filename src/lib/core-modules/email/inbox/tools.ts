@@ -9,6 +9,7 @@ import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import { EMAIL_MODULE_ID } from '../manifest'
 import { sendDraft } from './draft-send'
 import { createDraft, deleteDraft, getDraft, listDrafts, updateDraft } from './drafts'
+import { livePrivacy, type PrivacyReader } from '$lib/server/privacy'
 import { InboxError } from './errors'
 import { RECIPIENT_LIMIT_MAX, companyRecipients, suggestRecipients, type VisibleContacts } from './recipients'
 import { sendMail } from './send'
@@ -60,6 +61,8 @@ export type InboxToolDeps = {
   /** Makes a task of the caller's own (live: Memory's `memory.create_task` as the caller). */
   createTask?: (ctx: ToolContext, title: string) => Promise<{ taskId: string }>
   contacts?: (ctx: ToolContext) => VisibleContacts
+  /** Privacy mode for the caller (live: $lib/server/privacy). */
+  privacy?: PrivacyReader
 }
 
 const ROLES = { roles: ['admin', 'member', 'agent'] }
@@ -319,6 +322,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
   const cancel = opts.cancelScheduled ?? liveCancel
   const contacts = opts.contacts ?? liveContacts
   const createTask = opts.createTask ?? liveCreateTask
+  const privacy = opts.privacy ?? livePrivacy
 
   /** As the mailbox pages: a failed receipt-rule sync keeps the change and reports Amazon's reason. */
   const synced = async <T extends object>(out: T) => {
@@ -366,12 +370,13 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
     }),
     read(
       'email.recipient_suggest',
-      'Addresses to write to, for the compose form\'s To / Cc / Bcc: company members, the contacts you may see, and the people your mailboxes mailed with, whose name or address contains the query (best matches first). Each with name, address and source (member, contact, history). With company: true also `company`: every person in the company with name and address (whole-company send).',
+      'Addresses to write to, for the compose form\'s To / Cc / Bcc: company members, the contacts you may see, and the people your mailboxes mailed with, whose name or address contains the query (best matches first). Each with name, address and source (member, contact, history). With company: true also `company`: every person in the company with name and address (whole-company send). While privacy mode is on no member is suggested, and company: true is refused.',
       suggestInput,
       async (ctx, input: z.infer<typeof suggestInput>) => {
         const deps = await inbox()
-        const suggestions = await suggestRecipients(deps, actor(ctx), input, contacts(ctx))
-        return input.company ? { suggestions, company: await companyRecipients(deps, actor(ctx)) } : { suggestions }
+        const shown = await privacy(actor(ctx))
+        const suggestions = await suggestRecipients(deps, actor(ctx), input, contacts(ctx), shown)
+        return input.company ? { suggestions, company: await companyRecipients(deps, actor(ctx), shown) } : { suggestions }
       },
     ),
     read(
