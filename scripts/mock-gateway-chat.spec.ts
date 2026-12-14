@@ -77,6 +77,68 @@ describe('mockChatCompletion', () => {
     expect(out.response.choices[0].message.content).toBe(MOCK_ANSWER)
   })
 
+  it('reaches the chosen tool through ee when only ee is offered (the brain: no pinned tools)', () => {
+    const out = mockChatCompletion(
+      {
+        model: 'mock-chat-model',
+        tools: [tool('ee')],
+        messages: [{ role: 'user', content: 'hi' }],
+      },
+      {},
+    )
+    const choice = out.response.choices[0]
+    expect(choice.finish_reason).toBe('tool_calls')
+    expect(choice.message.tool_calls).toHaveLength(1)
+    expect(choice.message.tool_calls[0].function.name).toBe('ee')
+    expect(JSON.parse(choice.message.tool_calls[0].function.arguments)).toEqual({
+      args: ['tool', 'run', DEFAULT_MOCK_TOOL],
+      input: {},
+    })
+
+    const picked = mockChatCompletion(
+      { tools: [tool('ee')], messages: [{ role: 'user', content: 'post [mock-tool:messages.post]' }] },
+      {},
+    )
+    expect(JSON.parse(picked.response.choices[0].message.tool_calls[0].function.arguments).args).toEqual([
+      'tool',
+      'run',
+      'messages.post',
+    ])
+
+    const none = mockChatCompletion(
+      { tools: [tool('ee')], messages: [{ role: 'user', content: 'plain [mock-tool:none]' }] },
+      {},
+    )
+    expect(none.response.choices[0].message.content).toBe(MOCK_ANSWER)
+  })
+
+  it('calls the chosen tool by name when it is offered directly, even next to ee', () => {
+    const out = mockChatCompletion(
+      { tools: [tool('ee'), tool(DEFAULT_MOCK_TOOL)], messages: [{ role: 'user', content: 'hi' }] },
+      {},
+    )
+    expect(out.response.choices[0].message.tool_calls[0].function).toEqual({ name: DEFAULT_MOCK_TOOL, arguments: '{}' })
+  })
+
+  it('answers in plain text once the ee call came back', () => {
+    const out = mockChatCompletion(
+      {
+        tools: [tool('ee')],
+        messages: [
+          { role: 'user', content: 'hi' },
+          {
+            role: 'assistant',
+            content: null,
+            tool_calls: [{ id: 'c1', type: 'function', function: { name: 'ee', arguments: '{"args":["tool","run","website.list_pages"],"input":{}}' } }],
+          },
+          { role: 'tool', tool_call_id: 'c1', content: '{"pages":[]}' },
+        ],
+      },
+      {},
+    )
+    expect(out.response.choices[0].message).toEqual({ role: 'assistant', content: MOCK_ANSWER })
+  })
+
   it('[mock-tool:name] in the latest user message picks the tool', () => {
     const out = mockChatCompletion(
       {
