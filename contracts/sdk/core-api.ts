@@ -6195,7 +6195,7 @@ export type CoreApiTools = {
         "detail": string
         "href": string
         "key": string
-        "kind": "question" | "task" | "task_update" | "coworker" | "recap" | "calendar_invite"
+        "kind": "question" | "task" | "task_update" | "coworker" | "recap" | "calendar_invite" | "mail"
         "title": string
         "unread": boolean
       }>
@@ -6258,7 +6258,7 @@ export type CoreApiTools = {
         "detail": string
         "href": string
         "key": string
-        "kind": "question" | "task" | "task_update" | "coworker" | "recap" | "calendar_invite"
+        "kind": "question" | "task" | "task_update" | "coworker" | "recap" | "calendar_invite" | "mail"
         "title": string
         "unread": boolean
       }>
@@ -6318,6 +6318,7 @@ export type CoreApiTools = {
       "dailySummaryTimeLocal": string
       "eventNotificationsEnabled": boolean
       "eventReminderLeadMinutes": number
+      "newMailNotificationsEnabled": boolean
       "taskClosureToastsEnabled": boolean
       "taskEmailsEnabled": boolean
       "timezoneOffsetMinutes": number
@@ -6330,6 +6331,7 @@ export type CoreApiTools = {
       "dailySummaryTimeLocal": string
       "eventNotificationsEnabled": boolean
       "eventReminderLeadMinutes": number
+      "newMailNotificationsEnabled"?: boolean
       "taskClosureToastsEnabled"?: boolean
       "taskEmailsEnabled"?: boolean
       "timezoneOffsetMinutes": number
@@ -6341,6 +6343,7 @@ export type CoreApiTools = {
       "eventNotificationsEnabled": boolean
       "eventReminderLeadMinutes": number
       "message": string
+      "newMailNotificationsEnabled": boolean
       "taskClosureToastsEnabled": boolean
       "taskEmailsEnabled": boolean
       "timezoneOffsetMinutes": number

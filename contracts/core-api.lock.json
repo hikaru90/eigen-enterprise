@@ -36324,7 +36324,8 @@
                     "task_update",
                     "coworker",
                     "recap",
-                    "calendar_invite"
+                    "calendar_invite",
+                    "mail"
                   ],
                   "type": "string"
                 },
@@ -36631,7 +36632,8 @@
                     "task_update",
                     "coworker",
                     "recap",
-                    "calendar_invite"
+                    "calendar_invite",
+                    "mail"
                   ],
                   "type": "string"
                 },
@@ -36909,6 +36911,9 @@
           "eventReminderLeadMinutes": {
             "type": "number"
           },
+          "newMailNotificationsEnabled": {
+            "type": "boolean"
+          },
           "taskClosureToastsEnabled": {
             "type": "boolean"
           },
@@ -36925,6 +36930,7 @@
           "dailySummaryTimeLocal",
           "eventNotificationsEnabled",
           "eventReminderLeadMinutes",
+          "newMailNotificationsEnabled",
           "taskClosureToastsEnabled",
           "taskEmailsEnabled",
           "timezoneOffsetMinutes"
@@ -36966,6 +36972,10 @@
             "maximum": 9007199254740991,
             "minimum": 1,
             "type": "integer"
+          },
+          "newMailNotificationsEnabled": {
+            "description": "A notification (bell + your devices) for each new mail arriving in the inbox of a mailbox you own or are assigned to. Left out: unchanged.",
+            "type": "boolean"
           },
           "taskClosureToastsEnabled": {
             "description": "A toast in the app when a colleague closes a task (with an Applaud button). Left out: unchanged.",
@@ -37013,6 +37023,9 @@
           "message": {
             "type": "string"
           },
+          "newMailNotificationsEnabled": {
+            "type": "boolean"
+          },
           "taskClosureToastsEnabled": {
             "type": "boolean"
           },
@@ -37030,6 +37043,7 @@
           "eventNotificationsEnabled",
           "eventReminderLeadMinutes",
           "message",
+          "newMailNotificationsEnabled",
           "taskClosureToastsEnabled",
           "taskEmailsEnabled",
           "timezoneOffsetMinutes"
