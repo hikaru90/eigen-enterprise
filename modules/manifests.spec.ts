@@ -442,6 +442,11 @@ describe('per-app domains (D-W2): human-only tools, never agent-gated', () => {
     'website.app_mail_enable',
     'website.app_mail_disable',
     'website.app_usage',
+    // SEO Apply (website 1.1.0): find, read and commit in the app's own repo.
+    'website.app_source_find',
+    'website.app_source_read',
+    'website.app_source_commit',
+    'website.app_source_write_check',
   ]
 
   const agent: ToolContext = {

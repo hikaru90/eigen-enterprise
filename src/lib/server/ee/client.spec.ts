@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EeClient, PREVIEW_BUSY, PreviewBusyError, SubstrateError, type EeStatus, type EeTransport, type PreviewView } from './client'
+import { EeClient, PREVIEW_BUSY, PreviewBusyError, SOURCE_PROBLEM, SubstrateError, type EeStatus, type EeTransport, type PreviewView } from './client'
 
 const view = (over: Partial<PreviewView> = {}): PreviewView => ({
   id: 'pv3f9a0c12be47',
@@ -149,5 +149,50 @@ describe('ee client: the hosted address (plan/hosted-address.md H5)', () => {
   it('an empty status fails loud', async () => {
     const { client } = recording(() => ({ status: 200, data: null }))
     await expect(client.status()).rejects.toMatchObject({ status: 502 })
+  })
+})
+
+describe('ee client: committing to an app’s repo (coreApi 1.1)', () => {
+  it('grepSource repeats `text` per searched text; sourceFile sends `max` only when asked', async () => {
+    const { client, calls } = recording(() => ({ status: 200, data: { files: [] } }))
+    await client.grepSource({ name: 'gh-site', rev: 'c'.repeat(40), texts: ['Fast search', 'a&b'] })
+    await client.sourceFile({ name: 'gh-site', rev: 'c'.repeat(40), path: 'src/a.js' })
+    await client.sourceFile({ name: 'gh-site', rev: 'c'.repeat(40), path: 'src/a.js', max: 524288 })
+    expect(calls.map((c) => c.path)).toEqual([
+      `/v1/sources/grep?name=gh-site&rev=${'c'.repeat(40)}&text=Fast+search&text=a%26b`,
+      `/v1/sources/file?name=gh-site&rev=${'c'.repeat(40)}&path=src%2Fa.js`,
+      `/v1/sources/file?name=gh-site&rev=${'c'.repeat(40)}&path=src%2Fa.js&max=524288`,
+    ])
+  })
+
+  it('commitSource and checkSourceWrite post the contract bodies', async () => {
+    const { client, calls } = recording((_m, path) => ({ status: 200, data: path.endsWith('/commit') ? { commit: 'd'.repeat(40) } : { ok: true, message: null, denied: false } }))
+    const commit = {
+      name: 'gh-site',
+      url: 'git@github.com:kindred/site.git',
+      ref: 'main',
+      deployKeyId: 'dk_' + 'a'.repeat(24),
+      base: 'c'.repeat(40),
+      files: [{ path: 'src/a.js', content: 'export const a = 1\n' }],
+      message: 'SEO: retitle',
+      author: { name: 'eigenEnterprise', email: 'ee@os.example.com' },
+      coAuthor: { name: 'Ada', email: 'ada@example.com' },
+    }
+    expect(await client.commitSource(commit)).toEqual({ commit: 'd'.repeat(40) })
+    const check = { name: 'gh-site', url: 'https://github.com/kindred/site.git', ref: 'main', token: 'ghs_x' }
+    expect(await client.checkSourceWrite(check)).toEqual({ ok: true, message: null, denied: false })
+    expect(calls).toEqual([
+      { method: 'POST', path: '/v1/sources/commit', body: commit },
+      { method: 'POST', path: '/v1/sources/write-check', body: check },
+    ])
+  })
+
+  it('a refused commit is a SubstrateError carrying ee’s problem type', async () => {
+    const { client } = recording(() => ({ status: 403, data: { type: SOURCE_PROBLEM.pushDenied, detail: 'the remote refused write access to main: marked as read only' } }))
+    const err = await client
+      .commitSource({ name: 'gh-site', url: 'https://github.com/kindred/site.git', ref: 'main', base: 'c'.repeat(40), files: [{ path: 'a', content: 'a' }], message: 'm', author: { name: 'e', email: 'e@x.y' } })
+      .catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(SubstrateError)
+    expect(err).toMatchObject({ status: 403, type: 'urn:ee:push_denied' })
   })
 })

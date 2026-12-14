@@ -21,7 +21,7 @@ export const AI_PRODUCTS = {
   repos: { label: 'Repos', description: 'Repository summaries.' },
   branding: { label: 'Branding', description: 'Brand guideline, extraction, captions and material texts.' },
   website: { label: 'Website', description: 'Page audience checks and app deploy help.' },
-  seo: { label: 'SEO', description: 'Writing the changes that help a page rank for a keyword.' },
+  seo: { label: 'SEO', description: 'Writing the changes that help a page rank for a keyword, and the exact edit of the site’s source.' },
   drive: { label: 'Drive', description: 'Archive and folder suggestions, looking at images and summarising changes between versions.' },
   contribute: { label: 'Contribute', description: 'Judging, scrubbing and summarising wishes and modules.' },
   email: { label: 'Email', description: 'To-dos, summaries and prepared replies for arrived mail; writing and editing marketing emails in the builder; email design from a website.' },
@@ -131,6 +131,7 @@ export const AI_TASKS = {
   'website.app_diagnose': { product: 'website', label: 'Deploy diagnosis', op: 'app_deploy_diagnose' },
 
   'seo.keyword_plan': { product: 'seo', label: 'Keyword plans' },
+  'seo.site_edit': { product: 'seo', label: 'Site changes for a keyword' },
 
   'drive.archive_suggest': { product: 'drive', label: 'Archive suggestions', op: 'drive_archive_suggest' },
   'drive.image_read': { product: 'drive', label: 'Looking at images and PDFs' },

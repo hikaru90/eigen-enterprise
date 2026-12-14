@@ -20,6 +20,8 @@ class FakeSystem implements System {
   /** Files at the rev a mirror is asked about (git ls-tree / git show). */
   gitTree: Record<string, string> = {}
   symlinks = new Set<string>()
+  /** git grep -F: text → the files holding it. */
+  grep: Record<string, string[]> = {}
   async readFile(p: string) {
     return this.files.get(p) ?? null
   }
@@ -42,6 +44,13 @@ class FakeSystem implements System {
       this.files.set(f, 'PRIVATE-KEY-MATERIAL')
       this.files.set(`${f}.pub`, 'ssh-ed25519 AAAAPUB ee-deploy\n')
     }
+    if (cmd === 'git' && args.includes('grep')) {
+      const text = args[args.indexOf('-e') + 1]!
+      const rev = args.at(-1)!
+      const files = this.grep[text] ?? []
+      return { code: files.length ? 0 : 1, stdout: files.map((f) => `${rev}:${f}\0`).join(''), stderr: '' }
+    }
+    if (cmd === 'git' && args.includes('rev-parse')) return { code: 0, stdout: `${'a'.repeat(40)}\n`, stderr: '' }
     if (cmd === 'git' && args.includes('ls-tree') && args.includes('-r')) {
       if (args.includes('--name-only')) {
         return { code: 0, stdout: Object.keys(this.gitTree).join('\n') + '\n', stderr: '' }
@@ -479,6 +488,73 @@ describe('control API: apps from the dashboard', () => {
     expect((await call('GET', `/v1/sources/file?name=gh-shop&rev=${rev}&path=logo.png`)).status).toBe(415)
     expect((await call('GET', `/v1/sources/file?name=gh-shop&rev=${rev}&path=link`)).status).toBe(415)
     expect((await call('GET', `/v1/sources/file?name=gh-shop&rev=${rev}&path=missing.md`)).status).toBe(404)
+  })
+
+  it('GET /v1/sources/file takes a larger max (up to 512 KB) for a caller that edits the file; the 64 KB default stays', async () => {
+    const { sys, call } = await start()
+    const rev = 'c'.repeat(40)
+    sys.files.set(`${PATHS.company}/sources/gh-shop.git`, '')
+    sys.gitTree = { 'big.js': 'a'.repeat(100 * 1024), 'huge.js': 'a'.repeat(512 * 1024 + 1) }
+    expect((await call('GET', `/v1/sources/file?name=gh-shop&rev=${rev}&path=big.js`)).status).toBe(413)
+    const ok = await call('GET', `/v1/sources/file?name=gh-shop&rev=${rev}&path=big.js&max=524288`)
+    expect(ok.status).toBe(200)
+    expect((ok.data as { size: number }).size).toBe(100 * 1024)
+    expect((await call('GET', `/v1/sources/file?name=gh-shop&rev=${rev}&path=huge.js&max=524288`)).status).toBe(413)
+    expect((await call('GET', `/v1/sources/file?name=gh-shop&rev=${rev}&path=big.js&max=524289`)).status).toBe(400)
+  })
+
+  it('GET /v1/sources/grep takes 1..10 one-line texts and answers the files with their matches', async () => {
+    const { sys, call } = await start()
+    const rev = 'c'.repeat(40)
+    sys.files.set(`${PATHS.company}/sources/gh-shop.git`, '')
+    sys.grep = { 'Fast search': ['src/a.js', 'src/b.js'], 'Find anything': ['src/b.js'] }
+    const r = await call('GET', `/v1/sources/grep?name=gh-shop&rev=${rev}&text=${encodeURIComponent('Fast search')}&text=${encodeURIComponent('Find anything')}`)
+    expect(r).toEqual({
+      status: 200,
+      data: { files: [{ path: 'src/b.js', matches: ['Fast search', 'Find anything'] }, { path: 'src/a.js', matches: ['Fast search'] }] },
+    })
+    const eleven = Array.from({ length: 11 }, (_, n) => `text=t${n}`).join('&')
+    expect((await call('GET', `/v1/sources/grep?name=gh-shop&rev=${rev}&${eleven}`)).status).toBe(400)
+    expect((await call('GET', `/v1/sources/grep?name=gh-shop&rev=${rev}`)).status).toBe(400)
+    expect((await call('GET', `/v1/sources/grep?name=gh-shop&rev=${rev}&text=${encodeURIComponent('a\nb')}`)).status).toBe(400)
+    expect((await call('GET', `/v1/sources/grep?name=gh-nope&rev=${rev}&text=x`)).status).toBe(404)
+  })
+
+  it('POST /v1/sources/commit validates the change and who it is by; a missing mirror is 404', async () => {
+    const { call } = await start()
+    const commit = {
+      name: 'gh-shop',
+      url: 'https://github.com/kindred/shop.git',
+      ref: 'main',
+      base: 'c'.repeat(40),
+      files: [{ path: 'a.txt', content: 'a' }],
+      message: 'm',
+      author: { name: 'eigenEnterprise', email: 'ee@os.example.com' },
+      coAuthor: { name: 'Ada', email: 'ada@example.com' },
+    }
+    expect((await call('POST', '/v1/sources/commit', { ...commit, author: { name: 'x <evil>', email: 'ee@os.example.com' } })).status).toBe(400)
+    expect((await call('POST', '/v1/sources/commit', { ...commit, coAuthor: { name: 'Ada', email: 'ada@example.com\nX: y' } })).status).toBe(400)
+    expect((await call('POST', '/v1/sources/commit', { ...commit, files: [] })).status).toBe(400)
+    expect((await call('POST', '/v1/sources/commit', { ...commit, files: Array.from({ length: 11 }, (_, n) => ({ path: `f${n}`, content: 'x' })) })).status).toBe(400)
+    expect((await call('POST', '/v1/sources/commit', { ...commit, base: 'main' })).status).toBe(400)
+    expect((await call('POST', '/v1/sources/commit', commit)).status).toBe(404)
+  })
+
+  it('a refused source write answers ee’s problem type (the caller tells the classes apart structurally)', async () => {
+    const { sys, call } = await start()
+    sys.files.set(`${PATHS.company}/sources/gh-shop.git`, '')
+    // The mirror's branch is at a*40 (the fake's rev-parse): another base is stale.
+    const r = await call('POST', '/v1/sources/commit', {
+      name: 'gh-shop',
+      url: 'https://github.com/kindred/shop.git',
+      ref: 'main',
+      base: 'b'.repeat(40),
+      files: [{ path: 'a.txt', content: 'a' }],
+      message: 'm',
+      author: { name: 'eigenEnterprise', email: 'ee@os.example.com' },
+    })
+    expect(r.status).toBe(409)
+    expect((r.data as { type: string }).type).toBe('urn:ee:source_stale')
   })
 })
 
