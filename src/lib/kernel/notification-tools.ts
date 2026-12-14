@@ -44,6 +44,7 @@ const settingsSchema = z.object({
   taskEmailsEnabled: z.boolean(),
   taskClosureToastsEnabled: z.boolean(),
   callWaitingAlertsEnabled: z.boolean(),
+  newMailNotificationsEnabled: z.boolean(),
 })
 export type NotificationSettings = z.infer<typeof settingsSchema>
 
@@ -60,6 +61,10 @@ const settingsSetInput = z
       .boolean()
       .optional()
       .describe('A short jingle in the app and a notification on your devices when people or guests are already in a scheduled call you are invited to and you are not (once per call). Left out: unchanged.'),
+    newMailNotificationsEnabled: z
+      .boolean()
+      .optional()
+      .describe('A notification (bell + your devices) for each new mail arriving in the inbox of a mailbox you own or are assigned to. Left out: unchanged.'),
   })
   .strict()
 
@@ -68,7 +73,7 @@ export type NotificationSettingsChange = z.infer<typeof settingsSetInput>
 /** One item of a person's inbox (src/lib/server/notifications/inbox.ts). */
 const inboxItemSchema = z.object({
   key: z.string(),
-  kind: z.enum(['question', 'task', 'task_update', 'coworker', 'recap', 'calendar_invite']),
+  kind: z.enum(['question', 'task', 'task_update', 'coworker', 'recap', 'calendar_invite', 'mail']),
   title: z.string(),
   detail: z.string(),
   href: z.string(),
@@ -181,7 +186,7 @@ export function createNotificationTools(deps: { port: NotificationsPort }): Tool
       name: 'notifications.inbox',
       module: 'kernel',
       summary:
-        'Your inbox (the bell in the top bar): what needs you, newest first — in `items`, team questions asked of you that you have not answered (kind question), tasks given to you (task), news on tasks you gave out (task_update), your AI co-workers\' finished results (coworker) and your newest daily recap (recap: its text in detail; recap.settings_get / recap.settings_set switch it), and calendar invitations received by mail, their new times and cancellations (calendar_invite: href opens the mail, where it is accepted or dismissed); in a separate list `mentions`, the channel messages and thread replies that @mentioned you (kind mention, href opens the conversation or thread); in `reminders`, your due reminders (kind reminder; unread again at each new occurrence); in `releases`, for the owner and admins, a newer eigenEnterprise release ready to install (kind release, href /settings/updates; it leaves once the server runs it); each with where to open it (href) and whether you have read it, plus the unread count. An item leaves when its source is done (question answered, task done, result acknowledged); mark it read with notifications.mark_read.',
+        'Your inbox (the bell in the top bar): what needs you, newest first — in `items`, team questions asked of you that you have not answered (kind question), tasks given to you (task), news on tasks you gave out (task_update), your AI co-workers\' finished results (coworker) and your newest daily recap (recap: its text in detail; recap.settings_get / recap.settings_set switch it), and calendar invitations received by mail, their new times and cancellations (calendar_invite: href opens the mail, where it is accepted or dismissed), and new unread mail in the Inbox of your mailboxes from the last 3 days (mail: sender as title, subject as detail, href opens the mail; it leaves once the mail is read; notifications.settings_set newMailNotificationsEnabled switches it and the push off); in a separate list `mentions`, the channel messages and thread replies that @mentioned you (kind mention, href opens the conversation or thread); in `reminders`, your due reminders (kind reminder; unread again at each new occurrence); in `releases`, for the owner and admins, a newer eigenEnterprise release ready to install (kind release, href /settings/updates; it leaves once the server runs it); each with where to open it (href) and whether you have read it, plus the unread count. An item leaves when its source is done (question answered, task done, result acknowledged); mark it read with notifications.mark_read.',
       auditClass: 'read',
       inputSchema: z.object({}),
       outputSchema: inboxSchema,

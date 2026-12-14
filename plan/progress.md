@@ -3,6 +3,15 @@
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
 
+## 2026-12-14 — Email: select mails (wish 98d36704) + new-mail notifications (wish 30d8194f) (branch w1214-email, not pushed, specs not run)
+
+- **Select mails** (98d36704): a checkbox per row and "select all on this page" in the inbox list; while mails are selected the filter row becomes a selection bar (read/unread, star, label, archive, trash, spam, clear). It posts the page's existing `?/bulk` action, i.e. the registry tool `email.mail_update_many` (already covered folder/read/star/label: CLI + agent parity held, nothing to extend). Shift-click selects a range; changing mailbox/folder/search clears the selection. Ported from an uncommitted session diff onto current main.
+- **Mailbox | Studio switch** (same diff): moved from the header's right-hand actions to its own row under the title (PageHeader `lead`, bigger pill with icons); the area tabs below it go quiet (`tabsStyle: 'underline'`). Owner-visible layout change, nothing removed.
+- **New-mail notifications** (30d8194f): each mail stored into a mailbox's **Inbox** folder pushes to everyone who reads that mailbox (holder, or group members) — sender as title, subject as body, click opens the mail; the bell lists unread Inbox mail of the last 3 days (kind `mail`, leaves once read). Setting "New mail" per person (`new_mail_notifications_enabled`, default on, migration 0279) in Settings → Notifications and `notifications.settings_set`.
+  - Decisions: Spam/Trash/sent/drafts never notify (folder from SES verdicts, no reading of the mail); the sender is not notified when the From address is one of their own (sign-in address or an address of a mailbox they read — exact match); the push goes out in the after-receive hook next to the triage queue, never waiting for the AI summary; a failed push to one person is logged and does not stop the others; push words are English like the other server pushes ("(no subject)").
+- Specs (not run): `new-mail-notice.spec.ts`, message-list checkbox cases in `inbox.svelte.spec.ts`, settings specs extended.
+- Open: the push/bell is not cleared when the mail is read elsewhere (the bell item leaves, an already-shown phone notification stays); group mailboxes with many members push to each one.
+
 ## 2026-12-12 — v0.5.84: first module-only release after the split (recap 1.2.1), timed; live on os.cerberusblue.com
 
 Owner asked to measure whether a module change now releases faster. recap 1.2.1 is a version bump with no functional change (hikaru90/ee-mod-recap), pinned in `modules.lock.json` (`ceb8f834`), released as v0.5.84 (`db3a924d`). It also carries `401ccc39` (Settings → Updates no longer shows the failed 0.5.80 job).

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import {
   DEFAULT_TIMEZONE_OFFSET_MINUTES,
   ianaFromOffsetMinutes,
@@ -25,6 +25,8 @@ export type NotificationSettingsInput = {
   taskClosureToastsEnabled?: boolean
   /** A jingle + notification when people are already in a scheduled call I am invited to and I am not. Left out: unchanged. */
   callWaitingAlertsEnabled?: boolean
+  /** A notification (bell + devices) for every new mail in the inbox of a mailbox of mine (wish 30d8194f). Left out: unchanged. */
+  newMailNotificationsEnabled?: boolean
 }
 
 export type NotificationSettingsStored = Required<NotificationSettingsInput>
@@ -65,6 +67,7 @@ export function parseNotificationSettingsBody(body: unknown): NotificationSettin
     ...(typeof o.taskEmailsEnabled === 'boolean' ? { taskEmailsEnabled: o.taskEmailsEnabled } : {}),
     ...(typeof o.taskClosureToastsEnabled === 'boolean' ? { taskClosureToastsEnabled: o.taskClosureToastsEnabled } : {}),
     ...(typeof o.callWaitingAlertsEnabled === 'boolean' ? { callWaitingAlertsEnabled: o.callWaitingAlertsEnabled } : {}),
+    ...(typeof o.newMailNotificationsEnabled === 'boolean' ? { newMailNotificationsEnabled: o.newMailNotificationsEnabled } : {}),
   }
 }
 
@@ -87,6 +90,7 @@ export async function saveNotificationSettings(
       taskEmailsEnabled: userPreference.taskEmailsEnabled,
       taskClosureToastsEnabled: userPreference.taskClosureToastsEnabled,
       callWaitingAlertsEnabled: userPreference.callWaitingAlertsEnabled,
+      newMailNotificationsEnabled: userPreference.newMailNotificationsEnabled,
     })
     .from(userPreference)
     .where(eq(userPreference.userId, userId))
@@ -95,6 +99,7 @@ export async function saveNotificationSettings(
   const taskEmailsEnabled = input.taskEmailsEnabled ?? existing?.taskEmailsEnabled ?? true
   const taskClosureToastsEnabled = input.taskClosureToastsEnabled ?? existing?.taskClosureToastsEnabled ?? true
   const callWaitingAlertsEnabled = input.callWaitingAlertsEnabled ?? existing?.callWaitingAlertsEnabled ?? true
+  const newMailNotificationsEnabled = input.newMailNotificationsEnabled ?? existing?.newMailNotificationsEnabled ?? true
 
   await getDb()
     .insert(userPreference)
@@ -109,6 +114,7 @@ export async function saveNotificationSettings(
       taskEmailsEnabled,
       taskClosureToastsEnabled,
       callWaitingAlertsEnabled,
+      newMailNotificationsEnabled,
     })
     .onConflictDoUpdate({
       target: userPreference.userId,
@@ -122,6 +128,7 @@ export async function saveNotificationSettings(
         taskEmailsEnabled,
         taskClosureToastsEnabled,
         callWaitingAlertsEnabled,
+        newMailNotificationsEnabled,
         updatedAt: new Date(),
       },
     })
@@ -145,6 +152,7 @@ export async function saveNotificationSettings(
     taskEmailsEnabled,
     taskClosureToastsEnabled,
     callWaitingAlertsEnabled,
+    newMailNotificationsEnabled,
     message: `Notification settings saved.${syncMessage}`,
   }
 }
@@ -165,6 +173,7 @@ export async function loadNotificationSettings(userId: string): Promise<Notifica
       taskEmailsEnabled: userPreference.taskEmailsEnabled,
       taskClosureToastsEnabled: userPreference.taskClosureToastsEnabled,
       callWaitingAlertsEnabled: userPreference.callWaitingAlertsEnabled,
+      newMailNotificationsEnabled: userPreference.newMailNotificationsEnabled,
     })
     .from(userPreference)
     .where(eq(userPreference.userId, userId))
@@ -180,6 +189,7 @@ export async function loadNotificationSettings(userId: string): Promise<Notifica
     taskEmailsEnabled: row?.taskEmailsEnabled ?? true,
     taskClosureToastsEnabled: row?.taskClosureToastsEnabled ?? true,
     callWaitingAlertsEnabled: row?.callWaitingAlertsEnabled ?? true,
+    newMailNotificationsEnabled: row?.newMailNotificationsEnabled ?? true,
   }
 }
 
@@ -191,4 +201,15 @@ export async function loadCallWaitingAlertsEnabled(userId: string): Promise<bool
     .where(eq(userPreference.userId, userId))
     .limit(1)
   return row?.on ?? true
+}
+
+/** Of these people, the ones who want a notification for new mail (default on: no row, or the column on). */
+export async function usersWantingNewMailNotifications(userIds: readonly string[]): Promise<string[]> {
+  if (userIds.length === 0) return []
+  const off = await getDb()
+    .select({ userId: userPreference.userId })
+    .from(userPreference)
+    .where(and(inArray(userPreference.userId, [...userIds]), eq(userPreference.newMailNotificationsEnabled, false)))
+  const muted = new Set(off.map((r) => r.userId))
+  return userIds.filter((id) => !muted.has(id))
 }

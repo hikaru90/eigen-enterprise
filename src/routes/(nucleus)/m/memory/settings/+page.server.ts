@@ -89,6 +89,7 @@ export const actions: Actions = {
         taskEmailsEnabled: form.get('taskEmailsEnabled') === 'on',
         taskClosureToastsEnabled: form.get('taskClosureToastsEnabled') === 'on',
         callWaitingAlertsEnabled: form.get('callWaitingAlertsEnabled') === 'on',
+        newMailNotificationsEnabled: form.get('newMailNotificationsEnabled') === 'on',
       })
     } catch (e) {
       return fail(

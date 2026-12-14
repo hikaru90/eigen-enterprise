@@ -7,6 +7,7 @@ export type NotificationSettingsPayload = {
   taskEmailsEnabled?: boolean
   taskClosureToastsEnabled?: boolean
   callWaitingAlertsEnabled?: boolean
+  newMailNotificationsEnabled?: boolean
 }
 
 export type NotificationSettingsResponse = NotificationSettingsPayload & {

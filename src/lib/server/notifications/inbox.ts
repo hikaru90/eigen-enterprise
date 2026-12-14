@@ -18,10 +18,11 @@
  * b91e73fa) and calendar invitations received by mail (kind calendar_invite) are in `items`: the
  * bell lists every item the same way. A hung slot ee's watchdog restarted (kind server, owner only)
  * is its own list `serverAlerts` (substrate/watchdog-notice.ts), and so is a critical security
- * finding (`securityAlerts`, kind security, owner and admins).
+ * finding (`securityAlerts`, kind security, owner and admins). New unread mail in the Inbox of a mailbox
+ * the person reads (kind mail, wish 30d8194f) is in `items`.
  */
 
-export type InboxKind = 'reminder' | 'question' | 'task' | 'task_update' | 'coworker' | 'mention' | 'release' | 'recap' | 'server' | 'calendar_invite' | 'security'
+export type InboxKind = 'reminder' | 'question' | 'task' | 'task_update' | 'coworker' | 'mention' | 'release' | 'recap' | 'server' | 'calendar_invite' | 'security' | 'mail'
 
 /** What each kind's keys start with: `<source>:<id>` (a task and news on it share `task`). A new kind must be added here to compile. */
 const KEY_SOURCE: Record<InboxKind, string> = {
@@ -36,6 +37,7 @@ const KEY_SOURCE: Record<InboxKind, string> = {
   server: 'server',
   calendar_invite: 'calendar_invite',
   security: 'security',
+  mail: 'mail',
 }
 const KEY_SOURCES: ReadonlySet<string> = new Set(Object.values(KEY_SOURCE))
 

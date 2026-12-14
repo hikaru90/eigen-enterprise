@@ -1898,6 +1898,13 @@
       "when": 1795200000278,
       "tag": "0278_mail_flows_graph_contacts_api",
       "breakpoints": true
+    },
+    {
+      "idx": 279,
+      "version": "7",
+      "when": 1795200000279,
+      "tag": "0279_new_mail_notifications_setting",
+      "breakpoints": true
     }
   ]
 }

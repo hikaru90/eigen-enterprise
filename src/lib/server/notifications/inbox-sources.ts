@@ -111,6 +111,8 @@ export async function liveInboxSources(userId: string): Promise<InboxSourceItem[
   const { serverAlertInboxSource } = await import('$lib/server/substrate/watchdog-notice-live')
   // A critical security finding, for the owner and admins (Settings → Security).
   const { securityInboxSource } = await import('$lib/server/security/live')
+  // New unread mail in the Inbox of the person's mailboxes (wish 30d8194f); Email is a core module.
+  const { newMailBellItems } = await import('$lib/core-modules/email/inbox/new-mail-notice-live')
   return [
     ...inboxItemsFrom({ reminders, questions: questions.questions, tasks, notices, mentions, done: new Set(done) }),
     ...(await releaseInboxSource(userId)),
@@ -118,6 +120,7 @@ export async function liveInboxSources(userId: string): Promise<InboxSourceItem[
     ...(await calendarInvitesFor(userId)),
     ...(await serverAlertInboxSource(userId)),
     ...(await securityInboxSource(userId)),
+    ...(await newMailBellItems(userId)),
   ]
 }
 

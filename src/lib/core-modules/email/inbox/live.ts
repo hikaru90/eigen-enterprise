@@ -91,7 +91,8 @@ export function inboundDeps(received: IngestDeps['received']): Promise<import('.
         store: dbInboxStore(createScopedDrizzle(appSql)),
         raw,
         discard: (bucket: string, key: string) => raw.deleteRaw(bucket, key),
-        received: afterReceived([received, queueMailTriage]),
+        // The new-mail push goes out next to the triage, never after it (wish 30d8194f).
+        received: afterReceived([received, queueMailTriage, async (mail) => (await import('./new-mail-notice-live')).pushNewMail(mail)]),
       },
     }
   })().catch((err) => {
