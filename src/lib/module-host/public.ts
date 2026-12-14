@@ -27,6 +27,8 @@ export type PublicRequest = {
   request: Request
   url: URL
   clientIp: string | null
+  /** Is the module switched on (Settings › Plugins)? A switched-off module's public surface is a 404. */
+  isActive: (moduleId: string) => Promise<boolean>
 }
 
 const limiter = new FixedWindowLimiter()
@@ -147,6 +149,8 @@ export async function handlePublic(req: PublicRequest): Promise<Response> {
   const module = moduleId ? getLoadedModule(moduleId) : undefined
   const surface = module?.publicSurface
   if (!module || !surface) return text(404, 'Not Found')
+  // A switched-off module answers nothing to visitors (its pages and APIs are gated for members too).
+  if (!(await req.isActive(module.id))) return text(404, 'Not Found')
   const rest = segs.slice(1)
 
   if (rest[0] === PUBLIC_STATIC_SEGMENT && rest.length === 2)

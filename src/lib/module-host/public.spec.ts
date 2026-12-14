@@ -22,6 +22,7 @@ const json = (statics: string[] = ['widget.js']): OfficialModuleJson => ({
 })
 
 let seen: unknown[] = []
+const switchedOff = new Set<string>()
 const surface = (over: Partial<PublicSurface> = {}): PublicSurface =>
   definePublicSurface({
     routes: [
@@ -65,13 +66,14 @@ const mount = (s: PublicSurface = surface()) =>
 
 const call = (path: string, init: RequestInit & { ip?: string } = {}) => {
   const url = new URL(`https://os.example${path}`)
-  return handlePublic({ request: new Request(url, init), url, clientIp: init.ip ?? '10.0.0.1' })
+  return handlePublic({ request: new Request(url, init), url, clientIp: init.ip ?? '10.0.0.1', isActive: async (id) => !switchedOff.has(id) })
 }
 
 beforeEach(() => {
   clearLoadedModules()
   resetPublicRateLimits()
   seen = []
+  switchedOff.clear()
   dir = mkdtempSync(join(tmpdir(), 'pub-'))
   mkdirSync(join(dir, 'client'))
   writeFileSync(join(dir, 'client', 'widget.js'), 'console.log(1)')
@@ -83,6 +85,12 @@ describe('public surface: routing', () => {
   it('404s a module without a public surface or an unknown route', async () => {
     expect((await call('/pub/nobody/chat?site=s1')).status).toBe(404)
     expect((await call('/pub/support/nope?site=s1')).status).toBe(404)
+  })
+  it('404s every route and file of a switched-off module, without calling it', async () => {
+    switchedOff.add('support')
+    expect((await call('/pub/support/chat?site=s1')).status).toBe(404)
+    expect((await call('/pub/support/static/widget.js')).status).toBe(404)
+    expect(seen).toEqual([])
   })
 })
 
@@ -143,7 +151,7 @@ describe('public surface: rate limits', () => {
   })
   it('fails loud without a client address', async () => {
     const url = new URL('https://os.example/pub/support/chat?site=s1')
-    await expect(handlePublic({ request: new Request(url), url, clientIp: null })).rejects.toThrow(/client address/)
+    await expect(handlePublic({ request: new Request(url), url, clientIp: null, isActive: async () => true })).rejects.toThrow(/client address/)
   })
 })
 
