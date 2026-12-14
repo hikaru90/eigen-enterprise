@@ -9,6 +9,7 @@ import { CALENDAR_DECISION_KINDS } from './locked-decision-kinds/calendar'
 import { COWORKER_EVENT_MINE_DEF, COWORKER_REPLY_DUE_DEF } from './locked-decision-kinds/coworkers'
 import { coworkerEventMine, coworkerReplyDue, DECISION_KINDS, DRIVE_FOLDER_FIT, tracesTraceValue, websitePageAudience } from './decision-kinds'
 import { driveFolderFit } from './locked-decision-kinds/drive'
+import { SEARCH_CONSOLE_DECISION_KINDS } from './locked-decision-kinds/search-console'
 import { moduleManifests } from './index'
 import { brainMetaLevel } from '../src/lib/core-modules/memory/brain-report'
 import { brainEntitySame } from '$lib/server/brain/graph/decision-kinds'
@@ -96,6 +97,7 @@ const LOCKED_KIND_COPIES: Record<string, readonly KindText[]> = {
   coworkers: [COWORKER_EVENT_MINE_DEF, COWORKER_REPLY_DUE_DEF],
   drive: [driveFolderFit],
   website: [WEBSITE_PAGE_AUDIENCE_DEF],
+  'search-console': SEARCH_CONSOLE_DECISION_KINDS,
 }
 
 describe('the decision kinds catalog', () => {
@@ -152,6 +154,12 @@ describe('the decision kinds catalog', () => {
     expect(DECISION_KINDS.get('traces.trace_value')).toBe(tracesTraceValue)
     // Made from the module's own spec (traces is on the SDK).
     expect(tracesTraceValue).toMatchObject({ id: TRACE_VALUE_DEF.id, choices: ['usage_meta', 'personal_or_content'], status: 'enforced' })
+  })
+
+  it('declares the SEO kinds (suggest_subpages, keyword_plan): enforced, never acting on a guess', () => {
+    for (const spec of SEARCH_CONSOLE_DECISION_KINDS) {
+      expect(DECISION_KINDS.get(spec.id)).toMatchObject({ id: spec.id, module: 'search_console', status: 'enforced', lowConfidence: 0, choices: [...spec.choices] })
+    }
   })
 
   for (const [id, kinds] of Object.entries(LOCKED_KIND_COPIES)) {

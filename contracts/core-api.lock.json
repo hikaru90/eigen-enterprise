@@ -39755,6 +39755,69 @@
       "auditClass": "mutate",
       "input": {
         "additionalProperties": false,
+        "properties": {
+          "engine": {
+            "description": "google or bing. Needed only when the siteUrl (or no siteUrl) leaves more than one property.",
+            "enum": [
+              "google",
+              "bing"
+            ],
+            "type": "string"
+          },
+          "siteUrl": {
+            "description": "The Search Console property (e.g. sc-domain:example.com). Needed only when more than one is connected.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.crawl_site",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "engine": {
+            "enum": [
+              "google",
+              "bing"
+            ],
+            "type": "string"
+          },
+          "siteUrl": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "engine",
+          "siteUrl",
+          "status"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
         "properties": {},
         "type": "object"
       },
@@ -39776,6 +39839,694 @@
         "required": [
           "disconnected",
           "properties"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "properties": {
+          "days": {
+            "default": 90,
+            "description": "The last N days ending on Google’s yesterday (when from/to are not given).",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "engine": {
+            "description": "google or bing. Needed only when the siteUrl (or no siteUrl) leaves more than one property.",
+            "enum": [
+              "google",
+              "bing"
+            ],
+            "type": "string"
+          },
+          "from": {
+            "description": "First day (YYYY-MM-DD). With `to`; otherwise the last `days` days.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "keyword": {
+            "description": "The search term to rank better for, as people type it into Google.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "siteUrl": {
+            "description": "The Search Console property (e.g. sc-domain:example.com). Needed only when more than one is connected.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "to": {
+            "description": "Last day (YYYY-MM-DD). With `from`.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "keyword"
+        ],
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.keyword_plan",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "band": {
+            "enum": [
+              "top3",
+              "page1",
+              "page2",
+              "deep",
+              "absent"
+            ],
+            "type": "string"
+          },
+          "consolidation": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "enum": [
+                    "merge_into_target",
+                    "separate_needs"
+                  ],
+                  "type": "string"
+                },
+                "redundancy": {
+                  "enum": [
+                    "redundant",
+                    "distinct"
+                  ],
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action",
+                "redundancy",
+                "url"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "ctr": {
+            "additionalProperties": false,
+            "properties": {
+              "expected": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "observedUpper": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "verdict": {
+                "enum": [
+                  "below",
+                  "normal",
+                  "not_enough_data",
+                  "not_applicable"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "expected",
+              "observedUpper",
+              "verdict"
+            ],
+            "type": "object"
+          },
+          "dataWarnings": {
+            "items": {
+              "enum": [
+                "impressions_overcounted",
+                "num100_change"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "engine": {
+            "enum": [
+              "google",
+              "bing"
+            ],
+            "type": "string"
+          },
+          "existingAnchors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "intent": {
+            "enum": [
+              "brand",
+              "know",
+              "do",
+              "visit",
+              "other_website"
+            ],
+            "type": "string"
+          },
+          "keyword": {
+            "type": "string"
+          },
+          "levers": {
+            "items": {
+              "enum": [
+                "title",
+                "content",
+                "internal_links",
+                "consolidate",
+                "new_page"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "linkFrom": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "contentRead": {
+                  "type": "boolean"
+                },
+                "fit": {
+                  "enum": [
+                    "answers",
+                    "partly",
+                    "off_topic"
+                  ],
+                  "type": "string"
+                },
+                "keyword": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "clicks": {
+                          "type": "number"
+                        },
+                        "ctr": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "impressions": {
+                          "type": "number"
+                        },
+                        "position": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "clicks",
+                        "ctr",
+                        "impressions",
+                        "position"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "share": {
+                  "type": "number"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "contentRead",
+                "fit",
+                "keyword",
+                "share",
+                "title",
+                "url"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "move": {
+            "enum": [
+              "improve_page",
+              "add_section",
+              "new_page",
+              "not_worth_it"
+            ],
+            "type": "string"
+          },
+          "notJudged": {
+            "type": "number"
+          },
+          "pages": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "contentRead": {
+                  "type": "boolean"
+                },
+                "fit": {
+                  "enum": [
+                    "answers",
+                    "partly",
+                    "off_topic"
+                  ],
+                  "type": "string"
+                },
+                "keyword": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "clicks": {
+                          "type": "number"
+                        },
+                        "ctr": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "impressions": {
+                          "type": "number"
+                        },
+                        "position": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "clicks",
+                        "ctr",
+                        "impressions",
+                        "position"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "share": {
+                  "type": "number"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "contentRead",
+                "fit",
+                "keyword",
+                "share",
+                "title",
+                "url"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "contentRead": {
+                    "type": "boolean"
+                  },
+                  "fit": {
+                    "enum": [
+                      "answers",
+                      "partly",
+                      "off_topic"
+                    ],
+                    "type": "string"
+                  },
+                  "keyword": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "clicks": {
+                            "type": "number"
+                          },
+                          "ctr": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "impressions": {
+                            "type": "number"
+                          },
+                          "position": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "clicks",
+                          "ctr",
+                          "impressions",
+                          "position"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "share": {
+                    "type": "number"
+                  },
+                  "title": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "contentRead",
+                  "fit",
+                  "keyword",
+                  "share",
+                  "title",
+                  "url"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "range": {
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "type": "object"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "other_website",
+                  "already_top"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recheckAfterDays": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "siteReadAt": {
+            "type": "string"
+          },
+          "siteUrl": {
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "contentRead": {
+                    "type": "boolean"
+                  },
+                  "fit": {
+                    "enum": [
+                      "answers",
+                      "partly",
+                      "off_topic"
+                    ],
+                    "type": "string"
+                  },
+                  "keyword": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "clicks": {
+                            "type": "number"
+                          },
+                          "ctr": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "impressions": {
+                            "type": "number"
+                          },
+                          "position": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "clicks",
+                          "ctr",
+                          "impressions",
+                          "position"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "share": {
+                    "type": "number"
+                  },
+                  "title": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "contentRead",
+                  "fit",
+                  "keyword",
+                  "share",
+                  "title",
+                  "url"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total": {
+            "additionalProperties": false,
+            "properties": {
+              "clicks": {
+                "type": "number"
+              },
+              "ctr": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "impressions": {
+                "type": "number"
+              },
+              "position": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "clicks",
+              "ctr",
+              "impressions",
+              "position"
+            ],
+            "type": "object"
+          },
+          "written": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "description": {
+                    "type": "string"
+                  },
+                  "links": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "anchor": {
+                          "type": "string"
+                        },
+                        "fromUrl": {
+                          "type": "string"
+                        },
+                        "sentence": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "anchor",
+                        "fromUrl",
+                        "sentence"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "newPage": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "slug": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "slug",
+                      "title"
+                    ],
+                    "type": "object"
+                  },
+                  "sections": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "covers": {
+                          "type": "string"
+                        },
+                        "heading": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "covers",
+                        "heading"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "band",
+          "consolidation",
+          "ctr",
+          "dataWarnings",
+          "engine",
+          "existingAnchors",
+          "intent",
+          "keyword",
+          "levers",
+          "linkFrom",
+          "move",
+          "notJudged",
+          "pages",
+          "parent",
+          "range",
+          "reason",
+          "recheckAfterDays",
+          "siteReadAt",
+          "siteUrl",
+          "target",
+          "total",
+          "written"
         ],
         "type": "object"
       },
@@ -40012,6 +40763,449 @@
       "auditClass": "read",
       "input": {
         "additionalProperties": false,
+        "properties": {
+          "engine": {
+            "description": "google or bing. Needed only when the siteUrl (or no siteUrl) leaves more than one property.",
+            "enum": [
+              "google",
+              "bing"
+            ],
+            "type": "string"
+          },
+          "siteUrl": {
+            "description": "The Search Console property (e.g. sc-domain:example.com). Needed only when more than one is connected.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "url": {
+            "description": "The page URL as search_console.site_pages lists it.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.site_page",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "engine": {
+            "enum": [
+              "google",
+              "bing"
+            ],
+            "type": "string"
+          },
+          "linksIn": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "anchor": {
+                  "type": "string"
+                },
+                "fromUrl": {
+                  "type": "string"
+                },
+                "inChrome": {
+                  "type": "boolean"
+                },
+                "nofollow": {
+                  "type": "boolean"
+                },
+                "toUrl": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "anchor",
+                "fromUrl",
+                "inChrome",
+                "nofollow",
+                "toUrl"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "linksOut": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "anchor": {
+                  "type": "string"
+                },
+                "fromUrl": {
+                  "type": "string"
+                },
+                "inChrome": {
+                  "type": "boolean"
+                },
+                "nofollow": {
+                  "type": "boolean"
+                },
+                "toUrl": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "anchor",
+                "fromUrl",
+                "inChrome",
+                "nofollow",
+                "toUrl"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "page": {
+            "additionalProperties": false,
+            "properties": {
+              "canonical": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "error": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "fetchedAt": {
+                "type": "string"
+              },
+              "finalUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "h1": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "h2s": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "inSearch": {
+                "type": "boolean"
+              },
+              "inSitemap": {
+                "type": "boolean"
+              },
+              "indexable": {
+                "type": "boolean"
+              },
+              "lang": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "linksIn": {
+                "additionalProperties": false,
+                "properties": {
+                  "chrome": {
+                    "type": "number"
+                  },
+                  "content": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "chrome",
+                  "content"
+                ],
+                "type": "object"
+              },
+              "mainText": {
+                "type": "string"
+              },
+              "metaDescription": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "noindex": {
+                "type": "boolean"
+              },
+              "page": {
+                "type": "string"
+              },
+              "statusCode": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "url": {
+                "type": "string"
+              },
+              "wordCount": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "canonical",
+              "error",
+              "fetchedAt",
+              "finalUrl",
+              "h1",
+              "h2s",
+              "inSearch",
+              "inSitemap",
+              "indexable",
+              "lang",
+              "linksIn",
+              "mainText",
+              "metaDescription",
+              "noindex",
+              "page",
+              "statusCode",
+              "title",
+              "url",
+              "wordCount"
+            ],
+            "type": "object"
+          },
+          "siteUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "engine",
+          "linksIn",
+          "linksOut",
+          "page",
+          "siteUrl"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "engine": {
+            "description": "google or bing. Needed only when the siteUrl (or no siteUrl) leaves more than one property.",
+            "enum": [
+              "google",
+              "bing"
+            ],
+            "type": "string"
+          },
+          "indexableOnly": {
+            "default": false,
+            "description": "Only pages Google may show: read, 2xx, not noindex, their own canonical.",
+            "type": "boolean"
+          },
+          "siteUrl": {
+            "description": "The Search Console property (e.g. sc-domain:example.com). Needed only when more than one is connected.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.site_pages",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "engine": {
+            "enum": [
+              "google",
+              "bing"
+            ],
+            "type": "string"
+          },
+          "pages": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "canonical": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "error": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "fetchedAt": {
+                  "type": "string"
+                },
+                "finalUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "h1": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "h2s": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "inSearch": {
+                  "type": "boolean"
+                },
+                "inSitemap": {
+                  "type": "boolean"
+                },
+                "indexable": {
+                  "type": "boolean"
+                },
+                "lang": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "linksIn": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "chrome": {
+                      "type": "number"
+                    },
+                    "content": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "chrome",
+                    "content"
+                  ],
+                  "type": "object"
+                },
+                "metaDescription": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "noindex": {
+                  "type": "boolean"
+                },
+                "page": {
+                  "type": "string"
+                },
+                "statusCode": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": "string"
+                },
+                "wordCount": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "canonical",
+                "error",
+                "fetchedAt",
+                "finalUrl",
+                "h1",
+                "h2s",
+                "inSearch",
+                "inSitemap",
+                "indexable",
+                "lang",
+                "linksIn",
+                "metaDescription",
+                "noindex",
+                "page",
+                "statusCode",
+                "title",
+                "url",
+                "wordCount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "readAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "siteUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "engine",
+          "pages",
+          "readAt",
+          "siteUrl"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
         "properties": {},
         "type": "object"
       },
@@ -40205,6 +41399,65 @@
                   ],
                   "type": "object"
                 },
+                "site": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "crawlRequested": {
+                      "type": "boolean"
+                    },
+                    "lastCrawl": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "error": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "finishedAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "startedAt": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "enum": [
+                                "running",
+                                "ok",
+                                "failed"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "error",
+                            "finishedAt",
+                            "startedAt",
+                            "status"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "pages": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "crawlRequested",
+                    "lastCrawl",
+                    "pages"
+                  ],
+                  "type": "object"
+                },
                 "siteUrl": {
                   "type": "string"
                 },
@@ -40231,6 +41484,7 @@
                 "lastSync",
                 "pages",
                 "queryDimensions",
+                "site",
                 "siteUrl",
                 "syncRequested",
                 "syncedFrom",
@@ -40272,6 +41526,238 @@
           "google",
           "properties",
           "you"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "default": 90,
+            "description": "The last N days ending on Google’s yesterday (when from/to are not given).",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "engine": {
+            "description": "google or bing. Needed only when the siteUrl (or no siteUrl) leaves more than one property.",
+            "enum": [
+              "google",
+              "bing"
+            ],
+            "type": "string"
+          },
+          "from": {
+            "description": "First day (YYYY-MM-DD). With `to`; otherwise the last `days` days.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "description": "How many queries Jev judges (most impressions first): one decision each, plus one per group while grouping.",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "minImpressions": {
+            "default": 10,
+            "description": "Only queries shown at least this often in the range.",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "siteUrl": {
+            "description": "The Search Console property (e.g. sc-domain:example.com). Needed only when more than one is connected.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "to": {
+            "description": "Last day (YYYY-MM-DD). With `from`.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.suggest_subpages",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "answered": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "landsOn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "query": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "landsOn",
+                "query"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "considered": {
+            "type": "number"
+          },
+          "engine": {
+            "enum": [
+              "google",
+              "bing"
+            ],
+            "type": "string"
+          },
+          "notATopic": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "range": {
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "type": "object"
+          },
+          "siteReadAt": {
+            "type": "string"
+          },
+          "siteUrl": {
+            "type": "string"
+          },
+          "suggestions": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "clicks": {
+                  "type": "number"
+                },
+                "ctr": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "impressions": {
+                  "type": "number"
+                },
+                "leadQuery": {
+                  "type": "string"
+                },
+                "parentPage": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "queries": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "clicks": {
+                        "type": "number"
+                      },
+                      "ctr": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "impressions": {
+                        "type": "number"
+                      },
+                      "position": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "query": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "clicks",
+                      "ctr",
+                      "impressions",
+                      "position",
+                      "query"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "clicks",
+                "ctr",
+                "impressions",
+                "leadQuery",
+                "parentPage",
+                "path",
+                "position",
+                "queries"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "undecided": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "answered",
+          "considered",
+          "engine",
+          "notATopic",
+          "range",
+          "siteReadAt",
+          "siteUrl",
+          "suggestions",
+          "undecided"
         ],
         "type": "object"
       },
@@ -42475,6 +43961,7 @@
                           "repos",
                           "branding",
                           "website",
+                          "seo",
                           "drive",
                           "contribute",
                           "email",
@@ -42580,6 +44067,7 @@
                     "repos",
                     "branding",
                     "website",
+                    "seo",
                     "drive",
                     "contribute",
                     "email",
@@ -43515,6 +45003,7 @@
                               "repos",
                               "branding",
                               "website",
+                              "seo",
                               "drive",
                               "contribute",
                               "email",
@@ -43620,6 +45109,7 @@
                         "repos",
                         "branding",
                         "website",
+                        "seo",
                         "drive",
                         "contribute",
                         "email",

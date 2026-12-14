@@ -2,6 +2,19 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-14 — SEO: site inventory, subpage suggestions and `search_console.keyword_plan` (ee-mod-search-console 0.3.2)
+
+Owner: "write a function to improve the ranking on a specific keyword … research how Google ranks … everything exposed over the MCP"; then "integrate everything that lives in worktrees, commit, push". Two sessions built it (branches `seo-subpages`, `seo-keyword-plan`), integrated here.
+
+- **Module (hikaru90/ee-mod-search-console, own gate green, signed releases v0.3.0 `f2b0414`, v0.3.1 `62e3fc4`, v0.3.2 `b570773`; 0.3.2 pinned):**
+  - Site inventory (`site/`, migration `0003_site`): `search_console.crawl_site` (on request, never scheduled), `site_pages`, `site_page`; sitemap ∪ Google's URLs → canonical, noindex, title, H1/H2s, main text, content vs. navigation links (`linkedom`, a core dependency, now declared in the module). Page `/m/search-console/site`, linked from the SEO page header.
+  - `search_console.suggest_subpages`: Jev per query (answered / needs its own page / no topic) and pairwise grouping.
+  - `search_console.keyword_plan` (§2.4, every rule with its source): Jev decides intent, page fit and redundancy; code shapes the move and levers; the LLM (task `seo.keyword_plan`) only writes. Reads the site inventory through `readSite`, so it is refused `not_configured` while the site was never read (the Website-module page source of the branch is gone: the inventory covers those pages too).
+- **Core:** the five SEO kinds in the catalog (`modules/locked-decision-kinds/search-console.ts`, checked against the bundle by decision-kinds.spec), AI product **SEO** + task `seo.keyword_plan`, keyword_plan admin-only in boot wiring, `src/lib/server/mcp/search-console-mcp.spec.ts` (the locked bundle's SEO tools on tools/list with compilable output schemas), `modules.lock.json` → search-console 0.3.2, members reach the four site-inventory tools (boot wiring list; the site session's choice, like the other SEO reads), core-api contract regenerated.
+- **Fixed while integrating:** the site inventory's two kinds named their module `search-console`; the core's catalog requires a kind's id to start with its module (`search_console.*`) and refused them at load → all five kinds `search_console` (0.3.2; 0.3.1 had renamed the other way and is not pinned). Two site-inventory specs were wrong (never run on the branch): a day mismatch in subpages.spec, the non-read tool list in tools.spec (crawl_site and suggest_subpages log activity).
+- **Decisions (owner may veto):** all five Jev kinds enforced from the start (nothing is applied); keyword_plan's inferred thresholds (consolidation 20 % / 2 swaps, re-check 28 / 56 days, 5 link sources); one crawler, shared by both tools.
+- **Not run in the core:** tests (release gate). **Next:** first reading of eigenenterprise.app (`crawl_site`), owner's look at the site page, a "Plan for a keyword" box on the SEO page once the owner approves the look.
+
 
 ## 2026-12-14 — MCP runs with the caller's real roles: admin-only tools stay admin-only
 

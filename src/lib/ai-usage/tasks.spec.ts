@@ -17,6 +17,7 @@ describe('AI task catalog', () => {
       'repos',
       'branding',
       'website',
+      'seo',
       'drive',
       'contribute',
       'email',
