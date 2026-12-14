@@ -639,6 +639,8 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/settings ?/backupSet': tool('members.set_my_backup_email'),
   '/(nucleus)/settings ?/backupVerify': tool('members.verify_my_backup_email'),
   '/(nucleus)/settings ?/changeEmail': human(SIGN_IN),
+  '/(nucleus)/settings ?/interactionsBackfill': tool('interactions.backfill'),
+  '/(nucleus)/settings ?/setInteractions': tool('interactions.set_my_participation'),
   '/(nucleus)/settings ?/setLanguage': tool('members.set_my_language'),
   '/(nucleus)/settings/backups ?/check': noEffect(
     'Verifies one backup end to end (download, decrypt, hash); writes nothing.',
