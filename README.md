@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src=".github/assets/logo.svg" alt="eigenEnterprise" width="96" height="96">
+
 # eigenEnterprise
 
 **Your whole company, in one place.**
