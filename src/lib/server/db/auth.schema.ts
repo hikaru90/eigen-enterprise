@@ -161,6 +161,19 @@ export const companyJoin = pgTable('company_join', {
 })
 
 /**
+ * Privacy mode (migration 0282, phase-privacy-mode.md P1/P2): one row ('company'); no row = off.
+ * On: every human member not in `shownUserIds` is a hidden person, and no member email is shown
+ * where people are listed or picked ($lib/server/privacy). Written by settings.privacy_mode_set.
+ */
+export const companyPrivacy = pgTable('company_privacy', {
+  id: text('id').primaryKey().default('company'),
+  privacyMode: boolean('privacy_mode').notNull(),
+  shownUserIds: text('shown_user_ids').array().default(sql`'{}'::text[]`).notNull(),
+  updatedBy: text('updated_by').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+/**
  * The company's default UI language (migration 0220, wish 1fa4af6f): one row
  * ('company'); no row = never chose. Set by the owner or an admin
  * (members.set_company_language); a member's own choice wins.

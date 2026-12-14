@@ -6,7 +6,7 @@ import MembersPage from './+page.svelte'
 const URL = 'https://k.test/invite?token=abcdefghijklmnopqrstuvwx'
 const props = () =>
   ({
-    data: { members: [], invites: [], groups: [], openJoin: false, me: { id: 'me', role: 'owner' }, companyName: 'Kindred' },
+    data: { members: [], invites: [], groups: [], openJoin: false, privacy: { on: false, shownPeople: [] }, me: { id: 'me', role: 'owner' }, companyName: 'Kindred' },
     form: { action: 'invite', inviteUrl: URL, inviteEmail: 'bea@k.test', emailed: false },
     params: {},
   }) as never
@@ -40,7 +40,7 @@ describe('Settings → Members: the plan', () => {
     coworkers: false, backups: false, nextPerson: { seatCents: 3000, needsUpgrade: true }, ...over,
   })
   const withPlan = (role: 'owner' | 'admin', p: unknown) =>
-    ({ data: { members: [], invites: [], groups: [], openJoin: false, me: { id: 'me', role }, companyName: 'Kindred', plan: p }, form: null, params: {} }) as never
+    ({ data: { members: [], invites: [], groups: [], openJoin: false, privacy: { on: false, shownPeople: [] }, me: { id: 'me', role }, companyName: 'Kindred', plan: p }, form: null, params: {} }) as never
 
   it('full: the owner sees what is used and has to tick the price', async () => {
     render(MembersPage, withPlan('owner', plan()))
@@ -63,5 +63,27 @@ describe('Settings → Members: the plan', () => {
     await expect.element(page.getByTestId('members-invite')).toBeInTheDocument()
     await expect.element(page.getByTestId('plan-card')).not.toBeInTheDocument()
     await expect.element(page.getByTestId('plan-accept')).not.toBeInTheDocument()
+  })
+})
+
+describe('Settings → Members: privacy mode (read-only)', () => {
+  const withPrivacy = (privacy: unknown) =>
+    ({ data: { members: [], invites: [], groups: [], openJoin: false, privacy, me: { id: 'me', role: 'owner' }, companyName: 'Kindred' }, form: null, params: {} }) as never
+
+  it('off: no line at all', async () => {
+    render(MembersPage, withPrivacy({ on: false, shownPeople: [] }))
+    await expect.element(page.getByTestId('members-privacy-mode')).not.toBeInTheDocument()
+  })
+
+  it('on: says so, names who stays shown, and offers no toggle', async () => {
+    render(MembersPage, withPrivacy({ on: true, shownPeople: [{ id: 'm', name: 'Mia', email: 'mia@n.test' }] }))
+    await expect.element(page.getByTestId('members-privacy-mode')).toHaveTextContent('Privacy mode')
+    await expect.element(page.getByTestId('members-privacy-shown')).toHaveTextContent('Shown: Mia (mia@n.test)')
+    await expect.element(page.getByTestId('members-privacy-mode').getByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('on with nobody shown: says only co-workers stay', async () => {
+    render(MembersPage, withPrivacy({ on: true, shownPeople: [] }))
+    await expect.element(page.getByTestId('members-privacy-shown')).toHaveTextContent('Shown: nobody')
   })
 })

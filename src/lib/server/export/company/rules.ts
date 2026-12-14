@@ -135,6 +135,8 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   // The company's default language (0222) and the onboarding step the owner skipped (0214): company settings.
   company_language: full,
   company_onboarding: full,
+  // Privacy mode (0282): on/off and who stays shown, a company setting.
+  company_privacy: full,
   company_export: full,
   kernel_principals: fullWith('api_key_hash'),
   kernel_events: full,
