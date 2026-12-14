@@ -19,3 +19,6 @@ export {
 } from './rule'
 /** The live reader: privacy mode as it stands now, for one viewer. */
 export const livePrivacy: PrivacyReader = async (viewerId) => (await import('./live')).privacyFor(viewerId)
+
+/** The live brain reader: privacy mode on the company brain's reads, for one viewer ($lib/server/privacy/brain). */
+export const liveBrainPrivacy = async (viewerId: string | null) => (await import('./brain-live')).brainPrivacyFor(viewerId)

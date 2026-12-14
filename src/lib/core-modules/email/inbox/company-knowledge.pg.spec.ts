@@ -12,6 +12,7 @@ import { writePage } from '$lib/server/brain/wiki/store'
 import type { AppDatabase } from '$lib/server/db/context'
 import * as schema from '$lib/server/db/schema'
 import { companyKnowledge } from './company-knowledge'
+import { BRAIN_PRIVACY_OFF } from '$lib/server/privacy/brain'
 
 /** What a prepared reply may know: only what the whole company may read (test DB, rolled back). */
 
@@ -58,7 +59,7 @@ describe.skipIf(!url)('company knowledge for prepared replies (Postgres)', () =>
         runId: randomUUID(),
         costUsd: null,
       })
-      const pages = await companyKnowledge(tx, 'Acme pricing per seat', async () => Array.from({ length: 1536 }, (_, i) => (i === 0 ? 1 : 0)))
+      const pages = await companyKnowledge(tx, 'Acme pricing per seat', async () => Array.from({ length: 1536 }, (_, i) => (i === 0 ? 1 : 0)), BRAIN_PRIVACY_OFF)
       expect(pages.map((p) => p.title)).toEqual(['Pricing'])
       expect(JSON.stringify(pages)).not.toContain('SECRET')
       throw new Rollback()

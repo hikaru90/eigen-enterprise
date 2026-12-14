@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import type { BrainEmbeddingMap, BrainGraphMap, BrainOverview } from '$lib/server/brain/overview'
+import { maskEmbeddingMap, maskGraphMap, type BrainPrivacy } from '$lib/server/privacy/brain'
 import { BRAIN_OVERVIEW_TOOL_NAMES } from './manifest'
 
 /**
@@ -12,7 +13,8 @@ import { BRAIN_OVERVIEW_TOOL_NAMES } from './manifest'
  *   brain.intake_status.
  * - `brain.graph_map` (member): the most mentioned entities and the links between them, for a map.
  * - `brain.embedding_map` (member): items, wiki pages and entities by meaning, laid out in 2D.
- *   Both maps show only what the caller may read.
+ *   Both maps show only what the caller may read. Privacy mode: a hidden member's entity reads
+ *   "Hidden person", their person page is not on the map, their names are masked in labels.
  */
 
 export { BRAIN_OVERVIEW_TOOL_NAMES }
@@ -21,9 +23,12 @@ export type BrainOverviewToolDeps = {
   overview?: () => Promise<BrainOverview>
   graphMap?: (readerId: string, limit: number) => Promise<BrainGraphMap>
   embeddingMap?: (readerId: string) => Promise<BrainEmbeddingMap>
+  /** Privacy mode on the brain's reads, for the caller (live: $lib/server/privacy). */
+  privacy?: (readerId: string) => Promise<BrainPrivacy>
 }
 
 const live: Required<BrainOverviewToolDeps> = {
+  privacy: async (readerId) => (await import('$lib/server/privacy')).liveBrainPrivacy(readerId),
   overview: async () => {
     const [{ brainOverview }, { brainIntakeDb }] = await Promise.all([import('$lib/server/brain/overview'), import('$lib/server/brain/intake/port')])
     return brainOverview(await brainIntakeDb())
@@ -68,7 +73,8 @@ export function createBrainOverviewTools(deps: BrainOverviewToolDeps = {}): Tool
       inputSchema: graphMapInput,
       handler: async (ctx, input) => {
         const { limit } = graphMapInput.parse(input ?? {})
-        return d.graphMap(ctx.principal.id, limit)
+        const [map, privacy] = await Promise.all([d.graphMap(ctx.principal.id, limit), d.privacy(ctx.principal.id)])
+        return maskGraphMap(privacy, map)
       },
     },
     {
@@ -81,7 +87,8 @@ export function createBrainOverviewTools(deps: BrainOverviewToolDeps = {}): Tool
       inputSchema: noInput,
       handler: async (ctx, input) => {
         noInput.parse(input ?? {})
-        return d.embeddingMap(ctx.principal.id)
+        const [map, privacy] = await Promise.all([d.embeddingMap(ctx.principal.id), d.privacy(ctx.principal.id)])
+        return maskEmbeddingMap(privacy, map)
       },
     },
   ]

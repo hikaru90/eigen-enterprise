@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ToolContext } from '$lib/kernel/types'
+import { BRAIN_PRIVACY_OFF } from '$lib/server/privacy/brain'
 import { createBrainWikiTools, type BrainWikiToolDeps } from './brain-wiki-tools'
 import { BRAIN_WIKI_TOOL_NAMES, memoryManifest } from './manifest'
 
@@ -22,6 +23,7 @@ describe('brain wiki tools', () => {
     writerOf: vi.fn(async (c: ToolContext) => ({ kind: 'assistant' as const, userId: c.principal.id })),
     search: vi.fn(async () => [{ slug: 'project/x', kind: 'project' as const, title: 'X', indexLine: 'x', score: 0.03, lexicalRank: 1, vectorRank: 2 }]),
     fileAnswer: vi.fn(async () => ({ filed: true as const, slug: 'topic/y', created: true })),
+    privacy: async () => BRAIN_PRIVACY_OFF,
   }
   const tools = createBrainWikiTools(deps)
   const byName = new Map(tools.map((t) => [t.name, t]))

@@ -105,7 +105,9 @@ export async function liveWikiWrite(req: WikiWriteRequest): Promise<WikiWriteRes
  * read through the kernel registry (`org.chart`, the co-workers module's read tool) as the company
  * owner — the core never imports the module. The module inactive or absent: the tool is refused
  * and the people pass fails loud (logged; the item compile still runs). Privacy mode on: hidden
- * people get no page (pages compiled before it was switched on stay until brain.wiki_rebuild).
+ * people get no page — the people pass (and brain.wiki_rebuild) never builds one with their name, and
+ * removes the one they had; until it runs, wiki reads already hide it ($lib/server/privacy/brain).
+ * Switched off again, the next people pass builds it back from the profile.
  */
 export async function liveOrgPeople(): Promise<WikiOrgPerson[]> {
   const [{ companyOwnerId }, { personRun }] = await Promise.all([import('$lib/server/llm/company-provider'), import('$lib/server/org/person-run')])
