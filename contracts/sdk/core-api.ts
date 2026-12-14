@@ -4,7 +4,7 @@ import type { CoreApiTransport } from './transport'
 
 export { CoreApiCallError, mcpHttpTransport, type CoreApiTransport } from './transport'
 
-export const CORE_API_VERSION = "1.1.0"
+export const CORE_API_VERSION = "1.2.0"
 
 export type CoreApiTools = {
   "agent.disable": {
@@ -7532,7 +7532,7 @@ export type CoreApiTools = {
           "calls": number
           "completionTokens": number
           "costUsd": number
-          "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "seo" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
+          "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "seo" | "drive" | "contribute" | "email" | "speech" | "support" | "setup" | "unattributed"
           "invoicedEur"?: number
           "label": string
           "promptTokens": number
@@ -7547,7 +7547,7 @@ export type CoreApiTools = {
         "calls": number
         "completionTokens": number
         "costUsd": number
-        "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "seo" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
+        "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "seo" | "drive" | "contribute" | "email" | "speech" | "support" | "setup" | "unattributed"
         "invoicedEur"?: number
         "label": string
         "promptTokens": number
@@ -7712,7 +7712,7 @@ export type CoreApiTools = {
             "calls": number
             "completionTokens": number
             "costUsd": number
-            "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "seo" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
+            "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "seo" | "drive" | "contribute" | "email" | "speech" | "support" | "setup" | "unattributed"
             "invoicedEur"?: number
             "label": string
             "promptTokens": number
@@ -7727,7 +7727,7 @@ export type CoreApiTools = {
           "calls": number
           "completionTokens": number
           "costUsd": number
-          "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "seo" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
+          "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "seo" | "drive" | "contribute" | "email" | "speech" | "support" | "setup" | "unattributed"
           "invoicedEur"?: number
           "label": string
           "promptTokens": number
@@ -7770,7 +7770,16 @@ export type CoreApiTools = {
       "remainingUsd": number | null
       "reply"?: ({
         "costUsd": number
+        "invoicedEur"?: number
         "modelCalls": number
+        "parts"?: Array<{
+          "calls": number
+          "costUsd": number
+          "invoicedEur"?: number
+          "key": string
+          "kind": "answer" | "tool" | "background"
+        }>
+        "settled"?: boolean
         "tokens": number
       }) | null
       "resetsAt": string
