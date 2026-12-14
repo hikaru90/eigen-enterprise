@@ -20,7 +20,7 @@
  * src/lib/kernel/ui-parity.spec.ts fails on an unmapped entry point, on a key
  * whose route is gone, on a tool the registry does not have, and when the debt
  * count differs from DEBT_CEILING: debt can only shrink, and whoever clears
- * debt lowers the ceiling in the same commit. plan/parity-debt.md is generated
+ * debt lowers the ceiling in the same commit. src/lib/kernel/parity-debt.md is generated
  * from this map by that spec (`npx vitest run src/lib/kernel/ui-parity.spec.ts -u`).
  *
  * Keys: `<route id> <METHOD>` or `<route id> ?/<action>` (`?/default` for a
@@ -765,7 +765,7 @@ export function parityKind(entry: UiParity): ParityKind {
   return 'noEffect'
 }
 
-/** plan/parity-debt.md, generated from the map (the spec keeps the file equal to this). */
+/** src/lib/kernel/parity-debt.md, generated from the map (the spec keeps the file equal to this). */
 export function debtSummaryMarkdown(map: Record<string, UiParity> = UI_PARITY): string {
   const entries = Object.entries(map).sort(([a], [b]) => a.localeCompare(b))
   const counts: Record<ParityKind, number> = {

@@ -1,6 +1,6 @@
 # VPS install and upgrade
 
-eigenEnterprise runs on a bare Linux server under **ee**, the company's init: one binary under systemd that installs Postgres (with pgvector, Apache AGE, pg_cron, pg_net) and Caddy, and runs eigenEnterprise and your apps. No Docker on the server. Design: [`plan/phase-substrate.md`](../../plan/phase-substrate.md).
+eigenEnterprise runs on a bare Linux server under **ee**, the company's init: one binary under systemd that installs Postgres (with pgvector, Apache AGE, pg_cron, pg_net) and Caddy, and runs eigenEnterprise and your apps. No Docker on the server.
 
 Releases are published on GitHub for **x64 (amd64)** and **arm64**: <https://github.com/hikaru90/eigen-enterprise/releases>.
 
@@ -16,7 +16,7 @@ Releases are published on GitHub for **x64 (amd64)** and **arm64**: <https://git
 
 ## Inside a container (hosted)
 
-Hosted companies run in an unprivileged Incus system container (decision D8 in `plan/phase-managed-box.md`). The install is the same; a container can't set kernel tunables, so `ee bootstrap` reads the ones it needs and refuses with the host setting to fix when they're too small:
+Hosted companies run in an unprivileged Incus system container. The install is the same; a container can't set kernel tunables, so `ee bootstrap` reads the ones it needs and refuses with the host setting to fix when they're too small:
 
 - `net.core.rmem_max` >= 5000000
 - `net.core.wmem_max` >= 5000000

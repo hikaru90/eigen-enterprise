@@ -66,3 +66,6 @@ company-os/build/
 .ee-agent-state
 .e2e-build/
 /.modules-locked/
+
+# Plans are private: they live in hikaru90/eigen-enterprise-plan, linked here as plan/ in the main checkout (owner, 2026-12-14)
+/plan

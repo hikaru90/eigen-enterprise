@@ -6,7 +6,7 @@ import { PROJECT_SCHEDULE_TOOL_NAMES } from './manifest'
 
 /**
  * Registry parity for Memory's projects, scheduled tasks and timeline items
- * (plan/parity-debt.md): every button on the Timeline / project cards,
+ * (src/lib/kernel/parity-debt.md): every button on the Timeline / project cards,
  * Settings › Scheduled tasks and Memory › Tasks "seen" has a tool here that
  * calls the SAME service function the route calls. Who acts is resolved like
  * every Memory write (assistant-writes.ts): a person acts as themself, the
