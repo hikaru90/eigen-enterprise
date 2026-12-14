@@ -9,6 +9,7 @@ import type { ToolContext } from '../types'
 import { EemCallError, EemConnection, type IncomingRequest } from './connection'
 import { helloVersion } from './testing/hello'
 import { MEMBER, OWNER, recordingWorkload, testHostKernel, until, type TestHostKernel } from './testing/kernel'
+import { CORE_API_VERSION } from '../../../../contracts/core-api-version'
 
 /**
  * eem/1 from the module's side, scripted in the spec (plan/phase-upgrades-u2.md
@@ -98,7 +99,7 @@ describe('eem/1 authentication', () => {
     const token = await deployRaw()
     const c = await client()
     await expect(c.conn.call('hello', { protocol: 'eem/1', moduleId: 'hello', commit: C1, token })).resolves.toEqual({
-      coreApi: '1.0.0',
+      coreApi: CORE_API_VERSION,
       heartbeatMs: 10_000,
       grants: { background: false, secrets: [] },
     })

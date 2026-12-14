@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { tenantUserAsyncLocal } from '$lib/server/db/tenant-context'
 import { logActivityCall } from './log-call'
+import { getCurrentTool } from './trace-context'
 
 vi.mock('$lib/server/pricing', () => ({
   priceCall: vi.fn((base: number) => ({
@@ -13,6 +14,7 @@ vi.mock('$lib/server/pricing', () => ({
 
 vi.mock('./trace-context', () => ({
   getCurrentTraceGroupId: vi.fn(() => undefined),
+  getCurrentTool: vi.fn(() => undefined),
 }))
 
 describe('logActivityCall', () => {
@@ -43,6 +45,7 @@ describe('logActivityCall', () => {
       totalCostUsd: '1.200000',
       markupRate: '0.200000',
       groupId: undefined,
+      tool: null,
       durationMs: undefined,
       promptTokens: null,
       completionTokens: null,
@@ -67,6 +70,22 @@ describe('logActivityCall', () => {
       outcome: 'error',
     })
     expect(values).toHaveBeenCalledWith(expect.objectContaining({ attempt: 2, outcome: 'error' }))
+  })
+
+  it('names the tool that made the call: the given one, else the trace\'s current tool (runWithTool)', async () => {
+    const values = vi.fn()
+    const db = { insert: vi.fn(() => ({ values })) } as unknown as Parameters<typeof logActivityCall>[0]
+    const base: Parameters<typeof logActivityCall>[2] = {
+      provider: 'llm',
+      operation: 'chat',
+      task: 'brain.retrieval_embedding',
+      baseCostUsd: 0,
+    }
+    vi.mocked(getCurrentTool).mockReturnValue('drive.read')
+    await logActivityCall(db, 'u1', base)
+    await logActivityCall(db, 'u1', { ...base, tool: 'web.search' })
+    vi.mocked(getCurrentTool).mockReturnValue(undefined)
+    expect(values.mock.calls.map(([row]) => (row as { tool: unknown }).tool)).toEqual(['drive.read', 'web.search'])
   })
 
   it('rejects an attempt that is no positive integer', async () => {
