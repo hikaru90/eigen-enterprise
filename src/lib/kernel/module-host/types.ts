@@ -110,6 +110,10 @@ export type EventCursor = {
   /** When the head event failed first; after 24 h it is dropped. */
   failingSince: string | null
   nextAttemptAt: string | null
+  /** Why the head event failed last (cut to a line); null while delivery is healthy. */
+  lastError: string | null
+  /** Events dropped after failing for the give-up time, since the cursor was made. */
+  dropped: number
 }
 export type EventCursorStore = {
   get(moduleId: string): Promise<EventCursor | null>
@@ -124,6 +128,15 @@ export type EventFeed = {
     types: readonly string[],
     limit: number,
   ): Promise<KernelEvent[]>
+}
+
+/** How far a cursor is behind: the events waiting after it (counted up to `cap`) and the oldest one's time. */
+export type EventBacklog = {
+  waiting(
+    position: { startedAt: string; lastTs: string | null; lastId: string | null },
+    types: readonly string[],
+    cap: number,
+  ): Promise<{ count: number; oldestTs: string | null }>
 }
 
 /** One file of a module's data in the company data repo (`extensions/<id>/…`). */

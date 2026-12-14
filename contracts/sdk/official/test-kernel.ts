@@ -1,7 +1,8 @@
 import type { ModuleData } from './data'
+import { moduleServicePrincipal, type ModuleDeliveredEvent } from './events'
 import { bindOfficialHost } from './host'
 import type { ModuleLlm } from './llm'
-import type { OfficialModuleContext } from './module'
+import type { OfficialModuleContext, RegistryCall } from './module'
 import type { ModulePeople } from './people'
 import type { ModulePush } from './push'
 import type { ToolContext, ToolPrincipal } from './tools'
@@ -809,4 +810,27 @@ export function memoryInteractions(): HostInteractions & {
       return optedOut.has(userId)
     },
   }
+// ── appended (CRM groundwork): driving an event subscription in a module's own spec ─────────────
+
+/**
+ * Calls the module's handler for `event.type` as the host does (the delivered envelope, the
+ * context, the module's own call), so a spec can drive `definition.events` directly. Throws when
+ * the definition does not subscribe to the type.
+ */
+export async function deliverTestEvent<Ctx extends OfficialModuleContext>(
+  definition: { events?: Record<string, (event: ModuleDeliveredEvent, ctx: Ctx, call: RegistryCall) => void | Promise<void>> },
+  ctx: Ctx,
+  event: Partial<ModuleDeliveredEvent> & { type: string; payload: unknown },
+): Promise<void> {
+  const handler = definition.events?.[event.type]
+  if (!handler) throw new Error(`deliverTestEvent: module ${ctx.moduleId} does not subscribe to ${event.type}`)
+  const delivered: ModuleDeliveredEvent = {
+    id: event.id ?? '00000000-0000-4000-8000-000000000001',
+    ts: event.ts ?? new Date().toISOString(),
+    type: event.type,
+    principalId: event.principalId ?? null,
+    source: event.source ?? null,
+    payload: event.payload,
+  }
+  await handler(delivered, ctx, { principal: moduleServicePrincipal(ctx.moduleId), requestId: `event:${delivered.id}:1` })
 }

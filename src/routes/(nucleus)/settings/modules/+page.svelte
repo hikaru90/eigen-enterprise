@@ -108,6 +108,22 @@
         {#if plugin.requiredBy.length > 0}
           <p class="text-xs text-foreground/60">{m.settings_modules_needed_by({ names: names(plugin.requiredBy) })}</p>
         {/if}
+        {#if plugin.events}
+          <p class="text-xs text-foreground/60" data-testid={`plugin-events-${plugin.id}`}>
+            {m.settings_modules_events({
+              types: plugin.events.types,
+              waiting: plugin.events.waitingCapped ? `${plugin.events.waiting}+` : String(plugin.events.waiting),
+            })}{#if plugin.events.dropped > 0}{' · '}{m.settings_modules_events_dropped({ count: plugin.events.dropped })}{/if}
+          </p>
+          {#if plugin.events.failing}
+            <p class="text-xs text-destructive" data-testid={`plugin-events-failing-${plugin.id}`}>
+              {m.settings_modules_events_failing({
+                attempts: plugin.events.failing.attempts,
+                error: plugin.events.failing.error ?? '',
+              })}
+            </p>
+          {/if}
+        {/if}
       </div>
       <form
         method="post"

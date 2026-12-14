@@ -107,6 +107,11 @@ describe.skipIf(!hasDb)('module host stores on Postgres', () => {
     expect((await feed.after(start, [`${id}.a`], 10)).map((e) => e.id)).toEqual([ids[0], ids[1], ids[2]])
     expect((await feed.after({ ...start, lastTs: at(2), lastId: ids[1]! }, [`${id}.a`], 10)).map((e) => e.id)).toEqual([ids[2]])
     expect(await feed.after({ ...start, startedAt: at(5) }, [`${id}.a`], 10)).toEqual([])
+    // The backlog counts what the feed would still hand out (up to the cap), with the oldest one's time.
+    const backlog = m.stores.dbEventBacklog(handle)
+    expect(await backlog.waiting(start, [`${id}.a`], 10)).toEqual({ count: 3, oldestTs: at(1) })
+    expect(await backlog.waiting(start, [`${id}.a`], 2)).toEqual({ count: 2, oldestTs: at(1) })
+    expect(await backlog.waiting({ ...start, lastTs: at(2), lastId: ids[2]! }, [`${id}.a`], 10)).toEqual({ count: 0, oldestTs: null })
 
     const cursors = new m.stores.DbCursorStore(handle)
     const cursor = {
@@ -117,6 +122,8 @@ describe.skipIf(!hasDb)('module host stores on Postgres', () => {
       attempts: 2,
       failingSince: at(4),
       nextAttemptAt: at(9),
+      lastError: 'contacts.created: the CRM table is locked',
+      dropped: 1,
     }
     await cursors.put(cursor)
     expect(await cursors.get(id)).toEqual(cursor)

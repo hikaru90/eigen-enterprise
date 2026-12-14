@@ -30,6 +30,12 @@ import { applyModuleMigrations, readModuleMigrations } from './migrations'
 import { officialSdkServices } from './official-sdk'
 import { removeLoadedModule, setLoadedModule, type LoadedModule } from './mount-table'
 import { providePort, withdrawPorts } from './ports'
+import {
+  checkSubscriptions,
+  clearModuleSubscriptions,
+  setModuleSubscriptions,
+  type OfficialEventHandler,
+} from './subscriptions'
 import { HOST_SURFACE, HOST_SURFACE_COMPATIBLE, HOST_SURFACE_SHA256 } from './surface.generated'
 
 /**
@@ -41,7 +47,8 @@ import { HOST_SURFACE, HOST_SURFACE_COMPATIBLE, HOST_SURFACE_SHA256 } from './su
  *      bundle is on the SDK only);
  *   2. provision its own schema + login role (mod_<id>, src/lib/server/module-db.ts) with the
  *      app's owner connection and run its pending migrations AS that role, into that schema;
- *   3. import server.mjs natively, check its manifest and build its tools;
+ *   3. import server.mjs natively, check its manifest and its event subscriptions (every type in
+ *      the kernel event catalog, subscriptions.ts) and build its tools;
  *   4. SWAP: stop() the old version → unregister its tools and manifest → register the new
  *      manifest and tools → put it in the mount table → start() it.
  * Anything failing in 1–3 leaves the old version fully in place. A failure in 4 puts the old
@@ -74,6 +81,8 @@ type Live = {
   ports: Record<string, unknown>
   /** The context its tools, ports and start got (its own `db`). */
   ctx: OfficialModuleContext
+  /** Its event subscriptions by kernel event type (subscriptions.ts), checked against the catalog. */
+  subscriptions: Record<string, OfficialEventHandler>
 }
 
 /**
@@ -198,6 +207,11 @@ export function createModuleLoader(deps: {
       )
     }
     const definition = checkDefinition(json, imported.default)
+    // Every subscribed type must be in the kernel event catalog: an unknown one refuses the version.
+    const subscriptions = checkSubscriptions(
+      `module ${json.id} ${json.version}: the default export of ${OFFICIAL_MODULE_SERVER}`,
+      definition.events,
+    )
     const parsedManifest = manifestSchema.safeParse(definition.manifest)
     if (!parsedManifest.success) {
       const issue = parsedManifest.error.issues[0]
@@ -234,6 +248,7 @@ export function createModuleLoader(deps: {
       tools,
       ports,
       ctx,
+      subscriptions,
     }
     const old = live.get(json.id) ?? null
     if (!old && kernel.modules.get(json.id))
@@ -302,7 +317,9 @@ export function createModuleLoader(deps: {
       registerModuleTools(kernel.registry, kernel.modules, v.tools, { removable: true })
       for (const [name, impl] of Object.entries(v.ports)) providePort(name, impl, v.module.id)
       setMemberLifecycle(v.module.id, v.module.definition.lifecycle, v.ctx)
+      setModuleSubscriptions(v.module.id, v.module.version, v.subscriptions, v.ctx)
     } catch (err) {
+      clearModuleSubscriptions(v.module.id)
       clearMemberLifecycle(v.module.id)
       withdrawPorts(v.module.id)
       for (const t of v.tools)
@@ -313,6 +330,7 @@ export function createModuleLoader(deps: {
   }
 
   function unmount(v: Live): void {
+    clearModuleSubscriptions(v.module.id)
     clearMemberLifecycle(v.module.id)
     withdrawPorts(v.module.id)
     for (const t of v.tools) if (kernel.registry.get(t.name)) kernel.registry.unregister(t.name)

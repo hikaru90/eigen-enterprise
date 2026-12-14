@@ -60,6 +60,25 @@ const moduleData = {
   },
 }
 
+/** kernel.module_subscriptions over a fake: Contacts listens to two types and its head event fails. */
+const subscriptions = {
+  canManage: async () => true,
+  status: async () => [
+    {
+      id: 'contacts',
+      version: '1.0.0',
+      types: ['email.mailbox_deleted', 'members.group_deleted'],
+      active: true,
+      lastDeliveredAt: null,
+      waiting: 4,
+      waitingCapped: false,
+      oldestWaitingAt: '2026-12-14T10:00:00.000Z',
+      failing: { since: '2026-12-14T10:00:01.000Z', attempts: 3, nextAttemptAt: '2026-12-14T10:00:09.000Z', error: 'table locked' },
+      dropped: 1,
+    },
+  ],
+}
+
 let eventSink: InMemoryEventSink
 let activations: InMemoryActivationStore
 let approvals: ListableApprovals
@@ -77,7 +96,7 @@ async function freshKernel(): Promise<WiredKernel> {
     vcsCommitter: null,
   })
   stored.removed = []
-  await registerAdminTools(kernel, { approvals, moduleData })
+  await registerAdminTools(kernel, { approvals, moduleData, moduleSubscriptions: subscriptions })
   await ensureSystemModulesActive(kernel)
   // The official modules (Contacts …), as the loader loads their bundles at boot.
   await registerOfficialModulesFromSource(kernel)
@@ -379,5 +398,24 @@ describe('Settings → Plugins: data of removed plugins (plan/phase-module-table
     roleMock.mockResolvedValue('member')
     await expect(actions.deleteData(ev({ module_id: 'x-tracker', confirm: 'x-tracker' }))).rejects.toMatchObject({ status: 403 })
     expect(stored.removed).toEqual([])
+  })
+})
+
+describe('Settings → Plugins: event subscriptions (plan/phase-crm.md C0)', () => {
+  beforeEach(async () => {
+    holder.kernel = await freshKernel()
+    roleMock.mockResolvedValue('owner')
+  })
+
+  it('shows a subscribed plugin’s line from kernel.module_subscriptions, and none for the others', async () => {
+    const data = (await load(ev() as never)) as unknown as { plugins: { id: string; events: unknown }[] }
+    expect(data.plugins.find((p) => p.id === 'contacts')!.events).toEqual({
+      types: 2,
+      waiting: 4,
+      waitingCapped: false,
+      failing: { attempts: 3, error: 'table locked' },
+      dropped: 1,
+    })
+    expect(data.plugins.find((p) => p.id === 'calendar')!.events).toBeNull()
   })
 })

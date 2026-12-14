@@ -226,6 +226,12 @@ export type OfficialModuleDefinition = {
    * `memberRemoved` deletes the member's rows in the module's own schema before the account goes.
    */
   lifecycle?: { memberRemoved?: (ctx: unknown, event: { memberId: string }) => Promise<void> }
+  /**
+   * Its event subscriptions (contracts/sdk/official/module.ts ModuleEventHandler), by kernel event
+   * type: called with the delivered event, the module context and the module's own registry call.
+   * Every type must be in the kernel event catalog, or the version is not loaded.
+   */
+  events?: Record<string, (event: unknown, ctx: unknown, call: unknown) => void | Promise<void>>
 }
 
 // ─── The island (a module page in the browser) ──────────────────────────────────────────────

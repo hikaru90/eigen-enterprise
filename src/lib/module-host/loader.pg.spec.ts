@@ -28,6 +28,7 @@ import { createOfficialModuleHost } from './boot'
 import { createModuleLoader, type OfficialToolContext } from './loader'
 import { clearLoadedModules, getLoadedModule } from './mount-table'
 import { clearPorts, getPort, onPortChange, providedPorts } from './ports'
+import { clearModuleSubscriptions, moduleSubscriptions } from './subscriptions'
 import { HOST_SURFACE_SHA256 } from './surface.generated'
 
 /**
@@ -62,6 +63,8 @@ type Probe = {
   failStart: string | null
   /** Holds a version's start() open until the promise settles (the fixtures await it). */
   startGate?: Record<string, Promise<void>>
+  /** The event types relfix 0.2.0 subscribes to (none when unset). */
+  subscribe?: string[]
 }
 const probe = (): Probe => (globalThis as unknown as { __relfix: Probe }).__relfix
 
@@ -200,6 +203,30 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
     )
     expect(await now()).toBe('0.2.0')
     expect(providedPorts('relfix')).toEqual(['relfix.version'])
+  })
+
+  it('event subscriptions: a loaded version registers its handlers, a swap replaces them, an unknown type refuses the version', async () => {
+    const root = distRoot()
+    const k = kernel()
+    await k.activations.set('relfix', true)
+    const loader = createModuleLoader({ kernel: k, databases: dbs(), log: () => {} })
+    const relfix = () => moduleSubscriptions().filter((s) => s.moduleId === 'relfix')
+    try {
+      probe().subscribe = ['contacts.updated', 'contacts.created']
+      await loader.loadVersion(join(root, 'relfix', '0.2.0'))
+      expect(relfix()).toEqual([{ moduleId: 'relfix', version: '0.2.0', types: ['contacts.created', 'contacts.updated'] }])
+      await loader.loadVersion(join(root, 'relfix', '0.1.0'))
+      expect(relfix()).toEqual([])
+
+      probe().subscribe = ['contacts.renamed_everything']
+      await expect(loader.loadVersion(join(root, 'relfix', '0.2.0'))).rejects.toThrow(
+        /subscribes to the event type "contacts\.renamed_everything", which is not in the kernel event catalog/,
+      )
+      expect(getLoadedModule('relfix')?.version).toBe('0.1.0')
+      expect(relfix()).toEqual([])
+    } finally {
+      clearModuleSubscriptions('relfix')
+    }
   })
 
   it('refuses a bundle whose ports(ctx) differ from module.json, leaving the running version alone', async () => {
