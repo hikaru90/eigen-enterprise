@@ -15,7 +15,22 @@ import { appContractSchema, assertInCatalog, CATALOG, CatalogGapError, gitSource
 import { mustRun, type System } from './system.ts'
 import { removeDomain, setAllowHttp, setConsoleHost, setDomain } from './domains.ts'
 import { readCertificates, servedHosts } from './certificates.ts'
-import { fetchSource, readRepoFile, readTree, SourceReadError, TREE_MAX_DEPTH } from './sources.ts'
+import {
+  checkSourceWrite,
+  commitSource,
+  COMMIT_MAX_FILES,
+  fetchSource,
+  FILE_MAX_BYTES,
+  FILE_READ_MAX_BYTES,
+  grepSource,
+  GREP_MAX_TEXTS,
+  GREP_TEXT_MAX,
+  readRepoFile,
+  readTree,
+  SourceReadError,
+  SourceWriteError,
+  TREE_MAX_DEPTH,
+} from './sources.ts'
 import { checkDeployKey, createDeployKey, deleteDeployKey, KEY_ID, REPO } from './deploy-keys.ts'
 import { claimState, claimUrl, newClaim, newOwnerLink, OWNER_LINK_SECRETS, ownerLinkUrl } from './claim.ts'
 import { BackupService, type BackupDeps } from './backup/service.ts'
@@ -412,11 +427,14 @@ async function sourceRead<T>(read: () => Promise<T>): Promise<T> {
   }
 }
 
-async function body(req: IncomingMessage): Promise<unknown> {
+/** A source commit carries up to COMMIT_MAX_FILES files of up to FILE_READ_MAX_BYTES each (JSON-escaped). */
+const COMMIT_BODY_MAX = 16_000_000
+
+async function body(req: IncomingMessage, max = 1_000_000): Promise<unknown> {
   let raw = ''
   for await (const chunk of req) {
     raw += String(chunk)
-    if (raw.length > 1_000_000) throw new HttpError(413, 'body too large')
+    if (raw.length > max) throw new HttpError(413, 'body too large')
   }
   if (raw === '') return {}
   try {
@@ -458,6 +476,26 @@ const fetchInput = z
     token: z.string().min(1).max(4096).optional(),
     /** A deploy key ee holds (POST /v1/deploy-keys); the url is then git@github.com:owner/repo.git. */
     deployKeyId: z.string().regex(KEY_ID).optional(),
+  })
+  .strict()
+/** A git identity: no angle brackets or line breaks (they would break the commit header). */
+const gitPerson = z
+  .object({
+    name: z.string().min(1).max(100).regex(/^[^<>\r\n\0]+$/),
+    email: z.string().min(3).max(254).regex(/^[^<>\s\0]+@[^<>\s\0]+$/),
+  })
+  .strict()
+const writeCheckInput = fetchInput
+const commitInput = fetchInput
+  .extend({
+    base: z.string().regex(/^[0-9a-f]{40}$/),
+    files: z
+      .array(z.object({ path: z.string().min(1).max(400), content: z.string() }).strict())
+      .min(1)
+      .max(COMMIT_MAX_FILES),
+    message: z.string().min(1).max(2000),
+    author: gitPerson,
+    coAuthor: gitPerson.optional(),
   })
   .strict()
 const deployKeyCreate = z.object({ repo: z.string().regex(REPO), author }).strict()
@@ -678,6 +716,34 @@ export function controlHandler(ee: Ee): (req: IncomingMessage, res: ServerRespon
         const rev = await ee.exclusive(() => fetchSource(ee.sys, i, ee.secrets))
         return send(res, 200, { mirror: `sources/${i.name}.git`, ref: i.ref, rev })
       }
+      if (route === 'POST /v1/sources/commit') {
+        // Commit + push in the mirror (no working tree), under the same lock as a fetch.
+        const i = commitInput.parse(await body(req, COMMIT_BODY_MAX))
+        const out = await ee.exclusive(() => sourceRead(() => commitSource(ee.sys, i, ee.secrets)))
+        emit(ee.journal, ee.sys, 'source.committed', null, `${out.commit.slice(0, 12)} pushed to ${i.ref} of ${i.url} (${i.files.length} file(s)) for ${i.coAuthor?.email ?? i.author.email}`, {
+          mirror: i.name,
+          ref: i.ref,
+          base: i.base,
+          commit: out.commit,
+          paths: i.files.map((f) => f.path),
+        })
+        await saveJournal(ee.sys, ee.journal)
+        return send(res, 200, out)
+      }
+      if (route === 'POST /v1/sources/write-check') {
+        const i = writeCheckInput.parse(await body(req))
+        return send(res, 200, await ee.exclusive(() => sourceRead(() => checkSourceWrite(ee.sys, i, ee.secrets))))
+      }
+      if (route === 'GET /v1/sources/grep') {
+        const name = z.string().regex(/^[a-z0-9][a-z0-9._-]*$/).parse(url.searchParams.get('name'))
+        const rev = z.string().regex(/^[0-9a-f]{40}$/).parse(url.searchParams.get('rev'))
+        const texts = z
+          .array(z.string().min(1).max(GREP_TEXT_MAX).regex(/^[^\r\n\0]+$/))
+          .min(1)
+          .max(GREP_MAX_TEXTS)
+          .parse(url.searchParams.getAll('text'))
+        return send(res, 200, await sourceRead(() => grepSource(ee.sys, name, rev, texts)))
+      }
       if (route === 'POST /v1/deploy-keys') {
         // Generates a read-only deploy key for one repo; only the public half leaves ee.
         const i = deployKeyCreate.parse(await body(req))
@@ -736,7 +802,8 @@ export function controlHandler(ee: Ee): (req: IncomingMessage, res: ServerRespon
         const name = z.string().regex(/^[a-z0-9][a-z0-9._-]*$/).parse(url.searchParams.get('name'))
         const rev = z.string().regex(/^[0-9a-f]{40}$/).parse(url.searchParams.get('rev'))
         const path = z.string().parse(url.searchParams.get('path'))
-        return send(res, 200, await sourceRead(() => readRepoFile(ee.sys, name, rev, path)))
+        const max = z.coerce.number().int().min(1).max(FILE_READ_MAX_BYTES).parse(url.searchParams.get('max') ?? String(FILE_MAX_BYTES))
+        return send(res, 200, await sourceRead(() => readRepoFile(ee.sys, name, rev, path, max)))
       }
       if (route === 'GET /v1/events') {
         const name = z.string().regex(NAME).parse(url.searchParams.get('workload'))
@@ -841,6 +908,7 @@ export function controlHandler(ee: Ee): (req: IncomingMessage, res: ServerRespon
     } catch (err) {
       if (err instanceof z.ZodError) return send(res, 400, { type: 'urn:ee:invalid_input', title: 'invalid input', detail: err.message })
       if (err instanceof HttpError) return send(res, err.status, { type: 'urn:ee:error', title: err.message, detail: err.message })
+      if (err instanceof SourceWriteError) return send(res, err.status, { type: err.type, title: err.message, detail: err.message })
       return send(res, 500, { type: 'urn:ee:internal', title: 'internal error', detail: (err as Error).message })
     }
   }
