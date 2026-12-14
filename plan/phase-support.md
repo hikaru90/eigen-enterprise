@@ -143,3 +143,8 @@ Events: `support.conversation_started`, `support.escalated`, `support.taken_over
 
 - **Where eigenEnterprise's own `pro` claim is signed.** The plan comes from the fleet (`EE_PLAN`, set by ee, `src/lib/plan/plan.ts`); a company admin can't change it on our hosting, so the instance's server can sign the claim with a site secret delivered through the fleet's desired state. Self-hosted installs have no plan → `user`. To settle when step 7 starts.
 10. **Filed answers live in the module (desk answers), not the wiki** (§3.3).
+11. **Reply by email is sent as the person replying** (module `a3f0d49`): `email.send_mail` allows admins (and the agent) only and has an approval gate, so a non-admin on duty can't use it yet; a send waiting for approval fails loud with nothing stored.
+12. **Consent = an email given after the bot's ask** (consent line shown); a signed-in user's known email alone is not consent, so a pro escalation doesn't create a contact by itself.
+13. **Abuse block is per visitor token, 24 h, stored** (`blocked_visitor`); per-IP tightening and cleanup of expired rows are open.
+14. **Website links use the site's own domain** (`website.site_info`); a site without one drops its passages rather than cite the console.
+15. **Look defaults to the active Brand visual set** (via `brand.visual_set_list`; no SDK read for it yet), neutral colours without Brand.
