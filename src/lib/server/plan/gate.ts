@@ -5,8 +5,11 @@ import { formatBytes } from '$lib/server/drive-files/limits'
 /**
  * Where the plan's limits are enforced (plan/plan-limits.md). Every check asks this one object:
  * people (the user-create hook, invites), files (Drive's blob store), the company brain (captures and
- * both compilers), AI co-workers (their tools and every turn) and backups. No plan = no limits, and
- * no query. Nothing is ever deleted by a limit: what is there stays readable and exportable.
+ * both compilers), AI co-workers (their tools and every turn), backups and the CRM (the CRM module
+ * asks `assertCrm` before each write, through the SDK's `planOf(ctx)`). No plan = no limits, and no
+ * query. Nothing is ever deleted by a limit: what is there stays readable and exportable. A company
+ * that goes back to Free (or to 2 people on Professional) keeps every CRM record; only new writes are
+ * refused until the plan includes the CRM again.
  */
 
 export type PlanCounts = {
@@ -25,12 +28,13 @@ export const SMALL_WRITE_BYTES = 1024 * 1024
 const COWORKER_TOOLS: ReadonlySet<string> = new Set(['coworkers.turn', 'coworkers.create', 'coworkers.enable', 'coworkers.rhythm_create', 'coworkers.rhythm_run_now'])
 const BACKUP_TOOLS: ReadonlySet<string> = new Set(['kernel.backup_run', 'substrate.backup_status'])
 
-export const planRefusal = (what: 'people' | 'storage' | 'memories' | 'coworkers' | 'backups', message: string) => new KernelError('plan_limit', message, { limit: what })
+export const planRefusal = (what: 'people' | 'storage' | 'memories' | 'coworkers' | 'backups' | 'crm', message: string) => new KernelError('plan_limit', message, { limit: what })
 export const isPlanRefusal = (err: unknown): err is KernelError => err instanceof KernelError && err.code === 'plan_limit'
 
 const FROM_THIRD = 'They come with Professional, from the 3rd person (Settings → Members).'
 export const COWORKERS_NOT_INCLUDED = `AI co-workers are not part of the Free plan. ${FROM_THIRD}`
 export const BACKUPS_NOT_INCLUDED = `Your own backups are not part of the Free plan. ${FROM_THIRD}`
+export const CRM_NOT_INCLUDED = 'The CRM is not part of the Free plan. It comes with Professional, from the 3rd person (Settings → Members). Nothing in it is deleted.'
 
 export function createPlanGate(deps: { plan: () => Plan | null; counts: PlanCounts }) {
   const { counts } = deps
@@ -48,6 +52,10 @@ export function createPlanGate(deps: { plan: () => Plan | null; counts: PlanCoun
     const l = await limits()
     if (l && !l.backups) throw planRefusal('backups', BACKUPS_NOT_INCLUDED)
   }
+  const assertCrm = async () => {
+    const l = await limits()
+    if (l && !l.crm) throw planRefusal('crm', CRM_NOT_INCLUDED)
+  }
   /** How many more memories fit; null = no limit. */
   const memoryRoom = async (): Promise<number | null> => {
     const l = await limits()
@@ -58,6 +66,13 @@ export function createPlanGate(deps: { plan: () => Plan | null; counts: PlanCoun
   return {
     assertCoworkers,
     assertBackups,
+    /** The CRM module's writes (it calls this itself: reading and exporting what is there always works). */
+    assertCrm,
+    /** Whether the plan includes a paid feature now (no plan = yes); counts people only. */
+    async includes(feature: 'coworkers' | 'backups' | 'crm'): Promise<boolean> {
+      const l = await limits()
+      return l === null || l[feature]
+    },
     memoryRoom,
     /** Another account is about to be made (an invite accepted, open join). */
     async assertSeatFree(): Promise<void> {
@@ -98,6 +113,7 @@ export function createPlanGate(deps: { plan: () => Plan | null; counts: PlanCoun
         memories: { used: memories, max: l?.memories ? amountFor(l.memories, people) : null },
         coworkers: l?.coworkers ?? true,
         backups: l?.backups ?? true,
+        crm: l?.crm ?? true,
         nextPerson: next,
       })
     },

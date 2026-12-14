@@ -16,6 +16,7 @@ import {
   officialSdkCompany,
   officialSdkCompanyLogo,
   officialSdkDirectory,
+  officialSdkPlan,
   officialSdkGitHub,
   officialSdkHosting,
   officialSdkKeys,
@@ -177,6 +178,9 @@ export type OfficialModuleContext = OfficialToolContext &
     apiKeys: Sdk.ModuleApiKeys
     /** The newest tool audit rows (contracts/sdk/official/audit.ts). */
     auditTrail: Sdk.ModuleAuditTrail
+    // Appended (CRM groundwork):
+    /** What the company's hosting plan includes (contracts/sdk/official/company.ts; official-sdk.ts officialSdkPlan). */
+    plan: Sdk.ModulePlan
   }
 
 /**
@@ -247,5 +251,7 @@ export function officialModuleContext(
     memoryDocuments: officialSdkMemoryDocuments,
     accountNames: officialSdkAccountNames,
     companyHandle: officialSdkCompanyHandle,
+    // CRM groundwork
+    plan: officialSdkPlan,
   }
 }
