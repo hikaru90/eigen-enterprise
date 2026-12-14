@@ -810,6 +810,8 @@ export function memoryInteractions(): HostInteractions & {
       return optedOut.has(userId)
     },
   }
+}
+
 // ── appended (CRM groundwork): driving an event subscription in a module's own spec ─────────────
 
 /**

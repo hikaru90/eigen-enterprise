@@ -113,7 +113,7 @@
             {m.settings_modules_events({
               types: plugin.events.types,
               waiting: plugin.events.waitingCapped ? `${plugin.events.waiting}+` : String(plugin.events.waiting),
-            })}{#if plugin.events.dropped > 0}{' · '}{m.settings_modules_events_dropped({ count: plugin.events.dropped })}{/if}
+            })}{#if plugin.events.dropped > 0} · {m.settings_modules_events_dropped({ count: plugin.events.dropped })}{/if}
           </p>
           {#if plugin.events.failing}
             <p class="text-xs text-destructive" data-testid={`plugin-events-failing-${plugin.id}`}>
