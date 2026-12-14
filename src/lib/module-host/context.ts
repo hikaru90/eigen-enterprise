@@ -56,6 +56,7 @@ import {
   officialSdkMemoryDocuments,
   officialSdkAccountNames,
   officialSdkCompanyHandle,
+  officialSdkBrainEntities,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -177,6 +178,9 @@ export type OfficialModuleContext = OfficialToolContext &
     apiKeys: Sdk.ModuleApiKeys
     /** The newest tool audit rows (contracts/sdk/official/audit.ts). */
     auditTrail: Sdk.ModuleAuditTrail
+    // CRM groundwork:
+    /** Company-brain entities by web domain or email address (contracts/sdk/official/brain-intake.ts). */
+    brainEntities: Sdk.HostBrainEntities
   }
 
 /**
@@ -247,5 +251,7 @@ export function officialModuleContext(
     memoryDocuments: officialSdkMemoryDocuments,
     accountNames: officialSdkAccountNames,
     companyHandle: officialSdkCompanyHandle,
+    // CRM groundwork
+    brainEntities: officialSdkBrainEntities,
   }
 }

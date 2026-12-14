@@ -399,6 +399,10 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'brain.search',
   'brain.entity_list',
   'brain.entity_get',
+  // CRM groundwork (plan/phase-crm.md C0): the entity a domain or address keys, and keying one.
+  'brain.entity_by_identifier',
+  'brain.entity_identifier_add',
+  'brain.entity_identifier_remove',
   // The Overview page's two maps, as the member (only what they may read).
   'brain.graph_map',
   'brain.embedding_map',
