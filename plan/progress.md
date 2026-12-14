@@ -3,6 +3,16 @@
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
 
+## 2026-12-14 — MCP runs with the caller's real roles: admin-only tools stay admin-only
+
+Owner: "yeah, there should be admin only mcp tools".
+
+- **Before (Phase 0):** every MCP caller ran as `admin` (sessions `['admin']`, API keys `['admin','agent']`), whatever their company role, so any member's key could invite members, change settings, read the company's AI spend, export, etc.
+- **Now:** `/api/mcp` reads the caller's company role per request and runs with `kernelRolesFor` of it: admins and the owner `['admin','member']`, members `['member']`; an account that is no member gets 403. tools/list shows only the tools those roles may run (`listMcpTools(..., callerRoles)`); the kernel's permission check stays the gate. A key keeps `kind: 'agent'` (attribution, never a "person's own click") but **no longer holds the `agent` role**, which is the box's own service principals' (security checks, email service) and would open the 74 `['admin','agent']` tools to a member's key.
+- **Removed (announced):** members' API keys and MCP sessions lose the admin tools they could call before (members.*, settings writes, export, operations, plan, email platform admin, module management …). Admins and the owner lose nothing: no tool is `agent`-only. Settings → Security's "API keys with admin rights" already described keys this way.
+- Not changed: a key is still no person (`kind: 'agent'`), so person-only reads such as `settings.my_ai_usage` keep refusing it; the `ee` CLI's own principal is untouched.
+- Specs updated (mcp/server.spec.ts, api/mcp/server.spec.ts, company-modules.spec.ts), not run (tests run on release).
+
 ## 2026-12-14 — `settings.ai_calls`: the per-attempt model-call log for admins (MCP, `ee`, agent)
 
 Owner: "expose ai usage on the mcp for admins" (while debugging a call's "LLM STT request timed out after 150000ms" on ee-one).

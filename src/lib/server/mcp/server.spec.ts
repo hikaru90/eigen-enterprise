@@ -101,9 +101,9 @@ async function makeFixtureKernel(activeModules: string[] = []): Promise<{
   }
 }
 
-async function handlers(kernel: WiredKernel) {
+async function handlers(kernel: WiredKernel, roles: string[] = ['admin', 'member']) {
   const { createMcpServer } = await import('./server')
-  createMcpServer({ userId: 'u1' }, kernel)
+  createMcpServer({ userId: 'u1' }, kernel, roles)
   return {
     list: handlerMap.get(Symbol.for('list-tools')) as () => Promise<{
       tools: Array<{ name: string; inputSchema: Record<string, unknown>; outputSchema?: Record<string, unknown> }>
@@ -195,16 +195,34 @@ describe('createMcpServer over a kernel registry', () => {
     expect(handlerCalls[0].ctx.principal).toEqual({
       id: 'u1',
       kind: 'human',
-      roles: ['admin'],
+      roles: ['admin', 'member'],
     })
   })
 
-  it('maps Bearer API key callers to an agent principal', async () => {
+  it('owner 2026-12-14: a member neither sees nor runs an admin-only tool', async () => {
+    const { kernel, handlerCalls } = await makeFixtureKernel(['alpha'])
+    const { list, call } = await handlers(kernel, ['member'])
+
+    expect((await list()).tools).toEqual([])
+    await expect(call({ params: { name: 'alpha.echo', arguments: { value: 'x' } } })).rejects.toMatchObject({
+      code: 'permission_denied',
+    })
+    expect(handlerCalls).toEqual([])
+  })
+
+  it('refuses a caller without kernel roles', async () => {
+    const { kernel } = await makeFixtureKernel(['alpha'])
+    const { createMcpServer } = await import('./server')
+    expect(() => createMcpServer({ userId: 'u1' }, kernel, [])).toThrow('has no kernel roles')
+  })
+
+  it("maps Bearer API key callers to an agent principal with exactly the person's roles (never the service role 'agent')", async () => {
     const { kernel, handlerCalls } = await makeFixtureKernel(['alpha'])
     const { createMcpServer } = await import('./server')
     createMcpServer(
       { userId: 'u1', authenticatedApiKey: { id: 'key-1', name: 'my-agent' } },
       kernel,
+      ['admin', 'member'],
     )
     const call = handlerMap.get(Symbol.for('call-tool')) as (request: {
       params: { name: string; arguments?: unknown }
@@ -215,7 +233,7 @@ describe('createMcpServer over a kernel registry', () => {
     expect(handlerCalls[0].ctx.principal).toEqual({
       id: 'u1',
       kind: 'agent',
-      roles: ['admin', 'agent'],
+      roles: ['admin', 'member'],
     })
   })
 
@@ -252,5 +270,7 @@ describe('listMcpTools (pure)', () => {
       (await listMcpTools(kernel.registry, kernel.activations)).map((t) => t.name),
     ).toEqual(['beta.read'])
     expect(await listMcpTools(kernel.registry)).toHaveLength(3)
+    expect(await listMcpTools(kernel.registry, undefined, ['member'])).toEqual([])
+    expect(await listMcpTools(kernel.registry, undefined, ['admin', 'member'])).toHaveLength(3)
   })
 })

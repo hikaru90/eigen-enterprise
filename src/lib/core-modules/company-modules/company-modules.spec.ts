@@ -187,7 +187,7 @@ describe('x_hello.greet through the registry, MCP and the CLI', () => {
     await expect(run('x_hello.greet', { name: 'Ann' }, MEMBER)).resolves.toEqual({ greeting: 'Hello, Ann!' })
 
     // MCP: tools/list carries it, tools/call runs it.
-    const server = createMcpServer({ userId: OWNER.id }, { registry: k.registry, activations: k.activations } as never)
+    const server = createMcpServer({ userId: OWNER.id }, { registry: k.registry, activations: k.activations } as never, ['admin', 'member'])
     const [a, b] = InMemoryTransport.createLinkedPair()
     const mcp = new Client({ name: 'spec', version: '0.0.0' })
     await Promise.all([server.connect(a), mcp.connect(b)])

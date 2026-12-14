@@ -70,6 +70,13 @@ vi.mock('$lib/server/mcp/tools', () => ({
 const { canUseMcpMock } = vi.hoisted(() => ({ canUseMcpMock: vi.fn() }))
 vi.mock('$lib/server/api-keys/mcp-scope', () => ({ canUseMcp: canUseMcpMock }))
 
+// The caller's company role decides their kernel roles (kernelRolesFor stays real).
+const { getUserRoleMock } = vi.hoisted(() => ({ getUserRoleMock: vi.fn(async () => 'admin' as 'admin' | 'member' | null) }))
+vi.mock('$lib/server/auth/user-role', async () => ({
+  getUserRole: getUserRoleMock,
+  kernelRolesFor: (await import('$lib/server/auth/roles')).kernelRolesFor,
+}))
+
 function makeRequest(body: unknown, method = 'POST'): Request {
   return new Request('http://localhost/api/mcp', {
     method,
@@ -119,6 +126,16 @@ describe('POST /api/mcp', () => {
     } as never)
     expect(res.status).toBe(200)
     expect(canUseMcpMock).not.toHaveBeenCalled()
+  })
+
+  it('an account that is no member of the company gets 403', async () => {
+    getUserRoleMock.mockResolvedValueOnce(null)
+    const res = await POST({
+      locals: { user: { id: 'gone' } },
+      request: makeRequest({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+    } as never)
+    expect(res.status).toBe(403)
+    expect(await res.json()).toEqual({ error: 'forbidden', message: 'this account is no member of the company' })
   })
 
   it('lists tools', async () => {
