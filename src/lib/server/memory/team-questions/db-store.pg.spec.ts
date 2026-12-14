@@ -74,6 +74,19 @@ describe.skipIf(!url)('team_questions store (Postgres)', () => {
     expect(await store.answers([forGroup.id])).toHaveLength(1)
   })
 
+  it('listOpenFromBrain: only the open questions the company brain asked (wish 8581d484)', async () => {
+    const store = dbTeamQuestionStore(() => db)
+    const brainOpen = question({ createdVia: 'system' })
+    const brainClosed = question({ createdVia: 'system' })
+    const human = question()
+    for (const q of [brainOpen, brainClosed, human]) await store.insert(q)
+    await store.close(brainClosed.id, new Date('2026-11-25T11:00:00Z'))
+    const ids = (await store.listOpenFromBrain()).map((q) => q.id)
+    expect(ids).toContain(brainOpen.id)
+    expect(ids).not.toContain(brainClosed.id)
+    expect(ids).not.toContain(human.id)
+  })
+
   it('the database refuses an empty question, a company audience with names, an empty chosen audience', async () => {
     const store = dbTeamQuestionStore(() => db)
     await expect(store.insert(question({ text: '  ' }))).rejects.toThrow()

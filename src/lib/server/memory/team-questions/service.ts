@@ -1,4 +1,4 @@
-import { inAudience, type QuestionStatus, type QuestionVia, type QuestionViewer, type TeamQuestion, type TeamQuestionStore } from './store'
+import { inAudience, ONLY_PEOPLE_ASK, type QuestionStatus, type QuestionVia, type QuestionViewer, type TeamQuestion, type TeamQuestionStore } from './store'
 
 /**
  * Team questions (Contribute 057cd4d5, Ony): "where do I put questions for
@@ -123,6 +123,7 @@ export const FORMER_MEMBER = 'A former member'
 /** The asker shown for a question the company brain asked (the UI translates it via askedByBrain). */
 export const COMPANY_BRAIN = 'The company brain'
 export const COMPANY_BRAIN_ID = 'company-brain'
+export { ONLY_PEOPLE_ASK }
 export const QUESTION_MAX = 500
 export const ANSWER_MAX = 4000
 export const TAG_MAX = 40
@@ -232,6 +233,9 @@ export async function askQuestion(
   actor: QuestionActor,
   input: { text: string; tags: readonly string[]; audience: QuestionAudienceInput },
 ): Promise<TeamQuestionView> {
+  // Wish 8581d484 (Ony): questions to members are people asking people. The company brain (and any
+  // other machine) never asks one; its old questions stay readable until closed (closeBrainQuestions).
+  if (actor.via === 'system') throw new TeamQuestionError('forbidden', ONLY_PEOPLE_ASK)
   await requireMember(d, actor.userId)
   const text = input.text.replace(/\s+/g, ' ').trim()
   if (!text) throw new TeamQuestionError('invalid', 'Write the question.')
@@ -395,6 +399,23 @@ export async function closeQuestion(d: TeamQuestionDeps, actor: QuestionActor, i
   if (!closed) throw new TeamQuestionError('conflict', 'This question is already closed.')
   await withdrawFrom(d, q, await audienceIds(d, q, groups))
   return one(d, viewer, closed, groups)
+}
+
+/**
+ * Wish 8581d484 (Ony): the company brain no longer asks questions to members. Closes every question it
+ * asked that is still open (their answers stay) and withdraws its notifications from the people asked,
+ * as closeQuestion does. No person acts, so no person's tool call carries it: it runs once from the
+ * wiki tick (brain/wiki/tick.ts). Returns how many it closed.
+ */
+export async function closeBrainQuestions(d: TeamQuestionDeps): Promise<number> {
+  const groups = await d.groups.list()
+  let closed = 0
+  for (const q of await d.store.listOpenFromBrain()) {
+    if (!(await d.store.close(q.id, nowOf(d)))) continue
+    closed++
+    await withdrawFrom(d, q, await audienceIds(d, q, groups))
+  }
+  return closed
 }
 
 /**

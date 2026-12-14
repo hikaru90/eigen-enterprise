@@ -5,7 +5,7 @@ import type { TeamQuestionDeps, TeamQuestionView } from '$lib/server/memory/team
 import { memoryManifest } from './manifest'
 import { createQuestionTools, QUESTION_TOOL_NAMES } from './question-tools'
 
-type Writer = { kind: 'self' | 'assistant'; userId: string } | null
+type Writer = { kind: 'self' | 'assistant'; userId: string } | { kind: 'coworker'; userId: string; name: string } | null
 
 function setup(writer: Writer = { kind: 'assistant', userId: 'ony' }) {
   const members = [
@@ -104,6 +104,13 @@ describe('questions.* tools', () => {
     const none = setup(null)
     await expect(none.tool('questions.ask').handler(none.agent, { text: 'Q?' })).rejects.toThrow(/works for no one/)
     await expect(none.tool('questions.list').handler(none.agent, {})).rejects.toThrow(/works for no one/)
+  })
+
+  it('an AI co-worker cannot ask a question to members (wish 8581d484): only people ask', async () => {
+    const bot = setup({ kind: 'coworker', userId: 'kim', name: 'Scout' })
+    await expect(bot.tool('questions.ask').handler(bot.agent, { text: 'Who owns X?', person_ids: ['alex'] })).rejects.toThrow(/asked by people only/)
+    bot.as('alex')
+    expect(((await bot.tool('questions.list').handler(bot.agent, {})) as { questions: unknown[] }).questions).toEqual([])
   })
 
   it('questions.list with_person: only what the two asked each other by name (not company or group questions)', async () => {

@@ -1,9 +1,8 @@
-import type { WikiContradiction, WikiDeservesPageInput, WikiGap, WikiGapInput } from './decision-kinds'
+import type { WikiContradiction, WikiDeservesPageInput } from './decision-kinds'
 import { randomUUID } from 'node:crypto'
 import type { BrainQueueItem } from '$lib/server/brain/intake/types'
 import type { AppDatabase } from '$lib/server/db/context'
 import { applySections, parseOutput, type WikiWriteRequest, type WikiWriteResult } from './compile'
-import { GAP_QUESTION, GAP_QUESTION_TAG, loadGapQuestions } from './gap-questions'
 import { pageLinks, parsePage, renderPage, WikiValidationError } from './markdown'
 import * as store from './store'
 import { COMPANY_PAGE_SLUG, WIKI_CODE_BUILT_KINDS, WIKI_NEW_PAGE_KINDS, type WikiNewPageKind, type WikiPageKind, type WikiSection } from './types'
@@ -27,10 +26,9 @@ import { COMPANY_PAGE_SLUG, WIKI_CODE_BUILT_KINDS, WIKI_NEW_PAGE_KINDS, type Wik
  *   open) → the LLM writes it from the linking sections' sources;
  * - `brain.wiki_contradicts` (W3's kind, reused): for linked pages, is a section superseded or
  *   disputed by a newer source cited on the page linking it / linked from it;
- * - `brain.wiki_gap` (owner | outcome | status | none) for project, outcome, product and stakeholder
- *   pages → a normal question to the person who owns the page's newest source, asked through the
- *   questions module as the company owner, once per page and never to someone still owing an answer
- *   or asked enough this week (./gap-questions.ts; the wiki itself is never shown).
+ * The lint asks no one: questions to members are people asking people (wish 8581d484, Ony), so the
+ * data-gap questions it put to page owners (`brain.wiki_gap`) stopped; the decision kind stays
+ * registered for its history.
  *
  * LLM (gateway, mode `lint`): rewrites only the sections lint resolved, validated like every write
  * (compile.ts applySections) and stored as revisions with cause `lint`; one log line per finding.
@@ -42,12 +40,10 @@ export const WIKI_HUB_MIN_INBOUND = 5
 export const WIKI_LINT_SPEND_CAP_USD = 1
 /** Most (source, section) pairs one night asks `brain.wiki_contradicts` about. */
 export const WIKI_LINT_MAX_CLAIMS = 60
-const GAP_KINDS: readonly WikiPageKind[] = ['project', 'outcome', 'product', 'stakeholder']
 
 export type WikiLintJev = {
   deservesPage(inputs: WikiDeservesPageInput[]): Promise<boolean[]>
   contradicts(item: BrainQueueItem, claims: { slug: string; anchor: string; heading: string; text: string }[]): Promise<WikiContradiction[]>
-  gap(inputs: WikiGapInput[]): Promise<WikiGap[]>
 }
 
 export type WikiLintDeps = {
@@ -55,10 +51,6 @@ export type WikiLintDeps = {
   db: AppDatabase
   jev: WikiLintJev
   write(req: WikiWriteRequest): Promise<WikiWriteResult>
-  /** Puts a question to one person (questions.ask as the company owner). */
-  ask(q: { toUserId: string; text: string; tags: string[] }): Promise<void>
-  /** Who asks (the company owner): never asked themselves. */
-  askerId: string | null
   /** The night this lint runs for (YYYY-MM-DD, company time): marks what was done once. */
   night: string
   spendCapUsd?: number
@@ -74,7 +66,6 @@ export type WikiLintReport = {
   drift: string[]
   newPages: string[]
   contradictions: string[]
-  questions: string[]
   written: string[]
   removed: string[]
   spentUsd: number
@@ -102,7 +93,7 @@ export async function lintWiki(deps: WikiLintDeps): Promise<WikiLintReport> {
   const { db } = deps
   const cap = deps.spendCapUsd ?? WIKI_LINT_SPEND_CAP_USD
   const runId = randomUUID()
-  const report: WikiLintReport = { orphans: [], hubs: [], repairedLinks: [], brokenLinks: [], uncitedSections: [], drift: [], newPages: [], contradictions: [], questions: [], written: [], removed: [], spentUsd: 0, capped: false }
+  const report: WikiLintReport = { orphans: [], hubs: [], repairedLinks: [], brokenLinks: [], uncitedSections: [], drift: [], newPages: [], contradictions: [], written: [], removed: [], spentUsd: 0, capped: false }
   const log: { subject: string; detail: string | null }[] = []
 
   const pages = await store.livePages(db)
@@ -250,44 +241,6 @@ export async function lintWiki(deps: WikiLintDeps): Promise<WikiLintReport> {
     })
   }
 
-  // ── Jev: data gaps → a question to the owner (once per page, few per person: ./gap-questions.ts) ──
-  const book = await loadGapQuestions(db, deps.askerId, deps.now ? deps.now() : new Date())
-  const gapMark = (slug: string, gap: string) => `gap:${slug}:${gap}`
-  // The title is marked too (no migration: the lint's own mark table): a deleted question takes its
-  // text out of the book, the mark keeps it asked — a page of the same title is not asked again.
-  const titleMark = (title: string) => `gap-title:${title.replace(/\s+/g, ' ').trim()}`
-  const askedTitle = async (title: string) => book.askedAbout(title) || (await store.hasMark(db, titleMark(title)))
-  const gapPages: store.StoredPage[] = []
-  for (const p of pages) {
-    if (!GAP_KINDS.includes(p.kind) || (await askedTitle(p.title))) continue
-    const marks = await Promise.all(Object.keys(GAP_QUESTION).map((gap) => store.hasMark(db, gapMark(p.slug, gap))))
-    if (!marks.includes(true)) gapPages.push(p)
-  }
-  if (gapPages.length) {
-    const inputs = gapPages.map((p) => ({ slug: p.slug, kind: p.kind, title: p.title, sections: parsed.get(p.slug)!.map((s) => ({ heading: s.heading, text: s.text })) }))
-    const gaps = await deps.jev.gap(inputs)
-    if (gaps.length !== inputs.length) throw new Error('brain.wiki_gap answered a different number of pages than asked.')
-    for (const [n, page] of gapPages.entries()) {
-      const gap = gaps[n]!
-      if (gap === 'none') continue
-      // The page's owner: whoever owns its newest live source (structure, from the intake).
-      const owned = parsed.get(page.slug)!.flatMap((s) => s.cites).map((id) => live.get(id)).filter((i): i is store.CitableItem => !!i && !!i.ownerUserId)
-      const target = owned.sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime())[0]?.ownerUserId ?? null
-      if (!target || target === deps.askerId) {
-        log.push({ subject: `gap ${page.slug}: ${gap}`, detail: 'no one to ask' })
-        continue
-      }
-      // Asked about tonight already under a page of the same title, or this person has enough to answer: a later night.
-      if ((await askedTitle(page.title)) || !book.mayAsk(target)) continue
-      await deps.ask({ toUserId: target, text: GAP_QUESTION[gap](page.title), tags: [GAP_QUESTION_TAG] })
-      book.asked(target, page.title)
-      await store.markOnce(db, gapMark(page.slug, gap), deps.night)
-      await store.markOnce(db, titleMark(page.title), deps.night)
-      report.questions.push(`${page.slug}: ${gap}`)
-      log.push({ subject: `gap ${page.slug}: ${gap}`, detail: `asked ${target}` })
-    }
-  }
-
   // ── broken links not repaired: a new page, or the linking sections rewritten without the link ──
   for (const [target, from] of broken) {
     if (deserving.has(target)) continue
@@ -389,7 +342,7 @@ export async function lintWiki(deps: WikiLintDeps): Promise<WikiLintReport> {
       t,
       'lint',
       `night ${deps.night}`,
-      `${report.written.length} written, ${report.removed.length} removed, ${report.newPages.length} new, ${report.questions.length} asked, $${report.spentUsd.toFixed(4)}${report.capped ? ' (spend cap reached)' : ''}`,
+      `${report.written.length} written, ${report.removed.length} removed, ${report.newPages.length} new, $${report.spentUsd.toFixed(4)}${report.capped ? ' (spend cap reached)' : ''}`,
     )
   })
   return report

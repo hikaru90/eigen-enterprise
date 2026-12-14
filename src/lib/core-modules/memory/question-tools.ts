@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import type { QuestionActor, TeamQuestionDeps, TeamQuestionView } from '$lib/server/memory/team-questions/service'
+import { ONLY_PEOPLE_ASK } from '$lib/server/memory/team-questions/store'
 import { liveMemoryWriterOf, requireWriter, type MemoryWriter } from './assistant-writes'
 import { QUESTION_TOOL_NAMES } from './manifest'
 
@@ -94,10 +95,14 @@ export function createQuestionTools(opts: QuestionToolDeps = {}): ToolDescriptor
       inputSchema: askInput,
       handler: async (ctx, input) => {
         const i = askInput.parse(input)
+        // Wish 8581d484: questions to members are people asking people — an AI co-worker never asks one
+        // (the assistant asks only on its person's word, as that person).
+        const asker = requireWriter(await writerOf(ctx))
+        if (asker.kind === 'coworker') throw new KernelError('permission_denied', ONLY_PEOPLE_ASK)
         const named = (i.group_ids?.length ?? 0) + (i.person_ids?.length ?? 0) > 0
         if (i.audience === 'company' && named) throw new KernelError('invalid_input', 'audience company takes no group_ids or person_ids.')
         const chosen = i.audience ? i.audience === 'chosen' : named
-        return (await service()).askQuestion(await deps(), await actor(ctx), {
+        return (await service()).askQuestion(await deps(), { userId: asker.userId, via: asker.kind === 'assistant' ? 'assistant' : 'person' }, {
           text: i.text,
           tags: i.tags ?? [],
           audience: chosen ? { kind: 'chosen', groupIds: i.group_ids ?? [], userIds: i.person_ids ?? [] } : { kind: 'company' },

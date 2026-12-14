@@ -59,6 +59,12 @@ export function dbTeamQuestionStore(db: () => AppDatabase): TeamQuestionStore {
         return (r as TeamQuestionAnswer | undefined) ?? null
       })
     },
+    async listOpenFromBrain() {
+      return (await db()
+        .select()
+        .from(teamQuestions)
+        .where(and(eq(teamQuestions.status, 'open'), eq(teamQuestions.createdVia, 'system')))) as TeamQuestion[]
+    },
     async close(id, at) {
       const [r] = await db()
         .update(teamQuestions)
