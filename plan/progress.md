@@ -2,6 +2,37 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-14 — CRM groundwork C0 on branch `crm/c0` (not on main; nothing run)
+
+- **What shipped (branch):** the four core prerequisites of `plan/phase-crm.md`, built in parallel worktrees and merged on `crm/c0`. Contracts are regenerated: core-api lock with 774 tools and 97 events, plus the host surface. coreApi stays 1.0.0 because these are additive changes.
+  - **Interaction ledger:** migration 0280, `ctx.interactions` (report, withdraw, backfill, list, summary), event `interactions.recorded`, and tools `interactions.{get,set}_my_participation`, `list`, `summary`, plus admin `backfill` and `backfill_status`. Email reports every mail as metadata only. Account settings get a toggle for keeping your mailbox out, and admins get a backfill button.
+  - **Entity identifiers:** migration 0281 adds `brain_entity_identifier` (domain/email), `ctx.brainEntities`, tools `brain.entity_by_identifier` and `brain.entity_identifier_{add,remove}`, and `entity_get` now shows identifiers. Domains are stored as the registrable domain; free-mail domains never become organisations.
+  - **Event subscriptions for official modules:** `OfficialModuleDefinition.events`, delivery reusing the runtime cursor table (migration 0282 adds `last_error` and `dropped`), and the read tool `kernel.module_subscriptions` with a row in Settings → Plugins.
+  - **Plan flag:** `crm` in planV1, EE_PLAN and the cloud plans (Free false; Professional and Enterprise true), `planGate.assertCrm`, `ctx.plan`, and a CRM row on the plan card. The cloud change is on branch `crm/plan` in eigenEnterprise-cloud, not deployed.
+- **Decisions (owner may veto):**
+  - One mail seen by two colleagues counts once (keyed by Message-ID).
+  - Bcc and spam are never recorded.
+  - Shared mailboxes report with no member and the mailbox address.
+  - Backfilled interactions emit no events.
+  - Members can always opt out of the ledger, without approval.
+  - Identifiers are visible to every member.
+  - A reactivated module gets its full event backlog.
+  - Handlers must be idempotent on `event.id`.
+  - `crm` missing from an older plan means not included.
+- **Not run:** no tests, check or lint (owner rule). The merge joined two conformance tuples, which I fixed by hand before the contract lock would parse.
+- **Needs the owner's look:** the Account "Who you were in touch with" section, the Plugins subscription line, and the plan card's CRM row.
+- **Next:** release this with the next batch. Then Calendar (meeting guests) and Calls (participants) report to `ctx.interactions` in their own repos, and C1 starts the `ee-mod-crm` repo.
+
+## 2026-12-14 — CRM module proposed (`plan/phase-crm.md`; nothing built)
+
+- **What:** an AI-native CRM in the Attio mould. Objects (People, Companies, Deals, custom later), typed attributes and relations, lists as pipelines with list attributes, and saved table/board views. Records fill themselves from mail/calendar/call metadata; Jev suggests and the LLM only writes.
+- **Owner decisions:** the CRM has its own contacts, beside the free Contacts module, with import plus sync from Contacts and Email's contacts. Email, Calendar and Calls report who talked to whom. The CRM is Pro-only.
+- **Decision log (owner may veto):**
+  - Identity fields sync both ways, last edit wins per field.
+  - The team sees interaction metadata; content stays with the mailbox owner; each member can opt their mailbox out.
+  - The CRM is gated by `crm: boolean` in the plan schema.
+  - The kernel gets a declarative table/board/record renderer, with the CRM as its first client.
+- **Next:** C0 core gaps (interactions port in Email, Calendar and Calls; domains on organisation entities; event subscribe for official modules; plan flag), then the `ee-mod-crm` repo.
 
 ## 2026-12-14 — MCP runs with the caller's real roles: admin-only tools stay admin-only
 
