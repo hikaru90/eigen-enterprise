@@ -33,6 +33,16 @@ export function hostSurfaceSha(repo = REPO) {
   return sha256(readFileSync(path.join(repo, 'contracts/host-surface.lock.json')))
 }
 
+/**
+ * Every host surface a pinned bundle may be built against: this core's, then the earlier ones it still
+ * offers in full (contracts/host-surface.compatible.json, written by scripts/module-build/surface.mjs).
+ */
+export function acceptedHostSurfaces(repo = REPO) {
+  const file = path.join(repo, 'contracts/host-surface.compatible.json')
+  const earlier = existsSync(file) ? Object.keys(JSON.parse(readFileSync(file, 'utf8'))) : []
+  return [hostSurfaceSha(repo), ...earlier]
+}
+
 /** Throws unless every path in the archive is relative and stays inside its target. */
 export function checkArchivePaths(paths) {
   for (const p of paths) {
@@ -66,7 +76,8 @@ export function verifyLocked(entry, files, manifest = trustedManifest) {
  * on the SDK only (usesHostSurface: false) carries no hostSurface and is not tied to one; the loader
  * checks its coreApi range.
  */
-export function checkModuleJson(entry, moduleJson, surfaceSha) {
+export function checkModuleJson(entry, moduleJson, surfaceShas) {
+  const accepted = Array.isArray(surfaceShas) ? surfaceShas : [surfaceShas]
   if (moduleJson.id !== entry.id || moduleJson.version !== entry.version)
     throw new Error(`${entry.repo}: module.json is ${moduleJson.id}@${moduleJson.version}, not the ${entry.id}@${entry.version} modules.lock.json pins`)
   if (moduleJson.usesHostSurface === false) {
@@ -76,9 +87,11 @@ export function checkModuleJson(entry, moduleJson, surfaceSha) {
   }
   if (moduleJson.usesHostSurface !== undefined && moduleJson.usesHostSurface !== true)
     throw new Error(`${entry.id}@${entry.version}: module.json usesHostSurface must be true or false`)
-  if (moduleJson.hostSurface !== surfaceSha)
+  if (!accepted.includes(moduleJson.hostSurface))
     throw new Error(
-      `${entry.id}@${entry.version} was built against host surface ${moduleJson.hostSurface}, this core has ${surfaceSha}: ` +
+      `${entry.id}@${entry.version} was built against host surface ${moduleJson.hostSurface}, this core has ${accepted[0]}` +
+        (accepted.length > 1 ? ` (and still offers ${accepted.slice(1).join(', ')})` : '') +
+        ': ' +
         `the loader would refuse it. Re-vendor the SDK in ${entry.repo}, release a new version and update modules.lock.json`,
     )
 }
@@ -108,7 +121,7 @@ function ghDownload(entry, dir) {
 }
 
 /** fetch: every lock entry, verified and unpacked to <out>/<id>/<version>/. Returns the entries. */
-export function fetchLocked({ out, lock = readModulesLock(), download = ghDownload, surfaceSha = hostSurfaceSha() }) {
+export function fetchLocked({ out, lock = readModulesLock(), download = ghDownload, surfaceSha = acceptedHostSurfaces() }) {
   rmSync(out, { recursive: true, force: true })
   mkdirSync(out, { recursive: true })
   for (const entry of lock) {

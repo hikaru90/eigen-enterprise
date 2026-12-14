@@ -30,6 +30,34 @@ export function committedSpecifiers() {
   return Object.keys(JSON.parse(readFileSync(LOCK_PATH, 'utf8')).specifiers ?? {})
 }
 
+/**
+ * Earlier host surfaces this core still offers in full (contracts/host-surface.compatible.json):
+ * { "<sha256 of an earlier lock>": "<why it is still offered>" }. A pinned bundle built against one
+ * of them loads unchanged (src/lib/module-host/loader.ts, scripts/modules-lock.mjs), so adding a
+ * core export (e.g. a new message key in $lib/paraglide/messages.js) no longer forces every pinned
+ * module to be rebuilt. Only this generator writes the file, and only after checking that the
+ * previous lock is contained in the new one (same format + client bridges, every specifier and every
+ * export name still there). A surface that drops or renames anything clears the list: then every
+ * pinned bundle tied to an older surface must be rebuilt (plan/phase-module-repos.md step 6).
+ */
+export const COMPATIBLE_PATH = path.join(REPO, 'contracts/host-surface.compatible.json')
+
+export function readCompatible() {
+  return existsSync(COMPATIBLE_PATH) ? JSON.parse(readFileSync(COMPATIBLE_PATH, 'utf8')) : {}
+}
+
+/** Does `next` (a parsed lock) offer everything `prev` offered? */
+export function surfaceContains(next, prev) {
+  if (next.format !== prev.format) return false
+  if (JSON.stringify(next.clientBridges) !== JSON.stringify(prev.clientBridges)) return false
+  for (const [spec, names] of Object.entries(prev.specifiers ?? {})) {
+    const have = new Set(next.specifiers?.[spec] ?? [])
+    if (!next.specifiers?.[spec]) return false
+    for (const n of names) if (!have.has(n)) return false
+  }
+  return true
+}
+
 /** The lock (and the generated TS) as they should be: the committed specifiers plus what module sources and fixtures read, with the core's current export names. */
 export async function generateSurface() {
   const specs = new Set(committedSpecifiers())
@@ -48,6 +76,19 @@ export async function generateSurface() {
     LOCK_PATH,
   )
   const sha = createHash('sha256').update(lock).digest('hex')
+  // The earlier surfaces still offered in full: the committed lock joins them when this one only adds.
+  let compatible = readCompatible()
+  if (existsSync(LOCK_PATH)) {
+    const prevBytes = readFileSync(LOCK_PATH)
+    const prevSha = createHash('sha256').update(prevBytes).digest('hex')
+    if (prevSha !== sha) {
+      if (surfaceContains(JSON.parse(lock), JSON.parse(prevBytes.toString('utf8'))))
+        compatible = { ...compatible, [prevSha]: 'contained in the current surface (additions only)' }
+      else compatible = {}
+    }
+  }
+  delete compatible[sha]
+  const compatibleJson = await pretty(JSON.stringify(compatible), COMPATIBLE_PATH)
   // Packages before $-aliases (the import order eslint's perfectionist wants).
   const keys = Object.keys(specifiers).sort(
     (a, b) => Number(a.startsWith('$')) - Number(b.startsWith('$')) || a.localeCompare(b),
@@ -64,11 +105,13 @@ export async function generateSurface() {
       '}',
       '/** sha256 of contracts/host-surface.lock.json; every bundle carries the one it was built against. */',
       `export const HOST_SURFACE_SHA256 = '${sha}'`,
+      '/** Earlier surfaces this core still offers in full (contracts/host-surface.compatible.json): a bundle built against one loads too. */',
+      `export const HOST_SURFACE_COMPATIBLE: readonly string[] = ${JSON.stringify(Object.keys(compatible).sort())}`,
       '',
     ].join('\n'),
     SURFACE_TS_PATH,
   )
-  return { lock, ts, sha, specifiers }
+  return { lock, ts, sha, specifiers, compatible, compatibleJson }
 }
 
 /** sha256 of the committed lock file bytes (what a bundle embeds). Throws when the lock is missing. */
@@ -84,12 +127,13 @@ export function readLock() {
 
 async function main() {
   const check = process.argv.includes('--check')
-  const { lock, ts } = await generateSurface()
+  const { lock, ts, compatibleJson } = await generateSurface()
   const read = (p) => (existsSync(p) ? readFileSync(p, 'utf8') : null)
   if (check) {
     const stale = [
       [LOCK_PATH, lock],
       [SURFACE_TS_PATH, ts],
+      [COMPATIBLE_PATH, compatibleJson],
     ].filter(([p, want]) => read(p) !== want)
     if (stale.length) {
       for (const [p] of stale) console.error(`stale: ${path.relative(REPO, p)}`)
@@ -101,7 +145,8 @@ async function main() {
   }
   writeFileSync(LOCK_PATH, lock)
   writeFileSync(SURFACE_TS_PATH, ts)
-  console.log(`wrote ${path.relative(REPO, LOCK_PATH)} and ${path.relative(REPO, SURFACE_TS_PATH)}`)
+  writeFileSync(COMPATIBLE_PATH, compatibleJson)
+  console.log(`wrote ${path.relative(REPO, LOCK_PATH)}, ${path.relative(REPO, SURFACE_TS_PATH)} and ${path.relative(REPO, COMPATIBLE_PATH)}`)
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {

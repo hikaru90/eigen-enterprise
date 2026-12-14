@@ -30,7 +30,7 @@ import { applyModuleMigrations, readModuleMigrations } from './migrations'
 import { officialSdkServices } from './official-sdk'
 import { removeLoadedModule, setLoadedModule, type LoadedModule } from './mount-table'
 import { providePort, withdrawPorts } from './ports'
-import { HOST_SURFACE, HOST_SURFACE_SHA256 } from './surface.generated'
+import { HOST_SURFACE, HOST_SURFACE_COMPATIBLE, HOST_SURFACE_SHA256 } from './surface.generated'
 
 /**
  * The official-module loader (plan/phase-module-releases.md §9): adds a module bundle to the
@@ -165,9 +165,10 @@ export function createModuleLoader(deps: {
         `module ${json.id} ${json.version} needs core-api ${json.coreApi}, but this core is ${CORE_API_VERSION}; it was not loaded`,
       )
     // A bundle on the SDK only (usesHostSurface: false) is checked by its coreApi range alone;
-    // one that reads the host surface must have been built against exactly this one.
+    // one that reads the host surface must have been built against this one or an earlier one this
+    // core still offers in full (HOST_SURFACE_COMPATIBLE, checked by scripts/module-build/surface.mjs).
     const surface = bundleHostSurface(json)
-    if (surface !== null && surface !== HOST_SURFACE_SHA256)
+    if (surface !== null && surface !== HOST_SURFACE_SHA256 && !HOST_SURFACE_COMPATIBLE.includes(surface))
       throw new Error(
         `module ${json.id} ${json.version} was built against host surface ${surface.slice(0, 12)}…, but this core offers ${HOST_SURFACE_SHA256.slice(0, 12)}…; rebuild the module against this core. It was not loaded`,
       )

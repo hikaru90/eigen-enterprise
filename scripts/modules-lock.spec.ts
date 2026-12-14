@@ -21,7 +21,7 @@ describe('validateLock', () => {
   it('accepts the shipped lock: all 19 official modules, each from its own repo (plan/phase-module-repos.md §4)', () => {
     expect(readModulesLock()).toEqual([
       { id: 'brand', version: '1.1.0', repo: 'hikaru90/ee-mod-brand', sha256: '3a652eef5fe882d284bc7e55e26f97440336b19f3f238a7e4cdcb3b2f6816c61' },
-      { id: 'calendar', version: '1.2.0', repo: 'hikaru90/ee-mod-calendar', sha256: 'aeb915ee691752ebd7a9dcfa7a226eb85af920d1f7f4fdd4f19748a49f3c2f2a' },
+      { id: 'calendar', version: '1.3.0', repo: 'hikaru90/ee-mod-calendar', sha256: '9fcfb705bc333733a72ffddc0394ada5cceba8d170de1ced6341b07a6c92fbef' },
       { id: 'calls', version: '1.1.0', repo: 'hikaru90/ee-mod-calls', sha256: 'af49e980cf750c00fa393ed229d828344bce0f4751811f6b82511fdff2283348' },
       { id: 'connect-hub', version: '1.0.0', repo: 'hikaru90/ee-mod-connect-hub', sha256: 'c97a453c7422e67930c2e9d5ad90510e08658d171db5053ae43e8605979f361d' },
       { id: 'contacts', version: '1.1.0', repo: 'hikaru90/ee-mod-contacts', sha256: '4c8e3e9d873252e2e639dcccaf93d29677f8a2e26f479d8f7b693936445f236b' },
@@ -135,6 +135,11 @@ describe('checkModuleJson', () => {
   })
   it('accepts a bundle on the SDK only whatever this core host surface is', () => {
     expect(() => checkModuleJson(entry, { id: 'recap', version: '1.2.0', usesHostSurface: false }, 'new')).not.toThrow()
+  })
+
+  it('takes a bundle built against an earlier surface this core still offers in full, and nothing else', () => {
+    expect(() => checkModuleJson(entry, { id: 'recap', version: '1.2.0', hostSurface: 'old' }, ['new', 'old'])).not.toThrow()
+    expect(() => checkModuleJson(entry, { id: 'recap', version: '1.2.0', hostSurface: 'older' }, ['new', 'old'])).toThrow(/still offers old/)
   })
   it('refuses an inconsistent module.json', () => {
     expect(() => checkModuleJson(entry, { id: 'recap', version: '1.2.0', usesHostSurface: false, hostSurface: 'h' }, 'h')).toThrow(/inconsistent/)

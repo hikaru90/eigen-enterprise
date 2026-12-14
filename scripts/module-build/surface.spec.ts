@@ -4,7 +4,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { lockedBundleDir, readModulesLock } from '../modules-lock-file.mjs'
 import { hostSpecifiersOf, isHostSpecifier, isServerExternal, moduleDirs } from './rules.mjs'
-import { committedSpecifiers, generateSurface } from './surface.mjs'
+import { committedSpecifiers, generateSurface, surfaceContains } from './surface.mjs'
 
 const REPO = path.resolve(import.meta.dirname, '../..')
 
@@ -18,6 +18,21 @@ describe('host surface generator', () => {
       a.ts,
     )
     expect(a.ts).toMatch(new RegExp(`HOST_SURFACE_SHA256 =\\s*'${a.sha}'`))
+  })
+
+  it('keeps an earlier surface only while the current one still offers all of it', () => {
+    const prev = { format: 1, clientBridges: ['a'], specifiers: { '$lib/x': ['m1', 'm2'] } }
+    expect(surfaceContains({ ...prev, specifiers: { '$lib/x': ['m1', 'm2', 'm3'], '$lib/y': ['n'] } }, prev)).toBe(true)
+    expect(surfaceContains({ ...prev, specifiers: { '$lib/x': ['m1'] } }, prev)).toBe(false)
+    expect(surfaceContains({ ...prev, specifiers: {} }, prev)).toBe(false)
+    expect(surfaceContains({ ...prev, clientBridges: ['b'] }, prev)).toBe(false)
+    expect(surfaceContains({ ...prev, format: 2 }, prev)).toBe(false)
+  })
+
+  it('names every earlier surface it still offers in the generated TS', async () => {
+    const { ts, compatible, compatibleJson } = await generateSurface()
+    expect(readFileSync(path.join(REPO, 'contracts/host-surface.compatible.json'), 'utf8')).toBe(compatibleJson)
+    for (const sha of Object.keys(compatible)) expect(ts).toContain(sha)
   })
 
   it('lists the fixture specifiers with their core export names', async () => {
