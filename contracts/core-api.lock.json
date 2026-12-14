@@ -4687,6 +4687,29 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "agenda": {
+            "description": "the meeting’s agenda (itinerary) points in order (title, planned_minutes), booked with the call",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "planned_minutes": {
+                  "description": "the time planned for it",
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "title": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "call_id": {
             "description": "link a call the person is already in (calls.list) instead of booking one",
             "minLength": 1,
@@ -4927,6 +4950,29 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "agenda": {
+            "description": "the meeting’s agenda (itinerary) points in order (title, planned_minutes), booked with the call",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "planned_minutes": {
+                  "description": "the time planned for it",
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "title": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "all_day": {
             "description": "all-day: start/end are days (YYYY-MM-DD, inclusive end); else wall times YYYY-MM-DDTHH:mm",
             "type": "boolean"
