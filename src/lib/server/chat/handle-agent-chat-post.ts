@@ -41,7 +41,8 @@ import {
 } from '$lib/server/llm/errors'
 import { requestAiContextAsyncLocal } from '$lib/server/llm/request-context'
 import { redactForLog } from '$lib/server/observability/redact-for-log'
-import { readReplyCost, runMeasuredTurn } from './reply-cost'
+import { trackTraceWork } from '$lib/server/activity/trace-context'
+import { readLiveReplyCost, runMeasuredTurn } from './reply-cost'
 import {
   findEditableTurn,
   replaceChatTurn,
@@ -276,12 +277,20 @@ export async function persistStreamedAssistantTurn(input: {
   intermediateSteps: Array<{ content: string; metadata: Record<string, unknown> }>
   /** The member message this reply answers (turn-edit.ts `turnOf`); absent for app-made turns. */
   turnOf?: string
-  /** What the reply cost (its model calls), kept on the reply's row (metadata.usage). */
+  /**
+   * The reply's trace (metadata.trace): its cost is read live from the cost log by it
+   * (settings.my_ai_usage {reply_message_id}), background work included.
+   */
+  trace?: string
+  /** What the reply cost as of the moment it finished (metadata.usage; settled:false while background work runs). */
   usage?: ReplyCost
 }): Promise<{ messageId: string; storedStepCount: number }> {
   const storedSteps = compactChatIntermediateSteps(input.intermediateSteps)
   const turnOf = input.turnOf ? { turnOf: input.turnOf } : null
-  const replyMetadata = turnOf || input.usage ? { ...turnOf, ...(input.usage ? { usage: input.usage } : {}) } : null
+  const replyMetadata =
+    turnOf || input.usage || input.trace
+      ? { ...turnOf, ...(input.trace ? { trace: input.trace } : {}), ...(input.usage ? { usage: input.usage } : {}) }
+      : null
   for (const step of storedSteps) {
     await input.db.insert(chatMessage).values({
       sessionId: input.sessionId,
@@ -615,13 +624,18 @@ export async function handleAgentChatPost(
           return requestAiCtx ? requestAiContextAsyncLocal.run(requestAiCtx, run) : run()
         }
 
+        // The reply's trace: the turn, and the work around it that the reply causes (the
+        // proactive capture judge, its settling), all cost the reply (plan/reply-cost-complete.md).
+        const traceId = crypto.randomUUID()
+
         // Memory saved in this turn (wishes 128d641d, 390d1756): the brain's captures as they
         // finish, and the proactive capture of the person's message, started now alongside
-        // the reply. A failure to start is logged loud; the reply goes on.
+        // the reply — under the reply's trace, so its judge's model call is part of the reply's
+        // cost. A failure to start is logged loud; the reply goes on.
         let proactive: TurnProactiveCapture | null = null
         if (userMessageId && message.length > 0) {
           try {
-            proactive = await inTurn(async () => options.proactiveMemory(user.id, message))
+            proactive = await inTurn(() => trackTraceWork(traceId, async () => options.proactiveMemory(user.id, message)))
           } catch (err) {
             console.error(`[${options.logTag ?? 'api/chat'}] proactive memory capture did not start; the reply goes on`, err)
           }
@@ -636,7 +650,7 @@ export async function handleAgentChatPost(
         // runtime; stream/surface events flow out through the sinks below.
         const runTurn = () =>
           inTurn(() =>
-              runMeasuredTurn(() =>
+              runMeasuredTurn(traceId, () =>
                 options.dispatch(sessionId, agentUserMessage, {
                   stream: (delta) => {
                     if (!streamClosed) {
@@ -654,10 +668,13 @@ export async function handleAgentChatPost(
               ),
           )
         const measured = await runTurn()
-        // Before `done` (the surface stops reading there); never throws.
-        await inTurn(() => memory.settle())
+        // Before `done` (the surface stops reading there); never throws. Work the reply caused:
+        // it runs under the reply's trace and counts as open until it ends.
+        await inTurn(() => trackTraceWork(traceId, () => memory.settle()))
         const reply = measured.value
-        const usage = await readReplyCost(scopedDb, user.id, measured)
+        // The cost as of now (settled:false while background work it set off still runs); the
+        // chat reads it again live by the trace kept on the reply.
+        const usage = await readLiveReplyCost(traceId)
 
         if (reply.trim().length === 0) throw new EmptyReplyError('no_text')
         const responseText = sanitizeFinalAnswerText(reply)
@@ -668,6 +685,7 @@ export async function handleAgentChatPost(
           responseText,
           intermediateSteps,
           ...(userMessageId ? { turnOf: userMessageId } : {}),
+          trace: traceId,
           usage,
         })
         sendTerminal({
@@ -719,19 +737,21 @@ export async function handleAgentChatPost(
   }
 
   try {
-    const measured = await runMeasuredTurn(() =>
+    const traceId = crypto.randomUUID()
+    const measured = await runMeasuredTurn(traceId, () =>
       options.dispatch(sessionId, agentUserMessage, {
         stream: () => {},
         surfaceEvent: () => {},
       }, user.id, turn),
     )
     const reply = measured.value
-    const usage = await readReplyCost(db, user.id, measured)
+    const usage = await readLiveReplyCost(traceId)
 
     if (reply.trim().length === 0) throw new EmptyReplyError('no_text')
     const responseText = sanitizeFinalAnswerText(reply)
     const messageId = await persistAssistantMessage(db, sessionId, user.id, responseText, {
       ...(userMessageId ? { turnOf: userMessageId } : {}),
+      trace: traceId,
       usage,
     })
 

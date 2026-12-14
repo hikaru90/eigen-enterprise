@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resolveCaptureEnrichConcurrency } from '../orchestration-concurrency'
+import { getCurrentTraceGroupId, openTraceWork, runWithTrace } from '$lib/server/activity/trace-context'
 import { drainCaptureEnrichQueue } from './enrich-queue-drain'
 
 describe('resolveCaptureEnrichConcurrency', () => {
@@ -112,5 +113,43 @@ describe('drainCaptureEnrichQueue', () => {
 
     expect(processed).toBe(3)
     expect(maxInFlight).toBeGreaterThan(1)
+  })
+})
+
+describe('drainCaptureEnrichQueue — each thought under its own cause', () => {
+  it('enriches every thought under the trace that captured it, never the trace that started the drain', async () => {
+    const replyA = '0b9f7a52-1c3d-4e5f-8a6b-7c8d9e0f1a2b'
+    const replyB = '5e4d3c2b-1a0f-4e9d-8c7b-6a5f4e3d2c1b'
+    const starter = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+    const claim = vi
+      .fn()
+      .mockResolvedValueOnce({ id: 't1', causeTraceId: replyA })
+      .mockResolvedValueOnce({ id: 't2', causeTraceId: replyB })
+      .mockResolvedValueOnce({ id: 't3', causeTraceId: null })
+      .mockResolvedValueOnce(null)
+    const seen: Record<string, { trace?: string; open: number }> = {}
+    const enrich = vi.fn(async (_userId: string, thoughtId: string) => {
+      const trace = getCurrentTraceGroupId()
+      seen[thoughtId] = { trace, open: trace ? openTraceWork(trace) : 0 }
+    })
+
+    await runWithTrace(starter, () =>
+      drainCaptureEnrichQueue('user-1', {
+        concurrency: 1,
+        claim,
+        enrich,
+        countPending: vi.fn().mockResolvedValue(0),
+        idlePollMs: 1,
+        idleRoundsBeforeExit: 1,
+      }),
+    )
+
+    expect(seen.t1).toEqual({ trace: replyA, open: 1 })
+    expect(seen.t2).toEqual({ trace: replyB, open: 1 })
+    // No cause: a fresh trace of its own — neither the starter's nor a reply's — and no reply's open work.
+    expect(seen.t3?.trace).toBeDefined()
+    expect([starter, replyA, replyB]).not.toContain(seen.t3?.trace)
+    expect(openTraceWork(replyA)).toBe(0)
+    expect(openTraceWork(replyB)).toBe(0)
   })
 })

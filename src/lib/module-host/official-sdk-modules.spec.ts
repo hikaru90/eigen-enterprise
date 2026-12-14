@@ -21,7 +21,7 @@ const unused = new Proxy(
   },
 )
 /** The context the bundles bind at tools(ctx): services they only declare against or read later. */
-const ctx = (moduleId: string) => ({ moduleId, oauth: { client: () => unused }, secrets: unused, registry: unused, ports: unused, data: unused })
+const ctx = (moduleId: string) => ({ moduleId, oauth: { client: () => unused }, secrets: unused, decisions: unused, registry: unused, ports: unused, data: unused })
 
 async function registered(id: string) {
   const definition = await loadOfficialDefinition(id)

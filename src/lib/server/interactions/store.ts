@@ -14,7 +14,7 @@ import {
 } from './types'
 
 /**
- * The ledger's tables over Postgres (migration 0280). Company-level (no RLS): the ledger
+ * The ledger's tables over Postgres (migration 0282). Company-level (no RLS): the ledger
  * (./ledger.ts) is the only writer; every member may read. Addresses arrive normalised
  * (parseInteractionReport) and queries normalise theirs the same way (ledger.ts).
  */

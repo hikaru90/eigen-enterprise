@@ -1,6 +1,8 @@
-import { replyCostSchema, type ReplyCost } from '$lib/ai-usage/usage'
+import { UNATTRIBUTED_ID } from '$lib/ai-usage/overview'
+import { AI_TASKS, isAiTaskId } from '$lib/ai-usage/tasks'
+import { replyCostSchema, type ReplyCost, type ReplyCostPart } from '$lib/ai-usage/usage'
 import { approvalActionLabel } from '$lib/chat/approval-copy'
-import { toolLabel } from '$lib/chat/chat-stream-types'
+import { CHAT_TOOL_COPY, toolLabel } from '$lib/chat/chat-stream-types'
 import type { ChatProgressEvent } from '$lib/chat/consume-chat-ndjson'
 import type { PersistedChatMessage } from '$lib/chat/normalize-messages'
 import { m } from '$lib/paraglide/messages.js'
@@ -24,8 +26,13 @@ export type NucleusConversationTurn = {
   attachments?: AssistantAttachmentMeta[]
   /** A member turn's stored message id (chat_message) — what Edit names; absent until the server accepted it. */
   messageId?: string
-  /** An assistant reply's cost (its model calls), shown as a quiet line under it. */
+  /**
+   * An assistant reply's cost — its answer, its tools and the background work it set off —
+   * shown as a quiet line under it; read again live while it is "so far" (settled: false).
+   */
   usage?: ReplyCost
+  /** An assistant reply's stored message id (chat_message): what its cost is read again by. */
+  replyMessageId?: string
 }
 
 /** One tool the assistant ran (a step in the transcript). */
@@ -111,10 +118,23 @@ export function userTurn(
 export function assistantTurnFromResponse(
   sanitizedText: string,
   usage?: ReplyCost,
+  replyMessageId?: string,
 ): NucleusConversationTurn | null {
   const content = sanitizedText.trim()
   if (!content) return null
-  return { role: 'assistant', content, ...(usage ? { usage } : {}) }
+  return { role: 'assistant', content, ...(usage ? { usage } : {}), ...(replyMessageId ? { replyMessageId } : {}) }
+}
+
+/**
+ * One part of a reply's cost in words: the answer; a tool by its chat title (its registry name
+ * when the chat has none); background work by its task's label (the raw task id when the
+ * catalog does not know it).
+ */
+export function replyCostPartLabel(part: Pick<ReplyCostPart, 'kind' | 'key'>): string {
+  if (part.kind === 'answer') return m.chat_reply_cost_part_answer()
+  if (part.kind === 'tool') return CHAT_TOOL_COPY[part.key]?.title ?? part.key
+  if (part.key === UNATTRIBUTED_ID) return m.chat_reply_cost_part_unattributed()
+  return isAiTaskId(part.key) ? AI_TASKS[part.key].label : part.key
 }
 
 export function failedTurn(
@@ -274,7 +294,7 @@ export function nucleusTurnsFromPersisted(
     if (variant === 'compaction') {
       out.push(compactionTurn())
     } else if (variant === undefined || variant === null) {
-      const turn = assistantTurnFromResponse(m.content, storedReplyCost(m))
+      const turn = assistantTurnFromResponse(m.content, storedReplyCost(m), m.id)
       if (turn) out.push(turn)
     } else if (variant === 'thinking') {
       const turn = reasoningTurn(m.content)

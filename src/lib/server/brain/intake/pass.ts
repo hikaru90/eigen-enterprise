@@ -2,6 +2,7 @@ import type { BrainConsumer, BrainPassRecord, BrainPassStop, BrainProcessResult,
 import { backgroundPoolMax } from '$lib/server/db/pool-config'
 import { isLlmDailyCapError, isLlmHttpError, isLlmTimeoutError } from '$lib/server/llm/errors'
 import { brainErrorMessage } from '../error-message'
+import { underItemCause } from './cause'
 
 /**
  * One compiler pass over the intake (round 6 X7, owner: "faster, with a cap"): claims up to `limit`
@@ -88,7 +89,8 @@ export async function runIntakePass(deps: IntakePassDeps, opts: IntakePassOption
       const item = items[next++]!
       let outcome: { costUsd?: number; calls?: number }
       try {
-        outcome = await deps.process(item)
+        // Under the item's cause: the reply whose change reported it pays for its compile (./cause.ts).
+        outcome = await underItemCause(item, () => deps.process(item))
       } catch (err) {
         const why = passStopOf(err)
         if (why) {

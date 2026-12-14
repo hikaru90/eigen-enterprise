@@ -2,7 +2,7 @@ import type { AuditClass, ToolContext, ToolDescriptor, ToolPrincipal } from './t
 import type { VcsCommitter } from './vcs'
 import type { ZodType } from 'zod'
 import { randomUUID } from 'node:crypto'
-import { getCurrentTraceGroupId } from '../server/activity/trace-context'
+import { getCurrentTraceGroupId, runWithTool } from '../server/activity/trace-context'
 import { redactForLog } from '../server/observability/redact-for-log'
 import {
   InMemoryApprovalStore,
@@ -267,9 +267,10 @@ export class KernelRegistry {
     let error: string | undefined
     let result: unknown
     try {
-      result = this.principalScope
-        ? await this.principalScope(ctx.principal, () => descriptor.handler(ctx, parsed))
-        : await descriptor.handler(ctx, parsed)
+      // Model calls the tool makes name it in the cost log (outermost tool only), so a reply's
+      // cost discloses each tool it ran.
+      const run = () => runWithTool(name, () => Promise.resolve(descriptor.handler(ctx, parsed)))
+      result = this.principalScope ? await this.principalScope(ctx.principal, run) : await run()
       // validated before audit so a contract breach is recorded as ok:false.
       if (descriptor.outputSchema) result = parseOutput(descriptor.outputSchema, result, name)
     } catch (err) {

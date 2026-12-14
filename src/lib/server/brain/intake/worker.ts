@@ -1,4 +1,5 @@
 import type { AppDatabase } from '$lib/server/db/context'
+import { underItemCause } from './cause'
 import { itemsAwaitingMetaLevel, recordMetaLevel } from './store'
 import type { BrainMetaLevel, BrainQueueItem } from './types'
 
@@ -28,7 +29,7 @@ export async function runMetaLevelPass(
   let failed = 0
   for (const item of items) {
     try {
-      const level = await decideMetaLevel(item)
+      const level = await underItemCause(item, () => decideMetaLevel(item))
       if (level === null) {
         failed += 1
         console.error('[brain-intake] meta_level: Jev gave no answer', { item: itemLabel(item) })

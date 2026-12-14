@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { MyAiUsageOutput } from '$lib/kernel/member-ai-cap-tools'
+import { formatAiEur } from './billing'
 import { formatAiUsd, formatTokens } from './format'
 
 export { formatAiUsd, formatTokens } from './format'
@@ -11,7 +12,27 @@ export { formatAiUsd, formatTokens } from './format'
  * Observation only: amounts and counts, never an evaluation of the person.
  */
 
-/** What one reply cost: the model calls made while answering it (one trace). */
+/**
+ * One part of a reply's cost (owner, 2026-12-14: a cost shown must disclose its tools and include
+ * the background work): the model's own answer turns, one tool the agent ran, or one task of the
+ * background work the reply set off (enrichment, title, re-index …). `key` is the tool name
+ * (kind `tool`) or the AiTaskId (kinds `answer`, `background`).
+ */
+export const replyCostPartSchema = z.object({
+  kind: z.enum(['answer', 'tool', 'background']),
+  key: z.string().min(1),
+  /** USD the gateway logged for the part's calls (activity_call_log.total_cost_usd). */
+  costUsd: z.number().nonnegative(),
+  /** Hosted with eigenInference only: what the company is invoiced for them (same as the AI usage overview). */
+  invoicedEur: z.number().nonnegative().optional(),
+  calls: z.number().int().nonnegative(),
+})
+export type ReplyCostPart = z.infer<typeof replyCostPartSchema>
+
+/**
+ * What one reply cost: every model call its trace caused — its turns, its tools and the
+ * background work it set off. Replies saved before 0280 hold only {costUsd, tokens, modelCalls}.
+ */
 export const replyCostSchema = z.object({
   /** USD, what the company is billed for those calls (activity_call_log.total_cost_usd). */
   costUsd: z.number().nonnegative(),
@@ -19,16 +40,35 @@ export const replyCostSchema = z.object({
   tokens: z.number().int().nonnegative(),
   /** How many model calls the reply took (failed attempts included). */
   modelCalls: z.number().int().nonnegative(),
+  /** Hosted with eigenInference only: the invoiced EUR of all parts — the amount the chat shows, like the overview. */
+  invoicedEur: z.number().nonnegative().optional(),
+  /** False while background work the reply set off is still running: the amount is "so far". Absent on old replies. */
+  settled: z.boolean().optional(),
+  /** The breakdown; absent on replies saved before 0280. */
+  parts: z.array(replyCostPartSchema).optional(),
 })
 export type ReplyCost = z.infer<typeof replyCostSchema>
 
 /** The share of the cap from which the meter shows the red zone. */
 export const NEAR_CAP_SHARE = 0.8
 
-/** The reply's cost line: "$0.0042 · 1.2k tokens" (tokens left out when none were reported). */
+/**
+ * An amount of a reply's cost in the currency the AI usage overview shows: the invoiced € on the
+ * hosted plan with eigenInference (invoicedEur set), otherwise the USD the gateway logged.
+ */
+export function replyCostAmount(cost: Pick<ReplyCost, 'costUsd' | 'invoicedEur'>): string {
+  return cost.invoicedEur !== undefined ? formatAiEur(cost.invoicedEur) : formatAiUsd(cost.costUsd)
+}
+
+/** The reply's cost line: "$0.0042 · 1.2k tokens" or "€0.0038 · 1.2k tokens" (tokens left out when none were reported). */
 export function replyCostLine(cost: ReplyCost): string {
-  const usd = formatAiUsd(cost.costUsd)
-  return cost.tokens > 0 ? `${usd} · ${formatTokens(cost.tokens)}` : usd
+  const shown = replyCostAmount(cost)
+  return cost.tokens > 0 ? `${shown} · ${formatTokens(cost.tokens)}` : shown
+}
+
+/** Background work the reply set off still runs: its amount is "so far" (old replies say nothing: final). */
+export function replyCostOpen(cost: ReplyCost): boolean {
+  return cost.settled === false
 }
 
 /** A person's usage today, as settings.my_ai_usage returns it (with `invoiced` on the hosted plan with eigenInference). */

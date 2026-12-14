@@ -26,6 +26,7 @@ import {
   moduleBundleHandoffName,
   moduleSocketDir,
 } from '../../../../contracts/module-workload'
+import { captureTrace, freshTrace, runInTrace, type CapturedTrace } from '../../server/activity/trace-context'
 import { moduleSource } from '../cloudevents'
 import { isKernelErrorCode, KernelError } from '../errors'
 import { emitKernelEvent, type EventSink, type KernelEvent } from '../events'
@@ -159,10 +160,17 @@ type Session = {
   ready: boolean
   connectedAt: number
   lastBeat: number
-  /** Live tool.invoke calls: callId → who invoked (tools.call with that callId acts as them). */
-  calls: Map<string, ToolPrincipal>
+  /**
+   * Live tool.invoke calls: callId → who invoked (tools.call with that callId acts as them) and
+   * the trace + outermost tool the invocation ran in, so the module's calls back into the kernel
+   * count toward the same reply and tool (plan/reply-cost-complete.md). The socket's own async
+   * context is whatever opened it — never a reply to trust.
+   */
+  calls: Map<string, InvokingCall>
   delivering: boolean
 }
+
+type InvokingCall = { principal: ToolPrincipal; trace: CapturedTrace | undefined }
 
 type Pending = { conn: EemConnection | null; session: Session | null; moduleId: string }
 
@@ -489,7 +497,7 @@ export class ModuleHost implements CompanyModuleSwitch {
       throw new KernelError('module_not_running', sentence, { module: id, state, sentence })
     }
     const callId = randomUUID()
-    session.calls.set(callId, ctx.principal)
+    session.calls.set(callId, { principal: ctx.principal, trace: captureTrace() })
     let output: unknown
     try {
       output = await session.conn.call(
@@ -710,12 +718,13 @@ export class ModuleHost implements CompanyModuleSwitch {
       })
     }
     let principal: ToolPrincipal
+    let invoking: InvokingCall | undefined
     if (params.callId !== undefined) {
-      const invoker = session.calls.get(params.callId)
-      if (!invoker) {
+      invoking = session.calls.get(params.callId)
+      if (!invoking) {
         throw new KernelError('module_no_person', `callId ${params.callId} names no call in progress`, { module: id })
       }
-      principal = modulePrincipal(invoker, id)
+      principal = modulePrincipal(invoking.principal, id)
     } else {
       if (!manifest.permissions.background) {
         throw new KernelError(
@@ -730,7 +739,12 @@ export class ModuleHost implements CompanyModuleSwitch {
       }
       principal = moduleOwnerPrincipal(owner, id)
     }
-    const out = await this.deps.registry.execute(params.name, params.input, { principal, requestId: randomUUID() })
+    const execute = () => this.deps.registry.execute(params.name, params.input, { principal, requestId: randomUUID() })
+    // Within a call (callId): the invoking call's trace, and its outermost tool keeps the cost
+    // (the module tool the reply ran, not the kernel tool the module used). Invoked outside any
+    // trace, or the module's own background work (no callId, permissions.background): no reply
+    // caused it — a fresh trace of its own, never the socket's ambient context.
+    const out = await runInTrace(invoking?.trace ?? freshTrace(), execute)
     return out === undefined ? null : (JSON.parse(JSON.stringify(out)) as unknown)
   }
 

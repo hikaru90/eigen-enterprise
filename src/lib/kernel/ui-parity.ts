@@ -131,6 +131,8 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/search-console/settings ?/disconnect': tool('search_console.disconnect'),
   '/(nucleus)/m/search-console/settings ?/bingConnect': tool('search_console.bing_connect'),
   '/(nucleus)/m/search-console/settings ?/bingDisconnect': tool('search_console.bing_disconnect'),
+  '/(nucleus)/m/search-console/site ?/crawl': tool('search_console.crawl_site'),
+  '/(nucleus)/m/search-console/site ?/suggest': tool('search_console.suggest_subpages'),
   '/(nucleus)/m/calendar ?/acceptProposal': tool('calendar.accept_proposal'),
   '/(nucleus)/m/calendar/booking ?/createBookingPage': tool('calendar.create_booking_page'),
   '/(nucleus)/m/calendar/booking ?/updateBookingPage': tool('calendar.update_booking_page'),

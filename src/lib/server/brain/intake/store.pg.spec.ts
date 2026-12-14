@@ -63,6 +63,29 @@ describe.skipIf(!url)('brain intake (Postgres)', () => {
   })
   const key = { sourceModule: 'memory', sourceKind: 'document', sourceId: `doc_${tag}` }
 
+  it('records the trace a change was reported in as the item\'s cause; the latest change wins, a repeat changes nothing', async () => {
+    await inRolledBackTx(async (tx) => {
+      const { runWithTrace } = await import('$lib/server/activity/trace-context')
+      const replyA = '4a3b2c1d-0e9f-4a8b-9c7d-6e5f4a3b2c1d'
+      const replyB = '9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b'
+      const causeOf = async () => {
+        const [row] = await tx.select({ cause: schema.brainItem.causeTraceId }).from(schema.brainItem).where(eq(schema.brainItem.sourceId, `doc_${tag}`))
+        return row?.cause ?? null
+      }
+      await runWithTrace(replyA, () => reportToBrain({ op: 'upsert', item: item() }, tx))
+      expect(await causeOf()).toBe(replyA)
+      expect((await claimItemsFor(tx, 'graph', 500, undefined, { settleMs: 0 })).find((x) => x.sourceId === `doc_${tag}`)?.causeTraceId).toBe(replyA)
+      // The same version again (a reconcile repeating it) is no change: the cause stays.
+      await runWithTrace(replyB, () => reportToBrain({ op: 'upsert', item: item() }, tx))
+      expect(await causeOf()).toBe(replyA)
+      await runWithTrace(replyB, () => reportToBrain({ op: 'upsert', item: item({ version: 11 }) }, tx))
+      expect(await causeOf()).toBe(replyB)
+      // A change outside any trace (a tick's reconcile) is no reply's: no cause.
+      await reportToBrain({ op: 'delete', key, version: 12 }, tx)
+      expect(await causeOf()).toBeNull()
+    })
+  })
+
   it('a full brain (onlyKnown) takes nothing new, but still follows what it holds and every deletion', async () => {
     await inRolledBackTx(async (tx) => {
       const id = (n: string) => `full_${tag}_${n}`

@@ -83,7 +83,7 @@ export const brainEntityAlias = pgTable(
 )
 
 /**
- * What keys an entity by structure (migration 0281, plan/phase-crm.md C0): an `organisation` by its
+ * What keys an entity by structure (migration 0283, plan/phase-crm.md C0): an `organisation` by its
  * registrable web domain, a `person` by an email address (normalised: identifiers.ts). One identifier
  * belongs to one entity (unique on kind + value); a merge moves it to the survivor, so it always sits
  * on a live entity. `source`: `member` (a member's own address), `intake` (a module's structured

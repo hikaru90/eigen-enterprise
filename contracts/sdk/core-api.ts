@@ -6908,11 +6908,136 @@ export type CoreApiTools = {
       "expiresAt": string
     }
   }
+  "search_console.crawl_site": {
+    input: {
+      "engine"?: "google" | "bing"
+      "siteUrl"?: string
+    }
+    output: {
+      "engine": "google" | "bing"
+      "siteUrl": string
+      "status": "queued" | "running"
+    }
+  }
   "search_console.disconnect": {
     input: Record<string, never>
     output: {
       "disconnected": boolean
       "properties": Array<string>
+    }
+  }
+  "search_console.keyword_plan": {
+    input: {
+      "days"?: number
+      "engine"?: "google" | "bing"
+      "from"?: string
+      "keyword": string
+      "siteUrl"?: string
+      "to"?: string
+    }
+    output: {
+      "band": "top3" | "page1" | "page2" | "deep" | "absent"
+      "consolidation": Array<{
+        "action": "merge_into_target" | "separate_needs"
+        "redundancy": "redundant" | "distinct"
+        "url": string
+      }>
+      "ctr": {
+        "expected": number | null
+        "observedUpper": number | null
+        "verdict": "below" | "normal" | "not_enough_data" | "not_applicable"
+      }
+      "dataWarnings": Array<"impressions_overcounted" | "num100_change">
+      "engine": "google" | "bing"
+      "existingAnchors": Array<string>
+      "intent": "brand" | "know" | "do" | "visit" | "other_website"
+      "keyword": string
+      "levers": Array<"title" | "content" | "internal_links" | "consolidate" | "new_page">
+      "linkFrom": Array<{
+        "contentRead": boolean
+        "fit": "answers" | "partly" | "off_topic"
+        "keyword": ({
+          "clicks": number
+          "ctr": number | null
+          "impressions": number
+          "position": number | null
+        }) | null
+        "share": number
+        "title": string | null
+        "url": string
+      }>
+      "move": "improve_page" | "add_section" | "new_page" | "not_worth_it"
+      "notJudged": number
+      "pages": Array<{
+        "contentRead": boolean
+        "fit": "answers" | "partly" | "off_topic"
+        "keyword": ({
+          "clicks": number
+          "ctr": number | null
+          "impressions": number
+          "position": number | null
+        }) | null
+        "share": number
+        "title": string | null
+        "url": string
+      }>
+      "parent": ({
+        "contentRead": boolean
+        "fit": "answers" | "partly" | "off_topic"
+        "keyword": ({
+          "clicks": number
+          "ctr": number | null
+          "impressions": number
+          "position": number | null
+        }) | null
+        "share": number
+        "title": string | null
+        "url": string
+      }) | null
+      "range": {
+        "from": string
+        "to": string
+      }
+      "reason": ("other_website" | "already_top") | null
+      "recheckAfterDays": number | null
+      "siteReadAt": string
+      "siteUrl": string
+      "target": ({
+        "contentRead": boolean
+        "fit": "answers" | "partly" | "off_topic"
+        "keyword": ({
+          "clicks": number
+          "ctr": number | null
+          "impressions": number
+          "position": number | null
+        }) | null
+        "share": number
+        "title": string | null
+        "url": string
+      }) | null
+      "total": {
+        "clicks": number
+        "ctr": number | null
+        "impressions": number
+        "position": number | null
+      }
+      "written": ({
+        "description"?: string
+        "links"?: Array<{
+          "anchor": string
+          "fromUrl": string
+          "sentence": string
+        }>
+        "newPage"?: {
+          "slug": string
+          "title": string
+        }
+        "sections"?: Array<{
+          "covers": string
+          "heading": string
+        }>
+        "title"?: string
+      }) | null
     }
   }
   "search_console.page_report": {
@@ -6956,6 +7081,90 @@ export type CoreApiTools = {
       }
     }
   }
+  "search_console.site_page": {
+    input: {
+      "engine"?: "google" | "bing"
+      "siteUrl"?: string
+      "url": string
+    }
+    output: {
+      "engine": "google" | "bing"
+      "linksIn": Array<{
+        "anchor": string
+        "fromUrl": string
+        "inChrome": boolean
+        "nofollow": boolean
+        "toUrl": string
+      }>
+      "linksOut": Array<{
+        "anchor": string
+        "fromUrl": string
+        "inChrome": boolean
+        "nofollow": boolean
+        "toUrl": string
+      }>
+      "page": {
+        "canonical": string | null
+        "error": string | null
+        "fetchedAt": string
+        "finalUrl": string | null
+        "h1": string | null
+        "h2s": Array<string>
+        "inSearch": boolean
+        "inSitemap": boolean
+        "indexable": boolean
+        "lang": string | null
+        "linksIn": {
+          "chrome": number
+          "content": number
+        }
+        "mainText": string
+        "metaDescription": string | null
+        "noindex": boolean
+        "page": string
+        "statusCode": number | null
+        "title": string | null
+        "url": string
+        "wordCount": number
+      }
+      "siteUrl": string
+    }
+  }
+  "search_console.site_pages": {
+    input: {
+      "engine"?: "google" | "bing"
+      "indexableOnly"?: boolean
+      "siteUrl"?: string
+    }
+    output: {
+      "engine": "google" | "bing"
+      "pages": Array<{
+        "canonical": string | null
+        "error": string | null
+        "fetchedAt": string
+        "finalUrl": string | null
+        "h1": string | null
+        "h2s": Array<string>
+        "inSearch": boolean
+        "inSitemap": boolean
+        "indexable": boolean
+        "lang": string | null
+        "linksIn": {
+          "chrome": number
+          "content": number
+        }
+        "metaDescription": string | null
+        "noindex": boolean
+        "page": string
+        "statusCode": number | null
+        "title": string | null
+        "url": string
+        "wordCount": number
+      }>
+      "readAt": string | null
+      "siteUrl": string
+    }
+  }
   "search_console.sites": {
     input: Record<string, never>
     output: {
@@ -6994,6 +7203,16 @@ export type CoreApiTools = {
           "country": boolean
           "device": boolean
         }
+        "site": {
+          "crawlRequested": boolean
+          "lastCrawl": ({
+            "error": string | null
+            "finishedAt": string | null
+            "startedAt": string
+            "status": "running" | "ok" | "failed"
+          }) | null
+          "pages": number
+        }
         "siteUrl": string
         "syncRequested": boolean
         "syncedFrom": string | null
@@ -7003,6 +7222,49 @@ export type CoreApiTools = {
         "account": string | null
         "connected": boolean
       }) | null
+    }
+  }
+  "search_console.suggest_subpages": {
+    input: {
+      "days"?: number
+      "engine"?: "google" | "bing"
+      "from"?: string
+      "limit"?: number
+      "minImpressions"?: number
+      "siteUrl"?: string
+      "to"?: string
+    }
+    output: {
+      "answered": Array<{
+        "landsOn": string | null
+        "query": string
+      }>
+      "considered": number
+      "engine": "google" | "bing"
+      "notATopic": Array<string>
+      "range": {
+        "from": string
+        "to": string
+      }
+      "siteReadAt": string
+      "siteUrl": string
+      "suggestions": Array<{
+        "clicks": number
+        "ctr": number | null
+        "impressions": number
+        "leadQuery": string
+        "parentPage": string
+        "path": string
+        "position": number | null
+        "queries": Array<{
+          "clicks": number
+          "ctr": number | null
+          "impressions": number
+          "position": number | null
+          "query": string
+        }>
+      }>
+      "undecided": Array<string>
     }
   }
   "search_console.sync_now": {
@@ -7352,7 +7614,7 @@ export type CoreApiTools = {
           "calls": number
           "completionTokens": number
           "costUsd": number
-          "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
+          "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "seo" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
           "invoicedEur"?: number
           "label": string
           "promptTokens": number
@@ -7367,7 +7629,7 @@ export type CoreApiTools = {
         "calls": number
         "completionTokens": number
         "costUsd": number
-        "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
+        "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "seo" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
         "invoicedEur"?: number
         "label": string
         "promptTokens": number
@@ -7532,7 +7794,7 @@ export type CoreApiTools = {
             "calls": number
             "completionTokens": number
             "costUsd": number
-            "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
+            "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "seo" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
             "invoicedEur"?: number
             "label": string
             "promptTokens": number
@@ -7547,7 +7809,7 @@ export type CoreApiTools = {
           "calls": number
           "completionTokens": number
           "costUsd": number
-          "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
+          "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "seo" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
           "invoicedEur"?: number
           "label": string
           "promptTokens": number
@@ -8933,10 +9195,15 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "search_console.bing_sites",
   "search_console.changes",
   "search_console.connect",
+  "search_console.crawl_site",
   "search_console.disconnect",
+  "search_console.keyword_plan",
   "search_console.page_report",
+  "search_console.site_page",
+  "search_console.site_pages",
   "search_console.sites",
   "search_console.status",
+  "search_console.suggest_subpages",
   "search_console.sync_now",
   "search_console.top_pages",
   "search_console.top_queries",

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { AiTaskId } from '$lib/ai-usage/tasks'
+import { runInTrace, type CapturedTrace } from '$lib/server/activity/trace-context'
 import type { ChatMessage } from '$lib/server/llm/llm-client'
 import { chatModels, modelMaxTools } from '$lib/server/llm/model-pool'
 import {
@@ -61,10 +62,13 @@ export type GatewayCompleteFn = (input: {
 export type GatewayModelDeps = {
   complete: GatewayCompleteFn
   /**
-   * provider-session-id → gateway billing identity and task. A missing mapping throws
-   * loud: the durable agent must never make an anonymous or unnamed model call.
+   * provider-session-id → gateway billing identity, task and the trace the call is counted under
+   * (the conversation's live turn — plan/reply-cost-complete.md). A missing mapping throws loud:
+   * the durable agent must never make an anonymous or unnamed model call. The trace is carried
+   * explicitly because this stream runs in pi-durable's shared scheduler, whose ambient async
+   * context may belong to another conversation's reply.
    */
-  resolveCall: (providerSessionId: string) => Promise<{ userId: string; task: AiTaskId }>
+  resolveCall: (providerSessionId: string) => Promise<{ userId: string; task: AiTaskId; trace: CapturedTrace }>
 }
 
 const GATEWAY_TEMPERATURE = 0
@@ -206,10 +210,27 @@ function textOfContent(content: string | ReadonlyArray<TextContent | { type: 'im
 }
 
 /**
+ * Where the current question starts: the last user message. Everything before it is earlier
+ * questions, sent as their words only (progressive disclosure, owner 2026-12-14).
+ */
+function currentQuestionStart(messages: readonly PiMessage[]): number {
+  for (let i = messages.length - 1; i >= 0; i--) if (messages[i]!.role === 'user') return i
+  return 0
+}
+
+/**
  * TranscriptContext → OpenAI chat messages: the composed system prompt first
  * (pi-ai carries prompt + tools in system messages), then user / assistant
  * (toolCall blocks → `tool_calls`, arguments JSON-stringified) / toolResult
  * (role "tool" + tool_call_id) history.
+ *
+ * Progressive disclosure (owner 2026-12-14: the brain never starts a question with a 45k-token
+ * context): earlier questions go to the model as what was said — the person's words and the
+ * brain's answers — never their tool calls and tool results, which were resent on every step
+ * until compaction (40–88k prompt tokens per step on cerberus). The durable log keeps them in
+ * full; the brain fetches anything it needs again through ee. The current question's own tool
+ * steps are sent whole (the model needs its results to answer). Structure only: the cut is the
+ * last user message.
  */
 export function toOpenAiMessages(context: TranscriptContext, codec?: ToolNameCodec): ChatMessage[] {
   const wireCodec = codec ?? buildToolNameCodec(collectContextToolNames(context))
@@ -217,7 +238,11 @@ export function toOpenAiMessages(context: TranscriptContext, codec?: ToolNameCod
   const systemPrompt = getCurrentSystemPrompt(context.messages)
   if (systemPrompt.trim()) out.push({ role: 'system', content: systemPrompt })
 
-  for (const message of context.messages as readonly PiMessage[]) {
+  const history = context.messages as readonly PiMessage[]
+  const questionStart = currentQuestionStart(history)
+  for (const [index, message] of history.entries()) {
+    const earlier = index < questionStart
+    if (earlier && message.role === 'toolResult') continue
     if (message.role === 'system') {
       // Mid-conversation system messages add instructions from that point on.
       const text = textOfContent(message.content)
@@ -234,7 +259,8 @@ export function toOpenAiMessages(context: TranscriptContext, codec?: ToolNameCod
         .filter((block): block is TextContent => block.type === 'text')
         .map((block) => block.text)
         .join('')
-      const toolCalls = message.content.filter((block): block is ToolCall => block.type === 'toolCall')
+      // An earlier question's tool calls go with their results: neither is sent.
+      const toolCalls = earlier ? [] : message.content.filter((block): block is ToolCall => block.type === 'toolCall')
       if (!text && toolCalls.length === 0) continue
       out.push({
         role: 'assistant',
@@ -480,7 +506,7 @@ export function createGatewayProviderApi(deps: GatewayModelDeps): ProviderStream
         if (!providerSessionId) {
           throw new Error('durable gateway model call has no provider sessionId — cannot attribute billing')
         }
-        const { userId, task } = await deps.resolveCall(providerSessionId)
+        const { userId, task, trace } = await deps.resolveCall(providerSessionId)
         const currentTools = getCurrentTools(context.messages)
         const codec = buildToolNameCodec(collectContextToolNames(context))
         const { tools: selectedTools, truncated } = capToolsForModel(currentTools, modelMaxTools(model.id))
@@ -493,16 +519,18 @@ export function createGatewayProviderApi(deps: GatewayModelDeps): ProviderStream
           }
         }
         const tools = selectedTools.map((tool) => toOpenAiTool(tool, codec))
-        const raw = await deps.complete({
-          userId,
-          messages,
-          ...(tools.length > 0 ? { tools } : {}),
-          temperature: GATEWAY_TEMPERATURE,
-          maxTokens: model.maxTokens,
-          aiSessionId: providerSessionId,
-          task,
-          ...(model.id === GATEWAY_MODEL_ID ? {} : { modelOverride: model.id }),
-        })
+        const raw = await runInTrace(trace, () =>
+          deps.complete({
+            userId,
+            messages,
+            ...(tools.length > 0 ? { tools } : {}),
+            temperature: GATEWAY_TEMPERATURE,
+            maxTokens: model.maxTokens,
+            aiSessionId: providerSessionId,
+            task,
+            ...(model.id === GATEWAY_MODEL_ID ? {} : { modelOverride: model.id }),
+          }),
+        )
         if (ended) return
         const message = assistantMessageFromGatewayResponse(raw, model, providerSessionId, codec)
         ended = true

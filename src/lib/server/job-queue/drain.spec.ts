@@ -56,7 +56,7 @@ vi.mock('drizzle-orm/postgres-js', () => ({
 }))
 
 import { getCurrentTraceGroupId } from '$lib/server/activity/trace-context'
-import { defaultProductionOnlyForDrain, drainUserJobQueue } from './drain'
+import { defaultProductionOnlyForDrain, drainUserJobQueue, jobTrace } from './drain'
 
 function claimedWebhookRow(userId: string) {
   return {
@@ -125,5 +125,32 @@ describe('drainUserJobQueue DB context', () => {
     })
     await drainUserJobQueue({ userId: 'user-webhook', productionOnly: false })
     expect(seen).toBe('job-1')
+  })
+
+  it("runs a job queued by a reply under that reply's trace, and hands the handler the payload without the cause (reply-cost-complete)", async () => {
+    const cause = '44444444-4444-4444-8444-444444444444'
+    const tx = vi.fn(async () => [{ ...claimedWebhookRow('user-webhook'), payload: { deliveryId: 'del-1', causeTraceId: cause } }])
+    createAdminSqlMock.mockReturnValue({
+      begin: async (fn: (sql: typeof tx) => Promise<unknown>) => fn(tx),
+      end: vi.fn(async () => undefined),
+    })
+    let seen: { trace?: string; payload?: unknown } | undefined
+    processWebhookDeliveryJobMock.mockImplementationOnce((async (job: { payload: unknown }) => {
+      seen = { trace: getCurrentTraceGroupId(), payload: job.payload }
+    }) as never)
+    await drainUserJobQueue({ userId: 'user-webhook', productionOnly: false })
+    expect(seen).toEqual({ trace: cause, payload: { deliveryId: 'del-1' } })
+  })
+})
+
+describe('jobTrace', () => {
+  const job = (payload: Record<string, unknown>) => ({ id: 'job-9', payload }) as never
+
+  it('a job without a cause runs under its own id', () => {
+    expect(jobTrace(job({ a: 1 })).trace).toBe('job-9')
+  })
+
+  it('a malformed cause fails loud', () => {
+    expect(() => jobTrace(job({ causeTraceId: 42 }))).toThrow(/malformed causeTraceId/)
   })
 })

@@ -19,6 +19,8 @@ async function searchConsoleScopes(): Promise<string[]> {
       },
     },
     secrets: unused,
+    // SEO binds Jev at load (suggest_subpages, keyword_plan); this spec asks nothing.
+    decisions: unused,
     data: unused,
   }
   await (await loadOfficialDefinition('search-console')).tools(ctx)

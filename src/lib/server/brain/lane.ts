@@ -7,11 +7,16 @@
  * The global tick only starts a pass here and goes on. One pass at a time: a start while one runs
  * does nothing (the next tick starts the next pass). A failing pass is logged and the lane frees.
  */
+import { traceStorage } from '$lib/server/activity/trace-context'
+
 let running: Promise<void> | null = null
 
 export function startBrainPass(pass: () => Promise<void>): 'started' | 'busy' {
   if (running) return 'busy'
-  running = pass()
+  // Outside whatever trace is current: each item runs under its own cause (intake/cause.ts), and work
+  // no reply caused (an item without one, people pages, the nightly lint, dedupe) belongs to none.
+  running = traceStorage
+    .exit(pass)
     .catch((err: unknown) => {
       console.error('[brain] background pass failed', { message: err instanceof Error ? err.message : String(err) })
     })

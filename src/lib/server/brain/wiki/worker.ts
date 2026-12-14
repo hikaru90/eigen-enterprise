@@ -1,4 +1,5 @@
 import type { CompileResult } from './compile'
+import { trackTraceWork } from '$lib/server/activity/trace-context'
 import { brainItemsPerPass, runIntakePass } from '$lib/server/brain/intake/pass'
 import type { BrainPassRecord, BrainPassStop, BrainProcessResult, BrainQueueItem } from '$lib/server/brain/intake/types'
 import { brainErrorMessage } from '../error-message'
@@ -49,20 +50,47 @@ export async function runWikiPass(
   } catch (err) {
     console.error('[brain-wiki] people pages failed', { message: message(err) })
   }
-  const result = await compileItems(deps, opts)
+  // A compiled item's pages are embedded after the items (step 3), under the item's cause
+  // (search.ts embedStalePages): its cause stays open work until then, so the reply's cost says
+  // "so far" across the gap where the item is already marked processed but its pages not yet embedded.
+  const embedding = holdUntil()
   try {
-    await deps.embedPages()
-  } catch (err) {
-    console.error('[brain-wiki] page embeddings failed', { message: message(err) })
+    const result = await compileItems(deps, opts, embedding.hold)
+    try {
+      await deps.embedPages()
+    } catch (err) {
+      console.error('[brain-wiki] page embeddings failed', { message: message(err) })
+    }
+    return result
+  } finally {
+    embedding.release()
   }
-  return result
 }
 
-async function compileItems(deps: WikiPassDeps, opts: { limit: number; spendCapUsd: number }): Promise<WikiPassResult> {
+/** Open work held for each cause given to `hold` (once per cause) until `release`. */
+function holdUntil(): { hold(cause: string): void; release(): void } {
+  let release!: () => void
+  const done = new Promise<void>((resolve) => (release = resolve))
+  const held = new Set<string>()
+  return {
+    hold(cause) {
+      if (held.has(cause)) return
+      held.add(cause)
+      void trackTraceWork(cause, () => done)
+    },
+    release,
+  }
+}
+
+async function compileItems(deps: WikiPassDeps, opts: { limit: number; spendCapUsd: number }, holdCause: (cause: string) => void): Promise<WikiPassResult> {
   const r = await runIntakePass(
     {
       claim: deps.next,
-      process: async (item) => ({ costUsd: (await deps.compile(item)).costUsd }),
+      process: async (item) => {
+        // Held before the compile ends, while the item's own open work (intake/cause.ts) still counts: no gap.
+        if (item.causeTraceId) holdCause(item.causeTraceId)
+        return { costUsd: (await deps.compile(item)).costUsd }
+      },
       mark: (item, result) => deps.mark(item.id, item.version, result),
       release: deps.release,
       record: deps.record,

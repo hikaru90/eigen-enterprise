@@ -21,6 +21,7 @@ export const AI_PRODUCTS = {
   repos: { label: 'Repos', description: 'Repository summaries.' },
   branding: { label: 'Branding', description: 'Brand guideline, extraction, captions and material texts.' },
   website: { label: 'Website', description: 'Page audience checks and app deploy help.' },
+  seo: { label: 'SEO', description: 'Writing the changes that help a page rank for a keyword.' },
   drive: { label: 'Drive', description: 'Archive and folder suggestions, looking at images and summarising changes between versions.' },
   contribute: { label: 'Contribute', description: 'Judging, scrubbing and summarising wishes and modules.' },
   email: { label: 'Email', description: 'To-dos, summaries and prepared replies for arrived mail; writing and editing marketing emails in the builder; email design from a website.' },
@@ -47,6 +48,8 @@ export const AI_TASKS = {
   'assistant.attachment_read': { product: 'assistant', label: 'Reading attachments', op: 'assistant_attachment_read' },
   'assistant.web_search': { product: 'assistant', label: 'Web searches' },
   'assistant.web_image_read': { product: 'assistant', label: 'Images and PDFs on the web' },
+  'assistant.title': { product: 'assistant', label: 'Naming the conversation' },
+  'assistant.compaction': { product: 'assistant', label: 'Summarising a long conversation' },
 
   'coworkers.turn': { product: 'coworkers', label: 'Co-worker turns', op: 'durable_agent' },
 
@@ -126,6 +129,8 @@ export const AI_TASKS = {
   'website.page_audience': { product: 'website', label: 'Page audience check', op: 'website_page_audience' },
   'website.app_suggest': { product: 'website', label: 'App setup suggestions', op: 'website_app_suggest' },
   'website.app_diagnose': { product: 'website', label: 'Deploy diagnosis', op: 'app_deploy_diagnose' },
+
+  'seo.keyword_plan': { product: 'seo', label: 'Keyword plans' },
 
   'drive.archive_suggest': { product: 'drive', label: 'Archive suggestions', op: 'drive_archive_suggest' },
   'drive.image_read': { product: 'drive', label: 'Looking at images and PDFs' },

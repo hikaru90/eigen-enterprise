@@ -4,6 +4,8 @@
  * community artifacts on the same row — see docs/planning/ingest-retrieval-timing.md.
  */
 import { and, asc, eq, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
+import { isUuidV4 } from '$lib/random-uuid'
+import { getCurrentTraceGroupId } from '$lib/server/activity/trace-context'
 import { scheduleCaptureEnrichWorker } from '$lib/server/capture/capture-enrich-worker'
 import { normalizeThoughtText } from '$lib/server/capture/service'
 import { encryptTenantValue } from '$lib/server/crypto/tenant-encryption'
@@ -81,6 +83,19 @@ export type QueueCaptureOptions = {
   category?: string
   /** This thought is an answer to that team question (drizzle/0203): readable by the question's audience. */
   teamQuestionId?: string
+}
+
+/**
+ * The trace that causes a thought's enrichment (thought.cause_trace_id): the trace current when it
+ * is captured — a chat reply's when the turn's `memory.capture_thought` or the proactive capture
+ * saves it, so the reply's cost includes the enrichment (plan/reply-cost-complete.md). Outside any
+ * trace there is no cause (null) and the enrichment runs under a fresh trace of its own
+ * (enrich-queue-drain.ts). Only a UUID v4 can be a cause: the cost log keeps no other group id
+ * (log-call.ts), so a trace with any other id has no rows a reply could sum.
+ */
+export function currentCauseTraceId(): string | null {
+  const groupId = getCurrentTraceGroupId()?.trim()
+  return groupId && isUuidV4(groupId) ? groupId : null
 }
 
 async function resolvePlaceholderOntologyKindId(userId: string): Promise<string> {
@@ -211,6 +226,7 @@ export async function queueCapture(
         metadataEncrypted,
         enrichQueueStatus,
         captureSource: source,
+        causeTraceId: currentCauseTraceId(),
         ...(options?.teamQuestionId ? { teamQuestionId: options.teamQuestionId } : {}),
         ...authorValues,
         ...(capturedAt ? { createdAt: capturedAt, updatedAt: capturedAt } : {}),
@@ -283,6 +299,8 @@ export type ClaimedQueuedThought = {
   normalizedText: string
   rawTextEncrypted: string | null
   normalizedTextEncrypted: string | null
+  /** The trace that captured it (a chat reply's), or null: its enrichment runs under this trace. */
+  causeTraceId: string | null
 }
 
 /**
@@ -299,6 +317,7 @@ export async function claimNextPendingThought(
       normalizedText: thought.normalizedText,
       rawTextEncrypted: thought.rawTextEncrypted,
       normalizedTextEncrypted: thought.normalizedTextEncrypted,
+      causeTraceId: thought.causeTraceId,
     })
     .from(thought)
     .where(and(eq(thought.userId, userId), eq(thought.enrichQueueStatus, 'pending')))
@@ -317,6 +336,7 @@ export async function claimNextPendingThought(
       normalizedText: thought.normalizedText,
       rawTextEncrypted: thought.rawTextEncrypted,
       normalizedTextEncrypted: thought.normalizedTextEncrypted,
+      causeTraceId: thought.causeTraceId,
     })
 
   return claimed ?? null
@@ -577,11 +597,15 @@ export async function requeueEnrichThought(
     return { ok: false, reason: 'not_retryable' }
   }
 
+  // A retry asked for within a trace (a reply's `memory.retry_enrichment`) is caused by it: the
+  // enrichment it pays for again belongs to that reply. Outside a trace the capture's cause stays.
+  const retryCause = currentCauseTraceId()
   await db
     .update(thought)
     .set({
       enrichQueueStatus: 'pending' satisfies EnrichQueueStatus,
       enrichQueueError: null,
+      ...(retryCause ? { causeTraceId: retryCause } : {}),
     })
     .where(and(eq(thought.id, thoughtId), eq(thought.userId, userId)))
 

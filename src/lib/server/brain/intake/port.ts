@@ -1,6 +1,7 @@
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import type { AppDatabase } from '$lib/server/db/context'
+import { currentBrainCause } from './cause'
 import * as store from './store'
 import {
   parseBrainItemReport,
@@ -42,6 +43,7 @@ export async function brainIntakeDb(): Promise<AppDatabase> {
  * Reports what happened to one or more source items. Each report is validated first (a malformed
  * one throws before anything is stored), then applied idempotently per source version. Throws on
  * a storage failure — the caller's write already happened; `brain.intake_backfill` repairs a gap.
+ * A report sent within a trace (a chat reply's) makes it the items' cause (./cause.ts).
  */
 export async function reportToBrain(
   reports: BrainItemReport | readonly BrainItemReport[],
@@ -49,8 +51,9 @@ export async function reportToBrain(
 ): Promise<BrainIngestOutcome[]> {
   const list = (Array.isArray(reports) ? reports : [reports]).map(parseBrainItemReport)
   const handle = db ?? (await brainIntakeDb())
+  const cause = currentBrainCause()
   const outcomes: BrainIngestOutcome[] = []
-  for (const report of list) outcomes.push(await store.ingestReport(handle, report))
+  for (const report of list) outcomes.push(await store.ingestReport(handle, report, cause))
   return outcomes
 }
 

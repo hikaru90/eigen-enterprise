@@ -1,4 +1,5 @@
 import { runWithTrace } from '$lib/server/activity/trace-context'
+import { JOB_CAUSE_TRACE_KEY } from './enqueue'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { withDbUser } from '$lib/server/db'
@@ -176,6 +177,20 @@ async function requeueJob(job: ClaimedJob, lastError: string): Promise<void> {
   }
 }
 
+/**
+ * The trace a job runs under, and the job as its handler sees it: the cause is the queue's own
+ * bookkeeping (enqueueUserJob), so it is taken out of the payload — handlers (and modules, whose
+ * job payloads cross the eem protocol) get exactly the payload their caller queued.
+ */
+export function jobTrace(job: ClaimedJob): { trace: string; job: ClaimedJob } {
+  const { [JOB_CAUSE_TRACE_KEY]: cause, ...payload } = job.payload
+  if (cause === undefined) return { trace: job.id, job }
+  if (typeof cause !== 'string' || cause.trim() === '') {
+    throw new Error(`job ${job.id} carries a malformed ${JOB_CAUSE_TRACE_KEY} (${JSON.stringify(cause)})`)
+  }
+  return { trace: cause, job: { ...job, payload } }
+}
+
 async function dispatchJob(job: ClaimedJob): Promise<void> {
   switch (job.jobType as UserJobType) {
     case OVERNIGHT_CONSOLIDATION_JOB:
@@ -258,8 +273,11 @@ export async function drainUserJobQueue(input?: {
       // Webhook decrypt + onboarding grounding use getDb(); overnight scopes
       // itself too — nested withDbUser is fine. Without this ALS, background
       // drain throws "getDb() was called outside an active request".
-      // Each job is one run: its model calls and tool calls share the job's trace (traces T0).
-      await withDbUser(job.userId, () => runWithTrace(job.id, () => dispatchJob(job)))
+      // Each job is one run: its model calls and tool calls share one trace (traces T0) — the
+      // trace of the reply (or other run) that queued it when it recorded one, so its cost lands
+      // on that cause (plan/reply-cost-complete.md); else the job's own id.
+      const { trace, job: dispatched } = jobTrace(job)
+      await withDbUser(job.userId, () => runWithTrace(trace, () => dispatchJob(dispatched)))
       await finishJob(job.id, 'completed')
       completed += 1
     } catch (err) {

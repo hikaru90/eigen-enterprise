@@ -87,6 +87,11 @@ export type BrainMetaLevel = (typeof BRAIN_META_LEVELS)[number]
 export type BrainQueueItem = BrainItem & {
   id: string
   deleted: boolean
+  /**
+   * The trace (a chat reply's) whose change last reported the item (brain_item.cause_trace_id), or
+   * none: the compilers run the item under it (../intake/cause.ts), so the reply's cost includes it.
+   */
+  causeTraceId?: string | null
 }
 
 /**

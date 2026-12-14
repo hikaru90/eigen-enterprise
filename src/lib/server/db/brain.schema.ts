@@ -227,6 +227,8 @@ export const thought = pgTable(
     category: text('category').notNull(),
     metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
     metadataEncrypted: text('metadata_encrypted'),
+    /** The trace (a chat reply's) that captured this thought: its enrichment runs under it, so the reply's cost includes it. */
+    causeTraceId: uuid('cause_trace_id'),
     // metadata.neverStale: true — exempt from Q&A staleness and salience decay
     embedding: vector('embedding', { dimensions: 1536 }),
     /** FK to the ontology row whose `key` matches `category` (set on capture / edit). */
@@ -307,6 +309,7 @@ export const thought = pgTable(
   },
   (t) => [
     index('thought_user_idx').on(t.userId),
+    index('thought_cause_trace_idx').on(t.causeTraceId).where(sql`${t.causeTraceId} IS NOT NULL`),
     index('thought_ontology_entity_kind_idx').on(t.ontologyEntityKindId),
     index('thought_lexical_tsv_idx').using('gin', t.lexicalTsv),
     index('thought_embedding_hnsw_idx').using('hnsw', t.embedding.op('vector_cosine_ops')),
@@ -598,7 +601,10 @@ export const activityCallLog = pgTable(
     markupUsd: text('markup_usd').notNull(),
     totalCostUsd: text('total_cost_usd').notNull(),
     markupRate: text('markup_rate').notNull().default('0.20'),
+    /** The trace of the work that caused the call (a chat reply's trace, a job's, a co-worker run's). */
     groupId: uuid('group_id'),
+    /** The agent-visible tool that made the call (outermost registry tool; for `ee` the command it ran); null outside a tool. */
+    tool: text('tool'),
     durationMs: integer('duration_ms'),
     /** Tokens the gateway reported for a model call; null for non-LLM rows and rows before 0187. */
     promptTokens: integer('prompt_tokens'),
@@ -616,6 +622,7 @@ export const activityCallLog = pgTable(
   (t) => [
     index('activity_call_log_user_idx').on(t.userId),
     index('activity_call_log_created_idx').on(t.createdAt),
+    index('activity_call_log_group_idx').on(t.groupId).where(sql`${t.groupId} IS NOT NULL`),
   ],
 )
 

@@ -2,12 +2,12 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
-## 2026-12-14 — CRM groundwork C0 on branch `crm/c0` (not on main; nothing run)
+## 2026-12-14 — CRM groundwork C0 (core; the CRM itself ships as its own module `ee-mod-crm`)
 
-- **What shipped (branch):** the four core prerequisites of `plan/phase-crm.md`, built in parallel worktrees and merged on `crm/c0`. Contracts are regenerated: core-api lock with 774 tools and 97 events, plus the host surface. coreApi stays 1.0.0 because these are additive changes.
-  - **Interaction ledger:** migration 0280, `ctx.interactions` (report, withdraw, backfill, list, summary), event `interactions.recorded`, and tools `interactions.{get,set}_my_participation`, `list`, `summary`, plus admin `backfill` and `backfill_status`. Email reports every mail as metadata only. Account settings get a toggle for keeping your mailbox out, and admins get a backfill button.
-  - **Entity identifiers:** migration 0281 adds `brain_entity_identifier` (domain/email), `ctx.brainEntities`, tools `brain.entity_by_identifier` and `brain.entity_identifier_{add,remove}`, and `entity_get` now shows identifiers. Domains are stored as the registrable domain; free-mail domains never become organisations.
-  - **Event subscriptions for official modules:** `OfficialModuleDefinition.events`, delivery reusing the runtime cursor table (migration 0282 adds `last_error` and `dropped`), and the read tool `kernel.module_subscriptions` with a row in Settings → Plugins.
+- **What shipped:** the four core prerequisites of `plan/phase-crm.md`, built in parallel worktrees and merged on `crm/c0`. Contracts are regenerated: core-api lock with 774 tools and 97 events, plus the host surface. coreApi stays 1.0.0 because these are additive changes.
+  - **Interaction ledger:** migration 0282, `ctx.interactions` (report, withdraw, backfill, list, summary), event `interactions.recorded`, and tools `interactions.{get,set}_my_participation`, `list`, `summary`, plus admin `backfill` and `backfill_status`. Email reports every mail as metadata only. Account settings get a toggle for keeping your mailbox out, and admins get a backfill button.
+  - **Entity identifiers:** migration 0283 adds `brain_entity_identifier` (domain/email), `ctx.brainEntities`, tools `brain.entity_by_identifier` and `brain.entity_identifier_{add,remove}`, and `entity_get` now shows identifiers. Domains are stored as the registrable domain; free-mail domains never become organisations.
+  - **Event subscriptions for official modules:** `OfficialModuleDefinition.events`, delivery reusing the runtime cursor table (migration 0284 adds `last_error` and `dropped`), and the read tool `kernel.module_subscriptions` with a row in Settings → Plugins.
   - **Plan flag:** `crm` in planV1, EE_PLAN and the cloud plans (Free false; Professional and Enterprise true), `planGate.assertCrm`, `ctx.plan`, and a CRM row on the plan card. The cloud change is on branch `crm/plan` in eigenEnterprise-cloud, not deployed.
 - **Decisions (owner may veto):**
   - One mail seen by two colleagues counts once (keyed by Message-ID).
@@ -33,6 +33,19 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
   - The CRM is gated by `crm: boolean` in the plan schema.
   - The kernel gets a declarative table/board/record renderer, with the CRM as its first client.
 - **Next:** C0 core gaps (interactions port in Email, Calendar and Calls; domains on organisation entities; event subscribe for official modules; plan flag), then the `ee-mod-crm` repo.
+## 2026-12-14 — SEO: site inventory, subpage suggestions and `search_console.keyword_plan` (ee-mod-search-console 0.3.2)
+
+Owner: "write a function to improve the ranking on a specific keyword … research how Google ranks … everything exposed over the MCP"; then "integrate everything that lives in worktrees, commit, push". Two sessions built it (branches `seo-subpages`, `seo-keyword-plan`), integrated here.
+
+- **Module (hikaru90/ee-mod-search-console, own gate green, signed releases v0.3.0 `f2b0414`, v0.3.1 `62e3fc4`, v0.3.2 `b570773`; 0.3.2 pinned):**
+  - Site inventory (`site/`, migration `0003_site`): `search_console.crawl_site` (on request, never scheduled), `site_pages`, `site_page`; sitemap ∪ Google's URLs → canonical, noindex, title, H1/H2s, main text, content vs. navigation links (`linkedom`, a core dependency, now declared in the module). Page `/m/search-console/site`, linked from the SEO page header.
+  - `search_console.suggest_subpages`: Jev per query (answered / needs its own page / no topic) and pairwise grouping.
+  - `search_console.keyword_plan` (§2.4, every rule with its source): Jev decides intent, page fit and redundancy; code shapes the move and levers; the LLM (task `seo.keyword_plan`) only writes. Reads the site inventory through `readSite`, so it is refused `not_configured` while the site was never read (the Website-module page source of the branch is gone: the inventory covers those pages too).
+- **Core:** the five SEO kinds in the catalog (`modules/locked-decision-kinds/search-console.ts`, checked against the bundle by decision-kinds.spec), AI product **SEO** + task `seo.keyword_plan`, keyword_plan admin-only in boot wiring, `src/lib/server/mcp/search-console-mcp.spec.ts` (the locked bundle's SEO tools on tools/list with compilable output schemas), `modules.lock.json` → search-console 0.3.2, members reach the four site-inventory tools (boot wiring list; the site session's choice, like the other SEO reads), core-api contract regenerated.
+- **Fixed while integrating:** the site inventory's two kinds named their module `search-console`; the core's catalog requires a kind's id to start with its module (`search_console.*`) and refused them at load → all five kinds `search_console` (0.3.2; 0.3.1 had renamed the other way and is not pinned). Two site-inventory specs were wrong (never run on the branch): a day mismatch in subpages.spec, the non-read tool list in tools.spec (crawl_site and suggest_subpages log activity).
+- **Decisions (owner may veto):** all five Jev kinds enforced from the start (nothing is applied); keyword_plan's inferred thresholds (consolidation 20 % / 2 swaps, re-check 28 / 56 days, 5 link sources); one crawler, shared by both tools.
+- **Not run in the core:** tests (release gate). **Next:** first reading of eigenenterprise.app (`crawl_site`), owner's look at the site page, a "Plan for a keyword" box on the SEO page once the owner approves the look.
+
 
 ## 2026-12-14 — MCP runs with the caller's real roles: admin-only tools stay admin-only
 
@@ -43,6 +56,22 @@ Owner: "yeah, there should be admin only mcp tools".
 - **Removed (announced):** members' API keys and MCP sessions lose the admin tools they could call before (members.*, settings writes, export, operations, plan, email platform admin, module management …). Admins and the owner lose nothing: no tool is `agent`-only. Settings → Security's "API keys with admin rights" already described keys this way.
 - Not changed: a key is still no person (`kind: 'agent'`), so person-only reads such as `settings.my_ai_usage` keep refusing it; the `ee` CLI's own principal is untouched.
 - Specs updated (mcp/server.spec.ts, api/mcp/server.spec.ts, company-modules.spec.ts), not run (tests run on release).
+
+## 2026-12-14 — Brain: progressive disclosure, nothing pinned (branch reply-cost, not pushed, specs not run)
+
+Owner: "The brain should never start with a 45,000-token context … progressive disclosure … tool calling over the CLI, nothing hardwired." Measured on cerberus: first agent step of a question 40–88k prompt tokens (fresh conversation 7–13k); persona ~2.2k, 36 pinned tool schemas ~4.5k, the rest earlier questions' tool calls + results resent on every step until compaction at 64k. "Was macht Ony gerade?" = ~15 steps ≈ 414k tokens (most of it cache reads, hence $0.05).
+- **No pinned tools:** `ORCHESTRATOR_DIRECT_TOOLS = []` — the brain gets its prompt + `ee` only; every tool (incl. the ones its prompts name: kernel.whoami, settings.*, drive.*, calendar.list, memory.*, …) runs via `ee tool run`. **Announced removal:** the 36-tool pinned core is gone; no capability is lost (all reachable through ee, same permission/approval/audit). Persona: "ALL TOOLS THROUGH ee"; ee summary no longer says "a few tools are offered directly".
+- **Earlier questions as what was said:** `toOpenAiMessages` (gateway-model.ts) sends messages before the last user message without tool calls/results; the durable log keeps them in full, the brain re-fetches through ee. Current question's tool steps are sent whole.
+- **Expected:** a question starts at ~2.5k + the conversation's words instead of 40–88k; more ee steps per question (discover → help → run), each small.
+- **Open:** AI co-workers still pin COWORKER_DIRECT_TOOLS (co-workers repo); the 4,096-token-output call seen in the same trace (`durable_agent` op, 8.5k in / 4,096 out — title or compaction hitting max tokens) still to diagnose.
+
+## 2026-12-14 — A reply's cost is complete: tools disclosed, background work included (branch reply-cost, not pushed, specs not run)
+
+Owner: "If you write down how much something costs, it has to include the background work also" — every tool disclosed. Plan: `plan/reply-cost-complete.md`.
+- **Shipped on the branch:** `activity_call_log.tool` (outermost registry tool, `runWithTool` in `KernelRegistry.execute`) + `thought`/`brain_item.cause_trace_id` (0280), partial indexes (0281, concurrently). The trace is carried explicitly: per-conversation turn trace in the durable scheduler (model calls + tool bodies; fixes concurrent turns billing each other), thought tools keep the caller's trace, module call-backs run under the invoking callId's trace, jobs carry `payload.causeTraceId` and drain under it, each thought is enriched under its own cause (the per-person worker no longer leaks the starter's trace), brain items carry the reporting trace and their passes + wiki page embeddings (batched per cause) run under it, title/compaction bill `assistant.title`/`assistant.compaction` under the triggering turn, capture judge + settle run under the reply's trace.
+- **Reader:** the reply's cost is read live by trace (no user filter — a cost the reply caused shows even when the owner pays it), parts answer · each tool · background by task, total in the overview's currency (invoiced € on hosted), `settled:false` ("so far") while in-process work, jobs, unenriched thoughts or pending/retrying brain items with that cause are open; written back to `metadata.usage` once settled. Chat: the cost line expands into the parts; polls an unsettled reply (3 s, then 15 s, stops at 10 min) via `/api/assistant/reply-cost` (client of `settings.my_ai_usage {reply_message_id}`).
+- **Decision log (owner may veto):** dedupe of queued jobs unchanged (first cause owns the job; a duplicate adds no work, so no cost); embedding batches split by running one batch per cause (exact gateway amounts) instead of prorating one call; work no reply caused (nightly consolidation, patterns digest, scheduled reconciles, resumed turns, manual compaction) gets its own trace and stays out of replies.
+- **Still unattributed:** Memory projects changed by a chat tool (reconciled by the tick, ~30 write sites); Drive files/notes and Messages (own repos — need to report from their write path inside the trace); co-worker routing of a channel message posted from chat (co-workers repo, `events.ts` `void p`); module `events.emit` during a tool.invoke (no callId); wiki page embeddings of pages written without an item (filed answers, reverts). Brain items settle ≥ 5 min (`BRAIN_SETTLE_MS`), so a reply that touched the brain reads "so far" at least that long.
 
 ## 2026-12-14 — `settings.ai_calls`: the per-attempt model-call log for admins (MCP, `ee`, agent)
 

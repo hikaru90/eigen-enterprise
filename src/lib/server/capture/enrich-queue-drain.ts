@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+import { runWithTrace, trackTraceWork } from '$lib/server/activity/trace-context'
 import { claimNextPendingThought, countPendingEnrichRows } from '$lib/server/capture/queue-capture'
 import { isFatalIngestError } from '$lib/server/ingest/retry'
 import { resolveCaptureEnrichConcurrency } from '$lib/server/orchestration-concurrency'
@@ -22,6 +24,18 @@ export type DrainCaptureEnrichQueueOptions = {
   idlePollMs?: number
   idleRoundsBeforeExit?: number
   onProcessed?: (processed: number, totalHint?: number) => void
+}
+
+/**
+ * Runs one thought's enrichment under the trace that caused it (thought.cause_trace_id), whichever
+ * trace started the drain: the worker is per person, not per capture, so it enriches captures of
+ * several replies (and of none) and must not lend one reply's trace to another's work. While it runs
+ * it counts as open work of that trace (the reply's cost says "so far"). A thought captured outside
+ * any trace has no cause and is enriched under a fresh trace of its own, as before this was tracked:
+ * its cost belongs to no reply.
+ */
+export function enrichUnderCause<T>(causeTraceId: string | null | undefined, enrich: () => Promise<T>): Promise<T> {
+  return causeTraceId ? trackTraceWork(causeTraceId, enrich) : runWithTrace(randomUUID(), enrich)
 }
 
 /** Drain pending enrich rows with bounded worker concurrency. */
@@ -63,7 +77,7 @@ export async function drainCaptureEnrichQueue(
       idleRounds = 0
       activeEnrich += 1
       try {
-        await enrich(userId, claimed.id)
+        await enrichUnderCause(claimed.causeTraceId, () => enrich(userId, claimed.id))
         processed += 1
         if (totalHint == null) {
           totalHint = processed + (await countPending(userId))

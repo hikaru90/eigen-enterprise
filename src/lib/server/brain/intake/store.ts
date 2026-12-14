@@ -56,6 +56,7 @@ async function toQueueItem(db: AppDatabase, row: Row): Promise<BrainQueueItem> {
     ref: row.ref,
     ...(row.entityHints ? { entityHints: row.entityHints } : {}),
     deleted: row.deletedAt !== null,
+    causeTraceId: row.causeTraceId ?? null,
   }
 }
 
@@ -88,8 +89,12 @@ async function contentOf(db: AppDatabase, item: BrainItem) {
  * `unchanged`, an older one `stale`. A change or a deletion puts the item back on every compiler's
  * queue. A deletion empties the stored title and text (a narrowed dial must not linger) and keeps
  * the row as a tombstone so the compilers learn of it; a later upsert with a higher version revives it.
+ *
+ * `causeTraceId` is the trace the change came from (a chat reply's; null = none, e.g. a reconcile
+ * tick): every change that requeues the item records it, so the latest change wins — the compile
+ * that follows is that change's work. Unchanged and stale reports leave it as it is.
  */
-export async function ingestReport(db: AppDatabase, report: BrainItemReport): Promise<BrainIngestOutcome> {
+export async function ingestReport(db: AppDatabase, report: BrainItemReport, causeTraceId: string | null = null): Promise<BrainIngestOutcome> {
   return db.transaction(async (tx) => {
     const t = tx as unknown as AppDatabase
     const key = report.op === 'upsert' ? report.item : report.key
@@ -98,7 +103,7 @@ export async function ingestReport(db: AppDatabase, report: BrainItemReport): Pr
     if (report.op === 'upsert') {
       const inserted = await t
         .insert(brainItem)
-        .values({ sourceModule: key.sourceModule, sourceKind: key.sourceKind, sourceId: key.sourceId, ...(await contentOf(t, report.item)) })
+        .values({ sourceModule: key.sourceModule, sourceKind: key.sourceKind, sourceId: key.sourceId, ...(await contentOf(t, report.item)), causeTraceId })
         .onConflictDoNothing({ target: [brainItem.sourceModule, brainItem.sourceKind, brainItem.sourceId] })
         .returning({ id: brainItem.id })
       if (inserted[0]) {
@@ -127,7 +132,7 @@ export async function ingestReport(db: AppDatabase, report: BrainItemReport): Pr
       if (current.deletedAt) return 'unchanged'
       await t
         .update(brainItem)
-        .set({ version, deletedAt: sql`now()`, title: '', text: '', entityHints: null, updatedAt: sql`now()` })
+        .set({ version, deletedAt: sql`now()`, title: '', text: '', entityHints: null, causeTraceId, updatedAt: sql`now()` })
         .where(eq(brainItem.id, current.id))
       await resetConsumers(t, current.id)
       return 'deleted'
@@ -138,7 +143,7 @@ export async function ingestReport(db: AppDatabase, report: BrainItemReport): Pr
     if (version === current.version) return current.deletedAt ? 'stale' : 'unchanged'
     await t
       .update(brainItem)
-      .set({ ...(await contentOf(t, report.item)), deletedAt: null, updatedAt: sql`now()` })
+      .set({ ...(await contentOf(t, report.item)), deletedAt: null, causeTraceId, updatedAt: sql`now()` })
       .where(eq(brainItem.id, current.id))
     await resetConsumers(t, current.id)
     return 'updated'

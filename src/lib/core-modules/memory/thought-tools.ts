@@ -91,7 +91,11 @@ export async function liveThoughtToolService(): Promise<ThoughtToolService> {
       import('$lib/server/capture/load-recent-capture-thoughts'),
     ])
   const category = await import('$lib/server/memory/thought-category')
-  const traced = <T>(fn: () => Promise<T>) => trace.runWithTrace(crypto.randomUUID(), fn)
+  // The change belongs to whoever asked (plan/reply-cost-complete.md): inside a reply's trace its
+  // model calls stay on that reply (and keep the tool that ran it); asked outside any trace (the
+  // UI, MCP), it is a trace of its own so its cost rows still share one group.
+  const traced = <T>(fn: () => Promise<T>) =>
+    trace.getCurrentTraceGroupId() !== undefined ? fn() : trace.runWithTrace(crypto.randomUUID(), fn)
   return {
     editThought: (u, t, change, o) => traced(() => capture.editStoredThought(u, t, change, o)) as ReturnType<ThoughtToolService['editThought']>,
     setThoughtStatus: (u, t, s) => traced(() => lifecycle.setThoughtLifecycleStatus(u, t, s)) as ReturnType<ThoughtToolService['setThoughtStatus']>,

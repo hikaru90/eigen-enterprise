@@ -39,7 +39,7 @@ const eeInput = z
   .strict()
 
 const SUMMARY = [
-  'The eigenEnterprise CLI (ee), run as the person you are talking with: every company tool they may use. You are offered only a few tools directly — every other one (email, contacts, calendar changes, messages, sheets, PDFs, brand, calls, members …) is reached here, and a tool you are not offered cannot be called by name. Same permissions, approvals and audit as calling the tool directly.',
+  'The eigenEnterprise CLI (ee), run as the person you are talking with: every company tool they may use. Every company tool (memory, drive, calendar, email, contacts, messages, sheets, PDFs, brand, calls, members, settings …) is reached here. Same permissions, approvals and audit as calling the tool directly.',
   'Find a tool: args ["tool","namespaces"] → ["tool","list","--namespace","<ns>"] (names + one line each) → ["tool","help","<tool.name>"] (its input schema).',
   'Run it: args ["tool","run","<tool.name>"] with `input` = the tool’s JSON input object.',
   'Also: ["module","list"], ["approvals","list"] (what the person may see).',
