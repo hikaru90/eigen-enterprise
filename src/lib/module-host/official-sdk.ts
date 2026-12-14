@@ -1448,3 +1448,8 @@ export type _SdkConformancePlan = [
   Assert<Equal<Sdk.PlanFeature, { [K in keyof import('$lib/plan/plan').PlanLimits]: import('$lib/plan/plan').PlanLimits[K] extends boolean ? K : never }[keyof import('$lib/plan/plan').PlanLimits]>>,
   Assert<Sdk.PlanFeature extends keyof import('$lib/plan/plan').PlanUsage ? true : false>,
 ]
+
+// support on the SDK (coreApi 1.2.0): a kind whose choices are offered per call is the core's `offer` kind.
+export type _SdkConformanceSupportOffered = [
+  Assert<Omit<Sdk.DecisionKindSpecOffered<{ a: string }>, 'task'> extends Omit<import('$lib/server/decisions/kind').DecisionKindDef<{ a: string }, string>, 'task'> ? true : false>,
+]

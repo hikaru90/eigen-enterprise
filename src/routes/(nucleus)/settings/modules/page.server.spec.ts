@@ -183,6 +183,8 @@ describe('Settings → Plugins (owner and admins)', () => {
           'repos',
           // Search Console: an official module since 2026-12-09, registered (off).
           'search-console',
+          // Support: an official module since 2026-12-14 (website chat, plan/phase-support.md), registered (off).
+          'support',
           'website',
         ].sort(),
       )

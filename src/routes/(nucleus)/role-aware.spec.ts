@@ -197,6 +197,7 @@ describe('role-aware UI: the capability set and the route guards agree', () => {
     _driveStorageDeps.admin = () => ({ get: async () => ({ backend: 'local', s3: null, copy: { state: 'idle' } }) }) as never
     _exportDeps.port = async () => ({ list: async () => [] }) as never
     _securityDeps.run = (async () => ({})) as never
+    _privacyDeps.read = async () => ({ on: false, shownUserIds: [] })
     _updatesDeps.client = () =>
       ({
         upgrade: async () => {

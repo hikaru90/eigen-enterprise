@@ -482,6 +482,31 @@
       "type": "substrate.watchdog_restarted"
     },
     {
+      "module": "support",
+      "payload": null,
+      "type": "support.closed"
+    },
+    {
+      "module": "support",
+      "payload": null,
+      "type": "support.conversation_started"
+    },
+    {
+      "module": "support",
+      "payload": null,
+      "type": "support.escalated"
+    },
+    {
+      "module": "support",
+      "payload": null,
+      "type": "support.gap_found"
+    },
+    {
+      "module": "support",
+      "payload": null,
+      "type": "support.taken_over"
+    },
+    {
       "module": "kernel",
       "payload": null,
       "type": "tool.executed"
@@ -47186,6 +47211,7 @@
                           "contribute",
                           "email",
                           "speech",
+                          "support",
                           "setup",
                           "unattributed"
                         ],
@@ -47292,6 +47318,7 @@
                     "contribute",
                     "email",
                     "speech",
+                    "support",
                     "setup",
                     "unattributed"
                   ],
@@ -48228,6 +48255,7 @@
                               "contribute",
                               "email",
                               "speech",
+                              "support",
                               "setup",
                               "unattributed"
                             ],
@@ -48334,6 +48362,7 @@
                         "contribute",
                         "email",
                         "speech",
+                        "support",
                         "setup",
                         "unattributed"
                       ],
@@ -49966,6 +49995,2148 @@
         "roles": [
           "admin",
           "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.booking_pages",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "conversationId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversationId"
+        ],
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.close",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation": {
+            "additionalProperties": false,
+            "properties": {
+              "area": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "closedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "consentAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "email": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "escalatedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "holderId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "identity": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "userId": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "email",
+                      "name",
+                      "userId"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "language": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastMessageAt": {
+                "type": "string"
+              },
+              "mood": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "calm",
+                      "unsure",
+                      "annoyed",
+                      "angry"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "siteId": {
+                "type": "string"
+              },
+              "startedAt": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "open",
+                  "waiting",
+                  "with_person",
+                  "closed"
+                ],
+                "type": "string"
+              },
+              "tier": {
+                "enum": [
+                  "visitor",
+                  "user",
+                  "pro"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "area",
+              "closedAt",
+              "consentAt",
+              "email",
+              "escalatedAt",
+              "holderId",
+              "id",
+              "identity",
+              "language",
+              "lastMessageAt",
+              "mood",
+              "siteId",
+              "startedAt",
+              "state",
+              "tier"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "conversation"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "conversationId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversationId"
+        ],
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.conversation_get",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "areas": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "moods": {
+            "items": {
+              "enum": [
+                "calm",
+                "unsure",
+                "annoyed",
+                "angry"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "states": {
+            "description": "open, waiting (waiting for us), with_person, closed. Default: all but closed.",
+            "items": {
+              "enum": [
+                "open",
+                "waiting",
+                "with_person",
+                "closed"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tiers": {
+            "items": {
+              "enum": [
+                "visitor",
+                "user",
+                "pro"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.conversations_list",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "conversations": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "area": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "closedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "consentAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "escalatedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "holderId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "identity": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "email": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "userId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "email",
+                        "name",
+                        "userId"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "language": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastMessageAt": {
+                  "type": "string"
+                },
+                "mood": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "calm",
+                        "unsure",
+                        "annoyed",
+                        "angry"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "siteId": {
+                  "type": "string"
+                },
+                "startedAt": {
+                  "type": "string"
+                },
+                "state": {
+                  "enum": [
+                    "open",
+                    "waiting",
+                    "with_person",
+                    "closed"
+                  ],
+                  "type": "string"
+                },
+                "tier": {
+                  "enum": [
+                    "visitor",
+                    "user",
+                    "pro"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "area",
+                "closedAt",
+                "consentAt",
+                "email",
+                "escalatedAt",
+                "holderId",
+                "id",
+                "identity",
+                "language",
+                "lastMessageAt",
+                "mood",
+                "siteId",
+                "startedAt",
+                "state",
+                "tier"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "people": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "conversations",
+          "people"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.duty_get",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "description": "Exactly one of these shapes: {add} | {remove}",
+        "properties": {
+          "add": {
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              "personId": {
+                "description": "Default: you.",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "timeZone": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "to": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "timeZone",
+              "to"
+            ],
+            "type": "object"
+          },
+          "remove": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.duty_override",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "defaultPersonId": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slots": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "end": {
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$|^24:00$",
+                  "type": "string"
+                },
+                "personId": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "start": {
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$|^24:00$",
+                  "type": "string"
+                },
+                "timeZone": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "weekday": {
+                  "description": "1 = Monday … 7 = Sunday",
+                  "maximum": 7,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "end",
+                "personId",
+                "start",
+                "timeZone",
+                "weekday"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [
+          "defaultPersonId",
+          "slots"
+        ],
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.duty_set",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "gapId": {
+            "description": "The knowledge gap this answers; it is marked answered once filed.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer",
+          "question"
+        ],
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.file_answer",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "open": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.gaps_list",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "areas": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "area": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "gaps": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "answeredAt": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "answeredBy": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "area": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "conversationId": {
+                        "type": "string"
+                      },
+                      "foundAt": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "question": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "answeredAt",
+                      "answeredBy",
+                      "area",
+                      "conversationId",
+                      "foundAt",
+                      "id",
+                      "question"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "area",
+                "gaps"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "areas"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "conversationId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversationId"
+        ],
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.hand_back",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation": {
+            "additionalProperties": false,
+            "properties": {
+              "area": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "closedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "consentAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "email": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "escalatedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "holderId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "identity": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "userId": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "email",
+                      "name",
+                      "userId"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "language": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastMessageAt": {
+                "type": "string"
+              },
+              "mood": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "calm",
+                      "unsure",
+                      "annoyed",
+                      "angry"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "siteId": {
+                "type": "string"
+              },
+              "startedAt": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "open",
+                  "waiting",
+                  "with_person",
+                  "closed"
+                ],
+                "type": "string"
+              },
+              "tier": {
+                "enum": [
+                  "visitor",
+                  "user",
+                  "pro"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "area",
+              "closedAt",
+              "consentAt",
+              "email",
+              "escalatedAt",
+              "holderId",
+              "id",
+              "identity",
+              "language",
+              "lastMessageAt",
+              "mood",
+              "siteId",
+              "startedAt",
+              "state",
+              "tier"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "conversation"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.knowledge_sources_get",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "driveFolderId": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One Drive folder (its id); null for none."
+          },
+          "websitePages": {
+            "description": "The website’s published pages.",
+            "type": "boolean"
+          },
+          "wikiPages": {
+            "description": "Wiki pages marked for customers, by slug.",
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "required": [
+          "driveFolderId",
+          "websitePages",
+          "wikiPages"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "public"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "driveFolderId": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One Drive folder (its id); null for none."
+          },
+          "websitePages": {
+            "description": "The website’s published pages.",
+            "type": "boolean"
+          },
+          "wikiPages": {
+            "description": "Wiki pages marked for customers, by slug.",
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "required": [
+          "driveFolderId",
+          "websitePages",
+          "wikiPages"
+        ],
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.knowledge_sources_set",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "driveFolderId": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One Drive folder (its id); null for none."
+          },
+          "websitePages": {
+            "description": "The website’s published pages.",
+            "type": "boolean"
+          },
+          "wikiPages": {
+            "description": "Wiki pages marked for customers, by slug.",
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "required": [
+          "driveFolderId",
+          "websitePages",
+          "wikiPages"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "external"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "conversationId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversationId",
+          "text"
+        ],
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.reply",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "external"
+      },
+      "auditClass": "external",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "conversationId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversationId",
+          "text"
+        ],
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.reply_by_email",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.reply_senders",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.rules_get",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "areas": {
+            "description": "The company’s support areas (Jev picks one per message; at least two, or none to skip the area).",
+            "items": {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 30,
+            "type": "array"
+          },
+          "bookingPageId": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Calendar booking page the bot hands out: one of the company owner’s (support.booking_pages); null for none."
+          },
+          "costCapCents": {
+            "description": "AI cost cap per conversation, in cents.",
+            "maximum": 100000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "docsUrl": {
+            "anyOf": [
+              {
+                "format": "starts_with",
+                "pattern": "^https:\\/\\/.*",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pickupMinutes": {
+            "description": "Minutes the person on duty has before the default person is told.",
+            "maximum": 240,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "replyFrom": {
+            "anyOf": [
+              {
+                "format": "email",
+                "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The support mailbox email replies go out from: one of the Email module’s senders (support.reply_senders); null for none."
+          },
+          "retentionMonths": {
+            "maximum": 120,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.rules_set",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "areas": {
+            "description": "The company’s support areas (Jev picks one per message; at least two, or none to skip the area).",
+            "items": {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 30,
+            "type": "array"
+          },
+          "bookingPageId": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Calendar booking page the bot hands out: one of the company owner’s (support.booking_pages); null for none."
+          },
+          "costCapCents": {
+            "description": "AI cost cap per conversation, in cents.",
+            "maximum": 100000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "docsUrl": {
+            "anyOf": [
+              {
+                "format": "starts_with",
+                "pattern": "^https:\\/\\/.*",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pickupMinutes": {
+            "description": "Minutes the person on duty has before the default person is told.",
+            "maximum": 240,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "replyFrom": {
+            "anyOf": [
+              {
+                "format": "email",
+                "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The support mailbox email replies go out from: one of the Email module’s senders (support.reply_senders); null for none."
+          },
+          "retentionMonths": {
+            "maximum": 120,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "areas",
+          "bookingPageId",
+          "costCapCents",
+          "docsUrl",
+          "pickupMinutes",
+          "replyFrom",
+          "retentionMonths"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "allowedOrigins": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "allowedOrigins",
+          "name"
+        ],
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.site_create",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "siteId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "siteId"
+        ],
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.site_secret_reveal",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "destructive"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "siteId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "siteId"
+        ],
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.site_secret_rotate",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "allowedOrigins": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "siteId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "siteId"
+        ],
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.site_update",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.sites_list",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "siteId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "siteId"
+        ],
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.style_get",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "siteId": {
+            "type": "string"
+          },
+          "style": {
+            "additionalProperties": false,
+            "properties": {
+              "accentColor": {
+                "anyOf": [
+                  {
+                    "pattern": "^#[0-9a-fA-F]{6}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "backgroundColor": {
+                "anyOf": [
+                  {
+                    "pattern": "^#[0-9a-fA-F]{6}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "botAvatarUrl": {
+                "anyOf": [
+                  {
+                    "format": "starts_with",
+                    "pattern": "^https:\\/\\/.*",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "botName": {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              "greeting": {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              "launcherIcon": {
+                "enum": [
+                  "chat",
+                  "help",
+                  "sparkle"
+                ],
+                "type": "string"
+              },
+              "position": {
+                "enum": [
+                  "bottom-right",
+                  "bottom-left"
+                ],
+                "type": "string"
+              },
+              "radius": {
+                "maximum": 32,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "suggestedQuestions": {
+                "items": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 6,
+                "type": "array"
+              },
+              "textColor": {
+                "anyOf": [
+                  {
+                    "pattern": "^#[0-9a-fA-F]{6}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "accentColor",
+              "backgroundColor",
+              "botAvatarUrl",
+              "botName",
+              "greeting",
+              "launcherIcon",
+              "position",
+              "radius",
+              "suggestedQuestions",
+              "textColor"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "siteId",
+          "style"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "public"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "siteId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "style": {
+            "additionalProperties": false,
+            "description": "Only the fields to change. A null colour or avatar = the active Brand visual set’s.",
+            "properties": {
+              "accentColor": {
+                "anyOf": [
+                  {
+                    "pattern": "^#[0-9a-fA-F]{6}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "backgroundColor": {
+                "anyOf": [
+                  {
+                    "pattern": "^#[0-9a-fA-F]{6}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "botAvatarUrl": {
+                "anyOf": [
+                  {
+                    "format": "starts_with",
+                    "pattern": "^https:\\/\\/.*",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "botName": {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              "greeting": {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              "launcherIcon": {
+                "enum": [
+                  "chat",
+                  "help",
+                  "sparkle"
+                ],
+                "type": "string"
+              },
+              "position": {
+                "enum": [
+                  "bottom-right",
+                  "bottom-left"
+                ],
+                "type": "string"
+              },
+              "radius": {
+                "maximum": 32,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "suggestedQuestions": {
+                "items": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 6,
+                "type": "array"
+              },
+              "textColor": {
+                "anyOf": [
+                  {
+                    "pattern": "^#[0-9a-fA-F]{6}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "siteId",
+          "style"
+        ],
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.style_set",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "siteId": {
+            "type": "string"
+          },
+          "style": {
+            "additionalProperties": false,
+            "properties": {
+              "accentColor": {
+                "anyOf": [
+                  {
+                    "pattern": "^#[0-9a-fA-F]{6}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "backgroundColor": {
+                "anyOf": [
+                  {
+                    "pattern": "^#[0-9a-fA-F]{6}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "botAvatarUrl": {
+                "anyOf": [
+                  {
+                    "format": "starts_with",
+                    "pattern": "^https:\\/\\/.*",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "botName": {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              "greeting": {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              "launcherIcon": {
+                "enum": [
+                  "chat",
+                  "help",
+                  "sparkle"
+                ],
+                "type": "string"
+              },
+              "position": {
+                "enum": [
+                  "bottom-right",
+                  "bottom-left"
+                ],
+                "type": "string"
+              },
+              "radius": {
+                "maximum": 32,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "suggestedQuestions": {
+                "items": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 6,
+                "type": "array"
+              },
+              "textColor": {
+                "anyOf": [
+                  {
+                    "pattern": "^#[0-9a-fA-F]{6}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "accentColor",
+              "backgroundColor",
+              "botAvatarUrl",
+              "botName",
+              "greeting",
+              "launcherIcon",
+              "position",
+              "radius",
+              "suggestedQuestions",
+              "textColor"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "siteId",
+          "style"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "conversationId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversationId"
+        ],
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.take_over",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation": {
+            "additionalProperties": false,
+            "properties": {
+              "area": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "closedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "consentAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "email": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "escalatedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "holderId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "identity": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "userId": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "email",
+                      "name",
+                      "userId"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "language": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastMessageAt": {
+                "type": "string"
+              },
+              "mood": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "calm",
+                      "unsure",
+                      "annoyed",
+                      "angry"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "siteId": {
+                "type": "string"
+              },
+              "startedAt": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "open",
+                  "waiting",
+                  "with_person",
+                  "closed"
+                ],
+                "type": "string"
+              },
+              "tier": {
+                "enum": [
+                  "visitor",
+                  "user",
+                  "pro"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "area",
+              "closedAt",
+              "consentAt",
+              "email",
+              "escalatedAt",
+              "holderId",
+              "id",
+              "identity",
+              "language",
+              "lastMessageAt",
+              "mood",
+              "siteId",
+              "startedAt",
+              "state",
+              "tier"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "conversation"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "description": "ISO instant; default now.",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.who_is_on_duty",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
         ]
       }
     },

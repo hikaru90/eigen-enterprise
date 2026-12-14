@@ -26,6 +26,7 @@ export const AI_PRODUCTS = {
   contribute: { label: 'Contribute', description: 'Judging, scrubbing and summarising wishes and modules.' },
   email: { label: 'Email', description: 'To-dos, summaries and prepared replies for arrived mail; writing and editing marketing emails in the builder; email design from a website.' },
   speech: { label: 'Speech', description: 'Speech to text and the assistant’s voice.' },
+  support: { label: 'Support', description: 'Answers in the website support chat and the search over its allowlisted knowledge.' },
   setup: { label: 'Setup', description: 'Provider connection tests and quality evaluations.' },
 } as const satisfies Record<string, { label: string; description: string }>
 
@@ -115,6 +116,7 @@ export const AI_TASKS = {
   'calendar.mail_proposal': { product: 'calendar', label: 'Appointments from mail', op: 'calendar_mail_proposal' },
   'calendar.event_parse': { product: 'calendar', label: 'Events from a description' },
 
+
   'handover.sentence': { product: 'handover', label: 'Handover sentences', op: 'handover_sentence' },
 
   'repos.summary': { product: 'repos', label: 'Repository summaries', op: 'repos_summary' },
@@ -156,6 +158,8 @@ export const AI_TASKS = {
   'speech.tts': { product: 'speech', label: 'Text to speech' },
   'speech.voice_message_summary': { product: 'speech', label: 'Voice message summaries' },
   'speech.stt_judge': { product: 'speech', label: 'Transcript check', op: 'stt_judge' },
+  'support.answer': { product: 'support', label: 'Support chat answers' },
+  'support.knowledge': { product: 'support', label: 'Support knowledge embeddings' },
 
   'setup.provider_test': { product: 'setup', label: 'Provider connection tests' },
   'setup.eval': { product: 'setup', label: 'Quality evaluations' },

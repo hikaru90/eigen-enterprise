@@ -125,6 +125,23 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/drive/github ?/syncNow': tool('repos.sync_now'),
 
   // ─── Calendar ─────────────────────────────────────────────────────────────
+  // Support (ee-mod-support, plan/phase-support.md): the desk and its settings call the module's tools.
+  '/(nucleus)/m/support ?/takeOver': tool('support.take_over'),
+  '/(nucleus)/m/support ?/reply': tool('support.reply'),
+  '/(nucleus)/m/support ?/replyByEmail': tool('support.reply_by_email'),
+  '/(nucleus)/m/support ?/handBack': tool('support.hand_back'),
+  '/(nucleus)/m/support ?/close': tool('support.close'),
+  '/(nucleus)/m/support ?/fileAnswer': tool('support.file_answer'),
+  '/(nucleus)/m/support/settings ?/duty': tool('support.duty_set'),
+  '/(nucleus)/m/support/settings ?/overrideAdd': tool('support.duty_override'),
+  '/(nucleus)/m/support/settings ?/overrideRemove': tool('support.duty_override'),
+  '/(nucleus)/m/support/settings ?/rules': tool('support.rules_set'),
+  '/(nucleus)/m/support/settings ?/siteCreate': tool('support.site_create'),
+  '/(nucleus)/m/support/settings ?/siteUpdate': tool('support.site_update'),
+  '/(nucleus)/m/support/settings ?/reveal': tool('support.site_secret_reveal'),
+  '/(nucleus)/m/support/settings ?/rotate': tool('support.site_secret_rotate'),
+  '/(nucleus)/m/support/settings ?/style': tool('support.style_set'),
+  '/(nucleus)/m/support/settings ?/knowledge': tool('support.knowledge_sources_set'),
   '/(nucleus)/m/search-console/settings ?/connect': tool('search_console.connect'),
   '/(nucleus)/m/search-console/settings ?/add': tool('search_console.add_property'),
   '/(nucleus)/m/search-console/settings ?/sync': tool('search_console.sync_now'),
@@ -275,6 +292,11 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/mail/subscribe POST': transport(API_KEY_ENDPOINT),
   '/api/mail/templates/preview POST': noEffect(PREVIEW),
   '/api/mail/unsubscribe/[token] POST': transport(PUBLIC),
+  // plan/phase-support.md §7: a module's public visitor surface (no account; the module serves it).
+  '/pub/[...path] POST': transport(PUBLIC),
+  '/pub/[...path] PUT': transport(PUBLIC),
+  '/pub/[...path] PATCH': transport(PUBLIC),
+  '/pub/[...path] DELETE': transport(PUBLIC),
   '/api/mail/asset-upload POST': tool('email.asset_upload'),
   '/api/mail/to-html POST': noEffect(PREVIEW),
   // Owlery's public API v1 (API keys, src/lib/server/mail/api-v1): the same services as the email tools.

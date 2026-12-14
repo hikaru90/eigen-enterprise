@@ -18,7 +18,7 @@ const good = { recap: { version: '1.2.0', repo: 'hikaru90/ee-mod-recap', sha256:
 const sha256 = (b: Buffer) => createHash('sha256').update(b).digest('hex')
 
 describe('validateLock', () => {
-  it('accepts the shipped lock: all 19 official modules, each from its own repo (plan/phase-module-repos.md §4)', () => {
+  it('accepts the shipped lock: all 20 official modules, each from its own repo (plan/phase-module-repos.md §4)', () => {
     expect(readModulesLock()).toEqual([
       { id: 'brand', version: '1.1.0', repo: 'hikaru90/ee-mod-brand', sha256: '3a652eef5fe882d284bc7e55e26f97440336b19f3f238a7e4cdcb3b2f6816c61' },
       { id: 'calendar', version: '1.4.0', repo: 'hikaru90/ee-mod-calendar', sha256: '10581e7789a8999d1a6bc7f3e63a3a05444798f57ae82a3ef1b8fcf185f90b81' },
@@ -36,6 +36,7 @@ describe('validateLock', () => {
       { id: 'recap', version: '1.2.1', repo: 'hikaru90/ee-mod-recap', sha256: 'f063469aa74ac20d73fdf5249b7b61ebceb97e81adc359320c421cce44941ab5' },
       { id: 'repos', version: '1.0.0', repo: 'hikaru90/ee-mod-repos', sha256: 'b9372915e05878dff08c47bb03614d5ab27bb129ebf1542cfd266d929c342268' },
       { id: 'search-console', version: '0.4.0', repo: 'hikaru90/ee-mod-search-console', sha256: 'fc9c7917eac580246457d3a07d1c4e650387ea8c955cba4a108bdc936d5b0026' },
+      { id: 'support', version: '0.1.0', repo: 'hikaru90/ee-mod-support', sha256: 'a36355a378b4010815e5a82eb8597ed751226de257d3f273af5251edcb7f07ae' },
       { id: 'trace-hub', version: '1.0.0', repo: 'hikaru90/ee-mod-trace-hub', sha256: '1a6ffedd4ce9d9315dc0573627d439a54a33eaf65b067289b23ca3390f71c6cd' },
       { id: 'traces', version: '1.0.0', repo: 'hikaru90/ee-mod-traces', sha256: '6303bef32cb77b08851ad8d028e4873dff52650485a33f251f3a58d193c434db' },
       { id: 'website', version: '1.1.0', repo: 'hikaru90/ee-mod-website', sha256: 'c0388c8f370cdfeea8d224c78d7b4aae21f02250009f3dad8520f5f02ea1c84c' },

@@ -29,6 +29,7 @@ import { clearMemberLifecycle, setMemberLifecycle } from './member-lifecycle'
 import { applyModuleMigrations, readModuleMigrations } from './migrations'
 import { officialSdkServices } from './official-sdk'
 import { removeLoadedModule, setLoadedModule, type LoadedModule } from './mount-table'
+import { checkPublicSurface } from './public'
 import { providePort, withdrawPorts } from './ports'
 import {
   checkSubscriptions,
@@ -241,9 +242,10 @@ export function createModuleLoader(deps: {
 
     const ports = (await definition.ports?.(ctx)) ?? {}
     checkPortsAndEmbeds(json, definition, ports)
+    const publicSurface = checkPublicSurface(json, await definition.publicSurface?.(ctx))
 
     const next: Live = {
-      module: { id: json.id, version: json.version, json, dir, definition },
+      module: { id: json.id, version: json.version, json, dir, definition, publicSurface },
       manifest,
       tools,
       ports,
