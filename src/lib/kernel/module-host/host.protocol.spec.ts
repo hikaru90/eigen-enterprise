@@ -98,7 +98,7 @@ describe('eem/1 authentication', () => {
     const token = await deployRaw()
     const c = await client()
     await expect(c.conn.call('hello', { protocol: 'eem/1', moduleId: 'hello', commit: C1, token })).resolves.toEqual({
-      coreApi: '1.0.0',
+      coreApi: '1.1.0',
       heartbeatMs: 10_000,
       grants: { background: false, secrets: [] },
     })
