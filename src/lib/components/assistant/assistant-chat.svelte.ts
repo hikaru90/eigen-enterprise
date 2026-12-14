@@ -150,7 +150,7 @@ export class AssistantChat {
   #url = ''
   #pollTimer: ReturnType<typeof setTimeout> | null = null
   /** Replies whose cost is still "so far", by message id: read again until settled. */
-  #costFollows = new Map<string, CostFollow>()
+  #costFollows = new SvelteMap<string, CostFollow>()
 
   constructor(deps: AssistantChatDeps) {
     this.#deps = deps
