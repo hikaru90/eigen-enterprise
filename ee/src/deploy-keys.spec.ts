@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { checkDeployKey, createDeployKey, deleteDeployKey, GITHUB_KNOWN_HOSTS, sshRepoUrl } from './deploy-keys.ts'
 import { PATHS } from './paths.ts'
 import { SecretStore } from './secret-store.ts'
-import { fetchSource } from './sources.ts'
+import { checkSourceWrite, commitSource, fetchSource, SOURCE_PROBLEM, SourceWriteError } from './sources.ts'
 import type { RunResult, System } from './system.ts'
 
 const PRIVATE = '-----BEGIN OPENSSH PRIVATE KEY-----\nAAAAfakekeymaterial\n-----END OPENSSH PRIVATE KEY-----\n'
@@ -21,6 +21,9 @@ class FakeSystem implements System {
     stdout: `${'a'.repeat(40)}\trefs/heads/main\n${'b'.repeat(40)}\trefs/heads/feature/x\n`,
     stderr: '',
   }
+
+  /** What the remote answers a push (or a dry-run push). */
+  push: RunResult = { code: 0, stdout: `To x\n \t${'d'.repeat(40)}:refs/heads/main\t${'c'.repeat(7)}..${'d'.repeat(7)}\nDone\n`, stderr: '' }
 
   async readFile(p: string) {
     return this.files.get(p)?.content ?? null
@@ -47,6 +50,7 @@ class FakeSystem implements System {
       return { code: 0, stdout: '', stderr: '' }
     }
     if (cmd === 'git' && args.includes('ls-remote')) return this.lsRemote
+    if (cmd === 'git' && args.includes('push')) return this.push
     if (cmd === 'git' && args.includes('rev-parse')) return { code: 0, stdout: `${'c'.repeat(40)}\n`, stderr: '' }
     return { code: 0, stdout: '', stderr: '' }
   }
@@ -171,5 +175,97 @@ describe('deploy keys', () => {
     await expect(
       fetchSource(sys, { name: 'x', url: sshRepoUrl('kindred/other'), ref: 'main', deployKeyId: keyId }, store),
     ).rejects.toThrow(/belongs to kindred\/app/)
+  })
+})
+
+describe('pushing a commit (commitSource / checkSourceWrite) with the credential a fetch uses', () => {
+  const READ_ONLY = {
+    code: 128,
+    stdout: '',
+    stderr: 'ERROR: The key you are authenticating with has been marked as read only.\nfatal: Could not read from remote repository.\n',
+  }
+  const commitWith = (auth: { url: string; deployKeyId?: string; token?: string }) => ({
+    name: 'gh-app',
+    ref: 'main',
+    ...auth,
+    base: 'c'.repeat(40),
+    files: [{ path: 'notes.txt', content: 'hello' }],
+    message: 'm',
+    author: { name: 'eigenEnterprise', email: 'ee@os.example.com' },
+  })
+  async function withMirror() {
+    const b = await box()
+    b.sys.files.set(`${PATHS.company}/sources/gh-app.git`, { content: '' })
+    return b
+  }
+
+  it('pushes over ssh with the deploy key (0600 for that one call, then gone) and moves the mirror only after the push', async () => {
+    const { sys, store } = await withMirror()
+    const { keyId } = await createDeployKey(sys, store, { repo: 'kindred/app' })
+    await commitSource(sys, commitWith({ url: sshRepoUrl('kindred/app'), deployKeyId: keyId }), store)
+    const push = sys.calls.find((c) => c.cmd === 'git' && c.args.includes('push'))!
+    expect(push.args).toContain('git@github.com:kindred/app.git')
+    expect(push.args).not.toContain('--force')
+    expect(push.args.at(-1)).toMatch(/:refs\/heads\/main$/)
+    expect(push.args.at(-1)!.startsWith('+')).toBe(false)
+    const keyPath = /-i (\S+)/.exec(push.env!.GIT_SSH_COMMAND!)![1]!
+    expect(push.filesAtCall.get(keyPath)?.mode).toBe(0o600)
+    expect(sys.files.has(keyPath)).toBe(false)
+    const order = sys.calls.map((c) => (c.args.includes('push') ? 'push' : c.args.includes('update-ref') ? 'update-ref' : null)).filter(Boolean)
+    expect(order).toEqual(['push', 'update-ref'])
+  })
+
+  it('a read-only deploy key is push_denied (403), and the mirror is not moved', async () => {
+    const { sys, store } = await withMirror()
+    const { keyId } = await createDeployKey(sys, store, { repo: 'kindred/app' })
+    sys.push = READ_ONLY
+    const err = await commitSource(sys, commitWith({ url: sshRepoUrl('kindred/app'), deployKeyId: keyId }), store).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(SourceWriteError)
+    expect(err).toMatchObject({ status: 403, type: SOURCE_PROBLEM.pushDenied })
+    expect(sys.calls.some((c) => c.args.includes('update-ref'))).toBe(false)
+    expect([...sys.files.keys()].filter((k) => k.startsWith(PATHS.sshTmp) || k.startsWith(PATHS.sourcesTmp))).toEqual([])
+  })
+
+  it('an App token without contents:write is push_denied, and the token never shows in the message', async () => {
+    const { sys, store } = await withMirror()
+    const token = 'ghs_SECRETTOKEN123'
+    const header = Buffer.from(`x-access-token:${token}`).toString('base64')
+    sys.push = {
+      code: 128,
+      stdout: '',
+      stderr: `remote: Write access to repository not granted.\nfatal: unable to access 'https://github.com/kindred/app.git/': The requested URL returned error: 403 (Authorization: Basic ${header})\n`,
+    }
+    const err = (await commitSource(sys, commitWith({ url: 'https://github.com/kindred/app.git', token }), store).catch((e: unknown) => e)) as Error
+    expect(err).toMatchObject({ status: 403, type: SOURCE_PROBLEM.pushDenied })
+    expect(err.message).not.toContain(header)
+    expect(err.message).not.toContain(token)
+    const push = sys.calls.find((c) => c.cmd === 'git' && c.args.includes('push'))!
+    expect(push.args).toContain(`http.extraHeader=Authorization: Basic ${header}`)
+    expect(push.env).toEqual({ GIT_TERMINAL_PROMPT: '0' })
+  })
+
+  it("the remote's own rule (a protected branch) is push_refused; a moved branch is push_rejected; anything else push_failed", async () => {
+    const { sys, store } = await withMirror()
+    const https = commitWith({ url: 'https://github.com/kindred/app.git' })
+    sys.push = { code: 1, stdout: `To x\n!\t${'d'.repeat(40)}:refs/heads/main\t[remote rejected] (protected branch hook declined)\nDone\n`, stderr: '' }
+    await expect(commitSource(sys, https, store)).rejects.toMatchObject({ status: 403, type: SOURCE_PROBLEM.pushRefused })
+    sys.push = { code: 1, stdout: `To x\n!\t${'d'.repeat(40)}:refs/heads/main\t[rejected] (fetch first)\nDone\n`, stderr: '' }
+    await expect(commitSource(sys, https, store)).rejects.toMatchObject({ status: 409, type: SOURCE_PROBLEM.pushRejected })
+    sys.push = { code: 128, stdout: '', stderr: "fatal: unable to access 'https://github.com/kindred/app.git/': Could not resolve host: github.com\n" }
+    await expect(commitSource(sys, https, store)).rejects.toMatchObject({ status: 502, type: SOURCE_PROBLEM.pushFailed })
+  })
+
+  it('the write check is a dry-run push of the head: ok, or denied with git\'s message', async () => {
+    const { sys, store } = await withMirror()
+    const { keyId } = await createDeployKey(sys, store, { repo: 'kindred/app' })
+    const check = { name: 'gh-app', ref: 'main', url: sshRepoUrl('kindred/app'), deployKeyId: keyId }
+    expect(await checkSourceWrite(sys, check, store)).toEqual({ ok: true, message: null, denied: false })
+    const dry = sys.calls.find((c) => c.cmd === 'git' && c.args.includes('push'))!
+    expect(dry.args).toContain('--dry-run')
+    expect(dry.args.at(-1)).toBe(`${'c'.repeat(40)}:refs/heads/main`)
+    sys.push = READ_ONLY
+    const denied = await checkSourceWrite(sys, check, store)
+    expect(denied).toMatchObject({ ok: false, denied: true })
+    expect(denied.message).toContain('marked as read only')
   })
 })

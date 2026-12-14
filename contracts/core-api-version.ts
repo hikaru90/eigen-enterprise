@@ -5,4 +5,7 @@
  * `npm run contract:check` refuses one without it. Modules declare
  * `requires.core-api` against this version.
  */
-export const CORE_API_VERSION = '1.0.0'
+// 1.4.0: privacy mode — ctx.privacy / privacyOf(ctx).forViewer (contracts/sdk/official/directory.ts), additive.
+// Not 1.2.0: the support release (tag v0.5.87, not on main yet) already shipped 1.2.0 and 1.3.0 with other
+// additions, so a module requiring ^1.4.0 can only mean a core that has privacyOf. Merging support keeps 1.4.0+.
+export const CORE_API_VERSION = '1.4.0'

@@ -1,4 +1,4 @@
-// COPY of decision-kinds.ts and keyword-plan/decision-kinds.ts in hikaru90/ee-mod-search-console (v0.3.2,
+// COPY of decision-kinds.ts and keyword-plan/decision-kinds.ts in hikaru90/ee-mod-search-console (v0.4.0,
 // pinned in modules.lock.json); only the import paths differ (eigen-sdk/official = contracts/sdk/official).
 // The core's catalog needs the module's kinds at load, before any bundle is imported;
 // modules/decision-kinds.spec.ts checks this copy against the locked bundle's text. Change it only

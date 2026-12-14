@@ -8,6 +8,8 @@ export const PATHS = {
   secrets: '/var/lib/ee/secrets.enc',
   /** Short-lived ssh material (deploy key + pinned known_hosts) for one git call; 0700, emptied after. */
   sshTmp: '/var/lib/ee/ssh-tmp',
+  /** Root-only scratch for one source commit (a temp git index, syntax-check copies); 0700, removed after. */
+  sourcesTmp: '/var/lib/ee/sources-tmp',
   masterKey: '/etc/ee/master.key',
   runtimes: '/opt/ee/runtimes',
   envDir: '/run/ee/env',

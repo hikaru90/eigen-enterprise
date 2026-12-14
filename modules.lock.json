@@ -75,9 +75,9 @@
     "sha256": "b9372915e05878dff08c47bb03614d5ab27bb129ebf1542cfd266d929c342268"
   },
   "search-console": {
-    "version": "0.3.2",
+    "version": "0.4.0",
     "repo": "hikaru90/ee-mod-search-console",
-    "sha256": "085a72660e3a2cf701285a306e60833728cc36312b5cdbd649d99838b0e18d8b"
+    "sha256": "fc9c7917eac580246457d3a07d1c4e650387ea8c955cba4a108bdc936d5b0026"
   },
   "trace-hub": {
     "version": "1.0.0",
@@ -90,8 +90,8 @@
     "sha256": "6303bef32cb77b08851ad8d028e4873dff52650485a33f251f3a58d193c434db"
   },
   "website": {
-    "version": "1.0.0",
+    "version": "1.1.0",
     "repo": "hikaru90/ee-mod-website",
-    "sha256": "a995f87c555fcc1683bc3fdde62ce4358d12568d4f7cd7cbdd82d04a40154b4f"
+    "sha256": "c0388c8f370cdfeea8d224c78d7b4aae21f02250009f3dad8520f5f02ea1c84c"
   }
 }
