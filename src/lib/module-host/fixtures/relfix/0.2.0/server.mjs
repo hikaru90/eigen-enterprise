@@ -49,4 +49,12 @@ export default {
   stop: () => {
     probe().events.push(`stop ${VERSION}`)
   },
+  // Event subscriptions (subscriptions.ts): a spec sets probe().subscribe to the types it wants.
+  get events() {
+    const types = probe().subscribe
+    if (!types) return undefined
+    return Object.fromEntries(
+      types.map((t) => [t, async (event) => void probe().events.push(`event ${t} ${event.id}`)]),
+    )
+  },
 }

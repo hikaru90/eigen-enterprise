@@ -3,6 +3,7 @@ import type { ToolDescriptor } from './types'
 import { z } from 'zod'
 import { approvalActionLabel } from '$lib/chat/approval-copy'
 import { KERNEL_MODULE_RELEASE_TOOL_NAMES } from '$lib/module-host/tools'
+import { KERNEL_MODULE_SUBSCRIPTION_TOOL_NAMES } from '$lib/module-host/subscription-tools'
 import { KERNEL_AI_USAGE_TOOL_NAMES } from './ai-usage-tools'
 import { KERNEL_PLAN_TOOL_NAMES } from './plan-tools'
 import { KERNEL_DECISION_TOOL_NAMES } from './decision-tools'
@@ -71,6 +72,7 @@ export const kernelManifest: ModuleManifest = {
     ...KERNEL_NOTIFICATION_TOOL_NAMES,
     ...KERNEL_OPERATIONS_TOOL_NAMES,
     ...KERNEL_MODULE_RELEASE_TOOL_NAMES,
+    ...KERNEL_MODULE_SUBSCRIPTION_TOOL_NAMES,
     ...KERNEL_MEMBER_AI_CAP_TOOL_NAMES,
     ...KERNEL_AI_MONTHLY_LIMIT_TOOL_NAMES,
     ...KERNEL_OAUTH_APP_TOOL_NAMES,

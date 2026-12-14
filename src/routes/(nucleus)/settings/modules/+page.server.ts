@@ -10,6 +10,7 @@ import { DEMO_MODULE_ID } from '$lib/server/demo/guest-access'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
 import { ownerRun } from '$lib/server/website/owner-run'
 import { ownerModuleBlurb } from '$lib/shell/module-copy'
+import type { ModuleSubscriptionStatus } from '$lib/module-host/subscriptions'
 
 /**
  * Settings → Plugins (owner, 2026-11-12: "everything is a plugin"): every
@@ -77,6 +78,17 @@ export type PluginRow = {
    * already on): it cannot be switched on here (wish ab07738a).
    */
   unavailable: boolean
+  /** Its event subscriptions (kernel.module_subscriptions); null when it listens to none. */
+  events: PluginEvents | null
+}
+
+/** One line of a plugin's event delivery: what it listens to, how far behind it is, what fails. */
+export type PluginEvents = {
+  types: number
+  waiting: number
+  waitingCapped: boolean
+  failing: { attempts: number; error: string | null } | null
+  dropped: number
 }
 
 /**
@@ -107,6 +119,21 @@ export const load: PageServerLoad = async ({ locals }): Promise<PluginsData> => 
   const stored = (await kernel.registry.execute('kernel.module_data_list', {}, personCtx(user))) as {
     modules: { moduleId: string; tables: number; bytes: number; installed: boolean }[]
   }
+  const subscriptions = (await kernel.registry.execute('kernel.module_subscriptions', {}, personCtx(user))) as {
+    modules: ModuleSubscriptionStatus[]
+  }
+  const eventsOf = new Map(
+    subscriptions.modules.map((s): [string, PluginEvents] => [
+      s.id,
+      {
+        types: s.types.length,
+        waiting: s.waiting,
+        waitingCapped: s.waitingCapped,
+        failing: s.failing ? { attempts: s.failing.attempts, error: s.failing.error } : null,
+        dropped: s.dropped,
+      },
+    ]),
+  )
   const byId = new Map(listed.map((m) => [m.id, m]))
   // A required module the kernel has not registered (a boot stage that is off) is named by its id, and off.
   const ref = (id: string): PluginRef => ({
@@ -129,6 +156,7 @@ export const load: PageServerLoad = async ({ locals }): Promise<PluginsData> => 
         requires: m.requires.map(ref),
         requiredBy: m.requiredBy.map(ref),
         unavailable: m.requires.some((id) => !byId.has(id)),
+        events: eventsOf.get(m.id) ?? null,
       })),
     // The central Contribute board, the sign-in relay, the module hub and the demo company seed are internal but
     // switched on only on one install each (the owner's, the demo box): where they are off, they

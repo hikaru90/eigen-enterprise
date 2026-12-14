@@ -1345,3 +1345,13 @@ export type _SdkConformanceLocals = [
   Assert<App.Locals extends import('../../../contracts/sdk/official/ui/types').ModuleLocals ? true : false>,
   Assert<NonNullable<App.Locals['user']> extends import('../../../contracts/sdk/official/ui/types').ModuleUser ? true : false>,
 ]
+
+// ── CRM groundwork (appended, plan/phase-crm.md C0): event subscriptions of official modules ────
+// The host delivers exactly the envelope the SDK describes, calls a handler with the SDK's
+// RegistryCall as its third argument, and the module's own principal is a kernel principal.
+export type _SdkConformanceSubscriptions = [
+  Assert<Same<Sdk.ModuleDeliveredEvent, import('./subscriptions').OfficialDeliveredEvent>>,
+  Assert<Same<Parameters<Sdk.ModuleEventHandler>[0], Parameters<import('./subscriptions').OfficialEventHandler>[0]>>,
+  Assert<Same<Parameters<Sdk.ModuleEventHandler>[2], Parameters<import('./subscriptions').OfficialEventHandler>[2]>>,
+  Assert<ReturnType<typeof Sdk.moduleServicePrincipal> extends ToolPrincipal ? true : false>,
+]

@@ -1,6 +1,7 @@
 import type { KernelEvent } from '../events'
 import type {
   DataFile,
+  EventBacklog,
   EventCursor,
   EventCursorStore,
   EventFeed,
@@ -115,6 +116,17 @@ export function inMemoryEventFeed(events: readonly KernelEvent[]): EventFeed {
         )
         .sort(compareEvents)
         .slice(0, limit)
+    },
+  }
+}
+
+/** An EventBacklog over an in-memory list: what inMemoryEventFeed would still hand out, up to `cap`. */
+export function inMemoryEventBacklog(events: readonly KernelEvent[]): EventBacklog {
+  const feed = inMemoryEventFeed(events)
+  return {
+    async waiting(position, types, cap) {
+      const rows = await feed.after(position, types, cap)
+      return { count: rows.length, oldestTs: rows[0]?.ts ?? null }
     },
   }
 }
