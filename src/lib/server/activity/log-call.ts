@@ -5,7 +5,7 @@ import { activityCallLog } from '$lib/server/db/schema'
 import { resolveTenantUserId } from '$lib/server/db/tenant-context'
 import type { CallTokens } from '$lib/server/llm/gateway-cost'
 import { priceCall } from '$lib/server/pricing'
-import { getCurrentTraceGroupId } from './trace-context'
+import { getCurrentTool, getCurrentTraceGroupId } from './trace-context'
 
 /** The closed outcomes of one model-call attempt (activity_call_log.outcome). */
 export const ACTIVITY_CALL_OUTCOMES = ['ok', 'error', 'cut_short'] as const
@@ -34,6 +34,8 @@ export async function logActivityCall(
     context?: string
     errorMessage?: string
     groupId?: string
+    /** The agent-visible tool that made the call; defaults to the trace's current tool (runWithTool). */
+    tool?: string
     durationMs?: number
     /** Token counts the gateway reported (billable model calls), cache reads and writes included. */
     tokens?: CallTokens
@@ -75,6 +77,7 @@ export async function logActivityCall(
     totalCostUsd: priced.totalCostUsd,
     markupRate: priced.markupRate,
     groupId: resolveActivityGroupId(input.groupId),
+    tool: input.tool?.trim() || getCurrentTool() || null,
     durationMs: input.durationMs,
     promptTokens: input.tokens?.prompt ?? null,
     completionTokens: input.tokens?.completion ?? null,

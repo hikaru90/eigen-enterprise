@@ -11,7 +11,27 @@ export { formatAiUsd, formatTokens } from './format'
  * Observation only: amounts and counts, never an evaluation of the person.
  */
 
-/** What one reply cost: the model calls made while answering it (one trace). */
+/**
+ * One part of a reply's cost (owner, 2026-12-14: a cost shown must disclose its tools and include
+ * the background work): the model's own answer turns, one tool the agent ran, or one task of the
+ * background work the reply set off (enrichment, title, re-index …). `key` is the tool name
+ * (kind `tool`) or the AiTaskId (kinds `answer`, `background`).
+ */
+export const replyCostPartSchema = z.object({
+  kind: z.enum(['answer', 'tool', 'background']),
+  key: z.string().min(1),
+  /** USD the gateway logged for the part's calls (activity_call_log.total_cost_usd). */
+  costUsd: z.number().nonnegative(),
+  /** Hosted with eigenInference only: what the company is invoiced for them (same as the AI usage overview). */
+  invoicedEur: z.number().nonnegative().optional(),
+  calls: z.number().int().nonnegative(),
+})
+export type ReplyCostPart = z.infer<typeof replyCostPartSchema>
+
+/**
+ * What one reply cost: every model call its trace caused — its turns, its tools and the
+ * background work it set off. Replies saved before 0280 hold only {costUsd, tokens, modelCalls}.
+ */
 export const replyCostSchema = z.object({
   /** USD, what the company is billed for those calls (activity_call_log.total_cost_usd). */
   costUsd: z.number().nonnegative(),
@@ -19,6 +39,12 @@ export const replyCostSchema = z.object({
   tokens: z.number().int().nonnegative(),
   /** How many model calls the reply took (failed attempts included). */
   modelCalls: z.number().int().nonnegative(),
+  /** Hosted with eigenInference only: the invoiced EUR of all parts — the amount the chat shows, like the overview. */
+  invoicedEur: z.number().nonnegative().optional(),
+  /** False while background work the reply set off is still running: the amount is "so far". Absent on old replies. */
+  settled: z.boolean().optional(),
+  /** The breakdown; absent on replies saved before 0280. */
+  parts: z.array(replyCostPartSchema).optional(),
 })
 export type ReplyCost = z.infer<typeof replyCostSchema>
 

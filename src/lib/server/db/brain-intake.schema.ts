@@ -18,6 +18,8 @@ export const brainItem = pgTable(
     version: bigint('version', { mode: 'number' }).notNull(),
     /** Null = owned by the company itself (a website page). Not a foreign key: the item outlives nobody's account silently. */
     ownerUserId: text('owner_user_id'),
+    /** The trace (a chat reply's) whose change last reported this item: its graph/wiki passes run under it. */
+    causeTraceId: uuid('cause_trace_id'),
     audience: jsonb('audience').$type<BrainAudience>().notNull(),
     title: text('title').notNull(),
     text: text('text').notNull(),
