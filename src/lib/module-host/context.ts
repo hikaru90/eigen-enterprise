@@ -56,6 +56,8 @@ import {
   officialSdkMemoryDocuments,
   officialSdkAccountNames,
   officialSdkCompanyHandle,
+  // CRM groundwork
+  officialSdkInteractions,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -177,6 +179,9 @@ export type OfficialModuleContext = OfficialToolContext &
     apiKeys: Sdk.ModuleApiKeys
     /** The newest tool audit rows (contracts/sdk/official/audit.ts). */
     auditTrail: Sdk.ModuleAuditTrail
+    // ── CRM groundwork ──
+    /** The interaction ledger: report, withdraw, backfill, reads (contracts/sdk/official/interactions.ts). */
+    interactions: Sdk.HostInteractions
   }
 
 /**
@@ -247,5 +252,7 @@ export function officialModuleContext(
     memoryDocuments: officialSdkMemoryDocuments,
     accountNames: officialSdkAccountNames,
     companyHandle: officialSdkCompanyHandle,
+    // CRM groundwork
+    interactions: officialSdkInteractions,
   }
 }

@@ -413,6 +413,13 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   message_events: full,
   message_drive_folders: full,
 
+  // --- The interaction ledger (0280): who talked to whom and when, metadata only (no subject, body
+  // or snippet), visible to every member by design (plan/phase-crm.md §7.2) — so exported in full.
+  interaction: full,
+  interaction_participant: full,
+  // A member's own choice to keep their mailbox and calendar out; the backfill's runs (counts only).
+  interaction_opt_out: full,
+  interaction_backfill_run: full,
   // --- Email (personal mailboxes are their member’s) ----------------------------
   mailboxes: full,
   mailbox_addresses: full,

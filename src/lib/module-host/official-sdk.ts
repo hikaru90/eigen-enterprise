@@ -1345,3 +1345,21 @@ export type _SdkConformanceLocals = [
   Assert<App.Locals extends import('../../../contracts/sdk/official/ui/types').ModuleLocals ? true : false>,
   Assert<NonNullable<App.Locals['user']> extends import('../../../contracts/sdk/official/ui/types').ModuleUser ? true : false>,
 ]
+
+// ── CRM groundwork (appended): ctx.interactions ──────────────────────────────────────────────────
+
+/**
+ * `ctx.interactions` (contracts/sdk/official/interactions.ts): the core's interaction ledger
+ * ($lib/server/interactions/live), imported when first called; a module's backfill joins
+ * interactions.backfill through the core's registry (like brain backfills).
+ */
+export const officialSdkInteractions: Sdk.HostInteractions = {
+  report: async (moduleId, reports, options) => (await import('$lib/server/interactions/live')).liveInteractions().report(moduleId, reports, options),
+  withdraw: async (moduleId, sourceIds) => (await import('$lib/server/interactions/live')).liveInteractions().withdraw(moduleId, sourceIds),
+  provideBackfill: (moduleId, backfill) => provideInteractionsBackfill(moduleId, backfill),
+  list: async (query) => (await import('$lib/server/interactions/live')).liveInteractions().list(query),
+  summary: async (addresses, now) => (await import('$lib/server/interactions/live')).liveInteractions().summary(addresses, now),
+  isOptedOut: async (memberUserId) => (await import('$lib/server/interactions/live')).liveInteractions().isOptedOut(memberUserId),
+}
+// The registry is pure (no database): imported here, after the block (ES imports are hoisted).
+import { provideInteractionsBackfill } from '$lib/server/interactions/backfill'

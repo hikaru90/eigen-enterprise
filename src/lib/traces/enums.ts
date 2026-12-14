@@ -36,6 +36,7 @@ export const JOB_TYPES = [
   'module_hub_summarize',
   'drive_memory_reindex',
   'email_mail_triage',
+  'interactions_backfill',
 ] as const
 
 /** The steps an upgrade can end in (ee/src/upgrade-job.ts OUTCOME_STEPS). */

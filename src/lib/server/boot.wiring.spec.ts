@@ -630,6 +630,11 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'handover.list',
   'handover.remove_entry',
   'handover.update_entry',
+  // The interaction ledger (plan/phase-crm.md §3.1): a member's own switch and the reads every member has.
+  'interactions.get_my_participation',
+  'interactions.list',
+  'interactions.set_my_participation',
+  'interactions.summary',
   'kernel.whoami',
   'members.get_my_backup_email',
   'members.get_my_appearance',
@@ -785,6 +790,9 @@ const MEMBER_KEEPS_VIA_BRAIN = [
  * that module is on). The recap's tools are a member's own since wish b91e73fa (their own daily recap).
  */
 const MEMBER_LOSES_VIA_BRAIN = [
+  // The interaction ledger's backfill is an admin's (Settings → Account shows it to owner and admins).
+  'interactions.backfill',
+  'interactions.backfill_status',
   'calendar.set_work_days',
   'coworkers.avatar_upload',
   'coworkers.create',

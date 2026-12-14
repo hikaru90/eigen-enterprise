@@ -1905,6 +1905,13 @@
       "when": 1795200000279,
       "tag": "0279_new_mail_notifications_setting",
       "breakpoints": true
+    },
+    {
+      "idx": 280,
+      "version": "7",
+      "when": 1795200000280,
+      "tag": "0280_interactions",
+      "breakpoints": true
     }
   ]
 }

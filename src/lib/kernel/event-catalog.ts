@@ -74,6 +74,8 @@ export const KERNEL_EVENTS = {
   'members.group_deleted': { module: 'members', payload: null },
   'members.group_updated': { module: 'members', payload: null },
   'members.open_join_changed': { module: 'members', payload: null },
+  // The interaction ledger (plan/phase-crm.md §3.1): a newly stored interaction (id, kind, direction, occurredAt, addresses).
+  'interactions.recorded': { module: 'members', payload: null },
   // Chat gateway (Telegram).
   'gateway.telegram.denied': { module: 'chat-gateway', payload: null },
   'gateway.telegram.message': { module: 'chat-gateway', payload: null },

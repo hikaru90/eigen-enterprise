@@ -12,6 +12,8 @@ export const MODULE_HUB_SUMMARY_JOB = 'module_hub_summarize' as const
 export const DRIVE_MEMORY_REINDEX_JOB = 'drive_memory_reindex' as const
 /** Email: read one arrived mail ahead (modules/email/inbox/triage.ts keeps the same name). */
 export const EMAIL_MAIL_TRIAGE_JOB = 'email_mail_triage' as const
+/** The interaction ledger's backfill run (src/lib/server/interactions/live.ts keeps the same name). */
+export const INTERACTIONS_BACKFILL_JOB = 'interactions_backfill' as const
 export { WEBHOOK_DELIVERY_JOB }
 export const OVERNIGHT_CONSOLIDATION_TASK = SLEEP_CONSOLIDATION_TASK_ID
 

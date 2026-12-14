@@ -1691,6 +1691,8 @@ export const userJobTypeEnum = [
   'drive_memory_reindex',
   /** Email: read one arrived mail ahead — to-dos or a summary, a reply as a draft (modules/email/inbox/triage.ts). */
   'email_mail_triage',
+  /** The interaction ledger: every module reports what it already holds (src/lib/server/interactions/live.ts). */
+  'interactions_backfill',
 ] as const
 export type UserJobType = (typeof userJobTypeEnum)[number]
 

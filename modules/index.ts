@@ -46,6 +46,7 @@ import { createEmailPlatformTools } from '../src/lib/core-modules/email/platform
 import { createEmailTools } from '../src/lib/core-modules/email/tools'
 import { MEMBERS_MODULE_ID, membersManifest } from '../src/lib/core-modules/members/manifest'
 import { createMembersTools } from '../src/lib/core-modules/members/tools'
+import { createInteractionsTools } from '../src/lib/core-modules/members/interactions-tools'
 import { MEMORY_MODULE_ID, memoryManifest } from '../src/lib/core-modules/memory/manifest'
 import { createMemoryTools } from '../src/lib/core-modules/memory/tools'
 import { createAllowlistAdminTools } from '../src/lib/core-modules/orchestrator/allowlist-tools'
@@ -364,6 +365,8 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...createEmailPlatformTools(),
     ...createInboxTools(),
     ...createMembersTools(),
+    // The interaction ledger (plan/phase-crm.md §3.1): Members owns its namespace.
+    ...createInteractionsTools(),
     ...createAssistantTools(),
     ...createFollowUpTools(),
     // The company's own modules (plan/phase-upgrades-u2.md §8): lazy, so composing touches nothing.

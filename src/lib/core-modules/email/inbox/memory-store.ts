@@ -192,6 +192,13 @@ export function memoryInboxStore(): InboxStore & {
       messages.set(id, { ...m, ...copy(patch) })
       notified.push(m.mailboxId)
     },
+    async scanMailMeta(mailboxId, afterId, limit) {
+      return [...messages.values()]
+        .filter((m) => m.mailboxId === mailboxId && (afterId === null || m.id > afterId))
+        .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+        .slice(0, limit)
+        .map((m) => copy({ id: m.id, mailboxId: m.mailboxId, folder: m.folder, messageId: m.messageId, from: m.from, to: m.to, cc: m.cc, receivedAt: m.receivedAt }))
+    },
     async getAttachment(id) {
       const a = attachments.get(id)
       return a ? copy(a) : null
