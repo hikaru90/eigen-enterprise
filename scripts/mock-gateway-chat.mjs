@@ -6,6 +6,10 @@
  * `tool_calls`, so a turn looks like a real provider's:
  *   1. latest message is the user's and the request offers the chosen tool →
  *      assistant message with one `tool_calls` entry (finish_reason tool_calls);
+ *      when the chosen tool is not offered by name but `ee` is (the company
+ *      brain: nothing pinned, everything reached through ee since 2026-12-14),
+ *      the call goes through ee the way a real model must:
+ *      ee {args:["tool","run","<name>"], input:{}};
  *   2. the tool result came back (latest message role `tool`), or no tool is
  *      offered/chosen → plain answer MOCK_ANSWER (finish_reason stop).
  * A connection-test ping (max_tokens 1) answers "pong".
@@ -32,6 +36,8 @@
 // Read-only and always offered: the website module is in the baseline install.
 export const DEFAULT_MOCK_TOOL = 'website.list_pages'
 export const MOCK_ANSWER = 'Hello from mock gateway.'
+/** The brain's one CLI tool (src/cli/brain-tool.ts EE_AGENT_TOOL_NAME). */
+export const EE_TOOL = 'ee'
 
 function textOf(content) {
   if (typeof content === 'string') return content
@@ -95,14 +101,16 @@ export function mockChatCompletion(body, env) {
   const wanted = toolMarker ? toolMarker[1] : DEFAULT_MOCK_TOOL
   const offered = (Array.isArray(body?.tools) ? body.tools : []).map((t) => t?.function?.name)
   const encodedWanted = wanted.replace(/\./g, '__')
-  const matchedTool = offered.includes(wanted)
-    ? wanted
+  const call = offered.includes(wanted)
+    ? { name: wanted, arguments: '{}' }
     : offered.includes(encodedWanted)
-      ? encodedWanted
-      : null
+      ? { name: encodedWanted, arguments: '{}' }
+      : offered.includes(EE_TOOL)
+        ? { name: EE_TOOL, arguments: JSON.stringify({ args: ['tool', 'run', wanted], input: {} }) }
+        : null
   const last = messages[messages.length - 1]
 
-  if (last?.role === 'user' && wanted !== 'none' && matchedTool !== null) {
+  if (last?.role === 'user' && wanted !== 'none' && call !== null) {
     callSeq += 1
     return {
       delayMs,
@@ -114,7 +122,7 @@ export function mockChatCompletion(body, env) {
             {
               id: `call_mock_${Date.now()}_${callSeq}`,
               type: 'function',
-              function: { name: matchedTool, arguments: '{}' },
+              function: call,
             },
           ],
         },
