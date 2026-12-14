@@ -3,9 +3,11 @@ import { CoworkerError } from '$lib/coworkers/errors'
 import { KernelError } from '$lib/kernel/errors'
 import { privacyOff } from '$lib/server/privacy/rule'
 import { _orgDeps, actions, load } from './+page.server'
-
-_orgDeps.privacy = privacyOff
 import { _profileDeps, actions as profileActions, load as profileLoad } from './[id]/+page.server'
+
+// Privacy mode has its own specs ($lib/server/privacy); here it is off, as on a company that never switched it on.
+_orgDeps.privacy = privacyOff
+_profileDeps.privacy = privacyOff
 
 /**
  * Settings → Org chart and a seat's profile (plan/phase-ai-coworkers.md C5):

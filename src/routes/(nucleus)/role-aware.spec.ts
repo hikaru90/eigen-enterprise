@@ -76,11 +76,14 @@ import { _encryptionDeps, load as encryption } from './settings/encryption/+page
 import { load as company } from './settings/company/+page.server'
 import { _driveStorageDeps, load as driveStorage } from './settings/drive-storage/+page.server'
 import { _exportDeps, load as exportPage } from './settings/export/+page.server'
-import { load as members } from './settings/members/+page.server'
+import { _privacyDeps, load as members } from './settings/members/+page.server'
 import { load as modules } from './settings/modules/+page.server'
 import { _securityDeps, load as security } from './settings/security/+page.server'
 import { load as signInApps } from './settings/sign-in-apps/+page.server'
 import { _updatesDeps, load as updates } from './settings/updates/+page.server'
+
+// Privacy mode is off here (its own specs are in $lib/server/privacy): the guards are what this file is about.
+_privacyDeps.read = async () => ({ on: false, shownUserIds: [] })
 
 // Official module pages (Settings › Domains, Drive → GitHub) reach the core through the SDK page host and page actions.
 bindCorePageHost({ registry: { execute: async () => undefined } as never })
