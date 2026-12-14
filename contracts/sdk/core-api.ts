@@ -166,9 +166,32 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "brain.entity_by_identifier": {
+    input: {
+      "kind": "domain" | "email"
+      "value": string
+    }
+    output: unknown
+  }
   "brain.entity_get": {
     input: {
       "id": string
+    }
+    output: unknown
+  }
+  "brain.entity_identifier_add": {
+    input: {
+      "entityId": string
+      "kind": "domain" | "email"
+      "value": string
+    }
+    output: unknown
+  }
+  "brain.entity_identifier_remove": {
+    input: {
+      "entityId": string
+      "kind": "domain" | "email"
+      "value": string
     }
     output: unknown
   }
@@ -4863,6 +4886,43 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "interactions.backfill": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "interactions.backfill_status": {
+    input: {
+      "limit"?: number
+    }
+    output: unknown
+  }
+  "interactions.get_my_participation": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "interactions.list": {
+    input: {
+      "addresses": Array<string>
+      "cursor"?: string
+      "kinds"?: Array<"mail" | "meeting" | "call" | "message">
+      "limit"?: number
+      "since"?: string
+      "until"?: string
+    }
+    output: unknown
+  }
+  "interactions.set_my_participation": {
+    input: {
+      "included": boolean
+    }
+    output: unknown
+  }
+  "interactions.summary": {
+    input: {
+      "addresses": Array<string>
+    }
+    output: unknown
+  }
   "kernel.approvals_decide": {
     input: {
       "approval_id": string
@@ -5106,6 +5166,28 @@ export type CoreApiTools = {
           "previousVersion": string | null
           "version": string
         }) | null
+      }>
+    }
+  }
+  "kernel.module_subscriptions": {
+    input: Record<string, never>
+    output: {
+      "modules": Array<{
+        "active": boolean
+        "dropped": number
+        "failing": ({
+          "attempts": number
+          "error": string | null
+          "nextAttemptAt": string | null
+          "since": string
+        }) | null
+        "id": string
+        "lastDeliveredAt": string | null
+        "oldestWaitingAt": string | null
+        "types": Array<string>
+        "version": string
+        "waiting": number
+        "waitingCapped": boolean
       }>
     }
   }
@@ -7581,6 +7663,7 @@ export type CoreApiTools = {
     output: {
       "backups": boolean
       "coworkers": boolean
+      "crm": boolean
       "limited": boolean
       "memories": {
         "max": number | null
@@ -7608,6 +7691,7 @@ export type CoreApiTools = {
     output: {
       "backups": boolean
       "coworkers": boolean
+      "crm": boolean
       "limited": boolean
       "memories": {
         "max": number | null
@@ -8189,7 +8273,10 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "brain.dedupe_suggestions",
   "brain.embedding_map",
   "brain.entity_alias_remove",
+  "brain.entity_by_identifier",
   "brain.entity_get",
+  "brain.entity_identifier_add",
+  "brain.entity_identifier_remove",
   "brain.entity_list",
   "brain.entity_merge",
   "brain.graph_map",
@@ -8637,6 +8724,12 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "handover.list",
   "handover.remove_entry",
   "handover.update_entry",
+  "interactions.backfill",
+  "interactions.backfill_status",
+  "interactions.get_my_participation",
+  "interactions.list",
+  "interactions.set_my_participation",
+  "interactions.summary",
   "kernel.approvals_decide",
   "kernel.approvals_list",
   "kernel.backup_run",
@@ -8654,6 +8747,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "kernel.module_release_install",
   "kernel.module_release_rollback",
   "kernel.module_release_status",
+  "kernel.module_subscriptions",
   "kernel.release_install",
   "kernel.release_rollback",
   "kernel.release_status",

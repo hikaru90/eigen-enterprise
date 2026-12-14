@@ -1390,6 +1390,8 @@ export type _SdkConformanceEntityIdentifiers = [
   // The identifier kinds and the intake's hints are the core's (one source).
   Assert<Same<Sdk.BrainIdentifierKind, import('$lib/server/brain/graph/kinds').BrainIdentifierKind>>,
   Assert<Same<NonNullable<Sdk.BrainEntityHints['addresses']>, NonNullable<import('$lib/server/brain/intake/types').BrainEntityHints['addresses']>>>,
+]
+
 // ── CRM groundwork (appended, plan/phase-crm.md C0): event subscriptions of official modules ────
 // The host delivers exactly the envelope the SDK describes, calls a handler with the SDK's
 // RegistryCall as its third argument, and the module's own principal is a kernel principal.
@@ -1398,6 +1400,8 @@ export type _SdkConformanceSubscriptions = [
   Assert<Same<Parameters<Sdk.ModuleEventHandler>[0], Parameters<import('./subscriptions').OfficialEventHandler>[0]>>,
   Assert<Same<Parameters<Sdk.ModuleEventHandler>[2], Parameters<import('./subscriptions').OfficialEventHandler>[2]>>,
   Assert<ReturnType<typeof Sdk.moduleServicePrincipal> extends ToolPrincipal ? true : false>,
+]
+
 // ── CRM groundwork (appended): what the company's hosting plan includes ───────────────────────────
 
 /**
