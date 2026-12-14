@@ -41,10 +41,34 @@ export async function ownerNameOf(userId: string): Promise<string> {
   return (await ownerNamesOf([userId])).get(userId)!
 }
 
-/** Adds `owner` ({ id, name }) to each item by its `ownerId`. */
+/**
+ * Owner names as a reader sees them (phase-privacy-mode.md P3): with privacy mode on, a hidden
+ * owner reads "Hidden person". For what is shown only — never for what is stored (the brain's
+ * intake keeps reading ownerNamesOf).
+ */
+export async function shownOwnerNamesOf(readerId: string, userIds: string[]): Promise<Map<string, string>> {
+  const { livePrivacy } = await import('$lib/server/privacy')
+  const [names, privacy] = await Promise.all([ownerNamesOf(userIds), livePrivacy(readerId)])
+  return privacy.maskNames(names)
+}
+
+/** One owner's name as a reader sees it (shownOwnerNamesOf). */
+export async function shownOwnerNameOf(readerId: string, userId: string): Promise<string> {
+  return (await shownOwnerNamesOf(readerId, [userId])).get(userId)!
+}
+
+/** Thought owners as a reader sees them: a hidden owner's name masked (privacy mode). */
+export async function shownThoughtOwnersOf(readerId: string, userIds: string[]): Promise<Map<string, ThoughtOwner>> {
+  const { livePrivacy } = await import('$lib/server/privacy')
+  const [owners, privacy] = await Promise.all([thoughtOwnersOf(userIds), livePrivacy(readerId)])
+  return new Map([...owners].map(([id, o]): [string, ThoughtOwner] => [id, privacy.maskPerson(o)]))
+}
+
+/** Adds `owner` ({ id, name }) to each item by its `ownerId`, as the reader sees it (privacy mode masks a hidden owner). */
 export async function withOwners<T extends { ownerId: string }>(
+  readerId: string,
   items: T[],
 ): Promise<Array<T & { owner: MemoryOwner }>> {
-  const names = await ownerNamesOf(items.map((item) => item.ownerId))
+  const names = await shownOwnerNamesOf(readerId, items.map((item) => item.ownerId))
   return items.map((item) => ({ ...item, owner: { id: item.ownerId, name: names.get(item.ownerId)! } }))
 }

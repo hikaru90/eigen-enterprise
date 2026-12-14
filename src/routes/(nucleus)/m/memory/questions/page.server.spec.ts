@@ -44,6 +44,7 @@ vi.mock('$lib/server/boot', async () => {
 })
 
 import { actions, load } from './+page.server'
+import { privacyOff } from '$lib/server/privacy/rule'
 
 const MEMBERS = [
   { id: 'ony', name: 'Ony' },
@@ -62,6 +63,7 @@ function setup() {
       get: async (id) => MEMBERS.find((m) => m.id === id) ?? null,
       list: async () => MEMBERS,
       formerName: async () => null,
+      privacy: privacyOff,
     },
     groups: { list: async () => [{ id: 'g-sales', name: 'Sales', memberIds: ['alex'] }] },
     brain: { rememberAnswer: async () => ({ thoughtId: 't-1' }) },

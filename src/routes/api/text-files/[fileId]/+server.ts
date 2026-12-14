@@ -13,7 +13,7 @@ export const GET: RequestHandler = async (event) => {
 
   const found = await getTextFile(user.id, fileId)
   if (!found) error(404, 'Text file not found')
-  const [textFile] = await withOwners([found])
+  const [textFile] = await withOwners(user.id, [found])
 
   return json({ textFile })
 }
@@ -47,7 +47,7 @@ export const PATCH: RequestHandler = async (event) => {
   try {
     const updated = await updateTextFile(user.id, fileId, { title, body: rawBody })
     if (!updated) error(404, 'Text file not found')
-    const [textFile] = await withOwners([updated])
+    const [textFile] = await withOwners(user.id, [updated])
     return json({ textFile })
   } catch (e) {
     if (isHttpError(e)) throw e

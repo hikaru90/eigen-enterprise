@@ -15,6 +15,7 @@ import { editAnswer,
   type AnswerKnowledge,
   type TeamQuestionDeps,
 } from './service'
+import { privacyOff } from '$lib/server/privacy/rule'
 
 const MEMBERS = [
   { id: 'ony', name: 'Ony' },
@@ -54,6 +55,7 @@ function setup() {
       async formerName() {
         return null
       },
+      privacy: privacyOff,
     },
     groups: { list: async () => groups },
     now: () => new Date((t += 60_000)),

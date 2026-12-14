@@ -243,8 +243,8 @@ async function refuseColleagueNote(readerId: string, fileId: string): Promise<vo
     .where(and(idCondition(fileId), ne(memoryDocument.userId, readerId)))
     .limit(1)
   if (!row) return
-  const { ownerNameOf } = await import('$lib/server/memory/memory-owners')
-  throw new MemoryReadOnlyError('note', await ownerNameOf(row.userId))
+  const { shownOwnerNameOf } = await import('$lib/server/memory/memory-owners')
+  throw new MemoryReadOnlyError('note', await shownOwnerNameOf(readerId, row.userId))
 }
 
 /**

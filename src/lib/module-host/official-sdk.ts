@@ -425,9 +425,11 @@ export type _SdkConformanceRepos = [
  * the member groups, read from the core's members tables. Every service is imported when first called.
  */
 export const officialSdkDirectory: Sdk.ModuleDirectory = {
+  // Display names: privacy mode masks a hidden person and never falls back to an address (no viewer here).
   memberNames: async () => {
-    const { dbMemberStore } = await import('$lib/server/members/db-store')
-    return new Map((await dbMemberStore.listMembers()).map((m) => [m.id, m.name || m.email]))
+    const [{ dbMemberStore }, { livePrivacy }] = await Promise.all([import('$lib/server/members/db-store'), import('$lib/server/privacy')])
+    const [members, privacy] = await Promise.all([dbMemberStore.listMembers(), livePrivacy(null)])
+    return new Map(members.map((m) => [m.id, privacy.displayName(m)]))
   },
   formerMemberNames: async () => (await import('$lib/server/members/former')).formerMemberNames(),
   formerMemberLabel: () => formerMemberLabel(),
@@ -538,12 +540,14 @@ export function officialInstallServices(
     },
     people: {
       displayNames: async () => {
-        const [{ dbMemberStore }, { formerMemberNames }] = await Promise.all([
+        const [{ dbMemberStore }, { formerMemberNames }, { livePrivacy }] = await Promise.all([
           import('$lib/server/members/db-store'),
           import('$lib/server/members/former'),
+          import('$lib/server/privacy'),
         ])
-        const [members, former] = await Promise.all([dbMemberStore.listMembers(), formerMemberNames()])
-        return new Map([...former, ...members.map((x): [string, string] => [x.id, x.name || x.email])])
+        const [members, former, privacy] = await Promise.all([dbMemberStore.listMembers(), formerMemberNames(), livePrivacy(null)])
+        // Privacy mode: a hidden person reads "Hidden person", nobody falls back to their address.
+        return new Map([...former, ...members.map((x): [string, string] => [x.id, privacy.displayName(x)])])
       },
       formerMemberLabel: () => formerMemberLabel(),
     },
@@ -1317,7 +1321,23 @@ export const officialSdkMemoryDocuments: Sdk.ModuleMemoryDocuments = {
   reindexMemoryDocument: async (fileId, ownerId) => (await import('$lib/server/text-files/service')).reindexMemoryDocument(fileId, ownerId),
 }
 
-/** `ctx.accountNames` (contracts/sdk/official/directory.ts): the core's accountOf (members and live co-workers). */
+/**
+ * `ctx.privacy` (contracts/sdk/official/directory.ts, phase-privacy-mode.md P5): the core's privacy rule
+ * for one viewer, read fresh ($lib/server/privacy). Modules apply it where they show people to people.
+ */
+export const officialSdkPrivacy: Sdk.ModulePrivacy = {
+  forViewer: async (viewerId) => (await import('$lib/server/privacy')).livePrivacy(viewerId),
+}
+
+export type _SdkConformancePrivacy = [
+  Assert<import('$lib/server/privacy/rule').PrivacyView extends Sdk.ModulePrivacyView ? true : false>,
+]
+
+/**
+ * `ctx.accountNames` (contracts/sdk/official/directory.ts): the core's accountOf (members and live co-workers).
+ * Not masked by privacy mode: Drive writes this name into what it stores (a sheet entry's author), so the
+ * module masks at display time with `privacyOf(ctx)`.
+ */
 export const officialSdkAccountNames: Sdk.ModuleAccountNames = {
   nameOf: async (id) => (await (await import('$lib/server/members/account-of')).accountOf(id))?.name ?? null,
 }

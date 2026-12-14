@@ -144,10 +144,13 @@ export async function listClosures(
     .where(conds.length ? and(...conds) : undefined)
     .orderBy(desc(taskClosure.closedAt), desc(taskClosure.id))
     .limit(opts.limit)
+  // Privacy mode (phase-privacy-mode.md P3): a hidden person's closures stay, their name reads "Hidden person".
+  const { livePrivacy } = await import('$lib/server/privacy')
+  const privacy = await livePrivacy(viewerId)
   return Promise.all(
     rows.map(async (r) => ({
       id: r.id,
-      principal: { id: r.principalId, name: r.name },
+      principal: { id: r.principalId, name: r.name === null ? null : privacy.on ? privacy.displayName({ id: r.principalId, name: r.name }) : r.name },
       closedAt: r.closedAt.toISOString(),
       projectEntityId: r.projectEntityId,
       shared: r.shared,
