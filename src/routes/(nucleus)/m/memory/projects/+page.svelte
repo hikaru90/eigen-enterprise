@@ -82,7 +82,7 @@
 
 <div class="flex w-full min-w-0 flex-col gap-6 px-4 pt-4 pb-16 sm:px-8">
   <div class="flex items-center justify-between gap-3">
-    <h1 class="text-base font-semibold text-foreground">{m.projects_title()}</h1>
+    <h2 class="text-base font-semibold text-foreground">{m.projects_title()}</h2>
     <TimelineDateRangeDial
       from={data.dateRange.from}
       to={data.dateRange.to}
