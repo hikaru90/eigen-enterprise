@@ -36,7 +36,7 @@ vi.mock('$lib/server/overview/sources', () => ({ companyIdentity: async () => ({
 vi.mock('$lib/server/website/owner-run', () => ({
   ownerRun: async () => ({ repositories: [], activity: [] }),
 }))
-// Settings → Modules reads the kernel (kernel.module_list and kernel.module_data_list, past its guard).
+// Settings → Modules reads the kernel (kernel.module_list, kernel.module_data_list and kernel.module_subscriptions, past its guard).
 vi.mock('$lib/server/boot', () => ({
   appKernel: async () => ({
     activations: { get: async () => true },
@@ -45,8 +45,9 @@ vi.mock('$lib/server/boot', () => ({
       execute: async (name: string) => {
         if (name === 'kernel.module_list') return []
         if (name === 'kernel.module_data_list') return { modules: [] }
+        if (name === 'kernel.module_subscriptions') return { modules: [] }
         if (name === 'settings.oauth_apps_get') return { origin: 'http://x', providers: [] }
-        throw new Error(`the guarded loads checked here only list modules and sign-in apps, not ${name}`)
+        throw new Error(`the guarded loads checked here only list modules, their subscriptions and sign-in apps, not ${name}`)
       },
     },
   }),

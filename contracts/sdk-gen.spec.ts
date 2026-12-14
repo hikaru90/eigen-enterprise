@@ -53,6 +53,7 @@ function inProcessMcp(kernel: WiredKernel): typeof fetch {
     const server = createMcpServer(
       { userId: 'user-1', authenticatedApiKey: { id: 'key-1' } as never },
       kernel,
+      ['member'],
     )
     await server.connect(transport)
     return transport.handleRequest(new Request('http://box.test/api/mcp', init))
@@ -68,7 +69,8 @@ describe('the SDK over MCP', () => {
     summary: 'echo',
     inputSchema: z.object({ text: z.string() }),
     outputSchema: z.object({ echoed: z.string() }),
-    permission: { roles: ['agent'] },
+    // An MCP key acts with its holder's real kernel roles (a member here), never the service role 'agent'.
+    permission: { roles: ['member'] },
     auditClass: 'read',
     handler: async (_ctx, input) => ({ echoed: (input as { text: string }).text }),
   })
