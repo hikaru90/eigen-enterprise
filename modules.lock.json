@@ -55,9 +55,9 @@
     "sha256": "ce8fd231e59740402fe34d0eaa765db34e626716a6710f4d0159e0dee49c8695"
   },
   "messages": {
-    "version": "1.2.0",
+    "version": "1.2.1",
     "repo": "hikaru90/ee-mod-messages",
-    "sha256": "4b593492e807d04d4eef3df011aad8981482162603c603fdf2bf345975667ebf"
+    "sha256": "140cd4d78240b06a8569d70877a532caaf17337b107c07bfabdd9343f40ef029"
   },
   "module-hub": {
     "version": "1.0.0",
