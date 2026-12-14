@@ -7852,7 +7852,16 @@ export type CoreApiTools = {
       "remainingUsd": number | null
       "reply"?: ({
         "costUsd": number
+        "invoicedEur"?: number
         "modelCalls": number
+        "parts"?: Array<{
+          "calls": number
+          "costUsd": number
+          "invoicedEur"?: number
+          "key": string
+          "kind": "answer" | "tool" | "background"
+        }>
+        "settled"?: boolean
         "tokens": number
       }) | null
       "resetsAt": string

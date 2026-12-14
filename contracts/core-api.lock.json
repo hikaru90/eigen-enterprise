@@ -45826,10 +45826,57 @@
                     "minimum": 0,
                     "type": "number"
                   },
+                  "invoicedEur": {
+                    "minimum": 0,
+                    "type": "number"
+                  },
                   "modelCalls": {
                     "maximum": 9007199254740991,
                     "minimum": 0,
                     "type": "integer"
+                  },
+                  "parts": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "calls": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "costUsd": {
+                          "minimum": 0,
+                          "type": "number"
+                        },
+                        "invoicedEur": {
+                          "minimum": 0,
+                          "type": "number"
+                        },
+                        "key": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "kind": {
+                          "enum": [
+                            "answer",
+                            "tool",
+                            "background"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "calls",
+                        "costUsd",
+                        "key",
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "settled": {
+                    "type": "boolean"
                   },
                   "tokens": {
                     "maximum": 9007199254740991,
