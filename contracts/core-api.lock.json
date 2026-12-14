@@ -1,5 +1,5 @@
 {
-  "coreApi": "1.1.0",
+  "coreApi": "1.2.0",
   "events": [
     {
       "module": "members",
@@ -470,6 +470,31 @@
       "module": "website",
       "payload": null,
       "type": "substrate.watchdog_restarted"
+    },
+    {
+      "module": "support",
+      "payload": null,
+      "type": "support.closed"
+    },
+    {
+      "module": "support",
+      "payload": null,
+      "type": "support.conversation_started"
+    },
+    {
+      "module": "support",
+      "payload": null,
+      "type": "support.escalated"
+    },
+    {
+      "module": "support",
+      "payload": null,
+      "type": "support.gap_found"
+    },
+    {
+      "module": "support",
+      "payload": null,
+      "type": "support.taken_over"
     },
     {
       "module": "kernel",

@@ -3,6 +3,17 @@
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
 
+## 2026-12-14 — Core recognises the Support module: decision kinds, events, icon; per-call choice kinds on the SDK (coreApi 1.2.0)
+
+Branch `support-core-registration` (from `support-visitor-surface`; not merged, not pushed; tests written, not run — owner rule: tests at release).
+
+- **Decision kinds:** `modules/locked-decision-kinds/support.ts` copies the module's `decision-kinds.ts` (intent, mood, urgency, answerable, answer_safe, needs_person — all shadow) and `modules/decision-kinds.ts` lists them; without this the module's `decide` is refused.
+- **Company-owned choices (SDK, additive):** `DecisionKindSpecOffered<I>` in `contracts/sdk/official/decisions.ts` — `choices: []`, `criteria: {}`, `offer(input)` gives each call's choices; plus `offerChoices(kindId, choices, criterion)` (fails loud on < 2, repeats, empty). It maps onto the core's existing `offer` kinds: the log keeps the offered keys, a label must be one of them, so calibration and labels stay keyed by the choice value. `support.message_area` is registered through it (input carries `areas`); the module's stand-in `messageAreaSpec(areas)` should move to it. Conformance assert in `official-sdk.ts`. **coreApi 1.1.0 → 1.2.0** (minor).
+- **Events:** `contracts/sdk/official/published/support/shell.ts` is a byte copy of the module's `published/shell.ts`; listed in `published/index.ts`; its five events added to `core-api.lock.json`.
+- **Icon:** lucide `life-buoy` added to `SHELL_ICONS` and the icon map; the module can switch from `messages-square`.
+- **Hand-edited (no node_modules):** `core-api.lock.json` (coreApi + events) and the `core-api.ts` header; run `npm run contract:lock`/`contract:check` at release.
+- **Left:** `published-shell.spec` requires every published shell to be an official module, i.e. support pinned in `modules.lock.json` — it fails until the module's first release is locked. The support copy joins `LOCKED_KIND_COPIES` (bundle text check) at that point too. The module should switch to `life-buoy` and `DecisionKindSpecOffered`, then re-copy `published/shell.ts`.
+
 ## 2026-12-14 — Public visitor surface for modules (Support groundwork, plan/phase-support.md §7)
 
 Branch `support-visitor-surface` (not merged, not pushed; tests written, not run — owner rule: tests at release).
