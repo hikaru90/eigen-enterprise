@@ -67,6 +67,29 @@ export type SourceTree = {
 /** One text file from a mirror at a rev (GET /v1/sources/file). */
 export type SourceFile = { path: string; size: number; content: string }
 
+/** The files at a rev holding any of the searched texts, with which ones (GET /v1/sources/grep). */
+export type SourceGrep = { files: Array<{ path: string; matches: string[] }> }
+
+/** A git identity for a commit ee makes. */
+export type GitPerson = { name: string; email: string }
+
+/** Can ee push to the branch (POST /v1/sources/write-check)? `denied`: the credential has no write access. */
+export type SourceWriteCheck = { ok: boolean; message: string | null; denied: boolean }
+
+/**
+ * ee's problem types for a source commit (ee/src/sources.ts SOURCE_PROBLEM): a SubstrateError's
+ * `type`, so a caller tells a stale base from a read-only key without reading the message.
+ */
+export const SOURCE_PROBLEM = {
+  stale: 'urn:ee:source_stale',
+  syntax: 'urn:ee:source_syntax',
+  pushDenied: 'urn:ee:push_denied',
+  pushRefused: 'urn:ee:push_refused',
+  pushRejected: 'urn:ee:push_rejected',
+  pushFailed: 'urn:ee:push_failed',
+  invalid: 'urn:ee:source_invalid',
+} as const
+
 /**
  * Client for ee's control API (ee/src/daemon.ts) over its unix socket. The
  * socket only exists on a box ee manages; anywhere else every call fails with
@@ -622,10 +645,46 @@ export class EeClient {
     const q = new URLSearchParams({ name: i.name, rev: i.rev, depth: String(i.depth) })
     return this.call('GET', `/v1/sources/tree?${q}`)
   }
-  /** One text file (≤64KB) of the mirror at a rev; ee refuses paths outside the repo. */
-  sourceFile(i: { name: string; rev: string; path: string }): Promise<SourceFile> {
+  /** One text file of the mirror at a rev (≤ `max` bytes: 64 KB unless given, at most 512 KB); ee refuses paths outside the repo. */
+  sourceFile(i: { name: string; rev: string; path: string; max?: number }): Promise<SourceFile> {
     const q = new URLSearchParams({ name: i.name, rev: i.rev, path: i.path })
+    if (i.max !== undefined) q.set('max', String(i.max))
     return this.call('GET', `/v1/sources/file?${q}`)
+  }
+  /** Exact, case-sensitive search of the mirror at a rev (git grep -F): 1..10 one-line texts, at most 20 files. */
+  grepSource(i: { name: string; rev: string; texts: string[] }): Promise<SourceGrep> {
+    const q = new URLSearchParams({ name: i.name, rev: i.rev })
+    for (const t of i.texts) q.append('text', t)
+    return this.call('GET', `/v1/sources/grep?${q}`)
+  }
+  /**
+   * Commit files onto `base` and push it to the branch (never forced), with the credential a fetch
+   * uses; the commit's author is `author`, `coAuthor` a Co-authored-by trailer. Refusals carry a
+   * SOURCE_PROBLEM type (stale base, syntax, push denied/refused/rejected/failed).
+   */
+  commitSource(i: {
+    name: string
+    url: string
+    ref: string
+    token?: string
+    deployKeyId?: string
+    base: string
+    files: Array<{ path: string; content: string }>
+    message: string
+    author: GitPerson
+    coAuthor?: GitPerson
+  }): Promise<{ commit: string }> {
+    return this.call('POST', '/v1/sources/commit', i)
+  }
+  /** A dry-run push of the mirror's head to the branch, with the credential a fetch uses. */
+  checkSourceWrite(i: {
+    name: string
+    url: string
+    ref: string
+    token?: string
+    deployKeyId?: string
+  }): Promise<SourceWriteCheck> {
+    return this.call('POST', '/v1/sources/write-check', i)
   }
   /** One workload's journal events (deploy history), oldest first. */
   events(workload: string): Promise<{ workload: string; events: EeEvent[] }> {

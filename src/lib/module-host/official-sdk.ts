@@ -1124,6 +1124,12 @@ export type _SdkConformanceWebsite = [
   Assert<Equal<Sdk.EeCatalog, import('$lib/server/ee/client').Catalog>>,
   Assert<Equal<Sdk.EeRepoContract, import('$lib/server/ee/client').RepoContract>>,
   Assert<Equal<Sdk.EeSourceTree, import('$lib/server/ee/client').SourceTree>>,
+  Assert<Equal<Sdk.EeSourceFile, import('$lib/server/ee/client').SourceFile>>,
+  // coreApi 1.1: commit to an app's repo.
+  Assert<Equal<Sdk.EeSourceGrep, import('$lib/server/ee/client').SourceGrep>>,
+  Assert<Equal<Sdk.EeGitPerson, import('$lib/server/ee/client').GitPerson>>,
+  Assert<Equal<Sdk.EeSourceWriteCheck, import('$lib/server/ee/client').SourceWriteCheck>>,
+  Assert<Equal<typeof Sdk.SOURCE_PROBLEM, typeof import('$lib/server/ee/client').SOURCE_PROBLEM>>,
   Assert<Equal<Sdk.EeEvent, import('$lib/server/ee/client').EeEvent>>,
   Assert<Equal<Sdk.EeDeploy, import('$lib/server/ee/client').EeDeploy>>,
   Assert<Equal<Sdk.EeBackupStatus, import('$lib/server/ee/client').BackupStatus>>,
