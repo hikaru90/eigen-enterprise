@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lt, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, lt, lte, sql } from 'drizzle-orm'
 import { m } from '$lib/paraglide/messages.js'
 import type { Locale } from '$lib/paraglide/runtime'
 import { decryptCompanyValueVia, encryptCompanyValueVia } from '$lib/server/crypto/tenant-encryption'
@@ -219,8 +219,15 @@ async function applauseCount(db: AppDatabase, closureId: string): Promise<number
 
 export type ClosureCount = { principalId: string; closed: number; applauseReceived: number }
 
-/** Per-principal numbers since `since`: every row, private ones included — numbers only, never titles. */
-export async function closureCounts(db: AppDatabase, opts: { since: Date }): Promise<ClosureCount[]> {
+/** Per-principal numbers in `[since, until]`: every row, private ones included — numbers only, never titles. */
+export async function closureCounts(
+  db: AppDatabase,
+  opts: { since?: Date; until?: Date } = {},
+): Promise<ClosureCount[]> {
+  const conds = [
+    opts.since ? gte(taskClosure.closedAt, opts.since) : undefined,
+    opts.until ? lte(taskClosure.closedAt, opts.until) : undefined,
+  ].filter((c) => c !== undefined)
   const rows = await db
     .select({
       principalId: taskClosure.principalId,
@@ -229,7 +236,7 @@ export async function closureCounts(db: AppDatabase, opts: { since: Date }): Pro
     })
     .from(taskClosure)
     .leftJoin(taskApplause, eq(taskApplause.closureId, taskClosure.id))
-    .where(gte(taskClosure.closedAt, opts.since))
+    .where(conds.length ? and(...conds) : undefined)
     .groupBy(taskClosure.principalId)
   return rows.map((r) => ({ principalId: r.principalId, closed: Number(r.closed), applauseReceived: Number(r.applauseReceived) }))
 }
@@ -313,10 +320,17 @@ export async function closureToastsSince(
 export type ClosureDay = { principalId: string; projectEntityId: string | null; day: string; closed: number; lastClosedAt: Date }
 
 /**
- * Closures since `since` per principal, UTC day and project: every row, private ones included —
- * numbers only, never titles (team sparklines, a project's closed-this-week).
+ * Closures in `[since, until]` per principal, UTC day and project: every row, private ones included —
+ * numbers only, never titles (team sparklines, a project's closed count).
  */
-export async function closureDays(db: AppDatabase, opts: { since: Date }): Promise<ClosureDay[]> {
+export async function closureDays(
+  db: AppDatabase,
+  opts: { since?: Date; until?: Date } = {},
+): Promise<ClosureDay[]> {
+  const conds = [
+    opts.since ? gte(taskClosure.closedAt, opts.since) : undefined,
+    opts.until ? lte(taskClosure.closedAt, opts.until) : undefined,
+  ].filter((c) => c !== undefined)
   const day = sql<string>`to_char(${taskClosure.closedAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`
   const rows = await db
     .select({
@@ -327,7 +341,7 @@ export async function closureDays(db: AppDatabase, opts: { since: Date }): Promi
       lastClosedAt: sql<Date>`max(${taskClosure.closedAt})`,
     })
     .from(taskClosure)
-    .where(gte(taskClosure.closedAt, opts.since))
+    .where(conds.length ? and(...conds) : undefined)
     .groupBy(taskClosure.principalId, taskClosure.projectEntityId, day)
   return rows.map((r) => ({
     principalId: r.principalId,

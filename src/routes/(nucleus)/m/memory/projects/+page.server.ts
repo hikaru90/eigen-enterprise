@@ -3,6 +3,7 @@ import type { Actions, PageServerLoad } from './$types'
 import { randomUUID } from 'node:crypto'
 import { error, fail, redirect } from '@sveltejs/kit'
 import { KernelError } from '$lib/kernel/errors'
+import { parseProjectsDateRange } from '$lib/memory/projects-date-range'
 import { getUserRole, kernelRolesFor } from '$lib/server/auth/user-role'
 import { appKernel } from '$lib/server/boot'
 import { errorReport } from '$lib/server/errors/report'
@@ -19,25 +20,49 @@ import type { TeamOverview } from '$lib/server/memory/team-overview'
 import { loadTimelinePageData } from '../../../../timeline/timeline-page-load'
 
 /**
- * Projects (plan/phase-projects-gtd.md, "The page"): the team at a glance (memory.team_overview),
- * every project I may see in GTD groups (memory.company_projects, `?who=` filters it), then my
- * todos — what the Tasks tab showed (memory.my_work, the tasks assigned between members, my own
- * tasks from the timeline). Every read runs through the registry as me — the same reads the CLI
- * and the agent get.
+ * Projects (plan/phase-projects-gtd.md, "The page"): one top-right date range applies to every
+ * section — team overview, company projects, external work (handovers, follow-ups, reminders),
+ * assigned tasks, and my own tasks — with each underlying store read once per request.
  */
 export const load: PageServerLoad = async (event) => {
   // Layout loads finish inside the request before this load may redirect (round 6 X3b).
   await event.parent()
-  const timeline = await loadTimelinePageData(event)
+  const dateRange = parseProjectsDateRange(event.url.searchParams)
+  const timeline = await loadTimelinePageData(event, {
+    from: dateRange.from,
+    to: dateRange.to,
+    includeUndated: dateRange.includeUndated,
+    includeProjects: false,
+  })
   const userId = timeline.user.id
   const who = event.url.searchParams.get('who') || undefined
-  const [assigned, myWork, team, projects] = await Promise.all([
+  const rangeInput = { from: dateRange.from, to: dateRange.to }
+  const [rawAssigned, myWork, team, projects] = await Promise.all([
     listTasks(await assignedTaskDeps(), userId),
-    runAs<MyWorkResult>(userId, 'memory.my_work', {}),
-    runAs<TeamOverview>(userId, 'memory.team_overview', {}),
-    runAs<CompanyProjects>(userId, 'memory.company_projects', who === undefined ? {} : { who }),
+    runAs<MyWorkResult>(userId, 'memory.my_work', {
+      sources: ['handover', 'follow_up', 'reminder'],
+      ...rangeInput,
+      includeUndated: dateRange.includeUndated,
+    }),
+    runAs<TeamOverview>(userId, 'memory.team_overview', rangeInput),
+    runAs<CompanyProjects>(userId, 'memory.company_projects', {
+      ...(who === undefined ? {} : { who }),
+      ...rangeInput,
+    }),
   ])
-  return { ...timeline, assigned, myWork, team, projects: projects.projects, who: who ?? null }
+  const inRange = (t: { dueOn: string | null; createdAt: string }) => {
+    if (!dateRange.from && !dateRange.to) return true
+    if (!t.dueOn) return dateRange.includeUndated
+    const ms = Date.parse(`${t.dueOn}T12:00:00.000Z`)
+    if (dateRange.from && ms < Date.parse(dateRange.from)) return false
+    if (dateRange.to && ms > Date.parse(dateRange.to)) return false
+    return true
+  }
+  const assigned = {
+    assignedToMe: rawAssigned.assignedToMe.filter(inRange),
+    assignedByMe: rawAssigned.assignedByMe.filter(inRange),
+  }
+  return { ...timeline, assigned, myWork, team, projects: projects.projects, who: who ?? null, dateRange }
 }
 
 async function runAs<T>(userId: string, name: string, input: Record<string, unknown>): Promise<T> {

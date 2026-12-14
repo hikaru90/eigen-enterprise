@@ -22,6 +22,8 @@ export type TimelineUnifiedQuery = {
   authorLayerKey?: string | null
   orderBy?: 'ingest' | 'todo'
   sortDirection?: 'asc' | 'desc'
+  /** Skip loading the project catalog when the caller already loads projects separately. */
+  includeProjects?: boolean
 }
 
 /** How the items query was scoped — drives the matching project-catalog scope. */
@@ -64,9 +66,9 @@ export async function loadUnifiedTimeline(
     limit: MAX_LIST_LIMIT,
   })
 
-  const projects = await listProjects(
-    query.userId,
-    catalogScopeForQuery(author, authorLayerKey),
-  )
+  const projects =
+    query.includeProjects === false
+      ? []
+      : await listProjects(query.userId, catalogScopeForQuery(author, authorLayerKey))
   return { items, projects }
 }

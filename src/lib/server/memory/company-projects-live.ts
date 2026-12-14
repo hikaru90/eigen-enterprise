@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNull, or } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNull, lte, or } from 'drizzle-orm'
 import { withDbUser } from '$lib/server/db'
 import { canonicalEntity } from '$lib/server/db/schema'
 import { assignedTaskDeps } from '$lib/server/memory/assigned-tasks/live'
@@ -23,8 +23,24 @@ const isoDay = (v: string | Date | null) => (v === null ? null : (typeof v === '
  * (drizzle/0164: own projects + colleagues' company-visible ones; nothing private of anyone else),
  * then groups them (company-projects.ts). Counts of closures include private tasks, never titles.
  */
-export async function loadCompanyProjects(viewerId: string, opts: { who?: string; now?: Date } = {}): Promise<CompanyProjects> {
+export async function loadCompanyProjects(
+  viewerId: string,
+  opts: { who?: string; now?: Date; from?: string | null; to?: string | null } = {},
+): Promise<CompanyProjects> {
   const now = opts.now ?? new Date()
+  const hasRange = opts.from !== undefined || opts.to !== undefined
+  const rangeSince = opts.from ? new Date(opts.from) : undefined
+  const rangeUntil = opts.to ? new Date(opts.to) : undefined
+  const completedFilter = hasRange
+    ? and(
+        eq(canonicalEntity.projectStatus, 'completed'),
+        ...(rangeSince ? [gte(canonicalEntity.projectCompletedAt, rangeSince)] : []),
+        ...(rangeUntil ? [lte(canonicalEntity.projectCompletedAt, rangeUntil)] : []),
+      )
+    : and(
+        eq(canonicalEntity.projectStatus, 'completed'),
+        gte(canonicalEntity.projectCompletedAt, new Date(now.getTime() - DONE_WINDOW_DAYS * DAY_MS)),
+      )
   const facts = await withDbUser(viewerId, async (db) => {
     const rows = await db
       .select({
@@ -42,13 +58,7 @@ export async function loadCompanyProjects(viewerId: string, opts: { who?: string
       .from(canonicalEntity)
       .where(
         and(
-          or(
-            inArray(canonicalEntity.projectStatus, ['active', 'someday']),
-            and(
-              eq(canonicalEntity.projectStatus, 'completed'),
-              gte(canonicalEntity.projectCompletedAt, new Date(now.getTime() - DONE_WINDOW_DAYS * DAY_MS)),
-            ),
-          ),
+          or(inArray(canonicalEntity.projectStatus, ['active', 'someday']), completedFilter),
           // RLS already hides colleagues' private projects; the explicit check states the rule.
           or(eq(canonicalEntity.userId, viewerId), eq(canonicalEntity.visibility, 'company')),
           or(isNull(canonicalEntity.systemKey), eq(canonicalEntity.systemKey, 'roadmap')),
@@ -66,9 +76,11 @@ export async function loadCompanyProjects(viewerId: string, opts: { who?: string
     const deps = await assignedTaskDeps()
     const assigned = await deps.store.listByProjects(ids)
     const people = new Map((await projectPeople(deps, viewerId)).map((p) => [p.projectId, p.people]))
-    const weekAgo = new Date(now.getTime() - 7 * DAY_MS)
+    const closureOpts = hasRange
+      ? { since: rangeSince, until: rangeUntil }
+      : { since: new Date(now.getTime() - 7 * DAY_MS) }
     const closed = new Map<string, number>()
-    for (const d of await closureDays(db, { since: weekAgo })) {
+    for (const d of await closureDays(db, closureOpts)) {
       if (d.projectEntityId) closed.set(d.projectEntityId, (closed.get(d.projectEntityId) ?? 0) + d.closed)
     }
     const names = await shownOwnerNamesOf(viewerId, [...new Set(rows.map((r) => r.ownerId))])

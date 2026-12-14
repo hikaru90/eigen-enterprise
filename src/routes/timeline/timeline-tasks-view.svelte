@@ -13,9 +13,11 @@
     updatingEventId?: string | null
     timeZone: string
     segment: NowSegment
+    embedded?: boolean
     onSelect: (item: TemporalEventListItem) => void
     onQuickAction: (eventId: string, action: 'mark_done' | 'reopen') => void
     onLongPress?: (item: TemporalEventListItem) => void
+    onAssignProject?: (item: TemporalEventListItem) => void
     onGoToOverdue?: () => void
   }
 
@@ -27,16 +29,20 @@
     updatingEventId = null,
     timeZone,
     segment,
+    embedded = false,
     onSelect,
     onQuickAction,
     onLongPress,
+    onAssignProject,
     onGoToOverdue: _onGoToOverdue,
   }: Props = $props()
 </script>
 
-<div class="relative min-h-0 flex-1">
+<div class={embedded ? 'min-w-0' : 'relative min-h-0 flex-1'}>
   <div
-    class="absolute inset-0 overflow-y-auto pb-28 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+    class={embedded
+      ? ''
+      : 'absolute inset-0 overflow-y-auto pb-28 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden'}
     role="listbox"
     aria-label={m.graph_timeline_tasks_aria()}
   >
@@ -58,6 +64,7 @@
               {onSelect}
               {onQuickAction}
               {onLongPress}
+              {onAssignProject}
             />
           {/each}
         </ul>
@@ -79,6 +86,7 @@
               {onSelect}
               {onQuickAction}
               {onLongPress}
+              {onAssignProject}
             />
           {/each}
         </ul>
@@ -100,6 +108,7 @@
             {onSelect}
             {onQuickAction}
             {onLongPress}
+            {onAssignProject}
           />
         {/each}
       </ul>

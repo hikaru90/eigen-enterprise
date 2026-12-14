@@ -36,7 +36,11 @@
   import TimelineAgentAssignDialog from './timeline-agent-assign-dialog.svelte'
   import { shouldRefetchForViewChange, shouldRefetchPrefetchForView } from './timeline-client-loads'
   import { filterTimelineItemsBySearch } from './timeline-data-derive'
-  import { createTimelineData, type TimelineUnifiedSourceState } from './timeline-data.svelte'
+  import {
+    createTimelineData,
+    type TimelineDateRangeFilter,
+    type TimelineUnifiedSourceState,
+  } from './timeline-data.svelte'
   import TimelineDateRangeDial from './timeline-date-range-dial.svelte'
   import {
     inverseTimelineQuickAction,
@@ -46,10 +50,11 @@
   import TimelineProjectAssignDialog from './timeline-project-assign-dialog.svelte'
   import TimelineProjectsView from './timeline-projects-view.svelte'
   import TimelineTasksView from './timeline-tasks-view.svelte'
-  import TimelineUnassignedTasks from './timeline-unassigned-tasks.svelte'
 
   type Props = {
     mode: 'tasks' | 'projects'
+    /** Embedded inside /m/memory/projects: no second header/datepicker and flows with the page. */
+    embedded?: boolean
     onSelectItem?: (item: TemporalEventListItem | null) => void
     selectedItemId?: string | null
     initialEventId?: string | null
@@ -57,29 +62,37 @@
     prefetchedSource?: TimelineUnifiedSourceState | null
     /** Author scope the prefetch was fetched with (SSR always 'user'). */
     prefetchedAuthorScope?: string | null
+    /** Initial date range when owned by a parent page (Projects top-right datepicker). */
+    initialDateRange?: TimelineDateRangeFilter | null
     userTimeZone?: string
     userName?: string | null
     eventNotificationsEnabled?: boolean
     eventReminderLeadMinutes?: number
     initialSegment?: NowSegment | null
+    /** Called after a task is completed, reopened, added, edited, deleted or assigned to a project. */
+    onMutated?: () => void | Promise<void>
   }
 
   let {
     mode,
+    embedded = false,
     onSelectItem,
     selectedItemId = null,
     initialEventId = null,
     prefetchedSource = null,
     prefetchedAuthorScope = null,
+    initialDateRange = null,
     userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
     eventNotificationsEnabled = false,
     eventReminderLeadMinutes = 10,
     initialSegment = null,
+    onMutated,
   }: Props = $props()
 
   const data = createTimelineData({
     userTimeZone,
     initialSource: prefetchedSource,
+    initialDateRange,
   })
   type QuickActionToast = {
     eventId: string
@@ -282,6 +295,7 @@
           notifyThoughtChanged(result.item.thoughtId, 'lifecycle', 'global')
         }
       })
+      void onMutated?.()
       lastActionSummary = result.summary
     } catch (err) {
       actionError = shownOf(err)
@@ -305,6 +319,7 @@
           notifyThoughtChanged(result.item.thoughtId, 'lifecycle', 'global')
         }
       })
+      void onMutated?.()
       lastActionSummary = result.summary
       const undoAction = inverseTimelineQuickAction(action)
       if (undoAction) {
@@ -367,6 +382,7 @@
       const result = (await res.json()) as { summary: string }
       if (activeSelectedItemId === eventId) deselectItem()
       await data.load({ silent: true })
+      void onMutated?.()
       lastActionSummary = result.summary
     } catch (err) {
       actionError = shownOf(err)
@@ -396,6 +412,7 @@
       await data.load({ silent: data.phase === 'ready' })
       notifyThoughtChanged(saved.id, 'edit', 'global')
     })
+    void onMutated?.()
     nowSegment = 'todo'
   }
 
@@ -423,6 +440,7 @@
       : m.graph_timeline_assign_project_linked_hub({ name: payload.projectLabel })
     closeProjectAssign()
     void data.load({ silent: true })
+    void onMutated?.()
   }
 
   function openAgentAssign(item: TemporalEventListItem) {
@@ -442,19 +460,18 @@
 </script>
 
 <div
-  class="relative flex h-full min-h-0 w-full flex-col overflow-hidden mx-auto max-w-5xl pt-4 sm:px-5"
+  class={embedded
+    ? 'relative flex w-full flex-col'
+    : 'relative flex h-full min-h-0 w-full flex-col overflow-hidden mx-auto max-w-5xl pt-4 sm:px-5'}
 >
-  <TemporalTimelineHeader {mode}>
-    {#snippet titleActions()}
-      <div class="flex items-center gap-1">
-        <TimelineDateRangeDial
-          from={data.dateRange.from}
-          to={data.dateRange.to}
-          includeUndated={data.dateRange.includeUndated}
-          label={data.dateRange.label}
-          timeZone={userTimeZone}
-          onChange={(next) => data.setDateRange(next)}
-        />
+  {#if embedded}
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-2">
+      {#if mode === 'tasks'}
+        <div class="min-w-0 flex-1">
+          <TemporalTodaySegmentTabs segment={nowSegment} {tabCounts} onSegmentChange={setNowSegment} />
+        </div>
+      {/if}
+      <div class="flex shrink-0 items-center gap-1">
         {#if mode === 'tasks'}
           <MorphSearchControl
             bind:search={searchQuery}
@@ -485,11 +502,55 @@
           <span class="sr-only">{m.graph_temporal_refresh()}</span>
         </Button>
       </div>
-    {/snippet}
-    {#if mode === 'tasks'}
-      <TemporalTodaySegmentTabs segment={nowSegment} {tabCounts} onSegmentChange={setNowSegment} />
-    {/if}
-  </TemporalTimelineHeader>
+    </div>
+  {:else}
+    <TemporalTimelineHeader {mode}>
+      {#snippet titleActions()}
+        <div class="flex items-center gap-1">
+          <TimelineDateRangeDial
+            from={data.dateRange.from}
+            to={data.dateRange.to}
+            includeUndated={data.dateRange.includeUndated}
+            label={data.dateRange.label}
+            timeZone={userTimeZone}
+            onChange={(next) => data.setDateRange(next)}
+          />
+          {#if mode === 'tasks'}
+            <MorphSearchControl
+              bind:search={searchQuery}
+              placeholder={m.graph_timeline_tasks_search_placeholder()}
+              triggerLabel={m.graph_timeline_tasks_search_placeholder()}
+              inputId="timeline-tasks-search"
+            />
+          {/if}
+          <TemporalTimelineOptionsPopover
+            bind:open={filtersPopoverOpen}
+            filtersActive={false}
+            orderBy={data.orderBy}
+            sortDirection={data.sortDirection}
+            onOrderByChange={(next) => data.setSort(next, data.sortDirection)}
+            onSortDirectionToggle={() =>
+              data.setSort(data.orderBy, data.sortDirection === 'asc' ? 'desc' : 'asc')}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            class="size-7 shrink-0 text-foreground hover:bg-muted"
+            title={m.graph_temporal_refresh()}
+            disabled={refreshBusy}
+            onclick={refreshAll}
+          >
+            <RefreshCwIcon class="size-3.5 {refreshBusy ? 'animate-spin' : ''}" aria-hidden="true" />
+            <span class="sr-only">{m.graph_temporal_refresh()}</span>
+          </Button>
+        </div>
+      {/snippet}
+      {#if mode === 'tasks'}
+        <TemporalTodaySegmentTabs segment={nowSegment} {tabCounts} onSegmentChange={setNowSegment} />
+      {/if}
+    </TemporalTimelineHeader>
+  {/if}
 
   {#if mode === 'tasks'}
     <TimelineAddTask {addTask} />
@@ -546,7 +607,7 @@
       {/if}
     </div>
   {:else if data.phase === 'ready'}
-    <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div class={embedded ? 'flex flex-col' : 'flex min-h-0 flex-1 flex-col overflow-hidden'}>
       {#if mode === 'projects'}
         <TimelineProjectsView
           projectCards={data.projectCards}
@@ -568,26 +629,15 @@
           {updatingEventId}
           timeZone={userTimeZone}
           segment={nowSegment}
+          {embedded}
           onSelect={selectItem}
           {onQuickAction}
           onLongPress={openProjectAssign}
+          onAssignProject={openProjectAssign}
           onGoToOverdue={goToOverdue}
         />
-        {#if nowSegment === 'todo' && data.unassignedItems.length > 0}
-          <!-- The Inbox of the todos (plan/phase-projects-gtd.md): tasks in no project, each with Assign.
-               It lived on the old Projects tab (timeline-projects-view); S2 moved the todos here. -->
-          <div class="shrink-0 px-3">
-            <TimelineUnassignedTasks
-              tasks={data.unassignedItems}
-              {updatingEventId}
-              {onQuickAction}
-              onGoToTask={goToTaskFromProjects}
-              onAssign={openProjectAssign}
-            />
-          </div>
-        {/if}
         {#if nowSegment === 'todo'}
-          <div class="shrink-0 pb-28">
+          <div class="shrink-0 pb-12">
             <TemporalTimelineNudge onAccept={onReschedule} />
           </div>
         {/if}
@@ -606,7 +656,7 @@
 
   {#if quickActionToast}
     <div
-      class="pointer-events-none absolute inset-x-4 bottom-4 z-30 flex justify-center"
+      class="pointer-events-none {embedded ? 'fixed' : 'absolute'} inset-x-4 bottom-4 z-30 flex justify-center"
       role="status"
       aria-live="polite"
       data-testid="timeline-quick-action-toast"

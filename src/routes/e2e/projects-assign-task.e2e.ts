@@ -43,20 +43,17 @@ test.describe('Projects: unassigned task assignment @qa', () => {
       const field = todos.getByTestId('timeline-add-task').getByRole('textbox')
       await field.fill(UNASSIGNED_TASK)
       await field.press('Enter')
-      // Listed in the todo list and again under No project.
-      await expect(todos.getByRole('button', { name: `Mark done: ${UNASSIGNED_TASK}` })).toHaveCount(2, {
+      // Listed once in the unified todo list with inline Mark done and Assign.
+      await expect(todos.getByRole('button', { name: `Mark done: ${UNASSIGNED_TASK}` })).toHaveCount(1, {
         timeout: 30_000,
       })
     })
 
-    const unassigned = page.getByTestId('unassigned-tasks')
-    const row = unassigned.getByRole('listitem').filter({ hasText: UNASSIGNED_TASK })
+    const todos = page.getByTestId('projects-todos')
+    const row = todos.getByRole('option').filter({ hasText: UNASSIGNED_TASK })
 
-    await test.step('the No project section lists it with Assign', async () => {
-      await expect(unassigned.getByRole('heading', { name: /No project \(\d+\)/ })).toBeVisible({
-        timeout: 30_000,
-      })
-      await expect(row.getByRole('button', { name: 'Assign' })).toBeVisible()
+    await test.step('the unassigned task row has an inline Assign button', async () => {
+      await expect(row.getByRole('button', { name: 'Assign' })).toBeVisible({ timeout: 30_000 })
     })
 
     await test.step('Assign → pick the project in the dialog', async () => {
@@ -70,8 +67,8 @@ test.describe('Projects: unassigned task assignment @qa', () => {
       await expect(dialog).toBeHidden({ timeout: 10_000 })
     })
 
-    await test.step('it leaves No project and belongs to the project', async () => {
-      await expect(row).toHaveCount(0, { timeout: 10_000 })
+    await test.step('it keeps its row, drops Assign, and belongs to the project', async () => {
+      await expect(row.getByRole('button', { name: 'Assign' })).toHaveCount(0, { timeout: 10_000 })
       const res = await page.request.get('/api/temporal-events?author=user')
       expect(res.ok()).toBeTruthy()
       const body = (await res.json()) as {

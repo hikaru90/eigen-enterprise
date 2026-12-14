@@ -109,4 +109,18 @@ describe('memory.my_work', () => {
     }
     await expect(myWork(runner({ 'reminders.list': boom }))).rejects.toThrow('db down')
   })
+
+  it('reads only requested sources when sources is passed (no duplicate own/assigned fetches)', async () => {
+    const calls: string[] = []
+    const base = runner()
+    const spy: RunTool = async (c, name, input) => {
+      calls.push(name)
+      return base(c, name, input)
+    }
+    const [tool] = createMyWorkTools({ run: spy })
+    const out = (await tool.handler(ctx, { sources: ['handover', 'follow_up', 'reminder'] })) as MyWorkResult
+    expect(calls).not.toContain('memory.list_tasks')
+    expect(calls).not.toContain('tasks.list')
+    expect(out.items.map((i) => i.source)).toEqual(['reminder', 'follow_up', 'handover'])
+  })
 })

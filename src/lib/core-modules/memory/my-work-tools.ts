@@ -76,7 +76,18 @@ export const MY_WORK_HREF = {
   contact: (id: string) => `/m/email/people/${id}`,
 } as const
 
-const emptyInput = z.object({}).strict()
+const MY_WORK_SOURCES = ['own', 'assigned', 'handover', 'follow_up', 'reminder'] as const
+
+const myWorkInput = z
+  .object({
+    sources: z.array(z.enum(MY_WORK_SOURCES)).optional().describe('Optional subset of sources to read (defaults to all).'),
+    from: z.string().datetime({ offset: true }).nullable().optional().describe('Optional inclusive lower bound ISO timestamp.'),
+    to: z.string().datetime({ offset: true }).nullable().optional().describe('Optional inclusive upper bound ISO timestamp.'),
+    includeUndated: z.boolean().optional().describe('When from/to is set, whether undated items stay included (default true).'),
+  })
+  .strict()
+
+type MyWorkInput = z.infer<typeof myWorkInput>
 
 export function createMyWorkTools(opts: MyWorkToolDeps = {}): ToolDescriptor[] {
   const run = opts.run ?? liveRun
@@ -85,16 +96,32 @@ export function createMyWorkTools(opts: MyWorkToolDeps = {}): ToolDescriptor[] {
       name: 'memory.my_work',
       module: 'memory',
       summary:
-        'Everything assigned to the person in one list (Projects › Tasks): their own open tasks from their thoughts, open tasks colleagues assigned to them, handover entries assigned to them, contact follow-ups due soon, and reminders due now. Each item has source (own / assigned / handover / follow_up / reminder), title, from (who or what it comes from), when (due day or time) and href (the page it lives on); soonest first, undated last. Sources whose plugin is off are listed in unavailable.',
+        'Everything assigned to the person in one list (Projects › Tasks): their own open tasks from their thoughts, open tasks colleagues assigned to them, handover entries assigned to them, contact follow-ups due soon, and reminders due now. Each item has source (own / assigned / handover / follow_up / reminder), title, from (who or what it comes from), when (due day or time) and href (the page it lives on); soonest first, undated last. Optional `sources` limits which sources are fetched; optional `from`/`to` filters by date. Sources whose plugin is off are listed in unavailable.',
       auditClass: 'read',
-      inputSchema: emptyInput,
+      inputSchema: myWorkInput,
       permission: { roles: ['admin', 'member', 'agent'] },
-      handler: async (ctx) => collectMyWork(ctx, run),
+      handler: async (ctx, input) => collectMyWork(ctx, run, myWorkInput.parse(input ?? {})),
     },
   ]
 }
 
-async function collectMyWork(ctx: ToolContext, run: RunTool): Promise<MyWorkResult> {
+function itemInDateRange(
+  when: string | null,
+  from: string | null | undefined,
+  to: string | null | undefined,
+  includeUndated: boolean,
+): boolean {
+  if (!from && !to) return true
+  if (!when) return includeUndated
+  const ms = Date.parse(when.length === 10 ? `${when}T12:00:00.000Z` : when)
+  if (Number.isNaN(ms)) return includeUndated
+  if (from && ms < Date.parse(from)) return false
+  if (to && ms > Date.parse(to)) return false
+  return true
+}
+
+async function collectMyWork(ctx: ToolContext, run: RunTool, opts: MyWorkInput): Promise<MyWorkResult> {
+  const wanted = new Set<MyWorkSource>(opts.sources ?? MY_WORK_SOURCES)
   const unavailable: MyWorkResult['unavailable'] = []
   /**
    * A source's read. Reported in `unavailable` (with the source's own words): a switched-off
@@ -116,11 +143,11 @@ async function collectMyWork(ctx: ToolContext, run: RunTool): Promise<MyWorkResu
   }
 
   const [own, assigned, handovers, followUps, reminders] = await Promise.all([
-    read<{ tasks: OwnTask[] }>('own', 'memory.list_tasks', { status: 'open' }),
-    read<{ assignedToMe: Assigned[] }>('assigned', 'tasks.list'),
-    read<{ handovers: HandoverSummary[] }>('handover', 'handover.list'),
-    read<{ followUps: FollowUp[] }>('follow_up', 'contacts.follow_ups'),
-    read<{ reminders: Reminder[] }>('reminder', 'reminders.list'),
+    wanted.has('own') ? read<{ tasks: OwnTask[] }>('own', 'memory.list_tasks', { status: 'open' }) : Promise.resolve(null),
+    wanted.has('assigned') ? read<{ assignedToMe: Assigned[] }>('assigned', 'tasks.list') : Promise.resolve(null),
+    wanted.has('handover') ? read<{ handovers: HandoverSummary[] }>('handover', 'handover.list') : Promise.resolve(null),
+    wanted.has('follow_up') ? read<{ followUps: FollowUp[] }>('follow_up', 'contacts.follow_ups') : Promise.resolve(null),
+    wanted.has('reminder') ? read<{ reminders: Reminder[] }>('reminder', 'reminders.list') : Promise.resolve(null),
   ])
   const views = await Promise.all(
     (handovers?.handovers ?? []).map((h) => read<HandoverView>('handover', 'handover.get', { handover_id: h.id })),
@@ -166,8 +193,11 @@ async function collectMyWork(ctx: ToolContext, run: RunTool): Promise<MyWorkResu
     items.push({ source: 'reminder', id: r.id, title: r.title, from: null, when: r.due.oldestAt, href: MY_WORK_HREF.reminders })
   }
 
+  const includeUndated = opts.includeUndated ?? true
+  const filtered = items.filter((item) => itemInDateRange(item.when, opts.from, opts.to, includeUndated))
+
   // Soonest first, undated last; stable within equal keys (the source order above).
-  const sorted = items
+  const sorted = filtered
     .map((item, i) => ({ item, i }))
     .sort((a, b) => {
       if (a.item.when === b.item.when) return a.i - b.i

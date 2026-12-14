@@ -99,6 +99,15 @@ describe('memory.company_projects', () => {
     await tool('memory.company_projects', s).handler(ctx, { who: 'ben' })
     expect(companyProjects.mock.calls).toEqual([['ann', undefined], ['ann', 'ben']])
   })
+
+  it('passes explicit from/to date range through to companyProjects', async () => {
+    const companyProjects = vi.fn(async () => ({ projects: [] }))
+    const s = services({ companyProjects })
+    const from = '2026-12-01T00:00:00.000Z'
+    const to = '2026-12-08T23:59:59.999Z'
+    await tool('memory.company_projects', s).handler(ctx, { who: 'ben', from, to })
+    expect(companyProjects).toHaveBeenCalledWith('ann', 'ben', { from, to })
+  })
 })
 
 describe('memory.team_overview in privacy mode (phase-privacy-mode.md P3)', () => {

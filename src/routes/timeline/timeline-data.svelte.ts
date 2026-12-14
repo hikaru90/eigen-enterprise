@@ -46,6 +46,8 @@ export type CreateTimelineDataOptions = {
   userTimeZone?: string
   /** Seed from SSR so first paint is correct without a silent remount refetch. */
   initialSource?: TimelineUnifiedSourceState | null
+  /** Initial date range when owned by a parent page (e.g. Projects top-right datepicker). */
+  initialDateRange?: TimelineDateRangeFilter | null
   skipInitialLocalStorage?: boolean
 }
 
@@ -58,7 +60,7 @@ export function createTimelineData(options: CreateTimelineDataOptions = {}) {
     options.userTimeZone ??
     (typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC')
 
-  let dateRange = $state<TimelineDateRangeFilter>({ ...INITIAL_RANGE })
+  let dateRange = $state<TimelineDateRangeFilter>({ ...(options.initialDateRange ?? INITIAL_RANGE) })
   let orderBy = $state<'ingest' | 'todo'>(
     !options.skipInitialLocalStorage && typeof localStorage !== 'undefined'
       ? ((localStorage.getItem('timeline-order-by') as 'ingest' | 'todo') ?? 'ingest')

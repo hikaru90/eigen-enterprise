@@ -4,14 +4,18 @@ import type { AssignedTaskDeps } from '$lib/server/memory/assigned-tasks/service
 
 const { depsHolder } = vi.hoisted(() => ({ depsHolder: { deps: null as unknown } }))
 
+const { loadTimelineMock } = vi.hoisted(() => ({
+  loadTimelineMock: vi.fn(async (event: { locals: App.Locals }) => ({
+    user: event.locals.user,
+    prefetchedTimeline: [],
+  })),
+}))
+
 vi.mock('$lib/server/memory/assigned-tasks/live', () => ({
   assignedTaskDeps: async () => depsHolder.deps,
 }))
 vi.mock('../../../../timeline/timeline-page-load', () => ({
-  loadTimelinePageData: async (event: { locals: App.Locals }) => ({
-    user: event.locals.user,
-    prefetchedTimeline: [],
-  }),
+  loadTimelinePageData: loadTimelineMock,
 }))
 
 const { execute } = vi.hoisted(() => ({
@@ -61,7 +65,11 @@ function setup() {
   return deps
 }
 
-const as = (id: string) => ({ parent: async () => ({}), url: new URL('http://x/m/memory/projects'), locals: { user: { id, name: id } } as unknown as App.Locals })
+const as = (id: string, search = '') => ({
+  parent: async () => ({}),
+  url: new URL(`http://x/m/memory/projects${search}`),
+  locals: { user: { id, name: id } } as unknown as App.Locals,
+})
 const post = (id: string, fields: Record<string, string>) => {
   const form = new FormData()
   for (const [k, v] of Object.entries(fields)) form.set(k, v)
@@ -74,17 +82,55 @@ type Ev = Parameters<typeof load>[0]
 type ActEv = Parameters<(typeof actions)['complete']>[0]
 
 describe('Projects page todos: everything assigned to me (wish b3333130)', () => {
-  it('reads memory.my_work through the registry as the signed-in member', async () => {
+  it('reads only external memory.my_work sources through the registry without duplicating own/assigned tasks', async () => {
     setup()
+    execute.mockClear()
+    loadTimelineMock.mockClear()
     const items = [{ source: 'reminder', id: 'r1', title: 'Timesheet', from: null, when: '2026-12-02', href: '/m/memory/reminders' }]
     execute.mockImplementationOnce(async () => ({ items, unavailable: [] }))
     const data = (await load(as('ony') as unknown as Ev)) as { myWork: { items: unknown[] } }
+    expect(loadTimelineMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ from: null, to: null, includeUndated: true, includeProjects: false }),
+    )
     expect(execute).toHaveBeenCalledWith(
       'memory.my_work',
-      {},
+      { sources: ['handover', 'follow_up', 'reminder'], from: null, to: null, includeUndated: true },
       expect.objectContaining({ principal: { id: 'ony', kind: 'human', roles: ['member'] } }),
     )
     expect(data.myWork.items).toEqual(items)
+  })
+
+  it('threads the top-right date range URL params to timeline, team, projects and my_work', async () => {
+    setup()
+    execute.mockClear()
+    loadTimelineMock.mockClear()
+    const from = '2026-12-01T00:00:00.000Z'
+    const to = '2026-12-08T23:59:59.999Z'
+    const search = `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&undated=0&rangeLabel=Last+week`
+    const data = (await load(as('ony', search) as unknown as Ev)) as {
+      dateRange: { from: string | null; to: string | null; includeUndated: boolean; label: string }
+    }
+    expect(data.dateRange).toEqual({ from, to, includeUndated: false, label: 'Last week' })
+    expect(loadTimelineMock).toHaveBeenCalledWith(
+      expect.anything(),
+      { from, to, includeUndated: false, includeProjects: false },
+    )
+    expect(execute).toHaveBeenCalledWith(
+      'memory.team_overview',
+      { from, to },
+      expect.anything(),
+    )
+    expect(execute).toHaveBeenCalledWith(
+      'memory.company_projects',
+      { from, to },
+      expect.anything(),
+    )
+    expect(execute).toHaveBeenCalledWith(
+      'memory.my_work',
+      { sources: ['handover', 'follow_up', 'reminder'], from, to, includeUndated: false },
+      expect.anything(),
+    )
   })
 
   it('refuses someone who is no member of this company', async () => {

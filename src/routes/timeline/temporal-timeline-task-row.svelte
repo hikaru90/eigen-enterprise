@@ -25,6 +25,7 @@
     onSelect: (item: TemporalEventListItem) => void
     onQuickAction: (eventId: string, action: 'mark_done' | 'reopen') => void
     onLongPress?: (item: TemporalEventListItem) => void
+    onAssignProject?: (item: TemporalEventListItem) => void
   }
 
   let {
@@ -37,6 +38,7 @@
     onSelect,
     onQuickAction,
     onLongPress,
+    onAssignProject,
   }: Props = $props()
 
   const completed = $derived(isTemporalEventCompleted(item))
@@ -179,4 +181,13 @@
       <PencilIcon class="size-3.5" />
     </span>
   </button>
+  {#if !item.projectEntityId && !completed && onAssignProject}
+    <button
+      type="button"
+      class="mt-0.5 h-auto shrink-0 cursor-pointer rounded-full border border-border px-2 py-0.5 text-xs text-foreground transition-colors hover:bg-muted"
+      onclick={() => onAssignProject(item)}
+    >
+      {m.graph_timeline_task_assign()}
+    </button>
+  {/if}
 </li>

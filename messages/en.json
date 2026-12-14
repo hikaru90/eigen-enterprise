@@ -204,6 +204,7 @@
   "graph_timeline_focus": "Focus",
   "graph_timeline_focus_empty": "Nothing scheduled for focus today — tell the company brain in the Ask bar what’s due.",
   "graph_timeline_todo_all_overdue": "Nothing else for today — {count} overdue, see the Overdue tab.",
+  "graph_timeline_task_assign": "Assign",
   "graph_timeline_assign_project": "Assign to project",
   "graph_timeline_assign_project_search": "Search or create project…",
   "graph_timeline_assign_project_create": "Link to “{name}”",

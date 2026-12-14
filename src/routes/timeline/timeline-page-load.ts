@@ -10,8 +10,18 @@ type TimelinePageLoadEvent = {
   depends: (...deps: string[]) => void
 }
 
+export type TimelinePageLoadOptions = {
+  from?: string | null
+  to?: string | null
+  includeUndated?: boolean
+  includeProjects?: boolean
+}
+
 /** Shared SSR prefetch for Tasks and Projects Memory hub pages. */
-export async function loadTimelinePageData(event: TimelinePageLoadEvent) {
+export async function loadTimelinePageData(
+  event: TimelinePageLoadEvent,
+  options: TimelinePageLoadOptions = {},
+) {
   if (!event.locals.user) {
     throw redirect(302, '/login')
   }
@@ -34,9 +44,10 @@ export async function loadTimelinePageData(event: TimelinePageLoadEvent) {
       orderBy: 'ingest',
       sortDirection: 'desc',
       author: 'user',
-      from: null,
-      to: null,
-      includeUndated: true,
+      from: options.from ?? null,
+      to: options.to ?? null,
+      includeUndated: options.includeUndated ?? true,
+      includeProjects: options.includeProjects ?? true,
     }),
   ])
 

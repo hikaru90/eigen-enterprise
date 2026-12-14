@@ -204,6 +204,7 @@
   "graph_timeline_focus": "Fokus",
   "graph_timeline_focus_empty": "Heute nichts im Fokus – erzähl dem Firmengehirn in der Frage-Leiste oben, was ansteht.",
   "graph_timeline_todo_all_overdue": "Keine weiteren Aufgaben für heute — {count} überfällig, siehe Tab „Überfällig“.",
+  "graph_timeline_task_assign": "Zuordnen",
   "graph_timeline_assign_project": "Projekt zuweisen",
   "graph_timeline_assign_project_search": "Projekt suchen oder anlegen…",
   "graph_timeline_assign_project_create": "Mit „{name}“ verknüpfen",
