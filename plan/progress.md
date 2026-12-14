@@ -3,6 +3,21 @@
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
 
+## 2026-12-14 — Public visitor surface for modules (Support groundwork, plan/phase-support.md §7)
+
+Branch `support-visitor-surface` (not merged, not pushed; tests written, not run — owner rule: tests at release).
+
+- **Built:** a module declares `public: { static: [...] }` in module.json and `publicSurface(ctx)` in its server entry; the core serves it at **`/pub/<module id>/…`** (`src/routes/pub/[...path]/+server.ts` → `src/lib/module-host/public.ts`). Pages (framed) and endpoints (fetch/EventSource), plus static files at `/pub/<id>/static/<name>` (the widget loader). SDK entry points in `contracts/sdk/official/public.ts`: `PublicSurface`, `PublicRoute`, `PublicHandler`, `PublicRequestEvent`, `VisitorPrincipal`, `visitorPrincipal`, `isVisitor`, `definePublicSurface`, `sseResponse`, `PUBLIC_PREFIX`. **coreApi 1.0.0 → 1.1.0** (additive).
+- **Decisions:**
+  - Prefix `/pub/<id>`: one fixed, module-scoped namespace outside `(nucleus)`, so — like `/book` — no sign-in gate runs; no new auth mechanism.
+  - Handlers get a `PublicRequestEvent` (request, url, params, visitor, clientIp) and never `locals`/`cookies`: a signed-in visitor's session gives the module nothing; the visitor principal has no roles and reaches no tool.
+  - Allowed origins come from the module per request (sites are module data); an empty list is 403, `*` or a path is a loud error. Endpoints: cross-origin requests from other origins 403, allowed origin echoed in `Access-Control-Allow-Origin` (no credentials; the visitor token travels in `x-ee-visitor`/query), preflight answered by the host. Pages: `Content-Security-Policy: frame-ancestors 'self' <origins>`, `X-Frame-Options` dropped.
+  - Rate limits per IP and per visitor token, declared by the module, 429 + `Retry-After`. **In memory per process**: one active app process per install (a/b slots swap, they don't share load), it's abuse protection not billing, a restart resetting windows is harmless. Several active processes would need a shared store. No client address → loud error, never an unlimited request.
+  - SSE: `sseResponse` streams with `no-cache, no-transform` and `X-Accel-Buffering: no`; nothing in the core or ee's Caddy compresses dynamic responses (checked), so nothing buffers it.
+  - Static: `public, max-age=300, must-revalidate`, `Access-Control-Allow-Origin: *`, `Cross-Origin-Resource-Policy: cross-origin`, `nosniff`; only files module.json lists.
+  - `/pub` added to the SDK's `CSRF_EXEMPT_PATHS`: the host's own origin check replaces the same-origin form rule there (no session is honoured on /pub).
+- **Left:** run the new specs (`public.spec`, `rate-limit.spec`, `contracts/sdk/official/public.spec`) and `contract:check` at release (the lock/`core-api.ts` version bump was edited by hand: no node_modules in the worktree, tool set unchanged); `surface.generated.ts` needs no regeneration (no new host-surface specifier). A switched-off module's public surface still answers while its version is loaded — decide whether the host should check activation. **Follow-up in the calendar repo:** move `/book` onto `/pub/calendar/…` (one path, not two); `/book` is unchanged here.
+
 ## 2026-12-14 — MCP runs with the caller's real roles: admin-only tools stay admin-only
 
 Owner: "yeah, there should be admin only mcp tools".

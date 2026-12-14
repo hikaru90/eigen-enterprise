@@ -1,3 +1,4 @@
+import type { PublicSurface } from '../../../contracts/sdk/official/public'
 import type { ModuleRoute, OfficialModuleDefinition, OfficialModuleJson } from '../../../contracts/official-module'
 
 /**
@@ -12,6 +13,8 @@ export type LoadedModule = {
   /** Absolute path of the bundle directory (module.json, server.mjs, client/, migrations/). */
   dir: string
   definition: OfficialModuleDefinition
+  /** plan/phase-support.md §7: the public visitor surface this version built (src/lib/module-host/public.ts). */
+  publicSurface?: PublicSurface
 }
 
 export type ResolvedRoute = { module: LoadedModule; route: ModuleRoute; params: Record<string, string> }
