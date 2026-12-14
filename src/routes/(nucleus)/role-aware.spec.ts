@@ -75,7 +75,7 @@ import { _encryptionDeps, load as encryption } from './settings/encryption/+page
 import { load as company } from './settings/company/+page.server'
 import { _driveStorageDeps, load as driveStorage } from './settings/drive-storage/+page.server'
 import { _exportDeps, load as exportPage } from './settings/export/+page.server'
-import { load as members } from './settings/members/+page.server'
+import { _privacyDeps, load as members } from './settings/members/+page.server'
 import { load as modules } from './settings/modules/+page.server'
 import { _securityDeps, load as security } from './settings/security/+page.server'
 import { load as signInApps } from './settings/sign-in-apps/+page.server'
@@ -193,6 +193,7 @@ describe('role-aware UI: the capability set and the route guards agree', () => {
     _driveStorageDeps.admin = () => ({ get: async () => ({ backend: 'local', s3: null, copy: { state: 'idle' } }) }) as never
     _exportDeps.port = async () => ({ list: async () => [] }) as never
     _securityDeps.run = (async () => ({})) as never
+    _privacyDeps.read = async () => ({ on: false, shownUserIds: [] })
     _updatesDeps.client = () =>
       ({
         upgrade: async () => {
