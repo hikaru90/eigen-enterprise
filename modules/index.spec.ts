@@ -866,12 +866,15 @@ describe('bootstrapChatGateway (composition root — gateway boot stage)', () =>
     expect(boot.gateway).not.toBeNull()
     expect(boot.loop).not.toBeNull()
 
-    // The brain offers memory tools (memory module active) and never gateway
+    // The brain reaches memory tools (memory module active) and never gateway
     // owner tools — the gateway surface is owner-only by design (CB3: the owner
-    // holds no kernel 'owner' role through the brain).
-    const offered = await boot.brain.offeredTools({ id: 'owner-1', roles: ['admin', 'member'] })
-    expect(offered.map((t) => t.name)).toContain('memory.retrieve_thoughts')
-    expect(offered.map((t) => t.name)).not.toContain('chat-gateway.allowlist_add')
+    // holds no kernel 'owner' role through the brain). Nothing is pinned
+    // (progressive disclosure, owner 2026-12-14): every tool is reached through ee.
+    const owner = { id: 'owner-1', roles: ['admin', 'member'] }
+    expect(await boot.brain.offeredTools(owner)).toEqual([])
+    const reach = await boot.brain.reachableTools(owner)
+    expect(reach).toContain('memory.retrieve_thoughts')
+    expect(reach).not.toContain('chat-gateway.allowlist_add')
 
     await boot.loop!.stop()
   })

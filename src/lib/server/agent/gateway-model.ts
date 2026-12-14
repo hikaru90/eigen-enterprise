@@ -219,8 +219,8 @@ function currentQuestionStart(messages: readonly PiMessage[]): number {
 }
 
 /**
- * TranscriptContext → OpenAI chat messages: the composed system prompt first
- * (pi-ai carries prompt + tools in system messages), then user / assistant
+ * TranscriptContext → OpenAI chat messages: the composed system prompt first and only once
+ * (pi-ai carries prompt + tools in system messages; every one is folded into it), then user / assistant
  * (toolCall blocks → `tool_calls`, arguments JSON-stringified) / toolResult
  * (role "tool" + tool_call_id) history.
  *
@@ -243,12 +243,9 @@ export function toOpenAiMessages(context: TranscriptContext, codec?: ToolNameCod
   for (const [index, message] of history.entries()) {
     const earlier = index < questionStart
     if (earlier && message.role === 'toolResult') continue
-    if (message.role === 'system') {
-      // Mid-conversation system messages add instructions from that point on.
-      const text = textOfContent(message.content)
-      if (text.trim()) out.push({ role: 'system', content: text })
-      continue
-    }
+    // System messages are already in the head: getCurrentSystemPrompt replays every one of them
+    // (pi-ai collapseSystemMessages). Sending them again here doubled the prompt on every step.
+    if (message.role === 'system') continue
     if (message.role === 'user') {
       const text = textOfContent(message.content)
       out.push({ role: 'user', content: text })

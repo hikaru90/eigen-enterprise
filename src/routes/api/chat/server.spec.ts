@@ -63,6 +63,8 @@ vi.mock('$lib/server/activity/trace-context', () => ({
   runWithTrace: (_id: string, fn: () => unknown) => fn(),
   getCurrentTraceGroupId: () => undefined,
   trackTraceWork: trackTraceWorkMock,
+  // The registry names each tool call's trace rows after the tool (KernelRegistry.execute).
+  runWithTool: (_tool: string, fn: () => unknown) => fn(),
 }))
 // What a reply cost (the trace's cost-log rows, read live): a fixed answer, recorded per call;
 // the trace each turn ran in is recorded too.
