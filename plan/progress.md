@@ -22,6 +22,9 @@ Owner (away): "integrate the next round of contributions … from the MCP … su
   - Gate run 2 (`f9e5e199`): ✗ after 1m28s (unit 21s, 11 files; the rest cached).
   - Gate run 3 (`5c7d15e6`): ✓ 14m47s — 5 ci steps cached; unit 19s (5 files), components 24s (22 of 101), upgrade rehearsal 1m44s, modules:locked 46s, **e2e 10m31s = all 51 files** (80 tests): `d41691ed` changed `scripts/test-cache/`, which invalidates every e2e record once (expected, announced in the v0.5.84 entry). Records for all 51 are now written on `5c7d15e6`, so the next release selects again.
   - Tag-gate wall clock incl. both failures: 12:05Z → 12:24Z (19 min); the round from first board read to push: ~11:45Z → 12:24Z.
+  - GitHub build + sign + publish: 5m30s (12:24:59Z → 12:30:29Z).
+  - os.cerberusblue.com `ee upgrade` (12:30:43Z): safety copy + off-box backup, installer, health-gated first deploy; 0.5.85 live on `ee-os-a` by 12:36:19Z (≤ 5m40s), `/login` 200. The 30-min post-live watch ran 10 min clean, then my `timeout 600` around the SSH command ended it (12:40:40Z) — next time run `ee upgrade` with the full watch or under `systemd-run` on the box. My 10 s SSH polling during the upgrade then got port 22 refused for a while (HTTPS unaffected); don't poll SSH that often.
+  - ee-one: not upgraded (no shell; Settings → Updates). Its two wishes (8581d484, 69d2a3f1) stay in progress until it runs 0.5.85.
 
 ## 2026-12-14 — Email: select mails (wish 98d36704) + new-mail notifications (wish 30d8194f) (branch w1214-email, not pushed, specs not run)
 
