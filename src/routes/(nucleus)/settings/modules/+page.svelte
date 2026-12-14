@@ -57,6 +57,14 @@
   let deletingData = $state<string | null>(null)
   let typedId = $state('')
   const dataResult = $derived(form && 'action' in form && form.action === 'deleteData' ? form : null)
+  /** A plugin's event line: what it listens to, how far behind it is, and what it gave up on. */
+  function eventsLine(events: NonNullable<PluginRow['events']>): string {
+    const waiting = events.waitingCapped ? `${events.waiting}+` : String(events.waiting)
+    const parts = [m.settings_modules_events({ types: events.types, waiting })]
+    if (events.dropped > 0) parts.push(m.settings_modules_events_dropped({ count: events.dropped }))
+    return parts.join(' · ')
+  }
+
   function size(bytes: number): string {
     const units = ['B', 'KB', 'MB', 'GB', 'TB']
     let n = bytes
@@ -110,10 +118,7 @@
         {/if}
         {#if plugin.events}
           <p class="text-xs text-foreground/60" data-testid={`plugin-events-${plugin.id}`}>
-            {m.settings_modules_events({
-              types: plugin.events.types,
-              waiting: plugin.events.waitingCapped ? `${plugin.events.waiting}+` : String(plugin.events.waiting),
-            })}{#if plugin.events.dropped > 0} · {m.settings_modules_events_dropped({ count: plugin.events.dropped })}{/if}
+            {eventsLine(plugin.events)}
           </p>
           {#if plugin.events.failing}
             <p class="text-xs text-destructive" data-testid={`plugin-events-failing-${plugin.id}`}>
