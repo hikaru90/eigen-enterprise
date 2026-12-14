@@ -1,4 +1,4 @@
-// COPY of decision-kinds.ts in hikaru90/ee-mod-coworkers (v1.1.0, pinned in modules.lock.json); only the import
+// COPY of decision-kinds.ts in hikaru90/ee-mod-coworkers (v1.2.0, pinned in modules.lock.json); only the import
 // paths differ (eigen-sdk/official = contracts/sdk/official). The core's catalog needs the module's
 // kinds at load, before any bundle is imported; modules/decision-kinds.spec.ts checks this copy against
 // the locked bundle's text. Change it only together with a new pin of the module.
@@ -119,3 +119,73 @@ export const COWORKER_EVENT_MINE_DEF: DecisionKindSpecFull<CoworkerEventMineInpu
 
 /** The kind as the module asks it (a plain spec; the core's catalog, modules/decision-kinds.ts, makes it a kind). */
 export const coworkerEventMine = COWORKER_EVENT_MINE_DEF
+
+// ── coworkers.reply_due (wish 7232634b) ─────────────────────────────────────────────────────
+
+/** How much of a message's text Jev reads for reply_due. */
+export const REPLY_DUE_STATE_BODY_CHARS = 4_000
+
+/**
+ * The input of a coworkers.reply_due decision: a person's message that addressed an AI co-worker
+ * (a DM to it, or an @mention), the co-worker's role card, and where it was posted. Structure only.
+ */
+export type CoworkerReplyDueInput = {
+  coworker: { id: string; name: string; title: string | null; lens: string }
+  message: {
+    id: string
+    /** How it reached the co-worker: a DM it is in, or an @mention. */
+    trigger: 'dm' | 'mention'
+    conversationKind: 'channel' | 'dm'
+    isReply: boolean
+    authorId: string
+    authorName: string
+    body: string
+  }
+}
+export type ReplyDueChoice = 'reply' | 'no_reply'
+
+/**
+ * `coworkers.reply_due` (wish 7232634b, Ony: "I posted something and the AI generated a reply on its
+ * own — not needed when my message already was a summary"): a person's message reached an AI
+ * co-worker (a DM, an @mention). Does it call for a reply from the co-worker? A yes/no question, so
+ * Jev (AGENTS.md "decision shape picks the engine"); the LLM writes the reply only on `reply`.
+ * Enforced from the start (owner wish): `no_reply` queues no turn. The log keeps the message's
+ * metadata, never its text (a DM's text is private; admins read every log row).
+ */
+export const COWORKER_REPLY_DUE_DEF: DecisionKindSpecFull<CoworkerReplyDueInput, ReplyDueChoice> = {
+  id: 'coworkers.reply_due',
+  module: 'coworkers',
+  title: 'Does this message call for a reply from the AI co-worker?',
+  instructions:
+    'A person posted this message, and it reached an AI co-worker of the company (a direct message to it, or an @mention). Does the message call for a reply from the co-worker — or is it complete on its own, so that a reply would only add noise?',
+  choices: ['reply', 'no_reply'],
+  criteria: {
+    reply: 'The message asks the co-worker something, asks it to do or decide something, asks for its view or feedback, or leaves an open point the co-worker is expected to take up.',
+    no_reply: 'The message is complete on its own and asks nothing of the co-worker: a summary, recap, report or status update shared for the record, a thanks or acknowledgement, or a note that needs no answer.',
+  },
+  status: 'enforced',
+  lowConfidence: 0,
+  state: ({ coworker: c, message: m }) =>
+    [
+      '# The AI co-worker',
+      `Name: ${c.name}`,
+      `Title: ${c.title ?? '(no title)'}`,
+      `Lens: ${c.lens}`,
+      '',
+      '# The message',
+      `A ${m.isReply ? 'reply in a thread' : 'new message'} by ${m.authorName} (a person) in ${m.conversationKind === 'channel' ? 'a channel, @mentioning the co-worker' : 'a direct message the co-worker is in'}.`,
+      m.body.length > REPLY_DUE_STATE_BODY_CHARS ? `${m.body.slice(0, REPLY_DUE_STATE_BODY_CHARS)}\n…(truncated)` : m.body,
+    ].join('\n'),
+  logInput: ({ coworker: c, message: m }) => ({
+    coworkerUserId: c.id,
+    messageId: m.id,
+    trigger: m.trigger,
+    conversationKind: m.conversationKind,
+    isReply: m.isReply,
+    authorId: m.authorId,
+    bodyChars: m.body.length,
+  }),
+}
+
+/** The kind as the module asks it (the core's catalog makes it a kind). */
+export const coworkerReplyDue = COWORKER_REPLY_DUE_DEF
