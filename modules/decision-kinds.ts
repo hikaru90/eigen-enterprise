@@ -8,7 +8,7 @@ import { BRAND_DECISION_KINDS } from './locked-decision-kinds/brand'
 import { isAiTaskId } from '$lib/ai-usage/tasks'
 import { CALENDAR_DECISION_KINDS } from './locked-decision-kinds/calendar'
 import { CALLS_DECISION_SPECS } from './locked-decision-kinds/calls'
-import { COWORKER_EVENT_MINE_DEF } from './locked-decision-kinds/coworkers'
+import { COWORKER_EVENT_MINE_DEF, COWORKER_REPLY_DUE_DEF } from './locked-decision-kinds/coworkers'
 import { driveFolderFit } from './locked-decision-kinds/drive'
 import { EMAIL_DECISION_KINDS } from '../src/lib/core-modules/email/decision-kinds'
 import { brainMetaLevel } from '../src/lib/core-modules/memory/brain-report'
@@ -32,6 +32,8 @@ export const tracesTraceValue = defineDecisionKind(TRACE_VALUE_DEF)
 export const websitePageAudience = sdkKind(WEBSITE_PAGE_AUDIENCE_DEF)
 /** co-workers is on the SDK: its kind is a plain spec, made a kind by the shared sdkKind. */
 export const coworkerEventMine = sdkKind(COWORKER_EVENT_MINE_DEF as unknown as DecisionKindSpecFull<unknown, string>)
+/** co-workers: does a person's message to a co-worker call for its reply (wish 7232634b). */
+export const coworkerReplyDue = sdkKind(COWORKER_REPLY_DUE_DEF as unknown as DecisionKindSpecFull<unknown, string>)
 
 /**
  * calendar, brand, website, calls and co-workers are on the SDK: their kinds are plain specs (DecisionKindSpecFull) naming their
@@ -49,4 +51,4 @@ const CALLS_KINDS = CALLS_DECISION_SPECS.map((spec) => sdkKind(spec as unknown a
 export const DRIVE_FOLDER_FIT = sdkKind(driveFolderFit as unknown as DecisionKindSpecFull<unknown, string>)
 const BRAND_KINDS = BRAND_DECISION_KINDS.map((spec) => sdkKind(spec as unknown as DecisionKindSpecFull<unknown, string>))
 
-export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, memoryHandoverStatus, memoryInputRoute, memoryThoughtCategory, tracesTraceValue, DRIVE_FOLDER_FIT, memoryWorthKeeping, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_KINDS, ...CALLS_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_KINDS])
+export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, coworkerReplyDue, memoryHandoverStatus, memoryInputRoute, memoryThoughtCategory, tracesTraceValue, DRIVE_FOLDER_FIT, memoryWorthKeeping, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_KINDS, ...CALLS_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_KINDS])

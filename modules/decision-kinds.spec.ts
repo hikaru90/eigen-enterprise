@@ -6,8 +6,8 @@ import { officialManifestsFromSource } from '$lib/module-host/source'
 import { brainWikiContradicts, brainWikiDeservesPage, brainWikiFileWorthy, brainWikiGap, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from '$lib/server/brain/wiki/decision-kinds'
 import { DECISION_STATUSES } from '$lib/server/db/decisions.schema'
 import { CALENDAR_DECISION_KINDS } from './locked-decision-kinds/calendar'
-import { COWORKER_EVENT_MINE_DEF } from './locked-decision-kinds/coworkers'
-import { coworkerEventMine, DECISION_KINDS, DRIVE_FOLDER_FIT, tracesTraceValue, websitePageAudience } from './decision-kinds'
+import { COWORKER_EVENT_MINE_DEF, COWORKER_REPLY_DUE_DEF } from './locked-decision-kinds/coworkers'
+import { coworkerEventMine, coworkerReplyDue, DECISION_KINDS, DRIVE_FOLDER_FIT, tracesTraceValue, websitePageAudience } from './decision-kinds'
 import { driveFolderFit } from './locked-decision-kinds/drive'
 import { moduleManifests } from './index'
 import { brainMetaLevel } from '../src/lib/core-modules/memory/brain-report'
@@ -93,7 +93,7 @@ const LOCKED_KIND_COPIES: Record<string, readonly KindText[]> = {
   brand: BRAND_DECISION_KINDS,
   calendar: CALENDAR_DECISION_KINDS,
   calls: CALLS_DECISION_SPECS,
-  coworkers: [COWORKER_EVENT_MINE_DEF],
+  coworkers: [COWORKER_EVENT_MINE_DEF, COWORKER_REPLY_DUE_DEF],
   drive: [driveFolderFit],
   website: [WEBSITE_PAGE_AUDIENCE_DEF],
 }
@@ -118,6 +118,12 @@ describe('the decision kinds catalog', () => {
     expect(coworkerEventMine.status).toBe('shadow')
     expect(coworkerEventMine.choices).toEqual(['yes', 'no'])
     expect(coworkerEventMine.lowConfidence).toBe(0)
+  })
+
+  it('declares the co-workers’ reply_due kind (wish 7232634b): reply/no_reply, enforced — a message that asks nothing gets no reply', () => {
+    expect(DECISION_KINDS.get('coworkers.reply_due')).toBe(coworkerReplyDue)
+    expect(coworkerReplyDue).toMatchObject({ id: COWORKER_REPLY_DUE_DEF.id, module: 'coworkers', status: 'enforced', lowConfidence: 0 })
+    expect(coworkerReplyDue.choices).toEqual(['reply', 'no_reply'])
   })
 
   it('declares Memory’s input_route kind: the one door’s closed set', () => {
