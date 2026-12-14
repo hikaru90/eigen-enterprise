@@ -1,0 +1,171 @@
+import type { AppDatabase } from '$lib/server/db/context'
+import * as store from './store'
+import {
+  INTERACTION_KINDS,
+  normalizeInteractionAddress,
+  parseInteractionReport,
+  type InteractionDirection,
+  type InteractionKind,
+  type InteractionPage,
+  type InteractionQuery,
+  type InteractionReport,
+  type InteractionReportOptions,
+  type InteractionReportResult,
+  type InteractionSummary,
+} from './types'
+
+/**
+ * The interaction ledger (plan/phase-crm.md §3.1): the core's door for what Email, Calendar and
+ * Calls report (ctx.interactions) and what every member, the agent and the CRM read.
+ *
+ * - `report`: every report is validated first (a malformed one throws before anything is stored);
+ *   a report whose member opted out is skipped; the rest are upserted per (module, source id) and
+ *   each NEW row emits `interactions.recorded` (not a backfill's: what already happened wakes no
+ *   one). Metadata only: the schema has no field for content.
+ * - `withdraw`: the source is gone, so is its row.
+ * - `setParticipation(userId, false)`: the member's own sources stay out from now on and what was
+ *   stored of them is deleted. `true` again: reports are stored from now on (the caller queues the
+ *   member's backfill so what their sources hold comes back).
+ */
+
+export type InteractionsRecorded = {
+  id: string
+  sourceModule: string
+  kind: InteractionKind
+  direction: InteractionDirection
+  occurredAt: string
+  addresses: string[]
+}
+
+/** What the ledger stores through (the DB store live, a fake in specs). */
+export type LedgerStore = {
+  upsert(moduleId: string, report: InteractionReport): Promise<{ id: string; inserted: boolean }>
+  withdraw(moduleId: string, sourceIds: readonly string[]): Promise<number>
+  deleteMember(userId: string): Promise<number>
+  optedOutAmong(userIds: readonly string[]): Promise<Set<string>>
+  setOptedOut(userId: string, out: boolean): Promise<boolean>
+  list(filter: store.ListFilter): Promise<InteractionPage>
+  summarize(addresses: string[], now: Date): Promise<InteractionSummary[]>
+}
+
+export type LedgerDeps = {
+  store: LedgerStore
+  /** Emits `interactions.recorded` (kernel event). A failure is the caller's: the row is stored. */
+  recorded: (event: InteractionsRecorded) => Promise<void>
+  now?: () => Date
+}
+
+export function dbLedgerStore(db: () => Promise<AppDatabase> | AppDatabase): LedgerStore {
+  return {
+    upsert: async (m, r) => store.upsertInteraction(await db(), m, r),
+    withdraw: async (m, ids) => store.withdrawInteractions(await db(), m, ids),
+    deleteMember: async (u) => store.deleteMemberInteractions(await db(), u),
+    optedOutAmong: async (ids) => store.optedOutAmong(await db(), ids),
+    setOptedOut: async (u, out) => store.setOptedOut(await db(), u, out),
+    list: async (f) => store.listInteractions(await db(), f),
+    summarize: async (a, now) => store.summarize(await db(), a, now),
+  }
+}
+
+export const MAX_LIST_LIMIT = 200
+export const DEFAULT_LIST_LIMIT = 50
+/** Addresses per read: a CRM list view's page of records, not the whole address book. */
+export const MAX_QUERY_ADDRESSES = 200
+
+/** The asked addresses, normalised and unique; throws on one that is not an address or on none. */
+export function queryAddresses(raw: readonly string[]): string[] {
+  const out = new Set<string>()
+  for (const a of raw) {
+    const n = normalizeInteractionAddress(a)
+    if (n === null) throw new InteractionQueryError(`"${a}" is not an email address.`)
+    out.add(n)
+  }
+  if (out.size === 0) throw new InteractionQueryError('Name at least one address.')
+  if (out.size > MAX_QUERY_ADDRESSES) throw new InteractionQueryError(`At most ${MAX_QUERY_ADDRESSES} addresses at once.`)
+  return [...out]
+}
+
+/** A read asked for something the ledger cannot answer (no address, a wrong limit). */
+export class InteractionQueryError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'InteractionQueryError'
+  }
+}
+
+export type InteractionLedger = ReturnType<typeof interactionLedger>
+
+export function interactionLedger(deps: LedgerDeps) {
+  const now = () => deps.now?.() ?? new Date()
+  const isOptedOut = async (userId: string): Promise<boolean> => (await deps.store.optedOutAmong([userId])).has(userId)
+  return {
+    async report(
+      moduleId: string,
+      reports: InteractionReport | readonly InteractionReport[],
+      options: InteractionReportOptions = {},
+    ): Promise<InteractionReportResult> {
+      const list = (Array.isArray(reports) ? reports : [reports as InteractionReport]).map(parseInteractionReport)
+      const members = list.map((r) => r.memberUserId).filter((u): u is string => u !== null)
+      const out = await deps.store.optedOutAmong(members)
+      let stored = 0
+      let skipped = 0
+      for (const r of list) {
+        if (r.memberUserId !== null && out.has(r.memberUserId)) {
+          skipped++
+          continue
+        }
+        const { id, inserted } = await deps.store.upsert(moduleId, r)
+        stored++
+        if (inserted && options.backfill !== true) {
+          await deps.recorded({
+            id,
+            sourceModule: moduleId,
+            kind: r.sourceKind,
+            direction: r.direction,
+            occurredAt: r.occurredAt.toISOString(),
+            addresses: [...new Set(r.participants.map((p) => p.address))],
+          })
+        }
+      }
+      return { stored, skipped }
+    },
+
+    async withdraw(moduleId: string, sourceIds: string | readonly string[]): Promise<{ removed: number }> {
+      const ids = typeof sourceIds === 'string' ? [sourceIds] : [...sourceIds]
+      return { removed: await deps.store.withdraw(moduleId, ids) }
+    },
+
+    async list(q: InteractionQuery): Promise<InteractionPage> {
+      const limit = q.limit ?? DEFAULT_LIST_LIMIT
+      if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIST_LIMIT) throw new InteractionQueryError(`limit is 1–${MAX_LIST_LIMIT}.`)
+      const kinds = q.kinds && q.kinds.length > 0 ? q.kinds : null
+      for (const k of kinds ?? []) if (!(INTERACTION_KINDS as readonly string[]).includes(k)) throw new InteractionQueryError(`"${k}" is not an interaction kind.`)
+      return deps.store.list({
+        addresses: queryAddresses(q.addresses),
+        kinds,
+        since: q.since ?? null,
+        until: q.until ?? null,
+        limit,
+        cursor: q.cursor ?? null,
+      })
+    },
+
+    async summary(addresses: string[], at?: Date): Promise<InteractionSummary[]> {
+      return deps.store.summarize(queryAddresses(addresses), at ?? now())
+    },
+
+    isOptedOut,
+
+    async participation(userId: string): Promise<{ included: boolean }> {
+      return { included: !(await isOptedOut(userId)) }
+    },
+
+    /** `removed`: rows deleted because they opted out; `changed`: the choice differs from before. */
+    async setParticipation(userId: string, included: boolean): Promise<{ included: boolean; changed: boolean; removed: number }> {
+      const changed = await deps.store.setOptedOut(userId, !included)
+      // Opting out deletes what is stored, also when they had opted out before (a report racing the switch).
+      const removed = included ? 0 : await deps.store.deleteMember(userId)
+      return { included, changed, removed }
+    },
+  }
+}

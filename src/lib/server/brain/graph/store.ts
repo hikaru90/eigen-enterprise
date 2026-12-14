@@ -9,9 +9,11 @@ import {
   brainContentEntity,
   brainEntity,
   brainEntityAlias,
+  brainEntityIdentifier,
   brainResolutionLog,
 } from '$lib/server/db/company-graph.schema'
 import type { AppDatabase } from '$lib/server/db/context'
+import { claimIdentifier } from './identifiers'
 import { normalizeEntityKey } from './kinds'
 
 /**
@@ -170,6 +172,16 @@ export function pgResolverStore(db: AppDatabase): ResolverStore {
         .values({ entityId, kind, aliasKey, label })
         .onConflictDoNothing()
     },
+    entityByIdentifier: async (kind, value) => {
+      const [row] = await db
+        .select(entityCols)
+        .from(brainEntityIdentifier)
+        .innerJoin(brainEntity, eq(brainEntity.id, brainEntityIdentifier.entityId))
+        .where(and(eq(brainEntityIdentifier.kind, kind), eq(brainEntityIdentifier.value, value)))
+        .limit(1)
+      return liveEntity(db, (row as EntityRow | undefined) ?? null)
+    },
+    claimIdentifier: (entityId, kind, value, source) => claimIdentifier(db, entityId, kind, value, { source, addedBy: null }),
     log: async (row) => {
       await db.insert(brainResolutionLog).values(row)
     },
@@ -272,8 +284,9 @@ export type MergeResult = {
 }
 
 /**
- * Merges `fromId` into `intoId` (brain.entity_merge): aliases, mentions and activity move over,
- * `from` keeps its row with merged_into set (so its key and aliases still resolve). Two members
+ * Merges `fromId` into `intoId` (brain.entity_merge): aliases, identifiers (domains, addresses),
+ * mentions and activity move over, `from` keeps its row with merged_into set (so its key and aliases
+ * still resolve; its identifiers now sit on `into`, so they always key a live entity). Two members
  * never merge. The background dedupe (dedupe.ts) passes the Jev decision that merged them, so the
  * resolution log says why.
  */
@@ -311,6 +324,8 @@ export async function mergeEntities(
         target: [brainEntityAlias.kind, brainEntityAlias.aliasKey],
         set: { entityId: intoId },
       })
+    // Unique on (kind, value): `into` cannot hold one of `from`'s already, so they simply move.
+    await tx.update(brainEntityIdentifier).set({ entityId: intoId }).where(eq(brainEntityIdentifier.entityId, fromId))
     const moved = await tx.execute<{ n: number }>(sql`
       WITH ins AS (
         INSERT INTO brain_content_entity (content_id, entity_id, access_keys)

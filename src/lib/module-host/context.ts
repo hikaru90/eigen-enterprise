@@ -16,6 +16,7 @@ import {
   officialSdkCompany,
   officialSdkCompanyLogo,
   officialSdkDirectory,
+  officialSdkPlan,
   officialSdkGitHub,
   officialSdkHosting,
   officialSdkKeys,
@@ -56,6 +57,9 @@ import {
   officialSdkMemoryDocuments,
   officialSdkAccountNames,
   officialSdkCompanyHandle,
+  // CRM groundwork
+  officialSdkInteractions,
+  officialSdkBrainEntities,
   // privacy mode
   officialSdkPrivacy,
 } from './official-sdk'
@@ -181,6 +185,15 @@ export type OfficialModuleContext = OfficialToolContext &
     apiKeys: Sdk.ModuleApiKeys
     /** The newest tool audit rows (contracts/sdk/official/audit.ts). */
     auditTrail: Sdk.ModuleAuditTrail
+    // ── CRM groundwork ──
+    /** The interaction ledger: report, withdraw, backfill, reads (contracts/sdk/official/interactions.ts). */
+    interactions: Sdk.HostInteractions
+    // CRM groundwork:
+    /** Company-brain entities by web domain or email address (contracts/sdk/official/brain-intake.ts). */
+    brainEntities: Sdk.HostBrainEntities
+    // Appended (CRM groundwork):
+    /** What the company's hosting plan includes (contracts/sdk/official/company.ts; official-sdk.ts officialSdkPlan). */
+    plan: Sdk.ModulePlan
   }
 
 /**
@@ -251,6 +264,10 @@ export function officialModuleContext(
     memoryDocuments: officialSdkMemoryDocuments,
     accountNames: officialSdkAccountNames,
     companyHandle: officialSdkCompanyHandle,
+    // CRM groundwork
+    interactions: officialSdkInteractions,
+    brainEntities: officialSdkBrainEntities,
+    plan: officialSdkPlan,
     privacy: officialSdkPrivacy,
   }
 }

@@ -6,6 +6,8 @@ import type { SendDeps } from './send'
 import type { InboxAudit, InboxDeps, InboxMember } from './service'
 import { dbInboxStore } from './db-store'
 import { dbDraftStore } from './draft-store'
+import { reportingInboxStore } from './interactions'
+import { lazyMailReporter } from './interactions-live'
 import { queueMailTriage } from './triage-live'
 import { dbTriageStore } from './triage-store'
 
@@ -13,6 +15,7 @@ import { dbTriageStore } from './triage-store'
  * Live wiring: the DB store over the app pool (company-level tables, no RLS),
  * roles and names from the members tables, groups from the company data repo,
  * verified domains from the email platform, kernel events for the audit trail.
+ * Every store reports what mail exists to the interaction ledger (./interactions.ts).
  */
 
 let depsPromise: Promise<InboxDeps> | null = null
@@ -44,7 +47,7 @@ export function inboxDeps(): Promise<InboxDeps> {
     const { groupDeps } = await import('$lib/server/members')
     const { emailPlatform } = await import('../platform/service')
     return {
-      store: dbInboxStore(createScopedDrizzle(appSql)),
+      store: reportingInboxStore(dbInboxStore(createScopedDrizzle(appSql)), lazyMailReporter),
       drafts: dbDraftStore(createScopedDrizzle(appSql)),
       triage: dbTriageStore(createScopedDrizzle(appSql)),
       roleOf: getUserRole,
@@ -88,7 +91,7 @@ export function inboundDeps(received: IngestDeps['received']): Promise<import('.
       fetch,
       managed: () => owleryService().managedConfig(),
       ingest: {
-        store: dbInboxStore(createScopedDrizzle(appSql)),
+        store: reportingInboxStore(dbInboxStore(createScopedDrizzle(appSql)), lazyMailReporter),
         raw,
         discard: (bucket: string, key: string) => raw.deleteRaw(bucket, key),
         // The new-mail push goes out next to the triage, never after it (wish 30d8194f).

@@ -36,6 +36,7 @@ import type { KernelRegistry } from '../registry'
 import type { ToolContext, ToolPrincipal } from '../types'
 import { CallTimeoutError, EemCallError, EemConnection, type IncomingRequest } from './connection'
 import { ModuleData } from './data'
+import { advancedCursor, newCursor, retriedCursor } from './delivery'
 import { bundleMigrations } from './migrations'
 import { kernelManifestOf, proxyTools, schemaOf } from './proxy'
 import type {
@@ -811,7 +812,7 @@ export class ModuleHost implements CompanyModuleSwitch {
             this.limits.deliveryAckTimeoutMs,
           )
           parseKernelResult('event.deliver', answer)
-          await this.deps.cursors.put(advanced(cursor, event))
+          await this.deps.cursors.put(advancedCursor(cursor, event))
         } catch (err) {
           await this.deps.cursors.put(this.retried(cursor, event, err))
           return
@@ -823,22 +824,23 @@ export class ModuleHost implements CompanyModuleSwitch {
   }
 
   private retried(cursor: EventCursor, event: KernelEvent, err: unknown): EventCursor {
-    const now = this.now()
-    const failingSince = cursor.failingSince ? Date.parse(cursor.failingSince) : now
-    if (now - failingSince >= this.limits.deliveryGiveUpMs) {
+    const next = retriedCursor(
+      cursor,
+      event,
+      err,
+      {
+        retryBaseMs: this.limits.deliveryRetryBaseMs,
+        retryMaxMs: this.limits.deliveryRetryMaxMs,
+        giveUpMs: this.limits.deliveryGiveUpMs,
+      },
+      this.now(),
+    )
+    if (next.dropped) {
       this.log(
         `dropped event ${event.id} (${event.type}) for module ${cursor.moduleId} after ${cursor.attempts + 1} attempts: ${err instanceof Error ? err.message : String(err)}`,
       )
-      return advanced(cursor, event)
     }
-    const attempts = cursor.attempts + 1
-    const wait = Math.min(this.limits.deliveryRetryBaseMs * 2 ** (attempts - 1), this.limits.deliveryRetryMaxMs)
-    return {
-      ...cursor,
-      attempts,
-      failingSince: new Date(failingSince).toISOString(),
-      nextAttemptAt: new Date(now + wait).toISOString(),
-    }
+    return next.cursor
   }
 
   // ─── Failure detection and switching off loudly (§4.6) ─────────────────────
@@ -1018,14 +1020,6 @@ function sameHex(a: string, b: string): boolean {
   const x = Buffer.from(a, 'hex')
   const y = Buffer.from(b, 'hex')
   return x.byteLength === y.byteLength && x.byteLength > 0 && timingSafeEqual(x, y)
-}
-
-export function newCursor(moduleId: string, startedAt: string): EventCursor {
-  return { moduleId, lastTs: null, lastId: null, startedAt, attempts: 0, failingSince: null, nextAttemptAt: null }
-}
-
-function advanced(cursor: EventCursor, event: KernelEvent): EventCursor {
-  return { ...cursor, lastTs: event.ts, lastId: event.id, attempts: 0, failingSince: null, nextAttemptAt: null }
 }
 
 function delivered(event: KernelEvent): Record<string, unknown> {

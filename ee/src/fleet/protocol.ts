@@ -284,6 +284,13 @@ export const planLimitsV1 = z.object({
   coworkers: z.boolean(),
   /** The company sees, makes and restores backups itself (the hosting's own emergency backups run either way). */
   backups: z.boolean(),
+  /**
+   * The CRM module (plan/phase-crm.md: Pro only). Optional on the wire because a control plane older
+   * than this field never sends it; absent means NOT included (fail closed: a plan that does not say
+   * so never unlocks a paid feature). The only default in the plan: every other field stays required.
+   * The control plane always sends it (its PlanLimitsV1 is this schema's output, where it is required).
+   */
+  crm: z.boolean().default(false),
 })
 export type PlanLimitsV1 = z.infer<typeof planLimitsV1>
 

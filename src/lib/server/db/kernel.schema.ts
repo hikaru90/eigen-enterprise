@@ -125,6 +125,10 @@ export const kernelModuleEventCursor = pgTable('kernel_module_event_cursor', {
   attempts: integer('attempts').default(0).notNull(),
   failingSince: timestamp('failing_since', { withTimezone: true }),
   nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }),
+  /** Why the head event failed last; null while delivery is healthy (migration 0285). */
+  lastError: text('last_error'),
+  /** Events dropped after failing for the give-up time (migration 0285). */
+  dropped: integer('dropped').default(0).notNull(),
 })
 
 /** The owner's one-time module sharing OK (migration 0179, §6.6): one row, id 'company'. */

@@ -198,6 +198,18 @@ async function composeApp(options: AppBootOptions): Promise<AppBoot> {
         console.error('[modules] could not load the official modules at boot:', err)
       })
       .finally(() => markOfficialModulesReady())
+    // Their event subscriptions (plan/phase-crm.md C0): kernel_events delivered to each active
+    // module's handlers, one cursor per module in kernel_module_event_cursor (the company modules' table).
+    const [{ startOfficialEventDelivery }, { DbCursorStore, dbEventBacklog, dbEventFeed }] = await Promise.all([
+      import('$lib/module-host/subscriptions'),
+      import('$lib/kernel/module-host/db-stores'),
+    ])
+    startOfficialEventDelivery({
+      activations: kernel.activations,
+      cursors: new DbCursorStore(kernelDbHandle),
+      feed: dbEventFeed(kernelDbHandle),
+      backlog: dbEventBacklog(kernelDbHandle),
+    })
   } else markOfficialModulesReady()
 
   // Durable journey state: DB-backed via the same lazy pooled-handle pattern

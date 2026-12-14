@@ -36,6 +36,33 @@ vi.mock('$lib/server/members/language', () => ({
   setMyLanguage: vi.fn(),
 }))
 
+// The interaction ledger's section (plan/phase-crm.md §3.1): read and changed through its registry tools as the person.
+const ledger = vi.hoisted(() => ({
+  included: true,
+  role: 'member' as 'member' | 'admin',
+  calls: [] as Array<{ tool: string; input: unknown }>,
+}))
+vi.mock('$lib/server/auth/user-role', () => ({ getUserRole: async () => ledger.role }))
+vi.mock('$lib/server/org/person-run', () => ({
+  personRun: async (_user: { id: string }, tool: string, input: unknown) => {
+    ledger.calls.push({ tool, input })
+    if (tool === 'interactions.get_my_participation') return { participation: { included: ledger.included } }
+    if (tool === 'interactions.backfill_status') return { runs: [{ status: 'done', counts: { email: { mail: 12 } }, error: null }] }
+    if (tool === 'interactions.set_my_participation') {
+      ledger.included = (input as { included: boolean }).included
+      return { participation: { included: ledger.included }, removed: ledger.included ? 0 : 3, backfillRunId: null }
+    }
+    if (tool === 'interactions.backfill') {
+      if (ledger.role !== 'admin') {
+        const { KernelError } = await import('$lib/kernel/errors')
+        throw new KernelError('permission_denied', 'principal u1 is not permitted to execute interactions.backfill')
+      }
+      return { run: { id: 'run-1', status: 'pending' } }
+    }
+    throw new Error(`unexpected tool ${tool}`)
+  },
+}))
+
 const backup = vi.hoisted(() => ({ deps: null as unknown, sent: [] as Array<{ to: string }> }))
 vi.mock('$lib/server/auth/backup-email-live', async () => {
   const { memoryBackupEmailStore } = await import('$lib/server/auth/backup-email')
@@ -91,6 +118,7 @@ describe('/settings — the Account section', () => {
     const result = await load({ parent: async () => ({}),  locals: { user: { id: 'u1', email: 'a@b.c' } } } as never)
     expect(result).toEqual({
       language: { locale: null, companyDefault: null, effective: 'en' },
+      interactions: { included: true, admin: null },
       user: { id: 'u1', email: 'a@b.c' },
       profile: {
         firstName: 'Ada',
@@ -115,7 +143,15 @@ describe('/settings — the Account section', () => {
   })
 
   it('exposes the email action and the backup-email steps — sign-in is passwordless, the password form is gone', () => {
-    expect(Object.keys(actions)).toEqual(['setLanguage', 'changeEmail', 'backupSet', 'backupVerify', 'backupRemove'])
+    expect(Object.keys(actions)).toEqual([
+      'setLanguage',
+      'changeEmail',
+      'backupSet',
+      'backupVerify',
+      'backupRemove',
+      'setInteractions',
+      'interactionsBackfill',
+    ])
   })
 
   it('returns 401 for unauthenticated account actions', async () => {
@@ -141,5 +177,38 @@ describe('/settings — the Account section', () => {
       expect.objectContaining({ body: { newEmail: 'new@example.com' } }),
     )
     expect(result).toMatchObject({ emailMessage: expect.stringContaining('email was updated') })
+  })
+})
+
+describe('/settings — who you were in touch with (the interaction ledger)', () => {
+  const post = (fields: Record<string, string>, user: { id: string } | null = { id: 'u1' }) =>
+    ({ locals: { user }, request: new Request('http://localhost/settings', { method: 'POST', body: new URLSearchParams(fields) }) }) as never
+  const page = () => load({ parent: async () => ({}), locals: { user: { id: 'u1', email: 'a@b.c' } } } as never)
+
+  it('a member keeps their own mailbox out and lets it in again, through interactions.set_my_participation', async () => {
+    ledger.role = 'member'
+    ledger.included = true
+    ledger.calls = []
+    expect(await actions.setInteractions(post({ included: 'false' }))).toEqual({ interactionsAction: 'participation', included: false, removed: 3 })
+    expect((await page()).interactions).toEqual({ included: false, admin: null })
+    expect(await actions.setInteractions(post({ included: 'true' }))).toEqual({ interactionsAction: 'participation', included: true, removed: 0 })
+    expect(ledger.calls.filter((c) => c.tool === 'interactions.set_my_participation').map((c) => c.input)).toEqual([{ included: false }, { included: true }])
+  })
+
+  it('refuses a missing choice and a signed-out click', async () => {
+    expect(await actions.setInteractions(post({}))).toMatchObject({ status: 400, data: { interactionsAction: 'participation' } })
+    expect(await actions.setInteractions(post({ included: 'false' }, null))).toMatchObject({ status: 401, data: { interactionsAction: 'participation' } })
+  })
+
+  it('shows owner and admins the last backfill run and lets them start one; a member is refused by the tool', async () => {
+    ledger.role = 'admin'
+    ledger.included = true
+    expect((await page()).interactions).toEqual({
+      included: true,
+      admin: { lastRun: { status: 'done', counts: { email: { mail: 12 } }, error: null } },
+    })
+    expect(await actions.interactionsBackfill(post({}))).toEqual({ interactionsAction: 'backfill', started: true })
+    ledger.role = 'member'
+    expect(await actions.interactionsBackfill(post({}))).toMatchObject({ status: 502, data: { interactionsAction: 'backfill' } })
   })
 })

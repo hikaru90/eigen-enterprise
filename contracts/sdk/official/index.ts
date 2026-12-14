@@ -97,3 +97,5 @@ export type { DriveActor, DriveErrorCode, DriveFilesPort, DriveGrantEntry, Drive
 // ── drive step 3 (appended): UUIDs (the office model's annotate needs them; the core re-exports) ──
 // The office model itself is the subpath eigen-sdk/official/office/..., never re-exported here.
 export * from './random-uuid'
+// ── CRM groundwork (appended): the interaction ledger (ctx.interactions; plan/phase-crm.md §3.1) ──
+export * from './interactions'

@@ -15,6 +15,7 @@ const row = (id: string, name: string, over: Record<string, unknown> = {}) => ({
   requires: [] as Ref[],
   requiredBy: [] as Ref[],
   unavailable: false,
+  events: null,
   ...over,
 })
 
@@ -56,6 +57,19 @@ describe('Settings → Plugins page', () => {
       .toHaveTextContent('Not available on this server')
     await expect.element(page.getByTestId('plugin-recap')).not.toHaveTextContent('Needs chat-gateway')
     await expect.element(page.getByTestId('plugin-switch-recap')).toBeDisabled()
+  })
+
+  it('a plugin that listens to events shows how far behind it is, and a failing delivery in its words', async () => {
+    const contacts = row('contacts', 'Contacts', {
+      events: { types: 2, waiting: 4, waitingCapped: false, failing: { attempts: 3, error: 'table locked' }, dropped: 1 },
+    })
+    const capped = row('crm', 'CRM', { events: { types: 5, waiting: 1000, waitingCapped: true, failing: null, dropped: 0 } })
+    render(PluginsPage, props(null, [...PLUGINS, contacts, capped]))
+    await expect.element(page.getByTestId('plugin-events-contacts')).toHaveTextContent('Listens to 2 event types · 4 waiting · 1 given up after 24 h')
+    await expect.element(page.getByTestId('plugin-events-failing-contacts')).toHaveTextContent('Event delivery fails (3 tries so far): table locked')
+    await expect.element(page.getByTestId('plugin-events-crm')).toHaveTextContent('Listens to 5 event types · 1000+ waiting')
+    await expect.element(page.getByTestId('plugin-events-failing-crm')).not.toBeInTheDocument()
+    await expect.element(page.getByTestId('plugin-events-messages')).not.toBeInTheDocument()
   })
 
   it('shows the core as one line that cannot be switched off, and no company group while there is none', async () => {

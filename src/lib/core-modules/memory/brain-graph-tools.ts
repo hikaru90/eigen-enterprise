@@ -1,8 +1,9 @@
 import { z } from 'zod'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import type { DedupePair } from '$lib/server/brain/graph/dedupe'
-import { BRAIN_ENTITY_KINDS } from '$lib/server/brain/graph/kinds'
-import type { EntityDetail, EntitySummary } from '$lib/server/brain/graph/read'
+import type { BrainEntityIdentifier } from '$lib/server/brain/graph/identifiers'
+import { BRAIN_ENTITY_KINDS, BRAIN_IDENTIFIER_KINDS, type BrainIdentifierKind } from '$lib/server/brain/graph/kinds'
+import type { BrainEntityRef, EntityDetail, EntitySummary } from '$lib/server/brain/graph/read'
 import type { CompanyEvidence } from '$lib/server/brain/graph/search'
 import type { MergeResult } from '$lib/server/brain/graph/store'
 import type { BrainDedupeStatus } from '$lib/server/db/company-graph.schema'
@@ -16,7 +17,11 @@ import { BRAIN_GRAPH_TOOL_NAMES } from './manifest'
  *   may read (access keys, before ranking), with source refs.
  * - `brain.entity_list` / `brain.entity_get` (member): the company's entities (visible to every
  *   member); what mentions them and what they did only as far as the caller may read.
- * - `brain.entity_merge` (admin): two entities are one; aliases, mentions and activity move over.
+ * - `brain.entity_by_identifier` (member): the entity a web domain or an email address keys
+ *   (identifiers.ts, plan/phase-crm.md C0), mentions counted as far as the caller may read.
+ * - `brain.entity_identifier_add` / `brain.entity_identifier_remove` (member): key an organisation
+ *   by a domain or a person by an address, or take one off again (recorded with who added it).
+ * - `brain.entity_merge` (admin): two entities are one; aliases, identifiers, mentions and activity move over.
  * - `brain.dedupe_status` / `brain.dedupe_suggestions` / `brain.dedupe_decide` (admin): the
  *   background dedupe (src/lib/server/brain/graph/dedupe.ts, round 6 X8) — what it merged and
  *   remembered, the pairs it was not sure about and left apart, and a person's decision on one.
@@ -35,6 +40,13 @@ export type BrainGraphToolDeps = {
     opts: { kind?: (typeof BRAIN_ENTITY_KINDS)[number]; labelContains?: string; limit: number },
   ) => Promise<EntitySummary[]>
   get?: (readerId: string, id: string) => Promise<EntityDetail | null>
+  byIdentifier?: (readerId: string, kind: BrainIdentifierKind, value: string) => Promise<BrainEntityRef | null>
+  addIdentifier?: (entityId: string, kind: BrainIdentifierKind, value: string, by: string) => Promise<BrainEntityIdentifier>
+  removeIdentifier?: (
+    entityId: string,
+    kind: BrainIdentifierKind,
+    value: string,
+  ) => Promise<{ entityId: string; kind: BrainIdentifierKind; value: string }>
   merge?: (fromId: string, intoId: string) => Promise<MergeResult>
   removeAlias?: (
     entityId: string,
@@ -83,6 +95,27 @@ const live: Required<BrainGraphToolDeps> = {
     ])
     return entityGet(getDb(), { userId: readerId }, id)
   },
+  byIdentifier: async (readerId, kind, value) => {
+    const [{ entityByIdentifier }, { getDb }] = await Promise.all([
+      import('$lib/server/brain/graph/read'),
+      import('$lib/server/db'),
+    ])
+    return entityByIdentifier(getDb(), { userId: readerId }, kind, value)
+  },
+  addIdentifier: async (entityId, kind, value, by) => {
+    const [{ attachIdentifier }, { brainIntakeDb }] = await Promise.all([
+      import('$lib/server/brain/graph/identifiers'),
+      import('$lib/server/brain/intake/port'),
+    ])
+    return attachIdentifier(await brainIntakeDb(), entityId, kind, value, { source: 'person', addedBy: by })
+  },
+  removeIdentifier: async (entityId, kind, value) => {
+    const [{ detachIdentifier }, { brainIntakeDb }] = await Promise.all([
+      import('$lib/server/brain/graph/identifiers'),
+      import('$lib/server/brain/intake/port'),
+    ])
+    return detachIdentifier(await brainIntakeDb(), entityId, kind, value)
+  },
   merge: async (fromId, intoId) => {
     const [{ mergeLive }, { brainIntakeDb }] = await Promise.all([
       import('$lib/server/brain/graph/dedupe-live'),
@@ -122,6 +155,11 @@ const listInput = z
   })
   .strict()
 const getInput = z.object({ id: z.string().uuid() }).strict()
+const identifierValue = z.string().trim().min(1).max(320)
+const byIdentifierInput = z.object({ kind: z.enum(BRAIN_IDENTIFIER_KINDS), value: identifierValue }).strict()
+const identifierEditInput = z
+  .object({ entityId: z.string().uuid(), kind: z.enum(BRAIN_IDENTIFIER_KINDS), value: identifierValue })
+  .strict()
 const mergeInput = z.object({ fromId: z.string().uuid(), intoId: z.string().uuid() }).strict()
 const aliasRemoveInput = z
   .object({ entityId: z.string().uuid(), alias: z.string().trim().min(1).max(500) })
@@ -182,7 +220,7 @@ export function createBrainGraphTools(deps: BrainGraphToolDeps = {}): ToolDescri
       name: 'brain.entity_get',
       module: 'memory',
       summary:
-        'One company-brain entity: its names, the items that mention it and the observed activity it took part in — only as far as you may read them. A merged entity answers as the one it was merged into.',
+        'One company-brain entity: its names, its identifiers (an organisation’s web domains, a person’s email addresses), the items that mention it and the observed activity it took part in — only as far as you may read them. A merged entity answers as the one it was merged into.',
       permission: { roles: MEMBER_ROLES },
       auditClass: 'read',
       inputSchema: getInput,
@@ -194,10 +232,51 @@ export function createBrainGraphTools(deps: BrainGraphToolDeps = {}): ToolDescri
       },
     },
     {
+      name: 'brain.entity_by_identifier',
+      module: 'memory',
+      summary:
+        'The company-brain entity a web domain (kind `domain`: an organisation; `www.`, paths and subdomains are dropped, so `https://www.acme.co.uk/about` is acme.co.uk) or an email address (kind `email`: a person) belongs to, with its identifiers; null when none. Mentions count only what you may read.',
+      permission: { roles: MEMBER_ROLES },
+      auditClass: 'read',
+      inputSchema: byIdentifierInput,
+      handler: async (ctx, input) => {
+        const { kind, value } = byIdentifierInput.parse(input ?? {})
+        return { entity: await d.byIdentifier(reader(ctx), kind, value) }
+      },
+    },
+    {
+      name: 'brain.entity_identifier_add',
+      module: 'memory',
+      summary:
+        'Key a company-brain entity by a web domain (kind `domain`, organisations only; stored as the registrable domain; free-mail domains like gmail.com or web.de are refused) or an email address (kind `email`, people only). One domain or address belongs to one entity: if another holds it, this is refused with its name (merge the two if they are one).',
+      permission: { roles: MEMBER_ROLES },
+      auditClass: 'mutate',
+      inputSchema: identifierEditInput,
+      activity: () => 'Added a domain or address to an entity in the company brain',
+      handler: async (ctx, input) => {
+        const { entityId, kind, value } = identifierEditInput.parse(input ?? {})
+        return { identifier: await d.addIdentifier(entityId, kind, value, ctx.principal.id) }
+      },
+    },
+    {
+      name: 'brain.entity_identifier_remove',
+      module: 'memory',
+      summary:
+        'Take a web domain (kind `domain`) or an email address (kind `email`) off a company-brain entity it wrongly keys. The entity, its names and its mentions stay.',
+      permission: { roles: MEMBER_ROLES },
+      auditClass: 'mutate',
+      inputSchema: identifierEditInput,
+      activity: () => 'Removed a domain or address from an entity in the company brain',
+      handler: async (_ctx, input) => {
+        const { entityId, kind, value } = identifierEditInput.parse(input ?? {})
+        return d.removeIdentifier(entityId, kind, value)
+      },
+    },
+    {
       name: 'brain.entity_merge',
       module: 'memory',
       summary:
-        'Merge two company-brain entities of the same kind that are one real thing: the first (fromId) lives on as the second (intoId) — its names, mentions and activity move over. Two members are never merged.',
+        'Merge two company-brain entities of the same kind that are one real thing: the first (fromId) lives on as the second (intoId) — its names, domains and addresses, mentions and activity move over. Two members are never merged.',
       permission: { roles: ['admin'] },
       auditClass: 'mutate',
       inputSchema: mergeInput,

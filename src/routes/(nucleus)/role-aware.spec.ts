@@ -36,7 +36,7 @@ vi.mock('$lib/server/overview/sources', () => ({ companyIdentity: async () => ({
 vi.mock('$lib/server/website/owner-run', () => ({
   ownerRun: async () => ({ repositories: [], activity: [] }),
 }))
-// Settings → Modules reads the kernel (kernel.module_list and kernel.module_data_list, past its guard).
+// Settings → Modules reads the kernel (kernel.module_list, kernel.module_data_list and kernel.module_subscriptions, past its guard).
 vi.mock('$lib/server/boot', () => ({
   appKernel: async () => ({
     activations: { get: async () => true },
@@ -45,8 +45,9 @@ vi.mock('$lib/server/boot', () => ({
       execute: async (name: string) => {
         if (name === 'kernel.module_list') return []
         if (name === 'kernel.module_data_list') return { modules: [] }
+        if (name === 'kernel.module_subscriptions') return { modules: [] }
         if (name === 'settings.oauth_apps_get') return { origin: 'http://x', providers: [] }
-        throw new Error(`the guarded loads checked here only list modules and sign-in apps, not ${name}`)
+        throw new Error(`the guarded loads checked here only list modules, their subscriptions and sign-in apps, not ${name}`)
       },
     },
   }),
@@ -75,11 +76,14 @@ import { _encryptionDeps, load as encryption } from './settings/encryption/+page
 import { load as company } from './settings/company/+page.server'
 import { _driveStorageDeps, load as driveStorage } from './settings/drive-storage/+page.server'
 import { _exportDeps, load as exportPage } from './settings/export/+page.server'
-import { _privacyDeps as membersPrivacy, load as members } from './settings/members/+page.server'
+import { _privacyDeps, load as members } from './settings/members/+page.server'
 import { load as modules } from './settings/modules/+page.server'
 import { _securityDeps, load as security } from './settings/security/+page.server'
 import { load as signInApps } from './settings/sign-in-apps/+page.server'
 import { _updatesDeps, load as updates } from './settings/updates/+page.server'
+
+// Privacy mode is off here (its own specs are in $lib/server/privacy): the guards are what this file is about.
+_privacyDeps.read = async () => ({ on: false, shownUserIds: [] })
 
 // Official module pages (Settings › Domains, Drive → GitHub) reach the core through the SDK page host and page actions.
 bindCorePageHost({ registry: { execute: async () => undefined } as never })
@@ -192,7 +196,6 @@ describe('role-aware UI: the capability set and the route guards agree', () => {
       }) as never
     _driveStorageDeps.admin = () => ({ get: async () => ({ backend: 'local', s3: null, copy: { state: 'idle' } }) }) as never
     _exportDeps.port = async () => ({ list: async () => [] }) as never
-    membersPrivacy.read = async () => ({ on: false, shownUserIds: [] })
     _securityDeps.run = (async () => ({})) as never
     _updatesDeps.client = () =>
       ({

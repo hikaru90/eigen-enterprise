@@ -14,6 +14,7 @@ import type { DbHandle } from '../db-stores'
 import type { KernelEvent } from '../events'
 import { modulePrincipalId } from './host'
 import type {
+  EventBacklog,
   EventCursor,
   EventCursorStore,
   EventFeed,
@@ -195,6 +196,8 @@ export class DbCursorStore implements EventCursorStore {
       attempts: r.attempts,
       failingSince: iso(r.failingSince),
       nextAttemptAt: iso(r.nextAttemptAt),
+      lastError: r.lastError,
+      dropped: r.dropped,
     }
   }
   async put(c: EventCursor): Promise<void> {
@@ -205,6 +208,8 @@ export class DbCursorStore implements EventCursorStore {
       attempts: c.attempts,
       failingSince: c.failingSince ? new Date(c.failingSince) : null,
       nextAttemptAt: c.nextAttemptAt ? new Date(c.nextAttemptAt) : null,
+      lastError: c.lastError,
+      dropped: c.dropped,
     }
     await (await resolve(this.db))
       .insert(kernelModuleEventCursor)
@@ -216,23 +221,30 @@ export class DbCursorStore implements EventCursorStore {
   }
 }
 
+type FeedPosition = { startedAt: string; lastTs: string | null; lastId: string | null }
+
+/** The kernel_events rows after a position: the given types, ts ≥ startedAt, (ts, id) after the last one. */
+function afterPosition(position: FeedPosition, types: readonly string[]) {
+  const since = new Date(position.startedAt)
+  const after =
+    position.lastTs === null
+      ? gte(kernelEvents.ts, since)
+      : or(
+          gt(kernelEvents.ts, new Date(position.lastTs)),
+          and(eq(kernelEvents.ts, new Date(position.lastTs)), gt(kernelEvents.id, position.lastId ?? sql`'00000000-0000-0000-0000-000000000000'::uuid`)),
+        )
+  return and(inArray(kernelEvents.type, [...types]), gte(kernelEvents.ts, since), after)
+}
+
 /** kernel_events after a cursor: the given types, ts ≥ startedAt, (ts, id) after the last one, in order. */
 export function dbEventFeed(db: DbHandle): EventFeed {
   return {
     async after(position, types, limit) {
       if (types.length === 0) return []
-      const since = new Date(position.startedAt)
-      const after =
-        position.lastTs === null
-          ? gte(kernelEvents.ts, since)
-          : or(
-              gt(kernelEvents.ts, new Date(position.lastTs)),
-              and(eq(kernelEvents.ts, new Date(position.lastTs)), gt(kernelEvents.id, position.lastId ?? sql`'00000000-0000-0000-0000-000000000000'::uuid`)),
-            )
       const rows = await (await resolve(db))
         .select()
         .from(kernelEvents)
-        .where(and(inArray(kernelEvents.type, [...types]), gte(kernelEvents.ts, since), after))
+        .where(afterPosition(position, types))
         .orderBy(asc(kernelEvents.ts), asc(kernelEvents.id))
         .limit(limit)
       return rows.map(
@@ -245,6 +257,22 @@ export function dbEventFeed(db: DbHandle): EventFeed {
           payload: r.payload,
         }),
       )
+    },
+  }
+}
+
+/** How far a cursor is behind in kernel_events: the waiting events, counted up to `cap`, and the oldest one's time. */
+export function dbEventBacklog(db: DbHandle): EventBacklog {
+  return {
+    async waiting(position, types, cap) {
+      if (types.length === 0) return { count: 0, oldestTs: null }
+      const rows = await (await resolve(db))
+        .select({ ts: kernelEvents.ts })
+        .from(kernelEvents)
+        .where(afterPosition(position, types))
+        .orderBy(asc(kernelEvents.ts), asc(kernelEvents.id))
+        .limit(cap)
+      return { count: rows.length, oldestTs: rows[0] ? rows[0].ts.toISOString() : null }
     },
   }
 }

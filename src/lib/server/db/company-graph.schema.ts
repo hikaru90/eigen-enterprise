@@ -19,6 +19,7 @@ import {
 import type {
   BrainActivityVerb,
   BrainEntityKind,
+  BrainIdentifierKind,
   BrainResolutionMethod,
 } from '$lib/server/brain/graph/kinds'
 import type { BrainAudience } from '$lib/server/brain/intake/types'
@@ -78,6 +79,33 @@ export const brainEntityAlias = pgTable(
   (t) => [
     uniqueIndex('brain_entity_alias_kind_key_uidx').on(t.kind, t.aliasKey),
     index('brain_entity_alias_entity_idx').on(t.entityId),
+  ],
+)
+
+/**
+ * What keys an entity by structure (migration 0284, plan/phase-crm.md C0): an `organisation` by its
+ * registrable web domain, a `person` by an email address (normalised: identifiers.ts). One identifier
+ * belongs to one entity (unique on kind + value); a merge moves it to the survivor, so it always sits
+ * on a live entity. `source`: `member` (a member's own address), `intake` (a module's structured
+ * address hint), `person` (added by `added_by`), `module:<id>`. Readable by every member, like aliases.
+ */
+export const brainEntityIdentifier = pgTable(
+  'brain_entity_identifier',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    entityId: uuid('entity_id')
+      .notNull()
+      .references(() => brainEntity.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<BrainIdentifierKind>().notNull(),
+    value: text('value').notNull(),
+    source: text('source').notNull(),
+    addedBy: text('added_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('brain_entity_identifier_kind_value_uidx').on(t.kind, t.value),
+    index('brain_entity_identifier_entity_idx').on(t.entityId),
+    check('brain_entity_identifier_kind', sql`${t.kind} IN ('domain', 'email')`),
   ],
 )
 

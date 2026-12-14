@@ -1371,3 +1371,80 @@ export type _SdkConformanceLocals = [
   Assert<App.Locals extends import('../../../contracts/sdk/official/ui/types').ModuleLocals ? true : false>,
   Assert<NonNullable<App.Locals['user']> extends import('../../../contracts/sdk/official/ui/types').ModuleUser ? true : false>,
 ]
+
+// ── CRM groundwork (appended): ctx.interactions ──────────────────────────────────────────────────
+
+/**
+ * `ctx.interactions` (contracts/sdk/official/interactions.ts): the core's interaction ledger
+ * ($lib/server/interactions/live), imported when first called; a module's backfill joins
+ * interactions.backfill through the core's registry (like brain backfills).
+ */
+export const officialSdkInteractions: Sdk.HostInteractions = {
+  report: async (moduleId, reports, options) => (await import('$lib/server/interactions/live')).liveInteractions().report(moduleId, reports, options),
+  withdraw: async (moduleId, sourceIds) => (await import('$lib/server/interactions/live')).liveInteractions().withdraw(moduleId, sourceIds),
+  provideBackfill: (moduleId, backfill) => provideInteractionsBackfill(moduleId, backfill),
+  list: async (query) => (await import('$lib/server/interactions/live')).liveInteractions().list(query),
+  summary: async (addresses, now) => (await import('$lib/server/interactions/live')).liveInteractions().summary(addresses, now),
+  isOptedOut: async (memberUserId) => (await import('$lib/server/interactions/live')).liveInteractions().isOptedOut(memberUserId),
+}
+// The registry is pure (no database): imported here, after the block (ES imports are hoisted).
+import { provideInteractionsBackfill } from '$lib/server/interactions/backfill'
+// ── CRM groundwork (appended): entity identifiers (plan/phase-crm.md C0) ──────────────────────────
+/**
+ * `ctx.brainEntities` (contracts/sdk/official/brain-intake.ts): the entity a domain or address keys,
+ * read as the reader (their DB session, so the brain's member RLS holds; mentions through their access
+ * keys), and keying an entity on the admin handle (the graph's writer), recorded as `module:<id>`.
+ */
+export const officialSdkBrainEntities: Sdk.HostBrainEntities = {
+  entityByIdentifier: async (readerId, kind, value) => {
+    const [{ withDbUser }, { entityByIdentifier }] = await Promise.all([
+      import('$lib/server/db'),
+      import('$lib/server/brain/graph/read'),
+    ])
+    return withDbUser(readerId, (db) => entityByIdentifier(db, { userId: readerId }, kind, value))
+  },
+  attachIdentifier: async (moduleId, entityId, kind, value, opts) => {
+    const [{ brainIntakeDb }, { attachIdentifier }] = await Promise.all([
+      import('$lib/server/brain/intake/port'),
+      import('$lib/server/brain/graph/identifiers'),
+    ])
+    return attachIdentifier(await brainIntakeDb(), entityId, kind, value, { source: `module:${moduleId}`, addedBy: opts.by })
+  },
+}
+
+export type _SdkConformanceEntityIdentifiers = [
+  // The identifier kinds and the intake's hints are the core's (one source).
+  Assert<Same<Sdk.BrainIdentifierKind, import('$lib/server/brain/graph/kinds').BrainIdentifierKind>>,
+  Assert<Same<NonNullable<Sdk.BrainEntityHints['addresses']>, NonNullable<import('$lib/server/brain/intake/types').BrainEntityHints['addresses']>>>,
+]
+
+// ── CRM groundwork (appended, plan/phase-crm.md C0): event subscriptions of official modules ────
+// The host delivers exactly the envelope the SDK describes, calls a handler with the SDK's
+// RegistryCall as its third argument, and the module's own principal is a kernel principal.
+export type _SdkConformanceSubscriptions = [
+  Assert<Same<Sdk.ModuleDeliveredEvent, import('./subscriptions').OfficialDeliveredEvent>>,
+  Assert<Same<Parameters<Sdk.ModuleEventHandler>[0], Parameters<import('./subscriptions').OfficialEventHandler>[0]>>,
+  Assert<Same<Parameters<Sdk.ModuleEventHandler>[2], Parameters<import('./subscriptions').OfficialEventHandler>[2]>>,
+  Assert<ReturnType<typeof Sdk.moduleServicePrincipal> extends ToolPrincipal ? true : false>,
+]
+
+// ── CRM groundwork (appended): what the company's hosting plan includes ───────────────────────────
+
+/**
+ * `ctx.plan` (contracts/sdk/official/company.ts): the core's plan gate (src/lib/server/plan). No plan
+ * (self-hosted, comped) includes everything; a refusal is the gate's own `plan_limit` KernelError.
+ */
+export const officialSdkPlan: Sdk.ModulePlan = {
+  includes: async (feature) => (await import('$lib/server/plan')).planGate.includes(feature),
+  assertIncluded: async (feature) => {
+    const { planGate } = await import('$lib/server/plan')
+    const assert = { coworkers: planGate.assertCoworkers, backups: planGate.assertBackups, crm: planGate.assertCrm }[feature]
+    await assert()
+  },
+}
+
+export type _SdkConformancePlan = [
+  // Every SDK plan feature is one of the core's yes/no limits, and each one is in planUsage.
+  Assert<Equal<Sdk.PlanFeature, { [K in keyof import('$lib/plan/plan').PlanLimits]: import('$lib/plan/plan').PlanLimits[K] extends boolean ? K : never }[keyof import('$lib/plan/plan').PlanLimits]>>,
+  Assert<Sdk.PlanFeature extends keyof import('$lib/plan/plan').PlanUsage ? true : false>,
+]

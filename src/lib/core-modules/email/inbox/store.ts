@@ -74,6 +74,9 @@ export type MessageRow = {
 
 export type MessageSummary = Omit<MessageRow, 'textBody' | 'htmlBody'>
 
+/** A mail as the interaction ledger reads it: who, when, where — no subject, snippet or body. */
+export type MailMeta = Pick<MessageRow, 'id' | 'mailboxId' | 'folder' | 'messageId' | 'from' | 'to' | 'cc' | 'receivedAt'>
+
 /** A mail as a list shows it: its labels and whether it has attachments. */
 export type ListedMessage = MessageSummary & { labelIds: string[]; hasAttachments: boolean }
 
@@ -200,4 +203,6 @@ export type InboxStore = {
   clearCatchAll(domainId: string): Promise<void>
   /** Counts and sizes per mailbox id (mailboxes with no mail are absent). */
   stats(): Promise<Map<string, MailboxStats>>
+  /** One page of a mailbox's mail as the interaction ledger reads it, in id order after `afterId` (null = from the start). */
+  scanMailMeta(mailboxId: string, afterId: string | null, limit: number): Promise<MailMeta[]>
 }

@@ -1,6 +1,6 @@
-import type { AddressRow, AttachmentRow, FolderCount, InboxStore, LabelRow, MailboxRow, MailPerson, MessageRow, MessageSummary } from './store'
+import type { AddressRow, AttachmentRow, FolderCount, InboxStore, LabelRow, MailboxRow, MailMeta, MailPerson, MessageRow, MessageSummary } from './store'
 import type { Folder, LabelColor } from './types'
-import { and, asc, desc, eq, exists, getTableColumns, ilike, inArray, isNull, notInArray, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, exists, getTableColumns, gt, ilike, inArray, isNull, notInArray, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { AppDatabase } from '$lib/server/db/context'
 import { mailDomains } from '$lib/server/db/email.schema'
@@ -316,6 +316,29 @@ export function dbInboxStore(db: AppDatabase): InboxStore {
         group by ${inboxMessages.mailboxId}`)
       const rows = rowsFromDbExecute<{ mailbox_id: string; messages: number; unread: number; size_bytes: string | number }>(result)
       return new Map(rows.map((r) => [r.mailbox_id, { messages: r.messages, unread: r.unread, sizeBytes: Number(r.size_bytes) }]))
+    },
+    async scanMailMeta(mailboxId, afterId, limit): Promise<MailMeta[]> {
+      const rows = await db
+        .select({
+          id: inboxMessages.id,
+          mailboxId: inboxMessages.mailboxId,
+          folder: inboxMessages.folder,
+          messageId: inboxMessages.messageId,
+          from: inboxMessages.from,
+          to: inboxMessages.to,
+          cc: inboxMessages.cc,
+          receivedAt: inboxMessages.receivedAt,
+        })
+        .from(inboxMessages)
+        .where(and(eq(inboxMessages.mailboxId, mailboxId), afterId === null ? undefined : gt(inboxMessages.id, afterId)))
+        .orderBy(asc(inboxMessages.id))
+        .limit(limit)
+      return rows.map((r) => ({
+        ...r,
+        from: parsed<MailPerson>(person, r.from, 'from', r.id),
+        to: parsed<MailPerson[]>(people, r.to, 'to', r.id),
+        cc: parsed<MailPerson[]>(people, r.cc, 'cc', r.id),
+      }))
     },
   }
 }

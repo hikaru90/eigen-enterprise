@@ -753,6 +753,13 @@ CREATE POLICY brain_entity_alias_member_read ON brain_entity_alias
   FOR SELECT
   USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
 
+ALTER TABLE brain_entity_identifier ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_entity_identifier FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_entity_identifier_member_read ON brain_entity_identifier;
+CREATE POLICY brain_entity_identifier_member_read ON brain_entity_identifier
+  FOR SELECT
+  USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
+
 ALTER TABLE brain_resolution_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brain_resolution_log FORCE ROW LEVEL SECURITY;
 

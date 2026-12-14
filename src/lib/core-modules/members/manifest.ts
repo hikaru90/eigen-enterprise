@@ -26,17 +26,27 @@ export const MEMBERS_TOOL_NAMES = [
   'members.remove_my_backup_email',
   'members.get_my_appearance',
   'members.set_my_appearance',
+  // The interaction ledger (plan/phase-crm.md §3.1): its own namespace, owned by Members.
+  'interactions.get_my_participation',
+  'interactions.set_my_participation',
+  'interactions.list',
+  'interactions.summary',
+  'interactions.backfill',
+  'interactions.backfill_status',
 ] as const
 
 /**
  * Members: who belongs to the company and with which role (owner | admin |
  * member). A system module (self-seeded active, part of the OS); the owner's
- * surface is Settings → Members, the agent's is these tools.
+ * surface is Settings → Members, the agent's is these tools. It also owns the
+ * `interactions` namespace: the core's interaction ledger (who talked to whom
+ * and when; each member decides for their own mailbox and calendar).
  */
 export const membersManifest: ModuleManifest = {
   id: MEMBERS_MODULE_ID,
   name: 'Members',
   internal: true,
+  toolNamespaces: [MEMBERS_MODULE_ID, 'interactions'],
   version: '0.1.0',
   description: 'The people in your company, their roles and groups; invites by link.',
   tools: [...MEMBERS_TOOL_NAMES],

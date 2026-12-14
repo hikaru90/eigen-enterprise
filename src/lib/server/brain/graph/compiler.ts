@@ -5,7 +5,7 @@ import type { BrainPassRecord, BrainPassStop, BrainProcessResult, BrainQueueItem
 import type { AppDatabase } from '$lib/server/db/context'
 import { foldLexicalChars } from '$lib/server/memory/lexical-fold'
 import { accessKeysFor } from './access'
-import { resolveMember, resolveMention, type GraphEntity, type ResolverDeps, type ResolverStore } from './resolve'
+import { resolveAddress, resolveMember, resolveMention, type GraphEntity, type ResolverDeps, type ResolverStore } from './resolve'
 import { compiledVersion, removeContent, writeContent } from './store'
 
 /**
@@ -14,7 +14,8 @@ import { compiledVersion, removeContent, writeContent } from './store'
  *
  *   deleted → remove its content (mentions + activity cascade) and its projection;
  *   otherwise → embed + extract (Jev gate, names from the gateway, Jev kinds + relations) → resolve each name (resolve.ts: members by structure,
- *   then key / alias / Jev) → write content, mentions, activity (one transaction) → project to AGE.
+ *   then address identifier / key / alias / Jev), the hinted members and structured addresses → write content, mentions, activity
+ *   (one transaction) → project to AGE.
  *
  * A version the graph already holds is not compiled again. A pass (../intake/pass.ts) claims up to
  * BRAIN_INTAKE_ITEMS_PER_PASS items and compiles BRAIN_INTAKE_CONCURRENCY at once, within a model-call
@@ -92,6 +93,12 @@ export async function compileItem(deps: CompilerDeps, item: BrainQueueItem, coun
     }
     const r = await resolveMember(resolver, member, item.id)
     mentioned.set(r.entity.id, r.entity)
+  }
+  // People the item involves by a structured address (a mail's From/To, a meeting's guests): the address
+  // keys the person (resolve.ts resolveAddress). An unknown address without a name links no one.
+  for (const hint of item.entityHints?.addresses ?? []) {
+    const r = await resolveAddress(resolver, hint, { itemId: item.id, context })
+    if (r) mentioned.set(r.entity.id, r.entity)
   }
   const activity = extraction.relations
     .map((rel) => ({ actor: byName.get(rel.subject), verb: rel.verb, object: byName.get(rel.object) }))

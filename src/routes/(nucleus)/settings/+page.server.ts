@@ -12,6 +12,11 @@ import {
   type BackupEmailView,
 } from '$lib/server/auth/backup-email'
 import { backupEmailDeps } from '$lib/server/auth/backup-email-live'
+import type { InteractionsRun, InteractionsSettingsView } from '$lib/components/interactions/types'
+import { roleCan } from '$lib/server/auth/capabilities'
+import { getUserRole } from '$lib/server/auth/user-role'
+import { errorReport, refusalReport } from '$lib/server/errors/report'
+import { personRun } from '$lib/server/org/person-run'
 import { getProfile } from '$lib/server/profile/service'
 import { listPushDevicesForUser } from '$lib/server/push/subscription'
 
@@ -44,14 +49,16 @@ export const load: PageServerLoad = async (event) => {
   const { humanActor } = await import('$lib/server/members')
   const { readMyLanguage } = await import('$lib/server/members/language')
   const { dbLanguageStore } = await import('$lib/server/members/language-db')
-  const [p, pushDevices, backup, language] = await Promise.all([
+  const [p, pushDevices, backup, language, interactions] = await Promise.all([
     getProfile(event.locals.user.id),
     listPushDevicesForUser(event.locals.user.id),
     backupEmailDeps().then((d) => getBackupEmail(d, event.locals.user!.id)),
     humanActor(event.locals.user.id).then((a) => readMyLanguage(a, { store: dbLanguageStore })),
+    interactionsSettings(event.locals.user),
   ])
   return {
     language,
+    interactions,
     user: event.locals.user,
     profile: {
       firstName: p.firstName,
@@ -63,6 +70,41 @@ export const load: PageServerLoad = async (event) => {
     },
     pushDevices,
     backup,
+  }
+}
+
+/**
+ * The interaction ledger's section (plan/phase-crm.md §3.1): the person's own choice
+ * (interactions.get_my_participation) and, for owner and admins, the latest backfill run
+ * (interactions.backfill_status). Both run as the signed-in person through the registry.
+ */
+async function interactionsSettings(user: { id: string }): Promise<InteractionsSettingsView> {
+  const [{ participation }, admin] = await Promise.all([
+    personRun<{ participation: { included: boolean } }>(user, 'interactions.get_my_participation', {}),
+    getUserRole(user.id).then((role) => roleCan(role, 'company.manage')),
+  ])
+  if (!admin) return { included: participation.included, admin: null }
+  const { runs } = await personRun<{ runs: InteractionsRun[] }>(user, 'interactions.backfill_status', { limit: 1 })
+  return { included: participation.included, admin: { lastRun: runs[0] ?? null } }
+}
+
+/** One interaction-ledger click as the signed-in person: their own switch, or (admins) the backfill. */
+async function interactionsStep(
+  locals: App.Locals,
+  action: 'participation' | 'backfill',
+  tool: string,
+  input: Record<string, unknown>,
+  done: (out: Record<string, unknown>) => Record<string, unknown>,
+) {
+  const attempted = `The interaction ledger on Settings → Account (${tool})`
+  if (!locals.user) return fail(401, { interactionsAction: action, ...refusalReport('Sign in again.', { attempted }) })
+  try {
+    return { interactionsAction: action, ...done(await personRun<Record<string, unknown>>(locals.user, tool, input)) }
+  } catch (err) {
+    return fail(502, {
+      interactionsAction: action,
+      ...errorReport(err, { attempted, tool, input, plain: (e) => (e instanceof Error ? e.message : String(e)) }),
+    })
   }
 }
 
@@ -149,4 +191,21 @@ export const actions: Actions = {
       await removeBackupEmail(d, userId)
       return null
     }),
+  /** Keep my mailbox, calendar and calls out of the interaction ledger, or let them in (interactions.set_my_participation). */
+  setInteractions: async (event) => {
+    const raw = (await event.request.formData()).get('included')?.toString()
+    if (raw !== 'true' && raw !== 'false') {
+      return fail(400, {
+        interactionsAction: 'participation' as const,
+        ...refusalReport('Choose whether your mailbox and calendar are included.', { attempted: 'The interaction ledger on Settings → Account' }),
+      })
+    }
+    const included = raw === 'true'
+    return interactionsStep(event.locals, 'participation', 'interactions.set_my_participation', { included }, (out) => ({
+      included,
+      removed: typeof out.removed === 'number' ? out.removed : 0,
+    }))
+  },
+  /** Owner and admins: fill the ledger from stored mail (interactions.backfill; the tool refuses everyone else). */
+  interactionsBackfill: (event) => interactionsStep(event.locals, 'backfill', 'interactions.backfill', {}, () => ({ started: true })),
 }

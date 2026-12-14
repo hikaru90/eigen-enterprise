@@ -9,6 +9,7 @@
   import { requestSignOut } from '$lib/auth/sign-out'
   import BackupEmailSettings from '$lib/components/backup-email-settings.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import InteractionsSettings from '$lib/components/interactions/interactions-settings.svelte'
   import ProfileEditor from '$lib/components/profile-editor.svelte'
   import RecapSettings from '$lib/components/recap/recap-settings.svelte'
   import { Button } from '$lib/components/ui/button'
@@ -141,6 +142,11 @@
       />
     {/if}
   </section>
+
+  <InteractionsSettings
+    interactions={data.interactions}
+    form={form && 'interactionsAction' in form ? form : null}
+  />
 
   <BackupEmailSettings
     backup={data.backup}

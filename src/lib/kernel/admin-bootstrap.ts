@@ -9,6 +9,11 @@ import {
   KERNEL_MODULE_RELEASE_TOOL_NAMES,
   type ModuleReleasePort,
 } from '$lib/module-host/tools'
+import {
+  createModuleSubscriptionTools,
+  KERNEL_MODULE_SUBSCRIPTION_TOOL_NAMES,
+  type ModuleSubscriptionPort,
+} from '$lib/module-host/subscription-tools'
 import { kernelApprovals } from '$lib/server/db/kernel.schema'
 import {
   createAdminTools,
@@ -67,6 +72,8 @@ export type RegisterAdminToolsOptions = {
   operations?: OperationsPort
   /** Overrides the live official-module releases port (tests inject fakes). */
   moduleReleases?: ModuleReleasePort
+  /** Overrides the live official-module event subscriptions port (tests inject fakes). */
+  moduleSubscriptions?: ModuleSubscriptionPort
   /** Overrides the live daily-AI-cap-per-member port (tests inject fakes). */
   memberAiCap?: MemberAiCapPort
   /** Overrides the live privacy-mode port (tests inject fakes). */
@@ -119,6 +126,7 @@ export async function registerAdminTools(
       ...KERNEL_NOTIFICATION_TOOL_NAMES,
       ...KERNEL_OPERATIONS_TOOL_NAMES,
       ...KERNEL_MODULE_RELEASE_TOOL_NAMES,
+      ...KERNEL_MODULE_SUBSCRIPTION_TOOL_NAMES,
       ...KERNEL_MEMBER_AI_CAP_TOOL_NAMES,
       ...KERNEL_PRIVACY_MODE_TOOL_NAMES,
       ...KERNEL_AI_MONTHLY_LIMIT_TOOL_NAMES,
@@ -156,6 +164,7 @@ export async function registerAdminTools(
     ...createNotificationTools({ port: options.notifications ?? liveNotificationsPort() }),
     ...createOperationsTools({ port: options.operations ?? liveOperationsPort() }),
     ...createModuleReleaseTools({ port: options.moduleReleases ?? liveModuleReleasePort() }),
+    ...createModuleSubscriptionTools({ port: options.moduleSubscriptions ?? liveModuleSubscriptionPort() }),
     ...createMemberAiCapTools({ port: options.memberAiCap ?? liveMemberAiCapPort(), usage: aiUsagePort }),
     ...createPrivacyModeTools({ port: options.privacyMode ?? livePrivacyModePort(kernel) }),
     ...createAiMonthlyLimitTools({ port: options.aiMonthlyLimit ?? liveAiMonthlyLimitPort() }),
@@ -335,6 +344,20 @@ function liveOperationsPort(): OperationsPort {
     encryptionStatus: async () => (await live()).encryptionStatus(),
     installRelease: async (release, author) => (await live()).installRelease(release, author),
     rollbackRelease: async (author, to) => (await live()).rollbackRelease(author, to),
+  }
+}
+
+/** The live official-module event subscriptions port (the process's delivery, started at boot), loaded on first use. */
+function liveModuleSubscriptionPort(): ModuleSubscriptionPort {
+  return {
+    canManage: async (userId) => {
+      const [{ roleCan }, { getUserRole }] = await Promise.all([
+        import('$lib/server/auth/capabilities'),
+        import('$lib/server/auth/user-role'),
+      ])
+      return roleCan(await getUserRole(userId), 'modules.manage')
+    },
+    status: async () => (await import('$lib/module-host/subscriptions')).officialEventDelivery().status(),
   }
 }
 

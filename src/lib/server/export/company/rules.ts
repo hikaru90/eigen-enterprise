@@ -316,6 +316,9 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   // The company graph (0228): compiled from brain_item by the graph compiler; rebuilt from it.
   brain_entity: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
   brain_entity_alias: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
+  // Entity identifiers (0284): the domains and addresses people and modules keyed entities by — the
+  // compiler does not rebuild what a person or module attached, so the company takes them along.
+  brain_entity_identifier: full,
   brain_resolution_log: excluded('the company graphâs resolution log; rebuilt by the graph compiler'),
   brain_dedupe_pair: excluded('the company brain dedupe job’s pair memory; rebuilt by the dedupe job'),
   brain_content: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
@@ -415,6 +418,13 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   message_events: full,
   message_drive_folders: full,
 
+  // --- The interaction ledger (0283): who talked to whom and when, metadata only (no subject, body
+  // or snippet), visible to every member by design (plan/phase-crm.md §7.2) — so exported in full.
+  interaction: full,
+  interaction_participant: full,
+  // A member's own choice to keep their mailbox and calendar out; the backfill's runs (counts only).
+  interaction_opt_out: full,
+  interaction_backfill_run: full,
   // --- Email (personal mailboxes are their member’s) ----------------------------
   mailboxes: full,
   mailbox_addresses: full,
