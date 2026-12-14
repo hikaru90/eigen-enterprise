@@ -20,6 +20,9 @@ import { TRACE_VALUE_DEF } from './locked-decision-kinds/traces'
 import { BRAND_DECISION_KINDS } from './locked-decision-kinds/brand'
 import { CALLS_DECISION_SPECS } from './locked-decision-kinds/calls'
 import { websitePageAudience as WEBSITE_PAGE_AUDIENCE_DEF } from './locked-decision-kinds/website'
+import { MESSAGE_AREA, SUPPORT_DECISION_KINDS } from './locked-decision-kinds/support'
+import { criteriaFor } from '$lib/server/decisions/kind'
+import { supportMessageArea } from './decision-kinds'
 
 /** The text a decision kind is asked with (what Jev reads): its copy must be the bundle's own. */
 type KindText = { id: string; title: string; instructions: string; criteria: Record<string, string>; choices: readonly string[] }
@@ -160,6 +163,23 @@ describe('the decision kinds catalog', () => {
     for (const spec of SEARCH_CONSOLE_DECISION_KINDS) {
       expect(DECISION_KINDS.get(spec.id)).toMatchObject({ id: spec.id, module: 'search_console', status: 'enforced', lowConfidence: 0, choices: [...spec.choices] })
     }
+  })
+
+  it('declares support’s kinds (plan/phase-support.md §2), all enforced (no current judge to shadow), from the core’s copy', () => {
+    for (const spec of SUPPORT_DECISION_KINDS) {
+      expect(DECISION_KINDS.get(spec.id)).toMatchObject({ id: spec.id, module: 'support', choices: [...spec.choices], status: 'enforced', lowConfidence: 0 })
+    }
+    expect(DECISION_KINDS.get('support.message_area')).toBe(supportMessageArea)
+  })
+
+  it('support.message_area offers the company’s own areas per call: only those may be answered, keyed by the area', () => {
+    expect(supportMessageArea).toMatchObject({ id: MESSAGE_AREA.id, choices: [], status: 'enforced' })
+    const input = { conversationId: 'c1', messageId: 'm1', text: 'my invoice is wrong', history: [], areas: ['Billing', 'Shipping'] }
+    expect(criteriaFor(supportMessageArea, input)).toEqual({ Billing: 'The message is about Billing.', Shipping: 'The message is about Shipping.' })
+    // The log keeps ids only, never the visitor's text or the areas' criteria.
+    expect(supportMessageArea.logInput(input)).toEqual({ conversationId: 'c1', messageId: 'm1' })
+    expect(() => criteriaFor(supportMessageArea, { ...input, areas: ['Billing'] })).toThrow(/at least two/)
+    expect(() => criteriaFor(supportMessageArea, { ...input, areas: ['Billing', 'Billing'] })).toThrow(/repeats/)
   })
 
   for (const [id, kinds] of Object.entries(LOCKED_KIND_COPIES)) {

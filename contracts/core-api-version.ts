@@ -5,4 +5,4 @@
  * `npm run contract:check` refuses one without it. Modules declare
  * `requires.core-api` against this version.
  */
-export const CORE_API_VERSION = '1.0.0'
+export const CORE_API_VERSION = '1.2.0'

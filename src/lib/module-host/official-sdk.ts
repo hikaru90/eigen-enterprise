@@ -1345,3 +1345,8 @@ export type _SdkConformanceLocals = [
   Assert<App.Locals extends import('../../../contracts/sdk/official/ui/types').ModuleLocals ? true : false>,
   Assert<NonNullable<App.Locals['user']> extends import('../../../contracts/sdk/official/ui/types').ModuleUser ? true : false>,
 ]
+
+// support on the SDK (coreApi 1.2.0): a kind whose choices are offered per call is the core's `offer` kind.
+export type _SdkConformanceSupportOffered = [
+  Assert<Omit<Sdk.DecisionKindSpecOffered<{ a: string }>, 'task'> extends Omit<import('$lib/server/decisions/kind').DecisionKindDef<{ a: string }, string>, 'task'> ? true : false>,
+]

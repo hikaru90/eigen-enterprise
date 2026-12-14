@@ -16,6 +16,51 @@ Owner: "write a function to improve the ranking on a specific keyword … resear
 - **Not run in the core:** tests (release gate). **Next:** first reading of eigenenterprise.app (`crawl_site`), owner's look at the site page, a "Plan for a keyword" box on the SEO page once the owner approves the look.
 
 
+## 2026-12-14 — Support integrated: module branches merged, module and core agree
+
+Branch `support-integrate` (from `support-core-build`; not merged, not pushed; specs updated, not run — owner rule: tests at release). Module repo `ee-mod-support` `main` b5e79cd (local only).
+
+- **Module:** `visitor-surface` and `pipeline` merged (conflicts in `tools.ts`/`live.ts`/`official.ts`/README: `SupportDeps` keeps the visitor feed and takes the pipeline's `fileDeskAnswer` over `fileToWiki` — desk answers replace wiki filing, as the pipeline branch decided; `official.ts` has `publicSurface` plus `start`/`stop` for the tick). SDK re-vendored at coreApi 1.2.0; `release.json` `coreApi ^1.2.0`, `public.static: ["widget.js"]`. Icon `life-buoy`.
+- **Decision (architecture):** every Support kind is `enforced` — no current judge to shadow, and a shadow kind returns no choice so the bot would never answer (calendar did the same). `support.message_area` is a `DecisionKindSpecOffered` (areas offered per call); `messageAreaSpec` is gone. The pipeline names `pending` / `observed` as "couldn't decide": honest reply + gap; pro chats keep "Talk to a person".
+- **Core:** `modules/locked-decision-kinds/support.ts` is now the module's `decision-kinds.ts` (imports only differ); `contracts/sdk/official/published/support/shell.ts` re-copied byte for byte (icon, comment; events unchanged, lock consistent). AI usage: product `support`, tasks `support.answer` (chat) and `support.knowledge` (embeddings) — the module's model calls throw without them.
+- **Verified tool shapes** (ee-mod-website, ee-mod-calendar main): `website.get_page` returns the page with `body` (guess right; `title` is always a string). `calendar.booking_pages` returns `path` (guess right) and **`active`, not `enabled`** (guess wrong; fixed). It lists the caller's own pages, and the pipeline calls as the company owner, so the rules' booking page must be the owner's.
+- **Left:** website source URLs are built on the console origin (`hubServices.origin()`), not the site's own domain (`website.site_info` has it); `published-shell.spec` / `LOCKED_KIND_COPIES` wait for the module's first locked release (see below).
+
+## 2026-12-14 — Support loads: release.json `public`, static files in the bundle, page CSP merged
+
+Branch `support-core-build` (from `support-core-registration`; not merged, not pushed; tests written, not run — owner rule: tests at release).
+
+- **release.json `public: { static: [...] }`:** one schema (`officialModulePublic`, contracts/official-module.ts) for release.json and module.json; the build writes it into the bundle's module.json. Without it the host loader refused a server entry that has a `publicSurface`.
+- **Static files:** after Vite, the build copies each `public.static` file from the repo's `client/<name>` into the bundle's `client/` (`copyPublicStatic`); a missing one fails the build. They sit in the bundle dir, so the signed tarball's SHA256SUMS covers them.
+- **Page CSP:** `/pub/<id>/…` pages keep the module's own CSP; the host drops any module `frame-ancestors` and appends `frame-ancestors 'self' <origins>` (`mergeFrameAncestors`).
+- Specs: `scripts/module-build/public-static.spec.ts`, `src/lib/module-host/public.spec.ts`.
+
+## 2026-12-14 — Core recognises the Support module: decision kinds, events, icon; per-call choice kinds on the SDK (coreApi 1.2.0)
+
+Branch `support-core-registration` (from `support-visitor-surface`; not merged, not pushed; tests written, not run — owner rule: tests at release).
+
+- **Decision kinds:** `modules/locked-decision-kinds/support.ts` copies the module's `decision-kinds.ts` (intent, mood, urgency, answerable, answer_safe, needs_person — all shadow) and `modules/decision-kinds.ts` lists them; without this the module's `decide` is refused.
+- **Company-owned choices (SDK, additive):** `DecisionKindSpecOffered<I>` in `contracts/sdk/official/decisions.ts` — `choices: []`, `criteria: {}`, `offer(input)` gives each call's choices; plus `offerChoices(kindId, choices, criterion)` (fails loud on < 2, repeats, empty). It maps onto the core's existing `offer` kinds: the log keeps the offered keys, a label must be one of them, so calibration and labels stay keyed by the choice value. `support.message_area` is registered through it (input carries `areas`); the module's stand-in `messageAreaSpec(areas)` should move to it. Conformance assert in `official-sdk.ts`. **coreApi 1.1.0 → 1.2.0** (minor).
+- **Events:** `contracts/sdk/official/published/support/shell.ts` is a byte copy of the module's `published/shell.ts`; listed in `published/index.ts`; its five events added to `core-api.lock.json`.
+- **Icon:** lucide `life-buoy` added to `SHELL_ICONS` and the icon map; the module can switch from `messages-square`.
+- **Hand-edited (no node_modules):** `core-api.lock.json` (coreApi + events) and the `core-api.ts` header; run `npm run contract:lock`/`contract:check` at release.
+- **Left:** `published-shell.spec` requires every published shell to be an official module, i.e. support pinned in `modules.lock.json` — it fails until the module's first release is locked. The support copy joins `LOCKED_KIND_COPIES` (bundle text check) at that point too. The module should switch to `life-buoy` and `DecisionKindSpecOffered`, then re-copy `published/shell.ts`.
+
+## 2026-12-14 — Public visitor surface for modules (Support groundwork, plan/phase-support.md §7)
+
+Branch `support-visitor-surface` (not merged, not pushed; tests written, not run — owner rule: tests at release).
+
+- **Built:** a module declares `public: { static: [...] }` in module.json and `publicSurface(ctx)` in its server entry; the core serves it at **`/pub/<module id>/…`** (`src/routes/pub/[...path]/+server.ts` → `src/lib/module-host/public.ts`). Pages (framed) and endpoints (fetch/EventSource), plus static files at `/pub/<id>/static/<name>` (the widget loader). SDK entry points in `contracts/sdk/official/public.ts`: `PublicSurface`, `PublicRoute`, `PublicHandler`, `PublicRequestEvent`, `VisitorPrincipal`, `visitorPrincipal`, `isVisitor`, `definePublicSurface`, `sseResponse`, `PUBLIC_PREFIX`. **coreApi 1.0.0 → 1.1.0** (additive).
+- **Decisions:**
+  - Prefix `/pub/<id>`: one fixed, module-scoped namespace outside `(nucleus)`, so — like `/book` — no sign-in gate runs; no new auth mechanism.
+  - Handlers get a `PublicRequestEvent` (request, url, params, visitor, clientIp) and never `locals`/`cookies`: a signed-in visitor's session gives the module nothing; the visitor principal has no roles and reaches no tool.
+  - Allowed origins come from the module per request (sites are module data); an empty list is 403, `*` or a path is a loud error. Endpoints: cross-origin requests from other origins 403, allowed origin echoed in `Access-Control-Allow-Origin` (no credentials; the visitor token travels in `x-ee-visitor`/query), preflight answered by the host. Pages: `Content-Security-Policy: frame-ancestors 'self' <origins>`, `X-Frame-Options` dropped.
+  - Rate limits per IP and per visitor token, declared by the module, 429 + `Retry-After`. **In memory per process**: one active app process per install (a/b slots swap, they don't share load), it's abuse protection not billing, a restart resetting windows is harmless. Several active processes would need a shared store. No client address → loud error, never an unlimited request.
+  - SSE: `sseResponse` streams with `no-cache, no-transform` and `X-Accel-Buffering: no`; nothing in the core or ee's Caddy compresses dynamic responses (checked), so nothing buffers it.
+  - Static: `public, max-age=300, must-revalidate`, `Access-Control-Allow-Origin: *`, `Cross-Origin-Resource-Policy: cross-origin`, `nosniff`; only files module.json lists.
+  - `/pub` added to the SDK's `CSRF_EXEMPT_PATHS`: the host's own origin check replaces the same-origin form rule there (no session is honoured on /pub).
+- **Left:** run the new specs (`public.spec`, `rate-limit.spec`, `contracts/sdk/official/public.spec`) and `contract:check` at release (the lock/`core-api.ts` version bump was edited by hand: no node_modules in the worktree, tool set unchanged); `surface.generated.ts` needs no regeneration (no new host-surface specifier). A switched-off module's public surface still answers while its version is loaded — decide whether the host should check activation. **Follow-up in the calendar repo:** move `/book` onto `/pub/calendar/…` (one path, not two); `/book` is unchanged here.
+
 ## 2026-12-14 — MCP runs with the caller's real roles: admin-only tools stay admin-only
 
 Owner: "yeah, there should be admin only mcp tools".
