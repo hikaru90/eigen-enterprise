@@ -11,11 +11,10 @@
     applyProjectsDateRangeParams,
     projectsDateRangeKey,
   } from '$lib/memory/projects-date-range'
+  import type { TimelineDateRangeValue } from '$lib/memory/timeline-date-range'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
-  import TimelineDateRangeDial, {
-    type TimelineDateRangeValue,
-  } from '../../../../timeline/timeline-date-range-dial.svelte'
+  import TimelineDateRangeDial from '../../../../timeline/timeline-date-range-dial.svelte'
   import TimelineShell from '../../../../timeline/timeline-shell.svelte'
   import AssignedTasks from './assigned-tasks.svelte'
   import CompanyProjects from './company-projects.svelte'

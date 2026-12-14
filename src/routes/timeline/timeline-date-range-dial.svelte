@@ -16,15 +16,10 @@
     computePresetAbsoluteRange,
     formatParseDateRangeHttpError,
     type TimelineDatePresetId,
+    type TimelineDateRangeValue,
   } from '$lib/memory/timeline-date-range'
   import { m } from '$lib/paraglide/messages.js'
 
-  export type TimelineDateRangeValue = {
-    from: string | null
-    to: string | null
-    includeUndated: boolean
-    label: string
-  }
 
   type Props = {
     from: string | null

@@ -106,3 +106,11 @@ export function itemOverlapsAbsoluteRange(
   }
   return true
 }
+
+/** A date range as the range dial reports it (src/routes/timeline/timeline-date-range-dial.svelte re-exports it). */
+export type TimelineDateRangeValue = {
+  from: string | null
+  to: string | null
+  includeUndated: boolean
+  label: string
+}

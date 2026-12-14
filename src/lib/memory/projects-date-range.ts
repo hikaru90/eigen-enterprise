@@ -1,4 +1,4 @@
-import type { TimelineDateRangeValue } from '../../routes/timeline/timeline-date-range-dial.svelte'
+import type { TimelineDateRangeValue } from './timeline-date-range'
 
 export const DEFAULT_PROJECTS_DATE_RANGE: TimelineDateRangeValue = {
   from: null,
