@@ -4,14 +4,14 @@
 
 # eigenEnterprise
 
-**Your whole company, in one place.**
+**Cancel your subscriptions. Build an AI-native company from the ground up.**
 
-Email, chat, video calls, files, calendar, website and a company brain in one open-source
-workspace, with an AI assistant that can do everything the app can do.
+Email, chat, video calls, files, calendar, website, CRM and a company brain in one open-source app,
+running on one server you control. Every action in it is an MCP tool, so any agent can work in your
+company the way your team does.
 
 [Website](https://eigenenterprise.app) · [Live demo](https://demo.eigenenterprise.app) ·
-[Self-host](docs/operations/vps-install.md) · [Releases](https://github.com/hikaru90/eigen-enterprise/releases) ·
-[Contributing](CONTRIBUTING.md)
+[Self-host](docs/operations/vps-install.md) · [Releases](https://github.com/hikaru90/eigen-enterprise/releases)
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/hikaru90/eigen-enterprise?sort=semver)](https://github.com/hikaru90/eigen-enterprise/releases/latest)
@@ -20,48 +20,79 @@ workspace, with an AI assistant that can do everything the app can do.
 
 ---
 
-## What it is
+## The problem
 
-eigenEnterprise is the software a small company runs on: an open alternative to Microsoft 365, Google Workspace
-and Slack in one app. Each company gets **its own install with its own database**. Nothing is shared between
-companies, and everything in it can be exported at any time.
+A small company pays for a dozen subscriptions before it does any work: an office suite, a team chat, a video
+tool, file storage, a scheduling link, a newsletter tool, a website builder, a CRM, a wiki. Each one bills per
+seat, keeps its own copy of your data and has its own login. And when you want AI to help, it can see only
+the one app it lives in, so it never knows what your company actually does.
 
-It is built for AI from the ground up. Every action you can click is also a tool, so the built-in assistant,
-the `ee` command line and any MCP client can do the same things a person can, under the same permissions,
-approvals and audit log.
+## What eigenEnterprise replaces
 
-## What's inside
+One app, one database, one bill.
+
+| You pay for today | In eigenEnterprise |
+| --- | --- |
+| Microsoft 365, Google Workspace | **Email** on your domain with shared inboxes, **Drive** with documents, spreadsheets and PDFs, **Calendar** |
+| Slack, Teams | **Messages**: channels and direct messages |
+| Zoom, Google Meet | **Calls**: one-click video calls with agenda, chat and an optional transcript |
+| Calendly | **Booking pages** in Calendar |
+| Mailchimp, newsletter tools | **Newsletters, campaigns and flows** in Email |
+| Website builders, hosting | **Website** on your own domain, plus your own apps deployed next to it |
+| A CRM | **Contacts**: people, companies, pipeline and follow-ups |
+| Notion, Confluence | **Company brain**: notes, tasks, projects, a knowledge graph and a wiki the assistant keeps current |
+| Brand guidelines in a PDF | **Brand**: one guide for look and voice that every module writes with |
+
+Everyone signs in with a passkey; you invite your team by link.
+
+## Build with AI from the ground up
+
+eigenEnterprise is the place where your company's work happens, so an agent working in it has the whole
+picture: the mail, the files, the calls, the projects and who did what.
+
+- **Everything is a tool.** Every action a person can take in the app is a typed tool in one registry, and every
+  read has a read tool. There are no UI-only actions. The web UI is just one client of that registry.
+- **Any agent, through MCP.** Claude, Codex or your own agent connects to the MCP endpoint with an API key
+  and can do what the key's owner can do.
+- **Same rules for people and agents.** Every call goes through the same permission check, approval gate and
+  audit log, whoever makes it.
+- **A built-in assistant and AI coworkers.** The assistant answers from the company brain and acts with tools.
+  Coworkers are agents with their own role, schedule and tool scope.
+- **Missing a feature? Have it built.** Your assistant writes a module against the versioned module SDK and
+  deploys it on your server.
+- **Your models.** All model calls go through one gateway with cost tracking. Use the hosted inference, or
+  bring any OpenAI-compatible endpoint.
+
+## For agents
+
+The technical facts an agent needs to work with an eigenEnterprise install:
 
 | | |
 | --- | --- |
-| **Website** | Your public site on your own domain, edited in the same app. |
-| **Email** | Mail on your domain, shared inboxes, newsletters, campaigns and flows. |
-| **Messages** | Channels and direct messages for the team. |
-| **Calls** | Video calls in one click, with agenda, chat and an optional transcript. |
-| **Drive** | Company files, documents, spreadsheets and PDFs, shared as you choose. |
-| **Calendar** | Appointments, availability, booking pages and invitations. |
-| **Company brain** | Notes, tasks and projects, a knowledge graph and a wiki the assistant keeps up to date. |
-| **Brand** | One look and one voice: a brand guide every other module writes with. |
-| **Contacts** | People and companies you work with, and who last spoke to them. |
-| **Members** | Invite by link; everyone signs in with a passkey. |
-| **Coworkers** | AI coworkers with their own roles, schedules and tools. |
+| MCP endpoint | `https://<install host>/api/mcp`, streamable HTTP (stateless, JSON responses) |
+| Auth | `Authorization: Bearer <API key>`. A person creates the key in **Settings → API keys** with **MCP access** on. |
+| Permissions | The key acts as its owner: same role, same visibility. Admin-only tools are listed and run for admins only. |
+| Discovery | `tools/list` returns the tools of active modules only. Each tool carries its description and JSON input schema. |
+| Naming | Registry names are `<module>.<action>` (`calendar.create_event`). Over MCP they are `<module>_<action>` (`calendar_create_event`). |
+| Approvals | Some actions wait for a person's approval before they run. The call returns that, and the owner decides in the app. |
+| On the server | `ee tool list`, `ee tool help <name>` and `ee tool run <name> --input '<json>'` reach the same registry, without MCP. `ee openapi` prints an OpenAPI 3.1 document of it. |
 
-More modules (Search Console, repositories, domains and others) live in [`modules/`](modules/), and companies can
-build their own.
+Connect Claude Code, for example:
 
-## How it works
+```sh
+claude mcp add --transport http eigenenterprise https://<install host>/api/mcp \
+  --header "Authorization: Bearer <API key>"
+```
 
-- **One company, one install.** SvelteKit and Postgres (with pgvector and Apache AGE) on a single server, run by
-  `ee`, a small init that installs Postgres and Caddy, deploys health-checked releases and keeps backups.
-  No Docker is needed on the server.
-- **One registry for every action.** Each action is a typed tool in the kernel registry. The web UI, the `ee` CLI,
-  the MCP server, the OpenAPI document and the assistant all call it the same way:
-  permission check → approval → audit event → handler.
-- **Modules over a versioned contract.** Features ship as modules that reach the core only through a published
-  contract (tools, events, UI slots, data). Updates never wait for a module; a module that breaks is switched off
-  and repaired.
-- **Models behind one gateway.** Every model call goes through a single gateway that tracks cost. Use the hosted
-  inference or bring any OpenAI-compatible endpoint.
+## Everything on one server
+
+Each company gets its own install: the app, Postgres (with pgvector and Apache AGE), files, websites and apps,
+all on one server. Nothing is shared between companies, and Settings lets you export everything your company
+owns at any time, as raw data with instructions to rebuild it.
+
+The server is run by `ee`, a small init under systemd. It installs Postgres and Caddy, gets certificates,
+deploys each release next to the running one and switches over only once it is healthy, and keeps a rollback
+copy for every upgrade. No Docker is needed on the server.
 
 ## Get started
 
@@ -80,48 +111,39 @@ curl -fsSL https://github.com/hikaru90/eigen-enterprise/releases/latest/download
 ```
 
 The installer checks the release signature, sets everything up and prints a one-time link that makes you the
-owner. Upgrades are one command (`ee upgrade`) and keep a rollback copy. The full guide, including ports, DNS
-and rollback, is in [docs/operations/vps-install.md](docs/operations/vps-install.md).
+owner. `ee upgrade` installs new releases. The full guide, with ports, DNS and rollback, is in
+[docs/operations/vps-install.md](docs/operations/vps-install.md).
 
-## Development
+## Feedback
 
-Requirements: Node 22.19+, Docker (for the test database).
+We don't accept pull requests or other outside contributions.
 
-```sh
-npm ci
-cp .env.example .env  # local defaults point at the test database
-npm run db:up         # Postgres with pgvector + Apache AGE on :5433 (tests only)
-npm run db:migrate
-npm run test:unit     # unit tests
-npm run check         # types
-npm run lint
-```
+To tell us what you need, use **Make a wish**, the button at the top right of the app. Describe an idea, a bug
+or something to polish; your team votes on it, and an agent picks it up. Each wish is also shared with us,
+rewritten without names, unless an owner turns that off in **Settings → Company**.
 
-There is no dev server. Changes are developed against tests: unit (Vitest), components (real Svelte in a real
-browser) and end-to-end (Playwright, which starts and stops its own harness). `npm run ci:local` runs the full
-gate. Read [`AGENTS.md`](AGENTS.md) before you change anything: it holds the rules every change follows,
-for people and coding agents alike.
+Security issues are the exception: report them privately as described in [SECURITY.md](SECURITY.md).
+
+## Repository
+
+SvelteKit (Svelte 5), TypeScript, Postgres with pgvector and Apache AGE, Drizzle, Better Auth, LiveKit.
 
 | Path | What's there |
 | --- | --- |
-| [`src/lib/kernel/`](src/lib/kernel/) | Action registry, principals, events, approvals, modules |
+| [`src/lib/kernel/`](src/lib/kernel/) | Action registry, principals, events, approvals, module activation |
 | [`src/lib/core-modules/`](src/lib/core-modules/) | Email, memory, members, assistant, chat gateway |
-| [`modules/`](modules/) | Feature modules (drive, calendar, calls, website, brand, …) |
+| [`modules/`](modules/) | Feature modules: drive, calendar, calls, messages, contacts, website, brand, coworkers, … |
 | [`contracts/`](contracts/) | The versioned module contract and SDK |
 | [`src/cli/`](src/cli/) | The `ee` CLI, a thin client of the registry |
 | [`ee/`](ee/) | The server init: install, deploy, upgrade, backups |
 | [`drizzle/`](drizzle/) | SQL migrations (expand/contract only) |
-| [`plan/`](plan/) | Architecture plans and the progress log |
 
-## Contributing
-
-Pull requests and modules are welcome. No CLA, just a DCO sign-off (`git commit -s`).
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+Coding agents working in this repository follow [`AGENTS.md`](AGENTS.md).
 
 ## Security
 
-Please report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md). Releases are signed, and
-`install.sh` and `ee` refuse anything without a valid signature.
+Releases are signed with an Ed25519 key, and `install.sh` and `ee` refuse anything without a valid signature.
+See [SECURITY.md](SECURITY.md).
 
 ## License
 

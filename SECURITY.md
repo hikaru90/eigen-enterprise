@@ -20,8 +20,7 @@ We confirm receipt within 3 working days and tell you what we plan to do within 
 Security fixes go into the newest release. Settings → Updates offers it, and `ee upgrade` on the server
 installs it. We don't backport fixes to older releases. If you run an old release, update.
 
-Automatic updates through the `canary` and `stable` channels are being built (U6 in
-[`plan/phase-upgrades.md`](plan/phase-upgrades.md)). Once they ship, a fix that is marked `security` cuts
+Automatic updates through the `canary` and `stable` channels are being built. Once they ship, a fix that is marked `security` cuts
 the soak short, but the rollout still runs in waves.
 
 A box whose core was changed locally is a fork. We can't ship fixes to a fork. Its agent can lift its

@@ -150,9 +150,9 @@ describe('registry-first: every mutating entry point is mapped (src/lib/kernel/u
     ).toBe(DEBT_CEILING)
   })
 
-  it('keeps plan/parity-debt.md generated from the map', async () => {
+  it('keeps src/lib/kernel/parity-debt.md generated from the map', async () => {
     await expect(debtSummaryMarkdown()).toMatchFileSnapshot(
-      path.resolve(SRC, '../plan/parity-debt.md'),
+      path.resolve(SRC, 'lib/kernel/parity-debt.md'),
     )
   })
 })

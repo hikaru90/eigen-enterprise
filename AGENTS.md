@@ -11,6 +11,7 @@
 
 ## Progress documentation (non-negotiable)
 
+- **`plan/` is private and not part of this repo (owner, 2026-12-14).** It is its own private repo, `hikaru90/eigen-enterprise-plan`, checked out as `eigenEnterprise-plan` next to the main checkout; the main checkout links it as `plan/` (gitignored). A worktree has no `plan/`: use `"$(git worktree list | head -1 | cut -d' ' -f1)/plan/"`, and commit and push plan changes in that repo. Never copy plan content into this repo (README, docs, code comments that quote it).
 - `plan/` is the source of truth: approved phase plans (`plan/phase-*.md`) and **`plan/progress.md`**.
 - After every completed milestone (and before ending a session), update `plan/progress.md`: what shipped, commit refs, what broke, decisions taken, what's next.
 - Decisions with architecture impact get a line in `plan/progress.md` (decision log section) — no silent choices.
@@ -54,7 +55,7 @@
 
 ## Repo map
 
-- `plan/` — plans + progress (this governs everything)
+- `plan/` — plans + progress (this governs everything; private, see Progress documentation). The generated UI-parity debt list moved out of it to `src/lib/kernel/parity-debt.md`: a branch that still edits `plan/parity-debt.md` regenerates the new file with the ui-parity spec instead.
 - `src/lib/kernel/` — action registry, principals, events, modules, vcs, approvals, admin tools
 - `src/cli/` — `ee` CLI: thin dispatcher over kernel registry tools (agents' native hands, no MCP hop)
 - `src/lib/server/` — existing eigen services being promoted into modules (memory, owlery client, llm, job-queue, mcp)
