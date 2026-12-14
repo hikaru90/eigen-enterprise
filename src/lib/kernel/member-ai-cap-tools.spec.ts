@@ -84,6 +84,7 @@ function makePort(billing: AiBilling | null = null) {
       return [row('u-mia'), row('u-mia', { model: 'm/two', costUsd: 2 }), row('u-admin', { costUsd: 50 })]
     },
     billing: async () => billing,
+    calls: async () => [],
   }
   return { port, usage, periods, sets, usageCalls, replyCalls }
 }

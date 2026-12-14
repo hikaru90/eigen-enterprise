@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { readAiUsageRows, readEigenInferenceUsdSince, readFleetAiUsage } from './store'
+import { attemptError, readAiCalls, readAiUsageRows, readEigenInferenceUsdSince, readFleetAiUsage } from './store'
 
 /**
  * The overview's grouped read and migration 0190's backfill on the test database. Every case
@@ -145,5 +145,39 @@ describe.skipIf(!url)('AI usage (Postgres)', () => {
         expect(row?.task ?? null, operation).toBe(task)
       }
     })
+  })
+  it('settings.ai_calls: the attempts of a period, newest first, filtered, with the error but never the input', async () => {
+    await inRolledBackTx(async (tx) => {
+      const attempt = (userId: string, r: { at: string; task: string; outcome: string; ms: number; context: string | null; provider?: string }) => tx`
+        INSERT INTO activity_call_log (user_id, provider, operation, task, model, base_cost_usd, markup_usd, total_cost_usd, attempt, outcome, duration_ms, context, created_at)
+        VALUES (${userId}, ${r.provider ?? 'platform'}, ${`llm.stt.${r.outcome}(attempt=1,model=mistral/voxtral)`}, ${r.task}, 'mistral/voxtral', '0', '0', '0', 1,
+                ${r.outcome}, ${r.ms}, ${r.context}, ${r.at}::timestamp)
+      `
+      await attempt(mia, { at: '2032-03-01T14:49:00Z', task: 'speech.stt', outcome: 'ok', ms: 4000, context: 'input=hello there' })
+      await attempt(mia, { at: '2032-03-01T14:50:50Z', task: 'speech.stt', outcome: 'error', ms: 150004, context: 'input=format=webm | error=LLM STT request timed out after 150000ms' })
+      await attempt(bot, { at: '2032-03-01T14:51:00Z', task: 'coworkers.turn', outcome: 'error', ms: 10, context: 'error=HTTP 500' })
+      await attempt(mia, { at: '2032-03-01T16:00:00Z', task: 'speech.stt', outcome: 'error', ms: 1, context: null })
+
+      const window = { since: '2032-03-01T14:00:00Z', until: '2032-03-01T15:00:00Z', task: null, outcome: null, userId: null, limit: 50 }
+      const all = await readAiCalls(tx, window)
+      expect(all.map((c) => [c.at, c.name, c.outcome, c.durationMs, c.error])).toEqual([
+        ['2032-03-01T14:51:00.000Z', 'Marketing', 'error', 10, 'HTTP 500'],
+        ['2032-03-01T14:50:50.000Z', 'Mia', 'error', 150004, 'LLM STT request timed out after 150000ms'],
+        ['2032-03-01T14:49:00.000Z', 'Mia', 'ok', 4000, null],
+      ])
+      expect(all[1]).toMatchObject({ userId: mia, task: 'speech.stt', model: 'eigenInference', attempt: 1, costUsd: 0 })
+      expect(JSON.stringify(all)).not.toContain('hello there')
+
+      const sttErrors = await readAiCalls(tx, { ...window, task: 'speech.stt', outcome: 'error', userId: mia })
+      expect(sttErrors.map((c) => c.at)).toEqual(['2032-03-01T14:50:50.000Z'])
+      expect(await readAiCalls(tx, { ...window, limit: 1 })).toHaveLength(1)
+    })
+  })
+
+  it('attemptError keeps only the error part of a logged context', () => {
+    expect(attemptError(null)).toBeNull()
+    expect(attemptError('input=the transcript')).toBeNull()
+    expect(attemptError('error=boom')).toBe('boom')
+    expect(attemptError('input=a | error=b | error=c')).toBe('c')
   })
 })

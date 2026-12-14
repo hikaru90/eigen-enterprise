@@ -7169,6 +7169,31 @@ export type CoreApiTools = {
       "running": boolean
     }
   }
+  "settings.ai_calls": {
+    input: {
+      "limit"?: number
+      "outcome"?: "ok" | "error" | "cut_short"
+      "since"?: string
+      "task"?: string
+      "until"?: string
+      "user_id"?: string
+    }
+    output: {
+      "calls": Array<{
+        "at": string
+        "attempt": number | null
+        "costUsd": number
+        "durationMs": number | null
+        "error": string | null
+        "model": string | null
+        "name": string
+        "operation": string
+        "outcome": ("ok" | "error" | "cut_short") | null
+        "task": string | null
+        "userId": string
+      }>
+    }
+  }
   "settings.ai_credit_get": {
     input: Record<string, never>
     output: {
@@ -8825,6 +8850,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "security.check_now",
   "security.status",
   "security.undo_accept",
+  "settings.ai_calls",
   "settings.ai_credit_get",
   "settings.ai_monthly_limit_get",
   "settings.ai_monthly_limit_set",

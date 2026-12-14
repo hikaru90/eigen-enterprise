@@ -10,7 +10,7 @@ import { KernelError } from './errors'
  * settings.my_ai_usage for their own. Settings → AI usage is a client of this tool.
  */
 
-export const KERNEL_AI_USAGE_TOOL_NAMES = ['settings.ai_usage_overview'] as const
+export const KERNEL_AI_USAGE_TOOL_NAMES = ['settings.ai_usage_overview', 'settings.ai_calls'] as const
 
 export const KERNEL_AI_USAGE_MODULE_ID = 'kernel'
 
@@ -25,12 +25,62 @@ const inputSchema = z
   })
   .strict()
 
-/** Server-side read behind the tool (live: $lib/server/ai-usage/store). */
+/** The closed outcomes of one model-call attempt (activity_call_log.outcome). */
+const CALL_OUTCOMES = ['ok', 'error', 'cut_short'] as const
+
+const callsInputSchema = z
+  .object({
+    /** Earliest moment included (ISO date-time, UTC); omitted: no lower bound. */
+    since: z.iso.datetime({ offset: true }).optional(),
+    /** Latest moment included (ISO date-time, UTC); omitted: up to now. */
+    until: z.iso.datetime({ offset: true }).optional(),
+    /** Only this task (the AI task catalog id, e.g. speech.stt). */
+    task: z.string().min(1).optional(),
+    /** Only attempts that ended this way. */
+    outcome: z.enum(CALL_OUTCOMES).optional(),
+    /** Only this principal's calls (a person or an AI co-worker). */
+    user_id: z.string().min(1).optional(),
+    /** How many attempts, newest first (default 50, at most 200). */
+    limit: z.number().int().min(1).max(200).optional(),
+  })
+  .strict()
+
+export type AiCallsFilter = {
+  since: string | null
+  until: string | null
+  task: string | null
+  outcome: (typeof CALL_OUTCOMES)[number] | null
+  userId: string | null
+  limit: number
+}
+
+export const aiCallSchema = z.object({
+  at: z.string(),
+  userId: z.string(),
+  name: z.string(),
+  task: z.string().nullable(),
+  /** The model the attempt was routed to; "eigenInference" for a call on eigenInference that named none. */
+  model: z.string().nullable(),
+  operation: z.string(),
+  attempt: z.number().nullable(),
+  outcome: z.enum(CALL_OUTCOMES).nullable(),
+  durationMs: z.number().nullable(),
+  costUsd: z.number(),
+  /** What the attempt failed with; null when it did not fail or the log kept no error text. Never the call's input. */
+  error: z.string().nullable(),
+})
+export type AiCall = z.infer<typeof aiCallSchema>
+
+const callsOutputSchema = z.object({ calls: z.array(aiCallSchema) })
+
+/** Server-side read behind the tools (live: $lib/server/ai-usage/store). */
 export type AiUsagePort = {
   /** The cost log's LLM rows of the period, grouped by principal, task, model and UTC day. */
   rows(period: { from: string | null; to: string | null }): Promise<AiUsageRow[]>
   /** How the hosting invoices eigenInference (EE_AI_BILLING_*); null = self-hosted or no eigenInference. Throws on a partial set. */
   billing(): Promise<AiBilling | null>
+  /** The company's model-call attempts matching the filter, newest first (only what aiCallSchema names). */
+  calls(filter: AiCallsFilter): Promise<AiCall[]>
 }
 
 export type AiUsageToolDeps = { port: AiUsagePort }
@@ -53,6 +103,23 @@ export function createAiUsageTools(deps: AiUsageToolDeps): ToolDescriptor[] {
         }
         const [rows, billing] = await Promise.all([deps.port.rows({ from, to }), deps.port.billing()])
         return foldAiUsage(userId === undefined ? rows : rows.filter((r) => r.userId === userId), { from, to }, billing)
+      },
+    },
+    {
+      name: 'settings.ai_calls',
+      module: KERNEL_AI_USAGE_MODULE_ID,
+      summary:
+        'The company’s model calls one attempt at a time, newest first: when, who, task, model, which attempt, how it ended (ok · error · cut_short), how long it took, what it cost and, for a failed attempt, the error. Never the call’s input. Optional {since, until} (ISO date-time), task (e.g. speech.stt), outcome, user_id, limit (default 50, at most 200). For diagnosing slow or failing AI (a timed-out transcription, a provider error); settings.ai_usage_overview has the totals. Owner and admins.',
+      auditClass: 'read',
+      inputSchema: callsInputSchema,
+      outputSchema: callsOutputSchema,
+      permission: { roles: ['admin'] },
+      handler: async (_ctx, input) => {
+        const { since = null, until = null, task = null, outcome = null, user_id = null, limit = 50 } = callsInputSchema.parse(input ?? {})
+        if (since !== null && until !== null && Date.parse(since) > Date.parse(until)) {
+          throw new KernelError('invalid_input', `The period ends (${until}) before it starts (${since}).`)
+        }
+        return { calls: await deps.port.calls({ since, until, task, outcome, userId: user_id, limit }) }
       },
     },
   ]

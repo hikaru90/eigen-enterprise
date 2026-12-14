@@ -295,6 +295,7 @@ function liveAiUsagePort(): AiUsagePort {
   return {
     rows: async (period) => (await live()).rows(period),
     billing: async () => (await live()).billing(),
+    calls: async (filter) => (await live()).calls(filter),
   }
 }
 

@@ -1091,6 +1091,7 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'settings.ai_monthly_limit_get',
   'settings.ai_monthly_limit_set',
   'settings.ai_usage_overview',
+  'settings.ai_calls',
   'settings.logo_recrop',
   'settings.logo_remove',
   'settings.logo_set',

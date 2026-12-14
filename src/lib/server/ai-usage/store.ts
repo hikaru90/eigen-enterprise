@@ -1,7 +1,7 @@
 import type postgres from 'postgres'
 import type { AiUsageRow } from '$lib/ai-usage/overview'
 import { EIGEN_INFERENCE } from '$lib/ai/eigen-inference'
-import type { AiUsagePort } from '$lib/kernel/ai-usage-tools'
+import type { AiCall, AiCallsFilter, AiUsagePort } from '$lib/kernel/ai-usage-tools'
 import { ACTIVITY_PAGE_LLM_PROVIDERS, PLATFORM_AI_ACTIVITY_PROVIDER } from '$lib/server/activity/gateway-providers'
 import type { FleetAiUsageDay } from '$lib/server/fleet/ai-usage'
 import { createAdminSql } from '$lib/server/job-queue/admin-db'
@@ -120,8 +120,96 @@ export async function readEigenInferenceUsdSince(sql: postgres.Sql | postgres.Tr
   return amount(row!.usd, 'eigenInference base cost')
 }
 
+/**
+ * The error of a logged attempt, without its input: log-call.ts stores `input=<…> | error=<…>`
+ * (or `error=<…>` alone), cut at 300 characters. The input part never leaves (it can hold a
+ * transcript or a message); an error the cut removed is null.
+ */
+export function attemptError(context: string | null): string | null {
+  if (context === null) return null
+  if (context.startsWith('error=')) return context.slice('error='.length)
+  const marker = ' | error='
+  const at = context.lastIndexOf(marker)
+  return at === -1 ? null : context.slice(at + marker.length)
+}
+
+type CallRow = {
+  at: string
+  userId: string
+  name: string
+  email: string
+  task: string | null
+  model: string | null
+  operation: string
+  attempt: number | null
+  outcome: string | null
+  durationMs: number | null
+  costUsd: string
+  context: string | null
+  onEigenInference: boolean
+}
+
+const OUTCOMES = new Set(['ok', 'error', 'cut_short'])
+
+/** The company's model-call attempts behind settings.ai_calls, newest first. */
+export async function readAiCalls(sql: postgres.Sql | postgres.TransactionSql, filter: AiCallsFilter): Promise<AiCall[]> {
+  await assertReadsEveryRow(sql, 'The model-call log')
+  const rows = await sql<CallRow[]>`
+    SELECT
+      to_char(a.created_at, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at,
+      a.user_id AS "userId",
+      u.name,
+      u.email,
+      a.task,
+      a.model,
+      a.operation,
+      a.attempt,
+      a.outcome,
+      a.duration_ms AS "durationMs",
+      a.total_cost_usd AS "costUsd",
+      a.context,
+      (a.provider = ${PLATFORM_AI_ACTIVITY_PROVIDER}) AS "onEigenInference"
+    FROM activity_call_log a
+    JOIN "user" u ON u.id = a.user_id
+    WHERE a.provider IN ${sql([...ACTIVITY_PAGE_LLM_PROVIDERS])}
+      ${filter.since === null ? sql`` : sql`AND a.created_at >= (${filter.since}::timestamptz AT TIME ZONE 'UTC')`}
+      ${filter.until === null ? sql`` : sql`AND a.created_at <= (${filter.until}::timestamptz AT TIME ZONE 'UTC')`}
+      ${filter.task === null ? sql`` : sql`AND a.task = ${filter.task}`}
+      ${filter.outcome === null ? sql`` : sql`AND a.outcome = ${filter.outcome}`}
+      ${filter.userId === null ? sql`` : sql`AND a.user_id = ${filter.userId}`}
+    ORDER BY a.created_at DESC
+    LIMIT ${filter.limit}
+  `
+  return rows.map((r) => {
+    if (r.outcome !== null && !OUTCOMES.has(r.outcome)) {
+      throw new Error(`activity_call_log outcome is not one of ok · error · cut_short: ${r.outcome}`)
+    }
+    return {
+      at: r.at,
+      userId: r.userId,
+      name: r.name.trim() === '' ? r.email : r.name,
+      task: r.task,
+      model: usageModelLabel(r.model, r.onEigenInference),
+      operation: r.operation,
+      attempt: r.attempt,
+      outcome: r.outcome as AiCall['outcome'],
+      durationMs: r.durationMs,
+      costUsd: amount(r.costUsd, 'cost'),
+      error: r.outcome === 'ok' ? null : attemptError(r.context),
+    }
+  })
+}
+
 export const liveAiUsagePort: AiUsagePort = {
   billing: async () => aiBillingFromEnv(),
+  async calls(filter) {
+    const sql = createAdminSql(1)
+    try {
+      return await readAiCalls(sql, filter)
+    } finally {
+      await sql.end()
+    }
+  },
   async rows(period) {
     const sql = createAdminSql(1)
     try {

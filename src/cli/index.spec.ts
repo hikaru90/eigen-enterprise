@@ -307,6 +307,7 @@ describe('runCli: happy paths through the full registry pipeline', () => {
           'settings.oauth_app_clear',
           'settings.ai_credit_get',
           'settings.ai_usage_overview',
+          'settings.ai_calls',
           'settings.plan_get',
           'settings.plan_upgrade',
           'kernel.export_company',

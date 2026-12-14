@@ -1,5 +1,6 @@
 import type { AiBilling } from '../ai-usage/billing'
 import type { AiUsageOverview, AiUsageRow } from '../ai-usage/overview'
+import type { AiCall, AiCallsFilter } from './ai-usage-tools'
 import type { ToolContext } from './types'
 import { describe, expect, it } from 'vitest'
 import { createAiUsageTools, KERNEL_AI_USAGE_TOOL_NAMES, type AiUsagePort } from './ai-usage-tools'
@@ -38,6 +39,7 @@ function makeRegistry(billing: AiBilling | null = null) {
       return [ROW]
     },
     billing: async () => billing,
+    calls: async () => [],
   }
   const registry = new KernelRegistry({
     eventSink: new InMemoryEventSink(),
@@ -49,11 +51,11 @@ function makeRegistry(billing: AiBilling | null = null) {
 }
 
 describe('settings.ai_usage_overview', () => {
-  it('is one read tool for the owner and admins', () => {
-    const tools = createAiUsageTools({ port: { rows: async () => [], billing: async () => null } })
+  it('the overview and the per-attempt call log are read tools for the owner and admins', () => {
+    const tools = createAiUsageTools({ port: { rows: async () => [], billing: async () => null, calls: async () => [] } })
     expect(tools.map((t) => t.name)).toEqual([...KERNEL_AI_USAGE_TOOL_NAMES])
-    expect(KERNEL_AI_USAGE_TOOL_NAMES).toEqual(['settings.ai_usage_overview'])
-    expect(tools[0]).toMatchObject({ auditClass: 'read', permission: { roles: ['admin'] } })
+    expect(KERNEL_AI_USAGE_TOOL_NAMES).toEqual(['settings.ai_usage_overview', 'settings.ai_calls'])
+    for (const tool of tools) expect(tool).toMatchObject({ auditClass: 'read', permission: { roles: ['admin'] } })
   })
 
   it('answers an admin without an approval, for the period asked (UTC dates) or all of it', async () => {
@@ -77,7 +79,7 @@ describe('settings.ai_usage_overview', () => {
       approvalPolicy: new ModeAwareApprovalPolicy(new Set(), new InMemoryApprovalModeStore('ask')),
       approvalStore: new InMemoryApprovalStore(),
     })
-    for (const tool of createAiUsageTools({ port: { rows: async (p) => (reads.push(p), [ROW, CW]), billing: async () => null } })) registry.register(tool)
+    for (const tool of createAiUsageTools({ port: { rows: async (p) => (reads.push(p), [ROW, CW]), billing: async () => null, calls: async () => [] } })) registry.register(tool)
     const out = (await registry.execute('settings.ai_usage_overview', { user_id: 'cw-ada', from: '2026-11-01', to: '2026-11-27' }, admin)) as AiUsageOverview
     expect(out.totals).toEqual({ costUsd: 1, calls: 3, promptTokens: 100, completionTokens: 20, cachedTokens: 0 })
     expect(out.people).toEqual([expect.objectContaining({ userId: 'cw-ada', kind: 'coworker' })])
@@ -110,5 +112,71 @@ describe('settings.ai_usage_overview', () => {
       await expect(registry.execute('settings.ai_usage_overview', input, admin)).rejects.toMatchObject({ code: 'invalid_input' })
     }
     expect(reads).toEqual([])
+  })
+})
+
+describe('settings.ai_calls', () => {
+  const CALL: AiCall = {
+    at: '2026-12-14T14:50:50.000Z',
+    userId: 'u-mia',
+    name: 'Mia',
+    task: 'speech.stt',
+    model: 'eigenInference',
+    operation: 'llm.stt.error(attempt=1,model=mistral/voxtral-mini-transcribe-3-0)',
+    attempt: 1,
+    outcome: 'error',
+    durationMs: 150_004,
+    costUsd: 0,
+    error: 'LLM STT request timed out after 150000ms',
+  }
+
+  function callsRegistry() {
+    const filters: AiCallsFilter[] = []
+    const registry = new KernelRegistry({
+      eventSink: new InMemoryEventSink(),
+      approvalPolicy: new ModeAwareApprovalPolicy(new Set(), new InMemoryApprovalModeStore('ask')),
+      approvalStore: new InMemoryApprovalStore(),
+    })
+    const port: AiUsagePort = { rows: async () => [], billing: async () => null, calls: async (f) => (filters.push(f), [CALL]) }
+    for (const tool of createAiUsageTools({ port })) registry.register(tool)
+    return { registry, filters }
+  }
+
+  it('answers an admin with the attempts, newest 50 by default, without an approval', async () => {
+    const { registry, filters } = callsRegistry()
+    expect(await registry.execute('settings.ai_calls', {}, admin)).toEqual({ calls: [CALL] })
+    expect(filters).toEqual([{ since: null, until: null, task: null, outcome: null, userId: null, limit: 50 }])
+  })
+
+  it('passes the filters through: period, task, outcome, principal, limit', async () => {
+    const { registry, filters } = callsRegistry()
+    await registry.execute(
+      'settings.ai_calls',
+      { since: '2026-12-14T14:00:00Z', until: '2026-12-14T15:00:00Z', task: 'speech.stt', outcome: 'error', user_id: 'u-mia', limit: 200 },
+      admin,
+    )
+    expect(filters).toEqual([
+      { since: '2026-12-14T14:00:00Z', until: '2026-12-14T15:00:00Z', task: 'speech.stt', outcome: 'error', userId: 'u-mia', limit: 200 },
+    ])
+  })
+
+  it('refuses a member before reading anything', async () => {
+    const { registry, filters } = callsRegistry()
+    await expect(registry.execute('settings.ai_calls', {}, member)).rejects.toMatchObject({ code: 'permission_denied' })
+    expect(filters).toEqual([])
+  })
+
+  it('refuses a moment that is none, an outcome outside the set, a limit over 200 and a period that ends before it starts', async () => {
+    const { registry, filters } = callsRegistry()
+    for (const input of [
+      { since: 'an hour ago' },
+      { outcome: 'slow' },
+      { limit: 201 },
+      { limit: 0 },
+      { since: '2026-12-14T15:00:00Z', until: '2026-12-14T14:00:00Z' },
+    ]) {
+      await expect(registry.execute('settings.ai_calls', input, admin)).rejects.toMatchObject({ code: 'invalid_input' })
+    }
+    expect(filters).toEqual([])
   })
 })

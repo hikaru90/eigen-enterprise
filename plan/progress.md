@@ -3,6 +3,15 @@
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
 
+## 2026-12-14 — `settings.ai_calls`: the per-attempt model-call log for admins (MCP, `ee`, agent)
+
+Owner: "expose ai usage on the mcp for admins" (while debugging a call's "LLM STT request timed out after 150000ms" on ee-one).
+
+- `settings.ai_usage_overview` (admin) already reached MCP; what no tool reached was the per-attempt log (`activity_call_log`: task, model, attempt, outcome, duration, error) — only `/api/activity`, and only one's own rows. New admin read **`settings.ai_calls`** (kernel, ai-usage-tools.ts + `readAiCalls` in server/ai-usage/store.ts on the admin connection): company-wide, newest first, filters since/until (ISO), task, outcome, user_id, limit ≤ 200. **Decision:** the row's input preview never leaves (it can hold a transcript); only the `error=` part of `context` does (`attemptError`). Core-api lock: +1 tool.
+- **Not changed, flagged:** MCP maps every caller to `admin` (`toKernelPrincipal` in server/mcp/server.ts, "Phase 0"), whatever their company role; and an API key is `kind: 'agent'`, so person-only reads like `settings.my_ai_usage` refuse it. Real roles on MCP is an owner decision (it takes admin tools away from non-admin keys).
+- **STT timeout on ee-one (open):** ee-one runs speech on eigenInference/Opper (`mistral/voxtral-mini-transcribe-3-0`); 259 STT calls on 12-14. Per-attempt durations need this tool live on ee-one (or SSH, which timed out from here on both boxes 12-14).
+- Specs written (ai-usage-tools.spec.ts, store.pg.spec.ts), not run (tests run on release).
+
 ## 2026-12-14 — Wish round 12-14 (both boards) → v0.5.85
 
 Owner (away): "integrate the next round of contributions … from the MCP … sub agents on low … cut a release and release it … track how long the testing takes". Six new wishes (ee-one 8581d484, 69d2a3f1; cerberus e22cf15b, 7232634b, 98d36704, 30d8194f), four low-effort subagents, integrated on branch `wishes-12-14`.
