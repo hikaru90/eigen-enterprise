@@ -35,9 +35,9 @@
     "sha256": "8786429e3a5cc598f22d9f06efc501685a31fc4e01804b82f9de8649a362a226"
   },
   "coworkers": {
-    "version": "1.1.0",
+    "version": "1.2.0",
     "repo": "hikaru90/ee-mod-coworkers",
-    "sha256": "f4514bbf6aeb457b266f1e31e496d1aac354808c22b820dc1c230a5ec877e598"
+    "sha256": "df0740305764edacfcf92c61223b3f38cc3d52d4b245039f3f3b3d12f97e43ac"
   },
   "demo": {
     "version": "1.0.0",
@@ -55,9 +55,9 @@
     "sha256": "7e539dd012dffa3617786328e96040017a400ed785bb65df17bda2052fd0872a"
   },
   "messages": {
-    "version": "1.0.0",
+    "version": "1.1.0",
     "repo": "hikaru90/ee-mod-messages",
-    "sha256": "9b1d87757ce4df54347e87a5a0e535ccb5a20e21038012f78c4a8687c4b7c399"
+    "sha256": "754f1ab09999e482235b334d55610ec1e20073cdcdf30b5628ac5f1555b86e26"
   },
   "module-hub": {
     "version": "1.0.0",
