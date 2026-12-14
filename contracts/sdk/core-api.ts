@@ -5475,7 +5475,9 @@ export type CoreApiTools = {
   }
   "memory.company_projects": {
     input: {
+      "from"?: string | null
       "group"?: string
+      "to"?: string | null
       "who"?: string
     }
     output: unknown
@@ -5709,7 +5711,12 @@ export type CoreApiTools = {
     output: unknown
   }
   "memory.my_work": {
-    input: Record<string, never>
+    input: {
+      "from"?: string | null
+      "includeUndated"?: boolean
+      "sources"?: Array<"own" | "assigned" | "handover" | "follow_up" | "reminder">
+      "to"?: string | null
+    }
     output: unknown
   }
   "memory.order_project_task": {
@@ -5938,6 +5945,8 @@ export type CoreApiTools = {
   "memory.team_overview": {
     input: {
       "days"?: number
+      "from"?: string | null
+      "to"?: string | null
     }
     output: unknown
   }
