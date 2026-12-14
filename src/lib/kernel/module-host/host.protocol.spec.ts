@@ -2,6 +2,7 @@ import { connect } from 'node:net'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import { CORE_API_VERSION } from '../../../../contracts/core-api-version'
 import { moduleSocketDir } from '../../../../contracts/module-workload'
 import { getCurrentTool, getCurrentTraceGroupId, runWithTrace } from '../../server/activity/trace-context'
 import { emitKernelEvent } from '../events'
@@ -98,7 +99,7 @@ describe('eem/1 authentication', () => {
     const token = await deployRaw()
     const c = await client()
     await expect(c.conn.call('hello', { protocol: 'eem/1', moduleId: 'hello', commit: C1, token })).resolves.toEqual({
-      coreApi: '1.0.0',
+      coreApi: CORE_API_VERSION,
       heartbeatMs: 10_000,
       grants: { background: false, secrets: [] },
     })

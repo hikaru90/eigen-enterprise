@@ -116,8 +116,6 @@ export const AI_TASKS = {
   'calendar.mail_proposal': { product: 'calendar', label: 'Appointments from mail', op: 'calendar_mail_proposal' },
   'calendar.event_parse': { product: 'calendar', label: 'Events from a description' },
 
-  'support.answer': { product: 'support', label: 'Support chat answers' },
-  'support.knowledge': { product: 'support', label: 'Support knowledge embeddings' },
 
   'handover.sentence': { product: 'handover', label: 'Handover sentences', op: 'handover_sentence' },
 
@@ -159,6 +157,8 @@ export const AI_TASKS = {
   'speech.tts': { product: 'speech', label: 'Text to speech' },
   'speech.voice_message_summary': { product: 'speech', label: 'Voice message summaries' },
   'speech.stt_judge': { product: 'speech', label: 'Transcript check', op: 'stt_judge' },
+  'support.answer': { product: 'support', label: 'Support chat answers' },
+  'support.knowledge': { product: 'support', label: 'Support knowledge embeddings' },
 
   'setup.provider_test': { product: 'setup', label: 'Provider connection tests' },
   'setup.eval': { product: 'setup', label: 'Quality evaluations' },
