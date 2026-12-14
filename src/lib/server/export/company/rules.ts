@@ -314,6 +314,9 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   // The company graph (0228): compiled from brain_item by the graph compiler; rebuilt from it.
   brain_entity: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
   brain_entity_alias: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
+  // Entity identifiers (0281): the domains and addresses people and modules keyed entities by — the
+  // compiler does not rebuild what a person or module attached, so the company takes them along.
+  brain_entity_identifier: full,
   brain_resolution_log: excluded('the company graphâs resolution log; rebuilt by the graph compiler'),
   brain_dedupe_pair: excluded('the company brain dedupe job’s pair memory; rebuilt by the dedupe job'),
   brain_content: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),

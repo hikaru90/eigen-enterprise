@@ -127,4 +127,34 @@ describe('runGraphCompilerPass', () => {
     expect(d.projection.upsertContent).toHaveBeenCalledWith(expect.objectContaining({ entities: [] }))
     info.mockRestore()
   })
+
+  // CRM groundwork (plan/phase-crm.md C0): a module's structured addresses (a mail's From/To) key people.
+  it('structured address hints: a known address links its entity, an unknown named one keys a new person, a bare unknown one links no one', async () => {
+    const known = { id: 'e-known', kind: 'person' as const, canonicalKey: 'k', label: 'Known', memberUserId: null }
+    const created = { id: 'e-jane', kind: 'person' as const, canonicalKey: 'jane doe', label: 'Jane Doe', memberUserId: null }
+    const claims: Array<[string, string, string, string]> = []
+    const store = {
+      memberByEmail: async () => null,
+      entityByIdentifier: async (_k: string, v: string) => (v === 'known@acme.com' ? known : null),
+      claimIdentifier: async (entityId: string, kind: string, value: string, source: string) => {
+        claims.push([entityId, kind, value, source])
+        return { holderId: entityId, attached: true }
+      },
+      addAlias: async () => {},
+      log: async () => {},
+      entityByKey: async () => null,
+      entityByAlias: async () => null,
+      membersWithoutEntity: async () => [],
+      nearestMemberEntities: async () => [],
+      nearestEntities: async () => [],
+      createEntity: async () => created,
+    } as never
+    const addresses = [{ address: 'Known@Acme.com' }, { address: 'jane@acme.com', name: 'Jane Doe' }, { address: 'news@shop.example' }]
+    const { d, marks } = deps([item('a', { entityHints: { addresses } })], { store })
+    await runGraphCompilerPass(d)
+    expect(marks).toEqual([['a', true]])
+    expect(claims).toEqual([['e-jane', 'email', 'jane@acme.com', 'intake']])
+    const entities = (d.projection.upsertContent as ReturnType<typeof vi.fn>).mock.calls[0]![0].entities.map((e: { id: string }) => e.id)
+    expect(entities.sort()).toEqual(['e-jane', 'e-known'])
+  })
 })
