@@ -42,4 +42,11 @@ describe('copyPublicStatic', () => {
     expect(() => copyPublicStatic(repo(), out, ['missing.js'])).toThrow(/public\.static lists "missing\.js"/)
     expect(existsSync(path.join(out, 'client', 'missing.js'))).toBe(false)
   })
+  it('fails loud instead of overwriting a file Vite built under the same name', () => {
+    const out = mkdtempSync(path.join(tmpdir(), 'out-'))
+    mkdirSync(path.join(out, 'client'))
+    writeFileSync(path.join(out, 'client', 'widget.js'), 'built')
+    expect(() => copyPublicStatic(repo(), out, ['widget.js'])).toThrow(/collides/)
+    expect(readFileSync(path.join(out, 'client', 'widget.js'), 'utf8')).toBe('built')
+  })
 })

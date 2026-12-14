@@ -476,7 +476,10 @@ export function copyPublicStatic(dir, out, names) {
     if (!existsSync(from) || !statSync(from).isFile())
       throw new Error(`${dir}/release.json: public.static lists "${name}" but ${from} is not a file`)
     mkdirSync(path.join(out, 'client'), { recursive: true })
-    copyFileSync(from, path.join(out, 'client', name))
+    const to = path.join(out, 'client', name)
+    // Never overwrite a file Vite emitted under the same name: rename the static file instead.
+    if (existsSync(to)) throw new Error(`${dir}/release.json: public.static "${name}" collides with a built client file of the same name`)
+    copyFileSync(from, to)
   }
 }
 
