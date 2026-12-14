@@ -105,7 +105,7 @@ export function createTaskTools(opts: TaskToolDeps = {}): ToolDescriptor[] {
     {
       ...base,
       name: 'tasks.assignees',
-      summary: "List the company's members a task can be assigned to (id, name, email): members only, never contacts.",
+      summary: "List the company's members a task can be assigned to (id, name, email): members only, never contacts. While privacy mode is on, email is null and hidden people are left out.",
       auditClass: 'read',
       inputSchema: emptyInput,
       handler: async (ctx) => ({ members: await (await service()).listAssignees(await deps(), (await actor(ctx)).userId) }),

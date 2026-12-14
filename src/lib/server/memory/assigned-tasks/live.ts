@@ -2,6 +2,7 @@ import type { AssignedTaskDeps, ProjectOwnTask, TaskNotification, TaskProject, T
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 import type { CoworkersTasksPort } from '$lib/ports/coworkers'
+import { livePrivacy } from '$lib/server/privacy'
 import { dbAssignedTaskStore } from './db-store'
 
 /**
@@ -105,6 +106,7 @@ export async function assignedTaskDeps(): Promise<AssignedTaskDeps> {
         const { formerMemberName } = await import('$lib/server/members/former')
         return formerMemberName(id)
       },
+      privacy: livePrivacy,
     },
     projects: liveProjects,
     notify: liveTaskNotify,
