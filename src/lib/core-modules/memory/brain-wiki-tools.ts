@@ -4,6 +4,7 @@ import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import type { WikiFileInput, WikiFileResult } from '$lib/server/brain/wiki/file-answer'
 import type { WikiSearchHit } from '$lib/server/brain/wiki/search'
+import { maskWikiHistory, maskWikiHits, maskWikiIndex, maskWikiLog, maskWikiPages, type BrainPrivacy } from '$lib/server/privacy/brain'
 import { WIKI_PAGE_KINDS, type WikiIndex, type WikiLogLine, type WikiPageKind, type WikiReadPage, type WikiRevisionView } from '$lib/server/brain/wiki/types'
 import { liveMemoryWriterOf, requireWriter, type MemoryWriter } from './assistant-writes'
 import { BRAIN_WIKI_TOOL_NAMES } from './manifest'
@@ -22,6 +23,12 @@ import { BRAIN_WIKI_TOOL_NAMES } from './manifest'
  * - W4 (query path): `brain.wiki_index {kind}` (one kind's lines: the second level once the index
  *   outgrows the turn), `brain.wiki_search` (hybrid lexical + vector over pages), and
  *   `brain.wiki_file_answer` (the brain files a durable answer back as a topic page).
+ *
+ * Privacy mode (owner, 2026-12-14): the reads are masked for the caller at read time
+ * ($lib/server/privacy/brain) — a hidden member's person page is absent (index, read, search,
+ * history; it cannot be corrected or restored while the mode is on), and their names, address and
+ * page slug read "Hidden person" in every other page, line and log entry. Pages compiled before the
+ * mode was switched on need no rebuild; the people pass stops building their page (wiki/live.ts).
  */
 
 export { BRAIN_WIKI_TOOL_NAMES }
@@ -40,6 +47,8 @@ export type BrainWikiToolDeps = {
   /** `userId`: the searcher, who pays the query embedding. */
   search?: (query: string, k: number, userId: string) => Promise<WikiSearchHit[]>
   fileAnswer?: (input: WikiFileInput) => Promise<WikiFileResult>
+  /** Privacy mode on the brain's reads, for the caller (live: $lib/server/privacy). */
+  privacy?: (readerId: string) => Promise<BrainPrivacy>
 }
 
 const read = () => import('$lib/server/brain/wiki/read')
@@ -48,6 +57,7 @@ const adminDb = async () => (await import('$lib/server/brain/intake/port')).brai
 const memberDb = async () => (await import('$lib/server/db')).companyDb()
 
 const live: Required<BrainWikiToolDeps> = {
+  privacy: async (readerId) => (await import('$lib/server/privacy')).liveBrainPrivacy(readerId),
   index: async (opts) => (await read()).wikiIndex(await memberDb(), opts),
   read: async (slugs) => (await read()).wikiRead(await memberDb(), slugs),
   log: async (limit) => (await read()).wikiLog(await memberDb(), limit),
@@ -94,6 +104,11 @@ const correctInput = z
 const revertInput = z.object({ slug: z.string().min(1).max(200), version: z.number().int().min(1) }).strict()
 const schemaSetInput = z.object({ body: z.string().trim().min(1).max(50_000) }).strict()
 
+/** A hidden member's person page is absent while privacy mode is on: it is neither corrected nor restored. */
+async function refuseHiddenPage(d: Required<BrainWikiToolDeps>, ctx: ToolContext, slug: string): Promise<void> {
+  if ((await d.privacy(ctx.principal.id)).isHiddenPage(slug)) throw new KernelError('invalid_input', `No wiki page "${slug}".`)
+}
+
 export function createBrainWikiTools(overrides: BrainWikiToolDeps = {}): ToolDescriptor[] {
   const d = { ...live, ...overrides }
   return [
@@ -105,9 +120,10 @@ export function createBrainWikiTools(overrides: BrainWikiToolDeps = {}): ToolDes
       permission: { roles: MEMBER },
       auditClass: 'read',
       inputSchema: indexInput,
-      handler: async (_ctx, input) => {
+      handler: async (ctx, input) => {
         const { kind } = indexInput.parse(input ?? {})
-        return d.index(kind ? { kind } : {})
+        const [index, privacy] = await Promise.all([d.index(kind ? { kind } : {}), d.privacy(ctx.principal.id)])
+        return maskWikiIndex(privacy, index)
       },
     },
     {
@@ -118,7 +134,10 @@ export function createBrainWikiTools(overrides: BrainWikiToolDeps = {}): ToolDes
       permission: { roles: MEMBER },
       auditClass: 'read',
       inputSchema: readInput,
-      handler: async (_ctx, input) => ({ pages: await d.read(readInput.parse(input).slugs) }),
+      handler: async (ctx, input) => {
+        const [pages, privacy] = await Promise.all([d.read(readInput.parse(input).slugs), d.privacy(ctx.principal.id)])
+        return { pages: maskWikiPages(privacy, pages) }
+      },
     },
     {
       name: 'brain.wiki_log',
@@ -127,7 +146,10 @@ export function createBrainWikiTools(overrides: BrainWikiToolDeps = {}): ToolDes
       permission: { roles: MEMBER },
       auditClass: 'read',
       inputSchema: logInput,
-      handler: async (_ctx, input) => ({ lines: await d.log(logInput.parse(input ?? {}).limit) }),
+      handler: async (ctx, input) => {
+        const [lines, privacy] = await Promise.all([d.log(logInput.parse(input ?? {}).limit), d.privacy(ctx.principal.id)])
+        return { lines: maskWikiLog(privacy, lines) }
+      },
     },
     {
       name: 'brain.wiki_history',
@@ -136,9 +158,9 @@ export function createBrainWikiTools(overrides: BrainWikiToolDeps = {}): ToolDes
       permission: { roles: MEMBER },
       auditClass: 'read',
       inputSchema: historyInput,
-      handler: async (_ctx, input) => {
+      handler: async (ctx, input) => {
         const { slug } = historyInput.parse(input)
-        const revisions = await d.history(slug)
+        const revisions = maskWikiHistory(await d.privacy(ctx.principal.id), slug, await d.history(slug))
         if (!revisions) throw new KernelError('invalid_input', `No wiki page "${slug}".`)
         return { slug, revisions }
       },
@@ -154,6 +176,7 @@ export function createBrainWikiTools(overrides: BrainWikiToolDeps = {}): ToolDes
       activity: (input: z.infer<typeof correctInput>) => `Corrected the company wiki page ${input.slug}`,
       handler: async (ctx, input) => {
         const i = correctInput.parse(input)
+        await refuseHiddenPage(d, ctx, i.slug)
         const writer = requireWriter(await d.writerOf(ctx))
         try {
           return await d.correct({ slug: i.slug, statement: i.statement, userId: writer.userId })
@@ -174,6 +197,7 @@ export function createBrainWikiTools(overrides: BrainWikiToolDeps = {}): ToolDes
       activity: (input: z.infer<typeof revertInput>) => `Restored version ${input.version} of the company wiki page ${input.slug}`,
       handler: async (ctx, input) => {
         const i = revertInput.parse(input)
+        await refuseHiddenPage(d, ctx, i.slug)
         try {
           return await d.revert(i.slug, i.version, ctx.principal.id)
         } catch (err) {
@@ -192,7 +216,8 @@ export function createBrainWikiTools(overrides: BrainWikiToolDeps = {}): ToolDes
       inputSchema: searchInput,
       handler: async (ctx, input) => {
         const { query, k } = searchInput.parse(input)
-        return { hits: await d.search(query, k, ctx.principal.id) }
+        const [hits, privacy] = await Promise.all([d.search(query, k, ctx.principal.id), d.privacy(ctx.principal.id)])
+        return { hits: maskWikiHits(privacy, hits) }
       },
     },
     {

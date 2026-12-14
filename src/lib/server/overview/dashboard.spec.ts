@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { InMemoryApprovalStore } from '$lib/kernel/approvals'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
+import { privacyOff } from '$lib/server/privacy/rule'
 
 const { kernelHolder, roleMock, backupsMock, upgradeMock, eventRows, journeyRows, assignedTasks, reminders, notices, decisions, companyModules } = vi.hoisted(() => ({
   companyModules: { records: [] as unknown[], sharing: null as unknown },
@@ -123,7 +124,7 @@ function taskDeps(): AssignedTaskDeps {
   ]
   const deps: AssignedTaskDeps = {
     store: memoryAssignedTaskStore(),
-    directory: { get: async (id) => people.find((p) => p.id === id) ?? null, list: async () => people, formerName: async () => null },
+    directory: { get: async (id) => people.find((p) => p.id === id) ?? null, list: async () => people, formerName: async () => null, privacy: privacyOff },
     notify: async () => {},
     withdraw: async () => {},
     coworkerWork: async () => {

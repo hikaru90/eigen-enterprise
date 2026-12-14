@@ -1,3 +1,4 @@
+import type { Presented, PrivacyReader, PrivacyView } from '$lib/server/privacy/rule'
 import type { AssignedTask, AssignedTaskComment, AssignedTaskStore, AssigneeUpdate, AssignerUpdate, TaskSide } from './store'
 
 /**
@@ -24,7 +25,15 @@ export type TaskDirectory = {
   list(): Promise<TaskPerson[]>
   /** A removed member's label ("Former member" (no name kept: GDPR, wish f3bd0f54), Contribute 81f2b4a7); null = not one. Display only. */
   formerName(id: string): Promise<string | null>
+  /**
+   * Privacy mode for one viewer ($lib/server/privacy): every name shown to a person (views,
+   * notifications, refusals) and the assignee list go through it. Validation reads real data.
+   */
+  privacy: PrivacyReader
 }
+
+/** A person to give a task to, as listed: the email is null while privacy mode is on. */
+export type TaskAssignee = Presented<TaskPerson>
 
 export type TaskNotification = {
   title: string
@@ -174,7 +183,8 @@ async function views(d: AssignedTaskDeps, viewerId: string, tasks: AssignedTask[
   for (const t of tasks) ids.add(t.assignerId).add(t.assigneeId)
   for (const c of comments) ids.add(c.authorId)
   const names = new Map<string, string>()
-  for (const id of ids) names.set(id, (await d.directory.get(id))?.name ?? (await d.directory.formerName(id)) ?? FORMER_MEMBER)
+  const privacy = await d.directory.privacy(viewerId)
+  for (const id of ids) names.set(id, await nameIn(d, privacy, id))
   const person = (id: string) => ({ id, name: names.get(id) ?? FORMER_MEMBER })
   const projects = new Map<string, { id: string; label: string } | null>()
   for (const t of tasks) {
@@ -218,11 +228,17 @@ async function viewOne(d: AssignedTaskDeps, viewerId: string, task: AssignedTask
   return (await views(d, viewerId, [task]))[0]
 }
 
-/** The members a person can give a task to: everyone in the company but themself. */
-export async function listAssignees(d: AssignedTaskDeps, userId: string): Promise<TaskPerson[]> {
-  return (await d.directory.list())
-    .filter((p) => p.id !== userId)
-    .map((p) => ({ id: p.id, name: p.name, email: p.email, ...(p.kind ? { kind: p.kind } : {}) }))
+/**
+ * The members a person can give a task to: everyone in the company but themself. Privacy mode on:
+ * hidden people are left out and no email is shown (null).
+ */
+export async function listAssignees(d: AssignedTaskDeps, userId: string): Promise<TaskAssignee[]> {
+  const privacy = await d.directory.privacy(userId)
+  return privacy.presentPeople(
+    (await d.directory.list())
+      .filter((p) => p.id !== userId)
+      .map((p) => ({ id: p.id, name: p.name, email: p.email, ...(p.kind ? { kind: p.kind } : {}) })),
+  )
 }
 
 /**
@@ -287,7 +303,7 @@ export async function assignTask(
     await d.coworkerWork({ kind: 'assigned', taskId: task.id, coworkerId: assignee.id, byUserId: assigner.id, at, delegationChain })
   } else {
     await send(d, assignee.id, {
-      title: `${assigner.name} assigned you a task`,
+      title: `${await nameOf(d, assignee.id, assigner.id)} assigned you a task`,
       body: snippet(dueOn ? `${title} · due ${dueOn}` : title),
       url: TASKS_URL,
       tag: `assigned-task-${task.id}`,
@@ -316,12 +332,12 @@ export async function needsYouTasks(d: AssignedTaskDeps, userId: string): Promis
 export async function completeTask(d: AssignedTaskDeps, actor: TaskActor, taskId: string): Promise<AssignedTaskView> {
   const { task, side } = await visibleTask(d, actor.userId, taskId)
   if (side !== 'assignee') {
-    const name = (await d.directory.get(task.assigneeId))?.name ?? FORMER_MEMBER
+    const name = await nameOf(d, actor.userId, task.assigneeId)
     throw new AssignedTaskError('forbidden', `Only ${name} can mark this task done: it is assigned to them.`)
   }
   const done = await d.store.complete(task.id, nowOf(d))
   if (!done) throw new AssignedTaskError('conflict', `'${task.title}' is already done.`)
-  const assignee = (await d.directory.get(task.assigneeId))?.name ?? FORMER_MEMBER
+  const assignee = await nameOf(d, task.assignerId, task.assigneeId)
   await send(d, task.assignerId, {
     title: `${assignee} completed '${snippet(task.title, 80)}'`,
     body: snippet(task.title),
@@ -339,7 +355,6 @@ export async function commentOnTask(d: AssignedTaskDeps, actor: TaskActor, taskI
   const comment = { id: newIdOf(d), taskId: task.id, authorId: actor.userId, body: text, createdAt: nowOf(d) }
   const updated = await d.store.addComment(comment, side)
   const authorPerson = await d.directory.get(actor.userId)
-  const author = authorPerson?.name ?? FORMER_MEMBER
   const assignee = side === 'assigner' ? await d.directory.get(task.assigneeId) : null
   if (assignee?.kind === 'coworker') {
     // A person's comment on an open task an AI co-worker works asks it for one more turn; a co-worker's comment does not.
@@ -347,7 +362,9 @@ export async function commentOnTask(d: AssignedTaskDeps, actor: TaskActor, taskI
       await d.coworkerWork({ kind: 'commented', taskId: task.id, coworkerId: assignee.id, byUserId: actor.userId, commentId: comment.id, at: comment.createdAt })
     }
   } else {
-    await send(d, side === 'assignee' ? task.assignerId : task.assigneeId, {
+    const recipient = side === 'assignee' ? task.assignerId : task.assigneeId
+    const author = authorPerson ? await nameOf(d, recipient, actor.userId) : FORMER_MEMBER
+    await send(d, recipient, {
       title: `${author} commented on '${snippet(task.title, 80)}'`,
       body: snippet(text),
       url: TASKS_URL,
@@ -392,8 +409,16 @@ export type ProjectAssignedTask = {
   assigner: { id: string; name: string }
 }
 
-async function nameOf(d: AssignedTaskDeps, id: string): Promise<string> {
-  return (await d.directory.get(id))?.name ?? (await d.directory.formerName(id)) ?? FORMER_MEMBER
+/** How a person reads to this viewer: their name (privacy mode: "Hidden person" for a hidden one), a removed member's label. */
+async function nameOf(d: AssignedTaskDeps, viewerId: string, id: string): Promise<string> {
+  return nameIn(d, await d.directory.privacy(viewerId), id)
+}
+
+/** nameOf with the viewer's privacy rule already read (one read for a whole list). */
+async function nameIn(d: AssignedTaskDeps, privacy: PrivacyView, id: string): Promise<string> {
+  const person = await d.directory.get(id)
+  if (!person) return (await d.directory.formerName(id)) ?? FORMER_MEMBER
+  return privacy.on ? privacy.displayName({ id, name: person.name }) : person.name
 }
 
 /** The tasks assigned in one project, for a viewer who may see it (else not found). */
@@ -404,7 +429,8 @@ export async function projectAssignedTasks(d: AssignedTaskDeps, viewerId: string
   }
   const tasks = await d.store.listByProjects([project.id])
   const names = new Map<string, string>()
-  for (const t of tasks) for (const id of [t.assigneeId, t.assignerId]) if (!names.has(id)) names.set(id, await nameOf(d, id))
+  const privacy = await d.directory.privacy(viewerId)
+  for (const t of tasks) for (const id of [t.assigneeId, t.assignerId]) if (!names.has(id)) names.set(id, await nameIn(d, privacy, id))
   return tasks.map((t) => ({
     id: t.id,
     title: t.title,
@@ -434,6 +460,7 @@ export async function projectPeople(d: AssignedTaskDeps, viewerId: string): Prom
   const assigned = await d.store.listByProjects(projects.map((p) => p.id))
   const since = nowOf(d).getTime() - WEEK_MS
   const names = new Map<string, string>()
+  const privacy = await d.directory.privacy(viewerId)
   const out: ProjectPeople[] = []
   for (const p of projects) {
     const people = new Map<string, { open: number; done: number }>([[p.ownerId, { open: 0, done: 0 }]])
@@ -447,7 +474,7 @@ export async function projectPeople(d: AssignedTaskDeps, viewerId: string): Prom
     for (const t of assigned) if (t.projectEntityId === p.id) count(t.assigneeId, t.status, t.completedAt)
     const list: ProjectPerson[] = []
     for (const [id, c] of people) {
-      if (!names.has(id)) names.set(id, await nameOf(d, id))
+      if (!names.has(id)) names.set(id, await nameIn(d, privacy, id))
       list.push({ id, name: names.get(id)!, owner: id === p.ownerId, open: c.open, doneLast7Days: c.done })
     }
     list.sort((a, b) => Number(b.owner) - Number(a.owner) || a.name.localeCompare(b.name))

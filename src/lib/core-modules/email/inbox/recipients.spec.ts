@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ToolContext } from '$lib/kernel/types'
+import { PRIVACY_OFF, privacyOff, privacyView } from '$lib/server/privacy/rule'
 import { companyRecipients, suggestRecipients } from './recipients'
 import { assignPersonalMailbox } from './service'
 import { fixture, message } from './test-fixtures'
@@ -27,9 +28,9 @@ async function setup() {
 describe('suggestRecipients', () => {
   it('finds members by name and address, prefix matches first', async () => {
     const { f } = await setup()
-    const out = await suggestRecipients(f.deps, 'ana', { query: 'ad' }, noContacts)
+    const out = await suggestRecipients(f.deps, 'ana', { query: 'ad' }, noContacts, PRIVACY_OFF)
     expect(out[0]).toEqual({ name: 'Adam Admin', address: 'adam@home.example', source: 'member' })
-    const byName = await suggestRecipients(f.deps, 'ana', { query: 'lind' }, noContacts)
+    const byName = await suggestRecipients(f.deps, 'ana', { query: 'lind' }, noContacts, PRIVACY_OFF)
     expect(byName.map((s) => s.address)).toEqual(['ana@home.example'])
   })
 
@@ -50,12 +51,12 @@ describe('suggestRecipients', () => {
       { name: 'Mara Voss', address: 'mara@sender.example' },
       { name: 'Ida Kern', address: 'ida@kern.example' },
     ]
-    const mara = await suggestRecipients(f.deps, 'ana', { query: 'mara' }, contacts)
+    const mara = await suggestRecipients(f.deps, 'ana', { query: 'mara' }, contacts, PRIVACY_OFF)
     expect(mara).toEqual([{ name: 'Mara Voss', address: 'mara@sender.example', source: 'contact' }])
-    const kai = await suggestRecipients(f.deps, 'ana', { query: 'kai' }, contacts)
+    const kai = await suggestRecipients(f.deps, 'ana', { query: 'kai' }, contacts, PRIVACY_OFF)
     expect(kai).toEqual([{ name: null, address: 'kai@partner.example', source: 'history' }])
     // The mailbox's own address is never suggested from its history.
-    expect(await suggestRecipients(f.deps, 'ana', { query: 'ana.lind@' }, contacts)).toEqual([])
+    expect(await suggestRecipients(f.deps, 'ana', { query: 'ana.lind@' }, contacts, PRIVACY_OFF)).toEqual([])
   })
 
   it('never reads mail history from mailboxes the caller does not read', async () => {
@@ -63,9 +64,9 @@ describe('suggestRecipients', () => {
     await f.store.insertMessage(
       message(ben.id, { folder: 'sent', to: [{ name: null, address: 'secret@hidden.example' }] }),
     )
-    expect(await suggestRecipients(f.deps, 'ana', { query: 'secret' }, noContacts)).toEqual([])
+    expect(await suggestRecipients(f.deps, 'ana', { query: 'secret' }, noContacts, PRIVACY_OFF)).toEqual([])
     expect(
-      (await suggestRecipients(f.deps, 'ben', { query: 'secret' }, noContacts)).map(
+      (await suggestRecipients(f.deps, 'ben', { query: 'secret' }, noContacts, PRIVACY_OFF)).map(
         (s) => s.address,
       ),
     ).toEqual(['secret@hidden.example'])
@@ -73,9 +74,9 @@ describe('suggestRecipients', () => {
 
   it('returns nothing for an empty query and honours the limit', async () => {
     const { f } = await setup()
-    expect(await suggestRecipients(f.deps, 'ana', { query: '  ' }, noContacts)).toEqual([])
+    expect(await suggestRecipients(f.deps, 'ana', { query: '  ' }, noContacts, PRIVACY_OFF)).toEqual([])
     expect(
-      await suggestRecipients(f.deps, 'ana', { query: 'home.example', limit: 2 }, noContacts),
+      await suggestRecipients(f.deps, 'ana', { query: 'home.example', limit: 2 }, noContacts, PRIVACY_OFF),
     ).toHaveLength(2)
   })
 })
@@ -86,6 +87,7 @@ describe('email.recipient_suggest tool', () => {
     const asked: string[] = []
     const tools = createInboxTools({
       inbox: async () => f.deps,
+      privacy: privacyOff,
       contacts: (ctx) => async () => {
         asked.push(ctx.principal.id)
         return [{ name: 'Ida Kern', address: 'ida@kern.example' }]
@@ -113,7 +115,7 @@ describe('companyRecipients (send to the whole company)', () => {
       ...(await base()),
       { id: 'bot', name: 'Helper', email: 'helper@home.example', firstName: null, lastName: null, kind: 'coworker' },
     ]
-    const all = await companyRecipients(f.deps, 'ana')
+    const all = await companyRecipients(f.deps, 'ana', PRIVACY_OFF)
     expect(all.map((p) => p.address)).toEqual([
       'olga@home.example',
       'adam@home.example',
@@ -122,6 +124,25 @@ describe('companyRecipients (send to the whole company)', () => {
       'sam@home.example',
     ])
     expect(all[0]).toEqual({ name: 'Olga Owner', address: 'olga@home.example' })
-    expect(await companyRecipients(f.deps, 'stranger')).toEqual([])
+    expect(await companyRecipients(f.deps, 'stranger', PRIVACY_OFF)).toEqual([])
+  })
+})
+
+describe('privacy mode (phase-privacy-mode.md P3)', () => {
+  const labels = { hidden: () => 'Hidden person', unnamed: () => 'Unnamed person' }
+  const on = privacyView({ on: true, shownUserIds: ['ana', 'ben'] }, [{ id: 'olga', kind: 'human' }], 'ana', labels)
+
+  it('suggests no colleague (their address is the suggestion); contacts and mail history stay', async () => {
+    const { f } = await setup()
+    expect((await suggestRecipients(f.deps, 'ana', { query: 'home.example' }, noContacts, on)).filter((s) => s.source === 'member')).toEqual([])
+    const contacts = async () => [{ name: 'Ida Kern', address: 'ida@kern.example' }]
+    expect(await suggestRecipients(f.deps, 'ana', { query: 'ida' }, contacts, on)).toEqual([
+      { name: 'Ida Kern', address: 'ida@kern.example', source: 'contact' },
+    ])
+  })
+
+  it('refuses the whole-company list loudly instead of showing the addresses', async () => {
+    const f = fixture()
+    await expect(companyRecipients(f.deps, 'ana', on)).rejects.toMatchObject({ code: 'permission_denied' })
   })
 })

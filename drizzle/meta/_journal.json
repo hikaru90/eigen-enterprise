@@ -1919,6 +1919,13 @@
       "when": 1795200000281,
       "tag": "0281_activity_call_log_group_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 282,
+      "version": "7",
+      "when": 1795200000282,
+      "tag": "0282_company_privacy",
+      "breakpoints": true
     }
   ]
 }

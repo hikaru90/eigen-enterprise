@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ToolContext } from '$lib/kernel/types'
+import { BRAIN_PRIVACY_OFF } from '$lib/server/privacy/brain'
 import { createBrainOverviewTools } from './brain-overview-tools'
 import { BRAIN_OVERVIEW_TOOL_NAMES, memoryManifest } from './manifest'
 
@@ -17,6 +18,7 @@ describe('brain overview tools', () => {
       calls.push(['embedding', readerId])
       return { points: [], totals: { content: 0, wiki: 0, entity: 0 }, method: 'fallback' }
     },
+    privacy: async () => BRAIN_PRIVACY_OFF,
   })
   const byName = new Map(tools.map((t) => [t.name, t]))
 

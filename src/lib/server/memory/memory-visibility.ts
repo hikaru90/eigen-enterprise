@@ -1,7 +1,7 @@
 import { and, eq, isNotNull, ne } from 'drizzle-orm'
 import { getDb } from '$lib/server/db'
 import { canonicalEntity, type MemoryVisibility, type SystemProjectKey } from '$lib/server/db/schema'
-import { ownerNameOf } from '$lib/server/memory/memory-owners'
+import { shownOwnerNameOf } from '$lib/server/memory/memory-owners'
 import { MemoryReadOnlyError } from '$lib/server/memory/memory-read-only'
 import { reconcileProjectKeys } from '$lib/server/memory/shared-memory-keys'
 
@@ -45,7 +45,7 @@ export async function resolveProjectAccess(
   return {
     entityId,
     ownerId: row.userId,
-    ownerName: await ownerNameOf(row.userId),
+    ownerName: await shownOwnerNameOf(readerId, row.userId),
     visibility: row.visibility,
     systemKey: row.systemKey ?? null,
     editable: row.userId === readerId,

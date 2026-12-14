@@ -4,6 +4,7 @@ import { memoryAssignedTaskStore } from '$lib/server/memory/assigned-tasks/memor
 import type { AssignedTaskDeps } from '$lib/server/memory/assigned-tasks/service'
 import { memoryManifest } from './manifest'
 import { createTaskTools, TASK_TOOL_NAMES } from './task-tools'
+import { privacyOff } from '$lib/server/privacy/rule'
 
 const people = [
   { id: 'alex', name: 'Alex', email: 'alex@k.co' },
@@ -14,7 +15,7 @@ function setup(writer: { kind: 'self' | 'assistant'; userId: string } | null = {
   const notify = vi.fn(async () => {})
   const deps: AssignedTaskDeps = {
     store: memoryAssignedTaskStore(),
-    directory: { get: async (id) => people.find((p) => p.id === id) ?? null, list: async () => people, formerName: async () => null },
+    directory: { get: async (id) => people.find((p) => p.id === id) ?? null, list: async () => people, formerName: async () => null, privacy: privacyOff },
     notify,
     coworkerWork: async () => {
       throw new Error('no AI co-workers in this spec')

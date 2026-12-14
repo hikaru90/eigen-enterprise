@@ -48,6 +48,7 @@ export const GET: RequestHandler = async (event) => {
   if (query) {
     const topK = parseLimit(event.url)
     const results = await withOwners(
+      user.id,
       await searchTextFiles(user.id, {
         query,
         topK,
@@ -59,6 +60,7 @@ export const GET: RequestHandler = async (event) => {
   }
 
   const files = await withOwners(
+    user.id,
     await listTextFiles(user.id, {
       limit: parseLimit(event.url),
       cursor: parseCursor(event.url),
@@ -100,7 +102,7 @@ export const POST: RequestHandler = async (event) => {
       body: rawBody,
       visibility: isPrivate === true ? 'private' : 'company',
     })
-    const [textFile] = await withOwners([created])
+    const [textFile] = await withOwners(user.id, [created])
     return json({ textFileId: textFile.id, textFile }, { status: 201 })
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e)

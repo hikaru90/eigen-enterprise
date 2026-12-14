@@ -51,13 +51,16 @@ export async function liveTriageDeps(): Promise<TriageDeps> {
     triage: dbTriageStore(db),
     drafts: dbDraftStore(db),
     knowledge: async (payer, query) => {
-      const [{ getDb }, { createThoughtEmbedding }, { onCompanyProvider }, { companyKnowledge }] = await Promise.all([
+      const [{ getDb }, { createThoughtEmbedding }, { onCompanyProvider }, { companyKnowledge }, { liveBrainPrivacy }] = await Promise.all([
         import('$lib/server/db'),
         import('$lib/server/llm/embedding'),
         import('$lib/server/llm/company-provider'),
         import('./company-knowledge'),
+        import('$lib/server/privacy'),
       ])
-      return onCompanyProvider(() => companyKnowledge(getDb(), query, (q) => createThoughtEmbedding(payer, q, 'brain.wiki_embedding')))
+      // Privacy mode: the reply leaves the company, so it is masked for no viewer.
+      const privacy = await liveBrainPrivacy(null)
+      return onCompanyProvider(() => companyKnowledge(getDb(), query, (q) => createThoughtEmbedding(payer, q, 'brain.wiki_embedding'), privacy))
     },
     senderName: async (box) => {
       if (box.displayName) return box.displayName

@@ -74,6 +74,7 @@ function modeFetch(res: { ok: boolean; body?: unknown }) {
 
 import { KernelError } from '$lib/kernel/errors'
 import { _dashboardDeps, actions, load } from './+page.server'
+import { privacyOff } from '$lib/server/privacy/rule'
 
 /** The owner/admin load also asks /api/approvals/mode: a default answer unless a test brings its own. */
 function withFetch<T>(event: T): T {
@@ -128,6 +129,7 @@ describe('nucleus page server load', () => {
       return ORG_CHART
     })
     _dashboardDeps.run = orgChartRunMock as never
+    _dashboardDeps.privacy = privacyOff
   })
   const ORG_CHART = {
       people: [

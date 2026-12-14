@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull, ne } from 'drizzle-orm'
 import { getDb } from '$lib/server/db'
 import { canonicalEntity } from '$lib/server/db/schema'
-import { ownerNamesOf, type MemoryOwner } from '$lib/server/memory/memory-owners'
+import { shownOwnerNamesOf, type MemoryOwner } from '$lib/server/memory/memory-owners'
 import { listProjects, listProjectsByEntityIds, type ProjectListItem } from '$lib/server/memory/project-list'
 
 /**
@@ -28,7 +28,7 @@ export async function listTeamProjects(readerId: string): Promise<ProjectForRead
       ),
     )
   if (owners.length === 0) return []
-  const names = await ownerNamesOf(owners.map((o) => o.userId))
+  const names = await shownOwnerNamesOf(readerId, owners.map((o) => o.userId))
   const out: ProjectForReader[] = []
   for (const { userId } of owners) {
     const projects = await listProjects(userId, { kind: 'all' })
@@ -52,6 +52,6 @@ export async function loadProjectForReader(
   const [project] = await listProjectsByEntityIds(ownerId, [entityId])
   if (!project) return null
   if (ownerId !== readerId && project.visibility !== 'company') return null
-  const names = await ownerNamesOf([ownerId])
+  const names = await shownOwnerNamesOf(readerId, [ownerId])
   return { ...project, owner: { id: ownerId, name: names.get(ownerId)! }, editable: ownerId === readerId }
 }

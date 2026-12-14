@@ -49,6 +49,27 @@ export const _planDeps = {
   upgrade: async (input: { seatCents: number; confirmedBy: string }): Promise<void> => (await import('$lib/server/plan')).upgradePlan(input),
 }
 
+/**
+ * Privacy mode, shown read-only here (phase-privacy-mode.md P1: no toggle; owner and admins switch
+ * it with settings.privacy_mode_set). Overridable in tests.
+ */
+export const _privacyDeps = {
+  read: async (): Promise<{ on: boolean; shownUserIds: readonly string[] }> =>
+    (await import('$lib/server/privacy/live')).readPrivacySetting(),
+}
+
+/** Privacy mode as this page shows it: on/off and who stays shown (real names: owner and admins only). */
+function privacyLine(
+  setting: { on: boolean; shownUserIds: readonly string[] },
+  members: ReadonlyArray<{ id: string; name: string; email: string }>,
+): { on: boolean; shownPeople: Array<{ id: string; name: string; email: string }> } {
+  const shown = new Set(setting.shownUserIds)
+  return {
+    on: setting.on,
+    shownPeople: members.filter((m) => shown.has(m.id)).map((m) => ({ id: m.id, name: m.name, email: m.email })),
+  }
+}
+
 export const load: PageServerLoad = async (event) => {
   // Layout loads finish inside the request before this load may redirect (round 6 X3b).
   await event.parent()
@@ -58,17 +79,19 @@ export const load: PageServerLoad = async (event) => {
   if (!roleCan(actor.role, 'members.manage'))
     error(403, 'Only the owner or an admin can manage members.')
   const deps = await memberDeps()
-  const [list, groups, openJoin, companyLanguage, plan] = await Promise.all([
+  const [list, groups, openJoin, companyLanguage, plan, privacy] = await Promise.all([
     listMembers(actor, deps),
     listGroups(actor, await groupDeps()),
     readOpenJoin(actor, await openJoinDeps()),
     readCompanyLanguage(actor, { store: dbLanguageStore }),
     _planDeps.usage(),
+    _privacyDeps.read(),
   ])
   return {
     ...list,
     groups,
     ...openJoin,
+    privacy: privacyLine(privacy, list.members),
     companyLanguage: companyLanguage.locale,
     plan,
     me: { id: user.id, role: actor.role },

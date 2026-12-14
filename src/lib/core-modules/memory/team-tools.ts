@@ -3,6 +3,7 @@ import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import type { CompanyProjects } from '$lib/server/memory/company-projects'
 import type { MemberNextActions } from '$lib/server/memory/project-focus'
+import type { PrivacyReader } from '$lib/server/privacy/rule'
 import {
   bucketPerDay,
   rankTeam,
@@ -34,6 +35,8 @@ export type TeamServices = {
   companyProjects(viewerId: string, who?: string): Promise<CompanyProjects>
   /** RLS-correct: a colleague's private next actions are counted (project-focus.ts memberNextActionsCounted). */
   nextActions(viewerId: string, memberId: string): Promise<MemberNextActions>
+  /** Privacy mode for the viewer ($lib/server/privacy): hidden people get no row. */
+  privacy: PrivacyReader
 }
 
 /** Runs another registry tool as the same principal (live: the app kernel's registry). */
@@ -77,6 +80,7 @@ async function liveServices(): Promise<TeamServices> {
       return { projects: projects.filter((p) => !p.roadmap || p.id === roadmapId) }
     },
     nextActions: (viewerId, memberId) => focus.memberNextActionsCounted(viewerId, memberId, 3),
+    privacy: async (viewerId) => (await import('$lib/server/privacy')).livePrivacy(viewerId),
   }
 }
 
@@ -144,13 +148,15 @@ export async function teamOverview(s: TeamServices, run: RunTool, ctx: ToolConte
   const viewerId = ctx.principal.id
   const since = windowStart(now, days)
   const dayKeys = windowDays(now, days)
-  const [members, perDay, counts, projects, presence] = await Promise.all([
+  const [everyone, perDay, counts, projects, presence, privacy] = await Promise.all([
     s.members(),
     s.closureDays(since),
     s.closureCounts(since),
     s.companyProjects(viewerId),
     presenceOf(run, ctx),
+    s.privacy(viewerId),
   ])
+  const members = privacy.visiblePeople(everyone)
   const applause = new Map(counts.map((c) => [c.principalId, c.applauseReceived]))
   const rows: TeamRow[] = []
   for (const m of members) {

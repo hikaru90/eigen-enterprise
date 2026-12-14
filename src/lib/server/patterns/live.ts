@@ -62,7 +62,9 @@ export async function livePatternDeps(): Promise<PatternDeps> {
         .from(user)
         .leftJoin(coworkerProfile, eq(coworkerProfile.userId, user.id))
         .where(and(inArray(user.id, [...ids]), isNull(coworkerProfile.removedAt)))
-      return new Map(rows.filter((r) => r.name?.trim()).map((r) => [r.id, r.name.trim()]))
+      // Privacy mode: What's happening is written once for everyone (no viewer), so a hidden person reads "Hidden person".
+      const privacy = await (await import('$lib/server/privacy')).livePrivacy(null)
+      return privacy.maskNames(new Map(rows.filter((r) => r.name?.trim()).map((r) => [r.id, r.name.trim()])))
     },
     moduleLabel,
     write: async (messages) => {

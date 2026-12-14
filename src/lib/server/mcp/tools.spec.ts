@@ -109,10 +109,10 @@ const { listTeamProjectsMock } = vi.hoisted(() => ({ listTeamProjectsMock: vi.fn
 // Whose items they are (shared Memory): owners resolved by name; colleagues' shared projects.
 vi.mock('$lib/server/memory/memory-owners', () => ({
   ownerNameOf: vi.fn(async () => 'Me'),
-  thoughtOwnersOf: vi.fn(
-    async (ids: string[]) => new Map(ids.map((id) => [id, { id, name: id === 'u1' ? 'Me' : 'Mara', kind: id === 'u1' ? 'human' : 'coworker' }])),
+  shownThoughtOwnersOf: vi.fn(
+    async (_readerId: string, ids: string[]) => new Map(ids.map((id) => [id, { id, name: id === 'u1' ? 'Me' : 'Mara', kind: id === 'u1' ? 'human' : 'coworker' }])),
   ),
-  withOwners: vi.fn(async (items: Array<{ ownerId?: string }>) =>
+  withOwners: vi.fn(async (_readerId: string, items: Array<{ ownerId?: string }>) =>
     items.map((item) => ({ ...item, owner: { id: item.ownerId ?? 'u1', name: 'Me' } })),
   ),
 }))

@@ -163,6 +163,24 @@
     {/if}
   </section>
 
+  {#if data.privacy.on}
+    <!-- Read-only (phase-privacy-mode.md P1): owner and admins switch it with settings.privacy_mode_set. -->
+    <section class="mt-10 space-y-2" data-testid="members-privacy-mode">
+      <h3 class="text-sm font-semibold">{msg.settings_members_privacy_title()}</h3>
+      <p class="text-muted-foreground text-xs">{msg.settings_members_privacy_on()}</p>
+      <p class="text-xs" data-testid="members-privacy-shown">
+        {#if data.privacy.shownPeople.length > 0}
+          {msg.settings_members_privacy_shown({
+            people: data.privacy.shownPeople.map((p) => (p.name ? `${p.name} (${p.email})` : p.email)).join(', '),
+          })}
+        {:else}
+          {msg.settings_members_privacy_shown_none()}
+        {/if}
+      </p>
+      <p class="text-muted-foreground text-xs">{msg.settings_members_privacy_how()}</p>
+    </section>
+  {/if}
+
   <section class="mt-10 space-y-3" data-testid="members-company-language">
     <h3 class="text-sm font-semibold">{msg.company_language_title()}</h3>
     <p class="text-muted-foreground text-xs">{msg.company_language_help()}</p>

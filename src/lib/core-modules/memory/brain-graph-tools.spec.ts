@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ToolContext } from '$lib/kernel/types'
+import { BRAIN_PRIVACY_OFF } from '$lib/server/privacy/brain'
 import { createBrainGraphTools } from './brain-graph-tools'
 import { BRAIN_GRAPH_TOOL_NAMES, memoryManifest } from './manifest'
 
@@ -13,7 +14,7 @@ describe('brain graph tools', () => {
   const list = vi.fn(async () => [])
   const get = vi.fn(async () => null)
   const merge = vi.fn(async () => ({ from: 'a', into: 'b', movedMentions: 0, movedActivity: 0 }))
-  const tools = createBrainGraphTools({ search, list, get, merge })
+  const tools = createBrainGraphTools({ search, list, get, merge, privacy: async () => BRAIN_PRIVACY_OFF })
   const byName = new Map(tools.map((t) => [t.name, t]))
 
   it('declares exactly the manifest’s graph tools: reads for members, merge for admins', () => {
@@ -67,7 +68,7 @@ describe('brain graph tools', () => {
       gone: false,
     }))
     const t = new Map(
-      createBrainGraphTools({ dedupeCounts, dedupePairs, dedupeDecide }).map((x) => [x.name, x]),
+      createBrainGraphTools({ dedupeCounts, dedupePairs, dedupeDecide, privacy: async () => BRAIN_PRIVACY_OFF }).map((x) => [x.name, x]),
     )
     for (const name of ['brain.dedupe_status', 'brain.dedupe_suggestions', 'brain.dedupe_decide'])
       expect(t.get(name)!.permission.roles).toEqual(['admin'])

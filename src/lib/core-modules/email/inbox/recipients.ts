@@ -1,4 +1,6 @@
+import type { PrivacyView } from '$lib/server/privacy/rule'
 import type { InboxDeps } from './service'
+import { KernelError } from '$lib/kernel/errors'
 import type { MailPerson } from './store'
 import { readableMailboxes } from './service'
 
@@ -8,7 +10,9 @@ import { readableMailboxes } from './service'
  * contains what they typed — company members, the contacts the caller may see
  * (Contacts decides visibility; this only receives what it returned), and the
  * addresses mail in the caller's own mailboxes went to or came from. A plain
- * case-insensitive lookup, nothing semantic.
+ * case-insensitive lookup, nothing semantic. While privacy mode is on
+ * (phase-privacy-mode.md P3) no colleague is suggested: a member suggestion is
+ * their address, and member addresses are not shown.
  */
 
 export const RECIPIENT_SOURCES = ['member', 'contact', 'history'] as const
@@ -31,6 +35,7 @@ export async function suggestRecipients(
   userId: string,
   input: { query: string; limit?: number },
   contacts: VisibleContacts,
+  privacy: PrivacyView,
 ): Promise<RecipientSuggestion[]> {
   const q = input.query.trim().toLowerCase().slice(0, MAX_QUERY_CHARS)
   if (q === '') return []
@@ -59,7 +64,7 @@ export async function suggestRecipients(
 
   const isMember = (await deps.roleOf(userId)) !== null
   const [members, visible, history] = await Promise.all([
-    isMember ? deps.members() : Promise.resolve([]),
+    isMember && !privacy.on ? deps.members() : Promise.resolve([]),
     contacts(),
     mailHistory(deps, userId),
   ])
@@ -97,10 +102,21 @@ export async function suggestRecipients(
 /**
  * "Send to the whole company": every person in the company (members, not AI
  * co-workers), each with name and address, for the compose form to expand into
- * one chip per person. Only a company member may list them.
+ * one chip per person. Only a company member may list them. While privacy mode
+ * is on the addresses are not shown, so this is refused (loud, never an empty list).
  */
-export async function companyRecipients(deps: InboxDeps, userId: string): Promise<{ name: string | null; address: string }[]> {
+export async function companyRecipients(
+  deps: InboxDeps,
+  userId: string,
+  privacy: PrivacyView,
+): Promise<{ name: string | null; address: string }[]> {
   if ((await deps.roleOf(userId)) === null) return []
+  if (privacy.on) {
+    throw new KernelError(
+      'permission_denied',
+      'Privacy mode is on: the company’s member addresses are not shown, so a mail cannot be addressed to the whole company from here.',
+    )
+  }
   const seen = new Set<string>()
   const out: { name: string | null; address: string }[] = []
   for (const mbr of await deps.members()) {
