@@ -12,6 +12,12 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
 - Specs (not run): `new-mail-notice.spec.ts`, message-list checkbox cases in `inbox.svelte.spec.ts`, settings specs extended.
 - Open: the push/bell is not cleared when the mail is read elsewhere (the bell item leaves, an already-shown phone notification stays); group mailboxes with many members push to each one.
 
+## 2026-12-14 — Wish 8581d484 (Ony): questions to members are people asking people (branch w1214-questions)
+
+- **Stopped (no silent removal):** the nightly wiki lint no longer puts data-gap questions ("Who owns “X” now?", "What came out of …", "Where does … stand") to page owners as team questions from "The company brain". Not rerouted: the brain has no non-team channel for wiki gaps (the grounding/lightning card asks people about themselves, not about company pages), so it simply stops asking; `brain.wiki_gap` stays registered (decision history) but is no longer called — no Jev cost for it either. `gap-questions.ts` removed.
+- `askQuestion` refuses `via: 'system'` (forbidden); `questions.ask` refuses an AI co-worker (permission_denied). The assistant still asks on its person's word, as that person (human-initiated).
+- **Decision:** the brain's still-open questions are closed through the service, not by migration: `closeBrainQuestions` (answers kept, pushes withdrawn like closing) runs once per company from the wiki tick (mark `once:close-brain-questions-2026-12-14`, set after success). Old brain questions stay readable/deletable as before.
+
 ## 2026-12-12 — v0.5.84: first module-only release after the split (recap 1.2.1), timed; live on os.cerberusblue.com
 
 Owner asked to measure whether a module change now releases faster. recap 1.2.1 is a version bump with no functional change (hikaru90/ee-mod-recap), pinned in `modules.lock.json` (`ceb8f834`), released as v0.5.84 (`db3a924d`). It also carries `401ccc39` (Settings → Updates no longer shows the failed 0.5.80 job).

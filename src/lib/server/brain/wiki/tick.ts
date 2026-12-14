@@ -23,6 +23,9 @@ export async function tickBrainWiki(): Promise<void> {
     const { sealPlainWiki } = await import('./store')
     const sealed = await sealPlainWiki(deps.db)
     if (sealed > 0) console.info('[brain-wiki] sealed plain wiki rows at rest', { sealed })
+    await closeBrainQuestionsOnce(deps.db).catch((err) =>
+      console.error('[brain-wiki] closing the brain\'s questions to members failed', { message: err instanceof Error ? err.message : String(err) }),
+    )
     await mergeDuplicatesOnce(deps.db).catch((err) =>
       console.error('[brain-wiki] merging duplicate pages failed', { message: err instanceof Error ? err.message : String(err) }),
     )
@@ -60,6 +63,27 @@ export async function mergeDuplicatesOnce(db: AppDatabase): Promise<void> {
   if (merged.size > 0) console.info('[brain-wiki] merged duplicate pages', { merged: Object.fromEntries(merged) })
 }
 
+/** The mark of the one-shot close of the questions the company brain asked members (wish 8581d484). */
+export const CLOSE_BRAIN_QUESTIONS_MARK = 'once:close-brain-questions-2026-12-14'
+
+/**
+ * Wish 8581d484 (Ony): questions to members are people asking people; the nightly lint asks no one
+ * any more. Once per company, the brain's questions still open are closed through the questions
+ * service (answers kept, notifications withdrawn as closing does), then marked; a failure leaves the
+ * mark unset and the next tick tries again (closing is idempotent: only open ones are touched).
+ */
+export async function closeBrainQuestionsOnce(db: AppDatabase): Promise<void> {
+  const store = await import('./store')
+  if (await store.hasMark(db, CLOSE_BRAIN_QUESTIONS_MARK)) return
+  const [{ closeBrainQuestions }, { teamQuestionDeps }] = await Promise.all([
+    import('$lib/server/memory/team-questions/service'),
+    import('$lib/server/memory/team-questions/live'),
+  ])
+  const closed = await closeBrainQuestions(await teamQuestionDeps())
+  await store.markOnce(db, CLOSE_BRAIN_QUESTIONS_MARK, new Date().toISOString().slice(0, 10))
+  if (closed > 0) console.info('[brain-wiki] closed the brain\'s questions to members', { closed })
+}
+
 async function tickWikiLint(db: AppDatabase): Promise<void> {
   const [{ companyOwnerId }, live, { lintNight }, store, { lintWiki }] = await Promise.all([
     import('$lib/server/llm/company-provider'),
@@ -75,8 +99,8 @@ async function tickWikiLint(db: AppDatabase): Promise<void> {
   // every tick (each try costs model calls).
   if (!night || !(await store.markOnce(db, `night:${night}`, night))) return
   try {
-    const report = await lintWiki(await live.liveLintDeps(db, owner, night))
-    console.info('[brain-wiki] nightly lint', { night, written: report.written.length, removed: report.removed.length, questions: report.questions.length, spentUsd: report.spentUsd, capped: report.capped })
+    const report = await lintWiki(await live.liveLintDeps(db, night))
+    console.info('[brain-wiki] nightly lint', { night, written: report.written.length, removed: report.removed.length, spentUsd: report.spentUsd, capped: report.capped })
   } catch (err) {
     console.error('[brain-wiki] nightly lint failed', { night, message: err instanceof Error ? err.message : String(err) })
   }

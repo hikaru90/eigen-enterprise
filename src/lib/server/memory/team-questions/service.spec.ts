@@ -3,6 +3,7 @@ import { memoryTeamQuestionStore } from './memory-store'
 import { editAnswer,
   answerQuestion,
   askQuestion,
+  closeBrainQuestions,
   closeQuestion,
   deleteQuestion,
   getQuestion,
@@ -310,8 +311,53 @@ describe('team questions', () => {
   })
 })
 
+/**
+ * A question the company brain asked before wish 8581d484 (stored as the nightly lint did: under the
+ * owner's id, createdVia 'system'). askQuestion refuses the brain now, so old rows are seeded directly.
+ */
+let brainQuestions = 0
+async function brainAsked(deps: TeamQuestionDeps, text: string, audience: { groupIds?: string[]; userIds?: string[] }) {
+  const at = new Date('2026-11-20T09:00:00Z')
+  const id = `00000000-0000-4000-9000-${String(++brainQuestions).padStart(12, '0')}`
+  await deps.store.insert({
+    id, authorId: 'ony', text, tags: ['company-knowledge'], audienceKind: 'chosen', audienceGroupIds: audience.groupIds ?? [], audienceUserIds: audience.userIds ?? [],
+    status: 'open', createdVia: 'system', createdAt: at, updatedAt: at, closedAt: null,
+  })
+  return getQuestion(deps, 'ony', id)
+}
+
+describe('only people ask questions to members (wish 8581d484)', () => {
+  it('the company brain cannot ask one: refused, nothing stored, no one notified', async () => {
+    const { deps } = setup()
+    const sent: string[] = []
+    deps.notify = async (u) => void sent.push(u)
+    await expect(
+      askQuestion(deps, { userId: 'ony', via: 'system' }, { text: 'Who owns X?', tags: [], audience: { kind: 'chosen', groupIds: [], userIds: ['alex'] } }),
+    ).rejects.toMatchObject({ code: 'forbidden' })
+    expect(deps.store.questions.size).toBe(0)
+    expect(sent).toEqual([])
+  })
+
+  it('closeBrainQuestions closes every open brain question (answers kept), withdraws its push from everyone asked — the owner too — and leaves people’s questions open', async () => {
+    const { deps } = setup()
+    const withdrawn: string[] = []
+    deps.withdraw = async (u, tag) => void withdrawn.push(`${u} ${tag}`)
+    const named = await brainAsked(deps, 'Who owns X?', { userIds: ['alex', 'ony'] })
+    const viaGroup = await brainAsked(deps, 'Who owns Y?', { groupIds: ['g-dev'] })
+    await answerQuestion(deps, person('alex'), named.id, 'Me.')
+    withdrawn.length = 0
+    const human = await askQuestion(deps, person('ony'), { text: 'Van key?', tags: [], audience: { kind: 'company' } })
+    expect(await closeBrainQuestions(deps)).toBe(2)
+    expect((await getQuestion(deps, 'alex', named.id)).status).toBe('closed')
+    expect((await getQuestion(deps, 'alex', named.id)).answers.map((a) => a.text)).toEqual(['Me.'])
+    expect((await getQuestion(deps, 'kim', viaGroup.id)).status).toBe('closed')
+    expect((await getQuestion(deps, 'alex', human.id)).status).toBe('open')
+    expect(withdrawn.sort()).toEqual([`alex question-${named.id}`, `kim question-${viaGroup.id}`, `ony question-${named.id}`])
+    expect(await closeBrainQuestions(deps)).toBe(0)
+  })
+})
+
 describe('deleteQuestion (wish 58fe92b1)', () => {
-  const system = (userId: string) => ({ userId, via: 'system' as const })
 
   it('the asker deletes their question; answers go with it', async () => {
     const { deps } = setup()
@@ -338,31 +384,15 @@ describe('deleteQuestion (wish 58fe92b1)', () => {
 
   it('a question the company brain asked: shown as the brain, deletable by the person addressed (by name or group), not by others', async () => {
     const { deps } = setup()
-    const named = await askQuestion(deps, system('ony'), { text: 'Who owns X?', tags: [], audience: { kind: 'chosen', groupIds: [], userIds: ['alex'] } })
+    const named = await brainAsked(deps, 'Who owns X?', { userIds: ['alex'] })
     expect(named.author).toEqual({ id: 'company-brain', name: 'The company brain' })
     expect(named.askedByBrain).toBe(true)
     expect(named.mine).toBe(false)
     expect((await getQuestion(deps, 'alex', named.id)).canDelete).toBe(true)
-    const viaGroup = await askQuestion(deps, system('ony'), { text: 'Who owns Y?', tags: [], audience: { kind: 'chosen', groupIds: ['g-dev'], userIds: [] } })
+    const viaGroup = await brainAsked(deps, 'Who owns Y?', { groupIds: ['g-dev'] })
     await expect(deleteQuestion(deps, person('alex'), viaGroup.id)).rejects.toMatchObject({ code: 'not_found' })
     await expect(deleteQuestion(deps, person('kim'), viaGroup.id)).resolves.toMatchObject({ deleted: true })
     await expect(deleteQuestion(deps, person('alex'), named.id)).resolves.toMatchObject({ deleted: true })
-  })
-
-  it('the brain-asked question notifies as the company brain', async () => {
-    const { deps } = setup()
-    const titles: string[] = []
-    deps.notify = async (_u, n) => void titles.push(n.title)
-    await askQuestion(deps, system('ony'), { text: 'Who owns X?', tags: [], audience: { kind: 'chosen', groupIds: [], userIds: ['alex'] } })
-    expect(titles).toEqual(['The company brain asks'])
-  })
-
-  it('a brain question put to the owner it runs as still notifies the owner', async () => {
-    const { deps } = setup()
-    const to: string[] = []
-    deps.notify = async (u) => void to.push(u)
-    await askQuestion(deps, system('ony'), { text: 'Who owns Z?', tags: [], audience: { kind: 'chosen', groupIds: [], userIds: ['ony'] } })
-    expect(to).toEqual(['ony'])
   })
 
   it('a colleague asking one member notifies that member, linked to the question', async () => {

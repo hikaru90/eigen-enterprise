@@ -7,7 +7,7 @@ import { and, eq } from 'drizzle-orm'
 import type { OrgChartEntry } from '$lib/ports/coworkers'
 import type { AppDatabase } from '$lib/server/db/context'
 import type { DecisionResult } from '$lib/server/decisions/decide'
-import { brainWikiContradicts, brainWikiDeservesPage, brainWikiFileWorthy, brainWikiGap, type WikiGap, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from './decision-kinds'
+import { brainWikiContradicts, brainWikiDeservesPage, brainWikiFileWorthy, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from './decision-kinds'
 import { hintEntityResolver } from './resolver'
 
 /**
@@ -162,29 +162,6 @@ export const liveLintJev: WikiLintJev = {
     })
   },
   contradicts: (item, claims) => liveWikiJev.contradicts(item, claims),
-  async gap(inputs) {
-    const { decide } = await import('$lib/server/decisions/decide')
-    return asCompanyOwner(async (owner) => {
-      const out: WikiGap[] = []
-      for (const input of inputs) out.push(choiceOf(await decide(brainWikiGap, input, { requestedBy: owner, judge: { none: true } }), brainWikiGap.id))
-      return out
-    })
-  },
-}
-
-/**
- * A gap's question is a team question to one person, stored under the company owner (the lint's
- * askerId, so gap-questions.ts finds what was asked) but marked createdVia 'system' (wish 58fe92b1,
- * migration 0263): it shows as asked by the company brain, never as the owner, and the person asked
- * may delete it. The wiki is never shown. It runs the questions service directly — no person asked
- * it, so no person's registry call carries it; a failure fails the lint loud (logged by the tick).
- */
-async function askAsOwner(owner: string, q: { toUserId: string; text: string; tags: string[] }): Promise<void> {
-  const [{ askQuestion }, { teamQuestionDeps }] = await Promise.all([
-    import('$lib/server/memory/team-questions/service'),
-    import('$lib/server/memory/team-questions/live'),
-  ])
-  await askQuestion(await teamQuestionDeps(), { userId: owner, via: 'system' }, { text: q.text, tags: q.tags, audience: { kind: 'chosen', groupIds: [], userIds: [q.toUserId] } })
 }
 
 /** The owner's overnight schedule (the row overnight consolidation uses; its defaults otherwise). */
@@ -198,6 +175,6 @@ export async function liveLintSchedule(db: AppDatabase, owner: string): Promise<
   return row ?? { timezone: c.DEFAULT_OVERNIGHT_TIMEZONE, runHour: c.DEFAULT_OVERNIGHT_HOUR, runMinute: c.DEFAULT_OVERNIGHT_MINUTE }
 }
 
-export async function liveLintDeps(db: AppDatabase, owner: string, night: string): Promise<WikiLintDeps> {
-  return { db, jev: liveLintJev, write: liveWikiWrite, ask: (q) => askAsOwner(owner, q), askerId: owner, night }
+export async function liveLintDeps(db: AppDatabase, night: string): Promise<WikiLintDeps> {
+  return { db, jev: liveLintJev, write: liveWikiWrite, night }
 }

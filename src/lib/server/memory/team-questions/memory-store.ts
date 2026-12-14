@@ -49,6 +49,9 @@ export function memoryTeamQuestionStore(): TeamQuestionStore & {
       q.updatedAt = at
       return { ...a }
     },
+    async listOpenFromBrain() {
+      return [...questions.values()].filter((q) => q.status === 'open' && q.createdVia === 'system').map(copy)
+    },
     async close(id, at) {
       const q = questions.get(id)
       if (!q || q.status !== 'open') return null

@@ -40,6 +40,9 @@ export type TeamQuestionAnswer = {
 /** Who reads: the person and the groups they are in right now. */
 export type QuestionViewer = { userId: string; groupIds: string[] }
 
+/** Wish 8581d484 (Ony): only a person asks a question to members. */
+export const ONLY_PEOPLE_ASK = 'Questions to members are asked by people only; the company brain and AI co-workers do not ask them.'
+
 export type TeamQuestionStore = {
   insert(question: TeamQuestion): Promise<void>
   get(id: string): Promise<TeamQuestion | null>
@@ -51,6 +54,8 @@ export type TeamQuestionStore = {
   getAnswer(id: string): Promise<TeamQuestionAnswer | null>
   /** Replaces an answer's text while its question is open; null when the answer is gone or the question closed. */
   editAnswer(id: string, body: string, at: Date): Promise<TeamQuestionAnswer | null>
+  /** The open questions the company brain asked (createdVia 'system'; wish 8581d484 closes them). */
+  listOpenFromBrain(): Promise<TeamQuestion[]>
   /** Closes an open question; null when it is gone or already closed. */
   close(id: string, at: Date): Promise<TeamQuestion | null>
   /** Deletes the question; its answers and answer thoughts go with it (ON DELETE CASCADE). False when it was gone. */
