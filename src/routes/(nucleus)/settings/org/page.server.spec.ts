@@ -7,6 +7,8 @@ import { _orgDeps, actions, load } from './+page.server'
 _orgDeps.privacy = privacyOff
 import { _profileDeps, actions as profileActions, load as profileLoad } from './[id]/+page.server'
 
+_profileDeps.privacy = privacyOff
+
 /**
  * Settings → Org chart and a seat's profile (plan/phase-ai-coworkers.md C5):
  * the loads read org.chart + coworkers.list (+ coworkers.get) through the
