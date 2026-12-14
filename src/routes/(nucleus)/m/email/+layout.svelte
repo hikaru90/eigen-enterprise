@@ -66,6 +66,10 @@
   )
 </script>
 
+{#snippet modeSwitch()}
+  <MailModeSwitch {mode} hrefs={modeHrefs} cookie={EMAIL_MODE_COOKIE} />
+{/snippet}
+
 <PageFrame testid="email-area">
   <PageHeader
     title={m.wish_area_email()}
@@ -76,11 +80,10 @@
     navLabel={m.email_inbox_area_nav()}
     navTestId="email-nav"
     tabTestId={(id) => `email-tab-${id}`}
+    lead={studioTabs.length > 0 ? modeSwitch : undefined}
+    tabsStyle={studioTabs.length > 0 ? 'underline' : 'pills'}
   >
     {#snippet actions()}
-      {#if studioTabs.length > 0}
-        <MailModeSwitch {mode} hrefs={modeHrefs} cookie={EMAIL_MODE_COOKIE} />
-      {/if}
       <MailKindsInfo current={kind} />
     {/snippet}
     {#snippet info()}

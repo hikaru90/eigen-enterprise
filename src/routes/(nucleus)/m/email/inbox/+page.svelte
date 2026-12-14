@@ -29,6 +29,7 @@
   import InboxPanes from '../../../../../lib/core-modules/email/inbox/ui/inbox-panes.svelte'
   import MailReader from '../../../../../lib/core-modules/email/inbox/ui/mail-reader.svelte'
   import MessageList from '../../../../../lib/core-modules/email/inbox/ui/message-list.svelte'
+  import SelectionBar from '../../../../../lib/core-modules/email/inbox/ui/selection-bar.svelte'
   import { inboxHref, type InboxState } from '../../../../../lib/core-modules/email/inbox/url'
   import { INBOX_DEPENDENCY } from './dependency'
 
@@ -250,6 +251,77 @@
     reader?.focusHeading()
   }
 
+  // ── selection (the list's checkboxes and the bar over it) ────────────────────
+  let selectedIds = $state<string[]>([])
+  /** The row a shift-click range starts from. */
+  let anchorId: string | null = null
+  /** Only what this page still lists counts (a reload or a move drops the rest). */
+  const selectedItems = $derived(
+    inbox ? inbox.messages.filter((msg) => selectedIds.includes(msg.id)) : [],
+  )
+  const pageSelection = $derived<'none' | 'some' | 'all'>(
+    !inbox || selectedItems.length === 0
+      ? 'none'
+      : selectedItems.length === inbox.messages.length
+        ? 'all'
+        : 'some',
+  )
+
+  function toggle(item: MessageListItem, event: MouseEvent) {
+    const on = !selectedIds.includes(item.id)
+    const ids = inbox?.messages.map((msg) => msg.id) ?? []
+    const from = anchorId ? ids.indexOf(anchorId) : -1
+    const to = ids.indexOf(item.id)
+    const range =
+      event.shiftKey && from !== -1 && to !== -1
+        ? ids.slice(Math.min(from, to), Math.max(from, to) + 1)
+        : [item.id]
+    selectedIds = on
+      ? [...new Set([...selectedIds, ...range])]
+      : selectedIds.filter((id) => !range.includes(id))
+    anchorId = item.id
+  }
+
+  function toggleAll() {
+    selectedIds = pageSelection === 'all' ? [] : (inbox?.messages.map((msg) => msg.id) ?? [])
+    anchorId = null
+  }
+
+  function clearSelection() {
+    selectedIds = []
+    anchorId = null
+  }
+
+  /** ?/bulk: the selection clears; mails that could not be changed are named in the page's error. */
+  const bulkSubmit: SubmitFunction = ({ formData }) => {
+    busy = true
+    actionError = null
+    const ids = formData.getAll('messageId')
+    const moving = ['inbox', 'archive', 'trash', 'spam'].includes(String(formData.get('do')))
+    return async ({ result, update }) => {
+      busy = false
+      if (result.type === 'failure') {
+        actionError = failureOf(result.data)
+        return
+      }
+      if (result.type === 'success') {
+        const errors = (result.data as { errors?: { error: string }[] } | undefined)?.errors ?? []
+        if (errors.length > 0)
+          actionError = {
+            error: m.email_inbox_bulk_some_failed({ count: errors.length, reason: errors[0]!.error }),
+            agent: null,
+          }
+        clearSelection()
+        // The open mail moved out of this folder: back to the list.
+        if (moving && inbox?.reader && ids.includes(inbox.reader.id)) {
+          await goto(listHref, { invalidateAll: true })
+          return
+        }
+      }
+      await update()
+    }
+  }
+
   /** Esc on an open mail goes back to the list (like the Back link), unless typing or composing. */
   function backOnEscape(event: KeyboardEvent) {
     if (event.key !== 'Escape' || event.defaultPrevented || !inbox?.reader || inbox.compose) return
@@ -361,13 +433,22 @@
     else void invalidate(INBOX_DEPENDENCY)
   }
 
-  afterNavigate(() => {
+  afterNavigate(({ from, to }) => {
+    // Another mailbox, folder, label, search or filter starts with nothing selected.
+    if (from?.url.pathname !== to?.url.pathname || placeKey(from?.url) !== placeKey(to?.url)) clearSelection()
     // Leaving the compose form drops its error (a new form starts clean).
     if (!data.inbox?.compose) sendError = null
     if (!refreshAfterNavigation) return
     refreshAfterNavigation = false
     void invalidate(INBOX_DEPENDENCY)
   })
+
+  /** The list a URL shows (opening a mail or composing keeps the selection). */
+  function placeKey(url: URL | undefined): string {
+    if (!url) return ''
+    const p = url.searchParams
+    return ['box', 'folder', 'view', 'label', 'q', 'filter', 'sort'].map((k) => p.get(k) ?? '').join('|')
+  }
 
   function onStatus(status: 'live' | 'reconnecting') {
     const wasDown = live === 'reconnecting'
@@ -715,9 +796,30 @@
               />
             {:else}
             <div
-              class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2"
+              class="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2"
             >
-              <nav class="flex gap-0.5" aria-label={m.graph_filter()} data-testid="inbox-filters">
+              {#if inbox.messages.length > 0}
+                <input
+                  type="checkbox"
+                  class="size-4 shrink-0 accent-primary"
+                  checked={pageSelection === 'all'}
+                  indeterminate={pageSelection === 'some'}
+                  aria-label={m.email_inbox_select_page()}
+                  data-testid="inbox-select-page"
+                  onclick={toggleAll}
+                />
+              {/if}
+              {#if selectedItems.length > 0}
+                <SelectionBar
+                  items={selectedItems}
+                  labels={inbox.labels}
+                  folder={inbox.view || inbox.label ? null : (inbox.folder ?? 'inbox')}
+                  {busy}
+                  submit={bulkSubmit}
+                  onclear={clearSelection}
+                />
+              {:else}
+              <nav class="mr-auto flex gap-0.5" aria-label={m.graph_filter()} data-testid="inbox-filters">
                 {#each [{ id: null, label: m.questions_filter_all() }, { id: 'unread', label: m.email_inbox_filter_unread() }, { id: 'attachments', label: m.email_inbox_attachments() }] as const as f (f.id ?? 'all')}
                   <a
                     href={filterHref(f.id)}
@@ -739,6 +841,7 @@
                   : m.email_inbox_sort_to_oldest()}
                 >{inbox.sort === 'oldest' ? m.email_inbox_sort_oldest() : m.memory_intake_recent()} ↕</a
               >
+              {/if}
             </div>
             {#if inbox.q}
               <p
@@ -759,6 +862,8 @@
               empty={emptyText}
               href={messageHref}
               onopen={open}
+              selected={selectedIds}
+              ontoggle={toggle}
             />
             {/if}
           </section>

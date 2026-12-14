@@ -157,6 +157,31 @@ describe('message-list.svelte', () => {
     render(MessageList, { messages: [], selectedId: null, label: 'Mail', empty: 'Nothing in Spam.', href: () => '', onopen: () => {} })
     await expect.element(page.getByText('Nothing in Spam.')).toBeVisible()
   })
+
+  it('has a checkbox per mail when the page selects, marking the selected rows (wish 98d36704)', async () => {
+    const ontoggle = vi.fn()
+    render(MessageList, {
+      messages: [item(), item({ id: 'm2', subject: 'Invoice' })],
+      selectedId: null,
+      label: 'Mail',
+      empty: 'No mail.',
+      href: (id: string) => `#${id}`,
+      onopen: () => {},
+      selected: ['m2'],
+      ontoggle,
+    })
+    await expect.element(page.getByRole('checkbox', { name: 'Select mail: Invoice' })).toBeChecked()
+    await expect.element(page.getByRole('checkbox', { name: 'Select mail: Quarterly numbers' })).not.toBeChecked()
+    await page.getByRole('checkbox', { name: 'Select mail: Quarterly numbers' }).click()
+    expect(ontoggle).toHaveBeenCalledTimes(1)
+    expect(ontoggle.mock.calls[0]![0].id).toBe('m1')
+  })
+
+  it('has no checkboxes without a selection handler', async () => {
+    render(MessageList, { messages: [item()], selectedId: null, label: 'Mail', empty: 'No mail.', href: () => '#m1', onopen: () => {} })
+    await expect.element(page.getByTestId('inbox-item-m1')).toBeVisible()
+    expect(page.getByRole('checkbox').elements()).toHaveLength(0)
+  })
 })
 
 describe('mail-reader.svelte', () => {

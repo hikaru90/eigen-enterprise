@@ -9,7 +9,8 @@
   /**
    * One folder's mail, newest first. Opening goes through `onopen` (the page
    * marks the mail read with an explicit POST, then navigates); a modified
-   * click (new tab) is left to the browser.
+   * click (new tab) is left to the browser. With `ontoggle`, each row has a
+   * checkbox for the selection bar (shift-click picks a range: the page decides).
    */
   let {
     messages,
@@ -19,6 +20,8 @@
     empty,
     href,
     onopen,
+    selected = [],
+    ontoggle,
     now = new Date(),
   }: {
     messages: MessageListItem[]
@@ -29,6 +32,10 @@
     empty: string
     href: (id: string) => string
     onopen: (item: MessageListItem, event: MouseEvent) => void
+    /** The selected mail ids (the selection bar's). */
+    selected?: string[]
+    /** Turns a row's checkbox on or off; no checkboxes without it. */
+    ontoggle?: (item: MessageListItem, event: MouseEvent) => void
     now?: Date
   } = $props()
 
@@ -45,14 +52,26 @@
 {:else}
   <ul class="divide-y divide-border" aria-label={label} data-testid="inbox-list">
     {#each messages as msg (msg.id)}
-      <li>
+      {@const isSelected = selected.includes(msg.id)}
+      <li class="flex items-stretch {isSelected ? 'bg-muted/60' : ''}" data-selected={isSelected}>
+        {#if ontoggle}
+          <label class="flex shrink-0 cursor-pointer items-center pl-3" data-testid={`inbox-select-${msg.id}`}>
+            <input
+              type="checkbox"
+              class="size-4 accent-primary"
+              checked={isSelected}
+              aria-label={m.email_inbox_select_mail({ subject: msg.subject || m.email_inbox_no_subject() })}
+              onclick={(e) => ontoggle(msg, e)}
+            />
+          </label>
+        {/if}
         <a
           href={href(msg.id)}
           onclick={(e) => click(msg, e)}
           aria-current={selectedId === msg.id ? 'true' : undefined}
           data-testid={`inbox-item-${msg.id}`}
           data-unread={msg.unread}
-          class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-4 py-2.5 md:grid-cols-[minmax(9rem,13rem)_minmax(0,1fr)_auto] md:items-center outline-none hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset {selectedId ===
+          class="grid min-w-0 flex-1 grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 {ontoggle ? 'pr-4 pl-3' : 'px-4'} py-2.5 md:grid-cols-[minmax(9rem,13rem)_minmax(0,1fr)_auto] md:items-center outline-none hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset {selectedId ===
           msg.id
             ? 'bg-muted'
             : ''}"
