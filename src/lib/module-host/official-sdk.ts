@@ -1398,4 +1398,23 @@ export type _SdkConformanceSubscriptions = [
   Assert<Same<Parameters<Sdk.ModuleEventHandler>[0], Parameters<import('./subscriptions').OfficialEventHandler>[0]>>,
   Assert<Same<Parameters<Sdk.ModuleEventHandler>[2], Parameters<import('./subscriptions').OfficialEventHandler>[2]>>,
   Assert<ReturnType<typeof Sdk.moduleServicePrincipal> extends ToolPrincipal ? true : false>,
+// ── CRM groundwork (appended): what the company's hosting plan includes ───────────────────────────
+
+/**
+ * `ctx.plan` (contracts/sdk/official/company.ts): the core's plan gate (src/lib/server/plan). No plan
+ * (self-hosted, comped) includes everything; a refusal is the gate's own `plan_limit` KernelError.
+ */
+export const officialSdkPlan: Sdk.ModulePlan = {
+  includes: async (feature) => (await import('$lib/server/plan')).planGate.includes(feature),
+  assertIncluded: async (feature) => {
+    const { planGate } = await import('$lib/server/plan')
+    const assert = { coworkers: planGate.assertCoworkers, backups: planGate.assertBackups, crm: planGate.assertCrm }[feature]
+    await assert()
+  },
+}
+
+export type _SdkConformancePlan = [
+  // Every SDK plan feature is one of the core's yes/no limits, and each one is in planUsage.
+  Assert<Equal<Sdk.PlanFeature, { [K in keyof import('$lib/plan/plan').PlanLimits]: import('$lib/plan/plan').PlanLimits[K] extends boolean ? K : never }[keyof import('$lib/plan/plan').PlanLimits]>>,
+  Assert<Sdk.PlanFeature extends keyof import('$lib/plan/plan').PlanUsage ? true : false>,
 ]

@@ -16,6 +16,7 @@
     { id: 'memories', label: m.settings_plan_memories(), value: of(number.format(plan.memories.used), plan.memories.max === null ? null : number.format(plan.memories.max)), note: full(plan.memories) ? m.settings_plan_memories_full() : null },
     { id: 'coworkers', label: m.settings_plan_coworkers(), value: plan.coworkers ? m.settings_plan_included() : m.settings_plan_from_third(), note: null },
     { id: 'backups', label: m.settings_plan_backups(), value: plan.backups ? m.settings_plan_included() : m.settings_plan_from_third(), note: null },
+    { id: 'crm', label: m.settings_plan_crm(), value: plan.crm ? m.settings_plan_included() : m.settings_plan_from_third(), note: null },
   ])
 </script>
 

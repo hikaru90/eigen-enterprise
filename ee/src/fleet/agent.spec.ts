@@ -684,7 +684,7 @@ describe('fleet: desired state (level-triggered)', () => {
 
   it('the AI key never reaches os before the plan (no spending before the owner set a budget); a plan that fails holds it back', async () => {
     const ai = { provider: 'opper' as const, llmBaseUrl: 'https://api.opper.ai/v3/compat', llmApiKey: 'sk-OPPER', llmModelChat: 'chat-1', llmModelEmbedding: 'embed-1' }
-    const plan = { maxSeats: 2, tiers: [{ fromSeats: 1, limits: { storageBytes: null, memories: null, coworkers: false, backups: false } }], upgrade: null }
+    const plan = { maxSeats: 2, tiers: [{ fromSeats: 1, limits: { storageBytes: null, memories: null, coworkers: false, backups: false, crm: false } }], upgrade: null }
     const f = fakeHost({ managed: true })
     const agent = new FleetAgent(f.host)
     f.setAnswer(desired({ platformAi: ai, plan }))
@@ -705,7 +705,7 @@ describe('fleet: desired state (level-triggered)', () => {
   it('plan: os gets the limits as EE_PLAN, redeploys only on change, null removes it, absent leaves it', async () => {
     const f = fakeHost({ managed: true })
     const agent = new FleetAgent(f.host)
-    const limits = { storageBytes: { base: 5, perSeat: 0 }, memories: null, coworkers: false, backups: false }
+    const limits = { storageBytes: { base: 5, perSeat: 0 }, memories: null, coworkers: false, backups: false, crm: false }
     const plan = { maxSeats: 2, tiers: [{ fromSeats: 1, limits }], upgrade: { seatCents: 3000 } }
     f.setAnswer(desired({ plan }))
     expect((await agent.poll()).ok).toBe(true)

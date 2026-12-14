@@ -16,6 +16,7 @@ import {
   officialSdkCompany,
   officialSdkCompanyLogo,
   officialSdkDirectory,
+  officialSdkPlan,
   officialSdkGitHub,
   officialSdkHosting,
   officialSdkKeys,
@@ -186,6 +187,9 @@ export type OfficialModuleContext = OfficialToolContext &
     // CRM groundwork:
     /** Company-brain entities by web domain or email address (contracts/sdk/official/brain-intake.ts). */
     brainEntities: Sdk.HostBrainEntities
+    // Appended (CRM groundwork):
+    /** What the company's hosting plan includes (contracts/sdk/official/company.ts; official-sdk.ts officialSdkPlan). */
+    plan: Sdk.ModulePlan
   }
 
 /**
@@ -259,5 +263,6 @@ export function officialModuleContext(
     // CRM groundwork
     interactions: officialSdkInteractions,
     brainEntities: officialSdkBrainEntities,
+    plan: officialSdkPlan,
   }
 }

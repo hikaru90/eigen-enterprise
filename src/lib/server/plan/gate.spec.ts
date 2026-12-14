@@ -3,13 +3,13 @@ import { z } from 'zod'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { Plan } from '$lib/plan/plan'
 import { limitedBlobStore } from '$lib/server/drive-files/storage-config'
-import { createPlanGate } from './gate'
+import { createPlanGate, CRM_NOT_INCLUDED } from './gate'
 import { requestUpgrade } from './upgrade'
 
 const MB = 1024 ** 2
 const GB = 1024 ** 3
-const FREE = { storageBytes: { base: 5 * GB, perSeat: 0 }, memories: { base: 10_000, perSeat: 0 }, coworkers: false, backups: false }
-const PRO = { storageBytes: { base: 0, perSeat: 10 * GB }, memories: { base: 0, perSeat: 40_000 }, coworkers: true, backups: true }
+const FREE = { storageBytes: { base: 5 * GB, perSeat: 0 }, memories: { base: 10_000, perSeat: 0 }, coworkers: false, backups: false, crm: false }
+const PRO = { storageBytes: { base: 0, perSeat: 10 * GB }, memories: { base: 0, perSeat: 40_000 }, coworkers: true, backups: true, crm: true }
 const free: Plan = { maxSeats: 2, tiers: [{ fromSeats: 1, limits: FREE }], upgrade: { seatCents: 3000 } }
 const pro: Plan = { maxSeats: null, tiers: [{ fromSeats: 1, limits: FREE }, { fromSeats: 3, limits: PRO }], upgrade: { seatCents: 3000 } }
 
@@ -33,6 +33,8 @@ describe('the plan gate', () => {
     await g.assertMemory()
     await g.assertTool('coworkers.create')
     await g.assertBackups()
+    await g.assertCrm()
+    expect(await g.includes('crm')).toBe(true)
     expect(await g.memoryRoom()).toBeNull()
     for (const c of Object.values(counts)) expect(c).not.toHaveBeenCalled()
   })
@@ -64,12 +66,22 @@ describe('the plan gate', () => {
     const three = gate(pro, { people: 3 }).gate
     for (const t of ['coworkers.create', 'coworkers.turn', 'kernel.backup_run']) await three.assertTool(t)
   })
+  it('the CRM: from the 3rd person, refused with the plan’s own message; the tool registry leaves it to the module', async () => {
+    await expect(gate(free).gate.assertCrm()).rejects.toMatchObject({ ...refused('crm'), message: CRM_NOT_INCLUDED })
+    await expect(gate(pro, { people: 2 }).gate.assertCrm()).rejects.toMatchObject(refused('crm'))
+    await gate(pro, { people: 3 }).gate.assertCrm()
+    expect([await gate(free).gate.includes('crm'), await gate(pro, { people: 3 }).gate.includes('crm'), await gate(null).gate.includes('crm')]).toEqual([false, true, true])
+    await gate({ ...pro, maxSeats: null, tiers: [{ fromSeats: 1, limits: { ...PRO, storageBytes: null, memories: null } }] }).gate.assertCrm()
+    // Reads and exports after a downgrade: the module refuses its writes only, never by tool name here.
+    await gate(free).gate.assertTool('crm.records_list')
+  })
   it('usage: what is used of what, and whether the next person needs the owner’s yes', async () => {
     expect(await gate(free, { people: 1, invites: 1, storage: GB, memories: 5 }).gate.usage()).toEqual({
       limited: true, people: { used: 1, invited: 1, max: 2 }, storageBytes: { used: GB, max: 5 * GB }, memories: { used: 5, max: 10_000 },
-      coworkers: false, backups: false, nextPerson: { seatCents: 3000, needsUpgrade: true },
+      coworkers: false, backups: false, crm: false, nextPerson: { seatCents: 3000, needsUpgrade: true },
     })
-    expect(await gate(null).gate.usage()).toMatchObject({ limited: false, coworkers: true, nextPerson: null, people: { max: null } })
+    expect(await gate(pro, { people: 3 }).gate.usage()).toMatchObject({ coworkers: true, backups: true, crm: true })
+    expect(await gate(null).gate.usage()).toMatchObject({ limited: false, coworkers: true, crm: true, nextPerson: null, people: { max: null } })
   })
 })
 
