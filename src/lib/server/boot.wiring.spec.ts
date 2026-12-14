@@ -53,7 +53,7 @@ describe('bootApp — the brain turn context (plan/phase-brain-wiki.md W4)', () 
 })
 
 describe('bootApp — production wiring', () => {
-  it('the web kernel carries the admin tools and offers them to the orchestrator', async () => {
+  it('the web kernel carries the admin tools and the orchestrator reaches them through ee', async () => {
     const activations = new InMemoryActivationStore()
     const boot = await bootApp({
       env: {},
@@ -73,15 +73,16 @@ describe('bootApp — production wiring', () => {
     expect(boot.kernel.registry.get('kernel.module_activate')).toBeDefined()
     expect(boot.kernel.registry.get('kernel.module_list')).toBeDefined()
 
-    // The brain acting for an admin (CB3: the person's rights) is offered the admin tools.
-    const offered = (
-      await boot.orchestrator.runtime.listAgentTools(ORCHESTRATOR_AGENT_ID, {
-        id: 'admin-1',
-        roles: ['admin', 'member'],
-      })
-    ).map((tool) => tool.name)
-    expect(offered).toContain('kernel.module_activate')
-    expect(offered).toContain('kernel.module_list')
+    // The brain acting for an admin (CB3: the person's rights) reaches the admin tools — offered
+    // nothing but ee directly (progressive disclosure, owner 2026-12-14), the admin tools run through it.
+    const adminPerson = { id: 'admin-1', roles: ['admin', 'member'] }
+    const offered = (await boot.orchestrator.runtime.listAgentTools(ORCHESTRATOR_AGENT_ID, adminPerson)).map(
+      (tool) => tool.name,
+    )
+    expect(offered).toEqual(['ee'])
+    const reach = await boot.orchestrator.runtime.listAgentReach(ORCHESTRATOR_AGENT_ID, adminPerson)
+    expect(reach).toContain('kernel.module_activate')
+    expect(reach).toContain('kernel.module_list')
     // Website (hosting + GitHub) and Email (Owlery) are on from the first boot
     // (not only once a settings page opens).
     for (const id of ['website', 'email']) expect(await activations.get(id)).toBe(true)

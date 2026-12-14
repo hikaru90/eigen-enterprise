@@ -107,7 +107,7 @@ describe('orchestrator persona prompt', () => {
     expect(ORCHESTRATOR_PERSONA_PROMPT).toContain('Settings → Plugins')
   })
 
-  it('the brain acting for an admin sees the module admin tools; acting for a member it does not (CB3)', async () => {
+  it('the brain acting for an admin reaches the module admin tools (through ee, nothing pinned); acting for a member it does not (CB3)', async () => {
     const activations = new InMemoryActivationStore()
     const modules = new ModuleRegistry(activations)
     const registry = new KernelRegistry({ activationStore: activations })
@@ -121,10 +121,15 @@ describe('orchestrator persona prompt', () => {
       eventSink: new InMemoryEventSink(),
     })
     runtime.registerAgent(orchestratorAgentConfig())
-    const forAdmin = (await runtime.listAgentTools(ORCHESTRATOR_AGENT_ID, { id: 'a', roles: ['admin', 'member'] })).map((t) => t.name)
-    expect(forAdmin).toEqual(expect.arrayContaining(['kernel.module_list', 'kernel.module_activate']))
-    const forMember = (await runtime.listAgentTools(ORCHESTRATOR_AGENT_ID, { id: 'm', roles: ['member'] })).map((t) => t.name)
-    expect(forMember).toEqual([])
+    const admin = { id: 'a', roles: ['admin', 'member'] }
+    const member = { id: 'm', roles: ['member'] }
+    // Progressive disclosure (owner 2026-12-14): no registry tool is offered directly, to anyone.
+    expect(await runtime.listAgentTools(ORCHESTRATOR_AGENT_ID, admin)).toEqual([])
+    expect(await runtime.listAgentTools(ORCHESTRATOR_AGENT_ID, member)).toEqual([])
+    // The reach (what ee runs for the person) is the person's rights: the admin tools for an admin only.
+    const adminReach = await runtime.listAgentReach(ORCHESTRATOR_AGENT_ID, admin)
+    expect(adminReach).toEqual(expect.arrayContaining(['kernel.module_list', 'kernel.module_activate']))
+    expect(await runtime.listAgentReach(ORCHESTRATOR_AGENT_ID, member)).toEqual([])
   })
 
   it('there is no admin agent principal any more: the brain only acts as a person (CB3)', () => {
