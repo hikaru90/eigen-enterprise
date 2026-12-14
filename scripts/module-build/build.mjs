@@ -11,6 +11,8 @@ import {
   existsSync,
   realpathSync,
   mkdirSync,
+  statSync,
+  copyFileSync,
   readFileSync,
   readdirSync,
   rmSync,
@@ -463,6 +465,21 @@ async function buildCss(files, moduleDir) {
 const CORE_LAYER_ORDER = '@layer properties,theme,base,components,utilities;'
 
 /** Build one module into <distRoot>/<id>/<version>/. Returns { id, version, out }. */
+/**
+ * Copy each `public.static` file from `<dir>/client/<name>` into `<out>/client/<name>`; a listed file that
+ * is missing (or not a file) throws.
+ * @param {string} dir @param {string} out @param {string[]} names
+ */
+export function copyPublicStatic(dir, out, names) {
+  for (const name of names) {
+    const from = path.join(dir, 'client', name)
+    if (!existsSync(from) || !statSync(from).isFile())
+      throw new Error(`${dir}/release.json: public.static lists "${name}" but ${from} is not a file`)
+    mkdirSync(path.join(out, 'client'), { recursive: true })
+    copyFileSync(from, path.join(out, 'client', name))
+  }
+}
+
 export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dist'), pin = false } = {}) {
   if (!existsSync(path.join(REPO, '.svelte-kit/tsconfig.json'))) {
     throw new Error(
@@ -561,6 +578,10 @@ export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dis
     if (migrations.length)
       cpSync(path.join(dir, 'migrations'), path.join(out, 'migrations'), { recursive: true })
 
+    // After Vite (which owns client/): the public surface's static files, kept in the repo at client/<name>.
+    // They ride in the bundle dir, so the release tarball's signed SHA256SUMS covers them like everything else.
+    if (release.public) copyPublicStatic(dir, out, release.public.static)
+
     const moduleJson = officialModuleJson.parse({
       format: OFFICIAL_MODULE_FORMAT,
       id: release.id,
@@ -574,6 +595,7 @@ export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dis
       migrations,
       ...(embeds.length ? { embeds: embeds.map((e) => e.name) } : {}),
       ...(release.ports?.length ? { ports: release.ports } : {}),
+      ...(release.public ? { public: release.public } : {}),
     })
     writeFileSync(path.join(out, 'module.json'), `${JSON.stringify(moduleJson, null, 2)}\n`)
   } finally {

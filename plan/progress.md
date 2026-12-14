@@ -3,6 +3,15 @@
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
 
+## 2026-12-14 — Support loads: release.json `public`, static files in the bundle, page CSP merged
+
+Branch `support-core-build` (from `support-core-registration`; not merged, not pushed; tests written, not run — owner rule: tests at release).
+
+- **release.json `public: { static: [...] }`:** one schema (`officialModulePublic`, contracts/official-module.ts) for release.json and module.json; the build writes it into the bundle's module.json. Without it the host loader refused a server entry that has a `publicSurface`.
+- **Static files:** after Vite, the build copies each `public.static` file from the repo's `client/<name>` into the bundle's `client/` (`copyPublicStatic`); a missing one fails the build. They sit in the bundle dir, so the signed tarball's SHA256SUMS covers them.
+- **Page CSP:** `/pub/<id>/…` pages keep the module's own CSP; the host drops any module `frame-ancestors` and appends `frame-ancestors 'self' <origins>` (`mergeFrameAncestors`).
+- Specs: `scripts/module-build/public-static.spec.ts`, `src/lib/module-host/public.spec.ts`.
+
 ## 2026-12-14 — Core recognises the Support module: decision kinds, events, icon; per-call choice kinds on the SDK (coreApi 1.2.0)
 
 Branch `support-core-registration` (from `support-visitor-surface`; not merged, not pushed; tests written, not run — owner rule: tests at release).

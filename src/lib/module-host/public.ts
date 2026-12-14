@@ -104,6 +104,21 @@ function compare(a: number[], b: number[]): number {
 }
 
 /** Response headers may be immutable (a fetched Response); copy into a fresh one when so. */
+/**
+ * The page's own CSP with the host's `frame-ancestors 'self' <origins>` in place of any `frame-ancestors`
+ * the module sent (the host alone decides who may frame a public page); only the host's directive when
+ * the module sent no CSP.
+ */
+export function mergeFrameAncestors(moduleCsp: string | null, allowed: string[]): string {
+  const host = `frame-ancestors 'self' ${allowed.join(' ')}`
+  if (!moduleCsp) return host
+  const kept = moduleCsp
+    .split(';')
+    .map((d) => d.trim())
+    .filter((d) => d && d.split(/\s+/)[0].toLowerCase() !== 'frame-ancestors')
+  return [...kept, host].join('; ')
+}
+
 function withHeaders(res: Response, set: Record<string, string>, drop: string[] = []): Response {
   try {
     for (const h of drop) res.headers.delete(h)
@@ -207,7 +222,7 @@ export async function handlePublic(req: PublicRequest): Promise<Response> {
   if (route.kind === 'page')
     return withHeaders(
       res,
-      { 'content-security-policy': `frame-ancestors 'self' ${allowed.join(' ')}`, vary: 'origin' },
+      { 'content-security-policy': mergeFrameAncestors(res.headers.get('content-security-policy'), allowed), vary: 'origin' },
       ['x-frame-options'],
     )
   return withHeaders(res, corsFor())

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { OfficialModuleJson } from '../../../contracts/official-module'
 import { definePublicSurface, sseResponse, type PublicSurface } from '../../../contracts/sdk/official/public'
 import { clearLoadedModules, setLoadedModule } from './mount-table'
-import { checkOrigins, checkPublicSurface, handlePublic, resetPublicRateLimits } from './public'
+import { checkOrigins, checkPublicSurface, handlePublic, mergeFrameAncestors, resetPublicRateLimits } from './public'
 
 const SITE = 'https://shop.example'
 const json = (statics: string[] = ['widget.js']): OfficialModuleJson => ({
@@ -193,5 +193,25 @@ describe('checkPublicSurface (loader)', () => {
     expect(() =>
       checkPublicSurface(json(), surface({ rateLimit: { perIp: { limit: 1, windowSeconds: 1 } } as PublicSurface['rateLimit'] })),
     ).toThrow(/perVisitor/)
+  })
+})
+
+describe('public surface: page CSP merge', () => {
+  it('keeps the page\'s own CSP and replaces its frame-ancestors with the host\'s', async () => {
+    const page = (csp: string) =>
+      surface({
+        routes: [{ pattern: '/chat', kind: 'page', handlers: { GET: () => new Response('<p>chat</p>', { headers: { 'content-security-policy': csp } }) } }],
+      })
+    mount(page("default-src 'self'; frame-ancestors *; script-src 'self' 'nonce-abc'"))
+    const res = await call('/pub/support/chat?site=s1')
+    expect(res.headers.get('content-security-policy')).toBe(
+      `default-src 'self'; script-src 'self' 'nonce-abc'; frame-ancestors 'self' ${SITE}`,
+    )
+  })
+  it('merges case-insensitively, drops empty directives, host-only without a module CSP', () => {
+    expect(mergeFrameAncestors("img-src data:; FRAME-ANCESTORS 'none';", ['https://a.example'])).toBe(
+      "img-src data:; frame-ancestors 'self' https://a.example",
+    )
+    expect(mergeFrameAncestors(null, ['https://a.example'])).toBe("frame-ancestors 'self' https://a.example")
   })
 })
