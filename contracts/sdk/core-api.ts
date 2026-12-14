@@ -7770,7 +7770,16 @@ export type CoreApiTools = {
       "remainingUsd": number | null
       "reply"?: ({
         "costUsd": number
+        "invoicedEur"?: number
         "modelCalls": number
+        "parts"?: Array<{
+          "calls": number
+          "costUsd": number
+          "invoicedEur"?: number
+          "key": string
+          "kind": "answer" | "tool" | "background"
+        }>
+        "settled"?: boolean
         "tokens": number
       }) | null
       "resetsAt": string
@@ -7888,6 +7897,31 @@ export type CoreApiTools = {
         "max": number | null
         "used": number
       }
+    }
+  }
+  "settings.privacy_mode_get": {
+    input: Record<string, never>
+    output: {
+      "on": boolean
+      "shownPeople": Array<{
+        "email": string
+        "id": string
+        "name": string
+      }>
+    }
+  }
+  "settings.privacy_mode_set": {
+    input: {
+      "on": boolean
+      "shown_people"?: Array<string>
+    }
+    output: {
+      "on": boolean
+      "shownPeople": Array<{
+        "email": string
+        "id": string
+        "name": string
+      }>
     }
   }
   "settings.update": {
@@ -9134,6 +9168,8 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "settings.oauth_apps_get",
   "settings.plan_get",
   "settings.plan_upgrade",
+  "settings.privacy_mode_get",
+  "settings.privacy_mode_set",
   "settings.update",
   "substrate.app_remove",
   "substrate.backup_status",
