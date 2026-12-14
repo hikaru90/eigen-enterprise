@@ -168,6 +168,20 @@ describe('queueCapture', () => {
     expect(thoughtValues.metadata?.confirmationGate).toBe(true)
   })
 
+  it('records the current trace as the thought\'s cause, and none outside a trace', async () => {
+    const thoughtValues = () => {
+      const thoughtInsert = insertMock.mock.results.at(-1)?.value as { values: ReturnType<typeof vi.fn> }
+      return thoughtInsert.values.mock.calls.at(-1)?.[0] as { causeTraceId?: string | null }
+    }
+    const { runWithTrace } = await import('$lib/server/activity/trace-context')
+    const reply = '7d2c1f0e-3b4a-4c5d-8e6f-0a1b2c3d4e5f'
+    await runWithTrace(reply, () => queueCapture('u1', 'from a reply'))
+    expect(thoughtValues().causeTraceId).toBe(reply)
+
+    await queueCapture('u1', 'from nowhere')
+    expect(thoughtValues().causeTraceId).toBeNull()
+  })
+
   it('inserts session and thought atomically inside one transaction', async () => {
     await queueCapture('u1', 'atomic check')
     expect(transactionMock).toHaveBeenCalledTimes(1)

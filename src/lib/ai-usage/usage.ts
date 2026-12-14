@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { MyAiUsageOutput } from '$lib/kernel/member-ai-cap-tools'
+import { formatAiEur } from './billing'
 import { formatAiUsd, formatTokens } from './format'
 
 export { formatAiUsd, formatTokens } from './format'
@@ -51,10 +52,23 @@ export type ReplyCost = z.infer<typeof replyCostSchema>
 /** The share of the cap from which the meter shows the red zone. */
 export const NEAR_CAP_SHARE = 0.8
 
-/** The reply's cost line: "$0.0042 · 1.2k tokens" (tokens left out when none were reported). */
+/**
+ * An amount of a reply's cost in the currency the AI usage overview shows: the invoiced € on the
+ * hosted plan with eigenInference (invoicedEur set), otherwise the USD the gateway logged.
+ */
+export function replyCostAmount(cost: Pick<ReplyCost, 'costUsd' | 'invoicedEur'>): string {
+  return cost.invoicedEur !== undefined ? formatAiEur(cost.invoicedEur) : formatAiUsd(cost.costUsd)
+}
+
+/** The reply's cost line: "$0.0042 · 1.2k tokens" or "€0.0038 · 1.2k tokens" (tokens left out when none were reported). */
 export function replyCostLine(cost: ReplyCost): string {
-  const usd = formatAiUsd(cost.costUsd)
-  return cost.tokens > 0 ? `${usd} · ${formatTokens(cost.tokens)}` : usd
+  const shown = replyCostAmount(cost)
+  return cost.tokens > 0 ? `${shown} · ${formatTokens(cost.tokens)}` : shown
+}
+
+/** Background work the reply set off still runs: its amount is "so far" (old replies say nothing: final). */
+export function replyCostOpen(cost: ReplyCost): boolean {
+  return cost.settled === false
 }
 
 /** A person's usage today, as settings.my_ai_usage returns it (with `invoiced` on the hosted plan with eigenInference). */

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { moduleSocketDir } from '../../../../contracts/module-workload'
+import { getCurrentTool, getCurrentTraceGroupId, runWithTrace } from '../../server/activity/trace-context'
 import { emitKernelEvent } from '../events'
 import type { ToolContext } from '../types'
 import { EemCallError, EemConnection, type IncomingRequest } from './connection'
@@ -19,9 +20,12 @@ const C1 = 'a'.repeat(40)
 let k: TestHostKernel
 let workload: ReturnType<typeof recordingWorkload>
 const membersCalls: ToolContext[] = []
+/** The trace and outermost tool each members.list call ran in (reply-cost-complete). */
+const membersTraces: { trace?: string; tool?: string }[] = []
 
 beforeEach(async () => {
   membersCalls.length = 0
+  membersTraces.length = 0
   workload = recordingWorkload()
   k = await testHostKernel({
     workload: () => workload,
@@ -39,6 +43,7 @@ beforeEach(async () => {
     auditClass: 'read',
     handler: async (ctx) => {
       membersCalls.push(ctx)
+      membersTraces.push({ trace: getCurrentTraceGroupId(), tool: getCurrentTool() })
       return { members: [{ id: 'ann' }] }
     },
   })
@@ -212,6 +217,29 @@ describe('tools.call: uses and the person rule (§4.3)', () => {
     await expect(
       c.conn.call('tools.call', { name: 'members.list', input: {}, callId: 'stale' }),
     ).rejects.toMatchObject({ code: 'module_no_person' })
+  })
+
+  it("a call back within a tool.invoke counts toward the invoking reply's trace, under the module tool the reply ran", async () => {
+    const reply = '77777777-7777-4777-8777-777777777777'
+    const token = await deployRaw()
+    const c = await connected(token, async (req) => {
+      if (req.method !== 'tool.invoke') return {}
+      const p = req.params as { callId: string }
+      await c.conn.call('tools.call', { name: 'members.list', input: {}, callId: p.callId })
+      return { greeting: 'Hello, Ann!' }
+    })
+    await runWithTrace(reply, () => k.registry.execute('x_hello.greet', { name: 'Ann' }, { principal: MEMBER, requestId: 'r' }))
+    expect(membersTraces).toEqual([{ trace: reply, tool: 'x_hello.greet' }])
+  })
+
+  it("a background call runs under a fresh trace of its own, never the socket's ambient one", async () => {
+    const c = await connected(
+      await deployRaw((m) => ({ ...m, permissions: { ...m.permissions, background: true } })),
+    )
+    await c.conn.call('tools.call', { name: 'members.list', input: {} })
+    expect(membersTraces).toHaveLength(1)
+    expect(membersTraces[0]!.trace).toMatch(/^[0-9a-f-]{36}$/)
+    expect(membersTraces[0]!.tool).toBe('members.list')
   })
 
   it('an output its manifest does not allow is invalid_output, and five of them switch it off', async () => {

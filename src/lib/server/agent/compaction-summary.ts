@@ -1,5 +1,6 @@
 import type { GatewayCompleteFn } from './gateway-model'
-import type { AiTaskId } from '$lib/ai-usage/tasks'
+import { AI_TASKS, type AiTaskId } from '$lib/ai-usage/tasks'
+import { trackTraceWork } from '$lib/server/activity/trace-context'
 import type { ChatMessage } from '$lib/server/llm/llm-client'
 import { assertOutputScript, outputLanguageInstruction } from '$lib/server/llm/output-language'
 import { extractChatContent } from '$lib/server/ontology/llm-json'
@@ -11,8 +12,8 @@ import { CompactionTask, defineExtension, hook, type Extension, type PiMessage }
  * 2026-11-28: "no weird Chinese characters in summaries"). pi-durable's built-in compaction
  * names no output language, so a drifting model could slip its own script into the summary the
  * conversation then continues from. Its `beforeCompact` hook lets the host write the summary:
- * this one asks through the gateway (cost tracked, as the conversation's person, under the
- * conversation's task) in that person's language, and checks the script before it is placed.
+ * this one asks through the gateway (cost tracked, as the conversation's person, under
+ * `assistant.compaction` for an assistant conversation, else the conversation's task) in that person's language, and checks the script before it is placed.
  * A refused or empty summary throws — the compaction task fails loud (its status says why)
  * and the conversation keeps its uncompacted context; nothing bad is ever placed.
  */
@@ -69,10 +70,27 @@ export type CompactionSummaryDeps = {
   /** The language that person reads in. */
   language: (userId: string) => Promise<string>
   /**
-   * Each summary once written (wishes e4b3ffab / 7cab338c: the chat's quiet marker and its new
-   * name). Synchronous hand-off: what it starts must not hold up or fail the compaction.
+   * The trace the compaction is counted under (plan/reply-cost-complete.md): the reply whose turn
+   * grew the context or whose tool asked for it, else a fresh one. The summary is written inside
+   * pi-durable's scheduler, where the ambient trace may be another conversation's — so the cause
+   * is looked up by conversation, never read from the async context.
    */
-  onSummary: (written: { conversationId: string; summary: string }) => void
+  cause: (conversationId: string) => string
+  /**
+   * Each summary once written (wishes e4b3ffab / 7cab338c: the chat's quiet marker and its new
+   * name), with the cause it was written under. Synchronous hand-off: what it starts must not
+   * hold up or fail the compaction.
+   */
+  onSummary: (written: { conversationId: string; summary: string; cause: string }) => void
+}
+
+/**
+ * The task a compaction summary is billed to: an assistant conversation's compaction is its own
+ * line (`assistant.compaction`); any other product's conversation (an AI co-worker's) keeps its
+ * own task, so its cost stays in its product. Structure only — the task table's product.
+ */
+export function compactionTaskOf(conversationTask: AiTaskId): AiTaskId {
+  return AI_TASKS[conversationTask]?.product === 'assistant' ? 'assistant.compaction' : conversationTask
 }
 
 function textOf(content: unknown): string {
@@ -123,7 +141,13 @@ export async function writeCompactionSummary(
     { role: 'system', content: `${SYSTEM}\n${outputLanguageInstruction(language)}` },
     { role: 'user', content: `<conversation>\n${transcript}\n</conversation>\n\n${FORMAT}${focus}` },
   ]
-  const response = await deps.complete({ userId: row.llmUserId, messages, temperature: 0, maxTokens: SUMMARY_MAX_TOKENS, task: row.task })
+  const response = await deps.complete({
+    userId: row.llmUserId,
+    messages,
+    temperature: 0,
+    maxTokens: SUMMARY_MAX_TOKENS,
+    task: compactionTaskOf(row.task),
+  })
   const summary = extractChatContent(response).trim()
   if (!summary) throw new Error(`the compaction summary of durable conversation ${input.conversationId} came back empty`)
   return assertOutputScript(summary, { language, what: 'conversation compaction summary', source: transcript })
@@ -137,12 +161,15 @@ export function compactionExtension(deps: CompactionSummaryDeps): Extension {
       hook(CompactionTask, {
         beforeCompact: async (compaction, api) => {
           const conversationId = String(api.conversationId)
-          const summary = await writeCompactionSummary(deps, {
-            conversationId,
-            messages: compaction.messages,
-            ...(compaction.instructions === undefined ? {} : { instructions: compaction.instructions }),
-          })
-          deps.onSummary({ conversationId, summary })
+          const cause = deps.cause(conversationId)
+          const summary = await trackTraceWork(cause, () =>
+            writeCompactionSummary(deps, {
+              conversationId,
+              messages: compaction.messages,
+              ...(compaction.instructions === undefined ? {} : { instructions: compaction.instructions }),
+            }),
+          )
+          deps.onSummary({ conversationId, summary, cause })
           return { summary }
         },
       }),

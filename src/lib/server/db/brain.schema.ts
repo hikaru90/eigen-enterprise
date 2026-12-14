@@ -309,6 +309,7 @@ export const thought = pgTable(
   },
   (t) => [
     index('thought_user_idx').on(t.userId),
+    index('thought_cause_trace_idx').on(t.causeTraceId).where(sql`${t.causeTraceId} IS NOT NULL`),
     index('thought_ontology_entity_kind_idx').on(t.ontologyEntityKindId),
     index('thought_lexical_tsv_idx').using('gin', t.lexicalTsv),
     index('thought_embedding_hnsw_idx').using('hnsw', t.embedding.op('vector_cosine_ops')),

@@ -1,5 +1,6 @@
 import type { BrainPassRecord, BrainQueueItem } from './types'
 import { describe, expect, it, vi } from 'vitest'
+import { getCurrentTraceGroupId, openTraceWork, runWithTrace } from '$lib/server/activity/trace-context'
 import { LlmDailyCapError, LlmHttpError, LlmTimeoutError } from '$lib/server/llm/errors'
 import { brainIntakeConcurrency, brainItemsPerPass, isTransientFailure, passStopOf, runIntakePass, type IntakePassDeps } from './pass'
 
@@ -163,5 +164,29 @@ describe('brain intake knobs', () => {
       'BRAIN_INTAKE_CONCURRENCY (4) must be below DB_BACKGROUND_POOL_MAX (3)',
     )
     expect(brainIntakeConcurrency({ DB_BACKGROUND_POOL_MAX: '3', BRAIN_INTAKE_CONCURRENCY: '2' })).toBe(2)
+  })
+})
+
+describe('runIntakePass — each item under its cause', () => {
+  it('compiles an item under the trace whose change reported it (as its open work), and one without a cause as the pass itself runs (the brain lane: outside any trace)', async () => {
+    const reply = '3f2e1d0c-9b8a-4765-8432-10fedcba9876'
+    const seen: Record<string, { trace?: string; open: number }> = {}
+    const queue: BrainQueueItem[] = [{ ...item(1), causeTraceId: reply }, { ...item(2), causeTraceId: null }]
+    const deps: IntakePassDeps = {
+      claim: async (limit) => queue.splice(0, limit),
+      process: async (it) => {
+        const trace = getCurrentTraceGroupId()
+        seen[it.id] = { trace, open: trace ? openTraceWork(trace) : 0 }
+        return {}
+      },
+      mark: async () => true,
+      release: async () => undefined,
+      record: async () => undefined,
+    }
+    // Even when the pass runs inside another trace, a caused item runs under its own cause.
+    await runWithTrace('11111111-2222-4333-8444-555555555555', () => runIntakePass(deps, { consumer: 'graph', concurrency: 1, limit: 10 }))
+    expect(seen.i1).toEqual({ trace: reply, open: 1 })
+    expect(seen.i2?.trace).toBe('11111111-2222-4333-8444-555555555555')
+    expect(openTraceWork(reply)).toBe(0)
   })
 })

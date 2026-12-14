@@ -25,12 +25,14 @@ const bareAgent: ToolContext = { principal: { id: 'orchestrator', kind: 'agent',
 const REPLY_WITH_COST = '0b6f3c1e-8f55-4c2a-9d0e-6a1b2c3d4e5f'
 const REPLY_OLD = '1c7f4d2f-9a66-4d3b-8e1f-7b2c3d4e5f60'
 const NOT_MINE = '2d8a5e3a-ab77-4e4c-9f2a-8c3d4e5f6071'
+const REPLY_LIVE = '3e9b6f4b-bc88-4f5d-8a3b-9d4e5f607182'
 
 function makePort(billing: AiBilling | null = null) {
   const sets: Array<{ value: number | null; actor: string }> = []
   let cap: number | null = null
   const usageCalls: string[] = []
   const replyCalls: string[] = []
+  const replyBillings: Array<AiBilling | null> = []
   const port: MemberAiCapPort = {
     readCapUsd: async () => cap,
     setCapUsd: async (value, actor) => {
@@ -49,10 +51,27 @@ function makePort(billing: AiBilling | null = null) {
       }
     },
     // u-mia's replies: one with a recorded cost, one from before costs were kept.
-    replyCost: async (userId, messageId) => {
+    replyCost: async (userId, messageId, replyBilling) => {
       replyCalls.push(`${userId}:${messageId}`)
+      replyBillings.push(replyBilling)
       if (userId !== 'u-mia') return null
       if (messageId === REPLY_WITH_COST) return { usage: { costUsd: 0.0042, tokens: 1234, modelCalls: 2 } }
+      if (messageId === REPLY_LIVE) {
+        return {
+          usage: {
+            costUsd: 0.005,
+            tokens: 2000,
+            modelCalls: 3,
+            ...(replyBilling ? { invoicedEur: 0.004 } : {}),
+            settled: false,
+            parts: [
+              { kind: 'answer', key: 'assistant.turn', costUsd: 0.003, calls: 1 },
+              { kind: 'tool', key: 'brain.search', costUsd: 0.001, calls: 1 },
+              { kind: 'background', key: 'assistant.title', costUsd: 0.001, calls: 1 },
+            ],
+          },
+        }
+      }
       if (messageId === REPLY_OLD) return { usage: null }
       return null
     },
@@ -86,7 +105,7 @@ function makePort(billing: AiBilling | null = null) {
     billing: async () => billing,
     calls: async () => [],
   }
-  return { port, usage, periods, sets, usageCalls, replyCalls }
+  return { port, usage, periods, sets, usageCalls, replyCalls, replyBillings }
 }
 
 function makeRegistry(mode: 'ask' | 'reasonable' | 'allow_all' = 'allow_all', billing: AiBilling | null = null) {
@@ -224,6 +243,24 @@ describe('settings.my_ai_usage', () => {
       fx.registry.execute('settings.my_ai_usage', { reply_message_id: 'not-an-id' }, member),
     ).rejects.toMatchObject({ code: 'invalid_input' })
     expect(fx.replyCalls.every((call) => call.startsWith('u-mia:'))).toBe(true)
+  })
+
+  it('a reply’s cost is complete: answer, tools and background parts, "so far" while open, € with the port’s billing', async () => {
+    const billing = { currency: 'EUR' as const, markup: 1.5, usdToEur: 0.9, rateDay: '2026-11-27' }
+    const fx = makeRegistry('allow_all', billing)
+    expect(await fx.registry.execute('settings.my_ai_usage', { reply_message_id: REPLY_LIVE }, member)).toMatchObject({
+      reply: {
+        costUsd: 0.005,
+        invoicedEur: 0.004,
+        settled: false,
+        parts: [
+          { kind: 'answer', key: 'assistant.turn' },
+          { kind: 'tool', key: 'brain.search' },
+          { kind: 'background', key: 'assistant.title' },
+        ],
+      },
+    })
+    expect(fx.replyBillings).toEqual([billing])
   })
 
   it('takes no user: it always answers for the caller', async () => {

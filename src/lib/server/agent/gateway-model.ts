@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { AiTaskId } from '$lib/ai-usage/tasks'
+import { runInTrace, type CapturedTrace } from '$lib/server/activity/trace-context'
 import type { ChatMessage } from '$lib/server/llm/llm-client'
 import { chatModels, modelMaxTools } from '$lib/server/llm/model-pool'
 import {
@@ -61,10 +62,13 @@ export type GatewayCompleteFn = (input: {
 export type GatewayModelDeps = {
   complete: GatewayCompleteFn
   /**
-   * provider-session-id → gateway billing identity and task. A missing mapping throws
-   * loud: the durable agent must never make an anonymous or unnamed model call.
+   * provider-session-id → gateway billing identity, task and the trace the call is counted under
+   * (the conversation's live turn — plan/reply-cost-complete.md). A missing mapping throws loud:
+   * the durable agent must never make an anonymous or unnamed model call. The trace is carried
+   * explicitly because this stream runs in pi-durable's shared scheduler, whose ambient async
+   * context may belong to another conversation's reply.
    */
-  resolveCall: (providerSessionId: string) => Promise<{ userId: string; task: AiTaskId }>
+  resolveCall: (providerSessionId: string) => Promise<{ userId: string; task: AiTaskId; trace: CapturedTrace }>
 }
 
 const GATEWAY_TEMPERATURE = 0
@@ -480,7 +484,7 @@ export function createGatewayProviderApi(deps: GatewayModelDeps): ProviderStream
         if (!providerSessionId) {
           throw new Error('durable gateway model call has no provider sessionId — cannot attribute billing')
         }
-        const { userId, task } = await deps.resolveCall(providerSessionId)
+        const { userId, task, trace } = await deps.resolveCall(providerSessionId)
         const currentTools = getCurrentTools(context.messages)
         const codec = buildToolNameCodec(collectContextToolNames(context))
         const { tools: selectedTools, truncated } = capToolsForModel(currentTools, modelMaxTools(model.id))
@@ -493,16 +497,18 @@ export function createGatewayProviderApi(deps: GatewayModelDeps): ProviderStream
           }
         }
         const tools = selectedTools.map((tool) => toOpenAiTool(tool, codec))
-        const raw = await deps.complete({
-          userId,
-          messages,
-          ...(tools.length > 0 ? { tools } : {}),
-          temperature: GATEWAY_TEMPERATURE,
-          maxTokens: model.maxTokens,
-          aiSessionId: providerSessionId,
-          task,
-          ...(model.id === GATEWAY_MODEL_ID ? {} : { modelOverride: model.id }),
-        })
+        const raw = await runInTrace(trace, () =>
+          deps.complete({
+            userId,
+            messages,
+            ...(tools.length > 0 ? { tools } : {}),
+            temperature: GATEWAY_TEMPERATURE,
+            maxTokens: model.maxTokens,
+            aiSessionId: providerSessionId,
+            task,
+            ...(model.id === GATEWAY_MODEL_ID ? {} : { modelOverride: model.id }),
+          }),
+        )
         if (ended) return
         const message = assistantMessageFromGatewayResponse(raw, model, providerSessionId, codec)
         ended = true

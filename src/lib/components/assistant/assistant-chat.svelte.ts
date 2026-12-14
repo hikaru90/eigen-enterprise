@@ -1,7 +1,8 @@
 import type { AssistantAttachment } from './attachments'
 import type { ApprovalModeState, AssistantConversation } from './types'
 import { SvelteMap } from 'svelte/reactivity'
-import type { AiUsageToday } from '$lib/ai-usage/usage'
+import { z } from 'zod'
+import { replyCostOpen, replyCostSchema, type AiUsageToday } from '$lib/ai-usage/usage'
 import {
   ApprovalRequestFailed,
   postApprovalDecision,
@@ -49,6 +50,22 @@ type ChatRequestBody =
 
 /** While a turn runs on the server without this page, the chat reads it again this often. */
 export const BACKGROUND_POLL_MS = 1000
+
+/**
+ * A reply whose cost is "so far" (background work it set off still runs) is read again this
+ * often during its first minute, then less often, and no longer after ten minutes (the line keeps
+ * saying "so far"; the next load of the conversation follows it again).
+ */
+export const REPLY_COST_POLL_MS = 3000
+export const REPLY_COST_SLOW_POLL_MS = 15_000
+export const REPLY_COST_FAST_FOR_MS = 60_000
+export const REPLY_COST_FOLLOW_FOR_MS = 10 * 60_000
+
+/** GET /api/assistant/reply-cost (settings.my_ai_usage {reply_message_id}). */
+const replyCostReadSchema = z.object({ reply: replyCostSchema.nullable() })
+
+/** One reply whose cost the chat follows: its next read, null while a read is in flight. */
+type CostFollow = { timer: ReturnType<typeof setTimeout> | null }
 
 /** What the chat says while a turn runs on the server that this page no longer streams. */
 export const backgroundStatus = (): string => m.chat_background_status()
@@ -132,6 +149,8 @@ export class AssistantChat {
   /** The conversation URL last loaded (what a background turn's poll reads again). */
   #url = ''
   #pollTimer: ReturnType<typeof setTimeout> | null = null
+  /** Replies whose cost is still "so far", by message id: read again until settled. */
+  #costFollows = new Map<string, CostFollow>()
 
   constructor(deps: AssistantChatDeps) {
     this.#deps = deps
@@ -185,6 +204,65 @@ export class AssistantChat {
       this.usage = null
       this.usageFailed = true
     }
+  }
+
+  /**
+   * Follow every shown reply whose cost is still "so far" (the transcript load; the chat view's
+   * mount): its line is read again until the background work it set off is done.
+   */
+  followOpenReplyCosts(): void {
+    for (const entry of this.entries) {
+      if (entry.role === 'assistant' && entry.replyMessageId && entry.usage && replyCostOpen(entry.usage)) {
+        this.#followReplyCost(entry.replyMessageId)
+      }
+    }
+  }
+
+  /** Stop reading reply costs again (the chat view left, or another conversation opened). */
+  stopReplyCostRefresh(): void {
+    for (const follow of this.#costFollows.values()) {
+      if (follow.timer !== null) clearTimeout(follow.timer)
+    }
+    this.#costFollows.clear()
+  }
+
+  #followReplyCost(messageId: string): void {
+    if (this.#costFollows.has(messageId)) return
+    const follow: CostFollow = { timer: null }
+    this.#costFollows.set(messageId, follow)
+    const startedAt = Date.now()
+    const following = () => this.#costFollows.get(messageId) === follow
+    const schedule = () => {
+      const elapsed = Date.now() - startedAt
+      if (elapsed >= REPLY_COST_FOLLOW_FOR_MS) {
+        this.#costFollows.delete(messageId)
+        return
+      }
+      follow.timer = setTimeout(() => void read(), elapsed < REPLY_COST_FAST_FOR_MS ? REPLY_COST_POLL_MS : REPLY_COST_SLOW_POLL_MS)
+    }
+    const read = async () => {
+      follow.timer = null
+      try {
+        const res = await this.#deps.fetch(`/api/assistant/reply-cost?message=${encodeURIComponent(messageId)}`, {
+          headers: { accept: 'application/json' },
+        })
+        if (!res.ok) throw new Error(`reply cost read failed: HTTP ${res.status}`)
+        const { reply } = replyCostReadSchema.parse(await res.json())
+        if (!following()) return
+        if (reply) {
+          for (const entry of this.entries) {
+            if (entry.role === 'assistant' && entry.replyMessageId === messageId) entry.usage = reply
+          }
+        }
+        if (reply && replyCostOpen(reply)) schedule()
+        else this.#costFollows.delete(messageId)
+      } catch (err) {
+        // The line keeps its last amount, still saying "so far"; never a guessed one.
+        console.error('[assistant] reply cost read failed', err)
+        if (following()) this.#costFollows.delete(messageId)
+      }
+    }
+    schedule()
   }
 
   /** Load the current conversation once (first open); later calls wait for it. */
@@ -249,6 +327,7 @@ export class AssistantChat {
       this.approvalMode = body.approvalMode
       this.load = 'ready'
       this.#followBackground(body.running)
+      this.followOpenReplyCosts()
       this.#changed()
       if (!this.background) void this.refreshUsage()
     } catch (err) {
@@ -374,6 +453,7 @@ export class AssistantChat {
     this.#deps.cancelSpeak()
     this.#abort?.abort()
     this.#endBackground()
+    this.stopReplyCostRefresh()
     this.run = null
     this.entries = []
     this.#sentFiles.clear()
@@ -517,10 +597,12 @@ export class AssistantChat {
       const responseText = sanitizeFinalAnswerText(done.response ?? '', answerPreview)
       if (generation !== this.generation) return 'failed'
       if (done.sessionId) this.sessionId = done.sessionId
-      const reply = assistantTurnFromResponse(responseText, done.usage)
+      const reply = assistantTurnFromResponse(responseText, done.usage, done.messageId)
       if (reply) {
         this.#deps.speak(reply.content)
         this.#append(reply)
+        // Background work the reply set off still runs: its cost line follows it until done.
+        if (done.usage && replyCostOpen(done.usage) && done.messageId) this.#followReplyCost(done.messageId)
       }
       return 'sent'
     } catch (err) {

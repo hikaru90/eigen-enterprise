@@ -18,6 +18,7 @@ import { KernelError } from '$lib/kernel/errors'
 import { InMemoryActivationStore, ModuleRegistry } from '$lib/kernel/modules'
 import { KernelRegistry } from '$lib/kernel/registry'
 import { projectSnapshot } from '$lib/server/agent-runs/project'
+import { getCurrentTraceGroupId, openTraceWork, runWithTrace } from '$lib/server/activity/trace-context'
 import { InMemoryDurableConversationIndex } from './conversation-index'
 import {
   acquireAgentStateLock,
@@ -467,6 +468,66 @@ describe('durable engine over real pi-durable', () => {
     await expect(engine.run('s1', 'let me in', engineCtx('bob', 'bob', []))).rejects.toThrow(/belongs to another person/)
     // Bob's model never ran, so Alice's history never reached him.
     expect(seen.map((call) => call.userId)).toEqual(['alice'])
+  })
+})
+
+describe('a reply is charged for its own work only (plan/reply-cost-complete.md)', () => {
+  const ALICE_REPLY = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  const BOB_REPLY = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+
+  it("concurrent turns on the one shared scheduler: each model call and tool body runs in its own reply's trace", async () => {
+    const scripted = scriptedGateway({
+      alice: [{ call: { name: 'memory.echo', args: { text: 'a' } } }, { text: 'done alice' }],
+      bob: [{ call: { name: 'memory.echo', args: { text: 'b' } } }, { text: 'done bob' }],
+    })
+    const modelTraces: Array<{ userId: string; trace?: string }> = []
+    const complete: GatewayCompleteFn = async (input) => {
+      modelTraces.push({ userId: input.userId, trace: getCurrentTraceGroupId() })
+      return scripted.complete(input)
+    }
+    const toolTraces: Array<{ who: string; trace?: string }> = []
+    const tracingCtx = (who: string) => {
+      const ctx = engineCtx(who, who, [])
+      return {
+        ...ctx,
+        executeTool: async (name: string, args: unknown) => {
+          toolTraces.push({ who, trace: getCurrentTraceGroupId() })
+          return ctx.executeTool(name, args)
+        },
+      } as EngineContext
+    }
+    const { engine } = engineFor(complete)
+    await Promise.all([
+      runWithTrace(ALICE_REPLY, () => engine.run('s-alice', 'hi', tracingCtx('alice'))),
+      runWithTrace(BOB_REPLY, () => engine.run('s-bob', 'hi', tracingCtx('bob'))),
+    ])
+    const expected = (who: string) => (who === 'alice' ? ALICE_REPLY : BOB_REPLY)
+    expect(modelTraces.length).toBeGreaterThanOrEqual(4)
+    for (const seen of modelTraces) expect(seen.trace).toBe(expected(seen.userId))
+    expect(toolTraces).toHaveLength(2)
+    for (const seen of toolTraces) expect(seen.trace).toBe(expected(seen.who))
+  })
+
+  it("the chat's name is written under the reply that triggered it, counted as open work until it is done", async () => {
+    const { complete } = scriptedGateway({ alice: [{ text: 'hello alice' }] })
+    const index = new InMemoryDurableConversationIndex()
+    const seen: Array<{ trace?: string; open: number }> = []
+    const deps = {
+      ...harnessDeps(complete, { index }),
+      onChatExchange: async () => {
+        seen.push({ trace: getCurrentTraceGroupId(), open: openTraceWork(ALICE_REPLY) })
+      },
+    }
+    const engine = new DurableLoopEngine({
+      harness: {
+        conversation: async (input) => (await getDurableHarness(deps)).engineHarness.conversation(input),
+        startBackgroundRun: async (input) => (await getDurableHarness(deps)).engineHarness.startBackgroundRun(input),
+      },
+      instructions: 'You are a test agent.',
+    })
+    await runWithTrace(ALICE_REPLY, () => engine.run('s1', 'hi', engineCtx('alice', 'alice', [])))
+    await vi.waitFor(() => expect(seen).toEqual([{ trace: ALICE_REPLY, open: 1 }]))
+    await vi.waitFor(() => expect(openTraceWork(ALICE_REPLY)).toBe(0))
   })
 })
 

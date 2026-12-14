@@ -16,6 +16,14 @@ import type {
 } from '$lib/kernel/engines/durable'
 import { DurableRunError } from '$lib/kernel/engines/durable'
 import { KernelError } from '$lib/kernel/errors'
+import {
+  captureTrace,
+  freshTrace,
+  getCurrentTraceGroupId,
+  runInTrace,
+  trackTraceWork,
+  type CapturedTrace,
+} from '$lib/server/activity/trace-context'
 import { EmptyReplyError, emptyReplyCause, type FinalMessageStop } from '$lib/server/llm/empty-reply'
 import { assertPoolModel } from '$lib/server/llm/model-pool'
 import { compactionExtension } from './compaction-summary'
@@ -313,6 +321,45 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
 
   const index = deps.index
   const complete = deps.complete ?? dbScopedGatewayComplete
+
+  /**
+   * Whose reply a conversation's work belongs to (plan/reply-cost-complete.md). pi-durable drives
+   * every conversation from ONE process-wide scheduler: a model call or tool body runs in
+   * whatever async context happened to start the scheduler's drain — with concurrent turns,
+   * another reply's trace. So the trace is carried explicitly: each turn records its trace by pi
+   * conversation id here (captured where the turn is submitted, inside its dispatch), and every
+   * scheduler-driven piece of that conversation — the model call, the tool bodies, the title,
+   * a compaction — runs inside it. Cleared when the turn settles.
+   */
+  const turnTraces = new Map<string, CapturedTrace>()
+  /**
+   * The latest turn's trace per conversation, kept after it settled: a background compaction
+   * starts after the turn that grew the context past the threshold and belongs to it.
+   */
+  const lastTurnCause = new Map<string, string>()
+  /** A manual compaction's cause (the reply whose tool asked for it, else its own fresh trace). */
+  const manualCompactionCause = new Map<string, string>()
+
+  /**
+   * The trace a conversation's model call runs under: a background run's own trace, the live
+   * turn's, or — a call with no known turn (none should happen; a resumed turn has its own trace
+   * set at open) — a fresh trace. Never the ambient one, which may be another conversation's.
+   */
+  function conversationTrace(piConversationId: string): CapturedTrace {
+    return backgroundRuns.get(piConversationId)?.trace ?? turnTraces.get(piConversationId) ?? freshTrace()
+  }
+
+  /** The cause a compaction of this conversation is counted under (see the maps above). */
+  function compactionCause(piConversationId: string): string {
+    return (
+      manualCompactionCause.get(piConversationId) ??
+      backgroundRuns.get(piConversationId)?.trace.groupId ??
+      lastTurnCause.get(piConversationId) ??
+      // Nothing in this process caused it (e.g. a compaction resumed after a restart): its own trace.
+      freshTrace().groupId
+    )
+  }
+
   const models = createGatewayModelCatalog({
     complete,
     resolveCall: async (providerSessionId) => {
@@ -327,7 +374,7 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
           `durable conversation ${row.conversationKey} has no AI task recorded — refusing an unnamed model call (its next dispatch records one)`,
         )
       }
-      return { userId: row.llmUserId, task: row.task }
+      return { userId: row.llmUserId, task: row.task, trace: conversationTrace(row.piConversationId) }
     },
   })
 
@@ -338,12 +385,14 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
       complete,
       conversation: (piConversationId) => index.resolveByPiConversationId(piConversationId),
       language: deps.outputLanguage ?? defaultOutputLanguage,
-      onSummary: ({ conversationId, summary }) => {
-        void (async () => {
+      cause: compactionCause,
+      onSummary: ({ conversationId, summary, cause }) => {
+        // The new name is part of the compaction's cost: counted as open work of the same cause.
+        void trackTraceWork(cause, async () => {
           const row = await index.resolveByPiConversationId(conversationId)
           if (!row || row.runPrincipalId !== null) return // background runs have no chat to mark or name
           await deps.onChatCompacted({ row, summary })
-        })().catch((err: unknown) => {
+        }).catch((err: unknown) => {
           report(new Error(`could not mark or rename compacted conversation ${conversationId}`, { cause: err }))
         })
       },
@@ -402,7 +451,19 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
    * principal (index row), live or resumed after a restart — never through a
    * chat request's closures.
    */
-  const backgroundRuns = new Map<string, { personId: string; agentId: string; tools: Set<string> }>()
+  const backgroundRuns = new Map<
+    string,
+    {
+      personId: string
+      agentId: string
+      tools: Set<string>
+      /**
+       * The run's own trace (one per run in this process): no reply caused it, so its model calls
+       * and tools never land on whichever reply's trace is ambient in the scheduler.
+       */
+      trace: CapturedTrace
+    }
+  >()
 
   function notRun(why: string) {
     return {
@@ -423,12 +484,14 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
           if (!background.tools.has(spec.name)) {
             return notRun(`tool ${spec.name} is not in this background run's tool surface`)
           }
-          const result = await deps.runAsPrincipal({
-            personId: background.personId,
-            agentId: background.agentId,
-            tool: spec.name,
-            args: args as Record<string, unknown>,
-          })
+          const result = await runInTrace(background.trace, () =>
+            deps.runAsPrincipal({
+              personId: background.personId,
+              agentId: background.agentId,
+              tool: spec.name,
+              args: args as Record<string, unknown>,
+            }),
+          )
           return { output: [{ type: 'text', text: toolResultText(result) }] }
         }
         const bridge = activeBridges.get(conversationId)
@@ -440,7 +503,12 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
               : `tool ${spec.name} was interrupted by a server restart and was not run (no live request to run it as) — ask again`,
           )
         }
-        const result = await own.execute(args as Record<string, unknown>)
+        // The tool body runs in its own turn's trace (set with the bridge), never the ambient one.
+        const trace = turnTraces.get(conversationId)
+        if (!trace) {
+          throw new Error(`durable conversation ${conversationId} has a live tool bridge but no turn trace`)
+        }
+        const result = await runInTrace(trace, () => own.execute(args as Record<string, unknown>))
         return { output: [{ type: 'text', text: toolResultText(result) }] }
       },
     })
@@ -632,6 +700,7 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
       personId: run.personId,
       agentId: run.agentId,
       tools: new Set(run.tools.map((t) => t.name)),
+      trace: freshTrace(),
     })
   }
 
@@ -735,7 +804,13 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
       content: string,
       input: { ownerText?: string; turnId?: string },
     ): Promise<SettledDurableTurn> {
+      // The reply's trace: runTurn is reached from the dispatch inside it (AgentRuntime.dispatch →
+      // engine.run → submitAndSettle). A turn dispatched outside any trace still groups its own
+      // calls under one fresh trace.
+      const trace = captureTrace() ?? freshTrace()
       activeBridges.set(key, new Map(tools.map((t) => [t.name, t])))
+      turnTraces.set(key, trace)
+      lastTurnCause.set(key, trace.groupId)
       let settled
       try {
         // A tagged turn always carries its entry (the owner's words default to
@@ -750,6 +825,7 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
         settled = await submission.wait(BACKGROUND_CONTEXT)
       } finally {
         activeBridges.delete(key)
+        turnTraces.delete(key)
       }
       await index.touch(indexRowId)
       if (settled.status === 'unanswered') {
@@ -760,18 +836,21 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
         throw new DurableRunError(`submission settled in an unexpected state: ${settled.status}/${settled.type}`)
       }
       const answer = await answerOf(conversation, settled.answer)
-      nameAfterExchange(input.ownerText ?? content, answer.reply)
+      nameAfterExchange(input.ownerText ?? content, answer.reply, trace.groupId)
       return { status: 'done', ...answer }
     }
 
-    /** Wish 7cab338c: a chat with no name yet is named from this exchange (not awaited). */
-    function nameAfterExchange(person: string, reply: string): void {
-      void (async () => {
+    /**
+     * Wish 7cab338c: a chat with no name yet is named from this exchange (not awaited). Its cost
+     * belongs to the reply that triggered it: run under that turn's trace, open until it settles.
+     */
+    function nameAfterExchange(person: string, reply: string, cause: string): void {
+      void trackTraceWork(cause, async () => {
         const row = await index.resolveByPiConversationId(key)
         if (!row || row.runPrincipalId !== null) return
         if (row.userTitle !== null || row.aiTitle !== null) return
         await deps.onChatExchange({ row, person, reply })
-      })().catch((err: unknown) => {
+      }).catch((err: unknown) => {
         report(new Error(`could not name durable conversation ${key}`, { cause: err }))
       })
     }
@@ -889,9 +968,20 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
   }
   for (const pending of inspection.submissions) {
     if (pending.type !== 'input') continue
-    void mirrorWhenSettled(pending.conversationId, String(pending.id)).catch((err: unknown) => {
-      report(new Error(`could not mirror resumed submission ${String(pending.id)}`, { cause: err }))
-    })
+    // A turn resumed after a restart: the reply it belonged to died with the old process, so its
+    // remaining model calls run under a fresh trace of their own (never another conversation's).
+    // Background runs keep their run trace (conversationTrace looks those up first).
+    const resumedKey = String(pending.conversationId)
+    const resumedTrace = freshTrace()
+    turnTraces.set(resumedKey, resumedTrace)
+    lastTurnCause.set(resumedKey, resumedTrace.groupId)
+    void mirrorWhenSettled(pending.conversationId, String(pending.id))
+      .catch((err: unknown) => {
+        report(new Error(`could not mirror resumed submission ${String(pending.id)}`, { cause: err }))
+      })
+      .finally(() => {
+        if (turnTraces.get(resumedKey) === resumedTrace) turnTraces.delete(resumedKey)
+      })
   }
 
   /** The tool names a conversation is configured with (pi.agent), registered or not. */
@@ -935,8 +1025,18 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
   async function compact(piConversationId: string, instructions?: string): Promise<CompactOutcome> {
     const conversation = await harness.conversation(asConversationId(piConversationId), BACKGROUND_CONTEXT)
     if (!conversation) throw new Error(`durable conversation ${piConversationId} is missing from storage`)
-    const taskId = await conversation.compact(instructions, BACKGROUND_CONTEXT)
-    const settled = await harness.waitForTask(taskId, BACKGROUND_CONTEXT)
+    // The compaction's cost belongs to whoever asked: the reply whose tool called this, else (the
+    // Compact button, the API) a fresh trace of its own. The summary itself is written inside
+    // pi-durable's task loop, which looks the cause up here (compactionCause).
+    const cause = getCurrentTraceGroupId() ?? freshTrace().groupId
+    manualCompactionCause.set(piConversationId, cause)
+    let settled
+    try {
+      const taskId = await conversation.compact(instructions, BACKGROUND_CONTEXT)
+      settled = await harness.waitForTask(taskId, BACKGROUND_CONTEXT)
+    } finally {
+      if (manualCompactionCause.get(piConversationId) === cause) manualCompactionCause.delete(piConversationId)
+    }
     const outcome = settled.state.outcome
     if (outcome.status !== 'completed') {
       throw new Error(`the compaction of durable conversation ${piConversationId} did not complete: ${outcome.status}`, {

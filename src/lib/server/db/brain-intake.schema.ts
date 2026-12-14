@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import { bigint, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import type { BrainAudience, BrainConsumer, BrainEntityHints, BrainMetaLevel, BrainPassStop } from '$lib/server/brain/intake/types'
 
@@ -37,6 +38,7 @@ export const brainItem = pgTable(
   (t) => [
     uniqueIndex('brain_item_source_uidx').on(t.sourceModule, t.sourceKind, t.sourceId),
     index('brain_item_owner_idx').on(t.ownerUserId),
+    index('brain_item_cause_trace_idx').on(t.causeTraceId).where(sql`${t.causeTraceId} IS NOT NULL`),
   ],
 )
 

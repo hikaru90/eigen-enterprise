@@ -223,7 +223,7 @@ function liveMemberAiCapPort(): MemberAiCapPort {
     readCapUsd: async () => (await store()).readCapUsd(),
     setCapUsd: async (value, actor) => (await store()).setCapUsd(value, actor),
     usageToday: async (userId) => (await cap()).memberAiUsageToday(userId),
-    replyCost: async (userId, messageId) => (await store()).replyCost(userId, messageId),
+    replyCost: async (userId, messageId, billing) => (await store()).replyCost(userId, messageId, billing),
     billing: async () => (await import('$lib/server/ai-usage/billing-env')).aiBillingFromEnv(),
     eigenInferenceUsdToday: async (userId) => (await store()).eigenInferenceUsdSince(userId, (await cap()).utcDayStart(new Date())),
   }

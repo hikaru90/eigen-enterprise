@@ -1,4 +1,5 @@
 import { and, eq, gte, sql } from 'drizzle-orm'
+import type { AiBilling } from '$lib/ai-usage/billing'
 import { replyCostSchema, type ReplyCost } from '$lib/ai-usage/usage'
 import { PLATFORM_AI_ACTIVITY_PROVIDER } from '$lib/server/activity/gateway-providers'
 import type { MemberRole } from '$lib/server/auth/roles'
@@ -26,7 +27,12 @@ export type MemberDailyCapStore = {
   spentUsdSince(userId: string, since: Date): Promise<number>
   /** The provider-reported USD (base_cost_usd) of the person's eigenInference calls (provider platform) since a moment. */
   eigenInferenceUsdSince(userId: string, since: Date): Promise<number>
-  replyCost(userId: string, messageId: string): Promise<{ usage: ReplyCost | null } | null>
+  /**
+   * What one of the person's assistant replies cost, read live from the cost log by the reply's
+   * trace (metadata.trace); a reply saved before replies kept their trace keeps its frozen
+   * metadata.usage. null = no such reply of theirs.
+   */
+  replyCost(userId: string, messageId: string, billing: AiBilling | null): Promise<{ usage: ReplyCost | null } | null>
   /** Login-free demo per-IP AI call limit store (loaded lazily so non-demo tests stay DB-free). */
   demoGuest?: {
     activeDemoGuest(): Promise<ActiveDemoGuest | null>
@@ -61,21 +67,35 @@ export const memberDailyCapStore: MemberDailyCapStore = {
   roleOf: async (userId) => (await import('$lib/server/auth/user-role')).getUserRole(userId),
   kindOf: async (userId) => (await import('$lib/server/auth/user-role')).getUserKind(userId),
 
-  // What one of the person's assistant replies cost (handle-agent-chat-post keeps it as metadata.usage).
-  async replyCost(userId, messageId) {
+  // What one of the person's assistant replies cost. Ownership is the chat_message row (the
+  // person's own reply); the amount is everything the reply's trace caused, whoever pays it.
+  async replyCost(userId, messageId, billing) {
     const [row] = await getDb()
       .select({ metadata: chatMessage.metadata })
       .from(chatMessage)
       .where(and(eq(chatMessage.id, messageId), eq(chatMessage.userId, userId), eq(chatMessage.role, 'assistant')))
       .limit(1)
     if (!row) return null
-    const stored = (row.metadata as { usage?: unknown } | null)?.usage
-    if (stored === undefined) return { usage: null }
-    const parsed = replyCostSchema.safeParse(stored)
-    if (!parsed.success) {
-      throw new Error(`chat_message ${messageId} holds a malformed reply cost: ${parsed.error.message}`)
+    const metadata = (row.metadata as { usage?: unknown; trace?: unknown } | null) ?? {}
+    const stored = metadata.usage === undefined ? null : replyCostSchema.safeParse(metadata.usage)
+    if (stored && !stored.success) {
+      throw new Error(`chat_message ${messageId} holds a malformed reply cost: ${stored.error.message}`)
     }
-    return { usage: parsed.data }
+    if (metadata.trace === undefined) return { usage: stored?.data ?? null }
+    if (typeof metadata.trace !== 'string' || metadata.trace === '') {
+      throw new Error(`chat_message ${messageId} holds a malformed reply trace: ${JSON.stringify(metadata.trace)}`)
+    }
+    const { readReplyCost } = await import('$lib/server/chat/reply-cost')
+    const { readTraceCostLive } = await import('$lib/server/activity/trace-cost')
+    const usage = await readReplyCost(readTraceCostLive, metadata.trace, billing)
+    // A settled amount is final: keep it on the row, so the transcript shows it without reading again.
+    if (usage.settled && stored?.data?.settled !== true) {
+      await getDb()
+        .update(chatMessage)
+        .set({ metadata: sql`coalesce(${chatMessage.metadata}, '{}'::jsonb) || jsonb_build_object('usage', ${JSON.stringify(usage)}::jsonb)` })
+        .where(and(eq(chatMessage.id, messageId), eq(chatMessage.userId, userId)))
+    }
+    return { usage }
   },
 
   async spentUsdSince(userId, since) {

@@ -9,7 +9,8 @@ import type { GatewayCompleteFn } from './gateway-model'
  * A chat's name, written by the model (wish 7cab338c, decision 2 of round 3): once after the
  * first exchange and again after each compaction (from the summary the conversation then
  * continues from). The name is new text, so the LLM writes it — through the gateway, as the
- * conversation's person, under the conversation's task (cost attached). No heuristic decides
+ * conversation's person, under its own task `assistant.title` (cost attached; only the person's
+ * assistant chats are named, so the task is always the assistant's). No heuristic decides
  * whether the topic moved on: the two moments are structural. A name the person gave by hand
  * (`user_title`) is never overwritten: no model call is made for it, and the store refuses the
  * write while it is set.
@@ -80,7 +81,8 @@ export async function writeConversationTitle(
 
 /**
  * Name one indexed conversation. `kept_own_name`: the person named it themselves (no model call);
- * `named`: the model's name is stored. Throws when the row has no task (no unnamed model call).
+ * `named`: the model's name is stored. The call is billed to `assistant.title`; the caller runs it
+ * under the trace of the reply that triggered it (durable-harness).
  */
 export async function nameConversation(
   deps: ConversationTitleDeps & { index: Pick<DurableConversationIndex, 'setAiTitle'> },
@@ -88,12 +90,7 @@ export async function nameConversation(
   source: ConversationTitleSource,
 ): Promise<'named' | 'kept_own_name'> {
   if (row.userTitle !== null) return 'kept_own_name'
-  if (!row.task) {
-    throw new Error(
-      `durable conversation ${row.conversationKey} has no AI task recorded — refusing an unnamed conversation-name call`,
-    )
-  }
-  const title = await writeConversationTitle(deps, { llmUserId: row.llmUserId, task: row.task, source })
+  const title = await writeConversationTitle(deps, { llmUserId: row.llmUserId, task: 'assistant.title', source })
   // The store guards the race with a rename that landed meanwhile (user_title IS NULL).
   return (await deps.index.setAiTitle(row.id, title)) ? 'named' : 'kept_own_name'
 }

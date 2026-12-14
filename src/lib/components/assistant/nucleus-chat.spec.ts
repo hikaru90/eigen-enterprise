@@ -8,6 +8,7 @@ import {
   compactionTurn,
   approvalActionLabel,
   persistedApprovalIds,
+  replyCostPartLabel,
   withApprovalStatus,
   withRunningStepsStopped,
   withToolStepFinished,
@@ -389,6 +390,22 @@ describe('nucleusTurnsFromPersisted', () => {
     expect(() =>
       nucleusTurnsFromPersisted([{ id: 'm1', role: 'assistant', content: 'Done.', metadata: { usage: { costUsd: -1 } } }], {}),
     ).toThrow(/malformed reply cost/)
+  })
+
+  it('a stored reply names its message, so its cost can be read again live', () => {
+    const usage = { costUsd: 0.0042, tokens: 1234, modelCalls: 2, settled: false, parts: [] }
+    expect(nucleusTurnsFromPersisted([{ id: 'r-1', role: 'assistant', content: 'Done.', metadata: { usage, trace: 't' } }], {})).toEqual([
+      { role: 'assistant', content: 'Done.', usage, replyMessageId: 'r-1' },
+    ])
+    expect(assistantTurnFromResponse('Hi.', undefined, 'r-2')).toEqual({ role: 'assistant', content: 'Hi.', replyMessageId: 'r-2' })
+  })
+
+  it('names each part of a reply’s cost: the answer, a tool, background work by its task', () => {
+    expect(replyCostPartLabel({ kind: 'answer', key: 'assistant.turn' })).toBe('Answer')
+    expect(replyCostPartLabel({ kind: 'tool', key: 'some.tool_without_copy' })).toBe('some.tool_without_copy')
+    expect(replyCostPartLabel({ kind: 'background', key: 'assistant.title' })).toBe('Naming the conversation')
+    expect(replyCostPartLabel({ kind: 'background', key: 'not.a_task' })).toBe('not.a_task')
+    expect(replyCostPartLabel({ kind: 'background', key: 'unattributed' })).toBe('Other model calls')
   })
 
   it('restores each approval card with its current kernel status (decided cards lose their buttons)', () => {

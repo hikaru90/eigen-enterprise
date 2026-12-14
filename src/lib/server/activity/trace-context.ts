@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { randomUUID } from 'node:crypto'
 
 /**
  * One trace = one unit of work whose model calls belong together (a chat turn, a capture):
@@ -53,6 +54,45 @@ export function currentTraceTokens(): number {
   const store = traceStorage.getStore()
   if (!store) throw new Error('currentTraceTokens() was called outside runWithTrace')
   return store.counter.tokens
+}
+
+/**
+ * A trace captured to be re-entered later from code that does not run in its async context (the
+ * durable scheduler drives every conversation from one process-wide loop, so whatever trace
+ * happened to start it is ambient there — never the right one to trust). The token counter is the
+ * trace's own object, so tokens counted after re-entry add to the same running count. The
+ * outermost tool goes with it: work a tool started elsewhere (a module's call back, another
+ * agent's turn it dispatched) still names that tool.
+ */
+export type CapturedTrace = {
+  readonly groupId: string
+  readonly counter: { tokens: number }
+  readonly tool?: string
+}
+
+/** The current trace (and its outermost tool), to re-enter with `runInTrace`; outside a trace there is none. */
+export function captureTrace(): CapturedTrace | undefined {
+  const store = traceStorage.getStore()
+  if (!store) return undefined
+  return store.tool === undefined
+    ? { groupId: store.groupId, counter: store.counter }
+    : { groupId: store.groupId, counter: store.counter, tool: store.tool }
+}
+
+/** A new trace of its own: work no reply caused (a resumed turn, a background run, a manual compaction). */
+export function freshTrace(): CapturedTrace {
+  return { groupId: randomUUID(), counter: { tokens: 0 } }
+}
+
+/**
+ * Run `fn` inside a captured trace, replacing whatever trace (and tool) is ambient. Only the
+ * captured tool is carried in; without one, the registry tool that runs inside names itself
+ * (`runWithTool`) and the agent's own model call names none.
+ */
+export function runInTrace<T>(trace: CapturedTrace, fn: () => Promise<T>): Promise<T> {
+  const store: TraceStore = { groupId: trace.groupId, counter: trace.counter }
+  if (trace.tool !== undefined) store.tool = trace.tool
+  return traceStorage.run(store, fn)
 }
 
 /** In-process work still running for a trace (title, enrichment, capture judge …): trace id → open count. */

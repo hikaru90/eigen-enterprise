@@ -1,6 +1,7 @@
 /**
  * Background worker: drain pending enrich queue per user.
  */
+import { traceStorage } from '$lib/server/activity/trace-context'
 import { shouldScheduleDevCaptureEnrichWorker } from '$lib/server/auth/harness-account'
 import { drainCaptureEnrichQueue } from '$lib/server/capture/enrich-queue-drain'
 import { syncCaptureEnrichQueue } from '$lib/server/capture/sync-capture-enrich-queue'
@@ -15,7 +16,14 @@ export function isCaptureEnrichWorkerActive(userId: string): boolean {
 export function scheduleCaptureEnrichWorker(userId: string): void {
   if (activeWorkers.has(userId)) return
 
-  const work = shouldScheduleDevCaptureEnrichWorker(userId)
+  // Started outside whatever trace is current (the capture that happened to start it): the drain
+  // enriches every pending thought of the person, each under its own cause (enrich-queue-drain.ts).
+  const work = traceStorage.exit(() => startWorker(userId))
+  activeWorkers.set(userId, work)
+}
+
+function startWorker(userId: string): Promise<void> {
+  return shouldScheduleDevCaptureEnrichWorker(userId)
     .then(async (allowed) => {
       if (!allowed) return
       return withDbUser(userId, async () => {
@@ -32,8 +40,6 @@ export function scheduleCaptureEnrichWorker(userId: string): void {
     .finally(() => {
       activeWorkers.delete(userId)
     })
-
-  activeWorkers.set(userId, work)
 }
 
 export async function awaitCaptureEnrichWorkerIdle(userId: string): Promise<void> {

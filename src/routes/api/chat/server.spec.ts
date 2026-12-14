@@ -55,17 +55,27 @@ vi.mock('$lib/server/db', () => ({
   activateTenantDbSession: vi.fn(async () => undefined),
   deactivateTenantDbSession: vi.fn(async () => undefined),
 }))
+// Work the reply causes runs under its trace (trackTraceWork); recorded per call.
+const { trackTraceWorkMock } = vi.hoisted(() => ({
+  trackTraceWorkMock: vi.fn((_id: string, fn: () => Promise<unknown>) => fn()),
+}))
 vi.mock('$lib/server/activity/trace-context', () => ({
   runWithTrace: (_id: string, fn: () => unknown) => fn(),
   getCurrentTraceGroupId: () => undefined,
+  trackTraceWork: trackTraceWorkMock,
 }))
-// What a reply cost (the trace's cost-log rows): a fixed answer, recorded per call.
-const { readReplyCostMock } = vi.hoisted(() => ({
-  readReplyCostMock: vi.fn(async (..._args: unknown[]) => ({ costUsd: 0.0042, tokens: 1234, modelCalls: 2 })),
+// What a reply cost (the trace's cost-log rows, read live): a fixed answer, recorded per call;
+// the trace each turn ran in is recorded too.
+const { readLiveReplyCostMock, turnTraces } = vi.hoisted(() => ({
+  readLiveReplyCostMock: vi.fn(async (..._args: unknown[]) => ({ costUsd: 0.0042, tokens: 1234, modelCalls: 2 })),
+  turnTraces: [] as string[],
 }))
 vi.mock('$lib/server/chat/reply-cost', () => ({
-  runMeasuredTurn: async (fn: () => Promise<unknown>) => ({ value: await fn(), traceId: 'trace-1', tokens: 1234 }),
-  readReplyCost: readReplyCostMock,
+  runMeasuredTurn: async (traceId: string, fn: () => Promise<unknown>) => {
+    turnTraces.push(traceId)
+    return { value: await fn(), traceId }
+  },
+  readLiveReplyCost: readLiveReplyCostMock,
 }))
 
 const SESSION_ID = 'sess-1'
@@ -450,8 +460,11 @@ describe('POST /api/chat — harness dispatch', () => {
     expect(last.type).toBe('done')
     expect(last.response).toBe('Hello there.')
     expect(last.sessionId).toBe(SESSION_ID)
-    // What the reply cost: read from the reply's own trace, sent with done.
-    expect(readReplyCostMock).toHaveBeenCalledWith(streamDb, 'u1', { value: 'Hello there.', traceId: 'trace-1', tokens: 1234 })
+    // What the reply cost: read live from the reply's own trace, sent with done.
+    const trace = turnTraces.at(-1)!
+    expect(readLiveReplyCostMock).toHaveBeenCalledWith(trace)
+    // The memory work around the turn (settling the proactive capture) runs under the same trace.
+    expect(trackTraceWorkMock).toHaveBeenCalledWith(trace, expect.any(Function))
     expect(last.usage).toEqual({ costUsd: 0.0042, tokens: 1234, modelCalls: 2 })
     // One row per tool step (its end folded in) + the final reply carrying its cost.
     const rows = (insertMock.mock.results[0]!.value as { values: ReturnType<typeof vi.fn> }).values.mock.calls.map(
@@ -466,7 +479,7 @@ describe('POST /api/chat — harness dispatch', () => {
     expect(rows).toContainEqual(
       expect.objectContaining({
         content: 'Hello there.',
-        metadata: expect.objectContaining({ usage: { costUsd: 0.0042, tokens: 1234, modelCalls: 2 } }),
+        metadata: expect.objectContaining({ trace, usage: { costUsd: 0.0042, tokens: 1234, modelCalls: 2 } }),
       }),
     )
   })
@@ -858,7 +871,11 @@ describe('POST /api/chat — harness dispatch', () => {
       expect(runtimeDispatchMock.mock.calls[0]![4]).toMatchObject({ turnId: userRow.id })
       const values = (streamDb.insert.mock.results[0]!.value as { values: ReturnType<typeof vi.fn> }).values
       const answer = values.mock.calls.at(-1)![0] as { metadata?: unknown }
-      expect(answer.metadata).toEqual({ turnOf: userRow.id, usage: { costUsd: 0.0042, tokens: 1234, modelCalls: 2 } })
+      expect(answer.metadata).toEqual({
+        turnOf: userRow.id,
+        trace: turnTraces.at(-1),
+        usage: { costUsd: 0.0042, tokens: 1234, modelCalls: 2 },
+      })
     })
 
     it('replaces the latest turn: the model side first, then the transcript, then the edited request runs', async () => {

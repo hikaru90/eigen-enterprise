@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatAiUsd, formatTokens, replyCostLine, usageMeter, usageSentence, type AiUsageToday } from './usage'
+import { formatAiUsd, formatTokens, replyCostAmount, replyCostLine, replyCostOpen, usageMeter, usageSentence, type AiUsageToday } from './usage'
 
 const base: AiUsageToday = {
   role: 'member',
@@ -29,6 +29,18 @@ describe('formatAiUsd / formatTokens / replyCostLine', () => {
   it('the reply line is cost and tokens', () => {
     expect(replyCostLine({ costUsd: 0.0042, tokens: 1234, modelCalls: 2 })).toBe('$0.0042 · 1.2k tokens')
     expect(replyCostLine({ costUsd: 0.02, tokens: 0, modelCalls: 1 })).toBe('$0.02')
+  })
+
+  it('shows the invoiced € when the reply carries it (hosted eigenInference), like the overview', () => {
+    expect(replyCostLine({ costUsd: 0.0042, invoicedEur: 0.0038, tokens: 1234, modelCalls: 2 })).toBe('€0.0038 · 1.2k tokens')
+    expect(replyCostAmount({ costUsd: 0.5, invoicedEur: 0 })).toBe('€0.00')
+    expect(replyCostAmount({ costUsd: 0.5 })).toBe('$0.50')
+  })
+
+  it('is open ("so far") only while the reply says background work still runs', () => {
+    expect(replyCostOpen({ costUsd: 0, tokens: 0, modelCalls: 0, settled: false })).toBe(true)
+    expect(replyCostOpen({ costUsd: 0, tokens: 0, modelCalls: 0, settled: true })).toBe(false)
+    expect(replyCostOpen({ costUsd: 0, tokens: 0, modelCalls: 0 })).toBe(false)
   })
 })
 

@@ -1,7 +1,11 @@
+import type postgres from 'postgres'
+import { BRAIN_MAX_ATTEMPTS } from '$lib/server/brain/intake/store'
 import { and, eq } from 'drizzle-orm'
 import { totalCostUsdToCredits } from '$lib/pricing/credits'
 import type { AppDatabase } from '$lib/server/db'
 import { activityCallLog } from '$lib/server/db/schema'
+import { createAdminSql } from '$lib/server/job-queue/admin-db'
+import { ACTIVITY_PAGE_LLM_PROVIDERS } from './gateway-providers'
 
 export type ActivityCostRow = {
   operation: string
@@ -97,4 +101,96 @@ export async function aggregateUserActivityCost(
     .where(eq(activityCallLog.userId, userId))
 
   return aggregateActivityCostFromRows(rows)
+}
+
+/**
+ * One model call a trace caused, as a reply's cost reads it (src/lib/server/chat/reply-cost.ts):
+ * the tool that made it, its task, and its amounts. Only model calls — the providers the AI usage
+ * overview counts (ACTIVITY_PAGE_LLM_PROVIDERS); the agent loop's zero-cost tool markers and the
+ * graph's query rows are no model calls and never part of a cost.
+ */
+export type TraceCallRow = {
+  tool: string | null
+  task: string | null
+  provider: string
+  /** activity_call_log.total_cost_usd: what the gateway logged (USD). */
+  totalCostUsd: string
+  /** activity_call_log.base_cost_usd: the provider-reported USD (the invoiced € is made from it on eigenInference). */
+  baseCostUsd: string
+  promptTokens: number | null
+  completionTokens: number | null
+}
+
+/** What a trace caused so far, and whether work it set off is still queued or running in the database. */
+export type TraceCostRead = { rows: TraceCallRow[]; workPending: boolean }
+
+/**
+ * Everyone's rows of the trace: a cost the reply caused shows on it even when another person pays
+ * it (the company owner for brain intake), so the read is not filtered by person — the caller
+ * checks the reply is the reader's own. activity_call_log is row-level secured per person, so a
+ * connection that still filters it would silently show only part of the cost: that fails loud.
+ */
+export async function readTraceCost(sql: postgres.Sql | postgres.TransactionSql, traceId: string): Promise<TraceCostRead> {
+  const [security] = await sql<{ active: boolean }[]>`SELECT row_security_active('activity_call_log') AS active`
+  if (security?.active !== false) {
+    throw new Error(
+      'A reply\'s cost needs a database connection that reads every row of activity_call_log (DATABASE_ADMIN_URL); this one is limited by row-level security.',
+    )
+  }
+  const rows = await sql<TraceCallRow[]>`
+    SELECT
+      a.tool,
+      a.task,
+      a.provider,
+      a.total_cost_usd AS "totalCostUsd",
+      a.base_cost_usd AS "baseCostUsd",
+      a.prompt_tokens AS "promptTokens",
+      a.completion_tokens AS "completionTokens"
+    FROM activity_call_log a
+    WHERE a.group_id = ${traceId}::uuid
+      AND a.provider IN ${sql([...ACTIVITY_PAGE_LLM_PROVIDERS])}
+  `
+  return { rows: [...rows], workPending: await traceWorkPending(sql, traceId) }
+}
+
+/**
+ * Work the trace set off that is still open in the database (plan/reply-cost-complete.md): a
+ * queued or running job whose payload names it as cause, a thought it captured whose enrichment
+ * is queued or running, or an intake item it reported that a compiler has not passed yet (or failed and will retry).
+ * A thought awaiting the person's confirmation is not open work — it waits for a person, not for
+ * the machine, and may never run.
+ */
+export async function traceWorkPending(sql: postgres.Sql | postgres.TransactionSql, traceId: string): Promise<boolean> {
+  const [row] = await sql<{ pending: boolean }[]>`
+    SELECT (
+      EXISTS (
+        SELECT 1 FROM user_job_queue j
+        WHERE j.status IN ('pending', 'running') AND j.payload->>'causeTraceId' = ${traceId}
+      )
+      OR EXISTS (
+        SELECT 1 FROM thought t
+        WHERE t.cause_trace_id = ${traceId}::uuid AND t.enrich_queue_status IN ('pending', 'processing')
+      )
+      OR EXISTS (
+        SELECT 1 FROM brain_item b
+        JOIN brain_item_consumer_state s ON s.item_id = b.id
+        WHERE b.cause_trace_id = ${traceId}::uuid
+          AND (s.status = 'pending' OR (s.status = 'failed' AND s.attempts < ${BRAIN_MAX_ATTEMPTS}))
+      )
+    ) AS pending
+  `
+  if (typeof row?.pending !== 'boolean') {
+    throw new Error(`The open-work check of trace ${traceId} answered no boolean: ${JSON.stringify(row)}`)
+  }
+  return row.pending
+}
+
+/** The live read on its own admin connection (closed after the read). */
+export async function readTraceCostLive(traceId: string): Promise<TraceCostRead> {
+  const sql = createAdminSql(1)
+  try {
+    return await readTraceCost(sql, traceId)
+  } finally {
+    await sql.end()
+  }
 }

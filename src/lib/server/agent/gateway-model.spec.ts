@@ -1,5 +1,6 @@
 import type { PiTool, TranscriptContext } from './pi-durable'
 import { describe, expect, it } from 'vitest'
+import { getCurrentTool, getCurrentTraceGroupId, runWithTrace, runWithTool } from '$lib/server/activity/trace-context'
 import {
   assistantMessageFromGatewayResponse,
   buildToolNameCodec,
@@ -9,6 +10,7 @@ import {
 } from './gateway-model'
 
 const model = gatewayModelDescriptor()
+const TRACE = { groupId: '22222222-2222-4222-8222-222222222222', counter: { tokens: 0 } }
 const WIRE_NAME_RE = /^[a-zA-Z0-9_-]{1,64}$/
 
 function makeTool(name: string, description = `Tool ${name}`): PiTool {
@@ -20,9 +22,27 @@ function makeTool(name: string, description = `Tool ${name}`): PiTool {
 }
 
 describe('the gateway provider stream', () => {
+  it("runs the call in its conversation's trace, never the ambient one (shared durable scheduler)", async () => {
+    let seen: { trace?: string; tool?: string } | undefined
+    const api = createGatewayProviderApi({
+      resolveCall: async () => ({ userId: 'alice', task: 'assistant.turn', trace: TRACE }),
+      complete: async () => {
+        seen = { trace: getCurrentTraceGroupId(), tool: getCurrentTool() }
+        return { choices: [{ message: { content: 'hi' }, finish_reason: 'stop' }] }
+      },
+    })
+    // Another reply's trace (inside one of its tools) happens to be ambient where the stream starts.
+    await runWithTrace('33333333-3333-4333-8333-333333333333', () =>
+      runWithTool('drive.list', async () => {
+        await api.stream(model, { messages: [] } as never, { sessionId: 's' } as never).result()
+      }),
+    )
+    expect(seen).toEqual({ trace: TRACE.groupId, tool: undefined })
+  })
+
   it('streams a reasoning block as thinking events, then the text', async () => {
     const api = createGatewayProviderApi({
-      resolveCall: async () => ({ userId: 'alice', task: 'assistant.turn' }),
+      resolveCall: async () => ({ userId: 'alice', task: 'assistant.turn', trace: TRACE }),
       complete: async () => ({
         choices: [{ message: { content: 'hi', reasoning_content: 'Think.' }, finish_reason: 'stop' }],
       }),
@@ -38,7 +58,7 @@ describe('the gateway provider stream', () => {
   it('an aborted request (the conversation was stopped) ends at once as aborted, without waiting for the gateway', async () => {
     const api = createGatewayProviderApi({
       complete: () => new Promise(() => {}), // the gateway never answers
-      resolveCall: async () => ({ userId: 'alice', task: 'assistant.turn' }),
+      resolveCall: async () => ({ userId: 'alice', task: 'assistant.turn', trace: TRACE }),
     })
     const ac = new AbortController()
     const events = api.stream(model, { messages: [] } as never, { sessionId: 's', signal: ac.signal } as never)
@@ -50,7 +70,7 @@ describe('the gateway provider stream', () => {
   it('encodes dotted tool names on the wire and decodes tool calls back to original kernel names', async () => {
     let seenTools: string[] = []
     const api = createGatewayProviderApi({
-      resolveCall: async () => ({ userId: 'alice', task: 'assistant.turn' }),
+      resolveCall: async () => ({ userId: 'alice', task: 'assistant.turn', trace: TRACE }),
       complete: async (input) => {
         seenTools = (input.tools ?? []).map((t) => (t as { function: { name: string } }).function.name)
         return {
@@ -132,7 +152,7 @@ describe('the gateway provider stream', () => {
     let deepseekSystem = ''
 
     const api = createGatewayProviderApi({
-      resolveCall: async () => ({ userId: 'alice', task: 'assistant.turn' }),
+      resolveCall: async () => ({ userId: 'alice', task: 'assistant.turn', trace: TRACE }),
       complete: async (input) => {
         const names = (input.tools ?? []).map((t) => (t as { function: { name: string } }).function.name)
         const sys = input.messages.find((m) => m.role === 'system')?.content ?? ''

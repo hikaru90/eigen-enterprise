@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { AssistantController } from './assistant-controller.svelte'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
+  import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import FoldVertical from '@lucide/svelte/icons/fold-vertical'
   import KeyRound from '@lucide/svelte/icons/key-round'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
@@ -10,7 +11,7 @@
   import Square from '@lucide/svelte/icons/square'
   import { onMount, tick } from 'svelte'
   import { resolve } from '$app/paths'
-  import { replyCostLine } from '$lib/ai-usage/usage'
+  import { replyCostAmount, replyCostLine, replyCostOpen, type ReplyCost } from '$lib/ai-usage/usage'
   import { putApprovalMode } from '$lib/chat/approvals-client'
   import AiUsageMeter from '$lib/components/ai-usage-meter.svelte'
   import ApprovalCard from '$lib/components/approval-card.svelte'
@@ -27,6 +28,7 @@
   import AttachmentChip from './attachment-chip.svelte'
   import { ASSISTANT_ATTACHMENT_ACCEPT, assistantAttachmentLimitsText } from './attachments'
   import GrowingField from './growing-field.svelte'
+  import { replyCostPartLabel } from './nucleus-chat'
   import { transcriptGroups } from './transcript-groups'
   import VoiceOutputToggle from './voice-output-toggle.svelte'
 
@@ -60,6 +62,20 @@
   /** A touch keyboard (known in the browser only): its Enter is a new line. */
   let touch = $state(false)
 
+  /** The reply's cost line: the amount in the overview's currency and tokens, "so far" while background work runs. */
+  function costLine(cost: ReplyCost): string {
+    const line = replyCostLine(cost)
+    return replyCostOpen(cost) ? m.chat_reply_cost_so_far({ line }) : line
+  }
+
+  function costTitle(cost: ReplyCost): string {
+    const title =
+      cost.modelCalls === 1
+        ? m.chat_reply_cost_title_one({ count: cost.modelCalls })
+        : m.chat_reply_cost_title_many({ count: cost.modelCalls })
+    return replyCostOpen(cost) ? `${title}. ${m.chat_reply_cost_open_title()}` : title
+  }
+
   function scrollToBottom(): void {
     const el = transcriptEl
     if (!el) return
@@ -71,9 +87,13 @@
     assistant.composerInput = inputEl ?? null
     chat.onchange = scrollToBottom
     scrollToBottom()
+    // Replies whose cost is still "so far" are read again while the chat is shown.
+    const shown = chat
+    shown.followOpenReplyCosts()
     return () => {
       if (assistant.composerInput === inputEl) assistant.composerInput = null
       if (chat.onchange === scrollToBottom) chat.onchange = null
+      shown.stopReplyCostRefresh()
     }
   })
 
@@ -246,15 +266,37 @@
             <div class="min-w-0 py-2 wrap-break-word" data-testid="assistant-reply">
               <ChatMarkdown content={entry.content} />
               {#if entry.usage && entry.usage.modelCalls > 0}
-                <p
-                  class="mt-1.5 text-xs text-muted-foreground tabular-nums"
-                  title={entry.usage.modelCalls === 1
-                    ? m.chat_reply_cost_title_one({ count: entry.usage.modelCalls })
-                    : m.chat_reply_cost_title_many({ count: entry.usage.modelCalls })}
-                  data-testid="assistant-reply-cost"
-                >
-                  <span class="sr-only">{m.chat_reply_cost_sr()} </span>{replyCostLine(entry.usage)}
-                </p>
+                {@const cost = entry.usage}
+                {#if cost.parts && cost.parts.length > 0}
+                  <!-- The whole cost (answer, tools, background work); opens into its parts. -->
+                  <details class="group/cost mt-1.5 text-xs text-muted-foreground tabular-nums" data-testid="assistant-reply-cost-details">
+                    <summary
+                      class="inline-flex cursor-pointer list-none items-center gap-0.5 rounded-sm select-none hover:text-foreground [&::-webkit-details-marker]:hidden"
+                      title={costTitle(cost)}
+                      data-testid="assistant-reply-cost"
+                      data-settled={replyCostOpen(cost) ? 'false' : 'true'}
+                    >
+                      <span><span class="sr-only">{m.chat_reply_cost_sr()} </span>{costLine(cost)}</span>
+                      <ChevronRight class="size-3 shrink-0 transition-transform group-open/cost:rotate-90" aria-hidden="true" />
+                    </summary>
+                    <ul class="mt-1 max-w-xs space-y-0.5 border-l border-border pl-3" aria-label={m.chat_reply_cost_parts_label()}>
+                      {#each cost.parts as part (`${part.kind}:${part.key}`)}
+                        <li class="flex justify-between gap-4" data-testid="assistant-reply-cost-part" data-kind={part.kind}>
+                          <span class="min-w-0 truncate">{replyCostPartLabel(part)}</span>
+                          <span>{replyCostAmount(part)}</span>
+                        </li>
+                      {/each}
+                    </ul>
+                  </details>
+                {:else}
+                  <p
+                    class="mt-1.5 text-xs text-muted-foreground tabular-nums"
+                    title={costTitle(cost)}
+                    data-testid="assistant-reply-cost"
+                  >
+                    <span class="sr-only">{m.chat_reply_cost_sr()} </span>{costLine(cost)}
+                  </p>
+                {/if}
               {/if}
             </div>
           {/if}

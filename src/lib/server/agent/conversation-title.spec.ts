@@ -86,8 +86,11 @@ describe('conversation names (wish 7cab338c: sessions are named after what they 
     expect((await index.resolveByConversationKey('agent:s-1'))!.aiTitle).toBeNull()
   })
 
-  it('a conversation without a recorded task fails loud (no unnamed model call)', async () => {
+  it("bills the name to its own task (assistant.title), not the conversation's (reply-cost-complete)", async () => {
     const { index, row } = await indexedChat()
-    await expect(nameConversation({ ...deps(), index }, { ...row, task: null }, { kind: 'summary', summary: 's' })).rejects.toThrow(/task/)
+    const d = deps()
+    await nameConversation({ ...d, index }, row, { kind: 'summary', summary: 's' })
+    const call = d.complete.mock.calls[0]![0] as { task: string }
+    expect(call.task).toBe('assistant.title')
   })
 })

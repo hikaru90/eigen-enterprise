@@ -139,6 +139,35 @@ describe.skipIf(!url)('company wiki query path (Postgres)', () => {
     })
   })
 
+  it('embeds pages per cause: a page a reply\'s change rewrote under that reply\'s trace, the rest outside any trace', async () => {
+    await inRolledBackTx(async (tx) => {
+      const { getCurrentTraceGroupId, runWithTrace } = await import('$lib/server/activity/trace-context')
+      await seed(tx)
+      const reply = randomUUID()
+      // The reply changes Acme's file: the report records the reply as the item's cause.
+      await runWithTrace(reply, () => reportToBrain({ op: 'upsert', item: item('acme', { version: 6, text: 'Acme buys 50 seats.' }) }, tx))
+      const acmeId = await idOf(tx, 'acme')
+      await writePage(tx, { slug: 'stakeholder/acme', kind: 'stakeholder', title: 'Acme', indexLine: 'Acme.', body: renderPage('Acme', [{ anchor: 'facts', heading: 'Facts', text: 'Acme has 50 seats.', cites: [acmeId] }]), entityKey: null, cause: 'ingest', item: { id: acmeId, version: 6 }, runId: randomUUID(), costUsd: null })
+      const calls: { trace: string | undefined; texts: string[] }[] = []
+      const embed = vi.fn(async (texts: string[]) => {
+        calls.push({ trace: getCurrentTraceGroupId(), texts })
+        return texts.map(() => axis(1))
+      })
+      expect(await embedStalePages(tx, embed, 32)).toBe(3)
+      expect(calls).toHaveLength(2)
+      expect(calls.find((c) => c.trace === reply)!.texts).toHaveLength(1)
+      expect(calls.find((c) => c.trace === undefined)!.texts).toHaveLength(2)
+
+      // The item moves on under another reply: the page's current version (still compiled from version 6)
+      // is not that reply's work — the item's cause now is version 7's — so it has no known cause.
+      await runWithTrace(randomUUID(), () => reportToBrain({ op: 'upsert', item: item('acme', { version: 7 }) }, tx))
+      await tx.execute(dsql`delete from brain_wiki_page_embedding where page_id = (select id from brain_wiki_page where slug = 'stakeholder/acme')`)
+      calls.length = 0
+      expect(await embedStalePages(tx, embed, 32)).toBe(1)
+      expect(calls).toEqual([{ trace: undefined, texts: [expect.any(String)] }])
+    })
+  })
+
   it('search finds sealed pages lexically (title, index line and body opened, ranked in the query); no plaintext page text is stored or indexed', async () => {
     await inRolledBackTx(async (tx) => {
       await seed(tx)

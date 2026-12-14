@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { OutputScriptError } from '$lib/server/llm/output-language'
+import { getCurrentTraceGroupId, openTraceWork } from '$lib/server/activity/trace-context'
 import {
   COMPACTION_TASK_NAME,
   compactionExtension,
+  compactionTaskOf,
   serializeTranscript,
   writeCompactionSummary,
   type CompactionSummaryDeps,
@@ -10,6 +12,7 @@ import {
 import type { PiMessage } from './pi-durable'
 
 const answer = (content: string) => ({ choices: [{ message: { content } }] })
+const CAUSE = '11111111-1111-4111-8111-111111111111'
 
 const MESSAGES = [
   { role: 'user', content: 'Draft the Acme offer, please.', timestamp: 1 },
@@ -29,8 +32,9 @@ function deps(over: Partial<CompactionSummaryDeps> = {}): CompactionSummaryDeps 
   const complete = vi.fn(async (_: unknown) => answer('## Goal\nDraft the Acme offer.'))
   return {
     complete,
-    conversation: async () => ({ llmUserId: 'u-1', task: 'assistant.chat' as never }),
+    conversation: async () => ({ llmUserId: 'u-1', task: 'assistant.turn' }),
     language: async () => 'en',
+    cause: () => CAUSE,
     onSummary: vi.fn(),
     ...over,
   } as CompactionSummaryDeps & { complete: ReturnType<typeof vi.fn> }
@@ -46,12 +50,12 @@ describe('the chat compaction summary (wish d0a0c775: the person’s language, n
     expect(text).not.toContain('secret reasoning')
   })
 
-  it("asks through the gateway as the conversation's person, in their language, billed to the conversation's task", async () => {
+  it("asks through the gateway as the conversation's person, in their language, billed to assistant.compaction", async () => {
     const d = deps({ language: async () => 'de' })
     expect(await writeCompactionSummary(d, { conversationId: '7', messages: MESSAGES })).toBe('## Goal\nDraft the Acme offer.')
     expect(d.complete).toHaveBeenCalledTimes(1)
     const call = d.complete.mock.calls[0]![0] as { userId: string; task: string; messages: { role: string; content: string }[] }
-    expect(call).toMatchObject({ userId: 'u-1', task: 'assistant.chat' })
+    expect(call).toMatchObject({ userId: 'u-1', task: 'assistant.compaction' })
     expect(call.messages[0]!.content).toContain('Write the whole text in German only.')
     expect(call.messages[1]!.content).toContain('Draft the Acme offer, please.')
   })
@@ -90,7 +94,26 @@ describe('the chat compaction summary (wish d0a0c775: the person’s language, n
       beforeCompact: (c: unknown, api: unknown) => Promise<unknown>
     }
     await handlers.beforeCompact({ reason: 'manual', entries: [], messages: MESSAGES, firstKept: 4 }, { conversationId: 7 })
-    expect(onSummary).toHaveBeenCalledWith({ conversationId: '7', summary: '## Goal\nDraft the Acme offer.' })
+    expect(onSummary).toHaveBeenCalledWith({ conversationId: '7', summary: '## Goal\nDraft the Acme offer.', cause: CAUSE })
+  })
+
+  it('writes the summary under its cause, counted as open work of that trace while it runs (reply-cost-complete)', async () => {
+    let seen: { trace?: string; open: number } | undefined
+    const complete = vi.fn(async () => {
+      seen = { trace: getCurrentTraceGroupId(), open: openTraceWork(CAUSE) }
+      return answer('## Goal\nDraft the Acme offer.')
+    })
+    const handlers = compactionExtension(deps({ complete })).hooks![0]!.handlers as {
+      beforeCompact: (c: unknown, api: unknown) => Promise<unknown>
+    }
+    await handlers.beforeCompact({ reason: 'threshold', entries: [], messages: MESSAGES, firstKept: 4 }, { conversationId: 7 })
+    expect(seen).toEqual({ trace: CAUSE, open: 1 })
+    expect(openTraceWork(CAUSE)).toBe(0)
+  })
+
+  it("an assistant conversation's compaction is assistant.compaction; another product's keeps its own task", () => {
+    expect(compactionTaskOf('assistant.turn')).toBe('assistant.compaction')
+    expect(compactionTaskOf('coworkers.turn')).toBe('coworkers.turn')
   })
 
   it('a failed summary hands nothing on', async () => {

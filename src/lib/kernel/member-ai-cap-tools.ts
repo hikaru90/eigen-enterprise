@@ -85,10 +85,12 @@ export type MemberAiCapPort = {
   setCapUsd(value: number | null, actorUserId: string): Promise<void>
   usageToday(userId: string): Promise<MemberAiUsageView>
   /**
-   * What one of the person's assistant replies cost: null when no such reply of theirs
-   * exists; `usage: null` when the reply has no recorded cost (replies from before costs were kept).
+   * What one of the person's assistant replies cost — everything its trace caused (its answer,
+   * its tools, the background work it set off, whoever pays it), read live, with the invoiced €
+   * when `billing` is set: null when no such reply of theirs exists; `usage: null` when the reply
+   * has no recorded cost (replies from before costs were kept).
    */
-  replyCost(userId: string, messageId: string): Promise<{ usage: ReplyCost | null } | null>
+  replyCost(userId: string, messageId: string, billing: AiBilling | null): Promise<{ usage: ReplyCost | null } | null>
   /** How the hosting invoices eigenInference (EE_AI_BILLING_*); null = self-hosted or no eigenInference. */
   billing(): Promise<AiBilling | null>
   /** The provider-reported USD (base_cost_usd) of the person's eigenInference calls today (UTC). */
@@ -156,7 +158,7 @@ export function createMemberAiCapTools(deps: MemberAiCapToolDeps): ToolDescripto
       name: 'settings.my_ai_usage',
       module: KERNEL_MEMBER_AI_CAP_MODULE_ID,
       summary:
-        'Your own AI usage today (UTC): what your model calls cost so far, the company’s daily cap per member, whether it applies to you, what is left and when it resets. With {breakdown: true, from?, to?} (YYYY-MM-DD, UTC, both included) also breakdown: your own usage of that period by product and task, model and day, shaped like settings.ai_usage_overview but only your calls. With {reply_message_id: an assistant reply of yours} also what that reply cost (reply: {costUsd, tokens, modelCalls}, null when none was recorded). On the hosted plan with eigenInference also invoiced: {providerUsd, invoicedEur, billing} — what today’s eigenInference calls are invoiced in EUR, with the markup and the rate’s day.',
+        'Your own AI usage today (UTC): what your model calls cost so far, the company’s daily cap per member, whether it applies to you, what is left and when it resets. With {breakdown: true, from?, to?} (YYYY-MM-DD, UTC, both included) also breakdown: your own usage of that period by product and task, model and day, shaped like settings.ai_usage_overview but only your calls. With {reply_message_id: an assistant reply of yours} also what that reply cost in all — its answer, every tool it ran and the background work it set off (enrichment, title …), even when someone else pays for that work: reply: {costUsd, tokens, modelCalls, invoicedEur? (hosted eigenInference), settled (false: background work is still running, the amount is so far), parts: [{kind: answer|tool|background, key: the tool name or the task id, costUsd, invoicedEur?, calls}]}; replies from before this breakdown hold only {costUsd, tokens, modelCalls}; null when none was recorded. On the hosted plan with eigenInference also invoiced: {providerUsd, invoicedEur, billing} — what today’s eigenInference calls are invoiced in EUR, with the markup and the rate’s day.',
       auditClass: 'read',
       inputSchema: usageInputSchema,
       outputSchema: myAiUsageOutputSchema,
@@ -174,7 +176,7 @@ export function createMemberAiCapTools(deps: MemberAiCapToolDeps): ToolDescripto
           today.breakdown = foldAiUsage(rows.filter((r) => r.userId === person), { from, to }, billing)
         }
         if (reply_message_id === undefined) return today
-        const reply = await deps.port.replyCost(person, reply_message_id)
+        const reply = await deps.port.replyCost(person, reply_message_id, await deps.port.billing())
         if (!reply) {
           throw new KernelError('invalid_input', `No assistant reply ${reply_message_id} of yours.`)
         }

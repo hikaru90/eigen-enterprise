@@ -1,6 +1,8 @@
 import type { WikiPageKind } from './types'
-import { and, asc, eq, isNull, ne, or, sql } from 'drizzle-orm'
-import { brainWikiPage, brainWikiPageEmbedding } from '$lib/server/db/company-wiki.schema'
+import { and, asc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
+import { runWithTrace } from '$lib/server/activity/trace-context'
+import { brainItem } from '$lib/server/db/brain-intake.schema'
+import { brainWikiPage, brainWikiPageEmbedding, brainWikiRevision } from '$lib/server/db/company-wiki.schema'
 import type { AppDatabase } from '$lib/server/db/context'
 import { livePages, rankOpened, type StoredPage } from './store'
 
@@ -77,8 +79,34 @@ export async function wikiSearch(db: AppDatabase, query: string, k: number, deps
 }
 
 /**
+ * What caused each page's current version, when a reply did: the revision that wrote it names the
+ * intake item and item version it compiled (brain_wiki_revision), and the item records the trace of
+ * the change that reported that version (brain_item.cause_trace_id). Only while the item still is at
+ * that version is its cause the page's: once it moved on, its cause is the newer change's, and the
+ * page's is unknown — left out, never guessed. Pages written from no item (people pages, the lint,
+ * a filed answer, a revert) have no cause either.
+ */
+export async function pageCauses(db: AppDatabase, pages: readonly { id: string; version: number }[]): Promise<Map<string, string>> {
+  if (pages.length === 0) return new Map()
+  const rows = await db
+    .select({ pageId: brainWikiRevision.pageId, version: brainWikiRevision.version, cause: brainItem.causeTraceId })
+    .from(brainWikiRevision)
+    .innerJoin(brainItem, and(eq(brainItem.id, brainWikiRevision.brainItemId), eq(brainItem.version, brainWikiRevision.brainItemVersion)))
+    .where(inArray(brainWikiRevision.pageId, pages.map((p) => p.id)))
+  const current = new Map(pages.map((p) => [p.id, p.version]))
+  const causes = new Map<string, string>()
+  for (const r of rows) if (r.cause && current.get(r.pageId) === r.version) causes.set(r.pageId, r.cause)
+  return causes
+}
+
+/**
  * The wiki pass's embedding step (admin pool): live pages with no embedding of their current
- * version get one, up to `limit` per call, in one batch. Returns how many were embedded.
+ * version get one, up to `limit` per call. Returns how many were embedded.
+ *
+ * One gateway batch per cause (pageCauses): the pages a reply's change rewrote are embedded under
+ * that reply's trace, so their cost row is the reply's, exactly as the gateway reported it; pages
+ * of no cause share one batch outside any trace. Embeddings are priced per input token, so
+ * splitting the batch by cause costs the same as one batch — no share of one call is apportioned.
  */
 export async function embedStalePages(db: AppDatabase, embed: (texts: string[]) => Promise<number[][]>, limit: number): Promise<number> {
   const ids = await db
@@ -91,13 +119,22 @@ export async function embedStalePages(db: AppDatabase, embed: (texts: string[]) 
   // Sealed at rest (W5): the pages are opened to embed them; the vectors are stored like brain_content's.
   const stale: StoredPage[] = ids.length ? await livePages(db, { ids: ids.map((r) => r.id) }) : []
   if (stale.length === 0) return 0
-  const vectors = await embed(stale.map(pageEmbeddingText))
-  if (vectors.length !== stale.length) throw new Error(`Wiki embeddings: asked for ${stale.length}, got ${vectors.length}.`)
-  for (const [n, p] of stale.entries()) {
-    await db
-      .insert(brainWikiPageEmbedding)
-      .values({ pageId: p.id, pageVersion: p.version, embedding: vectors[n]! })
-      .onConflictDoUpdate({ target: brainWikiPageEmbedding.pageId, set: { pageVersion: p.version, embedding: vectors[n]!, embeddedAt: sql`now()` } })
+  const causes = await pageCauses(db, stale)
+  const byCause = new Map<string | null, StoredPage[]>()
+  for (const p of stale) {
+    const cause = causes.get(p.id) ?? null
+    byCause.set(cause, [...(byCause.get(cause) ?? []), p])
+  }
+  for (const [cause, pages] of byCause) {
+    const batch = () => embed(pages.map(pageEmbeddingText))
+    const vectors = await (cause ? runWithTrace(cause, batch) : batch())
+    if (vectors.length !== pages.length) throw new Error(`Wiki embeddings: asked for ${pages.length}, got ${vectors.length}.`)
+    for (const [n, p] of pages.entries()) {
+      await db
+        .insert(brainWikiPageEmbedding)
+        .values({ pageId: p.id, pageVersion: p.version, embedding: vectors[n]! })
+        .onConflictDoUpdate({ target: brainWikiPageEmbedding.pageId, set: { pageVersion: p.version, embedding: vectors[n]!, embeddedAt: sql`now()` } })
+    }
   }
   return stale.length
 }
