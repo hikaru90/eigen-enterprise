@@ -312,6 +312,29 @@ describe('buildToolNameCodec and multi-turn wire encoding', () => {
 })
 
 describe('assistantMessageFromGatewayResponse', () => {
+
+  it('sends earlier questions as what was said: their tool calls and results stay out, the current question keeps its own (progressive disclosure)', () => {
+    const context = {
+      messages: [
+        { role: 'system', content: 'System prompt', toolsAdded: [makeTool('ee')], timestamp: 0 },
+        { role: 'user', content: 'what is in my calendar?', timestamp: 1 },
+        { role: 'assistant', content: [{ type: 'toolCall', id: 'old1', name: 'ee', arguments: { args: ['tool', 'run', 'calendar.list'] } }], timestamp: 2 },
+        { role: 'toolResult', toolCallId: 'old1', toolName: 'ee', content: [{ type: 'text', text: 'BIG OLD RESULT' }], isError: false, timestamp: 3 },
+        { role: 'assistant', content: [{ type: 'text', text: 'Two meetings today.' }], timestamp: 4 },
+        { role: 'user', content: 'what is Ony doing?', timestamp: 5 },
+        { role: 'assistant', content: [{ type: 'toolCall', id: 'new1', name: 'ee', arguments: { args: ['tool', 'run', 'messages.presence'] } }], timestamp: 6 },
+        { role: 'toolResult', toolCallId: 'new1', toolName: 'ee', content: [{ type: 'text', text: 'online' }], isError: false, timestamp: 7 },
+      ],
+    } as unknown as TranscriptContext
+
+    const sent = toOpenAiMessages(context)
+    expect(sent.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user', 'assistant', 'tool'])
+    expect(JSON.stringify(sent)).not.toContain('BIG OLD RESULT')
+    expect(JSON.stringify(sent)).not.toContain('old1')
+    expect(sent[2]).toMatchObject({ role: 'assistant', content: 'Two meetings today.' })
+    expect(sent[4]?.tool_calls?.map((c) => c.id)).toEqual(['new1'])
+    expect(sent[5]).toMatchObject({ role: 'tool', tool_call_id: 'new1', content: 'online' })
+  })
   it("keeps the provider's reasoning (reasoning_content, or OpenRouter-style reasoning) as a thinking block before the text", () => {
     const deepseek = assistantMessageFromGatewayResponse(
       { choices: [{ message: { content: 'hi', reasoning_content: 'The user greets me.' }, finish_reason: 'stop' }] },

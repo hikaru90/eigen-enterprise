@@ -26,6 +26,14 @@ Owner: "yeah, there should be admin only mcp tools".
 - Not changed: a key is still no person (`kind: 'agent'`), so person-only reads such as `settings.my_ai_usage` keep refusing it; the `ee` CLI's own principal is untouched.
 - Specs updated (mcp/server.spec.ts, api/mcp/server.spec.ts, company-modules.spec.ts), not run (tests run on release).
 
+## 2026-12-14 — Brain: progressive disclosure, nothing pinned (branch reply-cost, not pushed, specs not run)
+
+Owner: "The brain should never start with a 45,000-token context … progressive disclosure … tool calling over the CLI, nothing hardwired." Measured on cerberus: first agent step of a question 40–88k prompt tokens (fresh conversation 7–13k); persona ~2.2k, 36 pinned tool schemas ~4.5k, the rest earlier questions' tool calls + results resent on every step until compaction at 64k. "Was macht Ony gerade?" = ~15 steps ≈ 414k tokens (most of it cache reads, hence $0.05).
+- **No pinned tools:** `ORCHESTRATOR_DIRECT_TOOLS = []` — the brain gets its prompt + `ee` only; every tool (incl. the ones its prompts name: kernel.whoami, settings.*, drive.*, calendar.list, memory.*, …) runs via `ee tool run`. **Announced removal:** the 36-tool pinned core is gone; no capability is lost (all reachable through ee, same permission/approval/audit). Persona: "ALL TOOLS THROUGH ee"; ee summary no longer says "a few tools are offered directly".
+- **Earlier questions as what was said:** `toOpenAiMessages` (gateway-model.ts) sends messages before the last user message without tool calls/results; the durable log keeps them in full, the brain re-fetches through ee. Current question's tool steps are sent whole.
+- **Expected:** a question starts at ~2.5k + the conversation's words instead of 40–88k; more ee steps per question (discover → help → run), each small.
+- **Open:** AI co-workers still pin COWORKER_DIRECT_TOOLS (co-workers repo); the 4,096-token-output call seen in the same trace (`durable_agent` op, 8.5k in / 4,096 out — title or compaction hitting max tokens) still to diagnose.
+
 ## 2026-12-14 — A reply's cost is complete: tools disclosed, background work included (branch reply-cost, not pushed, specs not run)
 
 Owner: "If you write down how much something costs, it has to include the background work also" — every tool disclosed. Plan: `plan/reply-cost-complete.md`.
