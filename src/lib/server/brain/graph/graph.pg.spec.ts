@@ -10,7 +10,8 @@ import * as schema from '$lib/server/db/schema'
 import { appDbRole } from '$lib/server/db/tenant-session'
 import { ageProjection, dbCypherRunner, runCompanyBrainRead, type GraphProjection } from './age'
 import { runGraphCompilerPass, type CompilerDeps } from './compiler'
-import { entityGet, entityList } from './read'
+import { attachIdentifier, detachIdentifier, IdentifierTakenError, resolveByIdentifier } from './identifiers'
+import { entityByIdentifier, entityGet, entityList } from './read'
 import { companyBrainSearch, type SearchDeps } from './search'
 import { mergeEntities, pgResolverStore, removeEntityAlias } from './store'
 import { bagOfWordsVector } from './testing'
@@ -232,6 +233,60 @@ describe.skipIf(!url)('company graph (Postgres)', () => {
       expect(bengt.memberUserId).toBeNull()
       expect((await entityGet(tx, { userId: cara }, bengt.id))!.activity).toEqual([expect.objectContaining({ actor: 'Bengt', verb: 'contacted', object: 'Acme GmbH' })])
       expect((await entityGet(tx, { userId: cara }, annaId))!.activity).toEqual([])
+    })
+  })
+
+  // CRM groundwork (plan/phase-crm.md C0): organisations keyed by domain, people by address.
+  it('keys entities by domain and address: structured hints, attach and its refusals, merge carries them, detach', async () => {
+    await inRolledBackTx(async (tx) => {
+      const domain = `acme-${tag}.co.uk`
+      await reportToBrain(
+        [
+          {
+            op: 'upsert',
+            item: item('mail1', {
+              text: '[[organisation:Acme GmbH]] sent the offer',
+              entityHints: { addresses: [{ address: `Jane.Doe@Mail.${domain}`, name: 'Jane Doe' }, { address: `${ben}@TEST.invalid` }, { address: `nobody-${tag}@gmail.com` }] },
+            }),
+          },
+          { op: 'upsert', item: item('mail2', { text: '[[organisation:ACME]] called back' }) },
+        ],
+        tx,
+      )
+      expect(await runGraphCompilerPass(compilerDeps(tx), { limit: 50 })).toMatchObject({ compiled: 2, failed: 0 })
+
+      // A named unknown address keys a new person; a member's address keys the member; a bare unknown one nothing.
+      const jane = await resolveByIdentifier(tx, 'email', `jane.doe@mail.${domain}`)
+      expect(jane).toMatchObject({ kind: 'person', label: 'Jane Doe', memberUserId: null })
+      expect((await entityGet(tx, { userId: cara }, jane!.id))!).toMatchObject({
+        mentions: 1,
+        identifiers: [expect.objectContaining({ kind: 'email', value: `jane.doe@mail.${domain}`, source: 'intake', addedBy: null })],
+      })
+      expect((await resolveByIdentifier(tx, 'email', `${ben}@test.invalid`))!.memberUserId).toBe(ben)
+      expect(await resolveByIdentifier(tx, 'email', `nobody-${tag}@gmail.com`)).toBeNull()
+
+      const orgs = await entityList(tx, { userId: cara }, { kind: 'organisation', limit: 10 })
+      const acmeGmbh = orgs.find((o) => o.label === 'Acme GmbH')!
+      const acme = orgs.find((o) => o.label === 'ACME')!
+      const by = { source: 'person', addedBy: anna }
+      expect(await attachIdentifier(tx, acme.id, 'domain', `https://www.${domain}/about`, by)).toMatchObject({ kind: 'domain', value: domain, source: 'person', addedBy: anna })
+      // Idempotent for its holder (any host of the domain is the domain).
+      expect(await attachIdentifier(tx, acme.id, 'domain', `shop.${domain}`, by)).toMatchObject({ value: domain })
+      await expect(attachIdentifier(tx, acmeGmbh.id, 'domain', domain, by)).rejects.toBeInstanceOf(IdentifierTakenError)
+      await expect(attachIdentifier(tx, acmeGmbh.id, 'domain', 'gmail.com', by)).rejects.toThrow(/free-mail/)
+      await expect(attachIdentifier(tx, acmeGmbh.id, 'email', `x@${domain}`, by)).rejects.toThrow(/keys a person/)
+      await expect(attachIdentifier(tx, jane!.id, 'domain', `other-${tag}.com`, by)).rejects.toThrow(/keys an organisation/)
+
+      // A merge carries the identifiers to the survivor: they always key a live entity.
+      await mergeEntities(tx, acme.id, acmeGmbh.id)
+      expect((await resolveByIdentifier(tx, 'domain', domain))!.id).toBe(acmeGmbh.id)
+      expect((await entityGet(tx, { userId: cara }, acme.id))!.identifiers).toEqual([expect.objectContaining({ kind: 'domain', value: domain })])
+      await expect(attachIdentifier(tx, acme.id, 'domain', `other-${tag}.com`, by)).rejects.toThrow(/merged into/)
+      expect(await entityByIdentifier(tx, { userId: cara }, 'domain', `www.${domain}`)).toMatchObject({ id: acmeGmbh.id, label: 'Acme GmbH', mentions: 2 })
+
+      expect(await detachIdentifier(tx, acmeGmbh.id, 'domain', domain)).toEqual({ entityId: acmeGmbh.id, kind: 'domain', value: domain })
+      expect(await resolveByIdentifier(tx, 'domain', domain)).toBeNull()
+      await expect(detachIdentifier(tx, acmeGmbh.id, 'domain', domain)).rejects.toThrow(/has no domain/)
     })
   })
 

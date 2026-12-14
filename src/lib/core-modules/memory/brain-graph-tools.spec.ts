@@ -99,4 +99,29 @@ describe('brain graph tools', () => {
     await expect(t.handler(ctx, { entityId: id, alias: '' })).rejects.toThrow()
     await expect(t.handler(ctx, { entityId: 'nope', alias: 'Bengt' })).rejects.toThrow()
   })
+
+  // CRM groundwork (plan/phase-crm.md C0): the entity a domain or address keys, and keying one.
+  it('identifiers: a member reads the entity a domain or address keys, and adds or removes one on their word', async () => {
+    const ref = { id: 'e1', kind: 'organisation', label: 'Acme', memberUserId: null, mentions: 3, identifiers: [] }
+    const byIdentifier = vi.fn(async () => ref)
+    const identifier = { kind: 'domain' as const, value: 'acme.com', source: 'person', addedBy: 'u1', createdAt: '2026-12-14T00:00:00.000Z' }
+    const addIdentifier = vi.fn(async () => identifier)
+    const removeIdentifier = vi.fn(async (entityId: string, kind: 'domain' | 'email', value: string) => ({ entityId, kind, value }))
+    const t = new Map(createBrainGraphTools({ byIdentifier, addIdentifier, removeIdentifier }).map((x) => [x.name, x]))
+    expect(t.get('brain.entity_by_identifier')!.auditClass).toBe('read')
+    for (const name of ['brain.entity_by_identifier', 'brain.entity_identifier_add', 'brain.entity_identifier_remove'])
+      expect(t.get(name)!.permission.roles).toContain('member')
+    expect(t.get('brain.entity_identifier_add')!.auditClass).toBe('mutate')
+    expect(t.get('brain.entity_identifier_remove')!.auditClass).toBe('mutate')
+
+    expect(await t.get('brain.entity_by_identifier')!.handler(ctx, { kind: 'domain', value: ' www.acme.com ' })).toEqual({ entity: ref })
+    expect(byIdentifier).toHaveBeenCalledWith('u1', 'domain', 'www.acme.com')
+    const id = '00000000-0000-4000-8000-000000000003'
+    expect(await t.get('brain.entity_identifier_add')!.handler(ctx, { entityId: id, kind: 'domain', value: 'acme.com' })).toEqual({ identifier })
+    expect(addIdentifier).toHaveBeenCalledWith(id, 'domain', 'acme.com', 'u1')
+    expect(await t.get('brain.entity_identifier_remove')!.handler(ctx, { entityId: id, kind: 'email', value: 'jane@acme.com' })).toEqual({ entityId: id, kind: 'email', value: 'jane@acme.com' })
+    await expect(t.get('brain.entity_by_identifier')!.handler(ctx, { kind: 'phone', value: '123' })).rejects.toThrow()
+    await expect(t.get('brain.entity_identifier_add')!.handler(ctx, { entityId: 'nope', kind: 'domain', value: 'acme.com' })).rejects.toThrow()
+    await expect(t.get('brain.entity_identifier_add')!.handler(ctx, { entityId: id, kind: 'domain', value: '' })).rejects.toThrow()
+  })
 })

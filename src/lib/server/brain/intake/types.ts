@@ -41,6 +41,12 @@ export type BrainEntityHints = {
   userIds?: string[]
   /** The company wiki page a correction is about (sourceModule `brain`, kind `correction`; W5). */
   wikiSlug?: string
+  /**
+   * People the item involves by email address, from the module's structured fields (a mail's From/To/Cc,
+   * a meeting's guests) — never parsed from its text; `name` is the display name that came with it.
+   * The graph keys the person by the address (resolve.ts resolveAddress; plan/phase-crm.md C0).
+   */
+  addresses?: Array<{ address: string; name?: string }>
 }
 
 export type BrainItem = {

@@ -24,8 +24,8 @@ export const BRAIN_ACTIVITY_VERBS = [
 ] as const
 export type BrainActivityVerb = (typeof BRAIN_ACTIVITY_VERBS)[number]
 
-/** How a mention found its entity (brain_resolution_log.method). */
-export const BRAIN_RESOLUTION_METHODS = ['member', 'key', 'alias', 'jev_same', 'new', 'merge'] as const
+/** How a mention found its entity (brain_resolution_log.method). `identifier`: by an email address an entity is keyed by (identifiers.ts). */
+export const BRAIN_RESOLUTION_METHODS = ['member', 'key', 'alias', 'identifier', 'jev_same', 'new', 'merge'] as const
 export type BrainResolutionMethod = (typeof BRAIN_RESOLUTION_METHODS)[number]
 
 /**
@@ -64,3 +64,12 @@ export function normalizeEntityKey(name: string): string {
   if (!key) throw new Error(`An entity name has no letters or digits: "${name}"`)
   return key
 }
+
+// Entity identifiers (CRM groundwork, plan/phase-crm.md C0): an organisation keyed by its domain, a
+// person by an email address. One source, the SDK's (contracts/sdk/official/brain-intake.ts).
+export {
+  BRAIN_IDENTIFIER_ENTITY_KIND,
+  BRAIN_IDENTIFIER_KINDS,
+  isBrainIdentifierKind,
+  type BrainIdentifierKind,
+} from '../../../../../contracts/sdk/official/brain-intake'

@@ -1363,3 +1363,31 @@ export const officialSdkInteractions: Sdk.HostInteractions = {
 }
 // The registry is pure (no database): imported here, after the block (ES imports are hoisted).
 import { provideInteractionsBackfill } from '$lib/server/interactions/backfill'
+// ── CRM groundwork (appended): entity identifiers (plan/phase-crm.md C0) ──────────────────────────
+/**
+ * `ctx.brainEntities` (contracts/sdk/official/brain-intake.ts): the entity a domain or address keys,
+ * read as the reader (their DB session, so the brain's member RLS holds; mentions through their access
+ * keys), and keying an entity on the admin handle (the graph's writer), recorded as `module:<id>`.
+ */
+export const officialSdkBrainEntities: Sdk.HostBrainEntities = {
+  entityByIdentifier: async (readerId, kind, value) => {
+    const [{ withDbUser }, { entityByIdentifier }] = await Promise.all([
+      import('$lib/server/db'),
+      import('$lib/server/brain/graph/read'),
+    ])
+    return withDbUser(readerId, (db) => entityByIdentifier(db, { userId: readerId }, kind, value))
+  },
+  attachIdentifier: async (moduleId, entityId, kind, value, opts) => {
+    const [{ brainIntakeDb }, { attachIdentifier }] = await Promise.all([
+      import('$lib/server/brain/intake/port'),
+      import('$lib/server/brain/graph/identifiers'),
+    ])
+    return attachIdentifier(await brainIntakeDb(), entityId, kind, value, { source: `module:${moduleId}`, addedBy: opts.by })
+  },
+}
+
+export type _SdkConformanceEntityIdentifiers = [
+  // The identifier kinds and the intake's hints are the core's (one source).
+  Assert<Same<Sdk.BrainIdentifierKind, import('$lib/server/brain/graph/kinds').BrainIdentifierKind>>,
+  Assert<Same<NonNullable<Sdk.BrainEntityHints['addresses']>, NonNullable<import('$lib/server/brain/intake/types').BrainEntityHints['addresses']>>>,
+]

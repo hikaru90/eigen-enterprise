@@ -58,6 +58,7 @@ import {
   officialSdkCompanyHandle,
   // CRM groundwork
   officialSdkInteractions,
+  officialSdkBrainEntities,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -182,6 +183,9 @@ export type OfficialModuleContext = OfficialToolContext &
     // ── CRM groundwork ──
     /** The interaction ledger: report, withdraw, backfill, reads (contracts/sdk/official/interactions.ts). */
     interactions: Sdk.HostInteractions
+    // CRM groundwork:
+    /** Company-brain entities by web domain or email address (contracts/sdk/official/brain-intake.ts). */
+    brainEntities: Sdk.HostBrainEntities
   }
 
 /**
@@ -254,5 +258,6 @@ export function officialModuleContext(
     companyHandle: officialSdkCompanyHandle,
     // CRM groundwork
     interactions: officialSdkInteractions,
+    brainEntities: officialSdkBrainEntities,
   }
 }

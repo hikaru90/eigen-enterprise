@@ -1,10 +1,12 @@
-import type { BrainEntityKind, BrainResolutionMethod } from './kinds'
+import type { BrainEntityKind, BrainIdentifierKind, BrainResolutionMethod } from './kinds'
+import { isEmailAddress, normalizeEmailAddress, type BrainAddressHint } from '../../../../../contracts/sdk/official/brain-intake'
 import { compatibleKinds, normalizeEntityKey } from './kinds'
 
 /**
  * Entity resolution at company scope (plan/phase-brain-wiki.md W2 step 3, Appendix A):
  *
- *   member (user id / email: structure, no model) → normalised key → alias → embedding candidates
+ *   member (user id / email: structure, no model) → email identifier (identifiers.ts: an address an
+ *   entity is keyed by, structure) → normalised key → alias → embedding candidates
  *   (same and compatible kinds, kinds.ts; members for a person) → Jev `brain.entity_same` per candidate → a sure
  *   `same` (ENTITY_SAME_SURE) → alias + log; no sure `same` → a new entity.
  *
@@ -32,6 +34,10 @@ export type ResolverStore = {
   createEntity(e: { kind: BrainEntityKind; canonicalKey: string; label: string; embedding: number[] | null; memberUserId: string | null }): Promise<GraphEntity>
   /** Adds the alias unless the key is taken (idempotent). */
   addAlias(entityId: string, kind: BrainEntityKind, aliasKey: string, label: string): Promise<void>
+  /** The live entity keyed by this (normalised) identifier, or null. */
+  entityByIdentifier(kind: BrainIdentifierKind, value: string): Promise<GraphEntity | null>
+  /** Keys the entity by the identifier unless another entity holds it already (then that one is the holder; nothing moves). */
+  claimIdentifier(entityId: string, kind: BrainIdentifierKind, value: string, source: 'member' | 'intake'): Promise<{ holderId: string; attached: boolean }>
   log(row: { itemId: string | null; kind: BrainEntityKind; mentionKey: string; entityId: string; method: BrainResolutionMethod; candidateIds: string[]; decisionIds: string[] }): Promise<void>
 }
 
@@ -66,14 +72,20 @@ export const CANDIDATE_MAX_DISTANCE = 0.35
 export type Mention = { name: string; kind: BrainEntityKind; email?: string; userId?: string }
 export type Resolution = { entity: GraphEntity; method: BrainResolutionMethod }
 
-/** Creates the member's person entity (key `member:<id>`, aliases = name and email). */
+const hasLettersOrDigits = (name: string) => /[\p{L}\p{N}]/u.test(name)
+
+/** Creates the member's person entity (key `member:<id>`, aliases = name and email; keyed by the email). */
 async function createMemberEntity(deps: ResolverDeps, member: Member): Promise<GraphEntity> {
   // A member who has not set a name yet is known by their email until they do.
-  const named = /[\p{L}\p{N}]/u.test(member.name)
+  const named = hasLettersOrDigits(member.name)
   const label = named ? member.name : member.email
   const entity = await deps.store.createEntity({ kind: 'person', canonicalKey: `member:${member.userId}`, label, embedding: await deps.embed(label), memberUserId: member.userId })
   if (named) await deps.store.addAlias(entity.id, 'person', normalizeEntityKey(member.name), member.name)
   await deps.store.addAlias(entity.id, 'person', normalizeEntityKey(member.email), member.email)
+  const claim = await deps.store.claimIdentifier(entity.id, 'email', normalizeEmailAddress(member.email), 'member')
+  // Someone keyed another entry by this address before the person joined: the two are one, for the dedupe or an admin to merge.
+  if (!claim.attached && claim.holderId !== entity.id)
+    console.info('[brain] graph: a member\'s address keys another entity', { entityId: entity.id, holderId: claim.holderId })
   return entity
 }
 
@@ -98,6 +110,18 @@ export async function resolveMention(deps: ResolverDeps, mention: Mention, ctx: 
   const key = normalizeEntityKey(mention.name)
   const log = (entity: GraphEntity, method: BrainResolutionMethod, candidateIds: string[] = [], decisionIds: string[] = []) =>
     store.log({ itemId: ctx.itemId, kind: mention.kind, mentionKey: key, entityId: entity.id, method, candidateIds, decisionIds })
+
+  // An address an entity is keyed by finds it, as a member's address finds the member (lookup only:
+  // an address the extraction copied from text never keys anything — only structured hints do, resolveAddress).
+  // (A copied address that is no address at all is no key: the name resolves as any other.)
+  if (mention.kind === 'person' && mention.email && isEmailAddress(mention.email)) {
+    const byAddress = await store.entityByIdentifier('email', normalizeEmailAddress(mention.email))
+    if (byAddress) {
+      // No alias: one address can carry many names (info@, a shared inbox); a name only names a new entity.
+      await log(byAddress, 'identifier')
+      return { entity: byAddress, method: 'identifier' }
+    }
+  }
 
   const byKey = await store.entityByKey(mention.kind, key)
   if (byKey) {
@@ -133,4 +157,35 @@ export async function resolveMention(deps: ResolverDeps, mention: Mention, ctx: 
   const created = await store.createEntity({ kind: mention.kind, canonicalKey: key, label: mention.name, embedding, memberUserId: null })
   await log(created, 'new', candidates.map((c) => c.id), decisionIds)
   return { entity: created, method: 'new' }
+}
+
+/**
+ * A person the item involves by a structured address (BrainEntityHints.addresses: a mail's From/To, a
+ * meeting's guests — never text): a member by their address; else the entity the address keys; else,
+ * when the hint carries a display name, that name is resolved as a person mention and the address keys
+ * the result (source `intake`). An address without a name and without an entity links no one: null
+ * (whether an unknown address is a real relationship is the CRM's Jev question, not the intake's).
+ */
+export async function resolveAddress(deps: ResolverDeps, hint: BrainAddressHint, ctx: { itemId: string | null; context: string }): Promise<Resolution | null> {
+  const { store } = deps
+  const address = normalizeEmailAddress(hint.address)
+  const name = hint.name && hasLettersOrDigits(hint.name) ? hint.name : null
+  const member = await store.memberByEmail(address)
+  // A display name that came with a known address is no alias: one address can carry many names (info@, a shared inbox).
+  if (member) return resolveMember(deps, member, ctx.itemId)
+  const held = await store.entityByIdentifier('email', address)
+  if (held) {
+    await store.log({ itemId: ctx.itemId, kind: 'person', mentionKey: address, entityId: held.id, method: 'identifier', candidateIds: [], decisionIds: [] })
+    return { entity: held, method: 'identifier' }
+  }
+  if (!name) return null
+  const r = await resolveMention(deps, { name, kind: 'person' }, ctx)
+  const claim = await store.claimIdentifier(r.entity.id, 'email', address, 'intake')
+  // Another item keyed the address meanwhile (a parallel compile): that entity is the one.
+  if (!claim.attached && claim.holderId !== r.entity.id) {
+    const holder = await store.entityByIdentifier('email', address)
+    if (!holder) throw new Error(`The address held by entity ${claim.holderId} has no live entity.`)
+    return { entity: holder, method: 'identifier' }
+  }
+  return r
 }
