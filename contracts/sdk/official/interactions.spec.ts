@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { OfficialModuleContext } from './module'
 import { interactionsOf, normalizeInteractionAddress, parseInteractionReport, type InteractionReport, type WithInteractions } from './interactions'
+import { normalizeDomain } from './hostname'
 import { memoryInteractions } from './test-kernel'
 
 /** The ledger's door as a module sees it: the report schema, the address rule, the in-memory double. */
@@ -102,6 +103,53 @@ describe('interactionsOf(ctx) over the in-memory ledger', () => {
     const page = await calls.list({ addresses: ['bob@acme.test'], limit: 2 })
     expect(page.items.map((i) => i.sourceId)).toEqual(['next', 'past-ben'])
     expect((await calls.list({ addresses: ['bob@acme.test'], limit: 2, cursor: page.next })).items.map((i) => i.sourceId)).toEqual(['past-ada', 'call-1'])
+  })
+
+  it('summaryOf (CRM): one aggregate per key over its addresses and domains (subdomains too), each exchange once per key', async () => {
+    const host = memoryInteractions({ normalizeDomain })
+    const email = interactionsOf(ctxWith('email', host))
+    const mail = (sourceId: string, memberUserId: string, to: string[], daysAgo: number): InteractionReport => ({
+      sourceKind: 'mail',
+      sourceId,
+      occurredAt: new Date(now.getTime() - daysAgo * day),
+      direction: 'outbound',
+      memberUserId,
+      via: `${memberUserId}@kindred.test`,
+      exchangeId: `<${sourceId.split('-')[0]}@kindred.test>`,
+      participants: [{ address: `${memberUserId}@kindred.test`, role: 'from' }, ...to.map((address) => ({ address, role: 'to' as const }))],
+    })
+    // One mail to Jane and Joe at Acme in Ada's and Ben's mailboxes; one to a look-alike domain.
+    await email.report([
+      mail('m1-ada', 'ada', ['jane@acme.de', 'joe@eu.acme.de'], 2),
+      mail('m1-ben', 'ben', ['jane@acme.de', 'joe@eu.acme.de'], 2),
+      mail('m2-ada', 'ada', ['x@notacme.de'], 1),
+    ])
+    const [team, company] = await email.summaryOf(
+      [
+        { key: 'rec-team', addresses: ['Jane@Acme.de', 'joe@eu.acme.de'] },
+        { key: 'rec-acme', domains: ['https://www.acme.de/'] },
+      ],
+      now,
+    )
+    const expected = {
+      lastInteractionAt: new Date(now.getTime() - 2 * day),
+      nextMeetingAt: null,
+      last30Days: 1,
+      last90Days: 1,
+      inbound: 0,
+      outbound: 1,
+      internal: 0,
+      meetings: 0,
+      members: [
+        { memberUserId: 'ada', count: 1, lastAt: new Date(now.getTime() - 2 * day) },
+        { memberUserId: 'ben', count: 1, lastAt: new Date(now.getTime() - 2 * day) },
+      ],
+    }
+    expect(team).toEqual({ key: 'rec-team', ...expected })
+    expect(company).toEqual({ key: 'rec-acme', ...expected })
+    await expect(email.summaryOf([{ key: 'x', domains: ['gmail.com'] }])).rejects.toThrow(/free-mail/)
+    await expect(email.summaryOf([{ key: 'x' }])).rejects.toThrow(/names no address and no domain/)
+    await expect(interactionsOf(ctxWith('email', memoryInteractions())).summaryOf([{ key: 'x', domains: ['acme.de'] }])).rejects.toThrow(/normalizeDomain/)
   })
 
   it('fails loud on a context without the ledger', () => {

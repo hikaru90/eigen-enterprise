@@ -135,3 +135,40 @@ export function liveSearchDeps(db: AppDatabase): SearchDeps {
     },
   }
 }
+
+/**
+ * `ctx.brainEntities.ensure` (CRM, coreApi 1.6.0): ensure.ts on the brain's admin handle (the graph's
+ * writer, like attachIdentifier), each attempt's writes in one transaction. A new entity's label vector
+ * is billed to the company owner: the entity is the company's, like a company-owned item's.
+ */
+export async function liveEnsureEntity(
+  moduleId: string,
+  input: import('../../../../../contracts/sdk/official/brain-intake').BrainEntityEnsure,
+  by: string | null,
+): Promise<import('../../../../../contracts/sdk/official/brain-intake').BrainEnsuredEntity> {
+  const [{ brainIntakeDb }, { ensureEntity }, { claimIdentifier, identifiersOf }, { companyOwnerId }] = await Promise.all([
+    import('$lib/server/brain/intake/port'),
+    import('./ensure'),
+    import('./identifiers'),
+    import('$lib/server/llm/company-provider'),
+  ])
+  const storeOn = (h: AppDatabase): import('./ensure').EnsureStore => ({
+    ...pgResolverStore(h),
+    claim: (entityId, kind, value, opts) => claimIdentifier(h, entityId, kind, value, opts),
+    identifiersOf: async (entityId) => (await identifiersOf(h, [entityId])).get(entityId) ?? [],
+  })
+  const db = await brainIntakeDb()
+  return ensureEntity(
+    {
+      store: storeOn(db),
+      transaction: (fn) => db.transaction((tx) => fn(storeOn(tx as unknown as AppDatabase))),
+      embed: async (label) => {
+        const owner = await companyOwnerId()
+        if (!owner) throw new Error('The company has no owner yet, so a new brain entity cannot be created (its label’s vector is billed to the owner).')
+        return embedAs(owner, label, 'brain.entity_embedding')
+      },
+    },
+    input,
+    { moduleId, by },
+  )
+}

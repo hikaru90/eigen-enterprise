@@ -169,6 +169,53 @@ describe.skipIf(!url)('interaction ledger (Postgres)', () => {
     })
   })
 
+  it('summarises per key (CRM): a record’s addresses and its domain with subdomains, each exchange once per key; excluded addresses match nothing', async () => {
+    await inRolledBackTx(async (tx) => {
+      const { ledger } = ledgerOn(tx)
+      const domain = `acme-${tag}.test`
+      const jane = `jane@${domain}`
+      const joe = `joe@eu.${domain}`
+      const lookalike = `x@not${domain}`
+      const to = (...addresses: string[]) => addresses.map((address) => ({ address, role: 'to' as const }))
+      await ledger.report('email', [
+        // One mail to Jane and Joe (both of Acme), seen in Ada's and Ben's mailboxes: one exchange.
+        mail('k1-ada', { occurredAt: daysAgo(3), direction: 'outbound', exchangeId: `<k1@kindred>`, participants: [{ address: 'ada@kindred.test', role: 'from' }, ...to(jane, joe)] }),
+        mail('k1-ben', { occurredAt: daysAgo(3), direction: 'outbound', exchangeId: `<k1@kindred>`, memberUserId: ben, via: 'ben@kindred.test', participants: [{ address: 'ada@kindred.test', role: 'from' }, ...to(jane, joe)] }),
+        mail('k2', { occurredAt: daysAgo(60), participants: [{ address: joe, role: 'from' }, ...to('ada@kindred.test')] }),
+        mail('k3', { occurredAt: daysAgo(10), participants: [{ address: lookalike, role: 'from' }, ...to('ada@kindred.test')] }),
+      ])
+      const [people, company, both] = await ledger.summaryOf([
+        { key: 'rec-team', addresses: [jane, joe] },
+        { key: 'rec-acme', domains: [`www.${domain}`] },
+        { key: 'rec-both', addresses: [jane], domains: [domain] },
+      ])
+      const acme = {
+        lastInteractionAt: daysAgo(3),
+        nextMeetingAt: null,
+        last30Days: 1,
+        last90Days: 2,
+        inbound: 1,
+        outbound: 1,
+        internal: 0,
+        meetings: 0,
+        members: [
+          { memberUserId: ada, count: 2, lastAt: daysAgo(3) },
+          { memberUserId: ben, count: 1, lastAt: daysAgo(3) },
+        ],
+      }
+      expect(people).toEqual({ key: 'rec-team', ...acme })
+      // The domain covers eu.<domain> and not not<domain>.
+      expect(company).toEqual({ key: 'rec-acme', ...acme })
+      expect(both).toEqual({ key: 'rec-both', ...acme })
+
+      // Privacy mode's hidden addresses match no key: only the mail Jane was on stays.
+      const [hiddenJoe] = await ledger.summaryOf([{ key: 'rec-acme', domains: [domain] }], undefined, { excludeAddresses: [joe] })
+      expect(hiddenJoe).toMatchObject({ last90Days: 1, inbound: 0, outbound: 1 })
+      // A key nothing matched is an empty aggregate.
+      expect((await ledger.summaryOf([{ key: 'none', domains: [`nobody-${tag}.test`] }]))[0]).toMatchObject({ key: 'none', lastInteractionAt: null, last90Days: 0, members: [] })
+    })
+  })
+
   it('withdraws by source id, and an opt-out deletes the member’s rows and keeps their reports out', async () => {
     await inRolledBackTx(async (tx) => {
       const { ledger } = ledgerOn(tx)

@@ -16,4 +16,8 @@
 // 1.6.0: records UI in the official-module kit (plan/phase-crm.md C2) — RecordsTable, RecordsBoard, RecordsToolbar,
 // RecordPage and their parts, editors, view model and filter/sort rules from $lib/components/records, re-exported by
 // contracts/sdk/official/ui; additive (new kit exports and their message keys in the host surface).
+// Also in 1.6.0 (unreleased, CRM C1 gaps): brainEntitiesOf(ctx).ensure (find or create an entity by identifiers;
+// BrainEntityConflictError), interactionsOf(ctx).summaryOf (one aggregate per key over addresses and domains),
+// interactions.summary takes `keys`, and the crm module's events (crm.record_created, crm.record_updated,
+// crm.stage_changed, crm.list_entry_added) in the catalog; additive.
 export const CORE_API_VERSION = '1.6.0'

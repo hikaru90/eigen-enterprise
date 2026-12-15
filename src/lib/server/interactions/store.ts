@@ -1,4 +1,5 @@
-import { and, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm'
+import { domainToUnicode } from 'node:url'
+import { and, desc, eq, gte, inArray, lt, sql, type SQL } from 'drizzle-orm'
 import type { AppDatabase } from '$lib/server/db/context'
 import { rowsFromDbExecute } from '$lib/server/db/execute-rows'
 import { interaction, interactionBackfillRun, interactionOptOut, interactionParticipant } from '$lib/server/db/interactions.schema'
@@ -6,6 +7,7 @@ import {
   InteractionCursorError,
   type Interaction,
   type InteractionBackfillRun,
+  type InteractionKeySummary,
   type InteractionKind,
   type InteractionPage,
   type InteractionParticipant,
@@ -174,26 +176,26 @@ export async function listInteractions(db: AppDatabase, f: ListFilter): Promise<
 
 const toDate = (v: unknown): Date | null => (v === null || v === undefined ? null : new Date(v as string | Date))
 
+/** The aggregate columns of one key's matched interactions (see `summarizeMatches`). */
+type KeyAggregate = Omit<InteractionSummary, 'address'>
+
 /**
- * One summary per address (normalised, non-empty) at `now`. An exchange is one interaction, or
- * several of one kind sharing an exchange id (one mail in two colleagues' mailboxes): totals count it
- * once, `members` once per member. Past = at or before `now`; a future meeting only feeds `nextMeetingAt`.
+ * The aggregates of `matched` — rows (key, interaction_id) — per key at `now`. An exchange is one
+ * interaction, or several of one kind sharing an exchange id (one mail in two colleagues' mailboxes):
+ * totals count it once per key, `members` once per member. An interaction matched by several of a
+ * key's addresses or domains is one hit (DISTINCT). Past = at or before `now`; a future meeting only
+ * feeds `nextMeetingAt`. A key nothing matched has an empty aggregate.
  */
-export async function summarize(db: AppDatabase, addresses: string[], now: Date): Promise<InteractionSummary[]> {
-  const list = sql.join(
-    addresses.map((a) => sql`${a}`),
-    sql`, `,
-  )
+async function summarizeMatches(db: AppDatabase, matched: SQL, keys: readonly string[], now: Date): Promise<Map<string, KeyAggregate>> {
   const at = sql`${now.toISOString()}::timestamptz`
   const hits = sql`
-    SELECT DISTINCT p.address, i.id, i.source_kind, i.occurred_at, i.direction, i.member_user_id,
+    SELECT DISTINCT m.key, i.id, i.source_kind, i.occurred_at, i.direction, i.member_user_id,
       CASE WHEN i.exchange_id IS NULL THEN i.id::text ELSE i.source_kind || ':' || i.exchange_id END AS exchange
-    FROM interaction_participant p JOIN interaction i ON i.id = p.interaction_id
-    WHERE p.address IN (${list})`
+    FROM (${matched}) m JOIN interaction i ON i.id = m.interaction_id`
   const totals = rowsFromDbExecute<Record<string, unknown>>(
     await db.execute(sql`
       WITH hits AS (${hits})
-      SELECT address,
+      SELECT key,
         max(occurred_at) FILTER (WHERE occurred_at <= ${at}) AS last_at,
         min(occurred_at) FILTER (WHERE occurred_at > ${at} AND source_kind = 'meeting') AS next_meeting_at,
         count(DISTINCT exchange) FILTER (WHERE occurred_at <= ${at} AND occurred_at > ${at} - interval '30 days') AS d30,
@@ -202,38 +204,98 @@ export async function summarize(db: AppDatabase, addresses: string[], now: Date)
         count(DISTINCT exchange) FILTER (WHERE occurred_at <= ${at} AND direction = 'outbound') AS outbound,
         count(DISTINCT exchange) FILTER (WHERE occurred_at <= ${at} AND direction = 'internal') AS internal,
         count(DISTINCT exchange) FILTER (WHERE occurred_at <= ${at} AND direction = 'meeting') AS meetings
-      FROM hits GROUP BY address`),
+      FROM hits GROUP BY key`),
   )
   const perMember = rowsFromDbExecute<Record<string, unknown>>(
     await db.execute(sql`
       WITH hits AS (${hits})
-      SELECT address, member_user_id, count(DISTINCT exchange) AS n, max(occurred_at) AS last_at
+      SELECT key, member_user_id, count(DISTINCT exchange) AS n, max(occurred_at) AS last_at
       FROM hits WHERE occurred_at <= ${at} AND member_user_id IS NOT NULL
-      GROUP BY address, member_user_id`),
+      GROUP BY key, member_user_id`),
   )
-  const byAddress = new Map(totals.map((r) => [String(r.address), r]))
+  const byKey = new Map(totals.map((r) => [String(r.key), r]))
   const members = new Map<string, InteractionSummary['members']>()
   for (const r of perMember) {
-    const address = String(r.address)
-    members.set(address, [...(members.get(address) ?? []), { memberUserId: String(r.member_user_id), count: Number(r.n), lastAt: toDate(r.last_at)! }])
+    const key = String(r.key)
+    members.set(key, [...(members.get(key) ?? []), { memberUserId: String(r.member_user_id), count: Number(r.n), lastAt: toDate(r.last_at)! }])
   }
-  return addresses.map((address) => {
-    const r = byAddress.get(address)
-    return {
-      address,
-      lastInteractionAt: toDate(r?.last_at),
-      nextMeetingAt: toDate(r?.next_meeting_at),
-      last30Days: Number(r?.d30 ?? 0),
-      last90Days: Number(r?.d90 ?? 0),
-      inbound: Number(r?.inbound ?? 0),
-      outbound: Number(r?.outbound ?? 0),
-      internal: Number(r?.internal ?? 0),
-      meetings: Number(r?.meetings ?? 0),
-      members: (members.get(address) ?? []).sort(
-        (a, b) => b.count - a.count || b.lastAt.getTime() - a.lastAt.getTime() || a.memberUserId.localeCompare(b.memberUserId),
-      ),
-    }
-  })
+  return new Map(
+    keys.map((key) => {
+      const r = byKey.get(key)
+      return [
+        key,
+        {
+          lastInteractionAt: toDate(r?.last_at),
+          nextMeetingAt: toDate(r?.next_meeting_at),
+          last30Days: Number(r?.d30 ?? 0),
+          last90Days: Number(r?.d90 ?? 0),
+          inbound: Number(r?.inbound ?? 0),
+          outbound: Number(r?.outbound ?? 0),
+          internal: Number(r?.internal ?? 0),
+          meetings: Number(r?.meetings ?? 0),
+          members: (members.get(key) ?? []).sort(
+            (a, b) => b.count - a.count || b.lastAt.getTime() - a.lastAt.getTime() || a.memberUserId.localeCompare(b.memberUserId),
+          ),
+        },
+      ]
+    }),
+  )
+}
+
+/** One summary per address (normalised, non-empty) at `now` (summarizeMatches, each address its own key). */
+export async function summarize(db: AppDatabase, addresses: string[], now: Date): Promise<InteractionSummary[]> {
+  const list = sql.join(
+    addresses.map((a) => sql`${a}`),
+    sql`, `,
+  )
+  const matched = sql`SELECT p.address AS key, p.interaction_id FROM interaction_participant p WHERE p.address IN (${list})`
+  const byKey = await summarizeMatches(db, matched, addresses, now)
+  return addresses.map((address) => ({ address, ...byKey.get(address)! }))
+}
+
+/** One key of `summarizeKeys`, as the ledger checked it: normalised addresses, registrable domains. */
+export type SummaryKeyQuery = { key: string; addresses: string[]; domains: string[] }
+
+/** A domain's host forms as addresses may hold them: the ASCII (punycode) form and, when it differs, the Unicode one. */
+export function domainHostForms(domain: string): string[] {
+  return [...new Set([domain, domainToUnicode(domain)].filter((h) => h.length > 0))]
+}
+
+const reversed = (host: string) => [...host].reverse().join('')
+
+/**
+ * One aggregate per key at `now`: interactions with any of its addresses, or with an address at one
+ * of its domains or a subdomain (structure: the reversed host is the domain's, or starts with it and
+ * a dot — an index range, migration 0286). `exclude`: addresses that match no key (privacy mode's
+ * hidden members, for a reader they are hidden from).
+ */
+export async function summarizeKeys(db: AppDatabase, keys: readonly SummaryKeyQuery[], now: Date, exclude: readonly string[]): Promise<InteractionKeySummary[]> {
+  const byAddress = keys.flatMap((k) => k.addresses.map((a) => sql`(${k.key}::text, ${a}::text)`))
+  const byDomain = keys.flatMap((k) => k.domains.flatMap((d) => domainHostForms(d).map((h) => sql`(${k.key}::text, ${reversed(h)}::text)`)))
+  const notExcluded =
+    exclude.length === 0
+      ? sql``
+      : sql` AND p.address NOT IN (${sql.join(
+          exclude.map((a) => sql`${a}`),
+          sql`, `,
+        )})`
+  const rhost = sql`reverse(split_part(p.address, '@', 2))`
+  const branches: SQL[] = []
+  if (byAddress.length > 0)
+    branches.push(sql`SELECT w.key, p.interaction_id FROM (VALUES ${sql.join(byAddress, sql`, `)}) AS w(key, address)
+      JOIN interaction_participant p ON p.address = w.address${notExcluded}`)
+  if (byDomain.length > 0)
+    branches.push(sql`SELECT w.key, p.interaction_id FROM (VALUES ${sql.join(byDomain, sql`, `)}) AS w(key, rhost)
+      JOIN interaction_participant p ON (${rhost} = w.rhost OR (${rhost} ~>=~ (w.rhost || '.') AND ${rhost} ~<~ (w.rhost || '/')))${notExcluded}`)
+  if (branches.length === 0) throw new Error('summarizeKeys: no key names an address or a domain')
+  const matched = sql.join(branches, sql` UNION ALL `)
+  const byKey = await summarizeMatches(
+    db,
+    matched,
+    keys.map((k) => k.key),
+    now,
+  )
+  return keys.map((k) => ({ key: k.key, ...byKey.get(k.key)! }))
 }
 
 // ── backfill runs ─────────────────────────────────────────────────────────────────────────────────

@@ -1386,6 +1386,8 @@ export const officialSdkInteractions: Sdk.HostInteractions = {
   list: async (query) => (await import('$lib/server/interactions/live')).liveInteractions().list(query),
   summary: async (addresses, now) => (await import('$lib/server/interactions/live')).liveInteractions().summary(addresses, now),
   isOptedOut: async (memberUserId) => (await import('$lib/server/interactions/live')).liveInteractions().isOptedOut(memberUserId),
+  // CRM (coreApi 1.6.0): one aggregate per key (a record's addresses and/or domains); no privacy here, as `summary`.
+  summaryOf: async (keys, now) => (await import('$lib/server/interactions/live')).liveInteractions().summaryOf(keys, now),
 }
 // The registry is pure (no database): imported here, after the block (ES imports are hoisted).
 import { provideInteractionsBackfill } from '$lib/server/interactions/backfill'
@@ -1410,6 +1412,8 @@ export const officialSdkBrainEntities: Sdk.HostBrainEntities = {
     ])
     return attachIdentifier(await brainIntakeDb(), entityId, kind, value, { source: `module:${moduleId}`, addedBy: opts.by })
   },
+  // CRM (coreApi 1.6.0): find or create by identifiers, on the brain's creation path ($lib/server/brain/graph/ensure.ts).
+  ensure: async (moduleId, input, opts) => (await import('$lib/server/brain/graph/live')).liveEnsureEntity(moduleId, input, opts.by),
 }
 
 export type _SdkConformanceEntityIdentifiers = [

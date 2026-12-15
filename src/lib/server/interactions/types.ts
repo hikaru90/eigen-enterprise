@@ -7,10 +7,13 @@ export {
   INTERACTION_DIRECTIONS,
   INTERACTION_KINDS,
   INTERACTION_ROLES,
+  INTERACTION_SUMMARY_MAX_KEYS,
+  INTERACTION_SUMMARY_MAX_TERMS,
   normalizeInteractionAddress,
   parseInteractionReport,
   type Interaction,
   type InteractionDirection,
+  type InteractionKeySummary,
   type InteractionKind,
   type InteractionMemberCount,
   type InteractionPage,
@@ -22,6 +25,7 @@ export {
   type InteractionRole,
   type InteractionsBackfill,
   type InteractionSummary,
+  type InteractionSummaryKey,
 } from '../../../../contracts/sdk/official/interactions'
 
 export const INTERACTION_BACKFILL_STATUSES = ['pending', 'running', 'done', 'failed'] as const

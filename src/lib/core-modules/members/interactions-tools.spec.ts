@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { interactionLedger, type LedgerStore } from '$lib/server/interactions/ledger'
 import { INTERACTIONS_PRIVACY_OFF, interactionsPrivacy, type InteractionsPrivacy } from '$lib/server/interactions/privacy'
-import type { InteractionBackfillRun, InteractionPage, InteractionSummary } from '$lib/server/interactions/types'
+import type { InteractionBackfillRun, InteractionKeySummary, InteractionPage, InteractionSummary } from '$lib/server/interactions/types'
 import { createInteractionsTools, INTERACTIONS_TOOL_NAMES } from './interactions-tools'
 import { MEMBERS_TOOL_NAMES, membersManifest } from './manifest'
 
@@ -13,6 +13,7 @@ function setup(privacy: InteractionsPrivacy = INTERACTIONS_PRIVACY_OFF) {
   const optedOut = new Set<string>()
   const deleted: string[] = []
   const listed: unknown[] = []
+  const keyed: Array<{ keys: unknown; exclude: readonly string[] }> = []
   const store: LedgerStore = {
     upsert: async () => ({ id: 'i1', inserted: true }),
     withdraw: async () => 0,
@@ -57,6 +58,24 @@ function setup(privacy: InteractionsPrivacy = INTERACTIONS_PRIVACY_OFF) {
         meetings: 0,
         members: [{ memberUserId: 'ana', count: 1, lastAt: at }],
       })),
+    summarizeKeys: async (keys, _now, exclude): Promise<InteractionKeySummary[]> => {
+      keyed.push({ keys, exclude })
+      return keys.map(({ key }) => ({
+        key,
+        lastInteractionAt: at,
+        nextMeetingAt: null,
+        last30Days: 2,
+        last90Days: 2,
+        inbound: 1,
+        outbound: 1,
+        internal: 0,
+        meetings: 0,
+        members: [
+          { memberUserId: 'ana', count: 1, lastAt: at },
+          { memberUserId: 'ben', count: 1, lastAt: at },
+        ],
+      }))
+    },
   }
   const ledger = interactionLedger({ store, recorded: async () => {} })
   const backfills: Array<{ requestedBy: string; memberUserId: string | null }> = []
@@ -84,7 +103,7 @@ function setup(privacy: InteractionsPrivacy = INTERACTIONS_PRIVACY_OFF) {
   const tool = (name: string) => tools.find((t) => t.name === name)!
   const ana = { principal: { id: 'ana', kind: 'human' as const, roles: ['member'] }, requestId: 'r' }
   const agent = { principal: { id: 'orchestrator', kind: 'agent' as const, roles: ['agent'] }, requestId: 'r' }
-  return { tool, tools, ana, agent, optedOut, deleted, listed, backfills, viewers }
+  return { tool, tools, ana, agent, optedOut, deleted, listed, keyed, backfills, viewers }
 }
 
 describe('interactions.* tools', () => {
@@ -177,6 +196,48 @@ describe('interactions.* tools', () => {
     expect(await tool('interactions.summary').handler(ben, { addresses: ['ANA@kindred.test'] })).toEqual({ summaries: [] })
     expect(listed).toEqual([])
     expect(viewers).toEqual(['ben', 'ben', 'ben', 'ben'])
+  })
+
+  it('interactions.summary by key: one aggregate per group of addresses and domains; either addresses or keys', async () => {
+    const { tool, ana, keyed } = setup()
+    expect(await tool('interactions.summary').handler(ana, { keys: [{ key: 'acme', addresses: ['Bob@Acme.test'], domains: ['www.acme.co.uk'] }] })).toEqual({
+      summaries: [
+        {
+          key: 'acme',
+          lastInteractionAt: '2026-12-14T09:00:00.000Z',
+          nextMeetingAt: null,
+          last30Days: 2,
+          last90Days: 2,
+          inbound: 1,
+          outbound: 1,
+          internal: 0,
+          meetings: 0,
+          members: [
+            { memberUserId: 'ana', count: 1, lastAt: '2026-12-14T09:00:00.000Z' },
+            { memberUserId: 'ben', count: 1, lastAt: '2026-12-14T09:00:00.000Z' },
+          ],
+        },
+      ],
+    })
+    expect(keyed).toEqual([{ keys: [{ key: 'acme', addresses: ['bob@acme.test'], domains: ['acme.co.uk'] }], exclude: [] }])
+    await expect(tool('interactions.summary').handler(ana, { keys: [{ key: 'x', domains: ['gmail.com'] }] })).rejects.toMatchObject({ code: 'invalid_input' })
+    await expect(Promise.resolve().then(() => tool('interactions.summary').handler(ana, {}))).rejects.toThrow(/either "addresses" or "keys"/)
+    await expect(Promise.resolve().then(() => tool('interactions.summary').handler(ana, { addresses: ['bob@acme.test'], keys: [{ key: 'k', addresses: ['bob@acme.test'] }] }))).rejects.toThrow(
+      /either "addresses" or "keys"/,
+    )
+  })
+
+  it('privacy mode by key: a hidden member’s address matches nothing (dropped from a key, excluded from domains), and they are not among who knows them', async () => {
+    const { tool, keyed } = setup(interactionsPrivacy(['ana'], ['Ana@Kindred.test']))
+    const ben = { principal: { id: 'ben', kind: 'human' as const, roles: ['member'] }, requestId: 'r' }
+    const out = (await tool('interactions.summary').handler(ben, {
+      keys: [
+        { key: 'us', domains: ['kindred.test'], addresses: ['ana@kindred.test'] },
+        { key: 'only-ana', addresses: ['ANA@kindred.test'] },
+      ],
+    })) as { summaries: Array<{ key: string; members: Array<{ memberUserId: string }> }> }
+    expect(keyed).toEqual([{ keys: [{ key: 'us', addresses: [], domains: ['kindred.test'] }], exclude: ['ana@kindred.test'] }])
+    expect(out.summaries.map((s) => [s.key, s.members.map((m) => m.memberUserId)])).toEqual([['us', ['ben']]])
   })
 
   it('admins start a company-wide backfill and read its runs', async () => {

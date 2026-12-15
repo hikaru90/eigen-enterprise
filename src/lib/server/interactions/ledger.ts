@@ -1,10 +1,15 @@
 import type { AppDatabase } from '$lib/server/db/context'
 import * as store from './store'
+import { isFreeMailDomain } from '../../../../contracts/sdk/official/brain-intake'
+import { normalizeDomain } from '../../../../contracts/sdk/official/hostname'
 import {
   INTERACTION_KINDS,
+  INTERACTION_SUMMARY_MAX_KEYS,
+  INTERACTION_SUMMARY_MAX_TERMS,
   normalizeInteractionAddress,
   parseInteractionReport,
   type InteractionDirection,
+  type InteractionKeySummary,
   type InteractionKind,
   type InteractionPage,
   type InteractionQuery,
@@ -12,6 +17,7 @@ import {
   type InteractionReportOptions,
   type InteractionReportResult,
   type InteractionSummary,
+  type InteractionSummaryKey,
 } from './types'
 
 /**
@@ -46,6 +52,8 @@ export type LedgerStore = {
   setOptedOut(userId: string, out: boolean): Promise<boolean>
   list(filter: store.ListFilter): Promise<InteractionPage>
   summarize(addresses: string[], now: Date): Promise<InteractionSummary[]>
+  /** One aggregate per key (checked by `queryKeys`); `exclude`: addresses that match no key. */
+  summarizeKeys(keys: store.SummaryKeyQuery[], now: Date, exclude: readonly string[]): Promise<InteractionKeySummary[]>
 }
 
 export type LedgerDeps = {
@@ -64,6 +72,7 @@ export function dbLedgerStore(db: () => Promise<AppDatabase> | AppDatabase): Led
     setOptedOut: async (u, out) => store.setOptedOut(await db(), u, out),
     list: async (f) => store.listInteractions(await db(), f),
     summarize: async (a, now) => store.summarize(await db(), a, now),
+    summarizeKeys: async (k, now, exclude) => store.summarizeKeys(await db(), k, now, exclude),
   }
 }
 
@@ -83,6 +92,46 @@ export function queryAddresses(raw: readonly string[]): string[] {
   if (out.size === 0) throw new InteractionQueryError('Name at least one address.')
   if (out.size > MAX_QUERY_ADDRESSES) throw new InteractionQueryError(`At most ${MAX_QUERY_ADDRESSES} addresses at once.`)
   return [...out]
+}
+
+/**
+ * The asked keys, checked: each a non-empty key (unique, at most 200 characters) with at least one
+ * address (normalised) or domain (its registrable domain; a free-mail domain is refused: it never
+ * identifies an organisation). At most INTERACTION_SUMMARY_MAX_KEYS keys and
+ * INTERACTION_SUMMARY_MAX_TERMS addresses and domains in all.
+ */
+export function queryKeys(raw: readonly InteractionSummaryKey[]): store.SummaryKeyQuery[] {
+  if (!Array.isArray(raw) || raw.length === 0) throw new InteractionQueryError('Name at least one key.')
+  if (raw.length > INTERACTION_SUMMARY_MAX_KEYS) throw new InteractionQueryError(`At most ${INTERACTION_SUMMARY_MAX_KEYS} keys at once.`)
+  const seen = new Set<string>()
+  let terms = 0
+  return raw.map((k) => {
+    const key = typeof k?.key === 'string' ? k.key : ''
+    if (key.length === 0 || key.length > 200) throw new InteractionQueryError('Every key is 1–200 characters.')
+    if (seen.has(key)) throw new InteractionQueryError(`The key "${key}" is asked twice.`)
+    seen.add(key)
+    const addresses = new Set<string>()
+    for (const a of k.addresses ?? []) {
+      const n = normalizeInteractionAddress(a)
+      if (n === null) throw new InteractionQueryError(`"${a}" is not an email address.`)
+      addresses.add(n)
+    }
+    const domains = new Set<string>()
+    for (const d of k.domains ?? []) {
+      let n: string
+      try {
+        n = normalizeDomain(d)
+      } catch (err) {
+        throw new InteractionQueryError(err instanceof Error ? err.message : `"${d}" is not a domain.`)
+      }
+      if (isFreeMailDomain(n)) throw new InteractionQueryError(`${n} is a free-mail domain: it never identifies an organisation.`)
+      domains.add(n)
+    }
+    if (addresses.size + domains.size === 0) throw new InteractionQueryError(`The key "${key}" names no address and no domain.`)
+    terms += addresses.size + domains.size
+    if (terms > INTERACTION_SUMMARY_MAX_TERMS) throw new InteractionQueryError(`At most ${INTERACTION_SUMMARY_MAX_TERMS} addresses and domains at once.`)
+    return { key, addresses: [...addresses], domains: [...domains] }
+  })
 }
 
 /** A read asked for something the ledger cannot answer (no address, a wrong limit). */
@@ -152,6 +201,15 @@ export function interactionLedger(deps: LedgerDeps) {
 
     async summary(addresses: string[], at?: Date): Promise<InteractionSummary[]> {
       return deps.store.summarize(queryAddresses(addresses), at ?? now())
+    },
+
+    /**
+     * One aggregate per key (a record's addresses and/or domains), each exchange counted once per key.
+     * `excludeAddresses`: addresses that match no key — privacy mode's hidden members for a reader
+     * (interactions.summary); official modules read without it and mask members themselves.
+     */
+    async summaryOf(keys: InteractionSummaryKey[], at?: Date, opts: { excludeAddresses?: readonly string[] } = {}): Promise<InteractionKeySummary[]> {
+      return deps.store.summarizeKeys(queryKeys(keys), at ?? now(), opts.excludeAddresses ?? [])
     },
 
     isOptedOut,

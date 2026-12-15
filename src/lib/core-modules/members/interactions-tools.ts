@@ -3,6 +3,7 @@ import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import type { InteractionLedger } from '$lib/server/interactions/ledger'
 import {
+  maskInteractionKeySummaries,
   maskInteractionPage,
   maskInteractionSummaries,
   visibleQueryAddresses,
@@ -99,7 +100,20 @@ const listInput = z
     cursor: z.string().min(1).optional(),
   })
   .strict()
-const summaryInput = z.object({ addresses: z.array(z.string().min(1).max(320)).min(1).max(200) }).strict()
+const summaryKeyInput = z
+  .object({
+    key: z.string().min(1).max(200),
+    addresses: z.array(z.string().min(1).max(320)).max(200).optional(),
+    domains: z.array(z.string().min(1).max(320)).max(50).optional(),
+  })
+  .strict()
+const summaryInput = z
+  .object({
+    addresses: z.array(z.string().min(1).max(320)).min(1).max(200).optional(),
+    keys: z.array(summaryKeyInput).min(1).max(200).optional(),
+  })
+  .strict()
+  .refine((i) => (i.addresses === undefined) !== (i.keys === undefined), { message: 'Give either "addresses" or "keys".' })
 const statusInput = z.object({ limit: z.number().int().min(1).max(50).optional() }).strict()
 
 export function createInteractionsTools(deps: InteractionsToolDeps = {}): ToolDescriptor[] {
@@ -172,13 +186,30 @@ export function createInteractionsTools(deps: InteractionsToolDeps = {}): ToolDe
       name: 'interactions.summary',
       module: MEMBERS_MODULE_ID,
       summary:
-        'Each email address at a glance: last interaction, next meeting, exchanges in the last 30 and 90 days, inbound / outbound / internal / meetings, and per member on our side how often and when last (who knows them best). An exchange seen by two colleagues counts once. Observations only. {"addresses": [...]} (up to 200).',
+        'Each email address at a glance: last interaction, next meeting, exchanges in the last 30 and 90 days, inbound / outbound / internal / meetings, and per member on our side how often and when last (who knows them best). An exchange seen by two colleagues counts once. Observations only. {"addresses": [...]} (up to 200), or one aggregate per group: {"keys": [{"key": "your name for it", "addresses"?: [...], "domains"?: ["acme.com"]}]} — a domain covers every address at it and its subdomains (not free-mail domains); an exchange reaching several of a group’s addresses counts once.',
       auditClass: 'read',
       inputSchema: summaryInput,
       permission: { roles: ['admin', 'member'] },
       handler: async (ctx, input) => {
         const p = await privacy(ctx.principal.id)
-        const addresses = visibleQueryAddresses(p, summaryInput.parse(input).addresses)
+        const q = summaryInput.parse(input)
+        if (q.keys) {
+          // A hidden member's address is asked about in vain, and no domain matches it: a key left with nothing is not asked.
+          const keys = q.keys
+            .map((k) => ({ key: k.key, addresses: k.addresses ? visibleQueryAddresses(p, k.addresses) : [], domains: k.domains ?? [] }))
+            .filter((k) => k.addresses.length + k.domains.length > 0)
+          if (keys.length === 0) return { summaries: [] }
+          const rows = maskInteractionKeySummaries(p, await asked(async () => (await ledger()).summaryOf(keys, undefined, { excludeAddresses: p.hiddenAddresses })))
+          return {
+            summaries: rows.map((s) => ({
+              ...s,
+              lastInteractionAt: iso(s.lastInteractionAt),
+              nextMeetingAt: iso(s.nextMeetingAt),
+              members: s.members.map((m) => ({ ...m, lastAt: m.lastAt.toISOString() })),
+            })),
+          }
+        }
+        const addresses = visibleQueryAddresses(p, q.addresses!)
         if (addresses.length === 0) return { summaries: [] }
         const rows = maskInteractionSummaries(p, await asked(async () => (await ledger()).summary(addresses)))
         return {

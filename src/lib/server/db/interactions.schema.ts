@@ -53,6 +53,8 @@ export const interactionParticipant = pgTable(
   (t) => [
     primaryKey({ name: 'interaction_participant_pk', columns: [t.interactionId, t.address, t.role] }),
     index('interaction_participant_address_idx').on(t.address, t.occurredAt.desc()),
+    // Migration 0286: the host reversed, so a domain and its subdomains are one range (summarizeKeys).
+    index('interaction_participant_rhost_idx').using('btree', sql`reverse(split_part(${t.address}, '@', 2)) text_pattern_ops`),
   ],
 )
 

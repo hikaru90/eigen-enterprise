@@ -1947,6 +1947,13 @@
       "when": 1795200000285,
       "tag": "0285_module_event_cursor_errors",
       "breakpoints": true
+    },
+    {
+      "idx": 286,
+      "version": "7",
+      "when": 1795200000286,
+      "tag": "0286_interaction_participant_host_idx",
+      "breakpoints": true
     }
   ]
 }

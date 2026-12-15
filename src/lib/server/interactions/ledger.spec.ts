@@ -7,6 +7,7 @@ import type { InteractionReport } from './types'
 function fakeStore() {
   const rows = new Map<string, { id: string; moduleId: string; report: InteractionReport }>()
   const optedOut = new Set<string>()
+  const asked: Array<{ keys: Parameters<LedgerStore['summarizeKeys']>[0]; exclude: readonly string[] }> = []
   let seq = 0
   const store: LedgerStore = {
     async upsert(moduleId, report) {
@@ -56,8 +57,23 @@ function fakeStore() {
         members: [],
       }))
     },
+    async summarizeKeys(keys, _now, exclude) {
+      asked.push({ keys, exclude })
+      return keys.map(({ key }) => ({
+        key,
+        lastInteractionAt: null,
+        nextMeetingAt: null,
+        last30Days: 0,
+        last90Days: 0,
+        inbound: 0,
+        outbound: 0,
+        internal: 0,
+        meetings: 0,
+        members: [],
+      }))
+    },
   }
-  return { store, rows, optedOut }
+  return { store, rows, optedOut, asked }
 }
 
 function setup() {
@@ -172,5 +188,41 @@ describe('interaction ledger: reads', () => {
     await expect(ledger.list({ addresses: ['bob@acme.test'], limit: 0 })).rejects.toThrow(/limit/)
     await expect(ledger.list({ addresses: ['bob@acme.test'], limit: 201 })).rejects.toThrow(/limit/)
     await expect(ledger.list({ addresses: Array.from({ length: 201 }, (_, i) => `p${i}@acme.test`) })).rejects.toThrow(/At most/)
+  })
+})
+
+describe('interaction ledger: one aggregate per key (summaryOf, CRM)', () => {
+  it('checks the keys: addresses normalised, domains to their registrable domain, both deduplicated; the store gets them in order', async () => {
+    const { store, asked } = fakeStore()
+    const keyed = interactionLedger({ store, recorded: async () => {} })
+    const out = await keyed.summaryOf([
+      { key: 'rec-bob', addresses: [' Bob@Acme.test', 'bob@acme.test', 'bob.stone@acme.test'] },
+      { key: 'rec-acme', domains: ['https://www.Acme.co.uk/about', 'acme.co.uk', 'jane@mail.acme.de'], addresses: ['info@acme.co.uk'] },
+    ])
+    expect(out.map((s) => s.key)).toEqual(['rec-bob', 'rec-acme'])
+    expect(asked).toEqual([
+      {
+        keys: [
+          { key: 'rec-bob', addresses: ['bob@acme.test', 'bob.stone@acme.test'], domains: [] },
+          { key: 'rec-acme', addresses: ['info@acme.co.uk'], domains: ['acme.co.uk', 'acme.de'] },
+        ],
+        exclude: [],
+      },
+    ])
+    await keyed.summaryOf([{ key: 'k', addresses: ['a@acme.test'] }], undefined, { excludeAddresses: ['hidden@kindred.test'] })
+    expect(asked.at(-1)!.exclude).toEqual(['hidden@kindred.test'])
+  })
+
+  it('refuses no key, a key twice, an empty key, a key with nothing to match, a non-address, a non-domain, a free-mail domain, too many', async () => {
+    const ledger = interactionLedger({ store: fakeStore().store, recorded: async () => {} })
+    await expect(ledger.summaryOf([])).rejects.toThrow(/at least one key/)
+    await expect(ledger.summaryOf([{ key: 'a', addresses: ['x@acme.test'] }, { key: 'a', addresses: ['y@acme.test'] }])).rejects.toThrow(/asked twice/)
+    await expect(ledger.summaryOf([{ key: '', addresses: ['x@acme.test'] }])).rejects.toThrow(/1–200 characters/)
+    await expect(ledger.summaryOf([{ key: 'a' }])).rejects.toThrow(/names no address and no domain/)
+    await expect(ledger.summaryOf([{ key: 'a', addresses: ['nobody'] }])).rejects.toThrow(/not an email address/)
+    await expect(ledger.summaryOf([{ key: 'a', domains: ['not a domain'] }])).rejects.toThrow(/not a domain/)
+    await expect(ledger.summaryOf([{ key: 'a', domains: ['GMAIL.com'] }])).rejects.toThrow(/free-mail/)
+    await expect(ledger.summaryOf(Array.from({ length: 201 }, (_, i) => ({ key: `k${i}`, addresses: ['x@acme.test'] })))).rejects.toThrow(/At most 200 keys/)
+    await expect(ledger.summaryOf(Array.from({ length: 3 }, (_, i) => ({ key: `k${i}`, addresses: Array.from({ length: 700 }, (_, j) => `p${j}@acme.test`) })))).rejects.toThrow(/At most 2000/)
   })
 })

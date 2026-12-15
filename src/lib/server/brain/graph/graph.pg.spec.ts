@@ -10,10 +10,12 @@ import * as schema from '$lib/server/db/schema'
 import { appDbRole } from '$lib/server/db/tenant-session'
 import { ageProjection, dbCypherRunner, runCompanyBrainRead, type GraphProjection } from './age'
 import { runGraphCompilerPass, type CompilerDeps } from './compiler'
-import { attachIdentifier, detachIdentifier, IdentifierTakenError, resolveByIdentifier } from './identifiers'
+import { ensureEntity, type EnsureDeps, type EnsureStore } from './ensure'
+import { attachIdentifier, claimIdentifier, detachIdentifier, IdentifierTakenError, identifiersOf, resolveByIdentifier } from './identifiers'
 import { entityByIdentifier, entityGet, entityList } from './read'
 import { companyBrainSearch, type SearchDeps } from './search'
 import { mergeEntities, pgResolverStore, removeEntityAlias } from './store'
+import { BrainEntityConflictError } from '../../../../../contracts/sdk/official/brain-intake'
 import { bagOfWordsVector } from './testing'
 
 /**
@@ -287,6 +289,48 @@ describe.skipIf(!url)('company graph (Postgres)', () => {
       expect(await detachIdentifier(tx, acmeGmbh.id, 'domain', domain)).toEqual({ entityId: acmeGmbh.id, kind: 'domain', value: domain })
       expect(await resolveByIdentifier(tx, 'domain', domain)).toBeNull()
       await expect(detachIdentifier(tx, acmeGmbh.id, 'domain', domain)).rejects.toThrow(/has no domain/)
+    })
+  })
+
+  it('ensure (CRM): creates by identifiers on the brain’s path, finds again, a member’s address is the member, a conflict rolls back, a deal by its ref', async () => {
+    await inRolledBackTx(async (tx) => {
+      const storeOn = (h: AppDatabase): EnsureStore => ({
+        ...pgResolverStore(h),
+        claim: (entityId, kind, value, opts) => claimIdentifier(h, entityId, kind, value, opts),
+        identifiersOf: async (entityId) => (await identifiersOf(h, [entityId])).get(entityId) ?? [],
+      })
+      // Nested: each attempt is a savepoint inside the rolled-back case.
+      const deps: EnsureDeps = { store: storeOn(tx), transaction: (fn) => tx.transaction((t) => fn(storeOn(t as unknown as AppDatabase))), embed: async (label) => bagOfWordsVector(label) }
+      const crm = { moduleId: 'crm', by: anna }
+      const domain = `ensure-${tag}.com`
+
+      const bob = await ensureEntity(deps, { kind: 'person', identifiers: [{ kind: 'email', value: `Bob@${domain}` }, { kind: 'email', value: `bob.stone@mail.${domain}` }], label: 'Bob Stone' }, crm)
+      expect(bob).toMatchObject({ kind: 'person', label: 'Bob Stone', memberUserId: null })
+      expect(bob.identifiers.map((i) => [i.value, i.source, i.addedBy]).sort()).toEqual([
+        [`bob.stone@mail.${domain}`, 'module:crm', anna],
+        [`bob@${domain}`, 'module:crm', anna],
+      ])
+      expect(await ensureEntity(deps, { kind: 'person', identifiers: [{ kind: 'email', value: `bob@${domain}` }], label: 'Robert' }, crm)).toMatchObject({ id: bob.id, label: 'Bob Stone' })
+      // Its name finds it, as a mention would (alias).
+      expect((await pgResolverStore(tx).entityByAlias('person', 'bob stone'))?.id).toBe(bob.id)
+
+      // A member's sign-in address is the member.
+      expect(await ensureEntity(deps, { kind: 'person', identifiers: [{ kind: 'email', value: `${ben}@test.invalid` }], label: 'Ben' }, crm)).toMatchObject({ memberUserId: ben, label: 'Ben Okafor' })
+
+      // Two entities: a typed conflict, and the new address stays unclaimed.
+      const zoe = await ensureEntity(deps, { kind: 'person', identifiers: [{ kind: 'email', value: `zoe@${domain}` }], label: 'Zoe' }, crm)
+      await expect(
+        ensureEntity(deps, { kind: 'person', identifiers: [{ kind: 'email', value: `bob@${domain}` }, { kind: 'email', value: `zoe@${domain}` }, { kind: 'email', value: `new@${domain}` }], label: 'Both' }, crm),
+      ).rejects.toBeInstanceOf(BrainEntityConflictError)
+      expect(await resolveByIdentifier(tx, 'email', `new@${domain}`)).toBeNull()
+      expect(zoe.id).not.toBe(bob.id)
+
+      // An organisation by its registrable domain; a deal by the module's ref.
+      const org = await ensureEntity(deps, { kind: 'organisation', identifiers: [{ kind: 'domain', value: `https://www.${domain}/` }], label: 'Ensure Co' }, crm)
+      expect((await resolveByIdentifier(tx, 'domain', domain))?.id).toBe(org.id)
+      const deal = await ensureEntity(deps, { kind: 'deal', identifiers: [], label: 'Ensure renewal', ref: `rec-${tag}` }, crm)
+      expect(await ensureEntity(deps, { kind: 'deal', identifiers: [], label: 'x', ref: `rec-${tag}` }, crm)).toEqual(deal)
+      expect((await pgResolverStore(tx).entityByKey('deal', `module:crm:rec-${tag}`))?.id).toBe(deal.id)
     })
   })
 
