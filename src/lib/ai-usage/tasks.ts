@@ -68,6 +68,7 @@ export const AI_TASKS = {
   'assistant.web_image_read': { product: 'assistant', label: 'Images and PDFs on the web', reasoning: 'none' },
   'assistant.title': { product: 'assistant', label: 'Naming the conversation', reasoning: 'none' },
   'assistant.compaction': { product: 'assistant', label: 'Summarising a long conversation', reasoning: 'none' },
+  'assistant.tool_search_embedding': { product: 'assistant', label: 'Finding the right tool', reasoning: 'none' },
 
   'coworkers.turn': { product: 'coworkers', label: 'Co-worker turns', op: 'durable_agent', reasoning: 'low' },
 

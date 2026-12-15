@@ -25,6 +25,7 @@ import { KERNEL_SEARCH_TOOL_NAMES } from './search-tools'
 import { KERNEL_SECURITY_TOOL_NAMES } from './security-tools'
 import { isDirectHuman } from './principals'
 import { KERNEL_SETTINGS_TOOL_NAMES } from './settings-tools'
+import { KERNEL_TOOL_SEARCH_TOOL_NAMES } from './tool-search'
 
 /**
  * Kernel admin surface: module activation and approval decisions as regular
@@ -90,6 +91,7 @@ export const kernelManifest: ModuleManifest = {
     ...KERNEL_SEARCH_TOOL_NAMES,
     ...KERNEL_DASHBOARD_TOOL_NAMES,
     ...KERNEL_SECURITY_TOOL_NAMES,
+    ...KERNEL_TOOL_SEARCH_TOOL_NAMES,
   ],
   permissions: { roles: ['admin'] },
 }

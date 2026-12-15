@@ -8,6 +8,7 @@ import { DurableLoopEngine } from '$lib/kernel/engines/durable'
 import { InMemoryEventSink } from '$lib/kernel/events'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
 import { KernelRegistry } from '$lib/kernel/registry'
+import { createToolSearchTools, createToolVectorIndex, toolSearchText, type ToolSearchEmbedder } from '$lib/kernel/tool-search'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import { createEeAgentTool, EE_AGENT_TOOL_NAME } from './brain-tool'
 
@@ -103,6 +104,105 @@ async function inDispatch<T>(
   await runtime.dispatch(agent.id, 's-1', 'hi', undefined, { person })
   return out as T
 }
+
+/**
+ * kernel.tool_search on the fixture's registry, over a fake embedding model: every fixture
+ * tool text and the one query get a fixed vector (drive.write_text fits the query best).
+ */
+const SEARCH_QUERY = 'save my notes as a file'
+function withToolSearch(f: Awaited<ReturnType<typeof fixture>>) {
+  const vector = (name: string) =>
+    ({ 'drive.write_text': [1, 0, 0], 'drive.list': [0.7, 0.7, 0], 'reminders.list': [0.5, 0, 0.8] })[name] ?? [0, 0, 1]
+  const table = new Map<string, number[]>([[SEARCH_QUERY, [1, 0.1, 0]]])
+  for (const t of f.registry.list()) table.set(toolSearchText(t), vector(t.name))
+  const embedded: string[][] = []
+  const embedder: ToolSearchEmbedder = {
+    model: async () => 'emb-test',
+    embed: async (_payer, texts) => {
+      embedded.push(texts)
+      return texts.map((text) => {
+        const v = table.get(text)
+        if (!v) throw new Error(`no test vector for ${text}`)
+        return v
+      })
+    },
+  }
+  for (const t of createToolSearchTools({ tools: () => f.registry.list(), isToolActive: f.isToolActive, index: createToolVectorIndex(embedder) })) {
+    f.registry.register(t)
+  }
+  return { embedded }
+}
+
+describe('the brain’s ee tool — search first (brain cost cut 2026-12-15)', () => {
+  it('its description steers to ["tool","search",…] first; the namespace walk only when search misses', async () => {
+    const f = await fixture()
+    const summary = f.ee.listing.summary
+    expect(summary).toContain('["tool","search","<what you want to do>"]')
+    expect(summary.indexOf('"search"')).toBeLessThan(summary.indexOf('"namespaces"'))
+    expect(summary).toMatch(/Only if search misses/)
+    // In the base context of every step: kept short.
+    expect(summary.length).toBeLessThan(700)
+  })
+
+  it('["tool","search",…] runs kernel.tool_search as the person: best tools in reach + the top one’s schema', async () => {
+    const f = await fixture()
+    withToolSearch(f)
+    const out = await inDispatch(f, member, (ctx) => ctx.executeTool('ee', { args: ['tool', 'search', SEARCH_QUERY, '--limit', '2'] }))
+    expect(out).toMatchObject({
+      results: [
+        { name: 'drive.write_text', summary: 'drive.write_text summary' },
+        { name: 'drive.list', summary: 'drive.list summary' },
+      ],
+      topSchema: { type: 'object', properties: { q: { type: 'string' } } },
+    })
+  })
+
+  it('a member’s search never shows admin-only or inactive tools', async () => {
+    const f = await fixture()
+    withToolSearch(f)
+    const out = (await inDispatch(f, member, (ctx) =>
+      ctx.executeTool('ee', { args: ['tool', 'search', SEARCH_QUERY, '--limit', '10'] }),
+    )) as { results: Array<{ name: string }> }
+    expect(out.results.map((r) => r.name).sort()).toEqual(['drive.list', 'drive.write_text', 'reminders.list'])
+  })
+
+  it('the agent’s tool scope holds: a search ranks only in-scope tools, whatever modules the model asks for', async () => {
+    const f = await fixture()
+    withToolSearch(f)
+    const scoped = { ...f.agent, toolScope: { modules: ['reminders'] } }
+    await inDispatch(
+      f,
+      admin,
+      async (ctx) => {
+        expect(await ctx.executeTool('ee', { args: ['tool', 'search', SEARCH_QUERY] })).toMatchObject({
+          results: [{ name: 'reminders.list' }],
+        })
+        const forged = await ctx.executeTool('ee', {
+          args: ['tool', 'run', 'kernel.tool_search'],
+          input: { query: SEARCH_QUERY, modules: ['drive', 'website'] },
+        })
+        expect(forged).toEqual({ results: [], topSchema: null })
+      },
+      scoped,
+    )
+  })
+
+  it('an embedding failure is a loud tool error, not a keyword fallback', async () => {
+    const f = await fixture()
+    const embedder: ToolSearchEmbedder = {
+      model: async () => 'emb-test',
+      embed: async () => {
+        throw new Error('the embedding provider is down')
+      },
+    }
+    for (const t of createToolSearchTools({ tools: () => f.registry.list(), isToolActive: f.isToolActive, index: createToolVectorIndex(embedder) })) {
+      f.registry.register(t)
+    }
+    await inDispatch(f, member, async (ctx) => {
+      await expect(ctx.executeTool('ee', { args: ['tool', 'search', SEARCH_QUERY] })).rejects.toThrow(/embedding provider is down/)
+    })
+  })
+})
 
 describe('the brain’s ee tool — offered', () => {
   it('is one tool on every person’s surface, next to the pinned direct tools only (progressive disclosure)', async () => {

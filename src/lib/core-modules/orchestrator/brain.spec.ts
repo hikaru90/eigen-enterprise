@@ -28,8 +28,13 @@ describe('orchestrator persona: where results live', () => {
 })
 
 describe('orchestrator persona: every tool through ee (plan/shared-memory-voice-agent-tools.md §3)', () => {
-  it('teaches the ee discovery path (namespaces → list → help → run) before "I cannot"', () => {
-    for (const step of ['"namespaces"', '"list","--namespace"', '"help"', '"run"']) expect(ORCHESTRATOR_PERSONA_PROMPT).toContain(step)
+  it('teaches the ee discovery path search-first (search → run; namespaces → list → help only on a miss) before "I cannot"', () => {
+    for (const step of ['["tool","search","<what you want to do>"]', '"namespaces"', '"list","--namespace"', '"help"', '"run"']) {
+      expect(ORCHESTRATOR_PERSONA_PROMPT).toContain(step)
+    }
+    // Search comes first; the namespace walk is the fallback when it misses.
+    expect(ORCHESTRATOR_PERSONA_PROMPT.indexOf('"search"')).toBeLessThan(ORCHESTRATOR_PERSONA_PROMPT.indexOf('"namespaces"'))
+    expect(ORCHESTRATOR_PERSONA_PROMPT).toMatch(/only when it misses/)
     expect(ORCHESTRATOR_PERSONA_PROMPT).toMatch(/find one before saying you cannot/i)
     expect(ORCHESTRATOR_PERSONA_PROMPT).toMatch(/ee tool is the company CLI, run as this person/)
   })
