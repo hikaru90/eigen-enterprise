@@ -709,6 +709,10 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/settings/backups ?/run': tool('kernel.backup_run'),
   '/(nucleus)/settings/export ?/delete': tool('kernel.export_delete'),
   '/(nucleus)/settings/export ?/start': tool('kernel.export_company'),
+  // Company import (X4): the archive in parts (the same start as kernel.import_company_start), the people map, the run.
+  '/api/imports POST': tool('kernel.import_company_start'),
+  '/(nucleus)/settings/export ?/importAssign': tool('kernel.import_company_assign'),
+  '/(nucleus)/settings/export ?/importRun': tool('kernel.import_company_run'),
   '/(nucleus)/settings/backups ?/save': human(BACKUP_STORAGE),
   '/(nucleus)/settings/backups ?/test': human(BACKUP_STORAGE),
   '/(nucleus)/settings/backups/restore/[snapshot] ?/restore': human(RESTORE),

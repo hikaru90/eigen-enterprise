@@ -172,6 +172,8 @@ export const CORE_ROUTES: readonly string[] = [
   // The company export download (plan/phase-export.md): the kernel's, owner only.
   '/api/exports',
   '/api/e2e',
+  // The company import's upload (plan/phase-export.md X4): the kernel's, owner and admins.
+  '/api/imports',
   // A managed box's ee asks os on loopback (seats, backup key), with the per-box bearer token;
   // they answer 404 themselves on a self-hosted install (no EE_FLEET_LOCAL_TOKEN).
   '/api/fleet',
