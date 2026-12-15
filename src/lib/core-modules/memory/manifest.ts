@@ -116,7 +116,7 @@ export const HANDOVER_TOOL_NAMES = [
 ] as const
 
 /** The brain intake's admin tools (brain-intake-tools.ts, plan/phase-brain-wiki.md W1): Memory owns the `brain` namespace. */
-export const BRAIN_INTAKE_TOOL_NAMES = ['brain.intake_backfill', 'brain.intake_status', 'brain.intake_failures', 'brain.intake_retry'] as const
+export const BRAIN_INTAKE_TOOL_NAMES = ['brain.intake_backfill', 'brain.intake_status', 'brain.intake_failures', 'brain.intake_retry', 'brain.graph_rebuild'] as const
 
 /** The company brain at a glance (brain-overview-tools.ts, owner 2026-12-04): the Overview page's reads. */
 export const BRAIN_OVERVIEW_TOOL_NAMES = ['brain.overview', 'brain.graph_map', 'brain.embedding_map'] as const

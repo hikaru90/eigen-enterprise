@@ -879,6 +879,7 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'brain.intake_status',
   'brain.intake_failures',
   'brain.intake_retry',
+  'brain.graph_rebuild',
   // The Overview page's counts across audiences (owner, 2026-12-04).
   'brain.overview',
   'brain.entity_merge',

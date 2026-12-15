@@ -12,14 +12,17 @@
    * tools do, so nobody needs the CLI for them — retry what failed (brain.intake_retry), send
    * everything again (brain.intake_backfill), rebuild the wiki (brain.wiki_rebuild, behind a
    * confirmation: it costs one AI call per source). Shown only to owner and admins (the load
-   * returns `maintenance` for them alone); every button is also a registry tool.
+   * returns `maintenance` for them alone); every button is also a registry tool. Rebuild the graph
+   * (brain.graph_rebuild) projects the company graph again from the brain's tables: no AI calls.
    */
   type Outcome = {
-    maintenanceAction?: 'retryFailed' | 'resendAll' | 'rebuildWiki'
+    maintenanceAction?: 'retryFailed' | 'resendAll' | 'rebuildWiki' | 'rebuildGraph'
     requeued?: number
     resent?: number
     removedPages?: number
     requeuedItems?: number
+    graphContents?: number
+    graphEntities?: number
     error?: string
     agent?: AgentReport | null
   }
@@ -102,6 +105,21 @@
         </Button>
       </div>
       {@render result('rebuildWiki', (o) => m.brain_maint_rebuilt({ pages: o.removedPages ?? 0, items: o.requeuedItems ?? 0 }))}
+    </div>
+
+    <div class="grid gap-2 p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0 max-w-[60ch]">
+          <p class="text-sm font-medium">{m.brain_maint_graph()}</p>
+          <p class="text-sm text-muted-foreground">{m.brain_maint_graph_line()}</p>
+        </div>
+        <form method="POST" action="?/rebuildGraph" use:enhance={run('rebuildGraph')}>
+          <Button type="submit" variant="outline" size="sm" disabled={busy !== null} data-testid="brain-maint-graph">
+            {m.brain_maint_graph()}
+          </Button>
+        </form>
+      </div>
+      {@render result('rebuildGraph', (o) => m.brain_maint_graph_done({ contents: o.graphContents ?? 0, entities: o.graphEntities ?? 0 }))}
     </div>
   </div>
 </section>

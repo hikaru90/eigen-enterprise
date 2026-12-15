@@ -44,11 +44,12 @@ async function brainMaintenance(user: { id: string }): Promise<{ failed: number 
   return { failed: status.rows.reduce((n, r) => n + Object.values(r.consumers).reduce((a, c) => a + c.failed, 0), 0) }
 }
 
-type MaintenanceAction = 'retryFailed' | 'resendAll' | 'rebuildWiki'
+type MaintenanceAction = 'retryFailed' | 'resendAll' | 'rebuildWiki' | 'rebuildGraph'
 const MAINTENANCE_TOOLS: Record<MaintenanceAction, string> = {
   retryFailed: 'brain.intake_retry',
   resendAll: 'brain.intake_backfill',
   rebuildWiki: 'brain.wiki_rebuild',
+  rebuildGraph: 'brain.graph_rebuild',
 }
 
 async function maintain<T>(locals: App.Locals, action: MaintenanceAction, done: (result: T) => Record<string, unknown>) {
@@ -73,6 +74,8 @@ export const actions: Actions = {
     })),
   rebuildWiki: ({ locals }) =>
     maintain<{ removedPages: number; requeuedItems: number }>(locals, 'rebuildWiki', (r) => ({ removedPages: r.removedPages, requeuedItems: r.requeuedItems })),
+  rebuildGraph: ({ locals }) =>
+    maintain<{ contents: number; entities: number }>(locals, 'rebuildGraph', (r) => ({ graphContents: r.contents, graphEntities: r.entities })),
 
   settings: async (event) => {
     const attempted = 'Saving the notification settings on /m/memory/settings'

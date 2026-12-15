@@ -18,6 +18,7 @@ describe('brain intake tools', () => {
       { consumer: opts.consumer ?? 'graph', sourceModule: 'drive', sourceKind: 'file', sourceId: 'f1', ref: '/drive/file/f1', version: 3, attempts: 1, retrying: true, error: `limit ${opts.limit}`, failedAt: '2026-12-03T22:10:44.000Z' },
     ],
     retry: async (opts) => (opts.consumer === 'wiki' ? 5 : 83),
+    graphRebuild: async () => ({ contents: 40, entities: 12 }),
   })
   const byName = new Map(tools.map((t) => [t.name, t]))
 
@@ -32,6 +33,15 @@ describe('brain intake tools', () => {
     expect(byName.get('brain.intake_status')!.auditClass).toBe('read')
     expect(byName.get('brain.intake_failures')!.auditClass).toBe('read')
     expect(byName.get('brain.intake_retry')!.auditClass).toBe('mutate')
+    expect(byName.get('brain.graph_rebuild')!.auditClass).toBe('mutate')
+    expect(byName.get('brain.graph_rebuild')!.approvalAlways).toBe(true)
+  })
+
+  // Company import (wish 29a13de3): the AGE projection is rebuilt from the tables; also an admin repair.
+  it('graph_rebuild rebuilds the projection and says how many contents and entities it projected', async () => {
+    const tool = byName.get('brain.graph_rebuild')!
+    expect(await tool.handler(ctx, {})).toEqual({ contents: 40, entities: 12 })
+    await expect(tool.handler(ctx, { force: true })).rejects.toThrow()
   })
 
   // Owner, 2026-12-04: "Retry failed items" in Company brain › Settings.

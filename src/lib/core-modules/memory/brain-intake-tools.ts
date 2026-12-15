@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { BRAIN_CONSUMERS, type BrainConsumer, type BrainConsumerRate, type BrainFailedItem, type BrainIntakeStatusRow } from '$lib/server/brain/intake/types'
+import type { GraphRebuildResult } from '$lib/server/brain/graph/rebuild'
 import { BRAIN_INTAKE_TOOL_NAMES } from './manifest'
 
 /**
@@ -17,6 +18,9 @@ import { BRAIN_INTAKE_TOOL_NAMES } from './manifest'
  * - `brain.intake_failures`: the items a compiler failed on, with the reason, attempts and whether it
  *   is still retried (live, 2026-12-03: failures were only counts, their reason only in server logs).
  *   Source, ref and error only, never titles or text, for the same reason.
+ * - `brain.graph_rebuild`: rebuilds the company graph's AGE projection (`company_brain`) from the
+ *   Postgres rows it projects (brain/graph/rebuild.ts). The company import runs it as its last step;
+ *   as a repair it is the button in Company brain › Settings. Waits for a person's approval.
  */
 
 export { BRAIN_INTAKE_TOOL_NAMES }
@@ -29,6 +33,7 @@ export type BrainIntakeToolDeps = {
   rates?: () => Promise<BrainConsumerRate[]>
   failures?: (opts: { consumer?: BrainConsumer; limit: number }) => Promise<BrainFailedItem[]>
   retry?: (opts: { consumer?: BrainConsumer }) => Promise<number>
+  graphRebuild?: () => Promise<GraphRebuildResult>
 }
 
 async function liveBackfill(): Promise<BackfillResult> {
@@ -57,6 +62,11 @@ async function liveRetry(opts: { consumer?: BrainConsumer }): Promise<number> {
   return (await import('$lib/server/brain/intake/port')).brainRequeueFailed(opts)
 }
 
+async function liveGraphRebuild(): Promise<GraphRebuildResult> {
+  const [{ brainIntakeDb }, { rebuildCompanyBrainGraph }] = await Promise.all([import('$lib/server/brain/intake/port'), import('$lib/server/brain/graph/rebuild')])
+  return rebuildCompanyBrainGraph(await brainIntakeDb())
+}
+
 const noInput = z.object({}).strict()
 const retryInput = z.object({ consumer: z.enum(BRAIN_CONSUMERS).optional() }).strict()
 const failuresInput = z.object({ consumer: z.enum(BRAIN_CONSUMERS).optional(), limit: z.number().int().min(1).max(200).optional() }).strict()
@@ -67,6 +77,7 @@ export function createBrainIntakeTools(deps: BrainIntakeToolDeps = {}): ToolDesc
   const rates = deps.rates ?? liveRates
   const failures = deps.failures ?? liveFailures
   const retry = deps.retry ?? liveRetry
+  const graphRebuild = deps.graphRebuild ?? liveGraphRebuild
   return [
     {
       name: 'brain.intake_backfill',
@@ -120,6 +131,21 @@ export function createBrainIntakeTools(deps: BrainIntakeToolDeps = {}): ToolDesc
       handler: async (_ctx, input) => {
         const { consumer } = retryInput.parse(input ?? {})
         return { requeued: await retry({ consumer }) }
+      },
+    },
+    {
+      name: 'brain.graph_rebuild',
+      module: 'memory',
+      summary:
+        'Rebuild the company graph’s projection (the Apache AGE graph `company_brain`) from the brain’s tables: it is emptied, then every compiled content is projected again with its entities and activity. Idempotent; the tables are not changed. A company import runs it as its last step. Returns how many contents and entities were projected.',
+      permission: { roles: ['admin'] },
+      auditClass: 'mutate',
+      approvalAlways: true,
+      inputSchema: noInput,
+      activity: () => 'Rebuilt the company graph',
+      handler: async (_ctx, input) => {
+        noInput.parse(input ?? {})
+        return graphRebuild()
       },
     },
   ]
