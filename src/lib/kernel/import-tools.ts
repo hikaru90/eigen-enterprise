@@ -52,10 +52,12 @@ export type CompanyImportView = {
   members: ImportMemberView[]
   /** Everyone is assigned to a member here: kernel.import_company_run may start. */
   ready: boolean
-  progress: { phase: 'tables' | 'files' | 'finishing'; table: string | null; tablesDone: number; tablesTotal: number; rows: number } | null
+  progress: { phase: 'tables' | 'files' | 'finishing' | 'graph'; table: string | null; tablesDone: number; tablesTotal: number; rows: number } | null
   report: {
     tables: { table: string; rows: number; skipped: number; duplicates: number; unlinked: number }[]
     vectors: { reused: number; reembed: number; tables: { table: string; action: 'reuse' | 'reembed'; reason: string }[] }
+    reembedding: Record<string, { queued: number; done: number }>
+    graph: { contents: number; entities: number }
     files: number
     keptOwn: { table: string; rows: number }[]
     reconnect: { table: string; rows: number; reason: string }[]
@@ -99,7 +101,7 @@ const viewSchema = z.object({
   members: z.array(z.object({ id: z.string(), name: z.string(), email: z.string(), role: z.string() })),
   ready: z.boolean(),
   progress: z
-    .object({ phase: z.enum(['tables', 'files', 'finishing']), table: z.string().nullable(), tablesDone: z.number(), tablesTotal: z.number(), rows: z.number() })
+    .object({ phase: z.enum(['tables', 'files', 'finishing', 'graph']), table: z.string().nullable(), tablesDone: z.number(), tablesTotal: z.number(), rows: z.number() })
     .nullable(),
   report: z
     .object({
@@ -109,6 +111,8 @@ const viewSchema = z.object({
         reembed: z.number(),
         tables: z.array(z.object({ table: z.string(), action: z.enum(['reuse', 'reembed']), reason: z.string() })),
       }),
+      reembedding: z.record(z.string(), z.object({ queued: z.number(), done: z.number() })),
+      graph: z.object({ contents: z.number(), entities: z.number() }),
       files: z.number(),
       keptOwn: z.array(countSchema),
       reconnect: z.array(countSchema.extend({ reason: z.string() })),

@@ -231,7 +231,7 @@ describe('ee tool list — compact (the brain’s listings)', () => {
 
 describe('ee tool search', () => {
   it('runs kernel.tool_search through the registry with the words as one query, as the principal', async () => {
-    const kernel = makeFakeKernel()
+    const kernel = makeFakeKernel({ tools: [makeTool('kernel.tool_search', 'kernel')] })
     const outcome = await dispatch(['tool', 'search', 'remind', 'me', 'tomorrow'], kernel)
     expect(outcome.exitCode).toBe(0)
     expect(kernel.calls).toHaveLength(1)

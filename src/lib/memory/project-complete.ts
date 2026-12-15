@@ -4,7 +4,7 @@
  * step is done, so finishing feels like an achievement.
  */
 export type CompletableProject = {
-  status: 'active' | 'someday' | 'completed'
+  status: 'active' | 'someday' | 'completed' | 'dismissed'
   openTaskCount: number
   taskCount: number
 }

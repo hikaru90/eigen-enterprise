@@ -201,6 +201,9 @@ export type OfficialModuleContext = OfficialToolContext &
     // Appended (CRM C5, coreApi 1.10.0):
     /** Email's contact lists and their people, read-only (contracts/sdk/official/email-audience.ts). */
     emailAudience: Sdk.ModuleEmailAudience
+    // Appended (calls on the SDK, coreApi 1.7.0):
+    /** Bell notices from a module (contracts/sdk/official/notifications.ts; official-sdk.ts officialSdkNotifications). */
+    notifications: Sdk.HostNotifications
   }
 
 /**

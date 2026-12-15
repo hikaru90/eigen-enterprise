@@ -477,7 +477,7 @@ function isToolSearchResult(
     value !== null &&
     'topSchema' in value &&
     Array.isArray((value as { results?: unknown }).results) &&
-    (value as { results: unknown[] }).results.every(
+    ((value as { results?: unknown }).results as unknown[]).every(
       (t) =>
         typeof t === 'object' &&
         t !== null &&

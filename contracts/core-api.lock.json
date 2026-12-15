@@ -33060,7 +33060,8 @@
                     "enum": [
                       "tables",
                       "files",
-                      "finishing"
+                      "finishing",
+                      "graph"
                     ],
                     "type": "string"
                   },
@@ -33105,6 +33106,22 @@
                   "files": {
                     "type": "number"
                   },
+                  "graph": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "contents": {
+                        "type": "number"
+                      },
+                      "entities": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "contents",
+                      "entities"
+                    ],
+                    "type": "object"
+                  },
                   "keptOwn": {
                     "items": {
                       "additionalProperties": false,
@@ -33146,6 +33163,28 @@
                       "type": "object"
                     },
                     "type": "array"
+                  },
+                  "reembedding": {
+                    "additionalProperties": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "done": {
+                          "type": "number"
+                        },
+                        "queued": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "done",
+                        "queued"
+                      ],
+                      "type": "object"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
                   },
                   "skipped": {
                     "items": {
@@ -33248,8 +33287,10 @@
                 },
                 "required": [
                   "files",
+                  "graph",
                   "keptOwn",
                   "reconnect",
+                  "reembedding",
                   "skipped",
                   "tables",
                   "vectors"
@@ -33468,7 +33509,8 @@
                     "enum": [
                       "tables",
                       "files",
-                      "finishing"
+                      "finishing",
+                      "graph"
                     ],
                     "type": "string"
                   },
@@ -33513,6 +33555,22 @@
                   "files": {
                     "type": "number"
                   },
+                  "graph": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "contents": {
+                        "type": "number"
+                      },
+                      "entities": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "contents",
+                      "entities"
+                    ],
+                    "type": "object"
+                  },
                   "keptOwn": {
                     "items": {
                       "additionalProperties": false,
@@ -33554,6 +33612,28 @@
                       "type": "object"
                     },
                     "type": "array"
+                  },
+                  "reembedding": {
+                    "additionalProperties": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "done": {
+                          "type": "number"
+                        },
+                        "queued": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "done",
+                        "queued"
+                      ],
+                      "type": "object"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
                   },
                   "skipped": {
                     "items": {
@@ -33656,8 +33736,10 @@
                 },
                 "required": [
                   "files",
+                  "graph",
                   "keptOwn",
                   "reconnect",
+                  "reembedding",
                   "skipped",
                   "tables",
                   "vectors"
@@ -33877,7 +33959,8 @@
                     "enum": [
                       "tables",
                       "files",
-                      "finishing"
+                      "finishing",
+                      "graph"
                     ],
                     "type": "string"
                   },
@@ -33922,6 +34005,22 @@
                   "files": {
                     "type": "number"
                   },
+                  "graph": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "contents": {
+                        "type": "number"
+                      },
+                      "entities": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "contents",
+                      "entities"
+                    ],
+                    "type": "object"
+                  },
                   "keptOwn": {
                     "items": {
                       "additionalProperties": false,
@@ -33963,6 +34062,28 @@
                       "type": "object"
                     },
                     "type": "array"
+                  },
+                  "reembedding": {
+                    "additionalProperties": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "done": {
+                          "type": "number"
+                        },
+                        "queued": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "done",
+                        "queued"
+                      ],
+                      "type": "object"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
                   },
                   "skipped": {
                     "items": {
@@ -34065,8 +34186,10 @@
                 },
                 "required": [
                   "files",
+                  "graph",
                   "keptOwn",
                   "reconnect",
+                  "reembedding",
                   "skipped",
                   "tables",
                   "vectors"
@@ -34287,7 +34410,8 @@
                             "enum": [
                               "tables",
                               "files",
-                              "finishing"
+                              "finishing",
+                              "graph"
                             ],
                             "type": "string"
                           },
@@ -34332,6 +34456,22 @@
                           "files": {
                             "type": "number"
                           },
+                          "graph": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "contents": {
+                                "type": "number"
+                              },
+                              "entities": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "contents",
+                              "entities"
+                            ],
+                            "type": "object"
+                          },
                           "keptOwn": {
                             "items": {
                               "additionalProperties": false,
@@ -34373,6 +34513,28 @@
                               "type": "object"
                             },
                             "type": "array"
+                          },
+                          "reembedding": {
+                            "additionalProperties": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "done": {
+                                  "type": "number"
+                                },
+                                "queued": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "done",
+                                "queued"
+                              ],
+                              "type": "object"
+                            },
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "type": "object"
                           },
                           "skipped": {
                             "items": {
@@ -34475,8 +34637,10 @@
                         },
                         "required": [
                           "files",
+                          "graph",
                           "keptOwn",
                           "reconnect",
+                          "reembedding",
                           "skipped",
                           "tables",
                           "vectors"

@@ -5541,7 +5541,7 @@ export type CoreApiTools = {
         "suggestedMemberId": string | null
       }>
       "progress": ({
-        "phase": "tables" | "files" | "finishing"
+        "phase": "tables" | "files" | "finishing" | "graph"
         "rows": number
         "table": string | null
         "tablesDone": number
@@ -5550,6 +5550,10 @@ export type CoreApiTools = {
       "ready": boolean
       "report": ({
         "files": number
+        "graph": {
+          "contents": number
+          "entities": number
+        }
         "keptOwn": Array<{
           "rows": number
           "table": string
@@ -5559,6 +5563,10 @@ export type CoreApiTools = {
           "rows": number
           "table": string
         }>
+        "reembedding": Record<string, {
+            "done": number
+            "queued": number
+          }>
         "skipped": Array<{
           "reason": string
           "rows": number
@@ -5618,7 +5626,7 @@ export type CoreApiTools = {
         "suggestedMemberId": string | null
       }>
       "progress": ({
-        "phase": "tables" | "files" | "finishing"
+        "phase": "tables" | "files" | "finishing" | "graph"
         "rows": number
         "table": string | null
         "tablesDone": number
@@ -5627,6 +5635,10 @@ export type CoreApiTools = {
       "ready": boolean
       "report": ({
         "files": number
+        "graph": {
+          "contents": number
+          "entities": number
+        }
         "keptOwn": Array<{
           "rows": number
           "table": string
@@ -5636,6 +5648,10 @@ export type CoreApiTools = {
           "rows": number
           "table": string
         }>
+        "reembedding": Record<string, {
+            "done": number
+            "queued": number
+          }>
         "skipped": Array<{
           "reason": string
           "rows": number
@@ -5695,7 +5711,7 @@ export type CoreApiTools = {
         "suggestedMemberId": string | null
       }>
       "progress": ({
-        "phase": "tables" | "files" | "finishing"
+        "phase": "tables" | "files" | "finishing" | "graph"
         "rows": number
         "table": string | null
         "tablesDone": number
@@ -5704,6 +5720,10 @@ export type CoreApiTools = {
       "ready": boolean
       "report": ({
         "files": number
+        "graph": {
+          "contents": number
+          "entities": number
+        }
         "keptOwn": Array<{
           "rows": number
           "table": string
@@ -5713,6 +5733,10 @@ export type CoreApiTools = {
           "rows": number
           "table": string
         }>
+        "reembedding": Record<string, {
+            "done": number
+            "queued": number
+          }>
         "skipped": Array<{
           "reason": string
           "rows": number
@@ -5773,7 +5797,7 @@ export type CoreApiTools = {
           "suggestedMemberId": string | null
         }>
         "progress": ({
-          "phase": "tables" | "files" | "finishing"
+          "phase": "tables" | "files" | "finishing" | "graph"
           "rows": number
           "table": string | null
           "tablesDone": number
@@ -5782,6 +5806,10 @@ export type CoreApiTools = {
         "ready": boolean
         "report": ({
           "files": number
+          "graph": {
+            "contents": number
+            "entities": number
+          }
           "keptOwn": Array<{
             "rows": number
             "table": string
@@ -5791,6 +5819,10 @@ export type CoreApiTools = {
             "rows": number
             "table": string
           }>
+          "reembedding": Record<string, {
+              "done": number
+              "queued": number
+            }>
           "skipped": Array<{
             "reason": string
             "rows": number
