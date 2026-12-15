@@ -80,9 +80,9 @@
     "sha256": "b9372915e05878dff08c47bb03614d5ab27bb129ebf1542cfd266d929c342268"
   },
   "search-console": {
-    "version": "0.6.0",
+    "version": "0.6.1",
     "repo": "hikaru90/ee-mod-search-console",
-    "sha256": "43cac4402559b6fb25bff919245a2c786a14e0e756a7edc89624af5da8d79cb9"
+    "sha256": "86deee4dd341c515f3c4a5a9704c4ca4452b453004f3a5431415c06701ccabbc"
   },
   "support": {
     "version": "0.1.0",
