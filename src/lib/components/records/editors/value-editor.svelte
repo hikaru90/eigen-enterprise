@@ -1,7 +1,8 @@
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js'
   import type { RecordAttribute, RecordValue, Ref, SearchMembers, SearchRecords } from '../types'
-  import OptionPicker, { type PickerOption } from './option-picker.svelte'
+  import OptionPicker from './option-picker.svelte'
+  import type { PickerOption } from '../types'
 
   /**
    * The editor of one value, for its type (shared by the table's cells and the record page's fields;

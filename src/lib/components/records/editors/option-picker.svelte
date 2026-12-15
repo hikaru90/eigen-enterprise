@@ -1,11 +1,5 @@
-<script lang="ts" module>
-  import type { RecordColor } from '../types'
-
-  /** One choice in a picker: an option or stage (with its tone), a member or a record (with a picture). */
-  export type PickerOption = { id: string; title: string; color?: RecordColor; image?: string | null }
-</script>
-
 <script lang="ts">
+  import type { PickerOption } from '../types'
   import Check from '@lucide/svelte/icons/check'
   import Loader from '@lucide/svelte/icons/loader'
   import { onMount } from 'svelte'
