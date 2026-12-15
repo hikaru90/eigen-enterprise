@@ -3,6 +3,7 @@ import type { AiTaskId } from '$lib/ai-usage/tasks'
 import { runInTrace, type CapturedTrace } from '$lib/server/activity/trace-context'
 import type { ChatMessage } from '$lib/server/llm/llm-client'
 import { chatModels, modelMaxTools } from '$lib/server/llm/model-pool'
+import { summarizeToolInput, toolStepTarget } from '$lib/tool-steps/summary'
 import {
   createAssistantMessageEventStream,
   createModels,
@@ -219,6 +220,85 @@ function currentQuestionStart(messages: readonly PiMessage[]): number {
 }
 
 /**
+ * Within the current question, once the tool results and tool-call arguments not yet collapsed
+ * pass this many characters, every step before the latest one is collapsed (see toOpenAiMessages).
+ */
+export const COLLAPSE_AFTER_CHARS = 40_000
+/** A collapsed step's tool-call arguments longer than this (as JSON) are sent as a small stub. */
+export const COLLAPSE_ARGUMENTS_OVER_CHARS = 2_000
+/** A field of collapsed arguments is kept in the stub when its own JSON is at most this long. */
+const COLLAPSED_ARGUMENT_FIELD_MAX_CHARS = 200
+
+function toolResultTextOf(message: Extract<PiMessage, { role: 'toolResult' }>): string {
+  return message.content
+    .filter((block): block is TextContent => block.type === 'text')
+    .map((block) => block.text)
+    .join('')
+}
+
+function toolCallsOf(message: Extract<PiMessage, { role: 'assistant' }>): ToolCall[] {
+  return message.content.filter((block): block is ToolCall => block.type === 'toolCall')
+}
+
+/** What one current-question message adds to the re-sent size: its tool results or its tool-call arguments. */
+function stepChars(message: PiMessage): number {
+  if (message.role === 'toolResult') return toolResultTextOf(message).length
+  if (message.role === 'assistant') {
+    return toolCallsOf(message).reduce((sum, call) => sum + JSON.stringify(call.arguments).length, 0)
+  }
+  return 0
+}
+
+/**
+ * Where the current question's collapsed part ends: every message after `questionStart` and before
+ * the returned index is collapsed (questionStart itself = nothing collapsed). Walks the question in
+ * order with a running size of what is not collapsed yet; when it passes COLLAPSE_AFTER_CHARS,
+ * everything before the most recent assistant step collapses and the running size restarts from
+ * what remains. A pure function of the history, deciding each message only from the messages up to
+ * it: a new step never moves an earlier boundary, so between collapses the prefix sent to the
+ * provider is byte-identical from step to step (prompt-cache hits), and nothing re-expands.
+ */
+export function collapseBoundary(history: readonly PiMessage[], questionStart: number): number {
+  let boundary = questionStart
+  let latestAssistant = -1
+  let running = 0
+  for (let index = questionStart + 1; index < history.length; index++) {
+    const message = history[index]!
+    if (message.role === 'assistant') latestAssistant = index
+    running += stepChars(message)
+    if (running > COLLAPSE_AFTER_CHARS && latestAssistant > boundary) {
+      boundary = latestAssistant
+      running = 0
+      for (let kept = boundary; kept <= index; kept++) running += stepChars(history[kept]!)
+    }
+  }
+  return boundary
+}
+
+/** The JSON arguments of a collapsed tool call: its short fields kept, the rest stated as a size. */
+function collapsedArguments(args: ToolCall['arguments'], sentChars: number): string {
+  const kept: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(args)) {
+    const json = JSON.stringify(value)
+    if (json !== undefined && json.length <= COLLAPSED_ARGUMENT_FIELD_MAX_CHARS) kept[key] = value
+  }
+  const stub = JSON.stringify({ ...kept, _collapsed: `${sentChars} chars sent` })
+  return stub.length <= COLLAPSE_ARGUMENTS_OVER_CHARS ? stub : JSON.stringify({ _collapsed: `${sentChars} chars sent` })
+}
+
+/**
+ * A collapsed tool result: which tool ran with what (for `ee`, the tool it ran: `tool run drive.read`
+ * is drive.read), its size, and that it can be run again. A result shorter than its stub stays.
+ */
+function collapsedResult(text: string, call: ToolCall | undefined, toolName: string): string {
+  const target = call ? toolStepTarget(call.name, call.arguments) : { tool: toolName, input: undefined }
+  const input = summarizeToolInput(target.input)
+  const label = input ? `${target.tool} (${input})` : target.tool
+  const stub = `[earlier result of ${label}: ${text.length} chars, collapsed — run it again if you need it]`
+  return stub.length < text.length ? stub : text
+}
+
+/**
  * TranscriptContext → OpenAI chat messages: the composed system prompt first and only once
  * (pi-ai carries prompt + tools in system messages; every one is folded into it), then user / assistant
  * (toolCall blocks → `tool_calls`, arguments JSON-stringified) / toolResult
@@ -228,9 +308,13 @@ function currentQuestionStart(messages: readonly PiMessage[]): number {
  * context): earlier questions go to the model as what was said — the person's words and the
  * brain's answers — never their tool calls and tool results, which were resent on every step
  * until compaction (40–88k prompt tokens per step on cerberus). The durable log keeps them in
- * full; the brain fetches anything it needs again through ee. The current question's own tool
- * steps are sent whole (the model needs its results to answer). Structure only: the cut is the
+ * full; the brain fetches anything it needs again through ee. Structure only: the cut is the
  * last user message.
+ *
+ * The current question's own steps are sent whole until they grow past COLLAPSE_AFTER_CHARS;
+ * then the steps before the latest are collapsed (collapseBoundary, brain cost cut 2026-12-15):
+ * a tool result becomes a one-line stub naming the tool and its input, and tool-call arguments
+ * over COLLAPSE_ARGUMENTS_OVER_CHARS become a small JSON stub. The latest step is always whole.
  */
 export function toOpenAiMessages(context: TranscriptContext, codec?: ToolNameCodec): ChatMessage[] {
   const wireCodec = codec ?? buildToolNameCodec(collectContextToolNames(context))
@@ -240,8 +324,11 @@ export function toOpenAiMessages(context: TranscriptContext, codec?: ToolNameCod
 
   const history = context.messages as readonly PiMessage[]
   const questionStart = currentQuestionStart(history)
+  const collapsedBefore = collapseBoundary(history, questionStart)
+  const callsById = new Map<string, ToolCall>()
   for (const [index, message] of history.entries()) {
     const earlier = index < questionStart
+    const collapsed = index > questionStart && index < collapsedBefore
     if (earlier && message.role === 'toolResult') continue
     // System messages are already in the head: getCurrentSystemPrompt replays every one of them
     // (pi-ai collapseSystemMessages). Sending them again here doubled the prompt on every step.
@@ -257,29 +344,32 @@ export function toOpenAiMessages(context: TranscriptContext, codec?: ToolNameCod
         .map((block) => block.text)
         .join('')
       // An earlier question's tool calls go with their results: neither is sent.
-      const toolCalls = earlier ? [] : message.content.filter((block): block is ToolCall => block.type === 'toolCall')
+      const toolCalls = earlier ? [] : toolCallsOf(message)
       if (!text && toolCalls.length === 0) continue
+      for (const call of toolCalls) callsById.set(call.id, call)
       out.push({
         role: 'assistant',
         content: text,
         ...(toolCalls.length > 0
           ? {
-              tool_calls: toolCalls.map((call) => ({
-                id: call.id,
-                type: 'function' as const,
-                function: { name: wireCodec.toWire(call.name), arguments: JSON.stringify(call.arguments) },
-              })),
+              tool_calls: toolCalls.map((call) => {
+                const json = JSON.stringify(call.arguments)
+                const args = collapsed && json.length > COLLAPSE_ARGUMENTS_OVER_CHARS ? collapsedArguments(call.arguments, json.length) : json
+                return {
+                  id: call.id,
+                  type: 'function' as const,
+                  function: { name: wireCodec.toWire(call.name), arguments: args },
+                }
+              }),
             }
           : {}),
       })
       continue
     }
     // toolResult
-    const text = message.content
-      .filter((block): block is TextContent => block.type === 'text')
-      .map((block) => block.text)
-      .join('')
-    out.push({ role: 'tool', content: text, tool_call_id: message.toolCallId })
+    const text = toolResultTextOf(message)
+    const content = collapsed ? collapsedResult(text, callsById.get(message.toolCallId), message.toolName) : text
+    out.push({ role: 'tool', content, tool_call_id: message.toolCallId })
   }
   return out
 }
