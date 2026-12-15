@@ -2334,6 +2334,7 @@
   "email_notes_task_other": "Schon von jemandem übernommen",
   "email_mailboxes_ai_triage": "To-dos oder Zusammenfassung über neuen Mails",
   "email_mailboxes_ai_replies": "Antworten als Entwurf vorbereiten (nie von selbst gesendet)",
+  "email_mailboxes_ai_spam": "Spam in den Spam-Ordner sortieren",
   "email_reply_ready": "Antwort ist vorbereitet",
   "email_reply_ready_hint": "Lies sie, ändere sie und sende sie selbst. Von allein wird nichts gesendet.",
   "email_reply_open": "Antwort öffnen",

@@ -80,7 +80,7 @@
   description={m.email_mailboxes_description()}
 />
 
-{#snippet aiSwitches(b: { id: string; address: string; aiTriage: boolean; aiReplies: boolean })}
+{#snippet aiSwitches(b: { id: string; address: string; aiTriage: boolean; aiReplies: boolean; aiSpam: boolean })}
   <form
     method="POST"
     action="?/ai"
@@ -97,6 +97,10 @@
     <label class="flex items-center gap-2">
       <input type="checkbox" name="replies" checked={b.aiReplies} />
       {m.email_mailboxes_ai_replies()}
+    </label>
+    <label class="flex items-center gap-2">
+      <input type="checkbox" name="spam" checked={b.aiSpam} />
+      {m.email_mailboxes_ai_spam()}
     </label>
   </form>
 {/snippet}

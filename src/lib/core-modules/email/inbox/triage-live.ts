@@ -1,4 +1,4 @@
-import type { StoredMail } from './ingest'
+import type { ArrivedMail } from './ingest'
 import type { TriageDeps } from './triage'
 import { emailMailAction, emailMailReply, type MailDecisionInput } from '../decision-kinds'
 import { dbInboxStore } from './db-store'
@@ -11,8 +11,8 @@ import { dbTriageStore } from './triage-store'
  * sending, and nothing reachable from here may (never-sends.spec.ts).
  */
 
-/** The ingest's hook: one quick queue insert per stored Inbox mail. */
-export async function queueMailTriage(mail: StoredMail): Promise<void> {
+/** One quick queue insert per stored Inbox mail (at arrival, or once the spam sort kept it: arrival-live.ts). */
+export async function queueMailTriage(mail: ArrivedMail): Promise<void> {
   const [{ enqueueUserJob }, { companyOwnerId }] = await Promise.all([
     import('$lib/server/job-queue/enqueue'),
     import('$lib/server/llm/company-provider'),

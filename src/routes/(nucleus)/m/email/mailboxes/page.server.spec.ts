@@ -156,7 +156,7 @@ describe('Email › Setup › Mailboxes', () => {
           aliases: [],
           kind: 'personal',
           displayName: null,
-          disabled: false, id: expect.any(String), aiTriage: true, aiReplies: true
+          disabled: false, id: expect.any(String), aiTriage: true, aiReplies: true, aiSpam: true
         },
       ],
     })

@@ -1,12 +1,13 @@
 import type { MailDecisionInput } from '../decision-kinds'
 import type { KnowledgePage } from './company-knowledge'
 import type { DraftStore } from './draft-store'
-import type { StoredMail } from './ingest'
+import type { ArrivedMail } from './ingest'
 import type { InboxStore, MailboxRow, MessageRow } from './store'
 import type { TodoRow, TriageRow, TriageStore } from './triage-store'
 import { isLlmNotConfiguredError } from '$lib/server/llm/errors'
 import { formatRecipients, quotedReply, replyRecipients, replySubject } from './compose'
 import { mailForModel, type MailForModel } from './mail-for-model'
+import { mailboxPayer } from './payer'
 import { writeReply } from './reply-write'
 import { writeSummary, writeTodos, type MailChat } from './triage-write'
 
@@ -26,16 +27,7 @@ const KNOWLEDGE_QUERY_CHARS = 1_500
 
 type Enqueue = (job: { userId: string; dedupeKey: string; payload: { messageId: string } }) => Promise<void>
 
-/** Who a mailbox's AI work is for and billed to: its one reader, else (a group) the company's owner. Null = nobody reads it. */
-export async function mailboxPayer(
-  box: Pick<MailboxRow, 'ownerUserId' | 'groupId'>,
-  companyOwner: () => Promise<string | null>,
-): Promise<string | null> {
-  if (box.ownerUserId !== null) return box.ownerUserId
-  return box.groupId === null ? null : companyOwner()
-}
-
-export async function queueTriage(d: { enqueue: Enqueue; companyOwner: () => Promise<string | null> }, mail: StoredMail): Promise<boolean> {
+export async function queueTriage(d: { enqueue: Enqueue; companyOwner: () => Promise<string | null> }, mail: ArrivedMail): Promise<boolean> {
   if (mail.folder !== 'inbox' || (!mail.mailbox.aiTriage && !mail.mailbox.aiReplies)) return false
   const userId = await mailboxPayer(mail.mailbox, d.companyOwner)
   if (userId === null) return false

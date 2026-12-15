@@ -89,6 +89,9 @@ export type IngestLog = (event: 'received' | 'discarded', fields: Record<string,
 /** One mail newly stored in one mailbox (what the calendar reads appointments from, K7). */
 export type StoredMail = { messageId: string; mailbox: MailboxRow; folder: Folder; calendarPart: boolean }
 
+/** What the inbox's own follow-ups (spam sort, push, reading ahead) need of a stored mail. */
+export type ArrivedMail = Pick<StoredMail, 'messageId' | 'mailbox' | 'folder'>
+
 export type IngestDeps = {
   store: InboxStore
   raw: RawMailSource

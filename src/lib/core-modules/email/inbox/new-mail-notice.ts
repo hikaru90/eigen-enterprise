@@ -1,4 +1,4 @@
-import type { StoredMail } from './ingest'
+import type { ArrivedMail } from './ingest'
 import type { MessageRow } from './store'
 import type { InboxDeps } from './service'
 import { mailboxReaders, readableMailboxes } from './service'
@@ -52,7 +52,7 @@ export function pushFor(mail: Pick<MessageRow, 'id' | 'mailboxId' | 'from' | 'su
 }
 
 /** Who is told about this stored mail: the mailbox's readers who want it and did not send it. */
-export async function newMailRecipients(deps: NewMailNoticeDeps, mail: StoredMail, from: string): Promise<string[]> {
+export async function newMailRecipients(deps: NewMailNoticeDeps, mail: ArrivedMail, from: string): Promise<string[]> {
   if (mail.folder !== 'inbox') return []
   const readers = await mailboxReaders(deps.inbox, mail.mailbox.id)
   const sender = from.trim().toLowerCase()
@@ -65,7 +65,7 @@ export async function newMailRecipients(deps: NewMailNoticeDeps, mail: StoredMai
  * The after-receive hook: pushes to every recipient. A failed push to one person is logged with ids and
  * does not keep the others from theirs; the bell shows the mail either way (it reads the mail itself).
  */
-export async function notifyNewMail(deps: NewMailNoticeDeps, mail: StoredMail, noSubject: string): Promise<void> {
+export async function notifyNewMail(deps: NewMailNoticeDeps, mail: ArrivedMail, noSubject: string): Promise<void> {
   if (mail.folder !== 'inbox') return
   const row = await deps.inbox.store.getMessage(mail.messageId)
   if (!row) throw new Error(`The stored mail ${mail.messageId} is gone before its notification.`)

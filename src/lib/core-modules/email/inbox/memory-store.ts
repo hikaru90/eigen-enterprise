@@ -192,6 +192,13 @@ export function memoryInboxStore(): InboxStore & {
       messages.set(id, { ...m, ...copy(patch) })
       notified.push(m.mailboxId)
     },
+    async sortToSpam(id) {
+      const m = messages.get(id)
+      if (!m || m.folder !== 'inbox') return false
+      messages.set(id, { ...m, folder: 'spam' })
+      notified.push(m.mailboxId)
+      return true
+    },
     async scanMailMeta(mailboxId, afterId, limit) {
       return [...messages.values()]
         .filter((m) => m.mailboxId === mailboxId && (afterId === null || m.id > afterId))

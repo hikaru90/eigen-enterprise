@@ -22,6 +22,8 @@ export type MailboxRow = {
   aiTriage: boolean
   /** A reply is prepared as a draft when a mail needs one. */
   aiReplies: boolean
+  /** Arrived mail that the decision model calls spam is sorted into Spam. */
+  aiSpam: boolean
   createdBy: string
   createdAt: Date
   updatedAt: Date
@@ -128,7 +130,7 @@ export const INBOX_NOTIFY_CHANNEL = 'inbox_messages'
 
 export type MailboxStats = { messages: number; unread: number; sizeBytes: number }
 
-export type MailboxPatch = Partial<Pick<MailboxRow, 'displayName' | 'disabledAt' | 'aiTriage' | 'aiReplies' | 'ownerUserId' | 'groupId'>> & { updatedAt: Date }
+export type MailboxPatch = Partial<Pick<MailboxRow, 'displayName' | 'disabledAt' | 'aiTriage' | 'aiReplies' | 'aiSpam' | 'ownerUserId' | 'groupId'>> & { updatedAt: Date }
 
 /** A domain's catch-all (migration 0243): mail to an unknown address on `domain` goes to `mailboxId`. */
 export type CatchAllRow = { domainId: string; /** the domain name, lower case */ domain: string; mailboxId: string; createdBy: string; createdAt: Date }
@@ -183,6 +185,11 @@ export type InboxStore = {
   threadMessages(mailboxId: string, threadId: string): Promise<MessageRow[]>
   /** Changes one mail and notifies INBOX_NOTIFY_CHANNEL with its mailbox id (other open tabs follow). */
   updateMessage(id: string, patch: MessagePatch): Promise<void>
+  /**
+   * The spam sorter's one write: the mail goes from Inbox to Spam, and only if it is still in the
+   * Inbox (a person who moved it already wins). True when it moved; notifies like updateMessage.
+   */
+  sortToSpam(id: string): Promise<boolean>
   getAttachment(id: string): Promise<AttachmentRow | null>
   /** A mailbox's labels by name (case-insensitive). */
   listLabels(mailboxId: string): Promise<LabelRow[]>

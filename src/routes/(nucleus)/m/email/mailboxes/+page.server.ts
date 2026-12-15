@@ -46,6 +46,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     id: b.id,
     aiTriage: b.aiTriage,
     aiReplies: b.aiReplies,
+    aiSpam: b.aiSpam,
     address: b.address,
     aliases: b.aliases,
     kind: b.kind,
@@ -65,6 +66,7 @@ export const actions: Actions = {
         mailboxId: field(form, 'mailboxId'),
         triage: field(form, 'triage') === 'on',
         replies: field(form, 'replies') === 'on',
+        spam: field(form, 'spam') === 'on',
       })
       return {}
     })

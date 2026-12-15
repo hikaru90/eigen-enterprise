@@ -24,7 +24,7 @@ export const AI_PRODUCTS = {
   seo: { label: 'SEO', description: 'Writing the changes that help a page rank for a keyword, and the exact edit of the site’s source.' },
   drive: { label: 'Drive', description: 'Archive and folder suggestions, looking at images and summarising changes between versions.' },
   contribute: { label: 'Contribute', description: 'Judging, scrubbing and summarising wishes and modules.' },
-  email: { label: 'Email', description: 'To-dos, summaries and prepared replies for arrived mail; writing and editing marketing emails in the builder; email design from a website.' },
+  email: { label: 'Email', description: 'Sorting arrived spam; to-dos, summaries and prepared replies for arrived mail; writing and editing marketing emails in the builder; email design from a website.' },
   speech: { label: 'Speech', description: 'Speech to text and the assistant’s voice.' },
   support: { label: 'Support', description: 'Answers in the website support chat and the search over its allowlisted knowledge.' },
   setup: { label: 'Setup', description: 'Provider connection tests and quality evaluations.' },
@@ -146,6 +146,7 @@ export const AI_TASKS = {
   'contribute.module_summary': { product: 'contribute', label: 'Module summaries', op: 'module_hub_summary' },
 
   'email.mail_triage': { product: 'email', label: 'To-dos and summaries of arrived mail' },
+  'email.mail_spam': { product: 'email', label: 'Sorting arrived spam' },
   'email.mail_reply': { product: 'email', label: 'Prepared replies' },
   'email.owl_compose_plan': { product: 'email', label: 'Picking the sections of a composed marketing email' },
   'email.owl_compose': { product: 'email', label: 'Writing a composed marketing email' },

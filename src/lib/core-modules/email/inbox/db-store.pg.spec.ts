@@ -53,6 +53,7 @@ describe.skipIf(!url)('inbox store (Postgres)', () => {
     disabledAt: null,
     aiTriage: true,
     aiReplies: true,
+    aiSpam: true,
     createdBy: run,
     createdAt: new Date(),
     updatedAt: new Date(),

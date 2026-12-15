@@ -36,6 +36,7 @@ export const JOB_TYPES = [
   'module_hub_summarize',
   'drive_memory_reindex',
   'email_mail_triage',
+  'email_mail_spam',
   'interactions_backfill',
 ] as const
 

@@ -29,6 +29,8 @@ export const mailboxes = pgTable(
     aiTriage: boolean('ai_triage').notNull().default(true),
     /** A reply is prepared as a draft when a mail needs one (0251). */
     aiReplies: boolean('ai_replies').notNull().default(true),
+    /** Arrived mail is sorted into Spam by the decision model when it is spam (0287). */
+    aiSpam: boolean('ai_spam').notNull().default(true),
     createdBy: text('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),

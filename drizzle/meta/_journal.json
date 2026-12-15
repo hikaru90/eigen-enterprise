@@ -1954,6 +1954,13 @@
       "when": 1795200000286,
       "tag": "0286_interaction_participant_host_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 287,
+      "version": "7",
+      "when": 1795200000287,
+      "tag": "0287_inbox_spam_sort",
+      "breakpoints": true
     }
   ]
 }

@@ -28786,6 +28786,10 @@
             "description": "prepare a reply as a draft when a mail needs one (never sent by itself)",
             "type": "boolean"
           },
+          "spam": {
+            "description": "sort arrived spam into the Spam folder (the decision model decides; it can only sort)",
+            "type": "boolean"
+          },
           "triage": {
             "description": "to-dos or a short summary above arrived mail",
             "type": "boolean"

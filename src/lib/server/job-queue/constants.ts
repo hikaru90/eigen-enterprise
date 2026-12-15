@@ -12,6 +12,8 @@ export const MODULE_HUB_SUMMARY_JOB = 'module_hub_summarize' as const
 export const DRIVE_MEMORY_REINDEX_JOB = 'drive_memory_reindex' as const
 /** Email: read one arrived mail ahead (modules/email/inbox/triage.ts keeps the same name). */
 export const EMAIL_MAIL_TRIAGE_JOB = 'email_mail_triage' as const
+/** Email: sort one arrived mail into Spam when the decision model says so (core-modules/email/inbox/spam.ts keeps the same name). */
+export const EMAIL_MAIL_SPAM_JOB = 'email_mail_spam' as const
 /** The interaction ledger's backfill run (src/lib/server/interactions/live.ts keeps the same name). */
 export const INTERACTIONS_BACKFILL_JOB = 'interactions_backfill' as const
 export { WEBHOOK_DELIVERY_JOB }

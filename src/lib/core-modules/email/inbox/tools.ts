@@ -112,9 +112,10 @@ const aiInput = z
     mailboxId,
     triage: z.boolean().optional().describe('to-dos or a short summary above arrived mail'),
     replies: z.boolean().optional().describe('prepare a reply as a draft when a mail needs one (never sent by itself)'),
+    spam: z.boolean().optional().describe('sort arrived spam into the Spam folder (the decision model decides; it can only sort)'),
   })
   .strict()
-  .refine((i) => i.triage !== undefined || i.replies !== undefined, 'give triage or replies')
+  .refine((i) => i.triage !== undefined || i.replies !== undefined || i.spam !== undefined, 'give triage, replies or spam')
 const todoInput = z.object({ todoId: z.uuid().describe('a to-do of a mail (email.mail_read aiNotes.todos)') }).strict()
 const aliasInput = z.object({ mailboxId, localPart, domainId }).strict()
 const removeAliasInput = z.object({ address: z.string().min(3) }).strict()
@@ -211,6 +212,7 @@ function mailboxOut(b: MailboxView) {
     disabled: b.disabled,
     aiTriage: b.aiTriage,
     aiReplies: b.aiReplies,
+    aiSpam: b.aiSpam,
   }
 }
 
@@ -506,7 +508,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
     ),
     write(
       'email.mailbox_set_ai',
-      'Switch a mailbox’s AI help on or off (both are on by default): triage = to-dos or a summary above arrived mail, replies = a prepared reply in Drafts when a mail needs one. For a mailbox you read; the owner and admins for any.',
+      'Switch a mailbox’s AI help on or off (all on by default): triage = to-dos or a summary above arrived mail, replies = a prepared reply in Drafts when a mail needs one, spam = arrived spam sorted into Spam. For a mailbox you read; the owner and admins for any.',
       aiInput,
       () => 'Changed a mailbox’s AI settings',
       async (ctx, i: z.infer<typeof aiInput>) => mailboxOut(await setMailboxAi(await inbox(), actor(ctx), i)),

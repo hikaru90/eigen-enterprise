@@ -246,6 +246,18 @@ export function dbInboxStore(db: AppDatabase): InboxStore {
         await tx.execute(sql`select pg_notify(${INBOX_NOTIFY_CHANNEL}, ${out[0]!.mailboxId})`)
       })
     },
+    async sortToSpam(id) {
+      return db.transaction(async (tx) => {
+        const out = await tx
+          .update(inboxMessages)
+          .set({ folder: 'spam' })
+          .where(and(eq(inboxMessages.id, id), eq(inboxMessages.folder, 'inbox')))
+          .returning({ mailboxId: inboxMessages.mailboxId })
+        if (out.length === 0) return false
+        await tx.execute(sql`select pg_notify(${INBOX_NOTIFY_CHANNEL}, ${out[0]!.mailboxId})`)
+        return true
+      })
+    },
     async getAttachment(id) {
       const [r] = await db.select().from(inboxAttachments).where(eq(inboxAttachments.id, id)).limit(1)
       return r ?? null

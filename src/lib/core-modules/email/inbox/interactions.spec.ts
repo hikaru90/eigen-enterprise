@@ -23,6 +23,7 @@ function mailbox(id: string, kind: 'personal' | 'shared', ownerUserId: string | 
     disabledAt: null,
     aiTriage: false,
     aiReplies: false,
+    aiSpam: false,
     createdBy: 'olga',
     createdAt: at,
     updatedAt: at,

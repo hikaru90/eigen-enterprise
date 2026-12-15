@@ -183,6 +183,7 @@ describe('the Mailboxes admin view', () => {
         disabled: false,
         aiTriage: true,
         aiReplies: true,
+        aiSpam: true,
         messages: 2,
         unread: 1,
         sizeBytes: 1500,

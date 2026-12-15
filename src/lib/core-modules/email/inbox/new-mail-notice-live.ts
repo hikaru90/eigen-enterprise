@@ -1,4 +1,4 @@
-import type { StoredMail } from './ingest'
+import type { ArrivedMail } from './ingest'
 import type { NewMailNoticeDeps } from './new-mail-notice'
 import { inboxDeps } from './live'
 import { mailBellItems, notifyNewMail } from './new-mail-notice'
@@ -27,8 +27,8 @@ async function liveDeps(): Promise<NewMailNoticeDeps> {
   }
 }
 
-/** The after-receive hook (live.ts inboundDeps): a push for each new Inbox mail to the people who read the mailbox. */
-export async function pushNewMail(mail: StoredMail): Promise<void> {
+/** A push for each new Inbox mail to the people who read the mailbox (at arrival, or once the spam sort kept it: arrival-live.ts). */
+export async function pushNewMail(mail: ArrivedMail): Promise<void> {
   await notifyNewMail(await liveDeps(), mail, NO_SUBJECT)
 }
 

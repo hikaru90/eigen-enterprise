@@ -122,7 +122,7 @@ export const POST: RequestHandler = async ({ request }) => {
     const now = new Date()
     mailbox = { id: randomUUID(), kind: 'personal', ownerUserId: person.id, groupId: null, displayName: null, disabledAt: null,
       aiTriage: true,
-      aiReplies: true, createdBy: 'e2e-harness', createdAt: now, updatedAt: now }
+      aiReplies: true, aiSpam: true, createdBy: 'e2e-harness', createdAt: now, updatedAt: now }
     await store.insertMailbox(mailbox, {
       address: `u-${person.id.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24)}@${E2E_INBOX_DOMAIN}`,
       mailboxId: mailbox.id,

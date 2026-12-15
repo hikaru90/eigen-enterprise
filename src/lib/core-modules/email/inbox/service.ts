@@ -71,6 +71,7 @@ export type MailboxView = {
   disabled: boolean
   aiTriage: boolean
   aiReplies: boolean
+  aiSpam: boolean
 }
 
 export type AdminMailboxView = {
@@ -87,6 +88,7 @@ export type AdminMailboxView = {
   disabled: boolean
   aiTriage: boolean
   aiReplies: boolean
+  aiSpam: boolean
   messages: number
   unread: number
   sizeBytes: number
@@ -144,6 +146,7 @@ function toView(m: MailboxRow, addresses: AddressRow[]): MailboxView {
     disabled: m.disabledAt !== null,
     aiTriage: m.aiTriage,
     aiReplies: m.aiReplies,
+    aiSpam: m.aiSpam,
   }
 }
 
@@ -169,6 +172,7 @@ async function create(
     disabledAt: null,
     aiTriage: true,
     aiReplies: true,
+    aiSpam: true,
     createdBy: actorId,
     createdAt: at,
     updatedAt: at,
@@ -371,13 +375,14 @@ export async function setMailboxDisabled(
 }
 
 /**
- * A mailbox's two AI switches: to-dos or a summary above arrived mail, and replies prepared as drafts.
+ * A mailbox's three AI switches: to-dos or a summary above arrived mail, replies prepared as drafts,
+ * and spam sorted into Spam by the decision model.
  * Its readers decide for their own mailbox; the owner and admins for any.
  */
 export async function setMailboxAi(
   deps: InboxDeps,
   actorId: string,
-  input: { mailboxId: string; triage?: boolean; replies?: boolean },
+  input: { mailboxId: string; triage?: boolean; replies?: boolean; spam?: boolean },
 ): Promise<MailboxView> {
   const role = await deps.roleOf(actorId)
   const mailbox =
@@ -386,9 +391,14 @@ export async function setMailboxAi(
       : await readable(deps, actorId, input.mailboxId)
   const aiTriage = input.triage ?? mailbox.aiTriage
   const aiReplies = input.replies ?? mailbox.aiReplies
-  await deps.store.updateMailbox(mailbox.id, { aiTriage, aiReplies, updatedAt: now(deps) })
-  await deps.audit({ type: 'email.mailbox_ai_set', principalId: actorId, payload: { mailboxId: mailbox.id, triage: aiTriage, replies: aiReplies } })
-  return viewOf(deps, { ...mailbox, aiTriage, aiReplies })
+  const aiSpam = input.spam ?? mailbox.aiSpam
+  await deps.store.updateMailbox(mailbox.id, { aiTriage, aiReplies, aiSpam, updatedAt: now(deps) })
+  await deps.audit({
+    type: 'email.mailbox_ai_set',
+    principalId: actorId,
+    payload: { mailboxId: mailbox.id, triage: aiTriage, replies: aiReplies, spam: aiSpam },
+  })
+  return viewOf(deps, { ...mailbox, aiTriage, aiReplies, aiSpam })
 }
 
 /** Setup › Mailboxes: addresses, holders and counts — no mail content. */
@@ -425,6 +435,7 @@ export async function mailboxAdmin(deps: InboxDeps, actorId: string): Promise<Ma
           disabled: v.disabled,
           aiTriage: v.aiTriage,
           aiReplies: v.aiReplies,
+          aiSpam: v.aiSpam,
           ...s,
         }
       })

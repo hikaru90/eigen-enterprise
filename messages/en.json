@@ -2334,6 +2334,7 @@
   "email_notes_task_other": "A colleague took it",
   "email_mailboxes_ai_triage": "To-dos or a summary above new mail",
   "email_mailboxes_ai_replies": "Prepare replies as drafts (never sent by itself)",
+  "email_mailboxes_ai_spam": "Sort spam into the Spam folder",
   "email_reply_ready": "Reply is ready",
   "email_reply_ready_hint": "Read it, change it and send it yourself. Nothing is sent on its own.",
   "email_reply_open": "Open reply",

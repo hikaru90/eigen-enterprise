@@ -8,7 +8,6 @@ import { dbInboxStore } from './db-store'
 import { dbDraftStore } from './draft-store'
 import { reportingInboxStore } from './interactions'
 import { lazyMailReporter } from './interactions-live'
-import { queueMailTriage } from './triage-live'
 import { dbTriageStore } from './triage-store'
 
 /**
@@ -94,8 +93,9 @@ export function inboundDeps(received: IngestDeps['received']): Promise<import('.
         store: reportingInboxStore(dbInboxStore(createScopedDrizzle(appSql)), lazyMailReporter),
         raw,
         discard: (bucket: string, key: string) => raw.deleteRaw(bucket, key),
-        // The new-mail push goes out next to the triage, never after it (wish 30d8194f).
-        received: afterReceived([received, queueMailTriage, async (mail) => (await import('./new-mail-notice-live')).pushNewMail(mail)]),
+        // The new-mail push goes out next to the triage, never after it (wish 30d8194f); both wait
+        // for the spam sort when the mailbox sorts spam (arrival-live.ts).
+        received: afterReceived([received, async (mail) => (await import('./arrival-live')).mailArrived(mail)]),
       },
     }
   })().catch((err) => {

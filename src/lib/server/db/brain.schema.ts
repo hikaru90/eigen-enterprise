@@ -1698,6 +1698,8 @@ export const userJobTypeEnum = [
   'drive_memory_reindex',
   /** Email: read one arrived mail ahead — to-dos or a summary, a reply as a draft (modules/email/inbox/triage.ts). */
   'email_mail_triage',
+  /** Email: sort one arrived mail into Spam when the decision model says so (core-modules/email/inbox/spam.ts). */
+  'email_mail_spam',
   /** The interaction ledger: every module reports what it already holds (src/lib/server/interactions/live.ts). */
   'interactions_backfill',
 ] as const

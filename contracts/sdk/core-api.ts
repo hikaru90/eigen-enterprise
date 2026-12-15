@@ -4765,6 +4765,7 @@ export type CoreApiTools = {
     input: {
       "mailboxId": string
       "replies"?: boolean
+      "spam"?: boolean
       "triage"?: boolean
     }
     output: unknown

@@ -206,6 +206,14 @@ export function reportingInboxStore(store: InboxStore, reporter: Pick<MailReport
         if (m) await reporter.reportMail([mailMetaOf(m)])
       })
     },
+    async sortToSpam(id) {
+      if (!(await store.sortToSpam(id))) return false
+      await after('report', [id], async () => {
+        const m = await store.getMessage(id)
+        if (m) await reporter.reportMail([mailMetaOf(m)])
+      })
+      return true
+    },
     async deleteMailbox(id) {
       const ids: string[] = []
       for (let afterId: string | null = null; ; ) {

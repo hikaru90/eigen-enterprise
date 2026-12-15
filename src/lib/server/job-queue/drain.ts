@@ -56,6 +56,7 @@ import {
   CALENDAR_MAIL_PROPOSAL_JOB,
   COMPANY_EXPORT_JOB,
   DRIVE_MEMORY_REINDEX_JOB,
+  EMAIL_MAIL_SPAM_JOB,
   EMAIL_MAIL_TRIAGE_JOB,
   INTERACTIONS_BACKFILL_JOB,
   JOB_QUEUE_BATCH_LIMIT,
@@ -217,6 +218,11 @@ async function dispatchJob(job: ClaimedJob): Promise<void> {
     case EMAIL_MAIL_TRIAGE_JOB: {
       const { processMailTriageJob } = await import('../../core-modules/email/inbox/triage-live')
       await processMailTriageJob(job)
+      return
+    }
+    case EMAIL_MAIL_SPAM_JOB: {
+      const { processMailSpamJob } = await import('../../core-modules/email/inbox/arrival-live')
+      await processMailSpamJob(job)
       return
     }
     case INTERACTIONS_BACKFILL_JOB: {
