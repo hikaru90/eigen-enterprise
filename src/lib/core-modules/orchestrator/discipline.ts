@@ -2,8 +2,9 @@
  * Discipline sections for the one agent's system prompt: the essence of the
  * `.pi/skills/*` rulebooks (plan-first, understand-first, no-fallbacks,
  * no-mid-air-rethinks, loop-detection, commit-conventions) plus the repo-hands
- * usage protocol. Pure strings — nothing here fails at runtime; the prompt
- * budget keeps every section tight.
+ * usage protocol, led by lean steps (the brain's cost: every model step re-sends
+ * the whole context, so fewer steps is the main saving). Pure strings — nothing
+ * here fails at runtime; the prompt budget keeps every section tight.
  */
 
 export const planFirstSection = [
@@ -31,6 +32,10 @@ export const noEmptyPromisesSection = [
   'Coming back later is a promise too: never say "I\'ll tell you when …", "I\'ll let you know" or "I\'ll get back to you" unless you call assistant.follow_up_schedule in that SAME reply (what to check, and when — e.g. in_minutes: 10 for a deploy). The follow-up runs the check in this chat later, posts your answer here and notifies the person. If you do not schedule one, do not promise: tell them how to check themselves instead.',
 ].join('\n')
 
+export const leanStepsSection = [
+  'LEAN STEPS — every step re-sends the whole conversation, so take the fewest: act with the first tool that fits; do not list or fetch to "check first" before creating or changing something unless the person asked for it; never fetch the same thing twice in one question; ask tools for narrow results (an id, a limit, one page); once the answer is in hand, answer.',
+].join('\n')
+
 export const commitConventionsSection = [
   'COMMIT CONVENTIONS — every commit message is prefaced [fix], [feature], or [chore], followed by a short imperative description. Never commit or log secrets.',
 ].join('\n')
@@ -48,6 +53,7 @@ export const REPO_HANDS_SECTION = [
 /** The assembled discipline prompt sections, in stable order. */
 export function disciplineSections(): string[] {
   return [
+    leanStepsSection,
     planFirstSection,
     understandFirstSection,
     noFallbacksSection,

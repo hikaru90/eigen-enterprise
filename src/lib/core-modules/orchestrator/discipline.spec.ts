@@ -4,6 +4,7 @@ import {
   REPO_HANDS_SECTION,
   commitConventionsSection,
   disciplineSections,
+  leanStepsSection,
   loopDetectionSection,
   noFallbacksSection,
   noEmptyPromisesSection,
@@ -15,6 +16,7 @@ import {
 describe('discipline sections (.pi/skills essence)', () => {
   it('exports tight pure-string sections for each ported skill', () => {
     for (const section of [
+      leanStepsSection,
       planFirstSection,
       understandFirstSection,
       noFallbacksSection,
@@ -35,6 +37,18 @@ describe('discipline sections (.pi/skills essence)', () => {
     expect(noEmptyPromisesSection).toMatch(/I'll tell you when/)
     expect(noEmptyPromisesSection).toMatch(/SAME reply/)
     expect(noEmptyPromisesSection).toMatch(/do not promise/)
+  })
+
+  it('lean steps: fewest model steps — first fitting tool, no "check first" fetches, no repeats, narrow results, answer when in hand', () => {
+    expect(leanStepsSection).toMatch(/^LEAN STEPS/)
+    expect(leanStepsSection).toMatch(/first tool that fits/)
+    expect(leanStepsSection).toMatch(/check first/)
+    expect(leanStepsSection).toMatch(/unless the person asked/)
+    expect(leanStepsSection).toMatch(/never fetch the same thing twice/)
+    expect(leanStepsSection).toMatch(/an id, a limit, one page/)
+    expect(leanStepsSection).toMatch(/answer is in hand, answer/)
+    // In the base context of every step: kept under ~120 words.
+    expect(leanStepsSection.split(/\s+/).length).toBeLessThan(120)
   })
 
   it('plan-first: plan before editing, read before writing', () => {
@@ -91,6 +105,7 @@ describe('discipline sections (.pi/skills essence)', () => {
   it('disciplineSections() assembles every section, once each, in a stable order', () => {
     const sections = disciplineSections()
     expect(sections).toEqual([
+      leanStepsSection,
       planFirstSection,
       understandFirstSection,
       noFallbacksSection,
