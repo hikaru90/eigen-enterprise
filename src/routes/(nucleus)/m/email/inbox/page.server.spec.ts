@@ -209,9 +209,10 @@ describe('Email › Inbox load', () => {
     expect(inbox!.box.id).toBe(salesBox)
     expect(inbox!.folder).toBe('spam')
     expect(inbox!.reader).toMatchObject({ id: M3, imagesShown: false })
+    // A conversation reads newest mail first (wish 3908cf84).
     expect((await run(`?m=${M2}&images=1`)).inbox!.reader!.messages.map((m) => m.id)).toEqual([
-      M1,
       M2,
+      M1,
     ])
     expect((await f.store.getMessage(M2))!.readAt).toBeNull()
   })
