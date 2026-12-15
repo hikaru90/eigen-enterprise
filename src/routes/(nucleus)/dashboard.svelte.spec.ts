@@ -159,6 +159,12 @@ describe('dashboard.svelte', () => {
     await expect.element(page.getByTestId('dashboard-mail-notice')).not.toBeInTheDocument()
   })
 
+  it('offers the light / dark switch in its header (the account appearance setting)', async () => {
+    renderDashboard(controller())
+    await expect.element(page.getByTestId('dashboard-theme-switch-light')).toBeInTheDocument()
+    await expect.element(page.getByTestId('dashboard-theme-switch-dark')).toBeInTheDocument()
+  })
+
   it('with the Assistant on: the approval Review opens the panel', async () => {
     renderDashboard(controller())
     await expect.element(page.getByTestId('overview-approval-review')).toBeInTheDocument()

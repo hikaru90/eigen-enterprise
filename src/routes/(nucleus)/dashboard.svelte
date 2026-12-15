@@ -31,6 +31,7 @@
   import { appHref } from '$lib/shell/href'
   import type { Pathname } from '$app/types'
   import { iconFor } from '$lib/shell/module-icon'
+  import ThemeSwitch from '$lib/theme/theme-switch.svelte'
 
   /**
    * The dashboard at `/` is the person's inbox (wish 57d4249f): what they missed and what needs
@@ -441,9 +442,12 @@
       {title}
       description={companyName ? m.dashboard_description_company({ company: companyName }) : m.dashboard_description()}
     />
+    <div class="mt-1 flex shrink-0 items-center gap-2">
+    <!-- Light / dark right from the dashboard: the same switch as Settings (members.set_my_appearance). -->
+    <ThemeSwitch testid="dashboard-theme-switch" />
     <button
       type="button"
-      class="{softPill} mt-1 gap-2"
+      class="{softPill} gap-2"
       aria-pressed={customizing}
       onclick={() => (customizing = !customizing)}
       data-testid="dashboard-customize"
@@ -451,6 +455,7 @@
       <SlidersHorizontal class="size-4" aria-hidden="true" strokeWidth={1.75} />
       {customizing ? m.dashboard_customize_done() : m.dashboard_customize()}
     </button>
+    </div>
   </div>
 
   {#if customizing}
