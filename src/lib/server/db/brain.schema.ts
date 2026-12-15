@@ -1702,6 +1702,8 @@ export const userJobTypeEnum = [
   'email_mail_spam',
   /** The interaction ledger: every module reports what it already holds (src/lib/server/interactions/live.ts). */
   'interactions_backfill',
+  /** Company import X4: bring an export archive into this install (src/lib/server/import/company/live.ts). */
+  'company_import',
 ] as const
 export type UserJobType = (typeof userJobTypeEnum)[number]
 

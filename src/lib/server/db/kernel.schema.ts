@@ -152,6 +152,44 @@ export const companyExport = pgTable('company_export', {
   expiresAt: timestamp('expires_at', { withTimezone: true }),
 })
 
+/**
+ * Company imports (migration 0289, plan/phase-export.md X4): an export archive brought into this
+ * install; the archive is <state dir>/imports/<id>.zip. `people` are the exported persons (from the
+ * archive), `assignments` the admin's exported person → member map (src/lib/server/import/company/).
+ */
+export const companyImport = pgTable('company_import', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  requestedBy: text('requested_by').notNull(),
+  status: text('status', { enum: ['uploaded', 'queued', 'running', 'done', 'failed', 'deleted'] }).notNull().default('uploaded'),
+  bytes: bigint('bytes', { mode: 'number' }),
+  source: jsonb('source').$type<CompanyImportSource>().notNull(),
+  people: jsonb('people').$type<CompanyImportPerson[]>().notNull().default([]),
+  assignments: jsonb('assignments').$type<Record<string, string>>().notNull().default({}),
+  progress: jsonb('progress').$type<CompanyImportProgress>(),
+  report: jsonb('report').$type<CompanyImportReport>(),
+  error: text('error'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  startedAt: timestamp('started_at', { withTimezone: true }),
+  finishedAt: timestamp('finished_at', { withTimezone: true }),
+})
+
+/** What the archive's manifest says about where it came from. */
+export type CompanyImportSource = { format: number; company: string | null; exportedAt: string; appVersion: string; embeddingModel: string | null }
+/** An exported person (a human user row of the archive). */
+export type CompanyImportPerson = { id: string; name: string; email: string; role: string }
+export type CompanyImportProgress = { phase: 'tables' | 'files' | 'finishing'; table: string | null; tablesDone: number; tablesTotal: number; rows: number }
+export type CompanyImportReport = {
+  tables: { table: string; rows: number; skipped: number; duplicates: number; unlinked: number }[]
+  vectors: { reused: number; reembed: number; tables: { table: string; action: 'reuse' | 'reembed'; reason: string }[] }
+  files: number
+  /** Not imported: this install's own setup (members, settings, modules…), per table with its exported row count. */
+  keptOwn: { table: string; rows: number }[]
+  /** Rows skipped because a secret they need was not exported (connect again), and everything that depends on them. */
+  reconnect: { table: string; rows: number; reason: string }[]
+  /** Other rows left out, with why (a row they point at is not in the export, an envelope only the old install could open). */
+  skipped: { table: string; rows: number; reason: string }[]
+}
+
 export type CompanyExportSummary = {
   tables: number
   rows: number

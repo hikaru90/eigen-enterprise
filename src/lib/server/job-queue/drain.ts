@@ -55,6 +55,7 @@ import { createAdminSql } from './admin-db'
 import {
   CALENDAR_MAIL_PROPOSAL_JOB,
   COMPANY_EXPORT_JOB,
+  COMPANY_IMPORT_JOB,
   DRIVE_MEMORY_REINDEX_JOB,
   EMAIL_MAIL_SPAM_JOB,
   EMAIL_MAIL_TRIAGE_JOB,
@@ -233,6 +234,11 @@ async function dispatchJob(job: ClaimedJob): Promise<void> {
     case COMPANY_EXPORT_JOB: {
       const { processCompanyExportJob } = await import('$lib/server/export/company/live')
       await processCompanyExportJob(job)
+      return
+    }
+    case COMPANY_IMPORT_JOB: {
+      const { processCompanyImportJob } = await import('$lib/server/import/company/live')
+      await processCompanyImportJob(job)
       return
     }
     case DRIVE_MEMORY_REINDEX_JOB:

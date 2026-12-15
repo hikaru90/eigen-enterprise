@@ -301,6 +301,13 @@ export const init: ServerInit = () => {
       if (n) console.error(`[company-export] ${n} export(s) were cut off by the restart and are marked failed`)
     })
     .catch((err: unknown) => console.error('[company-export] startup check failed', err))
+  // Company import (X4): an import this restart cut off is failed, said plainly (its rows stay; the report says how far it got).
+  void import('$lib/server/import/company/live')
+    .then(async ({ failInterruptedImports }) => {
+      const n = await failInterruptedImports()
+      if (n) console.error(`[company-import] ${n} import(s) were cut off by the restart and are marked failed`)
+    })
+    .catch((err: unknown) => console.error('[company-import] startup check failed', err))
 }
 
 /**

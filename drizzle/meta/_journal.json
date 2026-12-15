@@ -1968,6 +1968,13 @@
       "when": 1795200000288,
       "tag": "0288_module_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 289,
+      "version": "7",
+      "when": 1795200000289,
+      "tag": "0289_company_import",
+      "breakpoints": true
     }
   ]
 }
