@@ -51,6 +51,14 @@ describe('parseCliArgs', () => {
     })
   })
 
+  it('parses --limit as a value flag (tool search)', () => {
+    expect(parseCliArgs(['tool', 'search', 'remind', 'me', '--limit', '3'])).toMatchObject({
+      action: 'search',
+      positionals: ['remind', 'me'],
+      flags: { limit: '3' },
+    })
+  })
+
   it('parses --flag=value form', () => {
     expect(parseCliArgs(['tool', 'list', '--module=memory'])).toMatchObject({
       flags: { module: 'memory' },

@@ -3,6 +3,12 @@ import { KernelError } from '$lib/kernel/errors'
 import type { ActivationStore } from '$lib/kernel/modules'
 import { generateOpenApi, strictToolSchema, toolInputJsonSchema } from '$lib/kernel/openapi'
 import type { KernelRegistry } from '$lib/kernel/registry'
+import {
+  firstSentence,
+  TOOL_LIST_SUMMARY_CHARS,
+  TOOL_SEARCH_MAX_LIMIT,
+  TOOL_SEARCH_TOOL_NAME,
+} from '$lib/kernel/tool-search'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import { listMcpTools } from '$lib/server/mcp/server'
 import { CliArgsError, usageText } from './args'
@@ -22,13 +28,18 @@ export type CliRegistry = Pick<KernelRegistry, 'execute' | 'list' | 'get' | 'get
  * Absent (the terminal CLI): every registered tool, listings filtered by
  * module activation only — the MCP tools/list mirror. The company brain's ee
  * tool passes the person's reach (their roles ∩ the agent's tool scope) and
- * asks for compact listings (no schemas: `tool help` carries the schema).
+ * asks for compact listings (no schemas, one short line per tool: `tool help`
+ * carries the full description and the schema). `tool search` is the
+ * kernel.tool_search tool, which applies the caller's reach itself.
  * Discovery only — execution is always the registry's own permission check.
  */
 export type CliDiscovery = {
   mayRun: (tool: ToolDescriptor) => boolean
-  /** Include each tool's input schema in `tool list` (terminal default: true). */
-  listSchemas: boolean
+  /**
+   * Compact `tool list`: no input schemas, and each description cut to its first sentence
+   * (at most TOOL_LIST_SUMMARY_CHARS). Terminal default: false (the full MCP mirror).
+   */
+  compact: boolean
 }
 
 export type CliCommandContext = {
@@ -70,6 +81,11 @@ export function validateParsedCommand(args: ParsedCliArgs): void {
       }
       if (args.action === 'help') {
         requirePositional(args, 'tool name')
+        return
+      }
+      if (args.action === 'search') {
+        requirePositional(args, 'what you want to do (ee tool search <words…>)')
+        searchLimit(args)
         return
       }
       if (args.action === 'list' || args.action === 'namespaces') return
@@ -139,6 +155,14 @@ async function runCommand(ctx: CliCommandContext, args: ParsedCliArgs): Promise<
     case 'tool':
       if (args.action === 'list') return toolList(ctx, args)
       if (args.action === 'namespaces') return toolNamespaces(ctx)
+      if (args.action === 'search') {
+        const limit = searchLimit(args)
+        return registry.execute(
+          TOOL_SEARCH_TOOL_NAME,
+          { query: args.positionals.join(' '), ...(limit === undefined ? {} : { limit }) },
+          toolCtx(),
+        )
+      }
       if (args.action === 'help') return toolHelp(ctx, requirePositional(args, 'tool name'))
       return registry.execute(
         requirePositional(args, 'tool name'),
@@ -177,16 +201,21 @@ async function runCommand(ctx: CliCommandContext, args: ParsedCliArgs): Promise<
 async function toolList(ctx: CliCommandContext, args: ParsedCliArgs): Promise<unknown> {
   const module = typeof args.flags.module === 'string' ? args.flags.module : undefined
   const namespace = typeof args.flags.namespace === 'string' ? args.flags.namespace : undefined
-  const listSchemas = ctx.discovery?.listSchemas ?? true
+  const compact = ctx.discovery?.compact ?? false
   return (await listedTools(ctx, module))
     .filter((tool) => namespace === undefined || namespaceOf(tool.name) === namespace)
-    .map((tool) => ({
-      name: tool.name,
-      description: tool.summary,
-      // Same strict-subset projection the MCP listing serves — this listing
-      // mirrors what MCP clients see.
-      ...(listSchemas ? { inputSchema: strictToolSchema(toolInputJsonSchema(tool.inputSchema)) } : {}),
-    }))
+    .map((tool) =>
+      compact
+        ? // One short line each (structural cut: first sentence, ≤ 100 chars); `tool help` has the rest.
+          { name: tool.name, description: firstSentence(tool.summary, TOOL_LIST_SUMMARY_CHARS) }
+        : {
+            name: tool.name,
+            description: tool.summary,
+            // Same strict-subset projection the MCP listing serves — this listing
+            // mirrors what MCP clients see.
+            inputSchema: strictToolSchema(toolInputJsonSchema(tool.inputSchema)),
+          },
+    )
 }
 
 /** Active-module tools (the MCP tools/list filter — no duplicate of it) within the caller's discovery reach. */
@@ -301,6 +330,17 @@ function requireJsonInput(args: ParsedCliArgs): unknown {
   }
 }
 
+/** `tool search --limit <n>`: an integer 1–TOOL_SEARCH_MAX_LIMIT, or absent (the tool's default). */
+function searchLimit(args: ParsedCliArgs): number | undefined {
+  const raw = args.flags.limit
+  if (raw === undefined) return undefined
+  const limit = typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : Number.NaN
+  if (!Number.isInteger(limit) || limit < 1 || limit > TOOL_SEARCH_MAX_LIMIT) {
+    throw usageError(`--limit must be a whole number from 1 to ${TOOL_SEARCH_MAX_LIMIT}`)
+  }
+  return limit
+}
+
 function requireNoAction(args: ParsedCliArgs): void {
   if (args.action !== undefined) throw usageError(actionMessage(args))
 }
@@ -371,6 +411,11 @@ function renderHuman(data: unknown): string {
   }
   if (isModuleRowArray(data)) return data.map(renderModuleLine).join('\n')
   if (isToolListingArray(data)) return data.map((t) => `${t.name} — ${t.description}`).join('\n')
+  if (isToolSearchResult(data)) {
+    if (data.results.length === 0) return 'no tool within your reach fits'
+    const lines = data.results.map((t) => `${t.name} — ${t.summary}`)
+    return [...lines, '', `input of ${data.results[0]!.name}:`, JSON.stringify(data.topSchema, null, 2)].join('\n')
+  }
   if (isApprovalArray(data)) return data.map(renderApprovalLine).join('\n')
   return JSON.stringify(data, null, 2)
 }
@@ -420,6 +465,24 @@ function isToolListingArray(value: unknown): value is Array<{ name: string; desc
         t !== null &&
         typeof (t as { name?: unknown }).name === 'string' &&
         typeof (t as { description?: unknown }).description === 'string',
+    )
+  )
+}
+
+function isToolSearchResult(
+  value: unknown,
+): value is { results: Array<{ name: string; summary: string }>; topSchema: unknown } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'topSchema' in value &&
+    Array.isArray((value as { results?: unknown }).results) &&
+    (value as { results: unknown[] }).results.every(
+      (t) =>
+        typeof t === 'object' &&
+        t !== null &&
+        typeof (t as { name?: unknown }).name === 'string' &&
+        typeof (t as { summary?: unknown }).summary === 'string',
     )
   )
 }

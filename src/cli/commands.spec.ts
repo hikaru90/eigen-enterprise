@@ -105,6 +105,8 @@ describe('validateParsedCommand', () => {
       ['tool', 'list', '--namespace', 'memory'],
       ['tool', 'namespaces'],
       ['tool', 'help', 'memory.echo'],
+      ['tool', 'search', 'remind', 'me'],
+      ['tool', 'search', 'remind me', '--limit', '3'],
       ['tool', 'run', 'memory.echo', '--input', '{}'],
       ['module', 'list'],
       ['module', 'activate', 'memory'],
@@ -204,6 +206,72 @@ describe('ee tool list', () => {
     })
     const outcome = await dispatch(['tool', 'list', '--namespace', 'reminders'], kernel)
     expect(outcome.data).toEqual([{ name: 'reminders.b', description: 'reminders.b summary', inputSchema: expect.objectContaining({ type: 'object' }) }])
+  })
+})
+
+describe('ee tool list — compact (the brain’s listings)', () => {
+  it('one short line per tool, no schemas: the description’s first sentence, at most 100 characters', async () => {
+    const long = `Lists ${'very '.repeat(40)}many things. Second sentence.`
+    const kernel = makeFakeKernel({
+      tools: [
+        { ...makeTool('memory.a', 'memory'), summary: 'Read one note. It returns the text and its links.' },
+        { ...makeTool('memory.b', 'memory'), summary: long },
+      ],
+    })
+    const ctx = { ...makeCtx(kernel), discovery: { mayRun: () => true, compact: true } }
+    const outcome = await dispatchCommand(ctx, parseCliArgs(['tool', 'list', '--namespace', 'memory']))
+    const data = (outcome as { data: Array<Record<string, unknown>> }).data
+    expect(data[0]).toEqual({ name: 'memory.a', description: 'Read one note.' })
+    expect(data[1]!.name).toBe('memory.b')
+    expect((data[1]!.description as string).length).toBeLessThanOrEqual(100)
+    expect(data[1]!.description).toMatch(/^Lists very .*…$/)
+    for (const row of data) expect(row).not.toHaveProperty('inputSchema')
+  })
+})
+
+describe('ee tool search', () => {
+  it('runs kernel.tool_search through the registry with the words as one query, as the principal', async () => {
+    const kernel = makeFakeKernel()
+    const outcome = await dispatch(['tool', 'search', 'remind', 'me', 'tomorrow'], kernel)
+    expect(outcome.exitCode).toBe(0)
+    expect(kernel.calls).toHaveLength(1)
+    expect(kernel.calls[0]).toMatchObject({
+      name: 'kernel.tool_search',
+      input: { query: 'remind me tomorrow' },
+      ctx: { principal: defaultPrincipal(), requestId: 'req-1' },
+    })
+  })
+
+  it('passes --limit as a number; a limit outside 1–10 or not a whole number is a usage error', async () => {
+    const kernel = makeFakeKernel()
+    await dispatch(['tool', 'search', 'files', '--limit', '3'], kernel)
+    expect(kernel.calls[0]!.input).toEqual({ query: 'files', limit: 3 })
+    for (const bad of ['0', '11', '2.5', 'many']) {
+      expect(() => validateParsedCommand(parseCliArgs(['tool', 'search', 'files', '--limit', bad]))).toThrowError(/--limit/)
+    }
+  })
+
+  it('needs words', () => {
+    expect(() => validateParsedCommand(parseCliArgs(['tool', 'search']))).toThrowError(/what you want to do/)
+  })
+
+  it('renders hits as lines and the top hit’s input schema for the terminal', () => {
+    const rendered = renderOutcome(
+      {
+        exitCode: 0,
+        data: {
+          results: [
+            { name: 'reminders.create', summary: 'Create a reminder.' },
+            { name: 'memory.create_task', summary: 'Create a task.' },
+          ],
+          topSchema: { type: 'object', properties: { title: { type: 'string' } } },
+        },
+      },
+      false,
+    )
+    expect(rendered.stdout).toMatch(/^reminders\.create — Create a reminder\.\nmemory\.create_task — Create a task\./)
+    expect(rendered.stdout).toMatch(/input of reminders\.create:/)
+    expect(rendered.stdout).toMatch(/"title"/)
   })
 })
 
