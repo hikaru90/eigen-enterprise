@@ -130,7 +130,7 @@ export default defineConfig({
       ...(enforceCoverageThresholds
         ? {
             thresholds: {
-              // Product target remains 95% (docs/planning/03-guardrails-quality-gates.md).
+              // Product target remains 95%.
               // These floors are ratcheted to current measured coverage so
               // `npm run test:coverage` fails on regressions; raise toward 95% as
               // more critical-path specs land, then make CI coverage merge-blocking.

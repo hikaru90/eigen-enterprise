@@ -116,7 +116,7 @@ npm run graph-scale -- --sizes 50,100,250 --tracks qa
 npm run graph-scale -- --sizes 1000 --confirm-spend
 ```
 
-See [`docs/planning/graph-scale-cost.md`](../docs/planning/graph-scale-cost.md) and `evals/graph-scale/`.
+See `evals/graph-scale/`.
 
 ### Live UI watch (Playwright)
 

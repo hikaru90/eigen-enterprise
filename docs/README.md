@@ -48,12 +48,3 @@ Read these in order. Together they take about an hour and replace a week of read
 
 - [Design system](design-system.md): the workspace look, tokens, page frames.
 - [Brand palette](brand-palette.md) and [brand strategy](brand-strategy.md).
-
-## Older material
-
-eigenEnterprise started from **eigen**, a personal memory app. These folders were copied over from it
-and describe that app, not this one. Read them for history only; where they disagree with the pages
-above, the pages above win.
-
-- `repo-map/`, `planning/`, `assessment/`, `testing/README.md`, `launch-checklist.md`,
-  `getting-started/onboarding-and-setup.md` (partly), `payments.md` (partly).
