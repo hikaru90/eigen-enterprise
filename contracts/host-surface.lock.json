@@ -1539,6 +1539,7 @@
       "email_mailboxes_add_alias",
       "email_mailboxes_address_hint",
       "email_mailboxes_ai_replies",
+      "email_mailboxes_ai_spam",
       "email_mailboxes_ai_triage",
       "email_mailboxes_alias_hint",
       "email_mailboxes_aliases_of",
