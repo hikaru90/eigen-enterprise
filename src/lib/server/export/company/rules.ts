@@ -3,20 +3,15 @@ import type { TableRule } from './plan'
 /**
  * The company export's rule for every table (plan/phase-export.md §2, §6).
  *
- * The line between company data and a member's private data is the app's own
- * (owner decision 2026-11-23, "everything the company owns, including private
- * data as metadata"): **what the app shows the owner is exported in full; what
- * the app hides from the owner is exported as metadata only** — and work is the
- * company's (owner, 2026-11-23: "what we sell is the company being able to export
- * the decisions made by an employee … exclude things marked as private, just
- * include metadata"). So contacts, Drive, private channels, shared mailboxes,
- * company-visible calendar events and assigned tasks are full; what is marked
- * private or is private by kind (DMs and their attachments, personal mailboxes,
- * private Memory, busy/private calendar events, unshared call answers, DM calls)
- * and a member's own spaces (assistant chats, reminders, settings) are metadata. Metadata is what a camera could
- * observe: whose, when, how big, with whom (by member id). Names, titles,
- * bodies, addresses and embeddings are content. Embeddings of exported rows travel with the
- * embedding model that made them (vectors.ts, owner decision 2026-12-04).
+ * Owner decision 2026-12-15 (replaces 2026-11-23 "private data as metadata"): legally everything in
+ * eigenEnterprise is company property, so **everything is exported in full, except rows clearly
+ * marked private** — a member's private Memory, DMs and their attachments, personal mailboxes, busy
+ * or private calendar events, unshared call answers, DM calls, and a member's own spaces (assistant
+ * chats, reminders, …). Those rows are **not exported at all** (no metadata row), and neither are
+ * the rows that only exist through them (a link row such as thought_entity pointing at a private
+ * thought). Embeddings of exported rows travel with the embedding model that made them (vectors.ts,
+ * owner decision 2026-12-04); the company brain travels too, so an import into an install with the
+ * same model reuses its vectors (orchestrator decision 2026-12-15, wish 29a13de3).
  *
  * A new table fails the export (and plan-rules.pg.spec.ts) until it is classified here.
  */
@@ -24,13 +19,8 @@ import type { TableRule } from './plan'
 const full: TableRule = { export: 'full' }
 const fullWith = (...secret: string[]): TableRule => ({ export: 'full', secret })
 const excluded = (reason: string): TableRule => ({ export: 'excluded', reason })
-const meta = (privateWhen: string, metaCols: string[], content: string[], secret: string[] = []): TableRule => ({
-  export: 'private-as-meta',
-  privateWhen,
-  meta: metaCols,
-  content,
-  secret,
-})
+/** Rows matching `privateWhen` are a member's private rows: left out entirely; every other row is full. */
+const priv = (privateWhen: string, secret: string[] = []): TableRule => ({ export: 'company-only', privateWhen, secret })
 
 // --- predicates (SQL over the row `t`) ---------------------------------------
 
@@ -69,10 +59,18 @@ const personalMail = (messageIdExpr: string) =>
   `EXISTS (SELECT 1 FROM inbox_messages im JOIN mailboxes mb ON mb.id = im.mailbox_id WHERE im.id = ${messageIdExpr} AND mb.kind = 'personal')`
 const personalDraft = (draftIdExpr: string) =>
   `EXISTS (SELECT 1 FROM inbox_drafts idr JOIN mailboxes mb ON mb.id = idr.mailbox_id WHERE idr.id = ${draftIdExpr} AND mb.kind = 'personal')`
+/** A private Memory thought: not a shared project's task, not an AI co-worker's (the `thought` rule). */
+const privateThought = (thoughtIdExpr: string) => `(NOT ${isSharedTask(thoughtIdExpr)} AND NOT ${isCoworkerThought(thoughtIdExpr)})`
+/** A private Memory entity: anything but a company project (the `canonical_entity` rule). */
+const privateEntity = (entityIdExpr: string) => `NOT ${isCompanyProject(entityIdExpr)}`
+/** A brain item, content or activity only some members (or one) may read: a DM's, a personal mailbox's, private Memory's. */
+const notCompanyAudience = (audienceExpr: string) => `(${audienceExpr} ->> 'kind') IS DISTINCT FROM 'company'`
+const brainItemNotCompany = (itemIdExpr: string) =>
+  `NOT EXISTS (SELECT 1 FROM brain_item bi WHERE bi.id = ${itemIdExpr} AND (bi.audience ->> 'kind') = 'company')`
+const brainContentNotCompany = (contentIdExpr: string) =>
+  `NOT EXISTS (SELECT 1 FROM brain_content bc WHERE bc.id = ${contentIdExpr} AND (bc.audience ->> 'kind') = 'company')`
 const dmCall = (callIdExpr: string) => `EXISTS (SELECT 1 FROM call cl WHERE cl.id = ${callIdExpr} AND cl.context_kind = 'dm')`
 const always = 'true'
-
-const AUTHOR = ['author', 'author_label', 'author_key_id']
 
 export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   // --- people, sign-in, team -------------------------------------------------
@@ -117,17 +115,7 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   push_subscription: excluded('device push endpoints; each device subscribes again on the new system'),
   tenant_data_key: excluded('encryption keys wrapped by this server’s master key; useless anywhere else'),
   company_data_key: excluded('encryption keys wrapped by this server’s master key; useless anywhere else'),
-  user_preference: meta(
-    always,
-    ['user_id', 'updated_at', 'welcome_completed_at'],
-    [
-      'preferred_language', 'preferred_transcription_quality', 'billing_mode', 'default_billing_currency',
-      'preferred_ui_locale', 'preferred_timezone', 'event_notifications_enabled', 'event_reminder_lead_minutes',
-      'event_reminder_kinds', 'daily_work_minutes', 'daily_summary_enabled', 'task_emails_enabled', 'task_closure_toasts_enabled', 'call_waiting_alerts_enabled', 'new_mail_notifications_enabled', 'daily_summary_minutes_local',
-      'last_daily_summary_local_date', 'preferred_timezone_offset_minutes', 'last_daily_summary_dispatch_error',
-      'display_name', 'dashboard_hidden_tiles', 'share_where', 'dashboard_sections', 'ui_locale_choice',
-    ],
-  ),
+  user_preference: priv(always),
 
   // --- company ---------------------------------------------------------------
   company_profile: full,
@@ -138,6 +126,8 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   // Privacy mode (0282): on/off and who stays shown, a company setting.
   company_privacy: full,
   company_export: full,
+  // Company imports (0289): the import's own bookkeeping on the install it ran on (archive path, people map, report).
+  company_import: excluded('company imports into this install: their own bookkeeping (people map, progress, report)'),
   kernel_principals: fullWith('api_key_hash'),
   kernel_events: full,
   kernel_approvals: full,
@@ -166,11 +156,7 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   // --- AI, billing -----------------------------------------------------------
   llm_provider_config: fullWith('api_key', 'api_key_encrypted', 'oauth_access_encrypted', 'oauth_refresh_encrypted'),
   llm_active_provider: full,
-  activity_call_log: meta(
-    always,
-    ['id', 'user_id', 'provider', 'operation', 'base_cost_usd', 'markup_usd', 'total_cost_usd', 'markup_rate', 'created_at', 'group_id', 'duration_ms', 'gateway_host', 'task', 'model', 'prompt_tokens', 'completion_tokens', 'cached_tokens', 'cache_write_tokens', 'attempt', 'outcome'],
-    ['context'],
-  ),
+  activity_call_log: priv(always),
   // CB2 (0175): Jev's decisions next to the current judge's and people's answers. The owner
   // reads every row in the app (decisions.log); the input is the kind's own log view, already
   // without content it chose not to keep and without secrets — so in full.
@@ -180,150 +166,63 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   payment_order: full,
 
   // --- Memory (private to its member unless on a company project or an AI co-worker's) ---
-  thought: meta(
-    `NOT ${isSharedTask('t.id')} AND NOT ${isCoworkerThought('t.id')}`,
-    [
-      'id', 'user_id', 'category', 'created_at', 'updated_at', 'ontology_entity_kind_id', 'salience_score',
-      'access_count', 'last_accessed_at', 'enriched_at', 'enrichment_version', 'primary_community_ids',
-      'entity_centrality_max', 'specificity_score', 'recency_bucket', 'bundle_rank', 'enrich_queue_status',
-      'capture_source', ...AUTHOR, 'lifecycle_status', 'lifecycle_updated_at', 'lifecycle_completed_at',
-      'task_kind', 'task_started_at', 'task_position', 'team_question_id',
-    ],
-    [
-      'raw_text', 'normalized_text', 'lexical_text', 'lexical_tsv', 'metadata', 'embedding', 'cues',
-      'raw_text_encrypted', 'normalized_text_encrypted', 'metadata_encrypted', 'cues_encrypted',
-      'rerank_snippet', 'enrich_queue_error',
-    ],
+  thought: priv(privateThought('t.id')),
+  capture_session: priv(always),
+  canonical_entity: priv(`NOT ${companyProject('t')}`),
+  entity_alias: priv(`NOT ${isCompanyProject('t.canonical_entity_id')}`),
+  // Link rows exist only through what they link: left out when either end is private.
+  thought_entity: priv(`${privateThought('t.thought_id')} OR ${privateEntity('t.entity_id')}`),
+  thought_relation: priv(`${privateThought('t.source_thought_id')} OR ${privateThought('t.target_thought_id')}`),
+  thought_text_file: priv(
+    `${privateThought('t.thought_id')} OR EXISTS (SELECT 1 FROM text_file tf WHERE tf.id = t.text_file_id AND tf.visibility = 'private')`,
   ),
-  capture_session: meta(
-    always,
-    ['id', 'user_id', 'status', 'category', 'revision_count', 'created_at', 'updated_at', ...AUTHOR, 'thought_id'],
-    ['raw_input', 'normalized_preview', 'metadata_preview', 'raw_input_encrypted', 'normalized_preview_encrypted'],
-  ),
-  canonical_entity: meta(
-    `NOT ${companyProject('t')}`,
-    [
-      'id', 'user_id', 'entity_type', 'created_at', 'updated_at', ...AUTHOR, 'project_status', 'project_source',
-      'next_action_thought_id', 'project_designated_at', 'target_date', 'system_key', 'visibility', 'project_focus_rank', 'project_completed_at',
-    ],
-    ['canonical_key', 'label', 'embedding'],
-  ),
-  entity_alias: meta(`NOT ${isCompanyProject('t.canonical_entity_id')}`, ['id', 'user_id', 'canonical_entity_id', 'created_at'], ['alias_text']),
-  thought_entity: full,
-  thought_relation: full,
-  thought_text_file: full,
-  thought_memory_document: full,
-  memory_document: meta(
-    `t.visibility = 'private'`,
-    ['drive_file_id', 'user_id', 'text_file_id', 'created_at', 'updated_at', ...AUTHOR, 'visibility'],
-    ['title', 'lexical_text', 'lexical_tsv'],
-  ),
-  text_file: meta(
-    `t.visibility = 'private'`,
-    ['id', 'user_id', 'created_at', 'updated_at', ...AUTHOR, 'visibility'],
-    ['title', 'body_text', 'body_text_encrypted', 'lexical_text', 'lexical_tsv'],
-  ),
-  temporal_event: meta(
-    `NOT ${isSharedTask('t.thought_id')} AND NOT ${isCoworkerThought('t.thought_id')}`,
-    [
-      'id', 'user_id', 'thought_id', 'graph_node_id', 'kind', 'active_period', 'time_precision', 'timezone',
-      'is_all_day', 'recurrence_rule', 'confidence', 'start_at', 'end_at', 'graph_sync_status', 'created_at',
-      'updated_at', 'lifecycle_status', 'lifecycle_updated_at', 'snoozed_until', 'duration_minutes',
-      'energy_level', 'priority_quadrant', 'parent_event_id', 'focus_rank', ...AUTHOR,
-    ],
-    ['semantic_summary', 'embedding', 'lexical_text', 'lexical_tsv', 'source_text_span', 'parse_metadata', 'context_tags', 'graph_sync_error'],
-  ),
-  project_task_sequence: full,
-  project_milestone: meta(
-    `NOT ${isCompanyProject('t.project_entity_id')}`,
-    ['id', 'project_entity_id', 'user_id', 'target_date', 'rank', 'completed_at', 'linked_thought_id', 'linked_temporal_event_id', 'created_at', 'updated_at'],
-    ['label'],
-  ),
-  ontology_entity_kind: meta(
-    always,
-    ['id', 'user_id', 'key', 'active', 'created_at', 'updated_at', 'kind_type', 'never_stale'],
-    ['name', 'definition'],
-  ),
-  ontology_relation_kind: meta(
-    always,
-    ['id', 'user_id', 'key', 'from_ontology_entity_kind_id', 'to_ontology_entity_kind_id', 'active', 'created_at', 'updated_at'],
-    ['meaning'],
-  ),
-  ontology_proposal: meta(
-    always,
-    ['id', 'user_id', 'key', 'evidence_count', 'frequency_score', 'status', 'created_at', 'updated_at'],
-    ['name', 'definition'],
-  ),
-  user_grounding_profile: meta(
-    always,
-    ['user_id', 'initial_completed_at', 'last_session_at', 'session_count', 'updated_at', 'last_grounding_push_at'],
-    ['narrative_summary_encrypted', 'facets', 'pending_check_in'],
-  ),
-  chat_session: meta(always, ['id', 'user_id', 'created_at', 'updated_at', 'mode'], ['title']),
-  chat_message: meta(always, ['id', 'session_id', 'user_id', 'role', 'created_at', 'durable_answer_key'], ['content', 'metadata']),
+  thought_memory_document: priv(`${privateThought('t.thought_id')} OR ${DM_FILE('t.drive_file_id')}`),
+  memory_document: priv(`t.visibility = 'private'`),
+  text_file: priv(`t.visibility = 'private'`),
+  temporal_event: priv(privateThought('t.thought_id')),
+  project_task_sequence: priv(`${privateEntity('t.project_entity_id')} OR ${privateThought('t.thought_id')}`),
+  project_milestone: priv(`NOT ${isCompanyProject('t.project_entity_id')}`),
+  // A member's Memory kinds (2026-12-15): definitions, not private content, and company thoughts point at them.
+  ontology_entity_kind: full,
+  ontology_relation_kind: full,
+  ontology_proposal: full,
+  user_grounding_profile: priv(always),
+  chat_session: priv(always),
+  chat_message: priv(always),
   // What the assistant promised to check later, in a member's own chat (0219): private like the chat.
-  assistant_follow_ups: meta(
-    always,
-    ['id', 'user_id', 'agent_id', 'session_id', 'due_at', 'status', 'fired_at', 'created_at'],
-    ['check_text', 'error'],
-  ),
+  assistant_follow_ups: priv(always),
   // What the brain noticed in a member's own thoughts (0224) and its one-tap questions about them (0225):
   // sealed with the member's key, theirs alone, like the thoughts.
-  brain_pattern_digest: meta(always, ['id', 'user_id', 'day', 'created_at'], ['payload_encrypted']),
-  lightning_card: meta(
-    always,
-    [
-      'id', 'user_id', 'day', 'deck_number', 'position', 'kind', 'target_thought_id', 'target_project_entity_id',
-      'status', 'hidden_until', 'answered_at', 'created_at',
-    ],
-    ['payload_encrypted', 'answer'],
-  ),
-  feedback: meta(always, ['id', 'user_id', 'created_at'], ['message']),
-  reminders: meta(
-    always,
-    ['id', 'user_id', 'weekdays', 'time_of_day', 'time_zone', 'status', 'handled_through', 'snoozed_until', 'notified_at', 'created_via', 'created_at', 'updated_at'],
-    ['title', 'note'],
-  ),
+  brain_pattern_digest: priv(always),
+  lightning_card: priv(always),
+  feedback: priv(always),
+  reminders: priv(always),
   user_scheduled_task: full,
-  event_reminder_schedule: full,
-  agent_project_binding: full,
-  agent_task_assignment: meta(
-    always,
-    ['id', 'user_id', 'agent_id', 'thought_id', 'status', 'assigned_at', 'started_at', 'completed_at', 'result_thought_id'],
-    ['result_summary', 'last_error'],
-  ),
-  connected_agent: meta(
-    always,
-    ['id', 'user_id', 'subscribed_events', 'signing_secret_prefix', 'callback_token_prefix', 'enabled', 'last_delivery_at', 'created_at', 'updated_at', 'signature_mode'],
-    ['name', 'webhook_url'],
-    ['signing_secret_encrypted', 'callback_token_hash'],
-  ),
-  webhook_delivery: meta(
-    always,
-    ['id', 'user_id', 'agent_id', 'event_type', 'event_id', 'status', 'attempt_count', 'http_status', 'delivered_at', 'created_at'],
-    ['payload', 'last_error'],
-  ),
-  durable_conversations: meta(
-    always,
-    ['id', 'conversation_key', 'agent_id', 'llm_user_id', 'pi_conversation_id', 'provider_session_id', 'created_at', 'updated_at', 'run_principal_id', 'run_tools', 'task'],
-    ['user_title', 'ai_title'],
-  ),
-  // Derived from the Memory tables above (rebuilt from them), or run logs.
-  // The brain's intake (0227): copies of what modules reported, rebuilt from them (brain.intake_backfill).
-  brain_item: excluded('derived from the modules’ own tables (the brain’s intake copy); rebuilt by brain.intake_backfill'),
-  brain_item_consumer_state: excluded('the compilers’ work queue over brain_item; rebuilt with it'),
+  event_reminder_schedule: priv(`EXISTS (SELECT 1 FROM temporal_event te WHERE te.id = t.temporal_event_id AND ${privateThought('te.thought_id')})`),
+  agent_project_binding: priv(privateEntity('t.project_entity_id')),
+  agent_task_assignment: priv(always),
+  connected_agent: priv(always, ['signing_secret_encrypted', 'callback_token_hash']),
+  webhook_delivery: priv(always),
+  durable_conversations: priv(always),
+  // The company brain (0227, 0228) travels with the export (orchestrator decision 2026-12-15, wish
+  // 29a13de3 "port data ingested into the company brain so it does not have to be reindexed"): items,
+  // each compiler's state over them (so the new install does not compile everything again), the
+  // company graph and its content with their vectors. Only company-audience rows: an item a member or
+  // some members alone may read (private Memory, a DM, a personal mailbox) is theirs and left out,
+  // with everything compiled from it.
+  brain_item: priv(notCompanyAudience('t.audience')),
+  brain_item_consumer_state: priv(brainItemNotCompany('t.item_id')),
   brain_intake_pass: excluded('the compilers’ pass log (rates, early stops); operational, rebuilt as passes run'),
-  // The company graph (0228): compiled from brain_item by the graph compiler; rebuilt from it.
-  brain_entity: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
-  brain_entity_alias: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
+  brain_entity: full,
+  brain_entity_alias: full,
   // Entity identifiers (0284): the domains and addresses people and modules keyed entities by — the
   // compiler does not rebuild what a person or module attached, so the company takes them along.
   brain_entity_identifier: full,
-  brain_resolution_log: excluded('the company graphâs resolution log; rebuilt by the graph compiler'),
+  brain_resolution_log: excluded('the company graph’s resolution log; rebuilt by the graph compiler'),
   brain_dedupe_pair: excluded('the company brain dedupe job’s pair memory; rebuilt by the dedupe job'),
-  brain_content: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
-  brain_content_entity: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
-  brain_activity: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
+  brain_content: priv(notCompanyAudience('t.audience')),
+  brain_content_entity: priv(brainContentNotCompany('t.content_id')),
+  brain_activity: priv(`t.content_id IS NOT NULL AND ${brainContentNotCompany('t.content_id')}`),
   // The company wiki (0229): compiled by the brain from company items, but its pages, revisions and
   // conventions cost model calls to rebuild and carry the history people's corrections land in, so the
   // company takes them along (plan/phase-brain-wiki.md §3.2). Only company-audience content feeds it.
@@ -367,54 +266,30 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
 
   // --- Drive (the owner and admins manage everything but DM attachments, a DM's) -
   drive_folder: full,
-  drive_file: meta(
-    DM_FILE('t.id'),
-    ['id', 'folder_id', 'owner_id', 'mime', 'size', 'created_at', 'updated_at', 'trashed_at', 'archived_at', 'archived_by', 'source', 'content_date', 'content_date_kind'],
-    ['name', 'sha256'],
-  ),
-  drive_revision: meta(DM_FILE('t.file_id'), ['id', 'file_id', 'size', 'author_id', 'created_at'], ['sha256']),
+  drive_file: priv(DM_FILE('t.id')),
+  drive_revision: priv(DM_FILE('t.file_id')),
   drive_source_items: full,
   // Files whose revisions are not kept (0211): ids only.
   drive_revision_off: full,
   // "Sort loose files into folders" (0209, 0243): shown only to the member whose files they are, so the
   // folder name the AI wrote and how sure it was are content.
-  drive_folder_suggestion: meta(
-    always,
-    ['id', 'owner_id', 'file_id', 'folder_id', 'decision_id', 'status', 'created_at', 'decided_at'],
-    ['confidence'],
-  ),
-  drive_new_folder_suggestion: meta(
-    always,
-    ['id', 'owner_id', 'file_ids', 'status', 'folder_id', 'created_at', 'decided_at'],
-    ['name'],
-  ),
+  drive_folder_suggestion: priv(always),
+  drive_new_folder_suggestion: priv(always),
   // Where Drive keeps its bytes (0236): the bucket is a company setting, its key is a secret.
   drive_storage: fullWith('secret_sealed'),
   drive_blob_ref: excluded('derived from drive_file and drive_revision (storage used per blob); kept by triggers'),
   drive_edit_lock: excluded('live edit locks'),
 
   // --- Messages (DMs are their participants’) --------------------------------
-  message_conversations: meta(
-    `t.kind = 'dm'`,
-    ['id', 'kind', 'private', 'archived', 'dm_key', 'created_by', 'created_at'],
-    ['name', 'topic'],
-  ),
+  message_conversations: priv(`t.kind = 'dm'`),
   message_conversation_members: full,
-  messages: meta(
-    inDm('t.conversation_id'),
-    ['id', 'conversation_id', 'author_id', 'parent_id', 'created_at', 'edited_at', 'deleted_at', 'reply_to_id'],
-    // sent_by (0226): whether AI wrote the message for its author. In a DM that stays with the text.
-    ['body', 'call', 'sent_by', 'voice_summary'],
-  ),
-  message_embeddings: excluded('derived from messages (search vectors, DMs included); message search embeds what has none'),
-  message_reactions: meta(dmMessage('t.message_id'), ['message_id', 'user_id', 'created_at'], ['emoji']),
-  message_attachments: meta(
-    dmMessage('t.message_id'),
-    ['message_id', 'file_id', 'position', 'mime', 'size', 'voice_duration_ms', 'link'],
-    ['name'],
-  ),
+  messages: priv(inDm('t.conversation_id')),
+  // Message search vectors (0207) travel with their model (wish 29a13de3); a DM's are its participants'.
+  message_embeddings: priv(dmMessage('t.message_id')),
+  message_reactions: priv(dmMessage('t.message_id')),
+  message_attachments: priv(dmMessage('t.message_id')),
   // Channel messages only (a DM is not a mention); who a message names is company data like its channel.
-  message_mentions: meta(dmMessage('t.message_id'), ['message_id', 'user_id'], []),
+  message_mentions: priv(dmMessage('t.message_id')),
   message_events: full,
   message_drive_folders: full,
 
@@ -430,40 +305,16 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   mailbox_addresses: full,
   // Which mailbox gets a domain's unclaimed mail (0244): company mail setup.
   mailbox_catch_alls: full,
-  inbox_messages: meta(
-    personalMailbox('t.mailbox_id'),
-    ['id', 'mailbox_id', 'folder', 'thread_id', 'received_at', 'read_at', 'starred', 'size_bytes', 'created_at'],
-    ['message_id', 'ses_message_id', 'in_reply_to', 'references', 'from', 'to', 'cc', 'bcc', 'subject', 'snippet', 'text_body', 'html_body', 'verdicts', 'raw_s3_key'],
-  ),
-  inbox_attachments: meta(
-    personalMail('t.message_id'),
-    ['id', 'message_id', 'part_index', 'size_bytes', 'blocked', 'created_at'],
-    ['filename', 'content_type', 'content_id', 'checksum'],
-  ),
-  inbox_labels: meta(personalMailbox('t.mailbox_id'), ['id', 'mailbox_id', 'created_by', 'created_at'], ['name', 'color']),
+  inbox_messages: priv(personalMailbox('t.mailbox_id')),
+  inbox_attachments: priv(personalMail('t.message_id')),
+  inbox_labels: priv(personalMailbox('t.mailbox_id')),
   inbox_message_labels: full,
   // Drafts (0250): as private as the mailbox they are in.
-  inbox_drafts: meta(
-    personalMailbox('t.mailbox_id'),
-    ['id', 'mailbox_id', 'mode', 'origin', 'version', 'sending_at', 'created_by', 'updated_by', 'created_at', 'updated_at'],
-    ['parent_id', 'to', 'cc', 'bcc', 'subject', 'body'],
-  ),
+  inbox_drafts: priv(personalMailbox('t.mailbox_id')),
   // Read ahead (0251): as private as the mail it is about.
-  inbox_triage: meta(
-    personalMail('t.message_id'),
-    ['message_id', 'created_at'],
-    ['needs_action', 'needs_reply', 'summary', 'reply_state'],
-  ),
-  inbox_todos: meta(
-    personalMail('t.message_id'),
-    ['id', 'message_id', 'position', 'taken_by', 'taken_at'],
-    ['text', 'task_id'],
-  ),
-  inbox_draft_attachments: meta(
-    personalDraft('t.draft_id'),
-    ['id', 'draft_id', 'position', 'size_bytes', 'created_at'],
-    ['filename', 'content_type', 'bytes'],
-  ),
+  inbox_triage: priv(personalMail('t.message_id')),
+  inbox_todos: priv(personalMail('t.message_id')),
+  inbox_draft_attachments: priv(personalDraft('t.draft_id')),
   mail_domains: full,
   mail_senders: full,
   mail_messages: full,
@@ -496,40 +347,14 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   managed_mail_sender: full,
 
   // --- Calendar (an event marked busy or private is its owner’s) ---------------
-  calendar_events: meta(
-    `t.visibility <> 'company'`,
-    [
-      'id', 'owner_id', 'starts_at', 'ends_at', 'time_zone', 'all_day', 'call_id', 'visibility', 'status', 'source',
-      'external_id', 'etag', 'rrule', 'exdates', 'recurrence_ends_at', 'recurrence_id', 'original_start',
-      'created_by', 'created_at', 'updated_at', 'sync_connection_id', 'sync_external_id', 'sync_etag',
-      'sync_remote_updated_at',
-    ],
-    ['title', 'notes', 'location'],
-  ),
-  calendar_attendees: meta(
-    `EXISTS (SELECT 1 FROM calendar_events ev WHERE ev.id = t.event_id AND ev.visibility <> 'company')`, ['id', 'event_id', 'member_id', 'role', 'rsvp', 'created_at', 'updated_at'], ['email', 'name']),
-  calendar_proposals: meta(
-    always,
-    ['id', 'member_id', 'mailbox_id', 'state', 'event_id', 'replaces_event_id', 'created_at', 'decided_at'],
-    ['message_id', 'title', 'starts_at', 'ends_at', 'time_zone', 'location', 'call', 'attendees', 'organizer', 'all_day', 'rrule'],
-  ),
-  calendar_mail_invites: meta(
-    always,
-    ['id', 'member_id', 'mailbox_id', 'kind', 'proposal_id', 'changed_at', 'pushed_at'],
-    ['uid', 'recurrence_id', 'sequence', 'title', 'organizer', 'starts_at', 'ends_at', 'all_day', 'rrule', 'message_id'],
-  ),
-  // Booking pages (0212): only their member lists them in the app, and the slug is the public link's proof.
-  calendar_booking_pages: meta(
-    always,
-    ['id', 'owner_id', 'duration_minutes', 'time_zone', 'horizon_days', 'notice_minutes', 'active', 'created_at', 'updated_at'],
-    ['slug', 'title', 'windows'],
-  ),
+  calendar_events: priv(`t.visibility <> 'company'`),
+  calendar_attendees: priv(`EXISTS (SELECT 1 FROM calendar_events ev WHERE ev.id = t.event_id AND ev.visibility <> 'company')`),
+  calendar_proposals: priv(always),
+  calendar_mail_invites: priv(always),
+  // Booking pages (0212): a member's public booking link, work like their company events (2026-12-15: full).
+  calendar_booking_pages: full,
   // A booking follows the event it made; without one (deleted) it is private.
-  calendar_bookings: meta(
-    `NOT EXISTS (SELECT 1 FROM calendar_events ev WHERE ev.id = t.event_id AND ev.visibility = 'company')`,
-    ['id', 'page_id', 'event_id', 'starts_at', 'ends_at', 'created_at'],
-    ['guest_name', 'guest_email'],
-  ),
+  calendar_bookings: priv(`NOT EXISTS (SELECT 1 FROM calendar_events ev WHERE ev.id = t.event_id AND ev.visibility = 'company')`),
   calendar_preferences: full,
   calendar_company_settings: full,
   calendar_connections: fullWith('refresh_token_sealed', 'access_token_sealed'),
@@ -541,41 +366,25 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   calendar_sync_outbox: excluded('calendar changes waiting to be pushed to Google / Microsoft'),
 
   // --- Calls (a DM call is its participants’; a brain answer is the asker’s until shared) -
-  call: meta(
-    `t.context_kind = 'dm'`,
-    ['id', 'room_name', 'context_kind', 'context_id', 'started_by', 'state', 'started_at', 'ended_at', 'scheduled_start', 'scheduled_end', 'external_url', 'transcription_off_by'],
-    ['title'],
-  ),
+  call: priv(`t.context_kind = 'dm'`),
   call_participant: full,
   call_guest: fullWith('token_hash'),
-  call_transcript_segment: meta(
-    dmCall('t.call_id'),
-    ['seq', 'call_id', 'speaker_id', 'speaker_kind', 'started_at', 'ended_at', 'created_at'],
-    ['speaker_name', 'text'],
-  ),
-  call_chat_message: meta(
-    dmCall('t.call_id'),
-    ['seq', 'call_id', 'author_id', 'author_kind', 'created_at', 'image_id'],
-    ['author_name', 'body'],
-  ),
+  call_transcript_segment: priv(dmCall('t.call_id')),
+  call_chat_message: priv(dmCall('t.call_id')),
   // Images pasted into a call's chat (0198): content like the chat line they belong to.
-  call_chat_image: meta(dmCall('t.call_id'), ['id', 'call_id', 'uploaded_by', 'mime', 'size', 'created_at'], ['name', 'bytes']),
+  call_chat_image: priv(dmCall('t.call_id')),
   // A person's own saved call summary (0198): theirs alone, like an unshared brain answer.
-  call_brain_recap: meta(always, ['call_id', 'user_id', 'created_at'], ['recap']),
+  call_brain_recap: priv(always),
   // The call's shared recap (0268): company content, except a DM call's (like its transcript).
-  call_recap: meta(dmCall('t.call_id'), ['call_id', 'written_by', 'created_at'], ['recap']),
-  call_brain_answer: meta('t.shared_at IS NULL', ['id', 'call_id', 'asked_by', 'asked_at', 'shared_at'], ['question', 'answer']),
+  call_recap: priv(dmCall('t.call_id')),
+  call_brain_answer: priv('t.shared_at IS NULL'),
   call_brain_listen: full,
 
   // --- Tasks between two people (work, not marked private: full) ------------
   assigned_tasks: full,
   assigned_task_comments: full,
   // Task closures (0257): counts are company-wide; the title is content only where the closure is shared.
-  task_closure: meta(
-    'NOT t.shared',
-    ['id', 'principal_id', 'closed_at', 'task_store', 'task_ref', 'project_entity_id', 'shared'],
-    ['title_encrypted'],
-  ),
+  task_closure: priv('NOT t.shared'),
   task_applause: full,
   // Handover pages every member reads (0184): company records, full.
   handovers: full,
@@ -602,11 +411,7 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   // their own space (written from what they may see), so its text and error are content.
   recap_member_settings: full,
   recap_company_settings: full,
-  recap_deliveries: meta(
-    always,
-    ['id', 'member_id', 'local_day', 'time_zone', 'window_start', 'window_end', 'status', 'attempts', 'created_at', 'updated_at'],
-    ['body', 'error'],
-  ),
+  recap_deliveries: priv(always),
 
   // --- Mail reputation (0189): sending health the owner reads in the app -----
   mail_reputation_checks: full,
@@ -614,7 +419,7 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   mail_reputation_resets: full,
 
   // --- Live sheet editing: op log of a Drive file follows that file's rule ----
-  sheet_live_entry: meta(DM_FILE('t.file_id'), ['file_id', 'seq', 'client_id', 'op_id', 'author', 'at'], ['body']),
+  sheet_live_entry: priv(DM_FILE('t.file_id')),
   sheet_live_session: full,
   sheet_live_peer: excluded('who has a sheet open right now (live presence, rebuilt on reconnect)'),
 
@@ -684,7 +489,8 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
  */
 export const COMPANY_EXPORT_EXCLUDED_SCHEMAS: Record<string, string> = {
   eigen_graph: 'the Memory graph is derived from the Memory tables (rebuilt from them)',
-  company_brain: 'the company graph is a projection of the brain’s tables (rebuilt from them)',
+  // Apache AGE label tables: their graph ids are this database's own; a row copy can't move them.
+  company_brain: 'the company graph’s AGE projection of brain_entity / brain_activity (graph ids are this database’s own; rebuilt from those tables)',
   ag_catalog: 'Apache AGE extension catalog',
   cron: 'pg_cron schedule and run log (server plumbing)',
   net: 'pg_net HTTP queue (server plumbing)',

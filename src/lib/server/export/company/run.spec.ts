@@ -17,7 +17,7 @@ function tmpFile(): string {
 }
 
 const rules: Record<string, TableRule> = {
-  contact: { export: 'private-as-meta', privateWhen: 'NOT t.shared', meta: ['id', 'owner_id'], content: ['name'], secret: [] },
+  contact: { export: 'company-only', privateWhen: 'NOT t.shared', secret: [] },
   session: { export: 'excluded', reason: 'sign-in sessions' },
   llm_key: { export: 'full', secret: ['api_key'] },
 }
@@ -25,7 +25,8 @@ const rules: Record<string, TableRule> = {
 /** Rows the fake database "returns" per table (as the planned SELECT would shape them). */
 function ports(over: Partial<CompanyExportPorts> = {}): CompanyExportPorts {
   const byTable: Record<string, Record<string, unknown>[]> = {
-    contact: [{ id: 'c1', owner_id: 'u1', name: 'Ada' }, { id: 'c2', owner_id: 'u2', _private: true }],
+    // A private row comes back from the planned SELECT as NULL.
+    contact: [{ id: 'c1', owner_id: 'u1', name: 'Ada' }, null as unknown as Record<string, unknown>],
     llm_key: [{ id: 'k1', provider: 'openrouter' }],
   }
   return {
@@ -73,11 +74,10 @@ describe('buildCompanyExport', () => {
     )
     expect(strFromU8(zip['data/contact.jsonl']).trim().split('\n').map((l) => JSON.parse(l))).toEqual([
       { id: 'c1', owner_id: 'u1', name: 'Ada' },
-      { id: 'c2', owner_id: 'u2', _private: true },
     ])
     expect(strFromU8(zip['files/drive/Team/plan.txt'])).toBe('the plan')
     expect(manifest.tables).toEqual([
-      { table: 'contact', rows: 2, privateRows: 1, secretColumns: [] },
+      { table: 'contact', rows: 1, privateRows: 1, secretColumns: [] },
       { table: 'llm_key', rows: 1, privateRows: 0, secretColumns: ['api_key'] },
     ])
     expect(manifest.excluded).toEqual([
@@ -129,7 +129,7 @@ describe('buildCompanyExport', () => {
       { app: 'shop', database: 'apps/shop/database.sql' },
       { app: 'landing', database: null, reason: 'the app declares no database' },
     ])
-    expect(manifest.format).toBe(2)
+    expect(manifest.format).toBe(3)
     expect(manifest.formats.contacts).toBe(1)
     const written = JSON.parse(strFromU8(zip['manifest.json']))
     for (const p of ['mail/sales@acme.test/inbox/1.eml', 'contacts/contacts.vcf', 'apps/shop/database.sql']) {
@@ -140,10 +140,10 @@ describe('buildCompanyExport', () => {
     expect(readme).toContain('- app `landing`: the app declares no database')
   })
 
-  it('writes company-sealed texts as plaintext and leaves private rows unopened', async () => {
+  it('writes company-sealed texts as plaintext and leaves private rows out unopened', async () => {
     const file = tmpFile()
     const r: Record<string, TableRule> = {
-      thought: { export: 'private-as-meta', privateWhen: 'x', meta: ['id', 'user_id'], content: ['raw_text', 'raw_text_encrypted'], secret: [] },
+      thought: { export: 'company-only', privateWhen: 'x', secret: [] },
     }
     const opened: string[] = []
     const { manifest } = await buildCompanyExport(
@@ -154,7 +154,7 @@ describe('buildCompanyExport', () => {
         rows: async function* () {
           yield [
             { row: { id: 't1', user_id: 'u1', raw_text: '', raw_text_encrypted: 'company:the task' } },
-            { row: { id: 't2', user_id: 'u2', _private: true } },
+            { row: null },
           ]
         },
         openEnvelope: async ({ ciphertext }) => {
@@ -165,11 +165,10 @@ describe('buildCompanyExport', () => {
     )
     const zip = unzipSync(readFileSync(file))
     expect(strFromU8(zip['data/thought.jsonl']).trim().split('\n').map((l) => JSON.parse(l))).toEqual([
-      { id: 't1', user_id: 'u1', raw_text: 'the task' },
-      { id: 't2', user_id: 'u2', _private: true },
+      { id: 't1', user_id: 'u1', raw_text: 'the task', _unsealed: { raw_text: '' } },
     ])
     expect(opened).toEqual(['company:the task'])
-    expect(manifest.tables[0]).toMatchObject({ unsealed: 1, stillSealed: 0 })
+    expect(manifest.tables[0]).toMatchObject({ rows: 1, privateRows: 1, unsealed: 1, stillSealed: 0 })
   })
 
   it('fails loud (no archive) when an app database dump is cut off', async () => {

@@ -19,11 +19,14 @@ export type VectorTableManifest = { table: string; model: string | null; columns
 export type VectorManifest = { model: string | null; dimensions: number; tables: VectorTableManifest[] }
 
 /**
- * Tables that hold nothing but a row's vector (keyed by its owner). On a model mismatch such a row
- * is not written at all: its compiler embeds whatever has no vector (the wiki pass embeds pages
- * whose embedding is missing, brain/wiki/worker.ts).
+ * Tables whose rows can't exist without their vector: tables that hold nothing but a row's vector
+ * (keyed by its owner), and the brain's content (embedding NOT NULL). On a model mismatch such a
+ * row is not written at all and is queued instead: its compiler embeds whatever has no vector (the
+ * wiki pass embeds pages whose embedding is missing, brain/wiki/worker.ts; message search embeds
+ * messages without one; the graph compiler compiles a brain item again when its consumer state is
+ * pending — import/company/live.ts).
  */
-export const VECTOR_ONLY_TABLES: ReadonlySet<string> = new Set(['brain_wiki_page_embedding'])
+export const VECTOR_ONLY_TABLES: ReadonlySet<string> = new Set(['brain_wiki_page_embedding', 'message_embeddings', 'brain_content'])
 
 /** The manifest for the exported tables that carry a vector column. Pure; a column the model can't have made fails loud. */
 export function vectorManifest(plan: readonly TablePlan[], columns: VectorColumns, embedding: EmbeddingIdentity): VectorManifest {
@@ -87,7 +90,6 @@ export async function applyVectorImport(
       continue
     }
     const stripped = rows.map((r) => {
-      if (r._private === true) return r
       const out = { ...r }
       for (const c of d.columns) if (c.column in out) out[c.column] = null
       return out

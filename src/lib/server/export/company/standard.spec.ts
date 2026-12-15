@@ -132,13 +132,13 @@ describe('standardExportFiles', () => {
     )
   })
 
-  it('writes one .ics per calendar (private events as times only) and one .vcf', async () => {
+  it('writes one .ics per calendar (private events left out) and one .vcf', async () => {
     const { text, report } = await collect(await source())
     const ics = text('calendar/ada@acme.test.ics')
     expect(ics).toContain('SUMMARY:Board')
     expect(ics).not.toContain('Doctor')
-    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(2)
-    expect(report).toMatchObject({ calendars: 1, events: 2, privateEvents: 1, contacts: 1 })
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(1)
+    expect(report).toMatchObject({ calendars: 1, events: 1, privateEvents: 1, contacts: 1 })
     expect(text('contacts/contacts.vcf')).toContain('FN:Grace')
   })
 })

@@ -8,12 +8,7 @@ const catalog = {
 }
 
 const rules: Record<string, TableRule> = {
-  contact: {
-    export: 'private-as-meta',
-    privateWhen: 'NOT t.shared',
-    meta: ['id', 'owner_id', 'shared', 'created_at'],
-    content: ['name', 'email'],
-  },
+  contact: { export: 'company-only', privateWhen: 'NOT t.shared' },
   session: { export: 'excluded', reason: 'sign-in sessions; nobody moves them' },
   llm_key: { export: 'full', secret: ['api_key'] },
 }
@@ -29,7 +24,7 @@ function problems(fn: () => unknown): string[] {
 }
 
 describe('planCompanyExport', () => {
-  it('plans every table: excluded with its reason, secrets dropped, private rows as metadata', () => {
+  it('plans every table: excluded with its reason, secrets dropped, private rows left out entirely', () => {
     const plan = planCompanyExport(catalog, rules)
     expect(plan.map((p) => p.table)).toEqual(['contact', 'llm_key', 'session'])
     expect(plan[2]).toEqual({ table: 'session', export: 'excluded', reason: 'sign-in sessions; nobody moves them' })
@@ -38,7 +33,7 @@ describe('planCompanyExport', () => {
     expect(key.export === 'rows' && key.sql).toBe(`SELECT to_jsonb(t) - 'api_key' AS row FROM "llm_key" t`)
     const contact = plan[0]
     expect(contact.export === 'rows' && contact.sql).toBe(
-      `SELECT CASE WHEN (NOT t.shared) THEN jsonb_build_object('id', t."id", 'owner_id', t."owner_id", 'shared', t."shared", 'created_at', t."created_at") || '{"_private": true}'::jsonb ELSE to_jsonb(t) END AS row FROM "contact" t`,
+      `SELECT CASE WHEN (NOT t.shared) THEN NULL ELSE to_jsonb(t) END AS row FROM "contact" t`,
     )
   })
 
@@ -56,28 +51,15 @@ describe('planCompanyExport', () => {
     expect(planCompanyExport(catalog, withLegacy).map((p) => p.table)).toEqual(['contact', 'llm_key', 'session'])
   })
 
-  it('refuses an unclassified column on a table with private rows', () => {
-    const p = problems(() =>
-      planCompanyExport({ ...catalog, contact: [...catalog.contact, 'notes'] }, rules),
-    )
-    expect(p).toEqual(['contact.notes: unclassified column (meta, content or secret)'])
+  it('a new column on a table with private rows needs no classification (non-private rows are full)', () => {
+    expect(() => planCompanyExport({ ...catalog, contact: [...catalog.contact, 'notes'] }, rules)).not.toThrow()
   })
 
-  it('refuses a column named twice or a column that does not exist', () => {
+  it('refuses a secret column that does not exist', () => {
     const p = problems(() =>
-      planCompanyExport(catalog, {
-        ...rules,
-        contact: { ...(rules.contact as Extract<TableRule, { export: 'private-as-meta' }>), content: ['name', 'email', 'id', 'phone'] },
-        llm_key: { export: 'full', secret: ['token'] },
-      }),
+      planCompanyExport(catalog, { ...rules, contact: { export: 'company-only', privateWhen: 'x', secret: ['phone'] }, llm_key: { export: 'full', secret: ['token'] } }),
     )
-    expect(p).toEqual(
-      expect.arrayContaining([
-        'contact.id: named twice (meta, content and secret are exclusive)',
-        'contact.phone: named in the rule but no such column',
-        'llm_key.token: marked secret but no such column',
-      ]),
-    )
+    expect(p).toEqual(expect.arrayContaining(['contact.phone: marked secret but no such column', 'llm_key.token: marked secret but no such column']))
   })
 })
 
@@ -110,7 +92,7 @@ describe('planCompanyExport: modules’ own tables (plan/phase-module-tables.md)
 })
 
 describe('planCompanyExport: tables a module adopted from the company schema', () => {
-  const recapRule: TableRule = { export: 'private-as-meta', privateWhen: 'true', meta: ['id', 'member_id'], content: ['body'] }
+  const recapRule: TableRule = { export: 'company-only', privateWhen: 'true' }
   const adopted = { recap_deliveries: 'mod_recap.recap_deliveries' }
 
   it('before adoption the core rule applies in the company schema', () => {

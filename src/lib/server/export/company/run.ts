@@ -9,8 +9,8 @@ import { vectorManifest, type EmbeddingIdentity, type VectorColumns, type Vector
 
 /**
  * Builds the company export archive (plan/phase-export.md §3, X1): every
- * table of the company database as JSON Lines under `data/` (private rows as
- * metadata only, secrets never, company-sealed Memory texts opened), the
+ * table of the company database as JSON Lines under `data/` (private rows left
+ * out, secrets never, company-sealed texts opened), the
  * company's files under `files/`, the same mail, calendars and contacts in
  * open standard formats (`mail/` .eml + attachments, `calendar/` .ics,
  * `contacts/` .vcf — standard.ts), every website app's own database as plain
@@ -18,8 +18,13 @@ import { vectorManifest, type EmbeddingIdentity, type VectorColumns, type Vector
  * testable without the app.
  */
 
-/** 2: adds mail/, calendar/, contacts/, apps/ and opened company-sealed texts. */
-export const COMPANY_EXPORT_FORMAT = 2
+/**
+ * 2: adds mail/, calendar/, contacts/, apps/ and opened company-sealed texts.
+ * 3: private rows are left out entirely (no metadata rows, no `_private`); opened rows carry
+ *    `_unsealed`; the company brain (brain_item, brain_content, brain_entity, message_embeddings…)
+ *    travels with its vectors. The import (src/lib/server/import/company/) reads only format 3.
+ */
+export const COMPANY_EXPORT_FORMAT = 3
 
 export type ExportFile = {
   /** Path inside `files/`, e.g. `drive/Team/Plan.pdf`. */
@@ -62,6 +67,7 @@ export type CompanyExportInput = {
 export type TableReport = {
   table: string
   rows: number
+  /** Private rows left out (not in data/ at all). */
   privateRows: number
   secretColumns: string[]
   /** Company-sealed texts written as plaintext / envelopes left sealed (a member's own key on a non-private row). */
@@ -97,9 +103,13 @@ async function* jsonLines(plan: Extract<TablePlan, { export: 'rows' }>, ports: C
   for await (const batch of ports.rows(plan.sql)) {
     let chunk = ''
     for (const r of batch) {
+      // The planned SELECT gives a private row as NULL: counted, never written.
+      if (r.row === null) {
+        report.privateRows += 1
+        continue
+      }
       const row = sealed ? await unsealRow(plan.table, r.row as Record<string, unknown>, ports.openEnvelope, count) : (r.row as Record<string, unknown>)
       report.rows += 1
-      if (row._private === true) report.privateRows += 1
       chunk += JSON.stringify(row) + '\n'
     }
     if (chunk) yield enc.encode(chunk)
@@ -188,9 +198,11 @@ eigenEnterprise to read it.
 - \`contacts/contacts.vcf\`: every contact as a vCard 4.0 (RFC 6350), ${m.formats.contacts} contacts.
 - \`apps/<app>/database.sql\`: each website app's own database as a plain SQL dump
   (\`psql -f database.sql\` into an empty database; no owners or grants).
-- Memory texts every member may read (shared project tasks, AI co-workers' thoughts, notes
-  marked for the company) are stored encrypted; here they are plaintext in their columns
-  (\`raw_text\`, \`normalized_text\`, \`metadata\`, \`body_text\`), the \`*_encrypted\` copy dropped.
+- Texts every member may read (shared project tasks, AI co-workers' thoughts, notes marked for
+  the company, shared task closures, the company brain's content) are stored encrypted; here they
+  are plaintext in their columns (\`raw_text\`, \`normalized_text\`, \`metadata\`, \`body_text\`,
+  \`title\`, \`text\`), the encrypted copy dropped. \`_unsealed\` on such a row names the opened
+  columns (an import into eigenEnterprise seals them again with its own key).
 - \`manifest.json\`: every file in this archive with its size and sha256, the row
   count per table, the tables left out with the reason, what the open formats hold
   (\`formats\`) and each app's database (\`apps\`).
@@ -201,12 +213,14 @@ eigenEnterprise to read it.
 
 ## Private data
 
-A member's private items (${privateRows} rows here) are in this export as
-metadata only: who they belong to, when they were made, who else was involved.
-Their content is not, because nobody but that member can read it in the app.
-The same holds in every format: personal mailboxes have no \`.eml\` and no
-attachments (${m.formats.personalMailboxesLeftOut} left out), a busy or private calendar event is in its \`.ics\` with its
-times only (${m.formats.privateEvents} events), DMs and private notes are only rows in \`data/\`.
+Everything in eigenEnterprise is the company's, except what a member clearly
+marked private: private Memory, DMs, personal mailboxes, busy or private calendar
+events, a member's own assistant chats and the like. Those rows are not in this
+export at all (${privateRows} rows left out, \`privateRows\` per table in manifest.json),
+and neither are the rows that only exist through them. The same holds in every
+format: personal mailboxes have no \`.eml\` and no attachments
+(${m.formats.personalMailboxesLeftOut} left out), and busy or private calendar events are in no \`.ics\`
+(${m.formats.privateEvents} events left out).
 ${m.formats.blockedAttachments ? `\n${m.formats.blockedAttachments} attachments Amazon flagged as a virus are not taken out of their mail (the .eml is the original).\n` : ''}
 ## Left out on purpose
 

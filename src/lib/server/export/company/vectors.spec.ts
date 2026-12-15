@@ -62,7 +62,7 @@ describe('applyVectorImport', () => {
     return { ports, written, queued }
   }
   const rows = {
-    thought: [{ id: 't1', embedding: '[0.1,0.2]' }, { id: 't2', _private: true }],
+    thought: [{ id: 't1', embedding: '[0.1,0.2]' }, { id: 't2', embedding: null }],
     brain_wiki_page_embedding: [{ page_id: 'p1', embedding: '[0.3]' }],
   }
   const manifest = vectorManifest(plan, columns, { model: 'm1', dimensions: 1536 })
@@ -70,7 +70,7 @@ describe('applyVectorImport', () => {
   it('on a match writes the vectors as they are, marked indexed, and queues nothing', async () => {
     const { ports, written, queued } = fakePorts()
     const report = await applyVectorImport(manifest, { model: 'm1', dimensions: 1536 }, rows, ports)
-    expect(written.thought).toEqual([{ id: 't1', embedding: '[0.1,0.2]', _indexed: true }, { id: 't2', _private: true, _indexed: true }])
+    expect(written.thought).toEqual([{ id: 't1', embedding: '[0.1,0.2]', _indexed: true }, { id: 't2', embedding: null, _indexed: true }])
     expect(queued).toEqual({})
     expect(report).toEqual({ reused: 2, reembed: 0 })
   })
@@ -78,7 +78,7 @@ describe('applyVectorImport', () => {
   it('on a mismatch drops the vectors and queues only the rows that carried one', async () => {
     const { ports, written, queued } = fakePorts()
     const report = await applyVectorImport(manifest, { model: 'm2', dimensions: 1536 }, rows, ports)
-    expect(written.thought).toEqual([{ id: 't1', embedding: null, _indexed: false }, { id: 't2', _private: true, _indexed: false }])
+    expect(written.thought).toEqual([{ id: 't1', embedding: null, _indexed: false }, { id: 't2', embedding: null, _indexed: false }])
     expect(written.brain_wiki_page_embedding).toBeUndefined()
     expect(queued.thought).toEqual([{ id: 't1', embedding: null }])
     expect(queued.brain_wiki_page_embedding).toEqual([{ page_id: 'p1', embedding: null }])

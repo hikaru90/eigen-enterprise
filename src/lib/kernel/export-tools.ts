@@ -101,7 +101,7 @@ export function createExportTools(deps: { port: ExportPort }): ToolDescriptor[] 
       name: 'kernel.export_company',
       module: 'kernel',
       summary:
-        'Export everything the company owns as one zip in open formats (Settings → Export): every table as JSON Lines, every company file, shared mailboxes as .eml with their received attachments, calendars as .ics, contacts as vCard, each website app’s database as a SQL dump, a README and a manifest with checksums. A member’s private items are in it as metadata only (whose, when, with whom), never their content; secrets are never exported. Owner only; waits for the owner’s approval. Returns the export; kernel.export_status shows progress and the download.',
+        'Export everything the company owns as one zip in open formats (Settings → Export): every table as JSON Lines, every company file, shared mailboxes as .eml with their received attachments, calendars as .ics, contacts as vCard, each website app’s database as a SQL dump, a README and a manifest with checksums. Everything is in it in full except what a member clearly marked private (private Memory, DMs, personal mailboxes, private calendar events, their own assistant chats): those rows are left out entirely. The company brain travels with its vectors and their embedding model, so kernel.import_company_start on a fresh install reuses them; secrets are never exported. Owner only; waits for the owner’s approval. Returns the export; kernel.export_status shows progress and the download.',
       auditClass: 'mutate',
       approvalRisk: 'external',
       approvalAlways: true,

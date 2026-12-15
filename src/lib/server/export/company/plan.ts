@@ -5,10 +5,11 @@
  * live catalog, not a list someone remembered to update.
  *
  * - `full`: every row, every column except `secret` ones (never leave in plain text).
- * - `private-as-meta`: rows matching `privateWhen` (a SQL predicate over the
- *   row) keep only their `meta` columns; every other row is exported in full.
- *   Every column must be named as meta, content or secret — an unnamed column
- *   is an error, never a guess.
+ * - `company-only`: rows matching `privateWhen` (a SQL predicate over the row:
+ *   a member's private row, or a row that only exists through one) are not
+ *   exported at all; every other row is exported in full (owner decision
+ *   2026-12-15: everything in eigenEnterprise is company property except what
+ *   is clearly marked private, and that is left out entirely — no metadata).
  * - `excluded`: not exported, with the reason written down (sessions, caches,
  *   rows derived from other tables). The manifest lists every exclusion.
  */
@@ -21,11 +22,9 @@ export type TableRule =
       mayBeAbsent?: true
     }
   | {
-      export: 'private-as-meta'
-      /** SQL predicate over the row (alias `t`) that is true for a member's private row. */
+      export: 'company-only'
+      /** SQL predicate over the row (alias `t`) that is true for a member's private row (left out). */
       privateWhen: string
-      meta: readonly string[]
-      content: readonly string[]
       secret?: readonly string[]
     }
   | { export: 'excluded'; reason: string }
@@ -81,7 +80,7 @@ export function planCompanyExport(
   /**
    * Legacy core tables a module adopted (src/lib/server/module-db-adopt.ts): old name → its name in
    * the module schema. Once adopted, the table keeps its core rule under the new name (a member's
-   * recap stays private-as-meta, not "module table, in full"); before, the rule stays where it is.
+   * recap stays company-only, not "module table, in full"); before, the rule stays where it is.
    */
   adopted: Record<string, string> = {},
 ): TablePlan[] {
@@ -115,17 +114,6 @@ export function planCompanyExport(
     if (!rule || rule.export === 'excluded') continue
     const cols = new Set(catalog[t])
     for (const c of rule.secret ?? []) if (!cols.has(c)) problems.push(`${t}.${c}: marked secret but no such column`)
-    if (rule.export === 'private-as-meta') {
-      const named = [...rule.meta, ...rule.content, ...(rule.secret ?? [])]
-      const seen = new Set<string>()
-      for (const c of named) {
-        if (!cols.has(c)) problems.push(`${t}.${c}: named in the rule but no such column`)
-        if (seen.has(c)) problems.push(`${t}.${c}: named twice (meta, content and secret are exclusive)`)
-        seen.add(c)
-      }
-      for (const c of catalog[t]) if (!seen.has(c)) problems.push(`${t}.${c}: unclassified column (meta, content or secret)`)
-      if (rule.meta.length === 0) problems.push(`${t}: a private row needs at least one meta column`)
-    }
   }
   if (problems.length) throw new ExportPlanError(problems)
 
@@ -137,11 +125,8 @@ export function planCompanyExport(
     if (rule.export === 'full') {
       return { table: t, export: 'rows', secret, hasPrivate: false, sql: `SELECT ${full} AS row FROM ${tableRef(t)} t` }
     }
-    const meta = rule.meta.map((c) => `'${c}', t.${ident(c)}`).join(', ')
-    const row =
-      `CASE WHEN (${rule.privateWhen}) ` +
-      `THEN jsonb_build_object(${meta}) || '{"_private": true}'::jsonb ` +
-      `ELSE ${full} END`
+    // A private row comes back as NULL: counted (privateRows), never written.
+    const row = `CASE WHEN (${rule.privateWhen}) THEN NULL ELSE ${full} END`
     return { table: t, export: 'rows', secret, hasPrivate: true, sql: `SELECT ${row} AS row FROM ${tableRef(t)} t` }
   })
   return [

@@ -13,12 +13,12 @@ import { safeSegment } from './paths'
  *   attachment's original bytes, taken out of the raw mail and proven by the
  *   md5 the inbox stored. `mail/index.jsonl` links every message row and
  *   attachment row (by id, as in `data/`) to its paths.
- * - `calendar/<member>.ics`: one calendar per member. A busy or private event
- *   keeps its times only.
+ * - `calendar/<member>.ics`: one calendar per member, company-visible events
+ *   only (a busy or private event is its owner's and left out, counted).
  * - `contacts/contacts.vcf`: every contact as a vCard 4.0.
  *
  * Personal mailboxes are their member's: no .eml, no attachments (their rows
- * in `data/` are metadata only). Messages are read one at a time, so a big
+ * are not in `data/` either). Messages are read one at a time, so a big
  * mailbox never sits in memory.
  */
 
@@ -151,11 +151,13 @@ async function* mail(src: StandardSource, report: StandardReport): AsyncIterable
 async function* calendars(src: StandardSource, report: StandardReport): AsyncIterable<StandardEntry> {
   const name = uniqueNamer()
   for (const cal of await src.calendars()) {
-    const events = await src.events(cal.ownerId)
+    const all = await src.events(cal.ownerId)
+    // A busy or private event is its owner's (rules.ts): left out of the .ics too, only counted.
+    const events = all.filter((e) => e.visibility === 'company')
+    report.privateEvents += all.length - events.length
     if (!events.length) continue
     report.calendars += 1
     report.events += events.length
-    report.privateEvents += events.filter((e) => e.visibility !== 'company').length
     yield { path: `calendar/${name(cal.label)}.ics`, open: once(enc.encode(calendarIcs(cal.label, events, src.now()))) }
   }
 }
