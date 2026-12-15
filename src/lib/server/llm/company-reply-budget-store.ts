@@ -48,7 +48,8 @@ export const companyReplyBudgetStore = {
 
   /** Before a model step of the brain (no request in scope): the amount, on the admin connection. */
   async readForStep(): Promise<number> {
-    const [row] = await adminSql()<{ amount: string }[]>`SELECT reply_budget::text AS amount FROM company_ai WHERE id = ${ROW}`
+    const sql = adminSql()
+    const [row] = await sql<{ amount: string }[]>`SELECT reply_budget::text AS amount FROM company_ai WHERE id = ${ROW}`
     if (!row) throw new Error(MISSING_ROW)
     return parseStoredReplyBudget(row.amount)
   },
