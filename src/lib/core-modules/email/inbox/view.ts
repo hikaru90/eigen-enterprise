@@ -140,7 +140,7 @@ export type ReaderView = {
   subject: string
   unread: boolean
   starred: boolean
-  /** The thread, oldest first, the opened mail included. */
+  /** The thread, newest first (wish 3908cf84), the opened mail included. */
   messages: ReaderMessage[]
   /** Some mail in the thread has remote images that are blocked now. */
   remoteImagesBlocked: boolean
@@ -179,7 +179,8 @@ function bodyOf(m: MessageRow, attachments: AttachmentRow[], opts: { origin: str
 export type ReaderNotes = { userId: string; triage: Map<string, TriageView>; prepared: Map<string, DraftRow> }
 
 export function readerView(thread: ThreadView, opts: { origin: string; images: boolean }, notes: ReaderNotes): ReaderView {
-  const messages = thread.messages.map((m): ReaderMessage => {
+  // The store gives the thread oldest first; the reader shows the newest mail on top.
+  const messages = [...thread.messages].reverse().map((m): ReaderMessage => {
     const attachments = thread.attachments.get(m.id) ?? []
     return {
       id: m.id,

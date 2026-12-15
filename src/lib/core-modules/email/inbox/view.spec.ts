@@ -52,13 +52,15 @@ describe('Inbox views', () => {
     ])
     const v = readerView({ message: html, messages: [text, html], attachments }, { origin: ORIGIN, images: false }, { userId: 'ana', triage: new Map(), prepared: new Map() })
     expect(v).toMatchObject({ id: 'h1', unread: false, remoteImagesBlocked: true, imagesShown: false })
-    expect(v.messages[0]!.body).toEqual({ kind: 'text', text: 'Hi Ana, how are you?' })
-    const body = v.messages[1]!.body
+    // Newest first: the thread [text, html] (oldest first) reads html, then text.
+    expect(v.messages.map((x) => x.id)).toEqual(['h1', 't1'])
+    expect(v.messages[1]!.body).toEqual({ kind: 'text', text: 'Hi Ana, how are you?' })
+    const body = v.messages[0]!.body
     if (body.kind !== 'html') throw new Error('expected html')
     expect(body.srcdoc).not.toContain('onclick')
     expect(body.srcdoc).toContain(`${ORIGIN}/m/email/inbox/attachments/a1?inline=1`)
     expect(body.srcdoc).toContain("img-src data: https://os.example.com/m/email/inbox/attachments/\"")
-    expect(v.messages[1]!.attachments).toEqual([
+    expect(v.messages[0]!.attachments).toEqual([
       { id: 'a1', filename: 'logo.gif', contentType: 'image/gif', sizeBytes: 9, blocked: false, kept: true, href: '/m/email/inbox/attachments/a1' },
       { id: 'a2', filename: 'attachment', contentType: 'application/pdf', sizeBytes: 5, blocked: true, kept: true, href: '/m/email/inbox/attachments/a2' },
     ])
