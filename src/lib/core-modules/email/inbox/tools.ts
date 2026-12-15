@@ -13,6 +13,7 @@ import { livePrivacy, type PrivacyReader } from '$lib/server/privacy'
 import { InboxError } from './errors'
 import { RECIPIENT_LIMIT_MAX, companyRecipients, suggestRecipients, type VisibleContacts } from './recipients'
 import { sendMail } from './send'
+import { composeSignature, type SignatureFields } from './signature'
 import {
   addAlias,
   assignPersonalMailbox,
@@ -25,6 +26,7 @@ import {
   listLabels,
   mailboxAdmin,
   moveMessage,
+  readableMailbox,
   readableMailboxes,
   removeAlias,
   setCatchAll,
@@ -64,6 +66,8 @@ export type InboxToolDeps = {
   contacts?: (ctx: ToolContext) => VisibleContacts
   /** Privacy mode for the caller (live: $lib/server/privacy). */
   privacy?: PrivacyReader
+  /** The caller's name and org-chart position, and the company name (live: org.chart as the caller + the company identity). */
+  signatureFacts?: (ctx: ToolContext) => Promise<Omit<SignatureFields, 'email'>>
 }
 
 const ROLES = { roles: ['admin', 'member', 'agent'] }
@@ -138,6 +142,7 @@ const updateManyInput = z
   })
   .strict()
   .refine((i) => i.folder !== undefined || i.read !== undefined || i.starred !== undefined || i.label !== undefined, 'give folder, read, starred or label')
+const signatureInput = z.object({ mailboxId: mailboxId.optional() }).strict()
 const deleteForeverInput = z
   .object({ messageIds: z.array(z.uuid()).min(1).max(BULK_MAIL_MAX).describe(`mail ids in Trash (email.mail_list folder trash), at most ${BULK_MAIL_MAX}`) })
   .strict()
@@ -318,6 +323,17 @@ async function liveCreateTask(ctx: ToolContext, title: string): Promise<{ taskId
   return { taskId: out.task.id }
 }
 
+/** The caller's seat in org.chart (as the caller, so its own visibility rule applies) and the company's name. */
+async function liveSignatureFacts(ctx: ToolContext): Promise<Omit<SignatureFields, 'email'>> {
+  const { appKernel } = await import('$lib/server/boot')
+  const { companyIdentity } = await import('$lib/server/overview/sources')
+  const chart = (await (await appKernel()).registry.execute('org.chart', {}, ctx)) as {
+    people: { id: string; name: string; title: string | null }[]
+  }
+  const me = chart.people.find((p) => p.id === ctx.principal.id)
+  return { name: me?.name ?? null, title: me?.title ?? null, company: (await companyIdentity()).name }
+}
+
 /** The person the call acts as: the principal itself (a member, or an agent key that is one). */
 const actor = (ctx: ToolContext) => ctx.principal.id
 
@@ -329,6 +345,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
   const contacts = opts.contacts ?? liveContacts
   const createTask = opts.createTask ?? liveCreateTask
   const privacy = opts.privacy ?? livePrivacy
+  const signatureFacts = opts.signatureFacts ?? liveSignatureFacts
 
   /** As the mailbox pages: a failed receipt-rule sync keeps the change and reports Amazon's reason. */
   const synced = async <T extends object>(out: T) => {
@@ -383,6 +400,16 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
         const shown = await privacy(actor(ctx))
         const suggestions = await suggestRecipients(deps, actor(ctx), input, contacts(ctx), shown)
         return input.company ? { suggestions, company: await companyRecipients(deps, actor(ctx), shown) } : { suggestions }
+      },
+    ),
+    read(
+      'email.signature_generate',
+      'Draft a mail signature for yourself from what the company knows: your name and position (org chart), the company name, and the address of the mailbox you write from (mailboxId, optional). A fixed layout; unknown parts are left out. Nothing is saved: the text is for you to edit and put under a mail.',
+      signatureInput,
+      async (ctx, input: z.infer<typeof signatureInput>) => {
+        const email = input.mailboxId ? (await readableMailbox(await inbox(), actor(ctx), input.mailboxId)).address : null
+        const fields: SignatureFields = { ...(await signatureFacts(ctx)), email }
+        return { signature: composeSignature(fields), fields }
       },
     ),
     read(

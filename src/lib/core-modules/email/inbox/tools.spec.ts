@@ -41,6 +41,7 @@ async function setup() {
     cancelScheduled: async (id) => {
       cancelled.push(id)
     },
+    signatureFacts: async (ctx) => ({ name: ctx.principal.id === 'ana' ? 'Ana Muster' : null, title: 'Head of Sales', company: 'Acme GmbH' }),
   })
   const t = (name: string): ToolDescriptor => {
     const found = tools.find((x) => x.name === name)
@@ -145,6 +146,15 @@ describe('working mail', () => {
     }
     expect(refused.updated).toEqual([])
     await expect(t('email.mail_update_many').handler(as('ana'), { messageIds: [mail.id] })).rejects.toThrow()
+  })
+
+  it('drafts a signature from the org chart, the company and the mailbox address (wish 3a7f2bbe)', async () => {
+    const { t, ana } = await setup()
+    const out = (await t('email.signature_generate').handler(as('ana'), { mailboxId: ana.id })) as { signature: string }
+    expect(out.signature).toBe(`-- \nAna Muster\nHead of Sales · Acme GmbH\n${ana.address}`)
+    const noBox = (await t('email.signature_generate').handler(as('ana'), {})) as { signature: string }
+    expect(noBox.signature).toBe('-- \nAna Muster\nHead of Sales · Acme GmbH')
+    await expect(t('email.signature_generate').handler(as('ben'), { mailboxId: ana.id })).rejects.toMatchObject({ code: 'not_found' })
   })
 
   it('deletes mails for good, but only from Trash', async () => {

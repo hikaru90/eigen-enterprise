@@ -72,6 +72,28 @@
     return ((await res.json()) as { suggestions: Suggestion[] }).suggestions
   }
 
+  // ── "Generate signature" (wish 3a7f2bbe): email.signature_generate, appended for the person to edit ──
+  let signing = $state(false)
+  let signatureError = $state<string | null>(null)
+  async function generateSignature() {
+    signing = true
+    signatureError = null
+    try {
+      const q = from ? `?mailboxId=${encodeURIComponent(from)}` : ''
+      const res = await fetch(`/m/email/inbox/signature${q}`)
+      if (!res.ok) throw new Error(m.email_signature_failed({ status: res.status }))
+      const { signature } = (await res.json()) as { signature: string }
+      if (signature === '') throw new Error(m.email_signature_nothing_known())
+      body = body.trimEnd() === '' ? `\n\n${signature}` : `${body.trimEnd()}\n\n${signature}`
+      await tick()
+      bodyInput?.focus()
+    } catch (err) {
+      signatureError = err instanceof Error ? err.message : String(err)
+    } finally {
+      signing = false
+    }
+  }
+
   async function companyFromServer(): Promise<Person[]> {
     const res = await fetch('/m/email/inbox/recipients?company=1')
     if (!res.ok) throw new Error(`The company's addresses failed to load (${res.status}).`)
@@ -498,6 +520,17 @@
       class="min-h-[14rem] flex-1 font-sans text-sm"
       data-testid="compose-body"
     />
+    <div class="flex flex-wrap items-center gap-2">
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        disabled={signing || busy}
+        onclick={() => void generateSignature()}
+        data-testid="compose-generate-signature">{m.email_signature_generate()}</Button
+      >
+      {#if signatureError}<span class="text-xs text-destructive" role="alert">{signatureError}</span>{/if}
+    </div>
 
     {#if draft.forwarded.length > 0 || draft.notForwarded.length > 0}
       <ul
