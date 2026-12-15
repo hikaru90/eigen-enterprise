@@ -1,5 +1,5 @@
 {
-  "coreApi": "1.6.0",
+  "coreApi": "1.7.0",
   "events": [
     {
       "module": "members",
@@ -27946,6 +27946,44 @@
       "approval": {
         "always": false,
         "gated": true,
+        "risk": "destructive"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "messageIds": {
+            "description": "mail ids in Trash (email.mail_list folder trash), at most 100",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "messageIds"
+        ],
+        "type": "object"
+      },
+      "module": "email",
+      "name": "email.mail_delete_forever",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
         "risk": "internal"
       },
       "auditClass": "mutate",
@@ -29543,6 +29581,36 @@
         "roles": [
           "admin",
           "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "mailboxId": {
+            "description": "the mailbox id (email.mailbox_list)",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "email",
+      "name": "email.signature_generate",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
         ]
       }
     },
@@ -39108,7 +39176,8 @@
                     "coworker",
                     "recap",
                     "calendar_invite",
-                    "mail"
+                    "mail",
+                    "module"
                   ],
                   "type": "string"
                 },
@@ -39416,7 +39485,8 @@
                     "coworker",
                     "recap",
                     "calendar_invite",
-                    "mail"
+                    "mail",
+                    "module"
                   ],
                   "type": "string"
                 },

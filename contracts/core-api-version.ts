@@ -20,4 +20,7 @@
 // BrainEntityConflictError), interactionsOf(ctx).summaryOf (one aggregate per key over addresses and domains),
 // interactions.summary takes `keys`, and the crm module's events (crm.record_created, crm.record_updated,
 // crm.stage_changed, crm.list_entry_added) in the catalog; additive.
-export const CORE_API_VERSION = '1.6.0'
+// 1.7.0: calls on the SDK (wishes 82d4a652, 69d2a3f1) — notificationsOf(ctx).notify (bell notices from a module,
+// contracts/sdk/official/notifications.ts; table module_notices, migration 0288; inbox kind `module`) and the
+// email.personal-mail port's ownMailbox + send (a module's mail from the person's mailbox, filed in Sent); additive.
+export const CORE_API_VERSION = '1.7.0'
