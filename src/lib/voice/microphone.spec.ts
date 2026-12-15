@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { DEVICES_KEY, type DeviceInfo } from '$lib/calls/devices'
-import { ChosenMicrophoneUnavailable, chosenMicrophoneMessage, openMicrophone, type MicrophoneDeps } from './microphone'
+import { ChosenMicrophoneUnavailable, MICROPHONE_LABEL_KEY, chosenMicrophoneMessage, openMicrophone, type MicrophoneDeps } from './microphone'
 
 /**
  * Voice paths (dictation, voice messages, the voice input button) open the microphone the
@@ -64,6 +64,26 @@ describe('openMicrophone', () => {
       expect(store.setItem).toHaveBeenCalledWith(DEVICES_KEY, JSON.stringify({ audiooutput: 'spk-1' }))
     },
   )
+
+  it('wish 8ae3aec6: the chosen id rotated but the same-named microphone is listed — the choice follows it, that device records', async () => {
+    const setItem = vi.fn()
+    const store = {
+      getItem: (k: string) =>
+        k === DEVICES_KEY ? JSON.stringify({ audioinput: 'old-id' }) : k === MICROPHONE_LABEL_KEY ? 'USB Mic' : null,
+      setItem,
+    }
+    const d = deps({
+      storage: store,
+      getUserMedia: vi.fn().mockRejectedValueOnce(domError('OverconstrainedError')).mockResolvedValue(stream),
+      enumerateDevices: vi.fn(async () => [
+        { kind: 'audioinput' as const, deviceId: 'builtin', label: 'Built-in' },
+        { kind: 'audioinput' as const, deviceId: 'new-id', label: 'USB Mic' },
+      ]),
+    })
+    await expect(openMicrophone(d)).resolves.toEqual({ stream, staleChoiceCleared: false })
+    expect(d.getUserMedia).toHaveBeenLastCalledWith({ audio: { deviceId: { exact: 'new-id' } } })
+    expect(setItem).toHaveBeenCalledWith(DEVICES_KEY, JSON.stringify({ audioinput: 'new-id' }))
+  })
 
   it('the chosen microphone is still listed but will not open: an explicit error naming it, nothing recorded', async () => {
     const stop = vi.fn()

@@ -28,6 +28,7 @@
 <script lang="ts">
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { m } from '$lib/paraglide/messages.js'
+  import { rememberMicrophoneLabel } from '$lib/voice/microphone'
   import { onDestroy, onMount } from 'svelte'
   import {
     deviceOptions,
@@ -111,6 +112,10 @@
     try {
       if (id === DEFAULT) forget(env.storage, kind)
       else remember(env.storage, kind, id)
+      // The name too: browsers rotate device ids, and voice finds the same microphone by it (wish 8ae3aec6).
+      if (kind === 'audioinput') {
+        rememberMicrophoneLabel(env.storage, id === DEFAULT ? null : (lists.audioinput.find((d) => d.id === id)?.label ?? null))
+      }
       remembered = readRemembered(env.storage)
     } catch (err) {
       console.error('[devices] remembering the audio device failed', err)

@@ -8,6 +8,7 @@ import {
   POOL_PROVIDERS,
   assertPoolModel,
   chatModels,
+  chatOutputBudget,
   isPoolModel,
   isServedOn,
   modelMaxTools,
@@ -189,5 +190,18 @@ describe('vision (images and PDFs, vision.ts)', () => {
     expect(visionModel('~deepseek/deepseek-flash-latest', 'openrouter')).toBe('mistralai/mistral-large-4-0')
     expect(visionModel('~deepseek/deepseek-flash-latest', 'opper')).toBe('mistralai/mistral-large-4-0')
     expect(visionModel('qwen/qwen3.8-flash', 'opper')).toBe('mistralai/mistral-large-4-0')
+  })
+})
+
+describe('chat output budget (wish e7ac122f: reasoning ate the whole max_tokens)', () => {
+  it('a thinking model gets its reasoning allowance on top of the text budget', () => {
+    const deepseek = MODEL_POOL.find((m) => m.id === '~deepseek/deepseek-flash-latest')!
+    expect(deepseek.reasoningBudget).toBeGreaterThan(0)
+    expect(chatOutputBudget(deepseek.id, 8192)).toBe(8192 + deepseek.reasoningBudget!)
+  })
+
+  it('a model without thinking, or outside the pool, sends the text budget as is', () => {
+    expect(chatOutputBudget('mistralai/mistral-large-4-0', 8192)).toBe(8192)
+    expect(chatOutputBudget('gpt-test', 256)).toBe(256)
   })
 })
