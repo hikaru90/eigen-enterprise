@@ -61,11 +61,14 @@ const SERVER_ONLY = (p) => p.split('/').includes('server') || /\.server\.[a-z]+$
  * day to 160 / 448 KB when co-workers merged after messages and calls: the messages/calls kit pieces
  * (ModuleEmbed and its island host, presence views, call feed/presence bridges) plus co-workers' (org
  * diagram, action feedback, @handle chip, avatar crop, AI-usage period/format) measured 139 files /
- * 384,824 bytes; the rest is headroom for drive (the last wave-5 merge). Raise again only deliberately,
- * with the reason here.
+ * 384,824 bytes; the rest is headroom for drive (the last wave-5 merge). Raised a fifth time (2026-12-15)
+ * to 200 / 640 KB for the CRM's records UI (plan/phase-crm.md C2: table, board, toolbar, record page,
+ * their editors and view rules in src/lib/components/records, 20 files / ~138 KB): 156 files / 414,734
+ * bytes before, 176 files / ~553 KB with it; the rest is headroom for the CRM / Contacts pages built on it.
+ * Raise again only deliberately, with the reason here.
  */
-export const MAX_FILES = 160
-export const MAX_BYTES = 448_000
+export const MAX_FILES = 200
+export const MAX_BYTES = 640_000
 const PARAGLIDE = '$lib/paraglide/'
 /**
  * SvelteKit's generated route types. A module repo has no route manifest, so a type-only import of it

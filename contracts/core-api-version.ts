@@ -13,4 +13,7 @@
 // 1.5.0: CRM groundwork (plan/phase-crm.md C0) — ctx.interactions (the interaction ledger), ctx.brainEntities
 // (entities by domain / address), ctx.plan (planOf: what the hosting plan includes), event subscriptions for
 // official modules (subscribe + deliverTestEvent), members.interactions_* and kernel.module_subscriptions; additive.
-export const CORE_API_VERSION = '1.5.0'
+// 1.6.0: records UI in the official-module kit (plan/phase-crm.md C2) — RecordsTable, RecordsBoard, RecordsToolbar,
+// RecordPage and their parts, editors, view model and filter/sort rules from $lib/components/records, re-exported by
+// contracts/sdk/official/ui; additive (new kit exports and their message keys in the host surface).
+export const CORE_API_VERSION = '1.6.0'

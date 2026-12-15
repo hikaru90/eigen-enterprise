@@ -200,6 +200,8 @@ export default defineConfig({
       'src/lib/components/module-embed.svelte.spec.ts',
       'src/lib/module-kit/shims/island-services.svelte.spec.ts',
       'src/lib/module-kit/shims/island-test-props.svelte.spec.ts',
+      // The core's records UI (plan/phase-crm.md C2): table, board, toolbar, record page.
+      'src/lib/components/records/*.svelte.spec.ts',
     ],
     exclude: ['src/routes/demo/playwright/**/*.ts', '**/*.e2e.ts'],
     // Spec files run in parallel (gate stream A, plan/phase-gate-100x.md). Measured on
