@@ -87,6 +87,35 @@ describe('island host API: submit', () => {
   })
 })
 
+describe('island host API: submit with the FormData enhance captured', () => {
+  it('posts that FormData as is, not the form element read again at post time', async () => {
+    const sent: unknown[] = []
+    const api = createIslandHostApi({
+      goto: noop,
+      invalidate: noop,
+      invalidateAll: noop,
+      applyAction: noop,
+      deserialize: () => ({ type: 'success', status: 200 }),
+      publicEnv: {},
+      pageData: () => ({}),
+      fetch: async (_url, init) => {
+        sent.push(init?.body)
+        return new Response('{}')
+      },
+      sync: noop,
+      navigation: nav,
+      service: noService,
+      shallow: noShallow,
+    })
+    const captured = { captured: true } as unknown as FormData
+    vi.stubGlobal('FormData', class {})
+    const form = { action: 'https://os.test/m/search-console/keywords?/decide' } as HTMLFormElement
+    await api.submit(form, null, captured)
+    expect(sent).toEqual([captured])
+    vi.unstubAllGlobals()
+  })
+})
+
 describe('island host API: invalidate(dep)', () => {
   it("invalidates the core's loads that depend on it, then every island re-reads its props", async () => {
     const calls: unknown[] = []
