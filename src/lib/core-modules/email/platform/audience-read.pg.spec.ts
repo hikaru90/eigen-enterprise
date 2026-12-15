@@ -130,6 +130,18 @@ describe.skipIf(!url)('email audience read (Postgres)', () => {
     })
   })
 
+  it('a row changed within the settle window comes on a later read, not now', async () => {
+    await inRolledBackTx(async (tx) => {
+      const l = await list(tx, `Settle ${tag}`)
+      const old = await contact(tx, l, `old.${tag}@acme.test`, '2026-12-01T10:00:00Z')
+      await tx.execute(dsql`
+        INSERT INTO mail_contacts (list_id, email, first_name, status, token, updated_at)
+        VALUES (${l}::uuid, ${`fresh.${tag}@acme.test`}, 'Ada', 'subscribed', ${`t_${randomUUID()}`}, now())`)
+      const page = await emailAudienceRead(tx).changedSince([l], null, 500)
+      expect(page.map((c) => c.id)).toEqual([old])
+    })
+  })
+
   it('no lists, unknown lists and a limit outside 1–500', async () => {
     await inRolledBackTx(async (tx) => {
       const read = emailAudienceRead(tx)

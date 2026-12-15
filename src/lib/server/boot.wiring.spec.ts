@@ -800,6 +800,10 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'crm.record_value_history',
   'crm.records_query',
   'crm.records_search',
+  // CRM 0.2.0 (C5): every member reads the sync's state; switching sources and a pass now are checked as admin inside the tools.
+  'crm.sync_run_now',
+  'crm.sync_set',
+  'crm.sync_status',
   'crm.view_create',
   'crm.view_delete',
   'crm.view_update',

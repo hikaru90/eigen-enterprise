@@ -22,6 +22,8 @@ import type {
  */
 
 export const EMAIL_AUDIENCE_MAX_LIMIT = 500
+/** changedSince answers rows last changed at least this long ago (the contract's settle window). */
+export const EMAIL_AUDIENCE_SETTLE_SECONDS = 5
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -71,7 +73,15 @@ export function emailAudienceRead(handle: DbHandle): ModuleEmailAudience {
           updatedAt: updatedAtIso,
         })
         .from(mailContacts)
-        .where(and(inArray(mailContacts.listId, ids), after))
+        .where(
+          and(
+            inArray(mailContacts.listId, ids),
+            // Settled rows only: updated_at is the app's clock, so a write committing late could land
+            // behind a cursor that already moved on (contracts/sdk/official/email-audience.ts).
+            sql`${mailContacts.updatedAt} <= now() - make_interval(secs => ${EMAIL_AUDIENCE_SETTLE_SECONDS})`,
+            after,
+          ),
+        )
         .orderBy(asc(mailContacts.updatedAt), asc(mailContacts.id))
         .limit(limit)
       return rows.map((r) => ({

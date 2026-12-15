@@ -37,7 +37,9 @@ export type ModuleEmailAudience = {
   lists(): Promise<EmailAudienceList[]>
   /**
    * The people on these lists changed after `cursor` (by `updated_at`, then `id`), oldest first, at
-   * most `limit` (1–500). `null` = from the start. An unknown list id contributes nothing.
+   * most `limit` (1–500). `null` = from the start. An unknown list id contributes nothing. Only rows
+   * last changed at least 5 seconds ago are answered (`updated_at` is the app's clock: a write
+   * committing late must not land behind a cursor that moved on); a newer change comes on a later read.
    */
   changedSince(listIds: string[], cursor: EmailAudienceCursor | null, limit: number): Promise<EmailAudienceContact[]>
 }

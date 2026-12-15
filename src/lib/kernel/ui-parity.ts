@@ -186,6 +186,9 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/crm/attributes ?/attributeCreate': tool('crm.attribute_create'),
   '/(nucleus)/m/crm/attributes ?/attributeUpdate': tool('crm.attribute_update'),
   '/(nucleus)/m/crm/attributes ?/attributeArchive': tool('crm.attribute_archive'),
+  // CRM 0.2.0 (C5): Import & sync — sources switched by admins, one pass on demand.
+  '/(nucleus)/m/crm/sync ?/syncSet': tool('crm.sync_set'),
+  '/(nucleus)/m/crm/sync ?/syncRunNow': tool('crm.sync_run_now'),
   '/(nucleus)/m/calendar ?/acceptProposal': tool('calendar.accept_proposal'),
   '/(nucleus)/m/calendar ?/respond': tool('calendar.respond'),
   '/(nucleus)/m/calendar/booking ?/createBookingPage': tool('calendar.create_booking_page'),
