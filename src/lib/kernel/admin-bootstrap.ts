@@ -27,6 +27,7 @@ import { moduleSource } from './cloudevents'
 import { KernelError } from './errors'
 import { emitKernelEvent } from './events'
 import { createExportTools, KERNEL_EXPORT_TOOL_NAMES, type ExportPort } from './export-tools'
+import { createImportTools, KERNEL_IMPORT_TOOL_NAMES, type ImportPort } from './import-tools'
 import { createModuleDataTools, KERNEL_MODULE_DATA_TOOL_NAMES, type ModuleDataPort } from './module-data-tools'
 import { createAiCreditTools, KERNEL_AI_CREDIT_TOOL_NAMES, type AiCreditPort } from './ai-credit-tools'
 import { createAiMonthlyLimitTools, KERNEL_AI_MONTHLY_LIMIT_TOOL_NAMES, type AiMonthlyLimitPort } from './ai-monthly-limit-tools'
@@ -88,6 +89,8 @@ export type RegisterAdminToolsOptions = {
   plan?: PlanPort
   /** Overrides the live company-export port (tests inject fakes). */
   exports?: ExportPort
+  /** Overrides the live company-import port (tests inject fakes). */
+  imports?: ImportPort
   /** Overrides the live module-tables port (kernel.module_data_*; tests inject fakes). */
   moduleData?: ModuleDataPort
   /** Overrides the live decision-log port (tests inject fakes). */
@@ -135,6 +138,7 @@ export async function registerAdminTools(
       ...KERNEL_AI_USAGE_TOOL_NAMES,
       ...KERNEL_PLAN_TOOL_NAMES,
       ...KERNEL_EXPORT_TOOL_NAMES,
+      ...KERNEL_IMPORT_TOOL_NAMES,
       ...KERNEL_MODULE_DATA_TOOL_NAMES,
       ...KERNEL_DECISION_TOOL_NAMES,
       ...KERNEL_PATTERN_TOOL_NAMES,
@@ -173,6 +177,7 @@ export async function registerAdminTools(
     ...createAiUsageTools({ port: aiUsagePort }),
     ...createPlanTools({ port: options.plan ?? livePlanPort() }),
     ...createExportTools({ port: options.exports ?? liveExportPort() }),
+    ...createImportTools({ port: options.imports ?? liveImportPort() }),
     ...createModuleDataTools({ port: options.moduleData ?? liveModuleDataPort(kernel) }),
     ...createDecisionTools({ port: options.decisions ?? liveDecisionsPort() }),
     ...createPatternTools({ port: options.patterns ?? livePatternsPort() }),
@@ -383,6 +388,19 @@ function liveExportPort(): ExportPort {
     get: async (id) => (await live()).get(id),
     list: async () => (await live()).list(),
     remove: async (id) => (await live()).remove(id),
+  }
+}
+
+/** The live company-import port, loaded on first use (registering the tools touches no server module). */
+function liveImportPort(): ImportPort {
+  const live = async () => (await import('$lib/server/import/company/live')).liveImportPort
+  return {
+    isAdmin: async (userId) => (await live()).isAdmin(userId),
+    start: async (userId, archive) => (await live()).start(userId, archive),
+    assign: async (id, assignments) => (await live()).assign(id, assignments),
+    run: async (id, userId) => (await live()).run(id, userId),
+    get: async (id) => (await live()).get(id),
+    latest: async () => (await live()).latest(),
   }
 }
 
