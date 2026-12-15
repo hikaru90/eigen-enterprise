@@ -207,6 +207,26 @@
       "type": "contribute.status_changed"
     },
     {
+      "module": "crm",
+      "payload": null,
+      "type": "crm.list_entry_added"
+    },
+    {
+      "module": "crm",
+      "payload": null,
+      "type": "crm.record_created"
+    },
+    {
+      "module": "crm",
+      "payload": null,
+      "type": "crm.record_updated"
+    },
+    {
+      "module": "crm",
+      "payload": null,
+      "type": "crm.stage_changed"
+    },
+    {
       "module": "demo",
       "payload": null,
       "type": "demo.guest_access_changed"
@@ -29516,11 +29536,45 @@
             "maxItems": 200,
             "minItems": 1,
             "type": "array"
+          },
+          "keys": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "addresses": {
+                  "items": {
+                    "maxLength": 320,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 200,
+                  "type": "array"
+                },
+                "domains": {
+                  "items": {
+                    "maxLength": 320,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                },
+                "key": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
           }
         },
-        "required": [
-          "addresses"
-        ],
         "type": "object"
       },
       "module": "members",
