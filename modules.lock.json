@@ -1,18 +1,18 @@
 {
   "brand": {
-    "version": "1.1.0",
+    "version": "1.2.0",
     "repo": "hikaru90/ee-mod-brand",
-    "sha256": "3a652eef5fe882d284bc7e55e26f97440336b19f3f238a7e4cdcb3b2f6816c61"
+    "sha256": "c3b598611f136886eb4129d2cee70b42210a1c0b514e5db95ec6d06c58167073"
   },
   "calendar": {
-    "version": "1.6.0",
+    "version": "1.7.0",
     "repo": "hikaru90/ee-mod-calendar",
-    "sha256": "faa695b4d20e919c180e876a18be166f3ef76faf21eb0eb8e18113e915bbc640"
+    "sha256": "4dd20bde62ea48ab5638a2a8e15b9ec32f2da6869c3939791cd50ed794be7da3"
   },
   "calls": {
-    "version": "1.4.0",
+    "version": "1.5.0",
     "repo": "hikaru90/ee-mod-calls",
-    "sha256": "e3f1957fd943240de732764a0165732cd19f5a680142d2d4211e579a1403685d"
+    "sha256": "16401bc0b6fa8d34ca136b08b7c8068dc420269927b8d645d476cdad0c906366"
   },
   "connect-hub": {
     "version": "1.0.0",
@@ -80,9 +80,9 @@
     "sha256": "b9372915e05878dff08c47bb03614d5ab27bb129ebf1542cfd266d929c342268"
   },
   "search-console": {
-    "version": "0.6.0",
+    "version": "0.6.1",
     "repo": "hikaru90/ee-mod-search-console",
-    "sha256": "43cac4402559b6fb25bff919245a2c786a14e0e756a7edc89624af5da8d79cb9"
+    "sha256": "86deee4dd341c515f3c4a5a9704c4ca4452b453004f3a5431415c06701ccabbc"
   },
   "support": {
     "version": "0.1.0",

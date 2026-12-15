@@ -1678,6 +1678,27 @@
     },
     {
       "approval": {
+        "always": true,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.graph_rebuild",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
         "always": false,
         "gated": false,
         "risk": null
@@ -3586,7 +3607,8 @@
                 "linkedin",
                 "facebook",
                 "x",
-                "tiktok"
+                "tiktok",
+                "reddit"
               ],
               "type": "string"
             },
@@ -3856,7 +3878,8 @@
                 "linkedin",
                 "facebook",
                 "x",
-                "tiktok"
+                "tiktok",
+                "reddit"
               ],
               "type": "string"
             },
@@ -3910,7 +3933,8 @@
                 "linkedin",
                 "facebook",
                 "x",
-                "tiktok"
+                "tiktok",
+                "reddit"
               ],
               "type": "string"
             },
@@ -3937,6 +3961,12 @@
               "posted"
             ],
             "type": "string"
+          },
+          "subreddit": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "title": {
             "maxLength": 120,
@@ -4080,7 +4110,8 @@
                 "linkedin",
                 "facebook",
                 "x",
-                "tiktok"
+                "tiktok",
+                "reddit"
               ],
               "type": "string"
             },
@@ -4134,7 +4165,8 @@
                 "linkedin",
                 "facebook",
                 "x",
-                "tiktok"
+                "tiktok",
+                "reddit"
               ],
               "type": "string"
             },
@@ -4164,6 +4196,12 @@
               "posted"
             ],
             "type": "string"
+          },
+          "subreddit": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "title": {
             "maxLength": 120,
@@ -4207,6 +4245,8 @@
             "type": "object"
           },
           "files": {
+            "default": [],
+            "description": "optional: none makes a text-only post",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -4235,7 +4275,6 @@
               "type": "object"
             },
             "maxItems": 10,
-            "minItems": 1,
             "type": "array"
           },
           "networks": {
@@ -4245,7 +4284,8 @@
                 "linkedin",
                 "facebook",
                 "x",
-                "tiktok"
+                "tiktok",
+                "reddit"
               ],
               "type": "string"
             },
@@ -4265,12 +4305,17 @@
             ],
             "type": "string"
           },
+          "subreddit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "title": {
             "type": "string"
           }
         },
         "required": [
-          "files",
           "networks",
           "title"
         ],
@@ -5460,6 +5505,47 @@
     {
       "approval": {
         "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "response": {
+            "description": "accepted, tentative (maybe) or declined",
+            "enum": [
+              "accepted",
+              "tentative",
+              "declined"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "response"
+        ],
+        "type": "object"
+      },
+      "module": "calendar",
+      "name": "calendar.respond",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
         "gated": true,
         "risk": "internal"
       },
@@ -6200,6 +6286,37 @@
     {
       "approval": {
         "always": false,
+        "gated": true,
+        "risk": "external"
+      },
+      "auditClass": "external",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id"
+        ],
+        "type": "object"
+      },
+      "module": "calls",
+      "name": "calls.cancel",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
         "gated": false,
         "risk": null
       },
@@ -6445,6 +6562,10 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "include_cancelled": {
+            "description": "also list meetings that were called off (calls.cancel); left out by default",
+            "type": "boolean"
+          },
           "limit": {
             "maximum": 200,
             "minimum": 1,
@@ -6522,6 +6643,57 @@
       },
       "module": "calls",
       "name": "calls.remove_guest",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "external"
+      },
+      "auditClass": "external",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "duration_minutes": {
+            "description": "the new length in minutes",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "starts_at": {
+            "description": "the new start (ISO time)",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "the host’s IANA time zone: the invitation shows times in it",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id",
+          "duration_minutes",
+          "starts_at",
+          "time_zone"
+        ],
+        "type": "object"
+      },
+      "module": "calls",
+      "name": "calls.reschedule",
       "output": null,
       "permission": {
         "roles": [
@@ -32566,6 +32738,1666 @@
           "requestedBy",
           "status",
           "summary"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": true,
+        "gated": false,
+        "risk": "destructive"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "assignments": {
+            "additionalProperties": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "description": "Exported person id → member id here (null clears). Several people may get the same member.",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assignments",
+          "id"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "kernel.import_company_assign",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "email": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "email",
+                "id",
+                "name",
+                "role"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "email": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "memberId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                },
+                "suggestedMemberId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "email",
+                "id",
+                "memberId",
+                "name",
+                "role",
+                "suggestedMemberId"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "phase": {
+                    "enum": [
+                      "tables",
+                      "files",
+                      "finishing"
+                    ],
+                    "type": "string"
+                  },
+                  "rows": {
+                    "type": "number"
+                  },
+                  "table": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tablesDone": {
+                    "type": "number"
+                  },
+                  "tablesTotal": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "phase",
+                  "rows",
+                  "table",
+                  "tablesDone",
+                  "tablesTotal"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "files": {
+                    "type": "number"
+                  },
+                  "keptOwn": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "rows": {
+                          "type": "number"
+                        },
+                        "table": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "rows",
+                        "table"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "reconnect": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "reason": {
+                          "type": "string"
+                        },
+                        "rows": {
+                          "type": "number"
+                        },
+                        "table": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "reason",
+                        "rows",
+                        "table"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "skipped": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "reason": {
+                          "type": "string"
+                        },
+                        "rows": {
+                          "type": "number"
+                        },
+                        "table": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "reason",
+                        "rows",
+                        "table"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "tables": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "duplicates": {
+                          "type": "number"
+                        },
+                        "rows": {
+                          "type": "number"
+                        },
+                        "skipped": {
+                          "type": "number"
+                        },
+                        "table": {
+                          "type": "string"
+                        },
+                        "unlinked": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "duplicates",
+                        "rows",
+                        "skipped",
+                        "table",
+                        "unlinked"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "vectors": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reembed": {
+                        "type": "number"
+                      },
+                      "reused": {
+                        "type": "number"
+                      },
+                      "tables": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "action": {
+                              "enum": [
+                                "reuse",
+                                "reembed"
+                              ],
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "table": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "action",
+                            "reason",
+                            "table"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "reembed",
+                      "reused",
+                      "tables"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "files",
+                  "keptOwn",
+                  "reconnect",
+                  "skipped",
+                  "tables",
+                  "vectors"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requestedBy": {
+            "type": "string"
+          },
+          "source": {
+            "additionalProperties": false,
+            "properties": {
+              "appVersion": {
+                "type": "string"
+              },
+              "company": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "embeddingModel": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "exportedAt": {
+                "type": "string"
+              },
+              "format": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "appVersion",
+              "company",
+              "embeddingModel",
+              "exportedAt",
+              "format"
+            ],
+            "type": "object"
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "uploaded",
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "deleted"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "bytes",
+          "createdAt",
+          "error",
+          "finishedAt",
+          "id",
+          "members",
+          "people",
+          "progress",
+          "ready",
+          "report",
+          "requestedBy",
+          "source",
+          "startedAt",
+          "status"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": true,
+        "gated": false,
+        "risk": "destructive"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "kernel.import_company_run",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "email": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "email",
+                "id",
+                "name",
+                "role"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "email": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "memberId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                },
+                "suggestedMemberId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "email",
+                "id",
+                "memberId",
+                "name",
+                "role",
+                "suggestedMemberId"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "phase": {
+                    "enum": [
+                      "tables",
+                      "files",
+                      "finishing"
+                    ],
+                    "type": "string"
+                  },
+                  "rows": {
+                    "type": "number"
+                  },
+                  "table": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tablesDone": {
+                    "type": "number"
+                  },
+                  "tablesTotal": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "phase",
+                  "rows",
+                  "table",
+                  "tablesDone",
+                  "tablesTotal"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "files": {
+                    "type": "number"
+                  },
+                  "keptOwn": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "rows": {
+                          "type": "number"
+                        },
+                        "table": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "rows",
+                        "table"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "reconnect": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "reason": {
+                          "type": "string"
+                        },
+                        "rows": {
+                          "type": "number"
+                        },
+                        "table": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "reason",
+                        "rows",
+                        "table"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "skipped": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "reason": {
+                          "type": "string"
+                        },
+                        "rows": {
+                          "type": "number"
+                        },
+                        "table": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "reason",
+                        "rows",
+                        "table"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "tables": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "duplicates": {
+                          "type": "number"
+                        },
+                        "rows": {
+                          "type": "number"
+                        },
+                        "skipped": {
+                          "type": "number"
+                        },
+                        "table": {
+                          "type": "string"
+                        },
+                        "unlinked": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "duplicates",
+                        "rows",
+                        "skipped",
+                        "table",
+                        "unlinked"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "vectors": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reembed": {
+                        "type": "number"
+                      },
+                      "reused": {
+                        "type": "number"
+                      },
+                      "tables": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "action": {
+                              "enum": [
+                                "reuse",
+                                "reembed"
+                              ],
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "table": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "action",
+                            "reason",
+                            "table"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "reembed",
+                      "reused",
+                      "tables"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "files",
+                  "keptOwn",
+                  "reconnect",
+                  "skipped",
+                  "tables",
+                  "vectors"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requestedBy": {
+            "type": "string"
+          },
+          "source": {
+            "additionalProperties": false,
+            "properties": {
+              "appVersion": {
+                "type": "string"
+              },
+              "company": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "embeddingModel": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "exportedAt": {
+                "type": "string"
+              },
+              "format": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "appVersion",
+              "company",
+              "embeddingModel",
+              "exportedAt",
+              "format"
+            ],
+            "type": "object"
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "uploaded",
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "deleted"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "bytes",
+          "createdAt",
+          "error",
+          "finishedAt",
+          "id",
+          "members",
+          "people",
+          "progress",
+          "ready",
+          "report",
+          "requestedBy",
+          "source",
+          "startedAt",
+          "status"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": true,
+        "gated": false,
+        "risk": "destructive"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "archive_base64": {
+            "description": "The company export zip (kernel.export_company’s download), base64.",
+            "maxLength": 67108864,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "archive_base64"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "kernel.import_company_start",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "email": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "email",
+                "id",
+                "name",
+                "role"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "email": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "memberId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                },
+                "suggestedMemberId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "email",
+                "id",
+                "memberId",
+                "name",
+                "role",
+                "suggestedMemberId"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "phase": {
+                    "enum": [
+                      "tables",
+                      "files",
+                      "finishing"
+                    ],
+                    "type": "string"
+                  },
+                  "rows": {
+                    "type": "number"
+                  },
+                  "table": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tablesDone": {
+                    "type": "number"
+                  },
+                  "tablesTotal": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "phase",
+                  "rows",
+                  "table",
+                  "tablesDone",
+                  "tablesTotal"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "files": {
+                    "type": "number"
+                  },
+                  "keptOwn": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "rows": {
+                          "type": "number"
+                        },
+                        "table": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "rows",
+                        "table"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "reconnect": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "reason": {
+                          "type": "string"
+                        },
+                        "rows": {
+                          "type": "number"
+                        },
+                        "table": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "reason",
+                        "rows",
+                        "table"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "skipped": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "reason": {
+                          "type": "string"
+                        },
+                        "rows": {
+                          "type": "number"
+                        },
+                        "table": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "reason",
+                        "rows",
+                        "table"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "tables": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "duplicates": {
+                          "type": "number"
+                        },
+                        "rows": {
+                          "type": "number"
+                        },
+                        "skipped": {
+                          "type": "number"
+                        },
+                        "table": {
+                          "type": "string"
+                        },
+                        "unlinked": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "duplicates",
+                        "rows",
+                        "skipped",
+                        "table",
+                        "unlinked"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "vectors": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reembed": {
+                        "type": "number"
+                      },
+                      "reused": {
+                        "type": "number"
+                      },
+                      "tables": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "action": {
+                              "enum": [
+                                "reuse",
+                                "reembed"
+                              ],
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "table": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "action",
+                            "reason",
+                            "table"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "reembed",
+                      "reused",
+                      "tables"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "files",
+                  "keptOwn",
+                  "reconnect",
+                  "skipped",
+                  "tables",
+                  "vectors"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requestedBy": {
+            "type": "string"
+          },
+          "source": {
+            "additionalProperties": false,
+            "properties": {
+              "appVersion": {
+                "type": "string"
+              },
+              "company": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "embeddingModel": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "exportedAt": {
+                "type": "string"
+              },
+              "format": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "appVersion",
+              "company",
+              "embeddingModel",
+              "exportedAt",
+              "format"
+            ],
+            "type": "object"
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "uploaded",
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "deleted"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "bytes",
+          "createdAt",
+          "error",
+          "finishedAt",
+          "id",
+          "members",
+          "people",
+          "progress",
+          "ready",
+          "report",
+          "requestedBy",
+          "source",
+          "startedAt",
+          "status"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "kernel.import_company_status",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "import": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "bytes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "error": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "finishedAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "members": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "email": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "email",
+                        "id",
+                        "name",
+                        "role"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "people": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "email": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "memberId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string"
+                        },
+                        "suggestedMemberId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "email",
+                        "id",
+                        "memberId",
+                        "name",
+                        "role",
+                        "suggestedMemberId"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "progress": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "phase": {
+                            "enum": [
+                              "tables",
+                              "files",
+                              "finishing"
+                            ],
+                            "type": "string"
+                          },
+                          "rows": {
+                            "type": "number"
+                          },
+                          "table": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "tablesDone": {
+                            "type": "number"
+                          },
+                          "tablesTotal": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "phase",
+                          "rows",
+                          "table",
+                          "tablesDone",
+                          "tablesTotal"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ready": {
+                    "type": "boolean"
+                  },
+                  "report": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "files": {
+                            "type": "number"
+                          },
+                          "keptOwn": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "rows": {
+                                  "type": "number"
+                                },
+                                "table": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "rows",
+                                "table"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "reconnect": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "reason": {
+                                  "type": "string"
+                                },
+                                "rows": {
+                                  "type": "number"
+                                },
+                                "table": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "reason",
+                                "rows",
+                                "table"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "skipped": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "reason": {
+                                  "type": "string"
+                                },
+                                "rows": {
+                                  "type": "number"
+                                },
+                                "table": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "reason",
+                                "rows",
+                                "table"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "tables": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "duplicates": {
+                                  "type": "number"
+                                },
+                                "rows": {
+                                  "type": "number"
+                                },
+                                "skipped": {
+                                  "type": "number"
+                                },
+                                "table": {
+                                  "type": "string"
+                                },
+                                "unlinked": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "duplicates",
+                                "rows",
+                                "skipped",
+                                "table",
+                                "unlinked"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "vectors": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "reembed": {
+                                "type": "number"
+                              },
+                              "reused": {
+                                "type": "number"
+                              },
+                              "tables": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "action": {
+                                      "enum": [
+                                        "reuse",
+                                        "reembed"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "reason": {
+                                      "type": "string"
+                                    },
+                                    "table": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "action",
+                                    "reason",
+                                    "table"
+                                  ],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              }
+                            },
+                            "required": [
+                              "reembed",
+                              "reused",
+                              "tables"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "files",
+                          "keptOwn",
+                          "reconnect",
+                          "skipped",
+                          "tables",
+                          "vectors"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "requestedBy": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "appVersion": {
+                        "type": "string"
+                      },
+                      "company": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "embeddingModel": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "exportedAt": {
+                        "type": "string"
+                      },
+                      "format": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "appVersion",
+                      "company",
+                      "embeddingModel",
+                      "exportedAt",
+                      "format"
+                    ],
+                    "type": "object"
+                  },
+                  "startedAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "uploaded",
+                      "queued",
+                      "running",
+                      "done",
+                      "failed",
+                      "deleted"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "bytes",
+                  "createdAt",
+                  "error",
+                  "finishedAt",
+                  "id",
+                  "members",
+                  "people",
+                  "progress",
+                  "ready",
+                  "report",
+                  "requestedBy",
+                  "source",
+                  "startedAt",
+                  "status"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "import"
         ],
         "type": "object"
       },

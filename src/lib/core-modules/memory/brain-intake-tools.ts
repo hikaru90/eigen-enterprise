@@ -140,6 +140,7 @@ export function createBrainIntakeTools(deps: BrainIntakeToolDeps = {}): ToolDesc
         'Rebuild the company graph’s projection (the Apache AGE graph `company_brain`) from the brain’s tables: it is emptied, then every compiled content is projected again with its entities and activity. Idempotent; the tables are not changed. A company import runs it as its last step. Returns how many contents and entities were projected.',
       permission: { roles: ['admin'] },
       auditClass: 'mutate',
+      approvalRisk: 'internal',
       approvalAlways: true,
       inputSchema: noInput,
       activity: () => 'Rebuilt the company graph',
