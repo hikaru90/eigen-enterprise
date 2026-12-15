@@ -19,6 +19,7 @@ import { speechToTextReadiness } from '$lib/server/llm/speech-readiness'
 import { BYOK_ENDPOINT_PROVIDER } from '$lib/server/llm/types'
 import { isByokUiEnabled } from '$lib/server/settings/byok-ui'
 import { loadAiCredit, loadAiMonthlyLimit, setAiMonthlyLimitAction } from '$lib/server/settings/ai-monthly-limit-page'
+import { loadAiReplyBudget, setAiReplyBudgetAction } from '$lib/server/settings/ai-reply-budget-page'
 import { loadMemberAiCap, setMemberAiCapAction } from '$lib/server/settings/member-ai-cap-page'
 
 export function getSafeErrorMessage(error: unknown, fallback: string) {
@@ -36,13 +37,14 @@ export async function loadLlmSettingsPage(event: RequestEvent) {
   }
 
   const userId = event.locals.user.id
-  const [isAdmin, ownerId, ai, memberAiCap, aiMonthlyLimit, aiCredit] = await Promise.all([
+  const [isAdmin, ownerId, ai, memberAiCap, aiMonthlyLimit, aiCredit, aiReplyBudget] = await Promise.all([
     isUserAdmin(userId),
     companyOwnerId(),
     readCompanyAiView(),
     loadMemberAiCap(userId),
     loadAiMonthlyLimit(userId),
     loadAiCredit(userId),
+    loadAiReplyBudget(userId),
   ])
 
   const [activeRow] = await getDb()
@@ -96,6 +98,8 @@ export async function loadLlmSettingsPage(event: RequestEvent) {
     aiMonthlyLimit,
     /** The company's prepaid AI credit on a hosted plan (owner and admins; null for others and where there is none). */
     aiCredit,
+    /** The company brain's budget per question: the most one answer may cost (owner and admins; null for others). */
+    aiReplyBudget,
     /** Whether dictation can work on the company's source, and each speech model's endpoints. */
     speech: { dictation, models: speechModelStatus, providerLabel: ai.useEigenInference ? EIGEN_INFERENCE : null },
     /** Bring your own key: one endpoint + key (Settings → AI provider → Advanced). */
@@ -111,6 +115,7 @@ export async function loadLlmSettingsPage(event: RequestEvent) {
 export const llmSettingsActions: Actions = {
   setMemberAiCap: setMemberAiCapAction,
   setAiMonthlyLimit: setAiMonthlyLimitAction,
+  setAiReplyBudget: setAiReplyBudgetAction,
 
   setEigenInference: async (event) => {
     if (!event.locals.user) return fail(401, { aiMessage: 'You must be signed in.' })

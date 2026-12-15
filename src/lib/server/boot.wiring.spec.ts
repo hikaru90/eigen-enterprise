@@ -1196,6 +1196,8 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'settings.ai_credit_get',
   'settings.ai_monthly_limit_get',
   'settings.ai_monthly_limit_set',
+  'settings.ai_reply_budget_get',
+  'settings.ai_reply_budget_set',
   'settings.ai_usage_overview',
   'settings.ai_calls',
   'settings.logo_recrop',

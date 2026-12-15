@@ -13,6 +13,7 @@ import { KERNEL_IMPORT_TOOL_NAMES } from './import-tools'
 import { KERNEL_MODULE_DATA_TOOL_NAMES } from './module-data-tools'
 import { KERNEL_AI_CREDIT_TOOL_NAMES } from './ai-credit-tools'
 import { KERNEL_AI_MONTHLY_LIMIT_TOOL_NAMES } from './ai-monthly-limit-tools'
+import { KERNEL_AI_REPLY_BUDGET_TOOL_NAMES } from './ai-reply-budget-tools'
 import { KERNEL_OAUTH_APP_TOOL_NAMES } from './oauth-app-tools'
 import { KERNEL_MEMBER_AI_CAP_TOOL_NAMES } from './member-ai-cap-tools'
 import { KERNEL_PRIVACY_MODE_TOOL_NAMES } from './privacy-mode-tools'
@@ -78,6 +79,7 @@ export const kernelManifest: ModuleManifest = {
     ...KERNEL_MEMBER_AI_CAP_TOOL_NAMES,
     ...KERNEL_PRIVACY_MODE_TOOL_NAMES,
     ...KERNEL_AI_MONTHLY_LIMIT_TOOL_NAMES,
+    ...KERNEL_AI_REPLY_BUDGET_TOOL_NAMES,
     ...KERNEL_OAUTH_APP_TOOL_NAMES,
     ...KERNEL_AI_CREDIT_TOOL_NAMES,
     ...KERNEL_AI_USAGE_TOOL_NAMES,

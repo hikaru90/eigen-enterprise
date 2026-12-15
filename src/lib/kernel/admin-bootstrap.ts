@@ -31,6 +31,7 @@ import { createImportTools, KERNEL_IMPORT_TOOL_NAMES, type ImportPort } from './
 import { createModuleDataTools, KERNEL_MODULE_DATA_TOOL_NAMES, type ModuleDataPort } from './module-data-tools'
 import { createAiCreditTools, KERNEL_AI_CREDIT_TOOL_NAMES, type AiCreditPort } from './ai-credit-tools'
 import { createAiMonthlyLimitTools, KERNEL_AI_MONTHLY_LIMIT_TOOL_NAMES, type AiMonthlyLimitPort } from './ai-monthly-limit-tools'
+import { createAiReplyBudgetTools, KERNEL_AI_REPLY_BUDGET_TOOL_NAMES, type AiReplyBudgetPort } from './ai-reply-budget-tools'
 import { createOAuthAppTools, KERNEL_OAUTH_APP_TOOL_NAMES, type OAuthAppsPort } from './oauth-app-tools'
 import {
   createMemberAiCapTools,
@@ -80,6 +81,7 @@ export type RegisterAdminToolsOptions = {
   /** Overrides the live privacy-mode port (tests inject fakes). */
   privacyMode?: PrivacyModePort
   aiMonthlyLimit?: AiMonthlyLimitPort
+  aiReplyBudget?: AiReplyBudgetPort
   /** Overrides the live Settings → Sign-in apps port (tests inject fakes). */
   oauthApps?: OAuthAppsPort
   aiCredit?: AiCreditPort
@@ -133,6 +135,7 @@ export async function registerAdminTools(
       ...KERNEL_MEMBER_AI_CAP_TOOL_NAMES,
       ...KERNEL_PRIVACY_MODE_TOOL_NAMES,
       ...KERNEL_AI_MONTHLY_LIMIT_TOOL_NAMES,
+      ...KERNEL_AI_REPLY_BUDGET_TOOL_NAMES,
       ...KERNEL_OAUTH_APP_TOOL_NAMES,
       ...KERNEL_AI_CREDIT_TOOL_NAMES,
       ...KERNEL_AI_USAGE_TOOL_NAMES,
@@ -172,6 +175,7 @@ export async function registerAdminTools(
     ...createMemberAiCapTools({ port: options.memberAiCap ?? liveMemberAiCapPort(), usage: aiUsagePort }),
     ...createPrivacyModeTools({ port: options.privacyMode ?? livePrivacyModePort(kernel) }),
     ...createAiMonthlyLimitTools({ port: options.aiMonthlyLimit ?? liveAiMonthlyLimitPort() }),
+    ...createAiReplyBudgetTools({ port: options.aiReplyBudget ?? liveAiReplyBudgetPort() }),
     ...createOAuthAppTools({ port: options.oauthApps ?? liveOAuthAppsPort() }),
     ...createAiCreditTools({ port: options.aiCredit ?? liveAiCreditPort() }),
     ...createAiUsageTools({ port: aiUsagePort }),
@@ -272,6 +276,21 @@ function liveAiMonthlyLimitPort(): AiMonthlyLimitPort {
     read: async () => (await import('$lib/server/llm/company-monthly-limit')).companyMonthlyAi(),
     setLimitEur: async (value, actor) =>
       (await import('$lib/server/llm/company-monthly-limit-store')).companyMonthlyLimitStore.setLimitEur(value, actor),
+  }
+}
+
+/** The live "most one answer may cost" port, loaded on first use. */
+function liveAiReplyBudgetPort(): AiReplyBudgetPort {
+  const store = async () => (await import('$lib/server/llm/company-reply-budget-store')).companyReplyBudgetStore
+  return {
+    read: async () => {
+      const [{ budgetCurrency, QUESTION_MAX_STEPS }, { aiBillingFromEnv }] = await Promise.all([
+        import('$lib/server/agent/question-budget'),
+        import('$lib/server/ai-usage/billing-env'),
+      ])
+      return { amount: await (await store()).read(), currency: budgetCurrency(aiBillingFromEnv()), maxSteps: QUESTION_MAX_STEPS }
+    },
+    setAmount: async (value, actor) => (await store()).set(value, actor),
   }
 }
 

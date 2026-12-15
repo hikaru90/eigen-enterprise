@@ -191,6 +191,21 @@ describe('Settings → AI provider', () => {
     expect(document.querySelector('input[name="capUsd"]')).toBeNull()
   })
 
+  it('owners and admins set the most one answer may cost (?/setAiReplyBudget)', async () => {
+    render(AiPage, props(data({ aiReplyBudget: { amount: 0.05, currency: 'EUR', maxSteps: 12 } })))
+    const field = page.getByLabelText('Per answer (EUR)')
+    await expect.element(field).toHaveValue(0.05)
+    await userEvent.fill(field, '0.1')
+    await userEvent.click(page.getByTestId('ai-reply-budget').getByRole('button', { name: 'Save' }))
+    expect(submitted).toEqual([{ action: '?/setAiReplyBudget', fields: { amount: '0.1' } }])
+  })
+
+  it('a member does not see what one answer may cost', async () => {
+    render(AiPage, props(data({ isAdmin: false, canManageAi: false, isOwner: false, aiReplyBudget: null })))
+    await expect.element(page.getByRole('switch', { name: 'Use eigenInference' })).toBeInTheDocument()
+    expect(document.querySelector('[data-testid="ai-reply-budget"]')).toBeNull()
+  })
+
   it('a member sees the choices but cannot change them, and no keys', async () => {
     render(AiPage, props(data({ isAdmin: false, canManageAi: false, isOwner: false }, { useEigenInference: false })))
     await expect.element(page.getByRole('switch', { name: 'Use eigenInference' })).toBeDisabled()
