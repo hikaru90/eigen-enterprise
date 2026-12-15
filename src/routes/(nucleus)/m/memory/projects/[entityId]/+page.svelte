@@ -2,6 +2,7 @@
   import type { TemporalEventListItem } from '../../../../../api/temporal-events/+server'
   import type { PageData } from './$types'
   import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left'
+  import CircleCheckIcon from '@lucide/svelte/icons/circle-check'
   import FileTextIcon from '@lucide/svelte/icons/file-text'
   import FolderKanbanIcon from '@lucide/svelte/icons/folder-kanban'
   import LoaderCircleIcon from '@lucide/svelte/icons/loader-circle'
@@ -9,6 +10,7 @@
   import SparklesIcon from '@lucide/svelte/icons/sparkles'
   import Trash2 from '@lucide/svelte/icons/trash-2'
   import { onMount } from 'svelte'
+  import { deserialize } from '$app/forms'
   import { goto, invalidate } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
@@ -21,6 +23,7 @@
   import type { ReviewProjectResponse } from '$lib/memory/project-review-types'
   import type { ProjectTaskStatusFilter } from '$lib/memory/project-task-status-filter'
   import type { ProjectViewMode } from '$lib/memory/project-view-mode'
+  import { canCompleteProject, completeIsProminent } from '$lib/memory/project-complete'
   import { parseProjectViewMode } from '$lib/memory/project-view-mode'
   import { requestErrorOf, shownOf } from '$lib/memory/request-error'
   import { m } from '$lib/paraglide/messages.js'
@@ -59,6 +62,9 @@
   let lastActionSummary = $state<string | null>(null)
   let editOpen = $state(false)
   let dismissOpen = $state(false)
+  let completing = $state(false)
+  let completedNow = $state(false)
+  let completeError = $state<string | null>(null)
   let reviewing = $state(false)
   let reviewError = $state<ShownError | null>(null)
   let reviewOpen = $state(false)
@@ -246,6 +252,47 @@
     await goto(resolve('/m/memory/projects'))
   }
 
+  const completable = $derived({
+    status: project.status,
+    openTaskCount: project.openTaskCount,
+    taskCount: project.tasks.length,
+  })
+
+  /** Complete project (wish d1882bb6): memory.set_project_status via the Projects board's status action. */
+  async function completeProject() {
+    completing = true
+    completeError = null
+    try {
+      const form = new FormData()
+      form.set('project_entity_id', project.entityId)
+      form.set('status', 'completed')
+      const res = await fetch('/m/memory/projects?/status', {
+        method: 'POST',
+        headers: { 'x-sveltekit-action': 'true' },
+        body: form,
+      })
+      const result = deserialize(await res.text())
+      if (result.type !== 'success') {
+        const reason =
+          result.type === 'failure'
+            ? String((result.data as { error?: string } | undefined)?.error ?? res.status)
+            : result.type === 'error'
+              ? String((result.error as { message?: string } | undefined)?.message ?? res.status)
+              : String(res.status)
+        completeError = m.memory_project_complete_failed({ reason })
+        return
+      }
+      completedNow = true
+      await invalidate(`project:${project.entityId}`)
+    } catch (err) {
+      completeError = m.memory_project_complete_failed({
+        reason: err instanceof Error ? err.message : String(err),
+      })
+    } finally {
+      completing = false
+    }
+  }
+
   const ghostIconClass = 'h-auto rounded-md p-1.5 text-foreground hover:text-foreground/70'
   const filledPillClass = 'h-auto shrink-0 rounded-md px-3 py-1 text-xs font-medium'
   const viewPillClass = (active: boolean) =>
@@ -336,6 +383,19 @@
             <Trash2 class="size-4" strokeWidth={2} aria-hidden="true" />
           </Button>
         {/if}
+        {#if canCompleteProject(completable, data.editable)}
+          <Button
+            type="button"
+            variant={completeIsProminent(completable) ? 'default' : 'outline'}
+            class={filledPillClass}
+            disabled={completing}
+            onclick={() => void completeProject()}
+            data-testid="project-complete"
+          >
+            <CircleCheckIcon class="size-3.5" strokeWidth={2} aria-hidden="true" />
+            {m.memory_project_complete()}
+          </Button>
+        {/if}
         <Button
           type="button"
           variant="ghost"
@@ -347,6 +407,15 @@
         </Button>
       </div>
     </div>
+    {#if completedNow && project.status === 'completed'}
+      <p class="flex items-center gap-1.5 text-xs text-foreground" role="status" data-testid="project-completed-note">
+        <CircleCheckIcon class="size-4 text-primary" strokeWidth={2} aria-hidden="true" />
+        {m.memory_project_completed_note()}
+      </p>
+    {/if}
+    {#if completeError}
+      <p role="alert" class="text-xs text-destructive" data-testid="project-complete-error">{completeError}</p>
+    {/if}
 
     <div class="flex flex-wrap items-center gap-2">
       <div
