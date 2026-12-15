@@ -198,6 +198,10 @@ export type OutgoingMail = {
   attachments: OutgoingAttachment[]
   /** An iCalendar REQUEST (calendar K4) or REPLY: sent as a text/calendar; method=… alternative. */
   icalEvent?: { method: 'REQUEST' | 'REPLY'; content: string }
+  /** The HTML part as written (a module's mail sent from a person's mailbox); left out: the text as HTML. */
+  html?: string
+  /** A Reply-To header (a module's mail sent from a person's mailbox); left out: none. */
+  replyTo?: string
 }
 
 const addr = (p: MailPerson) => (p.name ? { name: p.name, address: p.address } : p.address)
@@ -210,7 +214,8 @@ export async function buildMime(m: OutgoingMail): Promise<Buffer> {
     ...(m.cc.length > 0 ? { cc: m.cc.map(addr) } : {}),
     subject: m.subject,
     text: m.text,
-    html: textAsHtml(m.text),
+    html: m.html ?? textAsHtml(m.text),
+    ...(m.replyTo ? { replyTo: m.replyTo } : {}),
     messageId: `<${m.messageId}>`,
     date: m.date,
     ...(m.inReplyTo ? { inReplyTo: `<${m.inReplyTo}>` } : {}),

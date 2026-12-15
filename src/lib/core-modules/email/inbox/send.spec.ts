@@ -6,7 +6,7 @@ import { ingestReceived, parseReceipt } from './ingest'
 import { PDF_BYTES, WITH_ATTACHMENT } from './mime-fixtures'
 import { fakeRawMailSource } from './raw-source'
 import { BUCKET, received } from './receipt-fixtures'
-import { composeDraft, sendInvitation, sendMail, type SendDeps, type SendInput } from './send'
+import { composeDraft, sendInvitation, sendMail, sendModuleMail, type SendDeps, type SendInput } from './send'
 import { addAlias, assignPersonalMailbox, createSharedMailbox, getThread, setMailboxDisabled } from './service'
 import { fixture, message } from './test-fixtures'
 
@@ -302,5 +302,44 @@ describe('sendInvitation (calendar K4: an iMIP REQUEST from the member’s own m
   it('needs a guest', async () => {
     const { deps, ana } = await setup()
     await expect(sendInvitation(deps, 'ana', { ...invite(ana.id), to: [] })).rejects.toMatchObject({ code: 'invalid' })
+  })
+})
+
+describe('sendModuleMail (email.personal-mail send: a module’s mail from the person’s mailbox, filed in Sent)', () => {
+  const mail = (mailboxId: string) => ({
+    mailboxId,
+    to: [{ name: 'Mara Voss', address: 'Mara@Sender.example' }],
+    subject: 'Invitation: Weekly sync',
+    text: 'Ana Lind invites you to a call.',
+    html: '<p>Ana Lind invites you to a <b>call</b>.</p>',
+    replyTo: 'ana.lind@example.com',
+  })
+
+  it('goes out From the mailbox with the written HTML and Reply-To, and files a read copy in Sent', async () => {
+    const { deps, store, ana, sent } = await setup()
+    const out = await sendModuleMail(deps, 'ana', mail(ana.id))
+    expect(sent).toHaveLength(1)
+    expect(sent[0]!.fromAddress).toBe('ana.lind@example.com')
+    expect(sent[0]!.recipients).toEqual({ to: ['mara@sender.example'], cc: [], bcc: [] })
+    const parsed = await parsedRaw(sent[0]!)
+    expect(parsed.subject).toBe('Invitation: Weekly sync')
+    expect(parsed.html).toContain('<b>call</b>')
+    expect(parsed.replyTo?.value[0]?.address).toBe('ana.lind@example.com')
+    expect(await store.getMessage(out.id)).toMatchObject({ folder: 'sent', subject: 'Invitation: Weekly sync', htmlBody: mail(ana.id).html })
+  })
+
+  it('only from a mailbox the person may send from: read by them and not disabled', async () => {
+    const { deps, ana, sales, sent } = await setup()
+    await expect(sendModuleMail(deps, 'ben', mail(ana.id))).rejects.toMatchObject({ code: 'not_found' })
+    await expect(sendModuleMail(deps, 'ben', mail(sales.id))).rejects.toMatchObject({ code: 'not_found' })
+    await setMailboxDisabled(deps.inbox, 'olga', { mailboxId: ana.id, disabled: true })
+    await expect(sendModuleMail(deps, 'ana', mail(ana.id))).rejects.toMatchObject({ code: 'invalid' })
+    expect(sent).toEqual([])
+  })
+
+  it('needs a recipient and takes one Reply-To address', async () => {
+    const { deps, ana } = await setup()
+    await expect(sendModuleMail(deps, 'ana', { ...mail(ana.id), to: [] })).rejects.toMatchObject({ code: 'invalid' })
+    await expect(sendModuleMail(deps, 'ana', { ...mail(ana.id), replyTo: 'a@x.example, b@x.example' })).rejects.toMatchObject({ code: 'invalid' })
   })
 })

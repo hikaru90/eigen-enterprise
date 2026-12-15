@@ -11,6 +11,7 @@ export type {
   PersonalInvitation,
   PersonalMail,
   PersonalMailRef,
+  PersonalMailSend,
 } from '../../../contracts/sdk/official/mail'
 
 /**

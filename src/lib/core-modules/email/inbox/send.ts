@@ -182,6 +182,9 @@ type Outgoing = {
   threadId: string | null
   /** An iCalendar REQUEST (calendar K4) or REPLY (an answer to an invitation). */
   icalEvent: { method: 'REQUEST' | 'REPLY'; content: string } | null
+  /** The HTML part as written (sendModuleMail); left out: the text as HTML, and no HTML in the Sent copy. */
+  html?: string
+  replyTo?: string
 }
 
 /** Builds the raw mail, sends it through owlery and files the read copy in Sent. */
@@ -203,6 +206,8 @@ async function deliver(deps: SendDeps, sender: Sender, m: Outgoing): Promise<Sen
     date,
     attachments: m.attachments,
     ...(m.icalEvent ? { icalEvent: m.icalEvent } : {}),
+    ...(m.html !== undefined ? { html: m.html } : {}),
+    ...(m.replyTo ? { replyTo: m.replyTo } : {}),
   })
   if (raw.byteLength > MAX_SEND_BYTES) {
     throw new InboxError('invalid', 'This mail is over 40 MB once encoded, more than Amazon SES sends. Leave out some attachments and send again.')
@@ -236,7 +241,7 @@ async function deliver(deps: SendDeps, sender: Sender, m: Outgoing): Promise<Sen
     subject: m.subject,
     snippet: snippetOf(m.text),
     textBody: m.text,
-    htmlBody: null,
+    htmlBody: m.html ?? null,
     receivedAt: date,
     readAt: date,
     starred: false,
@@ -299,6 +304,52 @@ export async function sendInvitation(deps: SendDeps, userId: string, input: Invi
     references: [],
     threadId: null,
     icalEvent: { method: input.method ?? 'REQUEST', content: input.ics(sender.from) },
+  })
+}
+
+// ─── a module's mail from a person's mailbox (email.personal-mail `send`, coreApi 1.7.0) ─────────
+
+export type ModuleMailInput = {
+  mailboxId: string
+  to: MailPerson[]
+  subject: string
+  text: string
+  html: string
+  replyTo?: string
+}
+
+/**
+ * A mail an official module writes for the person (Calls' invitation to its guests, wish 69d2a3f1),
+ * sent exactly like one they send from the Inbox: a mailbox they may send from (they read it, it is
+ * not disabled — the same rule as the compose form), the owlery send path (sender check, suppression
+ * list, reputation), a read copy in Sent starting its own thread.
+ */
+export async function sendModuleMail(deps: SendDeps, userId: string, input: ModuleMailInput): Promise<SentResult> {
+  const sender = await sendableBox(deps.inbox, userId, input.mailboxId)
+  const to = parseRecipients(formatRecipients(input.to), 'To')
+  if (to.length === 0) throw new InboxError('invalid', 'A mail needs at least one recipient.')
+  const recipients = dedupeRecipients({ to, cc: [], bcc: [] })
+  const text = input.text.replace(/\r\n?/g, '\n')
+  if (text.length > MAX_BODY_CHARS || input.html.length > MAX_BODY_CHARS) {
+    throw new InboxError('invalid', 'The text is too long for one mail.')
+  }
+  let replyTo: string | undefined
+  if (input.replyTo !== undefined) {
+    const parsed = parseRecipients(input.replyTo, 'To')
+    if (parsed.length !== 1) throw new InboxError('invalid', 'Reply-To takes one address.')
+    replyTo = formatRecipients(parsed)
+  }
+  return deliver(deps, sender, {
+    recipients,
+    subject: cleanSubject(input.subject),
+    text,
+    html: input.html,
+    ...(replyTo ? { replyTo } : {}),
+    attachments: [],
+    inReplyTo: null,
+    references: [],
+    threadId: null,
+    icalEvent: null,
   })
 }
 

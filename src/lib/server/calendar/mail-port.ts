@@ -82,5 +82,36 @@ export function personalMailPort(): PersonalMail {
         throw err
       }
     },
+  },
+    async ownMailbox(userId) {
+      const { inboxDeps } = await import('../../core-modules/email/inbox/live')
+      const { readableMailbox } = await import('../../core-modules/email/inbox/service')
+      const { InboxError } = await import('../../core-modules/email/inbox/errors')
+      const deps = await inboxDeps()
+      const box = await deps.store.personalMailboxOf(userId)
+      if (!box) return null
+      try {
+        // Read through the Inbox's access rule (a member who left reads no mailbox any more).
+        const view = await readableMailbox(deps, userId, box.id)
+        return view.disabled ? null : { id: view.id, address: view.address }
+      } catch (err) {
+        if (err instanceof InboxError && err.code === 'not_found') return null
+        throw err
+      }
+    },
+    async send(userId, mail) {
+      const { sendDeps } = await import('../../core-modules/email/inbox/live')
+      const { sendModuleMail } = await import('../../core-modules/email/inbox/send')
+      const { InboxError } = await import('../../core-modules/email/inbox/errors')
+      const { MailNotConfiguredError, MailSetupError } = await import('$lib/server/mail/company-mail')
+      try {
+        const sent = await sendModuleMail(await sendDeps(), userId, mail)
+        return { sent: true, messageId: sent.id }
+      } catch (err) {
+        if (err instanceof InboxError || err instanceof MailSetupError || err instanceof MailNotConfiguredError)
+          return { sent: false, reason: err.message }
+        throw err
+      }
+    },
   }
 }
