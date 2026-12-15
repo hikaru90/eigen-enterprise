@@ -52,6 +52,13 @@ export type PoolModel = {
    * company's chat model does not (vision.ts). Exactly one per provider (pinned by the spec).
    */
   visionPickOn?: readonly PoolProvider[]
+  /**
+   * Chat models that think before they write (reasoning tokens): the tokens the thinking may
+   * spend. Providers count reasoning against `max_tokens`, so the gateway sends this on top of
+   * the caller's text budget ({@link chatOutputBudget}); without it a long think used the whole
+   * budget and the turn ended on finish_reason "length" with no text (wish e7ac122f).
+   */
+  reasoningBudget?: number
   /** Text to speech: 'model-default' = send no voice (the model speaks in its own; the app's voice setting names another model's voices). */
   ttsVoice?: 'model-default'
 }
@@ -64,6 +71,7 @@ export const MODEL_POOL: readonly PoolModel[] = [
     vettedOn: '2026-11-20',
     note: "DeepSeek's newest Flash: the chat model os.cerberusblue.com runs on (owner's pick); cheap, tool calls work. On Opper: DeepSeek V4.1 Flash served by Mistral (EU).",
     recommendedOn: ['openrouter', 'opper'],
+    reasoningBudget: 24_576,
   },
   {
     id: 'openai/gpt-5-mini',
@@ -74,6 +82,7 @@ export const MODEL_POOL: readonly PoolModel[] = [
     supportsTemperature: false,
     maxTools: 128,
     readsImages: true,
+    reasoningBudget: 24_576,
   },
   // AI Co-workers (plan/phase-ai-coworkers.md §5): different model families, so co-workers in
   // different seats do not all think alike. Pinned ids (no moving `~…-latest` aliases). Vetted on
@@ -87,6 +96,7 @@ export const MODEL_POOL: readonly PoolModel[] = [
     routes: { openrouter: 'qwen/qwen3.8-flash', opper: 'alibaba:eu/qwen3.8-flash' },
     vettedOn: '2026-11-23',
     note: 'Qwen family for co-workers: the cheap seat (about $0.15 / $0.47 per million tokens), tool calls on Alibaba endpoints.',
+    reasoningBudget: 24_576,
   },
   {
     id: 'mistralai/mistral-large-4-0',
@@ -287,6 +297,16 @@ export function modelSupportsTemperature(modelId: string): boolean {
 export function modelMaxTools(modelId: string): number | null {
   const entry = MODEL_POOL.find((m) => m.id === modelId)
   return entry?.maxTools ?? null
+}
+
+/**
+ * The `max_tokens` a chat call sends: the caller's budget for the written answer plus the
+ * model's thinking allowance ({@link PoolModel.reasoningBudget}), since reasoning tokens count
+ * against max_tokens. Models outside the pool or without thinking: the text budget as is.
+ */
+export function chatOutputBudget(modelId: string, textTokens: number): number {
+  const entry = MODEL_POOL.find((m) => m.slot === 'chat' && m.id === modelId)
+  return textTokens + (entry?.reasoningBudget ?? 0)
 }
 
 /** Whether a PDF goes to this model as one image per page (it reads images, no PDF files). */

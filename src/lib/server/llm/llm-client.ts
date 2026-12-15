@@ -14,7 +14,7 @@ import {
 } from '$lib/server/llm/gateway-cost'
 import { fitEmbeddingResponse } from '$lib/server/llm/matryoshka'
 import { assertGatewayCallWithinMemberDailyCap } from '$lib/server/llm/member-daily-cap'
-import { assertPoolModel, modelSupportsTemperature, modelTakesPdfAsPageImages, ttsSendsVoice } from '$lib/server/llm/model-pool'
+import { assertPoolModel, chatOutputBudget, modelSupportsTemperature, modelTakesPdfAsPageImages, ttsSendsVoice } from '$lib/server/llm/model-pool'
 import { opperAudioUrl, opperSpeechAudio, opperTranscriptionBody, opperUsageTagHeaders } from '$lib/server/llm/opper'
 import { companySlotSource, resolveSlot, slotRoute, type SlotTarget } from '$lib/server/llm/slots'
 import { isGraphScaleQuiet } from '$lib/server/observability/graph-scale-quiet'
@@ -681,7 +681,8 @@ async function llmChatCompletionInner(input: {
   // (docs.opper.ai/build/gateway/prompt-caching; owner 2026-12-10: only 7–18 % was cached).
   const opperCacheKey = input.aiSessionId?.trim() && target.pool === 'opper' ? aiSessionId.slice(0, 256) : null
 
-  const maxTokens = input.maxTokens ?? DEFAULT_CHAT_MAX_TOKENS
+  // Reasoning models think inside max_tokens: their thinking allowance goes on top (wish e7ac122f).
+  const maxTokens = chatOutputBudget(routing.poolModel ?? routing.model, input.maxTokens ?? DEFAULT_CHAT_MAX_TOKENS)
   const maxAttempts = 3
   let lastError: unknown
 
@@ -929,7 +930,8 @@ async function llmChatCompletionStreamInner(input: LlmChatStreamInput): Promise<
   const aiSessionId = normalizeAiIdentifier(input.aiSessionId, `user-${input.userId}`)
   const providerSessionId =
     input.aiSessionId?.trim() && target.pool === 'openrouter' ? aiSessionId.slice(0, 256) : null
-  const maxTokens = input.maxTokens ?? DEFAULT_CHAT_MAX_TOKENS
+  // Reasoning models think inside max_tokens: their thinking allowance goes on top (wish e7ac122f).
+  const maxTokens = chatOutputBudget(routing.poolModel ?? routing.model, input.maxTokens ?? DEFAULT_CHAT_MAX_TOKENS)
   const maxAttempts = 3
   let lastError: unknown
 
