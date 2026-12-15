@@ -1442,7 +1442,7 @@ export const officialSdkPlan: Sdk.ModulePlan = {
   includes: async (feature) => (await import('$lib/server/plan')).planGate.includes(feature),
   assertIncluded: async (feature) => {
     const { planGate } = await import('$lib/server/plan')
-    const assert = { coworkers: planGate.assertCoworkers, backups: planGate.assertBackups, crm: planGate.assertCrm }[feature]
+    const assert = { coworkers: planGate.assertCoworkers, backups: planGate.assertBackups, crm: planGate.assertCrm, seo: planGate.assertSeo }[feature]
     await assert()
   },
 }

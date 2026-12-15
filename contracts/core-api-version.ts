@@ -23,4 +23,6 @@
 // 1.7.0: calls on the SDK (wishes 82d4a652, 69d2a3f1) — notificationsOf(ctx).notify (bell notices from a module,
 // contracts/sdk/official/notifications.ts; table module_notices, migration 0288; inbox kind `module`) and the
 // email.personal-mail port's ownMailbox + send (a module's mail from the person's mailbox, filed in Sent); additive.
-export const CORE_API_VERSION = '1.7.0'
+// 1.8.0: SEO is a Pro feature (owner 2026-12-15) — PlanFeature gains 'seo' (planOf(ctx).includes / assertIncluded),
+// settings.plan_get gains `seo`; additive. The SEO module requires ^1.8.0 so an older core never gets asked for it.
+export const CORE_API_VERSION = '1.8.0'

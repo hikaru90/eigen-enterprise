@@ -34,7 +34,7 @@ export function createPlanTools({ port }: { port: PlanPort }): ToolDescriptor[] 
       name: 'settings.plan_get',
       module: 'kernel',
       summary:
-        'What the company’s hosting plan includes and how much is used: people (and open invites), storage in bytes (files and mail), memories in the company brain, whether AI co-workers, own backups and the CRM are included, and what each further person costs per month (EUR cents before VAT). max null = no limit; limited false = a self-hosted company without a plan. Owner and admins.',
+        'What the company’s hosting plan includes and how much is used: people (and open invites), storage in bytes (files and mail), memories in the company brain, whether AI co-workers, own backups, the CRM and SEO are included, and what each further person costs per month (EUR cents before VAT). max null = no limit; limited false = a self-hosted company without a plan. Owner and admins.',
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       outputSchema: planUsageSchema,

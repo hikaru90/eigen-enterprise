@@ -3,13 +3,13 @@ import { z } from 'zod'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { Plan } from '$lib/plan/plan'
 import { limitedBlobStore } from '$lib/server/drive-files/storage-config'
-import { createPlanGate, CRM_NOT_INCLUDED } from './gate'
+import { createPlanGate, CRM_NOT_INCLUDED, SEO_NOT_INCLUDED } from './gate'
 import { requestUpgrade } from './upgrade'
 
 const MB = 1024 ** 2
 const GB = 1024 ** 3
-const FREE = { storageBytes: { base: 5 * GB, perSeat: 0 }, memories: { base: 10_000, perSeat: 0 }, coworkers: false, backups: false, crm: false }
-const PRO = { storageBytes: { base: 0, perSeat: 10 * GB }, memories: { base: 0, perSeat: 40_000 }, coworkers: true, backups: true, crm: true }
+const FREE = { storageBytes: { base: 5 * GB, perSeat: 0 }, memories: { base: 10_000, perSeat: 0 }, coworkers: false, backups: false, crm: false, seo: false }
+const PRO = { storageBytes: { base: 0, perSeat: 10 * GB }, memories: { base: 0, perSeat: 40_000 }, coworkers: true, backups: true, crm: true, seo: true }
 const free: Plan = { maxSeats: 2, tiers: [{ fromSeats: 1, limits: FREE }], upgrade: { seatCents: 3000 } }
 const pro: Plan = { maxSeats: null, tiers: [{ fromSeats: 1, limits: FREE }, { fromSeats: 3, limits: PRO }], upgrade: { seatCents: 3000 } }
 
@@ -75,13 +75,20 @@ describe('the plan gate', () => {
     // Reads and exports after a downgrade: the module refuses its writes only, never by tool name here.
     await gate(free).gate.assertTool('crm.records_list')
   })
+  it('SEO: from the 3rd person, refused with the plan’s own message; the tool registry leaves it to the module', async () => {
+    await expect(gate(free).gate.assertSeo()).rejects.toMatchObject({ ...refused('seo'), message: SEO_NOT_INCLUDED })
+    await expect(gate(pro, { people: 2 }).gate.assertSeo()).rejects.toMatchObject(refused('seo'))
+    await gate(pro, { people: 3 }).gate.assertSeo()
+    expect([await gate(free).gate.includes('seo'), await gate(pro, { people: 3 }).gate.includes('seo'), await gate(null).gate.includes('seo')]).toEqual([false, true, true])
+    await gate(free).gate.assertTool('search_console.top_queries')
+  })
   it('usage: what is used of what, and whether the next person needs the owner’s yes', async () => {
     expect(await gate(free, { people: 1, invites: 1, storage: GB, memories: 5 }).gate.usage()).toEqual({
       limited: true, people: { used: 1, invited: 1, max: 2 }, storageBytes: { used: GB, max: 5 * GB }, memories: { used: 5, max: 10_000 },
-      coworkers: false, backups: false, crm: false, nextPerson: { seatCents: 3000, needsUpgrade: true },
+      coworkers: false, backups: false, crm: false, seo: false, nextPerson: { seatCents: 3000, needsUpgrade: true },
     })
-    expect(await gate(pro, { people: 3 }).gate.usage()).toMatchObject({ coworkers: true, backups: true, crm: true })
-    expect(await gate(null).gate.usage()).toMatchObject({ limited: false, coworkers: true, crm: true, nextPerson: null, people: { max: null } })
+    expect(await gate(pro, { people: 3 }).gate.usage()).toMatchObject({ coworkers: true, backups: true, crm: true, seo: true })
+    expect(await gate(null).gate.usage()).toMatchObject({ limited: false, coworkers: true, crm: true, seo: true, nextPerson: null, people: { max: null } })
   })
 })
 

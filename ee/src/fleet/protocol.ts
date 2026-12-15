@@ -291,6 +291,8 @@ export const planLimitsV1 = z.object({
    * The control plane always sends it (its PlanLimitsV1 is this schema's output, where it is required).
    */
   crm: z.boolean().default(false),
+  /** The SEO module (Pro only, owner 2026-12-15): optional on the wire and absent = not included, as `crm`. */
+  seo: z.boolean().default(false),
 })
 export type PlanLimitsV1 = z.infer<typeof planLimitsV1>
 

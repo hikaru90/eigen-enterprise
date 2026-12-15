@@ -12,7 +12,7 @@ vi.mock('$lib/server/plan', async () => {
   return { planGate: createPlanGate({ plan: () => live.plan, counts }) }
 })
 
-const FREE = { storageBytes: null, memories: null, coworkers: false, backups: false, crm: false }
+const FREE = { storageBytes: null, memories: null, coworkers: false, backups: false, crm: false, seo: false }
 const free: Plan = { maxSeats: 2, tiers: [{ fromSeats: 1, limits: FREE }], upgrade: null }
 
 describe('ctx.plan', () => {
@@ -25,6 +25,8 @@ describe('ctx.plan', () => {
     live.plan = free
     expect(await officialSdkPlan.includes('crm')).toBe(false)
     await expect(officialSdkPlan.assertIncluded('crm')).rejects.toMatchObject({ code: 'plan_limit', details: { limit: 'crm' } })
+    expect(await officialSdkPlan.includes('seo')).toBe(false)
+    await expect(officialSdkPlan.assertIncluded('seo')).rejects.toMatchObject({ code: 'plan_limit', details: { limit: 'seo' } })
     await expect(officialSdkPlan.assertIncluded('coworkers')).rejects.toMatchObject({ code: 'plan_limit', details: { limit: 'coworkers' } })
   })
 })

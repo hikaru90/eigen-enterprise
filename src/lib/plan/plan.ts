@@ -17,9 +17,11 @@ const limitsSchema = z.object({
   /**
    * The CRM module (Pro only). Absent = NOT included: an ee or control plane older than this field
    * never sends it, and a plan that does not say so must never unlock a paid feature (fail closed).
-   * The plan's only default; ee's planV1 has the same one.
+   * The plan's only defaults (with `seo`); ee's planV1 has the same ones.
    */
   crm: z.boolean().default(false),
+  /** The SEO module (Pro only, owner 2026-12-15). Absent = NOT included, as `crm`. */
+  seo: z.boolean().default(false),
 })
 export type PlanLimits = z.infer<typeof limitsSchema>
 
@@ -67,6 +69,7 @@ export const planUsageSchema = z.object({
   coworkers: z.boolean(),
   backups: z.boolean(),
   crm: z.boolean(),
+  seo: z.boolean(),
   /** The price of each further person (EUR cents per month, before VAT) and whether the owner must accept it first. */
   nextPerson: z.object({ seatCents: z.number(), needsUpgrade: z.boolean() }).nullable(),
 })

@@ -1,5 +1,5 @@
 {
-  "coreApi": "1.7.0",
+  "coreApi": "1.8.0",
   "events": [
     {
       "module": "members",
@@ -55204,6 +55204,9 @@
             ],
             "type": "object"
           },
+          "seo": {
+            "type": "boolean"
+          },
           "storageBytes": {
             "additionalProperties": false,
             "properties": {
@@ -55232,6 +55235,7 @@
           "memories",
           "nextPerson",
           "people",
+          "seo",
           "storageBytes"
         ],
         "type": "object"
@@ -55346,6 +55350,9 @@
             ],
             "type": "object"
           },
+          "seo": {
+            "type": "boolean"
+          },
           "storageBytes": {
             "additionalProperties": false,
             "properties": {
@@ -55374,6 +55381,7 @@
           "memories",
           "nextPerson",
           "people",
+          "seo",
           "storageBytes"
         ],
         "type": "object"

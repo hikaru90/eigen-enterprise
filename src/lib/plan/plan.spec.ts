@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { planV1 } from '../../../ee/src/fleet/protocol'
 import { amountFor, limitsFor, planFromEnv, planSchema, seatsFull, type Plan } from './plan'
 
-const FREE = { storageBytes: { base: 5, perSeat: 0 }, memories: { base: 10, perSeat: 0 }, coworkers: false, backups: false, crm: false }
-const PRO = { storageBytes: { base: 0, perSeat: 10 }, memories: { base: 0, perSeat: 40 }, coworkers: true, backups: true, crm: true }
+const FREE = { storageBytes: { base: 5, perSeat: 0 }, memories: { base: 10, perSeat: 0 }, coworkers: false, backups: false, crm: false, seo: false }
+const PRO = { storageBytes: { base: 0, perSeat: 10 }, memories: { base: 0, perSeat: 40 }, coworkers: true, backups: true, crm: true, seo: true }
 const free: Plan = { maxSeats: 2, tiers: [{ fromSeats: 1, limits: FREE }], upgrade: { seatCents: 3000 } }
 const pro: Plan = { maxSeats: null, tiers: [{ fromSeats: 1, limits: FREE }, { fromSeats: 3, limits: PRO }], upgrade: { seatCents: 3000 } }
 
@@ -19,6 +19,8 @@ describe('the plan', () => {
     const sent = { maxSeats: null, tiers: [{ fromSeats: 1, limits: older }], upgrade: null }
     expect(planV1.parse(sent).tiers[0]!.limits.crm).toBe(false)
     expect(planFromEnv({ EE_PLAN: JSON.stringify(sent) })!.tiers[0]!.limits.crm).toBe(false)
+    expect(planV1.parse(sent).tiers[0]!.limits.seo).toBe(false)
+    expect(planFromEnv({ EE_PLAN: JSON.stringify(sent) })!.tiers[0]!.limits.seo).toBe(false)
     expect(planSchema.parse(planV1.parse(sent))).toEqual(planV1.parse(sent))
   })
   it('a crm that is not a boolean is no plan', () => {
@@ -34,6 +36,7 @@ describe('the plan', () => {
   it('Professional starts with the 3rd person and ends when the company is 2 again', () => {
     expect([0, 1, 2, 3, 9, 2].map((n) => limitsFor(pro, n).coworkers)).toEqual([false, false, false, true, true, false])
     expect([2, 3].map((n) => limitsFor(pro, n).crm)).toEqual([false, true])
+    expect([2, 3].map((n) => limitsFor(pro, n).seo)).toEqual([false, true])
     expect(limitsFor(free, 3)).toEqual(FREE)
   })
   it('amounts grow per person where the plan says so', () => {
