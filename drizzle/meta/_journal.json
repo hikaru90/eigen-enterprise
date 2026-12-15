@@ -1982,6 +1982,13 @@
       "when": 1795200000290,
       "tag": "0290_mail_contacts_list_updated_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 291,
+      "version": "7",
+      "when": 1795200000291,
+      "tag": "0291_company_ai_reply_budget",
+      "breakpoints": true
     }
   ]
 }

@@ -22,6 +22,7 @@ import {
   type TranscriptContext,
   type PiUsage,
 } from './pi-durable'
+import { finalStepAnswer, type FinalStep } from './final-step'
 
 /**
  * The pi-ai provider whose model calls ARE LLM-gateway calls
@@ -57,6 +58,8 @@ export type GatewayCompleteFn = (input: {
    * chat slot. The gateway refuses a model outside the pool (llm-client chatModelOverride).
    */
   modelOverride?: string
+  /** `none` on a question's last step (question-budget.ts): the tools stay declared, none may be called. */
+  toolChoice?: 'none'
 }) => Promise<unknown>
 
 export type GatewayModelDeps = {
@@ -68,7 +71,9 @@ export type GatewayModelDeps = {
    * explicitly because this stream runs in pi-durable's shared scheduler, whose ambient async
    * context may belong to another conversation's reply.
    */
-  resolveCall: (providerSessionId: string) => Promise<{ userId: string; task: AiTaskId; trace: CapturedTrace }>
+  resolveCall: (
+    providerSessionId: string,
+  ) => Promise<{ userId: string; task: AiTaskId; trace: CapturedTrace; finalStep?: FinalStep }>
 }
 
 const GATEWAY_TEMPERATURE = 0
@@ -503,7 +508,7 @@ export function createGatewayProviderApi(deps: GatewayModelDeps): ProviderStream
         if (!providerSessionId) {
           throw new Error('durable gateway model call has no provider sessionId — cannot attribute billing')
         }
-        const { userId, task, trace } = await deps.resolveCall(providerSessionId)
+        const { userId, task, trace, finalStep } = await deps.resolveCall(providerSessionId)
         const currentTools = getCurrentTools(context.messages)
         const codec = buildToolNameCodec(collectContextToolNames(context))
         const { tools: selectedTools, truncated } = capToolsForModel(currentTools, modelMaxTools(model.id))
@@ -516,11 +521,13 @@ export function createGatewayProviderApi(deps: GatewayModelDeps): ProviderStream
           }
         }
         const tools = selectedTools.map((tool) => toOpenAiTool(tool, codec))
+        // The question's budget is used up (question-budget.ts): this step answers, it calls nothing.
+        if (finalStep) messages.push({ role: 'system', content: finalStep.note })
         const raw = await runInTrace(trace, () =>
           deps.complete({
             userId,
             messages,
-            ...(tools.length > 0 ? { tools } : {}),
+            ...(tools.length > 0 ? { tools, ...(finalStep ? { toolChoice: 'none' as const } : {}) } : {}),
             temperature: GATEWAY_TEMPERATURE,
             maxTokens: model.maxTokens,
             aiSessionId: providerSessionId,
@@ -529,7 +536,8 @@ export function createGatewayProviderApi(deps: GatewayModelDeps): ProviderStream
           }),
         )
         if (ended) return
-        const message = assistantMessageFromGatewayResponse(raw, model, providerSessionId, codec)
+        const answered = assistantMessageFromGatewayResponse(raw, model, providerSessionId, codec)
+        const message = finalStep ? finalStepAnswer(answered) : answered
         ended = true
         if (message.stopReason === 'error') {
           const error = errorAssistantMessage(model, message.errorMessage ?? 'gateway error')

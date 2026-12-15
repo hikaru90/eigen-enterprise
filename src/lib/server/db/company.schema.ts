@@ -45,6 +45,11 @@ export const companyAi = pgTable('company_ai', {
   memberDailyCapUsd: numeric('member_daily_cap_usd', { precision: 12, scale: 4 }),
   /** The company's eigenInference limit in EUR per UTC month, as invoiced (migration 0245); null = no limit. */
   monthlyLimitEur: numeric('monthly_limit_eur', { precision: 12, scale: 2 }),
+  /**
+   * The most one answer of the company brain may cost, in the AI overview's currency (EUR where
+   * eigenInference is invoiced, else USD) (migration 0291, src/lib/server/agent/question-budget.ts).
+   */
+  replyBudget: numeric('reply_budget', { precision: 12, scale: 2 }).default('0.05').notNull(),
   /** The hosting's last AI credit statement (migration 0255, $lib/server/ai-credit); null = none yet. */
   creditStatement: jsonb('credit_statement').$type<{ statement: CreditStatement; fetchedAt: string }>(),
   updatedBy: text('updated_by').notNull(),
