@@ -46,6 +46,13 @@ import { createSecurityTools, KERNEL_SECURITY_TOOL_NAMES, type SecurityPort } fr
 import { createSearchTools, KERNEL_SEARCH_TOOL_NAMES, type QuickSearchPort } from './search-tools'
 import { createDashboardTools, KERNEL_DASHBOARD_TOOL_NAMES, type DashboardPort } from './dashboard-tools'
 import { createSettingsTools, KERNEL_SETTINGS_TOOL_NAMES, type SettingsPort } from './settings-tools'
+import {
+  createToolSearchTools,
+  createToolVectorIndex,
+  KERNEL_TOOL_SEARCH_TOOL_NAMES,
+  type ToolSearchEmbedder,
+  type ToolVectorIndex,
+} from './tool-search'
 import { registerModuleTools } from './wiring'
 
 /**
@@ -103,6 +110,8 @@ export type RegisterAdminToolsOptions = {
   dashboard?: DashboardPort
   /** Overrides the live security-checks port (tests inject fakes). */
   security?: SecurityPort
+  /** Overrides the gateway embedding behind kernel.tool_search (tests inject fakes). */
+  toolSearchEmbedder?: ToolSearchEmbedder
 }
 
 /**
@@ -145,6 +154,7 @@ export async function registerAdminTools(
       ...KERNEL_SEARCH_TOOL_NAMES,
       ...KERNEL_DASHBOARD_TOOL_NAMES,
       ...KERNEL_SECURITY_TOOL_NAMES,
+      ...KERNEL_TOOL_SEARCH_TOOL_NAMES,
     ].every(
       (name) => kernel.registry.get(name) !== undefined,
     )
@@ -184,8 +194,45 @@ export async function registerAdminTools(
     ...createSearchTools({ port: options.search ?? liveSearchPort() }),
     ...createDashboardTools({ port: options.dashboard ?? liveDashboardPort() }),
     ...createSecurityTools({ port: options.security ?? liveSecurityPort() }),
+    ...createToolSearchTools({
+      tools: () => kernel.registry.list(),
+      isToolActive: (name) => kernel.modules.isToolActive(name),
+      index: options.toolSearchEmbedder ? createToolVectorIndex(options.toolSearchEmbedder) : liveToolVectorIndex(),
+    }),
   )
   registerModuleTools(kernel.registry, kernel.modules, tools)
+}
+
+/**
+ * The process's one tool vector index (kernel.tool_search): every kernel this process
+ * composes shares the cache, so the tool vectors are made once per process and text.
+ */
+let liveIndex: ToolVectorIndex | null = null
+function liveToolVectorIndex(): ToolVectorIndex {
+  liveIndex ??= createToolVectorIndex(liveToolSearchEmbedder())
+  return liveIndex
+}
+
+/**
+ * The gateway's embedding model, loaded on first use (task assistant.tool_search_embedding,
+ * paid by the caller). Tool texts and queries are not logged (contentOrigin memory: a query
+ * carries the person's words).
+ */
+function liveToolSearchEmbedder(): ToolSearchEmbedder {
+  const llm = () => import('$lib/server/llm/llm-client')
+  return {
+    model: async (payerId) => (await llm()).describeEmbeddingModel(payerId),
+    embed: async (payerId, texts) => {
+      const [{ llmCreateEmbeddings }, { extractEmbeddings }] = await Promise.all([llm(), import('$lib/server/llm/embedding')])
+      const body = await llmCreateEmbeddings({
+        userId: payerId,
+        input: texts,
+        task: 'assistant.tool_search_embedding',
+        contentOrigin: 'memory',
+      })
+      return extractEmbeddings(body)
+    },
+  }
 }
 
 /** The live module-tables port (kernel.module_data_*), loaded on first use. */

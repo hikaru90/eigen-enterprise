@@ -341,6 +341,7 @@ describe('runCli: happy paths through the full registry pipeline', () => {
           'security.check_now',
           'security.accept',
           'security.undo_accept',
+          'kernel.tool_search',
         ],
         active: true,
         core: true,

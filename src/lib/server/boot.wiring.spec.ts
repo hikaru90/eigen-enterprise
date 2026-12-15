@@ -646,6 +646,8 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'interactions.set_my_participation',
   'interactions.summary',
   'kernel.whoami',
+  // The tool search (brain cost cut 2026-12-15): which tools fit a task, within the caller's reach.
+  'kernel.tool_search',
   'members.get_my_backup_email',
   'members.get_my_appearance',
   'members.set_my_appearance',

@@ -564,6 +564,15 @@ export async function describeChatModel(userId: string): Promise<ChatModelDescri
 }
 
 /**
+ * The embedding model an embedding for `userId` resolves to right now (the id the gateway
+ * sends), by the exact resolution llmCreateEmbeddings uses. In-process vector caches key on it
+ * (kernel.tool_search), so a vector never meets one made by another model.
+ */
+export async function describeEmbeddingModel(userId: string): Promise<string> {
+  return (await embeddingRoutingConfig(await resolveSlot('embedding', userId))).model
+}
+
+/**
  * Default completion budget when callers omit maxTokens.
  * Gateways that treat missing max_tokens as the full model context window
  * (e.g. 262144) reject small prompts: prompt + context > context.
