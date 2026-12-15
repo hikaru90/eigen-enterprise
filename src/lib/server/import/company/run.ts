@@ -18,6 +18,10 @@ import { readZipEntry, readZipJsonLines, type ZipEntry } from './zip-reader'
  *    and set at the end. Vectors go through applyVectorImport: reused when this install embeds with
  *    the model that made them, else dropped and handed to the embedding path.
  * 3. Puts the files back into this install's sealed blob stores under the same sha256 names.
+ * 4. Rebuilds the company graph's AGE projection from the imported tables (brain/graph/rebuild.ts):
+ *    the export leaves it out, its graph ids belong to the old database.
+ * 5. Reports the rows queued for re-embedding (vectors another model made): the live wiring queues
+ *    their jobs once the import is done (reembed.ts).
  *
  * Not written: this install's own setup tables (tables.ts), exported people's user/account/session/
  * principal rows (people become members; AI co-workers' rows are content and are written), rows whose
@@ -52,11 +56,15 @@ export type ImportPorts = {
   seal: Seal
   /** Writes a blob into a store (drive, mail-assets, brand-social, profile, company); returns its sha256. */
   putBlob(store: string, chunks: AsyncIterable<Uint8Array>): Promise<string>
-  /** Rows whose vectors were dropped (model mismatch): their compiler embeds them again. */
+  /** Rows whose vectors were dropped (model mismatch): embedded again after the import (reembed.ts), or by their own compiler. */
   queueReembed(table: string, rows: readonly Record<string, unknown>[]): Promise<void>
+  /** How many rows per table were queued for re-embedding (only rows actually written, still without a vector). */
+  reembedding(): Promise<Record<string, number>>
   progress(p: CompanyImportProgress): Promise<void>
   /** Moves every sequence past the imported ids. */
   finish(): Promise<void>
+  /** Rebuilds the company graph's projection from the imported rows; the last step. */
+  rebuildGraph(): Promise<{ contents: number; entities: number }>
 }
 
 export type CompanyImportInput = {
@@ -119,7 +127,16 @@ export async function importCompany(input: CompanyImportInput, ports: ImportPort
   const inUse = await ports.contentInUse()
   if (inUse.length) throw new InstallNotEmptyError(inUse)
 
-  const report: CompanyImportReport = { tables: [], vectors: { reused: 0, reembed: 0, tables: [] }, files: 0, keptOwn: [], reconnect: [], skipped: [] }
+  const report: CompanyImportReport = {
+    tables: [],
+    vectors: { reused: 0, reembed: 0, tables: [] },
+    reembedding: {},
+    graph: { contents: 0, entities: 0 },
+    files: 0,
+    keptOwn: [],
+    reconnect: [],
+    skipped: [],
+  }
   const rows = new Map(manifest.tables.map((t) => [t.table, t.rows]))
   // People's user rows and principals stay this install's; AI co-workers' are content (written with their ids).
   const coworkers = new Set<string>()
@@ -260,6 +277,9 @@ export async function importCompany(input: CompanyImportInput, ports: ImportPort
   await ports.progress({ phase: 'files', table: null, tablesDone: done, tablesTotal: order.length, rows: total })
   report.files = await importFiles(input, ports, report)
   await ports.finish()
+  for (const [table, queued] of Object.entries(await ports.reembedding())) if (queued) report.reembedding[table] = { queued, done: 0 }
+  await ports.progress({ phase: 'graph', table: null, tablesDone: done, tablesTotal: order.length, rows: total })
+  report.graph = await ports.rebuildGraph()
   return report
 }
 

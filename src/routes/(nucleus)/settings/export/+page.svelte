@@ -93,6 +93,7 @@
     }, 3000)
     return () => clearInterval(timer)
   })
+  const reembedSum = (by: Record<string, { queued: number; done: number }>, k: 'queued' | 'done') => Object.values(by).reduce((n, x) => n + x[k], 0)
 </script>
 
 <svelte:head>
@@ -256,6 +257,12 @@
             {m.settings_import_report_rows({ rows: r.tables.reduce((n, t) => n + t.rows, 0), tables: r.tables.length, files: r.files })}
             {m.settings_import_report_vectors({ reused: r.vectors.reused, reembed: r.vectors.reembed })}
           </p>
+          {#if Object.keys(r.reembedding).length}
+            <p data-testid="import-reembedding">
+              {m.settings_import_report_reembedding({ done: reembedSum(r.reembedding, 'done'), queued: reembedSum(r.reembedding, 'queued') })}
+            </p>
+          {/if}
+          <p data-testid="import-graph">{m.settings_import_report_graph({ contents: r.graph.contents, entities: r.graph.entities })}</p>
           {#if r.reconnect.length}
             <div>
               <p class="font-semibold text-foreground">{m.settings_import_report_reconnect()}</p>

@@ -210,7 +210,7 @@ export function createImportTools(deps: { port: ImportPort }): ToolDescriptor[] 
       name: 'kernel.import_company_status',
       module: 'kernel',
       summary:
-        'A company import: its people and their members, progress while it runs, and the report when done (rows per table, vectors reused vs re-embedded, what this install kept as its own, what to connect again, what was skipped and why). Without id: the newest import. Admins.',
+        'A company import: its people and their members, progress while it runs, and the report when done (rows per table, vectors reused vs re-embedded, `reembedding` per table: rows another model embedded that this install embeds again, queued vs done as the background jobs go, `graph`: contents and entities of the company graph rebuilt from the imported rows, what this install kept as its own, what to connect again, what was skipped and why). Without id: the newest import. Admins.',
       auditClass: 'read',
       inputSchema: z.object({ id: z.string().uuid().optional() }).strict(),
       outputSchema: z.object({ import: viewSchema.nullable() }),

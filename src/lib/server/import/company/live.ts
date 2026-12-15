@@ -19,7 +19,7 @@ import { readCatalog, SYSTEM_SCHEMAS } from '$lib/server/export/company/catalog'
 import { planCompanyExport } from '$lib/server/export/company/plan'
 import { COMPANY_EXPORT_EXCLUDED_SCHEMAS, COMPANY_EXPORT_RULES } from '$lib/server/export/company/rules'
 import { createAdminSql } from '$lib/server/job-queue/admin-db'
-import { COMPANY_IMPORT_JOB } from '$lib/server/job-queue/constants'
+import { COMPANY_IMPORT_JOB, COMPANY_IMPORT_REEMBED_JOB } from '$lib/server/job-queue/constants'
 import { enqueueUserJob } from '$lib/server/job-queue/enqueue'
 import { companyAiStore } from '$lib/server/llm/company-ai'
 import { EMBEDDING_DIMENSIONS } from '$lib/server/llm/embedding'
@@ -27,6 +27,7 @@ import { adoptedTableNames } from '$lib/server/module-db-adopt'
 import type { ForeignKey } from './order'
 import { assignmentsComplete, checkAssignments, exportedPeople, preselect, type Member } from './people'
 import { checkManifest, importCompany, ImportRefusedError, type ImportPorts, type InsertResult, type TargetCatalog } from './run'
+import { isReembedTable, parseReembedPayload, planReembedJobs, reembedRows, SELF_REEMBEDDING_TABLES, type ReembedPorts, type ReembedRow, type ReembedTable } from './reembed'
 import { contentTables, InstallNotEmptyError } from './tables'
 import { readZipIndex, readZipJsonLines, readZipText } from './zip-reader'
 
@@ -319,7 +320,9 @@ const fkHolds = (f: ForeignKey) =>
     .map((c, i) => `p.${q(f.refColumns[i])} = r.${q(c)}`)
     .join(' AND ')}))`
 
-async function liveImportPorts(sql: postgres.Sql, id: string, target: TargetCatalog): Promise<ImportPorts> {
+type ReembedQueue = Map<string, Record<string, unknown>[]>
+
+async function liveImportPorts(sql: postgres.Sql, id: string, target: TargetCatalog, reembedQueue: ReembedQueue): Promise<ImportPorts> {
   const { drizzle } = await import('drizzle-orm/postgres-js')
   const schema = await import('$lib/server/db/schema')
   const { encryptCompanyValueVia } = await import('$lib/server/crypto/tenant-encryption')
@@ -393,9 +396,23 @@ async function liveImportPorts(sql: postgres.Sql, id: string, target: TargetCata
       return (await s.put(Buffer.concat(parts))).sha256
     },
     queueReembed: async (table, rows) => {
-      if (table !== 'brain_content') return // the wiki and message search embed what has no vector on their own
-      for (const r of rows) if (typeof r.item_id === 'string') recompile.add(r.item_id)
+      if (table === 'brain_content') {
+        for (const r of rows) if (typeof r.item_id === 'string') recompile.add(r.item_id)
+        return
+      }
+      if (SELF_REEMBEDDING_TABLES.has(table)) return // the wiki and message search embed what has no vector on their own
+      if (!isReembedTable(table)) throw new ImportRefusedError(`${table}: its vectors were made by another model and this install has no path that embeds them again.`)
+      // Only rows the import actually wrote (an orphan was skipped) and that still lack their vector.
+      const ids = rows.map((r) => r.id).filter((x): x is string => typeof x === 'string')
+      const owner = table === 'brain_entity' ? 'NULL::text' : 'user_id'
+      const found = await sql.unsafe<{ id: string; user_id: string | null }[]>(
+        `SELECT id::text AS id, ${owner} AS user_id FROM ${quoteTable(table)} WHERE id::text = ANY($1::text[]) AND embedding IS NULL`,
+        [ids],
+      )
+      ;(reembedQueue.get(table) ?? reembedQueue.set(table, []).get(table)!).push(...found)
     },
+    reembedding: async () => Object.fromEntries([...reembedQueue].map(([t, rows]) => [t, rows.length])),
+    rebuildGraph: async () => (await import('$lib/server/brain/graph/rebuild')).rebuildCompanyBrainGraph(db),
     progress: async (p: CompanyImportProgress) => {
       await companyDb().update(companyImport).set({ progress: p }).where(eq(companyImport.id, id))
     },
@@ -443,14 +460,104 @@ export async function runCompanyImport(id: string, assignments: Record<string, s
     if (!manifestEntry) throw new ImportRefusedError('The stored archive has no manifest.json.')
     const manifest = checkManifest(JSON.parse(await readZipText(file, manifestEntry)))
     const target = await readTarget(sql)
-    const report = await importCompany({ file, index, manifest, people: assignments }, await liveImportPorts(sql, id, target))
+    const reembedQueue: ReembedQueue = new Map()
+    const report = await importCompany({ file, index, manifest, people: assignments }, await liveImportPorts(sql, id, target, reembedQueue))
     await companyDb().update(companyImport).set({ status: 'done', report, finishedAt: new Date() }).where(eq(companyImport.id, id))
     // The report holds what the archive told; its copy on disk is the company's data in plaintext, so it goes.
     await rm(file, { force: true })
+    // Queued only now: each job counts itself into the stored report's `reembedding`.
+    await queueReembedJobs(id, reembedQueue)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.error('[company-import] failed', { id, message })
     await companyDb().update(companyImport).set({ status: 'failed', error: message, finishedAt: new Date() }).where(eq(companyImport.id, id))
+  } finally {
+    await sql.end()
+  }
+}
+
+// --- re-embedding after a model mismatch (reembed.ts) --------------------------------------------
+
+async function queueReembedJobs(importId: string, queue: ReembedQueue): Promise<void> {
+  if (![...queue.values()].some((rows) => rows.length)) return
+  const { companyOwnerId } = await import('$lib/server/llm/company-provider')
+  const owner = queue.get('brain_entity')?.length ? await companyOwnerId() : null
+  for (const job of planReembedJobs(importId, queue, owner)) {
+    const queued = await enqueueUserJob({
+      userId: job.payer,
+      jobType: COMPANY_IMPORT_REEMBED_JOB,
+      runAfter: new Date(),
+      payload: { importId: job.importId, table: job.table, ids: job.ids },
+    })
+    if (!queued.enqueued) throw new Error(`company import ${importId}: a re-embed job for ${job.table} was not queued (${queued.reason})`)
+  }
+}
+
+const vectorLiteral = (v: number[]) => `[${v.join(',')}]`
+
+/** The rows of one job that still have no vector, with the text the normal write embeds (reembed.ts). */
+async function loadReembedRows(sql: postgres.Sql, db: AppDatabase, table: ReembedTable, ids: readonly string[]): Promise<ReembedRow[]> {
+  const { decryptCompanyValueVia } = await import('$lib/server/crypto/tenant-encryption')
+  // An imported thought's text is sealed with this install's company key again (reseal.ts).
+  const thoughtText = async (r: { user_id: string; normalized_text: string; normalized_text_encrypted: string | null }) =>
+    r.normalized_text_encrypted
+      ? decryptCompanyValueVia(db, { userId: r.user_id, table: 'thought', column: 'normalized_text', ciphertext: r.normalized_text_encrypted })
+      : r.normalized_text
+  if (table === 'thought') {
+    const rows = await sql<{ id: string; user_id: string; normalized_text: string; normalized_text_encrypted: string | null }[]>`
+      SELECT id::text AS id, user_id, normalized_text, normalized_text_encrypted FROM thought WHERE id::text = ANY(${ids as string[]}::text[]) AND embedding IS NULL`
+    return Promise.all(rows.map(async (r) => ({ id: r.id, text: await thoughtText(r), copy: null })))
+  }
+  if (table === 'temporal_event') {
+    const rows = await sql<{ id: string; user_id: string; normalized_text: string; normalized_text_encrypted: string | null; thought_embedding: string | null }[]>`
+      SELECT te.id::text AS id, th.user_id, th.normalized_text, th.normalized_text_encrypted, th.embedding::text AS thought_embedding
+      FROM temporal_event te JOIN thought th ON th.id = te.thought_id
+      WHERE te.id::text = ANY(${ids as string[]}::text[]) AND te.embedding IS NULL`
+    return Promise.all(
+      rows.map(async (r) =>
+        r.thought_embedding ? { id: r.id, text: null, copy: JSON.parse(r.thought_embedding) as number[] } : { id: r.id, text: await thoughtText(r), copy: null },
+      ),
+    )
+  }
+  const rows = await sql.unsafe<{ id: string; label: string }[]>(
+    `SELECT id::text AS id, label FROM ${quoteTable(table)} WHERE id::text = ANY($1::text[]) AND embedding IS NULL`,
+    [ids as string[]],
+  )
+  return rows.map((r) => ({ id: r.id, text: r.label, copy: null }))
+}
+
+/**
+ * The job: embeds one batch again (one gateway call, billed to the job's user, the row's payer; brain
+ * entities on the company provider, as liveEnsureEntity does) and counts the rows into the import's
+ * report. Runs under withDbUser(payer) (job-queue/drain.ts); reads and writes on the admin pool.
+ */
+export async function processCompanyImportReembedJob(job: UserJobQueue): Promise<void> {
+  const { importId, table, ids } = parseReembedPayload(job.payload)
+  const sql = createAdminSql(1)
+  try {
+    const { drizzle } = await import('drizzle-orm/postgres-js')
+    const schema = await import('$lib/server/db/schema')
+    const db = drizzle(sql, { schema }) as unknown as AppDatabase
+    const { createThoughtEmbeddings } = await import('$lib/server/llm/embedding')
+    const { onCompanyProvider } = await import('$lib/server/llm/company-provider')
+    const ports: ReembedPorts = {
+      load: (t, list) => loadReembedRows(sql, db, t, list),
+      embed: (texts, task) => (table === 'brain_entity' ? onCompanyProvider(() => createThoughtEmbeddings(job.userId, texts, task)) : createThoughtEmbeddings(job.userId, texts, task)),
+      write: async (t, rows) => {
+        if (!rows.length) return 0
+        const updated = await sql.unsafe<{ one: number }[]>(
+          `UPDATE ${quoteTable(t)} x SET embedding = v.e::vector FROM jsonb_to_recordset($1::jsonb) v(id text, e text) WHERE x.id::text = v.id AND x.embedding IS NULL RETURNING 1 AS one`,
+          [JSON.stringify(rows.map((r) => ({ id: r.id, e: vectorLiteral(r.embedding) })))],
+        )
+        return updated.length
+      },
+    }
+    const done = await reembedRows({ table, ids }, ports)
+    if (done) {
+      await sql`UPDATE company_import SET report = jsonb_set(report, ARRAY['reembedding', ${table}::text, 'done'],
+        to_jsonb(COALESCE((report #>> ARRAY['reembedding', ${table}::text, 'done'])::int, 0) + ${done}::int))
+        WHERE id = ${importId}::uuid AND report #> ARRAY['reembedding', ${table}::text] IS NOT NULL`
+    }
   } finally {
     await sql.end()
   }

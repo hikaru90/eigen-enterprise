@@ -56,6 +56,7 @@ import {
   CALENDAR_MAIL_PROPOSAL_JOB,
   COMPANY_EXPORT_JOB,
   COMPANY_IMPORT_JOB,
+  COMPANY_IMPORT_REEMBED_JOB,
   DRIVE_MEMORY_REINDEX_JOB,
   EMAIL_MAIL_SPAM_JOB,
   EMAIL_MAIL_TRIAGE_JOB,
@@ -239,6 +240,11 @@ async function dispatchJob(job: ClaimedJob): Promise<void> {
     case COMPANY_IMPORT_JOB: {
       const { processCompanyImportJob } = await import('$lib/server/import/company/live')
       await processCompanyImportJob(job)
+      return
+    }
+    case COMPANY_IMPORT_REEMBED_JOB: {
+      const { processCompanyImportReembedJob } = await import('$lib/server/import/company/live')
+      await processCompanyImportReembedJob(job)
       return
     }
     case DRIVE_MEMORY_REINDEX_JOB:

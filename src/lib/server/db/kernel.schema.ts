@@ -177,10 +177,18 @@ export const companyImport = pgTable('company_import', {
 export type CompanyImportSource = { format: number; company: string | null; exportedAt: string; appVersion: string; embeddingModel: string | null }
 /** An exported person (a human user row of the archive). */
 export type CompanyImportPerson = { id: string; name: string; email: string; role: string }
-export type CompanyImportProgress = { phase: 'tables' | 'files' | 'finishing'; table: string | null; tablesDone: number; tablesTotal: number; rows: number }
+export type CompanyImportProgress = { phase: 'tables' | 'files' | 'finishing' | 'graph'; table: string | null; tablesDone: number; tablesTotal: number; rows: number }
 export type CompanyImportReport = {
   tables: { table: string; rows: number; skipped: number; duplicates: number; unlinked: number }[]
   vectors: { reused: number; reembed: number; tables: { table: string; action: 'reuse' | 'reembed'; reason: string }[] }
+  /**
+   * Rows whose vectors another model made, per table, embedded again by the import's re-embed jobs
+   * (import/company/reembed.ts): `queued` when the import finished, `done` as the jobs go.
+   * brain_content is not here: its items are compiled again by the graph compiler.
+   */
+  reembedding: Record<string, { queued: number; done: number }>
+  /** The company graph's AGE projection, rebuilt from the imported tables (brain/graph/rebuild.ts). */
+  graph: { contents: number; entities: number }
   files: number
   /** Not imported: this install's own setup (members, settings, modules…), per table with its exported row count. */
   keptOwn: { table: string; rows: number }[]

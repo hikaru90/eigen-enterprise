@@ -1704,6 +1704,8 @@ export const userJobTypeEnum = [
   'interactions_backfill',
   /** Company import X4: bring an export archive into this install (src/lib/server/import/company/live.ts). */
   'company_import',
+  /** Company import X4: embed a batch of imported rows again whose vectors another model made (src/lib/server/import/company/reembed.ts). */
+  'company_import_reembed',
 ] as const
 export type UserJobType = (typeof userJobTypeEnum)[number]
 

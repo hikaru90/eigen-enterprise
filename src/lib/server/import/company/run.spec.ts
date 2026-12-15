@@ -123,8 +123,10 @@ function fakePorts(over: Partial<ImportPorts> = {}) {
       return s
     },
     queueReembed: async () => {},
+    reembedding: async () => ({}),
     progress: async () => {},
     finish: async () => {},
+    rebuildGraph: async () => ({ contents: 0, entities: 0 }),
     ...over,
   }
   return { ports, written, relinked, blobs }
@@ -160,6 +162,35 @@ describe('importCompany', () => {
     expect(written.thought[0].embedding).toBeNull()
     expect(queued).toHaveLength(1)
     expect(report.vectors).toMatchObject({ reused: 0, reembed: 1 })
+  })
+
+  it('reports what the re-embed jobs will embed again, per table', async () => {
+    const { report } = await run({ embedding: async () => ({ model: 'm2', dimensions: 1 }), reembedding: async () => ({ thought: 1, brain_entity: 0 }) })
+    expect(report.reembedding).toEqual({ thought: { queued: 1, done: 0 } })
+  })
+
+  it('rebuilds the company graph from the imported rows as the very last step', async () => {
+    const steps: string[] = []
+    const { report } = await run({
+      putBlob: async (_s, chunks) => {
+        const parts: Uint8Array[] = []
+        for await (const c of chunks) parts.push(c)
+        steps.push('blob')
+        return createHash('sha256').update(Buffer.concat(parts)).digest('hex')
+      },
+      finish: async () => void steps.push('finish'),
+      rebuildGraph: async () => {
+        steps.push('graph')
+        return { contents: 4, entities: 9 }
+      },
+    })
+    expect(steps.at(-1)).toBe('graph')
+    expect(steps.indexOf('finish')).toBeLessThan(steps.indexOf('graph'))
+    expect(report.graph).toEqual({ contents: 4, entities: 9 })
+  })
+
+  it('a failed graph rebuild fails the import, loudly', async () => {
+    await expect(run({ rebuildGraph: async () => Promise.reject(new Error('age down')) })).rejects.toThrow('age down')
   })
 
   it('writes a self-referencing table with its key empty first, then sets it', async () => {

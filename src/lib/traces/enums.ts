@@ -39,6 +39,7 @@ export const JOB_TYPES = [
   'email_mail_spam',
   'interactions_backfill',
   'company_import',
+  'company_import_reembed',
 ] as const
 
 /** The steps an upgrade can end in (ee/src/upgrade-job.ts OUTCOME_STEPS). */
