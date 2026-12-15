@@ -174,6 +174,8 @@ describe('Settings → Plugins (owner and admins)', () => {
           'calendar',
           'calls',
           'contacts',
+          // CRM: an official module since 2026-12-15 (plan/phase-crm.md), registered (off).
+          'crm',
           'drive',
           'email',
           'memory',

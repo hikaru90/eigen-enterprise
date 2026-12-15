@@ -5,14 +5,14 @@
     "sha256": "3a652eef5fe882d284bc7e55e26f97440336b19f3f238a7e4cdcb3b2f6816c61"
   },
   "calendar": {
-    "version": "1.5.0",
+    "version": "1.6.0",
     "repo": "hikaru90/ee-mod-calendar",
-    "sha256": "0533b1a1f4e36ccdeadb9da6684d8a4ea8b6144deb498b6977e7820eedb12d61"
+    "sha256": "faa695b4d20e919c180e876a18be166f3ef76faf21eb0eb8e18113e915bbc640"
   },
   "calls": {
-    "version": "1.3.0",
+    "version": "1.4.0",
     "repo": "hikaru90/ee-mod-calls",
-    "sha256": "5915426e5efacff1bc015af90d6b54e6a2f9f755a1874082fa753a0887e9ce1c"
+    "sha256": "e3f1957fd943240de732764a0165732cd19f5a680142d2d4211e579a1403685d"
   },
   "connect-hub": {
     "version": "1.0.0",
@@ -38,6 +38,11 @@
     "version": "1.3.0",
     "repo": "hikaru90/ee-mod-coworkers",
     "sha256": "e3ddf50afa2dda59b9356d3a06d4bf9ca4f34f02fa432d41754f11f8ad28c605"
+  },
+  "crm": {
+    "version": "0.1.0",
+    "repo": "hikaru90/ee-mod-crm",
+    "sha256": "afcc28aa51eb480c7d3ceb0304baa7758d4cd89cdc45dfc28eee3dde87e25d38"
   },
   "demo": {
     "version": "1.0.0",
@@ -75,9 +80,9 @@
     "sha256": "b9372915e05878dff08c47bb03614d5ab27bb129ebf1542cfd266d929c342268"
   },
   "search-console": {
-    "version": "0.5.0",
+    "version": "0.6.0",
     "repo": "hikaru90/ee-mod-search-console",
-    "sha256": "a68cfebf32d291cbf887f83a969ca8fae8f2725a9e9660f78cfe77690a528169"
+    "sha256": "43cac4402559b6fb25bff919245a2c786a14e0e756a7edc89624af5da8d79cb9"
   },
   "support": {
     "version": "0.1.0",

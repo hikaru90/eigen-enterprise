@@ -11531,6 +11531,2089 @@
     {
       "approval": {
         "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "description": "true archives (hidden, values kept), false restores.",
+            "type": "boolean"
+          },
+          "attributeId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "archived",
+          "attributeId"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.attribute_archive",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "description": "currency: the ISO 4217 code (EUR, USD, …).",
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "list": {
+            "description": "List slug or id.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "multi": {
+            "default": false,
+            "description": "Several values at once (types select, member, relation, email, phone, url, domain; not for relation: use cardinality).",
+            "type": "boolean"
+          },
+          "object": {
+            "description": "Object slug: people, companies, deals, …",
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "type": "string"
+          },
+          "options": {
+            "description": "select: the choices; status: the stages in order.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "color": {
+                  "anyOf": [
+                    {
+                      "maxLength": 30,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "relation": {
+            "additionalProperties": false,
+            "properties": {
+              "cardinality": {
+                "description": "From this side: many_to_one = this holds one record, the other side many (People.company ↔ Companies.team); one_to_many the reverse; one_to_one; many_to_many.",
+                "enum": [
+                  "one_to_one",
+                  "one_to_many",
+                  "many_to_one",
+                  "many_to_many"
+                ],
+                "type": "string"
+              },
+              "inverseSlug": {
+                "pattern": "^[a-z][a-z0-9_]{0,62}$",
+                "type": "string"
+              },
+              "inverseTitle": {
+                "description": "The title of the attribute created on the related object.",
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "object": {
+                "description": "The related object.",
+                "pattern": "^[a-z][a-z0-9_]{0,62}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "cardinality",
+              "inverseTitle",
+              "object"
+            ],
+            "type": "object"
+          },
+          "required": {
+            "default": false,
+            "type": "boolean"
+          },
+          "slug": {
+            "description": "Default: from the title. Immutable.",
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "text",
+              "number",
+              "currency",
+              "date",
+              "checkbox",
+              "select",
+              "status",
+              "member",
+              "relation",
+              "email",
+              "phone",
+              "url",
+              "domain",
+              "ai"
+            ],
+            "type": "string"
+          },
+          "unique": {
+            "default": false,
+            "description": "One record per value (types text, number, email, phone, url, domain).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "title",
+          "type"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.attribute_create",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "attributeId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "options": {
+            "additionalProperties": false,
+            "properties": {
+              "add": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "color": {
+                      "anyOf": [
+                        {
+                          "maxLength": 30,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "title": {
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              "archive": {
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              "restore": {
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              "update": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "color": {
+                      "anyOf": [
+                        {
+                          "maxLength": 30,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "id": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "position": {
+                      "maximum": 1000,
+                      "minimum": -1000,
+                      "type": "integer"
+                    },
+                    "title": {
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 100,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "title": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributeId"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.attribute_update",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "includeArchived": {
+            "default": false,
+            "type": "boolean"
+          },
+          "list": {
+            "description": "List slug or id.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "object": {
+            "description": "Object slug: people, companies, deals, …",
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.attributes_list",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "attributes": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "archived": {
+                  "type": "boolean"
+                },
+                "computed": {
+                  "type": "boolean"
+                },
+                "currency": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "filterOps": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "locked": {
+                  "type": "boolean"
+                },
+                "multi": {
+                  "type": "boolean"
+                },
+                "on": {
+                  "enum": [
+                    "record",
+                    "entry"
+                  ],
+                  "type": "string"
+                },
+                "options": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "archived": {
+                        "type": "boolean"
+                      },
+                      "color": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "position": {
+                        "type": "number"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "archived",
+                      "color",
+                      "id",
+                      "position",
+                      "title"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "position": {
+                  "type": "number"
+                },
+                "relation": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "cardinality": {
+                          "enum": [
+                            "one_to_one",
+                            "one_to_many",
+                            "many_to_one",
+                            "many_to_many"
+                          ],
+                          "type": "string"
+                        },
+                        "inverseAttributeId": {
+                          "type": "string"
+                        },
+                        "inverseSlug": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "object": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "cardinality",
+                        "inverseAttributeId",
+                        "inverseSlug",
+                        "object"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "sortable": {
+                  "type": "boolean"
+                },
+                "standard": {
+                  "type": "boolean"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "unique": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "archived",
+                "computed",
+                "currency",
+                "filterOps",
+                "id",
+                "locked",
+                "multi",
+                "on",
+                "options",
+                "position",
+                "relation",
+                "required",
+                "slug",
+                "sortable",
+                "standard",
+                "title",
+                "type",
+                "unique"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "list": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "slug": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "slug",
+                  "title"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "object": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "ledger": {
+                "type": "boolean"
+              },
+              "plural": {
+                "type": "string"
+              },
+              "singular": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "standard": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "ledger",
+              "plural",
+              "singular",
+              "slug",
+              "standard"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "attributes",
+          "list",
+          "object"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "attributes": {
+            "description": "Columns in order; default: the view’s columns, else every attribute.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "filter": {
+            "additionalProperties": {},
+            "description": "Attio-style filter, e.g. {\"stage\":\"Won\"}, {\"value\":{\"$gte\":1000}}, {\"$or\":[…]}, {\"$not\":{…}}; ops per attribute: crm.attributes_list filterOps.",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "list": {
+            "description": "List slug or id.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "object": {
+            "description": "Object slug: people, companies, deals, …",
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "type": "string"
+          },
+          "separator": {
+            "default": ",",
+            "enum": [
+              ",",
+              ";",
+              "\t"
+            ],
+            "type": "string"
+          },
+          "sorts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "attribute": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "direction": {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "attribute",
+                "direction"
+              ],
+              "type": "object"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          "viewId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.export_csv",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "csv": {
+            "maxLength": 5000000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "dryRun": {
+            "default": false,
+            "description": "Check every row and say what would happen, write nothing.",
+            "type": "boolean"
+          },
+          "headerRow": {
+            "default": true,
+            "type": "boolean"
+          },
+          "list": {
+            "description": "Also add every imported record to this list (slug or id).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "mapping": {
+            "description": "One entry per column: the attribute slug it fills, or null to skip it. Several values in one cell are separated by \";\".",
+            "items": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "matchOn": {
+            "description": "A unique attribute: a row whose value a record holds already updates that record. Default: email_addresses for people, domains for companies.",
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "type": "string"
+          },
+          "object": {
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "type": "string"
+          },
+          "separator": {
+            "default": ",",
+            "enum": [
+              ",",
+              ";",
+              "\t"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "csv",
+          "mapping",
+          "object"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.import_csv",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "object": {
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "type": "string"
+          },
+          "shareWith": {
+            "additionalProperties": false,
+            "properties": {
+              "groupIds": {
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              "userIds": {
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "slug": {
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "type": "string"
+          },
+          "stages": {
+            "description": "Makes it a pipeline: a status list attribute \"Stage\" with these stages in order, and a board view by stage.",
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 30,
+            "minItems": 2,
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "visibility": {
+            "default": "team",
+            "description": "team: every member; private: you, admins and whom you share it with.",
+            "enum": [
+              "team",
+              "private"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "title"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.list_create",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "destructive"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "listId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "listId"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.list_delete",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "listId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "recordId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {},
+            "description": "List attribute slug → value (e.g. {\"stage\":\"Intro\"}).",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "listId",
+          "recordId"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.list_entry_add",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "entryId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "entryId"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.list_entry_remove",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "add": {
+            "additionalProperties": {},
+            "description": "Several-value attributes: slug → values to add.",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "entryId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "remove": {
+            "additionalProperties": {},
+            "description": "Several-value attributes: slug → values to remove.",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "values": {
+            "additionalProperties": {},
+            "description": "Attribute slug → value (or a list for several-value attributes; null clears). Replaces what the attribute holds.",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "entryId"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.list_entry_update",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "listId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "shareWith": {
+            "additionalProperties": false,
+            "description": "Replaces whom a private list is shared with.",
+            "properties": {
+              "groupIds": {
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              "userIds": {
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "title": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "team",
+              "private"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "listId"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.list_update",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "object": {
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.lists_list",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.members_list",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "description": "Markdown.",
+            "maxLength": 100000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "recordId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "body",
+          "recordId"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.note_add",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "noteId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "noteId"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.note_delete",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "maxLength": 100000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "noteId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "noteId"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.note_edit",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "recordId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "recordId"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.notes_list",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.objects_list",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "matchOn": {
+            "description": "A unique attribute (email_addresses, domains): when a record holds one of the given values already, that record is updated instead (several-value attributes are added to).",
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "type": "string"
+          },
+          "object": {
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {},
+            "default": {},
+            "description": "Attribute slug → value, or a list for several-value attributes (crm.attributes_list says types and how to write each).",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "object"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.record_create",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "destructive"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "recordId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "recordId"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.record_delete",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "recordId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "recordId"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.record_get",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "destructive"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "keepId": {
+            "description": "The record that stays.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "mergeId": {
+            "description": "The record merged into it, then gone.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "keepId",
+          "mergeId"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.record_merge",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "add": {
+            "additionalProperties": {},
+            "description": "Several-value attributes: slug → values to add.",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "recordId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "remove": {
+            "additionalProperties": {},
+            "description": "Several-value attributes: slug → values to remove.",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "values": {
+            "additionalProperties": {},
+            "description": "Attribute slug → value (or a list for several-value attributes; null clears). Replaces what the attribute holds.",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "recordId"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.record_update",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "attribute": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "entryId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "recordId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "attribute"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.record_value_history",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "attributes": {
+            "description": "Slugs to answer (the visible columns); default: all, computed ones included. The ledger is read only when a computed ledger slug is asked for.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "filter": {
+            "additionalProperties": {},
+            "description": "Attio-style filter, e.g. {\"stage\":\"Won\"}, {\"value\":{\"$gte\":1000}}, {\"$or\":[…]}, {\"$not\":{…}}; ops per attribute: crm.attributes_list filterOps.",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "groupBy": {
+            "description": "A select/status slug: also answer how many rows fall in each option (and none), for a board.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "list": {
+            "description": "List slug or id.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "object": {
+            "description": "Object slug: people, companies, deals, …",
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "maximum": 100000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sorts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "attribute": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "direction": {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "attribute",
+                "direction"
+              ],
+              "type": "object"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          "viewId": {
+            "description": "Query through a saved view: its target, filter, sorts and columns (a filter given here applies too; sorts given here replace the view’s).",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.records_query",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 10,
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "objects": {
+            "items": {
+              "pattern": "^[a-z][a-z0-9_]{0,62}$",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "query": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.records_search",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "description": "Visible attributes in order; default: all.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "attribute": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "width": {
+                  "anyOf": [
+                    {
+                      "maximum": 2000,
+                      "minimum": 40,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "attribute"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "additionalProperties": {},
+                "description": "Attio-style filter, e.g. {\"stage\":\"Won\"}, {\"value\":{\"$gte\":1000}}, {\"$or\":[…]}, {\"$not\":{…}}; ops per attribute: crm.attributes_list filterOps.",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "groupBy": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "board: the select/status attribute whose options are the columns (required for a board)."
+          },
+          "kind": {
+            "default": "table",
+            "enum": [
+              "table",
+              "board"
+            ],
+            "type": "string"
+          },
+          "list": {
+            "description": "List slug or id.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "object": {
+            "description": "Object slug: people, companies, deals, …",
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "type": "string"
+          },
+          "sorts": {
+            "default": [],
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "attribute": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "direction": {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "attribute",
+                "direction"
+              ],
+              "type": "object"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          "sumAttribute": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "board: a one-value number or currency attribute summed per column (the column totals)."
+          },
+          "title": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "visibility": {
+            "default": "personal",
+            "enum": [
+              "shared",
+              "personal"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.view_create",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "viewId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "viewId"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.view_delete",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "attribute": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "width": {
+                  "anyOf": [
+                    {
+                      "maximum": 2000,
+                      "minimum": 40,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "attribute"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "additionalProperties": {},
+                "description": "Attio-style filter, e.g. {\"stage\":\"Won\"}, {\"value\":{\"$gte\":1000}}, {\"$or\":[…]}, {\"$not\":{…}}; ops per attribute: crm.attributes_list filterOps.",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "groupBy": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "enum": [
+              "table",
+              "board"
+            ],
+            "type": "string"
+          },
+          "position": {
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sorts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "attribute": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "direction": {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "attribute",
+                "direction"
+              ],
+              "type": "object"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          "sumAttribute": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "viewId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "shared",
+              "personal"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "viewId"
+        ],
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.view_update",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "list": {
+            "description": "List slug or id.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "object": {
+            "description": "Object slug: people, companies, deals, …",
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "crm",
+      "name": "crm.views_list",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
         "gated": false,
         "risk": null
       },
@@ -40509,6 +42592,613 @@
       "approval": {
         "always": false,
         "gated": false,
+        "risk": "external"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "login": {
+            "description": "The DataForSEO API login (app.dataforseo.com → API Access).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "password": {
+            "description": "The DataForSEO API password (API Access; not the account password).",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "login",
+          "password"
+        ],
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.dataforseo_connect",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "balanceUsd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "connected": {
+            "const": true,
+            "type": "boolean"
+          },
+          "login": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "balanceUsd",
+          "connected",
+          "login"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.dataforseo_disconnect",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "disconnected": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "disconnected"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "external"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "jobs": {
+            "description": "collect (ready rank checks), ranks (today’s rank checks), refresh (the targets’ numbers), geo (this week’s AI answers).",
+            "items": {
+              "enum": [
+                "collect",
+                "ranks",
+                "refresh",
+                "geo"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "jobs"
+        ],
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.dataforseo_run_now",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "queued": {
+            "items": {
+              "enum": [
+                "collect",
+                "ranks",
+                "refresh",
+                "geo"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "geoEngines": {
+            "description": "The AI engines the weekly GEO run asks; [] = no GEO run.",
+            "items": {
+              "enum": [
+                "chat_gpt_scraper",
+                "google_ai_overview",
+                "chat_gpt_responses"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "languageCode": {
+            "anyOf": [
+              {
+                "description": "A DataForSEO language code: de, en, …",
+                "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "llmResponsesModel": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9.:-]{0,79}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The model chat_gpt_responses asks (gpt-4.1-mini, …)."
+          },
+          "locationCode": {
+            "anyOf": [
+              {
+                "description": "A DataForSEO location code: 2276 = Germany, 2040 = Austria, 2756 = Switzerland, 2840 = United States, 2826 = United Kingdom.",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "monthlyLimitUsd": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 10000,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most DataForSEO may cost per month, in USD. null: nothing is sent."
+          },
+          "rankDepth": {
+            "description": "How many results the rank check reads: 10, 20, 30, 50, 100 (DataForSEO bills per 10).",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "targetDomain": {
+            "description": "The domain whose ranks and AI citations count as ours (example.com, no https://); subdomains count too.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trackRanks": {
+            "description": "Check the targets’ Google rank daily (about $0.0006 per keyword and day at depth 10).",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.dataforseo_settings_set",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "settings": {
+            "additionalProperties": false,
+            "properties": {
+              "geoEngines": {
+                "items": {
+                  "enum": [
+                    "chat_gpt_scraper",
+                    "google_ai_overview",
+                    "chat_gpt_responses"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "languageCode": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "llmResponsesModel": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "locationCode": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "monthlyLimitUsd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "rankDepth": {
+                "type": "number"
+              },
+              "targetDomain": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "trackRanks": {
+                "type": "boolean"
+              },
+              "updatedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "updatedBy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "geoEngines",
+              "languageCode",
+              "llmResponsesModel",
+              "locationCode",
+              "monthlyLimitUsd",
+              "rankDepth",
+              "targetDomain",
+              "trackRanks",
+              "updatedAt",
+              "updatedBy"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "settings"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "month": {
+            "description": "YYYY-MM; default this month.",
+            "pattern": "^\\d{4}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.dataforseo_spend",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "byEndpoint": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "costUsd": {
+                  "type": "number"
+                },
+                "endpoint": {
+                  "type": "string"
+                },
+                "requests": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "costUsd",
+                "endpoint",
+                "requests"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "limitUsd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "month": {
+            "type": "string"
+          },
+          "totalUsd": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "byEndpoint",
+          "limitUsd",
+          "month",
+          "totalUsd"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.dataforseo_status",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "connectedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "connectedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastRuns": {
+            "additionalProperties": {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "error": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "finishedAt": {
+                  "type": "string"
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "startedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "error",
+                "finishedAt",
+                "ok",
+                "startedAt"
+              ],
+              "type": "object"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "login": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "missing": {
+            "items": {
+              "enum": [
+                "connection",
+                "monthly_limit",
+                "place",
+                "target_domain"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "monthToDateUsd": {
+            "type": "number"
+          },
+          "requested": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "settings": {
+            "additionalProperties": false,
+            "properties": {
+              "geoEngines": {
+                "items": {
+                  "enum": [
+                    "chat_gpt_scraper",
+                    "google_ai_overview",
+                    "chat_gpt_responses"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "languageCode": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "llmResponsesModel": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "locationCode": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "monthlyLimitUsd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "rankDepth": {
+                "type": "number"
+              },
+              "targetDomain": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "trackRanks": {
+                "type": "boolean"
+              },
+              "updatedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "updatedBy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "geoEngines",
+              "languageCode",
+              "llmResponsesModel",
+              "locationCode",
+              "monthlyLimitUsd",
+              "rankDepth",
+              "targetDomain",
+              "trackRanks",
+              "updatedAt",
+              "updatedBy"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "connected",
+          "connectedAt",
+          "connectedBy",
+          "lastRuns",
+          "login",
+          "missing",
+          "monthToDateUsd",
+          "requested",
+          "settings"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
         "risk": "internal"
       },
       "auditClass": "mutate",
@@ -40541,6 +43231,283 @@
       "permission": {
         "roles": [
           "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "includeInactive": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.geo_questions",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "questions": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "active": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "type": "number"
+                },
+                "languageCode": {
+                  "type": "string"
+                },
+                "locationCode": {
+                  "type": "number"
+                },
+                "question": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "active",
+                "id",
+                "languageCode",
+                "locationCode",
+                "question"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "questions"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "questions": {
+            "description": "The whole active list: questions not in it stop being asked (their answers stay).",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "languageCode": {
+                  "description": "A DataForSEO language code: de, en, …",
+                  "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+                  "type": "string"
+                },
+                "locationCode": {
+                  "description": "A DataForSEO location code: 2276 = Germany, 2040 = Austria, 2756 = Switzerland, 2840 = United States, 2826 = United Kingdom.",
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "question": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "question"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "questions"
+        ],
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.geo_questions_set",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "questions": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "active": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "type": "number"
+                },
+                "languageCode": {
+                  "type": "string"
+                },
+                "locationCode": {
+                  "type": "number"
+                },
+                "question": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "active",
+                "id",
+                "languageCode",
+                "locationCode",
+                "question"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "questions"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "questionId": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "week": {
+            "pattern": "^\\d{4}-W\\d{2}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.geo_results",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "answerExcerpt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string"
+                },
+                "cited": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "citedUrls": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "engine": {
+                  "enum": [
+                    "chat_gpt_scraper",
+                    "google_ai_overview",
+                    "chat_gpt_responses"
+                  ],
+                  "type": "string"
+                },
+                "mentioned": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "question": {
+                  "type": "string"
+                },
+                "questionId": {
+                  "type": "number"
+                },
+                "status": {
+                  "enum": [
+                    "answered",
+                    "no_data"
+                  ],
+                  "type": "string"
+                },
+                "week": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "answerExcerpt",
+                "at",
+                "cited",
+                "citedUrls",
+                "engine",
+                "mentioned",
+                "model",
+                "question",
+                "questionId",
+                "status",
+                "week"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
         ]
       }
     },
@@ -41223,6 +44190,950 @@
           "target",
           "total",
           "written"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "keywordId": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "to": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.keyword_rankings",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "rankings": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "day": {
+                  "type": "string"
+                },
+                "depth": {
+                  "type": "number"
+                },
+                "engine": {
+                  "type": "string"
+                },
+                "keyword": {
+                  "type": "string"
+                },
+                "keywordId": {
+                  "type": "number"
+                },
+                "position": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "day",
+                "depth",
+                "engine",
+                "keyword",
+                "keywordId",
+                "position",
+                "url"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rankings"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "external"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "languageCode": {
+            "description": "Default: the DataForSEO settings’ language.",
+            "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+            "type": "string"
+          },
+          "limit": {
+            "default": 100,
+            "description": "How many ideas (the biggest search volume first); DataForSEO prices each.",
+            "maximum": 300,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "locationCode": {
+            "description": "Where to research; default: the DataForSEO settings’ location.",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "seeds": {
+            "description": "1–20 search terms to find keywords around, as people type them.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "seeds"
+        ],
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.keyword_research",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "keywords": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "competition": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "cpc": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "decidedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "decidedBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "google": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "clicks": {
+                          "type": "number"
+                        },
+                        "ctr": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "impressions": {
+                          "type": "number"
+                        },
+                        "position": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "clicks",
+                        "ctr",
+                        "impressions",
+                        "position"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "number"
+                },
+                "keyword": {
+                  "type": "string"
+                },
+                "keywordDifficulty": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "languageCode": {
+                  "type": "string"
+                },
+                "locationCode": {
+                  "type": "number"
+                },
+                "mainIntent": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "metricsAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "months": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "month": {
+                        "type": "number"
+                      },
+                      "searchVolume": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "year": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "month",
+                      "searchVolume",
+                      "year"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "rank": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "day": {
+                          "type": "string"
+                        },
+                        "depth": {
+                          "type": "number"
+                        },
+                        "position": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "day",
+                        "depth",
+                        "position",
+                        "url"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "searchVolume": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "idea",
+                    "target",
+                    "dismissed"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "competition",
+                "cpc",
+                "decidedAt",
+                "decidedBy",
+                "google",
+                "id",
+                "keyword",
+                "keywordDifficulty",
+                "languageCode",
+                "locationCode",
+                "mainIntent",
+                "metricsAt",
+                "months",
+                "rank",
+                "searchVolume",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "research": {
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "costUsd": {
+                "type": "number"
+              },
+              "found": {
+                "type": "number"
+              },
+              "id": {
+                "type": "number"
+              },
+              "languageCode": {
+                "type": "string"
+              },
+              "locationCode": {
+                "type": "number"
+              },
+              "requestedBy": {
+                "type": "string"
+              },
+              "seeds": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "at",
+              "costUsd",
+              "found",
+              "id",
+              "languageCode",
+              "locationCode",
+              "requestedBy",
+              "seeds"
+            ],
+            "type": "object"
+          },
+          "searchConsole": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "siteUrl": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "from",
+                  "siteUrl",
+                  "to"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "keywords",
+          "research",
+          "searchConsole"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 10,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.keyword_researches",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "researches": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "costUsd": {
+                  "type": "number"
+                },
+                "found": {
+                  "type": "number"
+                },
+                "id": {
+                  "type": "number"
+                },
+                "languageCode": {
+                  "type": "string"
+                },
+                "locationCode": {
+                  "type": "number"
+                },
+                "requestedBy": {
+                  "type": "string"
+                },
+                "seeds": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "at",
+                "costUsd",
+                "found",
+                "id",
+                "languageCode",
+                "locationCode",
+                "requestedBy",
+                "seeds"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "researches"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 200,
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "researchId": {
+            "description": "Only the keywords one research found (search_console.keyword_researches).",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "siteUrl": {
+            "description": "The Google property whose Search Console numbers to show next to each keyword (e.g. sc-domain:example.com). Needed only when more than one Google property is added.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "status": {
+            "default": "all",
+            "description": "idea (found by research), target (decided to rank for), dismissed, or all.",
+            "enum": [
+              "idea",
+              "target",
+              "dismissed",
+              "all"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.keywords",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "keywords": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "competition": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "cpc": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "decidedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "decidedBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "google": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "clicks": {
+                          "type": "number"
+                        },
+                        "ctr": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "impressions": {
+                          "type": "number"
+                        },
+                        "position": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "clicks",
+                        "ctr",
+                        "impressions",
+                        "position"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "number"
+                },
+                "keyword": {
+                  "type": "string"
+                },
+                "keywordDifficulty": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "languageCode": {
+                  "type": "string"
+                },
+                "locationCode": {
+                  "type": "number"
+                },
+                "mainIntent": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "metricsAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "months": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "month": {
+                        "type": "number"
+                      },
+                      "searchVolume": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "year": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "month",
+                      "searchVolume",
+                      "year"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "rank": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "day": {
+                          "type": "string"
+                        },
+                        "depth": {
+                          "type": "number"
+                        },
+                        "position": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "day",
+                        "depth",
+                        "position",
+                        "url"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "searchVolume": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "idea",
+                    "target",
+                    "dismissed"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "competition",
+                "cpc",
+                "decidedAt",
+                "decidedBy",
+                "google",
+                "id",
+                "keyword",
+                "keywordDifficulty",
+                "languageCode",
+                "locationCode",
+                "mainIntent",
+                "metricsAt",
+                "months",
+                "rank",
+                "searchVolume",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "searchConsole": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "siteUrl": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "from",
+                  "siteUrl",
+                  "to"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "keywords",
+          "searchConsole"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "keywords": {
+            "description": "Keywords to target, as people type them. Their numbers arrive within the hour.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "languageCode": {
+            "description": "A DataForSEO language code: de, en, …",
+            "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+            "type": "string"
+          },
+          "locationCode": {
+            "description": "A DataForSEO location code: 2276 = Germany, 2040 = Austria, 2756 = Switzerland, 2840 = United States, 2826 = United Kingdom.",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "keywords"
+        ],
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.keywords_add",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "keywords": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "number"
+                },
+                "keyword": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "idea",
+                    "target",
+                    "dismissed"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "keyword",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "keywords"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "description": "Keyword ids (search_console.keywords).",
+            "items": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "status": {
+            "description": "target: rank for it; dismissed: not for us; idea: undecided again.",
+            "enum": [
+              "idea",
+              "target",
+              "dismissed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "ids",
+          "status"
+        ],
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.keywords_decide",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "keywords": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "number"
+                },
+                "keyword": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "idea",
+                    "target",
+                    "dismissed"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "keyword",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "keywords"
         ],
         "type": "object"
       },
