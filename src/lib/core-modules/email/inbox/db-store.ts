@@ -246,6 +246,13 @@ export function dbInboxStore(db: AppDatabase): InboxStore {
         await tx.execute(sql`select pg_notify(${INBOX_NOTIFY_CHANNEL}, ${out[0]!.mailboxId})`)
       })
     },
+    async deleteMessage(id) {
+      await db.transaction(async (tx) => {
+        const out = await tx.delete(inboxMessages).where(eq(inboxMessages.id, id)).returning({ mailboxId: inboxMessages.mailboxId })
+        if (out.length === 0) throw new Error(`inbox message ${id} not found`)
+        await tx.execute(sql`select pg_notify(${INBOX_NOTIFY_CHANNEL}, ${out[0]!.mailboxId})`)
+      })
+    },
     async sortToSpam(id) {
       return db.transaction(async (tx) => {
         const out = await tx

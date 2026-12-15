@@ -192,6 +192,14 @@ export function memoryInboxStore(): InboxStore & {
       messages.set(id, { ...m, ...copy(patch) })
       notified.push(m.mailboxId)
     },
+    async deleteMessage(id) {
+      const m = messages.get(id)
+      if (!m) throw new Error(`message ${id} not found`)
+      messages.delete(id)
+      tagged.delete(id)
+      for (const [ak, at] of attachments) if (at.messageId === id) attachments.delete(ak)
+      notified.push(m.mailboxId)
+    },
     async sortToSpam(id) {
       const m = messages.get(id)
       if (!m || m.folder !== 'inbox') return false

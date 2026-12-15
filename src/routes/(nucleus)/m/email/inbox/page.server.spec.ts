@@ -316,6 +316,15 @@ describe('Email › Inbox actions', () => {
     expect((await f.store.getMessage(M1))!.folder).toBe('inbox')
   })
 
+  it('deletes a mail for good from Trash only (wish 719a5c5e)', async () => {
+    const out = (await post('deleteForever', { messageId: M1 })) as { deleted: string[]; errors: unknown[] }
+    expect(out.deleted).toEqual([])
+    expect(out.errors).toHaveLength(1)
+    await post('move', { messageId: M1, folder: 'trash' })
+    expect(await post('deleteForever', { messageId: M1 })).toMatchObject({ deleted: [M1], errors: [] })
+    expect(await f.store.getMessage(M1)).toBeNull()
+  })
+
   it('refuses someone else’s mail and unknown folders with a plain message', async () => {
     me = { userId: 'olga', email: 'olga@home.example', isAdmin: true }
     expect(await post('read', { messageId: M1 })).toMatchObject({

@@ -15,6 +15,7 @@ import { composeDraft, composeSaved, sendMail } from '../../../../../lib/core-mo
 import {
   assignPersonalMailbox,
   createLabel,
+  deleteForever,
   deleteLabel,
   folderCounts,
   getThread,
@@ -473,6 +474,15 @@ export const actions: Actions = {
     return act('bulk', 'Changing the selected mails in the inbox', async () => {
       const messageIds = form.getAll('messageId').filter((v): v is string => typeof v === 'string' && isUuid(v))
       return updateMany(await inboxDeps(), me.userId, { messageIds, change: bulkChange(form) })
+    })
+  },
+  /** Deletes the selected (or the open) mails for good — only from Trash (email.mail_delete_forever). */
+  deleteForever: async ({ locals, request }) => {
+    const me = await requireMember(locals)
+    const form = await request.formData()
+    return act('deleteForever', 'Deleting mails in Trash for good', async () => {
+      const messageIds = form.getAll('messageId').filter((v): v is string => typeof v === 'string' && isUuid(v))
+      return deleteForever(await inboxDeps(), me.userId, { messageIds })
     })
   },
   move: messageAction('move', async (userId, messageId, form) =>

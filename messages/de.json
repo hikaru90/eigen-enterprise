@@ -2379,6 +2379,8 @@
   "email_inbox_selected_count": "{count} ausgewählt",
   "email_inbox_selection_toolbar": "Aktionen für die ausgewählten Mails",
   "email_inbox_selection_clear": "Auswahl aufheben",
+  "email_inbox_delete_forever": "Endgültig löschen",
+  "email_inbox_delete_forever_confirm": "{count} Mail(s) endgültig löschen? Das lässt sich nicht rückgängig machen.",
   "email_inbox_bulk_some_failed": "{count} der ausgewählten Mails ließen sich nicht ändern: {reason}",
   "email_inbox_reader_attempted": "Die geöffnete Mail im Posteingang ändern",
   "email_inbox_reader_in_folder": "In {folder}",

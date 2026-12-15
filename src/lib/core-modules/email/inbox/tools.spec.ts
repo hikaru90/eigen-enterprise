@@ -147,6 +147,23 @@ describe('working mail', () => {
     await expect(t('email.mail_update_many').handler(as('ana'), { messageIds: [mail.id] })).rejects.toThrow()
   })
 
+  it('deletes mails for good, but only from Trash', async () => {
+    const { t, deps, mail } = await setup()
+    const notTrash = (await t('email.mail_delete_forever').handler(as('ana'), { messageIds: [mail.id] })) as {
+      deleted: string[]
+      errors: { messageId: string }[]
+    }
+    expect(notTrash.deleted).toEqual([])
+    expect(notTrash.errors.map((e) => e.messageId)).toEqual([mail.id])
+    await t('email.mail_move').handler(as('ana'), { messageId: mail.id, folder: 'trash' })
+    const stranger = (await t('email.mail_delete_forever').handler(as('ben'), { messageIds: [mail.id] })) as { deleted: string[] }
+    expect(stranger.deleted).toEqual([])
+    const out = (await t('email.mail_delete_forever').handler(as('ana'), { messageIds: [mail.id] })) as { deleted: string[] }
+    expect(out.deleted).toEqual([mail.id])
+    expect(await deps.store.getMessage(mail.id)).toBeNull()
+    expect(t('email.mail_delete_forever').approvalRisk).toBe('destructive')
+  })
+
   it('never more than the caller: another member cannot touch the mail', async () => {
     const { t, mail } = await setup()
     await expect(t('email.mail_star').handler(as('ben'), { messageId: mail.id, starred: true })).rejects.toMatchObject({ code: 'not_found' })

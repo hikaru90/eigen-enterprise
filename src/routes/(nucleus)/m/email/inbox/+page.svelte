@@ -293,11 +293,12 @@
   }
 
   /** ?/bulk: the selection clears; mails that could not be changed are named in the page's error. */
-  const bulkSubmit: SubmitFunction = ({ formData }) => {
+  const bulkSubmit: SubmitFunction = ({ formData, action }) => {
     busy = true
     actionError = null
     const ids = formData.getAll('messageId')
-    const moving = ['inbox', 'archive', 'trash', 'spam'].includes(String(formData.get('do')))
+    const moving =
+      action.search === '?/deleteForever' || ['inbox', 'archive', 'trash', 'spam'].includes(String(formData.get('do')))
     return async ({ result, update }) => {
       busy = false
       if (result.type === 'failure') {
@@ -334,7 +335,7 @@
   const submit: SubmitFunction = ({ action }) => {
     busy = true
     actionError = null
-    const moving = action.search === '?/move'
+    const moving = action.search === '?/move' || action.search === '?/deleteForever'
     return async ({ result, update }) => {
       busy = false
       if (result.type === 'failure') {

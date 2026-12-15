@@ -213,6 +213,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/email/inbox ?/createLabel': tool('email.label_create'),
   '/(nucleus)/m/email/inbox ?/createMine': tool('email.mailbox_create_mine'),
   '/(nucleus)/m/email/inbox ?/deleteDraft': tool('email.draft_delete'),
+  '/(nucleus)/m/email/inbox ?/deleteForever': tool('email.mail_delete_forever'),
   '/(nucleus)/m/email/inbox ?/deleteLabel': tool('email.label_delete'),
   '/(nucleus)/m/email/inbox ?/label': tool('email.mail_label'),
   '/(nucleus)/m/email/inbox ?/move': tool('email.mail_move'),

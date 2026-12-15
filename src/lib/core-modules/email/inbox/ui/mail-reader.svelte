@@ -19,7 +19,7 @@
   import PreparedReply from './prepared-reply.svelte'
 
   /**
-   * The open thread (oldest first). Actions apply to the opened mail and go
+   * The open thread (newest first). Actions apply to the opened mail and go
    * through SvelteKit form actions (`submit` is the page's enhance callback).
    * HTML mail renders in a sandboxed iframe — no scripts, no same-origin —
    * whose srcdoc carries its own CSP; remote images stay blocked until the
@@ -116,6 +116,21 @@
           >
         </form>
       {/each}
+      {#if reader.folder === 'trash'}
+        <form
+          method="POST"
+          action="?/deleteForever"
+          use:enhance={(input) => {
+            if (!confirm(m.email_inbox_delete_forever_confirm({ count: 1 }))) return input.cancel()
+            return submit(input)
+          }}
+        >
+          <input type="hidden" name="messageId" value={reader.id} />
+          <Button type="submit" size="sm" variant="outline" disabled={busy} data-testid="inbox-delete-forever"
+            >{m.email_inbox_delete_forever()}</Button
+          >
+        </form>
+      {/if}
       {#if reader.unread}
         {@render flagForm('read', m.email_inbox_mark_read(), 'inbox-mark-read')}
       {:else}

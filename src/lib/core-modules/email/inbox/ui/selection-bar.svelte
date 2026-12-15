@@ -21,7 +21,8 @@
    * email.mail_update_many): how many, read/unread, star, label, and the moves
    * the folder offers (the reader's own: moveActions). Read and star flip by
    * what is selected: any unread → Mark read; all starred → Unstar; a label
-   * every selected mail has → comes off, otherwise goes on.
+   * every selected mail has → comes off, otherwise goes on. In Trash, "Delete
+   * forever" posts the same selection to ?/deleteForever (email.mail_delete_forever).
    */
   let {
     items,
@@ -129,6 +130,18 @@
         data-testid={`inbox-bulk-${move.folder}`}><Icon class="size-3.5" aria-hidden="true" />{move.label}</button
       >
     {/each}
+    {#if folder === 'trash'}
+      <button
+        type="submit"
+        formaction="?/deleteForever"
+        class="{btn} text-destructive"
+        disabled={busy}
+        onclick={(event) => {
+          if (!confirm(m.email_inbox_delete_forever_confirm({ count: items.length }))) event.preventDefault()
+        }}
+        data-testid="inbox-bulk-delete-forever"><Trash class="size-3.5" aria-hidden="true" />{m.email_inbox_delete_forever()}</button
+      >
+    {/if}
   </span>
   <button
     type="button"

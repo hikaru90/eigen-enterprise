@@ -2379,6 +2379,8 @@
   "email_inbox_selected_count": "{count} selected",
   "email_inbox_selection_toolbar": "Actions for the selected mail",
   "email_inbox_selection_clear": "Clear selection",
+  "email_inbox_delete_forever": "Delete forever",
+  "email_inbox_delete_forever_confirm": "Delete {count} mail(s) for good? This cannot be undone.",
   "email_inbox_bulk_some_failed": "{count} of the selected mails could not be changed: {reason}",
   "email_inbox_reader_attempted": "Changing the open mail in the inbox",
   "email_inbox_reader_in_folder": "In {folder}",

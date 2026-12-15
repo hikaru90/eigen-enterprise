@@ -724,6 +724,30 @@ export async function updateMany(
   return out
 }
 
+/**
+ * Deletes mails for good — only from Trash (anything else is moved there first,
+ * so nothing vanishes in one step). Each mail is checked like the single-mail
+ * calls; a refused one lands in `errors`, the others are still deleted.
+ */
+export async function deleteForever(deps: InboxDeps, userId: string, input: { messageIds: string[] }): Promise<{ deleted: string[]; errors: { messageId: string; error: string }[] }> {
+  const ids = [...new Set(input.messageIds)]
+  if (ids.length === 0) throw new InboxError('invalid', 'Pick at least one mail.')
+  if (ids.length > BULK_MAIL_MAX) throw new InboxError('invalid', `At most ${BULK_MAIL_MAX} mails at once.`)
+  const out = { deleted: [] as string[], errors: [] as { messageId: string; error: string }[] }
+  for (const messageId of ids) {
+    try {
+      const m = await getMessage(deps, userId, messageId)
+      if (m.folder !== 'trash') throw new InboxError('invalid', 'Only mail in Trash can be deleted for good. Move it to Trash first.')
+      await deps.store.deleteMessage(m.id)
+      out.deleted.push(messageId)
+    } catch (err) {
+      if (!(err instanceof InboxError)) throw err
+      out.errors.push({ messageId, error: err.message })
+    }
+  }
+  return out
+}
+
 /** An attachment with its mail, if this person reads the mail's mailbox; otherwise "not found". */
 export async function attachmentFor(
   deps: InboxDeps,

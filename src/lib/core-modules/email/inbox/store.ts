@@ -185,6 +185,8 @@ export type InboxStore = {
   threadMessages(mailboxId: string, threadId: string): Promise<MessageRow[]>
   /** Changes one mail and notifies INBOX_NOTIFY_CHANNEL with its mailbox id (other open tabs follow). */
   updateMessage(id: string, patch: MessagePatch): Promise<void>
+  /** Deletes one mail for good (attachments, labels, triage cascade) and notifies INBOX_NOTIFY_CHANNEL. */
+  deleteMessage(id: string): Promise<void>
   /**
    * The spam sorter's one write: the mail goes from Inbox to Spam, and only if it is still in the
    * Inbox (a person who moved it already wins). True when it moved; notifies like updateMessage.

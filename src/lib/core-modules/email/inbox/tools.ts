@@ -37,6 +37,7 @@ import {
   setRead,
   setStarred,
   updateMany,
+  deleteForever,
   BULK_MAIL_MAX,
 } from './service'
 import { needsAction, preparedReplies, todoToTask, triageOf } from './todos'
@@ -137,6 +138,9 @@ const updateManyInput = z
   })
   .strict()
   .refine((i) => i.folder !== undefined || i.read !== undefined || i.starred !== undefined || i.label !== undefined, 'give folder, read, starred or label')
+const deleteForeverInput = z
+  .object({ messageIds: z.array(z.uuid()).min(1).max(BULK_MAIL_MAX).describe(`mail ids in Trash (email.mail_list folder trash), at most ${BULK_MAIL_MAX}`) })
+  .strict()
 const attachment = z
   .object({
     filename: z.string().min(1),
@@ -621,6 +625,14 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
         const { messageIds, ...change } = i
         return updateMany(await inbox(), actor(ctx), { messageIds, change })
       },
+    ),
+    write(
+      'email.mail_delete_forever',
+      `Delete mails for good — only mails in Trash (move them there with email.mail_move first), at most ${BULK_MAIL_MAX}. Attachments, labels and the AI's notes go with them; this cannot be undone. errors names the ones that could not be deleted and why.`,
+      deleteForeverInput,
+      (i: z.infer<typeof deleteForeverInput>) => `Deleted ${i.messageIds.length} mail${i.messageIds.length === 1 ? '' : 's'} for good`,
+      async (ctx, i: z.infer<typeof deleteForeverInput>) => deleteForever(await inbox(), actor(ctx), i),
+      { approvalRisk: 'destructive' },
     ),
     write(
       'email.mail_todo_to_task',
