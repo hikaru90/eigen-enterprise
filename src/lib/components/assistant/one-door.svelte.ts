@@ -1,3 +1,4 @@
+import type { ChatRoute } from '$lib/chat/chat-routes'
 import { m } from '$lib/paraglide/messages.js'
 /**
  * The one door in the Ask bar (plan/concept-memory-one-door.md M1): what the person types or
@@ -10,10 +11,11 @@ import { m } from '$lib/paraglide/messages.js'
 
 export type InputRoute = 'question' | 'remember' | 'task' | 'document' | 'reminder'
 export type FiledRoute = 'remember' | 'task' | 'document'
+export type { ChatRoute }
 
 type RouteResult =
   | { outcome: 'filed'; route: FiledRoute; id: string; url: string; decisionId: string | null }
-  | { outcome: 'chat'; route: 'question' | 'reminder'; decisionId: string | null }
+  | { outcome: 'chat'; route: ChatRoute; decisionId: string | null }
   | { outcome: 'unsure'; decisionId: string; choices: InputRoute[] }
 
 export type OneDoorState =
@@ -25,8 +27,8 @@ export type OneDoorState =
 
 export type OneDoorDeps = {
   fetch: typeof globalThis.fetch
-  /** Hand the words to the chat (the assistant answers). */
-  ask: (text: string) => void
+  /** Hand the words to the chat (the assistant answers), with the route the door took. */
+  ask: (text: string, route: ChatRoute) => void
 }
 
 export const ROUTES: readonly InputRoute[] = ['question', 'remember', 'task', 'document', 'reminder']
@@ -84,7 +86,7 @@ export class OneDoor {
     }
     if (data.outcome === 'chat') {
       this.state = { kind: 'idle' }
-      this.#deps.ask(text)
+      this.#deps.ask(text, data.route)
       return
     }
     if (data.outcome === 'unsure') {

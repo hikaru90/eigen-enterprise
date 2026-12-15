@@ -29,6 +29,7 @@ import {
   type ResumedChatTurn,
 } from './durable-harness'
 import { BACKGROUND_CONTEXT } from './pi-durable'
+import type { QuestionBudget } from './question-budget'
 import { FileIndex } from './test-fixtures/file-index'
 
 /**
@@ -40,9 +41,9 @@ type Turn = { text?: string; reasoning?: string; call?: { name: string; args: Re
 
 /** Scripted gateway: per billing user, a queue of assistant turns (OpenAI response shape). */
 function scriptedGateway(scripts: Record<string, Turn[]>) {
-  const seen: Array<{ userId: string; messages: unknown[] }> = []
+  const seen: Array<{ userId: string; messages: unknown[]; toolChoice?: string }> = []
   const complete: GatewayCompleteFn = async (input) => {
-    seen.push({ userId: input.userId, messages: input.messages })
+    seen.push({ userId: input.userId, messages: input.messages, ...(input.toolChoice ? { toolChoice: input.toolChoice } : {}) })
     const turn = scripts[input.userId]?.shift()
     if (!turn) throw new Error(`no scripted turn left for ${input.userId}`)
     const message = turn.call
@@ -119,6 +120,7 @@ function harnessDeps(
     runAsPrincipal?: BackgroundToolExecutor
     mirrored?: ResumedChatTurn[]
     exchanges?: Array<{ conversationKey: string; person: string; reply: string }>
+    questionBudget?: QuestionBudget
   } = {},
 ) {
   return {
@@ -135,6 +137,8 @@ function harnessDeps(
       options.exchanges?.push({ conversationKey: row.conversationKey, person, reply })
     },
     onChatCompacted: async () => {},
+    // No limit unless a test sets one (question-budget.spec.ts covers the budget itself).
+    questionBudget: options.questionBudget ?? { beforeStep: async () => null },
   }
 }
 
@@ -528,6 +532,40 @@ describe('a reply is charged for its own work only (plan/reply-cost-complete.md)
     await runWithTrace(ALICE_REPLY, () => engine.run('s1', 'hi', engineCtx('alice', 'alice', [])))
     await vi.waitFor(() => expect(seen).toEqual([{ trace: ALICE_REPLY, open: 1 }]))
     await vi.waitFor(() => expect(openTraceWork(ALICE_REPLY)).toBe(0))
+  })
+})
+
+describe('the reply budget (question-budget.ts)', () => {
+  it('is asked before every model step with the turn’s trace; the step it calls the last offers no tool call and ends the turn', async () => {
+    const REPLY = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+    const executed: string[] = []
+    const { complete, seen } = scriptedGateway({
+      alice: [{ call: { name: 'memory.echo', args: { text: 'ping' } } }, { text: 'Here is what I have so far.' }],
+    })
+    const asked: Array<{ agentId: string; trace: string }> = []
+    const questionBudget: QuestionBudget = {
+      beforeStep: async (row, trace) => {
+        asked.push({ agentId: row.agentId, trace: trace.groupId })
+        return asked.length === 2 ? { reason: 'steps', note: '[harness note] The budget for this question is used up.' } : null
+      },
+    }
+    const deps = harnessDeps(complete, { questionBudget })
+    const engine = new DurableLoopEngine({
+      harness: {
+        conversation: async (input) => (await getDurableHarness(deps)).engineHarness.conversation(input),
+        startBackgroundRun: async (input) => (await getDurableHarness(deps)).engineHarness.startBackgroundRun(input),
+      },
+      instructions: 'You are a test agent.',
+    })
+    const reply = await runWithTrace(REPLY, () => engine.run('s1', 'echo ping', engineCtx('alice', 'alice', executed)))
+    expect(reply).toBe('Here is what I have so far.')
+    expect(asked).toEqual([
+      { agentId: 'orchestrator', trace: REPLY },
+      { agentId: 'orchestrator', trace: REPLY },
+    ])
+    expect(seen[0]?.toolChoice).toBeUndefined()
+    expect(seen[1]?.toolChoice).toBe('none')
+    expect(seen[1]?.messages.at(-1)).toEqual({ role: 'system', content: '[harness note] The budget for this question is used up.' })
   })
 })
 

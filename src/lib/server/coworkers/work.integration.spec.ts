@@ -61,6 +61,7 @@ describe.skipIf(!DATABASE_URL)('co-worker rhythms and assignments on Postgres wi
       },
       onChatExchange: async () => {},
       onChatCompacted: async () => {},
+      questionBudget: { beforeStep: async () => null },
     }
     const engine = new DurableLoopEngine({
       harness: {

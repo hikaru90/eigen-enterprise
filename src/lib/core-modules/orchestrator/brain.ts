@@ -1,4 +1,5 @@
 import type { WikiTurnContextPort } from './wiki-context'
+import type { ChatRoute } from '$lib/chat/chat-routes'
 import { randomUUID } from 'node:crypto'
 import type { AgentConfig } from '$lib/kernel/agent'
 import { AgentRuntime } from '$lib/kernel/agent-runtime'
@@ -32,6 +33,7 @@ import {
   type OnboardingFactsResolver,
 } from './onboarding-context'
 import { connectedReposBlock, type ConnectedReposPort } from './repos-context'
+import { routeHintBlock } from './route-hint'
 
 /**
  * The orchestrator is no longer a brain with kernel privileges — it is one
@@ -391,6 +393,9 @@ export type JourneyAwareRuntimeOptions = AgentRuntimeOptions & {
   wikiTurnContext?: WikiTurnContextPort
 }
 
+/** A brain dispatch: the runtime's options plus the one door's route of a member message (POST /api/chat). */
+export type BrainDispatchOptions = DispatchOptions & { routedAs?: ChatRoute }
+
 /**
  * Journey driver around the harness dispatch. Subclass by design: the chatbox
  * (src/routes/api/chat) and the Telegram brain both dispatch through
@@ -438,6 +443,13 @@ export class JourneyAwareAgentRuntime extends AgentRuntime {
     this.onboardingFacts = options.onboardingFacts
     this.connectedRepos = options.connectedRepos
     this.wikiTurnContext = options.wikiTurnContext
+  }
+
+  /** The one door's route block plus separator for this turn, or '' (no route, or a question). */
+  private routeHintPrefix(route: ChatRoute | undefined): string {
+    if (route === undefined) return ''
+    const block = routeHintBlock(route, (name) => this.kernelRegistry.get(name))
+    return block ? `${block}${JOURNEY_CONTEXT_SEPARATOR}` : ''
   }
 
   /** The company wiki block plus separator, or '' (no port, or no page yet). */
@@ -598,8 +610,10 @@ export class JourneyAwareAgentRuntime extends AgentRuntime {
     sessionId: string,
     input: string,
     sinks: EngineStreamSinks | undefined,
-    options: DispatchOptions,
+    brainOptions: BrainDispatchOptions,
   ): Promise<string> {
+    // The one door's route is this turn's only (route-hint.ts); the runtime never sees it.
+    const { routedAs, ...options } = brainOptions
     if (agentId !== ORCHESTRATOR_AGENT_ID) {
       return super.dispatch(agentId, sessionId, input, sinks, options)
     }
@@ -614,7 +628,10 @@ export class JourneyAwareAgentRuntime extends AgentRuntime {
     // …and the company wiki's overview + index, where the runtime was given it (W4).
     const wiki = await this.attempt(failures, 'brain.wiki_context', () => this.wikiPrefix(options.person.id))
     if (!wiki.ok) return this.dispatchObserved(agentId, sessionId, failures, `${repos.value}${input}`, sinks, options, input)
-    const context = `${repos.value}${wiki.value}`
+    // …and, when the one door routed the words, what that route needs for this turn (route-hint.ts).
+    const hint = await this.attempt(failures, 'one_door.route_hint', async () => this.routeHintPrefix(routedAs))
+    if (!hint.ok) return this.dispatchObserved(agentId, sessionId, failures, `${repos.value}${wiki.value}${input}`, sinks, options, input)
+    const context = `${repos.value}${wiki.value}${hint.value}`
     const plain = (): Promise<string> =>
       context
         ? super.dispatch(agentId, sessionId, `${context}${input}`, sinks, { ...options, ownerText: input })

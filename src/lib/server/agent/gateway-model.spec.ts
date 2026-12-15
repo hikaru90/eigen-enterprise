@@ -120,6 +120,66 @@ describe('the gateway provider stream', () => {
     ])
   })
 
+  it("a question's last step (budget used up): the note goes last, no tool may be called, a tool call returned anyway is dropped", async () => {
+    let seen: { toolChoice?: string; tools: number; last?: { role: string; content: string } } | undefined
+    const api = createGatewayProviderApi({
+      resolveCall: async () => ({
+        userId: 'alice',
+        task: 'assistant.turn',
+        trace: TRACE,
+        finalStep: { reason: 'steps', note: '[harness note] The budget for this question is used up.' },
+      }),
+      complete: async (input) => {
+        seen = { toolChoice: input.toolChoice, tools: (input.tools ?? []).length, last: input.messages.at(-1) }
+        return {
+          choices: [
+            {
+              message: {
+                content: 'Here is what I found so far.',
+                tool_calls: [{ id: 'c1', type: 'function', function: { name: 'ee', arguments: '{"args":["tool","list"]}' } }],
+              },
+              finish_reason: 'tool_calls',
+            },
+          ],
+        }
+      },
+    })
+    const context = {
+      messages: [
+        { role: 'system', content: 'You are the brain.', toolsAdded: [makeTool('ee')], timestamp: 0 },
+        { role: 'user', content: 'Find everything about Acme', timestamp: 1 },
+      ],
+    } as unknown as TranscriptContext
+    const message = await api.stream(model, context, { sessionId: 's1' } as never).result()
+    // Declared (the history may hold tool calls), but none may be called.
+    expect(seen).toEqual({
+      toolChoice: 'none',
+      tools: 1,
+      last: { role: 'system', content: '[harness note] The budget for this question is used up.' },
+    })
+    expect(message.stopReason).toBe('stop')
+    expect(message.content).toEqual([{ type: 'text', text: 'Here is what I found so far.' }])
+  })
+
+  it('a step within the budget sends no tool_choice and no note', async () => {
+    let seen: { toolChoice?: string; last?: string } | undefined
+    const api = createGatewayProviderApi({
+      resolveCall: async () => ({ userId: 'alice', task: 'assistant.turn', trace: TRACE }),
+      complete: async (input) => {
+        seen = { toolChoice: input.toolChoice, last: input.messages.at(-1)?.role }
+        return { choices: [{ message: { content: 'hi' }, finish_reason: 'stop' }] }
+      },
+    })
+    const context = {
+      messages: [
+        { role: 'system', content: 'You are the brain.', toolsAdded: [makeTool('ee')], timestamp: 0 },
+        { role: 'user', content: 'Hi', timestamp: 1 },
+      ],
+    } as unknown as TranscriptContext
+    await api.stream(model, context, { sessionId: 's1' } as never).result()
+    expect(seen).toEqual({ toolChoice: undefined, last: 'user' })
+  })
+
   it('caps tools at 128 for openai/gpt-5-mini with ee first and priority namespaces preserved, while DeepSeek receives all tools', async () => {
     const priorityNames = [
       'messages.post',

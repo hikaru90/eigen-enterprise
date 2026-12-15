@@ -92,6 +92,7 @@ async function fixture() {
     },
     onChatExchange: async () => {},
     onChatCompacted: async () => {},
+    questionBudget: { beforeStep: async () => null },
   }
   const engine = new DurableLoopEngine({
     harness: {

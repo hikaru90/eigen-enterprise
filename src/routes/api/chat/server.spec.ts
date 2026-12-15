@@ -396,6 +396,33 @@ describe('POST /api/chat — harness dispatch', () => {
     expect(dispatchOptions).toEqual({ person: { id: 'u1', roles: ['member'] }, turnId: expect.any(String) })
   })
 
+  it('carries the one door’s route to this turn’s dispatch (the words stay the person’s own)', async () => {
+    const { POST } = await import('./+server')
+    runtimeDispatchMock.mockResolvedValue('Reminder set.')
+    const res = await POST({
+      locals: { user: { id: 'u1' } },
+      request: ndjsonRequest({ message: 'erinnere mich an Gewerbehaftpflicht abschließen', routedAs: 'reminder' }),
+    } as never)
+    await res.text()
+    const [, , message, , dispatchOptions] = runtimeDispatchMock.mock.calls[0]
+    expect(message).toBe('erinnere mich an Gewerbehaftpflicht abschließen')
+    expect(dispatchOptions).toEqual({ person: { id: 'u1', roles: ['member'] }, turnId: expect.any(String), routedAs: 'reminder' })
+  })
+
+  it('refuses a route that does not open the chat, and a route on an app-made turn', async () => {
+    const { POST } = await import('./+server')
+    await expect(
+      POST({ locals: { user: { id: 'u1' } }, request: ndjsonRequest({ message: 'Acme pays net 30', routedAs: 'task' }) } as never),
+    ).rejects.toMatchObject({ status: 400 })
+    await expect(
+      POST({
+        locals: { user: { id: 'u1' } },
+        request: ndjsonRequest({ bootstrap: true, briefingPeriod: 'morning', routedAs: 'reminder' }),
+      } as never),
+    ).rejects.toMatchObject({ status: 400 })
+    expect(runtimeDispatchMock).not.toHaveBeenCalled()
+  })
+
   it('refuses a signed-in account that is not a member: the brain never runs (no fallback identity)', async () => {
     const { POST } = await import('./+server')
     await expect(

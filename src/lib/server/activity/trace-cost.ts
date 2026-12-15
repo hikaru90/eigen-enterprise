@@ -131,6 +131,14 @@ export type TraceCostRead = { rows: TraceCallRow[]; workPending: boolean }
  * connection that still filters it would silently show only part of the cost: that fails loud.
  */
 export async function readTraceCost(sql: postgres.Sql | postgres.TransactionSql, traceId: string): Promise<TraceCostRead> {
+  return { rows: await readTraceCallRows(sql, traceId), workPending: await traceWorkPending(sql, traceId) }
+}
+
+/**
+ * The trace's model calls so far (everyone's rows, see readTraceCost), without the open-work
+ * check: what a question has cost up to now (src/lib/server/agent/question-budget.ts).
+ */
+export async function readTraceCallRows(sql: postgres.Sql | postgres.TransactionSql, traceId: string): Promise<TraceCallRow[]> {
   const [security] = await sql<{ active: boolean }[]>`SELECT row_security_active('activity_call_log') AS active`
   if (security?.active !== false) {
     throw new Error(
@@ -150,7 +158,7 @@ export async function readTraceCost(sql: postgres.Sql | postgres.TransactionSql,
     WHERE a.group_id = ${traceId}::uuid
       AND a.provider IN ${sql([...ACTIVITY_PAGE_LLM_PROVIDERS])}
   `
-  return { rows: [...rows], workPending: await traceWorkPending(sql, traceId) }
+  return [...rows]
 }
 
 /**

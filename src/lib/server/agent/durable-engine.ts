@@ -17,6 +17,7 @@ import {
   type DurableHarnessDeps,
   type ResumedChatTurn,
 } from './durable-harness'
+import type { QuestionBudget } from './question-budget'
 
 /**
  * Production composition of the 'durable' LoopEngine (plan/phase-durable.md
@@ -39,6 +40,8 @@ export type DurableEngineFactoryOptions = {
    * createPersonToolExecutor over the kernel registry). Required.
    */
   runAsPrincipal: BackgroundToolExecutor
+  /** The company brain's reply budget (boot: liveQuestionBudget(ORCHESTRATOR_AGENT_ID)). Required. */
+  questionBudget: QuestionBudget
   /** D9 chat mirror of resumed turns; defaults to the chat_message writer. */
   mirrorResumedChatTurn?: (turn: ResumedChatTurn) => Promise<void>
 }
@@ -80,6 +83,7 @@ export function createDurableEngine(options: DurableEngineFactoryOptions): {
     ...(options.complete === undefined ? {} : { complete: options.complete }),
     runAsPrincipal: options.runAsPrincipal,
     mirrorResumedChatTurn: options.mirrorResumedChatTurn ?? defaultChatMirror,
+    questionBudget: options.questionBudget,
     // Only the person's assistant chats are named (a co-worker thread or a Telegram session is not).
     onChatExchange: async ({ row, person, reply }) => {
       const { isAssistantChat } = await import('$lib/server/chat/mirror-durable-turn')

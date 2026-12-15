@@ -3,6 +3,7 @@ import type { RequestEvent } from '@sveltejs/kit'
 import { error, json } from '@sveltejs/kit'
 import { and, eq, sql } from 'drizzle-orm'
 import type { ReplyCost } from '$lib/ai-usage/usage'
+import { CHAT_ROUTES, isChatRoute, type ChatRoute } from '$lib/chat/chat-routes'
 import { formatToolResultForDisplay, sanitizeFinalAnswerText } from '$lib/chat/chat-stream-types'
 import { compactChatIntermediateSteps } from '$lib/chat/normalize-messages'
 import type { AgentReport } from '$lib/errors/agent-report'
@@ -332,6 +333,11 @@ export type AgentChatPostBody = {
    * context and the chat (kept as history); then this message runs.
    */
   replacesMessageId?: unknown
+  /**
+   * The one door's route for a member message that opened the chat (CHAT_ROUTES, one-door.svelte.ts):
+   * carried to this turn only (a reminder's turn names the reminder tool, brain.ts).
+   */
+  routedAs?: unknown
 }
 
 /**
@@ -348,8 +354,11 @@ export type AgentChatDispatch = (
     surfaceEvent: (event: EngineSurfaceEvent) => void
   },
   userId: string,
-  /** The stored member message this turn answers (absent for app-made turns). */
-  turn: { turnId?: string },
+  /**
+   * The stored member message this turn answers (absent for app-made turns), and the one door's
+   * route for it when the door opened the chat.
+   */
+  turn: { turnId?: string; routedAs?: ChatRoute },
 ) => Promise<string>
 
 /**
@@ -433,6 +442,13 @@ export async function handleAgentChatPost(
     replacesMessageId = body.replacesMessageId.trim()
   }
 
+  let routedAs: ChatRoute | undefined
+  if (body.routedAs !== undefined) {
+    if (!isChatRoute(body.routedAs)) error(400, `routedAs must be one of ${CHAT_ROUTES.join(', ')}`)
+    if (bootstrap || !message) error(400, 'routedAs comes only with a member message')
+    routedAs = body.routedAs
+  }
+
   const agentUserMessage = composeAgentMessage(
     options.resolveAgentUserMessage({ bootstrap, message, briefingPeriod }),
     attachments,
@@ -475,7 +491,10 @@ export async function handleAgentChatPost(
       .where(eq(chatMessage.sessionId, sessionId))
     isFirstMessage = bootstrap || countResult[0]?.count === 1
   }
-  const turn = userMessageId ? { turnId: userMessageId } : {}
+  const turn = {
+    ...(userMessageId ? { turnId: userMessageId } : {}),
+    ...(routedAs !== undefined ? { routedAs } : {}),
+  }
 
   const accept = event.request.headers?.get('accept') ?? ''
   const streamNdjson = accept.includes('application/x-ndjson')

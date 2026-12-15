@@ -1,4 +1,5 @@
 import type { AssistantAttachment } from './attachments'
+import type { ChatRoute } from '$lib/chat/chat-routes'
 import type { ApprovalModeState, AssistantConversation } from './types'
 import { SvelteMap } from 'svelte/reactivity'
 import { z } from 'zod'
@@ -44,6 +45,8 @@ type ChatRequestBody =
       sessionId?: string
       /** Edit-and-resend: the stored message this one replaces (with everything after it). */
       replacesMessageId?: string
+      /** The one door's route for these words (one-door.svelte.ts); only this turn carries it. */
+      routedAs?: ChatRoute
     }
   | { bootstrap: true; onboardingHandoff: true; sessionId?: string }
   | { bootstrap: true; approvalContinuation: string; sessionId?: string }
@@ -372,13 +375,18 @@ export class AssistantChat {
    * Send one member message (the top bar and the panel composer both end here). Attached
    * files (already read) go with it; a message may be files alone.
    */
-  async send(text: string, attachments: AssistantAttachment[] = []): Promise<void> {
+  async send(text: string, attachments: AssistantAttachment[] = [], routedAs?: ChatRoute): Promise<void> {
     const message = text.trim()
     if ((!message && attachments.length === 0) || this.busy) return
     this.#deps.cancelSpeak()
     await this.ensureLoaded()
     const userKey = this.#appendMemberTurn(message, attachments)
-    await this.#stream(attachments.length > 0 ? { message, attachments } : { message }, { userKey })
+    const body = {
+      message,
+      ...(attachments.length > 0 ? { attachments } : {}),
+      ...(routedAs !== undefined ? { routedAs } : {}),
+    }
+    await this.#stream(body, { userKey })
   }
 
   /**

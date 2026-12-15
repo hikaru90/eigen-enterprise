@@ -305,6 +305,8 @@ describe('runCli: happy paths through the full registry pipeline', () => {
           'settings.privacy_mode_set',
           'settings.ai_monthly_limit_get',
           'settings.ai_monthly_limit_set',
+          'settings.ai_reply_budget_get',
+          'settings.ai_reply_budget_set',
           'settings.oauth_apps_get',
           'settings.oauth_app_set',
           'settings.oauth_app_clear',

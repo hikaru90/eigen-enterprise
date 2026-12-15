@@ -9103,6 +9103,24 @@ export type CoreApiTools = {
       "spentEur": number | null
     }
   }
+  "settings.ai_reply_budget_get": {
+    input: Record<string, never>
+    output: {
+      "amount": number
+      "currency": "EUR" | "USD"
+      "maxSteps": number
+    }
+  }
+  "settings.ai_reply_budget_set": {
+    input: {
+      "amount": number
+    }
+    output: {
+      "amount": number
+      "currency": "EUR" | "USD"
+      "maxSteps": number
+    }
+  }
   "settings.ai_usage_overview": {
     input: {
       "from"?: string
@@ -11244,6 +11262,8 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "settings.ai_credit_get",
   "settings.ai_monthly_limit_get",
   "settings.ai_monthly_limit_set",
+  "settings.ai_reply_budget_get",
+  "settings.ai_reply_budget_set",
   "settings.ai_usage_overview",
   "settings.get",
   "settings.logo_recrop",

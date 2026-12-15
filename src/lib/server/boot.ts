@@ -7,6 +7,7 @@ import type { PersonDirectory } from '$lib/kernel/principals'
 import type { WiredKernel } from '$lib/kernel/wiring'
 import { markOfficialModulesReady, officialModulesLoading } from '$lib/module-host/mount-table'
 import { createDurableEngine } from '$lib/server/agent/durable-engine'
+import { liveQuestionBudget } from '$lib/server/agent/question-budget'
 import { ledgerSpentUsdToday } from '$lib/server/agent/ledger-spend'
 import { provideAgentRuntime, withdrawAgentRuntime } from '$lib/server/agent/runtime-host'
 import {
@@ -23,7 +24,7 @@ import {
   type OrchestratorGatewayStage,
   type OrchestratorStatus,
 } from '../core-modules/orchestrator/bootstrap'
-import { ORCHESTRATOR_PERSONA_PROMPT } from '../core-modules/orchestrator/brain'
+import { ORCHESTRATOR_AGENT_ID, ORCHESTRATOR_PERSONA_PROMPT } from '../core-modules/orchestrator/brain'
 import { createEeAgentTool } from '../../cli/brain-tool'
 
 /**
@@ -237,6 +238,8 @@ async function composeApp(options: AppBootOptions): Promise<AppBoot> {
     env,
     instructions: ORCHESTRATOR_PERSONA_PROMPT,
     runAsPrincipal: createPersonToolExecutor({ registry: kernel.registry, people: lazyMemberDirectory }),
+    // The brain's reply budget: at most 12 model steps and the company's "most one answer may cost".
+    questionBudget: liveQuestionBudget(ORCHESTRATOR_AGENT_ID),
   })
   const orchestrator = await orchestratorFn(kernel, wireGateway, {
     env,

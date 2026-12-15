@@ -5,6 +5,7 @@
   import StatusPill from '$lib/components/page/status-pill.svelte'
   import AiCredit from '$lib/components/settings/ai-credit.svelte'
   import AiMonthlyLimit from '$lib/components/settings/ai-monthly-limit.svelte'
+  import AiReplyBudget from '$lib/components/settings/ai-reply-budget.svelte'
   import MemberAiCap from '$lib/components/settings/member-ai-cap.svelte'
   import SpeechStatus from '$lib/components/settings/speech-status.svelte'
   import { Button } from '$lib/components/ui/button'
@@ -188,6 +189,10 @@
 
   {#if data.ai.useEigenInference && data.aiMonthlyLimit && data.aiMonthlyLimit.spentEur !== null}
     <AiMonthlyLimit limit={data.aiMonthlyLimit} spentEur={data.aiMonthlyLimit.spentEur} message={form?.limitMessage} />
+  {/if}
+
+  {#if data.aiReplyBudget}
+    <AiReplyBudget budget={data.aiReplyBudget} message={form?.replyBudgetMessage} />
   {/if}
 
   <MemberAiCap usage={data.memberAiCap.usage} canManage={data.canManageAi} message={form?.capMessage} />

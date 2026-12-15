@@ -43,6 +43,7 @@ import {
   type GatewayCompleteFn,
 } from './gateway-model'
 import { legacyOnboardingExtension } from './legacy-onboarding-block'
+import type { QuestionBudget } from './question-budget'
 import { shapeToolResult } from './tool-result-shape'
 import {
   BACKGROUND_CONTEXT,
@@ -252,6 +253,11 @@ export type DurableHarnessDeps = {
    * up or fails the compaction; a failure is reported (onReport).
    */
   onChatCompacted: (compacted: { row: DurableConversationRow; summary: string }) => Promise<void>
+  /**
+   * The company brain's reply budget (question-budget.ts): asked before every model step; a
+   * question that reached its step or cost limit gets its last step (no tool call, a harness note).
+   */
+  questionBudget: QuestionBudget
 }
 
 /** A manual compaction's outcome (assistant.conversation_compact). */
@@ -374,7 +380,9 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
           `durable conversation ${row.conversationKey} has no AI task recorded — refusing an unnamed model call (its next dispatch records one)`,
         )
       }
-      return { userId: row.llmUserId, task: row.task, trace: conversationTrace(row.piConversationId) }
+      const trace = conversationTrace(row.piConversationId)
+      const finalStep = await deps.questionBudget.beforeStep(row, trace)
+      return { userId: row.llmUserId, task: row.task, trace, ...(finalStep ? { finalStep } : {}) }
     },
   })
 

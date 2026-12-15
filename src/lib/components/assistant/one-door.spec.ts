@@ -5,13 +5,13 @@ type Call = { body: Record<string, unknown> }
 
 function door(responses: Array<{ status: number; body: unknown }>) {
   const calls: Call[] = []
-  const asked: string[] = []
+  const asked: Array<[string, string]> = []
   const fetch = (async (_url: string, init?: RequestInit) => {
     calls.push({ body: JSON.parse(String(init?.body)) })
     const r = responses.shift()!
     return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json' } })
   }) as typeof globalThis.fetch
-  const d = new OneDoor({ fetch, ask: (text) => asked.push(text) })
+  const d = new OneDoor({ fetch, ask: (text, route) => asked.push([text, route]) })
   return { d, calls, asked }
 }
 
@@ -19,7 +19,7 @@ describe('the one door (Ask bar → memory.route_input)', () => {
   it('a question goes on to the chat; nothing is shown as filed', async () => {
     const { d, asked } = door([{ status: 200, body: { outcome: 'chat', route: 'question', decisionId: 'd', confidence: 0.9, source: 'jev' } }])
     await d.submit('What did Acme say?')
-    expect(asked).toEqual(['What did Acme say?'])
+    expect(asked).toEqual([['What did Acme say?', 'question']])
     expect(d.state).toEqual({ kind: 'idle' })
   })
 
@@ -45,7 +45,14 @@ describe('the one door (Ask bar → memory.route_input)', () => {
     expect(d.state).toMatchObject({ kind: 'unsure', choices: ['task', 'question', 'remember', 'document', 'reminder'] })
     await d.choose('question')
     expect(calls[1]!.body).toEqual({ text: 'Acme renewal', as: 'question', decision_id: 'd2' })
-    expect(asked).toEqual(['Acme renewal'])
+    expect(asked).toEqual([['Acme renewal', 'question']])
+  })
+
+  it('a reminder opens the chat too, and the chat is told the route (its turn names the reminder tool)', async () => {
+    const { d, asked } = door([{ status: 200, body: { outcome: 'chat', route: 'reminder', decisionId: 'd3', confidence: 0.9, source: 'jev' } }])
+    await d.submit('erinnere mich an Gewerbehaftpflicht abschließen')
+    expect(asked).toEqual([['erinnere mich an Gewerbehaftpflicht abschließen', 'reminder']])
+    expect(d.state).toEqual({ kind: 'idle' })
   })
 
   it('a failure is shown with the words kept, never dropped', async () => {

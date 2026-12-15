@@ -27,6 +27,7 @@ const deps = {
   },
   onChatExchange: async () => {},
   onChatCompacted: async () => {},
+  questionBudget: { beforeStep: async () => null },
 }
 
 if (mode === 'background') {
