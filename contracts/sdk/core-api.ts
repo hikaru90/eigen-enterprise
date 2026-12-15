@@ -5969,6 +5969,20 @@ export type CoreApiTools = {
       }) | null
     }
   }
+  "kernel.tool_search": {
+    input: {
+      "limit"?: number
+      "modules"?: Array<string>
+      "query": string
+    }
+    output: {
+      "results": Array<{
+        "name": string
+        "summary": string
+      }>
+      "topSchema": (Record<string, unknown>) | null
+    }
+  }
   "kernel.whoami": {
     input: Record<string, unknown>
     output: {
@@ -11006,6 +11020,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "kernel.release_install",
   "kernel.release_rollback",
   "kernel.release_status",
+  "kernel.tool_search",
   "kernel.whoami",
   "members.get_company_language",
   "members.get_my_appearance",
