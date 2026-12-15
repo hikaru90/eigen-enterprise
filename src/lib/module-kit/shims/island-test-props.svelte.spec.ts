@@ -75,6 +75,26 @@ describe('island test host (eigen-sdk/official/ui/island-test)', () => {
     expect(() => host.service('calls.live')).toThrow(expect.objectContaining({ code: 'service_unavailable' }))
   })
 
+  it("sends a submit button's name/value even when the submit callback disables it (disabled={pending})", async () => {
+    setIslandTestProps()
+    const host = setIslandTestHost()
+    const el = document.createElement('form')
+    el.setAttribute('action', '?/decide')
+    el.innerHTML = '<input type="hidden" name="id" value="6"><button name="status" value="target">Target</button>'
+    document.body.append(el)
+    const button = el.querySelector('button')!
+    let done = false
+    enhance(el, () => {
+      button.disabled = true
+      return async () => {
+        done = true
+      }
+    })
+    button.click()
+    await vi.waitFor(() => expect(done).toBe(true))
+    expect(host.submissions).toEqual([{ action: '?/decide', fields: { id: ['6'], status: ['target'] }, submitter: button }])
+  })
+
   it('takes overrides: a spec returns its own ActionResult', async () => {
     setIslandTestProps()
     setIslandTestHost({ submit: () => Promise.resolve({ type: 'failure', status: 400, data: { error: 'no' } }) })
