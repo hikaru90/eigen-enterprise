@@ -42,9 +42,10 @@ named `x_<module>.<action>`.
 
 ### How to work
 
-- **Discover as you go.** Don't load everything. With `ee`: `ee tool namespaces` → `ee tool list
-  --namespace <ns>` → `ee tool help <name>` → `ee tool run <name> --input '<json>'`. Over MCP, read the
-  descriptions of the namespace you need.
+- **Discover as you go.** Don't load everything. With `ee`: `ee tool search <what you want to do>`
+  (the best tools, one line each, and the top one's input schema) → `ee tool run <name> --input '<json>'`.
+  When search misses: `ee tool namespaces` → `ee tool list --namespace <ns>` → `ee tool help <name>`.
+  Over MCP, `kernel.tool_search` does the same.
 - **Read before you write.** Most areas have list/get/search tools (`*.list`, `*.get`, `*.search`,
   `brain.search`, `brain.wiki_read`). The company's knowledge is in the brain: search it before asking
   a person something the company already knows.
