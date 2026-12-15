@@ -29,7 +29,6 @@
   if (attribute.readonly || attribute.type === 'ai') throw new Error(`records: ${attribute.slug} is read-only and has no editor`)
 
   const textLike = $derived(['text', 'email', 'phone', 'url', 'number', 'currency', 'date'].includes(attribute.type))
-  // svelte-ignore state_referenced_locally
   let draft = $state(initialDraft())
   let invalid = $state(false)
   let finished = false

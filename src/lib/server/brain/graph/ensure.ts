@@ -174,7 +174,7 @@ export async function ensureEntity(deps: EnsureDeps, input: BrainEntityEnsure, o
     } catch (err) {
       if (!(err instanceof EnsureRace)) throw err
       if (n >= ENSURE_ATTEMPTS)
-        throw new Error(`Ensuring "${plan.label}": its identifiers kept being claimed by other entities while it ran (${ENSURE_ATTEMPTS} attempts); nothing was changed. Try again.`)
+        throw new Error(`Ensuring "${plan.label}": its identifiers kept being claimed by other entities while it ran (${ENSURE_ATTEMPTS} attempts); nothing was changed. Try again.`, { cause: err })
     }
   }
 }
