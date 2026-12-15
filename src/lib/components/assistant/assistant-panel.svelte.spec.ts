@@ -228,7 +228,8 @@ describe('assistant top bar', () => {
     // The bar empties; the turn continued the stored session.
     await expect.element(barInput()).toHaveValue('')
     const chat = calls.find((c) => c.url === '/api/chat')
-    expect(chat?.body).toEqual({ message: 'What is new?', sessionId: 's-1' })
+    // The top bar routes it first (one door, 282d10af): a question goes to the chat with its route.
+    expect(chat?.body).toEqual({ message: 'What is new?', sessionId: 's-1', routedAs: 'question' })
     // Asking closes the spotlight; the answer is in the panel.
     await expect.element(spotlightBackdrop()).not.toBeInTheDocument()
   })
