@@ -162,6 +162,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/search-console/settings ?/dfsConnect': tool('search_console.dataforseo_connect'),
   '/(nucleus)/m/search-console/settings ?/dfsDisconnect': tool('search_console.dataforseo_disconnect'),
   '/(nucleus)/m/search-console/settings ?/dfsSettings': tool('search_console.dataforseo_settings_set'),
+  '/(nucleus)/m/search-console/settings ?/dfsUseManaged': tool('search_console.dataforseo_use_managed'),
   // CRM (ee-mod-crm 0.1.0): every page action is one crm.* tool.
   '/(nucleus)/m/crm ?/query': tool('crm.records_query'),
   '/(nucleus)/m/crm ?/searchRecords': tool('crm.records_search'),
@@ -600,6 +601,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/calls/[id]/brain/ask POST': transport(CHAT),
   '/api/calls/[id]/cancel POST': tool('calls.cancel'),
   '/api/calls/[id]/brain/recap POST': tool('calls.brain_recap'),
+  '/api/calls/[id]/recap/todos POST': tool('calls.recap_todos_take'),
   '/api/calls/[id]/transcript/summary POST': tool('calls.transcript_summary'),
   '/api/calls/[id]/call-transcription POST': tool('calls.transcription_set'),
   '/api/calls/[id]/chat POST': tool('calls.chat_post'),

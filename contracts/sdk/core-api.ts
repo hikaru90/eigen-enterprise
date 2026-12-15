@@ -1085,6 +1085,19 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "calls.recap_todos": {
+    input: {
+      "call_id": string
+    }
+    output: unknown
+  }
+  "calls.recap_todos_take": {
+    input: {
+      "call_id": string
+      "todo_ids": Array<string>
+    }
+    output: unknown
+  }
   "calls.remove_guest": {
     input: {
       "call_id": string
@@ -2222,6 +2235,23 @@ export type CoreApiTools = {
       "objects"?: Array<string>
       "query": string
     }
+    output: unknown
+  }
+  "crm.sync_run_now": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "crm.sync_set": {
+    input: {
+      "keepSyncing"?: boolean
+      "listId"?: string
+      "on": boolean
+      "source": "contacts" | "email_list"
+    }
+    output: unknown
+  }
+  "crm.sync_status": {
+    input: Record<string, never>
     output: unknown
   }
   "crm.view_create": {
@@ -7681,6 +7711,34 @@ export type CoreApiTools = {
       "disconnected": boolean
     }
   }
+  "search_console.dataforseo_prices": {
+    input: Record<string, never>
+    output: {
+      "checked": string
+      "estimates": ({
+        "currency": "USD" | "EUR"
+        "geoPerQuestionMonth": Record<string, number>
+        "numbers100": number
+        "rankPerTargetMonth": number
+        "research100": {
+          "ideas": number
+          "most": number
+        }
+      }) | null
+      "managed": ({
+        "available": true
+        "markup": number
+        "usdToEur": number
+      }) | ({
+        "available": false
+        "code": string
+        "reason": string
+      })
+      "mode": ("own" | "managed") | null
+      "pricesUsd": Record<string, number>
+      "source": string
+    }
+  }
   "search_console.dataforseo_run_now": {
     input: {
       "jobs": Array<"collect" | "ranks" | "refresh" | "geo">
@@ -7695,6 +7753,7 @@ export type CoreApiTools = {
       "languageCode"?: string | null
       "llmResponsesModel"?: string | null
       "locationCode"?: number | null
+      "monthlyLimitEur"?: number | null
       "monthlyLimitUsd"?: number | null
       "rankDepth"?: number
       "targetDomain"?: string | null
@@ -7706,6 +7765,7 @@ export type CoreApiTools = {
         "languageCode": string | null
         "llmResponsesModel": string | null
         "locationCode": number | null
+        "monthlyLimitEur": number | null
         "monthlyLimitUsd": number | null
         "rankDepth": number
         "targetDomain": string | null
@@ -7721,18 +7781,24 @@ export type CoreApiTools = {
     }
     output: {
       "byEndpoint": Array<{
+        "chargedEur": number | null
         "costUsd": number
         "endpoint": string
+        "mode": "own" | "managed"
         "requests": number
       }>
+      "limitEur": number | null
       "limitUsd": number | null
+      "mode": ("own" | "managed") | null
       "month": string
+      "totalEur": number
       "totalUsd": number
     }
   }
   "search_console.dataforseo_status": {
     input: Record<string, never>
     output: {
+      "activeQuestions": number
       "connected": boolean
       "connectedAt": string | null
       "connectedBy": string | null
@@ -7741,10 +7807,13 @@ export type CoreApiTools = {
           "error": string | null
           "finishedAt": string
           "ok": boolean
+          "reason": string | null
           "startedAt": string
         }>
       "login": string | null
       "missing": Array<"connection" | "monthly_limit" | "place" | "target_domain">
+      "mode": ("own" | "managed") | null
+      "monthToDateEur": number
       "monthToDateUsd": number
       "requested": Array<string>
       "settings": {
@@ -7752,6 +7821,7 @@ export type CoreApiTools = {
         "languageCode": string | null
         "llmResponsesModel": string | null
         "locationCode": number | null
+        "monthlyLimitEur": number | null
         "monthlyLimitUsd": number | null
         "rankDepth": number
         "targetDomain": string | null
@@ -7759,6 +7829,18 @@ export type CoreApiTools = {
         "updatedAt": string | null
         "updatedBy": string | null
       }
+      "targets": number
+    }
+  }
+  "search_console.dataforseo_use_managed": {
+    input: {
+      "monthlyLimitEur"?: number
+    }
+    output: {
+      "markup": number
+      "mode": "managed"
+      "monthlyLimitEur": number
+      "usdToEur": number
     }
   }
   "search_console.disconnect": {
@@ -7995,6 +8077,7 @@ export type CoreApiTools = {
       }>
       "research": {
         "at": string
+        "chargedEur": number
         "costUsd": number
         "found": number
         "id": number
@@ -8017,6 +8100,7 @@ export type CoreApiTools = {
     output: {
       "researches": Array<{
         "at": string
+        "chargedEur": number
         "costUsd": number
         "found": number
         "id": number
@@ -10634,6 +10718,8 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "calls.invite_guests",
   "calls.list",
   "calls.recap_get",
+  "calls.recap_todos",
+  "calls.recap_todos_take",
   "calls.remove_guest",
   "calls.reschedule",
   "calls.schedule",
@@ -10713,6 +10799,9 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "crm.record_value_history",
   "crm.records_query",
   "crm.records_search",
+  "crm.sync_run_now",
+  "crm.sync_set",
+  "crm.sync_status",
   "crm.view_create",
   "crm.view_delete",
   "crm.view_update",
@@ -11224,10 +11313,12 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "search_console.crawl_site",
   "search_console.dataforseo_connect",
   "search_console.dataforseo_disconnect",
+  "search_console.dataforseo_prices",
   "search_console.dataforseo_run_now",
   "search_console.dataforseo_settings_set",
   "search_console.dataforseo_spend",
   "search_console.dataforseo_status",
+  "search_console.dataforseo_use_managed",
   "search_console.disconnect",
   "search_console.geo_questions",
   "search_console.geo_questions_set",

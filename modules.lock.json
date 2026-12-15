@@ -5,14 +5,14 @@
     "sha256": "c3b598611f136886eb4129d2cee70b42210a1c0b514e5db95ec6d06c58167073"
   },
   "calendar": {
-    "version": "1.7.0",
+    "version": "1.8.0",
     "repo": "hikaru90/ee-mod-calendar",
-    "sha256": "4dd20bde62ea48ab5638a2a8e15b9ec32f2da6869c3939791cd50ed794be7da3"
+    "sha256": "318979e41f61c5e14addc3cae0b6526b53dfab0b35d8f5b3ae6880554919306f"
   },
   "calls": {
-    "version": "1.5.0",
+    "version": "1.7.0",
     "repo": "hikaru90/ee-mod-calls",
-    "sha256": "16401bc0b6fa8d34ca136b08b7c8068dc420269927b8d645d476cdad0c906366"
+    "sha256": "ae6d4a510f15f01b802f8fd66353a77e7d337b23726b0d6b1656cd464eb86832"
   },
   "connect-hub": {
     "version": "1.0.0",
@@ -20,9 +20,9 @@
     "sha256": "c97a453c7422e67930c2e9d5ad90510e08658d171db5053ae43e8605979f361d"
   },
   "contacts": {
-    "version": "1.1.0",
+    "version": "1.2.0",
     "repo": "hikaru90/ee-mod-contacts",
-    "sha256": "4c8e3e9d873252e2e639dcccaf93d29677f8a2e26f479d8f7b693936445f236b"
+    "sha256": "4e3fcb7e56b3adca133275cf6e817c89fb3c57e50b1c5684f51cadc3620d7588"
   },
   "contribute": {
     "version": "1.0.0",
@@ -40,14 +40,14 @@
     "sha256": "e3ddf50afa2dda59b9356d3a06d4bf9ca4f34f02fa432d41754f11f8ad28c605"
   },
   "crm": {
-    "version": "0.1.0",
+    "version": "0.2.0",
     "repo": "hikaru90/ee-mod-crm",
-    "sha256": "afcc28aa51eb480c7d3ceb0304baa7758d4cd89cdc45dfc28eee3dde87e25d38"
+    "sha256": "2edddc9656c553786dad69b081311570700bf972186931f253c148888ec4aa74"
   },
   "demo": {
-    "version": "1.0.0",
+    "version": "1.1.0",
     "repo": "hikaru90/ee-mod-demo",
-    "sha256": "6857c2af1a4bcc63701594ed9724a8121ca2acfbae71c4d00cb4878938fd0529"
+    "sha256": "bac331ad3798f2f1f5afff449833158d56c858f6811bfd19520ee0cc0c610c07"
   },
   "domains": {
     "version": "1.2.0",
@@ -80,9 +80,9 @@
     "sha256": "b9372915e05878dff08c47bb03614d5ab27bb129ebf1542cfd266d929c342268"
   },
   "search-console": {
-    "version": "0.6.1",
+    "version": "0.7.0",
     "repo": "hikaru90/ee-mod-search-console",
-    "sha256": "86deee4dd341c515f3c4a5a9704c4ca4452b453004f3a5431415c06701ccabbc"
+    "sha256": "2316352f4042cff72e259f4cb22324abd0cbadd3bcf89737c8e5d52b6a58466a"
   },
   "support": {
     "version": "0.1.0",
