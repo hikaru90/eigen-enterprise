@@ -1,4 +1,4 @@
-import { boolean, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { mailTemplates } from './email.schema'
 
 /**
@@ -60,7 +60,11 @@ export const mailContacts = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [uniqueIndex('mail_contacts_list_email_idx').on(t.listId, t.email)],
+  (t) => [
+    uniqueIndex('mail_contacts_list_email_idx').on(t.listId, t.email),
+    // Migration 0290: the audience read by change (emailAudienceOf(ctx).changedSince; email/platform/audience-read.ts).
+    index('mail_contacts_list_updated_idx').on(t.listId, t.updatedAt, t.id),
+  ],
 )
 
 export const FLOW_STATUSES = ['draft', 'active', 'paused'] as const

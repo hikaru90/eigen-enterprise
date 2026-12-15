@@ -64,6 +64,8 @@ import {
   officialSdkPrivacy,
   // calls on the SDK (coreApi 1.7.0)
   officialSdkNotifications,
+  // CRM C5 (coreApi 1.10.0)
+  officialSdkEmailAudience,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -196,6 +198,9 @@ export type OfficialModuleContext = OfficialToolContext &
     // Appended (CRM groundwork):
     /** What the company's hosting plan includes (contracts/sdk/official/company.ts; official-sdk.ts officialSdkPlan). */
     plan: Sdk.ModulePlan
+    // Appended (CRM C5, coreApi 1.10.0):
+    /** Email's contact lists and their people, read-only (contracts/sdk/official/email-audience.ts). */
+    emailAudience: Sdk.ModuleEmailAudience
   }
 
 /**
@@ -273,5 +278,7 @@ export function officialModuleContext(
     privacy: officialSdkPrivacy,
     // calls on the SDK (coreApi 1.7.0): bell notices
     notifications: officialSdkNotifications,
+    // CRM C5 (coreApi 1.10.0): Email's audience, read-only
+    emailAudience: officialSdkEmailAudience,
   }
 }

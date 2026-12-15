@@ -29,4 +29,7 @@
 // ctx.hosting.dataforseo (`hostedDataForSeoOf(ctx)`: available(), send(req), HostedDataForSeoRefusal codes,
 // contracts/sdk/official/hosting.ts); settings.ai_credit_get gains optional aiUsedEur / dataUsedEur; additive. A module
 // that uses it requires ^1.9.0.
-export const CORE_API_VERSION = '1.9.0'
+// 1.10.0: CRM C5 (plan/phase-crm.md §6) — ctx.emailAudience (`emailAudienceOf(ctx)`: lists(), changedSince(listIds,
+// cursor, limit); Email's contact lists and their people, read-only, contracts/sdk/official/email-audience.ts) and the
+// contacts module's `contacts.sync` port types; additive. A module that reads the audience requires ^1.10.0.
+export const CORE_API_VERSION = '1.10.0'

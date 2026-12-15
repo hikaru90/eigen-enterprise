@@ -102,3 +102,5 @@ export * from './random-uuid'
 export * from './interactions'
 // ── calls on the SDK (appended, coreApi 1.7.0): bell notices from a module (ctx.notifications) ──
 export * from './notifications'
+// ── CRM C5 (appended, coreApi 1.10.0): Email's audience, read-only (ctx.emailAudience; plan/phase-crm.md §6) ──
+export * from './email-audience'

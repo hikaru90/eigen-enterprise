@@ -1469,3 +1469,15 @@ export const officialSdkNotifications: Sdk.HostNotifications = {
   notify: async (moduleId, personId, notice) =>
     (await import('$lib/server/notifications/module-notices-live')).liveNotifyFromModule(moduleId, personId, notice),
 }
+
+// ── CRM C5 (appended, coreApi 1.10.0): ctx.emailAudience ─────────────────────────────────────────
+/**
+ * `ctx.emailAudience` (contracts/sdk/official/email-audience.ts): Email's contact lists and their
+ * people, read-only ($lib/core-modules/email/platform/audience-read), imported when first called;
+ * the CRM pulls it on its background tick.
+ */
+export const officialSdkEmailAudience: Sdk.ModuleEmailAudience = {
+  lists: async () => (await import('$lib/core-modules/email/platform/audience-read')).liveEmailAudience().lists(),
+  changedSince: async (listIds, cursor, limit) =>
+    (await import('$lib/core-modules/email/platform/audience-read')).liveEmailAudience().changedSince(listIds, cursor, limit),
+}
