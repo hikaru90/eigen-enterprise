@@ -67,7 +67,7 @@ npm run test:unit -- path/to/changed.spec.ts
 
 ## When mocks break
 
-If test failures are `orderBy is not a function`, `execute is not a function`, `X is not iterable`, update the **test double** to match the current Drizzle chain. Patterns: `docs/testing/README.md`.
+If test failures are `orderBy is not a function`, `execute is not a function`, `X is not iterable`, update the **test double** to match the current Drizzle chain. Patterns: `docs/developers/testing-and-releasing.md`.
 
 ## Done checklist
 
@@ -85,5 +85,5 @@ Before ending the turn after implementation work:
 - CI gate: `npm run ci:local` (`scripts/ci-gate.sh`, `.githooks/pre-push`)
 - ESLint rule: `.cursor/rules/no-eslint-errors.mdc`
 - TypeScript rule: `.cursor/rules/no-typescript-errors.mdc`
-- Testing: `docs/testing/README.md`
+- Testing: `docs/developers/testing-and-releasing.md`
 - Scripts: `package.json` → `ci:local`, `lint`, `lint:fix`, `check`, `test:unit`

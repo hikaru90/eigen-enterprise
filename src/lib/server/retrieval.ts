@@ -7,7 +7,7 @@
  * paths always use `CONTEXT_WEIGHTS.default` unless a caller passes explicit `weights`
  * (e.g. `composeAnswer` input).
  *
- * All surfaces use unified `retrieveEvidence`; see docs/repo-map/retrieval.md.
+ * All surfaces use unified `retrieveEvidence`.
  */
 
 export type RetrievalMode = 'default' | 'relation_centric'

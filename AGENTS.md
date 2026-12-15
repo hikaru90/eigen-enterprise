@@ -1,11 +1,13 @@
 # eigenEnterprise — Agent Working Agreement
 
-**The website is the company.** eigenEnterprise is an AI-native company OS: SvelteKit + Postgres (pgvector + Apache AGE), single-tenant per company, Apache-2.0. Customer zero: Kindred Digital Labs. See [`plan/phase-0-kernel.md`](plan/phase-0-kernel.md) for the approved architecture.
+**The website is the company.** eigenEnterprise is an AI-native company OS: SvelteKit + Postgres (pgvector + Apache AGE), single-tenant per company, Apache-2.0. Customer zero: Kindred Digital Labs.
+
+**Start here:** [`docs/agents/README.md`](docs/agents/README.md) (orientation for agents), then [`docs/developers/architecture.md`](docs/developers/architecture.md) and [`docs/developers/building-a-feature.md`](docs/developers/building-a-feature.md). The full documentation index is [`docs/README.md`](docs/README.md). Where those pages and this file disagree, this file wins.
 
 ## Orchestrator model (how agents work here)
 
 - The **main agent is the orchestrator**. It owns the plan in `plan/`, decomposes work, and **delegates to subagents** (Task tool) for research, exploration, and scoped implementation.
-- **Parallel work happens in git worktrees**, one workstream per branch (`git worktree add ../ee-<stream> -b <stream>`). Workstreams touch disjoint file sets by design. The orchestrator reviews, merges into `main`, and prunes the worktree.
+- **Parallel work happens in git worktrees**, one workstream per branch (`git worktree add .claude/worktrees/<stream> -b <stream>`, never in the parent directory). Workstreams touch disjoint file sets by design. The orchestrator reviews, merges into `main`, and prunes the worktree.
 - The orchestrator never does what a subagent could do in parallel; it integrates, decides, and keeps `main` green.
 - **Every agent edits only within its workstream scope.** Cross-cutting changes go back to the orchestrator.
 
@@ -16,11 +18,11 @@
 - After every completed milestone (and before ending a session), update `plan/progress.md`: what shipped, commit refs, what broke, decisions taken, what's next.
 - Decisions with architecture impact get a line in `plan/progress.md` (decision log section) — no silent choices.
 
-## One install: the ee box (owner decision, 2026-10-23)
+## No dev server, no local box
 
-- There is **no dev server**. The ee box (`ee/e2e/box.sh`, https://os.ee.localhost) is the only running eigenEnterprise on this machine — the same systemd + Caddy + ee shape as production. Do not add a `dev` script or run `vite dev`.
+- There is **no dev server** (owner, 2026-10-23). Do not add a `dev` script or run `vite dev`. The app only runs in its production shape: systemd + Caddy + `ee`.
+- The local box (`os.ee.localhost`) is **retired** (owner, 2026-11-23). Don't install or ship anything to it. "Shipped" means committed and pushed to GitHub (`npm run push -- origin main`); it reaches boxes with the next release.
 - Develop against tests: unit (`npm run test:unit`) and component (`npm run test:components`, real Svelte in a real browser). Browser e2e (`npm run test:e2e`) starts its own throwaway harness — Vite in dev mode on :4173 (the sign-in-code harness routes exist only there) + the mock gateway on :5199 — and Playwright stops both when the run ends. It never reuses a running server; nothing stays running.
-- See a change live: commit, `scripts/release.sh arm64`, `ee/e2e/box.sh install os.ee.localhost`. Shipped means committed, pushed and on the box.
 - The compose Postgres (`npm run db:up`, :5433) is the test database only.
 - **Release in batches (owner, 2026-12-01):** every `v*` tag runs the release gate (upgrade rehearsal + browser e2e). Tag when a batch of owner-visible work is ready, not per feature or per fix; follow-up fixes land on `main` and ride the next tag. A failed release gate is fixed and re-run on the fix (only the e2e files that failed, plus what the fix touches, run again — `scripts/test-cache/README.md`), never answered with a new version.
 
@@ -44,13 +46,12 @@
 |---|---|
 | Push (no gate; GitHub Actions runs no tests) | `npm run push -- origin main` |
 | Release (the only test gate: local CI gate + upgrade rehearsal + e2e, owner 2026-12-09) | `npm run push -- origin main vX.Y.Z` |
-| Unit tests | `npm test` |
+| Unit tests | `npm run test:unit` (`npm test` also runs e2e) |
 | Coverage | `npm run test:coverage` |
 | Typecheck | `npm run check` |
 | Lint | `npm run lint` |
 | Test DB | `npm run db:up` |
 | E2E (throwaway harness) | `npm run test:e2e` |
-| Release to the box | `scripts/release.sh arm64 && ee/e2e/box.sh install os.ee.localhost` |
 | Migrations (test DB) | `npm run db:migrate` |
 
 ## Repo map
@@ -59,7 +60,9 @@
 - `src/lib/kernel/` — action registry, principals, events, modules, vcs, approvals, admin tools
 - `src/cli/` — `ee` CLI: thin dispatcher over kernel registry tools (agents' native hands, no MCP hop)
 - `src/lib/server/` — existing eigen services being promoted into modules (memory, owlery client, llm, job-queue, mcp)
-- `modules/` — module manifests + implementations (baseline: website, orchestrator/agent, chat-gateway, memory, email)
+- `src/lib/core-modules/` — modules compiled into the core (assistant, chat-gateway, company-modules, email, members, memory, orchestrator)
+- `modules/` — static wiring of the core modules (`index.ts`) and boundary specs; **no module source**. Official modules live in their own repos (`hikaru90/ee-mod-<id>`), pinned in `modules.lock.json`
+- `contracts/` — the versioned module contract (core-api) and the SDK modules build against
 - `drizzle/` — SQL migrations + journal (see guardrails)
 - `ee/` — the company's init (plan/phase-substrate.md): one bundled binary under systemd that installs and runs eigenEnterprise and apps on a server; `ee/e2e/` holds the local systemd test box + browser journey
 

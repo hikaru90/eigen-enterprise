@@ -73,9 +73,9 @@ The technical facts an agent needs to work with an eigenEnterprise install:
 | Auth | `Authorization: Bearer <API key>`. A person creates the key in **Settings → API keys** with **MCP access** on. |
 | Permissions | The key acts as its owner: same role, same visibility. Admin-only tools are listed and run for admins only. |
 | Discovery | `tools/list` returns the tools of active modules only. Each tool carries its description and JSON input schema. |
-| Naming | Registry names are `<module>.<action>` (`calendar.create_event`). Over MCP they are `<module>_<action>` (`calendar_create_event`). |
+| Naming | Tools are named `<module>.<action>` (`calendar.create_event`), over MCP too. Clients that don't allow dots in tool names (Claude Code, for example) show `calendar_create_event`. |
 | Approvals | Some actions wait for a person's approval before they run. The call returns that, and the owner decides in the app. |
-| On the server | `ee tool list`, `ee tool help <name>` and `ee tool run <name> --input '<json>'` reach the same registry, without MCP. `ee openapi` prints an OpenAPI 3.1 document of it. |
+| Without MCP | The box's own assistant reaches the same registry through its `ee` tool (`ee tool namespaces`, `ee tool list`, `ee tool help <name>`, `ee tool run <name> --input '<json>'`). |
 
 Connect Claude Code, for example:
 
@@ -132,13 +132,13 @@ SvelteKit (Svelte 5), TypeScript, Postgres with pgvector and Apache AGE, Drizzle
 | --- | --- |
 | [`src/lib/kernel/`](src/lib/kernel/) | Action registry, principals, events, approvals, module activation |
 | [`src/lib/core-modules/`](src/lib/core-modules/) | Email, memory, members, assistant, chat gateway |
-| [`modules/`](modules/) | Feature modules: drive, calendar, calls, messages, contacts, website, brand, coworkers, … |
+| [`modules.lock.json`](modules.lock.json) | Feature modules (drive, calendar, calls, messages, CRM, website, brand, coworkers, …), each in its own repo, pinned by version |
 | [`contracts/`](contracts/) | The versioned module contract and SDK |
 | [`src/cli/`](src/cli/) | The `ee` CLI, a thin client of the registry |
 | [`ee/`](ee/) | The server init: install, deploy, upgrade, backups |
 | [`drizzle/`](drizzle/) | SQL migrations (expand/contract only) |
 
-Coding agents working in this repository follow [`AGENTS.md`](AGENTS.md).
+Documentation for people and agents: [`docs/`](docs/README.md). It explains what the product is, how it's built, and how to get up to speed. Coding agents working in this repository follow [`AGENTS.md`](AGENTS.md).
 
 ## Security
 

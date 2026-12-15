@@ -1,7 +1,7 @@
 /**
  * Tier 1 hot path: persist full text + lexical_text only, return immediately. Row is the queue.
  * Tier 2 (background enrich) and tier 3 (overnight consolidation) add vectors, links, and
- * community artifacts on the same row — see docs/planning/ingest-retrieval-timing.md.
+ * community artifacts on the same row.
  */
 import { and, asc, eq, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import { isUuidV4 } from '$lib/random-uuid'

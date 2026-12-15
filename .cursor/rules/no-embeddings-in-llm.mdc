@@ -21,8 +21,6 @@ Embeddings (1536-dim vectors) may be **computed and stored** in Postgres/pgvecto
 - **`sanitizeChatMessages()`** — applied in [`llm-client.ts`](src/lib/server/llm/llm-client.ts) before `POST /chat/completions` (last line of defense).
 - **Agent loop** — sanitize after each tool; compact tool results for follow-up turns ([`agent-tool-result-compact.ts`](src/lib/server/llm/agent-tool-result-compact.ts)).
 
-Canonical doc: [`docs/planning/embeddings-db-only-boundary.md`](docs/planning/embeddings-db-only-boundary.md).
-
 ## Review checklist
 
 - New tool or API: does the response shape exclude embeddings?

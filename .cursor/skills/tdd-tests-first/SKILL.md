@@ -67,5 +67,5 @@ Agent: run unit tests yourself. Point the operator at the headed release task/sc
 ## Related
 
 - Post-implementation CI gate: [verify-before-done](../verify-before-done/SKILL.md)
-- Testing map: [`docs/testing/README.md`](../../../docs/testing/README.md)
+- Testing map: [`docs/developers/testing-and-releasing.md`](../../../docs/developers/testing-and-releasing.md)
 - Guardrails: [`AGENTS.md`](../../../AGENTS.md)
