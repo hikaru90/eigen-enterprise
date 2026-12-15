@@ -13,7 +13,7 @@ import {
   llmCreateSpeech,
   llmCreateTranscription,
 } from './llm-client'
-import { ModelNotInPoolError, ModelNotServedError, recommendedModel } from './model-pool'
+import { LOW_REASONING_ALLOWANCE, MODEL_POOL, ModelNotInPoolError, ModelNotServedError, recommendedModel } from './model-pool'
 
 /** The company's own endpoint routes by OpenRouter's pool ids: chat runs the pool's pick there. */
 const POOL_CHAT = recommendedModel('chat', 'openrouter')
@@ -213,6 +213,9 @@ describe('llm client retries', () => {
     await llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hello' }], aiSessionId: 'conv-42' })
     const body = JSON.parse(fetchMockInit(fetchMock, 0).body as string) as Record<string, unknown>
     expect(body).not.toHaveProperty('session_id')
+    // Not a pool model: no reasoning effort either, whatever the task's level.
+    expect(body).not.toHaveProperty('reasoning_effort')
+    expect(body).not.toHaveProperty('reasoning')
   })
 
   it('chat succeeds and logs activity', async () => {
@@ -1452,6 +1455,27 @@ describe('llm client platform AI from hosting (PLATFORM_LLM_*)', () => {
     )
   })
 
+  it("OpenRouter gets the task's reasoning level as reasoning.effort (openrouter.ai/docs reasoning tokens)", async () => {
+    const fetchMock = vi.fn(async () => response(true, 200, { usage: { prompt_tokens: 1, cost: 0.001 }, choices: [] }))
+    vi.stubGlobal('fetch', fetchMock)
+    await llmChatCompletion({ task: 'brain.relation_extraction', userId: 'u1', messages: [{ role: 'user', content: 'hi' }], maxTokens: 1000 })
+    await llmChatCompletion({ task: 'coworkers.turn', userId: 'u1', messages: [{ role: 'user', content: 'hi' }], maxTokens: 1000 })
+    const first = JSON.parse(String(fetchMockInit(fetchMock, 0)?.body)) as Record<string, unknown>
+    const second = JSON.parse(String(fetchMockInit(fetchMock, 1)?.body)) as Record<string, unknown>
+    expect(first).toMatchObject({ model: '~deepseek/deepseek-flash-latest', reasoning: { effort: 'none' }, max_tokens: 1000 })
+    expect(second).toMatchObject({ reasoning: { effort: 'low' }, max_tokens: 1000 + LOW_REASONING_ALLOWANCE })
+    expect(first).not.toHaveProperty('reasoning_effort')
+  })
+
+  it('gpt-5-mini on OpenRouter gets no effort (its reasoning is mandatory there; "none" is refused)', async () => {
+    const fetchMock = vi.fn(async () => response(true, 200, { usage: { prompt_tokens: 1, cost: 0.001 }, choices: [] }))
+    vi.stubGlobal('fetch', fetchMock)
+    await llmChatCompletion({ task: 'brain.relation_extraction', userId: 'u1', messages: [{ role: 'user', content: 'hi' }], modelOverride: 'openai/gpt-5-mini' })
+    const body = JSON.parse(String(fetchMockInit(fetchMock, 0)?.body)) as Record<string, unknown>
+    expect(body).not.toHaveProperty('reasoning')
+    expect(body).not.toHaveProperty('reasoning_effort')
+  })
+
   it('the platform AI is the platform path even when the active-provider row says openrouter', async () => {
     mockEnv.SERVICE_API_KEY_OPENROUTER = 'service-openrouter-key'
     mockSequentialDbLimitResults([{ provider: 'openrouter' }])
@@ -1635,6 +1659,43 @@ describe('eigenInference on Opper (PLATFORM_LLM_PROVIDER=opper)', () => {
     expect((fetchMockInit(fetchMock, 0)?.headers as Record<string, string>)['X-Session-Affinity']).toBe('conv-7')
     expect(sent(fetchMock, 1)).not.toHaveProperty('prompt_cache_key')
     expect(fetchMockInit(fetchMock, 1)?.headers as Record<string, string>).not.toHaveProperty('X-Session-Affinity')
+  })
+
+  it("sends the task's reasoning level as reasoning_effort and sizes max_tokens by it (thinking is billed as output)", async () => {
+    const fetchMock = vi.fn(async () => json({ usage: { cost: 0.001 }, choices: [] }))
+    vi.stubGlobal('fetch', fetchMock)
+    await llmChatCompletion({ userId: 'u1', task: 'brain.entity_extraction', messages: [{ role: 'user', content: 'hi' }], maxTokens: 4000 })
+    await llmChatCompletion({ userId: 'u1', task: 'assistant.turn', messages: [{ role: 'user', content: 'hi' }], maxTokens: 4000 })
+    await llmChatCompletion({ userId: 'u1', task: 'website.app_diagnose', messages: [{ role: 'user', content: 'hi' }], maxTokens: 4000 })
+    expect(sent(fetchMock, 0)).toMatchObject({ reasoning_effort: 'none', max_tokens: 4000 })
+    expect(sent(fetchMock, 1)).toMatchObject({ reasoning_effort: 'low', max_tokens: 4000 + LOW_REASONING_ALLOWANCE })
+    // model-default: nothing sent, the model's whole thinking allowance on top.
+    const deepseekBudget = MODEL_POOL.find((m) => m.id === '~deepseek/deepseek-flash-latest')!.reasoningBudget!
+    expect(sent(fetchMock, 2)).not.toHaveProperty('reasoning_effort')
+    expect(sent(fetchMock, 2).max_tokens).toBe(4000 + deepseekBudget)
+    for (const i of [0, 1, 2]) expect(sent(fetchMock, i)).not.toHaveProperty('reasoning')
+  })
+
+  it('sends no reasoning effort to a pool model that does not take one there (Mistral: no thinking; Qwen: unverified)', async () => {
+    const fetchMock = vi.fn(async () => json({ usage: { cost: 0.001 }, choices: [] }))
+    vi.stubGlobal('fetch', fetchMock)
+    await llmChatCompletion({ userId: 'u1', task: 'brain.entity_extraction', messages: [{ role: 'user', content: 'hi' }], maxTokens: 4000, modelOverride: 'mistralai/mistral-large-4-0' })
+    await llmChatCompletion({ userId: 'u1', task: 'brain.entity_extraction', messages: [{ role: 'user', content: 'hi' }], maxTokens: 4000, modelOverride: 'qwen/qwen3.8-flash' })
+    expect(sent(fetchMock, 0)).not.toHaveProperty('reasoning_effort')
+    expect(sent(fetchMock, 0).max_tokens).toBe(4000)
+    // Qwen thinks at its default, so it keeps its whole allowance.
+    const qwenBudget = MODEL_POOL.find((m) => m.id === 'qwen/qwen3.8-flash')!.reasoningBudget!
+    expect(sent(fetchMock, 1)).not.toHaveProperty('reasoning_effort')
+    expect(sent(fetchMock, 1).max_tokens).toBe(4000 + qwenBudget)
+  })
+
+  it('a streamed call sends the reasoning level too', async () => {
+    const fetchMock = vi.fn(async () =>
+      sseResponse([{ choices: [{ delta: { content: 'ok' }, finish_reason: 'stop' }] }, { choices: [], usage: { cost: 0.001 } }, '[DONE]']),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    await llmChatCompletionStream({ userId: 'u1', task: 'email.owl_compose', messages: [{ role: 'user', content: 'write' }], maxTokens: 2000, onDelta: () => {} })
+    expect(sent(fetchMock)).toMatchObject({ stream: true, reasoning_effort: 'low', max_tokens: 2000 + LOW_REASONING_ALLOWANCE })
   })
 
   it('does not send a request again that failed with a non-transient 4xx', async () => {

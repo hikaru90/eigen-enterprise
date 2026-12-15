@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { aiTaskOperation, type AiTaskId } from '$lib/ai-usage/tasks'
+import { aiTaskOperation, aiTaskReasoning, type AiTaskId } from '$lib/ai-usage/tasks'
 import { activityProviderForLlmConfig } from '$lib/server/activity/gateway-providers'
 import { logActivityCall } from '$lib/server/activity/log-call'
 import { addTraceTokens } from '$lib/server/activity/trace-context'
@@ -14,7 +14,14 @@ import {
 } from '$lib/server/llm/gateway-cost'
 import { fitEmbeddingResponse } from '$lib/server/llm/matryoshka'
 import { assertGatewayCallWithinMemberDailyCap } from '$lib/server/llm/member-daily-cap'
-import { assertPoolModel, chatOutputBudget, modelSupportsTemperature, modelTakesPdfAsPageImages, ttsSendsVoice } from '$lib/server/llm/model-pool'
+import {
+  assertPoolModel,
+  chatOutputBudget,
+  chatReasoning,
+  modelSupportsTemperature,
+  modelTakesPdfAsPageImages,
+  ttsSendsVoice,
+} from '$lib/server/llm/model-pool'
 import { opperAudioUrl, opperSpeechAudio, opperTranscriptionBody, opperUsageTagHeaders } from '$lib/server/llm/opper'
 import { companySlotSource, resolveSlot, slotRoute, type SlotTarget } from '$lib/server/llm/slots'
 import { isGraphScaleQuiet } from '$lib/server/observability/graph-scale-quiet'
@@ -681,8 +688,14 @@ async function llmChatCompletionInner(input: {
   // (docs.opper.ai/build/gateway/prompt-caching; owner 2026-12-10: only 7–18 % was cached).
   const opperCacheKey = input.aiSessionId?.trim() && target.pool === 'opper' ? aiSessionId.slice(0, 256) : null
 
-  // Reasoning models think inside max_tokens: their thinking allowance goes on top (wish e7ac122f).
-  const maxTokens = chatOutputBudget(routing.poolModel ?? routing.model, input.maxTokens ?? DEFAULT_CHAT_MAX_TOKENS)
+  // The task's reasoning level goes to a pool model that thinks (model-pool chatReasoning), and
+  // its thinking allowance — sized by the level it runs at — goes on top of max_tokens (wish e7ac122f).
+  const reasoning = chatReasoning(routing.poolModel ?? null, target.pool, aiTaskReasoning(task))
+  const maxTokens = chatOutputBudget(
+    routing.poolModel ?? routing.model,
+    input.maxTokens ?? DEFAULT_CHAT_MAX_TOKENS,
+    reasoning.applied,
+  )
   const maxAttempts = 3
   let lastError: unknown
 
@@ -726,6 +739,7 @@ async function llmChatCompletionInner(input: {
               ? { temperature: input.temperature }
               : {}),
             max_tokens: maxTokens,
+            ...reasoning.body,
             ...(input.responseFormat === 'json_object'
               ? { response_format: { type: 'json_object' } }
               : {}),
@@ -776,6 +790,8 @@ async function llmChatCompletionInner(input: {
           fetchMs,
           prompt_tokens: usage?.prompt_tokens,
           completion_tokens: usage?.completion_tokens,
+          reasoning_tokens: usage?.completion_tokens_details?.reasoning_tokens,
+          reasoning: reasoning.applied,
           total_tokens: usage?.total_tokens,
           cached_tokens: usage?.prompt_tokens_details?.cached_tokens,
           cache_write_tokens: usage?.prompt_tokens_details?.cache_write_tokens,
@@ -930,8 +946,13 @@ async function llmChatCompletionStreamInner(input: LlmChatStreamInput): Promise<
   const aiSessionId = normalizeAiIdentifier(input.aiSessionId, `user-${input.userId}`)
   const providerSessionId =
     input.aiSessionId?.trim() && target.pool === 'openrouter' ? aiSessionId.slice(0, 256) : null
-  // Reasoning models think inside max_tokens: their thinking allowance goes on top (wish e7ac122f).
-  const maxTokens = chatOutputBudget(routing.poolModel ?? routing.model, input.maxTokens ?? DEFAULT_CHAT_MAX_TOKENS)
+  // The task's reasoning level and the thinking allowance it leaves, as in llmChatCompletion.
+  const reasoning = chatReasoning(routing.poolModel ?? null, target.pool, aiTaskReasoning(task))
+  const maxTokens = chatOutputBudget(
+    routing.poolModel ?? routing.model,
+    input.maxTokens ?? DEFAULT_CHAT_MAX_TOKENS,
+    reasoning.applied,
+  )
   const maxAttempts = 3
   let lastError: unknown
 
@@ -976,6 +997,7 @@ async function llmChatCompletionStreamInner(input: LlmChatStreamInput): Promise<
             ? { temperature: input.temperature }
             : {}),
           max_tokens: maxTokens,
+          ...reasoning.body,
           ...(input.responseFormat === 'json_object' ? { response_format: { type: 'json_object' } } : {}),
           ...(providerSessionId ? { session_id: providerSessionId } : {}),
         }),

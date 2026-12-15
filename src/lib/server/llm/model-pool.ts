@@ -14,6 +14,8 @@
  *   with no EU route is not offered there (Jev, qwen3-asr, Qwen TTS, text-embedding-3-small).
  */
 
+import type { AiReasoningLevel } from '$lib/ai-usage/tasks'
+
 /** The providers that route by the pool (the namespaces a pool entry can name a route in). */
 export const POOL_PROVIDERS = ['openrouter', 'opper'] as const
 export type PoolProvider = (typeof POOL_PROVIDERS)[number]
@@ -59,6 +61,13 @@ export type PoolModel = {
    * budget and the turn ended on finish_reason "length" with no text (wish e7ac122f).
    */
   reasoningBudget?: number
+  /**
+   * Thinking chat models only: the providers on which the model takes a reasoning effort, so a
+   * task's `none` / `low` (ai-usage/tasks.ts) goes on the wire ({@link chatReasoning}). Listed
+   * only once the provider's field is verified for this model; elsewhere the model thinks at its
+   * default and keeps its whole {@link reasoningBudget}.
+   */
+  reasoningEffortOn?: readonly PoolProvider[]
   /** Text to speech: 'model-default' = send no voice (the model speaks in its own; the app's voice setting names another model's voices). */
   ttsVoice?: 'model-default'
 }
@@ -72,6 +81,10 @@ export const MODEL_POOL: readonly PoolModel[] = [
     note: "DeepSeek's newest Flash: the chat model os.cerberusblue.com runs on (owner's pick); cheap, tool calls work. On Opper: DeepSeek V4.1 Flash served by Mistral (EU).",
     recommendedOn: ['openrouter', 'opper'],
     reasoningBudget: 24_576,
+    // Opper: `reasoning_effort` "none" → 0 reasoning tokens, "low" → fewer (live, 2026-12-15).
+    // OpenRouter: `reasoning.effort`; its /api/v1/models entry lists supported_efforts
+    // max/high/low/none, mandatory false (checked 2026-12-15).
+    reasoningEffortOn: ['openrouter', 'opper'],
   },
   {
     id: 'openai/gpt-5-mini',
@@ -299,14 +312,56 @@ export function modelMaxTools(modelId: string): number | null {
   return entry?.maxTools ?? null
 }
 
+/** The thinking allowance a `low` effort gets on top of the text budget (capped at the model's own). */
+export const LOW_REASONING_ALLOWANCE = 8_192
+
 /**
  * The `max_tokens` a chat call sends: the caller's budget for the written answer plus the
- * model's thinking allowance ({@link PoolModel.reasoningBudget}), since reasoning tokens count
- * against max_tokens. Models outside the pool or without thinking: the text budget as is.
+ * thinking allowance for the reasoning level the call actually runs at ({@link chatReasoning}),
+ * since reasoning tokens count against max_tokens: the model's whole
+ * {@link PoolModel.reasoningBudget} at `model-default`, {@link LOW_REASONING_ALLOWANCE} at
+ * `low`, nothing at `none`. Models outside the pool or without thinking: the text budget as is.
  */
-export function chatOutputBudget(modelId: string, textTokens: number): number {
-  const entry = MODEL_POOL.find((m) => m.slot === 'chat' && m.id === modelId)
-  return textTokens + (entry?.reasoningBudget ?? 0)
+export function chatOutputBudget(modelId: string, textTokens: number, applied: AiReasoningLevel): number {
+  const budget = MODEL_POOL.find((m) => m.slot === 'chat' && m.id === modelId)?.reasoningBudget ?? 0
+  if (applied === 'none') return textTokens
+  if (applied === 'low') return textTokens + Math.min(LOW_REASONING_ALLOWANCE, budget)
+  return textTokens + budget
+}
+
+/**
+ * What a chat call sends for its task's reasoning level, and the level it then runs at.
+ * Nothing is sent (the model thinks at its default) for `model-default`, a model outside the
+ * pool (a company's own provider that does not route by it), a model that does not think, or a
+ * provider the pool has not verified the field on ({@link PoolModel.reasoningEffortOn}).
+ *
+ * Wire fields per provider:
+ * - Opper: top-level `reasoning_effort: "none" | "low"` (OpenAI-style; verified live on
+ *   mistral/deepseek-v4-1-flash-1017, 2026-12-15 — `thinking` and `reasoning.enabled` did nothing).
+ * - OpenRouter: `reasoning: { effort: "none" | "low" }` — "none" "disables reasoning entirely"
+ *   (https://openrouter.ai/docs/guides/best-practices/reasoning-tokens, "Reasoning Effort Level";
+ *   a model whose /api/v1/models entry says `reasoning.mandatory: true` rejects "none", so such
+ *   a model is never listed in reasoningEffortOn for OpenRouter).
+ */
+export function chatReasoning(
+  poolModel: string | null,
+  provider: PoolProvider | null,
+  level: AiReasoningLevel,
+): { applied: AiReasoningLevel; body: Record<string, unknown> } {
+  const asIs = { applied: 'model-default' as const, body: {} }
+  if (level === 'model-default' || poolModel === null || provider === null) return asIs
+  const entry = MODEL_POOL.find((m) => m.slot === 'chat' && m.id === poolModel)
+  if (!entry?.reasoningBudget || !entry.reasoningEffortOn?.includes(provider)) return asIs
+  switch (provider) {
+    case 'opper':
+      return { applied: level, body: { reasoning_effort: level } }
+    case 'openrouter':
+      return { applied: level, body: { reasoning: { effort: level } } }
+    default: {
+      const unknown: never = provider
+      throw new Error(`No reasoning effort field is known for the pool provider "${String(unknown)}".`)
+    }
+  }
 }
 
 /** Whether a PDF goes to this model as one image per page (it reads images, no PDF files). */

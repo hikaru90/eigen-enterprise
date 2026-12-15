@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { AI_PRODUCT_IDS, AI_PRODUCTS, AI_TASK_IDS, AI_TASKS, aiTaskOperation, isAiTaskId } from './tasks'
+import {
+  AI_PRODUCT_IDS,
+  AI_PRODUCTS,
+  AI_REASONING_LEVELS,
+  AI_TASK_IDS,
+  AI_TASKS,
+  aiTaskOperation,
+  aiTaskReasoning,
+  isAiTaskId,
+} from './tasks'
 
 describe('AI task catalog', () => {
   it('lists every AI-enabled product, in one order', () => {
@@ -54,6 +63,38 @@ describe('AI task catalog', () => {
     expect(aiTaskOperation('repos.summary')).toBe('repos_summary')
     // calls that never named themselves logged as llm.chat.chat.*
     expect(aiTaskOperation('memory.split_capture')).toBe('chat')
+  })
+
+  it('every task declares how much its chat calls may think', () => {
+    for (const id of AI_TASK_IDS) expect(AI_REASONING_LEVELS).toContain(aiTaskReasoning(id))
+  })
+
+  it('structured, closed-shape tasks do not think (reasoning is billed as output)', () => {
+    for (const id of [
+      'brain.entity_extraction',
+      'brain.relation_extraction',
+      'memory.enrich_thought_bundle',
+      'memory.split_capture',
+      'memory.project_identity',
+      'brain.retrieval_rerank',
+      'assistant.title',
+      'assistant.compaction',
+      'calendar.mail_proposal',
+      'email.mail_triage',
+      'contribute.scrub',
+    ] as const) {
+      expect(aiTaskReasoning(id), id).toBe('none')
+    }
+  })
+
+  it('agents and free writing think a little', () => {
+    for (const id of ['assistant.turn', 'coworkers.turn', 'brain.wiki_compile', 'email.mail_reply', 'recap.daily', 'support.answer'] as const) {
+      expect(aiTaskReasoning(id), id).toBe('low')
+    }
+  })
+
+  it('thinks at the model default only where a task is chosen for it, with its reason next to it', () => {
+    expect(AI_TASK_IDS.filter((id) => aiTaskReasoning(id) === 'model-default')).toEqual(['website.app_diagnose'])
   })
 
   it('knows its own ids only', () => {

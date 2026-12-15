@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   CHOOSABLE_SLOTS,
+  LOW_REASONING_ALLOWANCE,
   MODEL_POOL,
   MODEL_SLOTS,
   ModelNotInPoolError,
@@ -9,6 +10,7 @@ import {
   assertPoolModel,
   chatModels,
   chatOutputBudget,
+  chatReasoning,
   isPoolModel,
   isServedOn,
   modelMaxTools,
@@ -194,14 +196,59 @@ describe('vision (images and PDFs, vision.ts)', () => {
 })
 
 describe('chat output budget (wish e7ac122f: reasoning ate the whole max_tokens)', () => {
-  it('a thinking model gets its reasoning allowance on top of the text budget', () => {
-    const deepseek = MODEL_POOL.find((m) => m.id === '~deepseek/deepseek-flash-latest')!
+  const deepseek = MODEL_POOL.find((m) => m.id === '~deepseek/deepseek-flash-latest')!
+
+  it('a thinking model at its default gets its whole reasoning allowance on top of the text budget', () => {
     expect(deepseek.reasoningBudget).toBeGreaterThan(0)
-    expect(chatOutputBudget(deepseek.id, 8192)).toBe(8192 + deepseek.reasoningBudget!)
+    expect(chatOutputBudget(deepseek.id, 8192, 'model-default')).toBe(8192 + deepseek.reasoningBudget!)
+  })
+
+  it('a low effort gets a small allowance, no thinking gets none', () => {
+    expect(LOW_REASONING_ALLOWANCE).toBeLessThan(deepseek.reasoningBudget!)
+    expect(chatOutputBudget(deepseek.id, 8192, 'low')).toBe(8192 + LOW_REASONING_ALLOWANCE)
+    expect(chatOutputBudget(deepseek.id, 8192, 'none')).toBe(8192)
   })
 
   it('a model without thinking, or outside the pool, sends the text budget as is', () => {
-    expect(chatOutputBudget('mistralai/mistral-large-4-0', 8192)).toBe(8192)
-    expect(chatOutputBudget('gpt-test', 256)).toBe(256)
+    expect(chatOutputBudget('mistralai/mistral-large-4-0', 8192, 'model-default')).toBe(8192)
+    expect(chatOutputBudget('mistralai/mistral-large-4-0', 8192, 'low')).toBe(8192)
+    expect(chatOutputBudget('gpt-test', 256, 'model-default')).toBe(256)
+  })
+})
+
+describe('reasoning effort on the wire (owner, 2026-12-15: thinking is billed as output)', () => {
+  const deepseek = '~deepseek/deepseek-flash-latest'
+
+  it('Opper takes a top-level reasoning_effort (verified live on DeepSeek V4.1 Flash)', () => {
+    expect(chatReasoning(deepseek, 'opper', 'none')).toEqual({ applied: 'none', body: { reasoning_effort: 'none' } })
+    expect(chatReasoning(deepseek, 'opper', 'low')).toEqual({ applied: 'low', body: { reasoning_effort: 'low' } })
+  })
+
+  it('OpenRouter takes reasoning.effort', () => {
+    expect(chatReasoning(deepseek, 'openrouter', 'none')).toEqual({ applied: 'none', body: { reasoning: { effort: 'none' } } })
+    expect(chatReasoning(deepseek, 'openrouter', 'low')).toEqual({ applied: 'low', body: { reasoning: { effort: 'low' } } })
+  })
+
+  it('model-default sends nothing, and the model keeps its whole allowance', () => {
+    expect(chatReasoning(deepseek, 'opper', 'model-default')).toEqual({ applied: 'model-default', body: {} })
+  })
+
+  it('sends nothing outside the pool, to a model that does not think, or where the field is not verified', () => {
+    const asIs = { applied: 'model-default', body: {} }
+    // A company's own provider outside the pool's namespace (no pool model, no pool provider).
+    expect(chatReasoning(null, null, 'none')).toEqual(asIs)
+    expect(chatReasoning('mistralai/mistral-large-4-0', 'opper', 'none')).toEqual(asIs)
+    // gpt-5-mini: reasoning is mandatory on OpenRouter (no "none"); qwen3.8-flash takes no effort.
+    expect(chatReasoning('openai/gpt-5-mini', 'openrouter', 'none')).toEqual(asIs)
+    expect(chatReasoning('qwen/qwen3.8-flash', 'opper', 'low')).toEqual(asIs)
+  })
+
+  it('names an effort only for thinking chat models, on providers that serve them', () => {
+    for (const m of MODEL_POOL) {
+      if (!m.reasoningEffortOn) continue
+      expect(m.slot, m.id).toBe('chat')
+      expect(m.reasoningBudget, m.id).toBeGreaterThan(0)
+      for (const provider of m.reasoningEffortOn) expect(m.routes[provider], `${m.id} on ${provider}`).toBeDefined()
+    }
   })
 })
