@@ -4,7 +4,7 @@ import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
 import RecordPage from './record-page.svelte'
 import RecordTimeline from './record-timeline.svelte'
-import { ATTRS, ROWS } from './spec-fixtures'
+import { ATTRS, byCss, ROWS } from './spec-fixtures'
 import type { TimelineItem } from './types'
 
 const record = ROWS[0]
@@ -59,7 +59,7 @@ describe('RecordPage', () => {
 
   it('never offers to edit a read-only or AI field', async () => {
     setup()
-    const summary = page.getByTestId('record-field').and(page.locator('[data-attribute="summary"]'))
+    const summary = byCss('[data-testid="record-field"][data-attribute="summary"]')
     await expect.element(summary).toHaveTextContent('Rollout for 40 seats')
     await expect.element(summary.getByRole('button')).not.toBeInTheDocument()
   })

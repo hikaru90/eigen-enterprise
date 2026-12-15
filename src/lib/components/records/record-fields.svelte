@@ -2,6 +2,7 @@
   import Check from '@lucide/svelte/icons/check'
   import Sparkles from '@lucide/svelte/icons/sparkles'
   import X from '@lucide/svelte/icons/x'
+  import { tick } from 'svelte'
   import { m } from '$lib/paraglide/messages.js'
   import EditPopover from './editors/edit-popover.svelte'
   import ValueDisplay from './editors/value-display.svelte'
@@ -155,9 +156,13 @@
     {searchMembers}
     {searchRecords}
     oncommit={(value) => guard(() => save(record.id, edit.attribute.id, value))}
-    onclose={() => {
+    onclose={async () => {
+      // `edit` is an {@const}: it follows `editing`, so it reads null once the edit ends. Keep the anchor first,
+      // and focus it once the popover (which traps focus) has unmounted.
+      const anchor = edit.anchor
       editing = null
-      edit.anchor.focus()
+      await tick()
+      anchor.focus()
     }}
   />
 {/if}

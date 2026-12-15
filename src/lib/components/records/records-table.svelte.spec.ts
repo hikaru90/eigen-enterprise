@@ -1,9 +1,10 @@
 import { createRawSnippet } from 'svelte'
+import { toStore } from 'svelte/store'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
 import RecordsTable from './records-table.svelte'
-import { ATTRS, MARA, ROWS, THEO, VIEWS } from './spec-fixtures'
+import { ATTRS, byCss, MARA, ROWS, THEO, VIEWS } from './spec-fixtures'
 
 const columns = VIEWS[0].columns
 
@@ -32,7 +33,7 @@ function setup(extra: Record<string, unknown> = {}) {
 }
 
 const grid = () => page.getByRole('grid', { name: 'Deals' })
-const cell = (row: string, attribute: string) => page.getByTestId('records-row').and(page.locator(`[data-id="${row}"]`)).locator(`[data-attribute="${attribute}"]`)
+const cell = (row: string, attribute: string) => byCss(`[data-testid="records-row"][data-id="${row}"] [data-attribute="${attribute}"]`)
 
 describe('RecordsTable', () => {
   it('draws one row per record with the title pinned first and a column per visible attribute', async () => {
@@ -135,7 +136,11 @@ describe('RecordsTable', () => {
   })
 
   it('selects rows and shows the bulk bar with the page actions', async () => {
-    const bulkActions = createRawSnippet((ids: () => string[]) => ({ render: () => `<button type="button">Delete ${ids().length}</button>` }))
+    // A raw snippet's render() runs once; its label follows the selection through setup, as a real snippet's would.
+    const bulkActions = createRawSnippet((ids: () => string[]) => ({
+      render: () => '<button type="button"></button>',
+      setup: (button) => toStore(() => ids().length).subscribe((n) => (button.textContent = `Delete ${n}`)),
+    }))
     setup({ bulkActions })
     await page.getByRole('checkbox', { name: 'Select Kestrel rollout' }).click()
     await page.getByRole('checkbox', { name: 'Select Vireo pilot' }).click()

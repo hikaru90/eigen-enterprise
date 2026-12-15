@@ -1,5 +1,18 @@
 /** Shared made-up records for the records UI's component specs (never imported by the app). */
 import type { RecordAttribute, RecordRow, SavedView } from './types'
+import { type Locator, page } from 'vitest/browser'
+
+/**
+ * The element a CSS selector matches now, as a locator: vitest-browser's `page` selects by role,
+ * text and test id only (no `page.locator(css)`), so a spec that needs an attribute selector looks the
+ * element up in the DOM, as the repo's other component specs do with `querySelector`. Nothing matching
+ * is a failure, not an empty locator.
+ */
+export function byCss(selector: string): Locator {
+  const element = document.querySelector(selector)
+  if (!element) throw new Error(`records spec: no element matches ${selector}`)
+  return page.elementLocator(element)
+}
 
 const base = { readonly: false, system: false }
 

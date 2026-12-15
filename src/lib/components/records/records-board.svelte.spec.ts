@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
 import RecordsBoard from './records-board.svelte'
-import { ATTRS, ROWS } from './spec-fixtures'
+import { ATTRS, byCss, ROWS } from './spec-fixtures'
 
 function setup(extra: Record<string, unknown> = {}) {
   const onOpen = vi.fn()
@@ -25,8 +25,8 @@ function setup(extra: Record<string, unknown> = {}) {
   return { onOpen, onMove, onReorder, onAdd }
 }
 
-const column = (stage: string) => page.getByTestId('records-board-column').and(page.locator(`[data-stage="${stage}"]`))
-const card = (id: string) => page.locator(`[data-card-id="${id}"]`)
+const column = (stage: string) => byCss(`[data-testid="records-board-column"][data-stage="${stage}"]`)
+const card = (id: string) => byCss(`[data-card-id="${id}"]`)
 
 describe('RecordsBoard', () => {
   it('has one column per stage, in order, with its count and the sum of the value', async () => {

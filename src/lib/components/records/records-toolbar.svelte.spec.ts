@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
 import RecordsToolbar from './records-toolbar.svelte'
-import { ATTRS, VIEWS } from './spec-fixtures'
+import { ATTRS, byCss, VIEWS } from './spec-fixtures'
 import type { ViewState } from './types'
 
 function setup(view: ViewState = structuredClone(VIEWS[0]), extra: Record<string, unknown> = {}) {
@@ -89,7 +89,7 @@ describe('RecordsToolbar', () => {
   it('shows and hides fields', async () => {
     const { onViewChange } = setup()
     await page.getByTestId('records-fields-button').click()
-    await page.getByTestId('records-field-toggle').and(page.locator('[data-attribute="value"]')).click()
+    await byCss('[data-testid="records-field-toggle"][data-attribute="value"]').click()
     expect(lastView(onViewChange).columns.map((c) => c.attribute)).not.toContain('value')
   })
 
