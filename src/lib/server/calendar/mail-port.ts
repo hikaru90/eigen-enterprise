@@ -82,7 +82,6 @@ export function personalMailPort(): PersonalMail {
         throw err
       }
     },
-  },
     async ownMailbox(userId) {
       const { inboxDeps } = await import('../../core-modules/email/inbox/live')
       const { readableMailbox } = await import('../../core-modules/email/inbox/service')

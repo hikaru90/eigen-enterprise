@@ -113,6 +113,8 @@ export async function liveInboxSources(userId: string): Promise<InboxSourceItem[
   const { securityInboxSource } = await import('$lib/server/security/live')
   // New unread mail in the Inbox of the person's mailboxes (wish 30d8194f); Email is a core module.
   const { newMailBellItems } = await import('$lib/core-modules/email/inbox/new-mail-notice-live')
+  // Notices official modules put into the person's inbox (notificationsOf(ctx).notify, wish 82d4a652).
+  const { liveModuleNoticeItems } = await import('./module-notices-live')
   return [
     ...inboxItemsFrom({ reminders, questions: questions.questions, tasks, notices, mentions, done: new Set(done) }),
     ...(await releaseInboxSource(userId)),
@@ -121,6 +123,7 @@ export async function liveInboxSources(userId: string): Promise<InboxSourceItem[
     ...(await serverAlertInboxSource(userId)),
     ...(await securityInboxSource(userId)),
     ...(await newMailBellItems(userId)),
+    ...(await liveModuleNoticeItems(userId)),
   ]
 }
 

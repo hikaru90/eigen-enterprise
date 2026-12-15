@@ -62,6 +62,8 @@ import {
   officialSdkBrainEntities,
   // privacy mode
   officialSdkPrivacy,
+  // calls on the SDK (coreApi 1.7.0)
+  officialSdkNotifications,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -269,5 +271,7 @@ export function officialModuleContext(
     brainEntities: officialSdkBrainEntities,
     plan: officialSdkPlan,
     privacy: officialSdkPrivacy,
+    // calls on the SDK (coreApi 1.7.0): bell notices
+    notifications: officialSdkNotifications,
   }
 }

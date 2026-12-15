@@ -1961,6 +1961,13 @@
       "when": 1795200000287,
       "tag": "0287_inbox_spam_sort",
       "breakpoints": true
+    },
+    {
+      "idx": 288,
+      "version": "7",
+      "when": 1795200000288,
+      "tag": "0288_module_notices",
+      "breakpoints": true
     }
   ]
 }

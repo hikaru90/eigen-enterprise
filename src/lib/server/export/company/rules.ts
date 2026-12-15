@@ -588,6 +588,8 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   // --- Notifications, dashboard digest, reminders (0192, 0193) ----------------
   // Which inbox items a person has seen, and which Needs-you items they ticked off (0240): keys and times only.
   notification_reads: full,
+  // Bell notices official modules put into a person's inbox (0288): title, detail, link.
+  module_notices: full,
   dashboard_done: full,
   // Settings → Security (0253): what the owner sees there (people, key names and hosts; never a key).
   security_check: full,

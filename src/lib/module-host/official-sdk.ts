@@ -1457,3 +1457,10 @@ export type _SdkConformancePlan = [
 export type _SdkConformanceSupportOffered = [
   Assert<Omit<Sdk.DecisionKindSpecOffered<{ a: string }>, 'task'> extends Omit<import('$lib/server/decisions/kind').DecisionKindDef<{ a: string }, string>, 'task'> ? true : false>,
 ]
+
+// ── calls on the SDK (appended, coreApi 1.7.0): bell notices from a module (wish 82d4a652) ────────
+/** `ctx.notifications` (contracts/sdk/official/notifications.ts): an item in a person's bell, stored by the core (0288). */
+export const officialSdkNotifications: Sdk.HostNotifications = {
+  notify: async (moduleId, personId, notice) =>
+    (await import('$lib/server/notifications/module-notices-live')).liveNotifyFromModule(moduleId, personId, notice),
+}
