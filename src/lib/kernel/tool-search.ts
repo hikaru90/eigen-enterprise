@@ -40,7 +40,7 @@ export function firstSentence(text: string, maxChars: number): string {
   const flat = text.trim()
   const lineEnd = flat.search(/\r?\n/)
   const firstLine = lineEnd === -1 ? flat : flat.slice(0, lineEnd).trim()
-  const end = firstLine.search(/[.!?](?=\s+[\p{Lu}\p{N}"“‘'\(\[]|\s*$)/u)
+  const end = firstLine.search(/[.!?](?=\s+[\p{Lu}\p{N}"“‘'([]|\s*$)/u)
   const sentence = (end === -1 ? firstLine : firstLine.slice(0, end + 1)).replace(/\s+/g, ' ')
   if (sentence.length <= maxChars) return sentence
   const room = sentence.slice(0, maxChars - 1)

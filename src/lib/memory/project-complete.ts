@@ -3,7 +3,7 @@
  * an own, not-yet-completed project; filled (the prominent look) once every
  * step is done, so finishing feels like an achievement.
  */
-export interface CompletableProject {
+export type CompletableProject = {
   status: 'active' | 'someday' | 'completed'
   openTaskCount: number
   taskCount: number
