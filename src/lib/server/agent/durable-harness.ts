@@ -43,6 +43,7 @@ import {
   type GatewayCompleteFn,
 } from './gateway-model'
 import { legacyOnboardingExtension } from './legacy-onboarding-block'
+import { shapeToolResult } from './tool-result-shape'
 import {
   BACKGROUND_CONTEXT,
   Harness,
@@ -88,18 +89,17 @@ export const DURABLE_COST_SETTINGS = {
 } as const
 
 /**
- * A tool result the model sees is at most this many characters (~6k tokens). It stays in the
- * conversation until compaction, so one large read (a long document, a web page, a big list) was
- * re-sent on every later model call. A longer result is cut, and the cut is said in the result
- * itself — the model asks for less (a narrower query, a page or range, a limit) when it needs more.
+ * A tool result the model sees is at most this many characters (~2k tokens). It stays in the
+ * conversation, so every character is paid as new input once and re-sent on every later step.
+ * A larger result is shaped structurally (tool-result-shape.ts: long texts clipped, long lists
+ * cut, valid JSON) and ends with one line saying how to ask for more — one item by its id, a
+ * limit/offset or page, a narrower query.
  */
-export const MAX_TOOL_RESULT_CHARS = 24_000
+export const MAX_TOOL_RESULT_CHARS = 8_000
 
-/** The model-visible text of a tool result: its JSON, cut at MAX_TOOL_RESULT_CHARS with the cut stated. */
+/** The model-visible text of a tool result: its JSON, shaped to MAX_TOOL_RESULT_CHARS when larger. */
 export function toolResultText(result: unknown): string {
-  const text = JSON.stringify(result ?? null)
-  if (text.length <= MAX_TOOL_RESULT_CHARS) return text
-  return `${text.slice(0, MAX_TOOL_RESULT_CHARS)}\n[result cut: the first ${MAX_TOOL_RESULT_CHARS} of ${text.length} characters are shown. To see more, call the tool again asking for less — a narrower query, one page or range, or a limit.]`
+  return shapeToolResult(result, MAX_TOOL_RESULT_CHARS)
 }
 
 const LOCK_POLL_MS = 100
