@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { AssistantController } from './assistant-controller.svelte'
+  import { pastedImageFiles } from './pasted-images'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import FoldVertical from '@lucide/svelte/icons/fold-vertical'
@@ -111,6 +112,15 @@
     // Cleared so choosing the same file again fires another change.
     input.value = ''
     if (files.length > 0) void attachments.add(files)
+  }
+
+  /** Pasted images join the message like chosen files; text pastes as usual (wish 293258ad). */
+  function handlePaste(e: ClipboardEvent): void {
+    const images = pastedImageFiles(e.clipboardData)
+    if (images.length === 0) return
+    e.preventDefault()
+    if (chat.busy) return
+    void attachments.add(images)
   }
 
   function handleKeydown(e: KeyboardEvent): void {
@@ -417,6 +427,7 @@
         bind:value={assistant.draft}
         enterkeyhint={touch ? 'enter' : 'send'}
         onkeydown={handleKeydown}
+        onpaste={handlePaste}
         placeholder={m.chat_empty_title()}
         aria-label={m.chat_message_label()}
         data-testid="assistant-composer-input"
