@@ -1,5 +1,5 @@
 {
-  "coreApi": "1.8.0",
+  "coreApi": "1.9.0",
   "events": [
     {
       "module": "members",
@@ -52782,6 +52782,14 @@
               {
                 "additionalProperties": false,
                 "properties": {
+                  "aiUsedEur": {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "dataUsedEur": {
+                    "minimum": 0,
+                    "type": "number"
+                  },
                   "leftEur": {
                     "minimum": 0,
                     "type": "number"

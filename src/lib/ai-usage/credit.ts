@@ -11,8 +11,13 @@ export const creditStatementSchema = z.discriminatedUnion('prepaid', [
   z.object({
     prepaid: z.literal(true),
     paidCents: z.number().int().nonnegative(),
-    /** What the days up to and including usedThroughDay took, in EUR. */
+    /** What the hosting counted, in EUR: AI for the days up to and including usedThroughDay, plus dataUsedEur. */
     usedEur: z.number().nonnegative(),
+    /**
+     * The part of usedEur that SEO data took (DataForSEO through eigenEnterprise Cloud, plan/phase-seo-modules.md
+     * §3.3): charged at each call, so it counts up to now, not to usedThroughDay. Absent = the hosting says nothing about it.
+     */
+    dataUsedEur: z.number().nonnegative().optional(),
     /** null: nothing was ever bought. */
     usedThroughDay: z.iso.date().nullable(),
     stepEuros: z.number().int().positive(),
@@ -30,6 +35,12 @@ export const aiCreditViewSchema = z.object({
   stepEuros: z.number().int().positive(),
   minEuros: z.number().int().positive(),
   maxEuros: z.number().int().positive(),
+  /**
+   * The one balance's use split in two, in EUR, when the hosting reports SEO data (dataUsedEur): AI (eigenInference,
+   * settled days plus this server's own count since) and SEO data. Both present or both absent.
+   */
+  aiUsedEur: z.number().nonnegative().optional(),
+  dataUsedEur: z.number().nonnegative().optional(),
 })
 export type AiCreditView = z.infer<typeof aiCreditViewSchema>
 

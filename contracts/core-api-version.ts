@@ -25,4 +25,8 @@
 // email.personal-mail port's ownMailbox + send (a module's mail from the person's mailbox, filed in Sent); additive.
 // 1.8.0: SEO is a Pro feature (owner 2026-12-15) — PlanFeature gains 'seo' (planOf(ctx).includes / assertIncluded),
 // settings.plan_get gains `seo`; additive. The SEO module requires ^1.8.0 so an older core never gets asked for it.
-export const CORE_API_VERSION = '1.8.0'
+// 1.9.0: eigenEnterprise's DataForSEO account, paid from the credit (plan/phase-seo-modules.md §3.3, decision S8) —
+// ctx.hosting.dataforseo (`hostedDataForSeoOf(ctx)`: available(), send(req), HostedDataForSeoRefusal codes,
+// contracts/sdk/official/hosting.ts); settings.ai_credit_get gains optional aiUsedEur / dataUsedEur; additive. A module
+// that uses it requires ^1.9.0.
+export const CORE_API_VERSION = '1.9.0'

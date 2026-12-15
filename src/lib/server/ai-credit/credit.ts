@@ -35,6 +35,7 @@ const answer = z.object({ credit: creditStatementSchema })
 const confirmAnswer = answer.extend({ confirmUrl: z.url({ protocol: /^https$/ }) })
 const refusal = z.object({ error: z.string(), reason: z.string().optional() })
 
+const round6 = (eur: number) => Math.round(eur * 1e6) / 1e6
 const dayAfter = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 24 * 60 * 60_000)
 
 export function createAiCredit(deps: AiCreditDeps) {
@@ -76,11 +77,21 @@ export function createAiCredit(deps: AiCreditDeps) {
     const billing = await deps.billing()
     if (!billing) throw new Error('This company has AI credit, but this server has no EUR billing (EE_AI_BILLING_*), so its use cannot be counted.')
     const since = invoicedEur(await deps.usdSince(dayAfter(s.usedThroughDay)), billing)
-    return { leftEur: Math.max(0, Math.round((base.paidEur - s.usedEur - since) * 1e6) / 1e6), ...base }
+    const leftEur = Math.max(0, round6(base.paidEur - s.usedEur - since))
+    if (s.dataUsedEur === undefined) return { leftEur, ...base }
+    // One balance, two lines: SEO data is part of usedEur; AI is the rest plus this server's count since.
+    const aiSettled = round6(s.usedEur - s.dataUsedEur)
+    if (aiSettled < 0) throw new Error(`The hosting's credit statement says SEO data took €${s.dataUsedEur}, more than everything used (€${s.usedEur}).`)
+    return { leftEur, ...base, aiUsedEur: round6(aiSettled + since), dataUsedEur: s.dataUsedEur }
   }
 
   return {
     refresh,
+    /**
+     * Keeps a statement the hosting sent with another answer (each DataForSEO call through eigenEnterprise
+     * Cloud brings the fresh one, src/lib/server/seo-data/dataforseo.ts), as refresh() keeps its own.
+     */
+    keep,
     /** The credit now; null = this company is not prepaid (billed by contract). */
     async current(): Promise<AiCreditView | null> {
       if (!deps.config()) return null

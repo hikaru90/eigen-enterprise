@@ -91,3 +91,26 @@ describe('buying', () => {
     await expect(s.credit.buy(order)).rejects.toThrow(/409, not_prepaid/)
   })
 })
+
+describe('SEO data from the same credit (plan/phase-seo-modules.md §3.3)', () => {
+  it('one balance, two lines: SEO data is part of what the hosting counted, AI is the rest plus our own calls since', async () => {
+    const s = setup({ stored: paid({ usedEur: 3, dataUsedEur: 1 }), usd: 2 })
+    expect(await s.credit.current()).toEqual({ leftEur: 4.6, paidEur: 10, ...terms, aiUsedEur: 4.4, dataUsedEur: 1 }) // AI 3 − 1 + 2×1.2
+  })
+
+  it('without dataUsedEur from the hosting there are no lines, as before', async () => {
+    expect(await setup({ stored: paid(), usd: 2 }).credit.current()).toEqual({ leftEur: 4.6, paidEur: 10, ...terms })
+  })
+
+  it('a statement whose SEO data is more than everything used fails loud', async () => {
+    await expect(setup({ stored: paid({ usedEur: 1, dataUsedEur: 2 }) }).credit.current()).rejects.toThrow(/more than everything used/)
+  })
+
+  it('a statement a DataForSEO call brought is kept like a refreshed one, so the view is current at once', async () => {
+    const s = setup({ stored: paid() })
+    await s.credit.keep(paid({ usedEur: 4, dataUsedEur: 1 }))
+    expect(await s.credit.current()).toEqual({ leftEur: 6, paidEur: 10, ...terms, aiUsedEur: 3, dataUsedEur: 1 })
+    expect(s.stored()?.statement).toMatchObject({ dataUsedEur: 1 })
+    expect(s.asked).toEqual([])
+  })
+})

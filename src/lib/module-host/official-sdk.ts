@@ -299,6 +299,11 @@ export function officialSdkHosting(ee?: HostingEe): Sdk.ModuleHosting {
       if (err instanceof DomainsApiError) return { kind: 'registrar', status: err.status }
       return null
     },
+    // coreApi 1.9.0: eigenEnterprise's DataForSEO account through the Cloud (src/lib/server/seo-data); the box token stays here.
+    dataforseo: {
+      available: async () => (await import('$lib/server/seo-data')).hostedDataForSeo.available(),
+      send: async (req) => (await import('$lib/server/seo-data')).hostedDataForSeo.send(req),
+    },
   }
 }
 
