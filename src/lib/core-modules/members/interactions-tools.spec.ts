@@ -221,9 +221,9 @@ describe('interactions.* tools', () => {
     })
     expect(keyed).toEqual([{ keys: [{ key: 'acme', addresses: ['bob@acme.test'], domains: ['acme.co.uk'] }], exclude: [] }])
     await expect(tool('interactions.summary').handler(ana, { keys: [{ key: 'x', domains: ['gmail.com'] }] })).rejects.toMatchObject({ code: 'invalid_input' })
-    await expect(Promise.resolve().then(() => tool('interactions.summary').handler(ana, {}))).rejects.toThrow(/either "addresses" or "keys"/)
+    await expect(Promise.resolve().then(() => tool('interactions.summary').handler(ana, {}))).rejects.toThrow(/either \\?"addresses\\?" or \\?"keys\\?"/)
     await expect(Promise.resolve().then(() => tool('interactions.summary').handler(ana, { addresses: ['bob@acme.test'], keys: [{ key: 'k', addresses: ['bob@acme.test'] }] }))).rejects.toThrow(
-      /either "addresses" or "keys"/,
+      /either \\?"addresses\\?" or \\?"keys\\?"/,
     )
   })
 

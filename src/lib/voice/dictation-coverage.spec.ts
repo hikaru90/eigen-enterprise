@@ -23,6 +23,11 @@ const NO_DICTATION: Record<string, string> = {
   'src/lib/components/event-form/guest-picker.svelte': 'the guests field (shared by the call and calendar forms) filters members to pick as chips or takes an email address (search-as-filter)',
   'src/lib/components/email/owl-studio/owl-studio.svelte': 'CSS property values, HTML attribute names/values, raw HTML and a layer rename in the visual builder: code and short labels; the email copy is edited in the canvas',
   'src/routes/(nucleus)/m/email/marketing/design/+page.svelte': 'a saved section’s raw HTML: code (its name and description are shared Inputs with dictation)',
+  // The records UI (CRM C2): cell editors and pickers take short typed values; long text goes in the module's notes (shared Textarea).
+  'src/lib/components/records/editors/option-picker.svelte': 'a search box that filters options, members or records to pick (search-as-filter)',
+  'src/lib/components/records/editors/value-editor.svelte': 'one field value edited in place: a name, number, date, address or url (structured values, not prose)',
+  'src/lib/components/records/filter-operand.svelte': 'a filter value: a short term, number or date to match records by',
+  'src/lib/components/records/records-toolbar.svelte': 'a saved view name and the field search in the columns picker (short labels and search-as-filter)',
   'src/lib/components/email/owl-studio/search-combobox.svelte': 'a search box that filters a picker list (search-as-filter)',
   'src/routes/(nucleus)/settings/sign-in-apps/+page.svelte': 'OAuth client IDs and a tenant ID: credentials and identifiers, never spoken',
   'src/lib/core-modules/email/inbox/ui/recipient-input.svelte': 'recipient chips: email addresses picked from suggestions (search-as-filter)',

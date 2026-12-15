@@ -169,7 +169,7 @@
       <!-- svelte-ignore a11y_autofocus -->
       <textarea
         bind:this={field}
-        class="min-h-24 w-full resize-y rounded-md bg-transparent px-2 py-1.5 text-sm outline-none"
+        class="min-h-24 w-full resize-y rounded-md bg-transparent px-2 py-1.5 text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring"
         bind:value={draft}
         {onkeydown}
         {onblur}
@@ -182,7 +182,7 @@
       <input
         bind:this={field}
         class={[
-          'h-8 w-full rounded-md bg-transparent px-2 text-sm outline-none',
+          'h-8 w-full rounded-md bg-transparent px-2 text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring',
           attribute.type === 'number' || attribute.type === 'currency' ? 'text-right tabular-nums' : '',
         ]}
         type={inputType}

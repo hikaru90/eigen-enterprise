@@ -86,7 +86,7 @@
               {#if valueText(attribute, value) || attribute.type === 'checkbox'}
                 <span class="min-w-0 flex-1"><ValueDisplay {attribute} {value} wrap /></span>
               {:else}
-                <span class="text-muted-foreground/70">{m.records_set_value()}</span>
+                <span class="text-muted-foreground">{m.records_set_value()}</span>
               {/if}
             </button>
           {:else}
@@ -94,7 +94,7 @@
               {#if valueText(attribute, value) || attribute.type === 'checkbox'}
                 <span class="min-w-0 flex-1"><ValueDisplay {attribute} {value} wrap /></span>
               {:else}
-                <span class="text-muted-foreground/70" aria-label={m.records_no_value()}>—</span>
+                <span class="text-muted-foreground" aria-label={m.records_no_value()}>—</span>
               {/if}
             </div>
           {/if}
