@@ -3,7 +3,7 @@ import type { AssistantTab } from './types'
 import { AssistantChat, type AssistantChatDeps } from './assistant-chat.svelte'
 import { ComposerAttachments } from './composer-attachments.svelte'
 import { takePendingChatOpen, takePendingHandoff } from './handoff'
-import { OneDoor } from './one-door.svelte'
+import { OneDoor, type ChatRoute } from './one-door.svelte'
 import { readPanelSession, writePanelSession } from './panel-session'
 import {
   PANEL_DEFAULT_WIDTH,
@@ -66,7 +66,7 @@ export class AssistantController {
     this.fetch = deps.fetch
     this.chat = new AssistantChat(deps)
     this.attachments = new ComposerAttachments(deps.fetch)
-    this.door = new OneDoor({ fetch: deps.fetch, ask: (text) => this.ask(text) })
+    this.door = new OneDoor({ fetch: deps.fetch, ask: (text, route) => this.ask(text, [], route) })
     const remembered = readPanelWidth(deps.storage)
     if (remembered !== null) this.width = clampPanelWidth(remembered, deps.viewportWidth())
   }
@@ -119,13 +119,16 @@ export class AssistantController {
     this.#remember()
   }
 
-  /** Submit from the top bar or the panel composer: the panel opens on the chat. */
-  ask(text: string, attachments: AssistantAttachment[] = []): void {
+  /**
+   * Submit from the top bar or the panel composer: the panel opens on the chat. `routedAs`: the
+   * route the one door took (the chat turn carries it).
+   */
+  ask(text: string, attachments: AssistantAttachment[] = [], routedAs?: ChatRoute): void {
     if (!text.trim() && attachments.length === 0) return
     // A new message from the top bar ends an edit: the edited one is no longer the latest.
     if (this.editing) this.cancelEdit()
     this.openPanel('chat')
-    void this.chat.send(text, attachments)
+    void this.chat.send(text, attachments, routedAs)
   }
 
   /** The panel composer's send: the edited message replaces its turn, else a new message. */

@@ -1,4 +1,5 @@
 import type { MemoryWriter } from './assistant-writes'
+import type { ChatRoute } from '$lib/chat/chat-routes'
 import { KernelError } from '$lib/kernel/errors'
 import { defineDecisionKind } from '$lib/server/decisions/kind'
 
@@ -84,7 +85,7 @@ export type RouteRequest = {
 type Source = 'jev' | 'person'
 export type RouteResult =
   | { outcome: 'filed'; route: FiledRoute; id: string; url: string; decisionId: string | null; confidence: number | null; source: Source }
-  | { outcome: 'chat'; route: 'question' | 'reminder'; decisionId: string | null; confidence: number | null; source: Source }
+  | { outcome: 'chat'; route: ChatRoute; decisionId: string | null; confidence: number | null; source: Source }
   | { outcome: 'unsure'; decisionId: string; choices: InputRoute[] }
 
 const isFiled = (r: InputRoute): r is FiledRoute => (FILED_ROUTES as readonly string[]).includes(r)
