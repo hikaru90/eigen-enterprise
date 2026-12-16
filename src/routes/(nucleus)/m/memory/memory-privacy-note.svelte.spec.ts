@@ -35,7 +35,7 @@ describe('MemoryPrivacyNote', () => {
     await expect.element(note()).toHaveTextContent(/API key with MCP access/i)
     await expect.element(note()).toHaveTextContent(/archive.*never delete/i)
     await expect.element(note()).toHaveTextContent(/AI provider/i)
-    await expect.element(note()).toHaveTextContent(/voice notes are transcribed by OpenRouter/i)
+    await expect.element(note()).toHaveTextContent(/voice notes are transcribed by that provider too \(on eigenInference: Mistral via Opper, in the EU\)/i)
     await expect.element(note()).toHaveTextContent(/direct access to the server/i)
     await expect.element(note()).toHaveTextContent(/delete removes a thought for good/i)
     await expect.element(note()).toHaveTextContent(/backups/i)
