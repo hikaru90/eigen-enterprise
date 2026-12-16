@@ -101,6 +101,12 @@ const childEnv = {
   DRIVE_STORAGE_DIR: join(stateDir, 'drive'),
   COMPANY_DATA_DIR: join(stateDir, 'company-data'),
   COMPANY_KEYS_DIR: join(stateDir, 'company-keys'),
+  // The demo seed schedules meetings (calls.schedule), which needs a call server configured but
+  // never connects to one; nothing in the rehearsal starts a call.
+  LIVEKIT_URL: 'ws://127.0.0.1:7880',
+  LIVEKIT_API_URL: 'http://127.0.0.1:7880',
+  LIVEKIT_API_KEY: 'rehearsal',
+  LIVEKIT_API_SECRET: `rehearsal-${randomBytes(24).toString('hex')}`,
 }
 
 let interrupted = false
