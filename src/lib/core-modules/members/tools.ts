@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
-import { normalizeProfileNames } from '$lib/profile/profile'
+import { AVATAR_UPLOAD_MIMES, MAX_AVATAR_BASE64, normalizeProfileNames } from '$lib/profile/profile'
 import type { BackupEmailDeps } from '$lib/server/auth/backup-email'
 import type { AppearanceDeps } from '$lib/server/members/appearance'
 import type { GroupDeps } from '$lib/server/members/groups'
@@ -26,7 +26,7 @@ export type ProfileDeps = {
     userId: string,
     names: { firstName: string; lastName: string; name: string },
   ): Promise<void>
-  /** Checks the picture as the route does (checkAvatar), then stores it; a refusal carries the route's sentence. */
+  /** Checks and converts the picture as the route does (prepareAvatar), then stores it; a refusal carries the route's sentence. */
   savePicture(
     userId: string,
     bytes: Uint8Array,
@@ -115,19 +115,16 @@ const calledInput = z
   })
   .strict()
 const namesInput = z.object({ first_name: z.string(), last_name: z.string() }).strict()
-/** The route's limit: at most 256 KB of picture bytes (MAX_AVATAR_BYTES), as base64. */
+/** The route's limit (MAX_AVATAR_BYTES of picture bytes, as base64) and its types. */
 const pictureInput = z
   .object({
-    image_base64: z
-      .string()
-      .min(1)
-      .max(Math.ceil((256 * 1024) / 3) * 4 + 4),
-    mime: z.literal('image/webp'),
+    image_base64: z.string().min(1).max(MAX_AVATAR_BASE64),
+    mime: z.enum(AVATAR_UPLOAD_MIMES),
   })
   .strict()
 
 async function liveProfile(): Promise<ProfileDeps> {
-  const [{ setWelcomeDisplayName }, profile, { checkAvatar }] = await Promise.all([
+  const [{ setWelcomeDisplayName }, profile, { prepareAvatar }] = await Promise.all([
     import('$lib/server/onboarding/welcome'),
     import('$lib/server/profile/service'),
     import('$lib/server/profile/avatar'),
@@ -136,9 +133,9 @@ async function liveProfile(): Promise<ProfileDeps> {
     setCalled: setWelcomeDisplayName,
     saveNames: profile.saveProfileNames,
     savePicture: async (userId, bytes, mime) => {
-      const check = checkAvatar(bytes, mime)
-      if (!check.ok) return { ok: false, error: check.error }
-      await profile.saveAvatar(userId, bytes)
+      const prepared = await prepareAvatar(bytes, mime)
+      if (!prepared.ok) return { ok: false, error: prepared.error }
+      await profile.saveAvatar(userId, prepared.webp)
       return { ok: true }
     },
     profile: profile.getProfile,
@@ -584,7 +581,7 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
       name: 'members.set_my_picture',
       module: MEMBERS_MODULE_ID,
       summary:
-        'Set your own profile picture: an already cropped square WebP (64–512 px, at most 256 KB) as base64 — the same picture the profile page uploads after cropping.',
+        'Set your own profile picture: an already cropped square PNG, JPEG or WebP (64–512 px, at most 1 MB) as base64, stored as WebP — the same picture the profile page uploads after cropping.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: () => 'Changed my profile picture',

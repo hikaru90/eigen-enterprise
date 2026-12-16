@@ -51,9 +51,9 @@ test('sign in → the profile step first → picture + names → Messages shows 
   await expect(a).toHaveURL(/\/welcome\/profile\?next=%2Fmessages%3Fc%3Dx$/)
   await a.goto('/settings')
   await expect(a).toHaveURL(/\/welcome\/profile\?next=%2Fsettings$/)
-  // The upload API takes only the editor's square WebP.
-  const png = await a.request.post('/api/profile/avatar', { headers: { 'content-type': 'image/png' }, data: pngBytes(64, 64) })
-  expect(png.status()).toBe(415)
+  // The upload API takes PNG, JPEG or WebP (stored as WebP), and the bytes must match the declared type.
+  const gif = await a.request.post('/api/profile/avatar', { headers: { 'content-type': 'image/gif' }, data: pngBytes(64, 64) })
+  expect(gif.status()).toBe(415)
   const pretend = await a.request.post('/api/profile/avatar', { headers: { 'content-type': 'image/webp' }, data: pngBytes(64, 64) })
   expect(pretend.status()).toBe(400)
 

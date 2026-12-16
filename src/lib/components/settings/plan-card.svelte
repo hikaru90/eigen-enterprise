@@ -1,9 +1,17 @@
 <script lang="ts">
+  import { formatEur } from '$lib/domains/contract'
   import { m } from '$lib/paraglide/messages.js'
   import type { PlanUsage } from '$lib/plan/plan'
 
-  /** Settings → Members: what the company's hosting plan includes and how much of it is used (settings.plan_get). */
-  let { plan, isOwner }: { plan: PlanUsage; isOwner: boolean } = $props()
+  /**
+   * Settings → Members: what the company's hosting plan includes and how much of it is used (settings.plan_get).
+   * On Free, the owner sees how to get Professional (wish cb1be164): it starts with the 3rd person, so the
+   * button opens the invite with the price to agree to (settings.plan_upgrade runs with that invite).
+   */
+  let { plan, isOwner, onupgrade }: { plan: PlanUsage; isOwner: boolean; onupgrade?: () => void } = $props()
+
+  /** Free = a seat cap and a price for the next person; Professional has no cap. */
+  const onFree = $derived(plan.limited && plan.people.max !== null && plan.nextPerson !== null)
 
   const number = new Intl.NumberFormat()
   const gb = (bytes: number) => `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(bytes / 1024 ** 3)} GB`
@@ -32,6 +40,17 @@
       </div>
     {/each}
   </dl>
+  {#if isOwner && onFree && onupgrade && plan.nextPerson}
+    <div class="space-y-1" data-testid="plan-upgrade-offer">
+      <button
+        type="button"
+        class="h-9 bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+        onclick={onupgrade}
+        data-testid="plan-upgrade-open">{m.settings_plan_upgrade_button()}</button
+      >
+      <p class="text-muted-foreground text-xs">{m.settings_plan_upgrade_card_body({ price: formatEur(plan.nextPerson.seatCents) })}</p>
+    </div>
+  {/if}
   {#if isOwner}
     <form method="post" action="?/billing" class="space-y-1">
       <button type="submit" class="h-9 border border-border px-3 text-xs hover:border-primary" data-testid="plan-billing">{m.settings_plan_billing()}</button>

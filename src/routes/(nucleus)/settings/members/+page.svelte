@@ -47,8 +47,17 @@
 
   /** The plan is full: the next person needs the owner's yes to the price. */
   const next = $derived(data.plan?.nextPerson ?? null)
-  const needsUpgrade = $derived(next?.needsUpgrade === true)
   const isOwner = $derived(data.me.role === 'owner')
+  /** The owner chose "Upgrade to Professional" before the plan is full (wish cb1be164): the invite asks the same yes. */
+  let upgradeChosen = $state(false)
+  const needsUpgrade = $derived(next?.needsUpgrade === true || (isOwner && upgradeChosen))
+
+  function chooseUpgrade() {
+    upgradeChosen = true
+    const email = document.getElementById('invite-email')
+    email?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    email?.focus({ preventScroll: true })
+  }
 
   const roleLabel = (role: string) =>
     role === 'owner'
@@ -216,7 +225,7 @@
     {/if}
   </section>
 
-  {#if data.plan}<PlanCard plan={data.plan} {isOwner} />
+  {#if data.plan}<PlanCard plan={data.plan} {isOwner} onupgrade={chooseUpgrade} />
     {@const b = feedback('billing')}
     {#if b?.error}<ErrorNotice class="text-xs" testid="billing-feedback" error={b.text} agent={b.agent} attempted="Opening payment and invoices" />{/if}
   {/if}

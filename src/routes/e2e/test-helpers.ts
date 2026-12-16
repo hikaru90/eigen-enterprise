@@ -47,9 +47,9 @@ export async function completeProfileViaApi(page: Page, names: ProfileNames = DE
     g.addColorStop(1, `hsl(${(lastName.length * 83) % 360} 70% 35%)`)
     ctx.fillStyle = g
     ctx.fillRect(0, 0, 256, 256)
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/webp', 0.9))
-    if (!blob || blob.type !== 'image/webp') throw new Error(`no WebP encoder (${blob?.type})`)
-    const pic = await fetch('/api/profile/avatar', { method: 'POST', headers: { 'content-type': 'image/webp' }, body: blob })
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'))
+    if (!blob) throw new Error('the canvas made no PNG')
+    const pic = await fetch('/api/profile/avatar', { method: 'POST', headers: { 'content-type': 'image/png' }, body: blob })
     if (!pic.ok) throw new Error(`avatar upload failed (${pic.status}): ${await pic.text()}`)
     const res = await fetch('/api/profile', {
       method: 'PUT',
@@ -132,8 +132,7 @@ export async function completeProfileStepInUi(page: Page, names: ProfileNames): 
     await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2, { steps: 4 })
     await page.mouse.up()
   }
-  await page.getByTestId('profile-crop-apply').click()
-  await expect(page.getByTestId('profile-avatar')).toHaveAttribute('data-has-image', 'true')
+  // No separate "Use this picture" step (wish b7576264): the save button stores the crop and the names.
   await page.getByTestId('profile-first-name').fill(names.firstName)
   await page.getByTestId('profile-last-name').fill(names.lastName)
   await page.getByTestId('profile-save').click()

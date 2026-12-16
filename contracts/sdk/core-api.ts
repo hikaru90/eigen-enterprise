@@ -6181,7 +6181,7 @@ export type CoreApiTools = {
   "members.set_my_picture": {
     input: {
       "image_base64": string
-      "mime": "image/webp"
+      "mime": "image/png" | "image/jpeg" | "image/webp"
     }
     output: unknown
   }

@@ -27,11 +27,12 @@
   /**
    * The one profile editor (P-5): first name, last name and a picture the
    * person crops square here (drag to move, slider to zoom); it is resized
-   * to 256 px and saved as WebP in the browser, then uploaded. Used by the
+   * to 256 px and sent as PNG (every browser encodes PNG; the server stores
+   * it as WebP — Safari cannot encode WebP, wish 3b8b825f). Used by the
    * required profile step (/welcome/profile) and Settings › Account.
    *
-   * The picture uploads as soon as it is chosen ("Use this picture"); the
-   * names save with the submit button.
+   * One button saves everything: the cropped picture first, then the names —
+   * no separate "Use this picture" step (wish b7576264).
    */
   let {
     profile,
@@ -67,13 +68,12 @@
   let source = $state<HTMLImageElement | null>(null)
   let sourceUrl: string | null = null
   let crop = $state<Crop | null>(null)
-  let uploading = $state(false)
   let drag: { x: number; y: number; id: number } | null = null
 
   const displayName = $derived(`${firstName.trim()} ${lastName.trim()}`.trim() || profile.email)
   const namesReady = $derived(firstName.trim().length > 0 && lastName.trim().length > 0)
   const canSubmit = $derived(
-    !saving && !uploading && !source && namesReady && (!requireComplete || Boolean(image)),
+    !saving && namesReady && (!requireComplete || Boolean(image) || Boolean(source)),
   )
 
   function draw() {
@@ -241,8 +241,8 @@
     draw()
   }
 
-  /** The cropped square, resized to 256 px, as WebP (fails loud when the browser can't encode WebP). */
-  function renderWebp(): Promise<Blob> {
+  /** The cropped square, resized to 256 px, as PNG (the server converts it to WebP). */
+  function renderPng(): Promise<Blob> {
     return new Promise((resolve, reject) => {
       if (!source || !crop) return reject(new Error(m.ui_profile_choose_first()))
       const out = document.createElement('canvas')
@@ -256,44 +256,30 @@
       out.toBlob(
         (blob) => {
           if (!blob) return reject(new Error(m.ui_profile_picture_failed()))
-          if (blob.type !== 'image/webp') {
-            return reject(
-              new Error(m.ui_profile_no_webp()),
-            )
-          }
           resolve(blob)
         },
-        'image/webp',
-        0.9,
+        'image/png',
       )
     })
   }
 
-  async function usePicture() {
-    error = null
-    notice = null
-    uploading = true
-    try {
-      const blob = await renderWebp()
-      const res = await fetch('/api/profile/avatar', {
-        method: 'POST',
-        headers: { 'content-type': 'image/webp' },
-        body: blob,
-      })
-      const body = (await res.json().catch(() => ({}))) as { profile?: EditableProfile }
-      if (!res.ok || !body.profile) {
-        error = shownErrorOf(body) ?? { error: m.ui_profile_upload_failed({ status: res.status }), agent: null }
-        return
-      }
-      image = body.profile.image
-      discardSource()
-      notice = m.ui_profile_picture_saved()
-      await onpicture?.(body.profile)
-    } catch (err) {
-      error = { error: err instanceof Error ? err.message : String(err), agent: null }
-    } finally {
-      uploading = false
+  /** Uploads the cropped picture; false (with the error shown) when it was refused. */
+  async function uploadPicture(): Promise<boolean> {
+    const blob = await renderPng()
+    const res = await fetch('/api/profile/avatar', {
+      method: 'POST',
+      headers: { 'content-type': 'image/png' },
+      body: blob,
+    })
+    const body = (await res.json().catch(() => ({}))) as { profile?: EditableProfile }
+    if (!res.ok || !body.profile) {
+      error = shownErrorOf(body) ?? { error: m.ui_profile_upload_failed({ status: res.status }), agent: null }
+      return false
     }
+    image = body.profile.image
+    discardSource()
+    await onpicture?.(body.profile)
+    return true
   }
 
   async function submit(e: SubmitEvent) {
@@ -303,6 +289,7 @@
     error = null
     notice = null
     try {
+      if (source && !(await uploadPicture())) return
       const res = await fetch('/api/profile', {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
@@ -415,19 +402,10 @@
           <Button
             type="button"
             size="sm"
-            onclick={usePicture}
-            disabled={uploading}
-            data-testid="profile-crop-apply"
-          >
-            {#if uploading}<LoaderCircle class="size-4 animate-spin" />{/if}
-            {m.ui_profile_use_picture()}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
             variant="outline"
             onclick={discardSource}
-            disabled={uploading}>{m.profile_camera_cancel()}</Button
+            disabled={saving}
+            data-testid="profile-crop-cancel">{m.profile_camera_cancel()}</Button
           >
         {:else}
           <Button
@@ -496,7 +474,7 @@
       {#if saving}<LoaderCircle class="size-4 animate-spin" />{/if}
       {submitLabel}
     </Button>
-    {#if requireComplete && !image}
+    {#if requireComplete && !image && !source}
       <span class="text-xs text-muted-foreground">{m.ui_profile_add_picture()}</span>
     {/if}
   </div>

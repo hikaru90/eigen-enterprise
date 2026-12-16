@@ -19,7 +19,7 @@ function refuse(sentence: string, status: number, input?: unknown) {
       attempted: 'Uploading an AI co-worker avatar (POST /api/people/avatar/upload)',
       ...(input !== undefined ? { input } : {}),
       nextSteps: [
-        'POST /api/people/avatar/upload refused the picture before storing it; stageCoworkerAvatar / checkAvatar (src/lib/server/profile/avatar.ts) check type, size, WebP header and the square 64–512 px shape.',
+        'POST /api/people/avatar/upload refused the picture before storing it; stageCoworkerAvatar / prepareAvatar (src/lib/server/profile/avatar.ts) check type (PNG, JPEG or WebP), size and the square 64–512 px shape, then convert to WebP.',
       ],
     }),
     { status },
@@ -27,8 +27,8 @@ function refuse(sentence: string, status: number, input?: unknown) {
 }
 
 /**
- * POST a custom AI co-worker avatar: raw bytes of a square WebP (64–512 px,
- * Content-Type: image/webp). Admin-only (coworkers.manage). A thin client of
+ * POST a custom AI co-worker avatar: raw bytes of a square picture (64–512 px,
+ * Content-Type: image/png, image/jpeg or image/webp; stored as WebP). Admin-only (coworkers.manage). A thin client of
  * stageCoworkerAvatar (the coworkers.avatar_upload tool uses the same), returns
  * { sha256, image: avatarUrl(sha256) }. No user row changes until saved via
  * coworkers.create or coworkers.update.

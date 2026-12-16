@@ -1,75 +1,43 @@
+import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
-import { checkAvatar, MAX_AVATAR_BYTES, resolveAvatarStorageDir, webpDimensions } from './avatar'
+import { MAX_AVATAR_BYTES, prepareAvatar, resolveAvatarStorageDir } from './avatar'
+import { testImage } from './test-images'
 
-/** A WebP header with the given payload chunk (just enough bytes for the parser). */
-function riff(chunk: string, payload: number[], total = 64): Uint8Array {
-  const b = new Uint8Array(total)
-  const put = (at: number, s: string) => [...s].forEach((c, i) => (b[at + i] = c.charCodeAt(0)))
-  put(0, 'RIFF')
-  new DataView(b.buffer).setUint32(4, total - 8, true)
-  put(8, 'WEBP')
-  put(12, chunk)
-  new DataView(b.buffer).setUint32(16, total - 20, true)
-  payload.forEach((v, i) => (b[20 + i] = v))
-  return b
-}
-
-/** Lossless (VP8L): signature 0x2f, then (w-1) and (h-1) as 14-bit fields. */
-function vp8l(w: number, h: number, total?: number): Uint8Array {
-  const bits = ((w - 1) & 0x3fff) | (((h - 1) & 0x3fff) << 14)
-  return riff('VP8L', [0x2f, bits & 0xff, (bits >> 8) & 0xff, (bits >> 16) & 0xff, (bits >>> 24) & 0xff], total)
-}
-
-/** Lossy (VP8): 3-byte frame tag, start code 9d 01 2a, 14-bit width/height. */
-function vp8(w: number, h: number): Uint8Array {
-  return riff('VP8 ', [0, 0, 0, 0x9d, 0x01, 0x2a, w & 0xff, (w >> 8) & 0x3f, h & 0xff, (h >> 8) & 0x3f])
-}
-
-/** Extended (VP8X): 4 flag bytes, then (w-1) and (h-1) as 24-bit little endian. */
-function vp8x(w: number, h: number): Uint8Array {
-  const a = w - 1
-  const c = h - 1
-  return riff('VP8X', [0x10, 0, 0, 0, a & 0xff, (a >> 8) & 0xff, (a >> 16) & 0xff, c & 0xff, (c >> 8) & 0xff, (c >> 16) & 0xff])
-}
-
-describe('webpDimensions', () => {
-  it('reads lossy, lossless and extended WebP headers', () => {
-    expect(webpDimensions(vp8(256, 256))).toEqual({ width: 256, height: 256 })
-    expect(webpDimensions(vp8l(256, 128))).toEqual({ width: 256, height: 128 })
-    expect(webpDimensions(vp8x(300, 300))).toEqual({ width: 300, height: 300 })
+describe('prepareAvatar (the upload routes’ limits and the WebP conversion)', () => {
+  it('turns a square PNG, JPEG or WebP into the stored WebP (Safari cannot encode WebP itself, wish 3b8b825f)', async () => {
+    for (const [format, mime] of [
+      ['png', 'image/png'],
+      ['jpeg', 'image/jpeg'],
+      ['webp', 'image/webp; charset=binary'],
+    ] as const) {
+      const out = await prepareAvatar(await testImage(format), mime)
+      expect(out).toMatchObject({ ok: true, width: 256, height: 256 })
+      if (!out.ok) throw new Error(out.error)
+      expect((await sharp(out.webp).metadata()).format).toBe('webp')
+    }
   })
 
-  it('is null for anything that is not WebP', () => {
-    const png = new Uint8Array(64)
-    png.set([137, 80, 78, 71, 13, 10, 26, 10])
-    expect(webpDimensions(png)).toBeNull()
-    expect(webpDimensions(new Uint8Array(10))).toBeNull()
-    expect(webpDimensions(riff('VP8 ', [0, 0, 0, 1, 2, 3]))).toBeNull() // bad start code
-  })
-})
-
-describe('checkAvatar (the upload route’s limits)', () => {
-  it('accepts a square WebP of 64–512 px', () => {
-    expect(checkAvatar(vp8(256, 256), 'image/webp')).toEqual({ ok: true, width: 256, height: 256 })
-    expect(checkAvatar(vp8l(64, 64), 'image/webp; charset=binary')).toMatchObject({ ok: true })
+  it('refuses other types and a type that does not match the bytes, with the reason', async () => {
+    expect(await prepareAvatar(await testImage('png'), 'image/gif')).toMatchObject({ ok: false, status: 415 })
+    expect(await prepareAvatar(await testImage('png'), null)).toMatchObject({ ok: false, status: 415 })
+    expect(await prepareAvatar(await testImage('png'), 'image/jpeg')).toMatchObject({
+      ok: false,
+      status: 400,
+      error: 'The picture was sent as image/jpeg, but its bytes are png.',
+    })
   })
 
-  it('refuses another type with 415', () => {
-    expect(checkAvatar(vp8(256, 256), 'image/png')).toMatchObject({ ok: false, status: 415 })
-    expect(checkAvatar(vp8(256, 256), null)).toMatchObject({ ok: false, status: 415 })
-  })
-
-  it('refuses empty and oversized bodies', () => {
-    expect(checkAvatar(new Uint8Array(0), 'image/webp')).toMatchObject({ ok: false, status: 400 })
-    expect(checkAvatar(vp8l(256, 256, MAX_AVATAR_BYTES + 1), 'image/webp')).toMatchObject({ ok: false, status: 413 })
-  })
-
-  it('refuses bytes that only claim to be WebP, non-square and out-of-range sizes', () => {
-    const fake = new Uint8Array(100).fill(7)
-    expect(checkAvatar(fake, 'image/webp')).toMatchObject({ ok: false, status: 400, error: 'The picture is not a WebP image.' })
-    expect(checkAvatar(vp8(256, 200), 'image/webp')).toMatchObject({ ok: false, error: expect.stringContaining('square') })
-    expect(checkAvatar(vp8l(32, 32), 'image/webp')).toMatchObject({ ok: false, error: expect.stringContaining('between 64 and 512') })
-    expect(checkAvatar(vp8x(1024, 1024), 'image/webp')).toMatchObject({ ok: false })
+  it('refuses empty, oversized, unreadable, non-square, too small and too large pictures', async () => {
+    expect(await prepareAvatar(new Uint8Array(0), 'image/png')).toMatchObject({ ok: false, status: 400 })
+    expect(await prepareAvatar(new Uint8Array(MAX_AVATAR_BYTES + 1), 'image/png')).toMatchObject({ ok: false, status: 413 })
+    expect(await prepareAvatar(new Uint8Array(80).fill(1), 'image/webp')).toMatchObject({
+      ok: false,
+      status: 400,
+      error: 'The picture is not a readable image/webp image.',
+    })
+    expect(await prepareAvatar(await testImage('png', 256, 200), 'image/png')).toMatchObject({ ok: false, error: expect.stringContaining('square') })
+    expect(await prepareAvatar(await testImage('png', 32), 'image/png')).toMatchObject({ ok: false, error: expect.stringContaining('between 64 and 512') })
+    expect(await prepareAvatar(await testImage('png', 1024), 'image/png')).toMatchObject({ ok: false })
   })
 })
 

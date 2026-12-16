@@ -36525,12 +36525,16 @@
         "additionalProperties": false,
         "properties": {
           "image_base64": {
-            "maxLength": 349532,
+            "maxLength": 1398108,
             "minLength": 1,
             "type": "string"
           },
           "mime": {
-            "const": "image/webp",
+            "enum": [
+              "image/png",
+              "image/jpeg",
+              "image/webp"
+            ],
             "type": "string"
           }
         },
