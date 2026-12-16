@@ -3,6 +3,7 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import CircleSlash from '@lucide/svelte/icons/circle-slash'
   import LoaderCircleIcon from '@lucide/svelte/icons/loader-circle'
+  import RotateCcw from '@lucide/svelte/icons/rotate-ccw'
   import Wrench from '@lucide/svelte/icons/wrench'
   import XIcon from '@lucide/svelte/icons/x'
   import { m } from '$lib/paraglide/messages.js'
@@ -40,6 +41,7 @@
     running: () => m.chat_step_running(),
     done: () => m.chat_step_done(),
     failed: () => m.chat_step_failed(),
+    retried: () => m.chat_step_retried(),
     stopped: () => m.chat_step_stopped_long(),
   }
 </script>
@@ -59,6 +61,8 @@
         <CheckIcon class="size-3 text-success" strokeWidth={2.25} />
       {:else if status === 'failed'}
         <XIcon class="size-3 text-destructive" strokeWidth={2.25} />
+      {:else if status === 'retried'}
+        <RotateCcw class="size-3 text-muted-foreground" strokeWidth={2} />
       {:else if status === 'stopped'}
         <CircleSlash class="size-3 text-muted-foreground" strokeWidth={2} />
       {:else}

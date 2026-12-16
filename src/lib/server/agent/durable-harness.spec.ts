@@ -277,7 +277,7 @@ describe('durable engine over real pi-durable', () => {
       { type: 'tool.preview', stepId: expect.any(String), tool: 'memory.echo', inputSummary: 'text: ping' },
       { type: 'tool.finished', stepId: expect.any(String), tool: 'memory.echo', failed: false, resultSummary: 'echoed: ping · token: [hidden]' },
       { type: 'tool.preview', stepId: expect.any(String), tool: 'memory.echo', inputSummary: 'text: boom' },
-      { type: 'tool.finished', stepId: expect.any(String), tool: 'memory.echo', failed: true, resultSummary: 'text must not be boom' },
+      { type: 'tool.finished', stepId: expect.any(String), tool: 'memory.echo', failed: true, correctable: true, resultSummary: 'text must not be boom' },
     ])
     const [start, end] = surface as Array<{ stepId: string }>
     expect(start!.stepId).toBe(end!.stepId)

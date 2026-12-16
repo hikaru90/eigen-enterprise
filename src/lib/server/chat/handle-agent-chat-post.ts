@@ -550,6 +550,7 @@ export async function handleAgentChatPost(
       arguments?: Record<string, unknown>
       preview?: string
       failed?: boolean
+      correctable?: boolean
       phase?: string
       label?: string
       inputSummary?: string | null
@@ -585,6 +586,7 @@ export async function handleAgentChatPost(
           return
         }
         step.metadata.status = evt.failed ? 'failed' : 'done'
+        if (evt.failed && evt.correctable) step.metadata.correctable = true
         step.metadata.resultSummary = evt.resultSummary ?? null
       } else if (evt.type === 'approval.required') {
         intermediateSteps.push({

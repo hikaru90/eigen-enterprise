@@ -28,7 +28,16 @@ export type EngineSurfaceEvent =
    * That tool ended: failed (a structured tool error) or not, and a short result summary.
    * `artifact`: the Drive artifact it wrote (the chat's side panel opens it; tool-steps/artifact.ts).
    */
-  | { type: 'tool.finished'; stepId: string; tool: string; failed: boolean; resultSummary: string | null; artifact?: { fileId: string } }
+  | {
+      type: 'tool.finished'
+      stepId: string
+      tool: string
+      failed: boolean
+      /** A failure of the agent's own call (bad input, unknown tool): it may correct it and go on. */
+      correctable?: boolean
+      resultSummary: string | null
+      artifact?: { fileId: string }
+    }
   | { type: 'approval.required'; tool: string; approvalId: string }
   /** The model's reasoning for the reply (provider-returned, shown collapsed in the chat). */
   | { type: 'thinking'; content: string }

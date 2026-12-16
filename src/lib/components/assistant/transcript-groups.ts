@@ -14,7 +14,7 @@ export type TranscriptGroup =
  */
 export function transcriptGroups(entries: readonly NucleusChatEntry[]): TranscriptGroup[] {
   const out: TranscriptGroup[] = []
-  for (const entry of entries) {
+  for (const entry of withRetriedSteps(entries)) {
     if (entry.role === 'tool_preview') {
       const last = out.at(-1)
       if (last?.kind === 'tools') last.steps.push(entry)
@@ -39,4 +39,27 @@ export function toolGroupSummary(steps: readonly ToolStepEntry[]): {
     failed: steps.filter((s) => s.status === 'failed').length,
     last: steps.at(-1)!.tool,
   }
+}
+
+/**
+ * A step that failed on the agent's own call (`correctable`: bad input, a tool that does not
+ * exist …) and was followed by another tool step before the person wrote again reads as
+ * "retried", not "failed": the agent corrected it and went on. A correctable failure that
+ * ended the turn's tool work, and every other failure, stays failed. Structure only (the
+ * entries' order and roles, the step's recorded flag).
+ */
+export function withRetriedSteps(entries: readonly NucleusChatEntry[]): NucleusChatEntry[] {
+  const out = [...entries]
+  let laterStepInTurn = false
+  for (let i = out.length - 1; i >= 0; i--) {
+    const entry = out[i]!
+    if (entry.role === 'user') {
+      laterStepInTurn = false
+      continue
+    }
+    if (entry.role !== 'tool_preview') continue
+    if (entry.status === 'failed' && entry.correctable && laterStepInTurn) out[i] = { ...entry, status: 'retried' }
+    laterStepInTurn = true
+  }
+  return out
 }

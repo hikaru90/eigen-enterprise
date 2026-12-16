@@ -412,6 +412,7 @@ function bridgeExecute(
       stepId,
       tool: target.tool,
       failed: result.failed,
+      ...(result.correctable ? { correctable: true } : {}),
       resultSummary: result.summary,
       ...(artifact ? { artifact } : {}),
     })

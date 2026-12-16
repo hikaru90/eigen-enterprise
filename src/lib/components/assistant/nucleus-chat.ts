@@ -48,6 +48,8 @@ export type NucleusToolPreviewTurn = {
   status: ToolStepStatus | null
   /** Short, secret-free summary of what came back (null: none, or not finished). */
   resultSummary: string | null
+  /** A failure of the agent's own call (bad input, unknown tool); shown as retried when it went on. */
+  correctable?: boolean
 }
 
 /** The model's reasoning before a reply (reasoning models only), shown collapsed above it. */
@@ -154,7 +156,12 @@ export function failedTurn(
 export function toolPreviewTurn(
   tool: string,
   inputSummary: string | null,
-  step: { stepId?: string | null; status?: ToolStepStatus | null; resultSummary?: string | null } = {},
+  step: {
+    stepId?: string | null
+    status?: ToolStepStatus | null
+    resultSummary?: string | null
+    correctable?: boolean
+  } = {},
 ): NucleusToolPreviewTurn {
   return {
     role: 'tool_preview',
@@ -163,17 +170,23 @@ export function toolPreviewTurn(
     stepId: step.stepId ?? null,
     status: step.status ?? null,
     resultSummary: step.resultSummary ?? null,
+    ...(step.correctable ? { correctable: true } : {}),
   }
 }
 
 /** The entries with the step `stepId` ended (failed or done, with its result summary). */
 export function withToolStepFinished<T extends NucleusChatEntry>(
   entries: T[],
-  finished: { stepId: string; failed: boolean; resultSummary: string | null },
+  finished: { stepId: string; failed: boolean; correctable?: boolean; resultSummary: string | null },
 ): T[] {
   return entries.map((e) =>
     e.role === 'tool_preview' && e.stepId === finished.stepId
-      ? { ...e, status: finished.failed ? 'failed' : 'done', resultSummary: finished.resultSummary }
+      ? {
+          ...e,
+          status: finished.failed ? 'failed' : 'done',
+          resultSummary: finished.resultSummary,
+          ...(finished.failed && finished.correctable ? { correctable: true } : {}),
+        }
       : e,
   )
 }
@@ -267,7 +280,8 @@ function storedToolStep(m: PersistedChatMessage): Parameters<typeof toolPreviewT
   const status: ToolStepStatus | null =
     recorded === 'done' || recorded === 'failed' ? recorded : recorded === 'running' ? 'stopped' : null
   const resultSummary = typeof meta.resultSummary === 'string' ? meta.resultSummary : null
-  return { stepId, status, resultSummary }
+  const correctable = status === 'failed' && meta.correctable === true
+  return { stepId, status, resultSummary, ...(correctable ? { correctable: true } : {}) }
 }
 
 /**

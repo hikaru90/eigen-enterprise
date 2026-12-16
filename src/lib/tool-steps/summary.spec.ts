@@ -44,24 +44,37 @@ describe('summarizeToolResult', () => {
   it('a structured tool error is a failed step with its message', () => {
     expect(summarizeToolResult({ status: 'error', tool: 'x', code: 'invalid_input', message: 'title is required' })).toEqual({
       failed: true,
+      correctable: true,
       summary: 'title is required',
     })
+  })
+
+  it("only the agent's own call mistakes are correctable; a tool or provider failure is not", () => {
+    for (const code of ['invalid_input', 'unknown_tool', 'tool_not_offered', 'repeated_failed_call']) {
+      expect(summarizeToolResult({ status: 'error', tool: 'x', code, message: 'm' }).correctable).toBe(true)
+    }
+    for (const code of ['permission_denied', 'module_timeout', 'internal']) {
+      expect(summarizeToolResult({ status: 'error', tool: 'x', code, message: 'm' }).correctable).toBe(false)
+    }
+    expect(summarizeToolResult({ status: 'error', tool: 'x', message: 'no code' }).correctable).toBe(false)
   })
 
   it('an approval-pending outcome is not a failure', () => {
     expect(summarizeToolResult({ status: 'approval_pending', tool: 'email.send_mail', message: '…' })).toEqual({
       failed: false,
+      correctable: false,
       summary: 'Waiting for approval; it has not run yet.',
     })
   })
 
   it('lists and records summarize by shape, secrets hidden', () => {
-    expect(summarizeToolResult([1, 2, 3])).toEqual({ failed: false, summary: '3 items' })
+    expect(summarizeToolResult([1, 2, 3])).toEqual({ failed: false, correctable: false, summary: '3 items' })
     expect(summarizeToolResult({ id: 't-1', items: [1, 2, 3, 4, 5], secret: 'shh' })).toEqual({
       failed: false,
+      correctable: false,
       summary: 'id: t-1 · items: 5 items · secret: [hidden]',
     })
-    expect(summarizeToolResult(null)).toEqual({ failed: false, summary: null })
+    expect(summarizeToolResult(null)).toEqual({ failed: false, correctable: false, summary: null })
   })
 })
 

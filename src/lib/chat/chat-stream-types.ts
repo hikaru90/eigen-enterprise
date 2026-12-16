@@ -18,7 +18,16 @@ export type ChatStreamEvent =
   | { type: 'message_delta'; content: string }
   | { type: 'tool.preview'; stepId?: string; tool: string; inputSummary: string | null }
   /** The tool step `stepId` ended (failed: a structured tool error); summaries are secret-free. */
-  | { type: 'tool.finished'; stepId: string; tool: string; failed: boolean; resultSummary: string | null; artifact?: { fileId: string } }
+  | {
+      type: 'tool.finished'
+      stepId: string
+      tool: string
+      failed: boolean
+      /** The failure was the agent's own call (bad input, unknown tool): it may correct it and go on. */
+      correctable?: boolean
+      resultSummary: string | null
+      artifact?: { fileId: string }
+    }
   | { type: 'approval.required'; tool: string; approvalId: string }
   /**
    * The turn saved something to the person's memory (wishes 128d641d, 390d1756): the brain's

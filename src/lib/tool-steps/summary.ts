@@ -9,10 +9,30 @@
  * key / token / secret / password / credentials (any case, snake or camel) shows as hidden.
  */
 
-export type ToolStepStatus = 'running' | 'done' | 'failed' | 'stopped'
+/**
+ * retried: the step failed on the agent's own call (see `correctable`) and the agent went on
+ * to another step in the same turn — not a failure the person has to read as one.
+ */
+export type ToolStepStatus = 'running' | 'done' | 'failed' | 'retried' | 'stopped'
 
-/** What a finished tool step reports: did it fail, and a short summary of what came back. */
-export type ToolStepResult = { failed: boolean; summary: string | null }
+/**
+ * What a finished tool step reports: did it fail, was the failure the agent's own call (it can
+ * correct it and go on), and a short summary of what came back.
+ */
+export type ToolStepResult = { failed: boolean; correctable: boolean; summary: string | null }
+
+/**
+ * Structured error codes that mean the agent's call itself was wrong — bad input, a tool name
+ * that does not exist or is not offered, the same failed call again — so the agent corrects it
+ * and goes on. Every other code (the tool broke, permission, a provider error …) stays a real
+ * failure. A closed set of codes: structure, never a reading of the message.
+ */
+const CORRECTABLE_ERROR_CODES: ReadonlySet<string> = new Set([
+  'invalid_input',
+  'unknown_tool',
+  'tool_not_offered',
+  'repeated_failed_call',
+])
 
 /** The brain's CLI meta tool (src/cli/brain-tool.ts EE_AGENT_TOOL_NAME). */
 const EE_TOOL = 'ee'
@@ -100,18 +120,19 @@ export function summarizeToolInput(input: unknown): string | null {
  * `{status:'approval_pending'}` is a step waiting for a person.
  */
 export function summarizeToolResult(result: unknown): ToolStepResult {
-  if (result === undefined || result === null) return { failed: false, summary: null }
+  if (result === undefined || result === null) return { failed: false, correctable: false, summary: null }
   if (isRecord(result) && result.status === 'error') {
     const message = typeof result.message === 'string' ? result.message : 'The tool failed.'
-    return { failed: true, summary: clip(message, MAX_RESULT_CHARS) }
+    const correctable = typeof result.code === 'string' && CORRECTABLE_ERROR_CODES.has(result.code)
+    return { failed: true, correctable, summary: clip(message, MAX_RESULT_CHARS) }
   }
   if (isRecord(result) && result.status === 'approval_pending') {
-    return { failed: false, summary: 'Waiting for approval; it has not run yet.' }
+    return { failed: false, correctable: false, summary: 'Waiting for approval; it has not run yet.' }
   }
-  if (Array.isArray(result)) return { failed: false, summary: items(result.length) }
-  if (isRecord(result)) return { failed: false, summary: fieldsText(result, MAX_RESULT_CHARS) }
+  if (Array.isArray(result)) return { failed: false, correctable: false, summary: items(result.length) }
+  if (isRecord(result)) return { failed: false, correctable: false, summary: fieldsText(result, MAX_RESULT_CHARS) }
   const text = valueText(result)
-  return { failed: false, summary: text ? clip(text, MAX_RESULT_CHARS) : null }
+  return { failed: false, correctable: false, summary: text ? clip(text, MAX_RESULT_CHARS) : null }
 }
 
 function words(snake: string): string {

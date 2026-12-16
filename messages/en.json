@@ -1817,6 +1817,7 @@
   "chat_step_running": "Running",
   "chat_step_done": "Done",
   "chat_step_failed": "Failed",
+  "chat_step_retried": "Retried",
   "chat_step_stopped_long": "Stopped before it finished",
   "chat_step_stopped": "Stopped",
   "chat_step_tool": "Tool",
