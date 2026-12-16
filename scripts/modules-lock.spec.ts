@@ -27,7 +27,7 @@ describe('validateLock', () => {
       { id: 'contacts', version: '1.2.0', repo: 'hikaru90/ee-mod-contacts', sha256: '4e3fcb7e56b3adca133275cf6e817c89fb3c57e50b1c5684f51cadc3620d7588' },
       { id: 'contribute', version: '1.0.0', repo: 'hikaru90/ee-mod-contribute', sha256: 'eeb4d6f0e89eaa63783bb4f632dc1101db75bd97b96a343fd89662ed1fde49ca' },
       { id: 'contribute-hub', version: '1.0.0', repo: 'hikaru90/ee-mod-contribute-hub', sha256: '8786429e3a5cc598f22d9f06efc501685a31fc4e01804b82f9de8649a362a226' },
-      { id: 'coworkers', version: '1.3.0', repo: 'hikaru90/ee-mod-coworkers', sha256: 'e3ddf50afa2dda59b9356d3a06d4bf9ca4f34f02fa432d41754f11f8ad28c605' },
+      { id: 'coworkers', version: '1.3.1', repo: 'hikaru90/ee-mod-coworkers', sha256: 'e5fb7d56ec3f76c28a214b7d08d09ddabce66590f4fce37c1e734f9b77793502' },
       { id: 'crm', version: '0.2.0', repo: 'hikaru90/ee-mod-crm', sha256: '2edddc9656c553786dad69b081311570700bf972186931f253c148888ec4aa74' },
       { id: 'demo', version: '1.1.1', repo: 'hikaru90/ee-mod-demo', sha256: '1d2598715db7c3007262ff679b1899892c60c3554532d028bb573813c92d97ab' },
       { id: 'domains', version: '1.2.0', repo: 'hikaru90/ee-mod-domains', sha256: '1df39586cf7a00dc0f7aadf76284f7ffc624ca1d11bb78e504e0065cdacc9346' },

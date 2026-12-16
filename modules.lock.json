@@ -35,9 +35,9 @@
     "sha256": "8786429e3a5cc598f22d9f06efc501685a31fc4e01804b82f9de8649a362a226"
   },
   "coworkers": {
-    "version": "1.3.0",
+    "version": "1.3.1",
     "repo": "hikaru90/ee-mod-coworkers",
-    "sha256": "e3ddf50afa2dda59b9356d3a06d4bf9ca4f34f02fa432d41754f11f8ad28c605"
+    "sha256": "e5fb7d56ec3f76c28a214b7d08d09ddabce66590f4fce37c1e734f9b77793502"
   },
   "crm": {
     "version": "0.2.0",

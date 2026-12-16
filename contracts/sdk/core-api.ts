@@ -1386,7 +1386,7 @@ export type CoreApiTools = {
   "coworkers.avatar_upload": {
     input: {
       "image_base64": string
-      "mime": "image/webp"
+      "mime": "image/png" | "image/jpeg" | "image/webp"
     }
     output: {
       "image": string
