@@ -34,6 +34,43 @@ export function pickPreviousRelease({ merged, atHead }) {
   return candidates[0].t
 }
 
+/**
+ * Module pins a shipped release got wrong, corrected only for the rehearsal's install of it. The
+ * rehearsal seeds the previous release with its own code; when a module it pins cannot seed (a bug
+ * fixed later in a patch release of that module), the past cannot be changed, and every later
+ * release would fail at the seed. Each entry names the release, the module, the fixed version
+ * (same SDK, so the old core loads it), its sha256 and why. The step report prints every one used.
+ * @type {Record<string, Record<string, { version: string, sha256: string, why: string }>>}
+ */
+export const PREVIOUS_LOCK_FIXES = {
+  'v0.6.2': {
+    demo: {
+      version: '1.1.1',
+      sha256: '1d2598715db7c3007262ff679b1899892c60c3554532d028bb573813c92d97ab',
+      why: 'demo 1.1.0 put deals under an assumed CRM attribute "stage" (crm 0.2.0 names it list_stage); the seed stopped there',
+    },
+  },
+}
+
+/**
+ * The previous release's modules.lock.json with its PREVIOUS_LOCK_FIXES applied.
+ * @param {string} tag
+ * @param {Record<string, { version: string, repo: string, sha256: string }>} lock
+ * @returns {{ lock: Record<string, { version: string, repo: string, sha256: string }>, notes: string[] }}
+ */
+export function fixPreviousLock(tag, lock) {
+  const fixes = PREVIOUS_LOCK_FIXES[tag] ?? {}
+  const out = { ...lock }
+  const notes = []
+  for (const [id, fix] of Object.entries(fixes)) {
+    const entry = lock[id]
+    if (!entry) throw new Error(`PREVIOUS_LOCK_FIXES: ${tag} pins no module "${id}"`)
+    out[id] = { ...entry, version: fix.version, sha256: fix.sha256 }
+    notes.push(`${id} ${entry.version} → ${fix.version} (${fix.why})`)
+  }
+  return { lock: out, notes }
+}
+
 const DB_NAME = /^[a-z][a-z0-9_]{0,62}$/
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])
 

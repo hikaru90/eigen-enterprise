@@ -42,12 +42,14 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import postgres from 'postgres'
 import {
+  fixPreviousLock,
   formatReport,
   pickPreviousRelease,
   planRehearsal,
@@ -262,11 +264,17 @@ const { steps, cleanup } = planRehearsal({
     // registers them (no lock = every official module is under its modules/).
     let locked = ''
     if (existsSync(join(releaseDir, 'modules.lock.json'))) {
+      const lockFile = join(releaseDir, 'modules.lock.json')
+      const fixed = fixPreviousLock(tag, JSON.parse(readFileSync(lockFile, 'utf8')))
+      if (fixed.notes.length) {
+        writeFileSync(lockFile, `${JSON.stringify(fixed.lock, null, 2)}\n`)
+        locked += `, its module pins corrected: ${fixed.notes.join('; ')}`
+      }
       run(`${tag} modules:locked`, process.execPath, ['scripts/modules-lock.mjs', 'fetch', '--out', '.modules-locked'], {
         cwd: releaseDir,
         timeoutMs: 5 * MINUTE,
       })
-      locked = ', its locked modules fetched'
+      locked = `, its locked modules fetched${locked}`
     }
     return `${releaseDir}, ${deps}${locked}`
   },

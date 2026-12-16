@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  fixPreviousLock,
   formatReport,
+  PREVIOUS_LOCK_FIXES,
   pickPreviousRelease,
   planRehearsal,
   preStartForRehearsal,
@@ -37,6 +39,30 @@ describe('pickPreviousRelease (the newest stable v* tag behind HEAD)', () => {
     expect(() => pickPreviousRelease({ merged: ['v0.6.0-rc.1'], atHead: [] })).toThrow(
       /no stable v\* release tag is an ancestor of HEAD/,
     )
+  })
+})
+
+describe('fixPreviousLock (module pins a shipped release got wrong)', () => {
+  const lock = {
+    crm: { version: '0.2.0', repo: 'hikaru90/ee-mod-crm', sha256: 'c'.repeat(64) },
+    demo: { version: '1.1.0', repo: 'hikaru90/ee-mod-demo', sha256: 'd'.repeat(64) },
+  }
+
+  it('leaves a release without fixes as it is', () => {
+    expect(fixPreviousLock('v0.6.1', lock)).toEqual({ lock, notes: [] })
+  })
+
+  it("swaps v0.6.2's demo for the fixed patch release and says why", () => {
+    const fix = PREVIOUS_LOCK_FIXES['v0.6.2'].demo
+    const { lock: out, notes } = fixPreviousLock('v0.6.2', lock)
+    expect(out.demo).toEqual({ version: '1.1.1', repo: 'hikaru90/ee-mod-demo', sha256: fix.sha256 })
+    expect(out.crm).toEqual(lock.crm)
+    expect(notes).toEqual([`demo 1.1.0 → 1.1.1 (${fix.why})`])
+    expect(fix.sha256).toMatch(/^[0-9a-f]{64}$/)
+  })
+
+  it('refuses a fix for a module the release does not pin', () => {
+    expect(() => fixPreviousLock('v0.6.2', { crm: lock.crm })).toThrow(/pins no module "demo"/)
   })
 })
 
