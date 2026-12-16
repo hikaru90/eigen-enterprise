@@ -30,6 +30,8 @@ vi.mock('$lib/server/members/joined', async (orig) => ({
 }))
 const { loadAiCreditMock } = vi.hoisted(() => ({ loadAiCreditMock: vi.fn(async (): Promise<unknown> => null) }))
 vi.mock('$lib/server/settings/ai-monthly-limit-page', () => ({ loadAiCredit: loadAiCreditMock }))
+const { slotSourceMock } = vi.hoisted(() => ({ slotSourceMock: vi.fn(async (): Promise<'eigeninference' | 'byok'> => 'eigeninference') }))
+vi.mock('$lib/server/llm/slots', () => ({ companySlotSource: slotSourceMock }))
 vi.mock('$lib/server/onboarding/welcome', () => ({
   completeWelcomeOnboarding: completeWelcomeMock,
   setAccountName: setAccountNameMock,
@@ -389,6 +391,18 @@ describe('nucleus page server load', () => {
     loadAiCreditMock.mockClear()
     getDbMock.mockReturnValue(selectChain({ welcomeCompletedAt: new Date(), displayName: 'Ada' }))
     expect(await open()).toMatchObject({ showWelcome: false, aiCredit: null })
+    expect(loadAiCreditMock).not.toHaveBeenCalled()
+    loadAiCreditMock.mockResolvedValue(null)
+  })
+
+  it('a company already on its own key is offered no AI credit: it spends none', async () => {
+    loadAiCreditMock.mockClear().mockResolvedValue({ leftEur: 0, paidEur: 0, stepEuros: 5, minEuros: 5, maxEuros: 500 })
+    slotSourceMock.mockResolvedValueOnce('byok')
+    isCompanyProviderReadyMock.mockResolvedValue(true)
+    getDbMock.mockReturnValue(selectChain({ welcomeCompletedAt: null, displayName: 'Ada' }))
+    roleMock.mockResolvedValue('owner')
+    const result = await load(withFetch({ locals: { user: { id: 'u1' } }, url: new URL('https://os.test/') } as never))
+    expect(result).toMatchObject({ showWelcome: true, aiCredit: null })
     expect(loadAiCreditMock).not.toHaveBeenCalled()
     loadAiCreditMock.mockResolvedValue(null)
   })

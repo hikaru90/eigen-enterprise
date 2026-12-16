@@ -431,6 +431,23 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
       await vi.waitFor(() => expect(done).toHaveBeenCalledWith({ name: 'Ada', ai: true }))
     })
 
+    it('the owner can bring the company’s own AI key instead: it opens the key setup and buys nothing', async () => {
+      fetchMock.mockResolvedValue(json(200, { ok: true }))
+      await open()
+      await page.getByTestId('onboarding-credit-own-key').click()
+      await expect.element(page.getByText('Now, it needs a mind to think with.')).toBeInTheDocument()
+      expect(bought()).toEqual([])
+    })
+
+    it('without the own-key UI on this deployment, the own-key choice is not offered', async () => {
+      fetchMock.mockResolvedValue(json(200, { ok: true }))
+      render(WelcomeWizard, { providerReady: true, displayName: 'Ada', bootMs: 1, aiCredit: credit, byokUiEnabled: false })
+      await walkLines(LINES_WITHOUT_MAIL)
+      await page.getByTestId('onboarding-continue').click()
+      await expect.element(page.getByTestId('onboarding-credit')).toBeInTheDocument()
+      await expect.element(page.getByTestId('onboarding-credit-own-key')).not.toBeInTheDocument()
+    })
+
     it('a company that has credit, or none to buy, is not asked', async () => {
       fetchMock.mockResolvedValue(json(200, { ok: true }))
       const done = vi.fn()

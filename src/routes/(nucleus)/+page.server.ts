@@ -29,6 +29,7 @@ import { personRun, type PersonRunner } from '$lib/server/org/person-run'
 import { livePrivacy, type PrivacyReader } from '$lib/server/privacy'
 import { presentOrgChart } from '$lib/server/privacy/org'
 import { setAccountName } from '$lib/server/onboarding/welcome'
+import { companySlotSource } from '$lib/server/llm/slots'
 import { loadAiCredit } from '$lib/server/settings/ai-monthly-limit-page'
 import { dashboardFor } from '$lib/server/overview/dashboard-for'
 import { foundingCompanyName } from '$lib/server/overview/sources'
@@ -124,7 +125,11 @@ export const load: PageServerLoad = async (event) => {
       ? await memberFirstRunData(event.locals.user, greetingName(event.locals.user, displayName))
       : null,
     // Prepaid AI on a hosted plan: the owner's tour offers credit (asked from the hosting only then).
-    aiCredit: ownerWelcome && role === 'owner' ? await loadAiCredit(userId) : null,
+    // A company already on its own key spends no credit: nothing to offer.
+    aiCredit:
+      ownerWelcome && role === 'owner' && (await companySlotSource(null)) === 'eigeninference'
+        ? await loadAiCredit(userId)
+        : null,
     byokUiEnabled: isByokUiEnabled(),
     displayName,
     needsMail,

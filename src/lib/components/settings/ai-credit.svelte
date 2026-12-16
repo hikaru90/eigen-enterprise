@@ -17,6 +17,7 @@
   <div>
     <h3 class="text-sm font-semibold">{m.ai_credit_title()}</h3>
     <p class="mt-1 text-sm text-muted-foreground">{m.ai_credit_intro()}</p>
+    {#if isOwner}<p class="mt-1 text-sm text-muted-foreground" data-testid="ai-credit-own-key">{m.ai_credit_own_key()}</p>{/if}
   </div>
   <div class="space-y-5 rounded-lg border border-border p-4">
     <p class="text-sm" data-testid="ai-credit-left">

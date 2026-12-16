@@ -84,8 +84,9 @@
    *   boot → hello → name (only if unknown) → lines (one per step) →
    *   domain → mail (owner only, until login-code email works: the company's
    *   domain first — bought here, one it already has, or skipped — then the
-   *   sender address on it) → credit (a hosted plan without AI credit: buy some, or
-   *   start without AI) → mind (only if no provider) → handoff into the
+   *   sender address on it) → credit (a hosted plan without AI credit: buy some, use
+   *   the company's own AI key, or start without AI) → mind (only if no provider, or
+   *   the owner chose their own key) → handoff into the
    *   chat, where the AI takes over.
    * Every step has a visible Continue and Back; "Skip for now" stays a muted
    * corner link — completing and skipping mean the same thing.
@@ -134,6 +135,8 @@
   const askCredit = aiCredit !== null && aiCredit.leftEur <= 0
   /** The credit just bought here. */
   let boughtCredit = $state<AiCreditView | null>(null)
+  /** The owner connected the company's own AI key here (the company then runs on it, not on credit). */
+  let ownKeyConnected = $state(false)
   // svelte-ignore state_referenced_locally
   const setup = domainSetup
   const managedMail = setup?.managedMail ?? false
@@ -305,7 +308,7 @@
     if (completing || completed) return
     completing = true
     error = null
-    oncomplete?.({ name: savedName, ai: !askCredit || boughtCredit !== null })
+    oncomplete?.({ name: savedName, ai: !askCredit || boughtCredit !== null || ownKeyConnected })
     try {
       const res = await fetch('/api/onboarding/welcome', { method: 'POST' })
       if (!res.ok) {
@@ -324,6 +327,7 @@
 
   /** The mind connected inside the embedded provider wizard. Explicit event. */
   function onMindConnected(): void {
+    ownKeyConnected = true
     if (isSoundEnabled()) playConnectChime()
     void complete()
   }
@@ -484,6 +488,8 @@
 
   onMount(() => {
     if (returnedFromProvider && providerReady && !needsMail) {
+      // Back from connecting the company's own key: AI runs on it, credit or not.
+      ownKeyConnected = true
       void complete()
       return
     }
@@ -982,6 +988,11 @@
           </div>
           <Button variant="outline" size="lg" class="mt-4 min-w-64" onclick={afterMail} disabled={completing} data-testid="onboarding-credit-later">{m.welcome_credit_later()}</Button>
           <p class="mt-3 text-xs text-balance text-muted-foreground">{m.welcome_credit_later_note()}</p>
+          {#if byokUiEnabled}
+            <div>
+              <FirstRunSecondary type="button" class="mt-6" onclick={() => advanceTo('mind')} disabled={completing} data-testid="onboarding-credit-own-key">{m.welcome_credit_own_key()}</FirstRunSecondary>
+            </div>
+          {/if}
         {/if}
       </div>
     {:else if act === 'mind'}
