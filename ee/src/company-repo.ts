@@ -13,7 +13,7 @@ import {
 import { mustRun, type System } from './system.ts'
 import { z } from 'zod'
 import { releaseSourceSchema } from './release-source.ts'
-import { OFFICIAL_CONTRIBUTE_HUB } from './contribute-hub.ts'
+import { currentOfficialHub, OFFICIAL_CONTRIBUTE_HUB } from './contribute-hub.ts'
 import { OFFICIAL_CONNECT_RELAY } from './connect-relay.ts'
 import { DEFAULT_MODULE_HUB, moduleHubSchema } from './hub-key.ts'
 
@@ -75,7 +75,8 @@ export const settingsSchema = z
      * (contribute-hub.ts). Missing on companies from before it existed: they
      * get the official board on their next upgrade.
      */
-    contributeHub: z.union([z.literal('off'), z.url()]).default(OFFICIAL_CONTRIBUTE_HUB),
+    // The legacy official origin (os.cerberusblue.com) was the default, not a choice: it reads as the current one.
+    contributeHub: z.union([z.literal('off'), z.url()]).default(OFFICIAL_CONTRIBUTE_HUB).transform((h) => currentOfficialHub(h)),
     /**
      * The sign-in relay for one-click Google / Microsoft Connect, or `off`
      * (connect-relay.ts). Missing on companies from before it existed: they

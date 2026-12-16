@@ -18,9 +18,13 @@ import { createPublicKey } from 'node:crypto'
 import { z } from 'zod'
 import { TEST_ONLY_MODULE_HUB_PUBLIC_KEY_SPKI } from '../../contracts/fixtures/module-hub-test-key.ts'
 import { keyId } from '../../contracts/module-receipt.ts'
-import { OFFICIAL_CONTRIBUTE_HUB } from './contribute-hub.ts'
+import { currentOfficialHub, OFFICIAL_CONTRIBUTE_HUB } from './contribute-hub.ts'
 
-/** The official module hub: the project's central box, which also runs the central Contribute board. */
+/**
+ * The official module hub: runs on eigenEnterprise Cloud next to the central
+ * Contribute board, never on a company instance. The receipt key moved with it,
+ * so the embedded keys below stay valid.
+ */
 export const OFFICIAL_MODULE_HUB = OFFICIAL_CONTRIBUTE_HUB
 
 /** The explicit "no key yet" values; scripts/hub-key.sh replaces them. */
@@ -87,7 +91,9 @@ export const moduleHubSchema = z
     origin: z.string().max(400).superRefine((o, ctx) => {
       const problem = originProblem(o)
       if (problem) ctx.addIssue({ code: 'custom', message: `moduleHub.origin ${problem}` })
-    }),
+    })
+    // The legacy official origin was the default, not a choice: it reads as the current official hub.
+    .transform((o) => currentOfficialHub(o)),
     /** Keys given with --module-hub-key; empty = the keys embedded in this ee build (official hub only). */
     publicKeys: z.array(z.string().regex(BASE64)).max(2),
   })
@@ -120,11 +126,14 @@ export function parseModuleHubKeyFlags(flags: string[]): string[] {
 /**
  * What a bootstrap (re-)run saves: explicit flags win, a plain re-run keeps
  * what the company has. Moving to another hub drops the old hub's keys (they
- * were that hub's), so a non-official hub must come with its keys.
+ * were that hub's), so a non-official hub must come with its keys. A stored
+ * legacy official origin moves to the current one with its keys (the receipt
+ * key moved with the hub).
  */
 export function resolveModuleHub(flags: { origin?: string; keys?: string[] }, stored: ModuleHub): ModuleHub {
-  const origin = flags.origin ?? stored.origin
-  const keys = flags.keys ?? (origin === stored.origin ? stored.publicKeys : [])
+  const storedOrigin = currentOfficialHub(stored.origin)
+  const origin = flags.origin ?? storedOrigin
+  const keys = flags.keys ?? (origin === storedOrigin ? stored.publicKeys : [])
   return moduleHubSchema.parse({ origin, publicKeys: keys })
 }
 

@@ -68,7 +68,14 @@ describe('module hub keys (hub-key.ts)', () => {
 describe('settings.moduleHub and the bootstrap flags (root only, never a control verb)', () => {
   it('companies from before modules get the official hub with the embedded keys', () => {
     expect(settingsSchema.parse({ consoleHost: 'os.example.com' }).moduleHub).toEqual({ origin: OFFICIAL_MODULE_HUB, publicKeys: [] })
-    expect(DEFAULT_MODULE_HUB.origin).toBe('https://os.cerberusblue.com')
+    expect(DEFAULT_MODULE_HUB.origin).toBe('https://hub.eigenenterprise.app')
+  })
+
+  it('an upgrade moves a stored old official hub (os.cerberusblue.com) to the Cloud hub, keys kept; a fork hub is kept', () => {
+    const legacy = 'https://os.cerberusblue.com'
+    expect(settingsSchema.parse({ consoleHost: 'os.example.com', moduleHub: { origin: legacy, publicKeys: [] } }).moduleHub).toEqual(DEFAULT_MODULE_HUB)
+    expect(resolveModuleHub({}, { origin: legacy, publicKeys: [A] })).toEqual({ origin: OFFICIAL_MODULE_HUB, publicKeys: [A] })
+    expect(resolveModuleHub({}, { origin: 'https://hub.example.com', publicKeys: [A] })).toEqual({ origin: 'https://hub.example.com', publicKeys: [A] })
   })
 
   it('--module-hub: an https origin (http only for a local test host)', () => {
