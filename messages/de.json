@@ -1564,6 +1564,7 @@
   "chat_history_working": "· Arbeitet…",
   "chat_history_rename_label": "Unterhaltung umbenennen",
   "chat_rename": "Umbenennen",
+  "voice_no_microphone": "Kein Mikrofon angeschlossen, oder der Browser zeigt dieser Seite keines. Schließe eines an, erlaube das Mikrofon für diese Seite und versuche es erneut.",
   "voice_interrupted_kept": "Die Aufnahme wurde unterbrochen. Was du bis dahin gesagt hast, ist noch da.",
   "voice_use_recording": "Aufnahme verwenden",
   "chat_tab_chat": "Chat",

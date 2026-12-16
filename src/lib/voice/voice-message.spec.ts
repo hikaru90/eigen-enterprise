@@ -219,11 +219,25 @@ describe('voice message session', () => {
       expect(session.view().phase).toBe('idle')
     })
 
-    it('any other getUserMedia failure is a microphone error, never a silent nothing', async () => {
+    it('no microphone found (NotFoundError, nothing chosen): says so, with an agent report', async () => {
       const { session, getUserMedia } = setup()
       getUserMedia.mockRejectedValueOnce(Object.assign(new Error('x'), { name: 'NotFoundError' }))
       await session.start()
+      const failure = session.view().failure!
+      expect(failure).toMatchObject({ reason: 'no-microphone', retryable: false })
+      expect(failure.agent).toMatchObject({
+        code: 'NotFoundError',
+        cause: 'NotFoundError: x',
+        details: { chosenDeviceId: null, chosenLabel: null },
+      })
+    })
+
+    it('any other getUserMedia failure is a microphone error, never a silent nothing', async () => {
+      const { session, getUserMedia } = setup()
+      getUserMedia.mockRejectedValueOnce(Object.assign(new Error('x'), { name: 'NotReadableError' }))
+      await session.start()
       expect(session.view().failure).toMatchObject({ reason: 'microphone', retryable: false })
+      expect(session.view().failure!.agent).toMatchObject({ code: 'NotReadableError' })
     })
 
     it('records from the microphone chosen for this browser (the same choice calls use)', async () => {
