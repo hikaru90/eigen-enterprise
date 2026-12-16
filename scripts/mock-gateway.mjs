@@ -9,18 +9,20 @@
  * 2. models.dev catalog fixture (/models.dev.json) — MODELS_DEV_CATALOG_URL override.
  * 3. GitHub device-flow + Copilot token stubs (/gh/*, /copilot_internal/*) —
  *    OAUTH_GITHUB_BASE_URL / OAUTH_GITHUB_API_BASE_URL overrides.
- * 4. The decision model's endpoint (/alpha/decisions, OpenRouter's Decisions API:
- *    Jev, CB2) — see scripts/mock-gateway-decisions.mjs.
+ * 4. The decision model's endpoint (/alpha/decisions, the Decisions API, CB2) — see
+ *    scripts/mock-gateway-decisions.mjs.
  * 5. Embeddings (/v1/embeddings): deterministic vectors — see scripts/mock-gateway-embeddings.mjs.
  * 6. eigenInference on Opper (base `/v3/compat`): chat + embeddings under it, decisions at
  *    `/v3/compat/v1/systemone`, speech at `/v3/audio/transcriptions` + `/v3/audio/speech`,
- *    cost in `usage.cost` or `x-opper-cost` — see scripts/mock-gateway-opper.mjs. The
- *    OpenRouter-shaped routes above stay for the company's own endpoint (BYOK) in e2e.
+ *    cost in `usage.cost` or `x-opper-cost` — see scripts/mock-gateway-opper.mjs. e2e saves
+ *    the company's own endpoint (BYOK) on this base, so every slot runs there.
+ * 7. The endpoint's model list (`/v3/compat/models`, `/v1/models`) — see scripts/mock-gateway-models.mjs.
  */
 import http from 'node:http'
 import { mockChatCompletion } from './mock-gateway-chat.mjs'
 import { mockDecision } from './mock-gateway-decisions.mjs'
 import { mockEmbeddings } from './mock-gateway-embeddings.mjs'
+import { mockModelList } from './mock-gateway-models.mjs'
 import {
   OPPER_COMPAT_PREFIX,
   OPPER_DECISIONS_PATH,
@@ -164,6 +166,12 @@ const server = http.createServer((req, res) => {
   // --- OpenAI-compatible gateway (/v1) -----------------------------------------
   if (!auth.startsWith('Bearer ') || auth.length <= 'Bearer '.length) {
     send(401, { error: { message: 'Missing or malformed Authorization header' } })
+    return
+  }
+  // --- the endpoint's model list (scripts/mock-gateway-models.mjs) --------------
+  const modelList = req.method === 'GET' ? mockModelList(url) : null
+  if (modelList) {
+    send(200, modelList)
     return
   }
   // --- eigenInference on Opper (scripts/mock-gateway-opper.mjs) ---------------

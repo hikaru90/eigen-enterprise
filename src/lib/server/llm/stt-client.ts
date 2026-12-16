@@ -5,18 +5,11 @@ import { llmCreateTranscription } from './llm-client'
 /**
  * Speech to text (`/audio/transcriptions`) runs on the company's speech-to-text slot (CB1,
  * `model-pool.ts`): one model for every transcript in the app — dictation, Memory voice notes
- * and their live previews, and call transcripts. Today the pool's pick is
- * `qwen/qwen3-asr-1.7b` (owner, 2026-11-19, on price: about $0.03 per hour of audio against
- * $0.36 for `openai/gpt-4o-transcribe`, which it replaced). Every pool model must have live
- * endpoints that accept browser `webm`/opus and Safari `m4a` uploads (checked at boot and on
- * Settings → AI). Known trade-off: it is weaker on names than gpt-4o-transcribe, and its
- * OpenRouter endpoints list no supported parameters, so the vocabulary prompt
- * (`stt-vocabulary.ts`) is sent but may have no effect. Quiet audio is still stopped before the
- * upload by `$lib/voice/clip-speech.ts` and judged after by `stt-judge.ts`.
- *
- * When eigenInference runs on Opper the slot's pick there is Mistral Voxtral
- * (`mistral/voxtral-mini-transcribe-3-0`, EU) on Opper's own transcription endpoint; Opper's
- * body has no vocabulary prompt, so none is sent.
+ * and their live previews, and call transcripts. The pool's pick is Mistral Voxtral
+ * (`mistral/voxtral-mini-transcribe-3-0`, EU; no data in the US, owner 2026-12-16) on Opper's own
+ * transcription endpoint; Opper's body has no vocabulary prompt, so none is sent there. Every
+ * pool model must accept browser `webm`/opus and Safari `m4a` uploads. Quiet audio is still
+ * stopped before the upload by `$lib/voice/clip-speech.ts` and judged after by `stt-judge.ts`.
  */
 
 export type SttAudioInput = {

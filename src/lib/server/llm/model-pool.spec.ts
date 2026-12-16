@@ -11,6 +11,8 @@ import {
   chatModels,
   chatOutputBudget,
   chatReasoning,
+  endpointPool,
+  endpointRouteFor,
   isPoolModel,
   isServedOn,
   modelMaxTools,
@@ -27,22 +29,34 @@ describe('the model pool', () => {
     expect(CHOOSABLE_SLOTS).toEqual(['chat', 'stt', 'tts', 'decision'])
   })
 
-  it('recommends exactly one model per slot per provider, and only a model that provider serves', () => {
+  it('recommends exactly one model per slot per provider wherever it serves the slot, and only a model it serves', () => {
     expect(POOL_PROVIDERS).toEqual(['openrouter', 'opper'])
+    const served: Record<(typeof POOL_PROVIDERS)[number], readonly string[]> = {
+      opper: ['chat', 'stt', 'tts', 'decision', 'embedding'],
+      openrouter: ['chat', 'embedding'],
+    }
     for (const provider of POOL_PROVIDERS) {
       for (const slot of MODEL_SLOTS) {
+        const recommended = MODEL_POOL.filter((m) => m.slot === slot && m.recommendedOn?.includes(provider))
+        if (!served[provider].includes(slot)) {
+          expect(poolFor(slot, provider), `${slot} on ${provider}`).toEqual([])
+          expect(recommended, `${slot} on ${provider}`).toHaveLength(0)
+          expect(() => recommendedModel(slot, provider)).toThrow(/exactly one model/)
+          continue
+        }
         const pick = recommendedModel(slot, provider)
         expect(isServedOn(slot, pick, provider), `${slot} on ${provider}`).toBe(true)
-        expect(MODEL_POOL.filter((m) => m.slot === slot && m.recommendedOn?.includes(provider))).toHaveLength(1)
+        expect(recommended).toHaveLength(1)
       }
     }
   })
 
-  it('carries the owner-decided models on OpenRouter: qwen3-asr-1.7b for speech to text, Jev for decisions', () => {
-    expect(recommendedModel('stt', 'openrouter')).toBe('qwen/qwen3-asr-1.7b')
-    expect(recommendedModel('tts', 'openrouter')).toBe('qwen/qwen-audio-3.0-tts-flash')
-    expect(recommendedModel('decision', 'openrouter')).toBe('typesafe/jev-1.13')
+  it('holds no model without an EU route (owner, 2026-12-16: no data in the US): speech and decisions are Opper only', () => {
+    for (const m of MODEL_POOL) expect(m.routes.opper, m.id).toBeDefined()
+    for (const slot of ['stt', 'tts', 'decision'] as const) expect(poolFor(slot, 'openrouter'), slot).toEqual([])
+    expect(recommendedModel('chat', 'openrouter')).toBe('~deepseek/deepseek-flash-latest')
     expect(recommendedModel('embedding', 'openrouter')).toBe('qwen/qwen3-embedding-8b')
+    expect(MODEL_POOL.filter((m) => m.slot === 'embedding').map((m) => m.id)).toEqual(['qwen/qwen3-embedding-8b'])
   })
 
   it('carries the owner-decided models on Opper (2026-11-27): Voxtral speech, clef-flash decisions, all EU', () => {
@@ -79,13 +93,12 @@ describe('the model pool', () => {
 
   it('a pool model the provider does not serve fails loud, telling the owner to pick another in Settings → AI', () => {
     expect(providerRoute('stt', 'mistral/voxtral-mini-transcribe-3-0', 'opper')).toBe('mistral/voxtral-mini-transcribe-3-0')
-    expect(() => providerRoute('stt', 'qwen/qwen3-asr-1.7b', 'opper')).toThrow(ModelNotServedError)
-    expect(() => providerRoute('stt', 'qwen/qwen3-asr-1.7b', 'opper')).toThrow(
-      /"qwen\/qwen3-asr-1.7b" is not available on Opper.*Settings → AI/,
+    expect(() => providerRoute('stt', 'mistral/voxtral-mini-transcribe-3-0', 'openrouter')).toThrow(ModelNotServedError)
+    expect(() => providerRoute('tts', 'mistral/voxtral-mini-tts-3-0', 'openrouter')).toThrow(ModelNotServedError)
+    expect(() => providerRoute('decision', 'ovhcloud/clef-flash', 'openrouter')).toThrow(
+      /"ovhcloud\/clef-flash" is not available on OpenRouter for the decision slot.*Settings → AI/,
     )
-    expect(() => providerRoute('decision', 'typesafe/jev-1.13', 'opper')).toThrow(ModelNotServedError)
-    expect(() => providerRoute('embedding', 'openai/text-embedding-3-small', 'opper')).toThrow(ModelNotServedError)
-    expect(() => providerRoute('decision', 'ovhcloud/clef-flash', 'openrouter')).toThrow(/not available on OpenRouter/)
+    expect(() => providerRoute('embedding', 'qwen/qwen3-embedding-8b', 'opper')).not.toThrow()
     // outside the pool is still its own error
     expect(() => providerRoute('chat', 'vendor/unvetted', 'opper')).toThrow(ModelNotInPoolError)
   })
@@ -106,8 +119,8 @@ describe('the model pool', () => {
   })
 
   it('a model is in the pool only for its own slot', () => {
-    expect(isPoolModel('stt', 'qwen/qwen3-asr-1.7b')).toBe(true)
-    expect(isPoolModel('chat', 'qwen/qwen3-asr-1.7b')).toBe(false)
+    expect(isPoolModel('stt', 'mistral/voxtral-mini-transcribe-3-0')).toBe(true)
+    expect(isPoolModel('chat', 'mistral/voxtral-mini-transcribe-3-0')).toBe(false)
   })
 
   it('a slot cannot hold a model outside the pool: validation fails loud', () => {
@@ -120,7 +133,7 @@ describe('the model pool', () => {
     const chat = poolFor('chat', 'openrouter')
     expect(chat[0]!.recommendedOn).toContain('openrouter')
     expect(chat.every((m) => m.slot === 'chat')).toBe(true)
-    expect(poolFor('stt', 'openrouter').map((m) => m.id)).toEqual(['qwen/qwen3-asr-1.7b'])
+    expect(poolFor('stt', 'openrouter').map((m) => m.id)).toEqual([])
     expect(poolFor('stt', 'opper').map((m) => m.id)).toEqual(['mistral/voxtral-mini-transcribe-3-0'])
     expect(poolFor('decision', 'opper').map((m) => m.id)).toEqual(['ovhcloud/clef-flash'])
     expect(poolFor('embedding', 'opper').map((m) => m.id)).toEqual(['qwen/qwen3-embedding-8b'])
@@ -169,9 +182,38 @@ describe('the model pool', () => {
     expect(modelMaxTools('custom/unlisted')).toBeNull()
   })
 
-  it('Voxtral TTS speaks in its own voice: the app voice (a Qwen voice name) is never sent to it', () => {
+  it('Voxtral TTS speaks in its own voice: the app voice is never sent to it', () => {
     expect(ttsSendsVoice('mistral/voxtral-mini-tts-3-0')).toBe(false)
-    expect(ttsSendsVoice('qwen/qwen-audio-3.0-tts-flash')).toBe(true)
+    expect(MODEL_POOL.filter((m) => m.slot === 'tts').every((m) => !ttsSendsVoice(m.id))).toBe(true)
+  })
+})
+
+describe("the company's own endpoint (GET /models decides the route)", () => {
+  const opperIds = new Set(MODEL_POOL.flatMap((m) => (m.routes.opper ? [m.routes.opper] : [])))
+  const openRouterIds = new Set(MODEL_POOL.flatMap((m) => (m.routes.openrouter ? [m.routes.openrouter] : [])))
+
+  it('routes a pool model by the route id the endpoint lists, in that namespace', () => {
+    expect(endpointRouteFor('embedding', 'qwen/qwen3-embedding-8b', opperIds)).toEqual({ provider: 'opper', route: 'ovhcloud/Qwen3-Embedding-8B' })
+    expect(endpointRouteFor('embedding', 'qwen/qwen3-embedding-8b', openRouterIds)).toEqual({ provider: 'openrouter', route: 'qwen/qwen3-embedding-8b' })
+    expect(endpointRouteFor('decision', 'ovhcloud/clef-flash', opperIds)).toEqual({ provider: 'opper', route: 'ovhcloud/clef-flash' })
+  })
+
+  it('takes the first namespace (POOL_PROVIDERS order) when the endpoint lists both route ids', () => {
+    const both = new Set([...opperIds, ...openRouterIds])
+    expect(endpointRouteFor('chat', '~deepseek/deepseek-flash-latest', both)).toEqual({ provider: 'openrouter', route: '~deepseek/deepseek-flash-latest' })
+  })
+
+  it('matches exact ids only: null when none of the routes is listed, never a near name', () => {
+    expect(endpointRouteFor('decision', 'ovhcloud/clef-flash', openRouterIds)).toBeNull()
+    expect(endpointRouteFor('embedding', 'qwen/qwen3-embedding-8b', new Set(['ovhcloud/qwen3-embedding-8b', 'qwen/qwen3-embedding-8b:free']))).toBeNull()
+    expect(() => endpointRouteFor('chat', 'vendor/unvetted', opperIds)).toThrow(ModelNotInPoolError)
+  })
+
+  it('lists the pool models an endpoint lists for a slot, a recommended model first', () => {
+    expect(endpointPool('decision', openRouterIds)).toEqual([])
+    expect(endpointPool('stt', opperIds).map((m) => m.id)).toEqual(['mistral/voxtral-mini-transcribe-3-0'])
+    const chat = endpointPool('chat', new Set(['mistral:eu/mistral-large-4', 'mistral/deepseek-v4-1-flash-1017']))
+    expect(chat.map((m) => m.id)).toEqual(['~deepseek/deepseek-flash-latest', 'mistralai/mistral-large-4-0'])
   })
 })
 

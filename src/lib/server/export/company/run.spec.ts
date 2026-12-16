@@ -60,7 +60,7 @@ const input = (file: string) => ({
   appVersion: '0.5.38',
   requestedBy: 'u1',
   now: () => new Date('2026-11-23T12:00:00Z'),
-  embedding: { model: 'openai/text-embedding-3-small', dimensions: 1536 },
+  embedding: { model: 'qwen/qwen3-embedding-8b', dimensions: 1536 },
 })
 
 describe('buildCompanyExport', () => {
@@ -98,12 +98,12 @@ describe('buildCompanyExport', () => {
     const { manifest } = await buildCompanyExport(input(file), ports())
     const zip = unzipSync(readFileSync(file))
     expect(manifest.vectors).toEqual({
-      model: 'openai/text-embedding-3-small',
+      model: 'qwen/qwen3-embedding-8b',
       dimensions: 1536,
-      tables: [{ table: 'contact', model: 'openai/text-embedding-3-small', columns: [{ column: 'embedding', dimensions: 1536 }] }],
+      tables: [{ table: 'contact', model: 'qwen/qwen3-embedding-8b', columns: [{ column: 'embedding', dimensions: 1536 }] }],
     })
     expect(JSON.parse(strFromU8(zip['manifest.json'])).vectors).toEqual(manifest.vectors)
-    expect(strFromU8(zip['README.md'])).toContain('openai/text-embedding-3-small, 1536 dimensions')
+    expect(strFromU8(zip['README.md'])).toContain('qwen/qwen3-embedding-8b, 1536 dimensions')
   })
 
   it('adds the open formats and each website app’s database dump, and lists them in the manifest', async () => {

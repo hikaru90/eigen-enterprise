@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { ExtendedPrivateEnv } from '$lib/server/env/private-env'
 import { fetchMockInit, fetchMockUrl } from '$lib/test/vitest-mock-call'
 import { LlmDailyCapError, LlmNotConfiguredError } from './errors'
@@ -13,7 +13,7 @@ import {
   llmCreateSpeech,
   llmCreateTranscription,
 } from './llm-client'
-import { LOW_REASONING_ALLOWANCE, MODEL_POOL, ModelNotInPoolError, ModelNotServedError, recommendedModel } from './model-pool'
+import { LOW_REASONING_ALLOWANCE, MODEL_POOL, ModelNotInPoolError, recommendedModel } from './model-pool'
 
 /** The company's own endpoint routes by OpenRouter's pool ids: chat runs the pool's pick there. */
 const POOL_CHAT = recommendedModel('chat', 'openrouter')
@@ -56,7 +56,7 @@ const { mockEnv, logActivityCallMock, getDbMock, decryptTenantValueMock, PostHog
       mockEnv: {
         LLM_BASE_URL: 'https://example.test',
         LLM_MODEL_CHAT: 'gpt-test',
-        LLM_MODEL_EMBEDDING: 'openai/text-embedding-3-small',
+        LLM_MODEL_EMBEDDING: 'qwen/qwen3-embedding-8b',
         LLM_MIN_REQUEST_INTERVAL_MS: '0',
         LLM_REQUEST_TIMEOUT_MS: '',
         LLM_SERIAL_REQUESTS: '',
@@ -114,6 +114,23 @@ vi.mock('$lib/server/llm/company-ai', () => ({
     pinEmbeddingModel: async (model: string) => model,
   }),
 }))
+/**
+ * The company endpoint's model list (`GET {base}/models`, endpoint-models.ts). By default it lists
+ * every route of the pool, so a model routes under its first namespace (OpenRouter's ids for chat
+ * and embeddings, Opper's for speech, voice and decisions); a test narrows it to what it needs.
+ */
+const { endpointListed } = vi.hoisted(() => ({ endpointListed: new Set<string>() }))
+vi.mock('$lib/server/llm/endpoint-models', () => ({
+  endpointModelIds: async () => endpointListed,
+  resetEndpointModelsCache: () => {},
+}))
+function listEveryPoolRoute(): void {
+  endpointListed.clear()
+  for (const m of MODEL_POOL) for (const route of Object.values(m.routes)) if (route) endpointListed.add(route)
+}
+listEveryPoolRoute()
+beforeEach(() => listEveryPoolRoute())
+
 vi.mock('$lib/server/llm/company-provider', () => ({
   companyOwnerId: async () => 'u1',
 }))
@@ -163,7 +180,7 @@ describe('llm client retries', () => {
     vi.clearAllMocks()
     mockEnv.LLM_BASE_URL = 'https://example.test'
     mockEnv.LLM_MODEL_CHAT = 'gpt-test'
-    mockEnv.LLM_MODEL_EMBEDDING = 'openai/text-embedding-3-small'
+    mockEnv.LLM_MODEL_EMBEDDING = 'qwen/qwen3-embedding-8b'
     mockEnv.LLM_MIN_REQUEST_INTERVAL_MS = '0'
     mockEnv.LLM_REQUEST_TIMEOUT_MS = ''
     mockEnv.LLM_API_KEY = 'key-1'
@@ -785,7 +802,7 @@ describe('llmChatCompletion model override (AI Co-workers C2: only vetted pool m
   it('a pool model of another slot is no chat override either', async () => {
     const fetchMock = okFetch()
     await expect(
-      llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }], modelOverride: 'qwen/qwen3-asr-1.7b' }),
+      llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }], modelOverride: 'mistral/voxtral-mini-transcribe-3-0' }),
     ).rejects.toBeInstanceOf(ModelNotInPoolError)
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -977,7 +994,8 @@ describe('llmCreateTranscription', () => {
     vi.clearAllMocks()
     mockEnv.LLM_REQUEST_TIMEOUT_MS = ''
     mockEnv.LLM_MIN_REQUEST_INTERVAL_MS = '0'
-    mockEnv.LLM_BASE_URL = 'https://example.test'
+    // The company's own endpoint: speech only has EU (Opper) routes, so it is an Opper-compatible base.
+    mockEnv.LLM_BASE_URL = 'https://byok.example/v3/compat'
     mockEnv.LLM_API_KEY = 'key-1'
     // eigenInference on this server: the hosting's endpoint and per-company key
     Object.assign(platformEnv, {
@@ -1007,7 +1025,7 @@ describe('llmCreateTranscription', () => {
       [
         {
           provider: 'endpoint',
-          baseUrl: 'https://db-endpoint.example/api/v1',
+          baseUrl: 'https://db-endpoint.example/v3/compat',
           apiKey: 'db-key',
           apiKeyEncrypted: null,
           modelChat: null,
@@ -1021,7 +1039,7 @@ describe('llmCreateTranscription', () => {
       audio: { bytes: new Uint8Array([1]), format: 'webm' },
     })
     expect(String(fetchMockUrl(fetchMock, 0))).toBe(
-      'https://db-endpoint.example/api/v1/audio/transcriptions',
+      'https://db-endpoint.example/v3/audio/transcriptions',
     )
     const auth = fetchMockInit(fetchMock, 0)?.headers as Record<string, string>
     expect(auth.Authorization).toBe('Bearer db-key')
@@ -1030,7 +1048,7 @@ describe('llmCreateTranscription', () => {
   it('BYOK falls back to the LLM_BASE_URL + LLM_API_KEY endpoint when no DB credentials', async () => {
     const { isByokBilling } = await import('$lib/server/llm/preferences')
     vi.mocked(isByokBilling).mockResolvedValue(true)
-    mockEnv.LLM_BASE_URL = 'https://env-endpoint.example/v1'
+    mockEnv.LLM_BASE_URL = 'https://env-endpoint.example/v3/compat'
     mockEnv.LLM_API_KEY = 'env-key'
     const fetchMock = vi.fn(async () =>
       response(true, 200, { text: 'from env', usage: { cost: 0.001 } }),
@@ -1042,7 +1060,7 @@ describe('llmCreateTranscription', () => {
       audio: { bytes: new Uint8Array([1]), format: 'webm' },
     })
     expect(String(fetchMockUrl(fetchMock, 0))).toBe(
-      'https://env-endpoint.example/v1/audio/transcriptions',
+      'https://env-endpoint.example/v3/audio/transcriptions',
     )
     const auth = fetchMockInit(fetchMock, 0)?.headers as Record<string, string>
     expect(auth.Authorization).toBe('Bearer env-key')
@@ -1068,10 +1086,9 @@ describe('llmCreateTranscription', () => {
     expect(body).not.toHaveProperty('input_audio')
   })
 
-  it("the company's own key posts audio to OpenRouter /audio/transcriptions (BYOK keeps OpenRouter's shape)", async () => {
+  it("the company's own key routes speech by the id its endpoint lists: Voxtral's Opper route, Opper's JSON data-URL shape", async () => {
     const { isByokBilling } = await import('$lib/server/llm/preferences')
     vi.mocked(isByokBilling).mockResolvedValue(true)
-    mockEnv.LLM_BASE_URL = 'https://openrouter.example/api/v1'
     const fetchMock = vi.fn(async () =>
       response(true, 200, { text: 'hello', usage: { cost: 0.001 } }),
     )
@@ -1082,23 +1099,19 @@ describe('llmCreateTranscription', () => {
       audio: { bytes: new Uint8Array([1, 2, 3]), format: 'webm', language: 'en' },
     })
     expect((out as { text: string }).text).toBe('hello')
-    const url = fetchMockUrl(fetchMock, 0)
-    expect(String(url)).toBe('https://openrouter.example/api/v1/audio/transcriptions')
-    const body = JSON.parse(fetchMockInit(fetchMock, 0).body as string) as {
-      model: string
-      input_audio: { data: string; format: string }
-      language: string
-    }
-    expect(body.model).toBe('qwen/qwen3-asr-1.7b')
-    expect(body.input_audio.format).toBe('webm')
-    expect(body.language).toBe('en')
-    expect(body.input_audio.data).toBe(Buffer.from([1, 2, 3]).toString('base64'))
+    expect(String(fetchMockUrl(fetchMock, 0))).toBe('https://byok.example/v3/audio/transcriptions')
+    const body = JSON.parse(fetchMockInit(fetchMock, 0).body as string) as Record<string, unknown>
+    expect(body).toEqual({
+      model: 'mistral/voxtral-mini-transcribe-3-0',
+      audio: `data:audio/webm;base64,${Buffer.from([1, 2, 3]).toString('base64')}`,
+      language: 'en',
+    })
+    expect(body).not.toHaveProperty('input_audio')
   })
 
-  it('passes the vocabulary prompt to OpenAI through the provider passthrough, never as a forced language (own key)', async () => {
+  it("the vocabulary prompt is not sent on Opper's transcription body, and never as a forced language (own key)", async () => {
     const { isByokBilling } = await import('$lib/server/llm/preferences')
     vi.mocked(isByokBilling).mockResolvedValue(true)
-    mockEnv.LLM_BASE_URL = 'https://openrouter.example/api/v1'
     const fetchMock = vi.fn(async () => response(true, 200, { text: 'hallo', usage: { cost: 0.001 } }))
     vi.stubGlobal('fetch', fetchMock)
     await llmCreateTranscription({
@@ -1107,24 +1120,28 @@ describe('llmCreateTranscription', () => {
       audio: { bytes: new Uint8Array([1]), format: 'webm', prompt: 'Names that may come up: Ony.' },
     })
     const body = JSON.parse(fetchMockInit(fetchMock, 0).body as string) as Record<string, unknown>
-    expect(body.provider).toEqual({ options: { openai: { prompt: 'Names that may come up: Ony.' } } })
-    expect(body).not.toHaveProperty('language')
     expect(body).not.toHaveProperty('prompt')
+    expect(body).not.toHaveProperty('provider')
+    expect(body).not.toHaveProperty('language')
   })
 
-  it('no prompt: no provider options at all (own key)', async () => {
+  it('an own endpoint that lists no EU speech model fails loud and sends nothing', async () => {
     const { isByokBilling } = await import('$lib/server/llm/preferences')
     vi.mocked(isByokBilling).mockResolvedValue(true)
-    mockEnv.LLM_BASE_URL = 'https://openrouter.example/api/v1'
-    const fetchMock = vi.fn(async () => response(true, 200, { text: 'x', usage: { cost: 0.001 } }))
+    endpointListed.clear()
+    for (const m of MODEL_POOL) if (m.routes.openrouter) endpointListed.add(m.routes.openrouter)
+    const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
-    await llmCreateTranscription({
+    const err = await llmCreateTranscription({
       task: 'speech.stt',
       userId: 'u1',
       audio: { bytes: new Uint8Array([1]), format: 'webm' },
-    })
-    const body = JSON.parse(fetchMockInit(fetchMock, 0).body as string) as Record<string, unknown>
-    expect(body).not.toHaveProperty('provider')
+    }).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(LlmNotConfiguredError)
+    expect((err as Error).message).toMatch(
+      /Your endpoint lists no EU model for speech to text \(Opper does: mistral\/voxtral-mini-transcribe-3-0\)/,
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('logs STT cost from usage.cost in activity (eigenInference: provider platform)', async () => {
@@ -1452,7 +1469,7 @@ describe('llm client platform AI from hosting (PLATFORM_LLM_*)', () => {
     mockEnv.SERVICE_API_KEY_EUROUTER = 'service-eurouter-key'
     mockEnv.SERVICE_API_KEY_OPENROUTER = 'service-openrouter-key'
     mockEnv.LLM_MODEL_CHAT = 'gpt-test'
-    mockEnv.LLM_MODEL_EMBEDDING = 'openai/text-embedding-3-small'
+    mockEnv.LLM_MODEL_EMBEDDING = 'qwen/qwen3-embedding-8b'
   })
 
   it('eigenInference chat goes to the platform AI endpoint with its key and the company chat slot (PLATFORM_LLM_MODEL_CHAT is not read), cost logged', async () => {
@@ -1647,7 +1664,7 @@ describe('eigenInference on Opper (PLATFORM_LLM_PROVIDER=opper)', () => {
     Object.assign(companyPicks, { chat: null, stt: null, tts: null, decision: null })
     pinnedEmbedding.model = null
     mockEnv.LLM_MODEL_CHAT = 'gpt-test'
-    mockEnv.LLM_MODEL_EMBEDDING = 'text-embedding-3-small'
+    mockEnv.LLM_MODEL_EMBEDDING = 'qwen/qwen3-embedding-8b'
   })
 
   it("chat sends Opper's EU id for the slot's pool model, no OpenRouter session_id, cost from usage.cost", async () => {
@@ -1763,10 +1780,12 @@ describe('eigenInference on Opper (PLATFORM_LLM_PROVIDER=opper)', () => {
     expect(logActivityCallMock).toHaveBeenCalledWith(expect.anything(), 'u1', expect.objectContaining({ baseCostUsd: 0.0000123 }))
   })
 
-  it('embeddings: an install pinned to text-embedding-3-small fails loud on Opper and sends nothing', async () => {
-    pinnedEmbedding.model = 'openai/text-embedding-3-small'
+  it('embeddings: an install pinned to a model that left the pool fails loud on Opper and sends nothing', async () => {
+    pinnedEmbedding.model = 'vendor/retired-embedding'
     vi.stubGlobal('fetch', vi.fn())
-    await expect(llmCreateEmbeddings({ userId: 'u1', task: 'brain.retrieval_embedding', input: 'hello' })).rejects.toBeInstanceOf(ModelNotServedError)
+    const err = await llmCreateEmbeddings({ userId: 'u1', task: 'brain.retrieval_embedding', input: 'hello' }).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(LlmNotConfiguredError)
+    expect((err as Error).message).toMatch(/"vendor\/retired-embedding", which left the model pool/)
     expect(fetch).not.toHaveBeenCalled()
   })
 
@@ -1793,8 +1812,8 @@ describe('eigenInference on Opper (PLATFORM_LLM_PROVIDER=opper)', () => {
     )
   })
 
-  it("speech to text: a stored pick Opper does not serve is ignored, Voxtral runs (picks are for the company's own key)", async () => {
-    companyPicks.stt = 'qwen/qwen3-asr-1.7b'
+  it("speech to text: a stored pick is ignored on eigenInference, Voxtral runs (picks are for the company's own key)", async () => {
+    companyPicks.stt = 'vendor/some-other-stt'
     const fetchMock = vi.fn(async () => json({ id: 't1', text: 'ok', usage: { cost: 0.00001 } }))
     vi.stubGlobal('fetch', fetchMock)
     await llmCreateTranscription({ userId: 'u1', task: 'speech.stt', audio: { bytes: new Uint8Array([1]), format: 'webm' } })
@@ -2046,13 +2065,13 @@ describe('llm client endpoint routing (the endpoint runs the company slots)', ()
   it('embeddings keep the model the install embedded with so far (pinned once), when it is in the pool', async () => {
     mockSequentialDbLimitResults(
       [{ provider: 'endpoint' }],
-      [endpointRow({ modelEmbedding: 'openai/text-embedding-3-small' })],
+      [endpointRow({ modelEmbedding: 'qwen/qwen3-embedding-8b' })],
     )
     const fetchMock = vi.fn(async () => response(true, 200, { usage: { total_tokens: 1 }, data: [] }))
     vi.stubGlobal('fetch', fetchMock)
     await llmCreateEmbeddings({ task: 'memory.capture_embedding', userId: 'u1', input: 'hello' })
     const body = JSON.parse(fetchMockInit(fetchMock, 0).body as string) as { model: string }
-    expect(body.model).toBe('openai/text-embedding-3-small')
+    expect(body.model).toBe('qwen/qwen3-embedding-8b')
   })
 
   it('embeddings with no model anywhere pin the pool’s pick', async () => {
@@ -2067,9 +2086,10 @@ describe('llm client endpoint routing (the endpoint runs the company slots)', ()
 
   it('a pinned embedding model wins over whatever the key has saved', async () => {
     pinnedEmbedding.model = 'qwen/qwen3-embedding-8b'
+    // the key's saved model is not even in the pool: the pin decides, the saved model is never read
     mockSequentialDbLimitResults(
       [{ provider: 'endpoint' }],
-      [endpointRow({ modelEmbedding: 'openai/text-embedding-3-small' })],
+      [endpointRow({ modelEmbedding: 'vendor/other-embedding' })],
     )
     const fetchMock = vi.fn(async () => response(true, 200, { usage: { total_tokens: 1 }, data: [] }))
     vi.stubGlobal('fetch', fetchMock)
@@ -2077,6 +2097,31 @@ describe('llm client endpoint routing (the endpoint runs the company slots)', ()
     expect((JSON.parse(fetchMockInit(fetchMock, 0).body as string) as { model: string }).model).toBe(
       'qwen/qwen3-embedding-8b',
     )
+  })
+
+  it("on an endpoint that lists Opper's ids, chat sends the Opper route of the slot's pool model", async () => {
+    endpointListed.clear()
+    for (const m of MODEL_POOL) if (m.routes.opper) endpointListed.add(m.routes.opper)
+    mockSequentialDbLimitResults([{ provider: 'endpoint' }], [endpointRow({ baseUrl: 'https://api.opper.ai/v3/compat' })])
+    const fetchMock = vi.fn(async () => response(true, 200, { choices: [] }))
+    vi.stubGlobal('fetch', fetchMock)
+    await llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }] })
+    expect((JSON.parse(fetchMockInit(fetchMock, 0).body as string) as { model: string }).model).toBe('mistral/deepseek-v4-1-flash-1017')
+  })
+
+  it('a pick the endpoint does not list fails loud and sends nothing (never swapped for another)', async () => {
+    companyPicks.chat = 'openai/gpt-5-mini'
+    endpointListed.clear()
+    endpointListed.add('~deepseek/deepseek-flash-latest')
+    mockSequentialDbLimitResults([{ provider: 'endpoint' }], [endpointRow()])
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const err = await llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }] }).catch(
+      (e: unknown) => e,
+    )
+    expect(err).toBeInstanceOf(LlmNotConfiguredError)
+    expect((err as Error).message).toMatch(/Your endpoint does not list "openai\/gpt-5-mini" for chat/)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('an embedding model outside the pool fails loud on the first resolution (no silent re-embedding)', async () => {
@@ -2092,7 +2137,7 @@ describe('llm client response parsing and options', () => {
     vi.clearAllMocks()
     mockEnv.LLM_BASE_URL = 'https://example.test'
     mockEnv.LLM_MODEL_CHAT = 'gpt-test'
-    mockEnv.LLM_MODEL_EMBEDDING = 'openai/text-embedding-3-small'
+    mockEnv.LLM_MODEL_EMBEDDING = 'qwen/qwen3-embedding-8b'
     mockEnv.LLM_MIN_REQUEST_INTERVAL_MS = '0'
     mockEnv.LLM_REQUEST_TIMEOUT_MS = ''
     mockEnv.LLM_API_KEY = 'key-1'
@@ -2302,7 +2347,7 @@ describe('llm client timeout and rate limit defaults', () => {
   it('aborts embedding request when LLM_REQUEST_TIMEOUT_MS elapses', async () => {
     mockEnv.LLM_REQUEST_TIMEOUT_MS = '1'
     mockEnv.LLM_MIN_REQUEST_INTERVAL_MS = '0'
-    mockEnv.LLM_MODEL_EMBEDDING = 'openai/text-embedding-3-small'
+    mockEnv.LLM_MODEL_EMBEDDING = 'qwen/qwen3-embedding-8b'
     vi.stubGlobal('fetch', fetchThatWaitsForAbort())
     await expect(llmCreateEmbeddings({ task: 'memory.capture_embedding', userId: 'u1', input: 'hello' })).rejects.toThrow(
       /LLM embedding request timed out after 1ms/,
@@ -2323,6 +2368,12 @@ describe('llm client timeout and rate limit defaults', () => {
 
   it('logs STT response when body is empty', async () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    // speech only has EU (Opper) routes: the own endpoint is an Opper-compatible base
+    const base = mockEnv.LLM_BASE_URL
+    mockEnv.LLM_BASE_URL = 'https://byok.example/v3/compat'
+    onTestFinished(() => {
+      mockEnv.LLM_BASE_URL = base
+    })
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => response(true, 200, null)),
@@ -2538,7 +2589,7 @@ describe('memory content stays out of logs, the AI usage log and PostHog', () =>
     vi.clearAllMocks()
     mockEnv.LLM_BASE_URL = 'https://example.test'
     mockEnv.LLM_MODEL_CHAT = 'gpt-test'
-    mockEnv.LLM_MODEL_EMBEDDING = 'openai/text-embedding-3-small'
+    mockEnv.LLM_MODEL_EMBEDDING = 'qwen/qwen3-embedding-8b'
     mockEnv.LLM_MIN_REQUEST_INTERVAL_MS = '0'
     mockEnv.LLM_REQUEST_TIMEOUT_MS = ''
     mockEnv.LLM_API_KEY = 'key-1'
@@ -2665,6 +2716,11 @@ describe('memory content stays out of logs, the AI usage log and PostHog', () =>
   it('a memory voice note keeps its cost but logs no transcript', async () => {
     const { isByokBilling } = await import('$lib/server/llm/preferences')
     vi.mocked(isByokBilling).mockResolvedValue(true)
+    const base = mockEnv.LLM_BASE_URL
+    mockEnv.LLM_BASE_URL = 'https://byok.example/v3/compat'
+    onTestFinished(() => {
+      mockEnv.LLM_BASE_URL = base
+    })
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => response(true, 200, { text: WORRY, usage: { cost: 0.003 } })),
@@ -2684,7 +2740,7 @@ describe('memory content stays out of logs, the AI usage log and PostHog', () =>
       'u1',
       expect.objectContaining({
         baseCostUsd: 0.003,
-        context: 'stt:qwen/qwen3-asr-1.7b',
+        context: 'stt:mistral/voxtral-mini-transcribe-3-0',
       }),
     )
   })
@@ -2737,7 +2793,7 @@ describe('llm client: per-person daily AI cap (members)', () => {
     vi.clearAllMocks()
     mockEnv.LLM_BASE_URL = 'https://example.test'
     mockEnv.LLM_MODEL_CHAT = 'gpt-test'
-    mockEnv.LLM_MODEL_EMBEDDING = 'openai/text-embedding-3-small'
+    mockEnv.LLM_MODEL_EMBEDDING = 'qwen/qwen3-embedding-8b'
     mockEnv.LLM_MIN_REQUEST_INTERVAL_MS = '0'
     mockEnv.LLM_REQUEST_TIMEOUT_MS = ''
     mockEnv.LLM_API_KEY = 'key-1'

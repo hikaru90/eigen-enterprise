@@ -13,17 +13,16 @@ import { resolveSlot, type SlotTarget } from './slots'
 
 /**
  * The gateway's decision call (plan/phase-company-brain.md §5–§6, CB2): a closed-set
- * question goes to the company's decision slot (Jev, `typesafe/jev-1.13`), never to a chat
- * model. Like every gateway call it resolves the slot for the company (eigenInference or the
+ * question goes to the company's decision slot (the decision model, `ovhcloud/clef-flash` on an
+ * EU route), never to a chat model. Like every gateway call it resolves the slot for the company (eigenInference or the
  * company's own endpoint), checks the member's daily cap, and writes one
  * activity_call_log row per attempt on the acting user (cost provider-reported, never inferred).
  *
- * Contract (OpenRouter's Decisions API, checked live 2026-11-23; `typesafe/jev-1.13` is
- * unlisted in /api/v1/models and refuses /chat/completions):
+ * Contract (the Decisions API shape, checked live 2026-11-23):
  *   POST <origin>/api/alpha/decisions   (the sibling of the OpenAI-compatible /api/v1)
  *   { model, state, questions: { [id]: { type: 'choice', instructions, criteria: { [choice]: criterion } } } }
- *   → { model: 'typesafe/jev-1.13-20260917', answers: { [id]: { type: 'choice', choice, probabilities, confidence } },
- *       usage: { input_tokens, output_tokens, cost, … }, id, provider: 'TypeSafe' }
+ *   → { model: '<the model, a dated snapshot>', answers: { [id]: { type: 'choice', choice, probabilities, confidence } },
+ *       usage: { input_tokens, output_tokens, cost, … }, id, provider }
  * Many questions per call (one state). Other question types exist (score, box, noul); only
  * `choice` is used here.
  *
@@ -43,7 +42,7 @@ export type DecisionQuestion = {
 
 export type DecisionAnswer = {
   choice: string
-  /** Jev's calibrated confidence (0–1) in its choice. */
+  /** The decision model's calibrated confidence (0–1) in its choice. */
   confidence: number
   /** Probability per choice of the closed set. */
   distribution: Record<string, number>
@@ -58,7 +57,7 @@ export type LlmDecideResult = {
   durationMs: number
 }
 
-/** Jev answered with a choice outside the question's closed set: fail loud, never remap. */
+/** The decision model answered with a choice outside the question's closed set: fail loud, never remap. */
 export class DecisionOutOfSetError extends Error {
   constructor(
     readonly questionId: string,
@@ -190,7 +189,7 @@ export async function llmDecide(
   input: {
     /** Who the call is for: cost, the daily cap and the company's slot resolve on this user. */
     userId: string
-    /** What Jev reads: the one text every question is asked about. */
+    /** What the decision model reads: the one text every question is asked about. */
     state: string
     questions: Record<string, DecisionQuestion>
     task: AiTaskId

@@ -37,7 +37,7 @@ test.afterAll(async () => {
   await _sql?.end()
 })
 
-const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 5199}/v1`
+const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 5199}/v3/compat`
 
 /** Point the account at the mock gateway so `/` shows the chat, not the provider gate. */
 async function connectProvider(page: Page): Promise<void> {

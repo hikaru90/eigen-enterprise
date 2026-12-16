@@ -101,6 +101,11 @@ vi.mock('$lib/server/crypto/tenant-encryption', () => ({
   encryptTenantValue: vi.fn(),
 }))
 vi.mock('$lib/server/activity/log-call', () => ({ logActivityCall: vi.fn() }))
+// The owner's OpenRouter key lists OpenRouter's ids (GET /models, endpoint-models.ts): the embedding model's among them.
+vi.mock('$lib/server/llm/endpoint-models', () => ({
+  endpointModelIds: async () => new Set(['~deepseek/deepseek-flash-latest', 'qwen/qwen3-embedding-8b']),
+  resetEndpointModelsCache: () => {},
+}))
 
 import { createThoughtEmbedding } from './embedding'
 

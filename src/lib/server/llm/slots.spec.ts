@@ -2,8 +2,8 @@ import type { CompanyAiSettings } from './company-ai'
 import type { ResolvedLlmConfig } from './types'
 import { describe, expect, it, vi } from 'vitest'
 import { LlmNotConfiguredError } from './errors'
-import { ModelNotInPoolError, ModelNotServedError } from './model-pool'
-import { companyPoolProvider, companySlotSource, resolveSlot, slotRoute, type SlotDeps } from './slots'
+import { MODEL_POOL, ModelNotInPoolError } from './model-pool'
+import { companyEndpointModels, companySlotSource, resolveSlot, slotRoute, type SlotDeps } from './slots'
 
 vi.mock('$lib/server/env/private-env', () => ({ env: { DATABASE_URL: 'postgres://test@localhost:5433/test' } }))
 
@@ -23,6 +23,11 @@ function config(provider: string, over: Partial<ResolvedLlmConfig> = {}): Resolv
 const opper = (over: Partial<ResolvedLlmConfig> = {}) =>
   config('platform', { baseUrl: 'https://api.opper.ai/v3/compat', eigenInferenceProvider: 'opper', ...over })
 
+/** What an Opper key's endpoint lists (GET /models): the pool's Opper routes, every slot. */
+const OPPER_LISTED: ReadonlySet<string> = new Set(MODEL_POOL.flatMap((m) => (m.routes.opper ? [m.routes.opper] : [])))
+/** What an OpenRouter key's endpoint lists of the pool: chat and embedding ids only. */
+const OPENROUTER_LISTED: ReadonlySet<string> = new Set(MODEL_POOL.flatMap((m) => (m.routes.openrouter ? [m.routes.openrouter] : [])))
+
 function settings(over: Partial<CompanyAiSettings> = {}): CompanyAiSettings {
   return {
     useEigenInference: true,
@@ -41,9 +46,13 @@ function deps(over: Partial<SlotDeps> = {}, company: CompanyAiSettings = setting
     byokActive: async () => config('endpoint'),
     harnessAccount: () => undefined,
     harnessUsesOwnKey: async () => false,
+    endpointModels: async () => OPPER_LISTED,
     ...over,
   }
 }
+
+const ownKey = (over: Partial<SlotDeps> = {}, company: Partial<CompanyAiSettings> = {}) =>
+  deps(over, settings({ useEigenInference: false, ...company }))
 
 describe('resolveSlot: one resolution for every model call, for the company', () => {
   it('eigenInference on: every slot goes to the hosting endpoint on Opper, never on an OpenRouter id', async () => {
@@ -69,7 +78,7 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
   })
 
   it('eigenInference ignores the company\'s stored picks: we choose its models (picks are for its own key)', async () => {
-    const picks = { chat: 'openai/gpt-5-mini', stt: 'qwen/qwen3-asr-1.7b', tts: null, decision: 'typesafe/jev-1.13' }
+    const picks = { chat: 'openai/gpt-5-mini', stt: 'mistral/voxtral-mini-transcribe-3-0', tts: null, decision: 'ovhcloud/clef-flash' }
     const d = deps({ eigenInference: async () => opper() }, settings({ picks }))
     await expect(resolveSlot('chat', 'u', d)).resolves.toMatchObject({ model: '~deepseek/deepseek-flash-latest', route: 'mistral/deepseek-v4-1-flash-1017' })
     await expect(resolveSlot('stt', 'u', d)).resolves.toMatchObject({ model: 'mistral/voxtral-mini-transcribe-3-0' })
@@ -78,31 +87,64 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
     await expect(resolveSlot('chat', 'u', byDefault)).resolves.toMatchObject({ source: 'eigeninference', model: '~deepseek/deepseek-flash-latest' })
   })
 
-  it('eigenInference on Opper: the pinned embedding model maps to its Opper route; text-embedding-3-small fails loud', async () => {
+  it('eigenInference on Opper: the pinned embedding model maps to its Opper route', async () => {
     const pinnedQwen = deps({ eigenInference: async () => opper() }, settings({ embeddingModel: 'qwen/qwen3-embedding-8b' }))
     await expect(resolveSlot('embedding', 'u', pinnedQwen)).resolves.toMatchObject({ route: 'ovhcloud/Qwen3-Embedding-8B' })
-    const pinnedOpenAi = deps({ eigenInference: async () => opper() }, settings({ embeddingModel: 'openai/text-embedding-3-small' }))
-    await expect(resolveSlot('embedding', 'u', pinnedOpenAi)).rejects.toBeInstanceOf(ModelNotServedError)
-    // never pinned on Opper either: the provisioned model must be one Opper serves
+  })
+
+  it('an install pinned to an embedding model that left the pool (no EU route) fails loud and calls nothing', async () => {
     const pin = vi.fn(async (m: string) => m)
-    const provisioned = deps({ eigenInference: async () => opper({ modelEmbedding: 'openai/text-embedding-3-small' }), pinEmbeddingModel: pin })
-    await expect(resolveSlot('embedding', 'u', provisioned)).rejects.toBeInstanceOf(ModelNotServedError)
+    const endpointModels = vi.fn(async () => OPPER_LISTED)
+    for (const d of [
+      deps({ eigenInference: async () => opper(), pinEmbeddingModel: pin }, settings({ embeddingModel: 'openai/old-embedding' })),
+      ownKey({ pinEmbeddingModel: pin, endpointModels }, { embeddingModel: 'openai/old-embedding' }),
+    ]) {
+      const err = await resolveSlot('embedding', 'u', d).catch((e: unknown) => e)
+      expect(err).toBeInstanceOf(LlmNotConfiguredError)
+      expect((err as Error).message).toMatch(/"openai\/old-embedding", which left the model pool.*qwen\/qwen3-embedding-8b/)
+    }
     expect(pin).not.toHaveBeenCalled()
+  })
+
+  it('eigenInference on Opper: a provisioned embedding model is pinned only once routed (never one Opper lacks)', async () => {
+    const pin = vi.fn(async (m: string) => m)
+    const provisioned = deps({ eigenInference: async () => opper({ modelEmbedding: 'qwen/qwen3-embedding-8b' }), pinEmbeddingModel: pin })
+    await expect(resolveSlot('embedding', 'u', provisioned)).resolves.toMatchObject({ route: 'ovhcloud/Qwen3-Embedding-8B' })
+    expect(pin).toHaveBeenCalledWith('qwen/qwen3-embedding-8b')
   })
 
   it('a per-call chat model (a co-worker) is sent under the provider id, or fails loud when the provider lacks it', async () => {
     const target = await resolveSlot('chat', 'u', deps({ eigenInference: async () => opper() }))
     expect(slotRoute(target, 'qwen/qwen3.8-flash')).toBe('alibaba:eu/qwen3.8-flash')
     expect(() => slotRoute(target, 'vendor/unvetted')).toThrow(ModelNotInPoolError)
-    // The company's own key routes by OpenRouter's ids (BYOK unchanged).
-    const ownKey = await resolveSlot('chat', 'u', deps({}, settings({ useEigenInference: false })))
-    expect(slotRoute(ownKey, 'qwen/qwen3.8-flash')).toBe('qwen/qwen3.8-flash')
+    // The company's own key routes by the ids its endpoint lists.
+    const onOpenRouter = await resolveSlot('chat', 'u', ownKey({ endpointModels: async () => OPENROUTER_LISTED }))
+    expect(slotRoute(onOpenRouter, 'qwen/qwen3.8-flash')).toBe('qwen/qwen3.8-flash')
+    const onOpperKey = await resolveSlot('chat', 'u', ownKey())
+    expect(slotRoute(onOpperKey, 'qwen/qwen3.8-flash')).toBe('alibaba:eu/qwen3.8-flash')
+    const narrow = await resolveSlot('chat', 'u', ownKey({ endpointModels: async () => new Set(['mistral/deepseek-v4-1-flash-1017']) }))
+    expect(() => slotRoute(narrow, 'qwen/qwen3.8-flash')).toThrow(LlmNotConfiguredError)
+    expect(() => slotRoute(narrow, 'qwen/qwen3.8-flash')).toThrow(/Your endpoint does not list "qwen\/qwen3.8-flash" for chat/)
   })
 
-  it("the company's pool provider: eigenInference's provider when on, OpenRouter on its own key", async () => {
-    expect(await companyPoolProvider(null, deps({ eigenInference: async () => opper() }))).toBe('opper')
-    expect(await companyPoolProvider(null, deps())).toBe('opper')
-    expect(await companyPoolProvider(null, deps({ eigenInference: async () => opper() }, settings({ useEigenInference: false })))).toBe('openrouter')
+  it("the company endpoint's model list: read on its own key, null when the key is not an endpoint or none is saved", async () => {
+    const endpointModels = vi.fn(async () => OPPER_LISTED)
+    expect(await companyEndpointModels(null, ownKey({ endpointModels }))).toEqual({ baseUrl: 'https://endpoint.example/v1', listed: OPPER_LISTED })
+    expect(endpointModels).toHaveBeenCalledWith(expect.objectContaining({ provider: 'endpoint', baseUrl: 'https://endpoint.example/v1' }))
+    expect(await companyEndpointModels(null, ownKey({ byokActive: async () => config('groq') }))).toBeNull()
+    const none = ownKey({
+      byokActive: async () => {
+        throw new LlmNotConfiguredError('no key saved')
+      },
+    })
+    expect(await companyEndpointModels(null, none)).toBeNull()
+    // a list that cannot be read is never "no endpoint"
+    const broken = ownKey({
+      endpointModels: async () => {
+        throw new LlmNotConfiguredError('endpoint answered 500')
+      },
+    })
+    await expect(companyEndpointModels(null, broken)).rejects.toThrow('endpoint answered 500')
   })
 
   it('an eigenInference config that names no provider is a bug: fails loud', async () => {
@@ -127,21 +169,55 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
     expect(byokActive).toHaveBeenCalledWith('owner-olga')
   })
 
-  it('own key: every slot runs on the endpoint with the pool pick, speech and Jev included', async () => {
+  it("own key on an Opper endpoint: every slot runs there under the Opper id the endpoint lists, speech and decisions included", async () => {
     const byokActive = vi.fn(async () => config('endpoint'))
-    const d = deps({ byokActive }, settings({ useEigenInference: false }))
-    for (const [slot, model] of [
-      ['chat', '~deepseek/deepseek-flash-latest'],
-      ['stt', 'qwen/qwen3-asr-1.7b'],
-      ['tts', 'qwen/qwen-audio-3.0-tts-flash'],
-      ['decision', 'typesafe/jev-1.13'],
-      ['embedding', 'qwen/qwen3-embedding-8b'],
+    const endpointModels = vi.fn(async () => OPPER_LISTED)
+    const d = ownKey({ byokActive, endpointModels })
+    for (const [slot, model, route] of [
+      ['chat', '~deepseek/deepseek-flash-latest', 'mistral/deepseek-v4-1-flash-1017'],
+      ['stt', 'mistral/voxtral-mini-transcribe-3-0', 'mistral/voxtral-mini-transcribe-3-0'],
+      ['tts', 'mistral/voxtral-mini-tts-3-0', 'mistral/voxtral-mini-tts-3-0'],
+      ['decision', 'ovhcloud/clef-flash', 'ovhcloud/clef-flash'],
+      ['embedding', 'qwen/qwen3-embedding-8b', 'ovhcloud/Qwen3-Embedding-8B'],
     ] as const) {
       const target = await resolveSlot(slot, 'member-ony', d)
-      expect(target).toMatchObject({ slot, source: 'byok', model, pool: 'openrouter', route: model, config: { provider: 'endpoint' } })
+      expect(target).toMatchObject({ slot, source: 'byok', model, pool: 'opper', route, config: { provider: 'endpoint' } })
+      expect(target.listed).toBe(OPPER_LISTED)
     }
     expect(byokActive).toHaveBeenCalledTimes(5)
     expect(byokActive).toHaveBeenCalledWith('owner-olga')
+    expect(endpointModels).toHaveBeenCalledWith(expect.objectContaining({ provider: 'endpoint' }))
+  })
+
+  it('own key on an OpenRouter endpoint: chat and embeddings run on its ids; decisions and speech fail loud (no EU model listed)', async () => {
+    const d = ownKey({ endpointModels: async () => OPENROUTER_LISTED })
+    await expect(resolveSlot('chat', 'u', d)).resolves.toMatchObject({ model: '~deepseek/deepseek-flash-latest', pool: 'openrouter', route: '~deepseek/deepseek-flash-latest' })
+    await expect(resolveSlot('embedding', 'u', d)).resolves.toMatchObject({ model: 'qwen/qwen3-embedding-8b', pool: 'openrouter', route: 'qwen/qwen3-embedding-8b' })
+    const decision = await resolveSlot('decision', 'u', d).catch((e: unknown) => e)
+    expect(decision).toBeInstanceOf(LlmNotConfiguredError)
+    expect((decision as Error).message).toContain('Your endpoint lists no EU model for decisions (Opper does: ovhcloud/clef-flash)')
+    await expect(resolveSlot('stt', 'u', d)).rejects.toThrow('Your endpoint lists no EU model for speech to text (Opper does: mistral/voxtral-mini-transcribe-3-0)')
+    await expect(resolveSlot('tts', 'u', d)).rejects.toThrow('Your endpoint lists no EU model for text to speech (Opper does: mistral/voxtral-mini-tts-3-0)')
+  })
+
+  it("own key: a pick the endpoint does not list fails loud, never swapped for one it lists", async () => {
+    const d = ownKey(
+      { endpointModels: async () => new Set(['mistral/deepseek-v4-1-flash-1017', 'ovhcloud/clef-flash']) },
+      { picks: { chat: 'openai/gpt-5-mini', stt: null, tts: null, decision: null } },
+    )
+    await expect(resolveSlot('chat', 'u', d)).rejects.toThrow(
+      'Your endpoint does not list "openai/gpt-5-mini" for chat. An owner or admin picks another model in Settings → AI (~deepseek/deepseek-flash-latest).',
+    )
+    await expect(resolveSlot('decision', 'u', d)).resolves.toMatchObject({ model: 'ovhcloud/clef-flash' })
+  })
+
+  it('own key: an endpoint whose model list cannot be read fails the call loud', async () => {
+    const d = ownKey({
+      endpointModels: async () => {
+        throw new LlmNotConfiguredError('The company endpoint answered 401 to https://endpoint.example/v1/models, so its models are unknown.')
+      },
+    })
+    await expect(resolveSlot('chat', 'u', d)).rejects.toThrow(/answered 401/)
   })
 
   it('an onboarding provider outside the pool namespace routes chat by its own saved model: model null', async () => {
@@ -149,7 +225,7 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
     await expect(resolveSlot('chat', 'u', d)).resolves.toMatchObject({ model: null, config: { provider: 'groq' } })
   })
 
-  it('an onboarding provider outside the pool namespace cannot serve speech or Jev: fails loud', async () => {
+  it('an onboarding provider outside the pool namespace cannot serve speech or the decision model: fails loud', async () => {
     const d = deps({ byokActive: async () => config('groq', { modelChat: 'llama-3' }) }, settings({ useEigenInference: false }))
     for (const slot of ['stt', 'tts', 'decision'] as const) {
       await expect(resolveSlot(slot, 'u', d)).rejects.toBeInstanceOf(LlmNotConfiguredError)
@@ -157,12 +233,12 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
   })
 
   it('on its own key, a pick that is in the pool is used', async () => {
-    const d = deps({}, settings({ useEigenInference: false, picks: { chat: 'openai/gpt-5-mini', stt: null, tts: null, decision: null } }))
-    await expect(resolveSlot('chat', 'u', d)).resolves.toMatchObject({ model: 'openai/gpt-5-mini' })
+    const d = ownKey({}, { picks: { chat: 'openai/gpt-5-mini', stt: null, tts: null, decision: null } })
+    await expect(resolveSlot('chat', 'u', d)).resolves.toMatchObject({ model: 'openai/gpt-5-mini', route: 'azure/gpt-5-mini' })
   })
 
   it('on its own key, a stored pick outside the pool fails loud (no silent substitute)', async () => {
-    const d = deps({}, settings({ useEigenInference: false, picks: { chat: 'vendor/unvetted', stt: null, tts: null, decision: null } }))
+    const d = ownKey({}, { picks: { chat: 'vendor/unvetted', stt: null, tts: null, decision: null } })
     await expect(resolveSlot('chat', 'u', d)).rejects.toBeInstanceOf(ModelNotInPoolError)
   })
 
@@ -178,7 +254,7 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
   it('embedding: once pinned, the pin wins and nothing is pinned again', async () => {
     const pin = vi.fn(async (m: string) => m)
     const d = deps(
-      { eigenInference: async () => config('platform', { modelEmbedding: 'openai/text-embedding-3-small' }), pinEmbeddingModel: pin },
+      { eigenInference: async () => config('platform', { modelEmbedding: 'qwen/qwen3-embedding-8b' }), pinEmbeddingModel: pin },
       settings({ embeddingModel: 'qwen/qwen3-embedding-8b' }),
     )
     await expect(resolveSlot('embedding', 'u', d)).resolves.toMatchObject({ model: 'qwen/qwen3-embedding-8b' })
@@ -215,8 +291,8 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
     expect(byokActive).toHaveBeenCalledWith('eval-runner-operator')
   })
 
-  it('the decision slot (Jev) is stored and resolvable; nothing calls it before CB2', async () => {
-    const d = deps({}, settings({ useEigenInference: false }))
-    await expect(resolveSlot('decision', 'u', d)).resolves.toMatchObject({ model: 'typesafe/jev-1.13', source: 'byok' })
+  it('the decision slot is stored and resolvable on an endpoint that lists the decision model', async () => {
+    const d = ownKey()
+    await expect(resolveSlot('decision', 'u', d)).resolves.toMatchObject({ model: 'ovhcloud/clef-flash', source: 'byok' })
   })
 })

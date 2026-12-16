@@ -18,7 +18,7 @@ import { clearAgentRuntime, provideAgentRuntime, type AgentRuntimeHost } from '$
 import { coworkerEmail } from '$lib/coworkers/handle'
 import type { SlotTarget } from '$lib/server/llm/slots'
 import type { DecisionLogEntry } from '$lib/kernel/decision-tools'
-import { mockDecision } from '../../../../scripts/mock-gateway-decisions.mjs'
+import { mockOpperDecision } from '../../../../scripts/mock-gateway-opper.mjs'
 import { buildKernel } from '../../../../modules/index'
 import { dbCoworkerIdentityStore } from './identity-store'
 
@@ -27,7 +27,7 @@ import { dbCoworkerIdentityStore } from './identity-store'
  * specs of what co-workers do with the core: the co-workers and Messages modules from their signed
  * bundles (modules.lock.json; hikaru90/ee-mod-coworkers, hikaru90/ee-mod-messages) registered on a
  * core kernel with their module databases (mod_coworkers, mod_messages), the core's registry and
- * approvals, the core's decision store and Jev path (the decision slot pointed at the mock
+ * approvals, the core's decision store and decision-model path (the decision slot pointed at the mock
  * gateway's decision endpoint on a real HTTP port), the core's agent-runtime host (a scripted
  * runtime in place of the model: it runs each co-worker agent's own instructions and records what
  * every turn carried), and the coworkers bundle's start(ctx) — its trigger listener on Messages'
@@ -36,7 +36,7 @@ import { dbCoworkerIdentityStore } from './identity-store'
  * as a person or as the co-worker, and the tables.
  *
  * The bundles are module singletons (one bound context per process), so a spec file builds one
- * harness in beforeAll and changes the script, Jev's answers and its users per test.
+ * harness in beforeAll and changes the script, the decision model's answers and its users per test.
  */
 
 export type DispatchCall = { agentId: string; sessionId: string; input: string; system: string; modelId: string | undefined; requestedBy?: string }
@@ -44,7 +44,7 @@ export type Script = (call: DispatchCall, n: number) => string | Promise<string>
 
 /** One decision call the core sent to the gateway (the HTTP body). */
 export type JevRequest = { model: string; state: string; questions: Record<string, { type: string; instructions?: string; criteria: Record<string, string> }> }
-/** Jev's answer to question `id` (n-th of the call): [choice, confidence]. */
+/** The decision model's answer to question `id` (n-th of the call): [choice, confidence]. */
 export type JevAnswer = (id: string, n: number) => ['yes' | 'no', number]
 
 /** The co-worker turns' handle (CoworkerTurnsHandle in ee-mod-coworkers), as its start() keeps it on globalThis. */
@@ -92,9 +92,9 @@ const decisionTarget = (baseUrl: string): SlotTarget =>
   ({
     slot: 'decision',
     source: 'byok',
-    model: 'typesafe/jev-1.13',
-    pool: 'openrouter',
-    route: 'typesafe/jev-1.13',
+    model: 'ovhcloud/clef-flash',
+    pool: 'opper',
+    route: 'ovhcloud/clef-flash',
     config: { provider: 'endpoint', baseUrl, apiKey: 'mock', ruleChat: null, ruleEmbedding: null, modelChat: null, modelEmbedding: null },
   }) as unknown as SlotTarget
 
@@ -109,7 +109,7 @@ export async function coworkersOnPostgres(opts: { mode?: ApprovalMode } = {}) {
   const operator = postgres(url, { max: 2, prepare: false, onnotice: () => {} })
   const tag = `${Date.now().toString(36)}${Math.random().toString(16).slice(2, 6)}`
 
-  // ── Jev on the mock gateway's decision endpoint ──────────────────────────────────────────────
+  // ── The decision model on the mock gateway's decision endpoint (Opper's shape) ──────────────────────────────────────────────
   const jev = {
     requests: [] as JevRequest[],
     /** Per question; default: every question "yes" at 0.9. */
@@ -121,8 +121,8 @@ export async function coworkersOnPostgres(opts: { mode?: ApprovalMode } = {}) {
     let raw = ''
     req.on('data', (c) => (raw += c))
     req.on('end', () => {
-      let out: { status: number; body: unknown } = { status: 404, body: {} }
-      if (req.url?.endsWith('/alpha/decisions')) {
+      let out: { status: number; headers?: Record<string, string>; body: unknown } = { status: 404, body: {} }
+      if (req.url?.endsWith('/v1/systemone')) {
         const body = JSON.parse(raw) as JevRequest
         jev.requests.push(body)
         if (jev.fail) out = { status: 500, body: { error: { message: 'gateway down', code: 500 } } }
@@ -133,16 +133,16 @@ export async function coworkersOnPostgres(opts: { mode?: ApprovalMode } = {}) {
               return `[mock-decide:${id}=${choice}@${confidence}]`
             })
             .join(' ')
-          out = mockDecision({ ...body, state: `${body.state}\n${markers}` })
+          out = mockOpperDecision({ ...body, state: `${body.state}\n${markers}` })
         }
       }
-      res.writeHead(out.status, { 'content-type': 'application/json' })
+      res.writeHead(out.status, { 'content-type': 'application/json', ...out.headers })
       res.end(JSON.stringify(out.body))
     })
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const sw = switches()
-  sw.decision = decisionTarget(`http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`)
+  sw.decision = decisionTarget(`http://127.0.0.1:${(server.address() as AddressInfo).port}/v3/compat`)
   /**
    * Puts every switch back (each test starts from shadow, the company's own source, a working
    * ledger) and switches the earlier tests' co-workers off for events (they would still be asked
@@ -321,7 +321,7 @@ export async function coworkersOnPostgres(opts: { mode?: ApprovalMode } = {}) {
   const channelNames = new Map<string, string>()
   /**
    * The conversations made since reset() (this test's). Every spec process on the shared database
-   * hears every other's messages: the event reads below (Jev's calls, decisions, observations) are
+   * hears every other's messages: the event reads below (the decision model's calls, decisions, observations) are
    * about this test's conversations only.
    */
   const current = new Set<string>()
@@ -654,7 +654,7 @@ export async function coworkersOnPostgres(opts: { mode?: ApprovalMode } = {}) {
     runsHere,
     notices,
     decisions,
-    /** Jev's calls about this test's conversations (their state names the channel). */
+    /** The decision model's calls about this test's conversations (their state names the channel). */
     jevRequests: () => jev.requests.filter((r) => [...current].some((id) => channelNames.has(id) && r.state.includes(`#${channelNames.get(id)}`))),
     spend,
     costRows,

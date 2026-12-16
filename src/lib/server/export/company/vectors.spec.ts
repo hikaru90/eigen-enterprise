@@ -15,12 +15,12 @@ const columns = {
 
 describe('vectorManifest', () => {
   it('records the embedding model and dimensions for every exported table with a vector column', () => {
-    expect(vectorManifest(plan, columns, { model: 'openai/text-embedding-3-small', dimensions: 1536 })).toEqual({
-      model: 'openai/text-embedding-3-small',
+    expect(vectorManifest(plan, columns, { model: 'qwen/qwen3-embedding-8b', dimensions: 1536 })).toEqual({
+      model: 'qwen/qwen3-embedding-8b',
       dimensions: 1536,
       tables: [
-        { table: 'thought', model: 'openai/text-embedding-3-small', columns: [{ column: 'embedding', dimensions: 1536 }] },
-        { table: 'brain_wiki_page_embedding', model: 'openai/text-embedding-3-small', columns: [{ column: 'embedding', dimensions: 1536 }] },
+        { table: 'thought', model: 'qwen/qwen3-embedding-8b', columns: [{ column: 'embedding', dimensions: 1536 }] },
+        { table: 'brain_wiki_page_embedding', model: 'qwen/qwen3-embedding-8b', columns: [{ column: 'embedding', dimensions: 1536 }] },
       ],
     })
   })

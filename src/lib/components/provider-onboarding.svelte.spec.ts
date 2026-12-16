@@ -38,7 +38,7 @@ const CATALOG = {
       envVar: 'OPENAI_API_KEY',
       docUrl: null,
       chatModels: [{ id: 'gpt-4o-mini', name: 'GPT-4o mini' }],
-      embeddingModels: [{ id: 'text-embedding-3-small', name: 'text-embedding-3-small' }],
+      embeddingModels: [{ id: 'qwen3-embedding-8b', name: 'qwen3-embedding-8b' }],
     },
   ],
 }

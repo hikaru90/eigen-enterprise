@@ -77,7 +77,7 @@ thoughts:
     cluster: B
 
   - id: ec_021
-    rawText: 'Embedding dim 1536 matches OpenAI text-embedding-3-small. Lock that in.'
+    rawText: 'Embedding dim 1536 matches the shortened Qwen3 embedding. Lock that in.'
     cluster: B
 
   - id: ec_022

@@ -33,7 +33,7 @@ function event(overrides?: Record<string, unknown>) {
         baseUrl: 'https://openrouter.example/api/v1',
         apiKey: 'key-1',
         modelChat: 'openai/gpt-4o-mini',
-        modelEmbedding: 'openai/text-embedding-3-small',
+        modelEmbedding: 'qwen/qwen3-embedding-8b',
         ...(overrides ?? {}),
       }),
     },

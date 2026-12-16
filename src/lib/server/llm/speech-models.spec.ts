@@ -1,147 +1,62 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-// stt-client's imports open the db module, which needs a URL (never connected here)
-const TEST_DB = 'postgres://test@localhost:5433/test'
-const { mockEnv } = vi.hoisted(() => ({ mockEnv: { DATABASE_URL: 'postgres://test@localhost:5433/test' } as Record<string, string | undefined> }))
-vi.mock('$lib/server/env/private-env', () => ({ env: mockEnv }))
+import { describe, expect, it, vi } from 'vitest'
+// company-ai-settings (a type import here, erased) stays out; the env module is mocked for safety
+vi.mock('$lib/server/env/private-env', () => ({ env: { DATABASE_URL: 'postgres://test@localhost:5433/test' } }))
 
-import {
-  checkSpeechModelEndpoints,
-  speechEndpointBaseUrl,
-  reportSpeechModelsAtStartup,
-  resetSpeechModelCheckCache,
-  speechModelProblems,
-  speechModels,
-} from './speech-models'
+import type { CompanyAiView, SlotChoice } from './company-ai-settings'
+import { speechModelStatuses } from './speech-models'
 
-const BASE = 'https://openrouter.ai/api/v1'
-const MODELS = [
-  { feature: 'dictation' as const, model: 'qwen/qwen3-asr-0.6b' },
-  { feature: 'voice' as const, model: 'qwen/qwen3-tts-flash-2026-02-10' },
-]
-
-function endpointsBody(providers: string[]) {
-  return { data: { id: 'x', endpoints: providers.map((provider_name) => ({ provider_name, status: 0 })) } }
+function slot(name: SlotChoice['slot'], model: string, available: boolean): SlotChoice {
+  return { slot: name, model, pick: null, options: [], available }
 }
 
-function fakeFetch(byModel: Record<string, unknown | number>) {
-  return vi.fn(async (url: string) => {
-    const model = decodeURIComponent(url.replace(`${BASE}/models/`, '').replace('/endpoints', ''))
-    const answer = byModel[model]
-    if (typeof answer === 'number') return new Response('nope', { status: answer })
-    return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
-  })
+function view(over: Partial<CompanyAiView> = {}): CompanyAiView {
+  return {
+    useEigenInference: false,
+    provider: 'endpoint',
+    providerLabel: 'api.opper.ai',
+    eigenInferenceAvailable: false,
+    slots: [
+      slot('chat', '~deepseek/deepseek-flash-latest', true),
+      slot('stt', 'mistral/voxtral-mini-transcribe-3-0', true),
+      slot('tts', 'mistral/voxtral-mini-tts-3-0', true),
+      slot('decision', 'ovhcloud/clef-flash', true),
+    ],
+    embeddingModel: null,
+    endpointError: null,
+    ...over,
+  }
 }
 
-beforeEach(() => resetSpeechModelCheckCache())
+describe('speechModelStatuses (the company endpoint lists the speech models, or every call fails)', () => {
+  it('a speech model the endpoint lists is live there, named by the endpoint', () => {
+    expect(speechModelStatuses(view())).toEqual([
+      { feature: 'dictation', model: 'mistral/voxtral-mini-transcribe-3-0', endpoints: 1, providers: ['api.opper.ai'] },
+      { feature: 'voice', model: 'mistral/voxtral-mini-tts-3-0', endpoints: 1, providers: ['api.opper.ai'] },
+    ])
+  })
 
-describe('checkSpeechModelEndpoints', () => {
-  it('counts the live endpoints of each speech model from OpenRouter’s public list', async () => {
-    const fetchFn = fakeFetch({
-      'qwen/qwen3-asr-0.6b': endpointsBody(['PrimeIntellect', 'DeepInfra']),
-      'qwen/qwen3-tts-flash-2026-02-10': endpointsBody([]),
+  it('a speech model the endpoint does not list shows as dead (every call fails)', () => {
+    const v = view({
+      slots: [slot('stt', 'mistral/voxtral-mini-transcribe-3-0', false), slot('tts', 'mistral/voxtral-mini-tts-3-0', true)],
     })
-    const out = await checkSpeechModelEndpoints({ fetchFn, baseUrl: BASE, models: MODELS })
-    expect(out).toEqual([
-      { feature: 'dictation', model: 'qwen/qwen3-asr-0.6b', endpoints: 2, providers: ['PrimeIntellect', 'DeepInfra'] },
-      { feature: 'voice', model: 'qwen/qwen3-tts-flash-2026-02-10', endpoints: 0, providers: [] },
+    expect(speechModelStatuses(v)).toEqual([
+      { feature: 'dictation', model: 'mistral/voxtral-mini-transcribe-3-0', endpoints: 0, providers: [] },
+      { feature: 'voice', model: 'mistral/voxtral-mini-tts-3-0', endpoints: 1, providers: ['api.opper.ai'] },
     ])
-    expect(fetchFn).toHaveBeenCalledWith(`${BASE}/models/qwen/qwen3-asr-0.6b/endpoints`, expect.anything())
   })
 
-  it('a failed lookup is reported as such, never as "fine"', async () => {
-    const fetchFn = fakeFetch({ 'qwen/qwen3-asr-0.6b': 503, 'qwen/qwen3-tts-flash-2026-02-10': { nonsense: true } })
-    const out = await checkSpeechModelEndpoints({ fetchFn, baseUrl: BASE, models: MODELS })
-    expect(out[0]).toEqual({ feature: 'dictation', model: 'qwen/qwen3-asr-0.6b', error: 'OpenRouter answered 503' })
-    expect(out[1]).toMatchObject({ feature: 'voice', error: expect.stringMatching(/unexpected/) })
-  })
-
-  it('is cached for a while, so pages that show it stay fast', async () => {
-    const fetchFn = fakeFetch({
-      'qwen/qwen3-asr-0.6b': endpointsBody(['A']),
-      'qwen/qwen3-tts-flash-2026-02-10': endpointsBody(['B']),
+  it('a model list that could not be read is reported as such, never as fine', () => {
+    const v = view({
+      endpointError: 'The company endpoint answered 503 to https://x.example/v1/models, so its models are unknown.',
+      slots: [slot('stt', 'mistral/voxtral-mini-transcribe-3-0', false), slot('tts', 'mistral/voxtral-mini-tts-3-0', false)],
     })
-    await checkSpeechModelEndpoints({ fetchFn, baseUrl: BASE, models: MODELS })
-    await checkSpeechModelEndpoints({ fetchFn, baseUrl: BASE, models: MODELS })
-    expect(fetchFn).toHaveBeenCalledTimes(2)
-  })
-})
-
-describe('speechModelProblems', () => {
-  it('lists every model with no endpoints or a failed lookup, for the startup log', () => {
-    const problems = speechModelProblems([
-      { feature: 'dictation', model: 'a', endpoints: 2, providers: ['x', 'y'] },
-      { feature: 'voice', model: 'b', endpoints: 0, providers: [] },
-      { feature: 'dictation', model: 'c', error: 'OpenRouter answered 503' },
-    ])
-    expect(problems).toEqual([
-      'voice model b has no endpoints on OpenRouter — every call will fail',
-      'dictation model c could not be checked: OpenRouter answered 503',
-    ])
-  })
-})
-
-describe('reportSpeechModelsAtStartup', () => {
-  it('logs every problem as an error, so a dead model is seen on deploy, not on the first recording', async () => {
-    const log = { error: vi.fn() }
-    await reportSpeechModelsAtStartup(
-      log,
-      async () => [
-        { feature: 'dictation', model: 'a', endpoints: 1, providers: ['x'] },
-        { feature: 'voice', model: 'b', endpoints: 0, providers: [] },
-      ],
-      () => false,
-    )
-    expect(log.error).toHaveBeenCalledTimes(1)
-    expect(log.error).toHaveBeenCalledWith('[speech] voice model b has no endpoints on OpenRouter — every call will fail')
-  })
-
-  it('stays quiet when every model has endpoints', async () => {
-    const log = { error: vi.fn() }
-    await reportSpeechModelsAtStartup(log, async () => [{ feature: 'dictation', model: 'a', endpoints: 1, providers: ['x'] }], () => false)
-    expect(log.error).not.toHaveBeenCalled()
-  })
-
-  it('a box with eigenInference (Opper, EU) never calls openrouter.ai at start (owner 2026-12-16)', async () => {
-    const log = { error: vi.fn() }
-    const check = vi.fn(async () => [])
-    await reportSpeechModelsAtStartup(log, check, () => true)
-    expect(check).not.toHaveBeenCalled()
-  })
-})
-
-describe('speechEndpointBaseUrl', () => {
-  beforeEach(() => {
-    for (const k of Object.keys(mockEnv)) delete mockEnv[k]
-    mockEnv.DATABASE_URL = TEST_DB
-  })
-
-  it("a self-hosted box asks OpenRouter's public catalog (the pool's namespace); OPENROUTER_BASE_URL is not read", () => {
-    mockEnv.OPENROUTER_BASE_URL = 'https://openrouter.example/api/v1'
-    expect(speechEndpointBaseUrl()).toBe('https://openrouter.ai/api/v1')
-  })
-})
-
-describe('speech models on OpenRouter vs Opper', () => {
-  beforeEach(() => {
-    for (const k of Object.keys(mockEnv)) delete mockEnv[k]
-    mockEnv.DATABASE_URL = TEST_DB
-  })
-
-  it("the boot check covers OpenRouter's speech pool only (the endpoint list is OpenRouter's catalog)", () => {
-    expect(speechModels()).toEqual([
-      { feature: 'dictation', model: 'qwen/qwen3-asr-1.7b' },
-      { feature: 'voice', model: 'qwen/qwen-audio-3.0-tts-flash' },
+    expect(speechModelStatuses(v)).toEqual([
+      { feature: 'dictation', model: 'mistral/voxtral-mini-transcribe-3-0', error: v.endpointError },
+      { feature: 'voice', model: 'mistral/voxtral-mini-tts-3-0', error: v.endpointError },
     ])
   })
 
-  it("the catalog checked (for the company's own key) is OpenRouter's public one, never the eigenInference base", () => {
-    Object.assign(mockEnv, {
-      PLATFORM_LLM_BASE_URL: 'https://api.opper.ai/v3/compat',
-      PLATFORM_LLM_API_KEY: 'sk',
-      PLATFORM_LLM_MODEL_CHAT: 'c',
-      PLATFORM_LLM_MODEL_EMBEDDING: 'e',
-      PLATFORM_LLM_PROVIDER: 'opper',
-    })
-    expect(speechEndpointBaseUrl()).toBe('https://openrouter.ai/api/v1')
+  it('a view without the speech slots is a bug: fails loud', () => {
+    expect(() => speechModelStatuses(view({ slots: [] }))).toThrow(/no stt slot/)
   })
 })

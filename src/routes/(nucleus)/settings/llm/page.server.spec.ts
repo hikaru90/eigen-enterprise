@@ -1,30 +1,35 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { getDbMock, isUserAdminMock, decryptTenantValueMock, setSwitchMock, setSlotMock, checkSpeechMock, saveProviderMock } = vi.hoisted(() => ({
+const { getDbMock, isUserAdminMock, decryptTenantValueMock, setSwitchMock, setSlotMock, saveProviderMock } = vi.hoisted(() => ({
   saveProviderMock: vi.fn(),
   getDbMock: vi.fn(),
   isUserAdminMock: vi.fn(),
   decryptTenantValueMock: vi.fn(),
   setSwitchMock: vi.fn(),
   setSlotMock: vi.fn(),
-  checkSpeechMock: vi.fn(),
 }))
 
 vi.mock('$lib/server/llm/company-provider', () => ({ companyOwnerId: async () => 'owner-1' }))
-const viewProvider = vi.hoisted(() => ({ current: 'openrouter' as 'openrouter' | 'opper', eigen: false }))
+const viewProvider = vi.hoisted(() => ({
+  current: 'endpoint' as 'endpoint' | 'opper',
+  eigen: false,
+  ttsListed: true,
+  endpointError: null as string | null,
+}))
 vi.mock('$lib/server/llm/company-ai-settings', async (actual) => ({
   ...(await actual<typeof import('$lib/server/llm/company-ai-settings')>()),
   readCompanyAiView: async () => ({
     useEigenInference: viewProvider.eigen,
     provider: viewProvider.current,
-    providerLabel: viewProvider.current === 'opper' ? 'Opper' : 'OpenRouter',
+    providerLabel: viewProvider.current === 'opper' ? 'Opper' : 'api.opper.ai',
     eigenInferenceAvailable: false,
     embeddingModel: null,
+    endpointError: viewProvider.endpointError,
     slots: [
       { slot: 'chat', model: '~deepseek/deepseek-flash-latest', pick: null, options: [], available: true },
-      { slot: 'stt', model: 'qwen/qwen3-asr-1.7b', pick: null, options: [], available: true },
-      { slot: 'tts', model: 'qwen/qwen-audio-3.0-tts-flash', pick: null, options: [], available: true },
-      { slot: 'decision', model: 'typesafe/jev-1.13', pick: null, options: [], available: true },
+      { slot: 'stt', model: 'mistral/voxtral-mini-transcribe-3-0', pick: null, options: [], available: true },
+      { slot: 'tts', model: 'mistral/voxtral-mini-tts-3-0', pick: null, options: [], available: viewProvider.ttsListed },
+      { slot: 'decision', model: 'ovhcloud/clef-flash', pick: null, options: [], available: true },
     ],
   }),
   setCompanyUseEigenInference: setSwitchMock,
@@ -60,10 +65,6 @@ vi.mock('$lib/server/env/private-env', () => ({
 vi.mock('$lib/server/llm/speech-readiness', () => ({
   speechToTextReadiness: vi.fn(async () => ({ ready: false, missing: 'endpoint_key' })),
 }))
-vi.mock('$lib/server/llm/speech-models', async (actual) => ({
-  ...(await actual<typeof import('$lib/server/llm/speech-models')>()),
-  checkSpeechModelEndpoints: checkSpeechMock,
-}))
 
 import { actions, load } from './+page.server'
 
@@ -88,9 +89,8 @@ describe('settings/llm page server load', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     isUserAdminMock.mockResolvedValue(false)
-    checkSpeechMock.mockResolvedValue([
-      { feature: 'dictation', model: 'qwen/qwen3-asr-0.6b', endpoints: 2, providers: ['A', 'B'] },
-    ])
+    viewProvider.ttsListed = true
+    viewProvider.endpointError = null
     getDbMock.mockReturnValue({
       select: vi.fn(() => makeSelectChain([])),
     })
@@ -136,23 +136,38 @@ describe('settings/llm page server load', () => {
     expect(result.byokConfigured).toBe(true)
   })
 
-  it('carries the speech status: dictation readiness and each speech model’s endpoints', async () => {
+  it('carries the speech status: dictation readiness and whether the endpoint lists each speech model', async () => {
+    viewProvider.ttsListed = false
     const result = await load({
       locals: { user: { id: 'u1', email: 'a@b.c' } },
       url: new URL('http://localhost/settings/llm'),
     } as never)
     expect(result.speech).toEqual({
       dictation: { ready: false, missing: 'endpoint_key' },
-      models: [{ feature: 'dictation', model: 'qwen/qwen3-asr-0.6b', endpoints: 2, providers: ['A', 'B'] }],
+      models: [
+        { feature: 'dictation', model: 'mistral/voxtral-mini-transcribe-3-0', endpoints: 1, providers: ['api.opper.ai'] },
+        { feature: 'voice', model: 'mistral/voxtral-mini-tts-3-0', endpoints: 0, providers: [] },
+      ],
       // Own key: speech runs through the company's endpoint (the component says so), no provider named.
       providerLabel: null,
     })
   })
 
+  it('an endpoint whose model list cannot be read shows the error on each speech model, never as fine', async () => {
+    viewProvider.endpointError = 'The company endpoint answered 503 to https://gw.example/v1/models, so its models are unknown.'
+    const result = await load({
+      locals: { user: { id: 'u1', email: 'a@b.c' } },
+      url: new URL('http://localhost/settings/llm'),
+    } as never)
+    expect(result.speech.models).toEqual([
+      { feature: 'dictation', model: 'mistral/voxtral-mini-transcribe-3-0', error: viewProvider.endpointError },
+      { feature: 'voice', model: 'mistral/voxtral-mini-tts-3-0', error: viewProvider.endpointError },
+    ])
+  })
+
   it('on eigenInference nothing names the provider or a model (wish 60bd7be2)', async () => {
     viewProvider.current = 'opper'
     viewProvider.eigen = true
-    checkSpeechMock.mockClear()
     try {
       const result = await load({
         locals: { user: { id: 'u1', email: 'a@b.c' } },
@@ -160,15 +175,14 @@ describe('settings/llm page server load', () => {
       } as never)
       expect(result.speech).toMatchObject({ models: [], providerLabel: 'eigenInference' })
       expect(result.ai).toMatchObject({ providerLabel: 'eigenInference', slots: [], embeddingModel: null })
-      expect(JSON.stringify({ ai: result.ai, speech: result.speech })).not.toMatch(/Opper|OpenRouter|deepseek|qwen|jev/)
-      expect(checkSpeechMock).not.toHaveBeenCalled()
+      expect(JSON.stringify({ ai: result.ai, speech: result.speech })).not.toMatch(/Opper|OpenRouter|deepseek|qwen|voxtral|clef/)
     } finally {
-      viewProvider.current = 'openrouter'
+      viewProvider.current = 'endpoint'
       viewProvider.eigen = false
     }
   })
 
-  it('carries the company AI settings and checks the speech models the company picked', async () => {
+  it('carries the company AI settings and the status of the speech models the company runs on', async () => {
     const result = await load({
       locals: { user: { id: 'owner-1', email: 'o@b.c' } },
       url: new URL('http://localhost/settings/llm'),
@@ -176,12 +190,11 @@ describe('settings/llm page server load', () => {
     expect(result.isOwner).toBe(true)
     expect(result.canManageAi).toBe(false)
     expect(result.ai.slots.map((s: { slot: string }) => s.slot)).toEqual(['chat', 'stt', 'tts', 'decision'])
-    expect(checkSpeechMock).toHaveBeenCalledWith({
-      models: [
-        { feature: 'dictation', model: 'qwen/qwen3-asr-1.7b' },
-        { feature: 'voice', model: 'qwen/qwen-audio-3.0-tts-flash' },
-      ],
-    })
+    expect(result.ai).toMatchObject({ provider: 'endpoint', providerLabel: 'api.opper.ai' })
+    expect(result.speech.models.map((s: { feature: string; model: string }) => [s.feature, s.model])).toEqual([
+      ['dictation', 'mistral/voxtral-mini-transcribe-3-0'],
+      ['voice', 'mistral/voxtral-mini-tts-3-0'],
+    ])
   })
 })
 

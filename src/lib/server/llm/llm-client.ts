@@ -278,7 +278,7 @@ function requestTimeoutMs(): number {
 
 /**
  * Speech to text has its own budget (wish 671fb8e9): a call's 30 s microphone
- * chunk on `qwen/qwen3-asr-1.7b` via OpenRouter took up to ~45 s in the
+ * chunk on the speech-to-text model of the time (via OpenRouter) took up to ~45 s in the
  * activity log, and one attempt ran past the 60 s chat budget
  * (LLM_REQUEST_TIMEOUT_MS) only to succeed in 41 s on the next — the
  * provider queues, it does not hang. 150 s covers a 60 s chunk (MAX_CHUNK_MS)

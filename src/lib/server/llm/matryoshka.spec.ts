@@ -8,7 +8,7 @@ describe('Matryoshka embedding models', () => {
   it('knows the models trained to be shortened', () => {
     expect(isMatryoshkaModel('qwen/qwen3-embedding-8b')).toBe(true)
     expect(isMatryoshkaModel('qwen/qwen3-embedding-4b')).toBe(true)
-    expect(isMatryoshkaModel('openai/text-embedding-3-small')).toBe(true)
+    expect(isMatryoshkaModel('openai/text-embedding-3-large')).toBe(true)
     expect(isMatryoshkaModel('openai/text-embedding-ada-002')).toBe(false)
   })
 

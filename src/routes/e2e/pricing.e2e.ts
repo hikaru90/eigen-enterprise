@@ -10,7 +10,7 @@ import { registerUser } from './test-helpers'
  * interpret protocol is not something the mock gateway speaks).
  */
 
-const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 5199}/v1`
+const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 5199}/v3/compat`
 
 async function connectProvider(page: Page): Promise<void> {
   const saved = await page.request.post('/api/onboarding/provider', {

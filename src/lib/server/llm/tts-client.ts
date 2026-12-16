@@ -4,15 +4,14 @@ import { llmCreateSpeech } from './llm-client'
 
 /**
  * Speech synthesis (`/audio/speech`) runs on the company's text-to-speech slot (CB1,
- * `model-pool.ts`); the pool's pick is Qwen TTS (`qwen/qwen-audio-3.0-tts-flash`, the successor
- * of qwen/qwen3-tts-flash-2026-02-10, which had no OpenRouter endpoints). The model is never
- * set by environment: `LLM_MODEL_TTS` is gone (a slot only holds a pool model).
+ * `model-pool.ts`); the pool's pick is Mistral Voxtral Mini TTS (`mistral/voxtral-mini-tts-3-0`,
+ * EU), which speaks in its own default voice (ttsVoice 'model-default': no voice is sent). The
+ * model is never set by environment: `LLM_MODEL_TTS` is gone (a slot only holds a pool model).
  */
 
 /**
- * Voice id passed through to the gateway model; must be one of the model's
- * `supported_voices` on OpenRouter (here: loongjohn, male; longanhuan_v3.6, female — the default). "alloy",
- * the old default, is listed by no OpenRouter speech model.
+ * Voice id passed through to a pool model that takes one (model-pool.ts ttsSendsVoice); no pool
+ * model does today, so it is never sent. LLM_TTS_VOICE overrides it.
  */
 export const TTS_VOICE_DEFAULT = 'longanhuan_v3.6'
 

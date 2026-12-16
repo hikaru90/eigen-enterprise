@@ -14,8 +14,8 @@
  * unchanged), and speech beside the compat API at `<origin>/v3/audio/transcriptions` and
  * `/v3/audio/speech` (JSON in, JSON out; stt-tts in llm-client.ts). Cost: `usage.cost`, else the
  * `x-opper-cost` header (embeddings, decisions). The OpenRouter shapes in the gateway (Decisions
- * `/alpha/decisions`, the `web` plugin, session pinning, `input_audio` speech) serve only the
- * company's own endpoint (BYOK), which routes by OpenRouter's ids (slots.ts poolProviderOf).
+ * `/alpha/decisions`, the `web` plugin, session pinning, `input_audio` speech) serve only a
+ * company's own endpoint (BYOK) whose model list names OpenRouter's ids (slots.ts endpointRoute).
  * Per-call cost is always provider-reported, shown per call in Activity.
  *
  * What each secret does since CB1:

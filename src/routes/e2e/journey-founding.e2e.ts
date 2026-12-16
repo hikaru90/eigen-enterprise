@@ -44,7 +44,7 @@ function sql(): postgres.Sql {
   return _sql
 }
 
-const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 5199}/v1`
+const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 5199}/v3/compat`
 const CHAT_MODEL = 'mock-chat-model'
 const EMBED_MODEL = 'mock-embed-model'
 

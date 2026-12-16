@@ -27,7 +27,6 @@ import { errorReport, GENERIC_SENTENCE } from '$lib/server/errors/report'
 import { startJobQueueTicker } from '$lib/server/job-queue/ticker'
 import { platformAiFromEnv } from '$lib/server/llm/platform-llm'
 import { runWithRequestAiContext } from '$lib/server/llm/request-context'
-import { reportSpeechModelsAtStartup } from '$lib/server/llm/speech-models'
 import { startNotificationDispatchTicker } from '$lib/server/memory/notification-dispatch-ticker'
 import { startSecurityTicker } from '$lib/server/security/live'
 import { startReleaseNoticeTicker } from '$lib/server/updates/live'
@@ -277,10 +276,9 @@ const handlePostHogProxy: Handle = async ({ event, resolve }) => {
   return resolve(event)
 }
 
-/** Server start: check the speech models still have OpenRouter endpoints (logs, never blocks boot). */
+/** Server start. */
 export const init: ServerInit = () => {
   assertHarnessRunAllowed(e2eHarness && !dev, process.env, E2E_HARNESS_SENTINEL)
-  void reportSpeechModelsAtStartup()
   // Shared Memory (drizzle/0164): re-seal rows whose key does not match their visibility
   // (the migration's backfill; a safety net after). Logs per person, loud on failure.
   void import('$lib/server/memory/shared-memory-keys')

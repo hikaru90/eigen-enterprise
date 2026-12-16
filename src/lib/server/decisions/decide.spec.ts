@@ -26,7 +26,7 @@ const mail: Mail = { from: 'anna@acme.test', subject: 'Invoice #44', body: 'Wron
 function jevSays(choice: string, confidence: number): DecideDeps['ask'] {
   return vi.fn(
     async (): Promise<LlmDecideResult> => ({
-      model: 'typesafe/jev-1.13-20260917',
+      model: 'ovhcloud/clef-flash',
       answers: { decision: { choice, confidence, distribution: { yes: choice === 'yes' ? confidence : 1 - confidence, no: choice === 'no' ? confidence : 1 - confidence } } },
       costUsd: 0.000017,
       durationMs: 300,
@@ -68,7 +68,7 @@ describe('decide — shadow', () => {
       usedChoice: 'yes',
       usedSource: 'current_judge',
       requestedBy: 'u1',
-      model: 'typesafe/jev-1.13-20260917',
+      model: 'ovhcloud/clef-flash',
       costUsd: 0.000017,
       inputDigest: inputDigest(mail),
     })
@@ -236,7 +236,7 @@ describe('decideMany — one Jev call, many questions about one state', () => {
   function jevAnswers(...answers: Array<[string, number]>): DecideDeps['ask'] {
     return vi.fn(
       async (): Promise<LlmDecideResult> => ({
-        model: 'typesafe/jev-1.13-20260917',
+        model: 'ovhcloud/clef-flash',
         answers: Object.fromEntries(
           answers.map(([choice, confidence], n) => [`q${n}`, { choice, confidence, distribution: { yes: choice === 'yes' ? confidence : 1 - confidence, no: choice === 'no' ? confidence : 1 - confidence } }]),
         ),
@@ -331,7 +331,7 @@ describe('decideMany — one Jev call, many questions about one state', () => {
     const many = Array.from({ length: count }, (_, n) => ({ input: { mail, coworker: { id: `cw-${n}`, role: `Role ${n}` } }, subjectUserId: `cw-${n}` }))
     // Each request answers its own questions: "yes" for even roles, "no" for odd, read from the question text.
     const ask = vi.fn(async (req: Parameters<DecideDeps['ask']>[0]): Promise<LlmDecideResult> => ({
-      model: 'typesafe/jev-1.13-20260917',
+      model: 'ovhcloud/clef-flash',
       answers: Object.fromEntries(
         Object.entries(req.questions).map(([id, q]) => {
           const n = Number(q.instructions.split('Role ').pop())

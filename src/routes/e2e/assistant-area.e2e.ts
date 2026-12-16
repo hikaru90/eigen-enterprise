@@ -19,7 +19,7 @@ const DATABASE_URL = process.env.DATABASE_URL?.trim()
 test.skip(!DATABASE_URL, 'DATABASE_URL not set — the journey makes its user the owner in the test DB')
 
 const SHOTS = 'test-results/assistant-area'
-const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 5199}/v1`
+const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 5199}/v3/compat`
 let email = ''
 let owner: CompanyOwnerSwap | null = null
 

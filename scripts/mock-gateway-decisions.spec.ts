@@ -6,13 +6,13 @@ const question = (criteria: Record<string, string>) => ({ type: 'choice', instru
 describe('mockDecision (OpenRouter Decisions API shape)', () => {
   it('answers every question with its first choice, certain, with the provider-reported cost', () => {
     const out = mockDecision({
-      model: 'typesafe/jev-1.13',
+      model: 'ovhcloud/clef-flash',
       state: 'Some text',
       questions: { a: question({ yes: 'y', no: 'n' }), b: question({ low: 'l', high: 'h' }) },
     })
     expect(out.status).toBe(200)
     expect(out.body).toMatchObject({
-      model: 'typesafe/jev-1.13-mock',
+      model: 'ovhcloud/clef-flash-mock',
       answers: {
         a: { type: 'choice', choice: 'yes', probabilities: { yes: 1, no: 0 }, confidence: 1 },
         b: { type: 'choice', choice: 'low', probabilities: { low: 1, high: 0 }, confidence: 1 },
@@ -23,7 +23,7 @@ describe('mockDecision (OpenRouter Decisions API shape)', () => {
 
   it('a [mock-decide:<question>=<choice>@<confidence>] marker in the state picks the answer', () => {
     const out = mockDecision({
-      model: 'typesafe/jev-1.13',
+      model: 'ovhcloud/clef-flash',
       state: 'Mail text [mock-decide:a=no@0.4]',
       questions: { a: question({ yes: 'y', no: 'n', maybe: 'm' }) },
     })
@@ -37,7 +37,7 @@ describe('mockDecision (OpenRouter Decisions API shape)', () => {
 
   it('a marker may name a choice outside the closed set (to test that the gateway refuses it)', () => {
     const out = mockDecision({
-      model: 'typesafe/jev-1.13',
+      model: 'ovhcloud/clef-flash',
       state: '[mock-decide:a=perhaps@0.9]',
       questions: { a: question({ yes: 'y', no: 'n' }) },
     })

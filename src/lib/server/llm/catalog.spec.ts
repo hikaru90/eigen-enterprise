@@ -22,9 +22,9 @@ const FIXTURE = {
         name: 'GPT-4o mini',
         modalities: { input: ['text'], output: ['text'] },
       },
-      'text-embedding-3-small': {
-        id: 'text-embedding-3-small',
-        name: 'text-embedding-3-small',
+      'qwen3-embedding-8b': {
+        id: 'qwen3-embedding-8b',
+        name: 'qwen3-embedding-8b',
         modalities: { input: ['text'], output: ['embedding'] },
       },
     },
@@ -97,7 +97,7 @@ describe('getProviderCatalog', () => {
 
     const openai = providers.find((p) => p.id === 'openai')!
     expect(openai.embeddingModels).toEqual([
-      { id: 'text-embedding-3-small', name: 'text-embedding-3-small' },
+      { id: 'qwen3-embedding-8b', name: 'qwen3-embedding-8b' },
     ])
   })
 

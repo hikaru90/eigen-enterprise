@@ -27,7 +27,7 @@ describe('logActivityCall', () => {
       provider: 'llm',
       operation: 'embedding',
       task: 'brain.retrieval_embedding',
-      model: 'openai/text-embedding-3-small',
+      model: 'qwen/qwen3-embedding-8b',
       baseCostUsd: 1,
     })
 
@@ -38,7 +38,7 @@ describe('logActivityCall', () => {
       gatewayHost: null,
       operation: 'embedding',
       task: 'brain.retrieval_embedding',
-      model: 'openai/text-embedding-3-small',
+      model: 'qwen/qwen3-embedding-8b',
       context: null,
       baseCostUsd: '1.000000',
       markupUsd: '0.200000',

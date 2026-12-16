@@ -2,7 +2,7 @@
  * The decision model's endpoint on the mock gateway (scripts/mock-gateway.mjs):
  * OpenRouter's Decisions API (`POST /api/alpha/decisions`, served here at
  * `/alpha/decisions` next to the mock's `/v1`), kept pure so it is unit-tested
- * (mock-gateway-decisions.spec.ts). Lets specs, e2e and `evals/brain` run Jev
+ * (mock-gateway-decisions.spec.ts). Lets specs, e2e and `evals/brain` run the decision model's
  * decisions offline (plan/phase-company-brain.md CB2).
  *
  * Request:  { model, state, questions: { [id]: { type: 'choice', instructions, criteria: { [choice]: criterion } } } }

@@ -28,7 +28,7 @@ const DATABASE_URL = process.env.DATABASE_URL?.trim()
 test.skip(!DATABASE_URL, 'DATABASE_URL not set — the journey sets the owner up in the test DB')
 
 const SHOTS = 'test-results/coworkers'
-const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 5199}/v1`
+const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 5199}/v3/compat`
 const MOCK_ANSWER = 'Hello from mock gateway.'
 
 let _sql: postgres.Sql | null = null

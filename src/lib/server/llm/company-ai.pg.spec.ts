@@ -74,9 +74,22 @@ describe.skipIf(!url)('companyAiStore (Postgres)', () => {
     await inRolledBackTx(async () => {
       await db.execute('update company_ai set embedding_model = null' as never)
       const store = companyAiStore()
-      expect(await store.pinEmbeddingModel('openai/text-embedding-3-small')).toBe('openai/text-embedding-3-small')
-      expect(await store.pinEmbeddingModel('qwen/qwen3-embedding-8b')).toBe('openai/text-embedding-3-small')
-      expect((await store.read()).embeddingModel).toBe('openai/text-embedding-3-small')
+      expect(await store.pinEmbeddingModel('qwen/qwen3-embedding-8b')).toBe('qwen/qwen3-embedding-8b')
+      expect((await store.read()).embeddingModel).toBe('qwen/qwen3-embedding-8b')
+      // The pool holds one embedding model, so an earlier pin stands in for another writer: a
+      // later pin never overwrites what is stored, it returns it.
+      await db.execute(`update company_ai set embedding_model = 'vendor/earlier-embedding'` as never)
+      expect(await store.pinEmbeddingModel('qwen/qwen3-embedding-8b')).toBe('vendor/earlier-embedding')
+      expect((await store.read()).embeddingModel).toBe('vendor/earlier-embedding')
+    })
+  })
+
+  it('refuses to pin an embedding model outside the pool before writing', async () => {
+    await inRolledBackTx(async () => {
+      await db.execute('update company_ai set embedding_model = null' as never)
+      const store = companyAiStore()
+      await expect(store.pinEmbeddingModel('openai/old-embedding')).rejects.toBeInstanceOf(ModelNotInPoolError)
+      expect((await store.read()).embeddingModel).toBeNull()
     })
   })
 })

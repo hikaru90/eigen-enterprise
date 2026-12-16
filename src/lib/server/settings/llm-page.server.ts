@@ -14,7 +14,7 @@ import {
 } from '$lib/server/llm/company-ai-settings'
 import { companyOwnerId } from '$lib/server/llm/company-provider'
 import { saveProviderConfig } from '$lib/server/llm/save-provider-config'
-import { checkSpeechModelEndpoints, speechModels } from '$lib/server/llm/speech-models'
+import { speechModelStatuses } from '$lib/server/llm/speech-models'
 import { speechToTextReadiness } from '$lib/server/llm/speech-readiness'
 import { BYOK_ENDPOINT_PROVIDER } from '$lib/server/llm/types'
 import { isByokUiEnabled } from '$lib/server/settings/byok-ui'
@@ -71,15 +71,10 @@ export async function loadLlmSettingsPage(event: RequestEvent) {
     : (endpointRow?.apiKey ?? '')
   const endpointConfigured = Boolean(endpointRow?.baseUrl?.trim() && endpointApiKey.trim())
 
-  const slotModel = (slot: 'stt' | 'tts') => ai.slots.find((s) => s.slot === slot)!.model
-  // The endpoint check is OpenRouter's public catalog: Opper's speech models are not in it. On
+  // On the own key: whether its endpoint lists the speech models (speech-models.ts). On
   // eigenInference no speech model is named (wish 60bd7be2): their health is the hosting's to watch.
-  const [dictation, speechModelStatus] = await Promise.all([
-    speechToTextReadiness(userId),
-    !ai.useEigenInference && ai.provider === 'openrouter'
-      ? checkSpeechModelEndpoints({ models: speechModels({ stt: slotModel('stt'), tts: slotModel('tts') }) })
-      : Promise.resolve([]),
-  ])
+  const dictation = await speechToTextReadiness(userId)
+  const speechModelStatus = !ai.useEigenInference && ai.slots.length > 0 ? speechModelStatuses(ai) : []
 
   return {
     isAdmin,

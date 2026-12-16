@@ -17,7 +17,7 @@ const DATABASE_URL = process.env.DATABASE_URL?.trim()
 test.skip(!DATABASE_URL, 'DATABASE_URL not set — the test sets roles in the test DB')
 
 const SHOTS = process.env.MESSAGES_DEPTH_SHOTS ?? 'test-results/messages-depth'
-const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 5199}/v1`
+const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 5199}/v3/compat`
 
 let _sql: postgres.Sql | null = null
 const sql = () => (_sql ??= postgres(DATABASE_URL!, { prepare: false }))

@@ -50,16 +50,17 @@ vi.mock('$lib/server/llm/company-ai-settings', async (actual) => ({
   ...(await actual<typeof import('$lib/server/llm/company-ai-settings')>()),
   readCompanyAiView: async () => ({
     useEigenInference: m.eigenInference,
-    provider: 'openrouter',
-    providerLabel: 'OpenRouter',
+    provider: m.eigenInference ? 'opper' : 'endpoint',
+    providerLabel: m.eigenInference ? 'Opper' : 'api.opper.ai',
     eigenInferenceAvailable: false,
     slots: [
       { slot: 'chat', model: '~deepseek/deepseek-flash-latest', pick: null, available: true, options: [{ id: '~deepseek/deepseek-flash-latest', note: 'n', recommended: true }, { id: 'openai/gpt-5-mini', note: 'n', recommended: false }] },
-      { slot: 'stt', model: 'qwen/qwen3-asr-1.7b', pick: null, available: true, options: [{ id: 'qwen/qwen3-asr-1.7b', note: 'n', recommended: true }] },
-      { slot: 'tts', model: 'qwen/qwen-audio-3.0-tts-flash', pick: null, available: true, options: [{ id: 'qwen/qwen-audio-3.0-tts-flash', note: 'n', recommended: true }] },
-      { slot: 'decision', model: 'typesafe/jev-1.13', pick: null, available: true, options: [{ id: 'typesafe/jev-1.13', note: 'n', recommended: true }] },
+      { slot: 'stt', model: 'mistral/voxtral-mini-transcribe-3-0', pick: null, available: true, options: [{ id: 'mistral/voxtral-mini-transcribe-3-0', note: 'n', recommended: true }] },
+      { slot: 'tts', model: 'mistral/voxtral-mini-tts-3-0', pick: null, available: true, options: [{ id: 'mistral/voxtral-mini-tts-3-0', note: 'n', recommended: true }] },
+      { slot: 'decision', model: 'ovhcloud/clef-flash', pick: null, available: true, options: [{ id: 'ovhcloud/clef-flash', note: 'n', recommended: true }] },
     ],
     embeddingModel: 'qwen/qwen3-embedding-8b',
+    endpointError: null,
   }),
 }))
 vi.mock('$lib/server/llm/active-provider', () => ({ setActiveLlmProvider: m.setActive }))
@@ -92,8 +93,8 @@ describe('on eigenInference no model or provider is named (wish 60bd7be2)', () =
     m.eigenInference = true
     m.selectQueue.push([{ provider: 'openrouter' }], [])
     const view = await agentSettingsPort.read()
-    expect(view.ai).toMatchObject({ eigenInference: true, modelProvider: 'openrouter', providerLabel: 'eigenInference', slots: [], embeddingModel: null, billing: 'platform' })
-    expect(JSON.stringify(view)).not.toMatch(/deepseek|qwen|jev/)
+    expect(view.ai).toMatchObject({ eigenInference: true, modelProvider: 'opper', providerLabel: 'eigenInference', slots: [], embeddingModel: null, billing: 'platform' })
+    expect(JSON.stringify(view)).not.toMatch(/deepseek|qwen|voxtral|clef|Opper/)
   })
 
   it('whoami: the model is eigenInference', async () => {
@@ -129,13 +130,13 @@ describe('agentSettingsPort.read', () => {
       company: { name: 'Kindred', hasLogo: false },
       ai: {
         eigenInference: false,
-        modelProvider: 'openrouter',
-        providerLabel: 'openrouter',
+        modelProvider: 'endpoint',
+        providerLabel: 'api.opper.ai',
         slots: [
           { slot: 'chat', model: '~deepseek/deepseek-flash-latest', pick: null, available: true, options: ['~deepseek/deepseek-flash-latest', 'openai/gpt-5-mini'] },
-          { slot: 'stt', model: 'qwen/qwen3-asr-1.7b', pick: null, available: true, options: ['qwen/qwen3-asr-1.7b'] },
-          { slot: 'tts', model: 'qwen/qwen-audio-3.0-tts-flash', pick: null, available: true, options: ['qwen/qwen-audio-3.0-tts-flash'] },
-          { slot: 'decision', model: 'typesafe/jev-1.13', pick: null, available: true, options: ['typesafe/jev-1.13'] },
+          { slot: 'stt', model: 'mistral/voxtral-mini-transcribe-3-0', pick: null, available: true, options: ['mistral/voxtral-mini-transcribe-3-0'] },
+          { slot: 'tts', model: 'mistral/voxtral-mini-tts-3-0', pick: null, available: true, options: ['mistral/voxtral-mini-tts-3-0'] },
+          { slot: 'decision', model: 'ovhcloud/clef-flash', pick: null, available: true, options: ['ovhcloud/clef-flash'] },
         ],
         embeddingModel: 'qwen/qwen3-embedding-8b',
         activeProvider: 'endpoint',

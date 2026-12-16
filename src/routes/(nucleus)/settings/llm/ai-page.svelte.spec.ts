@@ -51,8 +51,9 @@ function data(over: Record<string, unknown> = {}, ai: Record<string, unknown> = 
     endpoint: { configured: false, active: true, baseUrl: '', apiKey: '' },
     ai: {
       useEigenInference: true,
-      provider: 'openrouter',
-      providerLabel: 'OpenRouter',
+      provider: 'endpoint',
+      providerLabel: 'api.opper.ai',
+      endpointError: null,
       eigenInferenceAvailable: true,
       embeddingModel: 'qwen/qwen3-embedding-8b',
       slots: [
@@ -63,15 +64,15 @@ function data(over: Record<string, unknown> = {}, ai: Record<string, unknown> = 
           options: [option('~deepseek/deepseek-flash-latest', true), option('openai/gpt-5-mini')],
           available: true,
         },
-        { slot: 'stt', model: 'qwen/qwen3-asr-1.7b', pick: null, options: [option('qwen/qwen3-asr-1.7b', true)], available: true },
+        { slot: 'stt', model: 'mistral/voxtral-mini-transcribe-3-0', pick: null, options: [option('mistral/voxtral-mini-transcribe-3-0', true)], available: true },
         {
           slot: 'tts',
-          model: 'qwen/qwen-audio-3.0-tts-flash',
+          model: 'mistral/voxtral-mini-tts-3-0',
           pick: null,
-          options: [option('qwen/qwen-audio-3.0-tts-flash', true)],
+          options: [option('mistral/voxtral-mini-tts-3-0', true)],
           available: true,
         },
-        { slot: 'decision', model: 'typesafe/jev-1.13', pick: null, options: [option('typesafe/jev-1.13', true)], available: true },
+        { slot: 'decision', model: 'ovhcloud/clef-flash', pick: null, options: [option('ovhcloud/clef-flash', true)], available: true },
       ],
       ...ai,
     },
@@ -92,24 +93,24 @@ describe('Settings → AI provider', () => {
   it('on its own key: one dropdown per role slot, each set to the model the company runs on', async () => {
     render(AiPage, props(data({}, { useEigenInference: false })))
     await expect.element(page.getByLabelText('Chat', { exact: true })).toHaveValue('~deepseek/deepseek-flash-latest')
-    await expect.element(page.getByLabelText('Speech to text')).toHaveValue('qwen/qwen3-asr-1.7b')
-    await expect.element(page.getByLabelText('Text to speech')).toHaveValue('qwen/qwen-audio-3.0-tts-flash')
-    await expect.element(page.getByLabelText('Decisions')).toHaveValue('typesafe/jev-1.13')
+    await expect.element(page.getByLabelText('Speech to text')).toHaveValue('mistral/voxtral-mini-transcribe-3-0')
+    await expect.element(page.getByLabelText('Text to speech')).toHaveValue('mistral/voxtral-mini-tts-3-0')
+    await expect.element(page.getByLabelText('Decisions')).toHaveValue('ovhcloud/clef-flash')
     await expect.element(page.getByRole('option', { name: '~deepseek/deepseek-flash-latest (recommended)' })).toBeInTheDocument()
   })
 
-  it("on its own key a stored pick OpenRouter doesn't serve is shown as not available, never as another model", async () => {
+  it("on its own key a stored pick the endpoint doesn't list is shown as not available, never as another model", async () => {
     const slots = data().ai.slots.map((slot) =>
-      slot.slot === 'stt'
-        ? { slot: 'stt', model: 'mistral/voxtral-mini-transcribe-3-0', pick: 'mistral/voxtral-mini-transcribe-3-0', options: [option('qwen/qwen3-asr-1.7b', true)], available: false }
+      slot.slot === 'chat'
+        ? { slot: 'chat', model: 'openai/gpt-5-mini', pick: 'openai/gpt-5-mini', options: [option('~deepseek/deepseek-flash-latest', true)], available: false }
         : slot,
     )
     render(AiPage, props(data({}, { useEigenInference: false, slots })))
-    await expect.element(page.getByLabelText('Speech to text')).toHaveValue('mistral/voxtral-mini-transcribe-3-0')
-    await expect.element(page.getByRole('option', { name: 'mistral/voxtral-mini-transcribe-3-0 (not available)' })).toBeDisabled()
-    await expect.element(page.getByTestId('slot-unavailable-stt')).toHaveTextContent(/not available on OpenRouter.*Pick another model/)
-    await userEvent.selectOptions(page.getByLabelText('Speech to text'), 'qwen/qwen3-asr-1.7b')
-    expect(submitted).toEqual([{ action: '?/setSlot', fields: { slot: 'stt', model: 'qwen/qwen3-asr-1.7b' } }])
+    await expect.element(page.getByLabelText('Chat', { exact: true })).toHaveValue('openai/gpt-5-mini')
+    await expect.element(page.getByRole('option', { name: 'openai/gpt-5-mini (not available)' })).toBeDisabled()
+    await expect.element(page.getByTestId('slot-unavailable-chat')).toHaveTextContent(/not available on api\.opper\.ai.*Pick another model/)
+    await userEvent.selectOptions(page.getByLabelText('Chat', { exact: true }), '~deepseek/deepseek-flash-latest')
+    expect(submitted).toEqual([{ action: '?/setSlot', fields: { slot: 'chat', model: '~deepseek/deepseek-flash-latest' } }])
   })
 
   it('embedding is not a dropdown: the install’s model is shown as fixed', async () => {

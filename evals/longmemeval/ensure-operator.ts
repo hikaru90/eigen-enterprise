@@ -8,7 +8,7 @@ import { buildJudgeEnv } from './scoring'
 export const LONGMEMEVAL_OPERATOR_USER_ID = 'longmemeval-runner'
 
 const DEFAULT_CHAT_MODEL = 'openai/gpt-4o-mini'
-const DEFAULT_EMBEDDING_MODEL = 'openai/text-embedding-3-small'
+const DEFAULT_EMBEDDING_MODEL = 'qwen/qwen3-embedding-8b'
 
 function resolveOpenRouterConfig(): { apiKey: string; baseUrl: string } {
   const env = buildJudgeEnv(resolveLongMemEvalRoot())

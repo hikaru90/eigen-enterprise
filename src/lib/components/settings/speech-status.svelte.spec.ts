@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
+import { m } from '$lib/paraglide/messages.js'
 import { DICTATION_MISSING_MESSAGE } from '$lib/voice/dictation-readiness'
 import SpeechStatus from './speech-status.svelte'
 
 const liveModels = [
   {
     feature: 'dictation' as const,
-    model: 'qwen/qwen3-asr-0.6b',
+    model: 'mistral/voxtral-mini-transcribe-3-0',
     endpoints: 2,
-    providers: ['PrimeIntellect', 'DeepInfra'],
+    providers: ['api.opper.ai', 'gw.example'],
   },
-  { feature: 'voice' as const, model: 'qwen/qwen3-tts-x', endpoints: 1, providers: ['DeepInfra'] },
+  { feature: 'voice' as const, model: 'mistral/voxtral-mini-tts-3-0', endpoints: 1, providers: ['api.opper.ai'] },
 ]
 
 describe('speech-status.svelte', () => {
@@ -40,7 +41,7 @@ describe('speech-status.svelte', () => {
         liveModels[0]!,
         {
           feature: 'voice' as const,
-          model: 'qwen/qwen3-tts-flash-2026-02-10',
+          model: 'mistral/voxtral-mini-tts-3-0',
           endpoints: 0,
           providers: [],
         },
@@ -48,9 +49,9 @@ describe('speech-status.svelte', () => {
     })
     await expect
       .element(page.getByTestId('speech-model-dictation'))
-      .toHaveTextContent('2 providers (PrimeIntellect, DeepInfra)')
+      .toHaveTextContent('2 providers (api.opper.ai, gw.example)')
     const voice = page.getByTestId('speech-model-voice')
-    await expect.element(voice).toHaveTextContent('No providers on OpenRouter')
+    await expect.element(voice).toHaveTextContent(m.settings_speech_no_providers())
     await expect.element(voice).toHaveAttribute('role', 'alert')
   })
 
@@ -60,17 +61,17 @@ describe('speech-status.svelte', () => {
       models: [
         {
           feature: 'dictation' as const,
-          model: 'qwen/qwen3-asr-0.6b',
-          error: 'OpenRouter answered 503',
+          model: 'mistral/voxtral-mini-transcribe-3-0',
+          error: 'The company endpoint answered 503',
         },
       ],
     })
     await expect
       .element(page.getByTestId('speech-model-dictation'))
-      .toHaveTextContent('Couldn’t check: OpenRouter answered 503')
+      .toHaveTextContent('Couldn’t check: The company endpoint answered 503')
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent('Couldn’t check: OpenRouter answered 503')
+      .toHaveTextContent('Couldn’t check: The company endpoint answered 503')
     await expect
       .element(page.getByRole('button', { name: 'Copy agent instructions' }))
       .toBeInTheDocument()

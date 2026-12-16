@@ -12,7 +12,6 @@ const MATRYOSHKA_MODELS: ReadonlySet<string> = new Set([
   'qwen/qwen3-embedding-0.6b',
   'qwen/qwen3-embedding-4b',
   'qwen/qwen3-embedding-8b',
-  'openai/text-embedding-3-small',
   'openai/text-embedding-3-large',
 ])
 

@@ -29,7 +29,7 @@ const asTheGuardAsks = (current: () => Promise<'public_website' | 'internal_docu
 describe('website.page_audience in shadow (CB2), through the core’s decide()', () => {
   const jev = (choice: 'public_website' | 'internal_document', confidence: number) =>
     vi.fn(async () => ({
-      model: 'typesafe/jev-1.13-20260917',
+      model: 'ovhcloud/clef-flash',
       answers: { decision: { choice, confidence, distribution: { public_website: 1 - confidence, internal_document: confidence } } },
       costUsd: 0.000014,
       durationMs: 300,

@@ -24,7 +24,7 @@ const DATABASE_URL = process.env.DATABASE_URL?.trim()
 test.skip(!DATABASE_URL, 'DATABASE_URL not set — the journey prepares its users in the test DB')
 
 const SHOTS = process.env.CONTRIBUTE_SHOTS ?? 'test-results/contribute-phone-home'
-const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 5199}/v1`
+const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 5199}/v3/compat`
 const HUB_URL = `http://127.0.0.1:${process.env.MOCK_HUB_PORT ?? 5198}`
 
 let _sql: postgres.Sql | null = null

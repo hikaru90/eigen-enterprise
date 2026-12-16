@@ -9,9 +9,15 @@
  * each provider recommends exactly one model per slot. A company's stored pick is a pool id; the
  * provider's id is only what goes on the wire ({@link providerRoute}).
  *
- * - `openrouter`: eigenInference on OpenRouter, and a company's own OpenRouter key.
- * - `opper`: eigenInference on Opper (owner, 2026-11-27): every route is an EU route; a model
- *   with no EU route is not offered there (Jev, qwen3-asr, Qwen TTS, text-embedding-3-small).
+ * - `openrouter`: OpenRouter's ids for the chat and embedding models (a company's own key on an
+ *   OpenRouter-compatible endpoint).
+ * - `opper`: eigenInference on Opper (owner, 2026-11-27): every route is an EU route.
+ *
+ * No data is stored or processed in the US (owner, 2026-12-16): a model without an EU route is
+ * not in the pool at all. Speech, voice and decisions therefore only have Opper routes.
+ *
+ * The company's own endpoint routes by whichever of a model's route ids the endpoint lists
+ * (`GET /models`, endpoint-models.ts; {@link endpointRouteFor}).
  */
 
 import type { AiReasoningLevel } from '$lib/ai-usage/tasks'
@@ -22,7 +28,7 @@ export type PoolProvider = (typeof POOL_PROVIDERS)[number]
 
 const PROVIDER_LABEL: Record<PoolProvider, string> = { openrouter: 'OpenRouter', opper: 'Opper' }
 
-/** chat = the LLM that writes; stt/tts = speech; decision = Jev (closed-set answers, CB2); embedding = vectors. */
+/** chat = the LLM that writes; stt/tts = speech; decision = the decision model (closed-set answers, CB2); embedding = vectors. */
 export const MODEL_SLOTS = ['chat', 'stt', 'tts', 'decision', 'embedding'] as const
 export type ModelSlot = (typeof MODEL_SLOTS)[number]
 
@@ -121,30 +127,6 @@ export const MODEL_POOL: readonly PoolModel[] = [
     pdfAsPageImages: true,
     visionPickOn: ['openrouter', 'opper'],
   },
-  {
-    id: 'qwen/qwen3-asr-1.7b',
-    slot: 'stt',
-    routes: { openrouter: 'qwen/qwen3-asr-1.7b' },
-    vettedOn: '2026-11-19',
-    note: 'Every transcript in the app (owner, on price: about $0.03 per hour of audio). Weaker on names.',
-    recommendedOn: ['openrouter'],
-  },
-  {
-    id: 'qwen/qwen-audio-3.0-tts-flash',
-    slot: 'tts',
-    routes: { openrouter: 'qwen/qwen-audio-3.0-tts-flash' },
-    vettedOn: '2026-11-11',
-    note: "The assistant's voice; live OpenRouter endpoint (Alibaba), voices loongjohn / longanhuan_v3.6.",
-    recommendedOn: ['openrouter'],
-  },
-  {
-    id: 'typesafe/jev-1.13',
-    slot: 'decision',
-    routes: { openrouter: 'typesafe/jev-1.13' },
-    vettedOn: '2026-11-20',
-    note: 'Jev: answers from a closed set (owner maxim: decision shape picks the engine). Called from CB2 on.',
-    recommendedOn: ['openrouter'],
-  },
   // eigenInference on Opper (owner, 2026-11-27): speech on Mistral Voxtral and decisions on
   // clef-flash, all on EU routes; vetted live against Opper's API on that date.
   {
@@ -169,7 +151,7 @@ export const MODEL_POOL: readonly PoolModel[] = [
     slot: 'decision',
     routes: { opper: 'ovhcloud/clef-flash' },
     vettedOn: '2026-11-27',
-    note: "clef-flash on OVHcloud (FR): Opper's closed-set decision model (choice, probabilities, confidence); Jev on Opper is US-only.",
+    note: "clef-flash on OVHcloud (FR): the closed-set decision model (choice, probabilities, confidence).",
     recommendedOn: ['opper'],
   },
   {
@@ -179,13 +161,6 @@ export const MODEL_POOL: readonly PoolModel[] = [
     vettedOn: '2026-11-17',
     note: 'Hosted companies embed with it (owner); Matryoshka, shortened to 1536 dimensions. On Opper: OVHcloud (FR), 1536 dimensions, the same model (vetted 2026-11-27).',
     recommendedOn: ['openrouter', 'opper'],
-  },
-  {
-    id: 'openai/text-embedding-3-small',
-    slot: 'embedding',
-    routes: { openrouter: 'openai/text-embedding-3-small' },
-    vettedOn: '2026-11-20',
-    note: '1536 dimensions natively; for installs whose vectors were made with it.',
   },
 ]
 
@@ -248,6 +223,35 @@ export function isChoosableSlot(value: string): value is ChoosableSlot {
 export function poolFor(slot: ModelSlot, provider: PoolProvider): PoolModel[] {
   return MODEL_POOL.filter((m) => m.slot === slot && m.routes[provider] !== undefined).sort(
     (a, b) => Number(Boolean(b.recommendedOn?.includes(provider))) - Number(Boolean(a.recommendedOn?.includes(provider))),
+  )
+}
+
+/**
+ * On the company's own endpoint: the namespace and id a pool model runs under — the first of its
+ * route ids (in {@link POOL_PROVIDERS} order) that the endpoint lists, matched exactly. null when
+ * the endpoint lists none of them. Throws ModelNotInPoolError outside the pool.
+ */
+export function endpointRouteFor(
+  slot: ModelSlot,
+  model: string,
+  listed: ReadonlySet<string>,
+): { provider: PoolProvider; route: string } | null {
+  const entry = MODEL_POOL.find((m) => m.slot === slot && m.id === model)
+  if (!entry) throw new ModelNotInPoolError(slot, model)
+  for (const provider of POOL_PROVIDERS) {
+    const route = entry.routes[provider]
+    if (route !== undefined && listed.has(route)) return { provider, route }
+  }
+  return null
+}
+
+/**
+ * The pool models the company's own endpoint lists for a slot (by any of their route ids),
+ * a model some provider recommends first: the first entry is the endpoint's pick.
+ */
+export function endpointPool(slot: ModelSlot, listed: ReadonlySet<string>): PoolModel[] {
+  return MODEL_POOL.filter((m) => m.slot === slot && endpointRouteFor(slot, m.id, listed) !== null).sort(
+    (a, b) => Number(Boolean(b.recommendedOn?.length)) - Number(Boolean(a.recommendedOn?.length)),
   )
 }
 

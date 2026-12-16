@@ -63,7 +63,7 @@ async function read(): Promise<SettingsView> {
         eigenInference: companyAi.useEigenInference,
         // On eigenInference nobody is told the provider or the models (wish 60bd7be2): it is eigenInference.
         modelProvider: companyAi.provider,
-        providerLabel: companyAi.useEigenInference ? EIGENINFERENCE_LABEL : companyAi.provider,
+        providerLabel: companyAi.useEigenInference ? EIGENINFERENCE_LABEL : companyAi.providerLabel,
         slots: (companyAi.useEigenInference ? [] : companyAi.slots).map(({ slot, model, pick, available, options }) => ({
           slot,
           model,

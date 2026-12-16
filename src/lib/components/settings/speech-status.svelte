@@ -11,9 +11,8 @@
   /**
    * Settings → AI provider, "Speech": dictation and the assistant's voice run where every other
    * model runs (eigenInference or the company's endpoint). Shows whether dictation can work (and
-   * what is missing), and each speech model's live endpoints on OpenRouter, whose model ids the
-   * pool uses — a model with none fails
-   * every call, so that is shown as an alert, and a failed check never reads as fine.
+   * what is missing), and whether the company's endpoint lists each speech model — a model it
+   * does not list fails every call, so that is shown as an alert, and a failed check never reads as fine.
    */
   let {
     dictation,

@@ -26,7 +26,7 @@ const MOCK_MP3 = Buffer.from([0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x00, 0x00, 0x
 
 const bad = (/** @type {string} */ message) => ({ status: 400, headers: {}, body: { error: { message, code: 400 } } })
 
-/** Decisions at `<base>/v1/systemone`: Jev's answer with the cost moved to the header. */
+/** Decisions at `<base>/v1/systemone`: the decision model's answer with the cost moved to the header. */
 /** @param {any} body @returns {{ status: number, headers: Record<string, string>, body: any }} */
 export function mockOpperDecision(body) {
   const { status, body: answer } = mockDecision(body)

@@ -2,22 +2,23 @@ import { BYOK_ACTIVITY_PROVIDER } from '$lib/server/activity/gateway-providers'
 import { getCurrentTraceGroupId, runWithTrace } from '$lib/server/activity/trace-context'
 import type { SlotTarget } from './slots'
 import { describe, expect, it, vi } from 'vitest'
-import { mockDecision } from '../../../../scripts/mock-gateway-decisions.mjs'
+import { mockOpperDecision } from '../../../../scripts/mock-gateway-opper.mjs'
 import { LlmHttpError, LlmNotConfiguredError, LlmTimeoutError } from './errors'
 import { DECISION_TIMEOUT_BASE_MS, DECISION_TIMEOUT_MAX_MS, DecisionOutOfSetError, decisionTimeoutMs, decisionsUrl, llmDecide, type LlmDecideDeps } from './llm-decide'
 import { ModelNotInPoolError } from './model-pool'
 
-// OpenRouter's Decisions API (Jev) serves only the company's own endpoint (BYOK), which routes by
-// OpenRouter's ids; eigenInference is Opper only (owner 2026-12-16, see the Opper block below).
+// The decision model only has an EU (Opper) route: the company's own endpoint lists it under
+// Opper's id, so the call takes Opper's shape (<base>/v1/systemone, cost in x-opper-cost), as
+// eigenInference does (see the Opper block below).
 const target = (over: Partial<SlotTarget> = {}): SlotTarget => ({
   slot: 'decision',
   source: 'byok',
-  model: 'typesafe/jev-1.13',
-  pool: 'openrouter',
-  route: 'typesafe/jev-1.13',
+  model: 'ovhcloud/clef-flash',
+  pool: 'opper',
+  route: 'ovhcloud/clef-flash',
   config: {
     provider: 'endpoint',
-    baseUrl: 'https://inference.example/v1',
+    baseUrl: 'https://inference.example/v3/compat',
     apiKey: 'sk-secret-key',
     ruleChat: null,
     ruleEmbedding: null,
@@ -27,11 +28,11 @@ const target = (over: Partial<SlotTarget> = {}): SlotTarget => ({
   ...over,
 })
 
-/** The mock gateway's decision endpoint behind a fetch stub: the same contract as OpenRouter's. */
+/** The mock gateway's Opper decision endpoint behind a fetch stub: the same contract as Opper's. */
 function mockFetch(): typeof fetch {
   return vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
-    const { status, body } = mockDecision(JSON.parse(String(init?.body)))
-    return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+    const { status, headers, body } = mockOpperDecision(JSON.parse(String(init?.body)))
+    return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } })
   }) as unknown as typeof fetch
 }
 
@@ -55,7 +56,7 @@ const questions = {
 }
 
 describe('decisionsUrl', () => {
-  it('is the Decisions API next to the OpenAI-compatible /v1 (OpenRouter: /api/alpha/decisions)', () => {
+  it('is the Decisions API next to an OpenAI-compatible /v1 (/api/alpha/decisions)', () => {
     expect(decisionsUrl('https://openrouter.ai/api/v1')).toBe('https://openrouter.ai/api/alpha/decisions')
     expect(decisionsUrl('http://127.0.0.1:5199/v1/')).toBe('http://127.0.0.1:5199/alpha/decisions')
   })
@@ -78,15 +79,15 @@ describe('llmDecide', () => {
       },
       d,
     )
-    expect(out.model).toBe('typesafe/jev-1.13-mock')
+    expect(out.model).toBe('ovhcloud/clef-flash')
     expect(out.answers.mine).toEqual({ choice: 'yes', confidence: 1, distribution: { yes: 1, no: 0 } })
     expect(out.answers.urgency).toMatchObject({ choice: 'high', confidence: 0.8 })
     expect(out.costUsd).toBeCloseTo(0.000014)
     expect(d.fetch).toHaveBeenCalledTimes(1)
     const [url, init] = vi.mocked(d.fetch).mock.calls[0]!
-    expect(url).toBe('https://inference.example/alpha/decisions')
+    expect(url).toBe('https://inference.example/v3/compat/v1/systemone')
     expect(JSON.parse(String(init?.body))).toMatchObject({
-      model: 'typesafe/jev-1.13',
+      model: 'ovhcloud/clef-flash',
       questions: { mine: { type: 'choice', criteria: questions.mine.criteria } },
     })
     expect(d.logged).toEqual([
@@ -95,7 +96,7 @@ describe('llmDecide', () => {
         provider: BYOK_ACTIVITY_PROVIDER,
         gatewayHost: 'inference.example',
         baseCostUsd: 0.000014,
-        operation: 'llm.decide.success(attempt=1,model=typesafe/jev-1.13)',
+        operation: 'llm.decide.success(attempt=1,model=ovhcloud/clef-flash)',
         attempt: 1,
         outcome: 'ok',
       }),
@@ -122,7 +123,7 @@ describe('llmDecide', () => {
     expect(row).toContain('decide:k.id questions=1')
   })
 
-  it('fails loud when Jev answers outside the closed set (no repair, no remap) and logs the call', async () => {
+  it('fails loud when the decision model answers outside the closed set (no repair, no remap) and logs the call', async () => {
     const d = deps()
     const err = await llmDecide({ userId: 'u', state: '[mock-decide:mine=perhaps@0.9]', questions, task: 'decisions.judge', kindId: 'k' }, d).catch((e) => e)
     expect(err).toBeInstanceOf(DecisionOutOfSetError)

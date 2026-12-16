@@ -17,7 +17,7 @@ import { registerUser } from './test-helpers'
  */
 
 // Must match the mock gateway port playwright's webServer starts (playwright.config.ts).
-const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 5199}/v1`
+const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 5199}/v3/compat`
 
 async function expectChatVisible(page: Page): Promise<void> {
   await expect(page.getByTestId('assistant-bar-input')).toBeVisible({ timeout: 15_000 })
