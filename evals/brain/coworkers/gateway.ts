@@ -53,7 +53,7 @@ export type Script = (req: ScriptedRequest) => ScriptedAnswer | null
 export type RecordedRequest = ScriptedRequest & { answered: 'script' | 'upstream' | 'refused' }
 
 export type ScriptedGateway = {
-  /** The origin; the app's PLATFORM_LLM_BASE_URL is `${origin}/v1`. */
+  /** The origin; the app's PLATFORM_LLM_BASE_URL is `${origin}/v3/compat` (eigenInference on Opper). */
   origin: string
   requests: RecordedRequest[]
   setScript(script: Script | null): void

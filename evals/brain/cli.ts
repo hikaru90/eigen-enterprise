@@ -70,7 +70,7 @@ const PLATFORM_KEYS = ['PLATFORM_LLM_BASE_URL', 'PLATFORM_LLM_API_KEY', 'PLATFOR
 export function providerEnvFor(provider: 'platform' | 'mock', env: Record<string, string | undefined>, mockOrigin: string | null): Record<string, string> {
   if (provider === 'mock') {
     if (!mockOrigin) throw new Error('the mock provider needs the mock gateway’s origin')
-    return { PLATFORM_LLM_BASE_URL: `${mockOrigin}/v1`, PLATFORM_LLM_API_KEY: 'mock', PLATFORM_LLM_MODEL_CHAT: 'mock-chat-model', PLATFORM_LLM_MODEL_EMBEDDING: 'mock-embed-model', PLATFORM_LLM_PROVIDER: 'opper' }
+    return { PLATFORM_LLM_BASE_URL: `${mockOrigin}/v3/compat`, PLATFORM_LLM_API_KEY: 'mock', PLATFORM_LLM_MODEL_CHAT: 'mistral/deepseek-v4-1-flash-1017', PLATFORM_LLM_MODEL_EMBEDDING: 'ovhcloud/Qwen3-Embedding-8B', PLATFORM_LLM_PROVIDER: 'opper' }
   }
   const missing = PLATFORM_KEYS.filter((k) => !env[k]?.trim())
   if (missing.length > 0) {

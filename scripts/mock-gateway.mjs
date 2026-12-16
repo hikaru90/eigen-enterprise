@@ -12,11 +12,25 @@
  * 4. The decision model's endpoint (/alpha/decisions, OpenRouter's Decisions API:
  *    Jev, CB2) — see scripts/mock-gateway-decisions.mjs.
  * 5. Embeddings (/v1/embeddings): deterministic vectors — see scripts/mock-gateway-embeddings.mjs.
+ * 6. eigenInference on Opper (base `/v3/compat`): chat + embeddings under it, decisions at
+ *    `/v3/compat/v1/systemone`, speech at `/v3/audio/transcriptions` + `/v3/audio/speech`,
+ *    cost in `usage.cost` or `x-opper-cost` — see scripts/mock-gateway-opper.mjs. The
+ *    OpenRouter-shaped routes above stay for the company's own endpoint (BYOK) in e2e.
  */
 import http from 'node:http'
 import { mockChatCompletion } from './mock-gateway-chat.mjs'
 import { mockDecision } from './mock-gateway-decisions.mjs'
 import { mockEmbeddings } from './mock-gateway-embeddings.mjs'
+import {
+  OPPER_COMPAT_PREFIX,
+  OPPER_DECISIONS_PATH,
+  OPPER_SPEECH_PATH,
+  OPPER_TRANSCRIPTIONS_PATH,
+  mockOpperDecision,
+  mockOpperSpeech,
+  mockOpperTranscription,
+  opperEmbeddingHeaders,
+} from './mock-gateway-opper.mjs'
 
 const port = Number(process.env.MOCK_GATEWAY_PORT ?? 5199)
 
@@ -77,9 +91,25 @@ const server = http.createServer((req, res) => {
   const url = req.url ?? ''
   const auth = req.headers.authorization ?? ''
 
-  const send = (status, body) => {
-    res.writeHead(status, { 'content-type': 'application/json' })
+  const send = (status, body, headers = {}) => {
+    res.writeHead(status, { 'content-type': 'application/json', ...headers })
     res.end(JSON.stringify(body))
+  }
+  /** Reads a JSON body, then answers with `handle(body)` ({ status, headers?, body }). */
+  const jsonRoute = (handle) => {
+    let raw = ''
+    req.on('data', (chunk) => (raw += chunk))
+    req.on('end', () => {
+      let body
+      try {
+        body = JSON.parse(raw)
+      } catch {
+        send(400, { error: { message: 'mock gateway: request body is not JSON' } })
+        return
+      }
+      const out = handle(body)
+      send(out.status, out.body, out.headers ?? {})
+    })
   }
 
   // --- models.dev catalog fixture --------------------------------------------
@@ -136,6 +166,27 @@ const server = http.createServer((req, res) => {
     send(401, { error: { message: 'Missing or malformed Authorization header' } })
     return
   }
+  // --- eigenInference on Opper (scripts/mock-gateway-opper.mjs) ---------------
+  if (req.method === 'POST' && url === OPPER_DECISIONS_PATH) {
+    jsonRoute(mockOpperDecision)
+    return
+  }
+  if (req.method === 'POST' && url === OPPER_TRANSCRIPTIONS_PATH) {
+    jsonRoute(mockOpperTranscription)
+    return
+  }
+  if (req.method === 'POST' && url === OPPER_SPEECH_PATH) {
+    jsonRoute(mockOpperSpeech)
+    return
+  }
+  if (req.method === 'POST' && url === `${OPPER_COMPAT_PREFIX}/embeddings`) {
+    jsonRoute((body) => {
+      const out = mockEmbeddings(body)
+      return out.status === 200 ? { ...out, headers: opperEmbeddingHeaders() } : out
+    })
+    return
+  }
+
   if (req.method === 'POST' && url.endsWith('/chat/completions')) {
     let raw = ''
     req.on('data', (chunk) => (raw += chunk))

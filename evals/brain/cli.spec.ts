@@ -51,12 +51,12 @@ describe('the provider', () => {
     expect(() => providerEnvFor('platform', {}, null)).toThrow(/PLATFORM_LLM_BASE_URL, PLATFORM_LLM_API_KEY, PLATFORM_LLM_MODEL_CHAT, PLATFORM_LLM_MODEL_EMBEDDING, PLATFORM_LLM_PROVIDER/)
   })
 
-  it('mock: the mock gateway’s address and models', () => {
+  it('mock: the mock gateway as Opper (its /v3/compat base) with the opper pool’s model ids', () => {
     expect(providerEnvFor('mock', {}, 'http://127.0.0.1:5299')).toEqual({
-      PLATFORM_LLM_BASE_URL: 'http://127.0.0.1:5299/v1',
+      PLATFORM_LLM_BASE_URL: 'http://127.0.0.1:5299/v3/compat',
       PLATFORM_LLM_API_KEY: 'mock',
-      PLATFORM_LLM_MODEL_CHAT: 'mock-chat-model',
-      PLATFORM_LLM_MODEL_EMBEDDING: 'mock-embed-model',
+      PLATFORM_LLM_MODEL_CHAT: 'mistral/deepseek-v4-1-flash-1017',
+      PLATFORM_LLM_MODEL_EMBEDDING: 'ovhcloud/Qwen3-Embedding-8B',
       PLATFORM_LLM_PROVIDER: 'opper',
     })
   })
