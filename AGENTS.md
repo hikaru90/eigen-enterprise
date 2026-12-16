@@ -53,6 +53,7 @@
 | Test DB | `npm run db:up` |
 | E2E (throwaway harness) | `npm run test:e2e` |
 | Migrations (test DB) | `npm run db:migrate` |
+| Wishes round | `node scripts/wishes.mjs list` |
 
 ## Repo map
 
