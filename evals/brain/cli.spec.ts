@@ -45,10 +45,10 @@ describe('chat order', () => {
 })
 
 describe('the provider', () => {
-  it('platform: the four PLATFORM_LLM_* of the hosted-box contract, all or nothing', () => {
-    const env = { PLATFORM_LLM_BASE_URL: 'https://x/v1', PLATFORM_LLM_API_KEY: 'k', PLATFORM_LLM_MODEL_CHAT: 'c', PLATFORM_LLM_MODEL_EMBEDDING: 'e' }
+  it('platform: the PLATFORM_LLM_* of the hosted-box contract incl. the provider (Opper), all or nothing', () => {
+    const env = { PLATFORM_LLM_BASE_URL: 'https://x/v1', PLATFORM_LLM_API_KEY: 'k', PLATFORM_LLM_MODEL_CHAT: 'c', PLATFORM_LLM_MODEL_EMBEDDING: 'e', PLATFORM_LLM_PROVIDER: 'opper' }
     expect(providerEnvFor('platform', env, null)).toEqual(env)
-    expect(() => providerEnvFor('platform', {}, null)).toThrow(/PLATFORM_LLM_BASE_URL, PLATFORM_LLM_API_KEY, PLATFORM_LLM_MODEL_CHAT, PLATFORM_LLM_MODEL_EMBEDDING/)
+    expect(() => providerEnvFor('platform', {}, null)).toThrow(/PLATFORM_LLM_BASE_URL, PLATFORM_LLM_API_KEY, PLATFORM_LLM_MODEL_CHAT, PLATFORM_LLM_MODEL_EMBEDDING, PLATFORM_LLM_PROVIDER/)
   })
 
   it('mock: the mock gateway’s address and models', () => {
@@ -57,6 +57,7 @@ describe('the provider', () => {
       PLATFORM_LLM_API_KEY: 'mock',
       PLATFORM_LLM_MODEL_CHAT: 'mock-chat-model',
       PLATFORM_LLM_MODEL_EMBEDDING: 'mock-embed-model',
+      PLATFORM_LLM_PROVIDER: 'opper',
     })
   })
 })

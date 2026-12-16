@@ -12,7 +12,7 @@ import {
   type ChoosableSlot,
   type PoolProvider,
 } from './model-pool'
-import { readPlatformAiConfig } from './platform-ai'
+import { readPlatformAiConfig, type PlatformAiProviderName } from './platform-ai'
 
 /**
  * Settings → AI (CB1), one service behind the page and the agent's settings.update: the
@@ -49,13 +49,14 @@ export type CompanyAiView = {
 }
 
 /**
- * The pool provider for the company's settings: eigenInference's provider while the switch is
- * on, else OpenRouter. With the switch on and no eigenInference on this server, the provider
- * protocol v1 meant (OpenRouter) is shown; every call then fails loud anyway (not connected).
+ * The pool provider for the company's settings: Opper while the switch is on (eigenInference is
+ * Opper only, owner 2026-12-16), else OpenRouter (the company's own endpoint routes by
+ * OpenRouter's ids, BYOK unchanged). With the switch on and no eigenInference on this server,
+ * every call fails loud anyway (not connected).
  */
 export function companyAiProvider(useEigenInference: boolean): PoolProvider {
   if (!useEigenInference) return 'openrouter'
-  return readPlatformAiConfig(env as Record<string, string | undefined>)?.provider ?? 'openrouter'
+  return 'opper' satisfies PlatformAiProviderName
 }
 
 export async function readCompanyAiView(store: CompanyAiStore = companyAiStore()): Promise<CompanyAiView> {

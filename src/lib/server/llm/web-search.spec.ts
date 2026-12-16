@@ -6,8 +6,9 @@ import { llmWebSearch, type WebSearchDeps } from './web-search'
 function target(pool: 'openrouter' | 'opper' | null): SlotTarget {
   return {
     slot: 'chat',
-    source: 'eigeninference',
-    config: { provider: pool ? 'platform' : 'eurouter', baseUrl: 'https://x', apiKey: 'k', ruleChat: null, ruleEmbedding: null, modelChat: null, modelEmbedding: null },
+    // OpenRouter's web plugin serves only the company's own key (BYOK); eigenInference is Opper only.
+    source: pool === 'openrouter' ? 'byok' : 'eigeninference',
+    config: { provider: pool === 'openrouter' ? 'endpoint' : pool ? 'platform' : 'eurouter', baseUrl: 'https://x', apiKey: 'k', ruleChat: null, ruleEmbedding: null, modelChat: null, modelEmbedding: null },
     model: pool ? '~deepseek/deepseek-flash-latest' : null,
     pool,
     route: null,

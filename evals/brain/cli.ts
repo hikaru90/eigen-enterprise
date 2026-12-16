@@ -59,7 +59,7 @@ export function orderForChat(items: SuiteItem[]): SuiteItem[] {
   return [...items].sort((a, b) => rank[a.suite] - rank[b.suite])
 }
 
-const PLATFORM_KEYS = ['PLATFORM_LLM_BASE_URL', 'PLATFORM_LLM_API_KEY', 'PLATFORM_LLM_MODEL_CHAT', 'PLATFORM_LLM_MODEL_EMBEDDING'] as const
+const PLATFORM_KEYS = ['PLATFORM_LLM_BASE_URL', 'PLATFORM_LLM_API_KEY', 'PLATFORM_LLM_MODEL_CHAT', 'PLATFORM_LLM_MODEL_EMBEDDING', 'PLATFORM_LLM_PROVIDER'] as const
 
 /**
  * The app env that selects the model. Both providers use the hosted-box
@@ -70,11 +70,11 @@ const PLATFORM_KEYS = ['PLATFORM_LLM_BASE_URL', 'PLATFORM_LLM_API_KEY', 'PLATFOR
 export function providerEnvFor(provider: 'platform' | 'mock', env: Record<string, string | undefined>, mockOrigin: string | null): Record<string, string> {
   if (provider === 'mock') {
     if (!mockOrigin) throw new Error('the mock provider needs the mock gateway’s origin')
-    return { PLATFORM_LLM_BASE_URL: `${mockOrigin}/v1`, PLATFORM_LLM_API_KEY: 'mock', PLATFORM_LLM_MODEL_CHAT: 'mock-chat-model', PLATFORM_LLM_MODEL_EMBEDDING: 'mock-embed-model' }
+    return { PLATFORM_LLM_BASE_URL: `${mockOrigin}/v1`, PLATFORM_LLM_API_KEY: 'mock', PLATFORM_LLM_MODEL_CHAT: 'mock-chat-model', PLATFORM_LLM_MODEL_EMBEDDING: 'mock-embed-model', PLATFORM_LLM_PROVIDER: 'opper' }
   }
   const missing = PLATFORM_KEYS.filter((k) => !env[k]?.trim())
   if (missing.length > 0) {
-    throw new Error(`--provider platform needs a real model: set ${missing.join(', ')} (the hosted-box platform AI contract; all four). Nothing is measured without one.`)
+    throw new Error(`--provider platform needs a real model: set ${missing.join(', ')} (the hosted-box platform AI contract; all five, provider opper). Nothing is measured without one.`)
   }
   return Object.fromEntries(PLATFORM_KEYS.map((k) => [k, env[k]!.trim()]))
 }

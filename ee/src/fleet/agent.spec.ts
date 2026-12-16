@@ -294,12 +294,11 @@ describe('fleet: desired state (level-triggered)', () => {
   it('platformAi: sets + declares the PLATFORM_LLM_* secrets (provider included) on os, redeploys only on change, null removes them', async () => {
     const f = fakeHost({ managed: true })
     const agent = new FleetAgent(f.host)
-    const ai = { llmBaseUrl: 'https://llm.example.com', llmApiKey: 'sk-PLATFORM', llmModelChat: 'chat-1', llmModelEmbedding: 'embed-1' }
+    const ai = { provider: 'opper' as const, llmBaseUrl: 'https://llm.example.com', llmApiKey: 'sk-PLATFORM', llmModelChat: 'chat-1', llmModelEmbedding: 'embed-1' }
     const names = ['PLATFORM_LLM_BASE_URL', 'PLATFORM_LLM_API_KEY', 'PLATFORM_LLM_MODEL_CHAT', 'PLATFORM_LLM_MODEL_EMBEDDING', 'PLATFORM_LLM_PROVIDER']
     f.setAnswer(desired({ platformAi: ai }))
     expect((await agent.poll()).ok).toBe(true)
-    // No provider in desired = protocol v1 = OpenRouter: os is told so explicitly.
-    expect(f.secrets['os']).toMatchObject({ PLATFORM_LLM_BASE_URL: ai.llmBaseUrl, PLATFORM_LLM_API_KEY: 'sk-PLATFORM', PLATFORM_LLM_MODEL_CHAT: 'chat-1', PLATFORM_LLM_MODEL_EMBEDDING: 'embed-1', PLATFORM_LLM_PROVIDER: 'openrouter' })
+    expect(f.secrets['os']).toMatchObject({ PLATFORM_LLM_BASE_URL: ai.llmBaseUrl, PLATFORM_LLM_API_KEY: 'sk-PLATFORM', PLATFORM_LLM_MODEL_CHAT: 'chat-1', PLATFORM_LLM_MODEL_EMBEDDING: 'embed-1', PLATFORM_LLM_PROVIDER: 'opper' })
     expect(f.state().workloads[0]!.secrets).toEqual(expect.arrayContaining(names))
     // Never under the self-hosted BYOK names: os must not read the platform AI as the owner's own key.
     for (const legacy of LEGACY_PLATFORM_AI_SECRETS) {
@@ -323,7 +322,7 @@ describe('fleet: desired state (level-triggered)', () => {
     for (const l of f.logs) expect(l.message).not.toContain('sk-PLATFORM')
   })
 
-  it('platformAi: the provider the control plane names reaches os, and a switch redeploys it', async () => {
+  it('platformAi: the provider the control plane names reaches os; OpenRouter is refused and never written', async () => {
     const f = fakeHost({ managed: true })
     const agent = new FleetAgent(f.host)
     const ai = { provider: 'opper' as const, llmBaseUrl: 'https://api.opper.ai/v3/compat', llmApiKey: 'sk-OPPER', llmModelChat: 'chat-1', llmModelEmbedding: 'embed-1' }
@@ -332,15 +331,14 @@ describe('fleet: desired state (level-triggered)', () => {
     expect(f.secrets['os']!['PLATFORM_LLM_PROVIDER']).toBe('opper')
     expect(f.state().workloads[0]!.secrets).toContain('PLATFORM_LLM_PROVIDER')
     f.setAnswer(desired({ platformAi: { ...ai, provider: 'openrouter' } }))
-    await agent.poll()
-    expect(f.secrets['os']!['PLATFORM_LLM_PROVIDER']).toBe('openrouter')
-    expect(f.host.reconcile).toHaveBeenCalledTimes(1)
+    expect((await agent.poll()).ok).toBe(false)
+    expect(f.secrets['os']!['PLATFORM_LLM_PROVIDER']).toBe('opper')
     for (const l of f.logs) expect(l.message).not.toContain('sk-OPPER')
   })
 
   it('platformAi: a box set up before the provider existed gets PLATFORM_LLM_PROVIDER declared once, then stays still', async () => {
     const f = fakeHost({ managed: true })
-    const ai = { llmBaseUrl: 'https://llm.example.com', llmApiKey: 'sk-PLATFORM', llmModelChat: 'chat-1', llmModelEmbedding: 'embed-1' }
+    const ai = { provider: 'opper' as const, llmBaseUrl: 'https://llm.example.com', llmApiKey: 'sk-PLATFORM', llmModelChat: 'chat-1', llmModelEmbedding: 'embed-1' }
     Object.assign(f.secrets['os']!, { PLATFORM_LLM_BASE_URL: ai.llmBaseUrl, PLATFORM_LLM_API_KEY: 'sk-PLATFORM', PLATFORM_LLM_MODEL_CHAT: 'chat-1', PLATFORM_LLM_MODEL_EMBEDDING: 'embed-1' })
     f.state().workloads[0]!.secrets.push('PLATFORM_LLM_BASE_URL', 'PLATFORM_LLM_API_KEY', 'PLATFORM_LLM_MODEL_CHAT', 'PLATFORM_LLM_MODEL_EMBEDDING')
     const agent = new FleetAgent(f.host)
@@ -348,7 +346,7 @@ describe('fleet: desired state (level-triggered)', () => {
     const n = f.commits.length
     expect((await agent.poll()).ok).toBe(true)
     expect(f.commits).toHaveLength(n + 1)
-    expect(f.secrets['os']!['PLATFORM_LLM_PROVIDER']).toBe('openrouter')
+    expect(f.secrets['os']!['PLATFORM_LLM_PROVIDER']).toBe('opper')
     expect(f.state().workloads[0]!.secrets).toContain('PLATFORM_LLM_PROVIDER')
     await agent.poll()
     expect(f.commits).toHaveLength(n + 1)
@@ -360,7 +358,7 @@ describe('fleet: desired state (level-triggered)', () => {
     Object.assign(f.secrets['os']!, { LLM_BASE_URL: 'https://llm.example.com', LLM_API_KEY: 'sk-OLD', LLM_MODEL_CHAT: 'chat-1', LLM_MODEL_EMBEDDING: 'embed-1' })
     f.state().workloads[0]!.secrets.push(...LEGACY_PLATFORM_AI_SECRETS)
     const agent = new FleetAgent(f.host)
-    const ai = { llmBaseUrl: 'https://llm.example.com', llmApiKey: 'sk-PLATFORM', llmModelChat: 'chat-1', llmModelEmbedding: 'embed-1' }
+    const ai = { provider: 'opper' as const, llmBaseUrl: 'https://llm.example.com', llmApiKey: 'sk-PLATFORM', llmModelChat: 'chat-1', llmModelEmbedding: 'embed-1' }
     f.setAnswer(desired({ platformAi: ai }))
     const n = f.commits.length
     expect((await agent.poll()).ok).toBe(true)

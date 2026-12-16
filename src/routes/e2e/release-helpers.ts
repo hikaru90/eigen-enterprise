@@ -190,6 +190,11 @@ const RELEASE_ENV_CHECKS: Array<{ label: string; isSet: () => boolean }> = [
     label: 'PLATFORM_LLM_MODEL_EMBEDDING',
     isSet: () => Boolean(process.env.PLATFORM_LLM_MODEL_EMBEDDING?.trim()),
   },
+  // eigenInference is Opper only (owner 2026-12-16): os fails loud at start without it.
+  {
+    label: 'PLATFORM_LLM_PROVIDER=opper',
+    isSet: () => process.env.PLATFORM_LLM_PROVIDER?.trim() === 'opper',
+  },
 ]
 
 export function getReleasePreflightMissing(): string[] {

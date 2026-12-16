@@ -168,15 +168,17 @@ export const backupTargetV1 = z
 /**
  * Who serves eigenInference (feature `platformAiProvider`): the provider decides the model ids,
  * audio, decisions and cost endpoints the box uses (src/lib/server/llm/platform-ai.ts). Sent only
- * to boxes that announce the feature; a platformAi without it means OpenRouter (protocol v1).
+ * to boxes that announce the feature. Opper only (owner 2026-12-16: OpenRouter is never used for
+ * eigenInference, nothing processed in the US): a platformAi without a provider, or naming any other,
+ * is refused, never read as OpenRouter.
  */
-export const PLATFORM_AI_PROVIDERS = ['openrouter', 'opper'] as const
+export const PLATFORM_AI_PROVIDERS = ['opper'] as const
 export type PlatformAiProviderV1 = (typeof PLATFORM_AI_PROVIDERS)[number]
 
 export const platformAiV1 = z
   .object({
-    /** Only with feature `platformAiProvider`; absent = 'openrouter'. */
-    provider: z.enum(PLATFORM_AI_PROVIDERS).optional(),
+    /** Required (feature `platformAiProvider`): 'opper'. Absent or another value is refused. */
+    provider: z.enum(PLATFORM_AI_PROVIDERS),
     /**
      * Only with feature `aiUsage`: the box's attribution tag at the provider (Opper: sent as
      * `X-Opper-Tags: ee_box:<usageTag>` where the endpoint takes tags), so the control plane can

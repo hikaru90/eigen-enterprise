@@ -61,14 +61,12 @@ async function checkOne(fetchFn: FetchFn, baseUrl: string, m: SpeechModel): Prom
 export const OPENROUTER_PUBLIC_API = 'https://openrouter.ai/api/v1'
 
 /**
- * Where the speech models are checked: the eigenInference endpoint on a hosted box whose
- * eigenInference is OpenRouter (where its speech runs), else OpenRouter's public catalog (a
- * company's own OpenRouter key serves the same pool ids; an Opper base has no such list). No env
- * of its own: `OPENROUTER_BASE_URL` is not read here since CB1.
+ * Where the speech models are checked: OpenRouter's public catalog, for the company's own
+ * OpenRouter-namespace endpoint (BYOK) only. eigenInference is Opper (EU) and never checked here.
+ * No env of its own: `OPENROUTER_BASE_URL` is not read here since CB1.
  */
 export function speechEndpointBaseUrl(): string {
-  const platformAi = readPlatformAiConfig(env as Record<string, string | undefined>)
-  return platformAi?.provider === 'openrouter' ? platformAi.baseUrl : OPENROUTER_PUBLIC_API
+  return OPENROUTER_PUBLIC_API
 }
 
 export async function checkSpeechModelEndpoints(
@@ -99,11 +97,15 @@ export function speechModelProblems(statuses: readonly SpeechModelStatus[]): str
 /**
  * At server start: every speech model without endpoints (or that could not be checked) is
  * logged as an error, so a dead model shows on deploy instead of on the first recording.
- * Never throws and never blocks boot (the caller does not await it).
+ * Never throws and never blocks boot (the caller does not await it). A box with eigenInference
+ * (hosted, Opper, EU) skips it: it never calls openrouter.ai (owner 2026-12-16); a company there
+ * on its own key gets the check in Settings → AI.
  */
 export async function reportSpeechModelsAtStartup(
   log: Pick<Console, 'error'> = console,
   check: () => Promise<SpeechModelStatus[]> = () => checkSpeechModelEndpoints(),
+  hasEigenInference: () => boolean = () => readPlatformAiConfig(env as Record<string, string | undefined>) !== null,
 ): Promise<void> {
+  if (hasEigenInference()) return
   for (const problem of speechModelProblems(await check())) log.error(`[speech] ${problem}`)
 }

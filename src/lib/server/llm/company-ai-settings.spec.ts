@@ -38,10 +38,11 @@ describe('Settings → AI service', () => {
     expect(view.useEigenInference).toBe(true)
     expect(view.eigenInferenceAvailable).toBe(false)
     expect(view.slots.map((s) => s.slot)).toEqual(['chat', 'stt', 'tts', 'decision'])
-    expect(view.slots.find((s) => s.slot === 'decision')).toMatchObject({ model: 'typesafe/jev-1.13', pick: null })
+    // eigenInference is Opper only (owner 2026-12-16): never OpenRouter, even before the hosting connects it.
+    expect(view.slots.find((s) => s.slot === 'decision')).toMatchObject({ model: 'ovhcloud/clef-flash', pick: null })
     expect(view.slots.find((s) => s.slot === 'chat')!.options.map((o) => o.id)).toContain('openai/gpt-5-mini')
     expect(view.embeddingModel).toBe('qwen/qwen3-embedding-8b')
-    expect(view.provider).toBe('openrouter')
+    expect(view.provider).toBe('opper')
     expect(view.slots.every((s) => s.available)).toBe(true)
   })
 
@@ -100,6 +101,7 @@ describe('Settings → AI service', () => {
       PLATFORM_LLM_API_KEY: 'sk',
       PLATFORM_LLM_MODEL_CHAT: 'openai/gpt-5-mini',
       PLATFORM_LLM_MODEL_EMBEDDING: 'qwen/qwen3-embedding-8b',
+      PLATFORM_LLM_PROVIDER: 'opper',
     })
     try {
       expect((await readCompanyAiView(memoryStore())).eigenInferenceAvailable).toBe(true)

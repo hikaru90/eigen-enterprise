@@ -174,7 +174,7 @@ export type ShellData = {
    * means off; a switch takes effect on the next load).
    */
   assistant: boolean
-  /** Whether dictation (speech to text, always on OpenRouter) can work, and what is missing. */
+  /** Whether dictation (speech to text: Opper on eigenInference, the own endpoint otherwise) can work, and what is missing. */
   dictation: SpeechReadiness
   /**
    * The top bar's "Make a wish" button: the Make a wish module's embed (contribute.wish-button,

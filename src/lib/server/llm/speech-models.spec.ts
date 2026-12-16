@@ -83,18 +83,29 @@ describe('speechModelProblems', () => {
 describe('reportSpeechModelsAtStartup', () => {
   it('logs every problem as an error, so a dead model is seen on deploy, not on the first recording', async () => {
     const log = { error: vi.fn() }
-    await reportSpeechModelsAtStartup(log, async () => [
-      { feature: 'dictation', model: 'a', endpoints: 1, providers: ['x'] },
-      { feature: 'voice', model: 'b', endpoints: 0, providers: [] },
-    ])
+    await reportSpeechModelsAtStartup(
+      log,
+      async () => [
+        { feature: 'dictation', model: 'a', endpoints: 1, providers: ['x'] },
+        { feature: 'voice', model: 'b', endpoints: 0, providers: [] },
+      ],
+      () => false,
+    )
     expect(log.error).toHaveBeenCalledTimes(1)
     expect(log.error).toHaveBeenCalledWith('[speech] voice model b has no endpoints on OpenRouter — every call will fail')
   })
 
   it('stays quiet when every model has endpoints', async () => {
     const log = { error: vi.fn() }
-    await reportSpeechModelsAtStartup(log, async () => [{ feature: 'dictation', model: 'a', endpoints: 1, providers: ['x'] }])
+    await reportSpeechModelsAtStartup(log, async () => [{ feature: 'dictation', model: 'a', endpoints: 1, providers: ['x'] }], () => false)
     expect(log.error).not.toHaveBeenCalled()
+  })
+
+  it('a box with eigenInference (Opper, EU) never calls openrouter.ai at start (owner 2026-12-16)', async () => {
+    const log = { error: vi.fn() }
+    const check = vi.fn(async () => [])
+    await reportSpeechModelsAtStartup(log, check, () => true)
+    expect(check).not.toHaveBeenCalled()
   })
 })
 
@@ -102,17 +113,6 @@ describe('speechEndpointBaseUrl', () => {
   beforeEach(() => {
     for (const k of Object.keys(mockEnv)) delete mockEnv[k]
     mockEnv.DATABASE_URL = TEST_DB
-  })
-
-  it('a hosted box asks the platform AI endpoint, where its speech runs', () => {
-    Object.assign(mockEnv, {
-      PLATFORM_LLM_BASE_URL: 'https://openrouter.ai/api/v1/',
-      PLATFORM_LLM_API_KEY: 'sk-platform',
-      PLATFORM_LLM_MODEL_CHAT: 'vendor/chat',
-      PLATFORM_LLM_MODEL_EMBEDDING: 'vendor/embed',
-      OPENROUTER_BASE_URL: 'https://other.example/api/v1',
-    })
-    expect(speechEndpointBaseUrl()).toBe('https://openrouter.ai/api/v1')
   })
 
   it("a self-hosted box asks OpenRouter's public catalog (the pool's namespace); OPENROUTER_BASE_URL is not read", () => {
@@ -134,7 +134,7 @@ describe('speech models on OpenRouter vs Opper', () => {
     ])
   })
 
-  it("a box whose eigenInference is Opper checks OpenRouter's public catalog, never Opper's base", () => {
+  it("the catalog checked (for the company's own key) is OpenRouter's public one, never the eigenInference base", () => {
     Object.assign(mockEnv, {
       PLATFORM_LLM_BASE_URL: 'https://api.opper.ai/v3/compat',
       PLATFORM_LLM_API_KEY: 'sk',

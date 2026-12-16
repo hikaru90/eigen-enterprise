@@ -673,15 +673,16 @@ describe('llmChatCompletion model override (AI Co-workers C2: only vetted pool m
     mockEnv.LLM_API_KEY = 'key-1'
     companyPicks.chat = null
     Object.assign(platformEnv, {
-      PLATFORM_LLM_BASE_URL: 'https://openrouter.example/api/v1',
-      PLATFORM_LLM_API_KEY: 'service-openrouter-key',
+      PLATFORM_LLM_BASE_URL: 'https://api.opper.ai/v3/compat',
+      PLATFORM_LLM_API_KEY: 'service-opper-key',
       PLATFORM_LLM_MODEL_CHAT: 'openai/gpt-5-mini',
       PLATFORM_LLM_MODEL_EMBEDDING: 'qwen/qwen3-embedding-8b',
+      PLATFORM_LLM_PROVIDER: 'opper',
     })
   })
 
   afterEach(async () => {
-    for (const name of ['PLATFORM_LLM_BASE_URL', 'PLATFORM_LLM_API_KEY', 'PLATFORM_LLM_MODEL_CHAT', 'PLATFORM_LLM_MODEL_EMBEDDING']) {
+    for (const name of ['PLATFORM_LLM_BASE_URL', 'PLATFORM_LLM_API_KEY', 'PLATFORM_LLM_MODEL_CHAT', 'PLATFORM_LLM_MODEL_EMBEDDING', 'PLATFORM_LLM_PROVIDER']) {
       delete platformEnv[name]
     }
     const { isByokBilling } = await import('$lib/server/llm/preferences')
@@ -710,7 +711,8 @@ describe('llmChatCompletion model override (AI Co-workers C2: only vetted pool m
       modelOverride: 'mistralai/mistral-large-4-0',
     })
     const body = JSON.parse(fetchMockInit(fetchMock, 0).body as string) as { model: string }
-    expect(body.model).toBe('mistralai/mistral-large-4-0')
+    // eigenInference is Opper only: the pool model goes out as its EU route.
+    expect(body.model).toBe('mistral:eu/mistral-large-4')
     expect(logActivityCallMock).toHaveBeenCalledWith(
       expect.anything(),
       'coworker-1',
@@ -718,9 +720,7 @@ describe('llmChatCompletion model override (AI Co-workers C2: only vetted pool m
     )
   })
 
-  it('sends the session as OpenRouter session_id so the prompt cache stays on one endpoint', async () => {
-    const { isByokBilling } = await import('$lib/server/llm/preferences')
-    vi.mocked(isByokBilling).mockResolvedValue(false)
+  it("the company's own key sends the session as OpenRouter session_id so the prompt cache stays on one endpoint", async () => {
     const fetchMock = okFetch()
     await llmChatCompletion({ task: 'memory.split_capture', userId: 'coworker-1', messages: [{ role: 'user', content: 'hi' }], aiSessionId: 'conv-42' })
     await llmChatCompletion({ task: 'memory.split_capture', userId: 'coworker-1', messages: [{ role: 'user', content: 'hi' }] })
@@ -729,6 +729,14 @@ describe('llmChatCompletion model override (AI Co-workers C2: only vetted pool m
     expect(withSession.session_id).toBe('conv-42')
     // No caller session: no pinning on a made-up key.
     expect(without).not.toHaveProperty('session_id')
+  })
+
+  it('eigenInference (Opper) never sends an OpenRouter session_id', async () => {
+    const { isByokBilling } = await import('$lib/server/llm/preferences')
+    vi.mocked(isByokBilling).mockResolvedValue(false)
+    const fetchMock = okFetch()
+    await llmChatCompletion({ task: 'memory.split_capture', userId: 'coworker-1', messages: [{ role: 'user', content: 'hi' }], aiSessionId: 'conv-42' })
+    expect(JSON.parse(fetchMockInit(fetchMock, 0).body as string)).not.toHaveProperty('session_id')
   })
 
   it('logs prompt, completion, cache-read and cache-write tokens the gateway reported', async () => {
@@ -828,7 +836,7 @@ describe('llmChatCompletion model override (AI Co-workers C2: only vetted pool m
       temperature: 0,
     })
     const body = JSON.parse(fetchMockInit(fetchMock, 0).body as string) as Record<string, unknown>
-    expect(body.model).toBe('~deepseek/deepseek-flash-latest')
+    expect(body.model).toBe('mistral/deepseek-v4-1-flash-1017')
     expect(body.temperature).toBe(0)
   })
 
@@ -973,15 +981,16 @@ describe('llmCreateTranscription', () => {
     mockEnv.LLM_API_KEY = 'key-1'
     // eigenInference on this server: the hosting's endpoint and per-company key
     Object.assign(platformEnv, {
-      PLATFORM_LLM_BASE_URL: 'https://openrouter.example/api/v1',
-      PLATFORM_LLM_API_KEY: 'service-openrouter-key',
+      PLATFORM_LLM_BASE_URL: 'https://api.opper.ai/v3/compat',
+      PLATFORM_LLM_API_KEY: 'service-opper-key',
       PLATFORM_LLM_MODEL_CHAT: 'openai/gpt-5-mini',
       PLATFORM_LLM_MODEL_EMBEDDING: 'qwen/qwen3-embedding-8b',
+      PLATFORM_LLM_PROVIDER: 'opper',
     })
   })
 
   afterEach(() => {
-    for (const name of ['PLATFORM_LLM_BASE_URL', 'PLATFORM_LLM_API_KEY', 'PLATFORM_LLM_MODEL_CHAT', 'PLATFORM_LLM_MODEL_EMBEDDING']) {
+    for (const name of ['PLATFORM_LLM_BASE_URL', 'PLATFORM_LLM_API_KEY', 'PLATFORM_LLM_MODEL_CHAT', 'PLATFORM_LLM_MODEL_EMBEDDING', 'PLATFORM_LLM_PROVIDER']) {
       delete platformEnv[name]
     }
   })
@@ -1039,7 +1048,7 @@ describe('llmCreateTranscription', () => {
     expect(auth.Authorization).toBe('Bearer env-key')
   })
 
-  it('eigenInference speech-to-text runs on the platform AI key', async () => {
+  it('eigenInference speech-to-text runs on the platform AI key (Opper, EU: Voxtral)', async () => {
     const { isByokBilling } = await import('$lib/server/llm/preferences')
     vi.mocked(isByokBilling).mockResolvedValue(false)
     const fetchMock = vi.fn(async () =>
@@ -1051,14 +1060,18 @@ describe('llmCreateTranscription', () => {
       userId: 'u1',
       audio: { bytes: new Uint8Array([1]), format: 'webm' },
     })
-    expect(String(fetchMockUrl(fetchMock, 0))).toBe(
-      'https://openrouter.example/api/v1/audio/transcriptions',
-    )
+    expect(String(fetchMockUrl(fetchMock, 0))).toBe('https://api.opper.ai/v3/audio/transcriptions')
     const auth = fetchMockInit(fetchMock, 0)?.headers as Record<string, string>
-    expect(auth.Authorization).toBe('Bearer service-openrouter-key')
+    expect(auth.Authorization).toBe('Bearer service-opper-key')
+    const body = JSON.parse(fetchMockInit(fetchMock, 0).body as string) as Record<string, unknown>
+    expect(body.model).toBe('mistral/voxtral-mini-transcribe-3-0')
+    expect(body).not.toHaveProperty('input_audio')
   })
 
-  it('posts audio to OpenRouter /audio/transcriptions', async () => {
+  it("the company's own key posts audio to OpenRouter /audio/transcriptions (BYOK keeps OpenRouter's shape)", async () => {
+    const { isByokBilling } = await import('$lib/server/llm/preferences')
+    vi.mocked(isByokBilling).mockResolvedValue(true)
+    mockEnv.LLM_BASE_URL = 'https://openrouter.example/api/v1'
     const fetchMock = vi.fn(async () =>
       response(true, 200, { text: 'hello', usage: { cost: 0.001 } }),
     )
@@ -1082,7 +1095,10 @@ describe('llmCreateTranscription', () => {
     expect(body.input_audio.data).toBe(Buffer.from([1, 2, 3]).toString('base64'))
   })
 
-  it('passes the vocabulary prompt to OpenAI through the provider passthrough, never as a forced language', async () => {
+  it('passes the vocabulary prompt to OpenAI through the provider passthrough, never as a forced language (own key)', async () => {
+    const { isByokBilling } = await import('$lib/server/llm/preferences')
+    vi.mocked(isByokBilling).mockResolvedValue(true)
+    mockEnv.LLM_BASE_URL = 'https://openrouter.example/api/v1'
     const fetchMock = vi.fn(async () => response(true, 200, { text: 'hallo', usage: { cost: 0.001 } }))
     vi.stubGlobal('fetch', fetchMock)
     await llmCreateTranscription({
@@ -1096,7 +1112,10 @@ describe('llmCreateTranscription', () => {
     expect(body).not.toHaveProperty('prompt')
   })
 
-  it('no prompt: no provider options at all', async () => {
+  it('no prompt: no provider options at all (own key)', async () => {
+    const { isByokBilling } = await import('$lib/server/llm/preferences')
+    vi.mocked(isByokBilling).mockResolvedValue(true)
+    mockEnv.LLM_BASE_URL = 'https://openrouter.example/api/v1'
     const fetchMock = vi.fn(async () => response(true, 200, { text: 'x', usage: { cost: 0.001 } }))
     vi.stubGlobal('fetch', fetchMock)
     await llmCreateTranscription({
@@ -1109,6 +1128,8 @@ describe('llmCreateTranscription', () => {
   })
 
   it('logs STT cost from usage.cost in activity (eigenInference: provider platform)', async () => {
+    const { isByokBilling } = await import('$lib/server/llm/preferences')
+    vi.mocked(isByokBilling).mockResolvedValue(false)
     const fetchMock = vi.fn(async () =>
       response(true, 200, { text: 'hello', usage: { cost: 0.0035 } }),
     )
@@ -1125,7 +1146,7 @@ describe('llmCreateTranscription', () => {
         provider: 'platform',
         operation: expect.stringContaining('llm.stt.success'),
         baseCostUsd: 0.0035,
-        gatewayHost: 'openrouter.example',
+        gatewayHost: 'api.opper.ai',
       }),
     )
   })
@@ -1256,7 +1277,7 @@ describe('llmCreateTranscription', () => {
       expect.anything(),
       'u1',
       expect.objectContaining({
-        context: 'stt:qwen/qwen3-asr-1.7b (usage cost missing from gateway)',
+        context: 'stt:mistral/voxtral-mini-transcribe-3-0 (usage cost missing from gateway)',
       }),
     )
   })
@@ -1398,10 +1419,12 @@ describe('llm client: no self-hosted service account (removed in CB1)', () => {
 
 describe('llm client platform AI from hosting (PLATFORM_LLM_*)', () => {
   const PLATFORM_AI = {
-    PLATFORM_LLM_BASE_URL: 'https://platform-llm.example/api/v1/',
+    PLATFORM_LLM_BASE_URL: 'https://platform-llm.example/v3/compat/',
     PLATFORM_LLM_API_KEY: 'sk-platform',
     PLATFORM_LLM_MODEL_CHAT: 'openai/gpt-5-mini',
-    PLATFORM_LLM_MODEL_EMBEDDING: 'openai/text-embedding-3-small',
+    PLATFORM_LLM_MODEL_EMBEDDING: 'qwen/qwen3-embedding-8b',
+    // eigenInference is Opper only (owner 2026-12-16).
+    PLATFORM_LLM_PROVIDER: 'opper',
   }
   const env = mockEnv as Record<string, string | undefined>
 
@@ -1438,11 +1461,11 @@ describe('llm client platform AI from hosting (PLATFORM_LLM_*)', () => {
     )
     vi.stubGlobal('fetch', fetchMock)
     await llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }] })
-    expect(fetchMockUrl(fetchMock, 0)).toBe('https://platform-llm.example/api/v1/chat/completions')
+    expect(fetchMockUrl(fetchMock, 0)).toBe('https://platform-llm.example/v3/compat/chat/completions')
     const init = fetchMockInit(fetchMock, 0)
     expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer sk-platform')
     const body = JSON.parse(String(init?.body)) as { model?: string; rule_id?: string }
-    expect(body.model).toBe('~deepseek/deepseek-flash-latest')
+    expect(body.model).toBe('mistral/deepseek-v4-1-flash-1017')
     expect(body.rule_id).toBeUndefined()
     expect(logActivityCallMock).toHaveBeenCalledWith(
       expect.anything(),
@@ -1455,7 +1478,11 @@ describe('llm client platform AI from hosting (PLATFORM_LLM_*)', () => {
     )
   })
 
-  it("OpenRouter gets the task's reasoning level as reasoning.effort (openrouter.ai/docs reasoning tokens)", async () => {
+  it("the company's own key (OpenRouter namespace) gets the task's reasoning level as reasoning.effort (openrouter.ai/docs reasoning tokens)", async () => {
+    const { isByokBilling } = await import('$lib/server/llm/preferences')
+    vi.mocked(isByokBilling).mockResolvedValue(true)
+    mockEnv.LLM_BASE_URL = 'https://byok-gw.example/v1'
+    mockEnv.LLM_API_KEY = 'byok-key'
     const fetchMock = vi.fn(async () => response(true, 200, { usage: { prompt_tokens: 1, cost: 0.001 }, choices: [] }))
     vi.stubGlobal('fetch', fetchMock)
     await llmChatCompletion({ task: 'brain.relation_extraction', userId: 'u1', messages: [{ role: 'user', content: 'hi' }], maxTokens: 1000 })
@@ -1467,7 +1494,11 @@ describe('llm client platform AI from hosting (PLATFORM_LLM_*)', () => {
     expect(first).not.toHaveProperty('reasoning_effort')
   })
 
-  it('gpt-5-mini on OpenRouter gets no effort (its reasoning is mandatory there; "none" is refused)', async () => {
+  it('gpt-5-mini on the own OpenRouter key gets no effort (its reasoning is mandatory there; "none" is refused)', async () => {
+    const { isByokBilling } = await import('$lib/server/llm/preferences')
+    vi.mocked(isByokBilling).mockResolvedValue(true)
+    mockEnv.LLM_BASE_URL = 'https://byok-gw.example/v1'
+    mockEnv.LLM_API_KEY = 'byok-key'
     const fetchMock = vi.fn(async () => response(true, 200, { usage: { prompt_tokens: 1, cost: 0.001 }, choices: [] }))
     vi.stubGlobal('fetch', fetchMock)
     await llmChatCompletion({ task: 'brain.relation_extraction', userId: 'u1', messages: [{ role: 'user', content: 'hi' }], modelOverride: 'openai/gpt-5-mini' })
@@ -1482,7 +1513,7 @@ describe('llm client platform AI from hosting (PLATFORM_LLM_*)', () => {
     const fetchMock = vi.fn(async () => response(true, 200, { usage: { cost: 0.001 }, choices: [] }))
     vi.stubGlobal('fetch', fetchMock)
     await llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }] })
-    expect(fetchMockUrl(fetchMock, 0)).toBe('https://platform-llm.example/api/v1/chat/completions')
+    expect(fetchMockUrl(fetchMock, 0)).toBe('https://platform-llm.example/v3/compat/chat/completions')
     expect((fetchMockInit(fetchMock, 0)?.headers as Record<string, string>).Authorization).toBe(
       'Bearer sk-platform',
     )
@@ -1494,9 +1525,9 @@ describe('llm client platform AI from hosting (PLATFORM_LLM_*)', () => {
     )
     vi.stubGlobal('fetch', fetchMock)
     await llmCreateEmbeddings({ task: 'memory.capture_embedding', userId: 'u1', input: 'hello' })
-    expect(fetchMockUrl(fetchMock, 0)).toBe('https://platform-llm.example/api/v1/embeddings')
+    expect(fetchMockUrl(fetchMock, 0)).toBe('https://platform-llm.example/v3/compat/embeddings')
     const body = JSON.parse(String(fetchMockInit(fetchMock, 0)?.body)) as { model?: string }
-    expect(body.model).toBe('openai/text-embedding-3-small')
+    expect(body.model).toBe('ovhcloud/Qwen3-Embedding-8B')
   })
 
   it('describes the platform AI as the chat model (billing platform)', async () => {
@@ -1532,7 +1563,7 @@ describe('llm client platform AI from hosting (PLATFORM_LLM_*)', () => {
       userId: 'u1',
       audio: { bytes: new Uint8Array([1]), format: 'webm' },
     })
-    expect(fetchMockUrl(fetchMock, 0)).toBe('https://platform-llm.example/api/v1/audio/transcriptions')
+    expect(fetchMockUrl(fetchMock, 0)).toBe('https://platform-llm.example/v3/audio/transcriptions')
     expect((fetchMockInit(fetchMock, 0)?.headers as Record<string, string>).Authorization).toBe(
       'Bearer sk-platform',
     )
@@ -1829,14 +1860,16 @@ describe('eigenInference on Opper (PLATFORM_LLM_PROVIDER=opper)', () => {
       expect(headersOf(chat)['X-Opper-Tags']).toBeUndefined()
     })
 
-    it('eigenInference on OpenRouter never sends the Opper header, tag or not', async () => {
+    it('eigenInference on OpenRouter is refused before any request (Opper only, owner 2026-12-16)', async () => {
       env.PLATFORM_LLM_USAGE_TAG = 'box-7'
       env.PLATFORM_LLM_PROVIDER = 'openrouter'
       env.PLATFORM_LLM_BASE_URL = 'https://openrouter.ai/api/v1'
       const chat = vi.fn(async () => json({ usage: { cost: 0.0002 }, choices: [] }))
       vi.stubGlobal('fetch', chat)
-      await llmChatCompletion({ userId: 'u1', task: 'assistant.turn', messages: [{ role: 'user', content: 'hi' }] })
-      expect(headersOf(chat)['X-Opper-Tags']).toBeUndefined()
+      await expect(
+        llmChatCompletion({ userId: 'u1', task: 'assistant.turn', messages: [{ role: 'user', content: 'hi' }] }),
+      ).rejects.toThrow(/PLATFORM_LLM_PROVIDER "openrouter"/)
+      expect(chat).not.toHaveBeenCalled()
     })
   })
 

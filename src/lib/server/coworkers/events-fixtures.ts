@@ -91,11 +91,11 @@ const switches = (): SpecSwitches =>
 const decisionTarget = (baseUrl: string): SlotTarget =>
   ({
     slot: 'decision',
-    source: 'eigeninference',
+    source: 'byok',
     model: 'typesafe/jev-1.13',
     pool: 'openrouter',
     route: 'typesafe/jev-1.13',
-    config: { provider: 'platform', baseUrl, apiKey: 'mock', ruleChat: null, ruleEmbedding: null, modelChat: null, modelEmbedding: null },
+    config: { provider: 'endpoint', baseUrl, apiKey: 'mock', ruleChat: null, ruleEmbedding: null, modelChat: null, modelEmbedding: null },
   }) as unknown as SlotTarget
 
 export type Person = { id: string; name: string; role: 'admin' | 'member' }

@@ -5,20 +5,17 @@
  * PLATFORM_AI_SECRETS); all four or none. A partial set fails loud at start.
  *
  * Who serves it is `PLATFORM_LLM_PROVIDER` ({@link PLATFORM_AI_PROVIDERS}, fleet feature
- * `platformAiProvider`). Absent = 'openrouter': that is the fleet protocol's v1 meaning, and a box
- * upgrades (and reads this) before its ee agent writes the provider. Any other value fails loud.
+ * `platformAiProvider`): Opper only (owner 2026-12-16: OpenRouter is never used for eigenInference,
+ * nothing is processed in the US). Absent or any other value fails loud at start, never a default.
  *
- * The contract per provider (what the endpoint must serve, with that one key):
- * - **openrouter:** an OpenAI-compatible API that routes by the pool's OpenRouter ids
- *   (`model-pool.ts` routes.openrouter): `/chat/completions` (chat, tool calls), `/embeddings`
- *   (`dimensions: 1536`), `/audio/transcriptions` (JSON `input_audio`), `/audio/speech`, and the
- *   decision slot's model (Jev) on OpenRouter's Decisions API beside the base:
- *   `<base without /v1>/alpha/decisions` (llm-decide.ts, CB2). Cost: `usage.cost`.
- * - **opper:** the base is Opper's OpenAI-compatible `…/v3/compat`, routing by the pool's Opper
- *   ids (routes.opper, every one an EU route): `/chat/completions`, `/embeddings`, decisions at
- *   `<base>/v1/systemone` (the Decisions body unchanged), and speech beside the compat API at
- *   `<origin>/v3/audio/transcriptions` and `/v3/audio/speech` (JSON in, JSON out; stt-tts in
- *   llm-client.ts). Cost: `usage.cost`, else the `x-opper-cost` header (embeddings, decisions).
+ * The contract (what the endpoint must serve, with that one key): the base is Opper's
+ * OpenAI-compatible `…/v3/compat`, routing by the pool's Opper ids (routes.opper, every one an EU
+ * route): `/chat/completions`, `/embeddings`, decisions at `<base>/v1/systemone` (the Decisions body
+ * unchanged), and speech beside the compat API at `<origin>/v3/audio/transcriptions` and
+ * `/v3/audio/speech` (JSON in, JSON out; stt-tts in llm-client.ts). Cost: `usage.cost`, else the
+ * `x-opper-cost` header (embeddings, decisions). The OpenRouter shapes in the gateway (Decisions
+ * `/alpha/decisions`, the `web` plugin, session pinning, `input_audio` speech) serve only the
+ * company's own endpoint (BYOK), which routes by OpenRouter's ids (slots.ts poolProviderOf).
  * Per-call cost is always provider-reported, shown per call in Activity.
  *
  * What each secret does since CB1:
@@ -42,10 +39,10 @@ import type { PoolProvider } from './model-pool'
 export const PLATFORM_AI_PROVIDER = 'platform' as const
 
 /** Who serves eigenInference (the fleet protocol's PLATFORM_AI_PROVIDERS, ee/src/fleet/protocol.ts). */
-export const PLATFORM_AI_PROVIDERS = ['openrouter', 'opper'] as const satisfies readonly PoolProvider[]
+export const PLATFORM_AI_PROVIDERS = ['opper'] as const satisfies readonly PoolProvider[]
 export type PlatformAiProviderName = (typeof PLATFORM_AI_PROVIDERS)[number]
 
-/** The os secret naming the provider; absent = 'openrouter' (protocol v1). */
+/** The os secret naming the provider; required with the other four ('opper'). */
 export const PLATFORM_AI_PROVIDER_ENV = 'PLATFORM_LLM_PROVIDER' as const
 
 type PlatformAiSecrets = {
@@ -89,10 +86,14 @@ function isPlatformAiProvider(value: string): value is PlatformAiProviderName {
 
 function readProvider(raw: string | undefined): PlatformAiProviderName {
   const value = raw?.trim() ?? ''
-  if (value === '') return 'openrouter'
+  if (value === '') {
+    throw new Error(
+      `${PLATFORM_AI_PROVIDER_ENV} is not set: eigenInference needs its provider named (${PLATFORM_AI_PROVIDERS.join(', ')}); it is never assumed. The hosting's ee sets it with the other PLATFORM_LLM_* secrets — update ee on this server.`,
+    )
+  }
   if (!isPlatformAiProvider(value)) {
     throw new Error(
-      `${PLATFORM_AI_PROVIDER_ENV} "${value}" is not a provider eigenInference knows (${PLATFORM_AI_PROVIDERS.join(', ')}).`,
+      `${PLATFORM_AI_PROVIDER_ENV} "${value}" is not a provider eigenInference runs on (${PLATFORM_AI_PROVIDERS.join(', ')}; OpenRouter is never used for eigenInference).`,
     )
   }
   return value

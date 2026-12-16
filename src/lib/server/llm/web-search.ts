@@ -82,9 +82,9 @@ export async function llmWebSearch(
     return linkupSearch({ userId: input.userId, apiKey, query, maxResults, provider: PLATFORM_AI_ACTIVITY_PROVIDER }, deps.linkup)
   }
   if (target.pool !== 'openrouter') {
-    const on = target.pool === 'opper' ? 'eigenInference on Opper' : target.config.provider
+    // eigenInference is Opper only (handled above); OpenRouter's web plugin serves only the company's own endpoint.
     throw new LlmNotConfiguredError(
-      `Web search runs through OpenRouter's web search, and this company's AI runs on ${on}, which offers none. Switch to eigenInference on OpenRouter or the company's own OpenRouter key under Settings → AI.`,
+      `Web search on the company's own key runs through OpenRouter's web search, and this company's AI runs on ${target.config.provider}, which offers none. Use the company's own OpenRouter key under Settings → AI.`,
     )
   }
   const response = await deps.complete({

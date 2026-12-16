@@ -44,8 +44,8 @@ export const LOCAL_TOKEN = 'EE_FLEET_LOCAL_TOKEN'
  * eigenInference credential, never as BYOK); all or none. One key per company covers every model slot: chat,
  * embeddings, speech to text, text to speech and decisions (os `src/lib/server/llm/platform-ai.ts` states the
  * contract). os pins `_MODEL_EMBEDDING` as the install's embedding model and no longer reads `_MODEL_CHAT`.
- * `PLATFORM_LLM_PROVIDER` names who serves it (feature `platformAiProvider`): the desired provider, or 'openrouter'
- * when the control plane sends none (protocol v1); set and removed together with the other four.
+ * `PLATFORM_LLM_PROVIDER` names who serves it (feature `platformAiProvider`): the desired provider, always 'opper'
+ * (the protocol refuses a platformAi without it); set and removed together with the other four.
  */
 export const PLATFORM_AI_SECRETS = ['PLATFORM_LLM_BASE_URL', 'PLATFORM_LLM_API_KEY', 'PLATFORM_LLM_MODEL_CHAT', 'PLATFORM_LLM_MODEL_EMBEDDING', 'PLATFORM_LLM_PROVIDER'] as const
 /**
@@ -446,7 +446,7 @@ export class FleetAgent {
           PLATFORM_LLM_API_KEY: ai.llmApiKey,
           PLATFORM_LLM_MODEL_CHAT: ai.llmModelChat,
           PLATFORM_LLM_MODEL_EMBEDDING: ai.llmModelEmbedding,
-          PLATFORM_LLM_PROVIDER: ai.provider ?? 'openrouter',
+          PLATFORM_LLM_PROVIDER: ai.provider,
           ...optional,
         }
       : null

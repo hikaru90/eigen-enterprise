@@ -14,7 +14,8 @@ function config(provider: string, over: Partial<ResolvedLlmConfig> = {}): Resolv
     apiKey: `key-${provider}`,
     modelChat: null,
     modelEmbedding: null,
-    ...(provider === 'platform' ? { eigenInferenceProvider: 'openrouter' as const } : {}),
+    // eigenInference is Opper only (owner 2026-12-16): its base is Opper's …/v3/compat.
+    ...(provider === 'platform' ? { eigenInferenceProvider: 'opper' as const, baseUrl: 'https://api.opper.ai/v3/compat' } : {}),
     ...over,
   }
 }
@@ -45,17 +46,11 @@ function deps(over: Partial<SlotDeps> = {}, company: CompanyAiSettings = setting
 }
 
 describe('resolveSlot: one resolution for every model call, for the company', () => {
-  it('eigenInference on: every slot goes to the hosting endpoint with the pool pick', async () => {
+  it('eigenInference on: every slot goes to the hosting endpoint on Opper, never on an OpenRouter id', async () => {
     const d = deps()
-    for (const [slot, model] of [
-      ['chat', '~deepseek/deepseek-flash-latest'],
-      ['stt', 'qwen/qwen3-asr-1.7b'],
-      ['tts', 'qwen/qwen-audio-3.0-tts-flash'],
-      ['decision', 'typesafe/jev-1.13'],
-      ['embedding', 'qwen/qwen3-embedding-8b'],
-    ] as const) {
+    for (const slot of ['chat', 'stt', 'tts', 'decision', 'embedding'] as const) {
       const target = await resolveSlot(slot, 'member-ony', d)
-      expect(target).toMatchObject({ slot, source: 'eigeninference', model, pool: 'openrouter', route: model })
+      expect(target).toMatchObject({ slot, source: 'eigeninference', pool: 'opper' })
       expect(target.config.provider).toBe('platform')
     }
   })
@@ -79,8 +74,8 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
     await expect(resolveSlot('chat', 'u', d)).resolves.toMatchObject({ model: '~deepseek/deepseek-flash-latest', route: 'mistral/deepseek-v4-1-flash-1017' })
     await expect(resolveSlot('stt', 'u', d)).resolves.toMatchObject({ model: 'mistral/voxtral-mini-transcribe-3-0' })
     await expect(resolveSlot('decision', 'u', d)).resolves.toMatchObject({ model: 'ovhcloud/clef-flash' })
-    const onOpenRouter = deps({}, settings({ picks }))
-    await expect(resolveSlot('chat', 'u', onOpenRouter)).resolves.toMatchObject({ source: 'eigeninference', model: '~deepseek/deepseek-flash-latest' })
+    const byDefault = deps({}, settings({ picks }))
+    await expect(resolveSlot('chat', 'u', byDefault)).resolves.toMatchObject({ source: 'eigeninference', model: '~deepseek/deepseek-flash-latest' })
   })
 
   it('eigenInference on Opper: the pinned embedding model maps to its Opper route; text-embedding-3-small fails loud', async () => {
@@ -99,13 +94,14 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
     const target = await resolveSlot('chat', 'u', deps({ eigenInference: async () => opper() }))
     expect(slotRoute(target, 'qwen/qwen3.8-flash')).toBe('alibaba:eu/qwen3.8-flash')
     expect(() => slotRoute(target, 'vendor/unvetted')).toThrow(ModelNotInPoolError)
-    const openrouter = await resolveSlot('chat', 'u', deps())
-    expect(slotRoute(openrouter, 'qwen/qwen3.8-flash')).toBe('qwen/qwen3.8-flash')
+    // The company's own key routes by OpenRouter's ids (BYOK unchanged).
+    const ownKey = await resolveSlot('chat', 'u', deps({}, settings({ useEigenInference: false })))
+    expect(slotRoute(ownKey, 'qwen/qwen3.8-flash')).toBe('qwen/qwen3.8-flash')
   })
 
   it("the company's pool provider: eigenInference's provider when on, OpenRouter on its own key", async () => {
     expect(await companyPoolProvider(null, deps({ eigenInference: async () => opper() }))).toBe('opper')
-    expect(await companyPoolProvider(null, deps())).toBe('openrouter')
+    expect(await companyPoolProvider(null, deps())).toBe('opper')
     expect(await companyPoolProvider(null, deps({ eigenInference: async () => opper() }, settings({ useEigenInference: false })))).toBe('openrouter')
   })
 
@@ -173,10 +169,10 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
   it('embedding: an install that already embeds with a pool model keeps it (pinned once)', async () => {
     const pin = vi.fn(async (m: string) => m)
     const d = deps(
-      { eigenInference: async () => config('platform', { modelEmbedding: 'openai/text-embedding-3-small' }), pinEmbeddingModel: pin },
+      { eigenInference: async () => config('platform', { modelEmbedding: 'qwen/qwen3-embedding-8b' }), pinEmbeddingModel: pin },
     )
-    await expect(resolveSlot('embedding', 'u', d)).resolves.toMatchObject({ model: 'openai/text-embedding-3-small' })
-    expect(pin).toHaveBeenCalledWith('openai/text-embedding-3-small')
+    await expect(resolveSlot('embedding', 'u', d)).resolves.toMatchObject({ model: 'qwen/qwen3-embedding-8b' })
+    expect(pin).toHaveBeenCalledWith('qwen/qwen3-embedding-8b')
   })
 
   it('embedding: once pinned, the pin wins and nothing is pinned again', async () => {

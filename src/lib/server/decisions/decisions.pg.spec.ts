@@ -57,11 +57,11 @@ describe.skipIf(!url)('decision log (Postgres) + llmDecide against the mock deci
     ...liveLlmDecideDeps,
     resolve: async () => ({
       slot: 'decision',
-      source: 'eigeninference',
+      source: 'byok',
       model: 'typesafe/jev-1.13',
       pool: 'openrouter',
       route: 'typesafe/jev-1.13',
-      config: { provider: 'platform', baseUrl: base, apiKey: 'mock', ruleChat: null, ruleEmbedding: null, modelChat: null, modelEmbedding: null },
+      config: { provider: 'endpoint', baseUrl: base, apiKey: 'mock', ruleChat: null, ruleEmbedding: null, modelChat: null, modelEmbedding: null },
     }),
   })
 
@@ -117,7 +117,7 @@ describe.skipIf(!url)('decision log (Postgres) + llmDecide against the mock deci
         `select user_id, provider, operation, base_cost_usd, gateway_host, context from activity_call_log where user_id in ('${anna}', '${owner}')`,
       )) as unknown as Array<Record<string, string>>
       expect(rows).toHaveLength(1)
-      expect(rows[0]).toMatchObject({ user_id: anna, provider: 'platform', gateway_host: '127.0.0.1', operation: 'llm.decide.success(attempt=1,model=typesafe/jev-1.13)' })
+      expect(rows[0]).toMatchObject({ user_id: anna, provider: 'endpoint', gateway_host: '127.0.0.1', operation: 'llm.decide.success(attempt=1,model=typesafe/jev-1.13)' })
       expect(Number(rows[0]!.base_cost_usd)).toBeCloseTo(0.000014)
       expect(rows[0]!.context).not.toContain('PRIVATE')
     })

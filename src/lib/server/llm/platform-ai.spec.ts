@@ -8,6 +8,7 @@ const full = {
   PLATFORM_LLM_API_KEY: 'sk-platform',
   PLATFORM_LLM_MODEL_CHAT: 'vendor/chat-1',
   PLATFORM_LLM_MODEL_EMBEDDING: 'vendor/embed-1',
+  PLATFORM_LLM_PROVIDER: 'opper',
 }
 
 describe('readPlatformAiConfig', () => {
@@ -37,7 +38,7 @@ describe('readPlatformAiConfig', () => {
       apiKey: 'sk-platform',
       modelChat: 'vendor/chat-1',
       modelEmbedding: 'vendor/embed-1',
-      provider: 'openrouter',
+      provider: 'opper',
       usageTag: null,
     })
   })
@@ -59,21 +60,24 @@ describe('readPlatformAiConfig', () => {
     expect(readPlatformAiConfig({ PLATFORM_LLM_USAGE_TAG: 'box-7' })).toBeNull()
   })
 
-  it('who serves it: PLATFORM_LLM_PROVIDER, the providers the fleet protocol names', () => {
+  it('who serves it: PLATFORM_LLM_PROVIDER, Opper only, as the fleet protocol names it (owner 2026-12-16)', () => {
     expect(PLATFORM_AI_PROVIDER_ENV).toBe('PLATFORM_LLM_PROVIDER')
+    expect(PLATFORM_AI_PROVIDERS).toEqual(['opper'])
     expect(PLATFORM_AI_PROVIDERS).toEqual([...FLEET_PLATFORM_AI_PROVIDERS])
-    expect(readPlatformAiConfig({ ...full, PLATFORM_LLM_PROVIDER: 'opper' })?.provider).toBe('opper')
-    expect(readPlatformAiConfig({ ...full, PLATFORM_LLM_PROVIDER: ' openrouter ' })?.provider).toBe('openrouter')
+    expect(readPlatformAiConfig({ ...full, PLATFORM_LLM_PROVIDER: ' opper ' })?.provider).toBe('opper')
   })
 
-  it('no PLATFORM_LLM_PROVIDER = OpenRouter (protocol v1: a box upgrades before its agent writes the provider)', () => {
-    expect(readPlatformAiConfig(full)?.provider).toBe('openrouter')
-    expect(readPlatformAiConfig({ ...full, PLATFORM_LLM_PROVIDER: '' })?.provider).toBe('openrouter')
+  it('no PLATFORM_LLM_PROVIDER fails loud at start: never a default, never OpenRouter', () => {
+    expect(() => readPlatformAiConfig({ ...full, PLATFORM_LLM_PROVIDER: undefined })).toThrow(/PLATFORM_LLM_PROVIDER is not set/)
+    expect(() => readPlatformAiConfig({ ...full, PLATFORM_LLM_PROVIDER: '' })).toThrow(/PLATFORM_LLM_PROVIDER is not set/)
   })
 
-  it('an unknown provider fails loud at read, naming it', () => {
+  it('OpenRouter or an unknown provider fails loud at read, naming it', () => {
+    expect(() => readPlatformAiConfig({ ...full, PLATFORM_LLM_PROVIDER: 'openrouter' })).toThrow(
+      /PLATFORM_LLM_PROVIDER "openrouter" is not a provider eigenInference runs on \(opper;/,
+    )
     expect(() => readPlatformAiConfig({ ...full, PLATFORM_LLM_PROVIDER: 'eurouter' })).toThrow(
-      /PLATFORM_LLM_PROVIDER "eurouter" is not a provider eigenInference knows \(openrouter, opper\)/,
+      /PLATFORM_LLM_PROVIDER "eurouter" is not a provider eigenInference runs on/,
     )
   })
 

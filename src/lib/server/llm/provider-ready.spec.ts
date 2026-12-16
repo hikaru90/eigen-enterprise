@@ -114,6 +114,7 @@ const PLATFORM_AI = {
   PLATFORM_LLM_API_KEY: 'sk-platform',
   PLATFORM_LLM_MODEL_CHAT: 'vendor/chat-1',
   PLATFORM_LLM_MODEL_EMBEDDING: 'vendor/embed-1',
+  PLATFORM_LLM_PROVIDER: 'opper',
 }
 
 describe('isCompanyProviderReady', () => {

@@ -123,12 +123,13 @@ describe('platform AI provider (feature platformAiProvider)', () => {
 
   it('is an announced feature, appended after hostedAddress', () => {
     expect(FLEET_FEATURES.indexOf('platformAiProvider')).toBe(FLEET_FEATURES.indexOf('hostedAddress') + 1)
-    expect(PLATFORM_AI_PROVIDERS).toEqual(['openrouter', 'opper'])
+    expect(PLATFORM_AI_PROVIDERS).toEqual(['opper'])
   })
 
-  it('platformAi may name its provider; without it the v1 meaning holds (OpenRouter)', () => {
+  it('platformAi names its provider, Opper only; without it or with OpenRouter it is refused (owner 2026-12-16)', () => {
     expect(desiredV1.parse({ protocol: 1, pollSeconds: 60, platformAi: { ...ai, provider: 'opper' } }).platformAi?.provider).toBe('opper')
-    expect(desiredV1.parse({ protocol: 1, pollSeconds: 60, platformAi: ai }).platformAi?.provider).toBeUndefined()
+    expect(() => desiredV1.parse({ protocol: 1, pollSeconds: 60, platformAi: ai })).toThrow()
+    expect(() => desiredV1.parse({ protocol: 1, pollSeconds: 60, platformAi: { ...ai, provider: 'openrouter' } })).toThrow()
   })
 
   it('an unknown provider is refused, never guessed', () => {

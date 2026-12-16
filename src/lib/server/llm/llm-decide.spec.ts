@@ -1,3 +1,4 @@
+import { BYOK_ACTIVITY_PROVIDER } from '$lib/server/activity/gateway-providers'
 import { getCurrentTraceGroupId, runWithTrace } from '$lib/server/activity/trace-context'
 import type { SlotTarget } from './slots'
 import { describe, expect, it, vi } from 'vitest'
@@ -6,15 +7,16 @@ import { LlmHttpError, LlmNotConfiguredError, LlmTimeoutError } from './errors'
 import { DECISION_TIMEOUT_BASE_MS, DECISION_TIMEOUT_MAX_MS, DecisionOutOfSetError, decisionTimeoutMs, decisionsUrl, llmDecide, type LlmDecideDeps } from './llm-decide'
 import { ModelNotInPoolError } from './model-pool'
 
+// OpenRouter's Decisions API (Jev) serves only the company's own endpoint (BYOK), which routes by
+// OpenRouter's ids; eigenInference is Opper only (owner 2026-12-16, see the Opper block below).
 const target = (over: Partial<SlotTarget> = {}): SlotTarget => ({
   slot: 'decision',
-  source: 'eigeninference',
+  source: 'byok',
   model: 'typesafe/jev-1.13',
   pool: 'openrouter',
   route: 'typesafe/jev-1.13',
   config: {
-    provider: 'platform',
-    eigenInferenceProvider: 'openrouter',
+    provider: 'endpoint',
     baseUrl: 'https://inference.example/v1',
     apiKey: 'sk-secret-key',
     ruleChat: null,
@@ -90,7 +92,7 @@ describe('llmDecide', () => {
     expect(d.logged).toEqual([
       expect.objectContaining({
         userId: 'user-7',
-        provider: 'platform',
+        provider: BYOK_ACTIVITY_PROVIDER,
         gatewayHost: 'inference.example',
         baseCostUsd: 0.000014,
         operation: 'llm.decide.success(attempt=1,model=typesafe/jev-1.13)',
@@ -234,7 +236,8 @@ describe('llmDecide on Opper (eigenInference provider opper)', () => {
       model: 'ovhcloud/clef-flash',
       pool: 'opper',
       route: 'ovhcloud/clef-flash',
-      config: { ...target().config, eigenInferenceProvider: 'opper', baseUrl: 'https://api.opper.ai/v3/compat' },
+      source: 'eigeninference',
+      config: { ...target().config, provider: 'platform', eigenInferenceProvider: 'opper', baseUrl: 'https://api.opper.ai/v3/compat' },
     })
   const answer = {
     model: 'clef-flash',
