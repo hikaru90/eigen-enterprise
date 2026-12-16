@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import sharp from 'sharp'
+import sharp, { type Metadata } from 'sharp'
 import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, type BlobStore } from '$lib/server/drive-files/storage'
 import { AVATAR_MIME, AVATAR_UPLOAD_MIMES, MAX_AVATAR_BYTES } from '$lib/profile/profile'
 
@@ -51,7 +51,7 @@ export async function prepareAvatar(bytes: Uint8Array, contentType: string | nul
     }
   }
   const expected = SHARP_FORMAT[type as (typeof AVATAR_UPLOAD_MIMES)[number]]
-  let meta: sharp.Metadata
+  let meta: Metadata
   try {
     meta = await sharp(bytes, { failOn: 'error' }).metadata()
   } catch {
