@@ -147,6 +147,10 @@ type CallRow = {
   costUsd: string
   context: string | null
   onEigenInference: boolean
+  traceId: string | null
+  promptTokens: number | null
+  completionTokens: number | null
+  cachedTokens: number | null
 }
 
 const OUTCOMES = new Set(['ok', 'error', 'cut_short'])
@@ -168,7 +172,11 @@ export async function readAiCalls(sql: postgres.Sql | postgres.TransactionSql, f
       a.duration_ms AS "durationMs",
       a.total_cost_usd AS "costUsd",
       a.context,
-      (a.provider = ${PLATFORM_AI_ACTIVITY_PROVIDER}) AS "onEigenInference"
+      (a.provider = ${PLATFORM_AI_ACTIVITY_PROVIDER}) AS "onEigenInference",
+      a.group_id::text AS "traceId",
+      a.prompt_tokens AS "promptTokens",
+      a.completion_tokens AS "completionTokens",
+      a.cached_tokens AS "cachedTokens"
     FROM activity_call_log a
     JOIN "user" u ON u.id = a.user_id
     WHERE a.provider IN ${sql([...ACTIVITY_PAGE_LLM_PROVIDERS])}
@@ -177,6 +185,7 @@ export async function readAiCalls(sql: postgres.Sql | postgres.TransactionSql, f
       ${filter.task === null ? sql`` : sql`AND a.task = ${filter.task}`}
       ${filter.outcome === null ? sql`` : sql`AND a.outcome = ${filter.outcome}`}
       ${filter.userId === null ? sql`` : sql`AND a.user_id = ${filter.userId}`}
+      ${filter.traceId === null ? sql`` : sql`AND a.group_id = ${filter.traceId}::uuid`}
     ORDER BY a.created_at DESC
     LIMIT ${filter.limit}
   `
@@ -196,6 +205,10 @@ export async function readAiCalls(sql: postgres.Sql | postgres.TransactionSql, f
       durationMs: r.durationMs,
       costUsd: amount(r.costUsd, 'cost'),
       error: r.outcome === 'ok' ? null : attemptError(r.context),
+      traceId: r.traceId,
+      promptTokens: r.promptTokens,
+      completionTokens: r.completionTokens,
+      cachedTokens: r.cachedTokens,
     }
   })
 }

@@ -128,6 +128,10 @@ describe('settings.ai_calls', () => {
     durationMs: 150_004,
     costUsd: 0,
     error: 'LLM STT request timed out after 150000ms',
+    traceId: '0b9c6a52-3f1e-4c8e-9d2a-6f4b1e7c5a10',
+    promptTokens: null,
+    completionTokens: null,
+    cachedTokens: null,
   }
 
   function callsRegistry() {
@@ -145,18 +149,50 @@ describe('settings.ai_calls', () => {
   it('answers an admin with the attempts, newest 50 by default, without an approval', async () => {
     const { registry, filters } = callsRegistry()
     expect(await registry.execute('settings.ai_calls', {}, admin)).toEqual({ calls: [CALL] })
-    expect(filters).toEqual([{ since: null, until: null, task: null, outcome: null, userId: null, limit: 50 }])
+    expect(filters).toEqual([{ since: null, until: null, task: null, outcome: null, userId: null, traceId: null, limit: 50 }])
   })
 
-  it('passes the filters through: period, task, outcome, principal, limit', async () => {
+  it('passes the filters through: period, task, outcome, principal, trace (one question), limit', async () => {
     const { registry, filters } = callsRegistry()
     await registry.execute(
       'settings.ai_calls',
-      { since: '2026-12-14T14:00:00Z', until: '2026-12-14T15:00:00Z', task: 'speech.stt', outcome: 'error', user_id: 'u-mia', limit: 200 },
+      {
+        since: '2026-12-14T14:00:00Z',
+        until: '2026-12-14T15:00:00Z',
+        task: 'speech.stt',
+        outcome: 'error',
+        user_id: 'u-mia',
+        trace_id: CALL.traceId,
+        limit: 200,
+      },
       admin,
     )
     expect(filters).toEqual([
-      { since: '2026-12-14T14:00:00Z', until: '2026-12-14T15:00:00Z', task: 'speech.stt', outcome: 'error', userId: 'u-mia', limit: 200 },
+      {
+        since: '2026-12-14T14:00:00Z',
+        until: '2026-12-14T15:00:00Z',
+        task: 'speech.stt',
+        outcome: 'error',
+        userId: 'u-mia',
+        traceId: CALL.traceId,
+        limit: 200,
+      },
+    ])
+  })
+
+  it('each call carries its trace and its tokens (null when not recorded), and the output passes its declared schema', async () => {
+    const tokened: AiCall = { ...CALL, outcome: 'ok', error: null, promptTokens: 1200, completionTokens: 80, cachedTokens: 1024 }
+    const registry = new KernelRegistry({
+      eventSink: new InMemoryEventSink(),
+      approvalPolicy: new ModeAwareApprovalPolicy(new Set(), new InMemoryApprovalModeStore('ask')),
+      approvalStore: new InMemoryApprovalStore(),
+    })
+    const port: AiUsagePort = { rows: async () => [], billing: async () => null, calls: async () => [tokened, { ...CALL, traceId: null }] }
+    for (const tool of createAiUsageTools({ port })) registry.register(tool)
+    const out = (await registry.execute('settings.ai_calls', {}, admin)) as { calls: AiCall[] }
+    expect(out.calls.map((c) => [c.traceId, c.promptTokens, c.completionTokens, c.cachedTokens])).toEqual([
+      [CALL.traceId, 1200, 80, 1024],
+      [null, null, null, null],
     ])
   })
 
@@ -166,13 +202,14 @@ describe('settings.ai_calls', () => {
     expect(filters).toEqual([])
   })
 
-  it('refuses a moment that is none, an outcome outside the set, a limit over 200 and a period that ends before it starts', async () => {
+  it('refuses a moment that is none, an outcome outside the set, a trace id that is no uuid, a limit over 200 and a period that ends before it starts', async () => {
     const { registry, filters } = callsRegistry()
     for (const input of [
       { since: 'an hour ago' },
       { outcome: 'slow' },
       { limit: 201 },
       { limit: 0 },
+      { trace_id: 'question-7' },
       { since: '2026-12-14T15:00:00Z', until: '2026-12-14T14:00:00Z' },
     ]) {
       await expect(registry.execute('settings.ai_calls', input, admin)).rejects.toMatchObject({ code: 'invalid_input' })

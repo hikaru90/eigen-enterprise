@@ -9166,6 +9166,7 @@ export type CoreApiTools = {
       "outcome"?: "ok" | "error" | "cut_short"
       "since"?: string
       "task"?: string
+      "trace_id"?: string
       "until"?: string
       "user_id"?: string
     }
@@ -9173,6 +9174,8 @@ export type CoreApiTools = {
       "calls": Array<{
         "at": string
         "attempt": number | null
+        "cachedTokens": number | null
+        "completionTokens": number | null
         "costUsd": number
         "durationMs": number | null
         "error": string | null
@@ -9180,7 +9183,9 @@ export type CoreApiTools = {
         "name": string
         "operation": string
         "outcome": ("ok" | "error" | "cut_short") | null
+        "promptTokens": number | null
         "task": string | null
+        "traceId": string | null
         "userId": string
       }>
     }

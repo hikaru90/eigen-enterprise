@@ -40,6 +40,8 @@ const callsInputSchema = z
     outcome: z.enum(CALL_OUTCOMES).optional(),
     /** Only this principal's calls (a person or an AI co-worker). */
     user_id: z.string().min(1).optional(),
+    /** Only the calls of this trace (one question / run: a chat reply's turns, tools and background work); a call's traceId. */
+    trace_id: z.uuid().optional(),
     /** How many attempts, newest first (default 50, at most 200). */
     limit: z.number().int().min(1).max(200).optional(),
   })
@@ -51,6 +53,7 @@ export type AiCallsFilter = {
   task: string | null
   outcome: (typeof CALL_OUTCOMES)[number] | null
   userId: string | null
+  traceId: string | null
   limit: number
 }
 
@@ -68,6 +71,13 @@ export const aiCallSchema = z.object({
   costUsd: z.number(),
   /** What the attempt failed with; null when it did not fail or the log kept no error text. Never the call's input. */
   error: z.string().nullable(),
+  /** The trace of the work that caused the call (one question / run): every call sharing it belongs together; null when none. */
+  traceId: z.string().nullable(),
+  /** Tokens the gateway reported for the attempt; null when not recorded. */
+  promptTokens: z.number().nullable(),
+  completionTokens: z.number().nullable(),
+  /** Prompt tokens served from the provider's prompt cache; null when not recorded. */
+  cachedTokens: z.number().nullable(),
 })
 export type AiCall = z.infer<typeof aiCallSchema>
 
@@ -109,17 +119,17 @@ export function createAiUsageTools(deps: AiUsageToolDeps): ToolDescriptor[] {
       name: 'settings.ai_calls',
       module: KERNEL_AI_USAGE_MODULE_ID,
       summary:
-        'The company’s model calls one attempt at a time, newest first: when, who, task, model, which attempt, how it ended (ok · error · cut_short), how long it took, what it cost and, for a failed attempt, the error. Never the call’s input. Optional {since, until} (ISO date-time), task (e.g. speech.stt), outcome, user_id, limit (default 50, at most 200). For diagnosing slow or failing AI (a timed-out transcription, a provider error); settings.ai_usage_overview has the totals. Owner and admins.',
+        'The company’s model calls one attempt at a time, newest first: when, who, task, model, which attempt, how it ended (ok · error · cut_short), how long it took, what it cost, its tokens (promptTokens, completionTokens, cachedTokens; null when not recorded), its traceId (the question or run that caused it: calls sharing a traceId belong to one question; null when none) and, for a failed attempt, the error. Never the call’s input. Optional {since, until} (ISO date-time), task (e.g. speech.stt), outcome, user_id, trace_id (one question’s calls), limit (default 50, at most 200). For diagnosing slow or failing AI (a timed-out transcription, a provider error); settings.ai_usage_overview has the totals. Owner and admins.',
       auditClass: 'read',
       inputSchema: callsInputSchema,
       outputSchema: callsOutputSchema,
       permission: { roles: ['admin'] },
       handler: async (_ctx, input) => {
-        const { since = null, until = null, task = null, outcome = null, user_id = null, limit = 50 } = callsInputSchema.parse(input ?? {})
+        const { since = null, until = null, task = null, outcome = null, user_id = null, trace_id = null, limit = 50 } = callsInputSchema.parse(input ?? {})
         if (since !== null && until !== null && Date.parse(since) > Date.parse(until)) {
           throw new KernelError('invalid_input', `The period ends (${until}) before it starts (${since}).`)
         }
-        return { calls: await deps.port.calls({ since, until, task, outcome, userId: user_id, limit }) }
+        return { calls: await deps.port.calls({ since, until, task, outcome, userId: user_id, traceId: trace_id, limit }) }
       },
     },
   ]
