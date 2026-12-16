@@ -1268,6 +1268,8 @@
   "settings_company_logo_attempted": "Logo der Firma hochladen oder zuschneiden",
   "settings_company_logo_removed": "Logo entfernt.",
   "settings_company_logo_saved": "Logo gespeichert.",
+  "settings_company_traces_title": "Traces",
+  "settings_company_traces_blurb": "Wie das Produkt für eure Firma lief — bleibt auf dieser Box, wird nie irgendwohin gesendet",
   "settings_company_logo_mac_hint": "Auf dem Mac, wenn die Dateiauswahl deine Ordner nicht öffnet: Erlaub es unter Systemeinstellungen → Datenschutz & Sicherheit → Dateien und Ordner → Google Chrome. Bild ablegen oder einfügen geht auch ohne.",
   "settings_apikeys_never_used": "Nie benutzt",
   "settings_apikeys_name_required": "Gib diesem Schlüssel bitte einen Namen.",

@@ -2,6 +2,7 @@
   import type { PageProps } from './$types'
   import { applyAction, deserialize, enhance } from '$app/forms'
   import { invalidateAll } from '$app/navigation'
+  import { resolve } from '$app/paths'
   import {
     bareLogoType,
     isCroppableLogoType,
@@ -343,6 +344,15 @@
     </p>
   </section>
 
+  <!-- Traces: the traces module's page (its own route under /settings/company/signals); navigation only. -->
+  <a
+    href={resolve('/settings/company/signals')}
+    class="block space-y-1 rounded-lg border border-border p-4 hover:bg-muted/50"
+    data-testid="company-traces-link"
+  >
+    <span class="text-sm font-medium">{m.settings_company_traces_title()}</span>
+    <span class="block text-xs text-muted-foreground">{m.settings_company_traces_blurb()}</span>
+  </a>
   <!-- Sharing wishes with the makers: the Make a wish module's embed (contribute.share-settings), owner only. -->
   <ModuleEmbed embed={data.share} />
 </div>

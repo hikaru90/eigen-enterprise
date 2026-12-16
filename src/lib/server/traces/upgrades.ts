@@ -16,6 +16,7 @@ export function upgradeRowsFrom(outcomes: readonly UpgradeTraceOutcome[], after:
     .map(({ o, at }) => ({
       source: 'upgrade' as const,
       localId: o.id,
+      userId: null,
       traceKey: null,
       at,
       step: o.step,

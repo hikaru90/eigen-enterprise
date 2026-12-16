@@ -165,11 +165,12 @@ const ROUTING_RULE_DEPRECATIONS: readonly Deprecation[] = [
  */
 const TRACE_HUB_GONE =
   'The trace hub is gone: traces stay with each company and are never sent to the makers. ' +
-  'Read a company\'s own traces on that instance instead: traces.list {since, until, user, kind, outcome, limit}, ' +
-  'traces.get {trace_id}, traces.stats {since, until}.'
+  'Read a company\'s own traces on that instance instead: traces.list {since, until, user_id, who, kind, outcome, limit}, ' +
+  'traces.get {id, at} (id and at from traces.list), traces.stats {since, until}.'
 const TRACE_SHARING_GONE =
   'Sharing product signals was removed: traces are never sent anywhere, so there is no switch, notice, sent batch or withdraw. ' +
-  'Use the company\'s own trace view: traces.list {limit: 50} for recent traces, traces.get {trace_id}, traces.stats {since, until}.'
+  'Use the company\'s own trace view: traces.list {since, until, user_id, who, kind, outcome, limit} for recent traces, ' +
+  'traces.get {id, at} (id and at from traces.list), traces.stats {since, until}.'
 
 const TRACES_PRIVATE_DEPRECATIONS: readonly Deprecation[] = [
   ...['get', 'list', 'release_health', 'stats'].map((v) => ({

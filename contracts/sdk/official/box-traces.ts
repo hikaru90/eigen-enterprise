@@ -41,6 +41,8 @@ export type TraceSourceRow =
   | {
       source: 'run'
       localId: string
+      /** Who it ran for, for the company's own trace view: coworker_run.requested_by_user_id (null when no person asked). */
+      userId: string | null
       traceKey: string
       at: Date
       triggerKind: string
@@ -52,6 +54,8 @@ export type TraceSourceRow =
   | {
       source: 'llm_call'
       localId: string
+      /** Who it ran for, for the company's own trace view: activity_call_log.user_id. */
+      userId: string | null
       traceKey: string | null
       at: Date
       task: string | null
@@ -67,6 +71,8 @@ export type TraceSourceRow =
   | {
       source: 'tool_call'
       localId: string
+      /** Who it ran for, for the company's own trace view: kernel_events.principal_id. */
+      userId: string | null
       traceKey: string | null
       at: Date
       tool: string
@@ -78,6 +84,8 @@ export type TraceSourceRow =
   | {
       source: 'job'
       localId: string
+      /** Who it ran for, for the company's own trace view: user_job_queue.user_id. */
+      userId: string | null
       traceKey: string
       at: Date
       jobType: string
@@ -88,6 +96,8 @@ export type TraceSourceRow =
   | {
       source: 'upgrade'
       localId: string
+      /** Who it ran for, for the company's own trace view: always null (ee's update journal has no person). */
+      userId: null
       traceKey: null
       at: Date
       step: string
@@ -100,6 +110,8 @@ export type TraceSourceRow =
       /** A company module the kernel switched off because it failed (module.failed). Its id and sentence never leave. */
       source: 'module_run'
       localId: string
+      /** Who it ran for, for the company's own trace view: always null. */
+      userId: null
       traceKey: null
       at: Date
     }

@@ -29,7 +29,7 @@ export function dbTraceSourceReader(db: AppDatabase, upgrades: (after: TraceCurs
       case 'llm_call':
         return (
           await rows(sql`
-            SELECT id::text, created_at AS at, group_id::text AS trace_key, task, model, provider, attempt, outcome,
+            SELECT id::text, created_at AS at, user_id, group_id::text AS trace_key, task, model, provider, attempt, outcome,
                    prompt_tokens, completion_tokens, base_cost_usd, duration_ms
             FROM activity_call_log
             WHERE task IS NOT NULL AND (created_at, id::text) > (${a}::timestamptz, ${after.id}) AND created_at < ${u}::timestamptz
@@ -37,6 +37,7 @@ export function dbTraceSourceReader(db: AppDatabase, upgrades: (after: TraceCurs
         ).map((r) => ({
           source: 'llm_call' as const,
           localId: String(r.id),
+          userId: (r.user_id as string | null) ?? null,
           traceKey: (r.trace_key as string | null) ?? null,
           at: date(r.at),
           task: (r.task as string | null) ?? null,
@@ -53,7 +54,7 @@ export function dbTraceSourceReader(db: AppDatabase, upgrades: (after: TraceCurs
       case 'tool_call':
         return (
           await rows(sql`
-            SELECT id::text, ts AS at, payload->>'traceId' AS trace_key, payload->>'tool' AS tool, payload->>'auditClass' AS audit_class,
+            SELECT id::text, ts AS at, principal_id AS user_id, payload->>'traceId' AS trace_key, payload->>'tool' AS tool, payload->>'auditClass' AS audit_class,
                    (payload->>'ok')::boolean AS ok, payload->>'via' AS via, (payload->>'durationMs')::numeric AS duration_ms
             FROM kernel_events
             WHERE type = 'tool.executed' AND (ts, id::text) > (${a}::timestamptz, ${after.id}) AND ts < ${u}::timestamptz
@@ -61,6 +62,7 @@ export function dbTraceSourceReader(db: AppDatabase, upgrades: (after: TraceCurs
         ).map((r) => ({
           source: 'tool_call' as const,
           localId: String(r.id),
+          userId: (r.user_id as string | null) ?? null,
           traceKey: (r.trace_key as string | null) ?? null,
           at: date(r.at),
           tool: String(r.tool ?? ''),
@@ -73,7 +75,7 @@ export function dbTraceSourceReader(db: AppDatabase, upgrades: (after: TraceCurs
       case 'run':
         return (
           await rows(sql`
-            SELECT id::text, ended_at AS at, started_at, trigger_kind, status, stop_reason, cost_usd
+            SELECT id::text, ended_at AS at, started_at, requested_by_user_id AS user_id, trigger_kind, status, stop_reason, cost_usd
             FROM coworker_run
             WHERE ended_at IS NOT NULL AND (ended_at, id::text) > (${a}::timestamptz, ${after.id}) AND ended_at < ${u}::timestamptz
             ORDER BY ended_at, id::text LIMIT ${limit}`)
@@ -83,6 +85,7 @@ export function dbTraceSourceReader(db: AppDatabase, upgrades: (after: TraceCurs
           return {
             source: 'run' as const,
             localId: String(r.id),
+            userId: (r.user_id as string | null) ?? null,
             traceKey: String(r.id),
             // The span starts when the run started; the cursor is its end.
             at: started,
@@ -97,7 +100,7 @@ export function dbTraceSourceReader(db: AppDatabase, upgrades: (after: TraceCurs
       case 'job':
         return (
           await rows(sql`
-            SELECT id::text, finished_at AS at, started_at, job_type, status, attempt_count
+            SELECT id::text, finished_at AS at, started_at, user_id, job_type, status, attempt_count
             FROM user_job_queue
             WHERE finished_at IS NOT NULL AND status IN ('completed', 'failed')
               AND (finished_at, id::text) > (${a}::timestamp, ${after.id}) AND finished_at < ${u}::timestamp
@@ -108,6 +111,7 @@ export function dbTraceSourceReader(db: AppDatabase, upgrades: (after: TraceCurs
           return {
             source: 'job' as const,
             localId: String(r.id),
+            userId: (r.user_id as string | null) ?? null,
             traceKey: String(r.id),
             at: started,
             jobType: String(r.job_type),
@@ -127,6 +131,7 @@ export function dbTraceSourceReader(db: AppDatabase, upgrades: (after: TraceCurs
         ).map((r) => ({
           source: 'module_run' as const,
           localId: String(r.id),
+          userId: null,
           traceKey: null,
           at: date(r.at),
           cursor: { at: date(r.at), id: String(r.id) },
