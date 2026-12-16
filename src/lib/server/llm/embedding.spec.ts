@@ -176,6 +176,18 @@ describe('createThoughtEmbeddings', () => {
     expect(llmCreateEmbeddingsMock).toHaveBeenCalledTimes(1)
   })
 
+  it('splits more texts than one call may carry into calls of at most 32, in order', async () => {
+    llmCreateEmbeddingsMock.mockImplementation(async ({ input }: { input: string[] }) => ({
+      data: input.map((_, i) => ({ embedding: Array.from({ length: 1536 }, () => i / 100) })),
+    }))
+    const texts = Array.from({ length: 70 }, (_, i) => `chunked text ${i}`)
+    const out = await createThoughtEmbeddings('u1', texts)
+    expect(out).toHaveLength(70)
+    const sizes = llmCreateEmbeddingsMock.mock.calls.map((c) => (c[0] as { input: string[] }).input.length)
+    expect(sizes).toEqual([32, 32, 6])
+    expect(out[32]![0]).toBe(0)
+  })
+
   it('throws when gateway returns the wrong batch size', async () => {
     llmCreateEmbeddingsMock.mockResolvedValue({
       data: [{ embedding: Array.from({ length: 1536 }, () => 0.1) }],

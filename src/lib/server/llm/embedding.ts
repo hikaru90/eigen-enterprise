@@ -1,3 +1,4 @@
+import { EMBEDDING_MAX_INPUTS_PER_CALL } from '$lib/ai/embedding-batch'
 import type { AiTaskId } from '$lib/ai-usage/tasks'
 import { env } from '$lib/server/env/private-env'
 import {
@@ -91,7 +92,10 @@ export async function createThoughtEmbedding(userId: string, input: string, task
   return embedding
 }
 
-/** Batch embed multiple texts in one gateway call (one rate-limit slot). */
+/**
+ * Batch embed multiple texts: one gateway call per EMBEDDING_MAX_INPUTS_PER_CALL texts (the
+ * embedding model refuses larger batches), in order, so callers may pass any number.
+ */
 export async function createThoughtEmbeddings(
   userId: string,
   inputs: string[],
@@ -100,6 +104,13 @@ export async function createThoughtEmbeddings(
   if (inputs.length === 0) return []
   if (inputs.length === 1) {
     return [await createThoughtEmbedding(userId, inputs[0]!, task)]
+  }
+  if (inputs.length > EMBEDDING_MAX_INPUTS_PER_CALL) {
+    const out: number[][] = []
+    for (let i = 0; i < inputs.length; i += EMBEDDING_MAX_INPUTS_PER_CALL) {
+      out.push(...(await createThoughtEmbeddings(userId, inputs.slice(i, i + EMBEDDING_MAX_INPUTS_PER_CALL), task)))
+    }
+    return out
   }
 
   const payloads = inputs.map((text) => compressForEmbedding(text))
