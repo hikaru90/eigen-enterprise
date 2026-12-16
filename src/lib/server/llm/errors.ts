@@ -86,7 +86,7 @@ export function companyMonthlyLimitMessage(limitEur: number): string {
 /** What a login-free demo visitor reads once their network's daily AI calls are spent. */
 export function demoGuestAiLimitMessage(limit: number): string {
   if (limit <= 0) {
-    return 'AI calls are turned off in the live demo. Sign up or self-host eigenEnterprise to try the AI assistant.'
+    return "In the demo company, you won't have access to AI-assisted answers. Please try eigenEnterprise to get the full experience."
   }
   return `You've used your ${limit} demo AI ${limit === 1 ? 'call' : 'calls'} for today. Sign up or self-host eigenEnterprise to keep going.`
 }
