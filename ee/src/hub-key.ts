@@ -32,7 +32,7 @@ export const HUB_KEY_PLACEHOLDER = 'PLACEHOLDER: no module hub key yet (run scri
 export const HUB_BACKUP_KEY_PLACEHOLDER = 'PLACEHOLDER: no backup module hub key yet (run scripts/hub-key.sh --backup)'
 
 // BEGIN MODULE HUB PUBLIC KEY (written by scripts/hub-key.sh)
-export const MODULE_HUB_PUBLIC_KEY_SPKI: string = HUB_KEY_PLACEHOLDER
+export const MODULE_HUB_PUBLIC_KEY_SPKI: string = 'MCowBQYDK2VwAyEAVIhRBPOxO/0MAbv1HHENR6Vrl3uF8FXVATAyH33wEfo='
 // END MODULE HUB PUBLIC KEY
 
 // BEGIN MODULE HUB BACKUP PUBLIC KEY (written by scripts/hub-key.sh --backup)
