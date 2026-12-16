@@ -6,7 +6,8 @@ import { LlmNotConfiguredError } from './errors'
  * from the endpoint itself — `GET {baseUrl}/models` (Opper's compat base
  * https://api.opper.ai/v3/compat, OpenRouter's https://openrouter.ai/api/v1, any gateway of your
  * own). A pool model runs there under whichever of its route ids the list names (exact ids,
- * model-pool.ts {@link endpointRouteFor}); nothing is guessed from the URL.
+ * model-pool.ts {@link endpointRouteFor}). One exception, Opper: its v1 list omits speech and
+ * decision models, so an Opper compat base also reads its catalogue ({@link opperCatalogueIds}).
  *
  * Cached per base URL for {@link ENDPOINT_MODELS_TTL_MS}; a failed lookup is never cached and
  * fails loud (LlmNotConfiguredError). The key goes only in the Authorization header, never in a
@@ -61,6 +62,46 @@ export async function endpointModelIds(
     const id = (entry as { id?: unknown } | null)?.id
     if (typeof id === 'string' && id.length > 0) ids.add(id)
   }
+  if (base.endsWith(OPPER_COMPAT_SUFFIX)) {
+    for (const id of await opperCatalogueIds(base.slice(0, -'/compat'.length), endpoint.apiKey, fetchFn)) ids.add(id)
+  }
   cache.set(base, { at: now(), ids })
   return ids
+}
+
+/**
+ * Opper's OpenAI-v1 list (`/v3/compat/models`) carries only its chat and embedding models; its
+ * speech (Voxtral) and decision (clef-flash) models are listed only in Opper's own catalogue
+ * `/v3/models` (paginated `{models: [{id}], has_more, next_offset}`). Both checked live
+ * 2026-12-16: compat 1277 rows without them, catalogue 1692 rows with them.
+ */
+const OPPER_COMPAT_SUFFIX = '/v3/compat'
+const OPPER_PAGE = 1000
+
+async function opperCatalogueIds(v3Base: string, apiKey: string, fetchFn: FetchFn): Promise<string[]> {
+  const ids: string[] = []
+  let offset = 0
+  for (;;) {
+    const url = `${v3Base}/models?offset=${offset}&limit=${OPPER_PAGE}`
+    let res: Response
+    try {
+      res = await fetchFn(url, { headers: { authorization: `Bearer ${apiKey}`, accept: 'application/json' }, signal: AbortSignal.timeout(TIMEOUT_MS) })
+    } catch (err) {
+      throw new LlmNotConfiguredError(`Could not list Opper's catalogue (${v3Base}/models): ${err instanceof Error ? err.message : String(err)}.`)
+    }
+    if (!res.ok) throw new LlmNotConfiguredError(`Opper answered ${res.status} to ${v3Base}/models, so its speech and decision models are unknown.`)
+    const page = (await res.json().catch(() => null)) as { models?: unknown; has_more?: unknown; next_offset?: unknown } | null
+    if (!page || !Array.isArray(page.models)) {
+      throw new LlmNotConfiguredError(`Opper's ${v3Base}/models answer has no "models" list.`)
+    }
+    for (const row of page.models) {
+      const id = (row as { id?: unknown } | null)?.id
+      if (typeof id === 'string' && id.length > 0) ids.push(id)
+    }
+    if (page.has_more !== true) return ids
+    if (typeof page.next_offset !== 'number' || page.next_offset <= offset) {
+      throw new LlmNotConfiguredError(`Opper's ${v3Base}/models paging did not advance (next_offset ${String(page.next_offset)}).`)
+    }
+    offset = page.next_offset
+  }
 }

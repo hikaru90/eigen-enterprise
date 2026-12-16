@@ -9,8 +9,11 @@ describe('mock gateway model lists (GET <base>/models)', () => {
     expect([...MOCK_OPENROUTER_MODEL_IDS].sort()).toEqual(routes('openrouter'))
   })
 
-  it('answers in the OpenAI v1 shape under each base, and nothing elsewhere', () => {
-    expect(mockModelList('/v3/compat/models')?.data).toContainEqual({ id: 'ovhcloud/clef-flash', object: 'model' })
+  it('answers like the real providers: Opper compat without speech/decisions, its catalogue with them; nothing elsewhere', () => {
+    expect(mockModelList('/v3/compat/models')?.data).toContainEqual({ id: 'ovhcloud/Qwen3-Embedding-8B', object: 'model' })
+    expect(mockModelList('/v3/compat/models')?.data).not.toContainEqual({ id: 'ovhcloud/clef-flash', object: 'model' })
+    expect(mockModelList('/v3/models?offset=0&limit=1000')?.models).toContainEqual({ id: 'ovhcloud/clef-flash' })
+    expect(mockModelList('/v3/models?offset=0&limit=1000')?.has_more).toBe(false)
     expect(mockModelList('/v1/models')?.data).toContainEqual({ id: 'qwen/qwen3-embedding-8b', object: 'model' })
     expect(mockModelList('/v1/chat/completions')).toBeNull()
   })
