@@ -367,7 +367,7 @@ describe('POST /v1/modules: deploy hello', () => {
   })
 
   it('no hub key at all (the official hub, none embedded yet): 422, saying so', async () => {
-    t = setup({ moduleHub: { origin: 'https://os.cerberusblue.com', publicKeys: [] } })
+    t = setup({ moduleHub: { origin: 'https://hub.eigenenterprise.app', publicKeys: [] } })
     const err = await problem(t.svc.deploy(t.handOff(release())))
     expect([err.status, err.type, err.message]).toEqual([422, 'urn:ee:receipt_invalid', NO_HUB_KEY_MESSAGE])
   })
