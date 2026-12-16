@@ -29,7 +29,7 @@ describe('validateLock', () => {
       { id: 'contribute-hub', version: '1.0.0', repo: 'hikaru90/ee-mod-contribute-hub', sha256: '8786429e3a5cc598f22d9f06efc501685a31fc4e01804b82f9de8649a362a226' },
       { id: 'coworkers', version: '1.3.0', repo: 'hikaru90/ee-mod-coworkers', sha256: 'e3ddf50afa2dda59b9356d3a06d4bf9ca4f34f02fa432d41754f11f8ad28c605' },
       { id: 'crm', version: '0.2.0', repo: 'hikaru90/ee-mod-crm', sha256: '2edddc9656c553786dad69b081311570700bf972186931f253c148888ec4aa74' },
-      { id: 'demo', version: '1.1.0', repo: 'hikaru90/ee-mod-demo', sha256: 'bac331ad3798f2f1f5afff449833158d56c858f6811bfd19520ee0cc0c610c07' },
+      { id: 'demo', version: '1.1.1', repo: 'hikaru90/ee-mod-demo', sha256: '1d2598715db7c3007262ff679b1899892c60c3554532d028bb573813c92d97ab' },
       { id: 'domains', version: '1.2.0', repo: 'hikaru90/ee-mod-domains', sha256: '1df39586cf7a00dc0f7aadf76284f7ffc624ca1d11bb78e504e0065cdacc9346' },
       { id: 'drive', version: '1.2.0', repo: 'hikaru90/ee-mod-drive', sha256: 'ce8fd231e59740402fe34d0eaa765db34e626716a6710f4d0159e0dee49c8695' },
       { id: 'messages', version: '1.2.1', repo: 'hikaru90/ee-mod-messages', sha256: '140cd4d78240b06a8569d70877a532caaf17337b107c07bfabdd9343f40ef029' },

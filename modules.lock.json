@@ -45,9 +45,9 @@
     "sha256": "2edddc9656c553786dad69b081311570700bf972186931f253c148888ec4aa74"
   },
   "demo": {
-    "version": "1.1.0",
+    "version": "1.1.1",
     "repo": "hikaru90/ee-mod-demo",
-    "sha256": "bac331ad3798f2f1f5afff449833158d56c858f6811bfd19520ee0cc0c610c07"
+    "sha256": "1d2598715db7c3007262ff679b1899892c60c3554532d028bb573813c92d97ab"
   },
   "domains": {
     "version": "1.2.0",
