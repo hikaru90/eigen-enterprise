@@ -1,6 +1,7 @@
 import type { ToolDescriptor } from './types'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
+import { EMBEDDING_MAX_INPUTS_PER_CALL } from '../ai/embedding-batch'
 import { strictToolSchema, toolInputJsonSchema } from './openapi'
 import { selectToolSurface } from './tool-surface'
 
@@ -95,7 +96,12 @@ export function createToolVectorIndex(
   embedder: ToolSearchEmbedder,
   options: { batchSize?: number; maxEntries?: number } = {},
 ): ToolVectorIndex {
-  const batchSize = options.batchSize ?? 128
+  // The gateway's embedding model refuses more than EMBEDDING_MAX_INPUTS_PER_CALL texts per call
+  // (HTTP 400 "given batch size overflow maximal one" at 128; the wiki's 32 is the proven size).
+  const batchSize = options.batchSize ?? EMBEDDING_MAX_INPUTS_PER_CALL
+  if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > EMBEDDING_MAX_INPUTS_PER_CALL) {
+    throw new Error(`tool search: batchSize must be an integer from 1 to ${EMBEDDING_MAX_INPUTS_PER_CALL} (got ${batchSize})`)
+  }
   const maxEntries = options.maxEntries ?? 4096
   const vectors = new Map<string, Float32Array>()
   const inflight = new Map<string, Promise<Float32Array>>()

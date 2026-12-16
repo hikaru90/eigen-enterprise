@@ -1,6 +1,7 @@
 import type { ToolContext, ToolDescriptor } from './types'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import { EMBEDDING_MAX_INPUTS_PER_CALL } from '../ai/embedding-batch'
 import {
   createToolSearchTools,
   createToolVectorIndex,
@@ -131,6 +132,24 @@ describe('the tool vector index', () => {
     await index.rank([reminders, tasks, drive], QUERY, 3, 'p-2')
     // Warm: only the query; the tool vectors are the process's, whoever asks.
     expect(calls).toEqual([{ payerId: 'p-2', texts: [QUERY] }])
+  })
+
+  it('never sends the gateway more texts per call than the embedding model takes (the provider refused 128)', async () => {
+    expect(EMBEDDING_MAX_INPUTS_PER_CALL).toBe(32)
+    const many = Array.from({ length: 3 * EMBEDDING_MAX_INPUTS_PER_CALL + 5 }, (_, i) => tool(`bulk.tool_${i}`, `Bulk tool number ${i}.`))
+    const table: Record<string, number[]> = { [QUERY]: [1, 0, 0] }
+    many.forEach((t, i) => (table[toolSearchText(t)] = [1, i + 1, 0]))
+    const { embedder, calls } = fakeEmbedder(table)
+    await createToolVectorIndex(embedder).rank(many, QUERY, 5, 'p-1')
+    expect(Math.max(...calls.map((c) => c.texts.length))).toBe(EMBEDDING_MAX_INPUTS_PER_CALL)
+    expect(calls.flatMap((c) => c.texts).filter((t) => t !== QUERY)).toHaveLength(many.length)
+    expect(calls).toHaveLength(Math.ceil(many.length / EMBEDDING_MAX_INPUTS_PER_CALL) + 1)
+  })
+
+  it('refuses a batch size above the embedding model’s per-call limit', () => {
+    const { embedder } = fakeEmbedder(VECTORS)
+    expect(() => createToolVectorIndex(embedder, { batchSize: EMBEDDING_MAX_INPUTS_PER_CALL + 1 })).toThrow(/batchSize/)
+    expect(() => createToolVectorIndex(embedder, { batchSize: 0 })).toThrow(/batchSize/)
   })
 
   it('re-embeds when the embedding model changes (the cache key is model + text)', async () => {

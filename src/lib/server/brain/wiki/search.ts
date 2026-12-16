@@ -1,5 +1,6 @@
 import type { WikiPageKind } from './types'
 import { and, asc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
+import { EMBEDDING_MAX_INPUTS_PER_CALL } from '$lib/ai/embedding-batch'
 import { runWithTrace } from '$lib/server/activity/trace-context'
 import { brainItem } from '$lib/server/db/brain-intake.schema'
 import { brainWikiPage, brainWikiPageEmbedding, brainWikiRevision } from '$lib/server/db/company-wiki.schema'
@@ -20,8 +21,8 @@ export const RRF_K = 60
 export const WIKI_SEARCH_CANDIDATES = 40
 /** Characters of a page embedded (title, index line, then body). */
 export const WIKI_EMBED_CHARS = 8_000
-/** Pages embedded per wiki pass (one gateway batch). */
-export const WIKI_EMBED_BATCH = 32
+/** Pages embedded per wiki pass (one gateway batch, at the gateway embedding model's per-call limit). */
+export const WIKI_EMBED_BATCH = EMBEDDING_MAX_INPUTS_PER_CALL
 
 export type WikiSearchHit = { slug: string; kind: WikiPageKind; title: string; indexLine: string; score: number; lexicalRank: number | null; vectorRank: number | null }
 
