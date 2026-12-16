@@ -1565,6 +1565,7 @@
   "chat_history_working": "· Working…",
   "chat_history_rename_label": "Rename conversation",
   "chat_rename": "Rename",
+  "voice_no_microphone": "No microphone is connected, or the browser shows none to this page. Plug one in, allow the microphone for this site, and try again.",
   "voice_interrupted_kept": "The recording was interrupted. What you said until then is kept.",
   "voice_use_recording": "Use recording",
   "chat_tab_chat": "Chat",

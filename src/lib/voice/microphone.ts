@@ -80,6 +80,17 @@ export class ChosenMicrophoneUnavailable extends Error {
   }
 }
 
+/**
+ * The stored choice failed with the browser's "not found" and the browser lists no microphone at
+ * all: not a chosen-device problem — there is nothing (visible to this page) to record from.
+ */
+export class NoMicrophoneListed extends Error {
+  override name = 'NoMicrophoneListed'
+  constructor(options?: ErrorOptions) {
+    super('The browser lists no microphone.', options)
+  }
+}
+
 const errorName = (err: unknown) => (err !== null && typeof err === 'object' && 'name' in err ? String(err.name) : '')
 
 const stop = (stream: MediaStream) => {
@@ -121,10 +132,15 @@ export async function openMicrophone(deps: MicrophoneDeps): Promise<OpenedMicrop
         throw new ChosenMicrophoneUnavailable(renamed.label, { cause: renamedErr })
       }
     }
-    if (chosen || listed.length === 0) {
-      // Still there (busy, or it rejects the request), or nothing listed to judge by.
+    if (listed.length === 0) {
+      // The browser exposes no microphone at all: say that, not "the chosen one is unavailable".
       stop(defaultStream)
-      throw new ChosenMicrophoneUnavailable(chosen?.label ?? null, { cause: err })
+      throw new NoMicrophoneListed({ cause: err })
+    }
+    if (chosen) {
+      // Still there (busy, or it rejects the request).
+      stop(defaultStream)
+      throw new ChosenMicrophoneUnavailable(chosen.label, { cause: err })
     }
     console.warn('[voice] the chosen microphone is no longer listed; cleared, recording from the default', err)
     forget(deps.storage, 'audioinput')

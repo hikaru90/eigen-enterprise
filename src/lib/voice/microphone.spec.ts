@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { DEVICES_KEY, type DeviceInfo } from '$lib/calls/devices'
-import { ChosenMicrophoneUnavailable, MICROPHONE_LABEL_KEY, chosenMicrophoneMessage, openMicrophone, type MicrophoneDeps } from './microphone'
+import { ChosenMicrophoneUnavailable, MICROPHONE_LABEL_KEY, NoMicrophoneListed, chosenMicrophoneMessage, openMicrophone, type MicrophoneDeps } from './microphone'
 
 /**
  * Voice paths (dictation, voice messages, the voice input button) open the microphone the
@@ -102,16 +102,17 @@ describe('openMicrophone', () => {
     expect(store.setItem).not.toHaveBeenCalled()
   })
 
-  it('no devices listed (nothing to judge by): the choice is kept and the error says so', async () => {
+  it('no microphone listed: the choice is kept and the error says no microphone is there (not "chosen unavailable")', async () => {
     const store = storage({ audioinput: 'mic-2' })
     const d = deps({
       storage: store,
       getUserMedia: vi.fn().mockRejectedValueOnce(domError('NotFoundError')).mockResolvedValueOnce(stream),
       enumerateDevices: vi.fn(async () => [{ kind: 'audioinput' as const, deviceId: '', label: '' }]),
     })
-    const err = (await openMicrophone(d).catch((e: unknown) => e)) as ChosenMicrophoneUnavailable
-    expect(err).toBeInstanceOf(ChosenMicrophoneUnavailable)
-    expect(err.label).toBeNull()
+    const err = (await openMicrophone(d).catch((e: unknown) => e)) as NoMicrophoneListed
+    expect(err).toBeInstanceOf(NoMicrophoneListed)
+    expect(err).not.toBeInstanceOf(ChosenMicrophoneUnavailable)
+    expect((err.cause as Error).name).toBe('NotFoundError')
     expect(store.setItem).not.toHaveBeenCalled()
   })
 
