@@ -343,8 +343,6 @@
     </p>
   </section>
 
-  <!-- Product signals: the traces module's embed (traces.signals-settings); nothing when it is not loaded. -->
-  <ModuleEmbed embed={data.signals} />
   <!-- Sharing wishes with the makers: the Make a wish module's embed (contribute.share-settings), owner only. -->
   <ModuleEmbed embed={data.share} />
 </div>

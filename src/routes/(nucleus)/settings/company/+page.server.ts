@@ -25,7 +25,6 @@ import { companyIdentity } from '$lib/server/overview/sources'
  * shared with the eigenEnterprise makers (plan/contribute-phone-home.md §5):
  * on by default, the exact field list, and where sending stands — the Make a
  * wish module's embed (contribute.share-settings, its own setSharing action).
- * Product signals' card is the traces module's embed (traces.signals-settings).
  */
 
 const REASON = 'Only the owner or an admin can change the company name and logo.'
@@ -84,9 +83,6 @@ export const load: PageServerLoad = async (event) => {
           }
         : null,
     },
-    // Product signals (plan/traces-phone-home.md §4): the traces module's embed (plan/phase-module-releases.md
-    // §11); owner and admins see it, the owner switches (its own setSignals action). Null: module not loaded.
-    signals: await loadEmbed(event, 'traces.signals-settings'),
     // Sharing proposals with the makers (plan/contribute-phone-home.md §5): the Make a wish module's
     // embed; owner only (its card renders nothing for an admin), its own setSharing action.
     share: await loadEmbed(event, 'contribute.share-settings'),

@@ -34,7 +34,7 @@ Import only `eigen-sdk/official` (the barrel), `eigen-sdk/official/ui` (Svelte k
 | UUIDs | `random-uuid.ts` | `randomUuid()`, `isUuidV4()` (core `$lib/random-uuid` re-exports) |
 | Dashboard and shell | `dashboard.ts`, `shell.ts` | published dashboard sections; `published/shell.ts` (routes, icon, blurb, events) |
 | Company brain | `brain.ts` | `brainOf(ctx)`: report items, live versions, provide the backfill (`BrainItemReport`) |
-| Product signals, hubs | `box-traces.ts`, `trace-wire.ts`, `contribute-wire.ts`, `hub.ts`, `module-hub*.ts` | traces / contribute / hub modules only |
+| Traces (local view), hubs | `box-traces.ts`, `trace-wire.ts`, `trace-sets.ts`, `contribute-wire.ts`, `hub.ts`, `module-hub*.ts` | traces / contribute / hub modules only |
 | Hub request signature | `hub-signing.ts` (entry `eigen-sdk/official/hub-signing`, node only) | `signHubRequest`, `verifyHubRequest`, `HubVerifyResult` (Ed25519 over the contribute wire; the core re-exports them from `$lib/contribute/contract`) |
 | Blob hash | `blob-hash.ts` (entry `eigen-sdk/official/blob-hash`, node only) | `sha256Hex` (the name a blob is stored under; the core re-exports it from `$lib/server/drive-files/storage`, `hub-kit` re-exports it) |
 | Background ticks | `hub.ts` | `backgroundOf(ctx).provideTick(tick)` for any module (the same `ModuleBackground` hubs use); returns the undo for `stop()`; `backgroundOf(ctx).outsideRequest(run)` (work that outlives or runs apart from the request's DB scope) |

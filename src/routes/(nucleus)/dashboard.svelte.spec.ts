@@ -6,12 +6,10 @@ import { AssistantController } from '$lib/components/assistant/assistant-control
 import type { Inbox } from '$lib/dashboard/inbox'
 import type { SectionPrefs } from '$lib/dashboard/sections'
 import type { Dashboard } from '$lib/server/overview/dashboard'
-import type { EmbedPayload } from '$lib/module-host/embed'
 import '../layout.css'
 import Harness from './dashboard-test-harness.svelte'
 
-// The product signals notice is the traces module's embed: its island entry is not loaded here (the
-// embed's own markup and action are specced in modules/traces/embeds/signals-notice).
+// Module embeds' island entries are not loaded here.
 vi.mock('$lib/module-host/island-public-env', () => ({ publicEnv: {} }))
 vi.mock('$lib/module-host/island-host-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('$lib/module-host/island-host-api')>()),
@@ -36,7 +34,6 @@ const dashboard: Dashboard = {
   patterns: { digestId: null, createdAt: null, windowStart: null, windowEnd: null, items: [] },
   questionsForMe: [],
   moduleNotices: [],
-  signalsNotice: null,
   inbox: noInbox,
   sections: { hidden: [], order: [] },
   overview: {
@@ -90,7 +87,6 @@ function renderDashboard(
     decisionQuestions?: Dashboard['decisionQuestions']
     update?: Dashboard['update']
     moduleNotices?: Dashboard['moduleNotices']
-    signalsNotice?: Dashboard['signalsNotice']
     questionsForMe?: Dashboard['questionsForMe']
   } = {},
 ) {
@@ -110,7 +106,6 @@ function renderDashboard(
       ...(notices.decisionQuestions ? { decisionQuestions: notices.decisionQuestions } : {}),
       ...(notices.update ? { update: notices.update } : {}),
       ...(notices.moduleNotices ? { moduleNotices: notices.moduleNotices } : {}),
-      ...(notices.signalsNotice ? { signalsNotice: notices.signalsNotice } : {}),
       ...(notices.questionsForMe ? { questionsForMe: notices.questionsForMe } : {}),
     },
     greetingName: 'Alex',
@@ -593,31 +588,8 @@ describe('dashboard.svelte', () => {
     await expect.element(page.getByTestId('overview-approval-review')).toBeInTheDocument()
   })
 
-  const signalsEmbed = (notice: { sentence: string; href: string } | null): EmbedPayload => ({
-    id: 'traces',
-    version: '1.0.0',
-    embed: 'traces.signals-notice',
-    client: '/_modules/traces/1.0.0/client/embed-signals-notice.js',
-    css: [],
-    html: notice ? `<div data-testid="dashboard-signals-notice">${notice.sentence}</div>` : '',
-    head: '',
-    props: { data: { notice }, layoutData: [], form: null, url: 'https://os.test/', params: {}, status: 200 },
-  })
-
-  it('Needs you places the traces module’s product signals notice (traces.signals-notice) and counts it while there is one', async () => {
-    renderDashboard(controller(), {}, {
-      signalsNotice: signalsEmbed({ sentence: 'This box shares usage statistics with the eigenEnterprise makers. You can switch it off in Settings → Company.', href: '/settings/company' }),
-    })
-    const row = page.getByTestId('dashboard-signals-notice')
-    await expect.element(row).toHaveTextContent(/shares usage statistics/)
-    expect(row.element().closest('[data-embed]')!.getAttribute('data-embed')).toBe('traces.signals-notice')
-    expect(row.element().closest('li')).not.toBeNull()
-    // 1 approval + the notice.
-    await expect.element(page.getByText('2 waiting on you')).toBeInTheDocument()
-  })
-
-  it('no notice (seen, or not the owner): nothing placed, nothing counted', async () => {
-    renderDashboard(controller(), {}, { signalsNotice: signalsEmbed(null) })
+  it('no product signals notice (traces stay private, hubs-to-cloud D1): Needs you counts only the approval', async () => {
+    renderDashboard(controller(), {}, {})
     await expect.element(page.getByText('1 waiting on you')).toBeInTheDocument()
     expect(document.querySelector('[data-embed="traces.signals-notice"]')).toBeNull()
   })

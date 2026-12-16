@@ -38,8 +38,6 @@ export * from './trace-wire'
 export * from './contribute-wire'
 // signHubRequest / verifyHubRequest need node:crypto: their own entry, `eigen-sdk/official/hub-signing`.
 export * from './oauth-relay'
-export type { StatsGroup, StatsRow, HubStats } from './published/trace-hub/stats'
-export { STATS_GROUPS } from './published/trace-hub/stats'
 export * from './published/contribute-hub/wire'
 
 // wave 4a (appended): the company's server (ee, the control plane's domains) and port email.mail-domains.

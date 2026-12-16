@@ -1,5 +1,5 @@
 import type { DecisionKindSpec } from '../../contracts/sdk/official'
-import type { OpenField } from '../../contracts/sdk/official/published/trace-hub/wire'
+import type { OpenField } from '../../contracts/sdk/official/trace-sets'
 
 /**
  * Decision kinds of official modules that left for their own repos (modules.lock.json,

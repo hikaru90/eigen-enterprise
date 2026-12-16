@@ -8,8 +8,7 @@ const { roleMock, storage, embedMock } = vi.hoisted(() => ({
   storage: { store: null as unknown, blobs: null as unknown },
   embedMock: vi.fn(async (_event: unknown, name: string) => ({ embed: name })),
 }))
-// Product signals' card is the traces module's embed (its own spec: modules/traces/embeds/signals-settings);
-// sharing with the makers is the contribute module's (modules/contribute/embeds/share-settings).
+// Sharing with the makers is the contribute module's (modules/contribute/embeds/share-settings).
 vi.mock('$lib/module-host/embed', () => ({ loadEmbed: embedMock }))
 vi.mock('$lib/server/auth/user-role', () => ({ getUserRole: roleMock }))
 vi.mock('$lib/server/company/live', () => ({ companyStorage: () => storage }))
@@ -111,7 +110,6 @@ describe('Settings → Company (owner and admins)', () => {
   it('shows the current name (the founding one until set here) and no logo', async () => {
     expect(await load(ev() as never)).toEqual({
       company: { name: 'Founding Name', logo: null },
-      signals: { embed: 'traces.signals-settings' },
       share: { embed: 'contribute.share-settings' },
     })
   })
@@ -249,10 +247,10 @@ describe('Settings → Company (owner and admins)', () => {
     expect((storage.blobs as ReturnType<typeof memoryBlobs>).shas()).toEqual([])
   })
 
-  it('product signals: places the traces module’s card (traces.signals-settings) with this page’s event', async () => {
+  it('no product signals card: traces stay private (hubs-to-cloud D1), nothing to switch', async () => {
     const event = ev()
-    expect(((await load(event as never)) as { signals: unknown }).signals).toEqual({ embed: 'traces.signals-settings' })
-    expect(embedMock).toHaveBeenCalledWith(event, 'traces.signals-settings')
+    expect(await load(event as never)).not.toHaveProperty('signals')
+    expect(embedMock).not.toHaveBeenCalledWith(event, 'traces.signals-settings')
     expect('setSignals' in actions).toBe(false)
   })
 

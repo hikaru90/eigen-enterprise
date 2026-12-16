@@ -158,7 +158,37 @@ const ROUTING_RULE_DEPRECATIONS: readonly Deprecation[] = [
   },
 ]
 
-export const DEPRECATIONS: readonly Deprecation[] = [...HANDOVER_DEPRECATIONS, ...LABEL_DEPRECATIONS, ...ROUTING_RULE_DEPRECATIONS]
+/**
+ * Traces stay private (owner, 2026-12-16, hubs-to-cloud D1/P5): nothing is sent to the makers any more.
+ * The trace hub's reads go with the trace-hub module (unpinned once every box is on the cutover release);
+ * the box's sharing tools are replaced by the company's own trace view (ee-mod-traces 2.0).
+ */
+const TRACE_HUB_GONE =
+  'The trace hub is gone: traces stay with each company and are never sent to the makers. ' +
+  'Read a company\'s own traces on that instance instead: traces.list {since, until, user, kind, outcome, limit}, ' +
+  'traces.get {trace_id}, traces.stats {since, until}.'
+const TRACE_SHARING_GONE =
+  'Sharing product signals was removed: traces are never sent anywhere, so there is no switch, notice, sent batch or withdraw. ' +
+  'Use the company\'s own trace view: traces.list {limit: 50} for recent traces, traces.get {trace_id}, traces.stats {since, until}.'
+
+const TRACES_PRIVATE_DEPRECATIONS: readonly Deprecation[] = [
+  ...['get', 'list', 'release_health', 'stats'].map((v) => ({
+    item: `tool:trace_hub.${v}`,
+    since: '0.6.4',
+    sinceDate: '2026-12-16',
+    replacement: v === 'get' ? 'tool:traces.get' : v === 'list' ? 'tool:traces.list' : 'tool:traces.stats',
+    howToMigrate: TRACE_HUB_GONE,
+  })),
+  ...['sent_list', 'sent_get', 'settings_get', 'settings_set', 'withdraw', 'notice_get', 'notice_seen'].map((v) => ({
+    item: `tool:traces.${v}`,
+    since: '0.6.4',
+    sinceDate: '2026-12-16',
+    replacement: v.startsWith('sent_') ? 'tool:traces.list' : null,
+    howToMigrate: TRACE_SHARING_GONE,
+  })),
+]
+
+export const DEPRECATIONS: readonly Deprecation[] = [...HANDOVER_DEPRECATIONS, ...LABEL_DEPRECATIONS, ...ROUTING_RULE_DEPRECATIONS, ...TRACES_PRIVATE_DEPRECATIONS]
 
 
 /** Minimum number of minor releases a deprecated item keeps working. */

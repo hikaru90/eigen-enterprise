@@ -55,7 +55,6 @@ const loadDashboardMock = vi.hoisted(() =>
   vi.fn(async () => ({ overview: { modules: [], actions: [], approvals: [] }, backup: null, update: null })),
 )
 vi.mock('$lib/server/overview/dashboard', () => ({ loadDashboard: loadDashboardMock }))
-// The product signals notice is the traces module's embed (its own spec: modules/traces/embeds/signals-notice).
 const loadEmbedMock = vi.hoisted(() => vi.fn(async (_event: unknown, name: string) => ({ embed: name })))
 vi.mock('$lib/module-host/embed', () => ({ loadEmbed: loadEmbedMock }))
 const { inviterIdMock, companyNameMock, orgChartRunMock } = vi.hoisted(() => ({
@@ -443,7 +442,6 @@ describe('nucleus page server load', () => {
         overview: { modules: [], actions: [], approvals: [] },
         backup: null,
         update: null,
-        signalsNotice: { embed: 'traces.signals-notice' },
         // Wish 57d4249f: the inbox sections and this person's section choice, through the registry as them.
         inbox: INBOX,
         sections: { hidden: ['drive'], order: [] },
@@ -451,8 +449,8 @@ describe('nucleus page server load', () => {
     })
     expect(orgChartRunMock).toHaveBeenCalledWith({ id: 'u1' }, 'dashboard.inbox', {})
     expect(orgChartRunMock).toHaveBeenCalledWith({ id: 'u1' }, 'dashboard.sections', {})
-    expect(loadEmbedMock).toHaveBeenCalledWith(expect.objectContaining({ url: new URL('https://os.test/') }), 'traces.signals-notice')
-    // Got it is the embed's own action now (/_embed/traces/signals-notice ?/signalsNoticeSeen).
+    // Traces stay private (hubs-to-cloud D1): no product signals notice is placed any more.
+    expect(loadEmbedMock).not.toHaveBeenCalledWith(expect.anything(), 'traces.signals-notice')
     expect('signalsNoticeSeen' in actions).toBe(false)
   })
 

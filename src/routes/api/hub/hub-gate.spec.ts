@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { routeOwner } from '$lib/plugins/routes'
 import { pluginGate } from '$lib/server/plugins/gate'
 
-/** The makers' hubs' machine endpoints (official modules: contribute-hub, trace-hub, connect-hub, module-hub) sit under /api/hub, a core prefix. */
+/** The makers' hubs' machine endpoints (official modules: contribute-hub, connect-hub, module-hub) sit under /api/hub, a core prefix. */
 describe('/api/hub/* and the plugin gate', () => {
   it('is core to the plugin gate: a signed-out machine request passes it, whatever the plugins', async () => {
     expect(routeOwner('/api/hub/register')).toEqual({ owner: 'core' })
