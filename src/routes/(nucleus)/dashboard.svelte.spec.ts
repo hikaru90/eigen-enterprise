@@ -535,6 +535,9 @@ describe('dashboard.svelte', () => {
     await expect.element(page.getByTestId('dashboard-recap-next')).toHaveTextContent(/Next one/)
     expect(page.getByTestId('dashboard-recap-run-now').element().closest('form')!.getAttribute('action')).toBe('/?/recapRunNow')
     await expect.element(page.getByTestId('dashboard-recap-settings')).toHaveAttribute('href', '/settings#recap')
+    // Wish (2026-12-16): the button says what it does, a quiet pill with a one-line hint.
+    await expect.element(page.getByTestId('dashboard-recap-run-now')).toHaveTextContent("Write today's recap now")
+    await expect.element(page.getByTestId('dashboard-recap-run-now-hint')).toHaveTextContent(/instead of waiting for the morning/)
   })
 
   it('no recap yet: says so and when the next one comes; switched off: says so, no Make it now; module off: no section', async () => {

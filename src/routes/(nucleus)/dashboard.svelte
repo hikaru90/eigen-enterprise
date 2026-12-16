@@ -204,7 +204,7 @@
       await update()
     }
 
-  // The daily recap's Make it now (recap.run_now): what came of it, when nothing new shows.
+  // The daily recap's "Write today's recap now" (recap.run_now): what came of it, when nothing new shows.
   let recapRun = $state<string | null>(null)
   const recapSubmit = () =>
     async ({ result, update }: { result: { type: string; data?: Record<string, unknown> }; update: () => Promise<void> }) => {
@@ -660,11 +660,14 @@
           <div class="flex flex-wrap items-center gap-1.5">
             {#if recap.enabled}
               <form method="POST" action="{resolve('/')}?/recapRunNow" use:enhance={recapSubmit}>
-                <button type="submit" class={inkPill} data-testid="dashboard-recap-run-now">{m.dashboard_recap_run_now()}</button>
+                <button type="submit" class={softPill} data-testid="dashboard-recap-run-now">{m.dashboard_recap_run_now()}</button>
               </form>
             {/if}
             <a href="{resolve('/settings')}#recap" class={softPill} data-testid="dashboard-recap-settings">{m.dashboard_recap_settings()}</a>
           </div>
+          {#if recap.enabled}
+            <p class="text-xs text-muted-foreground" data-testid="dashboard-recap-run-now-hint">{m.dashboard_recap_run_now_hint()}</p>
+          {/if}
         {/snippet}
         {@render frame('recap', null, recapBody)}
       {:else if id === 'security' && inbox.security}
