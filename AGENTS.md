@@ -54,7 +54,7 @@
 | Test DB | `npm run db:up` |
 | E2E (throwaway harness) | `npm run test:e2e` |
 | Migrations (test DB) | `npm run db:migrate` |
-| Wishes round | `node scripts/wishes.mjs list` |
+| Wishes round | `node scripts/wishes.mjs list`; once pushed: `set <id> in_progress --commit HEAD` (Cloud marks it shipped with the first release that contains it) |
 
 ## Repo map
 
