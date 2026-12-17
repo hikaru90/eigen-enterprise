@@ -20,6 +20,7 @@
     "push": "scripts/push.sh",
     "module:build": "node scripts/module-build/build.mjs",
     "lint:migrations": "node scripts/check-migrations.mjs lint",
+    "lint:i18n": "tsx scripts/i18n-scan.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "node scripts/lint.mjs",
