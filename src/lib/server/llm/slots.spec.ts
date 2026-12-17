@@ -106,6 +106,26 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
     expect(pin).not.toHaveBeenCalled()
   })
 
+  it('text-embedding-3-small only in very few cases: an install already embedding with it keeps it on its own key; never a new pick, never on eigenInference', async () => {
+    const small = 'openai/text-embedding-3-small'
+    // pinned already, own key listing it: keeps running there
+    const pinned = ownKey({ endpointModels: async () => OPENROUTER_LISTED }, { embeddingModel: small })
+    await expect(resolveSlot('embedding', 'u', pinned)).resolves.toMatchObject({ model: small, route: small })
+    // first resolution, the saved key embeds with it: pinned (its vectors were made with it)
+    const pin = vi.fn(async (m: string) => m)
+    const saved = ownKey({ byokActive: async () => config('endpoint', { modelEmbedding: small }), endpointModels: async () => OPENROUTER_LISTED, pinEmbeddingModel: pin })
+    await expect(resolveSlot('embedding', 'u', saved)).resolves.toMatchObject({ model: small })
+    expect(pin).toHaveBeenCalledWith(small)
+    // a fresh install never gets it, even on an endpoint that lists it
+    const fresh = vi.fn(async (m: string) => m)
+    await expect(resolveSlot('embedding', 'u', ownKey({ endpointModels: async () => OPENROUTER_LISTED, pinEmbeddingModel: fresh }))).resolves.toMatchObject({ model: 'qwen/qwen3-embedding-8b' })
+    expect(fresh).toHaveBeenCalledWith('qwen/qwen3-embedding-8b')
+    const onlySmall = await resolveSlot('embedding', 'u', ownKey({ endpointModels: async () => new Set([small]) })).catch((e: unknown) => e)
+    expect(onlySmall).toBeInstanceOf(LlmNotConfiguredError)
+    // eigenInference (Opper, EU) never calls it
+    await expect(resolveSlot('embedding', 'u', deps({ eigenInference: async () => opper() }, settings({ embeddingModel: small })))).rejects.toThrow()
+  })
+
   it('eigenInference on Opper: a provisioned embedding model is pinned only once routed (never one Opper lacks)', async () => {
     const pin = vi.fn(async (m: string) => m)
     const provisioned = deps({ eigenInference: async () => opper({ modelEmbedding: 'qwen/qwen3-embedding-8b' }), pinEmbeddingModel: pin })

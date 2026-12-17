@@ -45,6 +45,11 @@ export type PoolModel = {
   note: string
   /** The id each provider that serves the model routes it by; a provider not named does not serve it. */
   routes: Partial<Record<PoolProvider, string>>
+  /**
+   * Kept only for installs already pinned to it (their vectors were made with it): never a pick,
+   * never offered, never a first pin (owner 2026-12-17: text-embedding-3-small only in very few cases).
+   */
+  pinnedOnly?: true
   /** The providers whose pick for the slot this is (what a company runs on until it chooses). Exactly one per slot per provider. */
   recommendedOn?: readonly PoolProvider[]
   /** False when the upstream model rejects custom `temperature` values (e.g. OpenAI GPT-5 reasoning family). */
@@ -162,6 +167,16 @@ export const MODEL_POOL: readonly PoolModel[] = [
     note: 'Hosted companies embed with it (owner); Matryoshka, shortened to 1536 dimensions. On Opper: OVHcloud (FR), 1536 dimensions, the same model (vetted 2026-11-27).',
     recommendedOn: ['openrouter', 'opper'],
   },
+  {
+    // US only (Opper lists it in the US, checked 2026-12-17): no Opper route, so eigenInference never
+    // calls it; only an install whose vectors were made with it keeps it, on its own key.
+    id: 'openai/text-embedding-3-small',
+    slot: 'embedding',
+    routes: { openrouter: 'openai/text-embedding-3-small' },
+    vettedOn: '2026-11-20',
+    note: '1536 dimensions natively; only for installs whose vectors were made with it (own key). Never picked for a new install.',
+    pinnedOnly: true,
+  },
 ]
 
 /** A model id that is not in the pool for the slot it was asked for. */
@@ -221,7 +236,7 @@ export function isChoosableSlot(value: string): value is ChoosableSlot {
 
 /** The models a provider serves for one slot, its recommendation first. */
 export function poolFor(slot: ModelSlot, provider: PoolProvider): PoolModel[] {
-  return MODEL_POOL.filter((m) => m.slot === slot && m.routes[provider] !== undefined).sort(
+  return MODEL_POOL.filter((m) => m.slot === slot && !m.pinnedOnly && m.routes[provider] !== undefined).sort(
     (a, b) => Number(Boolean(b.recommendedOn?.includes(provider))) - Number(Boolean(a.recommendedOn?.includes(provider))),
   )
 }
@@ -250,7 +265,7 @@ export function endpointRouteFor(
  * a model some provider recommends first: the first entry is the endpoint's pick.
  */
 export function endpointPool(slot: ModelSlot, listed: ReadonlySet<string>): PoolModel[] {
-  return MODEL_POOL.filter((m) => m.slot === slot && endpointRouteFor(slot, m.id, listed) !== null).sort(
+  return MODEL_POOL.filter((m) => m.slot === slot && !m.pinnedOnly && endpointRouteFor(slot, m.id, listed) !== null).sort(
     (a, b) => Number(Boolean(b.recommendedOn?.length)) - Number(Boolean(a.recommendedOn?.length)),
   )
 }

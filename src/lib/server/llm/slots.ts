@@ -189,11 +189,10 @@ async function embeddingModel(
 ): Promise<string> {
   if (settings.embeddingModel) {
     if (!isPoolModel('embedding', settings.embeddingModel)) {
-      // An install pinned to a model that left the pool (qwen/qwen3-embedding-8b, 2026-12-16:
-      // no EU route). Its vectors can only move to the pool's model by embedding every row again;
+      // An install pinned to a model that left the pool. Its vectors can only move to the pool's model by embedding every row again;
       // re-pinning alone would compare new vectors with the old model's. Never called again here.
       throw new LlmNotConfiguredError(
-        `This install's vectors were made with "${settings.embeddingModel}", which left the model pool (it has no EU route). Its vectors must be embedded again with ${recommendedModel('embedding', 'opper')} before embeddings work; this release cannot do that yet.`,
+        `This install's vectors were made with "${settings.embeddingModel}", which left the model pool. Its vectors must be embedded again with ${recommendedModel('embedding', 'opper')} before embeddings work; this release cannot do that yet.`,
       )
     }
     return settings.embeddingModel
@@ -203,6 +202,8 @@ async function embeddingModel(
   // existing vector changes meaning. A model outside the pool fails loud here, once.
   // A model this provider does not serve is never pinned (ModelNotServedError): the install's
   // vectors would be made with a model it cannot call.
+  // A pinnedOnly model (text-embedding-3-small) is pinned here only when the install's saved key
+  // or env already embeds with it; pick() never returns one.
   const current = config.modelEmbedding?.trim() || env.LLM_MODEL_EMBEDDING?.trim() || pick()
   served(current)
   return deps.pinEmbeddingModel(current)

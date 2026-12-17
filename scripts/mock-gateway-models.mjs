@@ -28,6 +28,7 @@ export const MOCK_OPENROUTER_MODEL_IDS = [
   'qwen/qwen3.8-flash',
   'mistralai/mistral-large-4-0',
   'qwen/qwen3-embedding-8b',
+  'openai/text-embedding-3-small',
 ]
 
 /** The model list for a request path (query included), or null when the path is not a models list. @param {string} url */

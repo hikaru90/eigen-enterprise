@@ -51,12 +51,27 @@ describe('the model pool', () => {
     }
   })
 
-  it('holds no model without an EU route (owner, 2026-12-16: no data in the US): speech and decisions are Opper only', () => {
-    for (const m of MODEL_POOL) expect(m.routes.opper, m.id).toBeDefined()
+  it('holds no model without an EU route (owner, 2026-12-16: no data in the US) except pinned-only ones; speech and decisions are Opper only', () => {
+    for (const m of MODEL_POOL.filter((m) => !m.pinnedOnly)) expect(m.routes.opper, m.id).toBeDefined()
     for (const slot of ['stt', 'tts', 'decision'] as const) expect(poolFor(slot, 'openrouter'), slot).toEqual([])
     expect(recommendedModel('chat', 'openrouter')).toBe('~deepseek/deepseek-flash-latest')
     expect(recommendedModel('embedding', 'openrouter')).toBe('qwen/qwen3-embedding-8b')
-    expect(MODEL_POOL.filter((m) => m.slot === 'embedding').map((m) => m.id)).toEqual(['qwen/qwen3-embedding-8b'])
+    expect(MODEL_POOL.filter((m) => m.slot === 'embedding').map((m) => m.id)).toEqual(['qwen/qwen3-embedding-8b', 'openai/text-embedding-3-small'])
+  })
+
+  it('text-embedding-3-small only in very few cases (owner, 2026-12-17): kept for installs pinned to it, never offered or picked, never on eigenInference', () => {
+    const small = MODEL_POOL.find((m) => m.id === 'openai/text-embedding-3-small')
+    expect(small).toMatchObject({ slot: 'embedding', pinnedOnly: true, routes: { openrouter: 'openai/text-embedding-3-small' } })
+    expect(small?.routes.opper).toBeUndefined()
+    expect(small?.recommendedOn).toBeUndefined()
+    expect(MODEL_POOL.filter((m) => m.pinnedOnly).map((m) => m.id)).toEqual(['openai/text-embedding-3-small'])
+    expect(isPoolModel('embedding', 'openai/text-embedding-3-small')).toBe(true)
+    for (const p of ['opper', 'openrouter'] as const) expect(poolFor('embedding', p).map((m) => m.id)).toEqual(['qwen/qwen3-embedding-8b'])
+    expect(() => providerRoute('embedding', 'openai/text-embedding-3-small', 'opper')).toThrow(ModelNotServedError)
+    // an endpoint listing only it offers nothing to pick; an install already pinned to it still routes there
+    const onlySmall = new Set(['openai/text-embedding-3-small'])
+    expect(endpointPool('embedding', onlySmall)).toEqual([])
+    expect(endpointRouteFor('embedding', 'openai/text-embedding-3-small', onlySmall)).toEqual({ provider: 'openrouter', route: 'openai/text-embedding-3-small' })
   })
 
   it('carries the owner-decided models on Opper (2026-11-27): Voxtral speech, clef-flash decisions, all EU', () => {
