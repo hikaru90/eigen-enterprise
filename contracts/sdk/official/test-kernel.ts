@@ -1129,3 +1129,19 @@ export function memoryEmailAudience(seed: { lists?: Array<{ id: string; name: st
     },
   }
 }
+
+// ── support channels (appended, coreApi 1.11.0): AI readiness in memory (ctx.aiReadiness) ─────────
+import type { AiSlot, ModuleAiReadiness } from './ai-readiness'
+
+/** AI readiness in memory: every slot resolves unless `broken` names it with the core's sentence; `checked` records each ask. */
+export function memoryAiReadiness(broken: Partial<Record<AiSlot, string>> = {}): ModuleAiReadiness & { checked: AiSlot[][] } {
+  const checked: AiSlot[][] = []
+  return {
+    checked,
+    async check(slots) {
+      checked.push([...slots])
+      const problems = slots.flatMap((slot) => (broken[slot] ? [{ slot, message: broken[slot]! }] : []))
+      return { ready: problems.length === 0, problems }
+    },
+  }
+}

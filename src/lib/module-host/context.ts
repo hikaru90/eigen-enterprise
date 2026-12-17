@@ -66,6 +66,8 @@ import {
   officialSdkNotifications,
   // CRM C5 (coreApi 1.10.0)
   officialSdkEmailAudience,
+  // support channels (coreApi 1.11.0)
+  officialSdkAiReadiness,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -201,6 +203,9 @@ export type OfficialModuleContext = OfficialToolContext &
     // Appended (CRM C5, coreApi 1.10.0):
     /** Email's contact lists and their people, read-only (contracts/sdk/official/email-audience.ts). */
     emailAudience: Sdk.ModuleEmailAudience
+    // Appended (support channels, coreApi 1.11.0):
+    /** Whether the company's AI slots resolve, without a model call (contracts/sdk/official/ai-readiness.ts). */
+    aiReadiness: Sdk.ModuleAiReadiness
     // Appended (calls on the SDK, coreApi 1.7.0):
     /** Bell notices from a module (contracts/sdk/official/notifications.ts; official-sdk.ts officialSdkNotifications). */
     notifications: Sdk.HostNotifications
@@ -283,5 +288,7 @@ export function officialModuleContext(
     notifications: officialSdkNotifications,
     // CRM C5 (coreApi 1.10.0): Email's audience, read-only
     emailAudience: officialSdkEmailAudience,
+    // support channels (coreApi 1.11.0): whether the company's AI slots resolve
+    aiReadiness: officialSdkAiReadiness,
   }
 }

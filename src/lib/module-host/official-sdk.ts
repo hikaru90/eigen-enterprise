@@ -1481,3 +1481,17 @@ export const officialSdkEmailAudience: Sdk.ModuleEmailAudience = {
   changedSince: async (listIds, cursor, limit) =>
     (await import('$lib/core-modules/email/platform/audience-read')).liveEmailAudience().changedSince(listIds, cursor, limit),
 }
+
+// ── support channels (appended, coreApi 1.11.0): ctx.aiReadiness ─────────────────────────────────
+/**
+ * `ctx.aiReadiness` (contracts/sdk/official/ai-readiness.ts): whether the company's AI slots resolve,
+ * by the same resolution a model call runs ($lib/server/llm/ai-readiness), without a model call.
+ */
+export const officialSdkAiReadiness: Sdk.ModuleAiReadiness = {
+  check: async (slots) => (await import('$lib/server/llm/ai-readiness')).aiReadiness(slots),
+}
+
+export type _SdkConformanceAiReadiness = [
+  // The SDK's slots are exactly the core's model slots.
+  Assert<Equal<Sdk.AiSlot, import('$lib/server/llm/model-pool').ModelSlot>>,
+]

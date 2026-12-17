@@ -32,4 +32,7 @@
 // 1.10.0: CRM C5 (plan/phase-crm.md §6) — ctx.emailAudience (`emailAudienceOf(ctx)`: lists(), changedSince(listIds,
 // cursor, limit); Email's contact lists and their people, read-only, contracts/sdk/official/email-audience.ts) and the
 // contacts module's `contacts.sync` port types; additive. A module that reads the audience requires ^1.10.0.
-export const CORE_API_VERSION = '1.10.0'
+// 1.11.0: support channels (plan/phase-support-channels.md) — ctx.aiReadiness (`aiReadinessOf(ctx).check(slots)` →
+// { ready, problems }: whether the company's AI slots resolve without a model call, contracts/sdk/official/ai-readiness.ts);
+// additive. The Support module requires ^1.11.0 to refuse switching on without a decision model.
+export const CORE_API_VERSION = '1.11.0'
