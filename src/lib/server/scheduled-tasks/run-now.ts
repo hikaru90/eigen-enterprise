@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { m } from '$lib/paraglide/messages.js'
 import { getHeartbeatJobPlan } from '$lib/consolidation/heartbeat-job-plan'
 import { loadActiveHeartbeatRun } from '$lib/server/consolidation/heartbeat-run-ledger'
 import {
@@ -59,7 +60,7 @@ export async function runScheduledTaskNow(userId: string, taskId: string): Promi
     })
   })
 
-  return { ok: true, jobId: outcome.jobId, plannedJobs: getHeartbeatJobPlan(), status: 'queued', message: 'Heartbeat started.' }
+  return { ok: true, jobId: outcome.jobId, plannedJobs: getHeartbeatJobPlan(), status: 'queued', message: m.heartbeat_started() }
 }
 
 /** Stop the running task (the UI's delete): soft-cancels the active run and clears stuck jobs. */

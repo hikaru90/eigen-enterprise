@@ -11,6 +11,7 @@ const { listDueMock, withDbUserMock, getDbMock, prefsMock, sendPushMock, queueEm
     queueEmailMock: vi.fn(),
   }))
 
+vi.mock('$lib/server/members/language-db', () => ({ memberUiLocale: async () => 'en' }))
 vi.mock('$lib/server/memory/notification-dispatch-admin', () => ({
   listDueEventReminders: listDueMock,
 }))

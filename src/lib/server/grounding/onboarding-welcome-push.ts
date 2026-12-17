@@ -15,6 +15,9 @@ import { buildGroundingQuestionFromTemplate } from '$lib/server/grounding/questi
 import { createAdminSql } from '$lib/server/job-queue/admin-db'
 import { ONBOARDING_GROUNDING_PUSH_JOB } from '$lib/server/job-queue/constants'
 import { enqueueUserJob } from '$lib/server/job-queue/enqueue'
+import { m } from '$lib/paraglide/messages.js'
+import type { Locale } from '$lib/paraglide/runtime'
+import { memberUiLocale } from '$lib/server/members/language-db'
 import { sendPushToUser } from '$lib/server/push/send'
 import { listPushSubscriptionsForUser } from '$lib/server/push/subscription'
 
@@ -54,9 +57,10 @@ function armDelayedDrain(userId: string, delayMs: number): void {
 }
 
 /** Fixed first grounding question for new installs (no LLM — no captures yet). */
-export function getOnboardingFirstGroundingQuestion(): GroundingQuestion {
+export function getOnboardingFirstGroundingQuestion(locale?: Locale): GroundingQuestion {
   const built = buildGroundingQuestionFromTemplate({
     templateId: ONBOARDING_FIRST_TEMPLATE_ID,
+    locale,
   })
   if (!built) {
     throw new Error('Onboarding first grounding template failed to build')
@@ -115,7 +119,7 @@ export async function getOnboardingWelcomeQuestionIfAvailable(
   const work = profile?.facets?.work?.trim() ?? ''
   if (work.length > 0) return null
 
-  const question = getOnboardingFirstGroundingQuestion()
+  const question = getOnboardingFirstGroundingQuestion(await memberUiLocale(userId))
   return { kind: 'grounding', ...question }
 }
 
@@ -178,9 +182,10 @@ export async function processOnboardingGroundingPushJob(userId: string): Promise
     return
   }
 
-  const question = getOnboardingFirstGroundingQuestion()
+  const locale = await memberUiLocale(userId)
+  const question = getOnboardingFirstGroundingQuestion(locale)
   await sendPushToUser(userId, {
-    title: ONBOARDING_WELCOME_PUSH_TITLE,
+    title: m.grounding_push_welcome_title({}, { locale }),
     body: truncateBody(question.question),
     url: ONBOARDING_WELCOME_CAPTURE_URL,
     tag: GROUNDING_CHECK_IN_TAG,

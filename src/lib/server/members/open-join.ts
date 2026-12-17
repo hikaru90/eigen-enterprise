@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { CoreEventType } from '$lib/kernel/event-catalog'
 import { MemberError, type Actor } from './service'
 
@@ -44,7 +45,7 @@ export async function setOpenJoin(actor: Actor, input: { on: boolean }, deps: Op
 
 /** The plain refusal on /signup when open join is off. */
 export function openJoinOffMessage(companyName: string | null): string {
-  return `${companyName ?? 'This company'} is not open to join. Ask the owner for an invite.`
+  return companyName ? m.auth_err_open_join_off({ company: companyName }) : m.auth_err_open_join_off_unnamed()
 }
 
 /** In-memory store (tests). */

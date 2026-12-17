@@ -55,6 +55,7 @@ vi.mock('$lib/server/e2e/verification-link-store', () => ({
 const consumeInviteMock = vi.fn(async (_id: string, _now: Date) => true)
 vi.mock('$lib/server/members/db-store', () => ({ dbMemberStore: { consumeInvite: (id: string, now: Date) => consumeInviteMock(id, now) } }))
 vi.mock('$lib/server/overview/sources', () => ({ foundingCompanyName: async () => 'Kindred' }))
+vi.mock('$lib/server/members/language-db', () => ({ uiLocaleForEmail: async () => 'en' }))
 
 /** Which user ids are AI co-workers (the real guard reads user.kind). */
 const coworkerIds = new Set<string>()

@@ -1,5 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { z } from 'zod'
+import { m } from '$lib/paraglide/messages.js'
+import type { Locale } from '$lib/paraglide/runtime'
 import { avatarUrl, isAvatarSha } from '$lib/profile/profile'
 import type { MemberRole } from '$lib/server/auth/user-role'
 import type { UserKind } from '$lib/server/db/auth.schema'
@@ -89,7 +91,7 @@ export type Actor = { id: string; role: MemberRole | null }
 
 function assertCanManage(actor: Actor): void {
   if (actor.role !== 'owner' && actor.role !== 'admin') {
-    throw new MemberError('forbidden', 'Only the owner or an admin can manage members.')
+    throw new MemberError('forbidden', m.members_err_forbidden())
   }
 }
 
@@ -111,6 +113,8 @@ export type MemberDeps = {
   now?: () => Date
   /** People the plan has room for, and how many there are; absent or max null = any number. */
   seats?: () => Promise<{ people: number; max: number | null }>
+  /** The invite mail's language (live: the company's, an invitee's first one); absent = the ambient locale. */
+  inviteLocale?: () => Promise<Locale>
 }
 
 export async function listMembers(actor: Actor, deps: Pick<MemberDeps, 'store' | 'now'>) {
@@ -138,10 +142,10 @@ export async function inviteMember(
 ): Promise<{ inviteId: string; email: string; role: InvitableRole; expiresAt: string; url: string; emailed: boolean }> {
   assertCanManage(actor)
   const email = z.string().trim().toLowerCase().email().safeParse(input.email)
-  if (!email.success) throw new MemberError('invalid_email', 'Enter a valid email address.')
+  if (!email.success) throw new MemberError('invalid_email', m.members_err_invalid_email())
   const role = invitableRole.parse(input.role)
   if (await deps.store.findMemberByEmail(email.data)) {
-    throw new MemberError('already_member', `${email.data} is already a member.`)
+    throw new MemberError('already_member', m.members_err_already_member({ email: email.data }))
   }
   const now = deps.now?.() ?? new Date()
   const seats = await deps.seats?.()
@@ -149,7 +153,7 @@ export async function inviteMember(
     // An open invite is a promised place; inviting the same address again only replaces its link.
     const invited = (await deps.store.listOpenInvites(now)).filter((i) => i.email !== email.data).length
     if (seats.people + invited >= seats.max) {
-      throw new MemberError('plan_full', `Your plan has room for ${seats.max} people. The owner can add more in Settings → Members: each further person costs extra per month.`)
+      throw new MemberError('plan_full', m.members_err_plan_full({ count: seats.max }))
     }
   }
   const token = randomBytes(32).toString('base64url')
@@ -164,16 +168,21 @@ export async function inviteMember(
     createdAt: now,
   }
   await deps.store.insertInvite(invite)
-  const company = deps.companyName ?? 'the company'
   const url = inviteUrl(deps.origin, token)
-  const roleWord = role === 'admin' ? 'an admin' : 'a member'
   const emailed = await deps.mail.isConfigured()
-  if (emailed) await deps.mail.send({
-    to: email.data,
-    subject: `You're invited to join ${company}`,
-    text: `You're invited to join ${company} as ${roleWord}.\n\nAccept the invite (works once, for ${INVITE_TTL_DAYS} days):\n${url}\n`,
-    html: `<p>You're invited to join <strong>${escapeHtml(company)}</strong> as ${roleWord}.</p><p><a href="${escapeHtml(url)}">Accept the invite</a> (works once, for ${INVITE_TTL_DAYS} days).</p>`,
-  })
+  if (emailed) {
+    const o = { locale: await deps.inviteLocale?.() }
+    const company = deps.companyName ?? m.mail_invite_company_fallback({}, o)
+    const line = (name: string) =>
+      role === 'admin' ? m.mail_invite_line_admin({ company: name }, o) : m.mail_invite_line_member({ company: name }, o)
+    const days = INVITE_TTL_DAYS
+    await deps.mail.send({
+      to: email.data,
+      subject: m.mail_invite_subject({ company }, o),
+      text: `${line(company)}\n\n${m.mail_invite_accept_text({ days }, o)}\n${url}\n`,
+      html: `<p>${line(`<strong>${escapeHtml(company)}</strong>`)}</p><p><a href="${escapeHtml(url)}">${m.mail_invite_accept_link({}, o)}</a> ${m.mail_invite_accept_note({ days }, o)}</p>`,
+    })
+  }
   return { inviteId: invite.id, email: invite.email, role, expiresAt: invite.expiresAt.toISOString(), url, emailed }
 }
 
@@ -185,10 +194,10 @@ export async function setMemberRole(
   assertCanManage(actor)
   const role = invitableRole.parse(input.role)
   const target = await deps.store.getMember(input.userId)
-  if (!target) throw new MemberError('not_found', 'No such member.')
-  if (target.role === 'owner') throw new MemberError('owner_protected', "The owner's role can't be changed.")
+  if (!target) throw new MemberError('not_found', m.members_err_not_found())
+  if (target.role === 'owner') throw new MemberError('owner_protected', m.members_err_owner_role())
   if (target.kind === 'coworker') {
-    throw new MemberError('coworker_protected', `${target.name} is an AI co-worker: a co-worker is always a member, never an admin.`)
+    throw new MemberError('coworker_protected', m.members_err_coworker_role({ name: target.name }))
   }
   await deps.store.setRole(target.id, role)
   return { userId: target.id, email: target.email, role }
@@ -201,8 +210,8 @@ export async function removeMember(
 ): Promise<{ userId: string; email: string }> {
   assertCanManage(actor)
   const target = await deps.store.getMember(input.userId)
-  if (!target) throw new MemberError('not_found', 'No such member.')
-  if (target.role === 'owner') throw new MemberError('owner_protected', "The owner can't be removed.")
+  if (!target) throw new MemberError('not_found', m.members_err_not_found())
+  if (target.role === 'owner') throw new MemberError('owner_protected', m.members_err_owner_remove())
   if (target.kind === 'coworker') {
     throw new MemberError(
       'coworker_protected',

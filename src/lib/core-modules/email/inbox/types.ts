@@ -1,3 +1,5 @@
+import { m } from '$lib/paraglide/messages.js'
+
 /**
  * Mailboxes (plan/email-inbox.md): the addresses the company receives mail on.
  * A personal mailbox belongs to one member and only they can read it; a shared
@@ -42,11 +44,11 @@ const BAD_DOTS = /^\.|\.$|\.\./
 /** The part before the @, as the owner typed it: trimmed, lower-cased, RFC dot-atom subset. */
 export function normalizeLocalPart(input: string): { ok: true; value: string } | { ok: false; message: string } {
   const value = input.trim().toLowerCase()
-  if (value === '') return { ok: false, message: 'Give the address a name before the @.' }
-  if (value.length > 64) return { ok: false, message: 'Keep the part before the @ to 64 characters.' }
-  if (!LOCAL_CHARS.test(value)) return { ok: false, message: 'Use only letters, digits and . _ + - before the @.' }
+  if (value === '') return { ok: false, message: m.email_address_err_empty() }
+  if (value.length > 64) return { ok: false, message: m.email_address_err_long() }
+  if (!LOCAL_CHARS.test(value)) return { ok: false, message: m.email_address_err_chars() }
   if (BAD_DOTS.test(value)) {
-    return { ok: false, message: 'An address can’t start or end with a dot, and can’t have two dots in a row.' }
+    return { ok: false, message: m.email_address_err_dots() }
   }
   return { ok: true, value }
 }

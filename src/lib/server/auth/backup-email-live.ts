@@ -45,10 +45,12 @@ export async function backupEmailDeps(): Promise<BackupEmailDeps> {
         .limit(1)
       return r?.id ?? null
     },
+    localeOf: async (userId) => (await import('$lib/server/members/language-db')).memberUiLocale(userId),
     async send(mail) {
       const m = companyMail()
       if (!(await m.isConfigured())) {
-        throw new Error("This company hasn't set up email yet, so the code for your backup address can't be sent.")
+        const { m: msg } = await import('$lib/paraglide/messages.js')
+        throw new Error(msg.backup_email_err_no_mail())
       }
       await m.send(mail)
     },

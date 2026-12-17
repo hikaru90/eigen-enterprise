@@ -9,6 +9,9 @@
  * A failed check is recorded with its reason (the follow-up's status), never dropped.
  */
 
+import { m } from '$lib/paraglide/messages.js'
+import type { Locale } from '$lib/paraglide/runtime'
+
 export type DueFollowUp = {
   id: string
   userId: string
@@ -32,6 +35,8 @@ export type FollowUpDispatchDeps = {
   chatUrl(followUp: DueFollowUp): Promise<string>
   /** Pushes to the person's devices; throws when no device took it. */
   notify(userId: string, payload: FollowUpNotification): Promise<void>
+  /** The person's UI language for the notification's words (live: their own, else the company's); absent = the ambient locale. */
+  localeOf?: (userId: string) => Promise<Locale>
   finish(
     id: string,
     outcome: { status: 'delivered' } | { status: 'failed'; error: string },
@@ -81,7 +86,7 @@ export async function dispatchDueFollowUps(
     }
     try {
       await d.notify(followUp.userId, {
-        title: 'Your assistant followed up',
+        title: m.follow_up_push_title({}, { locale: await d.localeOf?.(followUp.userId) }),
         body: notificationBody(reply),
         url: await d.chatUrl(followUp),
         tag: `follow-up-${followUp.id}`,

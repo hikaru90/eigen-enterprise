@@ -1,4 +1,5 @@
 import { and, eq } from 'drizzle-orm'
+import { m } from '$lib/paraglide/messages.js'
 import { captureThought, editStoredThought, listThoughts } from '$lib/server/capture/service'
 import { encryptTenantValue } from '$lib/server/crypto/tenant-encryption'
 import { parseOptionalIsoTimestamp } from '$lib/server/datetime/parse-iso'
@@ -320,7 +321,7 @@ export async function runRetrieveThoughtsTool(context: McpToolContext, args: unk
   context.onToolProgress?.({
     tool: 'retrieve_thoughts',
     phase: 'searching',
-    label: 'Searching your memories…',
+    label: m.chat_progress_searching_memories(),
   })
   const [results, textFiles] = await Promise.all([
     searchThoughts({

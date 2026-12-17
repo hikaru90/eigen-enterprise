@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { MemberRole } from './user-role'
 
@@ -13,12 +14,12 @@ import type { MemberRole } from './user-role'
  */
 export class AlreadyClaimedError extends Error {
   constructor() {
-    super('This company already has an owner.')
+    super(m.auth_err_owner_exists())
   }
 }
 
 export function notAMemberMessage(companyName: string | null): string {
-  return `You're not a member of ${companyName ?? 'this company'} yet. Ask the owner for an invite.`
+  return companyName ? m.auth_err_not_member({ company: companyName }) : m.auth_err_not_member_unnamed()
 }
 
 export class NotAMemberError extends Error {
@@ -29,7 +30,7 @@ export class NotAMemberError extends Error {
 
 export class UnclaimedServerError extends Error {
   constructor() {
-    super('This server has not been claimed yet. Open the claim link the installer printed to become its owner.')
+    super(m.auth_err_unclaimed())
   }
 }
 

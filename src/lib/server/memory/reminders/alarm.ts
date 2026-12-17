@@ -1,3 +1,5 @@
+import { m } from '$lib/paraglide/messages.js'
+import type { Locale } from '$lib/paraglide/runtime'
 import type { ReminderDeps } from './service'
 import { owedAlarm, reminderAlarmTag, REMINDERS_URL } from './service'
 
@@ -17,6 +19,8 @@ export type ReminderAlarmDeps = ReminderDeps & {
   usersWithActiveReminders(): Promise<string[]>
   hasPushDevice(userId: string): Promise<boolean>
   push(userId: string, payload: { title: string; body: string; url: string; tag: string }): Promise<void>
+  /** The person's UI language for the push's words (live: their own, else the company's); absent = the ambient locale. */
+  localeOf?: (userId: string) => Promise<Locale>
 }
 
 export type ReminderAlarmResult = { processed: number; sent: number; skipped: number; failed: number }
@@ -31,13 +35,14 @@ export async function dispatchReminderAlarms(d: ReminderAlarmDeps): Promise<Remi
     })
     if (owed.length === 0) continue
     const device = await d.hasPushDevice(userId)
+    const locale = device ? await d.localeOf?.(userId) : undefined
     for (const { r, alarm } of owed) {
       result.processed += 1
       if (device) {
         try {
           await d.push(userId, {
             title: r.title,
-            body: r.note || 'Reminder',
+            body: r.note || m.graph_temporal_kind_reminder({}, { locale }),
             url: REMINDERS_URL,
             tag: reminderAlarmTag(r.id),
           })
@@ -75,6 +80,7 @@ export async function liveReminderAlarmDeps(): Promise<ReminderAlarmDeps> {
         await sql.end()
       }
     },
+    localeOf: async (userId) => (await import('$lib/server/members/language-db')).memberUiLocale(userId),
     hasPushDevice: async (userId) => (await withDbUser(userId, () => listPushSubscriptionsForUser(userId))).length > 0,
     async push(userId, payload) {
       const r = await withDbUser(userId, () => sendPushToUser(userId, payload))

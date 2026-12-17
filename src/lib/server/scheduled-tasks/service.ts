@@ -3,6 +3,7 @@
  */
 
 import { isHeartbeatJobId } from '$lib/consolidation/heartbeat-job-plan'
+import { m } from '$lib/paraglide/messages.js'
 import {
   getCommunitySummaryStats,
   type CommunitySummaryStats,
@@ -156,9 +157,8 @@ export async function listScheduledTasks(userId: string): Promise<ScheduledTaskS
   return [
     {
       id: SLEEP_CONSOLIDATION_TASK_ID,
-      title: 'Overnight memory heartbeat',
-      description:
-        'Organizes your memory graph, refreshes summaries, and tidies unused labels while you sleep.',
+      title: m.heartbeat_title(),
+      description: m.heartbeat_description(),
       scheduleLabel: formatScheduleLabel(schedule.runHour, schedule.runMinute, schedule.timezone),
       active: !schedule.paused,
       configured: true,

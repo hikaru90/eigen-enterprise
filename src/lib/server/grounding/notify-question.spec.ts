@@ -22,6 +22,7 @@ const {
   queueEmailMock: vi.fn(),
 }))
 
+vi.mock('$lib/server/members/language-db', () => ({ memberUiLocale: async () => 'en' }))
 vi.mock('$lib/server/grounding/question-due', () => ({
   isCheckInQuestionDue: isCheckInQuestionDueMock,
 }))

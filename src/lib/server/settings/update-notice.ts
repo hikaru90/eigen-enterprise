@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { UpgradeInfo } from '$lib/server/ee/client'
 
 /**
@@ -14,8 +15,8 @@ export function updateNotice(info: UpgradeInfo): UpdateNotice | null {
   const o = info.lastOutcome
   if (!o || o.ok) return null
   const version = VERSION.exec(o.release)?.[1] ?? o.release
-  const why = o.reason ?? 'no reason was recorded'
+  const why = o.reason ?? m.update_notice_no_reason()
   return o.rolledBack
-    ? { kind: 'rolled-back', text: `The update to ${version} was rolled back: ${why}`, href: '/settings/updates' }
-    : { kind: 'failed', text: `The update to ${version} failed: ${why}`, href: '/settings/updates' }
+    ? { kind: 'rolled-back', text: m.update_notice_rolled_back({ version, why }), href: '/settings/updates' }
+    : { kind: 'failed', text: m.update_notice_failed({ version, why }), href: '/settings/updates' }
 }

@@ -1,4 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm'
+import { m } from '$lib/paraglide/messages.js'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import {
   loadActiveHeartbeatRun,
@@ -168,13 +169,13 @@ export async function stopOvernightHeartbeat(
     return {
       softCancelled: true,
       clearedStuck,
-      message: 'Stop requested — finishing current step, then you can run again.',
+      message: m.heartbeat_stop_requested(),
     }
   }
 
   return {
     softCancelled: softCancelled && !after,
     clearedStuck: true,
-    message: 'Heartbeat stopped. You can run again.',
+    message: m.heartbeat_stopped(),
   }
 }

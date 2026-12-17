@@ -1,3 +1,6 @@
+import { m } from '$lib/paraglide/messages.js'
+import type { Locale } from '$lib/paraglide/runtime'
+
 /**
  * Passwordless sign-in: delivers Better Auth's email OTP. One code both signs
  * up a new address and signs in an existing one (emailOTP "sign-in" type).
@@ -9,9 +12,7 @@
 
 export class EmailDeliveryNotConfiguredError extends Error {
   constructor() {
-    super(
-      "This company hasn't set up email yet, so sign-in codes can't be sent. The owner sets up email in the onboarding's email step.",
-    )
+    super(m.auth_err_no_mail())
   }
 }
 
@@ -25,20 +26,23 @@ export type DeliverDeps = {
   record: (email: string, otp: string) => void
 }
 
-export function signInCodeEmail(to: string, otp: string): OutgoingEmail {
-  const text = `Your Eigen Enterprise sign-in code is ${otp}.\n\nIt expires in 10 minutes. If you didn't ask for it, ignore this email.`
+/** `locale`: the recipient's language (absent = the ambient locale). */
+export function signInCodeEmail(to: string, otp: string, locale?: Locale): OutgoingEmail {
+  const o = { locale }
+  const expires = m.mail_code_expires({}, o)
+  const text = `${m.mail_sign_in_code_is({ code: otp }, o)}\n\n${expires}`
   const html =
-    `<p>Your Eigen Enterprise sign-in code is</p>` +
+    `<p>${m.mail_sign_in_code_lead({}, o)}</p>` +
     `<p style="font-size:28px;letter-spacing:6px;font-family:ui-monospace,monospace"><strong>${otp}</strong></p>` +
-    `<p>It expires in 10 minutes. If you didn't ask for it, ignore this email.</p>`
-  return { to, subject: `Your Eigen Enterprise code: ${otp}`, text, html }
+    `<p>${expires}</p>`
+  return { to, subject: m.mail_sign_in_code_subject({ code: otp }, o), text, html }
 }
 
 /** `to`: where the mail goes when not the account's own address (its verified backup address, Contribute 979cad5c). */
-export async function deliverSignInCode(input: { email: string; otp: string; to?: string }, deps: DeliverDeps): Promise<void> {
+export async function deliverSignInCode(input: { email: string; otp: string; to?: string; locale?: Locale }, deps: DeliverDeps): Promise<void> {
   if (deps.e2eHarness) deps.record(input.email, input.otp)
   if (deps.mailConfigured) {
-    await deps.send(signInCodeEmail(input.to ?? input.email, input.otp))
+    await deps.send(signInCodeEmail(input.to ?? input.email, input.otp, input.locale))
     return
   }
   if (!deps.e2eHarness) throw new EmailDeliveryNotConfiguredError()

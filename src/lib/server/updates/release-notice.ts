@@ -1,3 +1,5 @@
+import { m } from '$lib/paraglide/messages.js'
+import type { Locale } from '$lib/paraglide/runtime'
 import type { PushNotificationPayload } from '$lib/server/push/send'
 import type { InboxSourceItem } from '$lib/server/notifications/inbox'
 
@@ -23,27 +25,29 @@ export type ReleaseNoticeDeps = {
   /** The people who may update the server: owner and admins. */
   recipients(): Promise<string[]>
   push(userId: string, payload: PushNotificationPayload): Promise<unknown>
+  /** A recipient's UI language (live: their own, else the company's); absent = the ambient locale. */
+  localeOf?: (userId: string) => Promise<Locale>
 }
 
 export type ReleaseNoticeResult = { release: string; notified: number; errors: string[] }
 
-const title = (version: string) => `eigenEnterprise ${version} is available`
+const title = (version: string, locale?: Locale) => m.release_notice_title({ version }, { locale })
 
 export async function noticeNewRelease(d: ReleaseNoticeDeps): Promise<ReleaseNoticeResult | null> {
   const latest = await d.latest()
   if (!latest || latest.state !== 'available') return null
   if (!(await d.claim(latest.release, latest.version))) return null
-  const payload: PushNotificationPayload = {
-    title: title(latest.version),
-    body: 'Settings → Updates installs it (a safety copy first, rollback stays possible).',
+  const payload = (locale?: Locale): PushNotificationPayload => ({
+    title: title(latest.version, locale),
+    body: m.release_notice_push_body({}, { locale }),
     url: UPDATES_HREF,
     tag: `release:${latest.release}`,
-  }
+  })
   const errors: string[] = []
   let notified = 0
   for (const userId of await d.recipients()) {
     try {
-      await d.push(userId, payload)
+      await d.push(userId, payload(await d.localeOf?.(userId)))
       notified++
     } catch (err) {
       errors.push(`${userId}: ${err instanceof Error ? err.message : String(err)}`)
@@ -66,13 +70,13 @@ function newer(a: string, b: string): boolean {
 }
 
 /** The bell's item for the newest announced release, while it is newer than this app. */
-export function releaseInboxItem(notice: ReleaseNotice | null, appVersion: string): InboxSourceItem | null {
+export function releaseInboxItem(notice: ReleaseNotice | null, appVersion: string, locale?: Locale): InboxSourceItem | null {
   if (!notice || !newer(notice.version, appVersion)) return null
   return {
     key: `release:${notice.release}`,
     kind: 'release',
-    title: title(notice.version),
-    detail: 'Install it in Settings → Updates',
+    title: title(notice.version, locale),
+    detail: m.release_notice_bell_detail({}, { locale }),
     href: UPDATES_HREF,
     at: notice.noticedAt,
   }

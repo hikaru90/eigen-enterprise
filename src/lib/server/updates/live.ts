@@ -31,6 +31,7 @@ export function liveReleaseNoticeDeps(): ReleaseNoticeDeps {
     },
     // updates.manage (capabilities.ts): owner and admins.
     recipients: async () => (await (await db()).select({ id: user.id }).from(user).where(inArray(user.role, ['owner', 'admin']))).map((r) => r.id),
+    localeOf: async (userId) => (await import('$lib/server/members/language-db')).memberUiLocale(userId),
     push: async (userId, payload) => {
       const { pushToPerson } = await import('$lib/server/push/person')
       return pushToPerson(userId, payload)
@@ -45,7 +46,8 @@ export async function releaseInboxSource(userId: string): Promise<InboxSourceIte
   if (!roleCan(await getUserRole(userId), 'updates.manage')) return []
   const [row] = await (await db()).select().from(releaseNotices).orderBy(desc(releaseNotices.noticedAt)).limit(1)
   const notice: ReleaseNotice | null = row ? { release: row.release, version: row.version, noticedAt: row.noticedAt.toISOString() } : null
-  const item = releaseInboxItem(notice, APP_VERSION)
+  const { memberUiLocale } = await import('$lib/server/members/language-db')
+  const item = releaseInboxItem(notice, APP_VERSION, await memberUiLocale(userId))
   return item ? [item] : []
 }
 
@@ -88,6 +90,7 @@ export function liveUpgradeNoticeDeps(): UpgradeNoticeDeps {
       return rows.length === 1
     },
     recipients: async () => (await (await db()).select({ id: user.id }).from(user).where(inArray(user.role, ['owner', 'admin']))).map((r) => r.id),
+    localeOf: async (userId) => (await import('$lib/server/members/language-db')).memberUiLocale(userId),
     push: async (userId, payload) => {
       const { pushToPerson } = await import('$lib/server/push/person')
       return pushToPerson(userId, payload)
@@ -96,9 +99,10 @@ export function liveUpgradeNoticeDeps(): UpgradeNoticeDeps {
 }
 
 /** The bell's upgrade item: the newest announced upgrade, for everyone, for 14 days. */
-export async function upgradeInboxSource(): Promise<InboxSourceItem[]> {
+export async function upgradeInboxSource(userId: string): Promise<InboxSourceItem[]> {
   const [row] = await (await db()).select().from(upgradeNotices).where(eq(upgradeNotices.announced, true)).orderBy(desc(upgradeNotices.noticedAt)).limit(1)
-  const item = upgradeInboxItem(row ? { version: row.version, previousVersion: row.previousVersion, noticedAt: row.noticedAt.toISOString() } : null, new Date())
+  const { memberUiLocale } = await import('$lib/server/members/language-db')
+  const item = upgradeInboxItem(row ? { version: row.version, previousVersion: row.previousVersion, noticedAt: row.noticedAt.toISOString() } : null, new Date(), await memberUiLocale(userId))
   return item ? [item] : []
 }
 
