@@ -16,6 +16,7 @@ step() { local name="$1"; shift; scripts/gate-step.sh ci "$name" --cache "$@"; }
 
 step lint -- npm run -s lint
 step lint:migrations -- npm run -s lint:migrations
+step lint:i18n -- npm run -s lint:i18n
 step assert:svelte-naming -- npm run -s assert:svelte-naming
 step check -- npm run -s check
 # The processes that run from the repo (contract, unit specs, npm run ee) register a module pinned in
