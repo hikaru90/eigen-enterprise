@@ -33,6 +33,11 @@ export const EXCLUDED: readonly { path: string; reason: string }[] = [
   { path: '*-fixtures.ts', reason: 'spec fixtures' },
   { path: '*.spec.svelte', reason: 'test-only component' },
   { path: '*.test.svelte', reason: 'test-only component' },
+  {
+    path: 'company-os/',
+    reason:
+      'standalone wedge prototype package (company-os/README.md), not part of the shipped app; zero imports from the app',
+  },
 ]
 
 /** UI `.ts` rule 2 never reaches these: server-only code and kernel tool definitions. */

@@ -278,7 +278,6 @@ export function isOwlIdInShell(doc: OwlDoc, owlId: string): boolean {
 
 export type ShellCanvasCrumb = {
   owlId: string
-  label: string
   kind: 'canvas'
   tag: string
 }
@@ -310,7 +309,7 @@ export function shellCanvasCrumb(shellHtml: string): ShellCanvasCrumb | null {
   const canvas = findCanvasTable(doc.body)
   const id = canvas?.getAttribute(OWL.id)
   if (!canvas || !id) return null
-  return { owlId: id, label: 'Email container', kind: 'canvas', tag: 'table' }
+  return { owlId: id, kind: 'canvas', tag: 'table' }
 }
 
 /** Current canvas background-color (for the sidebar color chip). */
@@ -323,7 +322,6 @@ export function shellCanvasBackgroundColor(shellHtml: string): string | null {
 
 export type ShellBackdropCrumb = {
   owlId: string
-  label: string
   kind: 'backdrop'
   tag: string
 }
@@ -339,7 +337,7 @@ export function shellBackdropCrumb(shellHtml: string): ShellBackdropCrumb | null
   const backdrop = findBackdropTable(doc.body)
   const id = backdrop?.getAttribute(OWL.id)
   if (!backdrop || !id) return null
-  return { owlId: id, label: 'Email backdrop', kind: 'backdrop', tag: 'table' }
+  return { owlId: id, kind: 'backdrop', tag: 'table' }
 }
 
 /** Current backdrop background-color (for the sidebar color chip). */

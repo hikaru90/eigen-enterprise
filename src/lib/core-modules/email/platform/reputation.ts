@@ -1,4 +1,5 @@
-import { SOURCE_LABEL } from './status'
+import { m } from '$lib/paraglide/messages.js'
+import type { Locale } from '$lib/paraglide/runtime'
 
 /**
  * Sender reputation (plan/mail-reputation.md): Amazon SES's bounce and
@@ -58,6 +59,8 @@ export type ReputationSlice = Rates & {
   value: string
   band: 'watch' | 'held'
   reasons: string[]
+  /** The same reasons as data, for pages to word in the reader's language (reputationReasonText). */
+  why: ReputationReason[]
 }
 
 export type ReputationState = {
@@ -66,6 +69,8 @@ export type ReputationState = {
   sendingHeld: boolean
   rates: Rates
   reasons: string[]
+  /** The same reasons as data, for pages to word in the reader's language (reputationReasonText). */
+  why: ReputationReason[]
   aws: AwsReputation
   /** Delivery events reach the box; without them only Amazon's verdict counts. */
   tracking: boolean
@@ -75,7 +80,124 @@ export type ReputationState = {
 
 export type SendSlice = { origin: string; sender: string | null; ref: string | null }
 
-const pct = (r: number) => `${(r * 100).toFixed(r < 0.01 ? 2 : 1)}%`
+/** Whose mail a rate is about. */
+type ReasonSubject =
+  | { kind: 'recent' }
+  | { kind: 'sender'; value: string }
+  | { kind: 'flow' }
+  | { kind: 'campaign' }
+  | { kind: 'api_key' }
+  | { kind: 'origin'; value: string }
+
+/**
+ * Why the reputation is flagged, as data. `reasons` (English, for tools and the check
+ * history) and the Reputation page (the reader's language) both word it with
+ * reputationReasonText.
+ */
+export type ReputationReason =
+  | {
+      kind: 'bounce_held' | 'bounce_watch' | 'spam_held' | 'spam_watch'
+      subject: ReasonSubject
+      rate: number
+      count: number
+      recipients: number
+    }
+  | {
+      kind:
+        | 'aws_paused'
+        | 'aws_sending_off'
+        | 'aws_review'
+        | 'managed_paused'
+        | 'managed_reinstated'
+    }
+
+const pct = (r: number, locale: Locale = 'en') =>
+  new Intl.NumberFormat(locale, {
+    style: 'percent',
+    minimumFractionDigits: r < 0.01 ? 2 : 1,
+    maximumFractionDigits: r < 0.01 ? 2 : 1,
+  }).format(r)
+
+type Words = (inputs?: Record<string, never>, options?: { locale?: Locale }) => string
+
+const ORIGIN_NAME: Record<string, Words> = {
+  system: m.email_source_system,
+  agent: m.email_source_agent,
+  api: m.email_api_doc_title,
+  test: m.email_source_test,
+  template: m.email_source_template,
+  flow: m.email_source_flow,
+  double_opt_in: m.email_source_double_opt_in,
+  campaign: m.email_source_campaign,
+  webmail: m.email_kind_personal_label,
+}
+
+function originName(value: string, locale: Locale): string {
+  const name = ORIGIN_NAME[value]
+  return name ? name({}, { locale }) : value
+}
+
+function subjectText(subject: ReasonSubject, locale: Locale): string {
+  const o = { locale }
+  switch (subject.kind) {
+    case 'recent':
+      return m.email_reputation_subject_recent({}, o)
+    case 'sender':
+      return m.email_reputation_subject_sender({ sender: subject.value }, o)
+    case 'flow':
+      return m.email_reputation_subject_flow({}, o)
+    case 'campaign':
+      return m.email_reputation_subject_campaign({}, o)
+    case 'api_key':
+      return m.email_reputation_subject_api_key({}, o)
+    case 'origin': {
+      const name = originName(subject.value, locale)
+      return m.email_reputation_subject_origin({ kind: locale === 'en' ? name.toLowerCase() : name }, o)
+    }
+  }
+}
+
+/** A reason in words, in the given language (English for tools and the stored check history). */
+export function reputationReasonText(reason: ReputationReason, locale: Locale): string {
+  const o = { locale }
+  const T = REPUTATION_THRESHOLDS
+  switch (reason.kind) {
+    case 'aws_paused':
+      return m.email_reputation_reason_aws_paused({}, o)
+    case 'aws_sending_off':
+      return m.email_reputation_reason_aws_sending_off({}, o)
+    case 'aws_review':
+      return m.email_reputation_reason_aws_review({}, o)
+    case 'managed_paused':
+      return m.email_reputation_reason_managed_paused({}, o)
+    case 'managed_reinstated':
+      return m.email_reputation_reason_managed_reinstated({}, o)
+  }
+  const p = {
+    rate: pct(reason.rate, locale),
+    subject: subjectText(reason.subject, locale),
+    count: String(reason.count),
+    recipients: String(reason.recipients),
+  }
+  switch (reason.kind) {
+    case 'bounce_held':
+      return m.email_reputation_reason_bounce_held(
+        { ...p, review: pct(T.bounce.review, locale), pause: pct(T.bounce.pause, locale) },
+        o,
+      )
+    case 'bounce_watch':
+      return m.email_reputation_reason_bounce_watch({ ...p, watch: pct(T.bounce.watch, locale) }, o)
+    case 'spam_held':
+      return m.email_reputation_reason_spam_held(
+        { ...p, review: pct(T.complaint.review, locale), pause: pct(T.complaint.pause, locale) },
+        o,
+      )
+    case 'spam_watch':
+      return m.email_reputation_reason_spam_watch({ ...p, review: pct(T.complaint.review, locale) }, o)
+  }
+}
+
+const english = (why: ReputationReason[]) => why.map((r) => reputationReasonText(r, 'en'))
 
 function ratesOf(
   sends: Map<string, LedgerRow>,
@@ -101,15 +223,15 @@ function ratesOf(
   }
 }
 
-type Judgement = { band: 'unjudged' | 'healthy' | 'watch' | 'held'; reasons: string[] }
+type Judgement = { band: 'unjudged' | 'healthy' | 'watch' | 'held'; why: ReputationReason[] }
 
 /** Rates against the thresholds, each judged only on enough recipients (R2). */
-function judge(r: Rates, bounceVolume: number, subject: string): Judgement {
+function judge(r: Rates, bounceVolume: number, subject: ReasonSubject): Judgement {
   const T = REPUTATION_THRESHOLDS
   const bounceJudged = r.recipients >= bounceVolume && r.bounceRate !== null
   const complaintJudged = r.recipients >= REPUTATION_VOLUME.complaint && r.complaintRate !== null
-  if (!bounceJudged && !complaintJudged) return { band: 'unjudged', reasons: [] }
-  const reasons: string[] = []
+  if (!bounceJudged && !complaintJudged) return { band: 'unjudged', why: [] }
+  const why: ReputationReason[] = []
   let band: Judgement['band'] = 'healthy'
   const raise = (to: 'watch' | 'held') => {
     if (to === 'held' || band === 'healthy') band = to
@@ -118,74 +240,46 @@ function judge(r: Rates, bounceVolume: number, subject: string): Judgement {
     const b = r.bounceRate!
     if (b >= T.bounce.review) {
       raise('held')
-      reasons.push(
-        `${pct(b)} of ${subject} bounced (${r.bounces} of ${r.recipients}). Amazon reviews an account from ${pct(T.bounce.review)} and may pause it from ${pct(T.bounce.pause)}.`,
-      )
+      why.push({ kind: 'bounce_held', subject, rate: b, count: r.bounces, recipients: r.recipients })
     } else if (b >= T.bounce.watch) {
       raise('watch')
-      reasons.push(
-        `${pct(b)} of ${subject} bounced (${r.bounces} of ${r.recipients}). Amazon recommends staying below ${pct(T.bounce.watch)}.`,
-      )
+      why.push({ kind: 'bounce_watch', subject, rate: b, count: r.bounces, recipients: r.recipients })
     }
   }
   if (complaintJudged) {
     const c = r.complaintRate!
     if (c >= T.complaint.review) {
       raise('held')
-      reasons.push(
-        `${pct(c)} of ${subject} was marked as spam (${r.complaints} of ${r.recipients}). Amazon reviews an account from ${pct(T.complaint.review)} and may pause it from ${pct(T.complaint.pause)}.`,
-      )
+      why.push({ kind: 'spam_held', subject, rate: c, count: r.complaints, recipients: r.recipients })
     } else if (c >= T.complaint.watch) {
       raise('watch')
-      reasons.push(
-        `${pct(c)} of ${subject} was marked as spam (${r.complaints} of ${r.recipients}). Amazon reviews an account from ${pct(T.complaint.review)}.`,
-      )
+      why.push({ kind: 'spam_watch', subject, rate: c, count: r.complaints, recipients: r.recipients })
     }
   }
-  return { band, reasons }
+  return { band, why }
 }
 
 /** Amazon's own verdict as a band (null = nothing to add). */
 function awsJudgement(
   aws: AwsReputation,
-): { band: 'watch' | 'held' | 'paused'; reason: string } | null {
+): { band: 'watch' | 'held' | 'paused'; reason: ReputationReason } | null {
   if (!aws) return null
   if (aws.mode === 'own') {
     if (aws.enforcement === 'SHUTDOWN') {
-      return {
-        band: 'paused',
-        reason:
-          'Amazon SES paused sending for your account because of bounces or complaints. Check the SES console › Reputation.',
-      }
+      return { band: 'paused', reason: { kind: 'aws_paused' } }
     }
     if (!aws.sendingEnabled)
-      return {
-        band: 'paused',
-        reason:
-          'Sending is switched off for your Amazon SES account in this region. Turn it back on in the SES console.',
-      }
+      return { band: 'paused', reason: { kind: 'aws_sending_off' } }
     if (aws.enforcement === 'PROBATION') {
-      return {
-        band: 'held',
-        reason:
-          'Amazon SES put your account under review because of bounces or complaints. Sending is on hold here until Amazon lifts the review (SES console › Reputation).',
-      }
+      return { band: 'held', reason: { kind: 'aws_review' } }
     }
     return null
   }
   if (aws.sendingStatus === 'DISABLED') {
-    return {
-      band: 'paused',
-      reason:
-        'Sending is paused because too many mails bounced or were marked as spam. Contact support.',
-    }
+    return { band: 'paused', reason: { kind: 'managed_paused' } }
   }
   if (aws.sendingStatus === 'REINSTATED') {
-    return {
-      band: 'watch',
-      reason:
-        'Amazon has open findings about this company’s mail; sending was allowed again. Keep the next mail clean.',
-    }
+    return { band: 'watch', reason: { kind: 'managed_reinstated' } }
   }
   return null
 }
@@ -211,13 +305,13 @@ export function evaluateReputation(
     else events.push(r)
   }
   const rates = ratesOf(sends, events, () => true)
-  const own = judge(rates, REPUTATION_VOLUME.bounce, 'your recent mail')
+  const own = judge(rates, REPUTATION_VOLUME.bounce, { kind: 'recent' })
   const amazon = awsJudgement(aws)
   let band: ReputationBand = own.band
-  const reasons = [...own.reasons]
+  const why = [...own.why]
   if (amazon) {
     if (BAND_RANK[amazon.band] > BAND_RANK[band]) band = amazon.band
-    reasons.unshift(amazon.reason)
+    why.unshift(amazon.reason)
   }
 
   const slices: ReputationSlice[] = []
@@ -233,7 +327,7 @@ export function evaluateReputation(
       const r = ratesOf(sends, events, (x) => x[dimension] === value)
       const j = judge(r, REPUTATION_VOLUME.slice, sliceSubject(dimension, value))
       if (j.band === 'watch' || j.band === 'held')
-        slices.push({ ...r, dimension, value, band: j.band, reasons: j.reasons })
+        slices.push({ ...r, dimension, value, band: j.band, reasons: english(j.why), why: j.why })
     }
   }
   slices.sort((a, b) =>
@@ -244,31 +338,35 @@ export function evaluateReputation(
     band,
     sendingHeld: band === 'held' || band === 'paused',
     rates,
-    reasons,
+    reasons: english(why),
+    why,
     aws,
     tracking: opts.tracking ?? true,
     slices,
   }
 }
 
-const ORIGIN_LABEL: Record<string, string> = { ...SOURCE_LABEL, webmail: 'Personal mail' }
-
-function sliceSubject(dimension: SliceDimension, value: string): string {
-  if (dimension === 'sender') return `the mail from ${value}`
+function sliceSubject(dimension: SliceDimension, value: string): ReasonSubject {
+  if (dimension === 'sender') return { kind: 'sender', value }
   if (dimension === 'ref')
     return value.startsWith('flow:')
-      ? 'this flow’s mail'
+      ? { kind: 'flow' }
       : value.startsWith('campaign:')
-        ? 'this campaign’s mail'
-        : 'the mail sent with this API key'
-  return `the ${(ORIGIN_LABEL[value] ?? value).toLowerCase()} mail`
+        ? { kind: 'campaign' }
+        : { kind: 'api_key' }
+  return { kind: 'origin', value }
 }
 
-/** A slice in a person's words ("Flow", "hello@acme.com", "API key"). */
-export function sliceLabel(dimension: SliceDimension, value: string): string {
+/** A slice in a person's words ("Flow", "hello@acme.com", "API key"); English for tools, `locale` for pages. */
+export function sliceLabel(dimension: SliceDimension, value: string, locale: Locale = 'en'): string {
   if (dimension === 'sender') return value
-  if (dimension === 'ref') return value.startsWith('flow:') ? 'Flow' : value.startsWith('campaign:') ? 'Campaign' : 'API key'
-  return ORIGIN_LABEL[value] ?? value
+  if (dimension === 'ref')
+    return value.startsWith('flow:')
+      ? m.email_source_flow({}, { locale })
+      : value.startsWith('campaign:')
+        ? m.email_source_campaign({}, { locale })
+        : m.email_reputation_slice_api_key({}, { locale })
+  return originName(value, locale)
 }
 
 function heldSliceMessage(dimension: SliceDimension, value: string, reason: string): string {
@@ -281,7 +379,7 @@ function heldSliceMessage(dimension: SliceDimension, value: string, reason: stri
           : 'Mail sent with this API key is on hold'
       : dimension === 'sender'
         ? `Mail from ${value} is on hold`
-        : `${ORIGIN_LABEL[value] ?? value} is on hold`
+        : `${originName(value, 'en')} is on hold`
   return `${who}: ${reason} Clean the list it goes to, then an admin resumes sending under Email › Setup › Reputation.`
 }
 

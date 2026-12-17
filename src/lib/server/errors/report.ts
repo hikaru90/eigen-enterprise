@@ -1,5 +1,6 @@
 import { redact, type AgentReport, type ErrorReport } from '$lib/errors/agent-report'
 import { KernelError, type KernelErrorCode } from '$lib/kernel/errors'
+import { m } from '$lib/paraglide/messages.js'
 
 /**
  * Server side of the one error shape (see `$lib/errors/agent-report`). Every
@@ -15,8 +16,10 @@ import { KernelError, type KernelErrorCode } from '$lib/kernel/errors'
  * next steps chosen by the error's code, never by its text.
  */
 
-export const GENERIC_SENTENCE =
-  'Something went wrong. Try again; if it keeps happening, copy the agent instructions and give them to your agent.'
+/** The person's sentence when nothing more specific is known, in the request's language. */
+export function genericSentence(): string {
+  return m.error_generic_sentence()
+}
 
 /** Next steps per kernel code — exhaustive: a new code without steps is a type error. */
 const KERNEL_STEPS: Record<KernelErrorCode, string[]> = {
@@ -191,7 +194,7 @@ export function errorReport(err: unknown, ctx: ReportContext): ErrorReport {
     ...(causeChain(err) ? { cause: causeChain(err) } : {}),
     nextSteps: steps,
   }
-  return { error: ctx.plain ? ctx.plain(err) : GENERIC_SENTENCE, agent }
+  return { error: ctx.plain ? ctx.plain(err) : genericSentence(), agent }
 }
 
 /** The one error shape for a refusal that is not an exception (a tool answered `ok: false`). */

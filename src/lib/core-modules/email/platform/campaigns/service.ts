@@ -4,6 +4,7 @@ import type { ParsedSesEvent } from '../ses-events'
 import type { EmailStore, MessageRow, TemplateRow } from '../store'
 import type { TemplateService } from '../templates/service'
 import type { CampaignEmit } from './events'
+import { m } from '$lib/paraglide/messages.js'
 import { and, asc, count, desc, eq, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import type { DbHandle } from '$lib/kernel/db-stores'
 import type { AppDatabase } from '$lib/server/db/context'
@@ -145,7 +146,7 @@ function emptyStats(total = 0): CampaignStats {
 function bounded(name: string, value: number | undefined, limits: { min: number; max: number; default: number }): number {
   const v = value ?? limits.default
   if (!Number.isInteger(v) || v < limits.min || v > limits.max) {
-    throw new CampaignError(`${name} must be a whole number from ${limits.min} to ${limits.max}.`)
+    throw new CampaignError(m.email_campaign_err_bounded({ name, min: limits.min, max: limits.max }))
   }
   return v
 }
@@ -269,25 +270,25 @@ export class CampaignService {
 
   private async checkDraft(d: CampaignDraft): Promise<CampaignDraft> {
     const name = d.name.trim()
-    if (!name) throw new CampaignError('Give the campaign a name.')
-    if (name.length > 200) throw new CampaignError('The name is longer than 200 characters.')
+    if (!name) throw new CampaignError(m.email_campaign_err_name_missing())
+    if (name.length > 200) throw new CampaignError(m.email_campaign_err_name_too_long())
     if (d.templateId) {
-      if (!UUID.test(d.templateId)) throw new CampaignError('That email does not exist (any more).')
+      if (!UUID.test(d.templateId)) throw new CampaignError(m.email_campaign_err_email_gone())
       try {
         await this.deps.templates.getTemplate(d.templateId)
       } catch (err) {
-        if (err instanceof TemplateError) throw new CampaignError('That email does not exist (any more).')
+        if (err instanceof TemplateError) throw new CampaignError(m.email_campaign_err_email_gone())
         throw err
       }
     }
     const listIds = [...new Set(d.listIds)]
-    if (listIds.some((id) => !UUID.test(id))) throw new CampaignError('One of the lists does not exist (any more).')
+    if (listIds.some((id) => !UUID.test(id))) throw new CampaignError(m.email_campaign_err_list_gone())
     if (listIds.length > 0) {
       const found = await (await this.db())
         .select({ id: mailContactLists.id })
         .from(mailContactLists)
         .where(inArray(mailContactLists.id, listIds))
-      if (found.length !== listIds.length) throw new CampaignError('One of the lists does not exist (any more).')
+      if (found.length !== listIds.length) throw new CampaignError(m.email_campaign_err_list_gone())
     }
     const fromAddress = d.fromAddress?.trim() ? normalizeEmail(d.fromAddress) : null
     if (fromAddress) {
@@ -295,11 +296,11 @@ export class CampaignService {
       if (!check.ok) throw new CampaignError(check.reason)
     }
     const replyTo = d.replyTo?.trim() ? d.replyTo.trim() : null
-    if (replyTo && !ADDRESS.test(replyTo)) throw new CampaignError(`"${replyTo}" is not an email address.`)
+    if (replyTo && !ADDRESS.test(replyTo)) throw new CampaignError(m.email_campaign_err_reply_to_invalid({ address: replyTo }))
     const subject = d.subject?.trim() ? d.subject.trim() : null
-    if (subject && subject.length > 998) throw new CampaignError('The subject is longer than 998 characters.')
+    if (subject && subject.length > 998) throw new CampaignError(m.email_campaign_err_subject_too_long())
     const preheader = d.preheader?.trim() ? d.preheader.trim() : null
-    if (preheader && preheader.length > 500) throw new CampaignError('The preview text is longer than 500 characters.')
+    if (preheader && preheader.length > 500) throw new CampaignError(m.email_campaign_err_preheader_too_long())
     return {
       name,
       templateId: d.templateId || null,
@@ -308,9 +309,9 @@ export class CampaignService {
       replyTo,
       subject,
       preheader,
-      batchSize: bounded('The batch size', d.batchSize, CAMPAIGN_LIMITS.batchSize),
-      batchWindowMinutes: bounded('The pause between batches', d.batchWindowMinutes, CAMPAIGN_LIMITS.batchWindowMinutes),
-      sendRate: bounded('The mails per second', d.sendRate, CAMPAIGN_LIMITS.sendRate),
+      batchSize: bounded(m.email_campaign_err_field_batch_size(), d.batchSize, CAMPAIGN_LIMITS.batchSize),
+      batchWindowMinutes: bounded(m.email_campaign_err_field_batch_window(), d.batchWindowMinutes, CAMPAIGN_LIMITS.batchWindowMinutes),
+      sendRate: bounded(m.email_campaign_err_field_send_rate(), d.sendRate, CAMPAIGN_LIMITS.sendRate),
     }
   }
 
@@ -370,7 +371,7 @@ export class CampaignService {
     const row = await this.getRow(id)
     if (!EDITABLE.includes(row.status)) {
       throw new CampaignError(
-        row.status === 'running' ? 'The campaign is sending right now. Pause it first, then change it.' : 'The campaign was sent; it can no longer be changed.',
+        row.status === 'running' ? m.email_campaign_err_running_change() : m.email_campaign_err_sent_no_change(),
       )
     }
     const current = await this.listsOf(id)
@@ -387,7 +388,7 @@ export class CampaignService {
       sendRate: patch.sendRate ?? row.sendRate,
     })
     if (row.startedAt && patch.listIds && d.listIds.join() !== current.map((l) => l.id).join()) {
-      throw new CampaignError('The send already started, so its lists are fixed. Make a new campaign for other lists.')
+      throw new CampaignError(m.email_campaign_err_lists_fixed())
     }
     const db = await this.db()
     await db.transaction(async (tx) => {
@@ -415,34 +416,34 @@ export class CampaignService {
   /** Deletes a campaign and its delivery records; the mails it sent stay in the sent-mail log. */
   async delete(id: string, by: { principalId: string }): Promise<void> {
     const row = await this.getRow(id)
-    if (row.status === 'running') throw new CampaignError('The campaign is sending right now. Pause it first, then delete it.')
+    if (row.status === 'running') throw new CampaignError(m.email_campaign_err_running_delete())
     await (await this.db()).delete(mailCampaigns).where(eq(mailCampaigns.id, id))
     await this.deps.emit('email.campaign_deleted', { campaignId: id, name: row.name }, by.principalId)
   }
 
   /** What the campaign needs before it may go out: an email with an unsubscribe link that compiles, lists, people. */
   private async checkReady(row: CampaignRow): Promise<{ audience: number }> {
-    if (!row.templateId) throw new CampaignError('Choose the email this campaign sends first.')
+    if (!row.templateId) throw new CampaignError(m.email_campaign_err_choose_email())
     let template: TemplateRow
     try {
       template = await this.deps.templates.getTemplate(row.templateId)
     } catch (err) {
-      if (err instanceof TemplateError) throw new CampaignError('The email of this campaign was deleted. Choose another email first.')
+      if (err instanceof TemplateError) throw new CampaignError(m.email_campaign_err_email_deleted())
       throw err
     }
     const lists = await this.listsOf(row.id)
-    if (lists.length === 0) throw new CampaignError('Choose at least one list to send to.')
+    if (lists.length === 0) throw new CampaignError(m.email_campaign_err_choose_list())
     const variables = [...(await this.deps.templates.variablesOf(template)), ...subjectVariables(row.subject)]
     if (!hasUnsubscribeLink(variables)) {
       throw new CampaignError(
-        'The email has no unsubscribe link. Add {{ unsubscribe_url }} to it (the builder’s footer has one) — marketing mail must let people unsubscribe.',
+        m.email_campaign_err_no_unsubscribe({ variable: '{{ unsubscribe_url }}' }),
       )
     }
     const content = await this.content(row, template)
     const preview = await previewCampaignMail(content, { email: 'preview@example.com', unsubscribe_url: 'https://example.com/unsubscribe' })
-    if (preview.problems.length > 0) throw new CampaignError(`The email cannot be built: ${preview.problems.join(' ')}`)
+    if (preview.problems.length > 0) throw new CampaignError(m.email_campaign_err_cannot_build({ problems: preview.problems.join(' ') }))
     const audience = await this.audienceSize(row.id)
-    if (audience === 0) throw new CampaignError('Nobody on these lists is subscribed yet, so there is no one to send to.')
+    if (audience === 0) throw new CampaignError(m.email_campaign_err_no_audience())
     return { audience }
   }
 
@@ -458,7 +459,7 @@ export class CampaignService {
    */
   async schedule(id: string, at: Date | null, by: { principalId: string }): Promise<CampaignView> {
     const row = await this.getRow(id)
-    if (row.status === 'running') throw new CampaignError('The campaign is sending right now.')
+    if (row.status === 'running') throw new CampaignError(m.email_campaign_err_running())
     const { audience } = await this.checkReady(row)
     const now = this.now()
     const when = at && at.getTime() > now.getTime() ? at : now
@@ -467,7 +468,7 @@ export class CampaignService {
       .set({ status: 'scheduled', scheduledAt: when, pausedReason: null, nextBatchAt: null, finishedAt: null, updatedAt: now })
       .where(and(eq(mailCampaigns.id, id), inArray(mailCampaigns.status, ['draft', 'scheduled', 'paused', 'sent'])))
       .returning()
-    if (!updated) throw new CampaignError('The campaign started sending meanwhile.')
+    if (!updated) throw new CampaignError(m.email_campaign_err_started_meanwhile())
     await this.deps.emit('email.campaign_scheduled', { campaignId: id, name: row.name, scheduledAt: when.toISOString(), audience }, by.principalId)
     return this.get(id)
   }
@@ -475,13 +476,13 @@ export class CampaignService {
   /** Stops sending after the mail being sent now; resume carries on with the rest. */
   async pause(id: string, by: { principalId: string }): Promise<CampaignView> {
     const row = await this.getRow(id)
-    if (row.status !== 'scheduled' && row.status !== 'running') throw new CampaignError('Only a scheduled or sending campaign can be paused.')
+    if (row.status !== 'scheduled' && row.status !== 'running') throw new CampaignError(m.email_campaign_err_pause_state())
     const [updated] = await (await this.db())
       .update(mailCampaigns)
       .set({ status: 'paused', pausedReason: null, updatedAt: this.now() })
       .where(and(eq(mailCampaigns.id, id), inArray(mailCampaigns.status, ['scheduled', 'running'])))
       .returning()
-    if (!updated) throw new CampaignError('The campaign finished meanwhile.')
+    if (!updated) throw new CampaignError(m.email_campaign_err_finished_meanwhile())
     await this.deps.emit('email.campaign_paused', { campaignId: id, name: row.name, reason: null }, by.principalId)
     return this.get(id)
   }
@@ -489,7 +490,7 @@ export class CampaignService {
   /** Carries on: before its time it waits again, a started send continues with whoever is left. */
   async resume(id: string, by: { principalId: string }): Promise<CampaignView> {
     const row = await this.getRow(id)
-    if (row.status !== 'paused') throw new CampaignError('Only a paused campaign can be resumed.')
+    if (row.status !== 'paused') throw new CampaignError(m.email_campaign_err_resume_state())
     // Paused before its (latest) schedule began: it waits for its time again; else the send goes on.
     const started = row.startedAt !== null && row.scheduledAt !== null && row.startedAt.getTime() >= row.scheduledAt.getTime()
     if (!started) await this.checkReady(row)
@@ -499,7 +500,7 @@ export class CampaignService {
       .set({ status, pausedReason: null, nextBatchAt: null, updatedAt: this.now() })
       .where(and(eq(mailCampaigns.id, id), eq(mailCampaigns.status, 'paused')))
       .returning()
-    if (!updated) throw new CampaignError('The campaign changed meanwhile; reload and try again.')
+    if (!updated) throw new CampaignError(m.email_campaign_err_changed_meanwhile())
     await this.deps.emit('email.campaign_resumed', { campaignId: id, name: row.name, status }, by.principalId)
     return this.get(id)
   }

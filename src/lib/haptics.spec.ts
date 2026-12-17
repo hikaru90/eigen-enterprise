@@ -44,7 +44,6 @@ describe('haptics', () => {
     expect(getHapticEnvironment()).toEqual({
       apiAvailable: false,
       secureContext: false,
-      hint: expect.stringContaining('secure context'),
     })
   })
 

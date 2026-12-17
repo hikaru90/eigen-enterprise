@@ -23,7 +23,7 @@ import { E2E_HARNESS_SENTINEL, e2eHarness } from '$lib/server/e2e/harness-mode'
 import { assertHarnessRunAllowed } from '$lib/server/e2e/harness-run-key'
 import { domainsFromEnv } from '$lib/server/domains/env'
 import { DRIVE_VIEW_PREFIX, driveViewUser } from '$lib/server/drive-view'
-import { errorReport, GENERIC_SENTENCE } from '$lib/server/errors/report'
+import { errorReport, genericSentence } from '$lib/server/errors/report'
 import { startJobQueueTicker } from '$lib/server/job-queue/ticker'
 import { platformAiFromEnv } from '$lib/server/llm/platform-llm'
 import { runWithRequestAiContext } from '$lib/server/llm/request-context'
@@ -390,5 +390,5 @@ export const handleError: HandleServerError = ({ error, status, event, message }
   const agent = event.locals.user
     ? report.agent
     : { attempted: report.agent.attempted, nextSteps: report.agent.nextSteps }
-  return { message: status === 404 ? message : GENERIC_SENTENCE, agent }
+  return { message: status === 404 ? message : genericSentence(), agent }
 }

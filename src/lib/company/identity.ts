@@ -1,3 +1,5 @@
+import { m } from '$lib/paraglide/messages.js'
+
 /**
  * The company's identity (Contribute `6a3b17ba`): its name and logo, shown at
  * the top left of the app and edited in Settings → Company by the owner and
@@ -47,14 +49,14 @@ export function refuseLogoFile(declaredType: string | null, byteLength: number):
     const names = LOGO_TYPES.map((t) => LOGO_TYPE_LABEL[t])
     return {
       status: 415,
-      error: `A logo must be a ${names.slice(0, -1).join(', ')} or ${names.at(-1)} image (got ${type || 'no type'}).`,
+      error: m.company_logo_wrong_type({ types: names.slice(0, -1).join(', '), last: names.at(-1) ?? '', got: type || m.company_logo_no_type() }),
     }
   }
-  if (byteLength === 0) return { status: 400, error: 'The file is empty.' }
+  if (byteLength === 0) return { status: 400, error: m.company_logo_empty() }
   if (byteLength > MAX_LOGO_BYTES) {
     return {
       status: 413,
-      error: `The logo is too large (${Math.ceil(byteLength / 1024)} KB; at most ${MAX_LOGO_BYTES / 1024} KB).`,
+      error: m.company_logo_too_large_kb({ size: String(Math.ceil(byteLength / 1024)), max: String(MAX_LOGO_BYTES / 1024) }),
     }
   }
   return null

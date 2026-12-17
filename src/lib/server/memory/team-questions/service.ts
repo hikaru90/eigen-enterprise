@@ -1,5 +1,6 @@
 import { m } from '$lib/paraglide/messages.js'
 import type { Locale } from '$lib/paraglide/runtime'
+import { aFormerMember } from '$lib/members/former-member'
 import type { PrivacyReader } from '$lib/server/privacy/rule'
 import { inAudience, ONLY_PEOPLE_ASK, type QuestionStatus, type QuestionVia, type QuestionViewer, type TeamQuestion, type TeamQuestionStore } from './store'
 
@@ -126,7 +127,6 @@ export class TeamQuestionError extends Error {
 export const QUESTIONS_URL = '/m/memory/questions'
 /** Where a notification about one question opens: the person's open questions, scrolled to that one. */
 export const questionHref = (id: string) => `${QUESTIONS_URL}?for=me#question-${id}`
-export const FORMER_MEMBER = 'A former member'
 /** The asker shown for a question the company brain asked (the UI translates it via askedByBrain). */
 /** The author's name on a question the company brain asked, in the reader's language. */
 export const companyBrainName = (locale?: Locale): string => m.questions_company_brain_author({}, { locale })
@@ -180,7 +180,7 @@ async function views(d: TeamQuestionDeps, viewer: QuestionViewer, questions: Tea
     if (!p) {
       p = d.directory
         .get(id)
-        .then(async (m) => (m ? privacy.maskPerson({ id: m.id, name: m.name }) : { id, name: (await d.directory.formerName(id)) ?? FORMER_MEMBER }))
+        .then(async (m) => (m ? privacy.maskPerson({ id: m.id, name: m.name }) : { id, name: (await d.directory.formerName(id)) ?? aFormerMember() }))
       names.set(id, p)
     }
     return p

@@ -42,6 +42,8 @@ export const UNTRANSLATABLE: readonly { text: string; reason: string }[] = [
   { text: 'https://fsn1.your-objectstorage.com', reason: 'S3 endpoint format sample' },
   { text: 'https://openrouter.ai/api/v1', reason: 'base-URL format sample' },
   { text: 'eu-central-1', reason: 'S3 region id sample' },
+  { text: 'Agent', reason: 'same word in German (AI activity: the call ran through an agent)' },
+  { text: 'Gateway', reason: 'technical term, same in German (AI activity: the model gateway)' },
   { text: 'common', reason: 'Microsoft Entra tenant id sample (a literal value)' },
 ]
 

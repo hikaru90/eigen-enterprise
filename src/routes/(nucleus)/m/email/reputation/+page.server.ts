@@ -1,9 +1,12 @@
 import { m } from '$lib/paraglide/messages.js'
+import { getLocale } from '$lib/paraglide/runtime'
 import type { Actions, PageServerLoad } from './$types'
 import {
   REPUTATION_THRESHOLDS,
   REPUTATION_VOLUME,
   REPUTATION_WINDOW,
+  reputationReasonText,
+  sliceLabel,
 } from '../../../../../lib/core-modules/email/platform/reputation'
 import { reputationOut } from '../../../../../lib/core-modules/email/platform/reputation-service'
 import { emailPlatform } from '../../../../../lib/core-modules/email/platform/service'
@@ -28,18 +31,21 @@ export const load: PageServerLoad = async ({ locals }) => {
   const flowName = new Map(flows.map((f) => [`flow:${f.id}`, f.name]))
   const campaignName = new Map(campaigns.map((c) => [`campaign:${c.id}`, c.name]))
   const out = reputationOut(view)
+  const locale = getLocale()
   return {
     configured: true as const,
     reputation: {
       ...out,
-      slices: out.slices.map((s) => ({
+      reasons: view.why.map((r) => reputationReasonText(r, locale)),
+      slices: out.slices.map((s, i) => ({
         ...s,
+        reasons: view.slices[i].why.map((r) => reputationReasonText(r, locale)),
         label:
           s.dimension === 'ref' && flowName.has(s.value)
             ? m.email_reputation_slice_flow({ name: flowName.get(s.value)! })
             : s.dimension === 'ref' && campaignName.has(s.value)
               ? m.email_reputation_slice_campaign({ name: campaignName.get(s.value)! })
-              : s.label,
+              : sliceLabel(s.dimension, s.value, locale),
         flowId:
           s.dimension === 'ref' && s.value.startsWith('flow:')
             ? s.value.slice('flow:'.length)

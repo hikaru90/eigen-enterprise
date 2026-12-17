@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
+import { m } from '$lib/paraglide/messages.js'
 import { claimScope } from './owner-policy'
 
 /**
@@ -71,25 +72,26 @@ export async function claimStatus(
   return t === 'ok' ? 'ok' : t === 'expired' ? 'expired' : 'invalid_token'
 }
 
-const MESSAGES: Record<ClaimErrorCode, string> = {
-  no_claim: 'This server has no claim link.',
-  already_claimed: 'This company already has an owner.',
-  invalid_token: 'This claim link is not valid. Use the exact link the installer printed.',
-  expired: 'This claim link has expired. Ask whoever installed the server to run `ee claim-link` for a new one.',
-  invalid_email: 'Enter a valid email address.',
+/** The refusal in the request's language (the claim page shows it as it is). */
+const MESSAGES: Record<ClaimErrorCode, () => string> = {
+  no_claim: () => m.auth_claim_err_no_claim(),
+  already_claimed: () => m.auth_claim_err_already_claimed(),
+  invalid_token: () => m.auth_claim_err_invalid_token(),
+  expired: () => m.auth_claim_err_expired({ command: 'ee claim-link' }),
+  invalid_email: () => m.auth_claim_err_invalid_email(),
 }
 
 export function claimMessage(code: ClaimErrorCode): string {
-  return MESSAGES[code]
+  return MESSAGES[code]()
 }
 
 export async function claimCompany(input: { email: string; token: string }, deps: ClaimDeps): Promise<void> {
   const email = z.string().trim().toLowerCase().email().safeParse(input.email)
-  if (!email.success) throw new ClaimError('invalid_email', MESSAGES.invalid_email)
+  if (!email.success) throw new ClaimError('invalid_email', MESSAGES.invalid_email())
   const status = await claimStatus(input.token, deps)
-  if (status !== 'ok') throw new ClaimError(status, MESSAGES[status])
+  if (status !== 'ok') throw new ClaimError(status, MESSAGES[status]())
   // The token is spent here, before the owner is created: two racing claims can't both pass.
-  if (!(await deps.consume(claimTokenHash(input.token)))) throw new ClaimError('already_claimed', MESSAGES.already_claimed)
+  if (!(await deps.consume(claimTokenHash(input.token)))) throw new ClaimError('already_claimed', MESSAGES.already_claimed())
   const code = await deps.createCode(email.data)
   await claimScope.run(true, () => deps.signIn(email.data, code))
 }

@@ -4,7 +4,7 @@
   import SectionHeader from '$lib/components/page/section-header.svelte'
   import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
-  import { SOURCE_LABEL } from '../../core-modules/email/platform/status'
+  import { sourceLabel } from '$lib/components/email/status-labels'
 
   type Row = {
     id: string
@@ -46,7 +46,7 @@
             <span class="min-w-0 flex-1">
               <span class="block truncate text-sm">{row.subject}</span>
               <span class="block truncate text-xs text-muted-foreground"
-                >{m.email_inbox_outbox_to({ to: row.to })} · {SOURCE_LABEL[row.source] ?? row.source} · {isPending && row.scheduledAt
+                >{m.email_inbox_outbox_to({ to: row.to })} · {sourceLabel(row.source)} · {isPending && row.scheduledAt
                   ? m.email_inbox_outbox_for({ when: when(row.scheduledAt) })
                   : when(row.createdAt)}</span
               >

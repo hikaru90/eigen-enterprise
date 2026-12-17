@@ -4,6 +4,7 @@ import DOMPurify, { type Config } from 'isomorphic-dompurify'
 import sharp from 'sharp'
 import { bareLogoType, isLogoType, LOGO_TYPE_LABEL, refuseLogoFile, type LogoType } from '$lib/company/identity'
 import { checkLogoCrop, type LogoCrop } from '$lib/company/logo-crop'
+import { m } from '$lib/paraglide/messages.js'
 import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, type BlobStore } from '$lib/server/drive-files/storage'
 
 /**
@@ -43,7 +44,7 @@ function headerIs(type: RasterType, b: Uint8Array): boolean {
 const notA = (type: LogoType): LogoCheck => ({
   ok: false,
   status: 400,
-  error: type === 'image/svg+xml' ? 'The file is not an SVG image.' : `The file is not a ${LOGO_TYPE_LABEL[type]} image.`,
+  error: type === 'image/svg+xml' ? m.company_logo_not_svg() : m.company_logo_not_type({ type: LOGO_TYPE_LABEL[type] }),
 })
 
 async function readable(bytes: Uint8Array): Promise<{ format?: string; width?: number; height?: number } | null> {
@@ -60,10 +61,10 @@ async function checkRaster(type: RasterType, bytes: Uint8Array): Promise<LogoChe
   if (!meta || meta.format !== SHARP_FORMAT[type] || !meta.width || !meta.height) return notA(type)
   const { width, height } = meta
   if (Math.min(width, height) < MIN_LOGO_PX) {
-    return { ok: false, status: 400, error: `The logo is too small to show (${width}×${height}; at least ${MIN_LOGO_PX} pixels on each side).` }
+    return { ok: false, status: 400, error: m.company_logo_too_small({ width: String(width), height: String(height), min: String(MIN_LOGO_PX) }) }
   }
   if (Math.max(width, height) > MAX_LOGO_PX) {
-    return { ok: false, status: 400, error: `The logo is too large (${width}×${height}; at most ${MAX_LOGO_PX} pixels on each side).` }
+    return { ok: false, status: 400, error: m.company_logo_too_large_px({ width: String(width), height: String(height), max: String(MAX_LOGO_PX) }) }
   }
   return { ok: true, mime: type, bytes, width, height }
 }
@@ -104,7 +105,7 @@ async function checkSvg(bytes: Uint8Array): Promise<LogoCheck> {
     DOMPurify.removeHook('afterSanitizeAttributes', namespaced)
   }
   if (scripted) {
-    return { ok: false, status: 400, error: 'This SVG contains scripts. Export it as a plain SVG (or a PNG) and upload that.' }
+    return { ok: false, status: 400, error: m.company_logo_svg_scripts() }
   }
   if (!clean.startsWith('<svg')) return notA('image/svg+xml')
   const out = new TextEncoder().encode(clean)

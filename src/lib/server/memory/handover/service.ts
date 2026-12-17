@@ -1,3 +1,4 @@
+import { aFormerMember } from '$lib/members/former-member'
 import type { TaskDirectory } from '$lib/server/memory/assigned-tasks/service'
 import {
   HANDOVER_STATUSES,
@@ -83,7 +84,6 @@ export class HandoverError extends Error {
 }
 
 export const HANDOVER_URL = '/m/memory/handover'
-export const FORMER_MEMBER = 'A former member'
 export const TITLE_MAX = 200
 export const TOPIC_MAX = 120
 export const SENTENCE_MAX = 400
@@ -152,7 +152,7 @@ async function ownedHandover(d: HandoverDeps, actor: HandoverActor, id: string):
   await requireMember(d, actor.userId, NOT_A_MEMBER)
   const h = await requireHandover(d, id)
   if (h.ownerId !== actor.userId) {
-    const owner = (await d.directory.get(h.ownerId))?.name ?? (await d.directory.formerName(h.ownerId)) ?? FORMER_MEMBER
+    const owner = (await d.directory.get(h.ownerId))?.name ?? (await d.directory.formerName(h.ownerId)) ?? aFormerMember()
     throw new HandoverError('forbidden', `Only ${owner} changes "${h.title}": it is their handover. Everyone in the company reads it.`)
   }
   return h
@@ -172,7 +172,7 @@ function namesOf(d: HandoverDeps): Names {
   return (id) => {
     let p = cache.get(id)
     if (!p) {
-      p = d.directory.get(id).then(async (m) => ({ id, name: m?.name ?? (await d.directory.formerName(id)) ?? FORMER_MEMBER }))
+      p = d.directory.get(id).then(async (m) => ({ id, name: m?.name ?? (await d.directory.formerName(id)) ?? aFormerMember() }))
       cache.set(id, p)
     }
     return p
@@ -374,7 +374,7 @@ export async function assignEntry(d: HandoverDeps, actor: HandoverActor, input: 
   const assignee = await d.directory.get(assigneeId)
   if (!assignee) throw new HandoverError('invalid', `"${assigneeId}" is not a member of this company. Pick a member (tasks.assignees), not a contact.`)
   if (entry.assignedTaskId && (await d.tasks.status(entry.assignedTaskId)) === 'open') {
-    const current = entry.assigneeId ? ((await d.directory.get(entry.assigneeId))?.name ?? FORMER_MEMBER) : FORMER_MEMBER
+    const current = entry.assigneeId ? ((await d.directory.get(entry.assigneeId))?.name ?? aFormerMember('en')) : aFormerMember('en')
     throw new HandoverError('conflict', `"${entry.topic}" is assigned to ${current} and still open. A new assignment waits until they complete it.`)
   }
   const back = `${HANDOVER_URL}#entry-${entry.id}`

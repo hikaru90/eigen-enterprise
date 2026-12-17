@@ -1,3 +1,5 @@
+import { aFormerMember } from '$lib/members/former-member'
+import { m } from '$lib/paraglide/messages.js'
 import type { DraftStore } from './draft-store'
 import type { AddressRow, AttachmentRow, FolderCount, InboxStore, LabelRow, ListedMessage, ListQuery, MailboxRow, MessageRow, MessageSummary } from './store'
 import type { TriageStore } from './triage-store'
@@ -428,7 +430,7 @@ export async function mailboxAdmin(deps: InboxDeps, actorId: string): Promise<Ma
           address: v.address,
           aliases: v.aliases,
           kind: v.kind,
-          holder: holder ?? (byMember ? 'A former member' : 'A deleted group'),
+          holder: holder ?? (byMember ? aFormerMember() : m.email_mailboxes_holder_deleted_group()),
           ownerId: v.kind === 'shared' ? v.ownerUserId : null,
           groupId: v.groupId,
           displayName: v.displayName,

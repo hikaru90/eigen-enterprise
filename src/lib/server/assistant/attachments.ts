@@ -10,6 +10,8 @@ import {
   type AssistantAttachmentMeta,
 } from '$lib/components/assistant/attachments'
 import { detectSignatureMime } from '$lib/files/signature'
+import { m } from '$lib/paraglide/messages.js'
+import { getLocale } from '$lib/paraglide/runtime'
 import type { GatewayCompleteFn } from '$lib/server/agent/gateway-model'
 import { isLlmHttpError, isLlmNotConfiguredError } from '$lib/server/llm/errors'
 import type { ChatAttachment } from '$lib/server/llm/llm-client'
@@ -104,10 +106,14 @@ function detect(bytes: Uint8Array): Detected | null {
   return { kind: 'text', text }
 }
 
+/** A number in the reader's language (the refusals below reach the chat as they are). */
+const num = (n: number, fractionDigits = 0) =>
+  new Intl.NumberFormat(getLocale(), { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits }).format(n)
+
 function tooMuchText(name: string, chars: number): AssistantAttachmentError {
   return new AssistantAttachmentError(
     'too_large',
-    `“${name}” holds about ${chars.toLocaleString('en-US')} characters of text; one file can carry at most ${ASSISTANT_ATTACHMENT_LIMITS.maxTextChars.toLocaleString('en-US')}. Attach the part you need.`,
+    m.assistant_attachment_too_much_text({ name, chars: num(chars), max: num(ASSISTANT_ATTACHMENT_LIMITS.maxTextChars) }),
   )
 }
 
@@ -156,7 +162,7 @@ async function readWithModel(
     if (isLlmNotConfiguredError(err)) {
       throw new AssistantAttachmentError(
         'provider_unavailable',
-        'No AI provider is set up yet, so attached files cannot be read.',
+        m.assistant_attachment_no_provider(),
         { cause: err },
       )
     }
@@ -164,7 +170,7 @@ async function readWithModel(
       console.error('[assistant] attachment read failed', { name: input.name, status: err.status })
       throw new AssistantAttachmentError(
         'unreadable',
-        `Your AI provider could not read “${input.name}”. Its model may not take PDFs or images; attach the text instead (for example as a .txt or .md file).`,
+        m.assistant_attachment_provider_unreadable({ name: input.name }),
         { cause: err },
       )
     }
@@ -173,12 +179,12 @@ async function readWithModel(
   if (finishReason(response) === 'length') {
     throw new AssistantAttachmentError(
       'too_large',
-      `“${input.name}” is too long to read in full. Attach the pages you need.`,
+      m.assistant_attachment_too_long({ name: input.name }),
     )
   }
   const text = contentOf(response).trim()
   if (!text) {
-    throw new AssistantAttachmentError('unreadable', `No text could be read from “${input.name}”.`)
+    throw new AssistantAttachmentError('unreadable', m.assistant_attachment_no_text_read({ name: input.name }))
   }
   return text
 }
@@ -189,28 +195,34 @@ export async function readAssistantAttachment(
   input: { userId: string; filename: string; bytes: Uint8Array },
 ): Promise<AssistantAttachment> {
   const name = input.filename.trim()
-  if (!name) throw new AssistantAttachmentError('invalid', 'The file needs a name.')
+  if (!name) throw new AssistantAttachmentError('invalid', m.assistant_attachment_needs_name())
   if (name.length > MAX_FILENAME_LENGTH) {
     throw new AssistantAttachmentError(
       'invalid',
-      `The file name can be at most ${MAX_FILENAME_LENGTH} characters.`,
+      m.assistant_attachment_name_too_long({ max: num(MAX_FILENAME_LENGTH) }),
     )
   }
-  if (input.bytes.length === 0) throw new AssistantAttachmentError('empty', `“${name}” is empty.`)
+  if (input.bytes.length === 0) throw new AssistantAttachmentError('empty', m.assistant_attachment_empty({ name }))
 
   const detected = detect(input.bytes)
   if (!detected) {
     throw new AssistantAttachmentError(
       'unsupported_type',
-      `“${name}” isn't a file the assistant can read. Attach a PDF, a Word (.docx) or PowerPoint (.pptx) file, an image (PNG, JPEG, WebP) or a text file (like .txt, .md, .csv) — save other documents as PDF first.`,
+      m.assistant_attachment_unsupported({ name }),
     )
   }
   const limit = ASSISTANT_ATTACHMENT_LIMITS.maxBytes[detected.kind]
   if (input.bytes.length > limit) {
-    const what = { pdf: 'PDFs', image: 'images', text: 'text files', docx: 'Word files', pptx: 'PowerPoint decks' }[detected.kind]
+    const what = {
+      pdf: m.assistant_attachment_kind_pdf,
+      image: m.assistant_attachment_kind_image,
+      text: m.assistant_attachment_kind_text,
+      docx: m.assistant_attachment_kind_docx,
+      pptx: m.assistant_attachment_kind_pptx,
+    }[detected.kind]()
     throw new AssistantAttachmentError(
       'too_large',
-      `“${name}” is ${(input.bytes.length / MB).toFixed(1)} MB; ${what} can be at most ${limit / MB} MB.`,
+      m.assistant_attachment_file_too_large({ name, size: num(input.bytes.length / MB, 1), what, max: num(limit / MB) }),
     )
   }
 
@@ -225,7 +237,7 @@ export async function readAssistantAttachment(
       text = await extractOfficeText(detected.kind, input.bytes)
     } catch (err) {
       console.error('[assistant] office attachment read failed', { name, kind: detected.kind, err })
-      throw new AssistantAttachmentError('unreadable', `“${name}” could not be read; it may be damaged. Save it as PDF and attach that.`, { cause: err })
+      throw new AssistantAttachmentError('unreadable', m.assistant_attachment_damaged({ name }), { cause: err })
     }
   } else {
     const base64 = Buffer.from(input.bytes).toString('base64')
@@ -235,7 +247,7 @@ export async function readAssistantAttachment(
         : { type: 'image', mime: detected.mime, base64 }
     text = await readWithModel(deps, { userId: input.userId, name, attachment })
   }
-  if (!text.trim()) throw new AssistantAttachmentError('empty', `“${name}” has no text.`)
+  if (!text.trim()) throw new AssistantAttachmentError('empty', m.assistant_attachment_has_no_text({ name }))
   if (text.length > ASSISTANT_ATTACHMENT_LIMITS.maxTextChars) throw tooMuchText(name, text.length)
   return { ...meta, text }
 }
@@ -249,21 +261,21 @@ export function parseChatAttachments(raw: unknown): AssistantAttachment[] {
   if (!parsed.success) {
     throw new AssistantAttachmentError(
       'invalid',
-      'The attached files could not be read; attach them again.',
+      m.assistant_attachment_invalid_list(),
     )
   }
   const attachments = parsed.data
   if (attachments.length > ASSISTANT_ATTACHMENT_LIMITS.maxFiles) {
     throw new AssistantAttachmentError(
       'too_large',
-      `A message can carry at most ${ASSISTANT_ATTACHMENT_LIMITS.maxFiles} files.`,
+      m.assistant_attachment_too_many_files({ max: num(ASSISTANT_ATTACHMENT_LIMITS.maxFiles) }),
     )
   }
   const total = attachments.reduce((n, a) => n + a.text.length, 0)
   if (total > ASSISTANT_ATTACHMENT_LIMITS.maxTotalTextChars) {
     throw new AssistantAttachmentError(
       'too_large',
-      `These files hold about ${total.toLocaleString('en-US')} characters of text together; one message can carry at most ${ASSISTANT_ATTACHMENT_LIMITS.maxTotalTextChars.toLocaleString('en-US')}. Send them in separate messages.`,
+      m.assistant_attachment_total_too_much_text({ total: num(total), max: num(ASSISTANT_ATTACHMENT_LIMITS.maxTotalTextChars) }),
     )
   }
   return attachments

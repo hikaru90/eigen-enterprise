@@ -12,13 +12,11 @@
 export type HapticEnvironment = {
   apiAvailable: boolean
   secureContext: boolean
-  hint: string
 }
 
 export type HapticTestResult = {
   requested: boolean
   accepted: boolean
-  hint: string
 }
 
 function canVibrate(): boolean {
@@ -39,31 +37,13 @@ function vibrate(value: number | number[]): boolean {
  */
 export function getHapticEnvironment(): HapticEnvironment {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') {
-    return {
-      apiAvailable: false,
-      secureContext: false,
-      hint: 'Not running in a browser.',
-    }
+    return { apiAvailable: false, secureContext: false }
   }
 
   const secureContext = window.isSecureContext
   const apiAvailable = canVibrate()
 
-  if (!apiAvailable) {
-    return {
-      apiAvailable: false,
-      secureContext,
-      hint: !secureContext
-        ? 'This page is not a secure context. Use HTTPS, or on a phone over USB run: adb reverse tcp:5173 tcp:5173 then open http://localhost:5173 on the device.'
-        : 'navigator.vibrate is unavailable here. iOS Safari never vibrates from the web; use Android Chrome.',
-    }
-  }
-
-  return {
-    apiAvailable: true,
-    secureContext,
-    hint: 'API available. Test on a real Android device (not desktop). Turn off silent/DND and enable touch haptics in system settings.',
-  }
+  return { apiAvailable, secureContext }
 }
 
 /**
@@ -72,17 +52,11 @@ export function getHapticEnvironment(): HapticEnvironment {
 export function testHapticFeedback(): HapticTestResult {
   const env = getHapticEnvironment()
   if (!env.apiAvailable) {
-    return { requested: false, accepted: false, hint: env.hint }
+    return { requested: false, accepted: false }
   }
 
   const accepted = vibrate(60)
-  return {
-    requested: true,
-    accepted,
-    hint: accepted
-      ? 'Browser accepted the vibration request. If you still felt nothing, check Android sound profile (not silent) and Settings → Vibration & haptics → Touch feedback.'
-      : 'Browser rejected the request. Tap this button directly; background tabs and some embedded browsers block vibration.',
-  }
+  return { requested: true, accepted }
 }
 
 /**

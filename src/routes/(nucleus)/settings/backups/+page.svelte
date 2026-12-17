@@ -509,7 +509,7 @@
               id="b-prefix"
               name="prefix"
               class={input}
-              placeholder="company-backups"
+              placeholder={m.settings_backups_prefix_placeholder()}
               bind:value={prefix}
             />
           </div>

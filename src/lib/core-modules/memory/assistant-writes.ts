@@ -2,6 +2,7 @@ import { KernelError } from '$lib/kernel/errors'
 import { isViaBrain } from '$lib/kernel/principals'
 import type { ToolContext } from '$lib/kernel/types'
 import type { CoworkersDirectoryPort } from '$lib/ports/coworkers'
+import { ASSISTANT_AUTHOR_LABEL } from '$lib/memory/assistant-author'
 
 /**
  * Who a memory.* write lands with (owner report f8477602, 2026-11-17; CB3):
@@ -29,7 +30,7 @@ export type MemoryWriter =
   | { kind: 'self' | 'assistant'; userId: string }
   | { kind: 'coworker'; userId: string; name: string }
 
-export const ASSISTANT_AUTHOR_LABEL = 'Your company brain'
+export { ASSISTANT_AUTHOR_LABEL }
 
 /** The assistant's leash on visibility (plan/shared-memory-voice-agent-tools.md §1). */
 export const ASSISTANT_NEVER_SHARES =

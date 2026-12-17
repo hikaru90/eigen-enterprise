@@ -47,7 +47,7 @@ export function parseNotificationSettingsBody(body: unknown): NotificationSettin
 
   const eventReminderLeadMinutes = Number(o.eventReminderLeadMinutes)
   if (!Number.isFinite(eventReminderLeadMinutes) || eventReminderLeadMinutes < 1) {
-    throw new Error('Reminder lead time must be at least 1 minute.')
+    throw new Error(m.notification_settings_lead_invalid())
   }
 
   const dailySummaryEnabled = o.dailySummaryEnabled === true
@@ -56,7 +56,7 @@ export function parseNotificationSettingsBody(body: unknown): NotificationSettin
     typeof o.dailySummaryTimeLocal === 'string' ? o.dailySummaryTimeLocal.trim() : '08:00'
   const dailySummaryMinutesLocal = parseTimeLocalToMinutes(dailySummaryTimeLocal)
   if (dailySummaryMinutesLocal === null) {
-    throw new Error('Daily summary time must be HH:MM (24-hour).')
+    throw new Error(m.notification_settings_summary_time_invalid())
   }
 
   return {
@@ -79,7 +79,7 @@ export async function saveNotificationSettings(
   const preferredTimezone = ianaFromOffsetMinutes(input.timezoneOffsetMinutes)
   const dailySummaryMinutesLocal = parseTimeLocalToMinutes(input.dailySummaryTimeLocal)
   if (dailySummaryMinutesLocal === null) {
-    throw new Error('Daily summary time must be HH:MM (24-hour).')
+    throw new Error(m.notification_settings_summary_time_invalid())
   }
 
   const [existing] = await getDb()

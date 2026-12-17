@@ -1,3 +1,6 @@
+import { m } from '$lib/paraglide/messages.js'
+import { getLocale } from '$lib/paraglide/runtime'
+
 const DAY_SHORT: Record<string, number> = {
   sun: 0,
   mon: 1,
@@ -154,13 +157,13 @@ export function formatDateParam(d: Date): string {
   return d.toISOString()
 }
 
-const DATE_FMT = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
-
+/** A date range in words, in the reader's language. */
 export function formatDateRange(from?: string | null, to?: string | null): string {
-  if (!from && !to) return 'All time'
-  const fromStr = from ? DATE_FMT.format(new Date(from)) : ''
-  const toStr = to ? DATE_FMT.format(new Date(to)) : ''
+  if (!from && !to) return m.ui_date_range_all_time()
+  const fmt = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' })
+  const fromStr = from ? fmt.format(new Date(from)) : ''
+  const toStr = to ? fmt.format(new Date(to)) : ''
   if (from && to) return `${fromStr} – ${toStr}`
-  if (from) return `Since ${fromStr}`
-  return `Until ${toStr}`
+  if (from) return m.ui_date_range_since({ date: fromStr })
+  return m.ui_date_range_until({ date: toStr })
 }

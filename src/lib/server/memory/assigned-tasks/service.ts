@@ -1,5 +1,6 @@
 import { m } from '$lib/paraglide/messages.js'
 import type { Locale } from '$lib/paraglide/runtime'
+import { aFormerMember } from '$lib/members/former-member'
 import type { Presented, PrivacyReader, PrivacyView } from '$lib/server/privacy/rule'
 import type { AssignedTask, AssignedTaskComment, AssignedTaskStore, AssigneeUpdate, AssignerUpdate, TaskSide } from './store'
 
@@ -134,7 +135,6 @@ export class AssignedTaskError extends Error {
 }
 
 export const TASKS_URL = '/m/memory/projects#assigned'
-export const FORMER_MEMBER = 'A former member'
 const TITLE_MAX = 200
 const CONTEXT_MAX = 4000
 const COMMENT_MAX = 4000
@@ -189,7 +189,7 @@ async function views(d: AssignedTaskDeps, viewerId: string, tasks: AssignedTask[
   const names = new Map<string, string>()
   const privacy = await d.directory.privacy(viewerId)
   for (const id of ids) names.set(id, await nameIn(d, privacy, id))
-  const person = (id: string) => ({ id, name: names.get(id) ?? FORMER_MEMBER })
+  const person = (id: string) => ({ id, name: names.get(id) ?? aFormerMember() })
   const projects = new Map<string, { id: string; label: string } | null>()
   for (const t of tasks) {
     if (t.projectEntityId && !projects.has(t.projectEntityId)) {
@@ -368,9 +368,10 @@ export async function commentOnTask(d: AssignedTaskDeps, actor: TaskActor, taskI
     }
   } else {
     const recipient = side === 'assignee' ? task.assignerId : task.assigneeId
-    const author = authorPerson ? await nameOf(d, recipient, actor.userId) : FORMER_MEMBER
+    const locale = await d.localeOf?.(recipient)
+    const author = authorPerson ? await nameOf(d, recipient, actor.userId) : aFormerMember(locale)
     await send(d, recipient, {
-      title: m.task_notify_commented({ name: author, title: snippet(task.title, 80) }, { locale: await d.localeOf?.(recipient) }),
+      title: m.task_notify_commented({ name: author, title: snippet(task.title, 80) }, { locale }),
       body: snippet(text),
       url: TASKS_URL,
       tag: `assigned-task-${task.id}`,
@@ -422,7 +423,7 @@ async function nameOf(d: AssignedTaskDeps, viewerId: string, id: string): Promis
 /** nameOf with the viewer's privacy rule already read (one read for a whole list). */
 async function nameIn(d: AssignedTaskDeps, privacy: PrivacyView, id: string): Promise<string> {
   const person = await d.directory.get(id)
-  if (!person) return (await d.directory.formerName(id)) ?? FORMER_MEMBER
+  if (!person) return (await d.directory.formerName(id)) ?? aFormerMember()
   return privacy.on ? privacy.displayName({ id, name: person.name }) : person.name
 }
 

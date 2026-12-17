@@ -1,3 +1,5 @@
+import { m } from '$lib/paraglide/messages.js'
+
 /**
  * One tool the assistant ran, as the person reads it (proposal 6b91931f): which tool, a
  * short input summary and a short result summary. Pure and client-safe — the durable engine
@@ -145,7 +147,7 @@ function words(snake: string): string {
  * The brain's `ee` CLI (anything but `tool run`) is "Company CLI".
  */
 export function toolStepLabel(tool: string): { title: string; area: string | null } {
-  if (tool === EE_TOOL) return { title: 'Company CLI', area: null }
+  if (tool === EE_TOOL) return { title: m.tool_step_company_cli(), area: null }
   const dot = tool.indexOf('.')
   if (dot <= 0 || dot === tool.length - 1) return { title: words(tool), area: null }
   return { title: words(tool.slice(dot + 1)), area: words(tool.slice(0, dot)) }

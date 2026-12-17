@@ -4,7 +4,7 @@ import { KernelError } from '$lib/kernel/errors'
 import { m } from '$lib/paraglide/messages.js'
 import type { SecurityView } from '$lib/security/types'
 import { requireCapability } from '$lib/server/auth/require-capability'
-import { errorReport, GENERIC_SENTENCE } from '$lib/server/errors/report'
+import { errorReport, genericSentence } from '$lib/server/errors/report'
 import { personRun, type PersonRunner } from '$lib/server/org/person-run'
 
 /**
@@ -35,7 +35,7 @@ async function act(user: { id: string }, tool: string, input: Record<string, unk
         attempted: `Settings → Security (${tool})`,
         tool,
         input,
-        plain: () => (code === 'run_in_progress' ? m.security_already_running() : code === 'invalid_input' ? m.security_accept_gone() : GENERIC_SENTENCE),
+        plain: () => (code === 'run_in_progress' ? m.security_already_running() : code === 'invalid_input' ? m.security_accept_gone() : genericSentence()),
       }),
     })
   }

@@ -90,7 +90,7 @@
         </button>
       {/if}
 
-      {#if rangeLabel !== 'All time'}
+      {#if from || to}
         <p class="text-muted-foreground border-t border-border pt-2 text-xs">
           {m.ui_date_range_current({ range: rangeLabel })}
         </p>

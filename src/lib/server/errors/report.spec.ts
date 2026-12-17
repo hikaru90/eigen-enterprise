@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { KernelError } from '$lib/kernel/errors'
-import { errorReport, GENERIC_SENTENCE, refusalReport } from './report'
+import { errorReport, genericSentence, refusalReport } from './report'
 
 describe('errorReport', () => {
   it('keeps the surface sentence and fills the agent half from the KernelError', () => {
@@ -39,7 +39,7 @@ describe('errorReport', () => {
     const r = errorReport(new Error('outer', { cause: new Error('ECONNREFUSED') }), {
       attempted: 'Loading',
     })
-    expect(r.error).toBe(GENERIC_SENTENCE)
+    expect(r.error).toBe(genericSentence())
     expect(r.agent.code).toBe('Error')
     expect(r.agent.cause).toBe('outer ← ECONNREFUSED')
     expect(r.agent.nextSteps.at(-1)).toContain('server journal')

@@ -32,6 +32,12 @@ export type OwlDoc = {
   slotValues: OwlSlotValues
 }
 
+/**
+ * The stored name of a section that came without one (the same default studio-server.ts
+ * stores). Data in the template document, not interface text.
+ */
+export const DEFAULT_SECTION_NAME = 'Section'
+
 export function parseOwlDoc(content: string | null | undefined): OwlDoc | null {
   if (!content?.trim()) return null
   try {
@@ -54,7 +60,7 @@ export function parseOwlDoc(content: string | null | undefined): OwlDoc | null {
         .map((s) => ({
           id: s.id,
           key: typeof s.key === 'string' ? s.key : '',
-          label: typeof s.label === 'string' && s.label ? s.label : s.key || 'Section',
+          label: typeof s.label === 'string' && s.label ? s.label : s.key || DEFAULT_SECTION_NAME,
           html: s.html,
         })),
       preheader: typeof doc.preheader === 'string' ? doc.preheader : undefined,

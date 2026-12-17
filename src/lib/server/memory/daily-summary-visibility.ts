@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import { buildDailySummaryPush } from '$lib/server/memory/daily-summary'
 import { listTemporalEventsForUser } from '$lib/server/memory/temporal-event-list'
 import {
@@ -140,17 +141,17 @@ export function dailySummaryDispatchReasonLabel(
 ): string {
   switch (reason) {
     case 'sent_today':
-      return 'Delivered today'
+      return m.daily_summary_status_sent_today()
     case 'due_now':
-      return 'Due — will send on next tick'
+      return m.daily_summary_status_due_now()
     case 'before_window':
-      return 'Before scheduled time today'
+      return m.daily_summary_status_before_window()
     case 'no_push_device':
-      return 'No push device registered'
+      return m.daily_summary_status_no_push_device()
     case 'send_failed':
       return lastDispatchError
-        ? `Last send failed — ${lastDispatchError}`
-        : 'Last send failed — will retry'
+        ? m.daily_summary_status_send_failed_reason({ reason: lastDispatchError })
+        : m.daily_summary_status_send_failed()
   }
 }
 
