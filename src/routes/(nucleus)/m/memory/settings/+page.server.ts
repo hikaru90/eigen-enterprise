@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { fail, redirect } from '@sveltejs/kit'
 import {
@@ -111,7 +112,7 @@ export const actions: Actions = {
   deleteArchived: async (event) => {
     if (!event.locals.user)
       return fail(401, {
-        dataError: refusalReport('Sign in again to delete.', {
+        dataError: refusalReport(m.memory_settings_sign_in_to_delete(), {
           attempted: 'Deleting archived thoughts on /m/memory/settings',
         }),
       })
@@ -123,12 +124,12 @@ export const actions: Actions = {
   deleteAll: async (event) => {
     const attempted = 'Deleting everything in Memory on /m/memory/settings'
     if (!event.locals.user)
-      return fail(401, { dataError: refusalReport('Sign in again to delete.', { attempted }) })
+      return fail(401, { dataError: refusalReport(m.memory_settings_sign_in_to_delete(), { attempted }) })
     const confirmation = String((await event.request.formData()).get('confirmation') ?? '')
     if (!isDeleteAllMemoriesConfirmation(confirmation)) {
       return fail(400, {
         dataError: refusalReport(
-          `Type ${DELETE_ALL_MEMORIES_CONFIRMATION} exactly to delete everything.`,
+          m.memory_settings_type_to_delete_all({ word: DELETE_ALL_MEMORIES_CONFIRMATION }),
           { attempted },
         ),
       })

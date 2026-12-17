@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { PageServerLoad } from './$types'
 import { randomUUID } from 'node:crypto'
 import { error, redirect } from '@sveltejs/kit'
@@ -41,7 +42,7 @@ export const load: PageServerLoad = async ({
   const role = await _aiUsageDeps.role(user.id)
   if (role === null) error(403, 'Only members of the company can see AI usage.')
   const period = periodOf(url.searchParams.get('period'))
-  if (period === null) error(400, 'Choose 7, 30 or 90 days, or all.')
+  if (period === null) error(400, m.settings_aiusage_choose_period())
   const range = periodRange(period, new Date())
   const person = { id: user.id, role }
   if (roleCan(role, 'ai_usage.view')) {

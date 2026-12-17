@@ -160,7 +160,7 @@
       if (recentFilter.category) params.set('category', recentFilter.category)
       const res = await fetch(`/api/capture/recent?${params.toString()}`)
       if (!res.ok) {
-        recentSyncError = (await res.text()) || `Failed to load the list (${res.status})`
+        recentSyncError = (await res.text()) || m.memory_capture_list_load_failed({ status: res.status })
         return
       }
       recentSyncError = null

@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad, RequestEvent } from './$types'
 import { error, fail, redirect } from '@sveltejs/kit'
 import { parseSignupPlanParam } from '$lib/auth/signup-plan'
@@ -51,7 +52,7 @@ export const load: PageServerLoad = async (event) => {
 
   const rawPlan = event.url.searchParams.get('plan')
   if (rawPlan !== null && parseSignupPlanParam(rawPlan) === null) {
-    throw error(400, 'Invalid plan parameter. Use managed or self-hosted.')
+    throw error(400, m.auth_signup_invalid_plan())
   }
 
   const plan = parseSignupPlanParam(rawPlan)

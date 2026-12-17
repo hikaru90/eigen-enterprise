@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit'
 import { asc, eq } from 'drizzle-orm'
@@ -90,7 +91,7 @@ export const actions: Actions = {
       await signInWithOwnerLink(token, deps(event))
     } catch (err) {
       const message =
-        err instanceof OwnerLinkError ? err.message : getSafeErrorMessage(err, 'Signing in failed')
+        err instanceof OwnerLinkError ? err.message : getSafeErrorMessage(err, m.auth_owner_link_sign_in_failed())
       if (!(err instanceof OwnerLinkError))
         console.error('[owner-link] signing in with the owner link failed', err)
       // Signed-out surface: the agent half never carries the link token or the owner's email.

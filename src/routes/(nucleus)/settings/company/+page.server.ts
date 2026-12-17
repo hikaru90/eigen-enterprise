@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { fail } from '@sveltejs/kit'
 import { loadEmbed } from '$lib/module-host/embed'
@@ -106,7 +107,7 @@ export const actions: Actions = {
     const form = await request.formData()
     const file = form.get('logo')
     if (!(file instanceof File) || file.size === 0) {
-      return refuse(400, 'uploadLogo', 'Choose an image file to upload.')
+      return refuse(400, 'uploadLogo', m.settings_company_choose_logo_file())
     }
     const crop = parseCrop(form.get('crop'))
     const saved = await uploadCompanyLogo(

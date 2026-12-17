@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { error, fail, redirect } from '@sveltejs/kit'
 import { z } from 'zod'
@@ -184,7 +185,7 @@ export const actions: Actions = {
   billing: async (event) => {
     let url = ''
     const out = await act(event, 'billing', async () => {
-      if ((await humanActor(event.locals.user!.id)).role !== 'owner') throw new MemberError('forbidden', 'Only the owner can open payment and invoices.')
+      if ((await humanActor(event.locals.user!.id)).role !== 'owner') throw new MemberError('forbidden', m.settings_members_billing_owner_only())
       url = await _planDeps.portalUrl()
     })
     if (url) redirect(303, url)
@@ -193,18 +194,18 @@ export const actions: Actions = {
   invite: (event) =>
     act(event, 'invite', async (form) => {
       const role = invitableRole.safeParse(form.get('role')?.toString())
-      if (!role.success) throw new MemberError('invalid_role', 'Pick a role: admin or member.')
+      if (!role.success) throw new MemberError('invalid_role', m.settings_members_pick_role())
       const actor = await humanActor(event.locals.user!.id)
       // The owner ticked "I agree to … per month": the price they saw goes along, and only that price is accepted.
       const accepted = form.get('acceptSeatCents')?.toString()
       if (accepted !== undefined) {
         if (actor.role !== 'owner') throw new MemberError('forbidden', PLAN_OWNER_ONLY)
         const seatCents = Number(accepted)
-        if (!Number.isSafeInteger(seatCents) || seatCents <= 0) throw new MemberError('invalid_input', 'The price is missing. Reload the page.')
+        if (!Number.isSafeInteger(seatCents) || seatCents <= 0) throw new MemberError('invalid_input', m.settings_members_price_missing())
         // Nobody upgrades for an invite that can't be made.
         const email = z.email().safeParse(form.get('email')?.toString().trim().toLowerCase())
-        if (!email.success) throw new MemberError('invalid_email', 'Enter a valid email address.')
-        if (await (await memberDeps()).store.findMemberByEmail(email.data)) throw new MemberError('already_member', `${email.data} is already a member.`)
+        if (!email.success) throw new MemberError('invalid_email', m.settings_members_invalid_email())
+        if (await (await memberDeps()).store.findMemberByEmail(email.data)) throw new MemberError('already_member', m.settings_members_already_member({ email: email.data }))
         await _planDeps.upgrade({ seatCents, confirmedBy: event.locals.user!.email })
       }
       const out = await inviteMember(
@@ -218,7 +219,7 @@ export const actions: Actions = {
   setRole: (event) =>
     act(event, 'setRole', async (form) => {
       const role = invitableRole.safeParse(form.get('role')?.toString())
-      if (!role.success) throw new MemberError('invalid_role', 'Pick a role: admin or member.')
+      if (!role.success) throw new MemberError('invalid_role', m.settings_members_pick_role())
       await setMemberRole(
         await humanActor(event.locals.user!.id),
         { userId: form.get('userId')?.toString() ?? '', role: role.data },
@@ -270,7 +271,7 @@ export const actions: Actions = {
     act(event, 'setOpenJoin', async (form) => {
       const raw = form.get('on')?.toString()
       if (raw !== 'true' && raw !== 'false')
-        throw new MemberError('invalid_input', 'Open join is either on or off.')
+        throw new MemberError('invalid_input', m.settings_members_open_join_on_off())
       return setOpenJoin(
         await humanActor(event.locals.user!.id),
         { on: raw === 'true' },
@@ -281,7 +282,7 @@ export const actions: Actions = {
     act(event, 'setCompanyLanguage', async (form) => {
       const raw = form.get('locale')?.toString()
       if (raw !== 'en' && raw !== 'de')
-        throw new MemberError('invalid_input', 'Pick English or Deutsch.')
+        throw new MemberError('invalid_input', m.settings_members_pick_language())
       await setCompanyLanguage(
         await humanActor(event.locals.user!.id),
         { locale: raw },

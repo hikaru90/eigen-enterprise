@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad, RequestEvent } from './$types'
 import { fail, redirect } from '@sveltejs/kit'
 import { auth } from '$lib/server/auth'
@@ -48,7 +49,7 @@ export const load: PageServerLoad = async (event) => {
   const guest = unclaimed ? null : await activeDemoGuest()
   const demoGuest = guest
     ? {
-        companyName: (await foundingCompanyName()) ?? 'Demo company',
+        companyName: (await foundingCompanyName()) ?? m.module_name_demo(),
         guestName: guest.name,
         aiCallsPerIp: guest.aiCallsPerIp,
       }
@@ -73,13 +74,13 @@ export const actions: Actions = {
   enterDemo: async (event) => {
     const guest = await activeDemoGuest()
     if (!guest) {
-      return fail(403, { demoError: 'Login-free demo access is not enabled on this company.' })
+      return fail(403, { demoError: m.auth_demo_not_enabled() })
     }
     try {
       await signInAsDemoGuest(guest.email, event)
     } catch (err) {
       console.error('[login] enterDemo sign-in failed', err)
-      const message = 'Could not open the demo right now. Please try again.'
+      const message = m.auth_demo_open_failed()
       const { agent } = publicErrorReport(message, {
         attempted: 'Opening the login-free demo company (/login?/enterDemo)',
         err,

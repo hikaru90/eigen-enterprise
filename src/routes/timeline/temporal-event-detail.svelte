@@ -109,9 +109,9 @@
             {item.semanticSummary}
           </Drawer.Title>
           <p class="text-muted-foreground font-mono text-xs">
-            {item.startAt ? 'Due: ' + formatWhen(item, timeZone) + ' · ' : ''}created {formatCreatedDate(
-              item,
-            )}
+            {item.startAt
+              ? m.memory_timeline_list_due_created({ when: formatWhen(item, timeZone), created: formatCreatedDate(item) })
+              : m.memory_timeline_list_created({ created: formatCreatedDate(item) })}
           </p>
           {#if item.projectEntityId && item.projectLabel}
             <!-- The task's project, one click away (it was the Overview tab's pill before). -->

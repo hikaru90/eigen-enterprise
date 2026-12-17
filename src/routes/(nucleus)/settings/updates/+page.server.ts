@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { fail } from '@sveltejs/kit'
 import { requireCapability } from '$lib/server/auth/require-capability'
@@ -87,7 +88,7 @@ export const actions: Actions = {
     if (!release) {
       return fail(400, {
         action: 'update',
-        ...refusalReport('Check for updates again: no release was chosen.', {
+        ...refusalReport(m.settings_updates_no_release_chosen(), {
           attempted,
           nextSteps: [
             'The update form sent no release: reload Settings → Updates so it offers the newest release again.',

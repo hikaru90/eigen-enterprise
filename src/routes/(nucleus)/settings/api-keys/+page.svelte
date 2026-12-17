@@ -12,6 +12,7 @@
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
   import { m } from '$lib/paraglide/messages.js'
+  import { getLocale } from '$lib/paraglide/runtime'
   import { docTitle } from '$lib/shell/title'
 
   let { data }: { data: PageData } = $props()
@@ -45,7 +46,7 @@
 
   function formatRelativeTime(date: Date | null): string {
     if (!date) return m.settings_apikeys_never_used()
-    const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
+    const rtf = new Intl.RelativeTimeFormat(getLocale(), { numeric: 'auto' })
     const diffMs = new Date(date).getTime() - Date.now()
     const diffSec = Math.round(diffMs / 1000)
     const diffMin = Math.round(diffSec / 60)

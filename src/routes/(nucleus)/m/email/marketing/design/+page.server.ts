@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { fail } from '@sveltejs/kit'
 import { mailDesign } from '../../../../../../lib/core-modules/email/platform/design/live'
@@ -111,7 +112,7 @@ export const actions: Actions = {
     await requireAdmin(locals)
     const form = await request.formData()
     const id = field(form, 'id')
-    if (!id) return fail(400, { action: 'reapply', error: 'Which section?' })
+    if (!id) return fail(400, { action: 'reapply', error: m.email_design_which_section() })
     return act('reapply', 'Reapplying a saved section to the emails that use it', async () => {
       const out = await mailDesign().reapplySection(id)
       return { updated: out.updated }

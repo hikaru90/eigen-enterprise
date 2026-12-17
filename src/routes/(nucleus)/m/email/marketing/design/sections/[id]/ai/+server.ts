@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { RequestHandler } from './$types'
 import { error } from '@sveltejs/kit'
 import { z } from 'zod'
@@ -16,7 +17,7 @@ import { requireAdmin } from '../../../../../access.server'
 export const POST: RequestHandler = async ({ locals, params, request }) => {
   const me = await requireAdmin(locals)
   const parsed = z.object({ instruction: z.string().trim().min(1).max(4000) }).strict().safeParse(await request.json().catch(() => null))
-  if (!parsed.success) error(400, 'Say what to change.')
+  if (!parsed.success) error(400, m.email_ai_need_instruction())
   const section = await mailDesign()
     .getSection(params.id)
     .catch((err: unknown) => {

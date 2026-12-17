@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { fail, redirect } from '@sveltejs/kit'
 import { KernelError } from '$lib/kernel/errors'
@@ -172,7 +173,7 @@ export const actions: Actions = {
           attempted: 'Answering a decision question (Needs you)',
           tool: 'decisions.answer',
           input,
-          plain: (e) => (e instanceof KernelError ? e.message : 'Your answer could not be saved. Try again.'),
+          plain: (e) => (e instanceof KernelError ? e.message : m.dashboard_answer_save_error()),
           nextSteps: ['decisions.answer (src/lib/kernel/decision-tools.ts → src/lib/server/decisions/service.ts answerQuestion) refused or failed.'],
         }),
       })
@@ -201,7 +202,7 @@ export const actions: Actions = {
           attempted: 'Changing the sections on your dashboard',
           tool: 'dashboard.set_sections',
           input,
-          plain: (e) => (e instanceof KernelError ? e.message : 'Your dashboard sections could not be saved. Try again.'),
+          plain: (e) => (e instanceof KernelError ? e.message : m.dashboard_sections_save_error()),
           nextSteps: ['dashboard.set_sections (src/lib/kernel/dashboard-tools.ts → src/lib/server/dashboard/port.ts saveSectionPrefs) refused or failed.'],
         }),
       })
@@ -223,7 +224,7 @@ export const actions: Actions = {
           attempted: 'Making your daily recap now (dashboard)',
           tool: 'recap.run_now',
           input: {},
-          plain: (e) => (e instanceof KernelError ? e.message : 'Your recap could not be made. Try again.'),
+          plain: (e) => (e instanceof KernelError ? e.message : m.dashboard_recap_run_error()),
           nextSteps: ['recap.run_now (the recap module, hikaru90/ee-mod-recap: tools.ts → run.ts runRecapFor) refused or failed.'],
         }),
       })
@@ -249,7 +250,7 @@ export const actions: Actions = {
           attempted: "Refreshing What's happening on the dashboard",
           tool: 'dashboard.patterns_refresh',
           input: {},
-          plain: (e) => (e instanceof KernelError ? e.message : "What's happening could not be refreshed. Try again."),
+          plain: (e) => (e instanceof KernelError ? e.message : m.dashboard_patterns_refresh_error()),
           nextSteps: ['dashboard.patterns_refresh (src/lib/kernel/pattern-tools.ts → src/lib/server/patterns/service.ts refreshPatternDigest) refused or failed.'],
         }),
       })
@@ -278,7 +279,7 @@ async function doneAction(
         attempted: tool === 'dashboard.inbox_done' ? 'Ticking off an item in Needs you' : 'Taking back a ticked-off item in Needs you',
         tool,
         input,
-        plain: (e) => (e instanceof KernelError ? e.message : 'That could not be saved. Try again.'),
+        plain: (e) => (e instanceof KernelError ? e.message : m.dashboard_done_error()),
         nextSteps: [`${tool} (src/lib/kernel/dashboard-tools.ts → src/lib/server/dashboard/port.ts) refused or failed.`],
       }),
     })

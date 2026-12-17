@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { fail } from '@sveltejs/kit'
 import { KernelError } from '$lib/kernel/errors'
@@ -67,9 +68,9 @@ export const actions: Actions = {
     await requireOwner(locals)
     const id = ((await request.formData()).get('id') ?? '').toString()
     try {
-      if (!UUID.test(id)) throw new KernelError('invalid_input', `No company export ${id || '(none given)'}.`)
+      if (!UUID.test(id)) throw new KernelError('invalid_input', id ? m.settings_export_no_export({ id }) : m.settings_export_no_export_given())
       const done = await (await _exportDeps.port()).remove(id)
-      if (!done) throw new KernelError('invalid_input', `No company export ${id}.`)
+      if (!done) throw new KernelError('invalid_input', m.settings_export_no_export({ id }))
       return { action: 'delete', ok: true as const }
     } catch (err) {
       return refused('delete', err, 'Deleting a company export (Settings → Export)')
@@ -86,9 +87,9 @@ export const actions: Actions = {
       assignments[key.slice('person:'.length)] = member || null
     }
     try {
-      if (!UUID.test(id)) throw new KernelError('invalid_input', `No company import ${id || '(none given)'}.`)
+      if (!UUID.test(id)) throw new KernelError('invalid_input', id ? m.settings_export_no_import({ id }) : m.settings_export_no_import_given())
       const done = await (await _exportDeps.imports()).assign(id, assignments)
-      if (!done) throw new KernelError('invalid_input', `No company import ${id}.`)
+      if (!done) throw new KernelError('invalid_input', m.settings_export_no_import({ id }))
       return { action: 'importAssign', ok: true as const }
     } catch (err) {
       return refused('importAssign', err, 'Assigning exported people to members (Settings → Export → Import)')
@@ -98,9 +99,9 @@ export const actions: Actions = {
     const userId = await requireOwner(locals)
     const id = ((await request.formData()).get('id') ?? '').toString()
     try {
-      if (!UUID.test(id)) throw new KernelError('invalid_input', `No company import ${id || '(none given)'}.`)
+      if (!UUID.test(id)) throw new KernelError('invalid_input', id ? m.settings_export_no_import({ id }) : m.settings_export_no_import_given())
       const done = await (await _exportDeps.imports()).run(id, userId)
-      if (!done) throw new KernelError('invalid_input', `No company import ${id}.`)
+      if (!done) throw new KernelError('invalid_input', m.settings_export_no_import({ id }))
       return { action: 'importRun', ok: true as const }
     } catch (err) {
       return refused('importRun', err, 'Running a company import (Settings → Export → Import)')

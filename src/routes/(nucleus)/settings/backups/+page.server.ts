@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { fail } from '@sveltejs/kit'
 import { env } from '$env/dynamic/private'
@@ -135,7 +136,7 @@ function readTarget(form: FormData): TargetInput {
   const secret = str('secretAccessKey')
   const addressing = str('addressing')
   if (addressing !== 'path' && addressing !== 'virtual')
-    throw new FormError('Choose path-style or virtual-host addressing.')
+    throw new FormError(m.settings_backups_choose_addressing())
   return {
     endpoint: str('endpoint'),
     region: str('region'),
@@ -152,7 +153,7 @@ class FormError extends Error {}
 function int(form: FormData, k: string, min: number, max: number, label: string): number {
   const n = Number((form.get(k) ?? '').toString())
   if (!Number.isInteger(n) || n < min || n > max)
-    throw new FormError(`${label} must be a whole number from ${min} to ${max}.`)
+    throw new FormError(m.settings_backups_whole_number({ label, min, max }))
   return n
 }
 
@@ -219,7 +220,7 @@ export const actions: Actions = {
       'test',
       async () => {
         const r = await _backupsDeps.client().testBackupTarget(readTarget(form))
-        if (!r.ok) throw new FormError(`Connection failed: ${r.error}`)
+        if (!r.ok) throw new FormError(m.settings_backups_connection_failed({ error: r.error }))
         return {}
       },
       targetInput(form),
@@ -232,8 +233,8 @@ export const actions: Actions = {
       'save',
       async () => {
         const target = readTarget(form)
-        const schedule = { hour: int(form, 'hour', 0, 23, 'The hour') }
-        const retentionDays = int(form, 'retentionDays', 1, 3650, 'Keep backups for')
+        const schedule = { hour: int(form, 'hour', 0, 23, m.settings_backups_field_hour()) }
+        const retentionDays = int(form, 'retentionDays', 1, 3650, m.settings_backups_field_retention())
         const client = _backupsDeps.client()
         const firstSetup = !(await client.backups()).configured
         // The backup key is derived from the company root key: one recovery code for everything.
@@ -267,7 +268,7 @@ export const actions: Actions = {
       'check',
       async () => {
         const snapshotId = (form.get('snapshotId') ?? '').toString()
-        if (!BACKUP_SNAPSHOT_ID.test(snapshotId)) throw new FormError('Choose a backup to check.')
+        if (!BACKUP_SNAPSHOT_ID.test(snapshotId)) throw new FormError(m.settings_backups_choose_to_check())
         const { job } = await _backupsDeps.client().checkBackup({ snapshotId, author })
         return { jobId: job.id, snapshotId }
       },

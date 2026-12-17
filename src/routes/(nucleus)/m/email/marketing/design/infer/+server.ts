@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { RequestHandler } from './$types'
 import { error } from '@sveltejs/kit'
 import { z } from 'zod'
@@ -16,7 +17,7 @@ import { requireAdmin } from '../../../access.server'
 export const POST: RequestHandler = async ({ locals, request }) => {
   const me = await requireAdmin(locals)
   const parsed = z.object({ url: z.string().trim().min(3).max(2000) }).strict().safeParse(await request.json().catch(() => null))
-  if (!parsed.success) error(400, 'Give the website’s address.')
+  if (!parsed.success) error(400, m.email_design_give_address())
   return aiStreamResponse(request.signal, async (emit, signal) => {
     const proposal = await inferDesignFromSite(
       parsed.data.url,

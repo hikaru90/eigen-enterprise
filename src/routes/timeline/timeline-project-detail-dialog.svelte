@@ -142,7 +142,7 @@
                   >
                 {/if}
                 <span class="text-muted-foreground font-mono text-xs leading-tight"
-                  >Created {formatCreatedDate(nextActionItem)}</span
+                  >{m.timeline_created({ created: formatCreatedDate(nextActionItem) })}</span
                 >
               </div>
             </button>
@@ -199,7 +199,7 @@
                       >
                     {/if}
                     <span class="text-muted-foreground font-mono text-xs leading-tight"
-                      >Created {formatCreatedDate(task)}</span
+                      >{m.timeline_created({ created: formatCreatedDate(task) })}</span
                     >
                   </div>
                 </button>

@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { ShownError } from '$lib/errors/agent-report'
 import type { CurrentUserView } from '$lib/memory/current-user-view'
 import { RequestError, requestErrorOf, shownOf } from '$lib/memory/request-error'
@@ -35,12 +36,12 @@ export {
 }
 export type { TimelineDateRangeFilter, TimelineProjectCard, TimelineTabCounts }
 
-const INITIAL_RANGE: TimelineDateRangeFilter = {
+const initialRange = (): TimelineDateRangeFilter => ({
   from: null,
   to: null,
   includeUndated: true,
-  label: 'All time',
-}
+  label: m.memory_timeline_range_all_time(),
+})
 
 export type CreateTimelineDataOptions = {
   userTimeZone?: string
@@ -60,7 +61,7 @@ export function createTimelineData(options: CreateTimelineDataOptions = {}) {
     options.userTimeZone ??
     (typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC')
 
-  let dateRange = $state<TimelineDateRangeFilter>({ ...(options.initialDateRange ?? INITIAL_RANGE) })
+  let dateRange = $state<TimelineDateRangeFilter>({ ...(options.initialDateRange ?? initialRange()) })
   let orderBy = $state<'ingest' | 'todo'>(
     !options.skipInitialLocalStorage && typeof localStorage !== 'undefined'
       ? ((localStorage.getItem('timeline-order-by') as 'ingest' | 'todo') ?? 'ingest')

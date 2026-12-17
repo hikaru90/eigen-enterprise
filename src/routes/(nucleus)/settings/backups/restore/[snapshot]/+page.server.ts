@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { error, fail } from '@sveltejs/kit'
 import {
@@ -91,18 +92,18 @@ export const actions: Actions = {
     if (!companyName) {
       return refuse(
         409,
-        'This company has no name yet. Name it in Settings → Company first — restoring asks you to type it.',
+        m.settings_restore_company_unnamed(),
         FORM_STEP,
       )
     }
     if (confirmName !== companyName) {
       return refuse(
         400,
-        `Type the company name exactly as shown (${companyName}) to confirm.`,
+        m.settings_restore_type_name({ name: companyName }),
         FORM_STEP,
       )
     }
-    if (!code) return refuse(400, 'Enter the company recovery code (EE1-…).', FORM_STEP)
+    if (!code) return refuse(400, m.settings_restore_enter_code(), FORM_STEP)
     let backupKey: string
     try {
       backupKey = await _backupsDeps.backupKeyFromCode(code)
@@ -110,7 +111,7 @@ export const actions: Actions = {
       if (err instanceof CompanyKeyError) {
         const refused = refuse(
           400,
-          `That recovery code is not right: ${err.message}.`,
+          m.settings_restore_code_wrong({ reason: err.message }),
           'backupKeyFromRecoveryCode refused the code (CompanyKeyError). Only the owner holds the code; an agent never asks for it or types it.',
         )
         refused.data.agent.code = 'CompanyKeyError'

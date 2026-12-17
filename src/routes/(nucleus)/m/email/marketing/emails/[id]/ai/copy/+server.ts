@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { RequestHandler } from './$types'
 import { error } from '@sveltejs/kit'
 import { z } from 'zod'
@@ -28,7 +29,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
   if (!parsed.success) error(400, 'Send { doc, prompt, sectionId? }.')
   const p = parsed.data
   const read = readOwlDoc(p.doc)
-  if (!read.ok) error(400, `The email builder document is broken: ${read.reason}`)
+  if (!read.ok) error(400, m.email_builder_doc_broken({ reason: read.reason }))
   return aiStreamResponse(request.signal, async (emit, signal) => {
     const out = await liveOwlAi().writeCopy(
       { doc: read.doc, templateName: p.name || 'Email', subject: p.subject, description: p.description, prompt: p.prompt, ...(p.sectionId ? { sectionId: p.sectionId } : {}) },

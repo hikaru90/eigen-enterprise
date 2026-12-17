@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { error, fail } from '@sveltejs/kit'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
@@ -41,7 +42,7 @@ export const actions: Actions = {
     if (!limiter.take(getClientAddress()).ok)
       return fail(
         429,
-        refusalReport('Too many sign-ups from here. Try again in an hour.', {
+        refusalReport(m.email_public_signup_rate_limited(), {
           attempted,
           input: { listId: list.id },
           nextSteps: [

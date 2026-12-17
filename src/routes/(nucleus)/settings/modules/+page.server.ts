@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { randomUUID } from 'node:crypto'
 import { fail } from '@sveltejs/kit'
@@ -192,7 +193,7 @@ async function flip(action: SwitchAction, { locals, request }: Parameters<Action
     return fail(400, {
       action,
       moduleId: null,
-      ...refusalReport('Choose a plugin.', {
+      ...refusalReport(m.settings_modules_choose_plugin(), {
         attempted: `Switching a plugin ${action === 'activate' ? 'on' : 'off'} (Settings → Plugins)`,
         nextSteps: [
           'The form sent no module_id: a bug in the Settings → Plugins form (src/routes/(nucleus)/settings/modules/+page.svelte).',
