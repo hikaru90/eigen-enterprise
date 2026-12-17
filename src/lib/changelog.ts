@@ -46,6 +46,26 @@ function entry(written: WrittenEntry): ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   entry({
+    version: '0.6.5',
+    date: '2026-12-17',
+    en: [
+      'The whole app now speaks German when you choose German: menus, buttons, hints, errors, notifications, emails and every module (Drive editors, Brand, Calls, Website, Domains, Messages and more).',
+      'Notifications, sign-in codes and invitations arrive in each person\'s own language.',
+      'What\'s new is written in English and German.',
+      'Demo: visitors see the demo company in its language, and the demo company\'s content is in German on a German demo.',
+      'After an upgrade, owners and admins get a note with what changed, and everyone sees it in the bell for two weeks.',
+      'Make a wish now goes to the new eigenEnterprise board, and the makers see which company a wish came from.',
+    ],
+    de: [
+      'Die ganze App spricht jetzt Deutsch, wenn du Deutsch wählst: Menüs, Schaltflächen, Hinweise, Fehlermeldungen, Benachrichtigungen, E-Mails und alle Module (Ablage-Editoren, Marke, Anrufe, Webseite, Domains, Nachrichten und mehr).',
+      'Benachrichtigungen, Anmeldecodes und Einladungen kommen in der Sprache der jeweiligen Person an.',
+      'Was ist neu gibt es auf Englisch und Deutsch.',
+      'Demo: Besucher sehen die Demo-Firma in ihrer Sprache, und auf einer deutschen Demo sind auch die Inhalte der Demo-Firma deutsch.',
+      'Nach einem Update bekommen Inhaber und Admins einen Hinweis, was sich geändert hat, und alle sehen es zwei Wochen lang in der Glocke.',
+      'Wünsch dir was geht jetzt an das neue eigenEnterprise-Board, und die Macher sehen, aus welcher Firma ein Wunsch kommt.',
+    ],
+  }),
+  entry({
     version: '0.6.4',
     date: '2026-12-17',
     en: [
