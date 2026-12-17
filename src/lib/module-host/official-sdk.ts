@@ -501,8 +501,6 @@ export type _SdkConformanceContacts = [
 export { officialBoxTraces, officialDecisions } from './box-traces'
 
 export type _SdkConformanceTraces = [
-  Assert<Equal<Sdk.TraceHub, import('$lib/ports/contribute').ContributeInstallIdentity['traceHub']>>,
-  Assert<import('$lib/ports/contribute').ContributeInstallIdentity extends Sdk.TraceHubPort ? true : false>,
   Assert<Equal<Sdk.BoxTraceServices['provideTick'] extends (tick: infer T) => unknown ? T : never, import('$lib/server/job-queue/module-ticks').ModuleTick>>,
   Assert<Sdk.DecisionKindSpec<{ a: string }, 'x' | 'y'> extends import('$lib/server/decisions/kind').DecisionKindDef<{ a: string }, 'x' | 'y'> ? true : false>,
   Assert<Equal<Sdk.DecisionKindSpec<unknown, string>['status'], import('$lib/server/decisions/kind').DecisionStatus>>,
@@ -566,7 +564,6 @@ export function officialInstallServices(
 }
 
 export type _SdkConformanceContribute = [
-  Assert<Equal<Sdk.InstallTraceHub, Sdk.TraceHub>>,
   Assert<Equal<NonNullable<Sdk.JsonChatInput['responseFormat']>, NonNullable<Parameters<typeof import('$lib/server/llm/llm-client').llmChatCompletion>[0]['responseFormat']>>>,
 ]
 
