@@ -29,6 +29,8 @@ describe('hub contract: contribution payload v1', () => {
       [
         'app_version',
         'area',
+        // the company's name from Settings, so the makers see which company a wish came from (owner 2026-12-17, c2ef4e32)
+        'company_name',
         'created_day',
         'kind',
         'language',

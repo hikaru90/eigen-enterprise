@@ -8,6 +8,9 @@ const { kernelHolder, journeyRows, profile, roleMock } = vi.hoisted(() => ({
   roleMock: vi.fn(async (_id: string): Promise<string | null> => 'owner'),
 }))
 
+// The help bubble's EE_SUPPORT_PASS is read from $env/dynamic/private, which Vitest fills once at
+// start-up; the specs below set the pass per case, so the module reads the live process env.
+vi.mock('$env/dynamic/private', () => ({ env: process.env }))
 vi.mock('$lib/server/company/store', () => ({
   companyProfileStore: () => ({ get: async () => (profile.row ? { ...profile.row, updatedBy: 'u', updatedAt: new Date() } : null) }),
 }))

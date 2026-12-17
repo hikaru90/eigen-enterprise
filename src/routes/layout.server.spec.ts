@@ -12,7 +12,12 @@ vi.mock('$lib/server/auth/user-role', () => ({
   isAdminRole: (role: string | null) => role === 'owner' || role === 'admin',
 }))
 vi.mock('$lib/i18n/ui-locale', () => ({ normalizeUiLocale: (value: string) => value }))
-vi.mock('$lib/paraglide/runtime', () => ({ cookieName: 'locale', cookieMaxAge: 31_536_000 }))
+// The rest of the runtime stays real: the author layers' labels are Paraglide messages, which read it.
+vi.mock('$lib/paraglide/runtime', async (orig) => ({
+  ...(await orig<typeof import('$lib/paraglide/runtime')>()),
+  cookieName: 'locale',
+  cookieMaxAge: 31_536_000,
+}))
 const { isHarnessUserMock, isActiveDemoGuestUserMock } = vi.hoisted(() => ({
   isHarnessUserMock: vi.fn(async () => false),
   isActiveDemoGuestUserMock: vi.fn(async () => false),

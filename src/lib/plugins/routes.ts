@@ -142,6 +142,8 @@ export const CORE_ROUTES: readonly string[] = [
   '/contribute',
   '/coworkers',
   '/settings',
+  // What changed in each release (kernel.whats_new over src/lib/changelog.ts): the core's, for everyone.
+  '/whats-new',
   // The generic module page; each plugin's /m/<id> belongs to that plugin.
   '/m',
   // An official module's embed actions (plan/phase-module-releases.md §11): the embed host checks

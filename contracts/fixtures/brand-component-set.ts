@@ -1,5 +1,5 @@
 /**
- * SNAPSHOT of COMPONENT_SET in hikaru90/ee-mod-brand system/component-set.ts (v1.3.0; unchanged since v1.1.0 — 1.2.0 commit ab04a3d,
+ * SNAPSHOT of COMPONENT_SET in hikaru90/ee-mod-brand system/component-set.ts (v1.4.0, commit c4737de; unchanged since v1.1.0,
  * pinned in modules.lock.json): each entry of the brand's design-system view with the core's shadcn
  * components under src/lib/components/ui/ that render it. It MUST match the brand repo: a brand release
  * that changes its component set changes this snapshot in the same core change that pins it.
@@ -29,4 +29,4 @@ export const BRAND_COMPONENT_SET: ReadonlyArray<{ id: string; uses: readonly str
 ]
 
 /** The brand release the snapshot was taken from (modules.lock.json): the spec fails when the pin moves. */
-export const BRAND_COMPONENT_SET_VERSION = '1.3.0'
+export const BRAND_COMPONENT_SET_VERSION = '1.4.0'

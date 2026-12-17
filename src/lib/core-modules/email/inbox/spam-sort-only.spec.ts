@@ -21,6 +21,8 @@ const ALLOWED = [
   'src/lib/core-modules/email/inbox/db-store.ts',
   'src/lib/core-modules/email/inbox/store.ts',
   'src/lib/core-modules/email/inbox/types.ts',
+  // The folder labels in types.ts are words in the person's language (Paraglide messages): text, no reach.
+  'src/lib/paraglide/messages.js',
   'src/lib/server/db/auth-db.ts',
   'src/lib/server/db/auth.schema.ts',
   'src/lib/server/db/email.schema.ts',
