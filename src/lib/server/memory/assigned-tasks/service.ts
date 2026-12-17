@@ -1,3 +1,5 @@
+import { m } from '$lib/paraglide/messages.js'
+import type { Locale } from '$lib/paraglide/runtime'
 import type { Presented, PrivacyReader, PrivacyView } from '$lib/server/privacy/rule'
 import type { AssignedTask, AssignedTaskComment, AssignedTaskStore, AssigneeUpdate, AssignerUpdate, TaskSide } from './store'
 
@@ -79,6 +81,8 @@ export type AssignedTaskDeps = {
   /** Projects an assigned task can belong to (live: canonical_entity in the viewer's RLS scope). */
   projects: TaskProjects
   notify: (userId: string, n: TaskNotification) => Promise<void>
+  /** The recipient's UI language for the notification's words (live: their own, else the company's); absent = the ambient locale. */
+  localeOf?: (userId: string) => Promise<Locale>
   /** Queues the co-worker's turn on a task given to it (live: the co-workers' port coworkers.tasks). */
   coworkerWork: (e: CoworkerTaskEvent) => Promise<void>
   /**
@@ -302,9 +306,10 @@ export async function assignTask(
     // An AI co-worker works it: its turn is queued (a failure to queue fails loud; the task stays assigned).
     await d.coworkerWork({ kind: 'assigned', taskId: task.id, coworkerId: assignee.id, byUserId: assigner.id, at, delegationChain })
   } else {
+    const o = { locale: await d.localeOf?.(assignee.id) }
     await send(d, assignee.id, {
-      title: `${await nameOf(d, assignee.id, assigner.id)} assigned you a task`,
-      body: snippet(dueOn ? `${title} · due ${dueOn}` : title),
+      title: m.task_notify_assigned({ name: await nameOf(d, assignee.id, assigner.id) }, o),
+      body: snippet(dueOn ? m.task_notify_assigned_due({ title, due: dueOn }, o) : title),
       url: TASKS_URL,
       tag: `assigned-task-${task.id}`,
       email: true,
@@ -339,7 +344,7 @@ export async function completeTask(d: AssignedTaskDeps, actor: TaskActor, taskId
   if (!done) throw new AssignedTaskError('conflict', `'${task.title}' is already done.`)
   const assignee = await nameOf(d, task.assignerId, task.assigneeId)
   await send(d, task.assignerId, {
-    title: `${assignee} completed '${snippet(task.title, 80)}'`,
+    title: m.task_notify_completed({ name: assignee, title: snippet(task.title, 80) }, { locale: await d.localeOf?.(task.assignerId) }),
     body: snippet(task.title),
     url: TASKS_URL,
     tag: `assigned-task-${task.id}`,
@@ -365,7 +370,7 @@ export async function commentOnTask(d: AssignedTaskDeps, actor: TaskActor, taskI
     const recipient = side === 'assignee' ? task.assignerId : task.assigneeId
     const author = authorPerson ? await nameOf(d, recipient, actor.userId) : FORMER_MEMBER
     await send(d, recipient, {
-      title: `${author} commented on '${snippet(task.title, 80)}'`,
+      title: m.task_notify_commented({ name: author, title: snippet(task.title, 80) }, { locale: await d.localeOf?.(recipient) }),
       body: snippet(text),
       url: TASKS_URL,
       tag: `assigned-task-${task.id}`,

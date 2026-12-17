@@ -1,5 +1,6 @@
 import { ownerModuleBlurb } from '$lib/shell/module-copy'
 import { z } from 'zod'
+import { m } from '$lib/paraglide/messages.js'
 import { approvalActionLabel } from '$lib/chat/approval-copy'
 import type { ModuleManifest } from '$lib/kernel/modules'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
@@ -82,10 +83,10 @@ const appListOutput = z.object({
 
 export type JourneyStatus = 'not_started' | 'in_progress' | 'done'
 
-const journeyLabel: Record<JourneyStatus, string> = {
-  not_started: 'Not started',
-  in_progress: 'In progress',
-  done: 'Done',
+const journeyLabel: Record<JourneyStatus, () => string> = {
+  not_started: () => m.overview_journey_not_started(),
+  in_progress: () => m.overview_journey_in_progress(),
+  done: () => m.overview_journey_done(),
 }
 
 export function websiteResultSource(journeyStatus: () => Promise<JourneyStatus>): ResultSource {
@@ -94,26 +95,26 @@ export function websiteResultSource(journeyStatus: () => Promise<JourneyStatus>)
     // cbf80678 (owner 2026-12-03): a setup that never started is not advertised —
     // the founding journey only shows once the owner asked for it.
     const journey: OverviewResult[] =
-      status === 'not_started' ? [] : [{ label: 'Website setup (in chat)', detail: journeyLabel[status], href: null }]
+      status === 'not_started' ? [] : [{ label: m.overview_website_setup(), detail: journeyLabel[status](), href: null }]
     if (!registry.get(APP_LIST_TOOL)) {
-      return { resultsTitle: 'Apps', results: journey, note: 'Apps not available yet' }
+      return { resultsTitle: m.overview_apps(), results: journey, note: m.overview_apps_unavailable() }
     }
     const list = appListOutput.parse(await registry.execute(APP_LIST_TOOL, {}, ctx))
     const apps = list.services.map((s) => ({
       label: s.name,
       detail:
-        s.status === 'healthy' ? 'Healthy' : s.status === 'deploying' ? 'Deploying' : 'Failed',
+        s.status === 'healthy' ? m.overview_app_healthy() : s.status === 'deploying' ? m.overview_app_deploying() : m.overview_app_failed(),
       href: `/m/website/apps/${s.name}`,
     }))
     const healthy = list.services.filter((s) => s.status === 'healthy').length
     return {
-      resultsTitle: 'Apps',
+      resultsTitle: m.overview_apps(),
       results: [...journey, ...apps],
       counts: [
-        { label: 'Apps', value: list.services.length },
-        { label: 'Healthy', value: healthy },
+        { label: m.overview_apps(), value: list.services.length },
+        { label: m.overview_app_healthy(), value: healthy },
       ],
-      note: list.services.length === 0 ? 'No apps yet' : null,
+      note: list.services.length === 0 ? m.overview_no_apps() : null,
     }
   }
 }
@@ -132,16 +133,16 @@ export const owleryResultSource: ResultSource = async ({ registry, ctx }) => {
   const status = owleryStatusOutput.parse(await registry.execute('owlery.status', {}, ctx))
   if (!status.configured)
     return {
-      resultsTitle: 'Sender',
-      results: [{ label: 'Set up email', detail: 'Not connected yet', href: EMAIL_HREF }],
+      resultsTitle: m.overview_sender(),
+      results: [{ label: m.overview_email_set_up(), detail: m.overview_email_not_connected(), href: EMAIL_HREF }],
       note: null,
     }
   return {
-    resultsTitle: 'Sender',
+    resultsTitle: m.overview_sender(),
     results: [
       {
         label: status.sender,
-        detail: status.senderVerified ? 'Set up' : 'Set up · sender not verified yet',
+        detail: status.senderVerified ? m.overview_email_ready() : m.overview_email_sender_unverified(),
         href: EMAIL_HREF,
       },
     ],
@@ -192,14 +193,14 @@ export async function moduleOverview(
   }
   const source = deps.resultSources[manifest.id]
   if (!active || !source)
-    return { ...base, resultsTitle: 'Results', results: [], counts: [], note: null }
+    return { ...base, resultsTitle: m.overview_results(), results: [], counts: [], note: null }
   if (!deps.canReadResults) {
     return {
       ...base,
-      resultsTitle: 'Results',
+      resultsTitle: m.overview_results(),
       results: [],
       counts: [],
-      note: 'Only the owner can see these results.',
+      note: m.overview_owner_only(),
     }
   }
   const { results, note, counts, resultsTitle } = await source({

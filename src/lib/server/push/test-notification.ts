@@ -1,3 +1,5 @@
+import { m } from '$lib/paraglide/messages.js'
+import type { Locale } from '$lib/paraglide/runtime'
 import type { NotificationsPort, TestNotificationResult } from '$lib/kernel/notification-tools'
 import { withDbUser } from '$lib/server/db'
 import {
@@ -15,17 +17,22 @@ import { listPushDevicesForUser } from './subscription'
  * sent in the person's own RLS scope.
  */
 
-export const TEST_NOTIFICATION: PushNotificationPayload = {
-  title: 'Test notification',
-  body: 'If you can read this, notifications work on this device.',
-  url: '/settings',
-  tag: 'eigen-test',
+/** The test notification in the person's language. */
+export function testNotification(locale: Locale): PushNotificationPayload {
+  return {
+    title: m.push_test_title({}, { locale }),
+    body: m.push_test_body({}, { locale }),
+    url: '/settings',
+    tag: 'eigen-test',
+  }
 }
 
 /** Throws when nothing was delivered: no device (or not that one), or every push service refused. */
 export async function sendTestNotification(userId: string, deviceId?: string): Promise<TestNotificationResult> {
+  const { memberUiLocale } = await import('$lib/server/members/language-db')
+  const payload = testNotification(await memberUiLocale(userId))
   const r = await withDbUser(userId, () =>
-    sendPushToUser(userId, TEST_NOTIFICATION, deviceId === undefined ? {} : { deviceId }),
+    sendPushToUser(userId, payload, deviceId === undefined ? {} : { deviceId }),
   )
   return { sent: r.sent, failed: r.failed, removed: r.removed }
 }

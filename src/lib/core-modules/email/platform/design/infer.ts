@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { MailDesignProposal } from '$lib/server/db/email-design.schema'
 import { emailDesignToken, type DesignTokenInput } from '../../decision-kinds'
 import type { OwlAiDeps, OwlAiRun } from './ai'
@@ -109,7 +110,7 @@ export async function inferDesignFromSite(rawUrl: string, run: OwlAiRun, deps: I
   }
   const trimmed = rawUrl.trim()
   const start = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
-  emit({ type: 'step', message: `Opening ${start}…` })
+  emit({ type: 'step', message: m.email_design_step_opening({ url: start }) })
   const page = await deps.fetchUrl(start, PAGE_BYTES)
   if (page.status >= 400) throw new Error(`${start} answered HTTP ${page.status}.`)
   if (!/html|text\/plain/i.test(page.contentType)) throw new Error(`${start} is not a web page (${page.contentType || 'no content type'}).`)
@@ -118,7 +119,7 @@ export async function inferDesignFromSite(rawUrl: string, run: OwlAiRun, deps: I
 
   check()
   const sheets = extractStylesheetUrls(html, base)
-  emit({ type: 'step', message: `Reading ${sheets.length} stylesheet${sheets.length === 1 ? '' : 's'}…` })
+  emit({ type: 'step', message: sheets.length === 1 ? m.email_design_step_reading_one() : m.email_design_step_reading_many({ count: sheets.length }) })
   let css = inlineCss(html)
   const faces: ParsedFontFace[] = []
   for (const sheet of sheets) {
@@ -126,14 +127,14 @@ export async function inferDesignFromSite(rawUrl: string, run: OwlAiRun, deps: I
     try {
       const res = await deps.fetchUrl(sheet, CSS_BYTES)
       if (res.status >= 400) {
-        emit({ type: 'step', message: `Skipped ${sheet} (HTTP ${res.status}).` })
+        emit({ type: 'step', message: m.email_design_step_skipped_http({ sheet, status: res.status }) })
         continue
       }
       const text = res.body.toString('utf8')
       css += `\n${text}`
       faces.push(...parseFontFaces(text, res.url))
     } catch (err) {
-      emit({ type: 'step', message: `Skipped ${sheet}: ${err instanceof Error ? err.message : String(err)}` })
+      emit({ type: 'step', message: m.email_design_step_skipped({ sheet, error: err instanceof Error ? err.message : String(err) }) })
     }
   }
   const facts = siteFacts(css, uniqueFontsByFamily(faces))
@@ -145,14 +146,14 @@ export async function inferDesignFromSite(rawUrl: string, run: OwlAiRun, deps: I
     check()
     const has = kind === 'colors' ? facts.colors.length : kind === 'fonts' ? facts.fonts.length : facts.radii.length
     if (has === 0) {
-      emit({ type: 'step', message: `${token}: the site uses no ${kind === 'radii' ? 'corner radii' : kind}; the Brand’s value stays.` })
+      emit({ type: 'step', message: kind === 'radii' ? m.email_design_step_no_radii({ token }) : kind === 'colors' ? m.email_design_step_no_colors({ token }) : m.email_design_step_no_fonts({ token }) })
       continue
     }
     const input: DesignTokenInput = { url: page.url, token, role, facts: factsText(facts, kind), candidates: candidatesFor(facts, kind, current.tokens[token] ?? '') }
     const choice = await deps.ai.pick(emailDesignToken, input, run.userId)
     const value = valueOfChoice(facts, choice)
     if (value === null) {
-      emit({ type: 'step', message: `${token}: keeps the Brand’s ${current.tokens[token] ?? ''}` })
+      emit({ type: 'step', message: m.email_design_step_keeps({ token, value: current.tokens[token] ?? '' }) })
       continue
     }
     tokens[token] = value
@@ -169,12 +170,12 @@ export async function inferDesignFromSite(rawUrl: string, run: OwlAiRun, deps: I
       if (res.status >= 400 || res.truncated) throw new Error(res.truncated ? 'larger than 5 MB' : `HTTP ${res.status}`)
       const asset = await deps.design.uploadAsset({ kind: 'logo', name: `Logo (${base.hostname})`, filename: filenameOf(res.url, 'logo'), bytes: new Uint8Array(res.body) }, run.userId)
       assetIds.push(asset.id)
-      emit({ type: 'step', message: `Logo saved to the asset library: ${asset.name}` })
+      emit({ type: 'step', message: m.email_design_step_logo_saved({ name: asset.name }) })
     } catch (err) {
-      emit({ type: 'step', message: `The logo (${logoUrl}) was not saved: ${err instanceof Error ? err.message : String(err)}` })
+      emit({ type: 'step', message: m.email_design_step_logo_failed({ url: logoUrl, error: err instanceof Error ? err.message : String(err) }) })
     }
   } else {
-    emit({ type: 'step', message: 'The page declares no logo (icon, og:image or header image).' })
+    emit({ type: 'step', message: m.email_design_step_no_logo() })
   }
   const pickedFamilies = new Set(['font', 'headingFont'].map((t) => tokens[t]?.match(/^'([^']+)'/)?.[1]?.toLowerCase()).filter(Boolean))
   for (const face of uniqueFontsByFamily(faces).filter((f) => pickedFamilies.has(f.family.replace(/[^\p{L}\p{N} _-]/gu, '').trim().toLowerCase()))) {
@@ -184,9 +185,9 @@ export async function inferDesignFromSite(rawUrl: string, run: OwlAiRun, deps: I
       if (res.status >= 400 || res.truncated) throw new Error(res.truncated ? 'larger than 5 MB' : `HTTP ${res.status}`)
       const asset = await deps.design.uploadAsset({ kind: 'font', name: face.family, filename: filenameOf(res.url, face.family), bytes: new Uint8Array(res.body) }, run.userId)
       assetIds.push(asset.id)
-      emit({ type: 'step', message: `Font saved to the asset library: ${face.family}` })
+      emit({ type: 'step', message: m.email_design_step_font_saved({ family: face.family }) })
     } catch (err) {
-      emit({ type: 'step', message: `The font ${face.family} was not saved: ${err instanceof Error ? err.message : String(err)}` })
+      emit({ type: 'step', message: m.email_design_step_font_failed({ family: face.family, error: err instanceof Error ? err.message : String(err) }) })
     }
   }
 
@@ -215,7 +216,7 @@ export async function inferDesignFromSite(rawUrl: string, run: OwlAiRun, deps: I
     EMAIL_FORMATTING_RULES.trim(),
   ].join('\n')
   emit({ type: 'system', content: system })
-  emit({ type: 'step', message: 'Writing the design notes…' })
+  emit({ type: 'step', message: m.email_design_step_notes() })
   const notes = stripFences(
     await deps.ai.write({
       userId: run.userId,
@@ -232,6 +233,6 @@ export async function inferDesignFromSite(rawUrl: string, run: OwlAiRun, deps: I
 
   const proposal: MailDesignProposal = { sourceUrl: page.url, tokens, notes: notes.slice(0, 20_000), assetIds, at: new Date().toISOString() }
   await deps.design.propose(proposal, run.userId)
-  emit({ type: 'step', message: 'Proposal ready: accept what you want under Marketing mail › Design.' })
+  emit({ type: 'step', message: m.email_design_step_ready() })
   return proposal
 }

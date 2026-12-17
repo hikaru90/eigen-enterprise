@@ -1,4 +1,5 @@
 import type { Inbox, InboxSection } from '$lib/dashboard/inbox'
+import { m } from '$lib/paraglide/messages.js'
 import { KernelError } from '$lib/kernel/errors'
 import { errorReport } from '$lib/server/errors/report'
 import { SECURITY_HREF, type SecurityView } from '$lib/security/types'
@@ -177,7 +178,7 @@ async function section<T>(
         attempted: `Loading the ${id} section of the dashboard`,
         tool: 'dashboard.inbox',
         input: {},
-        plain: (e) => (e instanceof KernelError ? e.message : 'This section could not be loaded. Try again.'),
+        plain: (e) => (e instanceof KernelError ? e.message : m.dashboard_section_load_failed()),
         nextSteps: [`The ${id} read in src/lib/server/dashboard/inbox.ts (buildInbox) threw; the cause below names the module tool that failed.`],
       }),
     })

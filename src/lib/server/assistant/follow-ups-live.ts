@@ -176,6 +176,7 @@ export async function liveFollowUpDispatchDeps(): Promise<FollowUpDispatchDeps> 
       if (!row) throw new Error(`the chat of follow-up ${followUp.id} has no conversation`)
       return `/assistant/${row.id}`
     },
+    localeOf: async (userId) => (await import('$lib/server/members/language-db')).memberUiLocale(userId),
     async notify(userId, payload) {
       const r = await withDbUser(userId, () => sendPushToUser(userId, payload))
       if (r.sent === 0)

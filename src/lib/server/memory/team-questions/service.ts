@@ -1,3 +1,5 @@
+import { m } from '$lib/paraglide/messages.js'
+import type { Locale } from '$lib/paraglide/runtime'
 import type { PrivacyReader } from '$lib/server/privacy/rule'
 import { inAudience, ONLY_PEOPLE_ASK, type QuestionStatus, type QuestionVia, type QuestionViewer, type TeamQuestion, type TeamQuestionStore } from './store'
 
@@ -63,6 +65,8 @@ export type TeamQuestionDeps = {
    * it on (like assigned tasks). A failed push is logged and never fails the ask.
    */
   notify: (userId: string, n: QuestionNotification) => Promise<void>
+  /** The recipient's UI language for the notification's words (live: their own, else the company's); absent = the ambient locale. */
+  localeOf?: (userId: string) => Promise<Locale>
   /**
    * Takes the question's notification (tag) off one person's devices: they answered it, or it was
    * closed or deleted. Live: a clear push (as reminders do). A failed withdrawal is logged and never
@@ -124,7 +128,8 @@ export const QUESTIONS_URL = '/m/memory/questions'
 export const questionHref = (id: string) => `${QUESTIONS_URL}?for=me#question-${id}`
 export const FORMER_MEMBER = 'A former member'
 /** The asker shown for a question the company brain asked (the UI translates it via askedByBrain). */
-export const COMPANY_BRAIN = 'The company brain'
+/** The author's name on a question the company brain asked, in the reader's language. */
+export const companyBrainName = (locale?: Locale): string => m.questions_company_brain_author({}, { locale })
 export const COMPANY_BRAIN_ID = 'company-brain'
 export { ONLY_PEOPLE_ASK }
 export const QUESTION_MAX = 500
@@ -202,7 +207,7 @@ async function views(d: TeamQuestionDeps, viewer: QuestionViewer, questions: Tea
         createdVia: q.createdVia,
         createdAt: q.createdAt.toISOString(),
         closedAt: q.closedAt ? q.closedAt.toISOString() : null,
-        author: askedByBrain ? { id: COMPANY_BRAIN_ID, name: COMPANY_BRAIN } : await personOf(q.authorId),
+        author: askedByBrain ? { id: COMPANY_BRAIN_ID, name: companyBrainName() } : await personOf(q.authorId),
         answers: await Promise.all(
           own.map(async (a) => ({ id: a.id, author: await personOf(a.authorId), text: a.body, createdVia: a.createdVia,
             at: a.createdAt.toISOString(),
@@ -309,8 +314,9 @@ async function withdrawFrom(d: TeamQuestionDeps, q: TeamQuestion, userIds: reado
 async function notifyAudience(d: TeamQuestionDeps, q: TeamQuestion, groups: QuestionGroup[], authorName: string): Promise<void> {
   for (const userId of await audienceIds(d, q, groups)) {
     // Privacy mode: a hidden author reads "Hidden person" to this recipient.
-    const author = q.createdVia === 'system' ? COMPANY_BRAIN : (await d.directory.privacy(userId)).maskPerson({ id: q.authorId, name: authorName }).name
-    const n: QuestionNotification = { title: `${author} asks`, body: q.text, url: questionHref(q.id), tag: questionTag(q) }
+    const locale = await d.localeOf?.(userId)
+    const author = q.createdVia === 'system' ? companyBrainName(locale) : (await d.directory.privacy(userId)).maskPerson({ id: q.authorId, name: authorName }).name
+    const n: QuestionNotification = { title: m.bell_question_asks({ name: author }, { locale }), body: q.text, url: questionHref(q.id), tag: questionTag(q) }
     try {
       await d.notify(userId, n)
     } catch (err) {

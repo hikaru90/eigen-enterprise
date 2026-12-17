@@ -108,6 +108,8 @@ export async function generateRelevanceQuestion(
   if (typeof content !== 'string') {
     throw new Error('generateRelevanceQuestion: missing LLM content')
   }
+  const { memberUiLocale } = await import('$lib/server/members/language-db')
+  const locale = await memberUiLocale(userId)
 
   try {
     const selection = parseRelevanceSelectionOutput(content, allowedIds)
@@ -117,6 +119,7 @@ export async function generateRelevanceQuestion(
     const built = buildRelevanceQuestionFromTemplate({
       templateId: selection.templateId,
       snippet: candidate.normalizedText,
+      locale,
     })
     if (!built) return null
     return {

@@ -1,4 +1,5 @@
 import type { Locale } from '$lib/paraglide/runtime'
+import { m } from '$lib/paraglide/messages.js'
 import { MemberError, type Actor } from './service'
 
 /**
@@ -32,12 +33,12 @@ export type MyLanguageView = {
 
 function assertCanManage(actor: Actor): void {
   if (actor.role !== 'owner' && actor.role !== 'admin') {
-    throw new MemberError('forbidden', 'Only the owner or an admin can set the company language.')
+    throw new MemberError('forbidden', m.members_err_company_language())
   }
 }
 
 function assertMember(actor: Actor): void {
-  if (!actor.role) throw new MemberError('forbidden', 'Only members have a language setting.')
+  if (!actor.role) throw new MemberError('forbidden', m.members_err_language_members_only())
 }
 
 /** The language a member sees: their own choice, else the company default, else English. */

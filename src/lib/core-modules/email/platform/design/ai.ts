@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import { randomUUID } from 'node:crypto'
 import type { AiTaskId } from '$lib/ai-usage/tasks'
 import type { AnyDecisionKind } from '$lib/server/decisions/kind'
@@ -262,7 +263,7 @@ export class OwlAi {
   ): Promise<{ copy: OwlCopy; doc: OwlDoc }> {
     const emit = run.emit ?? (() => {})
     if (run.signal?.aborted) throw aborted()
-    emit({ type: 'step', message: 'Reading the sections, their slots and the email design…' })
+    emit({ type: 'step', message: m.email_ai_step_reading() })
     const contexts = owlSectionContexts(input.doc)
     const target = input.sectionId ? (contexts.find((c) => c.id === input.sectionId) ?? null) : null
     if (input.sectionId && !target) throw new OwlAiError('That section is not in the email (any more).')
@@ -282,11 +283,11 @@ export class OwlAi {
     })
     emit({ type: 'system', content: messages[0]!.content })
     emit({ type: 'context', content: messages[1]!.content })
-    emit({ type: 'step', message: 'Writing the copy…' })
+    emit({ type: 'step', message: m.email_ai_step_writing_copy() })
     const raw = await this.deps.write({ userId: run.userId, messages, task: 'email.owl_copy', json: true, signal: run.signal, onDelta: (delta) => emit({ type: 'text', delta }) })
-    emit({ type: 'step', message: 'Checking the copy against the slots…' })
+    emit({ type: 'step', message: m.email_ai_step_checking() })
     const copy = parseCopyJson(raw, slotTypes, new Set(design.assets.map((a) => mailAssetPath(a.id))))
-    if (copy.ignored.length) emit({ type: 'step', message: `Left out: ${copy.ignored.join(', ')}` })
+    if (copy.ignored.length) emit({ type: 'step', message: m.email_ai_step_left_out({ items: copy.ignored.join(', ') }) })
     return { copy, doc: applyCopyToDoc(input.doc, copy, input.sectionId) }
   }
 
@@ -315,7 +316,7 @@ export class OwlAi {
       const slots = slotsFromFragment(s.html).map((slot) => slot.label ?? slot.name)
       catalog[s.key] = `${s.name}${s.description ? ` — ${s.description}` : ''}${slots.length ? `; content: ${slots.join(', ')}` : ''}`
     }
-    emit({ type: 'step', message: 'Picking the sections, top to bottom…' })
+    emit({ type: 'step', message: m.email_ai_step_picking() })
     const chosen: string[] = []
     const MAX = 8
     for (let position = 1; position <= MAX; position++) {
@@ -410,7 +411,7 @@ export class OwlAi {
     const messages: ChatMessage[] = session ? [...session.messages, turn] : [{ role: 'system', content: system }, turn]
     if (!session) emit({ type: 'system', content: system })
     emit({ type: 'context', content: turn.content })
-    emit({ type: 'step', message: session ? 'Continuing the edit…' : `Editing the ${part}…` })
+    emit({ type: 'step', message: session ? m.email_ai_step_continuing() : part === 'email' ? m.email_ai_step_editing_email() : part === 'section' ? m.email_ai_step_editing_section() : m.email_ai_step_editing_element() })
     const raw = await this.deps.write({ userId: run.userId, messages, task: 'email.owl_edit', signal: run.signal, onDelta: (delta) => emit({ type: 'text', delta }) })
     const edited = relativizeMailAssetUrls(stripFences(raw))
     if (!looksLikeHtml(edited)) throw new OwlAiError('The AI did not answer with HTML; nothing was changed. Try a more specific instruction.')
@@ -424,7 +425,7 @@ export class OwlAi {
     }
     const sessionId = input.sessionId ?? randomUUID()
     keepSession(sessionId, [...messages, { role: 'assistant', content: edited }])
-    emit({ type: 'step', message: 'Applied to the email.' })
+    emit({ type: 'step', message: m.email_ai_step_applied() })
     return { doc, sessionId, part }
   }
 
@@ -441,7 +442,7 @@ export class OwlAi {
     const user = [`# The saved section “${input.name}”${input.description ? ` — ${input.description}` : ''}`, input.html, '', '# Instruction', instruction].join('\n')
     emit({ type: 'system', content: system })
     emit({ type: 'context', content: user })
-    emit({ type: 'step', message: 'Editing the section…' })
+    emit({ type: 'step', message: m.email_ai_step_editing_section() })
     const raw = await this.deps.write({
       userId: run.userId,
       messages: [

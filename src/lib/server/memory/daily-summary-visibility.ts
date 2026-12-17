@@ -173,5 +173,6 @@ export async function buildDailySummaryPreviewForUser(
       includeTasks: true,
     }),
   ])
-  return buildDailySummaryPush(openItems, allItems, timeZone, now)
+  const { memberUiLocale } = await import('$lib/server/members/language-db')
+  return buildDailySummaryPush(openItems, allItems, timeZone, now, await memberUiLocale(userId))
 }

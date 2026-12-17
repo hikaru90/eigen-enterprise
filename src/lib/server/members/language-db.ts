@@ -1,10 +1,10 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { normalizeUiLocale } from '$lib/i18n/ui-locale'
 import type { Locale } from '$lib/paraglide/runtime'
 import { authDb } from '$lib/server/db/auth-db'
-import { companyLanguage } from '$lib/server/db/auth.schema'
+import { companyLanguage, user } from '$lib/server/db/auth.schema'
 import { userPreference } from '$lib/server/db/brain.schema'
-import { effectiveUiLocale, type LanguageStore } from './language'
+import { effectiveUiLocale, PRODUCT_LOCALE, type LanguageStore } from './language'
 
 /**
  * Company language in Postgres (0220). authDb: the session role reads one
@@ -51,3 +51,21 @@ export const dbLanguageStore: LanguageStore = {
 /** The UI language one member sees right now (their choice, else the company's, else English). */
 export const memberUiLocale = (userId: string): Promise<Locale> =>
   effectiveUiLocale(userId, dbLanguageStore)
+
+/**
+ * The language of a mail to an address (sign-in codes, invites, address changes): the account's
+ * own UI language when the address belongs to one, else the company's (an invitee or a newcomer
+ * sees the company default first), else English.
+ */
+export async function uiLocaleForEmail(email: string): Promise<Locale> {
+  const [row] = await authDb
+    .select({ id: user.id })
+    .from(user)
+    .where(eq(sql`lower(${user.email})`, email.trim().toLowerCase()))
+    .limit(1)
+  if (row) return memberUiLocale(row.id)
+  return (await dbLanguageStore.getCompany()) ?? PRODUCT_LOCALE
+}
+
+/** The company's UI language (an invitee's first one), else English. */
+export const companyUiLocale = async (): Promise<Locale> => (await dbLanguageStore.getCompany()) ?? PRODUCT_LOCALE

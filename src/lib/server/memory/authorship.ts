@@ -1,4 +1,5 @@
 import type { AnyColumn } from 'drizzle-orm'
+import { m } from '$lib/paraglide/messages.js'
 import { and, eq, isNull, like, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '$lib/server/db'
 import { userApiKey, thought, type MemoryAuthor } from '$lib/server/db/schema'
@@ -174,7 +175,7 @@ export function authorLayerKeyFromThought(input: {
 
 export async function listAuthorLayersForUser(userId: string): Promise<AuthorLayerMeta[]> {
   const db = getDb()
-  const layers: AuthorLayerMeta[] = [{ key: 'user', label: 'You', kind: 'user' }]
+  const layers: AuthorLayerMeta[] = [{ key: 'user', label: m.graph_timeline_projects_filter_human(), kind: 'user' }]
   const seen = new Set<string>(['user'])
 
   const activeKeys = await db

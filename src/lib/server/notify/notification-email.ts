@@ -71,11 +71,12 @@ export async function queueNotificationEmail(
   const settings = m.notification_email_settings({}, { locale })
   const settingsUrl = new URL(SETTINGS_PATH, env.ORIGIN).href
 
-  const text = `${payload.title}\n\n${payload.body}\n\nOpen: ${absoluteUrl}\n\n${why}\n${settings}: ${settingsUrl}`
+  const openLine = m.notification_email_open_line({ url: absoluteUrl }, { locale })
+  const text = `${payload.title}\n\n${payload.body}\n\n${openLine}\n\n${why}\n${settings}: ${settingsUrl}`
   const html = [
     `<p style="font-size:16px;font-weight:600;margin:0 0 12px">${escapeHtml(payload.title)}</p>`,
     `<p style="margin:0 0 16px;white-space:pre-line">${escapeHtml(payload.body)}</p>`,
-    `<p><a href="${escapeHtml(absoluteUrl)}">Open in Eigen</a></p>`,
+    `<p><a href="${escapeHtml(absoluteUrl)}">${escapeHtml(m.notification_email_open_link({}, { locale }))}</a></p>`,
     `<p style="margin:24px 0 0;font-size:13px;color:#666">${escapeHtml(why)} <a href="${escapeHtml(settingsUrl)}">${escapeHtml(settings)}</a></p>`,
   ].join('')
 

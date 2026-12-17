@@ -1,3 +1,5 @@
+import { m } from '$lib/paraglide/messages.js'
+import { getLocale } from '$lib/paraglide/runtime'
 /** Calendar date YYYY-MM-DD in an IANA timezone. */
 export function calendarDateInTimezone(when: Date, timeZone: string): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -70,11 +72,9 @@ export function localScheduleToUtc(
 }
 
 export function formatScheduleLabel(runHour: number, runMinute: number, timeZone: string): string {
-  const hour12 = runHour % 12 === 0 ? 12 : runHour % 12
-  const ampm = runHour < 12 ? 'AM' : 'PM'
-  const minute = String(runMinute).padStart(2, '0')
-  if (runHour === 2 && runMinute === 0) {
-    return `Every day at 2:00 AM (${timeZone})`
-  }
-  return `Every day at ${hour12}:${minute} ${ampm} (${timeZone})`
+  // The wall-clock time in the reader's notation ("2:00 AM", "02:00"); the zone is named, not applied.
+  const time = new Intl.DateTimeFormat(getLocale(), { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(2000, 0, 1, runHour, runMinute)),
+  )
+  return m.schedule_every_day({ time, timeZone })
 }

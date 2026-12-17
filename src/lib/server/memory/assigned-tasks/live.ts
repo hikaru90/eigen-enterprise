@@ -110,6 +110,7 @@ export async function assignedTaskDeps(): Promise<AssignedTaskDeps> {
     },
     projects: liveProjects,
     notify: liveTaskNotify,
+    localeOf: async (userId) => (await import('$lib/server/members/language-db')).memberUiLocale(userId),
     // A task given to an AI co-worker queues its turn (plan/phase-ai-coworkers.md C6), through the co-workers'
     // port `coworkers.tasks` (an official module), looked up at call time. Co-workers not loaded: giving a
     // co-worker a task is refused before the task exists (port_unavailable), as when its turn cannot be queued.

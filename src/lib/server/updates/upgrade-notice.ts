@@ -1,3 +1,5 @@
+import { m } from '$lib/paraglide/messages.js'
+import type { Locale } from '$lib/paraglide/runtime'
 import type { PushNotificationPayload } from '$lib/server/push/send'
 import type { InboxSourceItem } from '$lib/server/notifications/inbox'
 import { changesBetween, compareVersions, type ChangelogEntry } from '$lib/changelog'
@@ -28,11 +30,13 @@ export type UpgradeNoticeDeps = {
   /** The people pushed about it: owner and admins. */
   recipients(): Promise<string[]>
   push(userId: string, payload: PushNotificationPayload): Promise<unknown>
+  /** A recipient's UI language (live: their own, else the company's); absent = the ambient locale. */
+  localeOf?: (userId: string) => Promise<Locale>
 }
 
 export type UpgradeNoticeResult = { version: string; previous: string | null; notified: number; errors: string[] }
 
-export const upgradedTitle = (version: string) => `eigenEnterprise was updated to ${version}`
+export const upgradedTitle = (version: string, locale?: Locale) => m.upgrade_notice_title({ version }, { locale })
 
 /** The changes as the bell and the push show them: one per line, newest release first. */
 export function changeLines(entries: readonly ChangelogEntry[]): string[] {
@@ -49,17 +53,21 @@ export async function noticeUpgrade(d: UpgradeNoticeDeps): Promise<UpgradeNotice
   }
   if (!(await d.claim(version, last, true))) return null
   const lines = changeLines(changesBetween(last, version))
-  const payload: PushNotificationPayload = {
-    title: upgradedTitle(version),
-    body: lines.length ? lines.slice(0, 2).join(' ') + (lines.length > 2 ? ` (+${lines.length - 2} more)` : '') : "Open What's new to see what changed.",
+  const payload = (locale?: Locale): PushNotificationPayload => ({
+    title: upgradedTitle(version, locale),
+    body: lines.length
+      ? lines.length > 2
+        ? m.upgrade_notice_push_body_more({ changes: lines.slice(0, 2).join(' '), count: lines.length - 2 }, { locale })
+        : lines.slice(0, 2).join(' ')
+      : m.upgrade_notice_open_whats_new({}, { locale }),
     url: WHATS_NEW_HREF,
     tag: `update:${version}`,
-  }
+  })
   const errors: string[] = []
   let notified = 0
   for (const userId of await d.recipients()) {
     try {
-      await d.push(userId, payload)
+      await d.push(userId, payload(await d.localeOf?.(userId)))
       notified++
     } catch (err) {
       errors.push(`${userId}: ${err instanceof Error ? err.message : String(err)}`)
@@ -71,15 +79,15 @@ export async function noticeUpgrade(d: UpgradeNoticeDeps): Promise<UpgradeNotice
 export type UpgradeNotice = { version: string; previousVersion: string | null; noticedAt: string }
 
 /** The bell's item for the newest announced upgrade, for everyone, while it is recent. */
-export function upgradeInboxItem(notice: UpgradeNotice | null, now: Date): InboxSourceItem | null {
+export function upgradeInboxItem(notice: UpgradeNotice | null, now: Date, locale?: Locale): InboxSourceItem | null {
   if (!notice) return null
   if (now.getTime() - new Date(notice.noticedAt).getTime() > UPGRADE_BELL_DAYS * 24 * 60 * 60 * 1000) return null
   const lines = changeLines(changesBetween(notice.previousVersion, notice.version))
   return {
     key: `update:${notice.version}`,
     kind: 'update',
-    title: upgradedTitle(notice.version),
-    detail: lines.length ? lines.join('\n') : "Open What's new to see what changed.",
+    title: upgradedTitle(notice.version, locale),
+    detail: lines.length ? lines.join('\n') : m.upgrade_notice_open_whats_new({}, { locale }),
     href: WHATS_NEW_HREF,
     at: notice.noticedAt,
   }

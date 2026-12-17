@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto'
+import { m } from '$lib/paraglide/messages.js'
+import type { Locale } from '$lib/paraglide/runtime'
 import type { CoreEventType } from '$lib/kernel/event-catalog'
 import type { BackupRun, BackupStatus } from '$lib/server/ee/client'
 
@@ -12,10 +14,10 @@ import type { BackupRun, BackupStatus } from '$lib/server/ee/client'
 export type BackupNotice = { kind: 'failed' | 'missing'; text: string; href: '/settings/backups' }
 
 /** What Overview shows the owner, or null when nothing needs them. */
-export function backupNotice(status: BackupStatus): BackupNotice | null {
+export function backupNotice(status: BackupStatus, locale?: Locale): BackupNotice | null {
   const h = status.health
-  if (h.state === 'failed') return { kind: 'failed', text: `The last backup failed: ${h.error}`, href: '/settings/backups' }
-  if (h.state === 'missing') return { kind: 'missing', text: `No backup ran last night — ${h.message}`, href: '/settings/backups' }
+  if (h.state === 'failed') return { kind: 'failed', text: m.backup_notice_failed({ error: h.error }, { locale }), href: '/settings/backups' }
+  if (h.state === 'missing') return { kind: 'missing', text: m.backup_notice_missing({ message: h.message }, { locale }), href: '/settings/backups' }
   return null
 }
 
@@ -39,6 +41,8 @@ export type BackupHealthDeps = {
   emit(e: { id: string; type: CoreEventType; payload: Record<string, unknown> }): Promise<void>
   ownerId(): Promise<string | null>
   push(userId: string, p: { title: string; body: string; url: string; tag: string }): Promise<void>
+  /** The owner's UI language for the push (live: their own, else the company's); absent = the ambient locale. */
+  localeOf?: (userId: string) => Promise<Locale>
 }
 
 export type BackupHealthTick =
@@ -79,9 +83,11 @@ export async function tickBackupHealth(d: BackupHealthDeps): Promise<BackupHealt
   let alertError: string | null = null
   if (owner) {
     try {
+      const locale = await d.localeOf?.(owner)
+      const said = backupNotice(status, locale) ?? notice
       await d.push(owner, {
-        title: notice.kind === 'failed' ? 'Backup failed' : 'Backup missing',
-        body: notice.text.slice(0, 140),
+        title: notice.kind === 'failed' ? m.backup_push_failed_title({}, { locale }) : m.backup_push_missing_title({}, { locale }),
+        body: said.text.slice(0, 140),
         url: notice.href,
         tag: 'backup-health',
       })

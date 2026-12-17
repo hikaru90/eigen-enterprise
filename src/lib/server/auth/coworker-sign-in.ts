@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import { eq } from 'drizzle-orm'
 import { authDb } from '$lib/server/db/auth-db'
 import { user } from '$lib/server/db/auth.schema'
@@ -14,7 +15,7 @@ import { user } from '$lib/server/db/auth.schema'
  */
 export class CoworkerSignInError extends Error {
   constructor() {
-    super('This account is an AI co-worker. Co-workers never sign in; they work through the registry tools.')
+    super(m.auth_err_coworker_sign_in())
     this.name = 'CoworkerSignInError'
   }
 }

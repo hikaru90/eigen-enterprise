@@ -19,6 +19,7 @@ export async function memberDeps(): Promise<MemberDeps> {
     origin: normalizeAuthOrigin(env.ORIGIN),
     companyName: await foundingCompanyName(),
     seats: planSeats,
+    inviteLocale: async () => (await import('./language-db')).companyUiLocale(),
   }
 }
 

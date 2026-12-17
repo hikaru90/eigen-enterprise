@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { OwlAiEvent } from './ai'
 
 /**
@@ -28,7 +29,7 @@ export function aiStreamResponse(signal: AbortSignal, work: (emit: (e: OwlAiEven
         send({ type: 'done', ...result })
       } catch (err) {
         if (ac.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
-          send({ type: 'cancelled', message: 'Stopped. Nothing was changed.' })
+          send({ type: 'cancelled', message: m.email_design_stopped() })
         } else {
           const message = err instanceof Error ? err.message : String(err)
           if (!(err instanceof Error) || !KNOWN.has(err.name)) console.error('[email.builder-ai] failed', err)

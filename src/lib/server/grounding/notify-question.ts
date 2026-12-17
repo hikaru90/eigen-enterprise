@@ -9,12 +9,12 @@ import {
   claimGroundingPush,
 } from '$lib/server/grounding/push-throttle'
 import { isCheckInQuestionDue } from '$lib/server/grounding/question-due'
+import { m } from '$lib/paraglide/messages.js'
+import { memberUiLocale } from '$lib/server/members/language-db'
 import { sendPushToUser } from '$lib/server/push/send'
 import { listPushSubscriptionsForUser } from '$lib/server/push/subscription'
 
 const CHECK_IN_CAPTURE_URL = '/m/memory/capture?checkin=1'
-const GROUNDING_NOTIFY_TITLE = 'Improve capture quality'
-const RELEVANCE_NOTIFY_TITLE = 'Quick memory check'
 
 function truncateBody(text: string, max = 140): string {
   const trimmed = text.trim()
@@ -51,8 +51,9 @@ export async function maybeNotifyGroundingQuestionPush(
     // cooldown (last_session_at) starts only with the answer or the dismissal.
     if (!(await claimGroundingPush(userId, question))) return
 
+    const o = { locale: await memberUiLocale(userId) }
     await sendPushToUser(userId, {
-      title: question.kind === 'relevance' ? RELEVANCE_NOTIFY_TITLE : GROUNDING_NOTIFY_TITLE,
+      title: question.kind === 'relevance' ? m.grounding_push_relevance_title({}, o) : m.grounding_push_grounding_title({}, o),
       body: truncateBody(question.question),
       url: CHECK_IN_CAPTURE_URL,
       tag: GROUNDING_CHECK_IN_TAG,

@@ -110,11 +110,13 @@ export async function generateGroundingQuestion(userId: string): Promise<Groundi
   if (typeof content !== 'string') {
     throw new Error('generateGroundingQuestion: missing LLM content')
   }
+  const { memberUiLocale } = await import('$lib/server/members/language-db')
+  const locale = await memberUiLocale(userId)
 
   try {
     const selection = parseTemplateSelectionOutput(content)
     if (!selection) return null
-    const question = buildGroundingQuestionFromTemplate(selection)
+    const question = buildGroundingQuestionFromTemplate({ ...selection, locale })
     // Answered once, never asked again: a second answer would also replace the first (one per facet).
     return question && filledFacets.includes(question.facetKey) ? null : question
   } catch {

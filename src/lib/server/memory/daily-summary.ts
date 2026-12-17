@@ -1,3 +1,5 @@
+import { m } from '$lib/paraglide/messages.js'
+import type { Locale } from '$lib/paraglide/runtime'
 import { countCompletedOnLocalDay, previousLocalDayKey } from '$lib/graph/timeline-completed-today'
 import { overdueCount } from '$lib/graph/timeline-overdue'
 import type { TemporalEventListItem } from '$lib/server/memory/temporal-event-list'
@@ -9,22 +11,24 @@ export type DailySummaryPush = {
   url: string
 }
 
-function formatCompletedYesterday(count: number): string {
-  if (count === 0) return 'You did not finish any tasks yesterday.'
-  if (count === 1) return 'You completed 1 task yesterday.'
-  return `You completed ${count} tasks yesterday.`
+type L = { locale?: Locale }
+
+function formatCompletedYesterday(count: number, o: L): string {
+  if (count === 0) return m.daily_summary_completed_none({}, o)
+  if (count === 1) return m.daily_summary_completed_one({}, o)
+  return m.daily_summary_completed_many({ count }, o)
 }
 
-function formatOverdue(count: number): string {
-  if (count === 0) return 'Nothing overdue.'
-  if (count === 1) return '1 overdue task.'
-  return `${count} overdue tasks.`
+function formatOverdue(count: number, o: L): string {
+  if (count === 0) return m.daily_summary_overdue_none({}, o)
+  if (count === 1) return m.daily_summary_overdue_one({}, o)
+  return m.daily_summary_overdue_many({ count }, o)
 }
 
-function formatDueToday(count: number): string {
-  if (count === 0) return 'Nothing due today.'
-  if (count === 1) return '1 due today.'
-  return `${count} due today.`
+function formatDueToday(count: number, o: L): string {
+  if (count === 0) return m.daily_summary_due_none({}, o)
+  if (count === 1) return m.daily_summary_due_one({}, o)
+  return m.daily_summary_due_many({ count }, o)
 }
 
 export function buildDailySummaryPush(
@@ -32,21 +36,24 @@ export function buildDailySummaryPush(
   allItems: TemporalEventListItem[],
   timeZone: string,
   now = new Date(),
+  /** The person's UI language (absent = the ambient locale). */
+  locale?: Locale,
 ): DailySummaryPush {
+  const o: L = { locale }
   const yesterdayKey = previousLocalDayKey(now, timeZone)
   const completedYesterday = countCompletedOnLocalDay(allItems, timeZone, yesterdayKey)
   const overdue = overdueCount(openItems, now)
   const dueToday = filterOpenTodoTodayItems(openItems, now, timeZone).length
 
   const body = [
-    formatCompletedYesterday(completedYesterday),
-    formatOverdue(overdue),
-    formatDueToday(dueToday),
-    'Tap to open your timeline.',
+    formatCompletedYesterday(completedYesterday, o),
+    formatOverdue(overdue, o),
+    formatDueToday(dueToday, o),
+    m.daily_summary_tap({}, o),
   ].join(' ')
 
   return {
-    title: 'Daily summary',
+    title: m.daily_summary_title({}, o),
     body,
     url: overdue > 0 ? '/m/memory/projects?segment=overdue#todos' : '/m/memory/projects#todos',
   }

@@ -76,6 +76,7 @@ export async function teamQuestionDeps(): Promise<TeamQuestionDeps> {
       privacy: async (viewerId) => (await import('$lib/server/privacy')).livePrivacy(viewerId),
     },
     notify: liveNotify,
+    localeOf: async (userId) => (await import('$lib/server/members/language-db')).memberUiLocale(userId),
     async withdraw(userId, tag) {
       const { pushToPerson } = await import('$lib/server/push/person')
       await pushToPerson(userId, { clear: tag })

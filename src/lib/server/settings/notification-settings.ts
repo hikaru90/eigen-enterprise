@@ -1,4 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm'
+import { m } from '$lib/paraglide/messages.js'
 import {
   DEFAULT_TIMEZONE_OFFSET_MINUTES,
   ianaFromOffsetMinutes,
@@ -143,8 +144,8 @@ export async function saveNotificationSettings(
   if (reminderFieldsChanged) {
     const synced = await resyncAllReminderSchedulesForUser(userId)
     syncMessage = input.eventNotificationsEnabled
-      ? ` Synced ${synced} event reminder(s).`
-      : ` Cleared schedules for ${synced} event(s).`
+      ? ` ${m.notification_settings_synced({ count: synced })}`
+      : ` ${m.notification_settings_cleared({ count: synced })}`
   }
 
   return {
@@ -153,7 +154,7 @@ export async function saveNotificationSettings(
     taskClosureToastsEnabled,
     callWaitingAlertsEnabled,
     newMailNotificationsEnabled,
-    message: `Notification settings saved.${syncMessage}`,
+    message: `${m.notification_settings_saved()}${syncMessage}`,
   }
 }
 

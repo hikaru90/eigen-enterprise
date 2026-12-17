@@ -5,6 +5,7 @@ import { emailOTP } from 'better-auth/plugins/email-otp'
 import { sveltekitCookies } from 'better-auth/svelte-kit'
 import { count } from 'drizzle-orm'
 import { dev } from '$app/environment'
+import { m } from '$lib/paraglide/messages.js'
 import { e2eHarness } from '$lib/server/e2e/harness-mode'
 import { getRequestEvent } from '$app/server'
 import { resolveAccountKindForNewUser } from '$lib/auth/account-kind'
@@ -131,12 +132,14 @@ export const auth = betterAuth({
         url: string
       }) => {
         logAuthLink('Email change confirmation', user.email, url)
+        const { uiLocaleForEmail } = await import('$lib/server/members/language-db')
+        const o = { locale: await uiLocaleForEmail(user.email) }
         queueTransactionalEmail({
           to: user.email,
-          subject: 'Confirm your Eigen email change',
-          text: `Confirm changing your email to ${newEmail}:\n${url}`,
+          subject: m.mail_email_change_subject({}, o),
+          text: `${m.mail_email_change_lead({ email: newEmail }, o)}\n${url}`,
           html: linkEmailHtml(
-            `Confirm changing your email to <strong>${newEmail.replace(/</g, '&lt;')}</strong>:`,
+            m.mail_email_change_lead({ email: `<strong>${newEmail.replace(/</g, '&lt;')}</strong>` }, o),
             url,
           ),
         })
@@ -266,8 +269,9 @@ export const auth = betterAuth({
             console.log('[auth] a sign-in code was asked for a backup address, but the account has no verified one: nothing sent')
             return
           }
+          const { uiLocaleForEmail } = await import('$lib/server/members/language-db')
           await deliverSignInCode(
-            { email, otp, ...destination },
+            { email, otp, ...destination, locale: await uiLocaleForEmail(email) },
             {
               mailConfigured: await companyMail().isConfigured(),
               e2eHarness,

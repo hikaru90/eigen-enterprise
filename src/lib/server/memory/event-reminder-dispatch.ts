@@ -1,4 +1,6 @@
 import { eq } from 'drizzle-orm'
+import { m } from '$lib/paraglide/messages.js'
+import type { Locale } from '$lib/paraglide/runtime'
 import { getDb, withDbUser } from '$lib/server/db'
 import { eventReminderSchedule, pushSubscription } from '$lib/server/db/schema'
 import {
@@ -6,18 +8,20 @@ import {
   type DueEventReminderRow,
 } from '$lib/server/memory/notification-dispatch-admin'
 import { getUserEventNotificationPrefs } from '$lib/server/memory/user-timezone'
+import { memberUiLocale } from '$lib/server/members/language-db'
 import { queueNotificationEmail } from '$lib/server/notify/notification-email'
 import { sendPushToUser } from '$lib/server/push/send'
 
 const CATCHUP_WINDOW_MS = 24 * 60 * 60 * 1000
 
-const KIND_LABELS: Record<string, string> = {
-  deadline: 'Deadline',
-  appointment: 'Appointment',
-  milestone: 'Milestone',
-  period: 'Period',
-  reminder: 'Reminder',
-  inferred_event: 'Event',
+type L = { locale: Locale }
+const KIND_LABELS: Record<string, (o: L) => string> = {
+  deadline: (o) => m.graph_temporal_kind_deadline({}, o),
+  appointment: (o) => m.graph_temporal_kind_appointment({}, o),
+  milestone: (o) => m.graph_temporal_kind_milestone({}, o),
+  period: (o) => m.graph_temporal_kind_period({}, o),
+  reminder: (o) => m.graph_temporal_kind_reminder({}, o),
+  inferred_event: (o) => m.graph_temporal_kind_inferred_event({}, o),
 }
 
 export type DispatchRemindersResult = {
@@ -84,8 +88,9 @@ async function dispatchOneEventReminder(
     .where(eq(pushSubscription.userId, row.userId))
     .limit(1)
 
-  const title = KIND_LABELS[row.kind] ?? 'Event'
-  const body = `In ${row.leadMinutes} min · ${row.semanticSummary}`
+  const o: L = { locale: await memberUiLocale(row.userId) }
+  const title = KIND_LABELS[row.kind]?.(o) ?? m.graph_temporal_kind_inferred_event({}, o)
+  const body = m.event_reminder_push_body({ minutes: row.leadMinutes, summary: row.semanticSummary }, o)
   const url = `/m/memory/projects?event=${row.temporalEventId}#todos`
   const tag = `event-${row.temporalEventId}-${row.leadMinutes}`
 

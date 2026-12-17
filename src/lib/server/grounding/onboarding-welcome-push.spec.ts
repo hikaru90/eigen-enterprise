@@ -28,6 +28,7 @@ const {
   recordGroundingPushSentMock: vi.fn(),
 }))
 
+vi.mock('$lib/server/members/language-db', () => ({ memberUiLocale: async () => 'en' }))
 vi.mock('$lib/server/push/subscription', () => ({
   listPushSubscriptionsForUser: listPushSubscriptionsForUserMock,
 }))

@@ -33,6 +33,7 @@ export function liveBackupHealthDeps(client = new EeClient()): BackupHealthDeps 
       const [row] = await authDb.select({ id: user.id }).from(user).where(eq(user.role, 'owner')).limit(1)
       return row?.id ?? null
     },
+    localeOf: async (userId) => (await import('$lib/server/members/language-db')).memberUiLocale(userId),
     push: async (userId, p) => {
       // The owner's push subscriptions are per-user rows (RLS): read them in the owner's own context.
       const r = await withDbUser(userId, () => sendPushToUser(userId, p))

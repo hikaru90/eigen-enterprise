@@ -6,6 +6,7 @@ const { llmChatCompletionMock, loadCandidatesMock } = vi.hoisted(() => ({
   loadCandidatesMock: vi.fn(),
 }))
 
+vi.mock('$lib/server/members/language-db', () => ({ memberUiLocale: async () => 'en' }))
 vi.mock('$lib/server/llm/llm-client', () => ({
   llmChatCompletion: llmChatCompletionMock,
 }))

@@ -1,5 +1,7 @@
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
+import { m } from '$lib/paraglide/messages.js'
+import type { Locale } from '$lib/paraglide/runtime'
 
 /**
  * A person's backup (recovery) email address (Contribute 979cad5c). If the main
@@ -60,6 +62,8 @@ export type BackupEmailDeps = {
   /** The account whose main address this is (lower-cased); null = none. */
   userIdByEmail(email: string): Promise<string | null>
   send(mail: BackupEmailMail): Promise<void>
+  /** The person's UI language for the code mail (live: their own, else the company's); absent = the ambient locale. */
+  localeOf?: (userId: string) => Promise<Locale>
   now?: () => Date
   newCode?: () => string
 }
@@ -67,7 +71,7 @@ export type BackupEmailDeps = {
 /** What the person (and the tools) see: never the code. */
 export type BackupEmailView = { email: string; verified: boolean }
 
-const emailSchema = z.email('That is not an email address.')
+const emailSchema = z.email()
 const nowOf = (d: BackupEmailDeps) => d.now?.() ?? new Date()
 const hash = (code: string) => createHash('sha256').update(code).digest('hex')
 const view = (r: BackupEmailRow): BackupEmailView => ({ email: r.email, verified: r.verifiedAt !== null })
@@ -77,33 +81,31 @@ export async function getBackupEmail(d: BackupEmailDeps, userId: string): Promis
   return r ? view(r) : null
 }
 
-export function backupCodeEmail(to: string, code: string): BackupEmailMail {
-  const text =
-    `Your Eigen Enterprise code to confirm this backup email address is ${code}.\n\n` +
-    `It expires in 10 minutes. Once confirmed, sign-in codes can be sent here if you can't reach your main mailbox. ` +
-    `If you didn't ask for it, ignore this email.`
+export function backupCodeEmail(to: string, code: string, locale?: Locale): BackupEmailMail {
+  const o = { locale }
+  const after = m.mail_backup_code_after({}, o)
+  const text = `${m.mail_backup_code_is({ code }, o)}\n\n${after}`
   const html =
-    `<p>Your Eigen Enterprise code to confirm this backup email address is</p>` +
+    `<p>${m.mail_backup_code_lead({}, o)}</p>` +
     `<p style="font-size:28px;letter-spacing:6px;font-family:ui-monospace,monospace"><strong>${code}</strong></p>` +
-    `<p>It expires in 10 minutes. Once confirmed, sign-in codes can be sent here if you can't reach your main mailbox. ` +
-    `If you didn't ask for it, ignore this email.</p>`
-  return { to, subject: `Confirm your backup email: ${code}`, text, html }
+    `<p>${after}</p>`
+  return { to, subject: m.mail_backup_code_subject({ code }, o), text, html }
 }
 
 /** Sets (or replaces) the backup address and sends it a code to confirm it. */
 export async function setBackupEmail(d: BackupEmailDeps, userId: string, rawEmail: string): Promise<BackupEmailView> {
   const parsed = emailSchema.safeParse(rawEmail.trim().toLowerCase())
-  if (!parsed.success) throw new BackupEmailError('invalid', 'That is not an email address.')
+  if (!parsed.success) throw new BackupEmailError('invalid', m.backup_email_err_invalid())
   const email = parsed.data
   const primary = await d.primaryEmailOf(userId)
-  if (primary === null) throw new BackupEmailError('no_account', 'This account no longer exists.')
+  if (primary === null) throw new BackupEmailError('no_account', m.backup_email_err_no_account())
   if (primary.trim().toLowerCase() === email) {
-    throw new BackupEmailError('invalid', 'Pick a different address than the one you sign in with: the backup is for when that one is out of reach.')
+    throw new BackupEmailError('invalid', m.backup_email_err_same())
   }
   const now = nowOf(d)
   const current = await d.store.get(userId)
   if (current?.codeSentAt && now.getTime() - current.codeSentAt.getTime() < BACKUP_CODE_INTERVAL_MS) {
-    throw new BackupEmailError('too_soon', 'A code was just sent. Wait a minute before asking for a new one.')
+    throw new BackupEmailError('too_soon', m.backup_email_err_too_soon())
   }
   const code = d.newCode?.() ?? String(randomInt(0, 1_000_000)).padStart(6, '0')
   const row: BackupEmailRow = {
@@ -115,7 +117,7 @@ export async function setBackupEmail(d: BackupEmailDeps, userId: string, rawEmai
     codeAttempts: 0,
     codeSentAt: now,
   }
-  await d.send(backupCodeEmail(email, code))
+  await d.send(backupCodeEmail(email, code, await d.localeOf?.(userId)))
   await d.store.put(row)
   return view(row)
 }
@@ -124,19 +126,19 @@ export async function setBackupEmail(d: BackupEmailDeps, userId: string, rawEmai
 export async function verifyBackupEmail(d: BackupEmailDeps, userId: string, rawCode: string): Promise<BackupEmailView> {
   const r = await d.store.get(userId)
   if (!r || r.verifiedAt !== null || !r.codeHash || !r.codeExpiresAt) {
-    throw new BackupEmailError('nothing_pending', 'There is no backup address waiting for a code. Add one first.')
+    throw new BackupEmailError('nothing_pending', m.backup_email_err_nothing_pending())
   }
   if (r.codeAttempts >= BACKUP_CODE_TRIES) {
-    throw new BackupEmailError('too_many_tries', 'Too many wrong codes. Send a new code and try again.')
+    throw new BackupEmailError('too_many_tries', m.backup_email_err_too_many())
   }
   if (nowOf(d).getTime() > r.codeExpiresAt.getTime()) {
-    throw new BackupEmailError('expired', 'That code has expired. Send a new code.')
+    throw new BackupEmailError('expired', m.backup_email_err_expired())
   }
   const given = Buffer.from(hash(rawCode.trim()))
   const stored = Buffer.from(r.codeHash)
   if (given.length !== stored.length || !timingSafeEqual(given, stored)) {
     await d.store.put({ ...r, codeAttempts: r.codeAttempts + 1 })
-    throw new BackupEmailError('wrong_code', 'That code is not right. Check the mail sent to your backup address.')
+    throw new BackupEmailError('wrong_code', m.backup_email_err_wrong())
   }
   const verified: BackupEmailRow = { ...r, verifiedAt: nowOf(d), codeHash: null, codeExpiresAt: null, codeAttempts: 0 }
   await d.store.put(verified)
