@@ -1,5 +1,6 @@
 import type { CaptureQueueBroadcast, CaptureQueueItem } from './types'
 import { listCaptureQueueItems } from './db'
+import { m } from '$lib/paraglide/messages.js'
 
 export type CaptureQueueSnapshotMessage = Extract<CaptureQueueBroadcast, { type: 'snapshot' }>
 
@@ -22,10 +23,10 @@ export function captureQueueItemPreview(raw: string, max = 72): string {
 export function captureQueueStatusLabel(status: CaptureQueueItem['status']): string {
   switch (status) {
     case 'pending':
-      return 'Waiting'
+      return m.capture_queue_waiting()
     case 'processing':
-      return 'Capturing'
+      return m.capture_queue_capturing()
     case 'failed':
-      return 'Failed'
+      return m.capture_queue_failed()
   }
 }

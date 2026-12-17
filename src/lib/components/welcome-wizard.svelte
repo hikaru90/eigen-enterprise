@@ -383,8 +383,8 @@
         error?: string
       } | null
       if (!res.ok)
-        throw new Error(body?.error ?? `Using the free address failed (HTTP ${res.status}).`)
-      if (!body?.mailDomain) throw new Error('The server did not say which address it set up.')
+        throw new Error(body?.error ?? m.welcome_hosted_address_failed({ status: res.status }))
+      if (!body?.mailDomain) throw new Error(m.welcome_hosted_address_missing())
       if (isSoundEnabled()) playConnectChime()
       continueWithDomain(body.mailDomain)
     } catch (err) {

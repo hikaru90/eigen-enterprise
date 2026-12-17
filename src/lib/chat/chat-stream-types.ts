@@ -1,4 +1,5 @@
 import type { ReplyCost } from '$lib/ai-usage/usage'
+import { m } from '$lib/paraglide/messages.js'
 import { extractCitationIds, stripCitationTokens } from './citation-tokens'
 
 export type ComposedEvidenceLine = { text: string; id?: string }
@@ -70,6 +71,11 @@ export const MEMORY_CAPTURE_TOOL = 'memory.capture_thought'
 export const TURN_NOT_EDITABLE_MESSAGE =
   'This message can no longer be edited. Send a new message instead.'
 
+/** {@link TURN_NOT_EDITABLE_MESSAGE} in the reader's language. */
+export function turnNotEditableMessage(): string {
+  return m.chat_turn_not_editable()
+}
+
 /** In-tool step labels streamed while a tool handler is still running. */
 export const CHAT_TOOL_PROGRESS_LABELS: Record<string, Record<string, string>> = {
   retrieve_thoughts: {
@@ -93,43 +99,171 @@ export type ChatToolVisual = {
 }
 
 export const CHAT_TOOL_COPY: Record<string, ChatToolVisual> = {
-  capture_thought: { title: 'Saving to memory', category: 'write', icon: 'save' },
-  retrieve_thoughts: { title: 'Searching your memories', category: 'search', icon: 'search' },
-  answer_question: { title: 'Answering your question', category: 'compose', icon: 'sparkles' },
-  edit_thought: { title: 'Updating thought', category: 'write', icon: 'pencil' },
-  delete_thought: { title: 'Deleting thought', category: 'destructive', icon: 'trash' },
-  list_projects: { title: 'Listing projects', category: 'memory', icon: 'list' },
-  get_project_timeline: { title: 'Opening project timeline', category: 'memory', icon: 'list' },
-  order_task_in_project: { title: 'Ordering project tasks', category: 'write', icon: 'pencil' },
-  set_project_milestone: { title: 'Setting project milestone', category: 'write', icon: 'pencil' },
-  set_project_deadline: { title: 'Setting project deadline', category: 'write', icon: 'pencil' },
-  generate_project_plan: { title: 'Generating project plan', category: 'compose', icon: 'sparkles' },
-  create_project: { title: 'Creating project', category: 'write', icon: 'save' },
-  edit_project: { title: 'Editing project', category: 'write', icon: 'pencil' },
-  delete_project: { title: 'Deleting project', category: 'destructive', icon: 'trash' },
-  create_text_file: { title: 'Creating text note', category: 'write', icon: 'save' },
-  list_text_files: { title: 'Listing text notes', category: 'memory', icon: 'list' },
-  get_text_file: { title: 'Opening text note', category: 'memory', icon: 'list' },
-  update_text_file: { title: 'Updating text note', category: 'write', icon: 'pencil' },
-  append_text_file: { title: 'Appending to text note', category: 'write', icon: 'pencil' },
-  delete_text_file: { title: 'Deleting text note', category: 'destructive', icon: 'trash' },
-  search_text_files: { title: 'Searching text notes', category: 'search', icon: 'search' },
-  link_text_file_to_thought: { title: 'Linking note to memory', category: 'write', icon: 'pencil' },
+  capture_thought: {
+    get title() {
+      return m.chat_tool_capture_thought()
+    },
+    category: 'write',
+    icon: 'save',
+  },
+  retrieve_thoughts: {
+    get title() {
+      return m.chat_tool_retrieve_thoughts()
+    },
+    category: 'search',
+    icon: 'search',
+  },
+  answer_question: {
+    get title() {
+      return m.chat_tool_answer_question()
+    },
+    category: 'compose',
+    icon: 'sparkles',
+  },
+  edit_thought: {
+    get title() {
+      return m.chat_tool_edit_thought()
+    },
+    category: 'write',
+    icon: 'pencil',
+  },
+  delete_thought: {
+    get title() {
+      return m.chat_tool_delete_thought()
+    },
+    category: 'destructive',
+    icon: 'trash',
+  },
+  list_projects: {
+    get title() {
+      return m.chat_tool_list_projects()
+    },
+    category: 'memory',
+    icon: 'list',
+  },
+  get_project_timeline: {
+    get title() {
+      return m.chat_tool_get_project_timeline()
+    },
+    category: 'memory',
+    icon: 'list',
+  },
+  order_task_in_project: {
+    get title() {
+      return m.chat_tool_order_task_in_project()
+    },
+    category: 'write',
+    icon: 'pencil',
+  },
+  set_project_milestone: {
+    get title() {
+      return m.chat_tool_set_project_milestone()
+    },
+    category: 'write',
+    icon: 'pencil',
+  },
+  set_project_deadline: {
+    get title() {
+      return m.chat_tool_set_project_deadline()
+    },
+    category: 'write',
+    icon: 'pencil',
+  },
+  generate_project_plan: {
+    get title() {
+      return m.chat_tool_generate_project_plan()
+    },
+    category: 'compose',
+    icon: 'sparkles',
+  },
+  create_project: {
+    get title() {
+      return m.chat_tool_create_project()
+    },
+    category: 'write',
+    icon: 'save',
+  },
+  edit_project: {
+    get title() {
+      return m.chat_tool_edit_project()
+    },
+    category: 'write',
+    icon: 'pencil',
+  },
+  delete_project: {
+    get title() {
+      return m.chat_tool_delete_project()
+    },
+    category: 'destructive',
+    icon: 'trash',
+  },
+  create_text_file: {
+    get title() {
+      return m.chat_tool_create_text_file()
+    },
+    category: 'write',
+    icon: 'save',
+  },
+  list_text_files: {
+    get title() {
+      return m.chat_tool_list_text_files()
+    },
+    category: 'memory',
+    icon: 'list',
+  },
+  get_text_file: {
+    get title() {
+      return m.chat_tool_get_text_file()
+    },
+    category: 'memory',
+    icon: 'list',
+  },
+  update_text_file: {
+    get title() {
+      return m.chat_tool_update_text_file()
+    },
+    category: 'write',
+    icon: 'pencil',
+  },
+  append_text_file: {
+    get title() {
+      return m.chat_tool_append_text_file()
+    },
+    category: 'write',
+    icon: 'pencil',
+  },
+  delete_text_file: {
+    get title() {
+      return m.chat_tool_delete_text_file()
+    },
+    category: 'destructive',
+    icon: 'trash',
+  },
+  search_text_files: {
+    get title() {
+      return m.chat_tool_search_text_files()
+    },
+    category: 'search',
+    icon: 'search',
+  },
+  link_text_file_to_thought: {
+    get title() {
+      return m.chat_tool_link_text_file_to_thought()
+    },
+    category: 'write',
+    icon: 'pencil',
+  },
   unlink_text_file_from_thought: {
-    title: 'Unlinking note from memory',
+    get title() {
+      return m.chat_tool_unlink_text_file_from_thought()
+    },
     category: 'write',
     icon: 'pencil',
   },
 }
 
-const UNKNOWN_TOOL_VISUAL: ChatToolVisual = {
-  title: 'Running tool',
-  category: 'memory',
-  icon: 'bot',
-}
-
 export function toolVisual(tool: string): ChatToolVisual {
-  return CHAT_TOOL_COPY[tool] ?? { ...UNKNOWN_TOOL_VISUAL, title: `Running ${tool}` }
+  return CHAT_TOOL_COPY[tool] ?? { title: m.chat_tool_running({ tool }), category: 'memory', icon: 'bot' }
 }
 
 export function toolLabel(tool: string): string {
@@ -579,7 +713,7 @@ export function looksLikeRawToolJson(value: string): boolean {
 }
 
 export class FinalAnswerFormatError extends Error {
-  constructor(message = 'The assistant could not format a readable answer.') {
+  constructor(message = m.chat_final_answer_unformatted()) {
     super(message)
     this.name = 'FinalAnswerFormatError'
   }
@@ -781,12 +915,10 @@ export function parseFinalAnswerText(response: string, toolResultPreview?: strin
 export function sanitizeFinalAnswerText(response: string, toolResultPreview?: string): string {
   const answerText = parseFinalAnswerText(response, toolResultPreview).trim()
   if (!answerText) {
-    throw new FinalAnswerFormatError('The assistant returned an empty response.')
+    throw new FinalAnswerFormatError(m.chat_final_answer_empty())
   }
   if (isUnpresentableFinalAnswer(answerText)) {
-    throw new FinalAnswerFormatError(
-      'The assistant returned unreadable data instead of a natural-language answer.',
-    )
+    throw new FinalAnswerFormatError(m.chat_final_answer_unreadable())
   }
   return answerText
 }

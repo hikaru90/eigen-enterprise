@@ -1,5 +1,6 @@
 import type { CaptureSubmitResult } from './types'
 import { consumeCaptureNdjsonStream, type ProgressEvent } from '$lib/capture/consume-capture-ndjson'
+import { m } from '$lib/paraglide/messages.js'
 
 export type SubmitCaptureOptions = {
   signal?: AbortSignal
@@ -28,7 +29,7 @@ export async function parseCaptureErrorResponse(res: Response): Promise<string> 
   } catch {
     serverMessage = await res.text()
   }
-  return serverMessage || `Capture failed (${res.status})`
+  return serverMessage || m.capture_failed_status({ status: res.status })
 }
 
 export async function submitCaptureRaw(

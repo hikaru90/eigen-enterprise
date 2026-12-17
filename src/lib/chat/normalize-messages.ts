@@ -1,3 +1,4 @@
+import { m as t } from '$lib/paraglide/messages.js'
 import { looksLikeRawToolJson, parseFinalAnswerText, toolLabel } from './chat-stream-types'
 
 export type ChatToolCallEntry = {
@@ -414,7 +415,7 @@ export function sessionMessagesToChatEntries(messages: PersistedChatMessage[]): 
         variant: 'timeline',
         kind: 'tool_call',
         tool,
-        label: `Tool call · ${tool}`,
+        label: t.chat_step_tool_call({ tool }),
         arguments: (meta.arguments as Record<string, unknown>) ?? {},
       })
       const legacyResult = toolResultPayloadFromMetadata('', meta)
@@ -424,7 +425,7 @@ export function sessionMessagesToChatEntries(messages: PersistedChatMessage[]): 
           variant: 'timeline',
           kind: 'tool_result',
           tool,
-          label: `Tool result · ${tool}`,
+          label: t.chat_step_tool_result({ tool }),
           content: legacyResult,
           failed: meta.status === 'error' || meta.failed === true,
         })
@@ -438,14 +439,14 @@ export function sessionMessagesToChatEntries(messages: PersistedChatMessage[]): 
         variant: 'timeline',
         kind: 'tool_executing',
         tool,
-        label: `Executing tool · ${tool}`,
+        label: t.chat_step_executing_tool({ tool }),
       })
       continue
     }
 
     if (variant === 'tool_progress' && tool) {
       const label =
-        (typeof meta.label === 'string' && meta.label.trim()) || m.content.trim() || 'Working…'
+        (typeof meta.label === 'string' && meta.label.trim()) || m.content.trim() || t.chat_working()
       out.push({
         role: 'assistant',
         variant: 'timeline',
@@ -462,7 +463,7 @@ export function sessionMessagesToChatEntries(messages: PersistedChatMessage[]): 
         variant: 'timeline',
         kind: 'tool_result',
         tool,
-        label: `Tool result · ${tool}`,
+        label: t.chat_step_tool_result({ tool }),
         content: toolResultPayloadFromMetadata(m.content, meta),
         failed: meta.failed === true,
       })
@@ -489,7 +490,7 @@ export function toolStepToTimelineEntries(input: {
       variant: 'timeline',
       kind: 'tool_call',
       tool,
-      label: `Tool call · ${tool}`,
+      label: t.chat_step_tool_call({ tool }),
       arguments: input.arguments ?? {},
     },
     {
@@ -497,14 +498,14 @@ export function toolStepToTimelineEntries(input: {
       variant: 'timeline',
       kind: 'tool_executing',
       tool,
-      label: `Executing tool · ${tool}`,
+      label: t.chat_step_executing_tool({ tool }),
     },
     {
       role: 'assistant',
       variant: 'timeline',
       kind: 'tool_result',
       tool,
-      label: `Tool result · ${tool}`,
+      label: t.chat_step_tool_result({ tool }),
       content: input.content,
       failed: input.failed === true,
     },

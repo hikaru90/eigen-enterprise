@@ -41,7 +41,7 @@
 
   async function apply(res: Response) {
     const body = await res.json()
-    if (!res.ok) throw new Error(body?.message ?? `The inbox answered ${res.status}`)
+    if (!res.ok) throw new Error(body?.message ?? m.notification_bell_inbox_answered({ status: res.status }))
     inbox = body as Inbox
     error = null
   }

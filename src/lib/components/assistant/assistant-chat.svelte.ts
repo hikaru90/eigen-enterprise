@@ -9,7 +9,7 @@ import {
   postApprovalDecision,
   type ApprovalDecision,
 } from '$lib/chat/approvals-client'
-import { sanitizeFinalAnswerText, TURN_NOT_EDITABLE_MESSAGE } from '$lib/chat/chat-stream-types'
+import { sanitizeFinalAnswerText, turnNotEditableMessage } from '$lib/chat/chat-stream-types'
 import {
   chatFailureMessage,
   consumeChatNdjsonStream,
@@ -405,7 +405,7 @@ export class AssistantChat {
     const at = this.entries.findIndex((e) => e.key === key)
     const target = this.entries[at]
     if (this.editableKey !== key || !target || target.role !== 'user' || !target.messageId) {
-      this.#append(failedTurn(TURN_NOT_EDITABLE_MESSAGE))
+      this.#append(failedTurn(turnNotEditableMessage()))
       return 'refused'
     }
     this.#deps.cancelSpeak()
@@ -443,7 +443,7 @@ export class AssistantChat {
   #restoreReplaced(userKey: string, replaced: NonNullable<StreamTurn['replaced']>): void {
     this.#sentFiles.delete(userKey)
     this.entries = [...this.entries.filter((e) => e.key !== userKey), ...replaced.entries]
-    this.#append(failedTurn(TURN_NOT_EDITABLE_MESSAGE))
+    this.#append(failedTurn(turnNotEditableMessage()))
   }
 
   /** The agent's first turn after the scripted onboarding (no member speech). */

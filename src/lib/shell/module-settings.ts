@@ -6,6 +6,7 @@
  */
 
 import type { Pathname } from '$app/types'
+import { m } from '$lib/paraglide/messages.js'
 
 export type ModuleSettingsLink = { label: string; href: Pathname; text: string }
 /** A built-in panel the module page renders under the links. Email has its own area (/m/email). */
@@ -16,22 +17,25 @@ export type ModuleSettingsSlot = {
   panel?: ModuleSettingsPanel
 }
 
+/** A link whose words are read in the current locale each time (Paraglide getters). */
+const link = (href: Pathname, label: () => string, text: () => string): ModuleSettingsLink => ({
+  get label() {
+    return label()
+  },
+  href,
+  get text() {
+    return text()
+  },
+})
+
 const slots: Record<string, ModuleSettingsSlot> = {
   brand: {
-    links: [{ label: 'Brand studio', href: '/brand', text: 'Write the brand guideline, choose and edit the look.' }],
+    links: [link('/brand', () => m.module_settings_brand_studio(), () => m.module_settings_brand_studio_text())],
   },
   website: {
     links: [
-      {
-        label: 'Repositories & apps',
-        href: '/m/website',
-        text: 'All connected repositories and their deployments.',
-      },
-      {
-        label: 'Website settings',
-        href: '/m/website/settings',
-        text: 'Domains, routing, automatic HTTPS and deployment server status.',
-      },
+      link('/m/website', () => m.module_settings_website_repos(), () => m.module_settings_website_repos_text()),
+      link('/m/website/settings', () => m.module_settings_website_settings(), () => m.module_settings_website_settings_text()),
     ],
     panel: 'website-activity',
   },

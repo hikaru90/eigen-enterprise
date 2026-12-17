@@ -4,25 +4,51 @@
  * happened and what is new). Shown in the bell after an upgrade, on What's new (/whats-new)
  * and through kernel.whats_new.
  *
- * Every release adds its entry in the release commit, newest first: changelog.spec.ts fails
- * the release gate when package.json's version has none. Write for a person using the app,
- * not for a developer: what they can now do or will notice, one line each, no tool names,
+ * Every release adds its entry in the release commit, newest first, in English and German
+ * (`en`/`de`, line for line): changelog.spec.ts fails the release gate when package.json's
+ * version has none. Write for a person using the app, not for a developer: what they can now do or will notice, one line each, no tool names,
  * file paths or internals. Module updates shipped with the release belong here too.
  */
+
+import { getLocale, type Locale } from '$lib/paraglide/runtime'
 
 export type ChangelogEntry = {
   /** x.y.z, as package.json. */
   version: string
   /** YYYY-MM-DD, the day the release was tagged. */
   date: string
-  changes: readonly string[]
+  /** The changes in the reader's language (the ambient Paraglide locale). */
+  readonly changes: readonly string[]
+}
+
+/** A release as written: every change in English and German, line for line. */
+type WrittenEntry = {
+  version: string
+  date: string
+  en: readonly string[]
+  de: readonly string[]
+}
+
+/** The entry whose `changes` are read in the current locale each time; fails loud on a missing translation. */
+function entry(written: WrittenEntry): ChangelogEntry {
+  if (written.de.length !== written.en.length) {
+    throw new Error(`changelog ${written.version}: ${written.en.length} English changes but ${written.de.length} German ones`)
+  }
+  const byLocale: Readonly<Record<Locale, readonly string[]>> = { en: written.en, de: written.de }
+  return {
+    version: written.version,
+    date: written.date,
+    get changes() {
+      return byLocale[getLocale()]
+    },
+  }
 }
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
-  {
+  entry({
     version: '0.6.4',
     date: '2026-12-17',
-    changes: [
+    en: [
       'All AI now runs in the EU: models that only run in the US are gone, and the "Sign in to OpenRouter" step was removed from onboarding.',
       'Calls: bold titles in summaries, the agenda countdown is shown to everyone, and the call moves to picture-in-picture when you switch tabs.',
       'Drive: a word count for documents, and image and PDF revisions can be compared side by side.',
@@ -34,7 +60,19 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
       'The assistant shows a step it corrected itself as "Retried" instead of a red failure.',
       'Co-worker pictures can be uploaded from Safari.',
     ],
-  },
+    de: [
+      'Alle KI läuft jetzt in der EU: Modelle, die nur in den USA laufen, sind weg, und der Schritt „Bei OpenRouter anmelden“ ist aus der Einrichtung entfernt.',
+      'Anrufe: fette Überschriften in Zusammenfassungen, der Countdown der Agenda ist für alle sichtbar, und der Anruf wechselt ins Bild-im-Bild, wenn du den Tab wechselst.',
+      'Ablage: eine Wortzahl für Dokumente, und Versionen von Bildern und PDFs lassen sich nebeneinander vergleichen.',
+      'Nachrichten: eingefügter Code behält seine Einrückung.',
+      'Marke: Social-Media-Beiträge können Links enthalten.',
+      'Search Console: sieh, wie sich deine Keywords über die Zeit entwickeln.',
+      'Dashboard: der Knopf für den Rückblick sagt jetzt, was er tut („Heutigen Rückblick jetzt schreiben“).',
+      'Ein Mikrofon, das sich nicht öffnen lässt, sagt das jetzt deutlich („kein Mikrofon angeschlossen“).',
+      'Der Assistent zeigt einen Schritt, den er selbst korrigiert hat, als „Erneut versucht“ statt als roten Fehler.',
+      'Bilder von KI-Kolleg:innen lassen sich jetzt auch aus Safari hochladen.',
+    ],
+  }),
 ]
 
 /** -1, 0 or 1 for x.y.z versions; fails loud on anything else. */

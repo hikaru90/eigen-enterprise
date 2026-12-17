@@ -4,6 +4,8 @@
  * Free-text NL phrases still go through the shared llmChatCompletion parse endpoint.
  */
 
+import { m } from '$lib/paraglide/messages.js'
+
 export const RELEVANT_LOOKAHEAD_DAYS = 7
 
 export type AbsoluteDateRange = {
@@ -45,19 +47,19 @@ export function computePresetAbsoluteRange(
   now = new Date(),
 ): TimelineDatePresetRange {
   if (preset === 'all-time') {
-    return { from: null, to: null, includeUndated: true, label: 'All time' }
+    return { from: null, to: null, includeUndated: true, label: m.memory_timeline_range_all_time() }
   }
   if (preset === 'last-month') {
     return {
       ...rollingUtcWindow(now, 30),
       includeUndated: false,
-      label: 'Last month',
+      label: m.memory_timeline_range_last_month(),
     }
   }
   return {
     ...rollingUtcWindow(now, 7),
     includeUndated: false,
-    label: 'Last week',
+    label: m.memory_timeline_range_last_week(),
   }
 }
 
@@ -71,10 +73,10 @@ export function formatParseDateRangeHttpError(status: number, bodyText: string):
     // Proxy bodies are often plain "Bad Gateway" HTML/text — not JSON.
   }
   if (status === 502 || status === 503 || status === 504) {
-    return 'Date parsing is temporarily unavailable. Try Last week / Last month, or try again.'
+    return m.memory_timeline_range_parse_unavailable()
   }
   const trimmed = bodyText.trim()
-  return trimmed || `Request failed (${status})`
+  return trimmed || m.memory_request_failed({ status })
 }
 
 /** Deterministic default window matching legacy `relevant` semantics (no LLM). */

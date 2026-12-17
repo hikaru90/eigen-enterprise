@@ -1,11 +1,12 @@
 <script lang="ts">
   import { resolve } from '$app/paths'
   import { billingLine } from '$lib/ai-usage/billing'
-  import { USAGE_PRODUCT_IDS, type AiAmounts, type AiUsageOverview, type AiUsageProductId } from '$lib/ai-usage/overview'
+  import { USAGE_PRODUCT_IDS, usageProductLabel, usageTaskLabel, type AiAmounts, type AiUsageOverview, type AiUsageProductId } from '$lib/ai-usage/overview'
   import { formatAiUsd, formatTokens } from '$lib/ai-usage/usage'
   import { AI_USAGE_PERIODS, dailyBars, formatShown, periodLabel, providerUsdOf, shownAmount, usedProducts, type AiUsagePeriod } from '$lib/ai-usage/view'
   import SectionHeader from '$lib/components/page/section-header.svelte'
   import { m } from '$lib/paraglide/messages.js'
+  import { getLocale } from '$lib/paraglide/runtime'
 
   /**
    * Settings → AI usage (plan/phase-ai-usage-overview.md §5), a view of
@@ -38,9 +39,9 @@
   }
 
   const tokensOf = (a: AiAmounts) => formatTokens(a.promptTokens + a.completionTokens)
-  const count = (n: number) => n.toLocaleString('en-US')
+  const count = (n: number) => n.toLocaleString(getLocale())
   const dayLabel = (date: string) =>
-    new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+    new Date(`${date}T00:00:00Z`).toLocaleDateString(getLocale(), { month: 'short', day: 'numeric', timeZone: 'UTC' })
 
   // Muted design tokens (softened toward grey), stable per product by its place in the display
   // order; past six hues the cycle repeats lighter. The unattributed bucket stays plain grey.
@@ -184,7 +185,7 @@
               onclick={() => (picked = picked === product.id ? null : product.id)}
             >
               <span class={['size-2 rounded-full', segmentFaded(product.id) && 'opacity-20']} style:background-color={segmentTone(product.id)}></span>
-              {product.label}
+              {usageProductLabel(product.id)}
               <span class="font-mono text-muted-foreground">{amountOf(product)}</span>
             </button>
           {/each}
@@ -201,13 +202,13 @@
         <tbody>
           {#each overview.products as product (product.id)}
             <tr class={['border-b border-border last:border-0', product.calls === 0 && 'text-muted-foreground']} data-testid="ai-usage-product-row">
-              <td class="px-3 py-2">{@render opener(`product:${product.id}`, product.label)}</td>
+              <td class="px-3 py-2">{@render opener(`product:${product.id}`, usageProductLabel(product.id))}</td>
               {@render amounts(product)}
             </tr>
             {#if opened.includes(`product:${product.id}`)}
               {#each product.tasks.filter((t) => t.calls > 0) as task (task.id)}
                 <tr class="border-b border-border bg-muted/40 last:border-0" data-testid="ai-usage-sub-row">
-                  <td class="py-2 pr-3 pl-8">{task.label}</td>
+                  <td class="py-2 pr-3 pl-8">{usageTaskLabel(task.id)}</td>
                   {@render amounts(task)}
                 </tr>
               {:else}
@@ -244,7 +245,7 @@
               {#if opened.includes(`person:${person.userId}`)}
                 {#each person.products as product (product.id)}
                   <tr class="border-b border-border bg-muted/40 last:border-0" data-testid="ai-usage-sub-row">
-                    <td class="py-2 pr-3 pl-8">{product.label}</td>
+                    <td class="py-2 pr-3 pl-8">{usageProductLabel(product.id)}</td>
                     {@render amounts(product)}
                   </tr>
                 {/each}
