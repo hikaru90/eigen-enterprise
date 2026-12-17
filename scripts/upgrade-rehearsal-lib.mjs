@@ -50,6 +50,13 @@ export const PREVIOUS_LOCK_FIXES = {
       why: 'demo 1.1.0 put deals under an assumed CRM attribute "stage" (crm 0.2.0 names it list_stage); the seed stopped there',
     },
   },
+  'v0.6.3': {
+    demo: {
+      version: '1.1.2',
+      sha256: '9d54a7f925a981ad87d4b6a22a9bd455478e3198825ac953e7e764351061b18d',
+      why: 'demo 1.1.1 booked the calls of this week from Monday; calls >= 1.5 refuse a past start, so the seed stopped on any day after Monday morning (same SDK commit afa4786e)',
+    },
+  },
 }
 
 /**
