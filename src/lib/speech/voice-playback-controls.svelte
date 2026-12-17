@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { m } from '$lib/paraglide/messages.js'
   import {
     VOICE_SPEED,
     canSetMediaVolume,
@@ -59,12 +60,12 @@
 <div
   class="flex flex-col gap-2.5 px-2 pt-1 pb-1.5"
   role="group"
-  aria-label="Voice speed and volume"
+  aria-label={m.voice_playback_group()}
   data-testid="voice-playback"
 >
   <div class={rowClass}>
     <div class={headClass}>
-      <label for="{uid}-speed">Speed</label>
+      <label for="{uid}-speed">{m.voice_playback_speed()}</label>
       <span class="tabular-nums" data-testid="voice-speed-value">{speed}×</span>
     </div>
     <input
@@ -75,7 +76,7 @@
       max={VOICE_SPEED.max}
       step={VOICE_SPEED.step}
       value={speed}
-      aria-valuetext="{speed} times"
+      aria-valuetext={m.voice_playback_speed_value({ speed })}
       oninput={(e) => onSpeed(e.currentTarget.value)}
       data-testid="voice-speed"
     />
@@ -83,7 +84,7 @@
   {#if canSetVolume}
     <div class={rowClass}>
       <div class={headClass}>
-        <label for="{uid}-volume">Volume</label>
+        <label for="{uid}-volume">{m.voice_playback_volume()}</label>
         <span class="tabular-nums" data-testid="voice-volume-value">{volumePercent}%</span>
       </div>
       <input
@@ -94,19 +95,19 @@
         max="100"
         step="5"
         value={volumePercent}
-        aria-valuetext="{volumePercent} percent"
+        aria-valuetext={m.voice_playback_volume_value({ percent: volumePercent })}
         oninput={(e) => onVolume(e.currentTarget.value)}
         data-testid="voice-volume"
       />
     </div>
   {:else}
     <div class={rowClass}>
-      <span class="text-muted-foreground text-xs font-medium">Volume</span>
+      <span class="text-muted-foreground text-xs font-medium">{m.voice_playback_volume()}</span>
       <p
         class="text-muted-foreground text-xs leading-relaxed"
         data-testid="voice-volume-unsupported"
       >
-        This browser does not let pages set the volume. Use your device's volume buttons.
+        {m.voice_playback_volume_unsupported()}
       </p>
     </div>
   {/if}

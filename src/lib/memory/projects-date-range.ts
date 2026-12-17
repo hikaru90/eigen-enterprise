@@ -1,10 +1,14 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { TimelineDateRangeValue } from './timeline-date-range'
 
 export const DEFAULT_PROJECTS_DATE_RANGE: TimelineDateRangeValue = {
   from: null,
   to: null,
   includeUndated: true,
-  label: 'All time',
+  /** Read in the current locale each time (a Paraglide getter); spreads copy the reader's words. */
+  get label() {
+    return m.memory_timeline_range_all_time()
+  },
 }
 
 function parseIsoOrNull(raw: string | null): string | null {
@@ -18,8 +22,8 @@ function parseIsoOrNull(raw: string | null): string | null {
 
 function fallbackLabel(from: string | null, to: string | null): string {
   if (from && to) return `${from.slice(0, 10)} – ${to.slice(0, 10)}`
-  if (from) return `From ${from.slice(0, 10)}`
-  if (to) return `Until ${to.slice(0, 10)}`
+  if (from) return m.memory_projects_range_from({ date: from.slice(0, 10) })
+  if (to) return m.memory_projects_range_until({ date: to.slice(0, 10) })
   return DEFAULT_PROJECTS_DATE_RANGE.label
 }
 

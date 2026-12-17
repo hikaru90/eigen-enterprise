@@ -34,10 +34,10 @@ export type ContactSeat = {
   title: string | null
 }
 
-const ROLE_LABEL: Record<OrgSeat['role'], string> = {
-  owner: 'Owner',
-  admin: 'Admin',
-  member: 'Member',
+const ROLE_LABEL: Record<OrgSeat['role'], (o: { locale: Locale }) => string> = {
+  owner: (o) => m.settings_members_role_owner({}, o),
+  admin: (o) => m.settings_members_role_admin({}, o),
+  member: (o) => m.settings_members_role_member({}, o),
 }
 
 export function buildQuickSearchEntries(input: {
@@ -100,15 +100,17 @@ export function buildQuickSearchEntries(input: {
       title: p.name,
       subtitle:
         p.kind === 'coworker'
-          ? 'AI co-worker'
-          : [ROLE_LABEL[p.role], p.title].filter(Boolean).join(' · '),
+          ? m.settings_aiusage_ai_coworker({}, { locale: input.locale })
+          : [ROLE_LABEL[p.role]({ locale: input.locale }), p.title].filter(Boolean).join(' · '),
       href: `/settings/org/${p.id}`,
     })),
     ...input.contacts.map((c) => ({
       kind: 'person' as const,
       id: `contact:${c.id}`,
       title: c.name,
-      subtitle: ['Contact', c.organisation ?? c.title].filter(Boolean).join(' · '),
+      subtitle: [m.email_inbox_recipient_contact({}, { locale: input.locale }), c.organisation ?? c.title]
+        .filter(Boolean)
+        .join(' · '),
       href: `/m/email/people/${c.id}`,
     })),
   ]

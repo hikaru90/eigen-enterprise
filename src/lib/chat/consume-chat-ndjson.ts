@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { ChatStreamEvent } from './chat-stream-types'
 
 export type ChatNdjsonDone = Extract<ChatStreamEvent, { type: 'done' }>
@@ -10,7 +11,7 @@ export class ChatStreamError extends Error {
   readonly code?: string
 
   constructor(event: Extract<ChatStreamEvent, { type: 'error' }>) {
-    super(event.error || 'Chat failed')
+    super(event.error || m.chat_failed())
     this.name = 'ChatStreamError'
     this.details = event.details
     this.code = event.code

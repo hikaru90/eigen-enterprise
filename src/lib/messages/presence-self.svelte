@@ -69,7 +69,7 @@
   </div>
   <div
     class="mt-2 flex items-center gap-2"
-    title="Others see that you’d rather not be disturbed. Notifications still arrive."
+    title={m.presence_dnd_hint()}
   >
     <Switch
       id={switchId}
@@ -93,7 +93,7 @@
       <Label for={shareId} class="text-xs font-normal text-foreground/80">{m.presence_share_where()}</Label>
     </div>
     <p id="{shareId}-hint" class="mt-1 text-xs text-muted-foreground" data-testid="presence-share-where-hint">
-      Others see which page you’re on; files and chats only if they can open them.
+      {m.presence_share_where_hint()}
     </p>
   {/if}
   {#if error}

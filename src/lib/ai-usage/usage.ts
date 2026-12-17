@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { MyAiUsageOutput } from '$lib/kernel/member-ai-cap-tools'
 import { formatAiEur } from './billing'
 import { formatAiUsd, formatTokens } from './format'
+import { m } from '$lib/paraglide/messages.js'
 
 export { formatAiUsd, formatTokens } from './format'
 
@@ -94,12 +95,12 @@ export function usageMeter(usage: AiUsageToday): UsageMeter {
 export function usageSentence(meter: UsageMeter): string {
   switch (meter.kind) {
     case 'no_cap':
-      return `Your AI use today: ${meter.spent}. The company has no daily cap.`
+      return m.ai_usage_sentence_no_cap({ spent: meter.spent })
     case 'exempt':
-      return `Your AI use today: ${meter.spent}. Owners and admins have no daily cap (members: ${meter.cap}).`
+      return m.ai_usage_sentence_exempt({ spent: meter.spent, cap: meter.cap })
     case 'capped':
       return meter.zone === 'over'
-        ? `Your AI use today: ${meter.spent} of ${meter.cap}. The daily cap is reached until midnight UTC.`
-        : `Your AI use today: ${meter.spent} of ${meter.cap} (${meter.left} left until midnight UTC).`
+        ? m.ai_usage_sentence_over({ spent: meter.spent, cap: meter.cap })
+        : m.ai_usage_sentence_capped({ spent: meter.spent, cap: meter.cap, left: meter.left })
   }
 }

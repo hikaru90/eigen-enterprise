@@ -1,3 +1,5 @@
+import { m } from '$lib/paraglide/messages.js'
+
 export type TranscribeAudioOptions = {
   language?: string
   signal?: AbortSignal
@@ -68,7 +70,7 @@ export async function parseTranscribeErrorResponse(res: Response): Promise<strin
   } catch {
     serverMessage = raw.trim()
   }
-  return serverMessage || `Transcription failed (${res.status})`
+  return serverMessage || m.capture_transcription_failed_status({ status: res.status })
 }
 
 /**

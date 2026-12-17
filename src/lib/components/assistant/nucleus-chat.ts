@@ -1,5 +1,6 @@
 import { UNATTRIBUTED_ID } from '$lib/ai-usage/overview'
-import { AI_TASKS, isAiTaskId } from '$lib/ai-usage/tasks'
+import { aiTaskLabel } from '$lib/ai-usage/labels'
+import { isAiTaskId } from '$lib/ai-usage/tasks'
 import { replyCostSchema, type ReplyCost, type ReplyCostPart } from '$lib/ai-usage/usage'
 import { approvalActionLabel } from '$lib/chat/approval-copy'
 import { CHAT_TOOL_COPY, toolLabel } from '$lib/chat/chat-stream-types'
@@ -136,7 +137,7 @@ export function replyCostPartLabel(part: Pick<ReplyCostPart, 'kind' | 'key'>): s
   if (part.kind === 'answer') return m.chat_reply_cost_part_answer()
   if (part.kind === 'tool') return CHAT_TOOL_COPY[part.key]?.title ?? part.key
   if (part.key === UNATTRIBUTED_ID) return m.chat_reply_cost_part_unattributed()
-  return isAiTaskId(part.key) ? AI_TASKS[part.key].label : part.key
+  return isAiTaskId(part.key) ? aiTaskLabel(part.key) : part.key
 }
 
 export function failedTurn(

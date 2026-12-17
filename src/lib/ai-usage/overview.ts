@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { aiBillingSchema, invoicedEur, type AiBilling } from './billing'
-import { AI_PRODUCT_IDS, AI_PRODUCTS, AI_TASK_IDS, AI_TASKS, isAiTaskId, type AiProductId } from './tasks'
+import { m } from '$lib/paraglide/messages.js'
+import { aiProductLabel, aiTaskLabel } from './labels'
+import { AI_PRODUCT_IDS, AI_TASK_IDS, AI_TASKS, isAiTaskId, type AiProductId } from './tasks'
 
 /**
  * The company's AI usage (plan/phase-ai-usage-overview.md §4): the cost log's grouped rows
@@ -16,8 +18,15 @@ export type AiUsageProductId = AiProductId | typeof UNATTRIBUTED_ID
 /** The products in their one display order, the unattributed bucket last. */
 export const USAGE_PRODUCT_IDS: readonly AiUsageProductId[] = [...AI_PRODUCT_IDS, UNATTRIBUTED_ID]
 
+/** A product's name in the reader's language (UNATTRIBUTED_LABEL is the English of the bucket). */
 export function usageProductLabel(id: AiUsageProductId): string {
-  return id === UNATTRIBUTED_ID ? UNATTRIBUTED_LABEL : AI_PRODUCTS[id].label
+  return id === UNATTRIBUTED_ID ? m.ai_usage_unattributed() : aiProductLabel(id)
+}
+
+/** A task's name in the reader's language; null is the unattributed bucket. */
+export function usageTaskLabel(task: string | null): string {
+  if (task === null) return m.ai_usage_unattributed()
+  return isAiTaskId(task) ? aiTaskLabel(task) : m.ai_usage_unknown_task({ task })
 }
 
 /** One group of the cost log: (principal, task, model, UTC day). */
@@ -138,11 +147,6 @@ function bucket<K, V>(map: Map<K, V>, key: K, make: () => V): V {
 const productOfTask = (task: string | null): AiUsageProductId =>
   task !== null && isAiTaskId(task) ? AI_TASKS[task].product : UNATTRIBUTED_ID
 
-const taskLabel = (task: string | null): string => {
-  if (task === null) return UNATTRIBUTED_LABEL
-  return isAiTaskId(task) ? AI_TASKS[task].label : `Unknown task “${task}”`
-}
-
 export function foldAiUsage(
   rows: readonly AiUsageRow[],
   period: { from: string | null; to: string | null },
@@ -182,7 +186,7 @@ export function foldAiUsage(
       const own = taskIds.filter((task) => productOfTask(task) === id).map((task) => ({ task, sum: tasks.get(task) ?? zero() }))
       const sum = zero()
       for (const task of own) add(sum, task.sum)
-      return { id, label: usageProductLabel(id), ...show(sum), tasks: own.map(({ task, sum }) => ({ id: task, label: taskLabel(task), ...show(sum) })) }
+      return { id, label: usageProductLabel(id), ...show(sum), tasks: own.map(({ task, sum }) => ({ id: task, label: usageTaskLabel(task), ...show(sum) })) }
     }),
     people: [...people]
       .map(([userId, p]) => ({

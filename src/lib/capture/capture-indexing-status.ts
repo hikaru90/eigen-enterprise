@@ -1,4 +1,5 @@
 import type { CaptureSubmitResult } from '$lib/capture/capture-result-types'
+import { m } from '$lib/paraglide/messages.js'
 
 export type CaptureIndexingListStatus = {
   label: string
@@ -14,22 +15,22 @@ export function captureIndexingListStatus(
   if (!detail || detail.enrichmentComplete) return null
 
   if (detail.queueStatus === 'awaiting_confirmation') {
-    return { label: 'Awaiting confirmation', spinning: false, failed: false }
+    return { label: m.capture_indexing_awaiting_confirmation(), spinning: false, failed: false }
   }
   if (detail.queueStatus === 'failed') {
-    return { label: 'Indexing failed', spinning: false, failed: true }
+    return { label: m.capture_indexing_failed(), spinning: false, failed: true }
   }
   if (detail.queueStatus === 'pending') {
-    return { label: 'Waiting to index', spinning: false, failed: false }
+    return { label: m.capture_indexing_waiting(), spinning: false, failed: false }
   }
   if (detail.queueStatus === 'processing') {
-    return { label: 'Indexing now', spinning: true, failed: false }
+    return { label: m.capture_indexing_now(), spinning: true, failed: false }
   }
   if (detail.queueStatus === 'complete') {
-    return { label: 'Indexing incomplete', spinning: false, failed: true }
+    return { label: m.capture_indexing_incomplete(), spinning: false, failed: true }
   }
   if (activelyPolling) {
-    return { label: 'Indexing in background', spinning: true, failed: false }
+    return { label: m.capture_indexing_background(), spinning: true, failed: false }
   }
   return null
 }
@@ -41,21 +42,23 @@ export function captureIndexingDetailMessage(
   if (thought.enrichmentComplete) return null
 
   if (thought.queueStatus === 'awaiting_confirmation') {
-    return 'Confirm how this capture should be stored before indexing starts.'
+    return m.capture_indexing_detail_confirm()
   }
   if (thought.queueStatus === 'pending') {
-    return 'Queue: waiting for indexing'
+    return m.capture_indexing_detail_pending()
   }
   if (thought.queueStatus === 'processing') {
-    return 'Queue: indexing now'
+    return m.capture_indexing_detail_processing()
   }
   if (thought.queueStatus === 'failed') {
-    return `Indexing failed${thought.queueError ? `: ${thought.queueError}` : ''}`
+    return thought.queueError
+      ? m.capture_indexing_detail_failed_reason({ reason: thought.queueError })
+      : m.capture_indexing_failed()
   }
   if (thought.queueStatus === 'complete') {
-    return 'Indexing did not finish — use Retry to complete entity links and semantic search.'
+    return m.capture_indexing_detail_incomplete()
   }
-  return 'Saved — indexing entities and links in the background. Keyword search on the text works now; semantic search after indexing completes.'
+  return m.capture_indexing_detail_background()
 }
 
 export function captureIndexingRetryEligible(

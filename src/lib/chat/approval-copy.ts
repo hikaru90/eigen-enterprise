@@ -1,27 +1,33 @@
+import { m } from '$lib/paraglide/messages.js'
+import type { Locale } from '$lib/paraglide/runtime'
+
+type In = { locale?: Locale }
+
 /** Plain-language copy for every tool the kernel gates (modules/index APPROVAL_REQUIRED_TOOLS, plus always-ask tools). */
-const APPROVAL_ACTION_COPY: Record<string, string> = {
-  'email.send_mail': 'Send an email',
-  'email.domain_add': 'Add a sender domain',
-  'email.domain_recheck': "Re-check a sender domain's DNS",
-  'email.sender_add': 'Add a sender address',
-  'email.send_template': 'Send a template email',
-  'email.contact_add': 'Add a person to a contact list',
-  'email.suppression_add': 'Stop mail to an address',
-  'email.suppression_remove': 'Allow mail to an address again',
-  'brand.set_activate': 'Make a brand guideline set the active one',
-  'brand.visual_set_activate': 'Make a visual brand set live across the company',
-  'website.publish_page': 'Publish a page of your website',
-  'website.delete_page': 'Delete a page of your website for good',
-  'settings.update': 'Change a company setting',
-  'repo.merge': 'Merge agent work into the company repository',
-  'kernel.module_deactivate': 'Switch off a module',
-  'kernel.module_release_install': 'Install another version of a module',
-  'kernel.module_release_rollback': 'Put back the version of a module that ran before',
-  'website.github_connect_repo': 'Connect a GitHub repository',
-  'website.github_disconnect_repo': 'Disconnect a GitHub repository',
+const APPROVAL_ACTION_COPY: Readonly<Record<string, (o: In) => string>> = {
+  'email.send_mail': (o) => m.approval_action_email_send_mail({}, o),
+  'email.domain_add': (o) => m.approval_action_email_domain_add({}, o),
+  'email.domain_recheck': (o) => m.approval_action_email_domain_recheck({}, o),
+  'email.sender_add': (o) => m.approval_action_email_sender_add({}, o),
+  'email.send_template': (o) => m.approval_action_email_send_template({}, o),
+  'email.contact_add': (o) => m.approval_action_email_contact_add({}, o),
+  'email.suppression_add': (o) => m.approval_action_email_suppression_add({}, o),
+  'email.suppression_remove': (o) => m.approval_action_email_suppression_remove({}, o),
+  'brand.set_activate': (o) => m.approval_action_brand_set_activate({}, o),
+  'brand.visual_set_activate': (o) => m.approval_action_brand_visual_set_activate({}, o),
+  'website.publish_page': (o) => m.approval_action_website_publish_page({}, o),
+  'website.delete_page': (o) => m.approval_action_website_delete_page({}, o),
+  'settings.update': (o) => m.approval_action_settings_update({}, o),
+  'repo.merge': (o) => m.approval_action_repo_merge({}, o),
+  'kernel.module_deactivate': (o) => m.approval_action_kernel_module_deactivate({}, o),
+  'kernel.module_release_install': (o) => m.approval_action_kernel_module_release_install({}, o),
+  'kernel.module_release_rollback': (o) => m.approval_action_kernel_module_release_rollback({}, o),
+  'website.github_connect_repo': (o) => m.approval_action_website_github_connect_repo({}, o),
+  'website.github_disconnect_repo': (o) => m.approval_action_website_github_disconnect_repo({}, o),
 }
 
-/** The gated action in plain words; a tool without copy still names itself. */
-export function approvalActionLabel(tool: string): string {
-  return APPROVAL_ACTION_COPY[tool] ?? `Run ${tool}`
+/** The gated action in plain words; a tool without copy still names itself. `locale` names a language other than the ambient one. */
+export function approvalActionLabel(tool: string, locale?: Locale): string {
+  const o = locale ? { locale } : {}
+  return APPROVAL_ACTION_COPY[tool]?.(o) ?? m.approval_action_run({ tool }, o)
 }

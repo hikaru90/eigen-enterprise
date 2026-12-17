@@ -1,4 +1,5 @@
 import { shownErrorOf, type AgentReport, type ShownError } from '$lib/errors/agent-report'
+import { m } from '$lib/paraglide/messages.js'
 
 /**
  * The browser side of a refused Memory / timeline API request (the one error
@@ -35,7 +36,7 @@ export async function requestErrorOf(res: Response): Promise<RequestError> {
     (body && typeof body === 'object' && 'message' in body
       ? shownErrorOf({ error: body.message, agent: (body as { agent?: unknown }).agent })
       : null)
-  return new RequestError(shown ?? { error: text || `Request failed (${res.status})`, agent: null })
+  return new RequestError(shown ?? { error: text || m.memory_request_failed({ status: res.status }), agent: null })
 }
 
 /** Any caught error as the page shows it. */

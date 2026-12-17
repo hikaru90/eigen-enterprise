@@ -6,6 +6,7 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import * as Dialog from '$lib/components/ui/dialog'
+  import { m } from '$lib/paraglide/messages.js'
   import { onInstallChange, readInstallEnvironment, runNativeInstall } from './install'
   import { installGuide, type InstallGuide } from './install-prompt'
 
@@ -75,7 +76,7 @@
       copied = true
     } catch (err) {
       error = {
-        error: `Could not copy the link: ${reason(err)}`,
+        error: m.pwa_install_copy_failed({ reason: reason(err) }),
         attempted: 'Copying the app link to the clipboard (Install app)',
       }
     }
@@ -91,31 +92,29 @@
 <Dialog.Root {open} {onOpenChange}>
   <Dialog.Content class="max-w-md" data-testid="install-app-dialog" data-kind={guide?.kind}>
     <Dialog.Header>
-      <Dialog.Title>Install the app</Dialog.Title>
+      <Dialog.Title>{m.member_welcome_install()}</Dialog.Title>
       <Dialog.Description>
-        Your company on your home screen or dock: opens full-screen, launches instantly, and gets
-        notifications.
+        {m.pwa_install_description()}
       </Dialog.Description>
     </Dialog.Header>
 
     {#if guide?.kind === 'installed'}
       <p class="text-sm" data-testid="install-installed">
-        You are using the installed app already.
+        {m.pwa_install_already()}
       </p>
     {:else if guide?.kind === 'just-installed'}
       <p class="flex items-center gap-2 text-sm" data-testid="install-done">
         <Check class="size-4 text-primary" aria-hidden="true" />
-        Installed. Open it from your home screen, dock or app list.
+        {m.pwa_install_done()}
       </p>
     {:else if guide?.kind === 'insecure'}
       <p class="text-sm" data-testid="install-insecure">
-        Browsers only install apps from a secure (https) address. Open this site over https to
-        install it.
+        {m.pwa_install_insecure()}
       </p>
     {:else if guide?.kind === 'native'}
       <Button disabled={installing} onclick={() => void install()} data-testid="install-native">
         {#if installing}<LoaderCircle class="size-4 animate-spin" aria-hidden="true" />{/if}
-        Install
+        {m.pwa_install_button()}
       </Button>
     {:else if guide?.kind === 'steps'}
       <ol class="list-decimal space-y-1.5 pl-5 text-sm" data-testid="install-steps">
@@ -131,10 +130,10 @@
         onclick={() => void copyLink()}
         data-testid="install-copy-link"
       >
-        {#if copied}<Check class="size-4" aria-hidden="true" /> Link copied{:else}<Copy
+        {#if copied}<Check class="size-4" aria-hidden="true" /> {m.pwa_install_link_copied()}{:else}<Copy
             class="size-4"
             aria-hidden="true"
-          /> Copy link{/if}
+          /> {m.pwa_install_copy_link()}{/if}
       </Button>
     {/if}
 

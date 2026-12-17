@@ -5,13 +5,31 @@
  * page shows its own fixed words, never the server's text.
  */
 
+import { m } from '$lib/paraglide/messages.js'
+
 export type ApprovalDecision = 'approved' | 'denied'
 export type ApprovalMode = 'ask' | 'reasonable' | 'allow_all'
 
-export const APPROVAL_MODE_OPTIONS: ReadonlyArray<{ value: ApprovalMode; label: string }> = [
-  { value: 'ask', label: 'Ask every time' },
-  { value: 'reasonable', label: 'Make reasonable choices' },
-  { value: 'allow_all', label: 'Allow everything' },
+/** The modes in display order; each label reads the reader's language at use. */
+export const APPROVAL_MODE_OPTIONS: ReadonlyArray<{ readonly value: ApprovalMode; readonly label: string }> = [
+  {
+    value: 'ask',
+    get label() {
+      return m.approval_mode_ask()
+    },
+  },
+  {
+    value: 'reasonable',
+    get label() {
+      return m.approval_mode_reasonable()
+    },
+  },
+  {
+    value: 'allow_all',
+    get label() {
+      return m.approval_mode_allow_all()
+    },
+  },
 ]
 
 export type DecidedApproval = { id: string; toolName: string; status: ApprovalDecision }

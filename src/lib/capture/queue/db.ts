@@ -8,6 +8,7 @@ import {
   type CaptureQueueItem,
   type CaptureQueueStatus,
 } from './types'
+import { m } from '$lib/paraglide/messages.js'
 
 const CAPTURE_QUEUE_DRAIN_LOCK_TTL_MS = 120_000
 
@@ -199,7 +200,7 @@ export async function recoverStuckProcessingCaptureItems(): Promise<number> {
       await updateCaptureQueueItem(item.id, {
         status: 'failed',
         attempts,
-        lastError: 'Capture interrupted before completion (reload or tab closed)',
+        lastError: m.capture_interrupted(),
       })
     } else {
       await setCaptureQueueStatus(item.id, 'pending', { attempts })

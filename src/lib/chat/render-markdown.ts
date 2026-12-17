@@ -1,6 +1,7 @@
 import type { Config } from 'isomorphic-dompurify'
 import DOMPurify from 'isomorphic-dompurify'
 import { marked } from 'marked'
+import { m } from '$lib/paraglide/messages.js'
 import { citationDisplayLabel, replaceCitationTokens } from './citation-tokens'
 
 function escapeHtml(value: string): string {
@@ -14,9 +15,8 @@ function escapeHtml(value: string): string {
 /** Turn raw citation tokens into compact inline citation chips for chat display. */
 export function formatCitationTokens(source: string): string {
   return replaceCitationTokens(source, (id) => {
-    const safeId = escapeHtml(id)
     const label = escapeHtml(citationDisplayLabel(id))
-    return `<span class="chat-citation" title="Source ${safeId}">${label}</span>`
+    return `<span class="chat-citation" title="${escapeHtml(m.chat_citation_source({ id }))}">${label}</span>`
   })
 }
 

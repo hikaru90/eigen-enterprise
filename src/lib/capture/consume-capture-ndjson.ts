@@ -1,4 +1,5 @@
 import type { CaptureIngestPhase } from './ingest-phases'
+import { m } from '$lib/paraglide/messages.js'
 
 export type CaptureNdjsonLine =
   | { type: 'progress'; phase: CaptureIngestPhase }
@@ -47,7 +48,7 @@ export async function consumeCaptureNdjsonStream<T>(
           continue
         }
         if (obj.type === 'error') {
-          throw new Error(obj.error || 'Capture failed')
+          throw new Error(obj.error || m.capture_failed())
         }
         if (obj.type === 'done') {
           return obj.thought as T
