@@ -20,6 +20,7 @@
   import { whereOf } from '$lib/presence/report'
   import { DASHBOARD_AREA } from '$lib/presence/where'
   import NotificationsBanner from '$lib/pwa/notifications-banner.svelte'
+  import SupportBubble from '$lib/support/support-bubble.svelte'
   import { shellVisible } from '$lib/shell/nav'
   import NavProgress from '$lib/shell/nav-progress.svelte'
   import { ShellFeeds } from '$lib/shell/shell-feeds'
@@ -212,6 +213,10 @@
       me={data.callWaitingAlerts ? data.user.id : null}
       quiet={() => selfPresence?.view?.doNotDisturb === true}
     />
+  {/if}
+  {#if data.user && data.support}
+    <!-- "Help from eigenEnterprise": hosted boxes with a support pass only (self-hosted never has one). -->
+    <SupportBubble support={data.support} />
   {/if}
   {#if closureToasts}
     <ClosureToast toasts={closureToasts} />

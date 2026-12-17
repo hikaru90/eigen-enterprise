@@ -178,3 +178,40 @@ describe('(nucleus) layout load', () => {
     expect(data.shell.dictation).toEqual({ ready: false, missing: 'endpoint_key' })
   })
 })
+
+describe('(nucleus) layout load: the help bubble (plan/phase-support-channels.md)', () => {
+  const pass = { pass: 'eyJ2IjoxfQ.c2ln', chatOrigin: 'https://one.eigenenterprise.app', siteId: 'site-1' }
+  const signedIn = () =>
+    ({ parent: async () => ({}), locals: { user: { id: 'owner', name: 'Ada', email: 'ada@acme.test' } }, url: new URL('http://os.test/') }) as unknown as Parameters<typeof load>[0]
+
+  it('no pass (self-hosted): no bubble', async () => {
+    kernelHolder.kernel = await kernel([])
+    delete process.env.EE_SUPPORT_PASS
+    expect(((await load(signedIn())) as { support?: unknown }).support).toBeNull()
+  })
+
+  it('with a pass: the widget from the chat origin, with the signed-in person', async () => {
+    kernelHolder.kernel = await kernel([])
+    process.env.EE_SUPPORT_PASS = JSON.stringify(pass)
+    try {
+      expect(((await load(signedIn())) as { support?: unknown }).support).toEqual({
+        ...pass,
+        widgetSrc: 'https://one.eigenenterprise.app/pub/support/static/widget.js',
+        name: 'Ada',
+        email: 'ada@acme.test',
+      })
+    } finally {
+      delete process.env.EE_SUPPORT_PASS
+    }
+  })
+
+  it('a broken pass fails the load loudly', async () => {
+    kernelHolder.kernel = await kernel([])
+    process.env.EE_SUPPORT_PASS = '{'
+    try {
+      await expect(load(signedIn())).rejects.toThrow(/EE_SUPPORT_PASS/)
+    } finally {
+      delete process.env.EE_SUPPORT_PASS
+    }
+  })
+})

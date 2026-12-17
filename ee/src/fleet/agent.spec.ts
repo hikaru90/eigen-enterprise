@@ -718,6 +718,35 @@ describe('fleet: desired state (level-triggered)', () => {
     expect(f.state().workloads[0]!.secrets).not.toContain('EE_PLAN')
   })
 
+  it('supportPass: os gets it as EE_SUPPORT_PASS, the same pass again neither commits nor reconciles, a new one does, null removes it', async () => {
+    const f = fakeHost({ managed: true })
+    const agent = new FleetAgent(f.host)
+    const support = { pass: 'eyJ2IjoxfQ.c2ln', chatOrigin: 'https://one.eigenenterprise.app', siteId: 'site-1' }
+    f.setAnswer(desired({ supportPass: support }))
+    expect((await agent.poll()).ok).toBe(true)
+    expect(JSON.parse(f.secrets['os']!['EE_SUPPORT_PASS']!)).toEqual(support)
+    expect(f.state().workloads[0]!.secrets).toContain('EE_SUPPORT_PASS')
+    expect(JSON.parse(String(f.calls[0]!.init.body)).features).toContain('supportPass')
+    const commits = f.commits.length
+    const reconciles = f.host.reconcile.mock.calls.length
+    f.setAnswer(desired({ supportPass: support }))
+    expect((await agent.poll()).ok).toBe(true)
+    expect(f.commits).toHaveLength(commits)
+    expect(f.host.reconcile.mock.calls.length).toBe(reconciles)
+    expect(f.logs.map((l) => l.message).join('\n')).not.toContain(support.pass)
+    f.setAnswer(desired({ supportPass: { ...support, pass: 'eyJ2IjoyfQ.c2ln' } }))
+    expect((await agent.poll()).ok).toBe(true)
+    expect(JSON.parse(f.secrets['os']!['EE_SUPPORT_PASS']!).pass).toBe('eyJ2IjoyfQ.c2ln')
+    expect(f.host.reconcile.mock.calls.length).toBe(reconciles + 1)
+    f.setAnswer(desired({}))
+    expect((await agent.poll()).ok).toBe(true)
+    expect(f.secrets['os']!['EE_SUPPORT_PASS']).toBeDefined()
+    f.setAnswer(desired({ supportPass: null }))
+    expect((await agent.poll()).ok).toBe(true)
+    expect(f.secrets['os']!['EE_SUPPORT_PASS']).toBeUndefined()
+    expect(f.state().workloads[0]!.secrets).not.toContain('EE_SUPPORT_PASS')
+  })
+
   it('domains: a desired state without domains leaves the EE_DOMAINS_* secrets alone', async () => {
     const f = fakeHost({ managed: true })
     const agent = new FleetAgent(f.host)

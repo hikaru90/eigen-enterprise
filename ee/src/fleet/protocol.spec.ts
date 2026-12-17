@@ -293,3 +293,32 @@ describe('escrow (the control plane keeps a copy of the backup key)', () => {
     expect(FLEET_PATHS.escrow).toBe('/api/fleet/v1/escrow')
   })
 })
+
+describe('support pass (feature supportPass)', () => {
+  const ok = { pass: 'eyJ2IjoxfQ.c2lnbmF0dXJl', chatOrigin: 'https://one.eigenenterprise.app', siteId: 'site-1' }
+
+  it('is appended after plan', () => {
+    expect(FLEET_FEATURES.indexOf('supportPass')).toBe(FLEET_FEATURES.indexOf('plan') + 1)
+    expect(FLEET_FEATURES.at(-1)).toBe('supportPass')
+  })
+
+  it('desired.supportPass is strict, nullable and optional', () => {
+    expect(desiredV1.parse({ protocol: 1, pollSeconds: 60, supportPass: ok }).supportPass).toEqual(ok)
+    expect(desiredV1.parse({ protocol: 1, pollSeconds: 60, supportPass: null }).supportPass).toBeNull()
+    expect(desiredV1.parse({ protocol: 1, pollSeconds: 60 }).supportPass).toBeUndefined()
+    expect(() => desiredV1.parse({ protocol: 1, pollSeconds: 60, supportPass: { ...ok, extra: 1 } })).toThrow()
+  })
+
+  it('refuses a pass without exactly one dot, a non-https or non-origin chat origin, an empty site', () => {
+    for (const bad of [
+      { ...ok, pass: 'nodot' },
+      { ...ok, pass: 'a.b.c' },
+      { ...ok, pass: 'a+b.c' },
+      { ...ok, chatOrigin: 'http://one.eigenenterprise.app' },
+      { ...ok, chatOrigin: 'https://one.eigenenterprise.app/pub' },
+      { ...ok, siteId: '' },
+      { ...ok, siteId: 'x'.repeat(101) },
+    ])
+      expect(() => desiredV1.parse({ protocol: 1, pollSeconds: 60, supportPass: bad })).toThrow()
+  })
+})

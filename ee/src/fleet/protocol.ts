@@ -48,7 +48,7 @@ export const POLL_SECONDS = { min: 15, max: 3600, default: 60 } as const
  * must leave every other field at its neutral value for that box. New features
  * are added here (append only), never repurposed.
  */
-export const FLEET_FEATURES = ['release', 'suspended', 'backup', 'platformAi', 'backupRequestedAt', 'escrowBackupKey', 'mail', 'domains', 'claims', 'hostedAddress', 'platformAiProvider', 'aiUsage', 'platformAiSearch', 'platformAiSearchLinkup', 'plan'] as const
+export const FLEET_FEATURES = ['release', 'suspended', 'backup', 'platformAi', 'backupRequestedAt', 'escrowBackupKey', 'mail', 'domains', 'claims', 'hostedAddress', 'platformAiProvider', 'aiUsage', 'platformAiSearch', 'platformAiSearchLinkup', 'plan', 'supportPass'] as const
 export type FleetFeature = (typeof FLEET_FEATURES)[number]
 
 /**
@@ -317,6 +317,21 @@ export const planV1 = z.object({
 })
 export type PlanV1 = z.infer<typeof planV1>
 
+/**
+ * Feature `supportPass` (plan/phase-support-channels.md): Cloud's signed statement of which hosted
+ * company this box is and its plan (`<base64url payload>.<base64url Ed25519 signature>`), the
+ * support instance's https origin and the support site id. os shows the "Help" bubble only with it.
+ * Cloud re-signs rarely and otherwise sends the same pass, so the box sees no change.
+ */
+export const supportPassV1 = z
+  .object({
+    pass: z.string().regex(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/).max(8192),
+    chatOrigin: httpsOrigin.refine((u) => new URL(u).origin === u, { message: 'must be an origin' }),
+    siteId: z.string().min(1).max(100),
+  })
+  .strict()
+export type SupportPassV1 = z.infer<typeof supportPassV1>
+
 /** Known fields, each optional so a box can tell "not sent" from "sent as null". */
 const desiredKnown = {
   protocol: z.literal(FLEET_PROTOCOL),
@@ -350,6 +365,8 @@ const desiredKnown = {
   aiUsage: aiUsageDesiredV1.nullable().optional(),
   /** Feature `plan`: the limits os enforces; null = none. */
   plan: planV1.nullable().optional(),
+  /** Feature `supportPass`: the help bubble's pass; null = none (self-hosted never gets one). */
+  supportPass: supportPassV1.nullable().optional(),
 }
 
 export const desiredV1 = z.object(desiredKnown).strip()

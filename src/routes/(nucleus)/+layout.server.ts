@@ -1,5 +1,6 @@
 import type { LayoutServerLoad } from './$types'
 import { error } from '@sveltejs/kit'
+import { env } from '$env/dynamic/private'
 import { isHosted } from '$lib/server/hosted'
 import type { UnreadSeed } from '$lib/messages/unread-count.svelte'
 import { loadEmbed } from '$lib/module-host/embed'
@@ -11,6 +12,7 @@ import { userCapabilities } from '$lib/server/auth/require-capability'
 import { appKernel } from '$lib/server/boot'
 import { speechToTextReadiness } from '$lib/server/llm/speech-readiness'
 import { companyIdentity } from '$lib/server/overview/sources'
+import { supportBubble, supportPassFromEnv, type SupportBubble } from '$lib/server/support/pass'
 import { loadCallWaitingAlertsEnabled } from '$lib/server/settings/notification-settings'
 import { buildShellNav, type ShellData } from '$lib/shell/nav'
 import { ASSISTANT_MODULE_ID } from '../../lib/core-modules/assistant/manifest'
@@ -42,7 +44,7 @@ async function messagesUnread(userId: string): Promise<UnreadSeed> {
   return (await getPort<MessagesChat>('messages.chat')).unreadSeed(userId)
 }
 
-export const load: LayoutServerLoad = async (event): Promise<{ shell: ShellData | null; liveFeeds?: LiveFeeds; messagesUnread?: UnreadSeed; callWaitingAlerts?: boolean; coworkerProfile?: EmbedPayload | null }> => {
+export const load: LayoutServerLoad = async (event): Promise<{ shell: ShellData | null; liveFeeds?: LiveFeeds; messagesUnread?: UnreadSeed; callWaitingAlerts?: boolean; coworkerProfile?: EmbedPayload | null; support?: SupportBubble | null }> => {
   const { locals } = event
   if (!locals.user) return { shell: null }
   // A page of a switched-off plugin (the plugin gate, src/hooks.server.ts): one
@@ -63,6 +65,8 @@ export const load: LayoutServerLoad = async (event): Promise<{ shell: ShellData 
     // A co-worker's profile panel: co-workers' embed `coworkers.profile-panel`, while the address names
     // one (`?coworker=<id>`, set by openCoworkerProfile); null when co-workers is off (no panel).
     coworkerProfile: event.url.searchParams.has('coworker') ? await loadEmbed(event, 'coworkers.profile-panel') : null,
+    // "Help from eigenEnterprise" (plan/phase-support-channels.md): only on a hosted box Cloud gave a pass.
+    support: supportBubble(supportPassFromEnv(env), { name: locals.user.name, email: locals.user.email }),
     liveFeeds: { calls: callsOn, presence: activations.get('messages') === true },
     shell: {
       companyName: identity.name,

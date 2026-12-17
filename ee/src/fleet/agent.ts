@@ -83,6 +83,8 @@ export const MAIL_SECRETS = ['EE_MAIL_REGION', 'EE_MAIL_ACCESS_KEY_ID', 'EE_MAIL
 export const DOMAINS_SECRETS = ['EE_DOMAINS_API_BASE', 'EE_DOMAINS_TOKEN'] as const
 /** Feature `plan`: the company's plan limits as JSON (protocol planV1), for os to enforce; absent = no limits. */
 export const PLAN_SECRETS = ['EE_PLAN'] as const
+/** Feature `supportPass`: the help bubble's pass as JSON (protocol supportPassV1), for os; absent = no bubble. */
+export const SUPPORT_PASS_SECRETS = ['EE_SUPPORT_PASS'] as const
 export const UPGRADE_UNIT = 'ee-fleet-upgrade'
 export const FLEET_AUTHOR = 'fleet'
 /** Fleet-set backups: daily at 03:xx UTC, kept 30 days (the target is the control plane's; the cadence is ee's). */
@@ -346,6 +348,7 @@ export class FleetAgent {
     if (d.domains !== undefined) await step('domains', () => this.applyDomains(d.domains!))
     // Absent = a control plane that doesn't send claims: nothing to show, so nothing kept.
     await step('claims', () => this.host.saveClaims(d.claims ?? null))
+    if (d.supportPass !== undefined) await step('supportPass', () => this.applySupportPass(d.supportPass!))
     if (d.hostedAddress !== undefined) await step('hostedAddress', () => this.applyHostedAddress(d.hostedAddress!))
     if (d.backup !== undefined) await step('backup', () => this.applyBackup(d.backup!))
     if (d.escrowBackupKey === true) await step('escrowBackupKey', () => this.applyEscrowBackupKey())
@@ -491,6 +494,19 @@ export class FleetAgent {
       removed: 'managed: plan limits removed from os',
       type: 'fleet.plan',
       log: plan ? `plan limits set for os (${plan.maxSeats === null ? 'any number of people' : `up to ${plan.maxSeats} people`})` : 'plan limits removed from os',
+    })
+  }
+
+  /**
+   * Feature `supportPass`: level-triggered like every os secret, so the same pass on every poll changes
+   * nothing and os redeploys only when the value really changed. The pass never reaches a log.
+   */
+  private async applySupportPass(support: DesiredV1['supportPass']): Promise<void> {
+    await this.applyOsSecrets(SUPPORT_PASS_SECRETS, support ? { EE_SUPPORT_PASS: JSON.stringify(support) } : null, {
+      set: 'managed: support pass set for os',
+      removed: 'managed: support pass removed from os',
+      type: 'fleet.supportPass',
+      log: support ? `support pass set for os (${support.chatOrigin})` : 'support pass removed from os',
     })
   }
 
