@@ -106,7 +106,7 @@ function git(args) {
     return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
   } catch (err) {
     const stderr = err && err.stderr ? String(err.stderr).trim() : ''
-    throw new Error(stderr || (err instanceof Error ? err.message : String(err)))
+    throw new Error(stderr || (err instanceof Error ? err.message : String(err)), { cause: err })
   }
 }
 
