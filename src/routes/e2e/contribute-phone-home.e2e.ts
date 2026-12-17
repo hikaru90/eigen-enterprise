@@ -173,7 +173,11 @@ test('Contribute phone-home: on by default, scrubbed and signed to the central b
     expect(put.signatureOk).toBe(true)
     sentBody = put.body
     const sent = JSON.parse(sentBody) as Record<string, unknown>
-    expect(Object.keys(sent).sort()).toEqual([...HUB_CONTRIBUTION_KEYS].sort())
+    // Exactly the contract: every key sent is allowlisted and every required key is there. company_name is
+    // optional (c2ef4e32) and only a contribute release that sends it puts it on the wire.
+    const required = HUB_CONTRIBUTION_KEYS.filter((k) => !hubContributionV1.shape[k].isOptional())
+    expect(HUB_CONTRIBUTION_KEYS).toEqual(expect.arrayContaining(Object.keys(sent)))
+    expect(Object.keys(sent)).toEqual(expect.arrayContaining(required))
     expect(hubContributionV1.parse(sent)).toMatchObject({
       v: 1,
       remote_id: stored.id,
