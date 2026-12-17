@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { error, redirect } from '@sveltejs/kit'
 import { AudienceError } from '../../../../../../../lib/core-modules/email/platform/flows/service'
@@ -58,7 +59,7 @@ export const actions: Actions = {
       try {
         graph = JSON.parse(field(form, 'graph'))
       } catch {
-        throw new AudienceError('The flow could not be read; reload the page.')
+        throw new AudienceError(m.email_flow_unreadable())
       }
       await emailPlatform().audience.updateFlow(params.id, {
         name: field(form, 'name'),
@@ -72,7 +73,7 @@ export const actions: Actions = {
     await requireAdmin(locals)
     const status = field(await request.formData(), 'status')
     return act('status', 'Changing a marketing flow’s status', async () => {
-      if (status !== 'active' && status !== 'paused') throw new AudienceError('Unknown status.')
+      if (status !== 'active' && status !== 'paused') throw new AudienceError(m.email_flow_unknown_status())
       return { status: (await emailPlatform().audience.setFlowStatus(params.id, status)).status }
     })
   },

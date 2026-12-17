@@ -185,7 +185,7 @@
       const res = await fetch(`/api/temporal-events/${encodeURIComponent(eventId)}`, {
         method: 'DELETE',
       })
-      if (!res.ok) throw new Error((await res.text()) || `Request failed (${res.status})`)
+      if (!res.ok) throw new Error((await res.text()) || m.memory_project_request_failed({ status: res.status }))
       const body = (await res.json()) as { summary: string }
       optimisticItems = items.filter((item) => item.id !== eventId)
       selectedItem = null

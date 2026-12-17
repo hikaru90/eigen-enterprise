@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { error, fail } from '@sveltejs/kit'
 import type { WikiSearchHit } from '$lib/server/brain/wiki/search'
@@ -13,7 +14,7 @@ import { personRun } from '$lib/server/org/person-run'
  */
 export const load: PageServerLoad = async ({ locals, parent, url }) => {
   await parent()
-  if (!locals.user) error(401, 'Sign in to read the company wiki.')
+  if (!locals.user) error(401, m.memory_wiki_sign_in())
   const user = locals.user
   const query = (url.searchParams.get('q') ?? '').trim()
   const showHistory = url.searchParams.get('history') === '1'

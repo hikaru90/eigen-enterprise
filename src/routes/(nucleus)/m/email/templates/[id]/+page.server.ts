@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { error, redirect } from '@sveltejs/kit'
 import { z } from 'zod'
@@ -39,7 +40,7 @@ function draftFrom(form: FormData) {
   try {
     sampleVariables = sample.parse(JSON.parse(field(form, 'sampleVariables') || '{}'))
   } catch {
-    throw new TemplateError('The sample values must be plain text.')
+    throw new TemplateError(m.email_sample_values_plain())
   }
   return {
     name: field(form, 'name'),

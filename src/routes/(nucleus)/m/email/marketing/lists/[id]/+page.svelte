@@ -261,7 +261,7 @@
         </div>
         <div class="grid gap-1.5">
           <Label for="list-fields">{m.email_list_fields()}</Label>
-          <Input id="list-fields" name="fields" value={l.fields.join(', ')} placeholder="company, plan" data-testid="list-fields" />
+          <Input id="list-fields" name="fields" value={l.fields.join(', ')} placeholder={m.email_list_fields_placeholder()} data-testid="list-fields" />
           <p class="text-xs text-muted-foreground">{m.email_list_fields_hint({ placeholder: '{{ name }}' })}</p>
         </div>
         <label class="flex items-start gap-2 text-sm">

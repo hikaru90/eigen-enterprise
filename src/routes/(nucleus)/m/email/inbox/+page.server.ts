@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { DraftFields, DraftView } from '../../../../../lib/core-modules/email/inbox/drafts'
 import type { ComposeDraft, SavedDraft, Upload } from '../../../../../lib/core-modules/email/inbox/send'
 import type { MoveTarget } from '../../../../../lib/core-modules/email/inbox/types'
@@ -217,7 +218,7 @@ const messageAction = (
     const form = await request.formData()
     return act(name, `Changing a mail in the inbox (${name})`, async () => {
       const messageId = field(form, 'messageId')
-      if (!isUuid(messageId)) throw new InboxError('not_found', 'No such mail.')
+      if (!isUuid(messageId)) throw new InboxError('not_found', m.email_inbox_no_such_mail())
       await run(me.userId, messageId, form)
       return { messageId }
     })
@@ -248,7 +249,7 @@ function bulkChange(form: FormData): MailChange {
   if ((kind === 'label' || kind === 'unlabel') && isUuid(labelId ?? '')) {
     return { label: { labelId: labelId!, on: kind === 'label' } }
   }
-  throw new InboxError('invalid', 'No such change for the selected mail.')
+  throw new InboxError('invalid', m.email_inbox_no_such_change())
 }
 
 /** The compose form's files (empty file inputs post a nameless empty part, which is no attachment). */
@@ -280,7 +281,7 @@ function draftRef(form: FormData): { draftId: string; version: number } | null {
   if (draftId === '') return null
   const version = Number(field(form, 'draftVersion'))
   if (!isUuid(draftId) || !Number.isInteger(version) || version < 1)
-    throw new InboxError('not_found', 'No such draft.')
+    throw new InboxError('not_found', m.email_inbox_no_such_draft())
   return { draftId, version }
 }
 
@@ -299,12 +300,12 @@ const savedView = (d: DraftView): SavedDraft => ({
 /** What was opened to write: mailbox, mode and the mail it answers. */
 function composeTarget(form: FormData): { mailboxId: string; mode: ComposeMode; parentId: string | null } {
   const mailboxId = field(form, 'mailboxId')
-  if (!isUuid(mailboxId)) throw new InboxError('not_found', 'No such mailbox.')
+  if (!isUuid(mailboxId)) throw new InboxError('not_found', m.email_inbox_no_such_mailbox())
   const mode = field(form, 'mode')
   if (!(COMPOSE_MODES as readonly string[]).includes(mode))
-    throw new InboxError('invalid', 'This form doesn’t say what to send.')
+    throw new InboxError('invalid', m.email_inbox_form_no_send())
   const parent = field(form, 'parentId')
-  if (parent !== '' && !isUuid(parent)) throw new InboxError('not_found', 'No such mail.')
+  if (parent !== '' && !isUuid(parent)) throw new InboxError('not_found', m.email_inbox_no_such_mail())
   return { mailboxId, mode: mode as ComposeMode, parentId: parent === '' ? null : parent }
 }
 
@@ -367,7 +368,7 @@ export const actions: Actions = {
     const form = await request.formData()
     return actOnDraft('deleteDraft', 'Deleting a mail draft in the inbox', async () => {
       const ref = draftRef(form)
-      if (!ref) throw new InboxError('not_found', 'No such draft.')
+      if (!ref) throw new InboxError('not_found', m.email_inbox_no_such_draft())
       await deleteDraft(await inboxDeps(), me.userId, ref)
       return { draftId: ref.draftId }
     })
@@ -398,7 +399,7 @@ export const actions: Actions = {
     const form = await request.formData()
     return act('todoTask', 'Making a task from a mail’s to-do', async () => {
       const todoId = field(form, 'todoId')
-      if (!isUuid(todoId)) throw new InboxError('not_found', 'No such to-do.')
+      if (!isUuid(todoId)) throw new InboxError('not_found', m.email_inbox_no_such_todo())
       return todoToTask(await inboxDeps(), me.userId, todoId, async (title) => {
         const out = await personRun<{ task: { id: string } }>({ id: me.userId }, 'memory.create_task', { title })
         return { taskId: out.task.id }
@@ -427,7 +428,7 @@ export const actions: Actions = {
     const form = await request.formData()
     return act('createLabel', 'Creating a label in the inbox', async () => {
       const mailboxId = field(form, 'mailboxId')
-      if (!isUuid(mailboxId)) throw new InboxError('not_found', 'No such mailbox.')
+      if (!isUuid(mailboxId)) throw new InboxError('not_found', m.email_inbox_no_such_mailbox())
       const label = await createLabel(await inboxDeps(), me.userId, {
         mailboxId,
         name: field(form, 'name'),
@@ -441,14 +442,14 @@ export const actions: Actions = {
     const form = await request.formData()
     return act('deleteLabel', 'Deleting a label in the inbox', async () => {
       const labelId = field(form, 'labelId')
-      if (!isUuid(labelId)) throw new InboxError('not_found', 'No such label.')
+      if (!isUuid(labelId)) throw new InboxError('not_found', m.email_inbox_no_such_label())
       await deleteLabel(await inboxDeps(), me.userId, { labelId })
       return {}
     })
   },
   label: messageAction('label', async (userId, messageId, form) => {
     const labelId = field(form, 'labelId')
-    if (!isUuid(labelId)) throw new InboxError('not_found', 'No such label.')
+    if (!isUuid(labelId)) throw new InboxError('not_found', m.email_inbox_no_such_label())
     await setMessageLabel(await inboxDeps(), userId, {
       messageId,
       labelId,

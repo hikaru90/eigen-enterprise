@@ -19,6 +19,7 @@
   import { PresenceFocus, setPresenceFocus } from '$lib/presence/focus.svelte'
   import { whereOf } from '$lib/presence/report'
   import { DASHBOARD_AREA } from '$lib/presence/where'
+  import { m } from '$lib/paraglide/messages.js'
   import NotificationsBanner from '$lib/pwa/notifications-banner.svelte'
   import SupportBubble from '$lib/support/support-bubble.svelte'
   import { shellVisible } from '$lib/shell/nav'
@@ -90,7 +91,7 @@
           win: () => window,
           fetch: (input, init) => fetch(input, init),
           areaName: (area) =>
-            area === DASHBOARD_AREA ? 'Dashboard' : (navItems.find((i) => i.id === area)?.name ?? null),
+            area === DASHBOARD_AREA ? m.nav_shell_dashboard() : (navItems.find((i) => i.id === area)?.name ?? null),
         })
       : null,
   )

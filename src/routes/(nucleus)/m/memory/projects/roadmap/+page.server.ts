@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { fail, redirect } from '@sveltejs/kit'
 import { z } from 'zod'
@@ -28,7 +29,7 @@ const status = z.enum(['planned', 'in_progress', 'shipped'])
 const kind = z.enum(['feature', 'fix', 'chore'])
 
 const addInput = z.object({
-  title: z.string().trim().min(1, 'Give the item a title.'),
+  title: z.string().trim().min(1, { error: () => m.memory_roadmap_title_required() }),
   detail: z.string().trim().default(''),
   kind: kind.default('feature'),
   status: status.default('planned'),
@@ -36,7 +37,7 @@ const addInput = z.object({
 
 const updateInput = z.object({
   id: z.string().min(1),
-  title: z.string().trim().min(1, 'Give the item a title.').optional(),
+  title: z.string().trim().min(1, { error: () => m.memory_roadmap_title_required() }).optional(),
   detail: z.string().trim().optional(),
   kind: kind.optional(),
   status: status.optional(),

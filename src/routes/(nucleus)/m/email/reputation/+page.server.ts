@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import {
   REPUTATION_THRESHOLDS,
@@ -35,9 +36,9 @@ export const load: PageServerLoad = async ({ locals }) => {
         ...s,
         label:
           s.dimension === 'ref' && flowName.has(s.value)
-            ? `Flow “${flowName.get(s.value)}”`
+            ? m.email_reputation_slice_flow({ name: flowName.get(s.value)! })
             : s.dimension === 'ref' && campaignName.has(s.value)
-              ? `Campaign “${campaignName.get(s.value)}”`
+              ? m.email_reputation_slice_campaign({ name: campaignName.get(s.value)! })
               : s.label,
         flowId:
           s.dimension === 'ref' && s.value.startsWith('flow:')

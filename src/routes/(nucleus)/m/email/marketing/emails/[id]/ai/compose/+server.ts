@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { RequestHandler } from './$types'
 import { error } from '@sveltejs/kit'
 import { z } from 'zod'
@@ -16,7 +17,7 @@ const body = z.object({ name: z.string().max(200).default(''), subject: z.string
 export const POST: RequestHandler = async ({ locals, request }) => {
   const me = await requireAdmin(locals)
   const parsed = body.safeParse(await request.json().catch(() => null))
-  if (!parsed.success) error(400, 'Describe what the email is for.')
+  if (!parsed.success) error(400, m.email_ai_need_description())
   const p = parsed.data
   return aiStreamResponse(request.signal, async (emit, signal) => {
     const lib = await builderLibrary()

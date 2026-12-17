@@ -6,6 +6,7 @@ import {
   toCalendarDate,
 } from '@internationalized/date'
 import { graphIntlLocale, graphUsesHour12 } from '$lib/graph/graph-i18n'
+import { m } from '$lib/paraglide/messages.js'
 import { expandRruleOccurrences } from '$lib/graph/temporal-rrule'
 import { filterCompletedTodayItems } from '$lib/graph/timeline-completed-today'
 import { filterPriorDayOverdueItems } from '$lib/graph/timeline-overdue'
@@ -92,13 +93,13 @@ export const MATRIX_QUADRANT_ORDER: MatrixQuadrant[] = [
   'unclassified',
 ]
 
-export const KIND_LABELS: Record<string, string> = {
-  deadline: 'Deadline',
-  appointment: 'Appointment',
-  milestone: 'Milestone',
-  period: 'Period',
-  reminder: 'Reminder',
-  inferred_event: 'Event',
+export const KIND_LABELS: Record<string, () => string> = {
+  deadline: () => m.graph_temporal_kind_deadline(),
+  appointment: () => m.graph_temporal_kind_appointment(),
+  milestone: () => m.graph_temporal_kind_milestone(),
+  period: () => m.graph_temporal_kind_period(),
+  reminder: () => m.graph_temporal_kind_reminder(),
+  inferred_event: () => m.graph_temporal_kind_inferred_event(),
 }
 
 export const KIND_COLORS: Record<string, string> = {
@@ -120,7 +121,7 @@ export const KANBAN_KIND_ORDER = [
 ] as const
 
 export function kindLabel(kind: string): string {
-  return KIND_LABELS[kind] ?? kind
+  return KIND_LABELS[kind]?.() ?? kind
 }
 
 export function kindColor(kind: string): string {
@@ -231,13 +232,13 @@ export function formatCreatedDate(item: TemporalEventListItem): string {
   if (Number.isNaN(created.getTime())) return ''
   const diffMs = Date.now() - created.getTime()
   const minutes = Math.floor(diffMs / 60_000)
-  if (minutes < 1) return 'just now'
-  if (minutes < 60) return `${minutes}m ago`
+  if (minutes < 1) return m.timeline_created_just_now()
+  if (minutes < 60) return m.timeline_created_minutes_ago({ count: minutes })
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours}h ago`
+  if (hours < 24) return m.timeline_created_hours_ago({ count: hours })
   const days = Math.floor(hours / 24)
-  if (days < 7) return `${days}d ago`
-  return created.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  if (days < 7) return m.timeline_created_days_ago({ count: days })
+  return created.toLocaleDateString(graphIntlLocale(), { month: 'short', day: 'numeric' })
 }
 
 export type TemporalStatusFilter = 'open' | 'all'
@@ -255,13 +256,13 @@ export const AGENDA_SECTION_ORDER = [
 
 export type AgendaSection = (typeof AGENDA_SECTION_ORDER)[number]
 
-export const AGENDA_SECTION_LABELS: Record<AgendaSection, string> = {
-  today: 'Today',
-  tomorrow: 'Tomorrow',
-  this_week: 'This week',
-  later: 'Later',
-  past: 'Past',
-  unscheduled: 'No date',
+export const AGENDA_SECTION_LABELS: Record<AgendaSection, () => string> = {
+  today: () => m.graph_temporal_agenda_section_today(),
+  tomorrow: () => m.graph_temporal_agenda_section_tomorrow(),
+  this_week: () => m.graph_temporal_agenda_section_this_week(),
+  later: () => m.graph_temporal_agenda_section_later(),
+  past: () => m.graph_temporal_agenda_section_past(),
+  unscheduled: () => m.graph_temporal_agenda_section_unscheduled(),
 }
 
 export function isTemporalEventCompleted(item: TemporalEventListItem): boolean {

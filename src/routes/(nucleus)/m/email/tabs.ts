@@ -1,4 +1,7 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { AreaTab } from '$lib/shell/area-nav'
+
+// Labels are read in the current locale each time (Paraglide getters), not frozen at import.
 
 /**
  * The setup sections: SES account (with its domains), senders, mailboxes (receiving addresses), templates, layouts,
@@ -9,18 +12,18 @@ import type { AreaTab } from '$lib/shell/area-nav'
  * marketing mail use them.
  */
 export const EMAIL_SETUP_TABS: readonly AreaTab[] = [
-  { id: 'account', label: 'Account', href: '/m/email/setup', match: ['/m/email/domains'] },
-  { id: 'senders', label: 'Senders', href: '/m/email/senders' },
-  { id: 'templates', label: 'Templates', href: '/m/email/templates' },
-  { id: 'layouts', label: 'Layouts', href: '/m/email/layouts' },
-  { id: 'logs', label: 'Logs', href: '/m/email/logs' },
-  { id: 'suppression', label: 'Suppression', href: '/m/email/suppression' },
+  { id: 'account', get label() { return m.email_setup_account() }, href: '/m/email/setup', match: ['/m/email/domains'] },
+  { id: 'senders', get label() { return m.email_senders_title() }, href: '/m/email/senders' },
+  { id: 'templates', get label() { return m.email_templates_title() }, href: '/m/email/templates' },
+  { id: 'layouts', get label() { return m.email_layouts_title() }, href: '/m/email/layouts' },
+  { id: 'logs', get label() { return m.email_logs_title() }, href: '/m/email/logs' },
+  { id: 'suppression', get label() { return m.email_suppression_title() }, href: '/m/email/suppression' },
   // Sender reputation against Amazon SES's criteria, flagged slices, holds (plan/mail-reputation.md, 2026-11-27).
-  { id: 'reputation', label: 'Reputation', href: '/m/email/reputation' },
-  { id: 'api', label: 'API', href: '/m/email/api' },
+  { id: 'reputation', get label() { return m.email_reputation_title() }, href: '/m/email/reputation' },
+  { id: 'api', get label() { return m.email_api_doc_title() }, href: '/m/email/api' },
   // Outbound webhooks (Owlery's Webhooks, 2026-12-10): beside the API — both are how the company's own systems
   // talk to its mail (the API sends and reads numbers; webhooks hear what happened).
-  { id: 'webhooks', label: 'Webhooks', href: '/m/email/webhooks', match: ['/m/email/webhooks'] },
+  { id: 'webhooks', get label() { return m.email_webhooks_title() }, href: '/m/email/webhooks', match: ['/m/email/webhooks'] },
 ]
 
 /**
@@ -30,20 +33,20 @@ export const EMAIL_SETUP_TABS: readonly AreaTab[] = [
  * tab at /m/email/contacts), the flows that mail them (was Setup › Flows at /m/email/flows) and what was sent.
  */
 export const EMAIL_MARKETING_TABS: readonly AreaTab[] = [
-  { id: 'emails', label: 'Emails', href: '/m/email/marketing/emails' },
-  { id: 'campaigns', label: 'Campaigns', href: '/m/email/marketing/campaigns' },
+  { id: 'emails', get label() { return m.email_owl_emails_title() }, href: '/m/email/marketing/emails' },
+  { id: 'campaigns', get label() { return m.email_campaigns_title() }, href: '/m/email/marketing/campaigns' },
   // Owlery's design system (2026-12-10): the email design on top of the Brand, the asset library, saved sections.
-  { id: 'design', label: 'Design', href: '/m/email/marketing/design' },
+  { id: 'design', get label() { return m.email_design_title() }, href: '/m/email/marketing/design' },
   {
     id: 'lists',
-    label: 'Lists',
+    get label() { return m.email_lists_title() },
     href: '/m/email/marketing/lists',
     match: ['/m/email/marketing/lists'],
   },
-  { id: 'flows', label: 'Flows', href: '/m/email/marketing/flows' },
-  { id: 'sent', label: 'Sent', href: '/m/email/marketing/sent' },
+  { id: 'flows', get label() { return m.email_flows_title() }, href: '/m/email/marketing/flows' },
+  { id: 'sent', get label() { return m.email_tab_sent() }, href: '/m/email/marketing/sent' },
   // Owlery's dashboard for marketing mail (2026-12-10): sent, delivered, opened, clicked, bounced, complained per day.
-  { id: 'overview', label: 'Overview', href: '/m/email/marketing/overview' },
+  { id: 'overview', get label() { return m.email_analytics_marketing_title() }, href: '/m/email/marketing/overview' },
 ]
 
 /**
@@ -58,19 +61,19 @@ export const EMAIL_MARKETING_TABS: readonly AreaTab[] = [
  * lists only the shell-owned areas.
  */
 export const EMAIL_TABS: readonly AreaTab[] = [
-  { id: 'inbox', label: 'Personal mail', href: '/m/email/inbox', match: ['/m/email/inbox'] },
-  { id: 'transactional', label: 'Transactional mail', href: '/m/email/transactional' },
+  { id: 'inbox', get label() { return m.email_kind_personal_label() }, href: '/m/email/inbox', match: ['/m/email/inbox'] },
+  { id: 'transactional', get label() { return m.email_kind_transactional_label() }, href: '/m/email/transactional' },
   {
     id: 'marketing',
-    label: 'Marketing mail',
+    get label() { return m.email_kind_marketing_label() },
     href: '/m/email/marketing/emails',
     match: ['/m/email/marketing'],
   },
-  { id: 'people', label: 'Contacts', href: '/m/email/people' },
-  { id: 'mailboxes', label: 'Mailboxes', href: '/m/email/mailboxes' },
+  { id: 'people', get label() { return m.email_contacts() }, href: '/m/email/people' },
+  { id: 'mailboxes', get label() { return m.email_mailboxes_title() }, href: '/m/email/mailboxes' },
   {
     id: 'setup',
-    label: 'Setup',
+    get label() { return m.email_tab_setup() },
     href: '/m/email/setup',
     match: EMAIL_SETUP_TABS.flatMap((t) => [t.href, ...(t.match ?? [])]),
   },

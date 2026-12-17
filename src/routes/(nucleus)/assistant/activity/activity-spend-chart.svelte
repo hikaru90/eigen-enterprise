@@ -6,6 +6,7 @@
   } from '$lib/activity/spend-chart'
   import * as Card from '$lib/components/ui/card'
   import { m } from '$lib/paraglide/messages.js'
+  import { getLocale } from '$lib/paraglide/runtime'
   import { totalCostUsdToCredits } from '$lib/pricing/credits'
 
   let {
@@ -103,15 +104,15 @@
   function formatTick(value: number): string {
     if (value === 0) return '0'
     if (value < 1) return value.toFixed(2)
-    if (Number.isInteger(value)) return value.toLocaleString('en-US')
-    return value.toLocaleString('en-US', { maximumFractionDigits: 1 })
+    if (Number.isInteger(value)) return value.toLocaleString(getLocale())
+    return value.toLocaleString(getLocale(), { maximumFractionDigits: 1 })
   }
 
   function formatCredits(value: number): string {
     if (value === 0) return '0'
     if (value < 0.01) return value.toFixed(4)
     if (value < 1) return value.toFixed(2)
-    return value.toLocaleString('en-US', { maximumFractionDigits: 2 })
+    return value.toLocaleString(getLocale(), { maximumFractionDigits: 2 })
   }
 
   function formatUsd(value: number): string {

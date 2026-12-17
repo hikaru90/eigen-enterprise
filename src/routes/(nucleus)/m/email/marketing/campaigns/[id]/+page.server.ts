@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { error, redirect } from '@sveltejs/kit'
 import {
@@ -71,7 +72,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 /** A whole-number form field, or the reason it is not one. */
 function whole(form: FormData, key: string, label: string): number {
   const v = Number(field(form, key))
-  if (!Number.isInteger(v)) throw new CampaignError(`${label} must be a whole number.`)
+  if (!Number.isInteger(v)) throw new CampaignError(m.email_campaign_whole_number({ label }))
   return v
 }
 
@@ -91,9 +92,9 @@ export const actions: Actions = {
           replyTo: field(form, 'replyTo') || null,
           subject: field(form, 'subject') || null,
           preheader: field(form, 'preheader') || null,
-          batchSize: whole(form, 'batchSize', 'Mails per batch'),
-          batchWindowMinutes: whole(form, 'batchWindowMinutes', 'Minutes between batches'),
-          sendRate: whole(form, 'sendRate', 'Mails per second'),
+          batchSize: whole(form, 'batchSize', m.email_campaign_field_batch_size()),
+          batchWindowMinutes: whole(form, 'batchWindowMinutes', m.email_campaign_field_batch_window()),
+          sendRate: whole(form, 'sendRate', m.email_campaign_field_send_rate()),
         },
         { principalId: me.userId },
       )
@@ -108,7 +109,7 @@ export const actions: Actions = {
       let when: Date | null = null
       if (at) {
         when = new Date(at)
-        if (Number.isNaN(when.getTime())) throw new CampaignError('The time to send at could not be read.')
+        if (Number.isNaN(when.getTime())) throw new CampaignError(m.email_campaign_send_at_unreadable())
       }
       const c = await emailPlatform().campaigns.schedule(params.id, when, { principalId: me.userId })
       return { status: c.status }

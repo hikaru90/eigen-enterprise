@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { randomUUID } from 'node:crypto'
 import { fail, redirect } from '@sveltejs/kit'
@@ -64,7 +65,7 @@ async function run(
   if (!role)
     return fail(403, {
       questionId,
-      ...refusalReport('Only a member of this company asks and answers team questions.', {
+      ...refusalReport(m.memory_questions_members_only(), {
         attempted,
         tool,
         input,

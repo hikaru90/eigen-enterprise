@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { fail, redirect } from '@sveltejs/kit'
 import { APIError } from 'better-auth/api'
@@ -97,7 +98,7 @@ async function interactionsStep(
   done: (out: Record<string, unknown>) => Record<string, unknown>,
 ) {
   const attempted = `The interaction ledger on Settings → Account (${tool})`
-  if (!locals.user) return fail(401, { interactionsAction: action, ...refusalReport('Sign in again.', { attempted }) })
+  if (!locals.user) return fail(401, { interactionsAction: action, ...refusalReport(m.settings_sign_in_again(), { attempted }) })
   try {
     return { interactionsAction: action, ...done(await personRun<Record<string, unknown>>(locals.user, tool, input)) }
   } catch (err) {
@@ -121,7 +122,7 @@ async function backupStep(
   run: (d: BackupEmailDeps, userId: string, form: FormData) => Promise<BackupEmailView | null>,
 ) {
   if (!event.locals.user)
-    return fail(401, { backupAction: action, backupError: 'You must be signed in.' })
+    return fail(401, { backupAction: action, backupError: m.settings_signed_in_required() })
   const form = await event.request.formData()
   try {
     return {
@@ -138,10 +139,10 @@ async function backupStep(
 export const actions: Actions = {
   /** Wish 1fa4af6f: the person's own language (null = follow the company's) — the same service as members.set_my_language. */
   setLanguage: async (event) => {
-    if (!event.locals.user) return fail(401, { languageError: 'You must be signed in.' })
+    if (!event.locals.user) return fail(401, { languageError: m.settings_signed_in_required() })
     const raw = (await event.request.formData()).get('locale')?.toString()
     if (raw !== 'en' && raw !== 'de' && raw !== 'company')
-      return fail(400, { languageError: 'Pick a language.' })
+      return fail(400, { languageError: m.settings_language_pick() })
     const { humanActor } = await import('$lib/server/members')
     const { setMyLanguage } = await import('$lib/server/members/language')
     const { dbLanguageStore } = await import('$lib/server/members/language-db')
@@ -154,13 +155,13 @@ export const actions: Actions = {
   },
   changeEmail: async (event) => {
     if (!event.locals.user) {
-      return fail(401, { emailMessage: 'You must be signed in.' })
+      return fail(401, { emailMessage: m.settings_signed_in_required() })
     }
 
     const formData = await event.request.formData()
     const newEmail = formData.get('newEmail')?.toString().trim().toLowerCase() ?? ''
     if (!newEmail) {
-      return fail(400, { emailMessage: 'Please provide a valid email.' })
+      return fail(400, { emailMessage: m.settings_email_invalid() })
     }
 
     try {
@@ -172,10 +173,10 @@ export const actions: Actions = {
       })
       return {
         emailMessage:
-          'If your account requires email confirmation, check your inbox; otherwise your email was updated.',
+          m.settings_email_change_sent(),
       }
     } catch (error) {
-      return fail(400, { emailMessage: getSafeErrorMessage(error, 'Unable to change email.') })
+      return fail(400, { emailMessage: getSafeErrorMessage(error, m.settings_email_change_failed()) })
     }
   },
   backupSet: (event) =>
@@ -197,7 +198,7 @@ export const actions: Actions = {
     if (raw !== 'true' && raw !== 'false') {
       return fail(400, {
         interactionsAction: 'participation' as const,
-        ...refusalReport('Choose whether your mailbox and calendar are included.', { attempted: 'The interaction ledger on Settings → Account' }),
+        ...refusalReport(m.settings_interactions_choose_included(), { attempted: 'The interaction ledger on Settings → Account' }),
       })
     }
     const included = raw === 'true'

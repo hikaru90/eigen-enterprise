@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { RequestHandler } from './$types'
 import { error } from '@sveltejs/kit'
 import { z } from 'zod'
@@ -31,10 +32,10 @@ const body = z
 export const POST: RequestHandler = async ({ locals, request }) => {
   const me = await requireAdmin(locals)
   const parsed = body.safeParse(await request.json().catch(() => null))
-  if (!parsed.success) error(400, 'Say what to change.')
+  if (!parsed.success) error(400, m.email_ai_need_instruction())
   const p = parsed.data
   const read = readOwlDoc(p.doc)
-  if (!read.ok) error(400, `The email builder document is broken: ${read.reason}`)
+  if (!read.ok) error(400, m.email_builder_doc_broken({ reason: read.reason }))
   return aiStreamResponse(request.signal, async (emit, signal) => {
     const out = await liveOwlAi().edit(
       {

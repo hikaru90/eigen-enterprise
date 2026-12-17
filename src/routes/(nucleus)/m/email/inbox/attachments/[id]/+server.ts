@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { RequestHandler } from './$types'
 import {
   attachmentHeaders,
@@ -13,7 +14,7 @@ import { isUuid } from '../../../../../../../lib/core-modules/email/inbox/url'
  * cases a person can hit: not found (also "not yours"), blocked (virus).
  */
 export const GET: RequestHandler = async ({ locals, params, url }) => {
-  if (!locals.user) return text(401, 'Sign in first.')
+  if (!locals.user) return text(401, m.email_attachment_sign_in_first())
   if (!isUuid(params.id)) return text(404, 'No such attachment.')
   const { downloadDeps } = await import('../../../../../../../lib/core-modules/email/inbox/live')
   try {

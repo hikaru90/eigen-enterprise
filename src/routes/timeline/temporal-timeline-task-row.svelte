@@ -143,7 +143,7 @@
           >
         {/if}
         <span class="text-muted-foreground font-mono text-xs leading-tight"
-          >Created {formatCreatedDate(item)}</span
+          >{m.timeline_created({ created: formatCreatedDate(item) })}</span
         >
       </div>
 

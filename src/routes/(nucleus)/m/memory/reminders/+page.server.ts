@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { randomUUID } from 'node:crypto'
 import { fail, redirect } from '@sveltejs/kit'
@@ -50,7 +51,7 @@ async function run(
   if (!role)
     return fail(403, {
       reminderId,
-      ...refusalReport('Only a member of this company keeps reminders here.', {
+      ...refusalReport(m.memory_reminders_members_only(), {
         attempted,
         tool,
         input,

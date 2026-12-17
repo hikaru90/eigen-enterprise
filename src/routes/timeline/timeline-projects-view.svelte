@@ -214,7 +214,7 @@
                   </ol>
                   {#if hiddenTaskCount > 0}
                     <span class="text-xs leading-[1.2] text-muted-foreground"
-                      >+{hiddenTaskCount} more</span
+                      >{m.timeline_more_tasks({ count: hiddenTaskCount })}</span
                     >
                   {/if}
                 </div>

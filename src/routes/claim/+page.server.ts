@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit'
 import { count, eq } from 'drizzle-orm'
@@ -88,7 +89,7 @@ export const actions: Actions = {
       await claimCompany({ email, token }, deps(event))
     } catch (err) {
       const message =
-        err instanceof ClaimError ? err.message : getSafeErrorMessage(err, 'Claiming failed')
+        err instanceof ClaimError ? err.message : getSafeErrorMessage(err, m.auth_claim_failed())
       if (!(err instanceof ClaimError)) console.error('[claim] claiming the company failed', err)
       // Signed-out surface: the agent half never carries the claim token or the email.
       const { agent } = publicErrorReport(message, {

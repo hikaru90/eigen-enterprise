@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit'
 import { auth } from '$lib/server/auth'
@@ -75,7 +76,7 @@ export const actions: Actions = {
       await joinWithInvite(token, { name }, deps(event))
     } catch (err) {
       const message =
-        err instanceof InviteError ? err.message : getSafeErrorMessage(err, 'Joining did not work')
+        err instanceof InviteError ? err.message : getSafeErrorMessage(err, m.auth_invite_join_failed())
       if (!(err instanceof InviteError))
         console.error('[invite] joining with an invite failed', err)
       // Signed-out surface: the agent half never carries the invite token or the email.

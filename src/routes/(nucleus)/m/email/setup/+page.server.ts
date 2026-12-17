@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { redirect } from '@sveltejs/kit'
 import type { ErrorReport } from '$lib/errors/agent-report'
@@ -193,13 +194,13 @@ export const actions: Actions = {
         to: me.email,
         ...(from ? { from } : {}),
         source: 'test',
-        subject: 'Test email from your company',
-        text: 'This is a test email from the Email page of eigenEnterprise. If you can read it, sending works.',
-        html: '<p>This is a test email from the Email page of eigenEnterprise.</p><p>If you can read it, sending works.</p>',
+        subject: m.email_setup_test_subject(),
+        text: `${m.email_setup_test_line1()} ${m.email_setup_test_line2()}`,
+        html: `<p>${m.email_setup_test_line1()}</p><p>${m.email_setup_test_line2()}</p>`,
       })
       if (out.status === 'suppressed') {
         throw new MailSetupError(
-          `${me.email} is on the suppression list, so nothing was sent. Remove it under Suppression first.`,
+          m.email_setup_test_suppressed({ email: me.email }),
         )
       }
       return { sentTo: me.email, id: out.id }

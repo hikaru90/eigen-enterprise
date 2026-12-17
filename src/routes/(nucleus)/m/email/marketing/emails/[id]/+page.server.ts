@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { error, redirect } from '@sveltejs/kit'
 import { z } from 'zod'
@@ -25,7 +26,7 @@ export const load: PageServerLoad = async ({ locals, params, parent }) => {
   if (!template) error(404, 'No such email')
   if (template.format !== 'owl') redirect(307, `/m/email/templates/${template.id}`)
   const read = readOwlDoc(template.body)
-  if (!read.ok) error(500, `The builder document of “${template.name}” is broken: ${read.reason}`)
+  if (!read.ok) error(500, m.email_builder_doc_of_broken({ name: template.name, reason: read.reason }))
   const [library, brand, assets] = await Promise.all([builderLibrary(), t.brand(), mailDesign().listAssets()])
   return {
     template: {
@@ -54,7 +55,7 @@ function draftFrom(form: FormData) {
   try {
     sampleVariables = sample.parse(JSON.parse(field(form, 'sampleVariables') || '{}'))
   } catch {
-    throw new TemplateError('The test values must be plain text.')
+    throw new TemplateError(m.email_test_values_plain())
   }
   return {
     name: field(form, 'name'),
