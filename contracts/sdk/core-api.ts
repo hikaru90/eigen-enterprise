@@ -4092,6 +4092,7 @@ export type CoreApiTools = {
     input: {
       "file_id": string
       "question"?: string
+      "revision_id"?: string
     }
     output: unknown
   }
@@ -8049,6 +8050,98 @@ export type CoreApiTools = {
       }) | null
     }
   }
+  "search_console.keyword_progress": {
+    input: {
+      "ids"?: Array<number>
+      "siteUrl"?: string
+    }
+    output: {
+      "keywords": Array<{
+        "google": ({
+          "before": ({
+            "from": string
+            "metrics": {
+              "clicks": number
+              "ctr": number | null
+              "impressions": number
+              "position": number | null
+            }
+            "to": string
+          }) | null
+          "change": ({
+            "clicks": number
+            "ctr": number | null
+            "impressions": number
+            "position": number | null
+          }) | null
+          "comparableFrom": string
+          "now": ({
+            "from": string
+            "metrics": {
+              "clicks": number
+              "ctr": number | null
+              "impressions": number
+              "position": number | null
+            }
+            "to": string
+          }) | null
+        }) | null
+        "id": number
+        "keyword": string
+        "languageCode": string
+        "locationCode": number
+        "plans": Array<{
+          "createdAt": string
+          "id": string
+          "liveAt": string | null
+          "status": string
+        }>
+        "rank": {
+          "best": ({
+            "day": string
+            "depth": number
+            "position": number | null
+            "url": string | null
+          }) | null
+          "first": ({
+            "day": string
+            "depth": number
+            "position": number | null
+            "url": string | null
+          }) | null
+          "latest": ({
+            "day": string
+            "depth": number
+            "position": number | null
+            "url": string | null
+          }) | null
+        }
+        "searchVolume": number | null
+        "targetedAt": string
+        "targetedBy": string | null
+        "targetedDay": string
+        "weeks": Array<{
+          "from": string
+          "google": ({
+            "clicks": number
+            "ctr": number | null
+            "impressions": number
+            "position": number | null
+          }) | null
+          "rank": ({
+            "day": string
+            "depth": number
+            "position": number | null
+          }) | null
+          "to": string
+        }>
+      }>
+      "searchConsole": ({
+        "settledThrough": string | null
+        "siteUrl": string
+      }) | null
+    }
+  }
   "search_console.keyword_rankings": {
     input: {
       "from"?: string
@@ -9338,7 +9431,7 @@ export type CoreApiTools = {
         "billing": "byok" | "platform"
         "eigenInference": boolean
         "embeddingModel": string | null
-        "modelProvider": "openrouter" | "opper"
+        "modelProvider": "openrouter" | "opper" | "endpoint"
         "providerLabel": string
         "providers": Array<{
           "authType": string
@@ -9695,7 +9788,7 @@ export type CoreApiTools = {
         "billing": "byok" | "platform"
         "eigenInference": boolean
         "embeddingModel": string | null
-        "modelProvider": "openrouter" | "opper"
+        "modelProvider": "openrouter" | "opper" | "endpoint"
         "providerLabel": string
         "providers": Array<{
           "authType": string
@@ -11361,6 +11454,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "search_console.geo_questions_set",
   "search_console.geo_results",
   "search_console.keyword_plan",
+  "search_console.keyword_progress",
   "search_console.keyword_rankings",
   "search_console.keyword_research",
   "search_console.keyword_researches",

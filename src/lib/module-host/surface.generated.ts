@@ -96,7 +96,7 @@ export const HOST_SURFACE: HostSurface = {
 }
 /** sha256 of contracts/host-surface.lock.json; every bundle carries the one it was built against. */
 export const HOST_SURFACE_SHA256 =
-  'd91042302f3ffe4052a25fff137d7188e7bf1045fa19a327236f3cf042654750'
+  '0ef668f59758232d770f448b102b997c140d9e6535c2c51bb00ccbf78b1de9cd'
 /** Earlier surfaces this core still offers in full (contracts/host-surface.compatible.json): a bundle built against one loads too. */
 export const HOST_SURFACE_COMPATIBLE: readonly string[] = [
   '13abb88d216c565353fc1158d81104b69909cc335920900a0be5cfd12770ce48',
@@ -110,6 +110,7 @@ export const HOST_SURFACE_COMPATIBLE: readonly string[] = [
   '841ad8aafd5c6c68416989e0926bd477a3e14fe2238928308e20b77112bea598',
   'be352fba4f602bcac0e238db87a67b1ec529092c88be37a23dad6eeecb8a5b0f',
   'c2de7d360e2ee7a314945da7095dbb86504840ba424e3980ad1ce947140bf7c3',
+  'e142d75aba087818b40cd13914363f9511a7df1e4e03d9d1368590720c7b6456',
   'f069625fe8533a2b69333419df0867fe349afe2607374749a4d6de2de30e2f58',
   'ff2cdcfcfd3e40d52de9f56ea0cb09d13519138cd2fb50af3c9f7643c63f9bcf',
 ]

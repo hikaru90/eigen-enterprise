@@ -516,6 +516,7 @@
       "chat_step_nothing",
       "chat_step_reply_ended",
       "chat_step_result",
+      "chat_step_retried",
       "chat_step_running",
       "chat_step_still_running",
       "chat_step_stopped",
@@ -662,6 +663,7 @@
       "dashboard_recap_run_empty",
       "dashboard_recap_run_error",
       "dashboard_recap_run_now",
+      "dashboard_recap_run_now_hint",
       "dashboard_recap_settings",
       "dashboard_refresh_failed",
       "dashboard_reminder_done_all",
@@ -4154,6 +4156,7 @@
       "upload_refresh_failed",
       "upload_too_large_for_server",
       "voice_interrupted_kept",
+      "voice_no_microphone",
       "voice_use_recording",
       "welcome_back",
       "welcome_begin",
@@ -4434,6 +4437,7 @@
     "$lib/voice/microphone": [
       "ChosenMicrophoneUnavailable",
       "MICROPHONE_LABEL_KEY",
+      "NoMicrophoneListed",
       "STALE_MICROPHONE_NOTE",
       "browserDeviceStorage",
       "browserMicrophoneDeps",
@@ -4464,7 +4468,8 @@
       "createVoiceMessageSession",
       "formatVoiceTimer",
       "isVoiceRecordingSupported",
-      "micLevelFromSamples"
+      "micLevelFromSamples",
+      "microphoneErrorReport"
     ],
     "@sveltejs/kit": [
       "VERSION",

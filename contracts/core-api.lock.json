@@ -24961,6 +24961,10 @@
           "question": {
             "maxLength": 2000,
             "type": "string"
+          },
+          "revision_id": {
+            "minLength": 1,
+            "type": "string"
           }
         },
         "required": [
@@ -46877,6 +46881,540 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "ids": {
+            "description": "Only these targets (ids from search_console.keywords); default: every target.",
+            "items": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "siteUrl": {
+            "description": "The Google property whose Search Console numbers to show next to each keyword (e.g. sc-domain:example.com). Needed only when more than one Google property is added.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.keyword_progress",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "keywords": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "google": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "before": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "from": {
+                                  "type": "string"
+                                },
+                                "metrics": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "clicks": {
+                                      "type": "number"
+                                    },
+                                    "ctr": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "impressions": {
+                                      "type": "number"
+                                    },
+                                    "position": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "clicks",
+                                    "ctr",
+                                    "impressions",
+                                    "position"
+                                  ],
+                                  "type": "object"
+                                },
+                                "to": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "from",
+                                "metrics",
+                                "to"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "change": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "clicks": {
+                                  "type": "number"
+                                },
+                                "ctr": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "impressions": {
+                                  "type": "number"
+                                },
+                                "position": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "clicks",
+                                "ctr",
+                                "impressions",
+                                "position"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "comparableFrom": {
+                          "type": "string"
+                        },
+                        "now": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "from": {
+                                  "type": "string"
+                                },
+                                "metrics": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "clicks": {
+                                      "type": "number"
+                                    },
+                                    "ctr": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "impressions": {
+                                      "type": "number"
+                                    },
+                                    "position": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "clicks",
+                                    "ctr",
+                                    "impressions",
+                                    "position"
+                                  ],
+                                  "type": "object"
+                                },
+                                "to": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "from",
+                                "metrics",
+                                "to"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "before",
+                        "change",
+                        "comparableFrom",
+                        "now"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "number"
+                },
+                "keyword": {
+                  "type": "string"
+                },
+                "languageCode": {
+                  "type": "string"
+                },
+                "locationCode": {
+                  "type": "number"
+                },
+                "plans": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "createdAt": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "liveAt": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "status": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "createdAt",
+                      "id",
+                      "liveAt",
+                      "status"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "rank": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "best": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "day": {
+                              "type": "string"
+                            },
+                            "depth": {
+                              "type": "number"
+                            },
+                            "position": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "url": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "day",
+                            "depth",
+                            "position",
+                            "url"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "first": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "day": {
+                              "type": "string"
+                            },
+                            "depth": {
+                              "type": "number"
+                            },
+                            "position": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "url": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "day",
+                            "depth",
+                            "position",
+                            "url"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "latest": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "day": {
+                              "type": "string"
+                            },
+                            "depth": {
+                              "type": "number"
+                            },
+                            "position": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "url": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "day",
+                            "depth",
+                            "position",
+                            "url"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "best",
+                    "first",
+                    "latest"
+                  ],
+                  "type": "object"
+                },
+                "searchVolume": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "targetedAt": {
+                  "type": "string"
+                },
+                "targetedBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "targetedDay": {
+                  "type": "string"
+                },
+                "weeks": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "from": {
+                        "type": "string"
+                      },
+                      "google": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "clicks": {
+                                "type": "number"
+                              },
+                              "ctr": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "impressions": {
+                                "type": "number"
+                              },
+                              "position": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "clicks",
+                              "ctr",
+                              "impressions",
+                              "position"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "rank": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "day": {
+                                "type": "string"
+                              },
+                              "depth": {
+                                "type": "number"
+                              },
+                              "position": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "day",
+                              "depth",
+                              "position"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "to": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "google",
+                      "rank",
+                      "to"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "google",
+                "id",
+                "keyword",
+                "languageCode",
+                "locationCode",
+                "plans",
+                "rank",
+                "searchVolume",
+                "targetedAt",
+                "targetedBy",
+                "targetedDay",
+                "weeks"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "searchConsole": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "settledThrough": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "siteUrl": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "settledThrough",
+                  "siteUrl"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "keywords",
+          "searchConsole"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
           "from": {
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
@@ -54454,7 +54992,8 @@
               "modelProvider": {
                 "enum": [
                   "openrouter",
-                  "opper"
+                  "opper",
+                  "endpoint"
                 ],
                 "type": "string"
               },
@@ -56527,7 +57066,8 @@
               "modelProvider": {
                 "enum": [
                   "openrouter",
-                  "opper"
+                  "opper",
+                  "endpoint"
                 ],
                 "type": "string"
               },
