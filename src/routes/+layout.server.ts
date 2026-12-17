@@ -2,7 +2,6 @@ import type { LayoutServerLoad } from './$types'
 import { dbAppearance } from '$lib/server/members/appearance'
 import { redirect } from '@sveltejs/kit'
 import { eq } from 'drizzle-orm'
-import { normalizeUiLocale } from '$lib/i18n/ui-locale'
 import { cookieMaxAge, cookieName } from '$lib/paraglide/runtime'
 import { hasCompanyIcons, identityTokens } from '$lib/pwa/identity'
 import { getUserRole, isAdminRole } from '$lib/server/auth/user-role'
@@ -55,14 +54,19 @@ export const load: LayoutServerLoad = async ({ locals, cookies, route, url }) =>
     const currentCookie = cookies.get(cookieName)
     // The shared demo seat (one teammate for every visitor) speaks each
     // visitor's language — their cookie, set by ?lang= from the website —
-    // so one visitor's choice never flips the others' (wish fd96580a).
+    // so one visitor's choice never flips the others' (wish fd96580a); a
+    // visitor who brings none sees the company's language.
     const demoGuest = await (
       await import('$lib/server/demo/guest-access-db')
     ).isActiveDemoGuestUser(locals.user.id)
+    const language = await import('$lib/server/members/language-db')
     // Wish 1fa4af6f: the member's own choice, else the company's default language.
     preferredUiLocale = demoGuest
-      ? normalizeUiLocale(currentCookie ?? 'en')
-      : await (await import('$lib/server/members/language-db')).memberUiLocale(locals.user.id)
+      ? (await import('$lib/server/demo/guest-access')).demoGuestUiLocale(
+          currentCookie,
+          await language.dbLanguageStore.getCompany(),
+        )
+      : await language.memberUiLocale(locals.user.id)
     if (currentCookie !== preferredUiLocale) {
       cookies.set(cookieName, preferredUiLocale, {
         path: '/',

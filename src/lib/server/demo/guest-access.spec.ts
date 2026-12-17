@@ -3,6 +3,7 @@ import { KernelError } from '$lib/kernel/errors'
 import {
   configureDemoGuestAccess,
   DEFAULT_DEMO_AI_CALLS_PER_IP,
+  demoGuestUiLocale,
   DEFAULT_DEMO_GUEST_EMAIL,
   hashClientIp,
   memoryDemoGuestStore,
@@ -136,5 +137,21 @@ describe('demo guest access domain', () => {
     expect(a).toBe(b)
     expect(a).toMatch(/^[0-9a-f]{64}$/)
     expect(a).not.toContain('203.0.113.42')
+  })
+})
+
+describe('demoGuestUiLocale (the shared demo seat speaks each visitor’s language)', () => {
+  it('a visitor without a language of their own sees the company’s language, not English', () => {
+    expect(demoGuestUiLocale(undefined, 'de')).toBe('de')
+  })
+
+  it('a visitor’s own language (the cookie ?lang= from the website set) wins over the company’s', () => {
+    expect(demoGuestUiLocale('en', 'de')).toBe('en')
+    expect(demoGuestUiLocale('de', 'en')).toBe('de')
+    expect(demoGuestUiLocale('de', null)).toBe('de')
+  })
+
+  it('English when neither the visitor nor the company chose one', () => {
+    expect(demoGuestUiLocale(undefined, null)).toBe('en')
   })
 })

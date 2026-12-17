@@ -3,6 +3,8 @@ import { KernelError } from '$lib/kernel/errors'
 import type { CoreEventType } from '$lib/kernel/event-catalog'
 import type { MemberRole } from '$lib/server/auth/roles'
 import type { UserKind } from '$lib/server/db/auth.schema'
+import { normalizeUiLocale } from '$lib/i18n/ui-locale'
+import type { Locale } from '$lib/paraglide/runtime'
 
 /**
  * Login-free demo guest access (plan/phase-demo-company.md):
@@ -80,6 +82,16 @@ export type DemoGuestDeps = {
 export type DemoGuestActor = {
   id: string
   role: MemberRole | null
+}
+
+/**
+ * The UI language the shared demo seat shows one visitor: their own (the language cookie, which
+ * ?lang= from the website sets), else the company's language, else English. Never the seat's saved
+ * choice: every visitor shares that account, so one visitor's choice must not flip the others'
+ * (wish fd96580a). A German demo company greets a visitor who brings no language in German.
+ */
+export function demoGuestUiLocale(visitorLocale: string | undefined, companyLocale: Locale | null): Locale {
+  return visitorLocale !== undefined ? normalizeUiLocale(visitorLocale) : (companyLocale ?? 'en')
 }
 
 /** SHA-256 hex digest of a normalized client IP (never stores raw IPs). */
