@@ -818,6 +818,8 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'search_console.dataforseo_status',
   'search_console.geo_questions',
   'search_console.geo_results',
+  // SEO 0.8: members read each target keyword's progress, as they read its rank.
+  'search_console.keyword_progress',
   'search_console.keyword_rankings',
   'search_console.keyword_researches',
   'search_console.keywords',

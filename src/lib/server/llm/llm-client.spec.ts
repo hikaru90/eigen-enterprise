@@ -1550,7 +1550,8 @@ describe('llm client platform AI from hosting (PLATFORM_LLM_*)', () => {
   it('describes the platform AI as the chat model (billing platform)', async () => {
     await expect(describeChatModel('u1')).resolves.toEqual({
       provider: 'platform',
-      model: '~deepseek/deepseek-flash-latest',
+      // eigenInference is Opper-only (a2624265): the chat model is the pool pick's Opper route.
+      model: 'mistral/deepseek-v4-1-flash-1017',
       billing: 'platform',
       gatewayHost: 'platform-llm.example',
     })

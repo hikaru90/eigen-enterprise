@@ -260,6 +260,7 @@ describe('voice message session', () => {
         reason: 'chosen-microphone',
         detail: 'USB Headset',
         retryable: false,
+        agent: expect.objectContaining({ code: 'ChosenMicrophoneUnavailable', cause: expect.stringContaining('OverconstrainedError') }),
       })
       expect(events.onerror).toHaveBeenCalledWith(
         expect.objectContaining({ reason: 'chosen-microphone' }),

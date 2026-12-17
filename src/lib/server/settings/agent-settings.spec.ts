@@ -233,9 +233,11 @@ describe('agentSettingsPort.apply', () => {
     ).rejects.toMatchObject({ code: 'invalid_input', details: { provider: 'mistral' } })
   })
 
-  it('ai_slot_model only takes a model from the pool (invalid input names the choices)', async () => {
+  // Picks are for the company's own key only (Opper-only, a2624265 / e2b764e8): without a saved endpoint it fails
+  // loud before the pool check, which company-ai-settings.spec covers against an endpoint's list.
+  it('ai_slot_model without a saved endpoint and key fails loud (invalid input says to save them first)', async () => {
     await expect(
       agentSettingsPort.apply({ setting: 'ai_slot_model', slot: 'chat', value: 'vendor/unvetted' }, 'u-actor'),
-    ).rejects.toMatchObject({ code: 'invalid_input', message: expect.stringMatching(/Choose one of/) })
+    ).rejects.toMatchObject({ code: 'invalid_input', message: expect.stringMatching(/Save your endpoint and key/) })
   })
 })
