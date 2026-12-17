@@ -45,10 +45,6 @@ const CATALOG = {
 
 // Model lists for the subscription sign-ins (from models.dev).
 const MODEL_LISTS: Record<string, { chatModels: CatalogModelLike[]; embeddingModels: CatalogModelLike[] }> = {
-  openrouter: {
-    chatModels: [{ id: 'mock/openrouter-chat', name: 'Mock OpenRouter Chat' }],
-    embeddingModels: [],
-  },
 }
 
 type CatalogModelLike = { id: string; name: string }
@@ -82,13 +78,6 @@ describe('provider-onboarding.svelte', () => {
             new URL(path, 'http://x').searchParams.get('provider') ?? '',
           )
         }
-        if (path === '/api/onboarding/openrouter/authorize') {
-          return {
-            ok: true,
-            status: 200,
-            json: async () => ({ url: 'https://openrouter.ai/auth?mock=1' }),
-          } as unknown as Response
-        }
         return { ok: false, status: 404, json: async () => ({}) } as unknown as Response
       }),
     )
@@ -107,14 +96,14 @@ describe('provider-onboarding.svelte', () => {
     await expect.element(page.getByRole('textbox', { name: 'API key' })).not.toBeInTheDocument()
   })
 
-  it('the subscription card names only real subscriptions (OpenRouter is pay-per-use, not one)', async () => {
+  it('never offers OpenRouter (no data to the US): the API-key card names Opper, the subscription card only Copilot', async () => {
     renderWizard({ byokUiEnabled: true })
     const subscription = page.getByRole('button', { name: /Use a subscription I have/ })
     await expect.element(subscription).toHaveTextContent(/Copilot/)
     await expect.element(subscription).not.toHaveTextContent(/OpenRouter/)
-    await expect
-      .element(page.getByRole('button', { name: /Use an API key/ }))
-      .toHaveTextContent(/OpenRouter/)
+    const apiKey = page.getByRole('button', { name: /Use an API key/ })
+    await expect.element(apiKey).toHaveTextContent(/Opper/)
+    await expect.element(apiKey).not.toHaveTextContent(/OpenRouter/)
   })
 
   it('lists only the tool-capable subscription sign-ins (no Claude / ChatGPT: their API shapes carry no tool calls; no OpenRouter: an API key)', async () => {
@@ -127,19 +116,13 @@ describe('provider-onboarding.svelte', () => {
     await expect.element(page.getByRole('button', { name: /Groq/ })).not.toBeInTheDocument()
   })
 
-  it('offers the OpenRouter sign-in on the API-key path, with model selection before the redirect', async () => {
+  it('offers no OpenRouter sign-in on the API-key path', async () => {
     renderWizard({ byokUiEnabled: true })
     await page.getByText('Use an API key').click()
-    await page.getByRole('button', { name: /Sign in to OpenRouter to create a key/ }).click()
-    const orChat = page.getByRole('combobox', { name: 'Chat model' })
-    await expect.element(orChat).toBeInTheDocument()
-    await orChat.fill('mock/openrouter-chat')
-    await expect.element(page.getByRole('button', { name: 'Continue' })).toBeEnabled()
-    // No sign-in redirect before the model is picked — the step is still the model list.
-    await expect.element(orChat).toBeInTheDocument()
-    // Back leads to the API-key providers, where the sign-in lives now.
-    await page.getByRole('button', { name: /Back/ }).click()
     await expect.element(page.getByRole('button', { name: /EUrouter/ })).toBeInTheDocument()
+    await expect
+      .element(page.getByRole('button', { name: /Sign in to OpenRouter/ }))
+      .not.toBeInTheDocument()
   })
 
   it('lists catalog providers on the API-key path with EMPTY model inputs', async () => {

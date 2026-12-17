@@ -48,9 +48,8 @@
   let modelChat = $state('')
   let modelEmbedding = $state('')
 
-  // Sign-in state (model step + device/paste cards): the Copilot subscription, and the
-  // OpenRouter sign-in that creates an API key (offered on the API-key path).
-  type SubscriptionFlow = 'github_copilot' | 'openrouter-signin'
+  // Sign-in state (model step + device card): the Copilot subscription.
+  type SubscriptionFlow = 'github_copilot'
   let subscriptionFlow = $state<SubscriptionFlow | null>(null)
   let subChatModels = $state<CatalogModel[]>([])
   let subEmbeddingModels = $state<CatalogModel[]>([])
@@ -138,7 +137,6 @@
   /** Flow id → models.dev catalog id. */
   const CATALOG_ID: Record<SubscriptionFlow, string> = {
     github_copilot: 'github-copilot',
-    'openrouter-signin': 'openrouter',
   }
 
   async function loadSubscriptionModels(flow: SubscriptionFlow): Promise<void> {
@@ -169,36 +167,6 @@
   function confirmModels(): void {
     if (!chosenChatModel.trim()) {
       error = m.welcome_provider_pick_chat_model()
-      return
-    }
-    if (subscriptionFlow === 'openrouter-signin') {
-      // OpenRouter completes via its redirect callback — the choices travel in the
-      // PKCE cookie (authorize → callback).
-      error = null
-      phase = 'connecting'
-      void (async () => {
-        try {
-          const res = await fetch('/api/onboarding/openrouter/authorize', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              modelChat: chosenChatModel.trim(),
-              modelEmbedding: chosenEmbeddingModel.trim(),
-            }),
-          })
-          const body = (await res.json().catch(() => null)) as {
-            url?: string
-            error?: string
-          } | null
-          if (!res.ok || !body?.url) {
-            throw new Error(body?.error ?? m.welcome_provider_signin_failed({ status: res.status }))
-          }
-          window.location.href = body.url
-        } catch (e) {
-          error = e instanceof Error ? e.message : String(e)
-          phase = 'idle'
-        }
-      })()
       return
     }
     error = null
@@ -411,23 +379,11 @@
             <ErrorNotice
               class="text-xs leading-relaxed"
               {error}
-              attempted="Starting sign-in with an AI provider (OpenRouter or GitHub Copilot) during onboarding"
+              attempted="Starting sign-in with GitHub Copilot during onboarding"
             />
           {/if}
         </div>
       {:else}
-        <!-- OpenRouter is pay-per-use with an API key, not a subscription: its sign-in
-             (OAuth that creates a key) lives on the API-key path. -->
-        <button
-          type="button"
-          class="mt-8 w-full border-2 px-4 py-4 text-left transition-colors hover:border-primary"
-          onclick={() => chooseSubscription('openrouter-signin')}
-        >
-          <span class="block text-sm font-medium">{m.welcome_provider_openrouter_signin()}</span>
-          <span class="text-muted-foreground mt-0.5 block text-xs">
-            {m.welcome_provider_openrouter_signin_hint()}
-          </span>
-        </button>
         {#if catalogLoading}
           <p class="text-muted-foreground mt-6 flex items-center gap-2 text-xs">
             <LoaderCircle class="size-3.5 animate-spin" strokeWidth={1.75} />
@@ -571,12 +527,6 @@
               {error}
               attempted="Choosing the chat model during onboarding"
             />
-          {/if}
-          {#if connecting && subscriptionFlow === 'openrouter-signin'}
-            <p class="text-muted-foreground flex items-center gap-2 text-xs">
-              <LoaderCircle class="size-3.5 animate-spin" strokeWidth={1.75} />
-              {m.welcome_provider_redirecting()}
-            </p>
           {/if}
         {/if}
       </div>
