@@ -38,7 +38,11 @@ const { companyIdentityMock } = vi.hoisted(() => ({
   companyIdentityMock: vi.fn(async (): Promise<Identity> => ({ name: null, logo: null })),
 }))
 const memberUiLocaleMock = vi.hoisted(() => vi.fn(async () => 'en'))
-vi.mock('$lib/server/members/language-db', () => ({ memberUiLocale: memberUiLocaleMock }))
+const companyLanguageMock = vi.hoisted(() => vi.fn(async (): Promise<'en' | 'de' | null> => null))
+vi.mock('$lib/server/members/language-db', () => ({
+  memberUiLocale: memberUiLocaleMock,
+  dbLanguageStore: { getCompany: companyLanguageMock },
+}))
 vi.mock('$lib/server/overview/sources', () => ({ companyIdentity: companyIdentityMock }))
 vi.mock('$lib/server/members/appearance', () => ({ dbAppearance: { get: vi.fn(async () => null), set: vi.fn() } }))
 
@@ -139,6 +143,36 @@ describe('layout server load', () => {
       expect(cookies.set).not.toHaveBeenCalled()
     } finally {
       isActiveDemoGuestUserMock.mockResolvedValue(false)
+    }
+  })
+
+  it('a demo visitor who brings no language sees the demo company’s language, not English', async () => {
+    findActiveVisualSetMock.mockResolvedValue(null)
+    isActiveDemoGuestUserMock.mockResolvedValue(true)
+    companyLanguageMock.mockResolvedValue('de')
+    getDbMock.mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([{ preferredUiLocale: 'en', preferredLanguage: 'en' }]),
+            then(onFulfilled?: (value: unknown) => unknown, onRejected?: (error: unknown) => unknown) {
+              return Promise.resolve([]).then(onFulfilled, onRejected)
+            },
+          }),
+        }),
+      }),
+      selectDistinct: vi.fn().mockReturnValue({ from: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) }) }),
+    })
+    const cookies = makeCookies()
+    try {
+      const result = (await load({ locals: { user: { id: 'guest' } }, cookies } as never)) as { preferredUiLocale: string }
+      expect(result.preferredUiLocale).toBe('de')
+      // The cookie carries it, so the page re-renders in German (the root layout reloads once).
+      expect(cookies.set).toHaveBeenCalledWith('locale', 'de', expect.objectContaining({ path: '/' }))
+      expect(memberUiLocaleMock).not.toHaveBeenCalledWith('guest')
+    } finally {
+      isActiveDemoGuestUserMock.mockResolvedValue(false)
+      companyLanguageMock.mockResolvedValue(null)
     }
   })
 
