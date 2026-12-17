@@ -11,13 +11,13 @@ describe('the local part of an address', () => {
   })
 
   it.each([
-    ['', 'Give the address a name before the @.'],
+    ['', 'Give the address a name before the @ sign.'],
     ['.anna', 'An address can’t start or end with a dot, and can’t have two dots in a row.'],
     ['anna.', 'An address can’t start or end with a dot, and can’t have two dots in a row.'],
     ['an..na', 'An address can’t start or end with a dot, and can’t have two dots in a row.'],
-    ['anna@x', 'Use only letters, digits and . _ + - before the @.'],
-    ['an na', 'Use only letters, digits and . _ + - before the @.'],
-    ['jürgen', 'Use only letters, digits and . _ + - before the @.'],
+    ['anna@x', 'Use only letters, digits and . _ + - before the @ sign.'],
+    ['an na', 'Use only letters, digits and . _ + - before the @ sign.'],
+    ['jürgen', 'Use only letters, digits and . _ + - before the @ sign.'],
     ['a'.repeat(65), 'Keep the part before the @ to 64 characters.'],
   ])('rejects %j', (input, message) => {
     expect(normalizeLocalPart(input)).toEqual({ ok: false, message })
