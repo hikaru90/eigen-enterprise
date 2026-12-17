@@ -648,6 +648,8 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'interactions.set_my_participation',
   'interactions.summary',
   'kernel.whoami',
+  // What changed in each release (the bell's "updated" item links it, owner 2026-12-17).
+  'kernel.whats_new',
   // The tool search (brain cost cut 2026-12-15): which tools fit a task, within the caller's reach.
   'kernel.tool_search',
   'members.get_my_backup_email',

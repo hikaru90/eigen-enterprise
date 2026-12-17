@@ -102,7 +102,7 @@ export async function liveInboxSources(userId: string): Promise<InboxSourceItem[
     getDoneKeys(userId),
   ])
   // A new platform release for the people who may install it (wish 9641ea7f).
-  const { releaseInboxSource } = await import('$lib/server/updates/live')
+  const { releaseInboxSource, upgradeInboxSource } = await import('$lib/server/updates/live')
   // The person's daily recap (wish b91e73fa): the recap is an official module, its item comes through its `recap.inbox` port.
   const { recapInboxFor } = await import('./recap-source')
   // Calendar invitations received by mail, through Calendar's `calendar.invites` port.
@@ -118,6 +118,8 @@ export async function liveInboxSources(userId: string): Promise<InboxSourceItem[
   return [
     ...inboxItemsFrom({ reminders, questions: questions.questions, tasks, notices, mentions, done: new Set(done) }),
     ...(await releaseInboxSource(userId)),
+    // The server was just upgraded, with what changed, for everyone (owner 2026-12-17).
+    ...(await upgradeInboxSource()),
     ...(await recapInboxFor(userId)),
     ...(await calendarInvitesFor(userId)),
     ...(await serverAlertInboxSource(userId)),

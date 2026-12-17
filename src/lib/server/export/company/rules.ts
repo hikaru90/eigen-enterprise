@@ -148,6 +148,7 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   // company's Roadmap is opened (roadmap_ensure_project, 0120). Until then it is the only copy of the roadmap.
   extension_roadmap_items: { export: 'full', mayBeAbsent: true },
   release_notices: excluded('which platform releases this server already announced (so none is pushed twice)'),
+  upgrade_notices: excluded('which platform releases this server already ran and told the company about (so no upgrade is announced twice)'),
   gitstore_watermark: full,
   'drizzle.__drizzle_migrations': full,
   // Official modules' own migrations (module_id, tag, hash), the same bookkeeping as the core's.

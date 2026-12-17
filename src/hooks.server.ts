@@ -29,7 +29,7 @@ import { platformAiFromEnv } from '$lib/server/llm/platform-llm'
 import { runWithRequestAiContext } from '$lib/server/llm/request-context'
 import { startNotificationDispatchTicker } from '$lib/server/memory/notification-dispatch-ticker'
 import { startSecurityTicker } from '$lib/server/security/live'
-import { startReleaseNoticeTicker } from '$lib/server/updates/live'
+import { startReleaseNoticeTicker, startUpgradeNotice } from '$lib/server/updates/live'
 import { logOpsStartupDiagnostics } from '$lib/server/ops/startup-diagnostics'
 import { pluginHandle } from '$lib/server/plugins/handle'
 import { handleRouteRedirects } from '$lib/server/route-redirects'
@@ -60,6 +60,8 @@ if (!building) {
   startBackupHealthTicker()
   // A new platform release: one push to the owner and admins, linking Settings → Updates (wish 9641ea7f).
   startReleaseNoticeTicker()
+  // This release just replaced an older one: a push to the owner and admins, a bell item with what changed for everyone (owner 2026-12-17).
+  startUpgradeNotice()
   // ee's watchdog restarted a hung slot: one push to the owner and a bell item (incident 2026-12-03, step 10).
   startWatchdogNoticeTicker()
   // The read-only security checks of this install, once a day (Settings → Security).

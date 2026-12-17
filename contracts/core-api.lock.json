@@ -35808,6 +35808,73 @@
       },
       "auditClass": "read",
       "input": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "description": "How many releases, newest first (default 10).",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "kernel.whats_new",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "releases": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "changes": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "changes",
+                "date",
+                "version"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "running": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "releases",
+          "running"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
         "properties": {},
         "type": "object"
       },
@@ -41443,7 +41510,8 @@
                     "recap",
                     "calendar_invite",
                     "mail",
-                    "module"
+                    "module",
+                    "update"
                   ],
                   "type": "string"
                 },
@@ -41752,7 +41820,8 @@
                     "recap",
                     "calendar_invite",
                     "mail",
-                    "module"
+                    "module",
+                    "update"
                   ],
                   "type": "string"
                 },

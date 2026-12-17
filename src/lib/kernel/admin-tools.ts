@@ -19,6 +19,7 @@ import { KERNEL_MEMBER_AI_CAP_TOOL_NAMES } from './member-ai-cap-tools'
 import { KERNEL_PRIVACY_MODE_TOOL_NAMES } from './privacy-mode-tools'
 import { moduleSwitchedOff, type ActivationStore, type ModuleManifest, type ModuleRegistry } from './modules'
 import { KERNEL_NOTIFICATION_TOOL_NAMES } from './notification-tools'
+import { KERNEL_WHATS_NEW_TOOL_NAMES } from './whats-new-tools'
 import { KERNEL_OPERATIONS_TOOL_NAMES } from './operations-tools'
 import { KERNEL_DASHBOARD_TOOL_NAMES } from './dashboard-tools'
 import { KERNEL_PATTERN_TOOL_NAMES } from './pattern-tools'
@@ -62,7 +63,7 @@ export const kernelManifest: ModuleManifest = {
   internal: true,
   version: '0.2.0',
   description:
-    'Module activation, approval decisions, who the agent runs as (whoami), the company settings (read; changes always wait for a person), privacy mode (owner and admins; each switch waits for a person), the daily AI cap per member and a person’s own AI usage today, a person’s own notification devices and settings, the company logo, a backup now and installing a release (each waits for the owner), the company export (owner only) and importing one into a fresh install (admins; each step waits for a person), the stored tables of removed modules (list, delete; admins), and the decision plane: decision kinds with their agreement, the decision log, and a person’s open decision questions and answers.',
+    'Module activation, approval decisions, who the agent runs as (whoami), the company settings (read; changes always wait for a person), privacy mode (owner and admins; each switch waits for a person), the daily AI cap per member and a person’s own AI usage today, a person’s own notification devices and settings, what changed in each release (What’s new), the company logo, a backup now and installing a release (each waits for the owner), the company export (owner only) and importing one into a fresh install (admins; each step waits for a person), the stored tables of removed modules (list, delete; admins), and the decision plane: decision kinds with their agreement, the decision log, and a person’s open decision questions and answers.',
   // `settings`: the company settings tools (settings-tools.ts) belong to the kernel core;
   // `notifications`: a person's own notification devices (notification-tools.ts).
   // `decisions`: the decision plane's kinds, log and Needs you questions (decision-tools.ts, CB2).
@@ -74,6 +75,7 @@ export const kernelManifest: ModuleManifest = {
     ...KERNEL_ADMIN_TOOL_NAMES,
     ...KERNEL_SETTINGS_TOOL_NAMES,
     ...KERNEL_NOTIFICATION_TOOL_NAMES,
+    ...KERNEL_WHATS_NEW_TOOL_NAMES,
     ...KERNEL_OPERATIONS_TOOL_NAMES,
     ...KERNEL_MODULE_RELEASE_TOOL_NAMES,
     ...KERNEL_MODULE_SUBSCRIPTION_TOOL_NAMES,

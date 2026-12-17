@@ -23,7 +23,7 @@
  * into the person's inbox (kind module, key `module:<moduleId>:<key>`, wish 82d4a652; module-notices.ts).
  */
 
-export type InboxKind = 'reminder' | 'question' | 'task' | 'task_update' | 'coworker' | 'mention' | 'release' | 'recap' | 'server' | 'calendar_invite' | 'security' | 'mail' | 'module'
+export type InboxKind = 'reminder' | 'question' | 'task' | 'task_update' | 'coworker' | 'mention' | 'release' | 'recap' | 'server' | 'calendar_invite' | 'security' | 'mail' | 'module' | 'update'
 
 /** What each kind's keys start with: `<source>:<id>` (a task and news on it share `task`). A new kind must be added here to compile. */
 const KEY_SOURCE: Record<InboxKind, string> = {
@@ -40,6 +40,7 @@ const KEY_SOURCE: Record<InboxKind, string> = {
   security: 'security',
   mail: 'mail',
   module: 'module',
+  update: 'update',
 }
 const KEY_SOURCES: ReadonlySet<string> = new Set(Object.values(KEY_SOURCE))
 

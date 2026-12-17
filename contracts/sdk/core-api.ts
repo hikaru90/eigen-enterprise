@@ -6046,6 +6046,19 @@ export type CoreApiTools = {
       "topSchema": (Record<string, unknown>) | null
     }
   }
+  "kernel.whats_new": {
+    input: {
+      "limit"?: number
+    }
+    output: {
+      "releases": Array<{
+        "changes": Array<string>
+        "date": string
+        "version": string
+      }>
+      "running": string
+    }
+  }
   "kernel.whoami": {
     input: Record<string, unknown>
     output: {
@@ -7085,7 +7098,7 @@ export type CoreApiTools = {
         "detail": string
         "href": string
         "key": string
-        "kind": "question" | "task" | "task_update" | "coworker" | "recap" | "calendar_invite" | "mail" | "module"
+        "kind": "question" | "task" | "task_update" | "coworker" | "recap" | "calendar_invite" | "mail" | "module" | "update"
         "title": string
         "unread": boolean
       }>
@@ -7148,7 +7161,7 @@ export type CoreApiTools = {
         "detail": string
         "href": string
         "key": string
-        "kind": "question" | "task" | "task_update" | "coworker" | "recap" | "calendar_invite" | "mail" | "module"
+        "kind": "question" | "task" | "task_update" | "coworker" | "recap" | "calendar_invite" | "mail" | "module" | "update"
         "title": string
         "unread": boolean
       }>
@@ -11258,6 +11271,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "kernel.release_rollback",
   "kernel.release_status",
   "kernel.tool_search",
+  "kernel.whats_new",
   "kernel.whoami",
   "members.get_company_language",
   "members.get_my_appearance",

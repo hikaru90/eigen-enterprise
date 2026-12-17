@@ -1,8 +1,10 @@
 import { building } from '$app/environment'
-import { desc, inArray } from 'drizzle-orm'
+import { desc, eq, inArray } from 'drizzle-orm'
 import { APP_VERSION } from '$lib/app-version'
 import { user } from '$lib/server/db/auth.schema'
 import { releaseNotices } from '$lib/server/db/release-notices.schema'
+import { upgradeNotices } from '$lib/server/db/upgrade-notices.schema'
+import { noticeUpgrade, upgradeInboxItem, type UpgradeNoticeDeps } from './upgrade-notice'
 import { noticeNewRelease, releaseInboxItem, type ReleaseNotice, type ReleaseNoticeDeps } from './release-notice'
 import type { InboxSourceItem } from '$lib/server/notifications/inbox'
 
@@ -66,4 +68,52 @@ export function startReleaseNoticeTicker(): void {
   run()
   const timer = setInterval(run, RELEASE_NOTICE_TICK_MS)
   if (typeof timer.unref === 'function') timer.unref()
+}
+
+export function liveUpgradeNoticeDeps(): UpgradeNoticeDeps {
+  return {
+    appVersion: APP_VERSION,
+    lastSeen: async () => {
+      const { compareVersions } = await import('$lib/changelog')
+      const rows = await (await db()).select({ version: upgradeNotices.version }).from(upgradeNotices)
+      return rows.map((r) => r.version).sort((a, b) => compareVersions(b, a))[0] ?? null
+    },
+    hasPeople: async () => (await (await db()).select({ id: user.id }).from(user).limit(1)).length > 0,
+    claim: async (version, previousVersion, announced) => {
+      const rows = await (await db())
+        .insert(upgradeNotices)
+        .values({ version, previousVersion, announced })
+        .onConflictDoNothing()
+        .returning({ version: upgradeNotices.version })
+      return rows.length === 1
+    },
+    recipients: async () => (await (await db()).select({ id: user.id }).from(user).where(inArray(user.role, ['owner', 'admin']))).map((r) => r.id),
+    push: async (userId, payload) => {
+      const { pushToPerson } = await import('$lib/server/push/person')
+      return pushToPerson(userId, payload)
+    },
+  }
+}
+
+/** The bell's upgrade item: the newest announced upgrade, for everyone, for 14 days. */
+export async function upgradeInboxSource(): Promise<InboxSourceItem[]> {
+  const [row] = await (await db()).select().from(upgradeNotices).where(eq(upgradeNotices.announced, true)).orderBy(desc(upgradeNotices.noticedAt)).limit(1)
+  const item = upgradeInboxItem(row ? { version: row.version, previousVersion: row.previousVersion, noticedAt: row.noticedAt.toISOString() } : null, new Date())
+  return item ? [item] : []
+}
+
+let upgradeChecked = false
+
+/** Once per process, at boot: was this release just installed? Then tell the company. */
+export function startUpgradeNotice(): void {
+  if (upgradeChecked || building) return
+  upgradeChecked = true
+  void noticeUpgrade(liveUpgradeNoticeDeps())
+    .then((r) => {
+      if (r) console.info('[upgrade-notice] announced', r)
+      if (r?.errors.length) console.error('[upgrade-notice] some pushes failed', { version: r.version, errors: r.errors })
+    })
+    .catch((err) => {
+      console.error('[upgrade-notice] failed', { message: err instanceof Error ? err.message : String(err) })
+    })
 }

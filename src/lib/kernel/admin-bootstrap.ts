@@ -39,6 +39,7 @@ import {
   type MemberAiCapPort,
 } from './member-ai-cap-tools'
 import { createNotificationTools, KERNEL_NOTIFICATION_TOOL_NAMES, type NotificationsPort } from './notification-tools'
+import { createWhatsNewTools, KERNEL_WHATS_NEW_TOOL_NAMES } from './whats-new-tools'
 import { createPrivacyModeTools, KERNEL_PRIVACY_MODE_TOOL_NAMES, type PrivacyModePort } from './privacy-mode-tools'
 import { createOperationsTools, KERNEL_OPERATIONS_TOOL_NAMES, type OperationsPort } from './operations-tools'
 import { createPlanTools, KERNEL_PLAN_TOOL_NAMES, type PlanPort } from './plan-tools'
@@ -138,6 +139,7 @@ export async function registerAdminTools(
       ...KERNEL_ADMIN_TOOL_NAMES,
       ...KERNEL_SETTINGS_TOOL_NAMES,
       ...KERNEL_NOTIFICATION_TOOL_NAMES,
+      ...KERNEL_WHATS_NEW_TOOL_NAMES,
       ...KERNEL_OPERATIONS_TOOL_NAMES,
       ...KERNEL_MODULE_RELEASE_TOOL_NAMES,
       ...KERNEL_MODULE_SUBSCRIPTION_TOOL_NAMES,
@@ -179,6 +181,7 @@ export async function registerAdminTools(
       approvalMode: kernel.approvalMode,
     }),
     ...createNotificationTools({ port: options.notifications ?? liveNotificationsPort() }),
+    ...createWhatsNewTools(),
     ...createOperationsTools({ port: options.operations ?? liveOperationsPort() }),
     ...createModuleReleaseTools({ port: options.moduleReleases ?? liveModuleReleasePort() }),
     ...createModuleSubscriptionTools({ port: options.moduleSubscriptions ?? liveModuleSubscriptionPort() }),

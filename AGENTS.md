@@ -25,6 +25,7 @@
 - Develop against tests: unit (`npm run test:unit`) and component (`npm run test:components`, real Svelte in a real browser). Browser e2e (`npm run test:e2e`) starts its own throwaway harness — Vite in dev mode on :4173 (the sign-in-code harness routes exist only there) + the mock gateway on :5199 — and Playwright stops both when the run ends. It never reuses a running server; nothing stays running.
 - The compose Postgres (`npm run db:up`, :5433) is the test database only.
 - **Release in batches (owner, 2026-12-01):** every `v*` tag runs the release gate (upgrade rehearsal + browser e2e). Tag when a batch of owner-visible work is ready, not per feature or per fix; follow-up fixes land on `main` and ride the next tag. A failed release gate is fixed and re-run on the fix (only the e2e files that failed, plus what the fix touches, run again — `scripts/test-cache/README.md`), never answered with a new version.
+- **Every release writes its changelog (owner, 2026-12-17):** the release commit adds an entry for the new version to `src/lib/changelog.ts` — plain words for the people using the app (what they can now do or will notice, module updates included; no tool names or internals). After the upgrade everyone sees it in the bell and on What's new (`/whats-new`, `kernel.whats_new`); `changelog.spec.ts` fails the release gate without it.
 
 ## Engineering guardrails (carried from eigen — still binding)
 

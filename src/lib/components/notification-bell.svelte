@@ -165,7 +165,22 @@
               ></span>
               <span class="min-w-0 flex-1">
                 <span class="block text-sm {item.unread ? 'font-medium' : ''}">{item.title}</span>
-                <span class="block truncate text-sm text-muted-foreground">{item.detail}</span>
+                {#if item.kind === 'update'}
+                  <!-- An upgrade lists what changed, one change per line (the full list on What's new). -->
+                  <span
+                    class="mt-0.5 block text-sm text-muted-foreground"
+                    data-testid="notification-bell-changes"
+                  >
+                    {#each item.detail.split('\n').slice(0, 4) as change, i (i)}
+                      <span class="block truncate">• {change}</span>
+                    {/each}
+                    {#if item.detail.split('\n').length > 4}
+                      <span class="block">{m.notification_bell_more_changes({ count: item.detail.split('\n').length - 4 })}</span>
+                    {/if}
+                  </span>
+                {:else}
+                  <span class="block truncate text-sm text-muted-foreground">{item.detail}</span>
+                {/if}
                 <span class="block text-xs text-muted-foreground">{when(item.at)}</span>
               </span>
             </a>
