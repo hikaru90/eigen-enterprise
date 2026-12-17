@@ -366,10 +366,11 @@ describe('POST /v1/modules: deploy hello', () => {
     expect([...t.box.bytes.keys()]).toEqual([])
   })
 
-  it('no hub key at all (the official hub, none embedded yet): 422, saying so', async () => {
+  it('the official hub trusts only the key embedded in this build: a receipt signed by any other key is 422', async () => {
     t = setup({ moduleHub: { origin: 'https://hub.eigenenterprise.app', publicKeys: [] } })
     const err = await problem(t.svc.deploy(t.handOff(release())))
-    expect([err.status, err.type, err.message]).toEqual([422, 'urn:ee:receipt_invalid', NO_HUB_KEY_MESSAGE])
+    expect([err.status, err.type]).toEqual([422, 'urn:ee:receipt_invalid'])
+    expect(err.message).not.toBe(NO_HUB_KEY_MESSAGE)
   })
 
   it('a capability the catalog lacks: 422 urn:ee:catalog_gap naming it', async () => {
