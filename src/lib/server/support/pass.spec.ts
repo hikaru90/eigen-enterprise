@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { supportPassV1 } from '../../../../ee/src/fleet/protocol'
 import { supportBubble, supportPassFromEnv, supportPassSchema } from './pass'
 
-const ok = { pass: 'eyJ2IjoxfQ.c2lnbmF0dXJl', chatOrigin: 'https://one.eigenenterprise.app', siteId: 'site-1' }
+const ok = { pass: 'eyJ2IjoxfQ.c2lnbmF0dXJl', chatOrigin: 'https://one.eigenenterprise.app' }
 
 describe('support pass (EE_SUPPORT_PASS)', () => {
   it('unset or blank = no pass', () => {
@@ -22,7 +22,7 @@ describe('support pass (EE_SUPPORT_PASS)', () => {
   })
 
   it('accepts and refuses exactly what the fleet protocol does', () => {
-    for (const v of [ok, { ...ok, pass: 'a.b.c' }, { ...ok, chatOrigin: 'https://one.eigenenterprise.app/x' }, { ...ok, siteId: '' }])
+    for (const v of [ok, { ...ok, pass: 'a.b.c' }, { ...ok, chatOrigin: 'https://one.eigenenterprise.app/x' }, { ...ok, siteId: 'site-1' }])
       expect(supportPassSchema.safeParse(v).success).toBe(supportPassV1.safeParse(v).success)
   })
 

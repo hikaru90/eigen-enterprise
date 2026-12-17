@@ -3,9 +3,10 @@
 
   /**
    * "Help from eigenEnterprise" (plan/phase-support-channels.md): the Support module's widget on the
-   * support instance draws the bubble bottom right. Loaded once on mount, removed on destroy.
+   * support instance draws the bubble bottom right. No site id: the widget picks the support
+   * instance's customers channel by the pass. Loaded once on mount, removed on destroy.
    */
-  let { support }: { support: { widgetSrc: string; siteId: string; pass: string; name: string; email: string } } = $props()
+  let { support }: { support: { widgetSrc: string; pass: string; name: string; email: string } } = $props()
 
   let script: HTMLScriptElement | null = null
 
@@ -13,7 +14,6 @@
     script = document.createElement('script')
     script.src = support.widgetSrc
     script.async = true
-    script.dataset.site = support.siteId
     script.dataset.pass = support.pass
     script.dataset.name = support.name
     script.dataset.email = support.email

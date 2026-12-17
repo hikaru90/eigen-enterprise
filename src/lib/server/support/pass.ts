@@ -12,7 +12,6 @@ export const supportPassSchema = z
     chatOrigin: z
       .url()
       .refine((u) => new URL(u).protocol === 'https:' && new URL(u).origin === u, { message: 'must be an https origin' }),
-    siteId: z.string().min(1).max(100),
   })
   .strict()
 export type SupportPass = z.infer<typeof supportPassSchema>

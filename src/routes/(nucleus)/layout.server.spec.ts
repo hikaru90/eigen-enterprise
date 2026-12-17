@@ -180,7 +180,7 @@ describe('(nucleus) layout load', () => {
 })
 
 describe('(nucleus) layout load: the help bubble (plan/phase-support-channels.md)', () => {
-  const pass = { pass: 'eyJ2IjoxfQ.c2ln', chatOrigin: 'https://one.eigenenterprise.app', siteId: 'site-1' }
+  const pass = { pass: 'eyJ2IjoxfQ.c2ln', chatOrigin: 'https://one.eigenenterprise.app' }
   const signedIn = () =>
     ({ parent: async () => ({}), locals: { user: { id: 'owner', name: 'Ada', email: 'ada@acme.test' } }, url: new URL('http://os.test/') }) as unknown as Parameters<typeof load>[0]
 

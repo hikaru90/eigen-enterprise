@@ -319,15 +319,14 @@ export type PlanV1 = z.infer<typeof planV1>
 
 /**
  * Feature `supportPass` (plan/phase-support-channels.md): Cloud's signed statement of which hosted
- * company this box is and its plan (`<base64url payload>.<base64url Ed25519 signature>`), the
- * support instance's https origin and the support site id. os shows the "Help" bubble only with it.
+ * company this box is and its plan (`<base64url payload>.<base64url Ed25519 signature>`) and the
+ * support instance's https origin (its widget picks the customers channel by the pass). os shows the "Help" bubble only with it.
  * Cloud re-signs rarely and otherwise sends the same pass, so the box sees no change.
  */
 export const supportPassV1 = z
   .object({
     pass: z.string().regex(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/).max(8192),
     chatOrigin: httpsOrigin.refine((u) => new URL(u).origin === u, { message: 'must be an origin' }),
-    siteId: z.string().min(1).max(100),
   })
   .strict()
 export type SupportPassV1 = z.infer<typeof supportPassV1>

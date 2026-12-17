@@ -721,7 +721,7 @@ describe('fleet: desired state (level-triggered)', () => {
   it('supportPass: os gets it as EE_SUPPORT_PASS, the same pass again neither commits nor reconciles, a new one does, null removes it', async () => {
     const f = fakeHost({ managed: true })
     const agent = new FleetAgent(f.host)
-    const support = { pass: 'eyJ2IjoxfQ.c2ln', chatOrigin: 'https://one.eigenenterprise.app', siteId: 'site-1' }
+    const support = { pass: 'eyJ2IjoxfQ.c2ln', chatOrigin: 'https://one.eigenenterprise.app' }
     f.setAnswer(desired({ supportPass: support }))
     expect((await agent.poll()).ok).toBe(true)
     expect(JSON.parse(f.secrets['os']!['EE_SUPPORT_PASS']!)).toEqual(support)

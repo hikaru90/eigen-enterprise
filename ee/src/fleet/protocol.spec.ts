@@ -295,7 +295,7 @@ describe('escrow (the control plane keeps a copy of the backup key)', () => {
 })
 
 describe('support pass (feature supportPass)', () => {
-  const ok = { pass: 'eyJ2IjoxfQ.c2lnbmF0dXJl', chatOrigin: 'https://one.eigenenterprise.app', siteId: 'site-1' }
+  const ok = { pass: 'eyJ2IjoxfQ.c2lnbmF0dXJl', chatOrigin: 'https://one.eigenenterprise.app' }
 
   it('is appended after plan', () => {
     expect(FLEET_FEATURES.indexOf('supportPass')).toBe(FLEET_FEATURES.indexOf('plan') + 1)
@@ -316,8 +316,7 @@ describe('support pass (feature supportPass)', () => {
       { ...ok, pass: 'a+b.c' },
       { ...ok, chatOrigin: 'http://one.eigenenterprise.app' },
       { ...ok, chatOrigin: 'https://one.eigenenterprise.app/pub' },
-      { ...ok, siteId: '' },
-      { ...ok, siteId: 'x'.repeat(101) },
+      { ...ok, siteId: 'site-1' },
     ])
       expect(() => desiredV1.parse({ protocol: 1, pollSeconds: 60, supportPass: bad })).toThrow()
   })
