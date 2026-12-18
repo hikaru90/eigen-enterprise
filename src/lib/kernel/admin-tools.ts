@@ -122,6 +122,27 @@ export function isCoreModule(manifest: ModuleManifest): boolean {
   return manifest.id === KERNEL_MODULE_ID || manifest.internal === true
 }
 
+/**
+ * Internal modules that are off everywhere except on the one install someone switched them on: the
+ * makers' former hubs (Make a wish board, product signals, module hub, sign-in relay; all on
+ * eigenEnterprise Cloud since 2026-12-16) and the demo company seed. They are not this company's
+ * core: an admin switches them off like a plugin (kernel.module_deactivate, Settings → Plugins).
+ * Owner 2026-12-18: os.cerberusblue.com still ran contribute-hub, so it shared no wish with Cloud,
+ * and nothing in the app could switch it off.
+ */
+export const SWITCHABLE_INTERNAL_MODULE_IDS: ReadonlySet<string> = new Set([
+  'contribute-hub',
+  'trace-hub',
+  'module-hub',
+  'connect-hub',
+  'demo',
+])
+
+/** Core, and so never switched off (the switchable internal modules above are not). */
+function cannotSwitchOff(manifest: ModuleManifest): boolean {
+  return isCoreModule(manifest) && !SWITCHABLE_INTERNAL_MODULE_IDS.has(manifest.id)
+}
+
 const moduleListInput = z.object({})
 const moduleIdInput = z.object({ module_id: z.string().min(1) })
 const approvalsListInput = z.object({
@@ -207,7 +228,7 @@ export function createAdminTools(deps: AdminToolDeps): ToolDescriptor[] {
       name: 'kernel.module_deactivate',
       module: KERNEL_MODULE_ID,
       summary:
-        'Deactivate a registered module (fail closed for its tools; its data is kept). Refused for core modules and while an active module requires it.',
+        'Deactivate a registered module (fail closed for its tools; its data is kept). Refused for core modules (the makers\' former hubs contribute-hub, trace-hub, module-hub, connect-hub and the demo seed can be switched off) and while an active module requires it.',
       auditClass: 'mutate',
       activity: (input: z.infer<typeof moduleIdInput>) => fact('activity_kernel_module_deactivate', { module: moduleName(deps.modules, input.module_id) }),
       approvalRisk: 'destructive',
@@ -216,7 +237,7 @@ export function createAdminTools(deps: AdminToolDeps): ToolDescriptor[] {
       handler: async (_ctx, input) => {
         const parsed = moduleIdInput.parse(input)
         const manifest = requireManifest(deps.modules, parsed.module_id)
-        if (isCoreModule(manifest)) {
+        if (cannotSwitchOff(manifest)) {
           throw new KernelError(
             'core_module',
             `${manifest.name} is part of the eigenEnterprise core and cannot be switched off.`,

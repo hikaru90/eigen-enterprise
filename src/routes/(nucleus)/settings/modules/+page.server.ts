@@ -2,12 +2,12 @@ import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { randomUUID } from 'node:crypto'
 import { fail } from '@sveltejs/kit'
+import { SWITCHABLE_INTERNAL_MODULE_IDS } from '$lib/kernel/admin-tools'
 import { KernelError } from '$lib/kernel/errors'
 import { isCompanyModuleName } from '$lib/kernel/manifest-schema'
 import type { ToolContext } from '$lib/kernel/types'
 import { requireCapability } from '$lib/server/auth/require-capability'
 import { appKernel } from '$lib/server/boot'
-import { DEMO_MODULE_ID } from '$lib/server/demo/guest-access'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
 import { ownerRun } from '$lib/server/website/owner-run'
 import { ownerModuleBlurb } from '$lib/shell/module-copy'
@@ -26,13 +26,6 @@ import type { ModuleSubscriptionStatus } from '$lib/module-host/subscriptions'
  * a switch-off, the click is recorded as their approval (ownerRun). What the
  * kernel refuses (the core, a plugin another needs) is shown in its words.
  */
-
-/** The module hub's id (an official module loaded from its bundle: the core does not import it). */
-const MODULE_HUB_MODULE_ID = 'module-hub'
-/** The makers' other hubs' ids (official modules on the SDK: the core does not import them either). */
-const CONTRIBUTE_HUB_MODULE_ID = 'contribute-hub'
-const TRACE_HUB_MODULE_ID = 'trace-hub'
-const CONNECT_HUB_MODULE_ID = 'connect-hub'
 
 const REASON = 'Only the owner or an admin can switch plugins on and off.'
 
@@ -143,8 +136,10 @@ export const load: PageServerLoad = async ({ locals }): Promise<PluginsData> => 
     active: byId.get(id)?.active === true,
   })
   return {
+    // A switchable internal module (a makers' former hub, the demo seed) is listed as a plugin while it
+    // is on, so an admin can switch it off here; once off it is gone from this page.
     plugins: listed
-      .filter((m) => !m.core)
+      .filter((m) => !m.core || (m.active && SWITCHABLE_INTERNAL_MODULE_IDS.has(m.id)))
       .map((m) => ({
         id: m.id,
         name: m.name,
@@ -159,25 +154,16 @@ export const load: PageServerLoad = async ({ locals }): Promise<PluginsData> => 
         unavailable: m.requires.some((id) => !byId.has(id)),
         events: eventsOf.get(m.id) ?? null,
       })),
-    // The central Contribute board, the sign-in relay, the module hub and the demo company seed are internal but
-    // switched on only on one install each (the owner's, the demo box): where they are off, they
-    // are not part of this company's core.
+    // The makers' former hubs and the demo company seed are internal but switched on only where someone
+    // switched them on: on, they are plugins above; off, they are not part of this company's core.
     core: listed
-      .filter((m) => m.core && (m.active || !OFF_UNLESS_SWITCHED_ON.has(m.id)))
+      .filter((m) => m.core && !SWITCHABLE_INTERNAL_MODULE_IDS.has(m.id))
       .map((m) => ({ id: m.id, name: m.name })),
     removedData: stored.modules
       .filter((d) => !d.installed)
       .map((d) => ({ moduleId: d.moduleId, tables: d.tables, bytes: d.bytes })),
   }
 }
-
-const OFF_UNLESS_SWITCHED_ON: ReadonlySet<string> = new Set([
-  CONNECT_HUB_MODULE_ID,
-  CONTRIBUTE_HUB_MODULE_ID,
-  MODULE_HUB_MODULE_ID,
-  TRACE_HUB_MODULE_ID,
-  DEMO_MODULE_ID,
-])
 
 type SwitchAction = 'activate' | 'deactivate'
 

@@ -203,25 +203,18 @@ describe('Settings → Plugins (owner and admins)', () => {
     },
   )
 
-  it('the central Contribute board is in the core line only where the owner switched it on', async () => {
+  // The makers' former hubs and the demo seed (SWITCHABLE_INTERNAL_MODULE_IDS) are never in the core line:
+  // switched on, they are plugins with a switch so an admin can switch them off (owner 2026-12-18);
+  // switched off, they are not on the page.
+  it.each(['contribute-hub', 'module-hub', 'demo'])('%s is a plugin with a switch only while it is on', async (id) => {
     roleMock.mockResolvedValue('owner')
-    expect((await loaded()).core.map((c) => c.id)).not.toContain('contribute-hub')
-    await activations.set('contribute-hub', true)
-    expect((await loaded()).core.map((c) => c.id)).toContain('contribute-hub')
-  })
-
-  it('the module hub is in the core line only where the owner switched it on', async () => {
-    roleMock.mockResolvedValue('owner')
-    expect((await loaded()).core.map((c) => c.id)).not.toContain('module-hub')
-    await activations.set('module-hub', true)
-    expect((await loaded()).core.map((c) => c.id)).toContain('module-hub')
-  })
-
-  it('the demo company seed is in the core line only where the owner switched it on', async () => {
-    roleMock.mockResolvedValue('owner')
-    expect((await loaded()).core.map((c) => c.id)).not.toContain('demo')
-    await activations.set('demo', true)
-    expect((await loaded()).core.map((c) => c.id)).toContain('demo')
+    let data = await loaded()
+    expect(data.core.map((c) => c.id)).not.toContain(id)
+    expect(data.plugins.map((p) => p.id)).not.toContain(id)
+    await activations.set(id, true)
+    data = await loaded()
+    expect(data.core.map((c) => c.id)).not.toContain(id)
+    expect(plugin(data, id)).toMatchObject({ id, active: true, origin: 'official' })
   })
 
   it('describes each plugin: official, on or off, its tools, who needs whom', async () => {

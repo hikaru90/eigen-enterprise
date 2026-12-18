@@ -9,10 +9,11 @@
   import Settings2 from '@lucide/svelte/icons/settings-2'
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
   import { enhance } from '$app/forms'
-  import { afterNavigate } from '$app/navigation'
+  import { afterNavigate, invalidateAll } from '$app/navigation'
   import { tick } from 'svelte'
   import { resolve } from '$app/paths'
   import { canOpen, type Capabilities } from '$lib/access/capabilities'
+  import { postApprovalDecision, type ApprovalDecision } from '$lib/chat/approvals-client'
   import { assistantIfOn } from '$lib/components/assistant/context'
   import DashboardQuestionsCard from '$lib/components/dashboard-questions-card.svelte'
   import BrainSlot from '$lib/components/dashboard/brain-slot.svelte'
@@ -147,6 +148,24 @@
   // null while the Assistant plugin is switched off: no way into a panel that is not there.
   const assistant = assistantIfOn()
   const canManagePlugins = $derived(canOpen(capabilities, '/settings/modules'))
+
+  // An approval asked from outside a chat (the ee CLI, MCP, a connected agent) has no chat card to decide
+  // it in: owner and admins decide it right here (POST /api/approvals/[id], kernel.approvals_decide).
+  let decidingApproval = $state<string | null>(null)
+  let approvalError = $state<{ id: string; message: string } | null>(null)
+  async function decideApproval(id: string, decision: ApprovalDecision) {
+    if (decidingApproval) return
+    decidingApproval = id
+    approvalError = null
+    try {
+      await postApprovalDecision(fetch, id, decision)
+      await invalidateAll()
+    } catch (err) {
+      approvalError = { id, message: err instanceof Error ? err.message : String(err) }
+    } finally {
+      decidingApproval = null
+    }
+  }
 
   const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' })
   const when = (iso: string) => timeFormat.format(new Date(iso))
@@ -947,8 +966,24 @@
               >
               <span class="min-w-0 truncate">{approval.text}</span>
             </span>
-            <!-- Approval cards are decided in the conversation that raised them; Done only takes it off my list. -->
-            <span class="flex shrink-0 items-center gap-1.5">
+            <!-- Decided here (owner/admin) or in the conversation that raised it; Done only takes it off my list. -->
+            <span class="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+              {#if canManagePlugins}
+                <button
+                  type="button"
+                  onclick={() => decideApproval(approval.id, 'approved')}
+                  disabled={decidingApproval !== null}
+                  class="{inkPill} disabled:opacity-50"
+                  data-testid="overview-approval-approve">{m.ui_approval_approve()}</button
+                >
+                <button
+                  type="button"
+                  onclick={() => decideApproval(approval.id, 'denied')}
+                  disabled={decidingApproval !== null}
+                  class="{softPill} disabled:opacity-50"
+                  data-testid="overview-approval-deny">{m.ui_approval_deny()}</button
+                >
+              {/if}
               {#if assistant}
                 <button
                   type="button"
@@ -960,6 +995,15 @@
               {@render doneButton('approval', approval.id)}
             </span>
           </li>
+          {#if approvalError?.id === approval.id}
+            <li>
+              <ErrorNotice
+                class="text-xs"
+                error={approvalError.message}
+                attempted={`Deciding the approval for ${approval.text} on the dashboard (Needs you)`}
+              />
+            </li>
+          {/if}
         {/each}
       </ul>
       {#if !assistant}
