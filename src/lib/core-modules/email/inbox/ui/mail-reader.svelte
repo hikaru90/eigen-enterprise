@@ -313,7 +313,36 @@
                       <span class="text-muted-foreground">{fileSize(a.sizeBytes)}</span></a
                     >
                   {/if}
-              </li>
+                </li>
+              {/each}
+              </ul>
+            </div>
+          {/if}
+          {#if msg.notes}<MailNotes notes={msg.notes} {submit} {busy} />{/if}
+          {#if msg.body.kind === 'html'}
+            <iframe
+              title={m.email_inbox_reader_mail_from({ name: personLabel(msg.from) })}
+              sandbox="allow-popups allow-popups-to-escape-sandbox"
+              referrerpolicy="no-referrer"
+              srcdoc={msg.body.srcdoc}
+              class="block h-[28rem] w-full bg-white"
+              data-testid="inbox-html-body"
+            ></iframe>
+          {:else if msg.body.kind === 'text'}
+            <pre
+              class="overflow-x-auto px-3 pt-1 pb-3 font-sans text-sm break-words whitespace-pre-wrap sm:px-4"
+              data-testid="inbox-text-body">{msg.body.text}</pre>
+          {:else}
+            <p class="px-3 pt-1 pb-3 text-sm text-muted-foreground sm:px-4">{m.email_inbox_no_text()}</p>
+          {/if}
+          {#if msg.preparedReply}<PreparedReply
+              reply={msg.preparedReply}
+              href={draftHref(msg.preparedReply.draftId)}
+              {submit}
+              {busy}
+            />{/if}
+        {/if}
+      </li>
     {/each}
   </ol>
 </article>
