@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { desc, eq } from 'drizzle-orm'
 import type { ToolContext } from '$lib/kernel/types'
 import { resolveCompanyIdentity, type CompanyIdentity } from '$lib/server/company/service'
-import { companyProfileStore } from '$lib/server/company/store'
-import { getDb } from '$lib/server/db'
+import { dbCompanyProfileStore } from '$lib/server/company/store'
+import { companyDb } from '$lib/server/db'
 import { kernelJourneys } from '$lib/server/db/journey.schema'
 import { WEBSITE_FOUNDING_JOURNEY } from '../../core-modules/orchestrator/brain'
 import { journeyProgressFrom } from '../../core-modules/orchestrator/onboarding-context'
@@ -14,8 +14,15 @@ import { owleryResultSource, websiteResultSource, type ResultSource } from './ov
  * /overview and /m/[moduleId], plus the signed-in human's tool context.
  */
 
+/**
+ * Company-level reads (kernel_journeys and company_profile carry no RLS) go through companyDb(): the
+ * request's handle inside a request, the pool outside one. The company's name is also read by
+ * background work (Make a wish sends it with every shared wish from the job-queue tick, ctx.install
+ * company.name), where getDb() throws by design — that throw stopped every install's sharing and the
+ * makers' status pull from contribute 1.3.0 on.
+ */
 async function latestFoundingJourney() {
-  const [journey] = await getDb()
+  const [journey] = await companyDb()
     .select({ status: kernelJourneys.status, state: kernelJourneys.state })
     .from(kernelJourneys)
     .where(eq(kernelJourneys.kind, WEBSITE_FOUNDING_JOURNEY.kind))
@@ -54,7 +61,7 @@ async function foundingInterviewName(): Promise<string | null> {
  * Settings → Company.
  */
 export async function companyIdentity(): Promise<CompanyIdentity> {
-  return resolveCompanyIdentity({ store: companyProfileStore(), interviewName: foundingInterviewName })
+  return resolveCompanyIdentity({ store: dbCompanyProfileStore(companyDb()), interviewName: foundingInterviewName })
 }
 
 /**
