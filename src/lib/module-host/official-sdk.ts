@@ -5,6 +5,8 @@ import type * as BrandThemeSdk from '../../../contracts/sdk/official/brand-theme
 import { bindOfficialHost } from '../../../contracts/sdk/official/host'
 import { bindPageHost } from '../../../contracts/sdk/official/pages'
 import { bindPageActions } from '../../../contracts/sdk/official/pages'
+import { bindReaderLocaleHost } from '../../../contracts/sdk/official/reader-locale'
+import { liveReaderLocaleReads, readerLocaleHost } from '$lib/server/i18n/reader-locale'
 import { moduleSource } from '$lib/kernel/cloudevents'
 import { KernelError, type KernelErrorCode } from '$lib/kernel/errors'
 import type { CoreEventType } from '$lib/kernel/event-catalog'
@@ -246,6 +248,14 @@ export function bindCorePageHost(kernel: Pick<OfficialToolContext, 'registry'>):
     run: (tool, input, call) => kernel.registry.execute(tool, input, call),
     errorReport: (err, ctx) => errorReport(err, ctx),
   })
+}
+
+/**
+ * The SDK reader-locale host (contracts/sdk/official/reader-locale.ts, coreApi 1.12.0): the language a
+ * module's server text is written in (src/lib/server/i18n/reader-locale.ts). Bound with the page host.
+ */
+export function bindCoreReaderLocaleHost(): void {
+  bindReaderLocaleHost(readerLocaleHost(liveReaderLocaleReads))
 }
 
 export type _SdkConformanceWave3b = [

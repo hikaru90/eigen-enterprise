@@ -1,55 +1,19 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { findHardcodedText } from './hardcoded-text'
-import { findHardcodedScriptText } from './hardcoded-ts-text'
-import { translatedFiles, uiTsFiles } from './translated-scope'
-import { UNTRANSLATABLE_TEXT } from './untranslatable'
+import { formatHit, scopeHits, svelteHits as sdkSvelteHits, tsHits as sdkTsHits, type I18nHit } from '../../../contracts/sdk/i18n-scan/scan.ts'
+import { UNTRANSLATABLE_TEXT } from '../../../contracts/sdk/i18n-scan/untranslatable.ts'
+import { coreScope } from './translated-scope'
 
 /**
  * The whole-repo i18n guard (npm run lint:i18n, scripts/i18n-scan.ts): hard-coded
  * person-visible text in Svelte and UI TypeScript, and English messages without a
- * complete German one. The gate is zero hits.
+ * complete German one. The gate is zero hits. The hard-coded-text rules are the SDK's
+ * (contracts/sdk/i18n-scan), which every module repo runs as `check:i18n`.
  */
-export type I18nHit = {
-  file: string
-  line: number
-  /** text | attribute | prop | expression | property | de-missing | de-params */
-  kind: string
-  /** The attribute/prop/property name, or the message key. */
-  name?: string
-  text: string
-}
+export { formatHit, type I18nHit }
 
-export function formatHit(h: I18nHit): string {
-  const what = h.name ? `${h.name}="${h.text}"` : h.text
-  return `${h.file}:${h.line} [${h.kind}] ${what}`
-}
-
-export function svelteHits(root: string, file: string): I18nHit[] {
-  return findHardcodedText(readFileSync(path.join(root, file), 'utf8'), UNTRANSLATABLE_TEXT).map(
-    (h) => ({
-      file,
-      line: h.line,
-      kind: h.kind,
-      name: h.attribute,
-      text: h.text,
-    }),
-  )
-}
-
-export function tsHits(root: string, file: string): I18nHit[] {
-  return findHardcodedScriptText(
-    readFileSync(path.join(root, file), 'utf8'),
-    UNTRANSLATABLE_TEXT,
-    file,
-  ).map((h) => ({
-    file,
-    line: h.line,
-    kind: h.kind,
-    name: h.attribute,
-    text: h.text,
-  }))
-}
+export const svelteHits = (root: string, file: string): I18nHit[] => sdkSvelteHits(root, file, UNTRANSLATABLE_TEXT)
+export const tsHits = (root: string, file: string): I18nHit[] => sdkTsHits(root, file, UNTRANSLATABLE_TEXT)
 
 /** `{param}` names of a message, sorted. */
 export const messageParams = (text: string): string[] =>
@@ -86,9 +50,5 @@ export function germanHits(root: string): I18nHit[] {
 }
 
 export function scanRepo(root: string): I18nHit[] {
-  return [
-    ...translatedFiles(root).flatMap((f) => svelteHits(root, f)),
-    ...uiTsFiles(root).flatMap((f) => tsHits(root, f)),
-    ...germanHits(root),
-  ]
+  return [...scopeHits(root, coreScope(root), UNTRANSLATABLE_TEXT), ...germanHits(root)]
 }

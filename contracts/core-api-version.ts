@@ -35,4 +35,7 @@
 // 1.11.0: support channels (plan/phase-support-channels.md) — ctx.aiReadiness (`aiReadinessOf(ctx).check(slots)` →
 // { ready, problems }: whether the company's AI slots resolve without a model call, contracts/sdk/official/ai-readiness.ts);
 // additive. The Support module requires ^1.11.0 to refuse switching on without a decision model.
-export const CORE_API_VERSION = '1.11.0'
+// 1.12.0: module i18n on the server — the reader's language for a module's server-side text (readerLocale(event),
+// toolLocale(ctx), personLocale(id), companyLocale(); contracts/sdk/official/reader-locale.ts) and the i18n scanner
+// for module repos (contracts/sdk/i18n-scan, `check:i18n`); additive. A module that uses them requires ^1.12.0.
+export const CORE_API_VERSION = '1.12.0'

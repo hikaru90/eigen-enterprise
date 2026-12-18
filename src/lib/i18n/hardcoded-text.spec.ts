@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { findHardcodedText } from './hardcoded-text'
-import { findHardcodedScriptText } from './hardcoded-ts-text'
+import { findHardcodedText } from '../../../contracts/sdk/i18n-scan/hardcoded-text.ts'
+import { findHardcodedScriptText } from '../../../contracts/sdk/i18n-scan/hardcoded-ts-text.ts'
 import { formatHit, germanHits, svelteHits, tsHits } from './i18n-scan'
 import { isExcluded, translatedFiles, uiTsFiles } from './translated-scope'
 

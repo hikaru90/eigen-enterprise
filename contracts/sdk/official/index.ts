@@ -106,3 +106,5 @@ export * from './notifications'
 export * from './email-audience'
 // ── support channels (appended, coreApi 1.11.0): whether the company's AI slots resolve (ctx.aiReadiness) ──
 export * from './ai-readiness'
+// ── module i18n on the server (appended, coreApi 1.12.0): the reader's language (readerLocale, toolLocale, …) ──
+export * from './reader-locale'

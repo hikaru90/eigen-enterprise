@@ -1,5 +1,5 @@
 import { parse } from 'svelte/compiler'
-import { findHardcodedScriptText } from './hardcoded-ts-text'
+import { findHardcodedScriptText } from './hardcoded-ts-text.ts'
 
 /**
  * Finds person-visible text written straight into a Svelte file instead of going
