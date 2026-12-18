@@ -173,11 +173,16 @@ test('Contribute phone-home: on by default, scrubbed and signed to the central b
     expect(put.signatureOk).toBe(true)
     sentBody = put.body
     const sent = JSON.parse(sentBody) as Record<string, unknown>
-    // Exactly the contract: every key sent is allowlisted and every required key is there. company_name is
-    // optional (c2ef4e32) and only a contribute release that sends it puts it on the wire.
+    // Exactly the contract: every key sent is allowlisted and every required key is there. company_name stays
+    // optional in the contract (c2ef4e32); contribute ≥ 1.3 sends the company's name (Settings → Company, else
+    // the founding interview's; trimmed, ≤ 120) whenever the company has one, and leaves the key out when not.
     const required = HUB_CONTRIBUTION_KEYS.filter((k) => !hubContributionV1.shape[k].isOptional())
     expect(HUB_CONTRIBUTION_KEYS).toEqual(expect.arrayContaining(Object.keys(sent)))
     expect(Object.keys(sent)).toEqual(expect.arrayContaining(required))
+    const [profile] = await sql()<{ name: string | null }[]>`select name from company_profile where id = 'company'`
+    const settingsName = profile?.name?.trim()
+    if (settingsName) expect(sent.company_name).toBe(settingsName.slice(0, 120))
+    else if ('company_name' in sent) expect(String(sent.company_name).trim()).not.toBe('')
     expect(hubContributionV1.parse(sent)).toMatchObject({
       v: 1,
       remote_id: stored.id,
