@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import { runWithTrace } from '$lib/server/activity/trace-context'
 import type { ToolContext, ToolDescriptor } from './types'
 import type { VcsCommitter } from './vcs'
@@ -591,6 +592,23 @@ describe('KernelRegistry activity (plain words for the owner)', () => {
       ok: false,
       error: 'boom',
       activity: 'Saved x',
+    })
+  })
+
+  it('stores a fact activity as code + params beside its English line', async () => {
+    const events = sink()
+    const registry = new KernelRegistry({ eventSink: events })
+    registry.register(
+      makeTool({
+        auditClass: 'mutate',
+        handler: async () => ({ done: true }),
+        activity: (input) => fact('hello_world', { name: (input as { value: string }).value }),
+      }),
+    )
+    await registry.execute('memory.echo', { value: 'Anna' }, makeCtx())
+    expect(events.events[0].payload).toMatchObject({
+      activity: 'Hello, Anna from en!',
+      activityFact: { code: 'hello_world', params: { name: 'Anna' } },
     })
   })
 

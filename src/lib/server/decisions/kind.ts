@@ -1,3 +1,4 @@
+import { isStoredFact, type StoredFact } from '$lib/i18n/stored-fact'
 import type { AiTaskId } from '$lib/ai-usage/tasks'
 import { DECISION_STATUSES, type DecisionStatus } from '$lib/server/db/decisions.schema'
 
@@ -69,10 +70,17 @@ export type DecisionKindDef<I, C extends string> = {
   ask?: {
     /** The person who answers (a user id), or null when there is no one (the decision then fails loud). */
     who: (input: I) => string | null
-    /** The question as the person reads it in Needs you. */
+    /** The question as the person reads it in Needs you (English; kept on the row as text). */
     question: (input: I) => string
-    /** The button label of each choice. */
+    /**
+     * The same question as a stored fact (a message key + params): stored on the row and worded
+     * in the asked person's language when they read it. Without it the English text is shown.
+     */
+    questionFact?: (input: I) => StoredFact
+    /** The button label of each choice (English). */
     labels: Record<C, string>
+    /** The same labels as messages, worded in the reader's language; exactly the choices. */
+    labelFacts?: Record<C, StoredFact>
   }
 }
 
@@ -119,6 +127,10 @@ export function defineDecisionKind<I, C extends string>(def: DecisionKindDef<I, 
   }
   if (def.ask && !sameKeys(def.ask.labels, def.choices)) {
     throw new Error(`${where}: ask.labels must name exactly the choices (${def.choices.join(', ')}).`)
+  }
+  const labelFacts = def.ask?.labelFacts as Record<string, unknown> | undefined
+  if (labelFacts && !(Object.keys(labelFacts).length === def.choices.length && def.choices.every((c) => isStoredFact(labelFacts[c])))) {
+    throw new Error(`${where}: ask.labelFacts must name exactly the choices (${def.choices.join(', ')}).`)
   }
   return Object.freeze({
     ...def,

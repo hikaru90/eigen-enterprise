@@ -1,6 +1,7 @@
 import type { EmailPlatform } from '../service'
 import type { CampaignView, RecipientRow } from './service'
 import { z } from 'zod'
+import { wordStoredFor } from '$lib/server/i18n/reader-locale'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { RECIPIENT_STATUSES } from '$lib/server/db/email-campaigns.schema'
 import { EMAIL_MODULE_ID } from '../../manifest'
@@ -42,6 +43,11 @@ export function campaignOut(c: CampaignView) {
     updatedAt: c.updatedAt.toISOString(),
     stats: c.stats,
   }
+}
+
+/** A campaign as a tool caller reads it: why it paused itself worded in the caller's language. */
+export async function campaignOutFor(principalId: string, c: CampaignView) {
+  return { ...campaignOut(c), pausedReason: await wordStoredFor(principalId, c.pausedReasonFact, c.pausedReason) }
 }
 
 /** One recipient's delivery record. */
@@ -131,10 +137,10 @@ export function createEmailCampaignTools(platform: () => Promise<EmailPlatform>)
       auditClass: 'read',
       inputSchema: listInput,
       permission: ROLES,
-      handler: async (_ctx, input) => {
+      handler: async (ctx, input) => {
         const p = listInput.parse(input)
         const rows = await (await campaigns()).list({ limit: p.limit, ...(p.before ? { before: new Date(p.before) } : {}) })
-        return rows.map(campaignOut)
+        return Promise.all(rows.map((c) => campaignOutFor(ctx.principal.id, c)))
       },
     },
     {
@@ -145,7 +151,7 @@ export function createEmailCampaignTools(platform: () => Promise<EmailPlatform>)
       auditClass: 'read',
       inputSchema: byId,
       permission: ROLES,
-      handler: async (_ctx, input) => campaignOut(await (await campaigns()).get(byId.parse(input).id)),
+      handler: async (ctx, input) => await campaignOutFor(ctx.principal.id, await (await campaigns()).get(byId.parse(input).id)),
     },
     {
       name: 'email.campaign_recipients',
@@ -178,7 +184,7 @@ export function createEmailCampaignTools(platform: () => Promise<EmailPlatform>)
       handler: async (ctx, input) => {
         const p = campaignCreateInput.parse(input)
         const c = await (await campaigns()).create({ name: p.name, ...draftPatch(p) }, { principalId: ctx.principal.id, via: 'agent' })
-        return campaignOut(c)
+        return await campaignOutFor(ctx.principal.id, c)
       },
     },
     {
@@ -193,7 +199,7 @@ export function createEmailCampaignTools(platform: () => Promise<EmailPlatform>)
       permission: ROLES,
       handler: async (ctx, input) => {
         const p = campaignUpdateInput.parse(input)
-        return campaignOut(await (await campaigns()).update(p.id, draftPatch(p), { principalId: ctx.principal.id }))
+        return await campaignOutFor(ctx.principal.id, await (await campaigns()).update(p.id, draftPatch(p), { principalId: ctx.principal.id }))
       },
     },
     {
@@ -209,7 +215,7 @@ export function createEmailCampaignTools(platform: () => Promise<EmailPlatform>)
       permission: ROLES,
       handler: async (ctx, input) => {
         const p = campaignScheduleInput.parse(input)
-        return campaignOut(await (await campaigns()).schedule(p.id, p.at ? new Date(p.at) : null, { principalId: ctx.principal.id }))
+        return await campaignOutFor(ctx.principal.id, await (await campaigns()).schedule(p.id, p.at ? new Date(p.at) : null, { principalId: ctx.principal.id }))
       },
     },
     {
@@ -221,7 +227,7 @@ export function createEmailCampaignTools(platform: () => Promise<EmailPlatform>)
       activity: () => 'Paused a campaign',
       inputSchema: byId,
       permission: ROLES,
-      handler: async (ctx, input) => campaignOut(await (await campaigns()).pause(byId.parse(input).id, { principalId: ctx.principal.id })),
+      handler: async (ctx, input) => await campaignOutFor(ctx.principal.id, await (await campaigns()).pause(byId.parse(input).id, { principalId: ctx.principal.id })),
     },
     {
       name: 'email.campaign_resume',
@@ -234,7 +240,7 @@ export function createEmailCampaignTools(platform: () => Promise<EmailPlatform>)
       activity: () => 'Resumed a campaign',
       inputSchema: byId,
       permission: ROLES,
-      handler: async (ctx, input) => campaignOut(await (await campaigns()).resume(byId.parse(input).id, { principalId: ctx.principal.id })),
+      handler: async (ctx, input) => await campaignOutFor(ctx.principal.id, await (await campaigns()).resume(byId.parse(input).id, { principalId: ctx.principal.id })),
     },
     {
       name: 'email.campaign_delete',

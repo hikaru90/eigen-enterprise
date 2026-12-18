@@ -1,3 +1,4 @@
+import type { StoredFact } from '$lib/i18n/stored-fact'
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { getDb } from '$lib/server/db'
@@ -34,6 +35,8 @@ export type NewDecision = {
   requestedBy: string
   askUserId: string | null
   question: string | null
+  /** The question as a stored fact, worded in the asked person's language (0293). */
+  questionFact?: StoredFact | null
 }
 
 export type DecisionRecord = NewDecision & {

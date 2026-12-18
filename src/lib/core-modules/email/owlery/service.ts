@@ -1,3 +1,4 @@
+import { fact, wordFact, type StoredFact } from '$lib/i18n/stored-fact'
 import type { SendSlice } from '../platform/reputation'
 import { z } from 'zod'
 import { env } from '$lib/server/env/private-env'
@@ -16,7 +17,7 @@ import { LOG_ID_TAG, WEBMAIL_TAG } from '../platform/ses-events'
 import { MARKETING_SOURCES } from '../platform/status'
 import { defaultEmailStore, type EmailStore, type MessageRow } from '../platform/store'
 import { defaultFakeMailStore, fakeSns, fakeStoreSes } from './fake-store'
-import { awsErrorCode, awsSes, describeSesError, type SesApi, type SesRawSendInput, type SesCredentials, type SesEventType, type SesFactory } from './ses'
+import { awsErrorCode, awsSes, describeSesError, sesErrorFact, type SesApi, type SesRawSendInput, type SesCredentials, type SesEventType, type SesFactory } from './ses'
 import { awsSns, EventsSetupError, type SnsApi, type SnsFactory } from './sns'
 import { defaultOwleryStore, owlerySealKey, sealSecret, unsealSecret, type OwleryEvents, type OwleryStore } from './store'
 import { resolveMailTransport, type MailTransport } from './transport'
@@ -41,11 +42,10 @@ export type OwleryStatus =
   | { configured: true; region: string; sender: string; senderVerified: boolean; sandbox: boolean; managed?: true; paused?: boolean }
 
 /** D8: AWS paused the company's tenant (SendingStatus DISABLED). */
-export const MANAGED_PAUSED_MESSAGE = 'Sending is paused because too many mails bounced or were marked as spam. Contact support.'
+export const MANAGED_PAUSED_MESSAGE = wordFact(fact('email_managed_err_paused'), 'en')
 
 /** Managed mode: Amazon refused the box's own key. That is the control plane's policy, never something the owner can change. */
-export const MANAGED_REFUSED_MESSAGE =
-  'eigenEnterprise Mail refused this mail on our side: your company’s mail permissions are missing something. Nothing in your setup is wrong and there is nothing for you to change. Contact support.'
+export const MANAGED_REFUSED_MESSAGE = wordFact(fact('email_managed_err_refused'), 'en')
 
 /**
  * H6 (plan/hosted-address.md): marketing mail never goes out from the shared
@@ -307,15 +307,20 @@ export class OwleryService implements CompanyMail {
     try {
       return (await this.client(s).getTenantSendingStatus(s.tenant)) === 'DISABLED'
     } catch (err) {
-      throw new MailSetupError(describeSesError(err), { cause: err })
+      throw new MailSetupError(describeSesError(err), { cause: err, fact: sesErrorFact(err) })
     }
   }
 
   /** A send failed in managed mode: the D8 pause message when the tenant is paused, else Amazon's reason. */
   private async sendFailure(s: OwlerySettings, err: unknown): Promise<string> {
+    return wordFact(await this.sendFailureFact(s, err), 'en')
+  }
+
+  /** Why a managed send failed, as a stored fact (the mail log words it in the reader's language). */
+  private async sendFailureFact(s: OwlerySettings, err: unknown): Promise<StoredFact> {
     if (s.tenant) {
       try {
-        if ((await this.client(s).getTenantSendingStatus(s.tenant)) === 'DISABLED') return MANAGED_PAUSED_MESSAGE
+        if ((await this.client(s).getTenantSendingStatus(s.tenant)) === 'DISABLED') return fact('email_managed_err_paused')
       } catch {
         // GetTenant failing too: Amazon's own reason for the failed send is the better message.
       }
@@ -324,9 +329,9 @@ export class OwleryService implements CompanyMail {
     if (code === 'AccessDeniedException' || code === 'AuthorizationErrorException') {
       // Amazon's reason names the missing action and resource (ARNs, no secrets): the one clue support needs.
       console.error(`[mail] managed send refused by Amazon (${code}): ${err instanceof Error ? err.message : String(err)}`)
-      return MANAGED_REFUSED_MESSAGE
+      return fact('email_managed_err_refused')
     }
-    return describeSesError(err)
+    return sesErrorFact(err)
   }
 
   /** The reputation gate's reason this mail may not go out, or null. */
@@ -496,7 +501,7 @@ export class OwleryService implements CompanyMail {
         }
         if (sandbox) throw new MailSetupError(WEBMAIL_SANDBOX_MESSAGE, { cause: err })
       }
-      throw new MailSetupError(describeSesError(err), { cause: err })
+      throw new MailSetupError(describeSesError(err), { cause: err, fact: sesErrorFact(err) })
     }
     if (!messageId) throw new Error('Amazon SES accepted the mail but returned no message id')
     return { sesMessageId: messageId }
@@ -621,10 +626,11 @@ export class OwleryService implements CompanyMail {
       await this.deps.log.addEvent(row.id, 'sent', null)
       return messageId
     } catch (err) {
-      const message = s.mode === 'managed' ? await this.sendFailure(s, err) : describeSesError(err)
-      await this.deps.log.updateMessage(row.id, { status: 'failed', error: message })
+      const errorFact = s.mode === 'managed' ? await this.sendFailureFact(s, err) : sesErrorFact(err)
+      const message = wordFact(errorFact, 'en')
+      await this.deps.log.updateMessage(row.id, { status: 'failed', error: message, errorFact })
       await this.deps.log.addEvent(row.id, 'failed', { error: message })
-      throw new MailSetupError(message, { cause: err })
+      throw new MailSetupError(message, { cause: err, fact: errorFact })
     }
   }
 
@@ -652,7 +658,7 @@ export class OwleryService implements CompanyMail {
         sandbox: await ses.isSandbox(),
       }
     } catch (err) {
-      throw new MailSetupError(describeSesError(err), { cause: err })
+      throw new MailSetupError(describeSesError(err), { cause: err, fact: sesErrorFact(err) })
     }
   }
 
@@ -662,7 +668,7 @@ export class OwleryService implements CompanyMail {
     try {
       return (await (settings.mode === 'managed' ? managedIdentityState : identityState)(ses, address)) === 'verified'
     } catch (err) {
-      throw new MailSetupError(describeSesError(err), { cause: err })
+      throw new MailSetupError(describeSesError(err), { cause: err, fact: sesErrorFact(err) })
     }
   }
 
@@ -697,7 +703,7 @@ export class OwleryService implements CompanyMail {
       if (sandbox && awsErrorCode(err) === 'MessageRejected') {
         throw new MailSetupError(sandboxMessage(testRecipient), { cause: err })
       }
-      throw new MailSetupError(describeSesError(err), { cause: err })
+      throw new MailSetupError(describeSesError(err), { cause: err, fact: sesErrorFact(err) })
     }
 
     await this.deps.store.write({

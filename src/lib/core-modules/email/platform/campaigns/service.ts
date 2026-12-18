@@ -1,3 +1,4 @@
+import { fact, wordFact, type StoredFact } from '$lib/i18n/stored-fact'
 import type { OwleryService } from '../../owlery/service'
 import type { AudienceService, ContactRow } from '../flows/service'
 import type { ParsedSesEvent } from '../ses-events'
@@ -465,7 +466,7 @@ export class CampaignService {
     const when = at && at.getTime() > now.getTime() ? at : now
     const [updated] = await (await this.db())
       .update(mailCampaigns)
-      .set({ status: 'scheduled', scheduledAt: when, pausedReason: null, nextBatchAt: null, finishedAt: null, updatedAt: now })
+      .set({ status: 'scheduled', scheduledAt: when, pausedReason: null, pausedReasonFact: null, nextBatchAt: null, finishedAt: null, updatedAt: now })
       .where(and(eq(mailCampaigns.id, id), inArray(mailCampaigns.status, ['draft', 'scheduled', 'paused', 'sent'])))
       .returning()
     if (!updated) throw new CampaignError(m.email_campaign_err_started_meanwhile())
@@ -479,7 +480,7 @@ export class CampaignService {
     if (row.status !== 'scheduled' && row.status !== 'running') throw new CampaignError(m.email_campaign_err_pause_state())
     const [updated] = await (await this.db())
       .update(mailCampaigns)
-      .set({ status: 'paused', pausedReason: null, updatedAt: this.now() })
+      .set({ status: 'paused', pausedReason: null, pausedReasonFact: null, updatedAt: this.now() })
       .where(and(eq(mailCampaigns.id, id), inArray(mailCampaigns.status, ['scheduled', 'running'])))
       .returning()
     if (!updated) throw new CampaignError(m.email_campaign_err_finished_meanwhile())
@@ -497,7 +498,7 @@ export class CampaignService {
     const status: CampaignStatus = started ? 'running' : 'scheduled'
     const [updated] = await (await this.db())
       .update(mailCampaigns)
-      .set({ status, pausedReason: null, nextBatchAt: null, updatedAt: this.now() })
+      .set({ status, pausedReason: null, pausedReasonFact: null, nextBatchAt: null, updatedAt: this.now() })
       .where(and(eq(mailCampaigns.id, id), eq(mailCampaigns.status, 'paused')))
       .returning()
     if (!updated) throw new CampaignError(m.email_campaign_err_changed_meanwhile())
@@ -506,10 +507,13 @@ export class CampaignService {
   }
 
   /** The background send paused itself; the reason is shown on the campaign and in the event. */
-  private async pauseForReason(row: CampaignRow, reason: string): Promise<void> {
+  private async pauseForReason(row: CampaignRow, reason: string | StoredFact): Promise<void> {
+    // A fact is stored too and worded in the reader's language; the text column keeps the English.
+    const pausedReasonFact = typeof reason === 'string' ? null : reason
+    if (typeof reason !== 'string') reason = wordFact(reason, 'en')
     await (await this.db())
       .update(mailCampaigns)
-      .set({ status: 'paused', pausedReason: reason, leaseUntil: null, updatedAt: this.now() })
+      .set({ status: 'paused', pausedReason: reason, pausedReasonFact, leaseUntil: null, updatedAt: this.now() })
       .where(and(eq(mailCampaigns.id, row.id), eq(mailCampaigns.status, 'running')))
     await this.deps.emit('email.campaign_paused', { campaignId: row.id, name: row.name, reason })
   }
@@ -703,14 +707,14 @@ export class CampaignService {
         template = null
       }
       if (!template) {
-        await this.pauseForReason(c, 'The email of this campaign was deleted. Choose another email, then resume.')
+        await this.pauseForReason(c, fact('email_campaign_paused_email_deleted'))
         return { sent: 0, finished: false }
       }
       const content = await this.content(c, template)
       const gap = 1000 / c.sendRate
       let lastSendAt = 0
       let consecutiveFailures = 0
-      let lastError = ''
+      let lastError: string | StoredFact = ''
 
       while (processed < c.batchSize && this.now().getTime() < deadline) {
         if ((await this.currentStatus(c.id)) !== 'running') return { sent: processed, finished: false }
@@ -739,7 +743,7 @@ export class CampaignService {
           lastError = err.message
           consecutiveFailures += 1
           if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-            await this.pauseForReason(c, `${consecutiveFailures} mails in a row could not be built. The last reason: ${lastError}`)
+            await this.pauseForReason(c, fact('email_campaign_paused_build_failures', { count: consecutiveFailures, reason: lastError }))
             return { sent: processed, finished: false }
           }
           continue
@@ -779,7 +783,7 @@ export class CampaignService {
           if (err instanceof ReputationHoldError || err instanceof MailNotConfiguredError || (err instanceof MailSetupError && amazon === null && err.cause === undefined)) {
             // Nothing was logged or handed over: the recipient waits for the resume.
             await this.setRecipient(r.id, { status: 'pending' })
-            await this.pauseForReason(c, err.message)
+            await this.pauseForReason(c, err.fact ?? err.message)
             return { sent: processed, finished: false }
           }
           if (err instanceof MailSetupError) {
@@ -798,11 +802,11 @@ export class CampaignService {
               error: err.message,
               occurredAt: this.now().toISOString(),
             })
-            lastError = err.message
+            lastError = err.fact ?? err.message
             consecutiveFailures += 1
             processed += 1
             if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-              await this.pauseForReason(c, `${consecutiveFailures} mails in a row could not be sent. The last reason: ${lastError}`)
+              await this.pauseForReason(c, fact('email_campaign_paused_send_failures', { count: consecutiveFailures, reason: lastError }))
               return { sent: processed, finished: false }
             }
             continue

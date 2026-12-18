@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm'
+import type { StoredFact } from '$lib/i18n/stored-fact'
 import { doublePrecision, index, integer, jsonb, numeric, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { user } from './auth.schema'
 
@@ -53,6 +54,8 @@ export const decisionLog = pgTable(
     /** Who is asked when Jev is unsure (enforced kinds only). */
     askUserId: text('ask_user_id').references(() => user.id, { onDelete: 'set null' }),
     question: text('question'),
+    /** The question as a stored fact, worded in the asked person's language (0293); null = only the English text. */
+    questionFact: jsonb('question_fact').$type<StoredFact>(),
     /** A person's answer: the human label agreement is measured against. */
     humanChoice: text('human_choice'),
     labelledBy: text('labelled_by'),

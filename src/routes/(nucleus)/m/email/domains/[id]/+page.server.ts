@@ -1,3 +1,5 @@
+import { wordStored } from '$lib/i18n/stored-fact'
+import { getLocale } from '$lib/paraglide/runtime'
 import type { Actions, PageServerLoad } from './$types'
 import { error, redirect } from '@sveltejs/kit'
 import type { ErrorReport } from '$lib/errors/agent-report'
@@ -32,14 +34,15 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       })
     }
   }
+  const domainErrorText = wordStored(d.errorFacts, d.errorMessage, getLocale())
   return {
     receiving: { on: d.receiving, currentMx, mxError },
     // Amazon's stored reason the domain failed verification (EmailPlatform.recheckDomain writes it).
-    domainError: d.errorMessage
-      ? refusalReport(d.errorMessage, {
+    domainError: domainErrorText
+      ? refusalReport(domainErrorText, {
           attempted: `Verifying the sending domain ${d.name} at Amazon SES`,
           input: { domain: d.name, region: d.region, status: d.status },
-          cause: d.errorMessage,
+          cause: domainErrorText,
           nextSteps: [
             'This is the reason Amazon SES gave for the domain, stored on the domain row by the DNS re-check (modules/email/platform/service.ts). Compare the DNS records on the page with what is published (dig TXT/CNAME), then Re-check now.',
           ],

@@ -37,6 +37,14 @@ describe('toLogEntry', () => {
     })
   })
 
+  it('words a stored activity fact in the reader language; an older event keeps its English line', () => {
+    const payload = { tool: 'drive.share', auditClass: 'mutate', ok: true, activity: 'Hello, Anna from en!', activityFact: { code: 'hello_world', params: { name: 'Anna' } } }
+    const de = toLogEntry(ev({ type: 'tool.executed', payload }), AGENTS, new Map(), 'de')
+    expect(de.text).toBe('Hallo, Anna aus de!')
+    const old = toLogEntry(ev({ type: 'tool.executed', payload: { tool: 'drive.share', ok: true, activity: 'Shared a file' } }), AGENTS, new Map(), 'de')
+    expect(old.text).toBe('Shared a file')
+  })
+
   it('the brain acting as a person (principal = the person, via brain) is still the agent on the log (CB3)', () => {
     const viaBrain = toLogEntry(
       ev({

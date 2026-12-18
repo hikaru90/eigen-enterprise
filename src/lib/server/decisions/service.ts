@@ -1,3 +1,6 @@
+import { isStoredFact, wordFact, type StoredFact } from '$lib/i18n/stored-fact'
+import type { Locale } from '$lib/paraglide/runtime'
+import { readerLocale } from '$lib/server/i18n/reader-locale'
 import type { DecisionKindView, DecisionLogEntry, DecisionQuestionView, DecisionsPort } from '$lib/kernel/decision-tools'
 import { KernelError } from '$lib/kernel/errors'
 import type { DecisionKindCatalog } from './kind'
@@ -77,23 +80,34 @@ function offeredChoices(input: unknown): readonly string[] {
   return Array.isArray(offered) ? offered.filter((c): c is string => typeof c === 'string') : []
 }
 
-/** A person's open questions whose kind is still declared with someone to ask (the buttons come from the kind). */
-export async function openQuestions(store: DecisionStore, catalog: DecisionKindCatalog, userId: string): Promise<DecisionQuestionView[]> {
+/**
+ * A person's open questions whose kind is still declared with someone to ask (the buttons come from the kind).
+ * A question stored as a fact, and labels declared as facts, are worded in the asked person's language
+ * (looked up only then); an older row keeps its stored English text.
+ */
+export async function openQuestions(
+  store: DecisionStore,
+  catalog: DecisionKindCatalog,
+  userId: string,
+  localeOf: (userId: string) => Promise<Locale> = readerLocale,
+): Promise<DecisionQuestionView[]> {
   const rows = await store.openQuestions(userId)
-  return rows.flatMap((r) => {
+  let locale: Locale | undefined
+  const word = async (f: StoredFact) => wordFact(f, (locale ??= await localeOf(userId)))
+  const out: DecisionQuestionView[] = []
+  for (const r of rows) {
     const kind = catalog.get(r.kind)
-    if (!kind?.ask || r.question === null) return []
-    return [
-      {
-        id: r.id,
-        kind: r.kind,
-        title: kind.title,
-        question: r.question,
-        choices: kind.choices.map((choice) => ({ choice, label: kind.ask!.labels[choice]! })),
-        askedAt: r.createdAt.toISOString(),
-      },
-    ]
-  })
+    if (!kind?.ask || r.question === null) continue
+    const ask = kind.ask
+    const question = isStoredFact(r.questionFact) ? await word(r.questionFact) : r.question
+    const choices = []
+    for (const choice of kind.choices) {
+      const labelFact = ask.labelFacts?.[choice]
+      choices.push({ choice, label: labelFact ? await word(labelFact) : ask.labels[choice]! })
+    }
+    out.push({ id: r.id, kind: r.kind, title: kind.title, question, choices, askedAt: r.createdAt.toISOString() })
+  }
+  return out
 }
 
 /** The person asked answers their open question from its closed set; the answer is the human label. */

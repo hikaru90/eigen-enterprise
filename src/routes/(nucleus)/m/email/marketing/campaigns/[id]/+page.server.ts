@@ -1,3 +1,5 @@
+import { wordStored } from '$lib/i18n/stored-fact'
+import { getLocale } from '$lib/paraglide/runtime'
 import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { error, redirect } from '@sveltejs/kit'
@@ -43,7 +45,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       scheduledAt: iso(c.scheduledAt),
       startedAt: iso(c.startedAt),
       finishedAt: iso(c.finishedAt),
-      pausedReason: c.pausedReason,
+      // Stored as a fact, worded in the reader's language; an older row keeps its stored text.
+      pausedReason: wordStored(c.pausedReasonFact, c.pausedReason, getLocale()),
       batchSize: c.batchSize,
       batchWindowMinutes: c.batchWindowMinutes,
       sendRate: c.sendRate,

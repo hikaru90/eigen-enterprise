@@ -48,6 +48,7 @@ export class InMemoryMailLog implements MailLog {
       attachments: m.attachments ?? null,
       inReplyTo: m.inReplyTo ?? null,
       error: m.error ?? null,
+      errorFact: m.errorFact ?? null,
       createdAt: now,
       updatedAt: now,
     }

@@ -1,3 +1,4 @@
+import { fact, wordFact, wordFacts, type StoredFact } from '$lib/i18n/stored-fact'
 import type { DomainIdentityInfo } from '../owlery/ses'
 
 /**
@@ -17,25 +18,30 @@ export type DomainVerificationState = {
   dmarcAdded: boolean
   isVerifying: boolean
   errorMessage: string | null
+  /** The same problems as stored facts (worded at read time in the reader's language); null = none. */
+  errorFacts: StoredFact[] | null
   lastCheckedAt: Date | null
 }
 
-const ERROR_COPY: Record<string, string> = {
-  HOST_NOT_FOUND: 'Amazon could not find the DNS records yet. Add them at your DNS provider; changes can take up to a few hours to appear.',
-  INVALID_VALUE:
-    'Amazon found a different record at one of these names. Often a record is already there — some DNS providers add an empty DKIM record for every name when a domain is set to send no email (Cloudflare does). Remove the record that is in the way, then copy each value exactly as shown (no quotes or spaces added).',
-  DNS_SERVER_ERROR: 'Your DNS provider did not answer Amazon. This is usually temporary — ee keeps checking.',
-  TYPE_NOT_FOUND: 'A DNS record has the wrong type. The DKIM and SPF records are TXT, the mail record is MX.',
-  SERVICE_ERROR: 'Amazon had a problem checking the domain. ee keeps checking.',
+const ERROR_FACTS: Record<string, StoredFact> = {
+  HOST_NOT_FOUND: fact('email_domain_err_host_not_found'),
+  INVALID_VALUE: fact('email_domain_err_invalid_value'),
+  DNS_SERVER_ERROR: fact('email_domain_err_dns_server'),
+  TYPE_NOT_FOUND: fact('email_domain_err_type_not_found'),
+  SERVICE_ERROR: fact('email_domain_err_service'),
 }
 
-/** The plain-language reason for an SES verification error type. */
-export function verificationErrorMessage(errorType: string | null, status: string): string | null {
-  if (errorType) return ERROR_COPY[errorType] ?? `Amazon reported: ${errorType.replace(/_/g, ' ').toLowerCase()}.`
-  if (status === 'FAILED') {
-    return 'Amazon stopped looking for the DNS records (they were not found within 72 hours). Add them, then press Re-check.'
-  }
+/** An SES verification error type as a stored fact, worded in the reader's language. */
+export function verificationErrorFact(errorType: string | null, status: string): StoredFact | null {
+  if (errorType) return ERROR_FACTS[errorType] ?? fact('email_domain_err_other', { type: errorType.replace(/_/g, ' ').toLowerCase() })
+  if (status === 'FAILED') return fact('email_domain_err_failed_72h')
   return null
+}
+
+/** The plain-language reason for an SES verification error type (English). */
+export function verificationErrorMessage(errorType: string | null, status: string): string | null {
+  const f = verificationErrorFact(errorType, status)
+  return f ? wordFact(f, 'en') : null
 }
 
 /** Ready to send: SES verified the domain. DKIM and MAIL FROM may still be finishing. */
@@ -53,6 +59,10 @@ export function applyIdentityCheck(
   // Without a MAIL FROM subdomain Amazon uses its own: nothing to wait for there.
   const mailFromDone = check.mailFromDomain === null || check.mailFrom === 'SUCCESS'
   const done = status === 'SUCCESS' && check.dkim === 'SUCCESS' && mailFromDone
+  const facts = [
+    check.exists ? verificationErrorFact(check.errorType, status) : fact('email_domain_err_unknown_at_amazon'),
+    dmarcRecords > 1 ? fact('email_domain_err_dmarc_many', { count: dmarcRecords }) : null,
+  ].filter((f): f is StoredFact => f !== null)
   return {
     status,
     dkimStatus: check.dkim,
@@ -60,19 +70,10 @@ export function applyIdentityCheck(
     dmarcAdded: dmarcRecords === 1,
     // FAILED stops the background checks; a manual re-check starts them again.
     isVerifying: !done && status !== 'FAILED',
-    errorMessage: joinMessages(
-      check.exists ? verificationErrorMessage(check.errorType, status) : 'Amazon no longer knows this domain. Remove it here and add it again.',
-      dmarcRecords > 1
-        ? `There are ${dmarcRecords} DMARC records (TXT at _dmarc); inboxes ignore them all when there is more than one — keep exactly one.`
-        : null,
-    ),
+    errorMessage: facts.length ? wordFacts(facts, 'en') : null,
+    errorFacts: facts.length ? facts : null,
     lastCheckedAt: now,
   }
-}
-
-function joinMessages(...parts: (string | null)[]): string | null {
-  const kept = parts.filter((p): p is string => p !== null)
-  return kept.length ? kept.join(' ') : null
 }
 
 /** Background re-check cadence: every minute in the first hour after adding, then every 10 minutes. */

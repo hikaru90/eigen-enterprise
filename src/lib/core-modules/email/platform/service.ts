@@ -1,3 +1,4 @@
+import { fact, wordFact } from '$lib/i18n/stored-fact'
 import { resolveMx, resolveTxt } from 'node:dns/promises'
 import { z } from 'zod'
 import type { DbHandle } from '$lib/kernel/db-stores'
@@ -56,8 +57,8 @@ export const HOSTED_DOMAIN_CREATOR = 'hosted-address'
 export const HOSTED_SENDER_LOCAL = 'hello'
 
 /** D8: managed mode, a domain the control plane has not created at SES yet. */
-export const MANAGED_DOMAIN_PENDING_MESSAGE =
-  'eigenEnterprise Mail has not set this domain up at Amazon yet. This normally happens within a few minutes of adding it; if it still says this after 15 minutes, contact support.'
+export const MANAGED_DOMAIN_PENDING_FACT = fact('email_domain_err_managed_pending')
+export const MANAGED_DOMAIN_PENDING_MESSAGE = wordFact(MANAGED_DOMAIN_PENDING_FACT, 'en')
 
 export type DomainView = DomainRow & { records: DnsRecord[]; sendable: boolean }
 
@@ -318,6 +319,7 @@ export class EmailPlatform {
       mailFromDomain: null,
       isVerifying: true,
       errorMessage: MANAGED_DOMAIN_PENDING_MESSAGE,
+      errorFacts: [MANAGED_DOMAIN_PENDING_FACT],
       receiving,
       createdBy,
     })
@@ -444,6 +446,7 @@ export class EmailPlatform {
           region,
           status: 'NOT_STARTED',
           errorMessage: MANAGED_DOMAIN_PENDING_MESSAGE,
+      errorFacts: [MANAGED_DOMAIN_PENDING_FACT],
           isVerifying: true,
           lastCheckedAt: this.now(),
         })

@@ -1,5 +1,6 @@
 import type { EmailPlatform } from './service'
 import { z } from 'zod'
+import { wordStoredFor } from '$lib/server/i18n/reader-locale'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { EMAIL_MODULE_ID } from '../manifest'
 import type { MailAnalyticsService } from './analytics/service'
@@ -90,16 +91,18 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       permission: ROLES,
-      handler: async () =>
-        (await (await platform()).listDomains()).map((d) => ({
+      handler: async (ctx) => {
+        const domains = await (await platform()).listDomains()
+        return Promise.all(domains.map(async (d) => ({
           id: d.id,
           name: d.name,
           status: d.status,
           sendable: d.sendable,
           tracking: d.tracking,
-          error: d.errorMessage,
+          error: await wordStoredFor(ctx.principal.id, d.errorFacts, d.errorMessage),
           records: d.records,
-        })),
+        })))
+      },
     },
     {
       name: 'email.domain_add',
@@ -124,9 +127,10 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       activity: () => 'Re-checked a sender domain',
       inputSchema: byId,
       permission: ROLES,
-      handler: async (_ctx, input) => {
+      handler: async (ctx, input) => {
         const d = await (await platform()).recheckDomain(byId.parse(input).id)
-        return { id: d.id, name: d.name, status: d.status, sendable: d.sendable, error: d.errorMessage, records: d.records }
+        const error = await wordStoredFor(ctx.principal.id, d.errorFacts, d.errorMessage)
+        return { id: d.id, name: d.name, status: d.status, sendable: d.sendable, error, records: d.records }
       },
     },
     {
@@ -187,7 +191,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       auditClass: 'read',
       inputSchema: byId,
       permission: ROLES,
-      handler: async (_ctx, input) => {
+      handler: async (ctx, input) => {
         const store = (await platform()).store
         const m = await store.getMessage(byId.parse(input).id)
         if (!m) return { found: false }
@@ -200,7 +204,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
           subject: m.subject,
           source: m.source,
           status: m.status,
-          error: m.error,
+          error: await wordStoredFor(ctx.principal.id, m.errorFact, m.error),
           timeline: events.map((e) => ({ status: e.status, at: e.occurredAt.toISOString(), detail: e.detail })),
         }
       },
