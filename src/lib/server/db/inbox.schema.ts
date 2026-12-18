@@ -193,6 +193,11 @@ export const inboxDrafts = pgTable(
     body: text('body').notNull().default(''),
     /** 'ai' = a reply the AI prepared (nobody has sent or asked for it). */
     origin: text('origin', { enum: ['person', 'ai'] }).notNull().default('person'),
+    /**
+     * An AI reply nobody has taken up yet (0294): shown on its mail, not in Drafts; it goes when the
+     * mail is archived, trashed or marked spam. A person's save or "Use" makes it a normal draft.
+     */
+    suggested: boolean('suggested').notNull().default(false),
     version: integer('version').notNull().default(1),
     sendingAt: timestamp('sending_at', { withTimezone: true }),
     /** Null = the AI. */

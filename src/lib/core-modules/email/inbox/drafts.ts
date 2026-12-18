@@ -142,6 +142,7 @@ export async function createDraft(deps: InboxDeps, userId: string, input: Create
     body: '',
     ...cleanFields(input.fields),
     origin: 'person',
+    suggested: false,
     version: 1,
     sendingAt: null,
     createdBy: userId,
@@ -192,5 +193,25 @@ export async function updateDraft(deps: InboxDeps, userId: string, input: Update
 
 export async function deleteDraft(deps: InboxDeps, userId: string, input: { draftId: string; version: number }): Promise<void> {
   const draft = await readableDraft(deps, userId, input.draftId)
+  if (!(await deps.drafts.delete(draft.id, input.version))) throw new InboxError('conflict', DRAFT_CHANGED)
+}
+
+/**
+ * An AI reply suggestion (wish 2026-12-18) lives on its mail, not in Drafts, until a person takes it
+ * up. "Use" makes it a normal draft (in Drafts, opened to work on); any save does the same. A draft
+ * that is already a normal draft is returned as it is.
+ */
+export async function useSuggestion(deps: InboxDeps, userId: string, input: { draftId: string; version: number }): Promise<DraftView> {
+  const draft = await readableDraft(deps, userId, input.draftId)
+  if (!draft.suggested) return withAttachments(deps, draft)
+  const row = await deps.drafts.adopt(draft.id, input.version, userId, now(deps))
+  if (!row) throw new InboxError('conflict', DRAFT_CHANGED)
+  return withAttachments(deps, row)
+}
+
+/** "Dismiss": the suggestion goes for good. Only an untouched suggestion; a draft is deleted as a draft. */
+export async function dismissSuggestion(deps: InboxDeps, userId: string, input: { draftId: string; version: number }): Promise<void> {
+  const draft = await readableDraft(deps, userId, input.draftId)
+  if (!draft.suggested) throw new InboxError('invalid', 'This reply is already a draft. Delete it as a draft (email.draft_delete).')
   if (!(await deps.drafts.delete(draft.id, input.version))) throw new InboxError('conflict', DRAFT_CHANGED)
 }

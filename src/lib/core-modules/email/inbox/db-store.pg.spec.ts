@@ -347,7 +347,7 @@ describe.skipIf(!url)('inbox store (Postgres)', () => {
     const m = box({ kind: 'shared', ownerUserId: ben })
     await dbInboxStore(db).insertMailbox(m, addr(m.id, 'drafts'))
     const at = new Date()
-    const d = { id: randomUUID(), mailboxId: m.id, mode: 'new' as const, parentId: null, to: 'mara@sen', cc: '', bcc: 'b@x.co', subject: 's', body: 'b', origin: 'person' as const, version: 1, sendingAt: null, createdBy: ben, updatedBy: ben, createdAt: at, updatedAt: at }
+    const d = { id: randomUUID(), mailboxId: m.id, mode: 'new' as const, parentId: null, to: 'mara@sen', cc: '', bcc: 'b@x.co', subject: 's', body: 'b', origin: 'person' as const, suggested: false, version: 1, sendingAt: null, createdBy: ben, updatedBy: ben, createdAt: at, updatedAt: at }
     const file = (position: number) => ({ id: randomUUID(), draftId: d.id, position, filename: `${position}.txt`, contentType: 'text/plain', sizeBytes: 3, bytes: new Uint8Array([0, 255, position]), createdAt: at })
     const first = file(0)
     await drafts.insert(d, [first])
@@ -368,6 +368,32 @@ describe.skipIf(!url)('inbox store (Postgres)', () => {
     expect(await drafts.count(m.id)).toBe(1)
     await dbInboxStore(db).deleteMailbox(m.id)
     expect(await drafts.get(d.id)).toBeNull()
+  })
+
+  it('an AI reply suggestion is out of Drafts until taken up, and goes with its mail being put away', async () => {
+    const drafts = dbDraftStore(db)
+    const store = dbInboxStore(db)
+    const m = box({ kind: 'shared', ownerUserId: ben })
+    await store.insertMailbox(m, addr(m.id, 'suggest'))
+    const mail = message(m.id, { id: randomUUID(), threadId: randomUUID(), sesMessageId: `sug-${run}` })
+    await store.insertMessage(mail)
+    const at = new Date()
+    const row = (suggested: boolean) => ({ id: randomUUID(), mailboxId: m.id, mode: 'reply' as const, parentId: mail.id, to: 'mara@sen', cc: '', bcc: '', subject: 'Re', body: 'b', origin: 'ai' as const, suggested, version: 1, sendingAt: null, createdBy: null, updatedBy: null, createdAt: at, updatedAt: at })
+    const s = row(true)
+    const old = row(false)
+    await drafts.insert(s, [])
+    await drafts.insert(old, [])
+    expect((await drafts.list(m.id, 10)).map((d) => d.id)).toEqual([old.id])
+    expect(await drafts.count(m.id)).toBe(1)
+    expect(await drafts.adopt(s.id, 2, ben, new Date())).toBeNull()
+    expect(await drafts.adopt(s.id, 1, ben, new Date())).toMatchObject({ suggested: false, version: 2, updatedBy: ben })
+    expect(await drafts.count(m.id)).toBe(2)
+    const again = row(true)
+    await drafts.insert(again, [])
+    await drafts.dropSuggestions([mail.id])
+    expect(await drafts.get(again.id)).toBeNull()
+    expect(await drafts.get(s.id)).not.toBeNull()
+    expect(await drafts.get(old.id)).not.toBeNull()
   })
 
   it('keeps what was read ahead once per mail; a to-do is taken once', async () => {

@@ -666,13 +666,18 @@ export async function setStarred(deps: InboxDeps, userId: string, input: { messa
   await deps.store.updateMessage(m.id, { starred: input.starred })
 }
 
-/** Archive, Trash, Spam, and back to the Inbox ("Not spam"). Nothing is deleted for good here. */
+/**
+ * Archive, Trash, Spam, and back to the Inbox ("Not spam"). No mail is deleted for good here; an AI
+ * reply suggestion nobody took up goes with a mail that leaves the inbox (a taken-up draft stays).
+ */
 export async function moveMessage(deps: InboxDeps, userId: string, input: { messageId: string; folder: MoveTarget }): Promise<void> {
   if (!(MOVE_TARGETS as readonly string[]).includes(input.folder)) {
     throw new InboxError('invalid', 'Mail can be moved to the Inbox, Archive, Trash or Spam.')
   }
   const m = await getMessage(deps, userId, input.messageId)
   await deps.store.updateMessage(m.id, { folder: input.folder })
+  // A mail put away takes its untouched AI reply suggestion with it: nobody cleans up Drafts.
+  if (input.folder !== 'inbox') await deps.drafts.dropSuggestions([m.id])
 }
 
 /** At most this many mails per bulk change (one list page is MESSAGE_PAGE). */

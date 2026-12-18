@@ -631,6 +631,8 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'email.mailbox_list',
   'email.mailbox_set_ai',
   'email.recipient_suggest',
+  'email.reply_suggestion_dismiss',
+  'email.reply_suggestion_use',
   'email.signature_generate',
   // Handover pages (plan/handover.md): every member reads them, the owner writes.
   'handover.add_entry',
