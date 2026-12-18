@@ -222,10 +222,11 @@ describe('runCli: happy paths through the full registry pipeline', () => {
     )
     expect(kernel.registry.isDynamicallyGated('calendar.accept_proposal')).toBe(true)
     expect(kernel.registry.isDynamicallyGated('calendar.create_event')).toBe(false)
-    // Product signals too: registered from source, its tools reachable (internal: no module card).
+    // Traces too (ee-mod-traces 2.0): its local trace view's reads reachable (internal: no module card); nothing is sent anywhere.
     const traces = data.modules.find((m: { id: string }) => m.id === 'traces')
-    expect(traces).toMatchObject({ name: 'Product signals', internal: true })
-    expect(traces.tools).toEqual(expect.arrayContaining(['traces.sent_list', 'traces.settings_set', 'traces.notice_seen']))
+    expect(traces).toMatchObject({ internal: true })
+    expect(traces.tools).toEqual(expect.arrayContaining(['traces.list', 'traces.get', 'traces.stats']))
+    for (const gone of ['traces.sent_list', 'traces.settings_set', 'traces.notice_seen', 'traces.withdraw', 'traces.retry_failed']) expect(traces.tools).not.toContain(gone)
     // Make a wish too: registered from source, its tools reachable, its writes gated (internal: no module card).
     const contribute = data.modules.find((m: { id: string }) => m.id === 'contribute')
     expect(contribute).toMatchObject({ name: 'Make a wish', internal: true })

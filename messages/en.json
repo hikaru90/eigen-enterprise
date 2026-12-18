@@ -1275,6 +1275,8 @@
   "settings_company_logo_attempted": "Uploading or cropping the company logo",
   "settings_company_logo_removed": "Logo removed.",
   "settings_company_logo_saved": "Logo saved.",
+  "settings_company_traces_title": "Traces",
+  "settings_company_traces_blurb": "How the product ran for your company — kept on this box, never sent anywhere",
   "settings_company_logo_mac_hint": "On a Mac, if the file picker won't open your folders: allow it in System Settings → Privacy & Security → Files and Folders → Google Chrome. Dropping or pasting an image works without that.",
   "settings_apikeys_never_used": "Never used",
   "settings_apikeys_name_required": "Please enter a name for this key.",

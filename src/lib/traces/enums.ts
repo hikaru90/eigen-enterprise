@@ -2,7 +2,7 @@ import { AI_TASKS } from '$lib/ai-usage/tasks'
 import type { KernelErrorCode } from '$lib/kernel/errors'
 import { COWORKER_STOP_REASONS, COWORKER_TRIGGER_KINDS } from '$lib/server/db/coworkers.schema'
 import lock from '../../../contracts/core-api.lock.json'
-import { OPEN_VALUE_SHAPES, type OpenField } from '../../../contracts/sdk/official/published/trace-hub/wire'
+import { OPEN_VALUE_SHAPES, type OpenField } from '../../../contracts/sdk/official/trace-sets'
 
 /**
  * The closed sets of a Tier A span (plan/traces-phone-home.md §2). Every value a span carries is
@@ -10,7 +10,7 @@ import { OPEN_VALUE_SHAPES, type OpenField } from '../../../contracts/sdk/offici
  * (value-kind.ts) classified `usage_meta`. Client-safe: no server imports beyond schema constants.
  */
 
-// The wire's own closed sets are published by trace-hub (modules/trace-hub/published/wire.ts); the
+// The wire's own closed sets are in contracts/sdk/official/trace-sets.ts; the
 // SDK's byte copy is the one definition both ends use.
 export {
   AUDIT_CLASSES,
@@ -24,7 +24,7 @@ export {
   type SpanKind,
   type SpanOutcome,
   type Via,
-} from '../../../contracts/sdk/official/published/trace-hub/wire'
+} from '../../../contracts/sdk/official/trace-sets'
 /** The jobs of user_job_queue (brain.schema.ts userJobTypeEnum), mirrored: a spec keeps both equal. */
 export const JOB_TYPES = [
   'overnight_consolidation',

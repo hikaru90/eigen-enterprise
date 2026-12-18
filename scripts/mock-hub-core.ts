@@ -35,7 +35,6 @@ import { canonicalManifestJson, manifestSha256, MODULE_MANIFEST_FILE, safeParseM
 import { signReceipt, type ModuleReceiptV1 } from '../contracts/module-receipt'
 import { scanSecrets } from './oss-operator-secret-keys.mjs'
 import { bundleShaSchema, hubModulePublishV1, hubModuleRunV1, MODULE_HUB_PATHS, type HubProblem, type HubRunAnswer } from '../src/lib/module-hub/contract'
-import { hubTraceBatchV1 } from '../src/lib/traces/payload'
 
 export type MockHubRequest = {
   at: string
@@ -49,14 +48,8 @@ export type MockHubRequest = {
   answer: Record<string, unknown>
 }
 
-/** The traces batch endpoint (the traces module's exporter, plan/traces-phone-home.md §2). */
-const TRACES_PATH = '/api/hub/traces'
-
 const contributionPath = new RegExp(`^${HUB_PATHS.contribution('([0-9a-f-]{36})').replace(/\//g, '\\/')}$`)
 const installPath = new RegExp(`^${HUB_PATHS.install('([0-9a-f-]{36})').replace(/\//g, '\\/')}$`)
-
-/** Product signals (plan/traces-phone-home.md T4): POST /api/hub/traces, DELETE it or /api/hub/traces/:batchId. */
-const tracesBatchPath = /^\/api\/hub\/traces\/([0-9a-f-]{36})$/
 
 type Answer = { status: number; answer: Record<string, unknown>; signatureOk: boolean | null; installId: string | null }
 
@@ -85,7 +78,6 @@ export function createMockHub(now: () => number = Date.now, opts: { origin?: str
   const installs = new Map<string, string>() // install id → public key (SPKI DER, base64)
   const revoked = new Set<string>() // install ids the central board revoked
   const contributions = new Map<string, unknown>() // `${installId}/${remoteId}` → payload
-  const traceBatches = new Map<string, unknown>() // `${installId}/${batchId}` → the strict batch
   const requests: MockHubRequest[] = []
   // The module hub's state: published versions by bundle sha256, their bytes, the runs reported.
   type Version = { installId: string; moduleId: string; version: string; commit: string; receipt: ModuleReceiptV1 }
@@ -107,9 +99,7 @@ export function createMockHub(now: () => number = Date.now, opts: { origin?: str
 
     const contribution = contributionPath.exec(path)
     const install = installPath.exec(path)
-    const traces = path === TRACES_PATH
-    const traceBatch = tracesBatchPath.exec(path)
-    if (!contribution && !install && !traces && !traceBatch) return { status: 404, answer: { error: `mock hub has no route for ${method} ${path}` }, signatureOk: null, installId: null }
+    if (!contribution && !install) return { status: 404, answer: { error: `mock hub has no route for ${method} ${path}` }, signatureOk: null, installId: null }
 
     const header = (name: string) => {
       const v = headers[name]
@@ -133,25 +123,6 @@ export function createMockHub(now: () => number = Date.now, opts: { origin?: str
     if (!verdict.ok) return { status: 401, answer: { error: `request not accepted: ${verdict.reason}` }, signatureOk: false, installId }
     const ok = (status: number, answer: Record<string, unknown>): Answer => ({ status, answer, signatureOk: true, installId })
 
-    if (traces || traceBatch) {
-      if (method === 'POST' && traces) {
-        // The strict Tier A schema, the hub's own: an extra key anywhere is a 400.
-        const p = hubTraceBatchV1.safeParse(parseJson(body))
-        if (!p.success) return ok(400, { error: `invalid body: ${p.error.issues[0]?.path.join('.')}: ${p.error.issues[0]?.message ?? 'does not match'}` })
-        const key = `${installId}/${p.data.batch_id}`
-        const created = !traceBatches.has(key)
-        traceBatches.set(key, p.data)
-        return ok(created ? 201 : 200, { outcome: created ? 'created' : 'duplicate', spans: p.data.spans.length })
-      }
-      if (method === 'DELETE') {
-        if (body !== '') return ok(400, { error: 'a DELETE carries no body' })
-        let deleted = 0
-        for (const key of [...traceBatches.keys()])
-          if ((traceBatch ? key === `${installId}/${traceBatch[1]}` : key.startsWith(`${installId}/`)) && traceBatches.delete(key)) deleted++
-        return ok(200, { deleted })
-      }
-      return ok(405, { error: `mock hub: ${method} is not allowed on ${path}` })
-    }
     if (method === 'DELETE') {
       if (body !== '') return ok(400, { error: 'a DELETE carries no body' })
       if (install) {
@@ -328,6 +299,6 @@ export function createMockHub(now: () => number = Date.now, opts: { origin?: str
   /** The central board revokes an install: its module calls answer 403 from now on. */
   const revoke = (installId: string) => revoked.add(installId)
 
-  return { receive, receiveModules, revoke, requests, contributions, traceBatches, versions, bundles, summaryQueue }
+  return { receive, receiveModules, revoke, requests, contributions, versions, bundles, summaryQueue }
 }
 

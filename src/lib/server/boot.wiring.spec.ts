@@ -946,19 +946,10 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'contribute_hub.get',
   'contribute_hub.list',
   'contribute_hub.revoke_install',
-  // Product signals (plan/traces-phone-home.md): the box's reads, and the makers' hub reads.
-  'trace_hub.get',
-  'trace_hub.list',
-  'trace_hub.release_health',
-  'trace_hub.stats',
-  'traces.notice_get',
-  'traces.sent_get',
-  'traces.sent_list',
-  'traces.settings_get',
-  // The owner's acts: owner/admin in the registry (an owner is an admin there), owner-only in the tool.
-  'traces.notice_seen',
-  'traces.settings_set',
-  'traces.withdraw',
+  // Traces (ee-mod-traces 2.0, hubs-to-cloud P5): the company's own trace view, owner/admin reads.
+  'traces.list',
+  'traces.get',
+  'traces.stats',
   'demo.guest_access_get',
   'demo.guest_access_set',
   // U2 §7: the module hub's reads and summarise are the hub box's admins' (and agent's).

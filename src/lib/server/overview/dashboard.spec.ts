@@ -294,7 +294,7 @@ describe('the dashboard at / (loadDashboard)', () => {
     backupsMock.mockReset()
   })
 
-  it('the product signals notice is not the dashboard read’s: the page places the traces module’s embed', async () => {
+  it('there is no product signals notice (traces stay private, hubs-to-cloud D1)', async () => {
     kernelHolder.kernel = await kernel(['website'])
     expect(await loadDashboard('admin')).not.toHaveProperty('signalsNotice')
   })

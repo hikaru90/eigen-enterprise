@@ -18,7 +18,6 @@
   import BrainSlot from '$lib/components/dashboard/brain-slot.svelte'
   import PatternsCard from '$lib/components/dashboard/patterns-card.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
-  import ModuleEmbed from '$lib/components/module-embed.svelte'
   import PageFrame from '$lib/components/page/page-frame.svelte'
   import PageHeader from '$lib/components/page/page-header.svelte'
   import { statusLabel, triggerLabel } from '$lib/coworkers/run-format'
@@ -165,16 +164,13 @@
   const decisionQuestions = $derived(dashboard.decisionQuestions)
   // The company's own modules: a failed one, a deploy waiting for an admin, the owner's sharing OK (U2).
   const moduleNotices = $derived(dashboard.moduleNotices)
-  // The traces module's embed carries the notice; it counts in Needs you only while there is one to show.
-  const signalsNoticeShown = $derived(dashboard.signalsNotice?.props.data.notice != null)
   const taskCount = $derived(
     tasks.assignedToMe.length +
       tasks.updates.length +
       reminders.length +
       coworkerNotices.length +
       decisionQuestions.length +
-      moduleNotices.length +
-      (signalsNoticeShown ? 1 : 0),
+      moduleNotices.length,
   )
   const warnings = $derived((dashboard.backup ? 1 : 0) + (dashboard.update ? 1 : 0))
   // Open questions colleagues asked me count as waiting on me (wish f3fc516e).
@@ -928,10 +924,6 @@
             {/if}
           </li>
         {/each}
-        {#if signalsNoticeShown}
-          <!-- The owner's one-time notice (the traces module's embed traces.signals-notice): traces.notice_get; Got it = traces.notice_seen. -->
-          <li><ModuleEmbed embed={dashboard.signalsNotice} /></li>
-        {/if}
       </ul>
     {/if}
     {#if overview.approvals.length === 0 && warnings === 0 && taskCount === 0 && dashboard.questionsForMe.length === 0}

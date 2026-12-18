@@ -95,8 +95,8 @@ export const moduleManifests = [
   // plan/phase-module-releases.md §10): registered from its bundle; its approval gate is its manifest's approvalGated.
   // Make a wish (hikaru90/ee-mod-contribute) is an official module (plan/phase-module-releases.md §10):
   // registered from its bundle; its approval gate is its manifest's approvalGated.
-  // Product signals (plan/traces-phone-home.md) is an official module (modules/traces,
-  // plan/phase-module-releases.md §10): registered from its bundle, self-seeded from its manifest.
+  // Traces (the company's own trace view, never sent anywhere; hubs-to-cloud D1) is an official module
+  // (hikaru90/ee-mod-traces, plan/phase-module-releases.md §10): registered from its bundle, self-seeded from its manifest.
   // Calls (plan/video-calls.md) is an official module (hikaru90/ee-mod-calls, plan/phase-module-releases.md §10):
   // registered from its bundle; its approval gate is its manifest's approvalGated.
   // Calendar (plan/calendar.md) and GitHub repos (plan/github-drive.md) are official modules (plan/phase-module-releases.md §10):

@@ -30,13 +30,13 @@ describe.skipIf(!url)('traces source reader (Postgres)', () => {
   it('reads tool.executed rows after the cursor and before `until`, with the run’s trace id', async () => {
     const t = new Date(Date.now() - 120_000)
     const trace = randomUUID()
-    const [e] = await sql`insert into kernel_events (ts, type, payload) values (${t.toISOString()}, 'tool.executed',
+    const [e] = await sql`insert into kernel_events (ts, type, principal_id, payload) values (${t.toISOString()}, 'tool.executed', 'user-jane',
       ${JSON.stringify({ tool: 'memory.list_tasks', auditClass: 'read', ok: true, durationMs: 4, traceId: trace, activity: 'Listed Jane’s tasks' })}::jsonb) returning id`
     eventIds.push(e!.id)
     const read = dbTraceSourceReader(db, async () => [])
     const rows = await read('tool_call', { at: new Date(t.getTime() - 1), id: '' }, new Date(), 10)
     const mine = rows.find((r) => r.localId === e!.id)!
-    expect(mine).toMatchObject({ source: 'tool_call', tool: 'memory.list_tasks', ok: true, traceKey: trace, durationMs: 4 })
+    expect(mine).toMatchObject({ source: 'tool_call', tool: 'memory.list_tasks', ok: true, traceKey: trace, durationMs: 4, userId: 'user-jane' })
     expect(JSON.stringify(mine)).not.toContain('Jane')
     expect(await read('tool_call', mine.cursor, new Date(), 10)).not.toContainEqual(expect.objectContaining({ localId: e!.id }))
   })
@@ -44,7 +44,10 @@ describe.skipIf(!url)('traces source reader (Postgres)', () => {
   it('every table source reads without error (the SQL matches the schema)', async () => {
     const read = dbTraceSourceReader(db, async () => [])
     for (const source of ['llm_call', 'tool_call', 'run', 'job', 'upgrade'] as const) {
-      await expect(read(source, { at: new Date(0), id: '' }, new Date(), 5)).resolves.toBeInstanceOf(Array)
+      const got = await read(source, { at: new Date(0), id: '' }, new Date(), 5)
+      expect(got).toBeInstanceOf(Array)
+      // Every row says who it ran for, or null — never missing (no-fallback: the key is always there).
+      for (const r of got) expect(r).toHaveProperty('userId')
     }
   })
 })
