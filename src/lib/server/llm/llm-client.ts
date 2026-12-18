@@ -25,6 +25,7 @@ import {
 import { opperAudioUrl, opperSpeechAudio, opperTranscriptionBody, opperUsageTagHeaders } from '$lib/server/llm/opper'
 import { companySlotSource, resolveSlot, slotRoute, type SlotTarget } from '$lib/server/llm/slots'
 import { isGraphScaleQuiet } from '$lib/server/observability/graph-scale-quiet'
+import { EMBEDDING_UPSTREAM_INPUTS_PER_REQUEST, embedOneByOne } from './embedding-split'
 import { sanitizeChatMessages } from '$lib/server/observability/strip-embeddings'
 
 /**
@@ -1107,6 +1108,10 @@ export async function llmCreateEmbeddings(input: {
   /** `'memory'` when the texts are a person's Memory: they are never logged. */
   contentOrigin?: LlmContentOrigin
 }): Promise<unknown> {
+  // The embedding model takes one input per request (embedding-split.ts): a batch goes as single-text requests.
+  if (Array.isArray(input.input) && input.input.length > EMBEDDING_UPSTREAM_INPUTS_PER_REQUEST) {
+    return embedOneByOne(input.input, (text) => llmCreateEmbeddings({ ...input, input: [text] }))
+  }
   await assertGatewayCallWithinMemberDailyCap(input.userId)
   return serialLlmRequestsEnabled()
     ? runLlmRequestGated(input.userId, () => llmCreateEmbeddingsInner(input))
