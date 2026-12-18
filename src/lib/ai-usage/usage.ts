@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { MyAiUsageOutput } from '$lib/kernel/member-ai-cap-tools'
 import { formatAiEur } from './billing'
+import type { AiUsageOverview } from './overview'
 import { formatAiUsd, formatTokens } from './format'
 import { m } from '$lib/paraglide/messages.js'
 
@@ -103,4 +104,25 @@ export function usageSentence(meter: UsageMeter): string {
         ? m.ai_usage_sentence_over({ spent: meter.spent, cap: meter.cap })
         : m.ai_usage_sentence_capped({ spent: meter.spent, cap: meter.cap, left: meter.left })
   }
+}
+
+/** One line of the chat pill's dropdown (wish 2e5c0e37): a product's task and what it cost today. */
+export type UsageTaskLine = { key: string; label: string; costUsd: number; invoicedEur?: number; calls: number }
+
+/** Today's breakdown (settings.my_ai_usage breakdown) as task lines, most expensive first. */
+export function usageTaskLines(
+  overview: Pick<AiUsageOverview, 'products'>,
+): UsageTaskLine[] {
+  return overview.products
+    .flatMap((p) =>
+      p.tasks.map((t) => ({
+        key: `${p.id}:${t.id ?? ''}`,
+        label: p.tasks.length === 1 && t.label === p.label ? p.label : `${p.label} · ${t.label}`,
+        costUsd: t.costUsd,
+        ...(t.invoicedEur !== undefined ? { invoicedEur: t.invoicedEur } : {}),
+        calls: t.calls,
+      })),
+    )
+    .filter((l) => l.calls > 0)
+    .sort((a, b) => b.costUsd - a.costUsd || b.calls - a.calls)
 }

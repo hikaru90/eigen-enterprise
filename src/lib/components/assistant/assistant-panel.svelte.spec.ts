@@ -66,6 +66,11 @@ function stubFetch(): void {
           ],
         })
       }
+      if (url === '/api/assistant/usage?breakdown=1') {
+        const products = [{ id: 'assistant', label: 'Assistant', costUsd: 0.42, calls: 3, promptTokens: 0, completionTokens: 0, cachedTokens: 0,
+          tasks: [{ id: 'assistant.reply', label: 'Replies', costUsd: 0.42, calls: 3, promptTokens: 0, completionTokens: 0, cachedTokens: 0 }] }]
+        return Response.json({ ...usageToday, breakdown: { from: null, to: null, billing: null, totals: products[0], products, people: [], models: [], daily: [] } })
+      }
       if (url === '/api/assistant/usage') {
         return usageToday ? Response.json(usageToday) : new Response('{}', { status: 500 })
       }
@@ -679,14 +684,18 @@ describe('assistant panel', () => {
     await expect.element(page.getByTestId('memory-toast-gist')).toHaveTextContent('Acme renews in March')
   })
 
-  it('the header shows today’s AI use against the cap, red from 80 %, linking to the settings', async () => {
+  it('the header shows today’s AI use against the cap, red from 80 %; a click opens the breakdown with a link to the settings', async () => {
     usageToday = { ...usageToday, spentUsd: 0.42, remainingUsd: 0.08 }
     await openPanel()
     const meter = page.getByTestId('assistant-usage')
     await expect.element(meter).toBeVisible()
     await expect.element(meter).toHaveAttribute('data-zone', 'near')
     await expect.element(meter).toHaveTextContent(/\$0\.42 \/ \$0\.50/)
-    await expect.element(page.getByTestId('assistant-usage-link')).toHaveAttribute('href', '/settings/llm')
+    await page.getByTestId('assistant-usage-link').click()
+    await expect.element(page.getByTestId('assistant-usage-breakdown')).toHaveTextContent(/Assistant · Replies/)
+    await expect.element(page.getByTestId('assistant-usage-settings')).toHaveAttribute('href', '/settings/llm')
+    await expect.element(page.getByTestId('assistant-usage-all')).toHaveAttribute('href', '/settings/ai-usage')
+    await page.getByTestId('assistant-usage-link').click()
     // After a reply the meter is read again (the reply may have cost something).
     const reads = () => calls.filter((c) => c.url === '/api/assistant/usage').length
     const before = reads()

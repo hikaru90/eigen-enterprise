@@ -3,8 +3,7 @@
   import type { AssistantTab } from './types'
   import SquarePen from '@lucide/svelte/icons/square-pen'
   import X from '@lucide/svelte/icons/x'
-  import { resolve } from '$app/paths'
-  import AiUsageMeter from '$lib/components/ai-usage-meter.svelte'
+  import AiUsagePill from '$lib/components/ai-usage-pill.svelte'
   import { panelSlide } from '$lib/gestures/panel-slide'
   import { m } from '$lib/paraglide/messages.js'
   import ArtifactPanel from './artifact-panel.svelte'
@@ -177,13 +176,7 @@
       </div>
       {#if assistant.chat.usage}
         <!-- The person's AI use today (settings.my_ai_usage); the chat tab shows it when the panel is narrow. -->
-        <a
-          href={resolve('/settings/llm')}
-          class="hidden shrink-0 rounded-full @sm:inline-flex"
-          data-testid="assistant-usage-link"
-        >
-          <AiUsageMeter usage={assistant.chat.usage} variant="compact" testid="assistant-usage" />
-        </a>
+        <AiUsagePill usage={assistant.chat.usage} testid="assistant-usage" class="hidden @sm:inline-flex" />
       {/if}
       <button
         type="button"

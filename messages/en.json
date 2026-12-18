@@ -5284,5 +5284,13 @@
   "activity_memory_unbind_agent_project": "Unbound a connected agent from a project",
   "activity_memory_capture_thought": "Saved a thought",
   "activity_memory_create_text_file": "Wrote a note",
-  "activity_memory_update_text_file": "Changed a note"
+  "activity_memory_update_text_file": "Changed a note",
+  "ui_ai_usage_pill_label": "Your AI use today — show the breakdown",
+  "ui_ai_usage_pill_by_task": "Today by task",
+  "ui_ai_usage_pill_nothing": "No AI calls of yours today yet.",
+  "ui_ai_usage_pill_failed": "The breakdown could not be read.",
+  "ui_ai_usage_pill_loading": "Reading the breakdown…",
+  "ui_ai_usage_pill_calls": "{count} calls",
+  "ui_ai_usage_pill_all": "All my AI usage",
+  "ui_ai_usage_pill_settings": "AI settings"
 }
