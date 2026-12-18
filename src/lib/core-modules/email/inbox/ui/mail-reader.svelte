@@ -14,12 +14,12 @@
   import { Button } from '$lib/components/ui/button'
   import type { AgentReport } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
-  import { FOLDER_NAMES, fileSize, fullWhen, moveActions, personFull, personLabel } from './display'
+  import { FOLDER_NAMES, fileSize, fullWhen, moveActions, personFull, personLabel, shortWhen } from './display'
   import MailNotes from './mail-notes.svelte'
   import PreparedReply from './prepared-reply.svelte'
 
   /**
-   * The open thread (newest first). Actions apply to the opened mail and go
+   * The open thread (newest first, wish 3908cf84; earlier mails collapsed, wish 08fd0f57). Actions apply to the opened mail and go
    * through SvelteKit form actions (`submit` is the page's enhance callback).
    * HTML mail renders in a sandboxed iframe — no scripts, no same-origin —
    * whose srcdoc carries its own CSP; remote images stay blocked until the
@@ -62,9 +62,40 @@
 
   const moves = $derived(moveActions(reader.folder))
   const recipients = (msg: ReaderMessage) => [...msg.to, ...msg.cc].map(personFull).join(', ')
+  /*
+   * A conversation reads like common webmail: the newest mail (on top) and the
+   * opened one are expanded, earlier mails collapse to sender, first words and
+   * date; a click opens or closes one. `toggled` holds the reader's clicks
+   * against that default.
+   */
+  let toggled = $state<ReadonlySet<string>>(new Set())
+  const now = new Date()
+  const many = $derived(reader.messages.length > 1)
+  function isOpen(id: string, index: number): boolean {
+    const byDefault = index === 0 || id === reader.id
+    return toggled.has(id) ? !byDefault : byDefault
+  }
+  function toggle(id: string) {
+    const next = new Set(toggled)
+    if (!next.delete(id)) next.add(id)
+    toggled = next
+  }
   const linkClass =
     'inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60'
 </script>
+
+{#snippet who(msg: ReaderMessage)}
+  <span class="block truncate text-sm font-medium" title={personFull(msg.from)}
+    >{personLabel(msg.from)}
+    <span class="font-normal text-muted-foreground">&lt;{msg.from.address}&gt;</span></span
+  >
+  {#if recipients(msg)}<span class="block truncate text-xs text-muted-foreground"
+      >{m.email_inbox_reader_to({ recipients: recipients(msg) })}</span
+    >{/if}
+  {#if msg.bcc.length > 0}<span class="block truncate text-xs text-muted-foreground" data-testid="inbox-bcc"
+      >{m.email_inbox_reader_bcc({ recipients: msg.bcc.map(personFull).join(', ') })}</span
+    >{/if}
+{/snippet}
 
 {#snippet flagForm(action: string, label: string, testid: string, icon?: boolean)}
   <form method="POST" action={`?/${action}`} use:enhance={submit}>
@@ -183,105 +214,106 @@
     </div>
   {/if}
 
-  <ol class="flex flex-col gap-4 px-4 py-4" aria-label={m.email_inbox_thread_label()}>
-    {#each reader.messages as msg (msg.id)}
+  <ol
+    class="mx-3 mb-4 mt-3 divide-y divide-border overflow-hidden rounded-lg border border-border sm:mx-4"
+    aria-label={m.email_inbox_thread_label()}
+  >
+    {#each reader.messages as msg, i (msg.id)}
+      {@const open = isOpen(msg.id, i)}
       <li
-        class="rounded-lg border border-border"
         data-testid={`inbox-thread-${msg.id}`}
+        data-open={open ? 'true' : 'false'}
         aria-current={msg.id === reader.id ? 'true' : undefined}
       >
-        <header
-          class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-border px-4 py-2.5"
-        >
-          <span class="min-w-0">
-            <span class="block truncate text-sm font-medium" title={personFull(msg.from)}
-              >{personLabel(msg.from)}
-              <span class="font-normal text-muted-foreground">&lt;{msg.from.address}&gt;</span></span
-            >
-            {#if recipients(msg)}<span class="block truncate text-xs text-muted-foreground"
-                >{m.email_inbox_reader_to({ recipients: recipients(msg) })}</span
-              >{/if}
-            {#if msg.bcc.length > 0}<span
-                class="block truncate text-xs text-muted-foreground"
-                data-testid="inbox-bcc">{m.email_inbox_reader_bcc({ recipients: msg.bcc.map(personFull).join(', ') })}</span
-              >{/if}
-          </span>
-          <span class="flex items-center gap-2 text-xs text-muted-foreground">
-            {#if msg.id !== reader.id && msg.folder !== reader.folder}<span
-                class="rounded-full border border-border px-1.5">{FOLDER_NAMES[msg.folder]()}</span
-              >{/if}
-            <time datetime={msg.receivedAt}>{fullWhen(msg.receivedAt)}</time>
-          </span>
-        </header>
-        {#if msg.attachments.length > 0}
-          <div
-            class="flex flex-wrap items-center gap-2 border-b border-border bg-muted/40 px-4 py-2.5"
-            data-testid="inbox-attachments"
+        {#if !open}
+          <button
+            type="button"
+            class="flex w-full min-w-0 items-center gap-3 px-3 py-2.5 text-left outline-none hover:bg-muted/50 focus-visible:bg-muted/50 sm:px-4"
+            aria-expanded="false"
+            onclick={() => toggle(msg.id)}
+            data-testid={`inbox-thread-expand-${msg.id}`}
           >
-            <span
-              class="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
-              data-testid="inbox-attachments-count"
+            <span class="w-28 shrink-0 truncate text-sm sm:w-40 {msg.unread ? 'font-semibold' : 'font-medium'}"
+              >{personLabel(msg.from)}</span
             >
-              <Paperclip class="size-3.5" aria-hidden="true" />{m.email_inbox_attachments_count({ count: msg.attachments.length })}
-            </span>
-            <ul class="contents" aria-label={m.email_inbox_attachments()}>
-            {#each msg.attachments as a (a.id)}
-              <li>
-                {#if a.blocked}
-                  <span
-                    class="inline-flex items-center gap-1.5 rounded-md border border-destructive/40 px-2 py-1 text-xs text-destructive"
-                    data-testid={`inbox-attachment-blocked-${a.id}`}
-                  >
-                    <Paperclip class="size-3.5" aria-hidden="true" />{a.filename} · {m.email_inbox_attachment_virus()}
-                  </span>
-                {:else if !a.kept}
-                  <span
-                    class="inline-flex items-center gap-1.5 rounded-md border border-dashed border-border px-2 py-1 text-xs text-muted-foreground"
-                    title={m.email_inbox_attachment_not_kept_title()}
-                    data-testid={`inbox-attachment-not-kept-${a.id}`}
-                    ><Paperclip class="size-3.5" aria-hidden="true" />{a.filename}
-                    <span>{fileSize(a.sizeBytes)} · {m.email_inbox_attachment_not_kept()}</span></span
-                  >
-                {:else}
-                  <a
-                    href={a.href}
-                    download={a.filename}
-                    rel="external"
-                    class="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60"
-                    data-testid={`inbox-attachment-${a.id}`}
-                    ><Paperclip class="size-3.5" aria-hidden="true" />{a.filename}
-                    <span class="text-muted-foreground">{fileSize(a.sizeBytes)}</span></a
-                  >
-                {/if}
-              </li>
-            {/each}
-            </ul>
-          </div>
-        {/if}
-        {#if msg.notes}<MailNotes notes={msg.notes} {submit} {busy} />{/if}
-        {#if msg.body.kind === 'html'}
-          <iframe
-            title={m.email_inbox_reader_mail_from({ name: personLabel(msg.from) })}
-            sandbox="allow-popups allow-popups-to-escape-sandbox"
-            referrerpolicy="no-referrer"
-            srcdoc={msg.body.srcdoc}
-            class="block h-[28rem] w-full rounded-b-lg bg-white"
-            data-testid="inbox-html-body"
-          ></iframe>
-        {:else if msg.body.kind === 'text'}
-          <pre
-            class="overflow-x-auto px-4 py-3 font-sans text-sm break-words whitespace-pre-wrap"
-            data-testid="inbox-text-body">{msg.body.text}</pre>
+            <span class="min-w-0 flex-1 truncate text-sm text-muted-foreground" data-testid="inbox-thread-snippet"
+              >{msg.snippet}</span
+            >
+            {#if msg.attachments.length > 0}<Paperclip
+                class="size-3.5 shrink-0 text-muted-foreground"
+                aria-label={m.email_inbox_attachments()}
+              />{/if}
+            <time class="shrink-0 text-xs text-muted-foreground" datetime={msg.receivedAt} title={fullWhen(msg.receivedAt)}
+              >{shortWhen(msg.receivedAt, now)}</time
+            >
+          </button>
         {:else}
-          <p class="px-4 py-3 text-sm text-muted-foreground">{m.email_inbox_no_text()}</p>
-        {/if}
-        {#if msg.preparedReply}<PreparedReply
-            reply={msg.preparedReply}
-            href={draftHref(msg.preparedReply.draftId)}
-            {submit}
-            {busy}
-          />{/if}
-      </li>
+          <header class="flex items-start gap-3 px-3 pt-3 pb-2 sm:px-4">
+            {#if many}
+              <button
+                type="button"
+                class="min-w-0 flex-1 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                aria-expanded="true"
+                onclick={() => toggle(msg.id)}
+                data-testid={`inbox-thread-collapse-${msg.id}`}
+              >
+                {@render who(msg)}
+              </button>
+            {:else}
+              <span class="min-w-0 flex-1">{@render who(msg)}</span>
+            {/if}
+            <span class="flex shrink-0 flex-col items-end gap-1 text-xs text-muted-foreground sm:flex-row sm:items-center sm:gap-2">
+              {#if msg.id !== reader.id && msg.folder !== reader.folder}<span
+                  class="rounded-full border border-border px-1.5">{FOLDER_NAMES[msg.folder]()}</span
+                >{/if}
+              <time datetime={msg.receivedAt} title={fullWhen(msg.receivedAt)}
+                ><span class="sm:hidden">{shortWhen(msg.receivedAt, now)}</span><span class="hidden sm:inline"
+                  >{fullWhen(msg.receivedAt)}</span
+                ></time
+              >
+            </span>
+          </header>
+          {#if msg.attachments.length > 0}
+            <div
+              class="flex flex-wrap items-center gap-2 px-3 pb-2.5 sm:px-4"
+              data-testid="inbox-attachments"
+            >
+              <span
+                class="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+                data-testid="inbox-attachments-count"
+              >
+                <Paperclip class="size-3.5" aria-hidden="true" />{m.email_inbox_attachments_count({ count: msg.attachments.length })}
+              </span>
+              <ul class="contents" aria-label={m.email_inbox_attachments()}>
+              {#each msg.attachments as a (a.id)}
+                <li>
+                  {#if a.blocked}
+                    <span
+                      class="inline-flex items-center gap-1.5 rounded-md border border-destructive/40 px-2 py-1 text-xs text-destructive"
+                      data-testid={`inbox-attachment-blocked-${a.id}`}
+                    >
+                      <Paperclip class="size-3.5" aria-hidden="true" />{a.filename} · {m.email_inbox_attachment_virus()}
+                    </span>
+                  {:else if !a.kept}
+                    <span
+                      class="inline-flex items-center gap-1.5 rounded-md border border-dashed border-border px-2 py-1 text-xs text-muted-foreground"
+                      title={m.email_inbox_attachment_not_kept_title()}
+                      data-testid={`inbox-attachment-not-kept-${a.id}`}
+                      ><Paperclip class="size-3.5" aria-hidden="true" />{a.filename}
+                      <span>{fileSize(a.sizeBytes)} · {m.email_inbox_attachment_not_kept()}</span></span
+                    >
+                  {:else}
+                    <a
+                      href={a.href}
+                      download={a.filename}
+                      rel="external"
+                      class="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60"
+                      data-testid={`inbox-attachment-${a.id}`}
+                      ><Paperclip class="size-3.5" aria-hidden="true" />{a.filename}
+                      <span class="text-muted-foreground">{fileSize(a.sizeBytes)}</span></a
+                    >
+                  {/if}
+              </li>
     {/each}
   </ol>
 </article>

@@ -100,6 +100,8 @@ export type ReaderMessage = {
   /** Only on the sender's own copy (S5). */
   bcc: MailPerson[]
   subject: string
+  /** The first words of the body: what a collapsed mail in the conversation shows. */
+  snippet: string
   receivedAt: string
   unread: boolean
   starred: boolean
@@ -191,6 +193,7 @@ export function readerView(thread: ThreadView, opts: { origin: string; images: b
       cc: m.cc,
       bcc: m.bcc,
       subject: m.subject,
+      snippet: m.snippet,
       receivedAt: m.receivedAt.toISOString(),
       unread: m.readAt === null,
       starred: m.starred,

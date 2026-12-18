@@ -53,6 +53,7 @@ const reader = (over: Partial<ReaderView> = {}): ReaderView => ({
       cc: [],
       bcc: [],
       subject: 'Quarterly numbers',
+      snippet: 'Hi Ana, here are the numbers.',
       receivedAt: '2026-11-12T08:00:00.000Z',
       unread: false,
       starred: false,
@@ -250,7 +251,39 @@ describe('mail-reader.svelte', () => {
     await expect.element(page.getByTestId('inbox-attachments-count')).toHaveTextContent('Attachments (2)')
   })
 
-  it('shows a thread oldest first and an action error', async () => {
+  it('shows a conversation like webmail: newest on top and the opened mail expanded, earlier mails collapsed to sender, snippet and date (wishes 08fd0f57, 3908cf84)', async () => {
+    const r = reader()
+    const one = r.messages[0]!
+    r.id = 'm3'
+    r.messages = [
+      { ...one, id: 'm3', from: { name: 'Ana Ruiz', address: 'ana@example.com' }, receivedAt: '2026-11-14T08:00:00.000Z', body: { kind: 'text', text: 'Newest words.' } },
+      { ...one, id: 'm2', snippet: 'Middle mail, first words', receivedAt: '2026-11-13T08:00:00.000Z', body: { kind: 'text', text: 'Middle body.' } },
+      { ...one, id: 'm1', snippet: 'Oldest mail, first words', body: { kind: 'text', text: 'Oldest body.' } },
+    ]
+    render(MailReader, { reader: r, ...base })
+    const thread = page.getByRole('list', { name: 'Mails in this conversation' })
+    const ids = [...thread.element().querySelectorAll(':scope > li')].map((li) => li.getAttribute('data-testid'))
+    expect(ids).toEqual(['inbox-thread-m3', 'inbox-thread-m2', 'inbox-thread-m1'])
+    await expect.element(page.getByTestId('inbox-thread-m3')).toHaveTextContent('Newest words.')
+    await expect.element(page.getByTestId('inbox-thread-m2')).toHaveAttribute('data-open', 'false')
+    await expect.element(page.getByTestId('inbox-thread-m2')).toHaveTextContent('Middle mail, first words')
+    await expect.element(page.getByTestId('inbox-thread-m2')).not.toHaveTextContent('Middle body.')
+    await expect.element(page.getByTestId('inbox-thread-expand-m2')).toHaveAttribute('aria-expanded', 'false')
+    await page.getByTestId('inbox-thread-expand-m2').click()
+    await expect.element(page.getByTestId('inbox-thread-m2')).toHaveTextContent('Middle body.')
+    await page.getByTestId('inbox-thread-collapse-m2').click()
+    await expect.element(page.getByTestId('inbox-thread-m2')).toHaveAttribute('data-open', 'false')
+  })
+
+  it('opens an earlier mail of the conversation expanded when that mail is the opened one', async () => {
+    const r = reader()
+    r.messages = [{ ...r.messages[0]!, id: 'm2', body: { kind: 'text', text: 'Newer.' } }, { ...r.messages[0]!, body: { kind: 'text', text: 'The opened one.' } }]
+    render(MailReader, { reader: r, ...base })
+    await expect.element(page.getByTestId('inbox-thread-m1')).toHaveAttribute('data-open', 'true')
+    await expect.element(page.getByTestId('inbox-thread-m1')).toHaveTextContent('The opened one.')
+  })
+
+  it('shows a thread newest first and an action error', async () => {
     const r = reader()
     r.messages = [{ ...r.messages[0]!, id: 'm0', folder: 'archive', body: { kind: 'empty' } }, r.messages[0]!]
     render(MailReader, { reader: r, ...base, error: 'No such mail.' })
