@@ -13,6 +13,7 @@ import {
 import { DomainsApiError } from '$lib/server/domains/client'
 import { SubstrateError, type EeStatus } from '$lib/server/ee/client'
 import { domainsBundleTools, domainsSettingsPage, DOMAINS_DNS_TTL_MS, setDns, type DnsResolver } from './domains-bundle-fixture'
+import { bindTestReaderLocale } from '../../../../contracts/sdk/official/test-kernel'
 
 /**
  * Settings › Domains (the domains module's routes/settings/domains/+page.server.ts, served from its
@@ -126,6 +127,8 @@ async function setup() {
   holder.registry = registry
   bindCoreOfficialHost()
   bindCorePageHost({ registry: registry as never })
+  // Module server text is written in the reader's language (coreApi 1.12.0); the core binds it with the page host.
+  bindTestReaderLocale('en')
   bindCorePageActions()
 }
 

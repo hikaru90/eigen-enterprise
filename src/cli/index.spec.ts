@@ -226,7 +226,9 @@ describe('runCli: happy paths through the full registry pipeline', () => {
     const traces = data.modules.find((m: { id: string }) => m.id === 'traces')
     expect(traces).toMatchObject({ internal: true })
     expect(traces.tools).toEqual(expect.arrayContaining(['traces.list', 'traces.get', 'traces.stats']))
-    for (const gone of ['traces.sent_list', 'traces.settings_set', 'traces.notice_seen', 'traces.withdraw', 'traces.retry_failed']) expect(traces.tools).not.toContain(gone)
+    // The 1.x sharing tools stay registered through their deprecation window (contracts/deprecations.ts, since 0.6.4); retry_failed is gone.
+    expect(traces.tools).toEqual(expect.arrayContaining(['traces.sent_list', 'traces.settings_set', 'traces.notice_seen', 'traces.withdraw']))
+    expect(traces.tools).not.toContain('traces.retry_failed')
     // Make a wish too: registered from source, its tools reachable, its writes gated (internal: no module card).
     const contribute = data.modules.find((m: { id: string }) => m.id === 'contribute')
     expect(contribute).toMatchObject({ name: 'Make a wish', internal: true })

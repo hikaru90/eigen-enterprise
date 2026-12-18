@@ -93,7 +93,8 @@ function bundleHas(bundle: string, text: string): boolean {
 
 /** Each module that left for its own repo and decides: the core's copies of its kinds (modules/locked-decision-kinds/). */
 const LOCKED_KIND_COPIES: Record<string, readonly KindText[]> = {
-  traces: [TRACE_VALUE_DEF],
+  // traces 2.0 decides nothing (traces stay private, hubs/w3: no trace leaves the box to classify);
+  // the catalog keeps traces.trace_value so decisions already logged with it still read.
   brand: BRAND_DECISION_KINDS,
   calendar: CALENDAR_DECISION_KINDS,
   calls: CALLS_DECISION_SPECS,

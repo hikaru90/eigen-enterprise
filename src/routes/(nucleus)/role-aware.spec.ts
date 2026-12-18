@@ -78,6 +78,7 @@ import { _driveStorageDeps, load as driveStorage } from './settings/drive-storag
 import { _exportDeps, load as exportPage } from './settings/export/+page.server'
 import { _privacyDeps, load as members } from './settings/members/+page.server'
 import { load as modules } from './settings/modules/+page.server'
+import { bindTestReaderLocale } from '../../../contracts/sdk/official/test-kernel'
 import { _securityDeps, load as security } from './settings/security/+page.server'
 import { load as signInApps } from './settings/sign-in-apps/+page.server'
 import { _updatesDeps, load as updates } from './settings/updates/+page.server'
@@ -87,6 +88,8 @@ _privacyDeps.read = async () => ({ on: false, shownUserIds: [] })
 
 // Official module pages (Settings › Domains, Drive → GitHub) reach the core through the SDK page host and page actions.
 bindCorePageHost({ registry: { execute: async () => undefined } as never })
+// Module server text is written in the reader's language (coreApi 1.12.0); the core binds it with the page host.
+bindTestReaderLocale('en')
 bindCorePageActions()
 
 type Load = (event: never) => Promise<unknown>

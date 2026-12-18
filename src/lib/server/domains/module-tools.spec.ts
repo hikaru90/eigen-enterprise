@@ -12,6 +12,7 @@ import {
 import { DomainsApiError } from '$lib/server/domains/client'
 import { SubstrateError, SubstrateUnavailableError, type EeStatus } from '$lib/server/ee/client'
 import { domainsBundleTools, DOMAINS_DNS_TTL_MS, setDns, type DnsResolver } from './domains-bundle-fixture'
+import { bindTestReaderLocale } from '../../../../contracts/sdk/official/test-kernel'
 
 vi.mock('node:dns/promises', async () => (await import('./domains-bundle-fixture')).dnsModule)
 
@@ -25,6 +26,8 @@ beforeAll(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
   bindCoreOfficialHost()
   bindCorePageHost({ registry: {} as never })
+  // Module server text is written in the reader's language (coreApi 1.12.0); the core binds it with the page host.
+  bindTestReaderLocale('en')
 })
 
 const human: ToolContext = {

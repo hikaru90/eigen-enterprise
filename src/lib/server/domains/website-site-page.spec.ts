@@ -10,6 +10,7 @@ import { domainsBundleTools, DOMAINS_DNS_TTL_MS, setDns, type DnsResolver } from
 import { bindCoreOfficialHost, bindCorePageActions, bindCorePageHost, officialSdkHosting, officialSdkServer } from '$lib/module-host/official-sdk'
 import { loadOfficialDefinition } from '$lib/module-host/source'
 import type { ToolDescriptor } from '$lib/kernel/types'
+import { bindTestReaderLocale } from '../../../../contracts/sdk/official/test-kernel'
 
 // The domains module (hikaru90/ee-mod-domains, modules.lock.json) runs from its verified bundle; its DNS is the fake below.
 vi.mock('node:dns/promises', async () => (await import('./domains-bundle-fixture')).dnsModule)
@@ -107,6 +108,8 @@ const event = { locals: { user } } as never
 // The domains tools reach the core through the SDK: tool errors and the error shape of a failed source.
 bindCoreOfficialHost()
 bindCorePageHost({ registry: {} as never })
+// Module server text is written in the reader's language (coreApi 1.12.0); the core binds it with the page host.
+bindTestReaderLocale('en')
 // The website page's clicks run as the owner through the core's ownerRun (pageActions().runAsClick).
 bindCorePageActions()
 
