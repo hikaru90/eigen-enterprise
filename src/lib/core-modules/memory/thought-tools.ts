@@ -1,3 +1,4 @@
+import { fact, type StoredFact } from '$lib/i18n/stored-fact'
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
@@ -220,7 +221,7 @@ export function createThoughtTools(opts: ThoughtToolDeps = {}): ToolDescriptor[]
     summary: string,
     schema: S,
     run: (svc: ThoughtToolService, w: MemoryWriter, input: z.infer<S>) => Promise<unknown>,
-    extra: { activity?: string; approvalRisk?: ToolDescriptor['approvalRisk'] } = {},
+    extra: { activity?: StoredFact; approvalRisk?: ToolDescriptor['approvalRisk'] } = {},
   ): ToolDescriptor => {
     const { activity, ...rest } = extra
     return {
@@ -252,27 +253,27 @@ export function createThoughtTools(opts: ThoughtToolDeps = {}): ToolDescriptor[]
 
   return [
     def('memory.edit_thought', 'Edit one of the person’s thoughts (like Memory › Edit or a task’s Source thought): change = what to change in plain words (Memory rewrites it), or text = the new text verbatim; either way Memory re-enriches and re-links it.', editInput,
-      async (s, w, i) => ({ thought: thoughtOrFail(i.text !== undefined ? await s.editThought(w.userId, i.thought_id, i.text, { verbatim: true }) : await s.editThought(w.userId, i.thought_id, i.change!, { verbatim: false })).thought }), { activity: 'Edited a thought in Memory' }),
+      async (s, w, i) => ({ thought: thoughtOrFail(i.text !== undefined ? await s.editThought(w.userId, i.thought_id, i.text, { verbatim: true }) : await s.editThought(w.userId, i.thought_id, i.change!, { verbatim: false })).thought }), { activity: fact('activity_memory_edit_thought') }),
     def('memory.set_thought_status', 'Open, complete or archive one of the person’s thoughts (status: open | completed | archived). Archiving is the undoable way to put a thought away.', statusInput,
-      async (s, w, i) => ({ thought: thoughtOrFail(await s.setThoughtStatus(w.userId, i.thought_id, i.status)).thought }), { activity: 'Changed a thought’s status in Memory' }),
+      async (s, w, i) => ({ thought: thoughtOrFail(await s.setThoughtStatus(w.userId, i.thought_id, i.status)).thought }), { activity: fact('activity_memory_set_thought_status') }),
     def('memory.delete_thought', 'Delete one of the person’s thoughts for good — text, search index, dates, graph links. It cannot be undone: confirm with the person first; to keep it out of the way, archive it (memory.set_thought_status) instead.', thoughtInput,
       async (s, w, i) => {
         const r = await s.deleteThought(w.userId, i.thought_id)
         if (r.ok) return { deleted: true, thoughtId: i.thought_id }
         if (r.reason === 'system_project_task') throw new KernelError('permission_denied', `This is a task of the company’s “${r.projectLabel}” project: change it there.`)
         throw new Error(NOT_YOURS)
-      }, { activity: 'Deleted a thought from Memory', approvalRisk: 'destructive' }),
+      }, { activity: fact('activity_memory_delete_thought'), approvalRisk: 'destructive' }),
     def('memory.delete_archived_thoughts', 'Delete ALL of the person’s archived thoughts for good (Memory › Settings › Delete archived). It cannot be undone: confirm with the person first.', empty,
-      async (s, w) => s.deleteArchivedThoughts(w.userId), { activity: 'Deleted archived thoughts from Memory', approvalRisk: 'destructive' }),
+      async (s, w) => s.deleteArchivedThoughts(w.userId), { activity: fact('activity_memory_delete_archived_thoughts'), approvalRisk: 'destructive' }),
     def('memory.retry_enrichment', 'Retry the enrichment (categories, dates, links) of a thought whose enrichment failed.', thoughtInput,
       async (s, w, i) => {
         const r = await s.retryEnrichment(w.userId, i.thought_id)
         if (r.ok) return { ok: true, thoughtId: i.thought_id }
         if (r.reason === 'not_found') throw new Error(NOT_YOURS)
         throw new Error('That thought is not eligible for an enrichment retry (it is not failed or is still running).')
-      }, { activity: 'Retried a thought’s enrichment' }),
+      }, { activity: fact('activity_memory_retry_enrichment') }),
     def('memory.relink_thought', 'Re-link a thought in the person’s graph (re-resolve its entities and relations).', thoughtInput,
-      async (s, w, i) => ({ thought: thoughtOrFail(await s.relinkThought(w.userId, i.thought_id)).thought }), { activity: 'Re-linked a thought in the graph' }),
+      async (s, w, i) => ({ thought: thoughtOrFail(await s.relinkThought(w.userId, i.thought_id)).thought }), { activity: fact('activity_memory_relink_thought') }),
     def('memory.answer_check_in', 'Answer a Memory check-in for the person: kind "relevance" keeps or archives a thought (thought_id, action keep|archive); kind "grounding" answers a profile question (facet_key, answer); kind "dismiss" skips the current check-in.', checkInInput,
       async (s, w, i) => {
         if (i.kind === 'dismiss') {
@@ -288,11 +289,11 @@ export function createThoughtTools(opts: ThoughtToolDeps = {}): ToolDescriptor[]
         if (!s.isGroundingFacetKey(i.facet_key)) throw new Error(`Unknown facet_key "${i.facet_key}".`)
         await s.answerGrounding(w.userId, i.facet_key, i.answer)
         return { kind: 'grounding' }
-      }, { activity: 'Answered a Memory check-in' }),
+      }, { activity: fact('activity_memory_answer_check_in') }),
     def('memory.assign_thought_project', 'Put one of the person’s thoughts into a project: project_entity_id (memory.list_projects) or project_label (created when the person has none by that name).', assignProjectInput,
       async (s, w, i) =>
         s.assignProject(w.userId, i.thought_id, i.project_entity_id ? { projectEntityId: i.project_entity_id } : { projectLabel: i.project_label! }),
-      { activity: 'Assigned a thought to a project' }),
+      { activity: fact('activity_memory_assign_thought_project') }),
     def('memory.get_thought', 'Read one of the person’s own thoughts in full (text, category, author, metadata, linked notes).', thoughtInput,
       async (s, w, i) => {
         const found = await s.getThought(w.userId, i.thought_id)
@@ -327,7 +328,7 @@ export function createThoughtTools(opts: ThoughtToolDeps = {}): ToolDescriptor[]
         if (r.ok) return { thoughtId: r.thoughtId, category: r.category, previous: r.previous }
         if (r.reason === 'unknown_category') throw new KernelError('invalid_input', `"${i.category}" is not a thought category in this Memory. List them with memory.list_thought_categories.`)
         throw new Error(NOT_YOURS)
-      }, { activity: 'Changed a thought’s category in Memory' }),
+      }, { activity: fact('activity_memory_set_thought_category') }),
     def('memory.list_archived_thoughts', 'List the person’s archived thoughts (hidden from Memory’s lists, still stored), most recently changed first; limit default 50.', archivedInput,
       async (s, w, i) => {
         const ids = await s.listArchivedThoughtIds(w.userId, i.limit ?? 50)
@@ -341,12 +342,12 @@ export function createThoughtTools(opts: ThoughtToolDeps = {}): ToolDescriptor[]
         const r = await s.linkNote(w.userId, i.thought_id, i.text_file_id)
         if (r.linked) return { linked: true, thoughtId: i.thought_id, textFileId: i.text_file_id }
         throw new Error(r.reason === 'thought_not_found' ? NOT_YOURS : NOTE_NOT_FOUND)
-      }, { activity: 'Linked a note to a thought' }),
+      }, { activity: fact('activity_memory_link_text_file') }),
     def('memory.unlink_text_file', 'Unlink a Memory document (a Drive file) from one of the person’s thoughts (the file itself stays).', noteLinkInput,
       async (s, w, i) => {
         if (!(await s.unlinkNote(w.userId, i.thought_id, i.text_file_id))) throw new Error('That note is not linked to that thought.')
         return { unlinked: true, thoughtId: i.thought_id, textFileId: i.text_file_id }
-      }, { activity: 'Unlinked a note from a thought' }),
+      }, { activity: fact('activity_memory_unlink_text_file') }),
     def('memory.delete_text_file', 'Delete a Memory document: the brain forgets it and its Drive file goes to the owner’s Drive trash. A person deletes their own documents; the assistant only documents it wrote itself; a colleague’s shared document is read-only. Confirm first.', noteInput,
       async (s, w, i) => {
         const note = await s.getNote(w.userId, i.text_file_id)
@@ -358,7 +359,7 @@ export function createThoughtTools(opts: ThoughtToolDeps = {}): ToolDescriptor[]
         }
         if (!(await s.deleteNote(w.userId, i.text_file_id))) throw new Error(NOTE_NOT_FOUND)
         return { deleted: true, textFileId: i.text_file_id }
-      }, { activity: 'Deleted a note from Memory', approvalRisk: 'destructive' }),
+      }, { activity: fact('activity_memory_delete_text_file'), approvalRisk: 'destructive' }),
     def('memory.get_entity', 'Read one entity of the person’s graph (label, type) with the thoughts that mention it.', entityInput,
       async (s, w, i) => {
         const entity = await s.getEntity(w.userId, i.entity_id)
@@ -370,34 +371,34 @@ export function createThoughtTools(opts: ThoughtToolDeps = {}): ToolDescriptor[]
         const r = await s.updateEntity(w.userId, i.entity_id, { label: i.label, entityType: i.entity_type })
         if (!r.ok) throw new Error(ENTITY_NOT_FOUND)
         return { entity: r.entity }
-      }, { activity: 'Edited an entity in the graph' }),
+      }, { activity: fact('activity_memory_update_entity') }),
     def('memory.delete_entity', 'Delete an entity from the person’s graph for good (a company system project cannot be deleted). Confirm with the person first.', entityInput,
       async (s, w, i) => {
         const r = await s.deleteEntity(w.userId, i.entity_id)
         if (r.ok) return { deleted: true, entityId: i.entity_id }
         if (r.reason === 'system_project') throw new KernelError('permission_denied', 'This is a system project of the company and can’t be deleted.')
         throw new Error(ENTITY_NOT_FOUND)
-      }, { activity: 'Deleted an entity from the graph', approvalRisk: 'destructive' }),
+      }, { activity: fact('activity_memory_delete_entity'), approvalRisk: 'destructive' }),
     def('memory.sync_entity', 'Re-sync an entity and its relations to the person’s graph (then repairs entity relations).', entityInput,
       async (s, w, i) => {
         const r = await s.syncEntity(w.userId, i.entity_id)
         if (!r.ok) throw new Error(ENTITY_NOT_FOUND)
         return { ok: true, repair: r.repair }
-      }, { activity: 'Re-synced an entity to the graph' }),
+      }, { activity: fact('activity_memory_sync_entity') }),
     def('memory.clean_up_graph', 'Clean up the person’s graph: prune weak edges and orphan nodes, repair relations (Graph › Clean up).', empty,
-      async (s, w) => s.cleanUpGraph(w.userId), { activity: 'Cleaned up the graph' }),
+      async (s, w) => s.cleanUpGraph(w.userId), { activity: fact('activity_memory_clean_up_graph') }),
     def('memory.list_connected_agents', 'List the person’s connected external agents (id, name, enabled, subscribed events).', empty,
       async (s, w) => ({ agents: await s.listConnectedAgents(w.userId) })),
     def('memory.list_agent_projects', 'List the projects a connected external agent is bound to.', agentInput,
       async (s, w, i) => ({ bindings: await s.listAgentProjects(w.userId, i.agent_id) })),
     def('memory.assign_thought_to_agent', 'Hand one of the person’s thoughts to a connected external agent (it is delivered to the agent’s webhook).', agentThoughtInput,
-      async (s, w, i) => s.assignToAgent({ userId: w.userId, agentId: i.agent_id, thoughtId: i.thought_id }), { activity: 'Handed a thought to a connected agent' }),
+      async (s, w, i) => s.assignToAgent({ userId: w.userId, agentId: i.agent_id, thoughtId: i.thought_id }), { activity: fact('activity_memory_assign_thought_to_agent') }),
     def('memory.bind_agent_project', 'Bind a connected external agent to one of the person’s projects.', agentProjectInput,
-      async (s, w, i) => s.bindAgentProject({ userId: w.userId, agentId: i.agent_id, projectEntityId: i.project_entity_id }), { activity: 'Bound a connected agent to a project' }),
+      async (s, w, i) => s.bindAgentProject({ userId: w.userId, agentId: i.agent_id, projectEntityId: i.project_entity_id }), { activity: fact('activity_memory_bind_agent_project') }),
     def('memory.unbind_agent_project', 'Unbind a connected external agent from a project.', agentProjectInput,
       async (s, w, i) => {
         await s.unbindAgentProject({ userId: w.userId, agentId: i.agent_id, projectEntityId: i.project_entity_id })
         return { unbound: true }
-      }, { activity: 'Unbound a connected agent from a project' }),
+      }, { activity: fact('activity_memory_unbind_agent_project') }),
   ]
 }

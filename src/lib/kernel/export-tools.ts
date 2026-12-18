@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import type { ToolContext, ToolDescriptor } from './types'
 import { z } from 'zod'
 import { KernelError } from './errors'
@@ -105,7 +106,7 @@ export function createExportTools(deps: { port: ExportPort }): ToolDescriptor[] 
       auditClass: 'mutate',
       approvalRisk: 'external',
       approvalAlways: true,
-      activity: () => 'Started a company export',
+      activity: () => fact('activity_kernel_export_company'),
       inputSchema: z.object({}).strict(),
       outputSchema: viewSchema,
       permission: { roles: ['admin', 'agent'] },
@@ -144,7 +145,7 @@ export function createExportTools(deps: { port: ExportPort }): ToolDescriptor[] 
       summary: 'Delete a company export’s archive from the server now (it is deleted after 7 days anyway). The history keeps the entry. Owner only.',
       auditClass: 'mutate',
       approvalRisk: 'destructive',
-      activity: () => 'Deleted a company export',
+      activity: () => fact('activity_kernel_export_delete'),
       inputSchema: idInput,
       outputSchema: viewSchema,
       permission: { roles: ['admin', 'agent'] },

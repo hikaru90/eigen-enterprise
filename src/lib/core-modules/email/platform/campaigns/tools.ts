@@ -1,4 +1,5 @@
 import type { EmailPlatform } from '../service'
+import { fact } from '$lib/i18n/stored-fact'
 import type { CampaignView, RecipientRow } from './service'
 import { z } from 'zod'
 import { wordStoredFor } from '$lib/server/i18n/reader-locale'
@@ -178,7 +179,7 @@ export function createEmailCampaignTools(platform: () => Promise<EmailPlatform>)
         'Create a campaign draft: a name, the email it sends (templateId, any saved template — builder emails included; email.template_list), the lists (listIds; email.contact_lists), optionally a sender (from; email.sender_list, default sender otherwise), reply-to, subject and preview-text overrides, batch size, pause between batches (minutes) and mails per second. Nothing is sent until email.campaign_schedule.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: z.infer<typeof campaignCreateInput>) => `Created the campaign “${input.name}”`,
+      activity: (input: z.infer<typeof campaignCreateInput>) => fact('activity_email_campaign_create', { name: input.name }),
       inputSchema: campaignCreateInput,
       permission: ROLES,
       handler: async (ctx, input) => {
@@ -194,7 +195,7 @@ export function createEmailCampaignTools(platform: () => Promise<EmailPlatform>)
         'Change a draft, scheduled or paused campaign (only the fields given; null clears an override). A paused campaign sends the rest as changed; once its send started, its lists are fixed.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Changed a campaign',
+      activity: () => fact('activity_email_campaign_update'),
       inputSchema: campaignUpdateInput,
       permission: ROLES,
       handler: async (ctx, input) => {
@@ -210,7 +211,7 @@ export function createEmailCampaignTools(platform: () => Promise<EmailPlatform>)
       auditClass: 'mutate',
       // It mails everyone on the lists: external, like starting a flow.
       approvalRisk: 'external',
-      activity: (input: z.infer<typeof campaignScheduleInput>) => (input.at ? 'Scheduled a campaign' : 'Started sending a campaign'),
+      activity: (input: z.infer<typeof campaignScheduleInput>) => fact(input.at ? 'activity_email_campaign_schedule' : 'activity_email_campaign_schedule_now'),
       inputSchema: campaignScheduleInput,
       permission: ROLES,
       handler: async (ctx, input) => {
@@ -224,7 +225,7 @@ export function createEmailCampaignTools(platform: () => Promise<EmailPlatform>)
       summary: 'Pause a scheduled or sending campaign; it stops after the mail being sent right now. email.campaign_resume carries on.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Paused a campaign',
+      activity: () => fact('activity_email_campaign_pause'),
       inputSchema: byId,
       permission: ROLES,
       handler: async (ctx, input) => await campaignOutFor(ctx.principal.id, await (await campaigns()).pause(byId.parse(input).id, { principalId: ctx.principal.id })),
@@ -237,7 +238,7 @@ export function createEmailCampaignTools(platform: () => Promise<EmailPlatform>)
       auditClass: 'mutate',
       // Resuming mails the rest of the lists: external.
       approvalRisk: 'external',
-      activity: () => 'Resumed a campaign',
+      activity: () => fact('activity_email_campaign_resume'),
       inputSchema: byId,
       permission: ROLES,
       handler: async (ctx, input) => await campaignOutFor(ctx.principal.id, await (await campaigns()).resume(byId.parse(input).id, { principalId: ctx.principal.id })),
@@ -248,7 +249,7 @@ export function createEmailCampaignTools(platform: () => Promise<EmailPlatform>)
       summary: 'Delete a campaign and its delivery records (pause a sending one first). The mails it sent stay in the sent-mail log.',
       auditClass: 'mutate',
       approvalRisk: 'destructive',
-      activity: () => 'Deleted a campaign',
+      activity: () => fact('activity_email_campaign_delete'),
       inputSchema: byId,
       permission: ROLES,
       handler: async (ctx, input) => {

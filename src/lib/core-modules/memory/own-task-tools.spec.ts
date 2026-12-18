@@ -1,3 +1,4 @@
+import { wordFact, type StoredFact } from '$lib/i18n/stored-fact'
 import { describe, expect, it, vi } from 'vitest'
 import type { ToolContext } from '$lib/kernel/types'
 import type { OwnTaskService, OwnTaskView } from '$lib/server/memory/own-tasks'
@@ -104,7 +105,7 @@ describe('memory.* own-task tools (Memory › Tasks through the assistant)', () 
     for (const name of ['memory.create_task', 'memory.update_task', 'memory.complete_task', 'memory.delete_task']) {
       const t = tool(name)
       expect(t.auditClass).toBe('mutate')
-      const line = t.activity!(input, undefined)
+      const line = wordFact(t.activity!(input, undefined) as StoredFact, 'en')
       expect(line.length).toBeGreaterThan(0)
       expect(line).not.toContain('bank')
     }

@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import { z } from 'zod'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import { intakeItemHref } from '$lib/memory/brain-intake'
@@ -103,9 +104,9 @@ export function createRouteTools(opts: RouteToolDeps = {}): ToolDescriptor[] {
       auditClass: 'mutate',
       activity: (_input: unknown, output: unknown) => {
         const r = output as RouteResult | undefined
-        if (r?.outcome === 'filed') return `Filed an input in Memory as ${r.route}`
-        if (r?.outcome === 'chat') return `Routed an input to the chat (${r.route})`
-        return 'Routed an input to the company brain'
+        if (r?.outcome === 'filed') return fact('activity_memory_route_input_filed', { route: r.route })
+        if (r?.outcome === 'chat') return fact('activity_memory_route_input_chat', { route: r.route })
+        return fact('activity_memory_route_input')
       },
       inputSchema: routeInputSchema,
       handler: async (ctx, input) => {

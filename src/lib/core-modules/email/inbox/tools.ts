@@ -1,4 +1,5 @@
 import type { DraftRow } from './draft-store'
+import { fact, type StoredFact } from '$lib/i18n/stored-fact'
 import type { DraftUpload, DraftView } from './drafts'
 import type { SendDeps } from './send'
 import type { InboxDeps, MailboxView } from './service'
@@ -357,7 +358,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
     name: string,
     summary: string,
     inputSchema: z.ZodType,
-    activity: (input: never) => string,
+    activity: (input: never) => StoredFact,
     handler: (ctx: ToolContext, input: never) => Promise<unknown>,
     over: Partial<ToolDescriptor> = {},
   ): ToolDescriptor => ({
@@ -487,7 +488,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.mailbox_create_mine',
       'Owner/admin: create your own personal mailbox on a verified domain.',
       mineInput,
-      (i: z.infer<typeof mineInput>) => `Created my mailbox ${i.localPart}`,
+      (i: z.infer<typeof mineInput>) => fact('activity_email_mailbox_create_mine', { localPart: i.localPart }),
       async (ctx, i: z.infer<typeof mineInput>) =>
         synced(mailboxOut(await assignPersonalMailbox(await inbox(), actor(ctx), { memberId: actor(ctx), localPart: i.localPart, domainId: i.domainId }))),
       { permission: ADMIN_ROLES },
@@ -496,7 +497,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.mailbox_assign',
       'Owner/admin: give a member their personal mailbox (one per member).',
       assignInput,
-      (i: z.infer<typeof assignInput>) => `Gave member ${i.memberId} a mailbox`,
+      (i: z.infer<typeof assignInput>) => fact('activity_email_mailbox_assign', { memberId: i.memberId }),
       async (ctx, i: z.infer<typeof assignInput>) =>
         synced(mailboxOut(await assignPersonalMailbox(await inbox(), actor(ctx), { ...i, displayName: i.displayName ?? null }))),
       { permission: ADMIN_ROLES },
@@ -505,7 +506,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.mailbox_create_shared',
       'Owner/admin: create a shared address (hello@, info@, sales@) owned by one member (ownerId) or read by one group (groupId).',
       sharedInput,
-      (i: z.infer<typeof sharedInput>) => `Created the shared mailbox ${i.localPart}`,
+      (i: z.infer<typeof sharedInput>) => fact('activity_email_mailbox_create_shared', { localPart: i.localPart }),
       async (ctx, i: z.infer<typeof sharedInput>) =>
         synced(mailboxOut(await createSharedMailbox(await inbox(), actor(ctx), { ...i, displayName: i.displayName ?? null }))),
       { permission: ADMIN_ROLES },
@@ -514,7 +515,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.mailbox_set_owner',
       'Owner/admin: give a shared mailbox one accountable owner — another member, or a group mailbox becomes one person’s (the group stops reading it).',
       setOwnerInput,
-      (i: z.infer<typeof setOwnerInput>) => `Made member ${i.memberId} a mailbox’s owner`,
+      (i: z.infer<typeof setOwnerInput>) => fact('activity_email_mailbox_set_owner', { memberId: i.memberId }),
       async (ctx, i: z.infer<typeof setOwnerInput>) => synced(mailboxOut(await setMailboxOwner(await inbox(), actor(ctx), i))),
       { permission: ADMIN_ROLES },
     ),
@@ -522,7 +523,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.domain_set_catch_all',
       'Owner/admin: choose the mailbox that receives mail sent to addresses on a domain that no mailbox holds (catch-all), or turn it off with null (the default).',
       catchAllInput,
-      (i: z.infer<typeof catchAllInput>) => (i.mailboxId ? 'Turned on a domain’s catch-all' : 'Turned off a domain’s catch-all'),
+      (i: z.infer<typeof catchAllInput>) => fact(i.mailboxId ? 'activity_email_domain_set_catch_all_on' : 'activity_email_domain_set_catch_all_off'),
       async (ctx, i: z.infer<typeof catchAllInput>) => {
         await setCatchAll(await inbox(), actor(ctx), i)
         return synced({ domainId: i.domainId, mailboxId: i.mailboxId })
@@ -533,7 +534,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.mailbox_set_disabled',
       'Owner/admin: disable (receives no new mail; what it holds stays readable) or enable a mailbox.',
       disabledInput,
-      (i: z.infer<typeof disabledInput>) => `${i.disabled ? 'Disabled' : 'Enabled'} a mailbox`,
+      (i: z.infer<typeof disabledInput>) => fact(i.disabled ? 'activity_email_mailbox_set_disabled_on' : 'activity_email_mailbox_set_disabled_off'),
       async (ctx, i: z.infer<typeof disabledInput>) => synced(mailboxOut(await setMailboxDisabled(await inbox(), actor(ctx), i))),
       { permission: ADMIN_ROLES },
     ),
@@ -541,14 +542,14 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.mailbox_set_ai',
       'Switch a mailbox’s AI help on or off (all on by default): triage = to-dos or a summary above arrived mail, replies = a prepared reply in Drafts when a mail needs one, spam = arrived spam sorted into Spam. For a mailbox you read; the owner and admins for any.',
       aiInput,
-      () => 'Changed a mailbox’s AI settings',
+      () => fact('activity_email_mailbox_set_ai'),
       async (ctx, i: z.infer<typeof aiInput>) => mailboxOut(await setMailboxAi(await inbox(), actor(ctx), i)),
     ),
     write(
       'email.mailbox_set_address',
       'Owner/admin: change a mailbox’s main address (e.g. fix a typo). The old main address stops receiving; an alias of the mailbox can be promoted. The mail stays.',
       setAddressInput,
-      (i: z.infer<typeof setAddressInput>) => `Changed a mailbox’s address to ${i.localPart}`,
+      (i: z.infer<typeof setAddressInput>) => fact('activity_email_mailbox_set_address', { localPart: i.localPart }),
       async (ctx, i: z.infer<typeof setAddressInput>) => synced(mailboxOut(await changeMailboxAddress(await inbox(), actor(ctx), i))),
       { permission: ADMIN_ROLES },
     ),
@@ -556,7 +557,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.mailbox_delete',
       'Owner/admin: delete a mailbox for good — its addresses stop receiving and all the mail in it is deleted.',
       deleteMailboxInput,
-      () => 'Deleted a mailbox',
+      () => fact('activity_email_mailbox_delete'),
       async (ctx, i: z.infer<typeof deleteMailboxInput>) => {
         const out = await deleteMailbox(await inbox(), actor(ctx), i)
         return synced({ mailboxId: i.mailboxId, ...out, deleted: true })
@@ -567,7 +568,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.mailbox_alias_add',
       'Owner/admin: add an alias address delivering into a mailbox.',
       aliasInput,
-      (i: z.infer<typeof aliasInput>) => `Added the alias ${i.localPart} to a mailbox`,
+      (i: z.infer<typeof aliasInput>) => fact('activity_email_mailbox_alias_add', { localPart: i.localPart }),
       async (ctx, i: z.infer<typeof aliasInput>) => synced(mailboxOut(await addAlias(await inbox(), actor(ctx), i))),
       { permission: ADMIN_ROLES },
     ),
@@ -575,7 +576,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.mailbox_alias_remove',
       'Owner/admin: remove an alias address (never a mailbox’s main address).',
       removeAliasInput,
-      (i: z.infer<typeof removeAliasInput>) => `Removed the alias ${i.address}`,
+      (i: z.infer<typeof removeAliasInput>) => fact('activity_email_mailbox_alias_remove', { address: i.address }),
       async (ctx, i: z.infer<typeof removeAliasInput>) => {
         await removeAlias(await inbox(), actor(ctx), i)
         return synced({ address: i.address, removed: true })
@@ -586,7 +587,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.label_create',
       'Create a label in a mailbox you read.',
       labelCreateInput,
-      (i: z.infer<typeof labelCreateInput>) => `Created the mail label ${i.name}`,
+      (i: z.infer<typeof labelCreateInput>) => fact('activity_email_label_create', { name: i.name }),
       async (ctx, i: z.infer<typeof labelCreateInput>) => {
         const l = await createLabel(await inbox(), actor(ctx), i)
         return { id: l.id, name: l.name, color: l.color }
@@ -596,7 +597,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.label_delete',
       'Delete a mailbox label (taken off every mail; the mail stays).',
       labelDeleteInput,
-      () => 'Deleted a mail label',
+      () => fact('activity_email_label_delete'),
       async (ctx, i: z.infer<typeof labelDeleteInput>) => {
         await deleteLabel(await inbox(), actor(ctx), i)
         return { labelId: i.labelId, deleted: true }
@@ -607,7 +608,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.mail_label',
       'Put a label on a mail or take it off.',
       mailLabelInput,
-      (i: z.infer<typeof mailLabelInput>) => (i.on ? 'Labelled a mail' : 'Took a label off a mail'),
+      (i: z.infer<typeof mailLabelInput>) => fact(i.on ? 'activity_email_mail_label_on' : 'activity_email_mail_label_off'),
       async (ctx, i: z.infer<typeof mailLabelInput>) => {
         await setMessageLabel(await inbox(), actor(ctx), i)
         return { messageId: i.messageId, labelId: i.labelId, on: i.on }
@@ -617,7 +618,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.mail_move',
       'Move a mail: archive, trash, spam, or back to the inbox. Nothing is deleted for good.',
       moveInput,
-      (i: z.infer<typeof moveInput>) => `Moved a mail to ${i.folder}`,
+      (i: z.infer<typeof moveInput>) => fact('activity_email_mail_move', { folder: i.folder }),
       async (ctx, i: z.infer<typeof moveInput>) => {
         await moveMessage(await inbox(), actor(ctx), i)
         return { messageId: i.messageId, folder: i.folder }
@@ -627,7 +628,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.mail_mark_read',
       'Mark a mail read or unread.',
       markReadInput,
-      (i: z.infer<typeof markReadInput>) => `Marked a mail ${i.read ? 'read' : 'unread'}`,
+      (i: z.infer<typeof markReadInput>) => fact(i.read ? 'activity_email_mail_mark_read' : 'activity_email_mail_mark_unread'),
       async (ctx, i: z.infer<typeof markReadInput>) => {
         await setRead(await inbox(), actor(ctx), i)
         return { messageId: i.messageId, read: i.read }
@@ -637,7 +638,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.mail_star',
       'Star or unstar a mail.',
       starInput,
-      (i: z.infer<typeof starInput>) => (i.starred ? 'Starred a mail' : 'Unstarred a mail'),
+      (i: z.infer<typeof starInput>) => fact(i.starred ? 'activity_email_mail_star_on' : 'activity_email_mail_star_off'),
       async (ctx, i: z.infer<typeof starInput>) => {
         await setStarred(await inbox(), actor(ctx), i)
         return { messageId: i.messageId, starred: i.starred }
@@ -647,7 +648,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.mail_update_many',
       `Change several mails at once (the inbox list's selection): move them (folder), mark them read or unread, star or unstar them, or put a label on or off — at most ${BULK_MAIL_MAX}. Each mail is checked like the single-mail tools; errors names the ones that could not be changed and why, the others still change.`,
       updateManyInput,
-      (i: z.infer<typeof updateManyInput>) => `Changed ${i.messageIds.length} mail${i.messageIds.length === 1 ? '' : 's'}`,
+      (i: z.infer<typeof updateManyInput>) => (i.messageIds.length === 1 ? fact('activity_email_mail_update_many_one') : fact('activity_email_mail_update_many', { count: i.messageIds.length })),
       async (ctx, i: z.infer<typeof updateManyInput>) => {
         const { messageIds, ...change } = i
         return updateMany(await inbox(), actor(ctx), { messageIds, change })
@@ -657,7 +658,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.mail_delete_forever',
       `Delete mails for good — only mails in Trash (move them there with email.mail_move first), at most ${BULK_MAIL_MAX}. Attachments, labels and the AI's notes go with them; this cannot be undone. errors names the ones that could not be deleted and why.`,
       deleteForeverInput,
-      (i: z.infer<typeof deleteForeverInput>) => `Deleted ${i.messageIds.length} mail${i.messageIds.length === 1 ? '' : 's'} for good`,
+      (i: z.infer<typeof deleteForeverInput>) => (i.messageIds.length === 1 ? fact('activity_email_mail_delete_forever_one') : fact('activity_email_mail_delete_forever', { count: i.messageIds.length })),
       async (ctx, i: z.infer<typeof deleteForeverInput>) => deleteForever(await inbox(), actor(ctx), i),
       { approvalRisk: 'destructive' },
     ),
@@ -665,7 +666,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.mail_todo_to_task',
       'Make a task of your own (Memory › Tasks) from a to-do the AI found in a mail. Once per to-do.',
       todoInput,
-      () => 'Made a task from a mail',
+      () => fact('activity_email_mail_todo_to_task'),
       async (ctx, i: z.infer<typeof todoInput>) => todoToTask(await inbox(), actor(ctx), i.todoId, (title) => createTask(ctx, title)),
     ),
     write(
@@ -673,7 +674,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'Write, reply (all) or forward from a mailbox you read, with attachments (base64; the compose form’s limits). Not email.send_mail, the transactional sender.',
       sendInput,
       // Recipients only: subject and body stay out of the audit trail.
-      (i: z.infer<typeof sendInput>) => `Sent a mail from a mailbox to ${i.to}`,
+      (i: z.infer<typeof sendInput>) => fact('activity_email_mail_send', { to: i.to }),
       async (ctx, i: z.infer<typeof sendInput>) => {
         if (i.mode !== 'new' && !i.parentId) throw new InboxError('invalid', 'Pick the mail to reply to or forward first.')
         return sendMail(await send(), actor(ctx), {
@@ -694,7 +695,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.draft_create',
       'Save a draft in a mailbox you read (new mail, reply, reply all or forward), with attachments (base64). Nothing is sent; everyone who reads the mailbox sees it.',
       draftCreateInput,
-      () => 'Saved a mail draft',
+      () => fact('activity_email_draft_create'),
       async (ctx, i: z.infer<typeof draftCreateInput>) =>
         draftOut(
           await createDraft(await inbox(), actor(ctx), {
@@ -710,7 +711,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.draft_update',
       'Change a draft: only the fields you give, plus attachments added or removed. Needs the version you read; a draft changed elsewhere since is refused.',
       draftUpdateInput,
-      () => 'Changed a mail draft',
+      () => fact('activity_email_draft_update'),
       async (ctx, i: z.infer<typeof draftUpdateInput>) =>
         draftOut(
           await updateDraft(await inbox(), actor(ctx), {
@@ -727,7 +728,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.draft_delete',
       'Delete a draft for good (with its attachments).',
       draftRefInput,
-      () => 'Deleted a mail draft',
+      () => fact('activity_email_draft_delete'),
       async (ctx, i: z.infer<typeof draftRefInput>) => {
         await deleteDraft(await inbox(), actor(ctx), i)
         return { draftId: i.draftId, deleted: true }
@@ -738,7 +739,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.draft_send',
       'Send a draft as it is saved. It leaves Drafts; the copy is in Sent. Replies stay in their thread.',
       draftRefInput,
-      () => 'Sent a mail draft from a mailbox',
+      () => fact('activity_email_draft_send'),
       async (ctx, i: z.infer<typeof draftRefInput>) => sendDraft(await send(), actor(ctx), i),
       { auditClass: 'external', approvalRisk: 'external' },
     ),
@@ -746,7 +747,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       'email.log_cancel',
       'Owner/admin: cancel a scheduled (queued) company mail from Email › Logs.',
       cancelInput,
-      () => 'Cancelled a scheduled mail',
+      () => fact('activity_email_log_cancel'),
       async (_ctx, i: z.infer<typeof cancelInput>) => {
         await cancel(i.id)
         return { id: i.id, cancelled: true }

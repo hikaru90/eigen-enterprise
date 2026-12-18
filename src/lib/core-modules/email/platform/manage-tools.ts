@@ -1,4 +1,5 @@
 import type { EmailPlatform } from './service'
+import { fact } from '$lib/i18n/stored-fact'
 import { flowGraph, flowSteps } from './flows/engine'
 import { z } from 'zod'
 import type { BoughtDomain } from '$lib/domains/contract'
@@ -161,7 +162,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
       name: 'email.domain_delete',
       summary: 'Remove a sender domain (also at Amazon SES). Refused while mailbox addresses still use it.',
       destructive: true,
-      activity: () => 'Removed a sender domain',
+      activity: () => fact('activity_email_domain_delete'),
       inputSchema: byId,
       handler: async (_ctx, input) => {
         const { id } = byId.parse(input)
@@ -173,7 +174,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
       name: 'email.domain_set_receiving',
       summary:
         "Receive mail on a verified domain (on) or stop (off). Turning it on means the domain's MX records must point at Amazon, so mail goes to the company's mailboxes. The first domain also sets receiving up at Amazon.",
-      activity: (input: z.infer<typeof onOff>) => `Turned receiving mail ${input.on ? 'on' : 'off'} for a domain`,
+      activity: (input: z.infer<typeof onOff>) => fact(input.on ? 'activity_email_domain_set_receiving_on' : 'activity_email_domain_set_receiving_off'),
       inputSchema: onOff,
       handler: async (_ctx, input) => {
         const p = onOff.parse(input)
@@ -184,7 +185,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
     write({
       name: 'email.domain_set_tracking',
       summary: 'Open and click tracking for mail sent from a domain, on or off.',
-      activity: (input: z.infer<typeof onOff>) => `Turned open/click tracking ${input.on ? 'on' : 'off'} for a domain`,
+      activity: (input: z.infer<typeof onOff>) => fact(input.on ? 'activity_email_domain_set_tracking_on' : 'activity_email_domain_set_tracking_off'),
       inputSchema: onOff,
       handler: async (_ctx, input) => {
         const p = onOff.parse(input)
@@ -196,7 +197,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
     write({
       name: 'email.layout_create',
       summary: 'Create a mail layout (the brand wrapper templates render inside), started from the brand.',
-      activity: (input: z.infer<typeof named>) => `Created the mail layout ${input.name}`,
+      activity: (input: z.infer<typeof named>) => fact('activity_email_layout_create', { name: input.name }),
       inputSchema: named,
       handler: async (ctx, input) => ({
         id: (await (await platform()).templates.createLayout(named.parse(input).name, ctx.principal.id)).id,
@@ -205,7 +206,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
     write({
       name: 'email.layout_update',
       summary: 'Save a mail layout: name, format (mjml|html) and source with its {{ content }} slot.',
-      activity: (input: z.infer<typeof layoutSave>) => `Saved the mail layout ${input.name}`,
+      activity: (input: z.infer<typeof layoutSave>) => fact('activity_email_layout_update', { name: input.name }),
       inputSchema: layoutSave,
       handler: async (_ctx, input) => {
         const p = layoutSave.parse(input)
@@ -217,7 +218,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
       name: 'email.layout_delete',
       summary: 'Delete a mail layout. Refused while templates use it.',
       destructive: true,
-      activity: () => 'Deleted a mail layout',
+      activity: () => fact('activity_email_layout_delete'),
       inputSchema: byId,
       handler: async (_ctx, input) => {
         const { id } = byId.parse(input)
@@ -231,7 +232,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
       name: 'email.template_create',
       summary:
         'Create a mail template (optional description: what it is for, the builder AI’s default brief; optional tags): MJML inside a layout (layoutId) or standalone, or format "owl" — an email for the visual builder (Email › Marketing mail › Emails), started from the base layout with a heading, a paragraph, a button and the unsubscribe footer, in the brand; owl takes no layout. Edit it with email.template_update.',
-      activity: (input: z.infer<typeof templateCreate>) => `Created the mail template ${input.name}`,
+      activity: (input: z.infer<typeof templateCreate>) => fact('activity_email_template_create', { name: input.name }),
       inputSchema: templateCreate,
       handler: async (ctx, input) => {
         const p = templateCreate.parse(input)
@@ -252,7 +253,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
       name: 'email.template_update',
       summary:
         'Save a mail template: name, subject, format (mjml|html|owl), body, optional text body and layout, sample variable values, and (left out = unchanged) its description and tags. For format "owl" (the visual builder) the body is the builder document as a JSON string — {"owl":"v1","shell","sections":[{id,key,label,html}],"preheader","slotValues"} as email.template_get returns it in "doc"; sections come from email.template_sections; owl takes no layout.',
-      activity: (input: z.infer<typeof templateDraft>) => `Saved the mail template ${input.name}`,
+      activity: (input: z.infer<typeof templateDraft>) => fact('activity_email_template_update', { name: input.name }),
       inputSchema: templateDraft,
       handler: async (_ctx, input) => {
         const p = templateDraft.parse(input)
@@ -263,7 +264,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
     write({
       name: 'email.template_send_test',
       summary: "Save the template draft, then send it with its sample values to the calling person's own sign-in address (never anyone else).",
-      activity: () => 'Sent myself a test of a mail template',
+      activity: () => fact('activity_email_template_send_test'),
       inputSchema: templateDraft,
       handler: async (ctx, input) => {
         const p = templateDraft.parse(input)
@@ -279,7 +280,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
       name: 'email.template_delete',
       summary: 'Delete a mail template.',
       destructive: true,
-      activity: () => 'Deleted a mail template',
+      activity: () => fact('activity_email_template_delete'),
       inputSchema: byId,
       handler: async (_ctx, input) => {
         const { id } = byId.parse(input)
@@ -292,7 +293,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
     write({
       name: 'email.flow_create',
       summary: 'Create an email flow (a draft automation), optionally started by people joining a list.',
-      activity: (input: z.infer<typeof flowCreate>) => `Created the email flow ${input.name}`,
+      activity: (input: z.infer<typeof flowCreate>) => fact('activity_email_flow_create', { name: input.name }),
       inputSchema: flowCreate,
       handler: async (ctx, input) => {
         const p = flowCreate.parse(input)
@@ -304,7 +305,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
       name: 'email.flow_update',
       summary:
         'Save an email flow: name, the list that starts it, and either its graph (the canvas: nodes trigger, sendEmail {templateId, from?, subject?}, wait {amount, unit}, end; edges source → target, one way on per node, no loop — as email.flow_get returns it) or a plain step list (send {templateId, from?, subject?} / wait {amount, unit}), saved as a chain. Checked on save.',
-      activity: (input: z.infer<typeof flowSave>) => `Saved the email flow ${input.name}`,
+      activity: (input: z.infer<typeof flowSave>) => fact('activity_email_flow_update', { name: input.name }),
       inputSchema: flowSave,
       handler: async (_ctx, input) => {
         const p = flowSave.parse(input)
@@ -321,7 +322,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
       // Starting a flow mails the people on its list: an external act.
       external: true,
       summary: 'Start (active) or pause an email flow.',
-      activity: (input: z.infer<typeof flowStatus>) => (input.status === 'active' ? 'Started an email flow' : 'Paused an email flow'),
+      activity: (input: z.infer<typeof flowStatus>) => fact(input.status === 'active' ? 'activity_email_flow_set_status_active' : 'activity_email_flow_set_status_paused'),
       inputSchema: flowStatus,
       handler: async (_ctx, input) => {
         const p = flowStatus.parse(input)
@@ -332,7 +333,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
       name: 'email.flow_delete',
       summary: 'Delete an email flow and the people in progress in it.',
       destructive: true,
-      activity: () => 'Deleted an email flow',
+      activity: () => fact('activity_email_flow_delete'),
       inputSchema: byId,
       handler: async (_ctx, input) => {
         const { id } = byId.parse(input)
@@ -345,7 +346,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
     write({
       name: 'email.list_create',
       summary: 'Create a contact list (double opt-in: new people confirm by mail first).',
-      activity: (input: z.infer<typeof listCreate>) => `Created the contact list ${input.name}`,
+      activity: (input: z.infer<typeof listCreate>) => fact('activity_email_list_create', { name: input.name }),
       inputSchema: listCreate,
       handler: async (ctx, input) => {
         const p = listCreate.parse(input)
@@ -358,7 +359,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
       name: 'email.list_update',
       summary:
         "A contact list's settings: name, emoji, description, double opt-in, public sign-up, custom fields (contact property names usable as {{ name }} in mail). Fields left out stay as they are.",
-      activity: (input: z.infer<typeof listSave>) => (input.name ? `Saved the settings of the contact list ${input.name}` : 'Saved the settings of a contact list'),
+      activity: (input: z.infer<typeof listSave>) => (input.name ? fact('activity_email_list_update_named', { name: input.name }) : fact('activity_email_list_update')),
       inputSchema: listSave,
       handler: async (_ctx, input) => {
         const p = listSave.parse(input)
@@ -377,7 +378,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
       name: 'email.list_import',
       summary:
         'Import people into a list from CSV text (one per line: email, first name, last name; comma, semicolon or tab). A header line starting with "email" names the columns: firstName, lastName, and any other column becomes a contact property of that name (the list\'s custom fields). They are subscribed directly. Returns added, updated and the invalid lines.',
-      activity: () => 'Imported people into a contact list',
+      activity: () => fact('activity_email_list_import'),
       inputSchema: listImport,
       handler: async (_ctx, input) => {
         const p = listImport.parse(input)
@@ -406,7 +407,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
       name: 'email.contact_remove',
       summary: 'Remove a person from a contact list (the id from email.list_contacts).',
       destructive: true,
-      activity: () => 'Removed a person from a contact list',
+      activity: () => fact('activity_email_contact_remove'),
       inputSchema: byId,
       handler: async (_ctx, input) => {
         const { id } = byId.parse(input)
@@ -418,7 +419,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
       name: 'email.list_delete',
       summary: 'Delete a contact list and the people on it.',
       destructive: true,
-      activity: () => 'Deleted a contact list',
+      activity: () => fact('activity_email_list_delete'),
       inputSchema: byId,
       handler: async (_ctx, input) => {
         const { id } = byId.parse(input)
@@ -432,7 +433,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
       name: 'email.sender_set_default',
       summary:
         "Make an address the default sender (sign-in codes go out from it). Own Amazon SES: one of the senders. eigenEnterprise Mail (managed): any address on one of the company's domains; ready says whether Amazon has verified it yet.",
-      activity: (input: z.infer<typeof senderAddress>) => `Made ${input.address.trim().toLowerCase()} the default sender`,
+      activity: (input: z.infer<typeof senderAddress>) => fact('activity_email_sender_set_default', { address: input.address.trim().toLowerCase() }),
       inputSchema: senderAddress,
       handler: async (ctx, input) => {
         const { address } = senderAddress.parse(input)
@@ -455,7 +456,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
       name: 'email.sender_remove',
       summary: 'Remove a sender address. Refused for the default sender: make another the default first.',
       destructive: true,
-      activity: (input: z.infer<typeof senderAddress>) => `Removed the sender ${input.address.trim().toLowerCase()}`,
+      activity: (input: z.infer<typeof senderAddress>) => fact('activity_email_sender_remove', { address: input.address.trim().toLowerCase() }),
       inputSchema: senderAddress,
       handler: async (_ctx, input) => {
         const { address } = senderAddress.parse(input)
@@ -468,14 +469,14 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
     write({
       name: 'email.setup_events',
       summary: "Wire Amazon SES delivery events to this server (SNS topic, configuration sets, subscription). Safe to re-run; returns the events status.",
-      activity: () => 'Set up delivery events at Amazon SES',
+      activity: () => fact('activity_email_setup_events'),
       inputSchema: none,
       handler: async () => ({ events: (await (await platform()).owlery.setupEvents(await origin())).eventsStatus }),
     }),
     write({
       name: 'email.setup_receiving',
       summary: 'Set up receiving mail at Amazon SES (bucket, topic, subscription, rule set and rules). Own SES only; safe to re-run.',
-      activity: () => 'Set up receiving mail at Amazon SES',
+      activity: () => fact('activity_email_setup_receiving'),
       inputSchema: none,
       handler: async () => ({ receiving: (await (await platform()).setupReceiving(await origin())).receivingStatus }),
     }),

@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import { z } from 'zod'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { BRAIN_CONSUMERS, type BrainConsumer, type BrainConsumerRate, type BrainFailedItem, type BrainIntakeStatusRow } from '$lib/server/brain/intake/types'
@@ -87,7 +88,7 @@ export function createBrainIntakeTools(deps: BrainIntakeToolDeps = {}): ToolDesc
       permission: { roles: ['admin'] },
       auditClass: 'mutate',
       inputSchema: noInput,
-      activity: () => 'Sent what the company shares to the company brain',
+      activity: () => fact('activity_brain_intake_backfill'),
       handler: async (_ctx, input) => {
         noInput.parse(input ?? {})
         return backfill()
@@ -127,7 +128,7 @@ export function createBrainIntakeTools(deps: BrainIntakeToolDeps = {}): ToolDesc
       permission: { roles: ['admin'] },
       auditClass: 'mutate',
       inputSchema: retryInput,
-      activity: () => 'Queued the company brain’s failed items again',
+      activity: () => fact('activity_brain_intake_retry'),
       handler: async (_ctx, input) => {
         const { consumer } = retryInput.parse(input ?? {})
         return { requeued: await retry({ consumer }) }
@@ -143,7 +144,7 @@ export function createBrainIntakeTools(deps: BrainIntakeToolDeps = {}): ToolDesc
       approvalRisk: 'internal',
       approvalAlways: true,
       inputSchema: noInput,
-      activity: () => 'Rebuilt the company graph',
+      activity: () => fact('activity_brain_graph_rebuild'),
       handler: async (_ctx, input) => {
         noInput.parse(input ?? {})
         return graphRebuild()

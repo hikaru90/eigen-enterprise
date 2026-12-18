@@ -1,4 +1,5 @@
 import type { EmailPlatform } from './service'
+import { fact } from '$lib/i18n/stored-fact'
 import { z } from 'zod'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { CONTACT_STATUSES } from '$lib/server/db/email-contacts.schema'
@@ -172,7 +173,7 @@ export function createEmailAudienceTools(deps: EmailAudienceToolDeps = {}): Tool
     write({
       name: 'email.list_duplicate',
       summary: 'Copy a contact list with all its settings (custom fields, double opt-in, confirmation mail), without its people.',
-      activity: () => 'Duplicated a contact list',
+      activity: () => fact('activity_email_list_duplicate'),
       inputSchema: listDuplicate,
       handler: async (ctx, input) => {
         const l = await (await platform()).audience.duplicateList(listDuplicate.parse(input).id, ctx.principal.id)
@@ -183,7 +184,7 @@ export function createEmailAudienceTools(deps: EmailAudienceToolDeps = {}): Tool
       name: 'email.list_set_confirmation',
       summary:
         "A double-opt-in list's confirmation mail: sender (one of the senders; null = default), subject (null = the template's or the built-in one; {{ variables }} work) and template (any template with {{ confirm_url }} in it, e.g. a builder email; null = the built-in mail). Fields left out stay.",
-      activity: () => "Changed a contact list's confirmation mail",
+      activity: () => fact('activity_email_list_set_confirmation'),
       inputSchema: confirmation,
       handler: async (_ctx, input) => {
         const p = confirmation.parse(input)
@@ -201,7 +202,7 @@ export function createEmailAudienceTools(deps: EmailAudienceToolDeps = {}): Tool
       name: 'email.list_confirmation_template_create',
       summary:
         "Make a builder (owl) email for a list's confirmation mail — heading, a line, a Confirm button to {{ confirm_url }}, footer, in the brand — and use it. Design it further with email.template_update.",
-      activity: () => 'Created the confirmation mail of a contact list',
+      activity: () => fact('activity_email_list_confirmation_template_create'),
       inputSchema: confirmationTemplate,
       handler: async (ctx, input) => (await platform()).audience.createDoubleOptInTemplate(confirmationTemplate.parse(input).listId, ctx.principal.id),
     }),
@@ -231,7 +232,7 @@ export function createEmailAudienceTools(deps: EmailAudienceToolDeps = {}): Tool
       name: 'email.contact_update',
       summary:
         'Change a person on a list: address, names, properties (merged; "" removes one) and the subscription (true re-subscribes and starts the list\'s running flows for them, false unsubscribes).',
-      activity: () => 'Changed a person on a contact list',
+      activity: () => fact('activity_email_contact_update'),
       inputSchema: contactUpdate,
       handler: async (_ctx, input) => {
         const { id, properties: props, ...rest } = contactUpdate.parse(input)
@@ -247,7 +248,7 @@ export function createEmailAudienceTools(deps: EmailAudienceToolDeps = {}): Tool
       // Mails the person.
       external: true,
       summary: 'Send a person who has not confirmed yet the confirmation mail again (the link then works for another 7 days).',
-      activity: () => 'Sent a confirmation mail again',
+      activity: () => fact('activity_email_contact_resend_confirmation'),
       inputSchema: byId,
       handler: async (_ctx, input) => {
         const c = await (await platform()).audience.resendConfirmation(byId.parse(input).id)
@@ -260,7 +261,7 @@ export function createEmailAudienceTools(deps: EmailAudienceToolDeps = {}): Tool
       external: true,
       summary:
         'Add up to 1000 people to a list in the background, each like email.contact_add (properties, subscribed: false to store unsubscribed, emailConfirmed: true when they already confirmed with you — no confirmation mail).',
-      activity: (input: z.infer<typeof bulkAdd>) => `Queued ${input.contacts.length} people for a contact list`,
+      activity: (input: z.infer<typeof bulkAdd>) => fact('activity_email_contacts_bulk_add', { count: input.contacts.length }),
       inputSchema: bulkAdd,
       handler: async (_ctx, input) => {
         const p = bulkAdd.parse(input)
@@ -274,7 +275,7 @@ export function createEmailAudienceTools(deps: EmailAudienceToolDeps = {}): Tool
       name: 'email.contacts_bulk_remove',
       destructive: true,
       summary: 'Remove up to 1000 people from a list, by contact id or by address. Returns how many went.',
-      activity: () => 'Removed people from a contact list',
+      activity: () => fact('activity_email_contacts_bulk_remove'),
       inputSchema: bulkRemove,
       handler: async (_ctx, input) => {
         const p = bulkRemove.parse(input)
@@ -287,7 +288,7 @@ export function createEmailAudienceTools(deps: EmailAudienceToolDeps = {}): Tool
     write({
       name: 'email.log_reschedule',
       summary: 'Move a scheduled mail (status scheduled in email.log_list) to another time, at most 30 days ahead.',
-      activity: () => 'Moved a scheduled mail',
+      activity: () => fact('activity_email_log_reschedule'),
       inputSchema: reschedule,
       handler: async (_ctx, input) => {
         const p = reschedule.parse(input)

@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import type { ToolContext, ToolDescriptor } from './types'
 import { z } from 'zod'
 
@@ -149,7 +150,7 @@ export function createNotificationTools(deps: { port: NotificationsPort }): Tool
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: (input: { deviceId?: string }) =>
-        input.deviceId ? 'Sent a test notification to one of my devices' : 'Sent a test notification to my devices',
+        input.deviceId ? fact('activity_notifications_test_device') : fact('activity_notifications_test'),
       inputSchema: z.object({ deviceId: z.string().min(1).optional() }),
       outputSchema: testResultSchema,
       permission: { roles: ['admin', 'member'] },
@@ -176,7 +177,7 @@ export function createNotificationTools(deps: { port: NotificationsPort }): Tool
         'Save your own notification settings (all fields, as notifications.settings_get returns them; taskEmailsEnabled / taskClosureToastsEnabled / callWaitingAlertsEnabled left out stay as they are): the same save as Settings → Notifications. The time zone snaps to the nearest offered offset; the reminder lead is at least 1 minute.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Changed my notification settings',
+      activity: () => fact('activity_notifications_settings_set'),
       inputSchema: settingsSetInput,
       outputSchema: settingsSchema.extend({ message: z.string() }),
       permission: { roles: ['admin', 'member'] },
@@ -199,7 +200,7 @@ export function createNotificationTools(deps: { port: NotificationsPort }): Tool
       summary: 'Mark items of your own inbox read (keys from notifications.inbox): they stay until done but no longer count as unread. Returns the inbox, and in `gone` the keys that are not in it any more (answered or done meanwhile).',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: { keys: string[] }) => (input.keys.length === 1 ? 'Marked a notification read' : `Marked ${input.keys.length} notifications read`),
+      activity: (input: { keys: string[] }) => (input.keys.length === 1 ? fact('activity_notifications_mark_read_one') : fact('activity_notifications_mark_read', { count: input.keys.length })),
       inputSchema: markReadInput,
       outputSchema: markedInboxSchema,
       permission: { roles: ['admin', 'member'] },

@@ -1,3 +1,4 @@
+import { fact, type StoredFact } from '$lib/i18n/stored-fact'
 import { z } from 'zod'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import type { ReminderActor, ReminderDeps, ReminderView } from '$lib/server/memory/reminders/service'
@@ -79,9 +80,9 @@ async function liveDeps(): Promise<ReminderDeps> {
 const service = () => import('$lib/server/memory/reminders/service')
 const view = (out: unknown) => out as ReminderView | undefined
 const rhythm = (r: Pick<ReminderView, 'weekdays' | 'time'>) => `${r.weekdays.map((d) => DAY_LABEL[d]).join(', ')} ${r.time}`
-const named = (verb: string, fallback: string) => (_input: unknown, output: unknown) => {
+const named = (withTitle: (title: string) => StoredFact, fallback: StoredFact) => (_input: unknown, output: unknown) => {
   const r = view(output)
-  return r ? `${verb} '${r.title}'` : fallback
+  return r ? withTitle(r.title) : fallback
 }
 
 export function createReminderTools(opts: ReminderToolDeps = {}): ToolDescriptor[] {
@@ -104,7 +105,9 @@ export function createReminderTools(opts: ReminderToolDeps = {}): ToolDescriptor
       auditClass: 'mutate',
       activity: (input: z.infer<typeof createInput>, output: unknown) => {
         const r = view(output)
-        return r ? `Set a reminder '${r.title}' (${rhythm(r)})` : `Set a reminder '${input.title}'`
+        return r
+          ? fact('activity_reminders_create', { title: r.title, rhythm: rhythm(r) })
+          : fact('activity_reminders_create_unknown', { title: input.title })
       },
       inputSchema: createInput,
       handler: async (ctx, input) => {
@@ -133,7 +136,7 @@ export function createReminderTools(opts: ReminderToolDeps = {}): ToolDescriptor
       summary:
         'Change a reminder’s title, note, weekdays, time or time zone. A changed rhythm starts from now (open occurrences of the old rhythm are dropped); a changed title or note keeps what is due.',
       auditClass: 'mutate',
-      activity: named('Changed the reminder', 'Changed a reminder'),
+      activity: named((title) => fact('activity_reminders_update', { title }), fact('activity_reminders_update_unknown')),
       inputSchema: updateInput,
       handler: async (ctx, input) => {
         const i = updateInput.parse(input)
@@ -151,7 +154,7 @@ export function createReminderTools(opts: ReminderToolDeps = {}): ToolDescriptor
       name: 'reminders.pause',
       summary: 'Pause a reminder: no occurrences come due and it leaves Needs you until resumed.',
       auditClass: 'mutate',
-      activity: named('Paused the reminder', 'Paused a reminder'),
+      activity: named((title) => fact('activity_reminders_pause', { title }), fact('activity_reminders_pause_unknown')),
       inputSchema: idInput,
       handler: async (ctx, input) => (await service()).pauseReminder(await deps(), await userOf(ctx), idInput.parse(input).reminder_id),
     },
@@ -160,7 +163,7 @@ export function createReminderTools(opts: ReminderToolDeps = {}): ToolDescriptor
       name: 'reminders.resume',
       summary: 'Resume a paused reminder from now on (what fell in the pause is skipped).',
       auditClass: 'mutate',
-      activity: named('Resumed the reminder', 'Resumed a reminder'),
+      activity: named((title) => fact('activity_reminders_resume', { title }), fact('activity_reminders_resume_unknown')),
       inputSchema: idInput,
       handler: async (ctx, input) => (await service()).resumeReminder(await deps(), await userOf(ctx), idInput.parse(input).reminder_id),
     },
@@ -171,7 +174,7 @@ export function createReminderTools(opts: ReminderToolDeps = {}): ToolDescriptor
       auditClass: 'mutate',
       activity: (_input: z.infer<typeof idInput>, output: unknown) => {
         const r = output as { title?: string } | undefined
-        return r?.title ? `Deleted the reminder '${r.title}'` : 'Deleted a reminder'
+        return r?.title ? fact('activity_reminders_delete', { title: r.title }) : fact('activity_reminders_delete_unknown')
       },
       inputSchema: idInput,
       handler: async (ctx, input) => (await service()).deleteReminder(await deps(), await userOf(ctx), idInput.parse(input).reminder_id),
@@ -181,7 +184,7 @@ export function createReminderTools(opts: ReminderToolDeps = {}): ToolDescriptor
       name: 'reminders.complete',
       summary: 'Done: tick off every open occurrence of a due reminder (only the oldest with all: false); it leaves Needs you and its notifications close on every device.',
       auditClass: 'mutate',
-      activity: named('Ticked off', 'Ticked off a reminder'),
+      activity: named((title) => fact('activity_reminders_complete', { title }), fact('activity_reminders_complete_unknown')),
       inputSchema: completeInput,
       handler: async (ctx, input) => {
         const i = completeInput.parse(input)
@@ -193,7 +196,7 @@ export function createReminderTools(opts: ReminderToolDeps = {}): ToolDescriptor
       name: 'reminders.snooze',
       summary: 'Snooze a reminder: hidden from Needs you for some minutes or until an instant (at most 30 days); it comes back with whatever is open then.',
       auditClass: 'mutate',
-      activity: named('Snoozed', 'Snoozed a reminder'),
+      activity: named((title) => fact('activity_reminders_snooze', { title }), fact('activity_reminders_snooze_unknown')),
       inputSchema: snoozeInput,
       handler: async (ctx, input) => {
         const i = snoozeInput.parse(input)

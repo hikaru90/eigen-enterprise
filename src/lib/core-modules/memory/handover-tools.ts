@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import type { DraftDeps, DraftResult } from './handover-upkeep'
 import { z } from 'zod'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
@@ -101,7 +102,9 @@ export function createHandoverTools(opts: HandoverToolDeps = {}): ToolDescriptor
       auditClass: 'mutate',
       activity: (input: z.infer<typeof createInput>, output: unknown) => {
         const h = output as HandoverView | undefined
-        return h ? `${h.owner.name} started the handover '${h.title}'` : `Started the handover '${input.title}'`
+        return h
+          ? fact('activity_handover_create', { owner: h.owner.name, title: h.title })
+          : fact('activity_handover_create_self', { title: input.title })
       },
       inputSchema: createInput,
       handler: async (ctx, input) => {
@@ -131,7 +134,7 @@ export function createHandoverTools(opts: HandoverToolDeps = {}): ToolDescriptor
       summary:
         'Add an entry to a handover the person you work for owns: a topic, one sentence, a status and an optional link. One entry per topic — for a topic it already has, use handover.update_entry.',
       auditClass: 'mutate',
-      activity: (input: z.infer<typeof addInput>) => `Added '${input.topic}' to a handover`,
+      activity: (input: z.infer<typeof addInput>) => fact('activity_handover_add_entry', { topic: input.topic }),
       inputSchema: addInput,
       handler: async (ctx, input) => {
         const i = addInput.parse(input)
@@ -152,7 +155,7 @@ export function createHandoverTools(opts: HandoverToolDeps = {}): ToolDescriptor
       auditClass: 'mutate',
       activity: (_input: z.infer<typeof updateInput>, output: unknown) => {
         const e = entryOut(output)
-        return e ? `Updated '${e.topic}' in a handover` : 'Updated a handover entry'
+        return e ? fact('activity_handover_update_entry', { topic: e.topic }) : fact('activity_handover_update_entry_unnamed')
       },
       inputSchema: updateInput,
       handler: async (ctx, input) => {
@@ -172,7 +175,7 @@ export function createHandoverTools(opts: HandoverToolDeps = {}): ToolDescriptor
       name: 'handover.remove_entry',
       summary: "Remove an entry from the person's own handover. A task it assigned stays with its assignee.",
       auditClass: 'mutate',
-      activity: () => 'Removed a handover entry',
+      activity: () => fact('activity_handover_remove_entry'),
       inputSchema: entryInput,
       handler: async (ctx, input) => (await service()).removeEntry(await deps(), await actor(ctx), entryInput.parse(input).entry_id),
     },
@@ -182,7 +185,7 @@ export function createHandoverTools(opts: HandoverToolDeps = {}): ToolDescriptor
       summary:
         "Delete one of the person's own handovers with all of its entries — for one created by mistake. A task an entry assigned stays with its assignee.",
       auditClass: 'mutate',
-      activity: () => 'Deleted a handover',
+      activity: () => fact('activity_handover_delete'),
       inputSchema: getInput,
       handler: async (ctx, input) => (await service()).removeHandover(await deps(), await actor(ctx), getInput.parse(input).handover_id),
     },
@@ -194,7 +197,9 @@ export function createHandoverTools(opts: HandoverToolDeps = {}): ToolDescriptor
       auditClass: 'mutate',
       activity: (_input: z.infer<typeof assignInput>, output: unknown) => {
         const e = entryOut(output)
-        return e?.assignee ? `Assigned '${e.topic}' to ${e.assignee.name}` : 'Assigned a handover entry'
+        return e?.assignee
+          ? fact('activity_handover_assign_entry', { topic: e.topic, assignee: e.assignee.name })
+          : fact('activity_handover_assign_entry_unnamed')
       },
       inputSchema: assignInput,
       handler: async (ctx, input) => {
@@ -210,8 +215,10 @@ export function createHandoverTools(opts: HandoverToolDeps = {}): ToolDescriptor
       auditClass: 'mutate',
       activity: (input: z.infer<typeof draftInput>, output: unknown) => {
         const r = output as DraftResult | undefined
-        if (r?.outcome === 'pending') return `Asked about the status of '${input.topic}'`
-        return r ? `Refreshed '${input.topic}' in a handover` : `Drafted '${input.topic}'`
+        if (r?.outcome === 'pending') return fact('activity_handover_draft_entry_pending', { topic: input.topic })
+        return r
+          ? fact('activity_handover_draft_entry_refreshed', { topic: input.topic })
+          : fact('activity_handover_draft_entry', { topic: input.topic })
       },
       inputSchema: draftInput,
       handler: async (ctx, input) => {

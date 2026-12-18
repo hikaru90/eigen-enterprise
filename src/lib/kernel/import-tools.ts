@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import type { ToolContext, ToolDescriptor } from './types'
 import { z } from 'zod'
 import { KernelError } from './errors'
@@ -160,7 +161,7 @@ export function createImportTools(deps: { port: ImportPort }): ToolDescriptor[] 
       auditClass: 'mutate',
       approvalRisk: 'destructive',
       approvalAlways: true,
-      activity: () => 'Uploaded a company export to import',
+      activity: () => fact('activity_kernel_import_company_start'),
       inputSchema: startInput,
       outputSchema: viewSchema,
       permission: { roles: ['admin', 'agent'] },
@@ -182,7 +183,7 @@ export function createImportTools(deps: { port: ImportPort }): ToolDescriptor[] 
       auditClass: 'mutate',
       approvalRisk: 'destructive',
       approvalAlways: true,
-      activity: () => 'Assigned exported people to members',
+      activity: () => fact('activity_kernel_import_company_assign'),
       inputSchema: assignInput,
       outputSchema: viewSchema,
       permission: { roles: ['admin', 'agent'] },
@@ -200,7 +201,7 @@ export function createImportTools(deps: { port: ImportPort }): ToolDescriptor[] 
       auditClass: 'mutate',
       approvalRisk: 'destructive',
       approvalAlways: true,
-      activity: () => 'Started a company import',
+      activity: () => fact('activity_kernel_import_company_run'),
       inputSchema: idInput,
       outputSchema: viewSchema,
       permission: { roles: ['admin', 'agent'] },

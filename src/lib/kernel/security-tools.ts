@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import type { ToolContext, ToolDescriptor } from './types'
 import { z } from 'zod'
 import { SECURITY_CHECKS, securityStatusSchema, type SecurityCheckId, type SecurityView } from '$lib/security/types'
@@ -49,7 +50,7 @@ export function createSecurityTools({ port }: { port: SecurityPort }): ToolDescr
       summary: 'Run the security checks of this company’s own install now (read-only: nothing is attacked, scanned or changed) and answer as security.status does. Refused while a run is going on. Owner and admins.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Ran the security checks',
+      activity: () => fact('activity_security_check_now'),
       inputSchema: z.object({}).strict(),
       outputSchema: securityStatusSchema,
       permission: { roles: ['admin'] },
@@ -67,7 +68,7 @@ export function createSecurityTools({ port }: { port: SecurityPort }): ToolDescr
       auditClass: 'mutate',
       approvalRisk: 'internal',
       approvalAlways: true,
-      activity: (input: z.infer<typeof acceptInput>) => `Accepted the security finding ${input.check_id}`,
+      activity: (input: z.infer<typeof acceptInput>) => fact('activity_security_accept', { check: input.check_id }),
       inputSchema: acceptInput,
       outputSchema: securityStatusSchema,
       permission: { roles: ['admin'] },
@@ -84,7 +85,7 @@ export function createSecurityTools({ port }: { port: SecurityPort }): ToolDescr
       summary: 'Take back the acceptance of a security finding (security.accept): it counts as open again.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: z.infer<typeof undoInput>) => `Took back accepting the security finding ${input.check_id}`,
+      activity: (input: z.infer<typeof undoInput>) => fact('activity_security_undo_accept', { check: input.check_id }),
       inputSchema: undoInput,
       outputSchema: securityStatusSchema,
       permission: { roles: ['admin'] },

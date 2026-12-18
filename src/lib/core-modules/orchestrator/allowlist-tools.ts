@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import {
@@ -51,7 +52,7 @@ export function createAllowlistAdminTools(allowlist: AllowlistStore, members: Al
         'Link one external platform user (e.g. a Telegram user id) to a member of the company: the company brain answers them as that member. principal_id is the member id; anything else is refused.',
       auditClass: 'mutate',
       activity: (input: z.infer<typeof addInput>) =>
-        `Allowed ${PLATFORM_NAME[input.platform]} user ${input.external_user_id} to talk to the company`,
+        fact('activity_chat_gateway_allowlist_add', { platform: PLATFORM_NAME[input.platform], user: input.external_user_id }),
       inputSchema: addInput,
       permission: { roles: ['owner'] },
       handler: async (_ctx, input) => {
@@ -72,7 +73,7 @@ export function createAllowlistAdminTools(allowlist: AllowlistStore, members: Al
       summary: 'Remove one external platform user from the allowlist.',
       auditClass: 'mutate',
       activity: (input: z.infer<typeof removeInput>) =>
-        `Removed ${PLATFORM_NAME[input.platform]} user ${input.external_user_id} from the allowed list`,
+        fact('activity_chat_gateway_allowlist_remove', { platform: PLATFORM_NAME[input.platform], user: input.external_user_id }),
       inputSchema: removeInput,
       permission: { roles: ['owner'] },
       handler: async (_ctx, input) => {

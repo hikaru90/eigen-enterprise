@@ -1,3 +1,4 @@
+import { wordFact, type StoredFact } from '$lib/i18n/stored-fact'
 import { describe, expect, it, vi } from 'vitest'
 import type { ToolContext } from '$lib/kernel/types'
 import { memoryAssignedTaskStore } from '$lib/server/memory/assigned-tasks/memory-store'
@@ -53,8 +54,8 @@ describe('tasks.* tools', () => {
     const input = { assignee_id: 'ony', title: 'Send the Q4 deck', context: 'Before Friday’s call.', due_on: '2026-11-21' }
     const out = (await tool('tasks.assign').handler(agent, input)) as { id: string; assigner: { name: string }; assignee: { name: string }; createdVia: string }
     expect(out).toMatchObject({ assigner: { name: 'Alex' }, assignee: { name: 'Ony' }, createdVia: 'assistant' })
-    expect(tool('tasks.assign').activity!(input, out)).toBe("Alex assigned 'Send the Q4 deck' to Ony")
-    expect(tool('tasks.assign').activity!(input, undefined)).toBe("Assigned 'Send the Q4 deck'")
+    expect(wordFact(tool('tasks.assign').activity!(input, out) as StoredFact, 'en')).toBe("Alex assigned 'Send the Q4 deck' to Ony")
+    expect(wordFact(tool('tasks.assign').activity!(input, undefined) as StoredFact, 'en')).toBe("Assigned 'Send the Q4 deck'")
     expect(notify).toHaveBeenCalledWith('ony', expect.objectContaining({ title: 'Alex assigned you a task' }))
   })
 
@@ -71,9 +72,9 @@ describe('tasks.* tools', () => {
     const listed = (await alexSide.tool('tasks.list').handler(alexSide.agent, {})) as { assignedToMe: Array<{ id: string }> }
     expect(listed.assignedToMe.map((t) => t.id)).toEqual([task.id])
     const commented = await alexSide.tool('tasks.comment').handler(alexSide.agent, { task_id: task.id, body: 'On it.' })
-    expect(alexSide.tool('tasks.comment').activity!({ task_id: task.id, body: 'On it.' }, commented)).toBe("Ony commented on 'Book the venue'")
+    expect(wordFact(alexSide.tool('tasks.comment').activity!({ task_id: task.id, body: 'On it.' }, commented) as StoredFact, 'en')).toBe("Ony commented on 'Book the venue'")
     const done = await alexSide.tool('tasks.complete').handler(alexSide.agent, { task_id: task.id })
-    expect(alexSide.tool('tasks.complete').activity!({ task_id: task.id }, done)).toBe("Ony completed 'Book the venue'")
+    expect(wordFact(alexSide.tool('tasks.complete').activity!({ task_id: task.id }, done) as StoredFact, 'en')).toBe("Ony completed 'Book the venue'")
     expect(alexSide.notify).toHaveBeenLastCalledWith('alex', expect.objectContaining({ title: "Ony completed 'Book the venue'" }))
   })
 
@@ -99,6 +100,6 @@ describe('tasks.set_project / tasks.assign project', () => {
     await expect(tool('tasks.set_project').handler(agent, { task_id: task.id, project: 'p-none' })).rejects.toThrow(/not found/)
     const cleared = await tool('tasks.set_project').handler(agent, { task_id: task.id, project: null })
     expect(tool('tasks.set_project').auditClass).toBe('mutate')
-    expect(tool('tasks.set_project').activity!({ task_id: task.id, project: null }, cleared)).toBe("Alex took 'Book the venue' out of its project")
+    expect(wordFact(tool('tasks.set_project').activity!({ task_id: task.id, project: null }, cleared) as StoredFact, 'en')).toBe("Alex took 'Book the venue' out of its project")
   })
 })

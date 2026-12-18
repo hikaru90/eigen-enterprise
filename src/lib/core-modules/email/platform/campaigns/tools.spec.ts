@@ -1,3 +1,4 @@
+import { wordFact, type StoredFact } from '$lib/i18n/stored-fact'
 import { describe, expect, it, vi } from 'vitest'
 import type { ToolContext } from '$lib/kernel/types'
 import type { EmailPlatform } from '../service'
@@ -113,6 +114,6 @@ describe('campaign tools (every Campaigns action and read is a registry tool)', 
     await run('email.campaign_recipients', { id: ID, status: 'failed', limit: 20 })
     expect(campaigns.recipients).toHaveBeenLastCalledWith(ID, { limit: 20, status: 'failed' })
     const create = tools.find((t) => t.name === 'email.campaign_create')!
-    expect(create.activity!({ name: 'December' }, undefined)).toBe('Created the campaign “December”')
+    expect(wordFact(create.activity!({ name: 'December' }, undefined) as StoredFact, 'en')).toBe('Created the campaign “December”')
   })
 })

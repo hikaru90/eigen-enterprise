@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import type { ToolContext, ToolDescriptor } from './types'
 import { z } from 'zod'
 import { KernelError } from './errors'
@@ -102,7 +103,7 @@ export function createOAuthAppTools(deps: { port: OAuthAppsPort }): ToolDescript
         'Set the company’s sign-in app for a provider (Settings → Sign-in apps): {provider: google|microsoft, clientId, clientSecret, tenant (Microsoft only, required: common or the directory id)} as copied from the Google Cloud console / Microsoft Entra. Replaces what was stored; the secret is sealed and never shown again. If the server env sets the same provider with different values, sign-ins stop with a conflict until one is removed. Only a person can do this. Returns the provider’s entry as settings.oauth_apps_get shows it.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: SetInput) => `Set the ${LABEL[input.provider]} sign-in app`,
+      activity: (input: SetInput) => fact('activity_settings_oauth_app_set', { provider: LABEL[input.provider] }),
       inputSchema: setInputSchema,
       outputSchema: oauthAppEntrySchema,
       permission: { roles: ['admin'] },
@@ -124,7 +125,7 @@ export function createOAuthAppTools(deps: { port: OAuthAppsPort }): ToolDescript
         'Remove the sign-in app stored in Settings for a provider: {provider: google|microsoft}. Accounts people already connected keep their grants, but their sign-ins and token refreshes fail until the app is set again (in Settings, or on the server env). Only a person can do this. cleared: false when none was stored.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: ClearInput) => `Removed the ${LABEL[input.provider]} sign-in app`,
+      activity: (input: ClearInput) => fact('activity_settings_oauth_app_clear', { provider: LABEL[input.provider] }),
       inputSchema: clearInputSchema,
       outputSchema: z.object({ cleared: z.boolean() }),
       permission: { roles: ['admin'] },

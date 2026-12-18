@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
@@ -118,7 +119,9 @@ export function createTaskTools(opts: TaskToolDeps = {}): ToolDescriptor[] {
       auditClass: 'mutate',
       activity: (input: z.infer<typeof assignInput>, output: unknown) => {
         const t = view(output)
-        return t ? `${t.assigner.name} assigned '${t.title}' to ${t.assignee.name}` : `Assigned '${input.title}'`
+        return t
+          ? fact('activity_tasks_assign', { assigner: t.assigner.name, title: t.title, assignee: t.assignee.name })
+          : fact('activity_tasks_assign_unknown', { title: input.title })
       },
       inputSchema: assignInput,
       handler: async (ctx, input) => {
@@ -139,8 +142,10 @@ export function createTaskTools(opts: TaskToolDeps = {}): ToolDescriptor[] {
       auditClass: 'mutate',
       activity: (_input: z.infer<typeof setProjectInput>, output: unknown) => {
         const t = view(output)
-        if (!t) return 'Changed the project of an assigned task'
-        return t.project ? `${t.assigner.name} put '${t.title}' into ${t.project.label}` : `${t.assigner.name} took '${t.title}' out of its project`
+        if (!t) return fact('activity_tasks_set_project_unknown')
+        return t.project
+          ? fact('activity_tasks_set_project', { assigner: t.assigner.name, title: t.title, project: t.project.label })
+          : fact('activity_tasks_set_project_none', { assigner: t.assigner.name, title: t.title })
       },
       inputSchema: setProjectInput,
       handler: async (ctx, input) => {
@@ -163,7 +168,7 @@ export function createTaskTools(opts: TaskToolDeps = {}): ToolDescriptor[] {
       auditClass: 'mutate',
       activity: (_input: z.infer<typeof taskInput>, output: unknown) => {
         const t = view(output)
-        return t ? `${t.assignee.name} completed '${t.title}'` : 'Completed an assigned task'
+        return t ? fact('activity_tasks_complete', { assignee: t.assignee.name, title: t.title }) : fact('activity_tasks_complete_unknown')
       },
       inputSchema: taskInput,
       handler: async (ctx, input) => (await service()).completeTask(await deps(), await actor(ctx), taskInput.parse(input).task_id),
@@ -177,7 +182,7 @@ export function createTaskTools(opts: TaskToolDeps = {}): ToolDescriptor[] {
       activity: (_input: z.infer<typeof commentInput>, output: unknown) => {
         const t = view(output)
         const author = t?.comments.at(-1)?.author.name
-        return t && author ? `${author} commented on '${t.title}'` : 'Commented on an assigned task'
+        return t && author ? fact('activity_tasks_comment', { author, title: t.title }) : fact('activity_tasks_comment_unknown')
       },
       inputSchema: commentInput,
       handler: async (ctx, input) => {
@@ -210,7 +215,7 @@ export function createTaskTools(opts: TaskToolDeps = {}): ToolDescriptor[] {
       name: 'tasks.applaud',
       summary: "Applaud a colleague's closed task (closure_id from tasks.closures); they are notified. Not your own.",
       auditClass: 'mutate',
-      activity: () => 'Applauded a closed task',
+      activity: () => fact('activity_tasks_applaud'),
       inputSchema: closureInput,
       handler: async (ctx, input) => {
         const { closure_id } = closureInput.parse(input)
@@ -224,7 +229,7 @@ export function createTaskTools(opts: TaskToolDeps = {}): ToolDescriptor[] {
       name: 'tasks.unapplaud',
       summary: 'Take back your applause on a closed task (closure_id from tasks.closures).',
       auditClass: 'mutate',
-      activity: () => 'Took back applause on a closed task',
+      activity: () => fact('activity_tasks_unapplaud'),
       inputSchema: closureInput,
       handler: async (ctx, input) => {
         const { closure_id } = closureInput.parse(input)

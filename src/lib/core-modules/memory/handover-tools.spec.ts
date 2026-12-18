@@ -1,3 +1,4 @@
+import { wordFact, type StoredFact } from '$lib/i18n/stored-fact'
 import type { DraftDeps } from './handover-upkeep'
 import { describe, expect, it, vi } from 'vitest'
 import type { ToolContext } from '$lib/kernel/types'
@@ -65,7 +66,7 @@ describe('handover.* tools', () => {
   it('the assistant creates, fills and assigns for the person it works for; a colleague reads it', async () => {
     const { tool, agent, writerOf, assign } = setup()
     const h = (await tool('handover.create').handler(agent, { title: 'Handover to Alex', subject_id: 'alex' })) as HandoverView
-    expect(tool('handover.create').activity!({ title: 'Handover to Alex' }, h)).toBe("Ony started the handover 'Handover to Alex'")
+    expect(wordFact(tool('handover.create').activity!({ title: 'Handover to Alex' }, h) as StoredFact, 'en')).toBe("Ony started the handover 'Handover to Alex'")
     const e = (await tool('handover.add_entry').handler(agent, {
       handover_id: h.id,
       topic: 'Office lease',
@@ -76,7 +77,7 @@ describe('handover.* tools', () => {
     expect(e).toMatchObject({ writtenVia: 'assistant', status: 'decision_needed' })
     const assigned = (await tool('handover.assign_entry').handler(agent, { entry_id: e.id, assignee_id: 'alex' })) as HandoverEntryView
     expect(assign).toHaveBeenCalledWith({ userId: 'ony', via: 'assistant' }, expect.objectContaining({ assigneeId: 'alex' }))
-    expect(tool('handover.assign_entry').activity!({ entry_id: e.id, assignee_id: 'alex' }, assigned)).toBe("Assigned 'Office lease' to Alex")
+    expect(wordFact(tool('handover.assign_entry').activity!({ entry_id: e.id, assignee_id: 'alex' }, assigned) as StoredFact, 'en')).toBe("Assigned 'Office lease' to Alex")
 
     writerOf.mockResolvedValue({ kind: 'assistant', userId: 'alex' })
     const read = (await tool('handover.get').handler(agent, { handover_id: h.id })) as HandoverView
@@ -110,7 +111,7 @@ describe('handover.* tools', () => {
     const h = (await tool('handover.create').handler(agent, { title: 'H' })) as HandoverView
     const out = await tool('handover.draft_entry').handler(agent, { handover_id: h.id, topic: 'Office lease', source: 'We chose B; the lawyer reviews it.' })
     expect(out).toMatchObject({ outcome: 'added', entry: { status: 'in_progress', sentence: 'The lawyer reviews option B.', writtenVia: 'brain' } })
-    expect(tool('handover.draft_entry').activity!({ handover_id: h.id, topic: 'Office lease', source: 'x' }, out)).toBe("Refreshed 'Office lease' in a handover")
+    expect(wordFact(tool('handover.draft_entry').activity!({ handover_id: h.id, topic: 'Office lease', source: 'x' }, out) as StoredFact, 'en')).toBe("Refreshed 'Office lease' in a handover")
   })
 
   it('an agent working for no one reads and changes nothing', async () => {

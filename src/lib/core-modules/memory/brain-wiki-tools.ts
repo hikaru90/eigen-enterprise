@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
@@ -228,7 +229,7 @@ export function createBrainWikiTools(overrides: BrainWikiToolDeps = {}): ToolDes
       permission: { roles: MEMBER },
       auditClass: 'mutate',
       inputSchema: fileInput,
-      activity: () => 'Filed an answer into the company wiki',
+      activity: () => fact('activity_brain_wiki_file_answer'),
       handler: async (_ctx, input) => {
         const parsed = fileInput.parse(input)
         const { WikiFileRefused } = await import('$lib/server/brain/wiki/file-answer')
@@ -248,7 +249,7 @@ export function createBrainWikiTools(overrides: BrainWikiToolDeps = {}): ToolDes
       permission: { roles: ['admin'] },
       auditClass: 'mutate',
       inputSchema: noInput,
-      activity: () => 'Started rebuilding the company wiki',
+      activity: () => fact('activity_brain_wiki_rebuild'),
       handler: async (ctx, input) => {
         noInput.parse(input ?? {})
         return d.rebuild(ctx.principal.id)
@@ -274,7 +275,7 @@ export function createBrainWikiTools(overrides: BrainWikiToolDeps = {}): ToolDes
       permission: { roles: ['admin'] },
       auditClass: 'mutate',
       inputSchema: schemaSetInput,
-      activity: () => 'Changed the company wiki’s conventions',
+      activity: () => fact('activity_brain_wiki_schema_set'),
       handler: async (ctx, input) => ({ version: await d.schemaSet(schemaSetInput.parse(input).body, ctx.principal.id) }),
     },
   ]

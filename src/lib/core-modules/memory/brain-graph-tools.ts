@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import { z } from 'zod'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import type { DedupePair } from '$lib/server/brain/graph/dedupe'
@@ -252,7 +253,7 @@ export function createBrainGraphTools(deps: BrainGraphToolDeps = {}): ToolDescri
       permission: { roles: MEMBER_ROLES },
       auditClass: 'mutate',
       inputSchema: identifierEditInput,
-      activity: () => 'Added a domain or address to an entity in the company brain',
+      activity: () => fact('activity_brain_entity_identifier_add'),
       handler: async (ctx, input) => {
         const { entityId, kind, value } = identifierEditInput.parse(input ?? {})
         return { identifier: await d.addIdentifier(entityId, kind, value, ctx.principal.id) }
@@ -266,7 +267,7 @@ export function createBrainGraphTools(deps: BrainGraphToolDeps = {}): ToolDescri
       permission: { roles: MEMBER_ROLES },
       auditClass: 'mutate',
       inputSchema: identifierEditInput,
-      activity: () => 'Removed a domain or address from an entity in the company brain',
+      activity: () => fact('activity_brain_entity_identifier_remove'),
       handler: async (_ctx, input) => {
         const { entityId, kind, value } = identifierEditInput.parse(input ?? {})
         return d.removeIdentifier(entityId, kind, value)
@@ -280,7 +281,7 @@ export function createBrainGraphTools(deps: BrainGraphToolDeps = {}): ToolDescri
       permission: { roles: ['admin'] },
       auditClass: 'mutate',
       inputSchema: mergeInput,
-      activity: () => 'Merged two entities in the company brain',
+      activity: () => fact('activity_brain_entity_merge'),
       handler: async (_ctx, input) => {
         const { fromId, intoId } = mergeInput.parse(input ?? {})
         return d.merge(fromId, intoId)
@@ -294,7 +295,7 @@ export function createBrainGraphTools(deps: BrainGraphToolDeps = {}): ToolDescri
       permission: { roles: ['admin'] },
       auditClass: 'mutate',
       inputSchema: aliasRemoveInput,
-      activity: () => 'Removed a wrong name from an entity in the company brain',
+      activity: () => fact('activity_brain_entity_alias_remove'),
       handler: async (_ctx, input) => {
         const { entityId, alias } = aliasRemoveInput.parse(input ?? {})
         return d.removeAlias(entityId, alias)
@@ -336,7 +337,7 @@ export function createBrainGraphTools(deps: BrainGraphToolDeps = {}): ToolDescri
       permission: { roles: ['admin'] },
       auditClass: 'mutate',
       inputSchema: dedupeDecideInput,
-      activity: () => 'Answered a company-brain duplicate suggestion',
+      activity: () => fact('activity_brain_dedupe_decide'),
       handler: async (ctx, input) => {
         const { pairId, choice } = dedupeDecideInput.parse(input ?? {})
         return d.dedupeDecide(pairId, choice, ctx.principal.id)

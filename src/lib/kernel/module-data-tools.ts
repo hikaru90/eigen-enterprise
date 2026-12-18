@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import type { ToolContext, ToolDescriptor } from './types'
 import { z } from 'zod'
 import { KernelError } from './errors'
@@ -75,7 +76,10 @@ export function createModuleDataTools(deps: { port: ModuleDataPort }): ToolDescr
         'Delete a REMOVED module’s own tables for good: its schema mod_<id> with every row, its database login and its migration records. Refused while the module is installed (remove it first). Confirm by giving the module id twice (module_id and confirm). Cannot be undone; a backup taken before still holds it. Admins only.',
       auditClass: 'mutate',
       approvalRisk: 'destructive',
-      activity: (input) => `Deleted the stored data of the removed module ${(input as { module_id?: string }).module_id ?? ''}`.trim(),
+      activity: (input) => {
+        const module = (input as { module_id?: string }).module_id
+        return module ? fact('activity_kernel_module_data_delete', { module }) : fact('activity_kernel_module_data_delete_unknown')
+      },
       inputSchema: deleteInput,
       outputSchema: z.object({
         moduleId: z.string(),

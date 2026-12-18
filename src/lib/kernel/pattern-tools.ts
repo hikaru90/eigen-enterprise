@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import type { ToolContext, ToolDescriptor } from './types'
 import { z } from 'zod'
 
@@ -66,7 +67,7 @@ export function createPatternTools(deps: { port: PatternsPort }): ToolDescriptor
         "Write a fresh What's happening digest now from the last 7 days (one AI call when anything happened; the background job also writes one daily). Returns the new digest as you may see it.",
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => "Refreshed What's happening on the dashboard",
+      activity: () => fact('activity_dashboard_patterns_refresh'),
       inputSchema: z.object({}),
       outputSchema: patternViewSchema,
       permission: { roles: ['admin', 'member'] },

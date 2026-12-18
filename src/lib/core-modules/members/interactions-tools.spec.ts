@@ -1,3 +1,4 @@
+import { wordFact, type StoredFact } from '$lib/i18n/stored-fact'
 import { describe, expect, it } from 'vitest'
 import { interactionLedger, type LedgerStore } from '$lib/server/interactions/ledger'
 import { INTERACTIONS_PRIVACY_OFF, interactionsPrivacy, type InteractionsPrivacy } from '$lib/server/interactions/privacy'
@@ -123,8 +124,8 @@ describe('interactions.* tools', () => {
       expect(tool(name).permission.roles).toEqual(['admin', 'member'])
     for (const name of ['interactions.backfill', 'interactions.backfill_status']) expect(tool(name).permission.roles).toEqual(['admin'])
     expect(tool('interactions.set_my_participation')).toMatchObject({ auditClass: 'mutate', approvalRisk: 'internal' })
-    expect(tool('interactions.set_my_participation').activity!({ included: false }, undefined)).toBe('Kept my mailbox and calendar out of the interaction ledger')
-    expect(tool('interactions.backfill').activity!({}, undefined)).toBe('Started filling the interaction ledger from stored mail')
+    expect(wordFact(tool('interactions.set_my_participation').activity!({ included: false }, undefined) as StoredFact, 'en')).toBe('Kept my mailbox and calendar out of the interaction ledger')
+    expect(wordFact(tool('interactions.backfill').activity!({}, undefined) as StoredFact, 'en')).toBe('Started filling the interaction ledger from stored mail')
   })
 
   it('a member keeps their own sources out (what was recorded goes) and lets them in again (their own backfill is queued)', async () => {

@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import type { CoreEventType } from './event-catalog'
 import type { ToolContext, ToolDescriptor } from './types'
 import { z } from 'zod'
@@ -133,9 +134,12 @@ export function createPrivacyModeTools(deps: PrivacyModeToolDeps): ToolDescripto
       approvalRisk: 'internal',
       approvalAlways: true,
       activity: (input: SetInput, output: unknown) => {
-        if (!input.on) return 'Switched privacy mode off'
+        if (!input.on) return fact('activity_settings_privacy_mode_set_off')
         const shown = (output as PrivacyModeView | undefined)?.shownPeople.length
-        return shown === undefined ? 'Switched privacy mode on' : `Switched privacy mode on (${shown} ${shown === 1 ? 'person' : 'people'} shown)`
+        if (shown === undefined) return fact('activity_settings_privacy_mode_set_on')
+        return shown === 1
+          ? fact('activity_settings_privacy_mode_set_on_one', { count: shown })
+          : fact('activity_settings_privacy_mode_set_on_many', { count: shown })
       },
       inputSchema: setInputSchema,
       outputSchema: privacyModeViewSchema,

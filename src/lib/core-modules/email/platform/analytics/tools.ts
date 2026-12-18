@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { fact } from '$lib/i18n/stored-fact'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { EMAIL_MODULE_ID } from '../../manifest'
 import type { MailAnalyticsService } from './service'
@@ -102,7 +103,7 @@ export function createEmailAnalyticsTools(deps: EmailAnalyticsToolDeps = {}): To
       summary: 'Pause the email job queue: scheduled sends, flow steps and webhook deliveries wait (nothing is lost) until it is resumed.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Paused the email queue',
+      activity: () => fact('activity_email_queue_pause'),
       inputSchema: z.object({}).strict(),
       permission: ROLES,
       handler: async (ctx) => (await analytics()).pause(ctx.principal.id),
@@ -113,7 +114,7 @@ export function createEmailAnalyticsTools(deps: EmailAnalyticsToolDeps = {}): To
       summary: 'Resume the email job queue; waiting jobs run on the next background tick.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Resumed the email queue',
+      activity: () => fact('activity_email_queue_resume'),
       inputSchema: z.object({}).strict(),
       permission: ROLES,
       handler: async () => (await analytics()).resume(),
@@ -124,7 +125,7 @@ export function createEmailAnalyticsTools(deps: EmailAnalyticsToolDeps = {}): To
       summary: 'Run failed email jobs again from the first attempt: one (jobId from email.queue_status) or all of them.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: z.infer<typeof retry>) => (input.jobId ? 'Retried a failed email job' : 'Retried the failed email jobs'),
+      activity: (input: z.infer<typeof retry>) => fact(input.jobId ? 'activity_email_queue_retry_failed_one' : 'activity_email_queue_retry_failed'),
       inputSchema: retry,
       permission: ROLES,
       handler: async (_ctx, input) => ({ retried: await (await analytics()).retryFailed(retry.parse(input).jobId) }),
