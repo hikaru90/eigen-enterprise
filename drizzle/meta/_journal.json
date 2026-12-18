@@ -2017,6 +2017,13 @@
       "when": 1795200000295,
       "tag": "0295_former_hubs_off",
       "breakpoints": true
+    },
+    {
+      "idx": 296,
+      "version": "7",
+      "when": 1795200000296,
+      "tag": "0296_contribute_requeue_getdb_failures",
+      "breakpoints": true
     }
   ]
 }
