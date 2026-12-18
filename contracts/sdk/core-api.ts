@@ -10345,6 +10345,25 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "traces.get": {
+    input: {
+      "at": string
+      "id": string
+    }
+    output: unknown
+  }
+  "traces.list": {
+    input: {
+      "kind"?: ("llm_call" | "tool_call" | "run" | "job" | "upgrade" | "module_run") | null
+      "limit"?: number
+      "outcome"?: ("ok" | "error" | "stopped" | "rolled_back") | null
+      "since"?: string | null
+      "until"?: string | null
+      "user_id"?: string | null
+      "who"?: string | null
+    }
+    output: unknown
+  }
   "traces.notice_get": {
     input: Record<string, never>
     output: unknown
@@ -10373,6 +10392,13 @@ export type CoreApiTools = {
     input: {
       "enabled": boolean
       "withdraw"?: boolean
+    }
+    output: unknown
+  }
+  "traces.stats": {
+    input: {
+      "since"?: string | null
+      "until"?: string | null
     }
     output: unknown
   }
@@ -11604,12 +11630,15 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "trace_hub.list",
   "trace_hub.release_health",
   "trace_hub.stats",
+  "traces.get",
+  "traces.list",
   "traces.notice_get",
   "traces.notice_seen",
   "traces.sent_get",
   "traces.sent_list",
   "traces.settings_get",
   "traces.settings_set",
+  "traces.stats",
   "traces.withdraw",
   "web.fetch",
   "web.search",
