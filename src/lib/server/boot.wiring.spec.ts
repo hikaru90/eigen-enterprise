@@ -838,6 +838,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'search_console.top_queries',
   'settings.my_ai_usage',
   // Support (plan/phase-support.md): the desk is a member's work; settings writes stay admin-only.
+  'support.ai_readiness',
   'support.close',
   'support.conversation_get',
   'support.conversations_list',
@@ -1221,14 +1222,14 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'substrate.health',
   'substrate.secret_set',
   'substrate.status',
-  // Support's settings (duty, rules, sites and their secrets, look, knowledge): admins only.
+  // Support's settings (duty, rules, sites, look, knowledge): admins only.
   'support.booking_pages',
   'support.duty_set',
   'support.knowledge_sources_set',
   'support.reply_senders',
   'support.rules_set',
   'support.site_create',
-  // The site's identity-signing secret (admin; a person at the keyboard only, never the agent).
+  // Deprecated since 0.6.6 (contracts/deprecations.ts): no site has a secret; admin tools that always refuse.
   'support.site_secret_reveal',
   'support.site_secret_rotate',
   'support.site_update',

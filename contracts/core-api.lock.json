@@ -57557,6 +57557,28 @@
         "type": "object"
       },
       "module": "support",
+      "name": "support.ai_readiness",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "support",
       "name": "support.booking_pages",
       "output": null,
       "permission": {
@@ -57600,7 +57622,25 @@
                   "null"
                 ]
               },
+              "box": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "closedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "company": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "companyName": {
                 "type": [
                   "string",
                   "null"
@@ -57691,6 +57731,20 @@
                   }
                 ]
               },
+              "plan": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "pro",
+                      "free"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "siteId": {
                 "type": "string"
               },
@@ -57713,11 +57767,44 @@
                   "pro"
                 ],
                 "type": "string"
+              },
+              "visitorIdentity": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "email",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The person as their eigenEnterprise instance states it (unsigned; customers channel only), else null."
               }
             },
             "required": [
               "area",
+              "box",
               "closedAt",
+              "company",
+              "companyName",
               "consentAt",
               "email",
               "escalatedAt",
@@ -57727,10 +57814,12 @@
               "language",
               "lastMessageAt",
               "mood",
+              "plan",
               "siteId",
               "startedAt",
               "state",
-              "tier"
+              "tier",
+              "visitorIdentity"
             ],
             "type": "object"
           }
@@ -57813,6 +57902,16 @@
             },
             "type": "array"
           },
+          "siteIds": {
+            "description": "Only chats on these sites (channels; support.sites_list).",
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
           "states": {
             "description": "open, waiting (waiting for us), with_person, closed. Default: all but closed.",
             "items": {
@@ -57855,7 +57954,25 @@
                     "null"
                   ]
                 },
+                "box": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "closedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "company": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "companyName": {
                   "type": [
                     "string",
                     "null"
@@ -57946,6 +58063,20 @@
                     }
                   ]
                 },
+                "plan": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "pro",
+                        "free"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "siteId": {
                   "type": "string"
                 },
@@ -57968,11 +58099,44 @@
                     "pro"
                   ],
                   "type": "string"
+                },
+                "visitorIdentity": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "email": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "email",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The person as their eigenEnterprise instance states it (unsigned; customers channel only), else null."
                 }
               },
               "required": [
                 "area",
+                "box",
                 "closedAt",
+                "company",
+                "companyName",
                 "consentAt",
                 "email",
                 "escalatedAt",
@@ -57982,10 +58146,12 @@
                 "language",
                 "lastMessageAt",
                 "mood",
+                "plan",
                 "siteId",
                 "startedAt",
                 "state",
-                "tier"
+                "tier",
+                "visitorIdentity"
               ],
               "type": "object"
             },
@@ -58353,7 +58519,25 @@
                   "null"
                 ]
               },
+              "box": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "closedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "company": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "companyName": {
                 "type": [
                   "string",
                   "null"
@@ -58444,6 +58628,20 @@
                   }
                 ]
               },
+              "plan": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "pro",
+                      "free"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "siteId": {
                 "type": "string"
               },
@@ -58466,11 +58664,44 @@
                   "pro"
                 ],
                 "type": "string"
+              },
+              "visitorIdentity": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "email",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The person as their eigenEnterprise instance states it (unsigned; customers channel only), else null."
               }
             },
             "required": [
               "area",
+              "box",
               "closedAt",
+              "company",
+              "companyName",
               "consentAt",
               "email",
               "escalatedAt",
@@ -58480,10 +58711,12 @@
               "language",
               "lastMessageAt",
               "mood",
+              "plan",
               "siteId",
               "startedAt",
               "state",
-              "tier"
+              "tier",
+              "visitorIdentity"
             ],
             "type": "object"
           }
@@ -58939,6 +59172,7 @@
         "additionalProperties": false,
         "properties": {
           "allowedOrigins": {
+            "description": "website only: the origins it may be embedded on (https://example.com).",
             "items": {
               "maxLength": 300,
               "minLength": 1,
@@ -58947,14 +59181,28 @@
             "maxItems": 50,
             "type": "array"
           },
+          "kind": {
+            "default": "website",
+            "description": "website: a company website (allowed origins, anonymous visitors). instances: every hosted eigenEnterprise instance, proven by passes Cloud signs.",
+            "enum": [
+              "website",
+              "instances"
+            ],
+            "type": "string"
+          },
           "name": {
             "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "passIssuer": {
+            "description": "instances only: the https origin of the Cloud whose passes are trusted (https://cloud.eigenenterprise.app).",
+            "maxLength": 300,
             "minLength": 1,
             "type": "string"
           }
         },
         "required": [
-          "allowedOrigins",
           "name"
         ],
         "type": "object"
@@ -59049,6 +59297,11 @@
           },
           "name": {
             "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "passIssuer": {
+            "maxLength": 300,
             "minLength": 1,
             "type": "string"
           },
@@ -59510,7 +59763,25 @@
                   "null"
                 ]
               },
+              "box": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "closedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "company": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "companyName": {
                 "type": [
                   "string",
                   "null"
@@ -59601,6 +59872,20 @@
                   }
                 ]
               },
+              "plan": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "pro",
+                      "free"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "siteId": {
                 "type": "string"
               },
@@ -59623,11 +59908,44 @@
                   "pro"
                 ],
                 "type": "string"
+              },
+              "visitorIdentity": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "email",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The person as their eigenEnterprise instance states it (unsigned; customers channel only), else null."
               }
             },
             "required": [
               "area",
+              "box",
               "closedAt",
+              "company",
+              "companyName",
               "consentAt",
               "email",
               "escalatedAt",
@@ -59637,10 +59955,12 @@
               "language",
               "lastMessageAt",
               "mood",
+              "plan",
               "siteId",
               "startedAt",
               "state",
-              "tier"
+              "tier",
+              "visitorIdentity"
             ],
             "type": "object"
           }
