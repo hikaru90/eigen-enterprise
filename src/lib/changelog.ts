@@ -46,6 +46,28 @@ function entry(written: WrittenEntry): ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   entry({
+    version: '0.6.11',
+    date: '2026-12-19',
+    en: [
+      'Calls: no more echo when noise cancellation is off, clearer voice (higher bitrate, no hiss between words), and the call comes back after a phone call interrupts it.',
+      'Calls: "Add people" rings colleagues into a running call with one click; admins can mute someone and switch noise suppression off for everyone; links in the call chat are clickable.',
+      'Email: a conversation reads like webmail — the newest mail open on top, earlier mails folded to one line, easier on phones.',
+      'The daily recap tells you where the main projects stand and what is being worked on, from chats, calls and documents, instead of listing changed files.',
+      'Chat: the AI usage pill opens a breakdown of today\'s use; the split next to the assistant has a visible handle and opens in the middle.',
+      'Calendar: the "recurring event" options can be changed when editing. Brand › Social: a post\'s file can be replaced with a PDF.',
+      'Tool search no longer fails with an HTTP 400.',
+    ],
+    de: [
+      'Anrufe: kein Echo mehr bei ausgeschalteter Rauschunterdrückung, klarere Stimme (höhere Bitrate, kein Rauschen zwischen Wörtern), und nach einem unterbrechenden Telefonanruf läuft der Anruf weiter.',
+      'Anrufe: „Personen hinzufügen“ klingelt Kolleginnen und Kollegen mit einem Klick in einen laufenden Anruf; Admins können jemanden stummschalten und die Rauschunterdrückung für alle ausschalten; Links im Anruf-Chat sind klickbar.',
+      'E-Mail: Eine Unterhaltung liest sich wie im Webmail — die neueste Mail offen oben, frühere auf eine Zeile eingeklappt, besser auf dem Handy.',
+      'Der tägliche Rückblick sagt, wo die wichtigsten Projekte stehen und woran gearbeitet wird, aus Chats, Anrufen und Dokumenten, statt geänderte Dateien aufzulisten.',
+      'Chat: Die KI-Nutzungs-Pille öffnet eine Aufschlüsselung der heutigen Nutzung; die Teilung neben dem Assistenten hat einen sichtbaren Griff und öffnet in der Mitte.',
+      'Kalender: Die Optionen für wiederkehrende Termine lassen sich beim Bearbeiten ändern. Marke › Social: Die Datei eines Beitrags lässt sich durch ein PDF ersetzen.',
+      'Die Werkzeugsuche scheitert nicht mehr mit HTTP 400.',
+    ],
+  }),
+  entry({
     version: '0.6.10',
     date: '2026-12-18',
     en: ['Make a wish: wishes written between 0.6.6 and 0.6.8 that never reached the makers are sent now.'],
