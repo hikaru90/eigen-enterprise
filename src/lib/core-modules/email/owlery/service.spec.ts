@@ -3,7 +3,8 @@ import { MailNotConfiguredError, MailSetupError, SenderNotVerifiedError } from '
 import { InMemoryMailLog } from '../platform/memory-log'
 import { awsError, FakeSes, FakeSns } from './fake-ses'
 import { eventResourceNames, formatFrom, OwleryService, SEND_SCHEDULED_JOB, WEBMAIL_SANDBOX_MESSAGE } from './service'
-import { describeSesError } from './ses'
+import { describeSesError, sesErrorFact } from './ses'
+import { wordFact } from '$lib/i18n/stored-fact'
 import { InMemoryOwleryStore, owlerySealKey, sealSecret, unsealSecret } from './store'
 
 const key = owlerySealKey('master-key-for-tests')
@@ -364,5 +365,8 @@ describe('describeSesError', () => {
     expect(describeSesError(awsError('SignatureDoesNotMatch'))).toMatch(/secret access key/)
     expect(describeSesError(Object.assign(new Error('x'), { code: 'ENOTFOUND' }))).toMatch(/region/)
     expect(describeSesError(new Error('boom'))).toMatch(/boom/)
+    // The same reason as a fact for the mail log, worded per reader.
+    expect(sesErrorFact(awsError('SignatureDoesNotMatch'))).toEqual({ code: 'email_ses_err_secret_mismatch', params: {} })
+    expect(wordFact(sesErrorFact(new Error('boom')), 'de')).toMatch(/Amazon SES konnte das nicht ausführen: boom/)
   })
 })

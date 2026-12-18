@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import type { LlmDecideResult } from '$lib/server/llm/llm-decide'
 import { decide, type DecideDeps } from './decide'
 import { decisionKindCatalog, defineDecisionKind } from './kind'
-import { decisionsPort } from './service'
+import { decisionsPort, openQuestions } from './service'
+import { fact } from '$lib/i18n/stored-fact'
 import { inMemoryDecisionStore } from './store'
 
 type In = { id: number }
@@ -159,5 +160,42 @@ describe('decisions port over the log', () => {
     const port = decisionsPort(store, catalog)
     const q = await decide(enforcedKind, { id: 9 }, { requestedBy: 'u1', judge: { none: true } }, { ask: jev('yes', 0.4), store })
     await expect(port.label('u-owner', q.decisionId, 'yes')).rejects.toThrow(/decisions\.answer/)
+  })
+})
+
+describe('a question stored as a fact', () => {
+  const factKind = defineDecisionKind<In, 'yes' | 'no'>({
+    id: 'demo.worded',
+    module: 'demo',
+    title: 'Worded',
+    instructions: 'Share?',
+    choices: ['yes', 'no'],
+    criteria: { yes: 'y', no: 'n' },
+    status: 'enforced',
+    lowConfidence: 0.7,
+    state: (i) => `case ${i.id}`,
+    logInput: (i) => ({ id: i.id }),
+    ask: {
+      who: () => 'u-owner',
+      question: (i) => `Hello, ${i.id} from en!`,
+      questionFact: (i) => fact('hello_world', { name: String(i.id) }),
+      labels: { yes: 'Decision needed', no: 'For info' },
+      labelFacts: { yes: fact('handover_status_label_decision_needed'), no: fact('handover_status_label_for_info') },
+    },
+  })
+
+  it('is stored with its fact and read in the asked person’s language; a row without one keeps its text', async () => {
+    const store = inMemoryDecisionStore()
+    await decide(factKind, { id: 7 }, { requestedBy: 'u1', judge: { none: true } }, { ask: jev('yes', 0.4), store })
+    expect(store.rows()[0]).toMatchObject({ question: 'Hello, 7 from en!', questionFact: { code: 'hello_world', params: { name: '7' } } })
+    store.rows().push({ ...store.rows()[0]!, id: 'old', questionFact: null, question: 'Old English question' })
+    const localeOf = vi.fn(async () => 'de' as const)
+    const qs = await openQuestions(store, decisionKindCatalog([factKind]), 'u-owner', localeOf)
+    expect(qs.map((q) => q.question)).toEqual(['Hallo, 7 aus de!', 'Old English question'])
+    expect(qs[0]!.choices).toEqual([
+      { choice: 'yes', label: 'Entscheidung nötig' },
+      { choice: 'no', label: 'Zur Info' },
+    ])
+    expect(localeOf).toHaveBeenCalledTimes(1)
   })
 })

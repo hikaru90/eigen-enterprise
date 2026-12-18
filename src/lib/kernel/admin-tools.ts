@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import type { ApprovalRequest, ApprovalStatus, ApprovalStore } from './approvals'
 import type { ToolDescriptor } from './types'
 import { z } from 'zod'
@@ -172,7 +173,7 @@ export function createAdminTools(deps: AdminToolDeps): ToolDescriptor[] {
       summary:
         'Activate a registered module (its tools become executable). Refused while a module it requires is switched off, and for an agent when a person switched this module off (only a person switches it back on).',
       auditClass: 'mutate',
-      activity: (input: z.infer<typeof moduleIdInput>) => `Switched on ${moduleName(deps.modules, input.module_id)}`,
+      activity: (input: z.infer<typeof moduleIdInput>) => fact('activity_kernel_module_activate', { module: moduleName(deps.modules, input.module_id) }),
       inputSchema: moduleIdInput,
       permission: { roles: ['admin'] },
       handler: async (ctx, input) => {
@@ -208,7 +209,7 @@ export function createAdminTools(deps: AdminToolDeps): ToolDescriptor[] {
       summary:
         'Deactivate a registered module (fail closed for its tools; its data is kept). Refused for core modules and while an active module requires it.',
       auditClass: 'mutate',
-      activity: (input: z.infer<typeof moduleIdInput>) => `Switched off ${moduleName(deps.modules, input.module_id)}`,
+      activity: (input: z.infer<typeof moduleIdInput>) => fact('activity_kernel_module_deactivate', { module: moduleName(deps.modules, input.module_id) }),
       approvalRisk: 'destructive',
       inputSchema: moduleIdInput,
       permission: { roles: ['admin'] },
@@ -257,8 +258,10 @@ export function createAdminTools(deps: AdminToolDeps): ToolDescriptor[] {
       summary: 'Approve or deny a pending approval request.',
       auditClass: 'mutate',
       activity: (input: z.infer<typeof approvalsDecideInput>, output?: ApprovalRequest) => {
-        const verb = input.decision === 'approved' ? 'Approved' : 'Turned down'
-        return output ? `${verb}: ${approvalActionLabel(output.toolName)}` : `${verb} a request`
+        const approved = input.decision === 'approved'
+        if (!output) return approved ? fact('activity_kernel_approvals_decide_approved_unknown') : fact('activity_kernel_approvals_decide_denied_unknown')
+        const action = approvalActionLabel(output.toolName)
+        return approved ? fact('activity_kernel_approvals_decide_approved', { action }) : fact('activity_kernel_approvals_decide_denied', { action })
       },
       inputSchema: approvalsDecideInput,
       // Trust-the-transcript (plan/phase-3-one-agent.md, risks on record): the

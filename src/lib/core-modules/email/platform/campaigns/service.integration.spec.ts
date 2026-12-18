@@ -1,3 +1,4 @@
+import { wordFact, wordStored } from '$lib/i18n/stored-fact'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { AppDatabase } from '$lib/server/db/context'
 import { FakeInboundBucket, FakeSesReceiving } from '../../owlery/fake-receiving'
@@ -336,6 +337,26 @@ describe.skipIf(!hasDb)('CampaignService (test database)', () => {
       expect(row).toMatchObject({ status: 'paused', pausedReason: 'Sending is on hold to protect your sender reputation.' })
       expect((await campaigns.recipients(c.id))[0]).toMatchObject({ status: 'pending' })
       expect(events.at(-1)).toMatchObject({ type: 'email.campaign_paused', payload: { reason: row.pausedReason } })
+    })
+
+    it('repeated send failures pause it with a stored fact, worded in the reader language', async () => {
+      const l = await list('Many', Array.from({ length: 12 }, (_, i) => `p${i}@x.co`))
+      const c = await make({ listIds: [l] })
+      await campaigns.schedule(c.id, null, by)
+      ses.failSend = awsError('AccountSuspendedException', 'suspended')
+      try {
+        await campaigns.tick()
+      } finally {
+        ses.failSend = null
+      }
+      const row = await campaigns.getRow(c.id)
+      expect(row.status).toBe('paused')
+      expect(row.pausedReasonFact).toEqual({
+        code: 'email_campaign_paused_send_failures',
+        params: { count: 10, reason: { code: 'email_ses_err_suspended', params: {} } },
+      })
+      expect(row.pausedReason).toBe(wordFact(row.pausedReasonFact!, 'en'))
+      expect(wordStored(row.pausedReasonFact, row.pausedReason, 'de')).toMatch(/^10 E-Mails hintereinander konnten nicht gesendet werden\. Der letzte Grund: Amazon hat den Versand/)
     })
 
     it('a sent campaign scheduled again reaches only the people who joined since (nobody twice)', async () => {

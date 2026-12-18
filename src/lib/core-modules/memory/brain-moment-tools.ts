@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import { z } from 'zod'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import type { BrainPatternsView } from '$lib/memory/brain-patterns/view'
@@ -141,7 +142,7 @@ export function createBrainMomentTools(opts: BrainMomentToolDeps = {}): ToolDesc
       summary:
         'Answer the person’s lightning question (card_id from memory.lightning_next) and get the next card. done completes the task; drop archives it (soft); keep hides it 30 days; not_now hides it until tomorrow; yes (unblock) captures the suggested step as the project’s next action; someday / finished set the project’s status. Only on the person’s explicit word.',
       auditClass: 'mutate',
-      activity: () => 'Answered a lightning question in Memory',
+      activity: () => fact('activity_memory_lightning_answer'),
       inputSchema: answerInput,
       outputSchema: lightningViewSchema,
       handler: async (ctx, input) => {

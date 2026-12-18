@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
@@ -216,7 +217,7 @@ export function createMemoryTools(opts: MemoryToolDeps = {}): ToolDescriptor[] {
         author: z.string().optional(),
       }),
       // The thought itself stays out of the audit line.
-      () => 'Saved a thought',
+      () => fact('activity_memory_capture_thought'),
     ),
     tool(
       'memory.retrieve_thoughts',
@@ -277,7 +278,7 @@ export function createMemoryTools(opts: MemoryToolDeps = {}): ToolDescriptor[] {
         as_user: z.boolean().optional(),
         author: z.string().optional(),
       }),
-      () => 'Wrote a note',
+      () => fact('activity_memory_create_text_file'),
     ),
     tool(
       'memory.set_project_visibility',
@@ -308,7 +309,7 @@ export function createMemoryTools(opts: MemoryToolDeps = {}): ToolDescriptor[] {
         title: z.string().optional(),
         body: z.string().optional(),
       }),
-      () => 'Changed a note',
+      () => fact('activity_memory_update_text_file'),
     ),
     tool(
       'memory.get_text_file',

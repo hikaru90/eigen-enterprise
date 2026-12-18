@@ -1,3 +1,4 @@
+import { fact, wordFact, type StoredFact } from '$lib/i18n/stored-fact'
 import {
   CreateConfigurationSetCommand,
   CreateConfigurationSetEventDestinationCommand,
@@ -311,35 +312,39 @@ export const awsSes: SesFactory = (c) => {
 
 const NETWORK_CODES = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ETIMEDOUT'])
 
-/** Plain-language explanation of an SES failure (keyed on the AWS error code). */
-export function describeSesError(err: unknown): string {
+/** An SES failure as a stored fact (keyed on the AWS error code), worded in the reader's language. */
+export function sesErrorFact(err: unknown): StoredFact {
+  const detail = err instanceof Error ? err.message : String(err)
   switch (awsErrorCode(err)) {
     case 'UnrecognizedClientException':
     case 'InvalidClientTokenId':
-      return 'Amazon does not recognise this access key ID. Check that you copied it completely.'
+      return fact('email_ses_err_unknown_key')
     case 'SignatureDoesNotMatch':
     case 'IncompleteSignature':
-      return 'The secret access key does not match the access key ID. Check that you copied it completely.'
+      return fact('email_ses_err_secret_mismatch')
     case 'AccessDeniedException':
     case 'AuthorizationErrorException':
-      return 'These AWS keys are not allowed to use Amazon SES. Give the IAM user permission for SES (for example the AmazonSESFullAccess policy), then try again.'
+      return fact('email_ses_err_not_allowed')
     case 'AccountSuspendedException':
-      return 'Amazon has suspended sending for this AWS account. Check the SES console for details.'
+      return fact('email_ses_err_suspended')
     case 'SendingPausedException':
-      return 'Sending is paused for this AWS account. Resume it in the SES console, then try again.'
+      return fact('email_ses_err_sending_paused')
     case 'MailFromDomainNotVerifiedException':
-      return 'The sender domain is not verified at Amazon yet.'
+      return fact('email_ses_err_mail_from_unverified')
     case 'TooManyRequestsException':
     case 'LimitExceededException':
-      return 'Amazon is limiting how fast this account sends right now. Wait a moment and try again.'
+      return fact('email_ses_err_throttled')
     case 'AlreadyExistsException':
-      return 'Amazon already has this domain in your account. Remove it in the SES console first, or add it here under a different region.'
+      return fact('email_ses_err_already_exists')
     case 'MessageRejected':
-      return `Amazon refused the email: ${err instanceof Error ? err.message : 'no reason given'}`
+      return fact('email_ses_err_rejected', { detail: err instanceof Error ? err.message : 'no reason given' })
   }
   const netCode = err && typeof err === 'object' && 'code' in err ? err.code : null
-  if (typeof netCode === 'string' && NETWORK_CODES.has(netCode)) {
-    return 'Could not reach Amazon SES in this region. Check the region (for example eu-central-1).'
-  }
-  return `Amazon SES could not do this: ${err instanceof Error ? err.message : String(err)}`
+  if (typeof netCode === 'string' && NETWORK_CODES.has(netCode)) return fact('email_ses_err_unreachable')
+  return fact('email_ses_err_other', { detail })
+}
+
+/** Plain-language explanation of an SES failure in English (logs, thrown errors, the compat text column). */
+export function describeSesError(err: unknown): string {
+  return wordFact(sesErrorFact(err), 'en')
 }

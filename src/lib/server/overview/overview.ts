@@ -1,3 +1,5 @@
+import { isStoredFact, wordFact } from '$lib/i18n/stored-fact'
+import { getLocale } from '$lib/paraglide/runtime'
 import { ownerModuleBlurb } from '$lib/shell/module-copy'
 import { z } from 'zod'
 import { m } from '$lib/paraglide/messages.js'
@@ -156,6 +158,7 @@ const auditPayload = z.object({
   tool: z.string(),
   ok: z.boolean(),
   activity: z.string().optional(),
+  activityFact: z.unknown().optional(),
 })
 
 /**
@@ -227,7 +230,9 @@ export async function buildOverview(deps: OverviewDeps): Promise<Overview> {
   for (const row of await deps.recentToolEvents()) {
     const payload = auditPayload.safeParse(row.payload)
     if (!payload.success) throw new Error(`malformed tool.executed audit payload at ${row.ts}`)
-    const text = payload.data.activity ?? legacyToolText(deps, payload.data.tool)
+    // A stored fact is worded in the reader's language; an older event keeps its English line.
+    const fact = payload.data.activityFact
+    const text = isStoredFact(fact) ? wordFact(fact, getLocale()) : (payload.data.activity ?? legacyToolText(deps, payload.data.tool))
     actions.push({ at: row.ts, text, ok: payload.data.ok })
   }
 

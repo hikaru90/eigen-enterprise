@@ -1,3 +1,4 @@
+import { fact, wordFact, type StoredFact } from '$lib/i18n/stored-fact'
 /**
  * The company's email contract, shared by every part of the app that sends mail.
  *
@@ -79,10 +80,10 @@ export type CompanyMail = {
 }
 
 export class MailNotConfiguredError extends Error {
+  /** The same reason as a stored fact, for rows that keep why (a paused campaign). */
+  readonly fact: StoredFact = fact('email_err_not_configured')
   constructor() {
-    super(
-      'Email delivery is not configured yet. The owner sets it up in the email step of the onboarding.',
-    )
+    super(wordFact(fact('email_err_not_configured'), 'en'))
     this.name = 'MailNotConfiguredError'
   }
 }
@@ -99,8 +100,11 @@ export class SenderNotVerifiedError extends Error {
 
 /** A setup or delivery problem, already phrased for the person reading it. */
 export class MailSetupError extends Error {
-  constructor(message: string, options?: { cause?: unknown }) {
+  /** The same reason as a stored fact when it has one, for rows that keep why (a mail, a paused campaign). */
+  readonly fact: StoredFact | undefined
+  constructor(message: string, options?: { cause?: unknown; fact?: StoredFact }) {
     super(message, options)
+    this.fact = options?.fact
     this.name = 'MailSetupError'
   }
 }

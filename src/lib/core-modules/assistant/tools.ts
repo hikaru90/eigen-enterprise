@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import { z } from 'zod'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import { renameRunBody } from '$lib/agent-runs/rename'
@@ -127,7 +128,7 @@ export function createAssistantTools(
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: (input: z.infer<typeof renameInput>) =>
-        `Renamed a conversation to “${input.title.trim()}”`,
+        fact('activity_assistant_conversation_rename', { title: input.title.trim() }),
       inputSchema: renameInput,
       permission: { roles: ['admin', 'member'] },
       handler: async (ctx, input) => {
@@ -152,7 +153,7 @@ export function createAssistantTools(
         'Compact one of your own chats with the company agent now (session_id: the chat session id, as assistant.conversation_get returns it). Older turns become a model-written summary in the agent’s context only; the chat keeps showing every message, with a quiet marker where it was compacted. The chat is renamed from the summary unless you named it yourself. Outcome: compacted, or nothing_to_compact (still short). Long chats are also compacted automatically near the model’s context limit.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Compacted a conversation with the company agent',
+      activity: () => fact('activity_assistant_conversation_compact'),
       inputSchema: compactInput,
       permission: { roles: ['admin', 'member'] },
       handler: async (ctx, input) => {

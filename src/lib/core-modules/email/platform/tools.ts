@@ -1,5 +1,7 @@
 import type { EmailPlatform } from './service'
+import { fact } from '$lib/i18n/stored-fact'
 import { z } from 'zod'
+import { wordStoredFor } from '$lib/server/i18n/stored-for-reader'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { EMAIL_MODULE_ID } from '../manifest'
 import type { MailAnalyticsService } from './analytics/service'
@@ -90,16 +92,18 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       permission: ROLES,
-      handler: async () =>
-        (await (await platform()).listDomains()).map((d) => ({
+      handler: async (ctx) => {
+        const domains = await (await platform()).listDomains()
+        return Promise.all(domains.map(async (d) => ({
           id: d.id,
           name: d.name,
           status: d.status,
           sendable: d.sendable,
           tracking: d.tracking,
-          error: d.errorMessage,
+          error: await wordStoredFor(ctx.principal.id, d.errorFacts, d.errorMessage),
           records: d.records,
-        })),
+        })))
+      },
     },
     {
       name: 'email.domain_add',
@@ -107,7 +111,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       summary: 'Add a sender domain at Amazon SES with its own DKIM key. Returns the DNS records the owner must add at their DNS provider.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: z.infer<typeof domainAdd>) => `Added the sender domain ${input.domain}`,
+      activity: (input: z.infer<typeof domainAdd>) => fact('activity_email_domain_add', { domain: input.domain }),
       inputSchema: domainAdd,
       permission: ROLES,
       handler: async (ctx, input) => {
@@ -121,12 +125,13 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       summary: "Ask Amazon again whether a domain's DNS records are in place; returns the new status per record.",
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Re-checked a sender domain',
+      activity: () => fact('activity_email_domain_recheck'),
       inputSchema: byId,
       permission: ROLES,
-      handler: async (_ctx, input) => {
+      handler: async (ctx, input) => {
         const d = await (await platform()).recheckDomain(byId.parse(input).id)
-        return { id: d.id, name: d.name, status: d.status, sendable: d.sendable, error: d.errorMessage, records: d.records }
+        const error = await wordStoredFor(ctx.principal.id, d.errorFacts, d.errorMessage)
+        return { id: d.id, name: d.name, status: d.status, sendable: d.sendable, error, records: d.records }
       },
     },
     {
@@ -150,7 +155,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       summary: 'Add a named sender address on a verified domain.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: z.infer<typeof senderAdd>) => `Added the sender ${input.address}`,
+      activity: (input: z.infer<typeof senderAdd>) => fact('activity_email_sender_add', { address: input.address }),
       inputSchema: senderAdd,
       permission: ROLES,
       handler: async (ctx, input) => {
@@ -187,7 +192,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       auditClass: 'read',
       inputSchema: byId,
       permission: ROLES,
-      handler: async (_ctx, input) => {
+      handler: async (ctx, input) => {
         const store = (await platform()).store
         const m = await store.getMessage(byId.parse(input).id)
         if (!m) return { found: false }
@@ -200,7 +205,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
           subject: m.subject,
           source: m.source,
           status: m.status,
-          error: m.error,
+          error: await wordStoredFor(ctx.principal.id, m.errorFact, m.error),
           timeline: events.map((e) => ({ status: e.status, at: e.occurredAt.toISOString(), detail: e.detail })),
         }
       },
@@ -318,7 +323,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       auditClass: 'external',
       approvalRisk: 'external',
       // Recipient and template only: the rendered content stays out of the audit trail.
-      activity: (input: z.infer<typeof templateSend>) => `Sent a template email to ${input.to}`,
+      activity: (input: z.infer<typeof templateSend>) => fact('activity_email_send_template', { to: input.to }),
       inputSchema: templateSend,
       permission: ROLES,
       handler: async (_ctx, input) => {
@@ -358,7 +363,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
         'Add a person to a contact list (with properties). On a double-opt-in list they get a confirmation mail first (unless emailConfirmed: they already confirmed with you); otherwise they are subscribed and the list’s running flows start for them. An address already on the list is updated, never re-subscribed once unsubscribed.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: z.infer<typeof contactAdd>) => `Added ${input.email} to a contact list`,
+      activity: (input: z.infer<typeof contactAdd>) => fact('activity_email_contact_add', { email: input.email }),
       inputSchema: contactAdd,
       permission: ROLES,
       handler: async (_ctx, input) => {
@@ -431,7 +436,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       summary: "Ask Amazon SES for its reputation verdict now (account enforcement status, or the company's tenant status) and record a check.",
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Checked the sender reputation',
+      activity: () => fact('activity_email_reputation_check'),
       inputSchema: z.object({}).strict(),
       permission: ROLES,
       handler: async () => reputationOut(await (await platform()).reputation.check()),
@@ -443,7 +448,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
         'Resume sending after a reputation hold, once the cause is fixed (say what was fixed). The rates then count from now; refused while Amazon itself holds the account. Admins only: the assistant cannot lift a hold.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Resumed sending after a reputation hold',
+      activity: () => fact('activity_email_reputation_resume'),
       inputSchema: z.object({ reason: z.string().trim().min(1).max(500) }).strict(),
       permission: { roles: ['admin'] },
       handler: async (ctx, input) => {
@@ -458,7 +463,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       summary: 'Stop all mail to an address (adds it to the suppression list).',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: z.infer<typeof emailOnly>) => `Suppressed ${input.email}`,
+      activity: (input: z.infer<typeof emailOnly>) => fact('activity_email_suppression_add', { email: input.email }),
       inputSchema: emailOnly,
       permission: ROLES,
       handler: async (ctx, input) => {
@@ -490,7 +495,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       summary: 'Stop all mail to many addresses at once (up to 10,000; an address already listed keeps its reason). Every entry must be a plain address.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: z.infer<typeof emailsInput>) => `Suppressed ${input.emails.length} addresses`,
+      activity: (input: z.infer<typeof emailsInput>) => fact('activity_email_suppression_add_many', { count: input.emails.length }),
       inputSchema: emailsInput,
       permission: ROLES,
       handler: async (ctx, input) => (await platform()).suppressMany(emailsInput.parse(input).emails, ctx.principal.id),
@@ -501,7 +506,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       summary: "Allow mail to an address again (removes it from the suppression list and from Amazon's account-level list).",
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: z.infer<typeof emailOnly>) => `Removed ${input.email} from the suppression list`,
+      activity: (input: z.infer<typeof emailOnly>) => fact('activity_email_suppression_remove', { email: input.email }),
       inputSchema: emailOnly,
       permission: ROLES,
       handler: async (_ctx, input) => {

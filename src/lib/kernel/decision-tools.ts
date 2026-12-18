@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import type { ToolContext, ToolDescriptor } from './types'
 import { z } from 'zod'
 import { KernelError } from './errors'
@@ -188,7 +189,7 @@ export function createDecisionTools(deps: { port: DecisionsPort }): ToolDescript
         'Answer one of your open decision questions: {decision_id: from decisions.questions, choice: one of its choices}. Your answer is used for that decision and logged as the human label Jev is measured against. Only the person asked answers.',
       auditClass: 'mutate',
       activity: (_input: unknown, output?: { kind: string; choice: string }) =>
-        output ? `Answered a decision question (${output.kind}: ${output.choice})` : 'Answered a decision question',
+        output ? fact('activity_decisions_answer', { kind: output.kind, choice: output.choice }) : fact('activity_decisions_answer_unknown'),
       inputSchema: answerInput,
       outputSchema: z.object({ decisionId: z.string(), kind: z.string(), choice: z.string() }),
       permission: { roles: READ_ROLES },
@@ -204,7 +205,7 @@ export function createDecisionTools(deps: { port: DecisionsPort }): ToolDescript
         'Label a decision that asked no one — e.g. a shadow decision of whether an event was an AI co-worker’s (kind coworkers.event_mine) — with the right choice from its closed set: {decision_id: from decisions.log, choice}. Your label is what Jev’s agreement is measured against before a kind is enforced; it never changes what was done. A later label replaces yours. Owner and admins, as themselves.',
       auditClass: 'mutate',
       activity: (_input: unknown, output?: { kind: string; choice: string }) =>
-        output ? `Labelled a decision (${output.kind}: ${output.choice})` : 'Labelled a decision',
+        output ? fact('activity_decisions_label', { kind: output.kind, choice: output.choice }) : fact('activity_decisions_label_unknown'),
       inputSchema: labelInput,
       outputSchema: z.object({ decisionId: z.string(), kind: z.string(), choice: z.string() }),
       permission: { roles: ADMIN_ROLES },

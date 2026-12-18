@@ -1,3 +1,4 @@
+import { isStoredFact, wordFact, type StoredFact } from '$lib/i18n/stored-fact'
 import type { AuditClass, ToolContext, ToolDescriptor, ToolPrincipal } from './types'
 import type { VcsCommitter } from './vcs'
 import type { ZodType } from 'zod'
@@ -338,15 +339,24 @@ export class KernelRegistry {
     // A throwing activity is a contract breach of the tool, recorded loudly in
     // the audit trail — it never changes the tool's own result.
     let activity: string | undefined
+    let activityFact: StoredFact | undefined
     let activityError: string | undefined
     if (descriptor.activity) {
       try {
-        activity = descriptor.activity(input, ok ? output : undefined)
+        const said: unknown = descriptor.activity(input, ok ? output : undefined)
+        // A fact is stored as code + params (worded per reader); `activity` keeps the English line.
+        if (isStoredFact(said)) {
+          activityFact = said
+          activity = wordFact(said, 'en')
+        } else {
+          activity = said as string
+        }
         if (typeof activity !== 'string' || activity.length === 0) {
           throw new Error('activity must return a non-empty sentence')
         }
       } catch (err) {
         activity = undefined
+        activityFact = undefined
         activityError = `activity of ${descriptor.name} failed: ${err instanceof Error ? err.message : String(err)}`
       }
     }
@@ -360,6 +370,7 @@ export class KernelRegistry {
         ok,
         ...(error === undefined ? {} : { error }),
         ...(activity === undefined ? {} : { activity }),
+        ...(activityFact === undefined ? {} : { activityFact }),
         ...(activityError === undefined ? {} : { activityError }),
         durationMs,
         // The run this call belongs to (plan/traces-phone-home.md T0): joins it to the run's model calls.

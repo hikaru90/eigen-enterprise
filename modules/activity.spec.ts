@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ToolDescriptor } from '$lib/kernel/types'
+import { wordFact } from '$lib/i18n/stored-fact'
 import { InMemoryApprovalModeStore, InMemoryApprovalStore } from '$lib/kernel/approvals'
 import { registerAdminTools } from '$lib/kernel/admin-bootstrap'
 import { createAgentAdminTools } from '$lib/kernel/agent-admin'
@@ -57,8 +58,10 @@ describe('activity never carries secrets', () => {
   ] as const) {
     it(`${name} names only the recipient`, () => {
       const tool = tools.find((t) => t.name === name)!
-      const sentence = tool.activity!(mail, { messageId: 'm' })
-      expect(sentence).toBe('Sent an email to ada@example.com')
+      const said = tool.activity!(mail, { messageId: 'm' })
+      // A fact: its params are what is stored, so the secrets must be absent from them too.
+      const sentence = typeof said === 'string' ? said : `${wordFact(said, 'en')} ${JSON.stringify(said.params)}`
+      expect(typeof said === 'string' ? said : wordFact(said, 'en')).toBe('Sent an email to ada@example.com')
       for (const secret of ['tok_live_123', 'hunter2', 'sk_live_abc', 'password']) {
         expect(sentence).not.toContain(secret)
       }

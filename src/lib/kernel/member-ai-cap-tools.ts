@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import type { AiUsagePort } from './ai-usage-tools'
 import type { ToolContext, ToolDescriptor } from './types'
 import { z } from 'zod'
@@ -143,8 +144,8 @@ export function createMemberAiCapTools(deps: MemberAiCapToolDeps): ToolDescripto
       approvalAlways: true,
       activity: (input: SetInput) =>
         input.cap_usd === null
-          ? 'Removed the daily AI cap per member'
-          : `Set the daily AI cap per member to ${usd(input.cap_usd)}`,
+          ? fact('activity_settings_member_ai_cap_set_removed')
+          : fact('activity_settings_member_ai_cap_set', { amount: usd(input.cap_usd) }),
       inputSchema: setInputSchema,
       outputSchema: capSchema,
       permission: { roles: ['admin'] },

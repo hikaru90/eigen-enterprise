@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { fact } from '$lib/i18n/stored-fact'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import type { CompanyMail } from '$lib/server/mail/company-mail'
 import { EMAIL_MODULE_ID } from './manifest'
@@ -41,7 +42,7 @@ export function createEmailTools(deps: EmailToolDeps = {}): ToolDescriptor[] {
         "Send one transactional email from the company's default sender (or `from`, one of its senders). Skips addresses on the suppression list (status suppressed). Fails loud when email is not set up.",
       auditClass: 'external',
       // Recipient only: subject and body stay out of the audit trail.
-      activity: (input: z.infer<typeof sendMailInput>) => `Sent an email to ${input.to}`,
+      activity: (input: z.infer<typeof sendMailInput>) => fact('activity_email_send_mail', { to: input.to }),
       approvalRisk: 'external',
       inputSchema: sendMailInput,
       permission: { roles: ['admin', 'agent'] },

@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
@@ -115,7 +116,7 @@ export function createOwnTaskTools(opts: OwnTaskToolDeps = {}): ToolDescriptor[]
       summary:
         'Add a task to the person’s own Memory › Tasks (like Tasks › Add a task), optionally into a project. Say a due day in the words; Memory reads it. Working for a person it lands in their Memory as theirs. To give a task to a colleague use tasks.assign.',
       auditClass: 'mutate',
-      activity: () => 'Added a task to Memory',
+      activity: () => fact('activity_memory_create_task'),
       inputSchema: createInput,
       handler: async (ctx, input) => {
         const i = createInput.parse(input)
@@ -138,7 +139,7 @@ export function createOwnTaskTools(opts: OwnTaskToolDeps = {}): ToolDescriptor[]
       summary:
         'Change one of the person’s own tasks (task_id from memory.list_tasks): change = what to change in plain words (its title, or its due day for an undated task); due_at = a new ISO start for a dated item; project_entity_id or project_label = move it into a project.',
       auditClass: 'mutate',
-      activity: () => 'Changed a task in Memory',
+      activity: () => fact('activity_memory_update_task'),
       inputSchema: updateInput,
       handler: async (ctx, input) => {
         const i = updateInput.parse(input)
@@ -160,7 +161,7 @@ export function createOwnTaskTools(opts: OwnTaskToolDeps = {}): ToolDescriptor[]
       name: 'memory.complete_task',
       summary: 'Mark one of the person’s own tasks as done (task_id from memory.list_tasks), like the Tasks page’s Mark done.',
       auditClass: 'mutate',
-      activity: () => 'Completed a task in Memory',
+      activity: () => fact('activity_memory_complete_task'),
       inputSchema: taskInput,
       handler: async (ctx, input) => {
         const { task_id } = taskInput.parse(input)
@@ -178,7 +179,7 @@ export function createOwnTaskTools(opts: OwnTaskToolDeps = {}): ToolDescriptor[]
         'Delete one of the person’s own tasks for good (task_id from memory.list_tasks): the thought behind it goes, with its dates and links — it cannot be undone. Confirm with the person which task first; to put a task away without losing it, mark it done instead.',
       auditClass: 'mutate',
       approvalRisk: 'destructive',
-      activity: () => 'Deleted a task from Memory',
+      activity: () => fact('activity_memory_delete_task'),
       inputSchema: taskInput,
       handler: async (ctx, input) => {
         const { task_id } = taskInput.parse(input)

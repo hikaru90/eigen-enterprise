@@ -1,3 +1,4 @@
+import { wordFact, type StoredFact } from '$lib/i18n/stored-fact'
 import { describe, expect, it, vi } from 'vitest'
 import { memoryBackupEmailStore } from '$lib/server/auth/backup-email'
 import { memoryGroupStore } from '$lib/server/members/groups'
@@ -52,11 +53,11 @@ describe('members.* tools', () => {
       auditClass: 'mutate',
       approvalRisk: 'internal',
     })
-    expect(tool('members.invite').activity!({ email: 'a@b.co', role: 'admin' }, undefined)).toBe(
+    expect(wordFact(tool('members.invite').activity!({ email: 'a@b.co', role: 'admin' }, undefined) as StoredFact, 'en')).toBe(
       'Invited a@b.co as an admin',
     )
     expect(
-      tool('members.set_role').activity!({ user_id: 'm', role: 'admin' }, { email: 'm@k.co' }),
+      wordFact(tool('members.set_role').activity!({ user_id: 'm', role: 'admin' }, { email: 'm@k.co' }) as StoredFact, 'en'),
     ).toBe("Changed m@k.co's role to admin")
   })
 
@@ -120,7 +121,7 @@ describe('members group tools', () => {
       auditClass: 'mutate',
       approvalRisk: 'destructive',
     })
-    expect(tool('members.group_create').activity!({ name: 'Sales' }, undefined)).toBe(
+    expect(wordFact(tool('members.group_create').activity!({ name: 'Sales' }, undefined) as StoredFact, 'en')).toBe(
       'Created the group Sales',
     )
   })
@@ -204,10 +205,10 @@ describe('members open join tools', () => {
       approvalRisk: 'public',
       permission: { roles: ['admin', 'agent'] },
     })
-    expect(tool('members.set_open_join').activity!({ on: true }, undefined)).toBe(
+    expect(wordFact(tool('members.set_open_join').activity!({ on: true }, undefined) as StoredFact, 'en')).toBe(
       'Opened the company to anyone who verifies their email (open join)',
     )
-    expect(tool('members.set_open_join').activity!({ on: false }, undefined)).toBe(
+    expect(wordFact(tool('members.set_open_join').activity!({ on: false }, undefined) as StoredFact, 'en')).toBe(
       'Closed open join: people join by invite only',
     )
   })

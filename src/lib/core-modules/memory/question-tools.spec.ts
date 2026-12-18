@@ -1,3 +1,4 @@
+import { wordFact, type StoredFact } from '$lib/i18n/stored-fact'
 import { describe, expect, it, vi } from 'vitest'
 import type { ToolContext } from '$lib/kernel/types'
 import { memoryTeamQuestionStore } from '$lib/server/memory/team-questions/memory-store'
@@ -53,7 +54,7 @@ describe('questions.* tools', () => {
     const input = { text: 'Who owns the Acme renewal?', tags: ['Sales', 'acme'], group_ids: ['g-sales'] }
     const q = (await tool('questions.ask').handler(agent, input)) as TeamQuestionView
     expect(q).toMatchObject({ tags: ['sales', 'acme'], createdVia: 'assistant', audience: { kind: 'chosen', groups: [{ name: 'Sales' }] } })
-    expect(tool('questions.ask').activity!(input, q)).toBe('Ony asked Sales: Who owns the Acme renewal?')
+    expect(wordFact(tool('questions.ask').activity!(input, q) as StoredFact, 'en')).toBe('Ony asked Sales: Who owns the Acme renewal?')
 
     as('kim')
     expect(((await tool('questions.list').handler(agent, {})) as { questions: unknown[] }).questions).toEqual([])
@@ -65,7 +66,7 @@ describe('questions.* tools', () => {
     expect(await tool('questions.tags').handler(agent, {})).toEqual({ tags: [{ tag: 'acme', count: 1 }, { tag: 'sales', count: 1 }] })
     const answered = (await tool('questions.answer').handler(agent, { question_id: q.id, text: 'Kim does.' })) as TeamQuestionView
     expect(answered.answers.map((a) => a.text)).toEqual(['Kim does.'])
-    expect(tool('questions.answer').activity!({ question_id: q.id, text: 'Kim does.' }, answered)).toBe('Alex answered: Who owns the Acme renewal?')
+    expect(wordFact(tool('questions.answer').activity!({ question_id: q.id, text: 'Kim does.' }, answered) as StoredFact, 'en')).toBe('Alex answered: Who owns the Acme renewal?')
     await expect(tool('questions.close').handler(agent, { question_id: q.id })).rejects.toThrow(/Only the person who asked/)
 
     as('ony')
@@ -85,7 +86,7 @@ describe('questions.* tools', () => {
     const edited = (await tool('questions.edit_answer').handler(agent, input)) as TeamQuestionView
     expect(edited.answers[0]).toMatchObject({ text: 'Drive › Brand.', mine: true })
     expect(edited.answers[0]!.editedAt).toBeTypeOf('string')
-    expect(tool('questions.edit_answer').activity!(input, edited)).toBe('Alex edited their answer to: Where is the logo?')
+    expect(wordFact(tool('questions.edit_answer').activity!(input, edited) as StoredFact, 'en')).toBe('Alex edited their answer to: Where is the logo?')
     as('kim')
     await expect(tool('questions.edit_answer').handler(agent, input)).rejects.toThrow(/Only the person who wrote an answer/)
     as('ony')
@@ -99,7 +100,7 @@ describe('questions.* tools', () => {
     const { tool, agent } = setup()
     const q = (await tool('questions.ask').handler(agent, { text: 'Wo liegt das Logo?' })) as TeamQuestionView
     expect(q.audience).toEqual({ kind: 'company', groups: [], people: [] })
-    expect(tool('questions.ask').activity!({ text: 'Wo liegt das Logo?' }, q)).toBe('Ony asked the company: Wo liegt das Logo?')
+    expect(wordFact(tool('questions.ask').activity!({ text: 'Wo liegt das Logo?' }, q) as StoredFact, 'en')).toBe('Ony asked the company: Wo liegt das Logo?')
     await expect(tool('questions.ask').handler(agent, { text: 'Q?', audience: 'chosen' })).rejects.toThrow(/at least one group or person/)
     await expect(tool('questions.ask').handler(agent, { text: 'Q?', audience: 'company', group_ids: ['g-sales'] })).rejects.toThrow(/takes no group_ids/)
     const none = setup(null)

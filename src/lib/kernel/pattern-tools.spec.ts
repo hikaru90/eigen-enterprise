@@ -1,3 +1,4 @@
+import { wordFact, type StoredFact } from '$lib/i18n/stored-fact'
 import type { ToolContext } from './types'
 import { describe, expect, it, vi } from 'vitest'
 import { createPatternTools, type PatternsPort } from './pattern-tools'
@@ -28,7 +29,7 @@ describe('dashboard.patterns tools', () => {
     }
     const { refresh } = tools(port)
     expect(refresh.auditClass).toBe('mutate')
-    expect(refresh.activity?.({}, undefined)).toMatch(/What's happening/)
+    expect(wordFact(refresh.activity!({}, undefined) as StoredFact, 'en')).toMatch(/What's happening/)
     await refresh.handler(ctx(['admin']), {})
     expect(order).toEqual(['refresh', 'view'])
   })

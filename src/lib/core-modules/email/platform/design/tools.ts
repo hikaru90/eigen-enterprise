@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { fact } from '$lib/i18n/stored-fact'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { MAIL_ASSET_KINDS } from '$lib/server/db/email-design.schema'
 import { EMAIL_MODULE_ID } from '../../manifest'
@@ -159,7 +160,7 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
       summary: `Add an image, logo or font to the email asset library, as { kind: image|logo|font, name?, filename, dataB64 }: PNG, JPEG, GIF or WebP for images and logos, WOFF2/WOFF/TTF/OTF for fonts, at most ${MAX_MAIL_ASSET_BYTES / 1024 / 1024} MB. The same bytes again give the asset that already has them. Returns its path for an image slot (or <img src>) and its public URL. The file becomes publicly reachable (emails link to it).`,
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: { filename?: string }) => `Added ${input.filename ?? 'a file'} to the email asset library`,
+      activity: (input: { filename?: string }) => (input.filename === undefined ? fact('activity_email_asset_upload') : fact('activity_email_asset_upload_named', { filename: input.filename })),
       inputSchema: assetUpload,
       permission: ROLES,
       handler: async (ctx, input) => {
@@ -174,7 +175,7 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
         'Rename an email asset and/or replace its file ({ id, name?, file?: { filename, dataB64 } }). Its address stays the same, so every email that links to it — sent ones too — shows the new file.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Changed a file in the email asset library',
+      activity: () => fact('activity_email_asset_update'),
       inputSchema: assetUpdate,
       permission: ROLES,
       handler: async (_ctx, input) => {
@@ -192,7 +193,7 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
         'Delete a file from the email asset library and its bytes. Refused while emails or saved sections link to it (it names them) unless force: true — those emails, sent ones included, then show a broken image.',
       auditClass: 'mutate',
       approvalRisk: 'destructive',
-      activity: () => 'Deleted a file from the email asset library',
+      activity: () => fact('activity_email_asset_delete'),
       inputSchema: assetDelete,
       permission: ROLES,
       handler: async (_ctx, input) => {
@@ -219,7 +220,7 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
         'Save a builder section for reuse ({ name, description?, html }: one Owl section — a table root with data-owl-* annotations, as a builder email’s doc.sections[].html), or change a saved one ({ id, name, description?, html? }). Emails that took it change only when it is reapplied (email.section_reapply).',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: { name?: string }) => `Saved the email section “${input.name ?? ''}”`,
+      activity: (input: { name?: string }) => fact('activity_email_section_save', { name: input.name ?? '' }),
       inputSchema: sectionSave,
       permission: ROLES,
       handler: async (ctx, input) => {
@@ -236,7 +237,7 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
       summary: 'Remove a saved section from the library. Emails that took it keep their copy of it (it can no longer be reapplied to them).',
       auditClass: 'mutate',
       approvalRisk: 'destructive',
-      activity: () => 'Removed a saved email section',
+      activity: () => fact('activity_email_section_delete'),
       inputSchema: z.object({ id: z.uuid() }).strict(),
       permission: ROLES,
       handler: async (_ctx, input) => (await design()).deleteSection(z.object({ id: z.uuid() }).strict().parse(input).id),
@@ -248,7 +249,7 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
         'Put a saved section’s current HTML into every builder email that took it (or only templateIds) and save them; each slot keeps its copy by slot name. Returns the emails changed.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Reapplied a saved section to the emails that use it',
+      activity: () => fact('activity_email_section_reapply'),
       inputSchema: sectionReapply,
       permission: ROLES,
       handler: async (_ctx, input) => {
@@ -263,7 +264,7 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
         'Change a saved section by an instruction (the AI rewrites its HTML in the email design, e.g. "restyle it to the design notes" or "make the button full width") and save it; reapply: true also puts it into the emails that took it.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Changed a saved email section with AI',
+      activity: () => fact('activity_email_section_ai_edit'),
       inputSchema: sectionAiEdit,
       permission: ROLES,
       handler: async (ctx, input) => {
@@ -293,7 +294,7 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
       summary: `Set the design notes and/or email design values on top of the Brand: tokens maps ${EMAIL_TOKEN_NAMES.join(', ')} to a value (hex colour, font stack, Npx radius) or to null to follow the Brand again. Every builder email follows at its next render.`,
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Changed the email design',
+      activity: () => fact('activity_email_design_update'),
       inputSchema: designUpdate,
       permission: ROLES,
       handler: async (ctx, input) => {
@@ -308,7 +309,7 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
         'Propose email design values from a website (Owlery’s infer): reads its CSS and markup, the decision model picks which of the site’s colours, fonts and radius play each email role, the AI writes design notes, and the site’s logo and picked fonts go into the asset library. Saves a proposal only — accept with email.design_accept.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: { url?: string }) => `Proposed an email design from ${input.url ?? 'a website'}`,
+      activity: (input: { url?: string }) => (input.url === undefined ? fact('activity_email_design_infer') : fact('activity_email_design_infer_url', { url: input.url })),
       inputSchema: designInfer,
       permission: ROLES,
       handler: async (ctx, input) => {
@@ -322,7 +323,7 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
       summary: 'Accept what you pick from the website proposal: the named tokens become email design values, notes: true replaces the design notes with the proposed ones. Closes the proposal.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Accepted a proposed email design',
+      activity: () => fact('activity_email_design_accept'),
       inputSchema: designAccept,
       permission: ROLES,
       handler: async (ctx, input) => (await design()).acceptProposal(designAccept.parse(input), ctx.principal.id),
@@ -333,7 +334,7 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
       summary: 'Close the website proposal without taking anything from it (files it downloaded stay in the asset library).',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Dismissed a proposed email design',
+      activity: () => fact('activity_email_design_proposal_dismiss'),
       inputSchema: z.object({}).strict(),
       permission: ROLES,
       handler: async (ctx) => (await design()).dismissProposal(ctx.principal.id),
@@ -347,7 +348,7 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
         'Compose a whole builder email from a description: the decision model picks the sections top to bottom from the library (starters and saved sections), the AI writes their copy, subject and preheader. Into an existing builder email (id: its sections are replaced) or a new one (name). Saved; returns the email id and its sections.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Composed a marketing email with AI',
+      activity: () => fact('activity_email_template_ai_compose'),
       inputSchema: composeInput,
       permission: ROLES,
       handler: async (ctx, input) => {
@@ -373,7 +374,7 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
         'Write the copy of a builder email’s content slots (or one section’s: sectionId) with AI, following prompt and the email design; saves it (and a suggested preheader). Returns the slot values written and what was left out.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Wrote the copy of a marketing email with AI',
+      activity: () => fact('activity_email_template_ai_copy'),
       inputSchema: copyInput,
       permission: ROLES,
       handler: async (ctx, input) => {
@@ -394,7 +395,7 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
         'Change a builder email by an instruction with AI: one section (sectionId), one element (owlId, scope element) or its section (owlId, scope section), or the whole email (neither). The AI rewrites that part’s HTML in the email design; it is checked, patched in and saved.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Changed a marketing email with AI',
+      activity: () => fact('activity_email_template_ai_edit'),
       inputSchema: editInput,
       permission: ROLES,
       handler: async (ctx, input) => {
@@ -415,7 +416,7 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
         'Set a template’s tags (replacing them; lower case, at most 20) and/or its description (what the email is for — the builder AI’s default brief; null clears it). Nothing else changes.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Changed the tags or description of a mail template',
+      activity: () => fact('activity_email_template_set_meta'),
       inputSchema: setMeta,
       permission: ROLES,
       handler: async (_ctx, input) => {

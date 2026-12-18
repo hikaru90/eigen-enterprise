@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import type { ToolContext, ToolDescriptor } from './types'
 import { z } from 'zod'
 import { KernelError } from './errors'
@@ -204,7 +205,7 @@ export function createOperationsTools(deps: { port: OperationsPort }): ToolDescr
       auditClass: 'mutate',
       approvalRisk: 'internal',
       approvalAlways: true,
-      activity: () => 'Changed the company logo',
+      activity: () => fact('activity_settings_logo_set'),
       inputSchema: logoSetInput,
       outputSchema: okSchema,
       permission: { roles: ['admin', 'agent'] },
@@ -222,7 +223,7 @@ export function createOperationsTools(deps: { port: OperationsPort }): ToolDescr
       auditClass: 'mutate',
       approvalRisk: 'internal',
       approvalAlways: true,
-      activity: () => 'Cropped the company logo again',
+      activity: () => fact('activity_settings_logo_recrop'),
       inputSchema: logoRecropInput,
       outputSchema: okSchema,
       permission: { roles: ['admin', 'agent'] },
@@ -239,7 +240,7 @@ export function createOperationsTools(deps: { port: OperationsPort }): ToolDescr
       auditClass: 'mutate',
       approvalRisk: 'internal',
       approvalAlways: true,
-      activity: () => 'Removed the company logo',
+      activity: () => fact('activity_settings_logo_remove'),
       inputSchema: z.object({}).strict(),
       outputSchema: okSchema,
       permission: { roles: ['admin', 'agent'] },
@@ -256,7 +257,7 @@ export function createOperationsTools(deps: { port: OperationsPort }): ToolDescr
       auditClass: 'mutate',
       approvalRisk: 'internal',
       approvalAlways: true,
-      activity: () => 'Started a backup',
+      activity: () => fact('activity_kernel_backup_run'),
       inputSchema: z.object({}).strict(),
       outputSchema: z.object({ runId: z.string() }),
       permission: { roles: ['admin', 'agent'] },
@@ -270,7 +271,7 @@ export function createOperationsTools(deps: { port: OperationsPort }): ToolDescr
       auditClass: 'mutate',
       approvalRisk: 'destructive',
       approvalAlways: true,
-      activity: (input: { release: string }) => `Started the update to eigenEnterprise ${input.release}`,
+      activity: (input: { release: string }) => fact('activity_kernel_release_install', { release: input.release }),
       inputSchema: releaseInput,
       outputSchema: z.object({ jobId: z.string(), status: z.string() }),
       permission: { roles: ['admin', 'agent'] },
@@ -315,7 +316,8 @@ export function createOperationsTools(deps: { port: OperationsPort }): ToolDescr
       auditClass: 'mutate',
       approvalRisk: 'destructive',
       approvalAlways: true,
-      activity: (input: { to?: string }) => `Rolled eigenEnterprise back${input.to ? ` to ${input.to}` : ' to the release before'}`,
+      activity: (input: { to?: string }) =>
+        input.to ? fact('activity_kernel_release_rollback', { release: input.to }) : fact('activity_kernel_release_rollback_previous'),
       inputSchema: rollbackInput,
       outputSchema: z.object({ from: z.string(), to: z.string() }),
       permission: { roles: ['admin', 'agent'] },

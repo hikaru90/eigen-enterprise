@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import type { CompanyModules } from './service'
 import { z } from 'zod'
 import type { ToolDescriptor } from '$lib/kernel/types'
@@ -108,7 +109,7 @@ export function createCompanyModulesTools(service: () => Promise<CompanyModules>
         'Start a new company module: module.yaml, the Apache-2.0 LICENSE, the vendored SDK, one tool and a passing test, committed. The calling person owns it on this box. Module code is open source and shared with eigenEnterprise once published.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: z.infer<typeof scaffoldInput>) => `Started the module ${input.name}`,
+      activity: (input: z.infer<typeof scaffoldInput>) => fact('activity_modules_scaffold', { name: input.name }),
       inputSchema: scaffoldInput,
       permission: { roles: BUILD },
       handler: async (ctx, input) => (await service()).scaffold(ctx.principal, scaffoldInput.parse(input)),
@@ -120,7 +121,7 @@ export function createCompanyModulesTools(service: () => Promise<CompanyModules>
         "Write one file of a company module (inside its folder only; never node_modules, .git, .env files or keys). Uncommitted until modules.commit. Module code is public: no secrets or private data in it.",
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: z.infer<typeof writeInput>) => `Wrote ${input.path} of the module ${input.id}`,
+      activity: (input: z.infer<typeof writeInput>) => fact('activity_modules_write_file', { path: input.path, id: input.id }),
       inputSchema: writeInput,
       permission: { roles: BUILD },
       handler: async (_ctx, input) => {
@@ -134,7 +135,7 @@ export function createCompanyModulesTools(service: () => Promise<CompanyModules>
       summary: 'Delete one file of a company module (inside its folder only). Uncommitted until modules.commit.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: z.infer<typeof deleteInput>) => `Deleted ${input.path} of the module ${input.id}`,
+      activity: (input: z.infer<typeof deleteInput>) => fact('activity_modules_delete_file', { path: input.path, id: input.id }),
       inputSchema: deleteInput,
       permission: { roles: BUILD },
       handler: async (_ctx, input) => {
@@ -149,7 +150,9 @@ export function createCompanyModulesTools(service: () => Promise<CompanyModules>
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: (input: z.infer<typeof commitInput>, output?: { commit: string }) =>
-        output ? `Committed the module ${input.id} (${short(output.commit)})` : `Committed the module ${input.id}`,
+        output
+          ? fact('activity_modules_commit', { id: input.id, commit: short(output.commit) })
+          : fact('activity_modules_commit_pending', { id: input.id }),
       inputSchema: commitInput,
       permission: { roles: BUILD },
       handler: async (ctx, input) => {
@@ -163,7 +166,7 @@ export function createCompanyModulesTools(service: () => Promise<CompanyModules>
       summary:
         "Publish a commit of a company module to the module hub, which checks it and answers with a signed receipt (ee runs only receipted code). The code becomes open source (Apache-2.0) and shared with eigenEnterprise. Needs the owner's one-time sharing OK.",
       auditClass: 'external',
-      activity: (input: z.infer<typeof atCommitInput>) => `Published the module ${input.id} (${short(input.commit)})`,
+      activity: (input: z.infer<typeof atCommitInput>) => fact('activity_modules_publish', { id: input.id, commit: short(input.commit) }),
       inputSchema: atCommitInput,
       permission: { roles: BUILD },
       handler: async (ctx, input) => {
@@ -180,8 +183,10 @@ export function createCompanyModulesTools(service: () => Promise<CompanyModules>
       approvalRisk: 'internal',
       activity: (input: z.infer<typeof atCommitInput>, output?: { passed: boolean }) =>
         output
-          ? `Tested the module ${input.id} (${short(input.commit)}): ${output.passed ? 'passed' : 'failed'}`
-          : `Tested the module ${input.id} (${short(input.commit)})`,
+          ? output.passed
+            ? fact('activity_modules_test_passed', { id: input.id, commit: short(input.commit) })
+            : fact('activity_modules_test_failed', { id: input.id, commit: short(input.commit) })
+          : fact('activity_modules_test', { id: input.id, commit: short(input.commit) }),
       inputSchema: atCommitInput,
       permission: { roles: BUILD },
       handler: async (ctx, input) => {
@@ -196,7 +201,7 @@ export function createCompanyModulesTools(service: () => Promise<CompanyModules>
         "Run a published commit of a company module (stop-then-start). A first deploy, or one that widens what it uses, its permissions or who may call its tools, needs an admin's own click: anyone else gets module_needs_admin_click and the admins see it in Needs you. While a person has the module switched off, the commit is recorded and nothing starts.",
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: z.infer<typeof atCommitInput>) => `Deployed the module ${input.id} (${short(input.commit)})`,
+      activity: (input: z.infer<typeof atCommitInput>) => fact('activity_modules_deploy', { id: input.id, commit: short(input.commit) }),
       inputSchema: atCommitInput,
       permission: { roles: BUILD },
       handler: async (ctx, input) => {
@@ -211,7 +216,7 @@ export function createCompanyModulesTools(service: () => Promise<CompanyModules>
       auditClass: 'mutate',
       approvalRisk: 'destructive',
       approvalAlways: true,
-      activity: (input: z.infer<typeof idInput>) => `Removed the module ${input.id}`,
+      activity: (input: z.infer<typeof idInput>) => fact('activity_modules_remove', { id: input.id }),
       inputSchema: idInput,
       permission: { roles: ['admin'] },
       handler: async (ctx, input) => (await service()).remove(ctx.principal, idInput.parse(input).id),
@@ -223,7 +228,7 @@ export function createCompanyModulesTools(service: () => Promise<CompanyModules>
         'The owner\'s one-time OK: "Modules you build here are open source (Apache-2.0) and shared with eigenEnterprise." Until then nothing is published. The owner at their own keyboard only.',
       auditClass: 'mutate',
       approvalRisk: 'public',
-      activity: () => 'Agreed that the modules built here are open source and shared with eigenEnterprise',
+      activity: () => fact('activity_modules_accept_sharing'),
       inputSchema: z.object({}),
       permission: { roles: ['admin'] },
       handler: async (ctx) => (await service()).acceptSharing(ctx.principal),

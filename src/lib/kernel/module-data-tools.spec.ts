@@ -1,3 +1,4 @@
+import { wordFact, type StoredFact } from '$lib/i18n/stored-fact'
 import { describe, expect, it } from 'vitest'
 import { createModuleDataTools, type ModuleDataPort, type ModuleDataView } from './module-data-tools'
 import type { ToolContext } from './types'
@@ -65,6 +66,6 @@ describe('kernel.module_data_*', () => {
     const { tools } = fake([])
     const del = tools.find((t) => t.name === 'kernel.module_data_delete')!
     expect(del).toMatchObject({ auditClass: 'mutate', approvalRisk: 'destructive', permission: { roles: ['admin'] } })
-    expect(del.activity?.({ module_id: 'x-tracker' }, null)).toBe('Deleted the stored data of the removed module x-tracker')
+    expect(wordFact(del.activity!({ module_id: 'x-tracker' }, null) as StoredFact, 'en')).toBe('Deleted the stored data of the removed module x-tracker')
   })
 })

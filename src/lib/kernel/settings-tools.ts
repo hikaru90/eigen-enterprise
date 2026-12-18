@@ -1,3 +1,4 @@
+import { fact, type StoredFact } from '$lib/i18n/stored-fact'
 import type { ApprovalModeStore } from './approvals'
 import type { ToolContext, ToolDescriptor } from './types'
 import { z } from 'zod'
@@ -186,23 +187,23 @@ function personOf(ctx: ToolContext): string | null {
   return ctx.principal.kind === 'human' ? ctx.principal.id : null
 }
 
-function changeSentence(change: SettingChange): string {
+function changeSentence(change: SettingChange): StoredFact {
   switch (change.setting) {
     case 'company_name':
-      return `Renamed the company to “${change.value}”`
+      return fact('activity_settings_update_company_name', { name: change.value })
     case 'ai_active_provider':
       return change.value === 'endpoint'
-        ? 'Switched the company’s AI provider to its endpoint'
-        : `Switched the company’s AI provider to ${change.value}`
+        ? fact('activity_settings_update_ai_provider_endpoint')
+        : fact('activity_settings_update_ai_provider', { provider: change.value })
     case 'ai_chat_model':
-      return `Set the chat model of ${change.provider} to ${change.value}`
+      return fact('activity_settings_update_ai_chat_model', { provider: change.provider, model: change.value })
     case 'ai_chat_routing_rule':
     case 'ai_embedding_routing_rule':
-      return 'Tried to set an EUrouter routing rule (they are gone)'
+      return fact('activity_settings_update_routing_rule')
     case 'ai_use_eigen_inference':
-      return change.value ? 'Switched the company to eigenInference' : 'Switched the company to its own AI key'
+      return change.value ? fact('activity_settings_update_eigen_inference_on') : fact('activity_settings_update_eigen_inference_off')
     case 'ai_slot_model':
-      return `Set the ${change.slot} model to ${change.value}`
+      return fact('activity_settings_update_ai_slot_model', { slot: change.slot, model: change.value })
   }
 }
 

@@ -1,3 +1,4 @@
+import { wordStored } from '$lib/i18n/stored-fact'
 import { describe, expect, it } from 'vitest'
 import { NO_DOMAIN_IDENTITY } from '../owlery/ses'
 import { applyIdentityCheck, dueForCheck, isSendable, verificationErrorMessage } from './verification'
@@ -20,6 +21,17 @@ describe('applyIdentityCheck', () => {
     expect(next.dmarcAdded).toBe(false)
     expect(next.errorMessage).toMatch(/Amazon could not find the DNS records yet/)
     expect(next.errorMessage).toMatch(/2 DMARC records.*keep exactly one/)
+  })
+
+  it('stores the problems as facts too, worded in the reader language at read time', () => {
+    const next = applyIdentityCheck(check('PENDING', 'PENDING', 'PENDING', 'HOST_NOT_FOUND'), 2, now)
+    expect(next.errorFacts).toEqual([
+      { code: 'email_domain_err_host_not_found', params: {} },
+      { code: 'email_domain_err_dmarc_many', params: { count: 2 } },
+    ])
+    expect(wordStored(next.errorFacts, next.errorMessage, 'en')).toBe(next.errorMessage)
+    expect(wordStored(next.errorFacts, next.errorMessage, 'de')).toMatch(/2 DMARC-Einträge/)
+    expect(applyIdentityCheck(check('SUCCESS'), 1, now).errorFacts).toBeNull()
   })
 
   it('one DMARC record counts as added, with no DMARC note', () => {

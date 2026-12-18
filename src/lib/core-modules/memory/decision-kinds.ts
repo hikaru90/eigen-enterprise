@@ -1,3 +1,4 @@
+import { fact, wordFact } from '$lib/i18n/stored-fact'
 import { defineDecisionKind } from '$lib/server/decisions/kind'
 import type { HandoverStatus } from '$lib/server/memory/handover/store'
 
@@ -32,6 +33,8 @@ export const HANDOVER_STATUS_SOURCE_CHARS = 8_000
 
 const clip = (s: string) => (s.length > HANDOVER_STATUS_SOURCE_CHARS ? `${s.slice(0, HANDOVER_STATUS_SOURCE_CHARS)}\n…(truncated)` : s)
 
+const handoverStatusQuestion = (i: HandoverStatusInput) => fact('handover_status_question', { title: i.handoverTitle, topic: i.topic })
+
 export const memoryHandoverStatus = defineDecisionKind<HandoverStatusInput, HandoverStatus>({
   id: 'memory.handover_status',
   module: 'memory',
@@ -53,7 +56,13 @@ export const memoryHandoverStatus = defineDecisionKind<HandoverStatusInput, Hand
   logInput: (i) => ({ handoverId: i.handoverId, topic: i.topic, sourceChars: i.source.length }),
   ask: {
     who: (i) => i.ownerId,
-    question: (i) => `Handover "${i.handoverTitle}": what is the status of "${i.topic}"?`,
+    question: (i) => wordFact(handoverStatusQuestion(i), 'en'),
+    questionFact: (i) => handoverStatusQuestion(i),
     labels: { decision_needed: 'Decision needed', in_progress: 'In progress', for_info: 'For info' },
+    labelFacts: {
+      decision_needed: fact('handover_status_label_decision_needed'),
+      in_progress: fact('handover_status_label_in_progress'),
+      for_info: fact('handover_status_label_for_info'),
+    },
   },
 })

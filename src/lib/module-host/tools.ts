@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import type { ModuleReleaseStatus } from './boot'
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
@@ -102,7 +103,7 @@ export function createModuleReleaseTools(deps: { port: ModuleReleasePort }): Too
       approvalRisk: 'destructive',
       approvalAlways: true,
       activity: (input: { id: string; version: string }) =>
-        `Installed version ${input.version} of the ${input.id} module`,
+        fact('activity_kernel_module_release_install', { version: input.version, module: input.id }),
       inputSchema: installInput,
       outputSchema: z.object({
         id: z.string(),
@@ -125,7 +126,7 @@ export function createModuleReleaseTools(deps: { port: ModuleReleasePort }): Too
       approvalRisk: 'destructive',
       approvalAlways: true,
       activity: (input: { id: string }) =>
-        `Rolled the ${input.id} module back to its previous version`,
+        fact('activity_kernel_module_release_rollback', { module: input.id }),
       inputSchema: rollbackInput,
       outputSchema: z.object({ id: z.string(), version: z.string(), previousVersion: z.string() }),
       permission: { roles: ['admin', 'agent'] },

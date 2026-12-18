@@ -1,4 +1,5 @@
-import { boolean, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import type { StoredFact } from '$lib/i18n/stored-fact'
 import { mailContactLists, mailContacts } from './email-contacts.schema'
 import { mailMessages, mailTemplates } from './email.schema'
 
@@ -45,6 +46,8 @@ export const mailCampaigns = pgTable(
     finishedAt: timestamp('finished_at', { withTimezone: true }),
     /** Why the send paused itself (reputation hold, sender, repeated failures); null when a person paused it. */
     pausedReason: text('paused_reason'),
+    /** The same reason as a stored fact (message key + params), worded in the reader's language (0293). */
+    pausedReasonFact: jsonb('paused_reason_fact').$type<StoredFact>(),
     createdVia: text('created_via').$type<CampaignOrigin>().notNull().default('ui'),
     apiKeyId: uuid('api_key_id'),
     createdBy: text('created_by').notNull(),

@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import type { ToolDescriptor } from './types'
 import { z } from 'zod'
 import { KernelError } from './errors'
@@ -59,7 +60,9 @@ export function createAiMonthlyLimitTools(deps: { port: AiMonthlyLimitPort }): T
       approvalRisk: 'internal',
       approvalAlways: true,
       activity: (input: SetInput) =>
-        input.limit_eur === null ? 'Removed the monthly AI limit' : `Set the monthly AI limit to €${input.limit_eur.toFixed(2)}`,
+        input.limit_eur === null
+          ? fact('activity_settings_ai_monthly_limit_set_removed')
+          : fact('activity_settings_ai_monthly_limit_set', { amount: input.limit_eur.toFixed(2) }),
       inputSchema: setInputSchema,
       outputSchema: aiMonthlyLimitSchema,
       permission: { roles: ['admin'] },

@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
@@ -68,7 +69,7 @@ const service = () => import('$lib/server/memory/team-questions/service')
 const view = (out: unknown) => out as TeamQuestionView | undefined
 const short = (text: string) => (text.length <= 80 ? text : `${text.slice(0, 79)}…`)
 const audienceLine = (q: TeamQuestionView) =>
-  q.audience.kind === 'company' ? 'the company' : [...q.audience.groups.map((g) => g.name), ...q.audience.people.map((p) => p.name)].join(', ')
+  [...q.audience.groups.map((g) => g.name), ...q.audience.people.map((p) => p.name)].join(', ')
 
 export function createQuestionTools(opts: QuestionToolDeps = {}): ToolDescriptor[] {
   const deps = opts.deps ?? liveDeps
@@ -90,7 +91,10 @@ export function createQuestionTools(opts: QuestionToolDeps = {}): ToolDescriptor
       auditClass: 'mutate',
       activity: (input: z.infer<typeof askInput>, output: unknown) => {
         const q = view(output)
-        return q ? `${q.author.name} asked ${audienceLine(q)}: ${short(q.text)}` : `Asked: ${short(input.text)}`
+        if (!q) return fact('activity_questions_ask_unknown', { text: short(input.text) })
+        return q.audience.kind === 'company'
+          ? fact('activity_questions_ask_company', { author: q.author.name, text: short(q.text) })
+          : fact('activity_questions_ask', { author: q.author.name, audience: audienceLine(q), text: short(q.text) })
       },
       inputSchema: askInput,
       handler: async (ctx, input) => {
@@ -143,7 +147,7 @@ export function createQuestionTools(opts: QuestionToolDeps = {}): ToolDescriptor
       activity: (_input: z.infer<typeof answerInput>, output: unknown) => {
         const q = view(output)
         const author = q?.answers.at(-1)?.author.name
-        return q && author ? `${author} answered: ${short(q.text)}` : 'Answered a team question'
+        return q && author ? fact('activity_questions_answer', { author, text: short(q.text) }) : fact('activity_questions_answer_unknown')
       },
       inputSchema: answerInput,
       handler: async (ctx, input) => {
@@ -161,7 +165,9 @@ export function createQuestionTools(opts: QuestionToolDeps = {}): ToolDescriptor
       activity: (input: z.infer<typeof editAnswerInput>, output: unknown) => {
         const q = view(output)
         const author = q?.answers.find((a) => a.id === input.answer_id)?.author.name
-        return q && author ? `${author} edited their answer to: ${short(q.text)}` : 'Edited an answer to a team question'
+        return q && author
+          ? fact('activity_questions_edit_answer', { author, text: short(q.text) })
+          : fact('activity_questions_edit_answer_unknown')
       },
       inputSchema: editAnswerInput,
       handler: async (ctx, input) => {
@@ -176,7 +182,7 @@ export function createQuestionTools(opts: QuestionToolDeps = {}): ToolDescriptor
       auditClass: 'mutate',
       activity: (_input: z.infer<typeof idInput>, output: unknown) => {
         const q = view(output)
-        return q ? `${q.author.name} closed the question: ${short(q.text)}` : 'Closed a team question'
+        return q ? fact('activity_questions_close', { author: q.author.name, text: short(q.text) }) : fact('activity_questions_close_unknown')
       },
       inputSchema: idInput,
       handler: async (ctx, input) => (await service()).closeQuestion(await deps(), await actor(ctx), idInput.parse(input).question_id),
@@ -189,7 +195,7 @@ export function createQuestionTools(opts: QuestionToolDeps = {}): ToolDescriptor
       auditClass: 'mutate',
       activity: (_input: z.infer<typeof idInput>, output: unknown) => {
         const out = output as { text?: string } | undefined
-        return out?.text ? `Deleted the question: ${short(out.text)}` : 'Deleted a team question'
+        return out?.text ? fact('activity_questions_delete', { text: short(out.text) }) : fact('activity_questions_delete_unknown')
       },
       inputSchema: idInput,
       handler: async (ctx, input) => (await service()).deleteQuestion(await deps(), await actor(ctx), idInput.parse(input).question_id),

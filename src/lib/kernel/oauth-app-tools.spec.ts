@@ -1,3 +1,4 @@
+import { wordFact, type StoredFact } from '$lib/i18n/stored-fact'
 import type { ToolContext } from './types'
 import type { OAuthAppEntryView, OAuthAppsPort } from './oauth-app-tools'
 import { describe, expect, it } from 'vitest'
@@ -69,7 +70,7 @@ describe('settings.oauth_app*', () => {
     const input = { provider: 'microsoft', clientId: 'mid', clientSecret: 's3cr3t', tenant: 'common' }
     expect(await set.handler(admin, input)).toMatchObject({ provider: 'microsoft', hasSecret: true })
     expect(sets).toEqual([[{ provider: 'microsoft', clientId: 'mid', clientSecret: 's3cr3t', tenant: 'common' }, 'u-admin']])
-    const activity = set.activity!(input as never, undefined as never)
+    const activity = wordFact(set.activity!(input as never, undefined as never) as StoredFact, 'en')
     expect(activity).toBe('Set the Microsoft sign-in app')
     expect(activity).not.toMatch(/mid|s3cr3t|common/)
   })
@@ -103,7 +104,7 @@ describe('settings.oauth_app*', () => {
     const { clear, clears } = setup()
     expect(await clear.handler(admin, { provider: 'google' })).toEqual({ cleared: true })
     expect(clears).toEqual(['google'])
-    expect(clear.activity!({ provider: 'google' } as never, undefined as never)).toBe('Removed the Google sign-in app')
+    expect(wordFact(clear.activity!({ provider: 'google' } as never, undefined as never) as StoredFact, 'en')).toBe('Removed the Google sign-in app')
     expect(clear.summary).toMatch(/fail until the app is set again/)
   })
 })

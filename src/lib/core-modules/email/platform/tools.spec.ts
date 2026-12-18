@@ -1,3 +1,4 @@
+import { wordFact, type StoredFact } from '$lib/i18n/stored-fact'
 import type { EmailPlatform } from './service'
 import { describe, expect, it } from 'vitest'
 import type { ToolContext } from '$lib/kernel/types'
@@ -69,8 +70,8 @@ describe('email platform tools', () => {
   })
 
   it('activity sentences name the address, nothing else', () => {
-    expect(tool('email.suppression_add').activity!({ email: 'a@x.co' }, undefined)).toBe('Suppressed a@x.co')
-    expect(tool('email.domain_add').activity!({ domain: 'kindred.com' }, undefined)).toBe('Added the sender domain kindred.com')
+    expect(wordFact(tool('email.suppression_add').activity!({ email: 'a@x.co' }, undefined) as StoredFact, 'en')).toBe('Suppressed a@x.co')
+    expect(wordFact(tool('email.domain_add').activity!({ domain: 'kindred.com' }, undefined) as StoredFact, 'en')).toBe('Added the sender domain kindred.com')
   })
 
   it('domain_add returns the DNS records to publish', async () => {

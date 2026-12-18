@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
@@ -143,7 +144,9 @@ export function createInteractionsTools(deps: InteractionsToolDeps = {}): ToolDe
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: (input: z.infer<typeof participationInput>) =>
-        input.included ? 'Let my mailbox and calendar into the interaction ledger again' : 'Kept my mailbox and calendar out of the interaction ledger',
+        input.included
+          ? fact('activity_interactions_set_my_participation_in')
+          : fact('activity_interactions_set_my_participation_out'),
       inputSchema: participationInput,
       permission: { roles: ['admin', 'member'] },
       handler: async (ctx, input) => {
@@ -229,7 +232,7 @@ export function createInteractionsTools(deps: InteractionsToolDeps = {}): ToolDe
         'Fill the interaction ledger from what is already stored: every mailbox’s mail (and every other module that reports interactions) is reported once, in the background. Safe to repeat: what is there is updated, not doubled; members who keep their mailbox out stay out. Returns the run; interactions.backfill_status shows how it went.',
       auditClass: 'mutate',
       inputSchema: noInput,
-      activity: () => 'Started filling the interaction ledger from stored mail',
+      activity: () => fact('activity_interactions_backfill'),
       permission: { roles: ['admin'] },
       handler: async (ctx, input) => {
         noInput.parse(input ?? {})

@@ -1,3 +1,4 @@
+import { wordFact, type StoredFact } from '$lib/i18n/stored-fact'
 import { describe, expect, it, vi } from 'vitest'
 import type { ToolContext } from '$lib/kernel/types'
 import { memoryReminderStore } from '$lib/server/memory/reminders/memory-store'
@@ -52,7 +53,7 @@ describe('reminders.* tools', () => {
     const { tool, agent } = setup()
     const out = (await tool('reminders.create').handler(agent, linkedIn)) as ReminderView
     expect(out).toMatchObject({ title: 'LinkedIn posts', weekdays: ['MO', 'TH'], time: '09:00', timeZone: 'Europe/Berlin', createdVia: 'assistant', nextAt: '2026-11-23T08:00:00.000Z' })
-    expect(tool('reminders.create').activity!(linkedIn, out)).toBe("Set a reminder 'LinkedIn posts' (Mon, Thu 09:00)")
+    expect(wordFact(tool('reminders.create').activity!(linkedIn, out) as StoredFact, 'en')).toBe("Set a reminder 'LinkedIn posts' (Mon, Thu 09:00)")
   })
 
   it('ticks off, snoozes, pauses, resumes, updates and deletes — the person’s own reminders only', async () => {
@@ -73,7 +74,7 @@ describe('reminders.* tools', () => {
     await expect(tool('reminders.delete').handler(agent, { reminder_id: r.id })).rejects.toThrow(/not found/)
     writerOf.mockResolvedValue({ kind: 'assistant', userId: 'ony' })
     const deleted = await tool('reminders.delete').handler(agent, { reminder_id: r.id })
-    expect(tool('reminders.delete').activity!({ reminder_id: r.id }, deleted)).toBe("Deleted the reminder 'LinkedIn posts'")
+    expect(wordFact(tool('reminders.delete').activity!({ reminder_id: r.id }, deleted) as StoredFact, 'en')).toBe("Deleted the reminder 'LinkedIn posts'")
   })
 
   it('an agent working for no one changes nothing', async () => {

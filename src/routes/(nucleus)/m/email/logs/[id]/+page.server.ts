@@ -1,5 +1,7 @@
 import type { Actions, PageServerLoad } from './$types'
 import { error } from '@sveltejs/kit'
+import { wordStored } from '$lib/i18n/stored-fact'
+import { getLocale } from '$lib/paraglide/runtime'
 import { refusalReport } from '$lib/server/errors/report'
 import { emailPlatform } from '../../../../../../lib/core-modules/email/platform/service'
 import { act, requireAdmin, requireMember } from '../../access.server'
@@ -11,13 +13,15 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const m = await store.getMessage(params.id)
   if (!m) error(404, 'No such mail')
   const events = await store.events(m.id)
+  // A stored fact is worded in the reader's language; an older row keeps its stored text.
+  const mailErrorText = wordStored(m.errorFact, m.error, getLocale())
   return {
     // Why sending failed, as stored on the mail (Amazon's or the sender's reason).
-    mailError: m.error
-      ? refusalReport(m.error, {
+    mailError: mailErrorText
+      ? refusalReport(mailErrorText, {
           attempted: `Sending the mail “${m.subject}” to ${m.toAddress}`,
           input: { id: m.id, status: m.status, source: m.source, sesMessageId: m.sesMessageId },
-          cause: m.error,
+          cause: mailErrorText,
           nextSteps: [
             'This is the failure stored on the mail row (modules/email/platform/, the send path and the delivery-event handler write it); the status timeline on the page shows when it happened.',
           ],
@@ -33,7 +37,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       source: m.source,
       apiKeyName: m.apiKeyName,
       sesMessageId: m.sesMessageId,
-      error: m.error,
+      error: mailErrorText,
       scheduledAt: m.scheduledAt?.toISOString() ?? null,
       createdAt: m.createdAt.toISOString(),
       contentStored: m.contentStored,

@@ -1996,6 +1996,13 @@
       "when": 1795200000292,
       "tag": "0292_upgrade_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 293,
+      "version": "7",
+      "when": 1795200000293,
+      "tag": "0293_stored_facts",
+      "breakpoints": true
     }
   ]
 }

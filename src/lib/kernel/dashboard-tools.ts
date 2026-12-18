@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import type { ToolContext, ToolDescriptor } from './types'
 import { z } from 'zod'
 import { inboxSchema, type Inbox } from '$lib/dashboard/inbox'
@@ -93,7 +94,7 @@ export function createDashboardTools(deps: { port: DashboardPort }): ToolDescrip
       summary: `Set your dashboard's sections: hidden (the ones to hide), order (the order to show them in; missing ones follow in the default order) and optionally widths ({ section: full | half | quarter }; replaces all sized sections; leave it out to keep the saved widths). Replaces hidden and order. Sections, in the default order: ${DASHBOARD_SECTIONS.join(', ')}.`,
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Changed the sections on their dashboard',
+      activity: () => fact('activity_dashboard_set_sections'),
       inputSchema: sectionPrefsSchema.strict(),
       outputSchema: sectionPrefsSchema,
       permission: { roles: ['admin', 'member'] },
@@ -114,7 +115,7 @@ export function createDashboardTools(deps: { port: DashboardPort }): ToolDescrip
         'Tick off one item in your Needs you (“Wartet auf dich”) once you have looked at it and answered or acknowledged it as far as you can: it disappears from your dashboard, for you only. It decides nothing — an approval stays pending for whoever decides it, a question stays open for the others. kind + id as listed (approval, decision, question, module). Undo: dashboard.inbox_undone.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Ticked off an item in Needs you on their dashboard',
+      activity: () => fact('activity_dashboard_inbox_done'),
       inputSchema: doneInput,
       outputSchema: doneOutput,
       permission: { roles: ['admin', 'member'] },
@@ -131,7 +132,7 @@ export function createDashboardTools(deps: { port: DashboardPort }): ToolDescrip
       summary: 'Take back a tick in your Needs you (dashboard.inbox_done): the item shows on your dashboard again while it is still open.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Took back a ticked-off item in Needs you on their dashboard',
+      activity: () => fact('activity_dashboard_inbox_undone'),
       inputSchema: doneInput,
       outputSchema: doneOutput,
       permission: { roles: ['admin', 'member'] },

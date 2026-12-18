@@ -1,3 +1,5 @@
+import { wordStored } from '$lib/i18n/stored-fact'
+import { getLocale } from '$lib/paraglide/runtime'
 import { json } from '@sveltejs/kit'
 import type { ConnectedDomain } from '$lib/domains/connected'
 import type { MemberRole } from '$lib/server/auth/roles'
@@ -15,7 +17,7 @@ import { domainsGuard, type DomainsEvent } from './http'
  */
 
 /** The email platform's DomainView, as far as the records view reads it. */
-type DomainLike = Omit<ConnectedDomain, 'lastCheckedAt'> & { lastCheckedAt: Date | null }
+type DomainLike = Omit<ConnectedDomain, 'lastCheckedAt'> & { lastCheckedAt: Date | null; errorFacts?: unknown }
 
 export type ConnectHttpDeps = {
   role: (userId: string) => Promise<MemberRole | null>
@@ -35,7 +37,8 @@ export function connectedView(d: DomainLike): ConnectedDomain {
     status: d.status,
     sendable: d.sendable,
     isVerifying: d.isVerifying,
-    errorMessage: d.errorMessage,
+    // Stored facts are worded in the reader's language; an older row keeps its stored text.
+    errorMessage: wordStored(d.errorFacts, d.errorMessage, getLocale()),
     adopted: d.adopted,
     lastCheckedAt: d.lastCheckedAt?.toISOString() ?? null,
     records: d.records,

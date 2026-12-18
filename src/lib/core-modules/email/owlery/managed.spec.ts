@@ -176,7 +176,7 @@ describe('OwleryService in managed mode (eigenEnterprise Mail)', () => {
     ses.tenantStatus.set('ee-box1', 'DISABLED')
     ses.failSend = awsError('SendingPausedException')
     await expect(service.send({ to: 'x@y.test', subject: 's', html: 'h', text: 't' })).rejects.toThrow(MANAGED_PAUSED_MESSAGE)
-    expect(log.messages[0]).toMatchObject({ status: 'failed', error: MANAGED_PAUSED_MESSAGE })
+    expect(log.messages[0]).toMatchObject({ status: 'failed', error: MANAGED_PAUSED_MESSAGE, errorFact: { code: 'email_managed_err_paused', params: {} } })
     ses.failSend = awsError('MessageRejected', 'nope')
     const err = await service
       .sendMailboxMail({ fromAddress: 'hello@kindred.test', recipients: { to: ['x@y.test'], cc: [], bcc: [] }, raw: new Uint8Array([1]) })

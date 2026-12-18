@@ -1,3 +1,4 @@
+import { fact, type StoredFact } from '$lib/i18n/stored-fact'
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
@@ -186,7 +187,7 @@ export function createProjectScheduleTools(opts: ProjectScheduleToolDeps = {}): 
     summary: string,
     inputSchema: S,
     run: (s: ProjectScheduleServices, userId: string, input: z.infer<S>) => Promise<unknown>,
-    activity?: string,
+    activity?: StoredFact,
   ): ToolDescriptor => ({
     name,
     module: 'memory',
@@ -214,15 +215,15 @@ export function createProjectScheduleTools(opts: ProjectScheduleToolDeps = {}): 
       'Create a project in the person’s Memory (shared with everyone unless private is true).',
       createProjectInput,
       (s, userId, i) => s.createProject({ userId, label: i.label, ...(i.status ? { status: i.status } : {}), visibility: i.private === true ? 'private' : 'company' }),
-      'Created a project',
+      fact('activity_memory_create_project'),
     ),
-    tool('memory.rename_project', 'Rename one of the person’s projects.', renameInput, (s, u, i) => s.renameProject(u, i.project_entity_id, i.label), 'Renamed a project'),
+    tool('memory.rename_project', 'Rename one of the person’s projects.', renameInput, (s, u, i) => s.renameProject(u, i.project_entity_id, i.label), fact('activity_memory_rename_project')),
     tool(
       'memory.set_project_deadline',
       'Set (ISO-8601) or clear (null) a project’s target deadline.',
       deadlineInput,
       (s, userId, i) => s.setProjectDeadline({ userId, projectEntityId: i.project_entity_id, targetDate: i.target_date }),
-      'Set a project deadline',
+      fact('activity_memory_set_project_deadline'),
     ),
     tool(
       'memory.set_project_milestone',
@@ -239,7 +240,7 @@ export function createProjectScheduleTools(opts: ProjectScheduleToolDeps = {}): 
           ...(i.rank !== undefined ? { rank: i.rank } : {}),
           ...(i.completed !== undefined ? { completed: i.completed } : {}),
         }),
-      'Set a project milestone',
+      fact('activity_memory_set_project_milestone'),
     ),
     tool(
       'memory.dismiss_project',
@@ -249,7 +250,7 @@ export function createProjectScheduleTools(opts: ProjectScheduleToolDeps = {}): 
         await s.dismissProject(u, i.project_entity_id)
         return { ok: true, summary: 'Project dismissed.' }
       },
-      'Dismissed a project',
+      fact('activity_memory_dismiss_project'),
     ),
     tool(
       'memory.order_project_task',
@@ -266,7 +267,7 @@ export function createProjectScheduleTools(opts: ProjectScheduleToolDeps = {}): 
         if (i.as_next_action === true) await s.designateNextAction(userId, i.project_entity_id, i.thought_id)
         return result
       },
-      'Reordered a project’s tasks',
+      fact('activity_memory_order_project_task'),
     ),
     tool(
       'memory.set_project_focus',
@@ -278,14 +279,14 @@ export function createProjectScheduleTools(opts: ProjectScheduleToolDeps = {}): 
           projectEntityId: i.project_entity_id,
           ...(i.after_project_entity_id !== undefined ? { afterProjectEntityId: i.after_project_entity_id } : {}),
         }),
-      'Reordered project focus',
+      fact('activity_memory_set_project_focus'),
     ),
     tool(
       'memory.set_project_status',
       'Move one of the person’s own projects to active, someday or completed (the Projects board’s columns).',
       projectStatusInput,
       (s, u, i) => s.setProjectStatus(u, i.project_entity_id, i.status),
-      'Changed a project’s status',
+      fact('activity_memory_set_project_status'),
     ),
     tool(
       'memory.apply_project_review',
@@ -317,7 +318,7 @@ export function createProjectScheduleTools(opts: ProjectScheduleToolDeps = {}): 
           allowedThoughtIds: await s.projectTaskIds(userId, i.project_entity_id),
         })
       },
-      'Applied a project review',
+      fact('activity_memory_apply_project_review'),
     ),
     tool(
       'memory.list_scheduled_tasks',
@@ -328,50 +329,50 @@ export function createProjectScheduleTools(opts: ProjectScheduleToolDeps = {}): 
     tool('memory.pause_scheduled_task', 'Pause one of the person’s scheduled tasks.', scheduledOnly, async (s, u, i) => {
       await s.setScheduledTaskPaused(u, i.task_id, true)
       return { ok: true, paused: true }
-    }, 'Paused a scheduled task'),
+    }, fact('activity_memory_pause_scheduled_task')),
     tool('memory.resume_scheduled_task', 'Resume a paused scheduled task.', scheduledOnly, async (s, u, i) => {
       await s.setScheduledTaskPaused(u, i.task_id, false)
       return { ok: true, paused: false }
-    }, 'Resumed a scheduled task'),
+    }, fact('activity_memory_resume_scheduled_task')),
     tool(
       'memory.run_scheduled_task',
       'Run a scheduled task now (queued in the background; refused while one is already running or queued).',
       scheduledOnly,
       (s, u, i) => s.runScheduledTaskNow(u, i.task_id),
-      'Ran a scheduled task now',
+      fact('activity_memory_run_scheduled_task'),
     ),
     tool(
       'memory.stop_scheduled_task',
       'Stop a scheduled task’s current run (the Stop/delete button): cancels the active run and clears stuck jobs; the schedule stays.',
       scheduledOnly,
       (s, u, i) => s.stopScheduledTask(u, i.task_id),
-      'Stopped a scheduled task',
+      fact('activity_memory_stop_scheduled_task'),
     ),
     tool(
       'memory.retry_scheduled_task_step',
       'Re-run one failed step (job_id) of a finished run (run_id, from memory.list_scheduled_tasks) without repeating the whole run.',
       retryInput,
       (s, u, i) => s.retryFailedScheduledStep(u, i.task_id, { runId: i.run_id, jobId: i.job_id }),
-      'Retried a failed scheduled step',
+      fact('activity_memory_retry_scheduled_task_step'),
     ),
     tool(
       'memory.reschedule_timeline_item',
       'Move a timeline item to a new start (and optional end) time.',
       rescheduleInput,
       (s, u, i) => s.rescheduleTimelineItem(u, i.event_id, { startAt: i.start_at, endAt: i.end_at ?? null }),
-      'Rescheduled a timeline item',
+      fact('activity_memory_reschedule_timeline_item'),
     ),
-    tool('memory.snooze_timeline_item', 'Snooze a timeline item until a time.', snoozeInput, (s, u, i) => s.snoozeTimelineItem(u, i.event_id, i.snoozed_until), 'Snoozed a timeline item'),
+    tool('memory.snooze_timeline_item', 'Snooze a timeline item until a time.', snoozeInput, (s, u, i) => s.snoozeTimelineItem(u, i.event_id, i.snoozed_until), fact('activity_memory_snooze_timeline_item')),
     tool(
       'memory.set_timeline_item_status',
       'Complete a timeline item (mark_done), reopen it, or archive it.',
       statusInput,
       (s, u, i) => s.quickTimelineAction(u, i.event_id, i.action),
-      'Changed a timeline item',
+      fact('activity_memory_set_timeline_item_status'),
     ),
     tool('tasks.mark_seen', 'Mark a task assigned to the person as seen (clears it from what is new for them).', seenInput, async (s, u, i) => {
       await s.markAssignedTaskSeen(u, i.task_id)
       return { ok: true }
-    }, 'Marked an assigned task seen'),
+    }, fact('activity_tasks_mark_seen')),
   ]
 }

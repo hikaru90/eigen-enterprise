@@ -259,7 +259,7 @@ async function settle<I, C extends string>(
       await deps.store.insert({ ...row, outcome: 'failed', jevError: 'no one to ask' })
       throw new Error(`${kind.id}: Jev is unsure (${jev.jev.confidence}) and there is no one to ask.`)
     }
-    const decisionId = await deps.store.insert({ ...row, outcome: 'pending', askUserId, question: kind.ask!.question(input) })
+    const decisionId = await deps.store.insert({ ...row, outcome: 'pending', askUserId, question: kind.ask!.question(input), questionFact: kind.ask!.questionFact?.(input) ?? null })
     return { ...base, outcome: 'pending', pending: true, questionId: decisionId, decisionId }
   }
   const decisionId = await deps.store.insert({ ...row, usedChoice: jev.jev.choice, usedSource: 'jev' })

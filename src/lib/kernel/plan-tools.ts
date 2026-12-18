@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import type { ToolContext, ToolDescriptor } from './types'
 import { z } from 'zod'
 import { planUsageSchema, type PlanUsage } from '../plan/plan'
@@ -49,7 +50,7 @@ export function createPlanTools({ port }: { port: PlanPort }): ToolDescriptor[] 
       auditClass: 'mutate',
       approvalRisk: 'external',
       approvalAlways: true,
-      activity: () => 'Upgraded the company to Professional',
+      activity: () => fact('activity_settings_plan_upgrade'),
       inputSchema: upgradeInput,
       outputSchema: planUsageSchema,
       permission: { roles: ['admin', 'agent'] },

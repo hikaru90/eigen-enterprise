@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import { z } from 'zod'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import { KernelError } from '$lib/kernel/errors'
@@ -60,7 +61,7 @@ export function createFollowUpTools(
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: (input: z.infer<typeof scheduleInput>) =>
-        `Scheduled a follow-up: ${input.check.trim().slice(0, 80)}`,
+        fact('activity_assistant_follow_up_schedule', { check: input.check.trim().slice(0, 80) }),
       inputSchema: scheduleInput,
       permission: { roles: ['admin', 'member'] },
       handler: async (ctx, input) => {
@@ -111,7 +112,7 @@ export function createFollowUpTools(
       summary: 'Cancel one of your pending follow-ups (id from assistant.follow_up_list).',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Cancelled a follow-up',
+      activity: () => fact('activity_assistant_follow_up_cancel'),
       inputSchema: cancelInput,
       permission: { roles: ['admin', 'member'] },
       handler: async (ctx, input) => {

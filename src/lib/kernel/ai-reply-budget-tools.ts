@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import type { ToolDescriptor } from './types'
 import { z } from 'zod'
 
@@ -57,7 +58,7 @@ export function createAiReplyBudgetTools(deps: { port: AiReplyBudgetPort }): Too
       auditClass: 'mutate',
       approvalRisk: 'internal',
       approvalAlways: true,
-      activity: (input: SetInput) => `Set the most one AI answer may cost to ${input.amount.toFixed(2)}`,
+      activity: (input: SetInput) => fact('activity_settings_ai_reply_budget_set', { amount: input.amount.toFixed(2) }),
       inputSchema: setInputSchema,
       outputSchema: aiReplyBudgetSchema,
       permission: { roles: ['admin'] },

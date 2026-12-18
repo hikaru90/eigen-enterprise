@@ -1,5 +1,7 @@
 import type { KernelEvent } from '$lib/kernel/events'
 import { FEED_EVENT_TYPES } from './kernel-events'
+import { isStoredFact, wordFact } from '$lib/i18n/stored-fact'
+import { getLocale, type Locale } from '$lib/paraglide/runtime'
 
 /**
  * The Agent → Activity log: kernel events read back as plain-language lines
@@ -87,6 +89,8 @@ export function toLogEntry(
   event: KernelEvent,
   agentIds: ReadonlySet<string>,
   namespaces: ToolNamespaceLabels = new Map(),
+  /** The reader's language: a tool's stored activity fact is worded in it. */
+  locale: Locale = getLocale(),
 ): ActivityLogEntry {
   if (!(FEED_EVENT_TYPES as readonly string[]).includes(event.type)) {
     throw new Error(`toLogEntry: event type outside the feed whitelist: ${event.type}`)
@@ -122,8 +126,10 @@ export function toLogEntry(
     case 'tool.executed': {
       const tool = typeof p.tool === 'string' ? p.tool : 'a tool'
       actor = isAgent ? 'Agent' : event.principalId ? 'A team member' : 'System'
-      text =
-        typeof p.activity === 'string' && p.activity.length > 0
+      // A stored fact is worded in the reader's language; an older event keeps its English line.
+      text = isStoredFact(p.activityFact)
+        ? wordFact(p.activityFact, locale)
+        : typeof p.activity === 'string' && p.activity.length > 0
           ? p.activity
           : toolText(tool, namespaces)
       outcome = p.ok === true ? 'done' : p.ok === false ? 'failed' : null

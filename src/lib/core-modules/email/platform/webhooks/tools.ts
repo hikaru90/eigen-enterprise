@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { fact } from '$lib/i18n/stored-fact'
 import { KernelError } from '$lib/kernel/errors'
 import { isDirectHuman } from '$lib/kernel/principals'
 import type { ToolDescriptor } from '$lib/kernel/types'
@@ -142,7 +143,7 @@ export function createEmailWebhookTools(deps: EmailWebhookToolDeps = {}): ToolDe
         'Register an https endpoint that gets a signed POST for each chosen mail event (eventTypes from email.webhook_events; empty = all), optionally only for some sender domains. The signing secret is made here; a person reads it with email.webhook_secret_reveal.',
       auditClass: 'mutate',
       approvalRisk: 'external',
-      activity: (input: z.infer<typeof create>) => `Added a webhook to ${hostOf(input.url)}`,
+      activity: (input: z.infer<typeof create>) => fact('activity_email_webhook_create', { host: hostOf(input.url) }),
       inputSchema: create,
       permission: ROLES,
       handler: async (ctx, input) => {
@@ -159,7 +160,7 @@ export function createEmailWebhookTools(deps: EmailWebhookToolDeps = {}): ToolDe
       summary: "Change a webhook's address, description, events or sender domains (an empty list = all).",
       auditClass: 'mutate',
       approvalRisk: 'external',
-      activity: () => 'Changed a webhook',
+      activity: () => fact('activity_email_webhook_update'),
       inputSchema: update,
       permission: ROLES,
       handler: async (_ctx, input) => {
@@ -179,7 +180,7 @@ export function createEmailWebhookTools(deps: EmailWebhookToolDeps = {}): ToolDe
       summary: 'Pause a webhook (its pending deliveries are dropped) or resume it (also one switched off after 30 failures in a row).',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: z.infer<typeof setStatus>) => (input.status === 'active' ? 'Resumed a webhook' : 'Paused a webhook'),
+      activity: (input: z.infer<typeof setStatus>) => fact(input.status === 'active' ? 'activity_email_webhook_set_status_active' : 'activity_email_webhook_set_status_paused'),
       inputSchema: setStatus,
       permission: ROLES,
       handler: async (_ctx, input) => {
@@ -193,7 +194,7 @@ export function createEmailWebhookTools(deps: EmailWebhookToolDeps = {}): ToolDe
       summary: "Give a webhook a new signing secret; the old one stops working at once (the receiver needs the new one: email.webhook_secret_reveal).",
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => "Rotated a webhook's signing secret",
+      activity: () => fact('activity_email_webhook_rotate_secret'),
       inputSchema: byId,
       permission: ROLES,
       handler: async (_ctx, input) => (await webhooks()).rotateSecret(byId.parse(input).id),
@@ -204,7 +205,7 @@ export function createEmailWebhookTools(deps: EmailWebhookToolDeps = {}): ToolDe
       summary: 'Send a webhook.test event to one webhook now; the result shows in its delivery log (email.webhook_calls).',
       auditClass: 'mutate',
       approvalRisk: 'external',
-      activity: () => 'Sent a test event to a webhook',
+      activity: () => fact('activity_email_webhook_test'),
       inputSchema: byId,
       permission: ROLES,
       handler: async (_ctx, input) => ({ callId: await (await webhooks()).sendTest(byId.parse(input).id) }),
@@ -215,7 +216,7 @@ export function createEmailWebhookTools(deps: EmailWebhookToolDeps = {}): ToolDe
       summary: 'Deliver one logged event again from the first attempt (a failed one, or any to resend).',
       auditClass: 'mutate',
       approvalRisk: 'external',
-      activity: () => 'Retried a webhook delivery',
+      activity: () => fact('activity_email_webhook_retry'),
       inputSchema: callId,
       permission: ROLES,
       handler: async (_ctx, input) => ({ callId: await (await webhooks()).retryCall(callId.parse(input).callId) }),
@@ -226,7 +227,7 @@ export function createEmailWebhookTools(deps: EmailWebhookToolDeps = {}): ToolDe
       summary: 'Remove a webhook with its delivery log; its pending deliveries are dropped.',
       auditClass: 'mutate',
       approvalRisk: 'destructive',
-      activity: () => 'Removed a webhook',
+      activity: () => fact('activity_email_webhook_delete'),
       inputSchema: byId,
       permission: ROLES,
       handler: async (_ctx, input) => {

@@ -1,4 +1,5 @@
 import { boolean, doublePrecision, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import type { StoredFact } from '$lib/i18n/stored-fact'
 
 /**
  * The email platform (plan/phase-polish-1.md P-6; migration 0114 upward): the
@@ -33,6 +34,8 @@ export const mailDomains = pgTable('mail_domains', {
   /** The owner turned on receiving for this domain (MX → SES, migration 0130). */
   receiving: boolean('receiving').notNull().default(false),
   errorMessage: text('error_message'),
+  /** The same problems as stored facts, worded in the reader's language (0293); null = only the English text. */
+  errorFacts: jsonb('error_facts').$type<StoredFact[]>(),
   /** Still waiting on DNS: the background check keeps re-reading Amazon's status. */
   isVerifying: boolean('is_verifying').notNull().default(true),
   lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
@@ -90,6 +93,8 @@ export const mailMessages = pgTable('mail_messages', {
   /** The logged mail this one answers (In-Reply-To / References from its SES message id). */
   inReplyTo: uuid('in_reply_to'),
   error: text('error'),
+  /** The same error as a stored fact, worded in the reader's language (0293); null = only the stored text. */
+  errorFact: jsonb('error_fact').$type<StoredFact>(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })

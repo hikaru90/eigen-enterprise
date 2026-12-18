@@ -1,3 +1,4 @@
+import type { StoredFact } from '$lib/i18n/stored-fact'
 import type { ZodType } from 'zod'
 
 /**
@@ -93,7 +94,11 @@ export type ToolDescriptor = {
    * is undefined and the sentence comes from the input alone. It is stored
    * in the audit trail, so it must never contain keys, tokens or passwords.
    * Method syntax on purpose: each tool declares its own input/output types.
+   *
+   * Preferably a stored fact (`fact('activity_…', params)`): the audit trail keeps the code and
+   * params and every reader sees the sentence in their own language. A plain string is stored
+   * as is (English for everyone) and remains for module tools over the SDK.
    */
-  activity?(input: unknown, output: unknown): string
+  activity?(input: unknown, output: unknown): string | StoredFact
   handler: (ctx: ToolContext, input: unknown) => Promise<unknown>
 }

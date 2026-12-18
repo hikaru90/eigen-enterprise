@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
@@ -213,7 +214,9 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
       auditClass: 'external',
       approvalRisk: 'external',
       activity: (input: z.infer<typeof inviteInput>) =>
-        `Invited ${input.email} as ${input.role === 'admin' ? 'an admin' : 'a member'}`,
+        input.role === 'admin'
+          ? fact('activity_members_invite_admin', { email: input.email })
+          : fact('activity_members_invite_member', { email: input.email }),
       inputSchema: inviteInput,
       permission: { roles: ['admin', 'agent'] },
       handler: async (ctx, input) => {
@@ -240,7 +243,9 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
       approvalRisk: 'internal',
       activity: (input: z.infer<typeof setRoleInput>, output: unknown) => {
         const email = (output as { email?: string } | undefined)?.email
-        return `Changed ${email ?? 'a member'}'s role to ${input.role}`
+        return email === undefined
+          ? fact('activity_members_set_role_unknown', { role: input.role })
+          : fact('activity_members_set_role', { email, role: input.role })
       },
       inputSchema: setRoleInput,
       permission: { roles: ['admin', 'agent'] },
@@ -271,7 +276,7 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
         'Create a group (e.g. Sales) with an optional description and member ids (from members.list).',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: z.infer<typeof groupCreateInput>) => `Created the group ${input.name}`,
+      activity: (input: z.infer<typeof groupCreateInput>) => fact('activity_members_group_create', { name: input.name }),
       inputSchema: groupCreateInput,
       permission: { roles: ['admin', 'agent'] },
       handler: async (ctx, input) => {
@@ -290,8 +295,10 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
         'Rename a group, change its description, or replace its members (member_ids is the full new list).',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (_input: z.infer<typeof groupUpdateInput>, output: unknown) =>
-        `Updated the group ${(output as { name?: string } | undefined)?.name ?? ''}`.trim(),
+      activity: (_input: z.infer<typeof groupUpdateInput>, output: unknown) => {
+        const name = (output as { name?: string } | undefined)?.name
+        return name ? fact('activity_members_group_update', { name }) : fact('activity_members_group_update_unnamed')
+      },
       inputSchema: groupUpdateInput,
       permission: { roles: ['admin', 'agent'] },
       handler: async (ctx, input) => {
@@ -315,8 +322,10 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
         'Delete a group. Everything shared with the group stops being shared with its members.',
       auditClass: 'mutate',
       approvalRisk: 'destructive',
-      activity: (_input: z.infer<typeof groupDeleteInput>, output: unknown) =>
-        `Deleted the group ${(output as { name?: string } | undefined)?.name ?? ''}`.trim(),
+      activity: (_input: z.infer<typeof groupDeleteInput>, output: unknown) => {
+        const name = (output as { name?: string } | undefined)?.name
+        return name ? fact('activity_members_group_delete', { name }) : fact('activity_members_group_delete_unnamed')
+      },
       inputSchema: groupDeleteInput,
       permission: { roles: ['admin', 'agent'] },
       handler: async (ctx, input) => {
@@ -335,8 +344,10 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
         'Remove a member from the company (Settings → Members): they lose their account’s access. The owner can’t be removed.',
       auditClass: 'mutate',
       approvalRisk: 'destructive',
-      activity: (_input: z.infer<typeof removeInput>, output: unknown) =>
-        `Removed ${(output as { email?: string } | undefined)?.email ?? 'a member'} from the company`,
+      activity: (_input: z.infer<typeof removeInput>, output: unknown) => {
+        const email = (output as { email?: string } | undefined)?.email
+        return email === undefined ? fact('activity_members_remove_unknown') : fact('activity_members_remove', { email })
+      },
       inputSchema: removeInput,
       permission: { roles: ['admin', 'agent'] },
       handler: async (ctx, input) => {
@@ -365,8 +376,8 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
       approvalRisk: 'public',
       activity: (input: z.infer<typeof openJoinInput>) =>
         input.on
-          ? 'Opened the company to anyone who verifies their email (open join)'
-          : 'Closed open join: people join by invite only',
+          ? fact('activity_members_set_open_join_on')
+          : fact('activity_members_set_open_join_off'),
       inputSchema: openJoinInput,
       permission: { roles: ['admin', 'agent'] },
       handler: async (ctx, input) => {
@@ -393,7 +404,9 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: (input: z.infer<typeof companyLanguageInput>) =>
-        `Set the company language to ${input.locale === 'de' ? 'German' : 'English'}`,
+        input.locale === 'de'
+          ? fact('activity_members_set_company_language_de')
+          : fact('activity_members_set_company_language_en'),
       inputSchema: companyLanguageInput,
       permission: { roles: ['admin', 'agent'] },
       handler: async (ctx, input) => {
@@ -430,8 +443,10 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
       approvalRisk: 'internal',
       activity: (input: z.infer<typeof myLanguageInput>) =>
         input.locale
-          ? `Set their language to ${input.locale === 'de' ? 'German' : 'English'}`
-          : 'Follows the company language again',
+          ? input.locale === 'de'
+            ? fact('activity_members_set_my_language_de')
+            : fact('activity_members_set_my_language_en')
+          : fact('activity_members_set_my_language_company'),
       inputSchema: myLanguageInput,
       permission: { roles: ['admin', 'member'] },
       handler: async (ctx, input) => {
@@ -451,7 +466,7 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
         'Set what the company calls you (the welcome’s “What should I call you?”): your display name, also your account name.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: z.infer<typeof calledInput>) => `Asked to be called ${input.name.trim()}`,
+      activity: (input: z.infer<typeof calledInput>) => fact('activity_members_set_my_called', { name: input.name.trim() }),
       inputSchema: calledInput,
       permission: { roles: ['admin', 'member'] },
       handler: async (ctx, input) => {
@@ -469,7 +484,9 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: (input: z.infer<typeof namesInput>) =>
-        `Set my name to ${input.first_name} ${input.last_name}`.trim(),
+        input.last_name.trim() === ''
+          ? fact('activity_members_set_my_name_first', { first: input.first_name.trim() })
+          : fact('activity_members_set_my_name', { first: input.first_name.trimStart(), last: input.last_name.trimEnd() }),
       inputSchema: namesInput,
       permission: { roles: ['admin', 'member'] },
       handler: async (ctx, input) => {
@@ -499,7 +516,7 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
         'Set your own appearance: theme light, dark or system (follows the device). Kept with your account, so it applies on every device the next time a page loads. The company style itself is the brand (admins).',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: z.infer<typeof appearanceInput>) => `Set my appearance to ${input.theme}`,
+      activity: (input: z.infer<typeof appearanceInput>) => fact('activity_members_set_my_appearance', { theme: input.theme }),
       inputSchema: appearanceInput,
       permission: { roles: ['admin', 'member'] },
       handler: async (ctx, input) => {
@@ -528,7 +545,7 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
         'Set your own backup email address (a different one than you sign in with) and mail it a 6-digit code; confirm it with members.verify_my_backup_email. Until confirmed, no sign-in code goes there. A new code at most once a minute.',
       auditClass: 'external',
       approvalRisk: 'internal',
-      activity: () => 'Set my backup email address',
+      activity: () => fact('activity_members_set_my_backup_email'),
       inputSchema: backupSetInput,
       permission: { roles: ['admin', 'member'] },
       handler: async (ctx, input) => {
@@ -547,7 +564,7 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
         'Confirm your own backup email address with the 6-digit code mailed to it (10 minutes, 5 tries).',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Confirmed my backup email address',
+      activity: () => fact('activity_members_verify_my_backup_email'),
       inputSchema: backupVerifyInput,
       permission: { roles: ['admin', 'member'] },
       handler: async (ctx, input) => {
@@ -568,7 +585,7 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
         'Remove your own backup email address: sign-in codes then only go to the address you sign in with.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Removed my backup email address',
+      activity: () => fact('activity_members_remove_my_backup_email'),
       inputSchema: listInput,
       permission: { roles: ['admin', 'member'] },
       handler: async (ctx) => {
@@ -584,7 +601,7 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
         'Set your own profile picture: an already cropped square PNG, JPEG or WebP (64–512 px, at most 1 MB) as base64, stored as WebP — the same picture the profile page uploads after cropping.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: () => 'Changed my profile picture',
+      activity: () => fact('activity_members_set_my_picture'),
       inputSchema: pictureInput,
       permission: { roles: ['admin', 'member'] },
       handler: async (ctx, input) => {

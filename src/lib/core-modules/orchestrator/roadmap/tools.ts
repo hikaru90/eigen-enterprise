@@ -1,3 +1,4 @@
+import { fact } from '$lib/i18n/stored-fact'
 import { ORCHESTRATOR_MODULE_ID } from '../manifest'
 import { z } from 'zod'
 import type { ToolDescriptor } from '$lib/kernel/types'
@@ -58,7 +59,7 @@ export function createRoadmapTools(deps: RoadmapToolDeps = {}): ToolDescriptor[]
       summary:
         'Add one roadmap item (title required; detail defaults to empty, status to planned, kind to feature). Born-shipped items get shipped_at stamped.',
       auditClass: 'mutate',
-      activity: (input: z.infer<typeof addItemInput>) => `Added “${input.title}” to the roadmap`,
+      activity: (input: z.infer<typeof addItemInput>) => fact('activity_roadmap_add_item', { title: input.title }),
       inputSchema: addItemInput,
       permission: { roles: ['admin', 'agent'] },
       handler: async (_ctx, input) => {
@@ -81,8 +82,8 @@ export function createRoadmapTools(deps: RoadmapToolDeps = {}): ToolDescriptor[]
       activity: (input: z.infer<typeof updateItemInput>, output?: RoadmapItem) => {
         const title = output?.title ?? input.title
         return title === undefined
-          ? 'Updated a roadmap item'
-          : `Updated the roadmap item “${title}”`
+          ? fact('activity_roadmap_update_item_unknown')
+          : fact('activity_roadmap_update_item', { title })
       },
       inputSchema: updateItemInput,
       permission: { roles: ['admin', 'agent'] },
