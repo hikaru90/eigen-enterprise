@@ -10,7 +10,7 @@ import { FakeMediaRecorder, installVoiceDoubles } from '$lib/test/voice-doubles'
 import { DICTATION_MISSING_MESSAGE } from '$lib/voice/dictation-readiness'
 import { HANDOFF_PENDING_KEY } from './handoff'
 import { PANEL_SESSION_KEY } from './panel-session'
-import { PANEL_MIN_WIDTH, PANEL_WIDTH_KEY, middleSplitWidth, panelMaxWidth } from './panel-width'
+import { PANEL_DEFAULT_WIDTH, PANEL_MIN_WIDTH, PANEL_WIDTH_KEY, middleSplitWidth, panelMaxWidth } from './panel-width'
 
 /**
  * The one assistant (polish P-1) in the real shell: the top bar, ⌘K, the
@@ -486,17 +486,14 @@ describe('assistant panel', () => {
   /** Where the panel opens with no remembered width: split in the middle of the area it shares (wish d553350c). */
   const middle = () => middleSplitWidth(panel().element().parentElement!.clientWidth, window.innerWidth)
 
-  it('opens split in the middle; a double-click on the edge puts it back there and remembers it', async () => {
+  it('opens at its default width (the page keeps its room); a double-click on the edge splits in the middle and remembers it', async () => {
     await openPanel()
     const edge = page.getByTestId('assistant-resize')
-    const start = middle()
-    await expect.element(edge).toHaveAttribute('aria-valuenow', String(start))
+    await expect.element(edge).toHaveAttribute('aria-valuenow', String(PANEL_DEFAULT_WIDTH))
     expect(localStorage.getItem(PANEL_WIDTH_KEY)).toBeNull()
-    edge.element().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
-    await expect.element(edge).toHaveAttribute('aria-valuenow', String(Math.min(start + 24, panelMaxWidth(window.innerWidth))))
     edge.element().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
-    await expect.element(edge).toHaveAttribute('aria-valuenow', String(start))
-    expect(localStorage.getItem(PANEL_WIDTH_KEY)).toBe(String(start))
+    await expect.element(edge).toHaveAttribute('aria-valuenow', String(middle()))
+    expect(localStorage.getItem(PANEL_WIDTH_KEY)).toBe(String(middle()))
   })
 
   it('resizes by dragging its left edge, within 320px and 60% of the window, and remembers it', async () => {

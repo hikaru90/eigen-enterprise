@@ -90,12 +90,6 @@
     if (area) assistant.splitInMiddle(area.clientWidth, true)
   }
 
-  /** The panel opens split in the middle of the page area while no width was chosen (wish d553350c). */
-  function splitOnOpen(node: HTMLElement): void {
-    if (!assistant.widthChosen && isDesktop() && node.parentElement) {
-      assistant.splitInMiddle(node.parentElement.clientWidth, false)
-    }
-  }
 
   function onEdgeKeydown(event: KeyboardEvent): void {
     const step = event.key === 'ArrowLeft' ? KEY_STEP : event.key === 'ArrowRight' ? -KEY_STEP : 0
@@ -131,7 +125,6 @@
     aria-label={m.chat_panel_label()}
     data-testid="assistant-panel"
     data-dragging={dragging ? 'true' : undefined}
-    use:splitOnOpen
     style="--assistant-panel-w: {assistant.width}px{isDesktop() ? '' : `; ${MOBILE_SHEET_STYLE}`}"
     transition:panelSlide={{
       side: 'right',

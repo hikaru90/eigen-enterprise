@@ -70,11 +70,7 @@ export class AssistantController {
     this.door = new OneDoor({ fetch: deps.fetch, ask: (text, route) => this.ask(text, [], route) })
     const remembered = readPanelWidth(deps.storage)
     if (remembered !== null) this.width = clampPanelWidth(remembered, deps.viewportWidth())
-    this.widthChosen = remembered !== null
   }
-
-  /** Whether the person has set a width (dragged, keyboard, double-click) — kept per browser. */
-  widthChosen = false
 
   /** ⌘K / Ctrl+K: into the top bar's input from anywhere. */
   focusBar(): void {
@@ -217,13 +213,12 @@ export class AssistantController {
 
   /** At the end of a drag (or a keyboard step): remember the width. */
   commitWidth(): void {
-    this.widthChosen = true
     writePanelWidth(this.#deps.storage, this.width)
   }
 
   /**
    * The split in the middle (wish d553350c): half of the area the panel shares with the page.
-   * On opening with no chosen width it is only applied; `remember` (double-click on the edge) keeps it.
+   * A double-click on the edge applies it with `remember`, which keeps it like a drag.
    */
   splitInMiddle(containerWidth: number, remember: boolean): void {
     this.width = middleSplitWidth(containerWidth, this.#deps.viewportWidth())

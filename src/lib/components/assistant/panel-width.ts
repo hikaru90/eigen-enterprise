@@ -23,8 +23,8 @@ export function clampPanelWidth(width: number, viewportWidth: number): number {
 
 /**
  * The split in the middle (wish d553350c): the panel takes half of the area it shares with the
- * page (the shell's content panel), within the usual bounds. The panel opens there while no width
- * is remembered, and a double-click on its edge puts it back there.
+ * page (the shell's content panel), within the usual bounds. A double-click on the panel's edge
+ * puts it there; it opens at PANEL_DEFAULT_WIDTH, so the page keeps its room (ws-fixes e2e, v0.6.11).
  */
 export function middleSplitWidth(containerWidth: number, viewportWidth: number): number {
   return clampPanelWidth(containerWidth / 2, viewportWidth)
