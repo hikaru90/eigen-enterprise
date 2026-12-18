@@ -767,6 +767,12 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "calendar.call_notes": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
   "calendar.connect_start": {
     input: {
       "provider": "google" | "microsoft"
@@ -1143,6 +1149,12 @@ export type CoreApiTools = {
     output: unknown
   }
   "calls.transcript_delete": {
+    input: {
+      "call_id": string
+    }
+    output: unknown
+  }
+  "calls.transcript_read": {
     input: {
       "call_id": string
     }
@@ -10902,6 +10914,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "calendar.add_call",
   "calendar.booking_pages",
   "calendar.bookings",
+  "calendar.call_notes",
   "calendar.connect_start",
   "calendar.connections_list",
   "calendar.create_booking_page",
@@ -10948,6 +10961,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "calls.schedule",
   "calls.start",
   "calls.transcript_delete",
+  "calls.transcript_read",
   "calls.transcript_summary",
   "calls.transcription_set",
   "chat-gateway.allowlist_add",

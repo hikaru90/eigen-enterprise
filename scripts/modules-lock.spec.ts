@@ -21,8 +21,8 @@ describe('validateLock', () => {
   it('accepts the shipped lock: all 21 official modules, each from its own repo (plan/phase-module-repos.md §4)', () => {
     expect(readModulesLock()).toEqual([
       { id: 'brand', version: '1.5.0', repo: 'hikaru90/ee-mod-brand', sha256: 'a17ca0e07181c153b0a70490b72a8a778df70da23a698f2560eb1f1ee7d47684' },
-      { id: 'calendar', version: '1.9.0', repo: 'hikaru90/ee-mod-calendar', sha256: '3a5be5c976a27a58178f81f8be26a1276543f6f1fd6b0d7ce6c45acf650a2003' },
-      { id: 'calls', version: '1.9.0', repo: 'hikaru90/ee-mod-calls', sha256: 'cdeee26263028eaed461d8eee2ff1f8bae3513dae41ff73077aee03e8d518c69' },
+      { id: 'calendar', version: '1.10.0', repo: 'hikaru90/ee-mod-calendar', sha256: '2bf0c91c2c8cd06d8323fc3c0fc44e3ef1f1b1e54b7dd91ee5a437e6daa7d84a' },
+      { id: 'calls', version: '1.10.0', repo: 'hikaru90/ee-mod-calls', sha256: '252ba7fcbb41153fbe3afd06abf15492ef9a7dd6d5643b7a02a612c1a2455a16' },
       { id: 'connect-hub', version: '1.0.0', repo: 'hikaru90/ee-mod-connect-hub', sha256: 'c97a453c7422e67930c2e9d5ad90510e08658d171db5053ae43e8605979f361d' },
       { id: 'contacts', version: '1.3.0', repo: 'hikaru90/ee-mod-contacts', sha256: '6405da09abf4e9421a9206bbea7090667c9d81e447fc3e37649ec94f035c00c8' },
       { id: 'contribute', version: '1.3.0', repo: 'hikaru90/ee-mod-contribute', sha256: '406d82a5930cbb9e5dc3ab86df97bd914b1e912ddbffa64f5bdfee6ed8230815' },

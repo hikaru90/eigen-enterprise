@@ -190,6 +190,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/crm/sync ?/syncRunNow': tool('crm.sync_run_now'),
   '/(nucleus)/m/calendar ?/acceptProposal': tool('calendar.accept_proposal'),
   '/(nucleus)/m/calendar ?/respond': tool('calendar.respond'),
+  '/(nucleus)/m/calendar ?/callNotes': tool('calendar.call_notes'),
   '/(nucleus)/m/calendar/booking ?/createBookingPage': tool('calendar.create_booking_page'),
   '/(nucleus)/m/calendar/booking ?/updateBookingPage': tool('calendar.update_booking_page'),
   '/(nucleus)/m/calendar/booking ?/setBookingActive': tool('calendar.update_booking_page'),

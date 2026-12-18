@@ -5,14 +5,14 @@
     "sha256": "a17ca0e07181c153b0a70490b72a8a778df70da23a698f2560eb1f1ee7d47684"
   },
   "calendar": {
-    "version": "1.9.0",
+    "version": "1.10.0",
     "repo": "hikaru90/ee-mod-calendar",
-    "sha256": "3a5be5c976a27a58178f81f8be26a1276543f6f1fd6b0d7ce6c45acf650a2003"
+    "sha256": "2bf0c91c2c8cd06d8323fc3c0fc44e3ef1f1b1e54b7dd91ee5a437e6daa7d84a"
   },
   "calls": {
-    "version": "1.9.0",
+    "version": "1.10.0",
     "repo": "hikaru90/ee-mod-calls",
-    "sha256": "cdeee26263028eaed461d8eee2ff1f8bae3513dae41ff73077aee03e8d518c69"
+    "sha256": "252ba7fcbb41153fbe3afd06abf15492ef9a7dd6d5643b7a02a612c1a2455a16"
   },
   "connect-hub": {
     "version": "1.0.0",

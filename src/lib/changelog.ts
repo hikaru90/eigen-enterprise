@@ -46,6 +46,26 @@ function entry(written: WrittenEntry): ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   entry({
+    version: '0.6.7',
+    date: '2026-12-18',
+    en: [
+      'Assistant: you can type or speak while it is still working. What you send steers the reply in progress.',
+      'Email: a reply the AI prepares now waits on its email as a suggested reply (use it or dismiss it) instead of filling your Drafts. Archiving, deleting or marking the email as spam removes it.',
+      'Memory › What the brain knows: the questions and the patterns are laid out so neither is squeezed.',
+      'The company language is now set under Settings › Company.',
+      'Calendar: upcoming events stand out in black, past ones are greyed out.',
+      'Calendar: an event that had a call shows the call\'s summary and transcript right in the event.',
+    ],
+    de: [
+      'Assistent: Du kannst schreiben oder sprechen, während er noch arbeitet. Was du schickst, lenkt die laufende Antwort.',
+      'E-Mail: Eine Antwort, die die KI vorbereitet, wartet jetzt als Antwortvorschlag an ihrer E-Mail (übernehmen oder verwerfen), statt deine Entwürfe zu füllen. Archivieren, Löschen oder als Spam markieren entfernt sie.',
+      'Gedächtnis › Was das Gehirn weiß: Fragen und Muster sind so angeordnet, dass nichts gequetscht wird.',
+      'Die Sprache der Firma stellst du jetzt unter Einstellungen › Firma ein.',
+      'Kalender: Kommende Termine heben sich schwarz ab, vergangene sind ausgegraut.',
+      'Kalender: Ein Termin mit Anruf zeigt die Zusammenfassung und das Transkript des Anrufs direkt im Termin.',
+    ],
+  }),
+  entry({
     version: '0.6.6',
     date: '2026-12-18',
     en: [
