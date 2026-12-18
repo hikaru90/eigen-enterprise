@@ -22,8 +22,11 @@ vi.mock('$app/navigation', async (importOriginal) => ({
 }))
 
 type Logo = { url: string; mime: string; original?: { url: string; crop: { left: number; top: number; size: number } } | null }
-const props = (company: { name: string | null; logo: Logo | null }, form: unknown = null) =>
-  ({ data: { company }, form, params: {} }) as never
+const props = (
+  company: { name: string | null; logo: Logo | null },
+  form: unknown = null,
+  companyLanguage: 'en' | 'de' | null = null,
+) => ({ data: { company, companyLanguage }, form, params: {} }) as never
 
 /** An SVG uploads as it is (no crop step). */
 const svg = () =>
@@ -84,6 +87,25 @@ afterEach(() => {
 })
 
 describe('Settings → Company page', () => {
+  it('sets the company language here, showing the current one (English until chosen)', async () => {
+    render(CompanyPage, props({ name: 'Kindred', logo: null }, null, 'de'))
+    const section = page.getByTestId('company-language')
+    await expect.element(section).toHaveAttribute('action', '?/setCompanyLanguage')
+    await expect.element(page.getByTestId('company-language-select')).toHaveValue('de')
+    await expect.element(page.getByTestId('company-language-save')).toHaveTextContent('Save')
+  })
+
+  it('says why the company language was refused, next to it', async () => {
+    render(
+      CompanyPage,
+      props({ name: 'Kindred', logo: null }, { action: 'setCompanyLanguage', error: 'Pick English or Deutsch.' }),
+    )
+    await expect.element(page.getByTestId('company-language-select')).toHaveValue('en')
+    await expect
+      .element(page.getByTestId('company-language').getByRole('alert'))
+      .toHaveTextContent('Pick English or Deutsch.')
+  })
+
   it('edits the current name and offers an upload while there is no logo', async () => {
     render(CompanyPage, props({ name: 'Kindred', logo: null }))
     await expect.element(page.getByTestId('company-name-input')).toHaveValue('Kindred')

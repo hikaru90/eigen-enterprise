@@ -3,13 +3,26 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryCompanyProfileStore } from '$lib/server/company/store'
 import { sha256Hex, type BlobStore } from '$lib/server/drive-files/storage'
 
-const { roleMock, storage, embedMock } = vi.hoisted(() => ({
+const { roleMock, storage, embedMock, language } = vi.hoisted(() => ({
   roleMock: vi.fn(async (_id: string): Promise<string | null> => 'admin'),
   storage: { store: null as unknown, blobs: null as unknown },
+  language: { company: null as string | null, setBy: null as string | null },
   embedMock: vi.fn(async (_event: unknown, name: string) => ({ embed: name })),
 }))
 // Sharing with the makers is the contribute module's (modules/contribute/embeds/share-settings).
 vi.mock('$lib/module-host/embed', () => ({ loadEmbed: embedMock }))
+// The company language row (0220), in memory: the same service as members.set_company_language.
+vi.mock('$lib/server/members/language-db', () => ({
+  dbLanguageStore: {
+    getCompany: async () => language.company,
+    setCompany: async (locale: string, actorId: string) => {
+      language.company = locale
+      language.setBy = actorId
+    },
+    getMine: async () => null,
+    setMine: async () => undefined,
+  },
+}))
 vi.mock('$lib/server/auth/user-role', () => ({ getUserRole: roleMock }))
 vi.mock('$lib/server/company/live', () => ({ companyStorage: () => storage }))
 vi.mock('$lib/server/company/store', async (importOriginal) => ({
@@ -78,11 +91,19 @@ const logoForm = (
   return f
 }
 
+const localeForm = (locale: string) => {
+  const f = new FormData()
+  f.set('locale', locale)
+  return f
+}
+
 describe('Settings → Company (owner and admins)', () => {
   beforeEach(() => {
     roleMock.mockResolvedValue('admin')
     storage.store = memoryCompanyProfileStore()
     storage.blobs = memoryBlobs()
+    language.company = null
+    language.setBy = null
   })
 
   it.each(['member', null])(
@@ -96,6 +117,8 @@ describe('Settings → Company (owner and admins)', () => {
       ).rejects.toMatchObject({ status: 403 })
       await expect(actions.recropLogo!(ev())).rejects.toMatchObject({ status: 403 })
       await expect(actions.removeLogo!(ev())).rejects.toMatchObject({ status: 403 })
+      await expect(actions.setCompanyLanguage!(ev(localeForm('de')))).rejects.toMatchObject({ status: 403 })
+      expect(language.company).toBeNull()
       expect(await (storage.store as ReturnType<typeof memoryCompanyProfileStore>).get()).toBeNull()
     },
   )
@@ -110,6 +133,7 @@ describe('Settings → Company (owner and admins)', () => {
   it('shows the current name (the founding one until set here) and no logo', async () => {
     expect(await load(ev() as never)).toEqual({
       company: { name: 'Founding Name', logo: null },
+      companyLanguage: null,
       share: { embed: 'contribute.share-settings' },
     })
   })
@@ -259,5 +283,23 @@ describe('Settings → Company (owner and admins)', () => {
     expect(((await load(event as never)) as { share: unknown }).share).toEqual({ embed: 'contribute.share-settings' })
     expect(embedMock).toHaveBeenCalledWith(event, 'contribute.share-settings')
     expect('setSharing' in actions).toBe(false)
+  })
+
+  it('sets the company language here (moved from Settings → Members), the default everyone sees', async () => {
+    expect(await actions.setCompanyLanguage!(ev(localeForm('de')))).toEqual({
+      action: 'setCompanyLanguage',
+      ok: true,
+    })
+    expect(language).toEqual({ company: 'de', setBy: 'u-admin' })
+    expect(await load(ev() as never)).toMatchObject({ companyLanguage: 'de' })
+  })
+
+  it('refuses a language that is not English or German, saving nothing', async () => {
+    const refused = await actions.setCompanyLanguage!(ev(localeForm('fr')))
+    expect(refused).toMatchObject({
+      status: 400,
+      data: { action: 'setCompanyLanguage', error: 'Pick English or Deutsch.' },
+    })
+    expect(language.company).toBeNull()
   })
 })

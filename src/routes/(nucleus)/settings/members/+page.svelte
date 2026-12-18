@@ -4,7 +4,6 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import MemberRow from '$lib/components/settings/member-row.svelte'
   import { shownErrorOf, type AgentReport } from '$lib/errors/agent-report'
-  import { UI_LOCALE_OPTIONS } from '$lib/i18n/ui-locale'
   import { formerMemberLabel } from '$lib/members/former-member'
   import { m as msg } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
@@ -189,41 +188,6 @@
       <p class="text-muted-foreground text-xs">{msg.settings_members_privacy_how()}</p>
     </section>
   {/if}
-
-  <section class="mt-10 space-y-3" data-testid="members-company-language">
-    <h3 class="text-sm font-semibold">{msg.company_language_title()}</h3>
-    <p class="text-muted-foreground text-xs">{msg.company_language_help()}</p>
-    <form method="post" action="?/setCompanyLanguage" use:enhance class="flex items-center gap-2">
-      <select
-        name="locale"
-        aria-label={msg.company_language_title()}
-        class="border border-border bg-background px-2 py-1 text-xs"
-        data-testid="company-language-select"
-        value={data.companyLanguage ?? 'en'}
-      >
-        {#each UI_LOCALE_OPTIONS as option (option.value)}
-          <option value={option.value}>{option.label}</option>
-        {/each}
-      </select>
-      <button
-        type="submit"
-        data-testid="company-language-save"
-        class="border border-border px-3 py-1 text-xs hover:border-primary"
-        >{msg.company_language_save()}</button
-      >
-    </form>
-    {#if feedback('setCompanyLanguage')?.error}
-      {@const f = feedback('setCompanyLanguage')}
-      {#if f?.error}
-        <ErrorNotice
-          class="text-xs"
-          error={f.text}
-          agent={f.agent}
-          attempted="Setting the company language"
-        />
-      {/if}
-    {/if}
-  </section>
 
   {#if data.plan}<PlanCard plan={data.plan} {isOwner} onupgrade={chooseUpgrade} />
     {@const b = feedback('billing')}
