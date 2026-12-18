@@ -45,6 +45,8 @@ export type SettledDurableTurn =
   /** `reasoning`: the model's reasoning for the reply, when the provider returned any. */
   | { status: 'done'; reply: string; reasoning?: string }
   | { status: 'unanswered'; reason: string; detail?: unknown }
+  /** A steering input that joined the turn already running: that turn's reply answers it. */
+  | { status: 'joined' }
 
 export type DurableEngineConversation = {
   /** pi-durable conversation id (branded bigint, as text) — index + SSE surfaces. */
@@ -53,9 +55,15 @@ export type DurableEngineConversation = {
    * Submit one user input and wait for the durable run to settle. `ownerText`
    * (when the input was composed with injected context) is recorded with the
    * input entry for run feeds; the model still sees `content`. `turnId` tags
-   * the input with the member turn it belongs to (edit-and-resend).
+   * the input with the member turn it belongs to (edit-and-resend). `steer`: while a turn of this
+   * conversation runs, place the input into that run at its next step boundary (pi-durable
+   * `whenBusy: 'steer'`) instead of queueing a turn behind it; settles 'joined' when the running
+   * turn's reply answers it. With no turn running it is an ordinary turn.
    */
-  submitAndSettle(content: string, input?: { ownerText?: string; turnId?: string }): Promise<SettledDurableTurn>
+  submitAndSettle(
+    content: string,
+    input?: { ownerText?: string; turnId?: string; steer?: boolean },
+  ): Promise<SettledDurableTurn>
   /**
    * Stop whatever still runs, then omit the turn's inputs (from its first
    * input tagged `turnId`) and every later entry from the model context with
@@ -524,9 +532,18 @@ export class DurableLoopEngine implements LoopEngine {
     const settled = await conversation.submitAndSettle(input, {
       ...(ctx.ownerText !== undefined ? { ownerText: ctx.ownerText } : {}),
       ...(ctx.turnId !== undefined ? { turnId: ctx.turnId } : {}),
+      ...(ctx.steer !== undefined ? { steer: true } : {}),
     })
     if (settled.status === 'unanswered') {
       throw new DurableRunError(settled.reason, settled.detail)
+    }
+    if (settled.status === 'joined') {
+      if (!ctx.steer) {
+        throw new DurableRunError('joined', 'an input that did not ask to steer joined a running turn')
+      }
+      // The running turn's reply answers this input; its caller records it, not this one.
+      ctx.steer.onJoined()
+      return ''
     }
 
     // The model's reasoning goes out before the reply, as a step the chat can show.

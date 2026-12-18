@@ -455,6 +455,52 @@ describe('durable engine over real pi-durable', () => {
     expect(JSON.stringify(seen[1]?.messages)).toContain('greeting') // answered after the greeting, in order
   })
 
+  it('wish: a message sent while a turn works steers it — the run takes it in at its next step and one reply answers both', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const { complete, seen } = scriptedGateway({
+      alice: [{ call: { name: 'memory.echo', args: { text: 'draft' } } }, { text: 'adjusted answer' }],
+    })
+    const { engine } = engineFor(complete)
+    let toolEntered = false
+    const ctx = engineCtx('alice', 'alice', [])
+    const slowTool: EngineContext = {
+      ...ctx,
+      executeTool: async (name: string, args: unknown) => {
+        toolEntered = true
+        await gate // the turn is busy in its tool step while the person writes
+        return ctx.executeTool(name, args)
+      },
+    }
+    const turn = engine.run('s1', 'write the report', slowTool)
+    await vi.waitFor(() => expect(toolEntered).toBe(true))
+    let joined = 0
+    const steer = engine.run('s1', 'use the 2025 numbers', {
+      ...engineCtx('alice', 'alice', []),
+      steer: { onJoined: () => (joined += 1) },
+    } as EngineContext)
+    // The steering input is admitted into the busy run's inbox before the tool step ends.
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    release()
+    await expect(turn).resolves.toBe('adjusted answer')
+    await expect(steer).resolves.toBe('')
+    expect(joined).toBe(1)
+    expect(seen).toHaveLength(2) // no turn of its own: the running one took it in
+    expect(JSON.stringify(seen[1]?.messages)).toContain('use the 2025 numbers')
+  })
+
+  it('a steering message sent when no turn runs is an ordinary turn with its own reply', async () => {
+    const { complete } = scriptedGateway({ alice: [{ text: 'own answer' }] })
+    const { engine } = engineFor(complete)
+    let joined = 0
+    const reply = await engine.run('s1', 'hello', {
+      ...engineCtx('alice', 'alice', []),
+      steer: { onJoined: () => (joined += 1) },
+    } as EngineContext)
+    expect(reply).toBe('own answer')
+    expect(joined).toBe(0)
+  })
+
   it('remembers the conversation across turns (history comes from durable storage)', async () => {
     const { complete, seen } = scriptedGateway({ alice: [{ text: 'first' }, { text: 'second' }] })
     const { engine } = engineFor(complete)

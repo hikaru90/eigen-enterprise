@@ -106,6 +106,14 @@ export type EngineContext = EngineStreamSinks & {
    * of one turn carries it, so the turn can later be superseded as a whole.
    */
   turnId?: string
+  /**
+   * The person sent this while an earlier turn of the same session still runs (DispatchOptions.steer):
+   * the input steers that run — the engine places it into the running loop at its next step
+   * boundary instead of queueing a turn behind it. When the input joined the running turn (whose
+   * reply answers it too), the engine calls `onJoined` and `run` returns '' — the caller records no
+   * reply of its own. When the run already ended, the input runs as a turn of its own (a reply).
+   */
+  steer?: { onJoined: () => void }
 }
 
 /**

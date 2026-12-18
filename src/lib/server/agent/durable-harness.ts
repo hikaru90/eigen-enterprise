@@ -800,6 +800,41 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
 
   /** Per pi conversation: the tail of its turn queue (one turn at a time). */
   const turnQueues = new Map<string, Promise<void>>()
+  /**
+   * Per pi conversation: the turn running now (queued turns excluded) — what a steering input
+   * joins, and the record its settle is compared against to know whether it joined.
+   */
+  const runningTurns = new Map<string, Promise<SettledSubmissionRecord | undefined>>()
+  /**
+   * Per pi conversation: how many turns (a running turn plus the steering inputs sent into it) still
+   * wait on the run. The tool bridge and trace stay in place until the last of them settles: a
+   * steering input that lands at the run's final boundary starts a run of its own after the turn
+   * it was sent into ended.
+   */
+  const bridgeHolds = new Map<string, number>()
+
+  function holdBridge(key: string, tools: DurableBridgeToolSpec[], trace: CapturedTrace): () => void {
+    const holds = bridgeHolds.get(key) ?? 0
+    bridgeHolds.set(key, holds + 1)
+    if (holds === 0) {
+      activeBridges.set(key, new Map(tools.map((t) => [t.name, t])))
+      turnTraces.set(key, trace)
+      lastTurnCause.set(key, trace.groupId)
+    }
+    let released = false
+    return () => {
+      if (released) throw new Error(`tool bridge hold of durable conversation ${key} released twice`)
+      released = true
+      const left = (bridgeHolds.get(key) ?? 0) - 1
+      if (left > 0) {
+        bridgeHolds.set(key, left)
+        return
+      }
+      bridgeHolds.delete(key)
+      activeBridges.delete(key)
+      turnTraces.delete(key)
+    }
+  }
 
   function engineConversation(
     conversation: Conversation,
@@ -811,15 +846,18 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
     async function runTurn(
       content: string,
       input: { ownerText?: string; turnId?: string },
+      steering?: Promise<SettledSubmissionRecord | undefined>,
     ): Promise<SettledDurableTurn> {
       // The reply's trace: runTurn is reached from the dispatch inside it (AgentRuntime.dispatch →
       // engine.run → submitAndSettle). A turn dispatched outside any trace still groups its own
       // calls under one fresh trace.
       const trace = captureTrace() ?? freshTrace()
-      activeBridges.set(key, new Map(tools.map((t) => [t.name, t])))
-      turnTraces.set(key, trace)
-      lastTurnCause.set(key, trace.groupId)
-      let settled
+      const releaseBridge = holdBridge(key, tools, trace)
+      let settled: SettledSubmissionRecord
+      let settledOwn!: (record: SettledSubmissionRecord | undefined) => void
+      if (steering === undefined) {
+        runningTurns.set(key, new Promise((resolve) => (settledOwn = resolve)))
+      }
       try {
         // A tagged turn always carries its entry (the owner's words default to
         // the whole input), so edit-and-resend can find every input of it.
@@ -829,13 +867,28 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
             ? undefined
             : { ownerText, ...(input.turnId !== undefined ? { turnId: input.turnId } : {}) }
         const ownerEntry = data === undefined ? {} : { entry: { kind: OWNER_INPUT_ENTRY_KIND, data } }
-        const submission = await conversation.submit({ type: 'input', content, ...ownerEntry }, BACKGROUND_CONTEXT)
+        // A steering input goes into the running run at its next step boundary (pi-durable inbox).
+        const busy = steering === undefined ? {} : { whenBusy: 'steer' as const }
+        const submission = await conversation.submit(
+          { type: 'input', content, ...busy, ...ownerEntry },
+          BACKGROUND_CONTEXT,
+        )
         settled = await submission.wait(BACKGROUND_CONTEXT)
       } finally {
-        activeBridges.delete(key)
-        turnTraces.delete(key)
+        releaseBridge()
+        if (steering === undefined) {
+          settledOwn(settled!)
+          runningTurns.delete(key)
+        }
       }
       await index.touch(indexRowId)
+      if (steering !== undefined && settled.status === 'done') {
+        // Joined: the run it was steered into answered with the same entry (one reply for both).
+        const ran = await steering
+        if (ran?.status === 'done' && ran.answer !== undefined && String(ran.answer) === String(settled.answer)) {
+          return { status: 'joined' }
+        }
+      }
       if (settled.status === 'unanswered') {
         await recordTurnFailure(conversation, settled)
         return { status: 'unanswered', reason: settled.reason, detail: settled.detail }
@@ -918,7 +971,14 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
 
     return {
       id: key,
-      submitAndSettle: (content, input = {}) => inTurnQueue(() => runTurn(content, input)),
+      submitAndSettle: (content, input = {}) => {
+        const { steer, ...turn } = input
+        // Steering (wish: steer the chat while it works): sent into the turn running now, not
+        // queued behind it. With no turn running there is nothing to steer — an ordinary turn.
+        const running = steer === true ? runningTurns.get(key) : undefined
+        if (running !== undefined) return runTurn(content, turn, running)
+        return inTurnQueue(() => runTurn(content, turn))
+      },
       supersedeTurn: async (turnId, replacementTurnId) => {
         // The person pressed Stop: their browser stopped listening, the durable
         // run did not. Abort it first (it settles unanswered), so the turn's

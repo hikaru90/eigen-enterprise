@@ -1696,6 +1696,8 @@
   "chat_message_label": "Message",
   "chat_stop": "Stop",
   "chat_send": "Send",
+  "chat_steer": "Send to steer the reply in progress",
+  "chat_steering": "Waiting — the assistant reads this at its next step",
   "chat_background_title": "This reply runs on the server; it shows here when it is done.",
   "chat_usage_failed": "Your AI use today could not be read.",
   "chat_background_status": "Working in the background…",

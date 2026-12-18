@@ -49,6 +49,8 @@ export type DispatchOptions = {
    * edit-and-resend can supersede the whole turn (supersedeTurn).
    */
   turnId?: string
+  /** Steer the session's running turn with this input (EngineContext.steer). */
+  steer?: { onJoined: () => void }
 }
 
 /**
@@ -552,7 +554,12 @@ export class AgentRuntime {
     identity: RunIdentity,
     instructions: RunInstructions,
     sinks?: EngineStreamSinks,
-    options?: { ownerText?: string; turnId?: string; conversation?: ToolContext['conversation'] },
+    options?: {
+      ownerText?: string
+      turnId?: string
+      steer?: { onJoined: () => void }
+      conversation?: ToolContext['conversation']
+    },
   ): Promise<EngineContext> {
     // The run's ONLY identity: the person via this agent, or the agent itself.
     const principal = identity.principal
@@ -615,6 +622,7 @@ export class AgentRuntime {
       llmUserId: identity.llmUserId,
       ...(options?.ownerText !== undefined ? { ownerText: options.ownerText } : {}),
       ...(options?.turnId !== undefined ? { turnId: options.turnId } : {}),
+      ...(options?.steer !== undefined ? { steer: options.steer } : {}),
       ...(sinks?.stream ? { stream: sinks.stream } : {}),
       ...(sinks?.surfaceEvent ? { surfaceEvent: sinks.surfaceEvent } : {}),
     }

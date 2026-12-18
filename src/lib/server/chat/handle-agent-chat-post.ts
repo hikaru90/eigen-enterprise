@@ -1,4 +1,4 @@
-import { markTurnRunning } from './running-turns'
+import { isTurnRunning, markTurnRunning } from './running-turns'
 import type { RequestEvent } from '@sveltejs/kit'
 import { error, json } from '@sveltejs/kit'
 import { and, eq, sql } from 'drizzle-orm'
@@ -358,7 +358,7 @@ export type AgentChatDispatch = (
    * The stored member message this turn answers (absent for app-made turns), and the one door's
    * route for it when the door opened the chat.
    */
-  turn: { turnId?: string; routedAs?: ChatRoute },
+  turn: { turnId?: string; routedAs?: ChatRoute; steer?: { onJoined: () => void } },
 ) => Promise<string>
 
 /**
@@ -491,9 +491,15 @@ export async function handleAgentChatPost(
       .where(eq(chatMessage.sessionId, sessionId))
     isFirstMessage = bootstrap || countResult[0]?.count === 1
   }
+  // Steering (wish: write or speak while the agent still works): a member message sent while a
+  // turn of this session runs goes into that run at its next step boundary. When the running
+  // turn's reply answers it, this request records no reply of its own (`joined`).
+  const steering = userMessageId !== null && replacesMessageId === null && isTurnRunning(sessionId)
+  let joined = false
   const turn = {
     ...(userMessageId ? { turnId: userMessageId } : {}),
     ...(routedAs !== undefined ? { routedAs } : {}),
+    ...(steering ? { steer: { onJoined: () => void (joined = true) } } : {}),
   }
 
   const accept = event.request.headers?.get('accept') ?? ''
@@ -539,7 +545,9 @@ export async function handleAgentChatPost(
 
     // First line: the stored message and its session, so the surface can name
     // the message (edit it) even when the person stops before the reply.
-    if (userMessageId) writeLine({ type: 'turn.accepted', sessionId, messageId: userMessageId })
+    if (userMessageId) {
+      writeLine({ type: 'turn.accepted', sessionId, messageId: userMessageId, ...(steering ? { steering: true } : {}) })
+    }
 
     const intermediateSteps: Array<{ content: string; metadata: Record<string, unknown> }> = []
 
@@ -693,6 +701,11 @@ export async function handleAgentChatPost(
         // it runs under the reply's trace and counts as open until it ends.
         await inTurn(() => trackTraceWork(traceId, () => memory.settle()))
         const reply = measured.value
+        if (joined) {
+          // The running turn's reply answers this message too; that turn records it.
+          sendTerminal({ type: 'done', steered: true, sessionId })
+          return
+        }
         // The cost as of now (settled:false while background work it set off still runs); the
         // chat reads it again live by the trace kept on the reply.
         const usage = await readLiveReplyCost(traceId)
@@ -766,6 +779,7 @@ export async function handleAgentChatPost(
       }, user.id, turn),
     )
     const reply = measured.value
+    if (joined) return json({ steered: true, history: [], sessionId })
     const usage = await readLiveReplyCost(traceId)
 
     if (reply.trim().length === 0) throw new EmptyReplyError('no_text')

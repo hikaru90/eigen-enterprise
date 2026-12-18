@@ -98,8 +98,14 @@
     }
   })
 
+  /**
+   * While the agent works, typed or dictated words steer it (wish: steer the chat): the send
+   * button sends them; with nothing typed it stays Stop. An edit still waits for the turn.
+   */
+  const steerable = $derived(chat.busy && canSend && !assistant.editing)
+
   function send(): void {
-    if (!canSend || chat.busy) return
+    if (!canSend || (chat.busy && assistant.editing)) return
     if (voiceActive) return
     const text = assistant.draft.trim()
     assistant.draft = ''
@@ -119,7 +125,6 @@
     const images = pastedImageFiles(e.clipboardData)
     if (images.length === 0) return
     e.preventDefault()
-    if (chat.busy) return
     void attachments.add(images)
   }
 
@@ -217,7 +222,7 @@
             <div
               class={[
                 'flex max-w-[85%] min-w-0 flex-col gap-1.5 rounded-2xl rounded-br-md bg-primary px-4 py-2.5 wrap-break-word text-primary-foreground dark:bg-secondary dark:text-secondary-foreground',
-                assistant.editing?.key === entry.key && 'opacity-50',
+                (assistant.editing?.key === entry.key || entry.steering) && 'opacity-50',
               ]}
             >
               {#if entry.attachments?.length}
@@ -237,6 +242,11 @@
                 <ChatMarkdown content={entry.content} tone="user" />
               {/if}
             </div>
+            {#if entry.steering}
+              <p class="mt-1 px-2 text-xs text-muted-foreground" role="status" data-testid="assistant-message-steering">
+                {m.chat_steering()}
+              </p>
+            {/if}
             {#if chat.editableKey === entry.key && assistant.editing?.key !== entry.key}
               <button
                 type="button"
@@ -417,7 +427,6 @@
         aria-label={m.chat_attach_files()}
         title={m.chat_attach_files_title({ limits: assistantAttachmentLimitsText() })}
         data-testid="assistant-attach"
-        disabled={chat.busy}
         onclick={() => fileInputEl?.click()}
       >
         <Paperclip class="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -433,7 +442,6 @@
         data-testid="assistant-composer-input"
         class="px-1.5 text-sm outline-none"
         hidden={voiceActive}
-        disabled={chat.busy}
         onfocus={() => (cursorPlaced = true)}
       />
       <div
@@ -442,7 +450,6 @@
       >
         <VoiceDictation
           bind:active={voiceActive}
-          disabled={chat.busy}
           testid="assistant-voice"
           ontranscript={handleVoiceTranscript}
           onclose={() => void focusField()}
@@ -450,17 +457,17 @@
       </div>
       <Button
         type="button"
-        onclick={chat.busy ? () => chat.stop() : send}
-        disabled={chat.background || (!chat.busy && !canSend)}
-        aria-label={chat.busy ? m.chat_stop() : m.chat_send()}
-        title={chat.background ? m.chat_background_title() : undefined}
+        onclick={chat.busy && !steerable ? () => chat.stop() : send}
+        disabled={chat.busy ? chat.background && !steerable : !canSend}
+        aria-label={steerable ? m.chat_steer() : chat.busy ? m.chat_stop() : m.chat_send()}
+        title={steerable ? m.chat_steer() : chat.background ? m.chat_background_title() : undefined}
         data-testid="assistant-send"
         class={[
           'size-9 shrink-0 rounded-full bg-primary p-0 text-primary-foreground hover:bg-primary/85',
           voiceActive && 'hidden',
         ]}
       >
-        {#if chat.busy}
+        {#if chat.busy && !steerable}
           <Square class="size-3.5 shrink-0 fill-current" strokeWidth={1.75} />
         {:else}
           <ArrowUp class="size-4 shrink-0" strokeWidth={2} />

@@ -1694,6 +1694,8 @@
   "chat_message_label": "Nachricht",
   "chat_stop": "Stopp",
   "chat_send": "Senden",
+  "chat_steer": "Senden, um die laufende Antwort zu lenken",
+  "chat_steering": "Wartet – der Assistent liest das beim nächsten Schritt",
   "chat_background_title": "Diese Antwort läuft auf dem Server; sie erscheint hier, wenn sie fertig ist.",
   "chat_usage_failed": "Deine KI-Nutzung von heute konnte nicht gelesen werden.",
   "chat_background_status": "Läuft im Hintergrund…",

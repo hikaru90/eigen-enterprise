@@ -82,6 +82,8 @@ export type ResendOutcome = 'sent' | 'refused' | 'failed'
 type StreamTurn = {
   userKey: string
   replaced?: { at: number; entries: NucleusChatEntry[] }
+  /** Sent while a turn still runs: it steers that turn (its own stream, the chat stays busy with the turn). */
+  steering?: true
 }
 
 /** One memory the chat saved (wish 390d1756): `id` counts the saves, so each plays its +1 and toast once. */
@@ -146,6 +148,8 @@ export class AssistantChat {
    */
   #sentFiles = new SvelteMap<string, AssistantAttachment[]>()
   #abort: AbortController | null = null
+  /** The streams of steering messages (sent while a turn runs); Stop and New conversation end them too. */
+  #steerAborts = new Set<AbortController>()
   #loading: Promise<void> | null = null
   /** Bumped per load: a load that was overtaken (another chat opened meanwhile) is dropped. */
   #loadSeq = 0
@@ -377,16 +381,19 @@ export class AssistantChat {
    */
   async send(text: string, attachments: AssistantAttachment[] = [], routedAs?: ChatRoute): Promise<void> {
     const message = text.trim()
-    if ((!message && attachments.length === 0) || this.busy) return
+    if (!message && attachments.length === 0) return
     this.#deps.cancelSpeak()
     await this.ensureLoaded()
-    const userKey = this.#appendMemberTurn(message, attachments)
+    // Sent while the agent still works (wish: steer the chat): the server places the message into
+    // the running turn at its next step; it shows as waiting until the agent took it in.
+    const steering = this.busy
+    const userKey = this.#appendMemberTurn(message, attachments, steering)
     const body = {
       message,
       ...(attachments.length > 0 ? { attachments } : {}),
       ...(routedAs !== undefined ? { routedAs } : {}),
     }
-    await this.#stream(body, { userKey })
+    await this.#stream(body, steering ? { userKey, steering: true } : { userKey })
   }
 
   /**
@@ -420,13 +427,12 @@ export class AssistantChat {
     return this.#stream(body, { userKey, replaced })
   }
 
-  #appendMemberTurn(message: string, attachments: AssistantAttachment[]): string {
-    const key = this.#append(
-      userTurn(
-        message,
-        attachments.map(({ name, kind, sizeBytes }) => ({ name, kind, sizeBytes })),
-      ),
-    )!
+  #appendMemberTurn(message: string, attachments: AssistantAttachment[], steering = false): string {
+    const turn = userTurn(
+      message,
+      attachments.map(({ name, kind, sizeBytes }) => ({ name, kind, sizeBytes })),
+    )
+    const key = this.#append(steering ? { ...turn, steering: true } : turn)!
     if (attachments.length > 0) this.#sentFiles.set(key, attachments)
     return key
   }
@@ -437,6 +443,12 @@ export class AssistantChat {
     const entry = this.entries.find((e) => e.key === userKey)
     if (entry && entry.role === 'user') entry.messageId = event.messageId
     this.#changed()
+  }
+
+  /** The agent took in a steering message (or its stream ended): it no longer waits. */
+  #steeringDone(userKey: string): void {
+    const entry = this.entries.find((e) => e.key === userKey)
+    if (entry && entry.role === 'user' && entry.steering) delete entry.steering
   }
 
   /** A refused edit: the edited entry leaves, the replaced turn comes back, the refusal is said. */
@@ -460,6 +472,7 @@ export class AssistantChat {
   reset(): void {
     this.#deps.cancelSpeak()
     this.#abort?.abort()
+    this.#abortSteering()
     this.#endBackground()
     this.stopReplyCostRefresh()
     this.run = null
@@ -477,6 +490,12 @@ export class AssistantChat {
   stop(): void {
     this.#deps.cancelSpeak()
     this.#abort?.abort()
+    this.#abortSteering()
+  }
+
+  #abortSteering(): void {
+    for (const ac of this.#steerAborts) ac.abort()
+    this.#steerAborts.clear()
   }
 
   /**
@@ -541,14 +560,19 @@ export class AssistantChat {
   }
 
   async #stream(request: ChatRequestBody, turn?: StreamTurn): Promise<ResendOutcome> {
-    this.busy = true
-    this.status = null
+    // A steering message rides beside the running turn: the chat stays that turn's (busy, status, Stop).
+    const steering = turn?.steering === true
+    if (!steering) {
+      this.busy = true
+      this.status = null
+    }
     this.#changed()
     const body: ChatRequestBody = this.sessionId
       ? { ...request, sessionId: this.sessionId }
       : request
     const ac = new AbortController()
-    this.#abort = ac
+    if (steering) this.#steerAborts.add(ac)
+    else this.#abort = ac
     // A "New conversation" while this turn streams must not adopt its session.
     const generation = this.generation
 
@@ -596,14 +620,19 @@ export class AssistantChat {
             return
           }
           this.#append(nucleusTurnForProgressEvent(event))
-          this.status = statusLabelForProgressEvent(event)
+          if (!steering) this.status = statusLabelForProgressEvent(event)
           this.#changed()
         },
         ac.signal,
       )
 
-      const responseText = sanitizeFinalAnswerText(done.response ?? '', answerPreview)
       if (generation !== this.generation) return 'failed'
+      if (done.steered) {
+        // The running turn took it in; that turn's reply (on its stream) answers it.
+        if (done.sessionId) this.sessionId = done.sessionId
+        return 'sent'
+      }
+      const responseText = sanitizeFinalAnswerText(done.response ?? '', answerPreview)
       if (done.sessionId) this.sessionId = done.sessionId
       const reply = assistantTurnFromResponse(responseText, done.usage, done.messageId)
       if (reply) {
@@ -616,7 +645,8 @@ export class AssistantChat {
     } catch (err) {
       if (generation !== this.generation) return 'failed'
       if ((err as Error)?.name === 'AbortError') {
-        this.#append(failedTurn(m.chat_stopped()))
+        // Stop ends the running turn's stream, which says so once; a steering stream ends quietly.
+        if (!steering) this.#append(failedTurn(m.chat_stopped()))
       } else {
         console.error('[assistant] chat stream failed', err)
         // No raw error text reaches the user (code <-> harness <-> user).
@@ -631,7 +661,13 @@ export class AssistantChat {
       }
       return 'failed'
     } finally {
-      if (generation === this.generation) {
+      if (steering) {
+        this.#steerAborts.delete(ac)
+        if (turn) this.#steeringDone(turn.userKey)
+      }
+      // A steering message's own steps (its own turn, after the one it was sent into ended) stop
+      // with it; while the chat is busy they belong to the running turn's stream.
+      if (generation === this.generation && (!steering || !this.busy)) {
         this.entries = withRunningStepsStopped(this.entries)
         // Every reply (finished, stopped or failed) may have cost something: read the meter again.
         void this.refreshUsage()

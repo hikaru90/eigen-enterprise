@@ -28,6 +28,11 @@ export type NucleusConversationTurn = {
   /** A member turn's stored message id (chat_message) — what Edit names; absent until the server accepted it. */
   messageId?: string
   /**
+   * A member message sent while the agent still worked on an earlier one: it steers that turn and
+   * waits until the agent took it in (the turn's reply came, or a reply of its own).
+   */
+  steering?: true
+  /**
    * An assistant reply's cost — its answer, its tools and the background work it set off —
    * shown as a quiet line under it; read again live while it is "so far" (settled: false).
    */

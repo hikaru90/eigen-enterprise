@@ -127,7 +127,7 @@
   function submit(event: SubmitEvent): void {
     event.preventDefault()
     const text = value.trim()
-    if (voiceActive || !text || assistant.chat.busy || assistant.door.busy) return
+    if (voiceActive || !text || assistant.door.busy) return
     value = ''
     search.clear()
     close(false)
@@ -295,7 +295,7 @@
             type="submit"
             class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             aria-label={m.chat_bar_ask()}
-            disabled={!value.trim() || assistant.chat.busy || assistant.door.busy}
+            disabled={!value.trim() || assistant.door.busy}
             data-testid="assistant-spotlight-submit"
           >
             <ArrowUp class="size-5" aria-hidden="true" strokeWidth={2} />

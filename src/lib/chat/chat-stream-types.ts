@@ -40,7 +40,13 @@ export type ChatStreamEvent =
    * First line of a member turn: the stored message and its session, so the
    * surface can name the message (Edit) even if the person stops the reply.
    */
-  | { type: 'turn.accepted'; sessionId: string; messageId: string }
+  | {
+      type: 'turn.accepted'
+      sessionId: string
+      messageId: string
+      /** Sent while an earlier turn of the session still ran: the message steers that turn. */
+      steering?: true
+    }
   | {
       type: 'done'
       response: string
@@ -48,7 +54,13 @@ export type ChatStreamEvent =
       messageId: string
       /** What the reply cost (its model calls, from the gateway's cost log). */
       usage?: ReplyCost
+      steered?: never
     }
+  /**
+   * A steering message the running turn took in: that turn's reply (on its own stream) answers it,
+   * so this stream ends without a reply of its own.
+   */
+  | { type: 'done'; steered: true; sessionId: string }
   | {
       type: 'error'
       error: string
