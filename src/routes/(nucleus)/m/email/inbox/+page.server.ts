@@ -3,13 +3,13 @@ import type { DraftFields, DraftView } from '../../../../../lib/core-modules/ema
 import type { ComposeDraft, SavedDraft, Upload } from '../../../../../lib/core-modules/email/inbox/send'
 import type { MoveTarget } from '../../../../../lib/core-modules/email/inbox/types'
 import type { Actions, PageServerLoad } from './$types'
-import { error, fail } from '@sveltejs/kit'
+import { error, fail, redirect } from '@sveltejs/kit'
 import type { ErrorReport } from '$lib/errors/agent-report'
 import { loadEmbed } from '$lib/module-host/embed'
 import { errorReport } from '$lib/server/errors/report'
 import { personRun } from '$lib/server/org/person-run'
 import { sendDraft } from '../../../../../lib/core-modules/email/inbox/draft-send'
-import { createDraft, deleteDraft, draftCount, listDrafts, updateDraft } from '../../../../../lib/core-modules/email/inbox/drafts'
+import { createDraft, deleteDraft, dismissSuggestion, draftCount, listDrafts, updateDraft, useSuggestion } from '../../../../../lib/core-modules/email/inbox/drafts'
 import { InboxError } from '../../../../../lib/core-modules/email/inbox/errors'
 import { inboxDeps, sendDeps } from '../../../../../lib/core-modules/email/inbox/live'
 import { composeDraft, composeSaved, sendMail } from '../../../../../lib/core-modules/email/inbox/send'
@@ -370,6 +370,31 @@ export const actions: Actions = {
       const ref = draftRef(form)
       if (!ref) throw new InboxError('not_found', m.email_inbox_no_such_draft())
       await deleteDraft(await inboxDeps(), me.userId, ref)
+      return { draftId: ref.draftId }
+    })
+  },
+  // An AI reply suggestion on a mail (wish 2026-12-18): "Use reply" makes it a normal draft and opens
+  // it in the compose form (`open`, the page's own draft link); "Dismiss" lets it go.
+  useSuggestion: async ({ locals, request, url }) => {
+    const me = await requireMember(locals)
+    const form = await request.formData()
+    const out = await actOnDraft('useSuggestion', 'Using a suggested mail reply in the inbox', async () => {
+      const ref = draftRef(form)
+      if (!ref) throw new InboxError('not_found', m.email_inbox_no_such_draft())
+      return { draftId: (await useSuggestion(await inboxDeps(), me.userId, ref)).id }
+    })
+    if ('status' in out) return out
+    const open = new URL(field(form, 'open') || url.pathname, url)
+    if (open.origin !== url.origin) throw error(400, 'The reply link must stay on this site.')
+    redirect(303, `${open.pathname}${open.search}`)
+  },
+  dismissSuggestion: async ({ locals, request }) => {
+    const me = await requireMember(locals)
+    const form = await request.formData()
+    return actOnDraft('dismissSuggestion', 'Dismissing a suggested mail reply in the inbox', async () => {
+      const ref = draftRef(form)
+      if (!ref) throw new InboxError('not_found', m.email_inbox_no_such_draft())
+      await dismissSuggestion(await inboxDeps(), me.userId, ref)
       return { draftId: ref.draftId }
     })
   },

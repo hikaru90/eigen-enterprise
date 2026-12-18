@@ -297,3 +297,49 @@ describe('email.draft_*', () => {
     expect(await run('email.draft_list', { mailboxId: ana.id })).toEqual({ drafts: [] })
   })
 })
+
+describe('email.reply_suggestion_*', () => {
+  it('uses (into Drafts) or dismisses the AI’s suggested reply, which email.mail_read shows on its mail', async () => {
+    const { t, ana, mail, drafts } = await setup()
+    const run = (name: string, input: unknown, who = 'ana') => t(name).handler(as(who), input) as Promise<Record<string, unknown>>
+    const at = new Date('2026-11-12T09:00:00Z')
+    const suggestion = (id: string) => ({
+      id,
+      mailboxId: ana.id,
+      mode: 'reply' as const,
+      parentId: mail.id,
+      to: 'mara@sender.example',
+      cc: '',
+      bcc: '',
+      subject: 'Re: Hello',
+      body: 'Yes.',
+      origin: 'ai' as const,
+      suggested: true,
+      version: 1,
+      sendingAt: null,
+      createdBy: null,
+      updatedBy: null,
+      createdAt: at,
+      updatedAt: at,
+    })
+    await drafts.insert(suggestion('22222222-2222-4222-8222-222222222222'), [])
+    expect(await run('email.draft_list', { mailboxId: ana.id })).toEqual({ drafts: [] })
+    expect(await run('email.mail_read', { messageId: mail.id })).toMatchObject({
+      messages: [{ preparedReplyDraftId: '22222222-2222-4222-8222-222222222222', preparedReplyIsSuggestion: true }],
+    })
+    await expect(run('email.reply_suggestion_use', { draftId: '22222222-2222-4222-8222-222222222222', version: 1 }, 'olga')).rejects.toMatchObject({ code: 'not_found' })
+    expect(await run('email.reply_suggestion_use', { draftId: '22222222-2222-4222-8222-222222222222', version: 1 })).toMatchObject({
+      suggestion: false,
+      preparedByAi: true,
+      version: 2,
+      body: 'Yes.',
+    })
+    expect(await run('email.draft_list', { mailboxId: ana.id })).toMatchObject({ drafts: [{ id: '22222222-2222-4222-8222-222222222222' }] })
+    await drafts.insert(suggestion('33333333-3333-4333-8333-333333333333'), [])
+    expect(await run('email.reply_suggestion_dismiss', { draftId: '33333333-3333-4333-8333-333333333333', version: 1 })).toEqual({
+      draftId: '33333333-3333-4333-8333-333333333333',
+      dismissed: true,
+    })
+    expect(await drafts.get('33333333-3333-4333-8333-333333333333')).toBeNull()
+  })
+})

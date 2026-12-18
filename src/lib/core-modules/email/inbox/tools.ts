@@ -9,7 +9,7 @@ import { z } from 'zod'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import { EMAIL_MODULE_ID } from '../manifest'
 import { sendDraft } from './draft-send'
-import { createDraft, deleteDraft, getDraft, listDrafts, updateDraft } from './drafts'
+import { createDraft, deleteDraft, dismissSuggestion, getDraft, listDrafts, updateDraft, useSuggestion } from './drafts'
 import { livePrivacy, type PrivacyReader } from '$lib/server/privacy'
 import { InboxError } from './errors'
 import { RECIPIENT_LIMIT_MAX, companyRecipients, suggestRecipients, type VisibleContacts } from './recipients'
@@ -244,6 +244,8 @@ const draftSummary = (d: DraftRow) => ({
   bcc: d.bcc,
   subject: d.subject,
   preparedByAi: d.origin === 'ai',
+  /** An AI reply suggestion nobody took up: on its mail, not in Drafts (email.reply_suggestion_use / _dismiss). */
+  suggestion: d.suggested,
   updatedAt: d.updatedAt.toISOString(),
 })
 const draftOut = (d: DraftView) => ({
@@ -278,8 +280,10 @@ function mailOut(m: MessageRow, attachments: AttachmentRow[], notes: TriageView 
     attachments: attachments.map(attachmentOut),
     /** Written by the AI when the mail arrived; null = not read. */
     aiNotes: notes ? notesOut(notes) : null,
-    /** A reply the AI prepared, waiting in Drafts for a person (email.draft_read). */
+    /** A reply the AI prepared (email.draft_read); while a suggestion it is not in Drafts. */
     preparedReplyDraftId: prepared?.id ?? null,
+    /** True while that reply is an untouched suggestion (email.reply_suggestion_use makes it a draft). */
+    preparedReplyIsSuggestion: prepared?.suggested ?? false,
   }
 }
 
@@ -540,7 +544,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
     ),
     write(
       'email.mailbox_set_ai',
-      'Switch a mailbox’s AI help on or off (all on by default): triage = to-dos or a summary above arrived mail, replies = a prepared reply in Drafts when a mail needs one, spam = arrived spam sorted into Spam. For a mailbox you read; the owner and admins for any.',
+      'Switch a mailbox’s AI help on or off (all on by default): triage = to-dos or a summary above arrived mail, replies = a suggested reply on a mail that needs one (it becomes a draft once someone uses or changes it), spam = arrived spam sorted into Spam. For a mailbox you read; the owner and admins for any.',
       aiInput,
       () => fact('activity_email_mailbox_set_ai'),
       async (ctx, i: z.infer<typeof aiInput>) => mailboxOut(await setMailboxAi(await inbox(), actor(ctx), i)),
@@ -734,6 +738,23 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
         return { draftId: i.draftId, deleted: true }
       },
       { approvalRisk: 'destructive' },
+    ),
+    write(
+      'email.reply_suggestion_use',
+      'Take up the AI’s suggested reply to a mail (preparedReplyDraftId from email.mail_read): it becomes a normal draft in Drafts, to change and send. Nothing is sent.',
+      draftRefInput,
+      () => fact('activity_email_reply_suggestion_use'),
+      async (ctx, i: z.infer<typeof draftRefInput>) => draftOut(await useSuggestion(await inbox(), actor(ctx), i)),
+    ),
+    write(
+      'email.reply_suggestion_dismiss',
+      'Dismiss the AI’s suggested reply to a mail (only an untouched suggestion; a draft is deleted with email.draft_delete).',
+      draftRefInput,
+      () => fact('activity_email_reply_suggestion_dismiss'),
+      async (ctx, i: z.infer<typeof draftRefInput>) => {
+        await dismissSuggestion(await inbox(), actor(ctx), i)
+        return { draftId: i.draftId, dismissed: true }
+      },
     ),
     write(
       'email.draft_send',

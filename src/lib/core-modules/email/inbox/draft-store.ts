@@ -25,6 +25,8 @@ export type DraftRow = {
   subject: string
   body: string
   origin: DraftOrigin
+  /** An AI reply nobody took up yet: on its mail only, not in Drafts (0294). */
+  suggested: boolean
   /** Counts the saves; a write names the version it was made from. */
   version: number
   sendingAt: Date | null
@@ -57,8 +59,9 @@ export const SENDING_STALE_MS = 10 * 60 * 1000
 export type DraftStore = {
   insert(row: DraftRow, files: DraftFile[]): Promise<void>
   get(id: string): Promise<DraftRow | null>
-  /** A mailbox's drafts, last changed first. */
+  /** A mailbox's drafts, last changed first; never the untouched suggestions. */
   list(mailboxId: string, limit: number): Promise<Array<DraftRow & { hasAttachments: boolean }>>
+  /** Never the untouched suggestions. */
   count(mailboxId: string): Promise<number>
   /** The drafts that answer or forward these mails. */
   forParents(messageIds: string[]): Promise<DraftRow[]>
@@ -68,7 +71,8 @@ export type DraftStore = {
   files(draftId: string): Promise<DraftFile[]>
   /**
    * In one transaction, only when the draft is still at `version` and not being sent: the patch, the
-   * files added and removed, version + 1. Null when it is not (changed, being sent, or gone).
+   * files added and removed, version + 1. A person's save: a suggestion becomes a normal draft.
+   * Null when it is not (changed, being sent, or gone).
    */
   update(id: string, version: number, patch: DraftPatch, files: { add: DraftFile[]; remove: string[] }): Promise<DraftRow | null>
   /** Takes the draft for one send, only at `version` and when no other send holds it. */
@@ -79,6 +83,10 @@ export type DraftStore = {
   delete(id: string, version: number): Promise<boolean>
   /** The sent draft goes, whatever its state. */
   deleteSent(id: string): Promise<void>
+  /** A suggestion becomes a normal draft (in Drafts), only at `version`; the row, or null. */
+  adopt(id: string, version: number, by: string, at: Date): Promise<DraftRow | null>
+  /** The untouched suggestions answering these mails go (their mail left the inbox). */
+  dropSuggestions(messageIds: string[]): Promise<void>
 }
 
 const { bytes: _bytes, ...attachmentColumns } = getTableColumns(inboxDraftAttachments)
@@ -109,13 +117,13 @@ export function dbDraftStore(db: AppDatabase): DraftStore {
           hasAttachments: sql<boolean>`${withFiles}`,
         })
         .from(inboxDrafts)
-        .where(eq(inboxDrafts.mailboxId, mailboxId))
+        .where(and(eq(inboxDrafts.mailboxId, mailboxId), eq(inboxDrafts.suggested, false)))
         .orderBy(desc(inboxDrafts.updatedAt), desc(inboxDrafts.id))
         .limit(limit)
       return rows.map((r) => ({ ...r.draft, hasAttachments: Boolean(r.hasAttachments) }))
     },
     async count(mailboxId) {
-      return db.$count(inboxDrafts, eq(inboxDrafts.mailboxId, mailboxId))
+      return db.$count(inboxDrafts, and(eq(inboxDrafts.mailboxId, mailboxId), eq(inboxDrafts.suggested, false)))
     },
     async forParents(messageIds) {
       if (messageIds.length === 0) return []
@@ -137,7 +145,7 @@ export function dbDraftStore(db: AppDatabase): DraftStore {
         if (!before) return null
         const [row] = await tx
           .update(inboxDrafts)
-          .set({ ...patch, version: version + 1, sendingAt: null })
+          .set({ ...patch, suggested: false, version: version + 1, sendingAt: null })
           .where(and(eq(inboxDrafts.id, id), eq(inboxDrafts.version, version), notSending(patch.updatedAt)))
           .returning()
         if (!row) return null
@@ -178,6 +186,27 @@ export function dbDraftStore(db: AppDatabase): DraftStore {
       await db.transaction(async (tx) => {
         const [gone] = await tx.delete(inboxDrafts).where(eq(inboxDrafts.id, id)).returning({ mailboxId: inboxDrafts.mailboxId })
         if (gone) await tx.execute(notify(gone.mailboxId))
+      })
+    },
+    async adopt(id, version, by, at) {
+      return db.transaction(async (tx) => {
+        const [row] = await tx
+          .update(inboxDrafts)
+          .set({ suggested: false, version: version + 1, updatedBy: by, updatedAt: at })
+          .where(and(eq(inboxDrafts.id, id), eq(inboxDrafts.version, version), notSending(at)))
+          .returning()
+        if (row) await tx.execute(notify(row.mailboxId))
+        return row ?? null
+      })
+    },
+    async dropSuggestions(messageIds) {
+      if (messageIds.length === 0) return
+      await db.transaction(async (tx) => {
+        const gone = await tx
+          .delete(inboxDrafts)
+          .where(and(inArray(inboxDrafts.parentId, messageIds), eq(inboxDrafts.suggested, true), isNull(inboxDrafts.sendingAt)))
+          .returning({ mailboxId: inboxDrafts.mailboxId })
+        for (const box of new Set(gone.map((g) => g.mailboxId))) await tx.execute(notify(box))
       })
     },
   }

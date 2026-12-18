@@ -111,13 +111,14 @@ export type ReaderMessage = {
   preparedReply: PreparedReply | null
 }
 
-export type PreparedReply = { draftId: string; version: number; text: string }
+/** `suggested`: nobody took it up yet, so it is on this mail only, not in Drafts. */
+export type PreparedReply = { draftId: string; version: number; text: string; suggested: boolean }
 
 /** The draft's own words: without the quoted mail below them, when that is still as it was added. */
 function preparedOf(d: DraftRow | undefined, parent: MessageRow): PreparedReply | null {
   if (!d) return null
   const quote = quotedReply(parent)
-  return { draftId: d.id, version: d.version, text: d.body.endsWith(quote) ? d.body.slice(0, -quote.length) : d.body }
+  return { draftId: d.id, version: d.version, suggested: d.suggested, text: d.body.endsWith(quote) ? d.body.slice(0, -quote.length) : d.body }
 }
 
 export type MailNotes = {

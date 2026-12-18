@@ -37,5 +37,7 @@ export const EMAIL_INBOX_WRITE_TOOLS = [
   'email.draft_update',
   'email.draft_delete',
   'email.draft_send',
+  'email.reply_suggestion_use',
+  'email.reply_suggestion_dismiss',
   'email.log_cancel',
 ] as const

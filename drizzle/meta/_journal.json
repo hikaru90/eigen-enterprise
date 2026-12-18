@@ -2003,6 +2003,13 @@
       "when": 1795200000293,
       "tag": "0293_stored_facts",
       "breakpoints": true
+    },
+    {
+      "idx": 294,
+      "version": "7",
+      "when": 1795200000294,
+      "tag": "0294_inbox_draft_suggestions",
+      "breakpoints": true
     }
   ]
 }

@@ -144,6 +144,7 @@ async function prepareReply(d: TriageDeps, payer: string, box: MailboxRow, messa
           subject: replySubject(message.subject),
           body: `${reply}${quotedReply(message)}`,
           origin: 'ai',
+          suggested: true,
           version: 1,
           sendingAt: null,
           createdBy: null,
