@@ -1,7 +1,7 @@
 import type { AssistantAttachment } from './attachments'
 import type { ChatRoute } from '$lib/chat/chat-routes'
 import type { ApprovalModeState, AssistantConversation } from './types'
-import { SvelteMap } from 'svelte/reactivity'
+import { SvelteMap, SvelteSet } from 'svelte/reactivity'
 import { z } from 'zod'
 import { replyCostOpen, replyCostSchema, type AiUsageToday } from '$lib/ai-usage/usage'
 import {
@@ -149,7 +149,7 @@ export class AssistantChat {
   #sentFiles = new SvelteMap<string, AssistantAttachment[]>()
   #abort: AbortController | null = null
   /** The streams of steering messages (sent while a turn runs); Stop and New conversation end them too. */
-  #steerAborts = new Set<AbortController>()
+  #steerAborts = new SvelteSet<AbortController>()
   #loading: Promise<void> | null = null
   /** Bumped per load: a load that was overtaken (another chat opened meanwhile) is dropped. */
   #loadSeq = 0
