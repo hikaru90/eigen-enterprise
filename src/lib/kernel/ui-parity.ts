@@ -633,6 +633,11 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/hub/contributions/[remoteId] PUT': transport(HUB),
   '/api/hub/installs/[installId] DELETE': transport(HUB),
   '/api/hub/register POST': transport(HUB),
+  // The pinned trace-hub 1.0.0 bundle still declares its intake routes; the core no longer forwards
+  // /api/hub/traces (traces stay private, hubs/w3), so they are unreachable until trace-hub leaves the lock.
+  '/api/hub/traces DELETE': transport(HUB),
+  '/api/hub/traces POST': transport(HUB),
+  '/api/hub/traces/[batchId] DELETE': transport(HUB),
   // The sign-in relay (plan/phase-connect-relay.md §3): installs start, redeem and refresh, signed.
   '/api/hub/connect/start POST': transport(HUB),
   '/api/hub/connect/redeem POST': transport(HUB),

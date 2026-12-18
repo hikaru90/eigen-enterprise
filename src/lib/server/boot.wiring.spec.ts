@@ -951,6 +951,19 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'traces.list',
   'traces.get',
   'traces.stats',
+  // traces 1.x tools ee-mod-traces 2.0 keeps through the deprecation window (owner/admin, as before).
+  'traces.notice_get',
+  'traces.notice_seen',
+  'traces.sent_get',
+  'traces.sent_list',
+  'traces.settings_get',
+  'traces.settings_set',
+  'traces.withdraw',
+  // The makers' trace hub reads: ee-mod-trace-hub 1.0.0 is still pinned in modules.lock.json.
+  'trace_hub.get',
+  'trace_hub.list',
+  'trace_hub.release_health',
+  'trace_hub.stats',
   'demo.guest_access_get',
   'demo.guest_access_set',
   // U2 §7: the module hub's reads and summarise are the hub box's admins' (and agent's).
