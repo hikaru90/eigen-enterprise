@@ -10,6 +10,7 @@
   import ReplyAll from '@lucide/svelte/icons/reply-all'
   import Star from '@lucide/svelte/icons/star'
   import { enhance } from '$app/forms'
+  import { SvelteSet } from 'svelte/reactivity'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import type { AgentReport } from '$lib/errors/agent-report'
@@ -68,7 +69,7 @@
    * date; a click opens or closes one. `toggled` holds the reader's clicks
    * against that default.
    */
-  let toggled = $state<ReadonlySet<string>>(new Set())
+  const toggled = new SvelteSet<string>()
   const now = new Date()
   const many = $derived(reader.messages.length > 1)
   function isOpen(id: string, index: number): boolean {
@@ -76,9 +77,7 @@
     return toggled.has(id) ? !byDefault : byDefault
   }
   function toggle(id: string) {
-    const next = new Set(toggled)
-    if (!next.delete(id)) next.add(id)
-    toggled = next
+    if (!toggled.delete(id)) toggled.add(id)
   }
   const linkClass =
     'inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60'
