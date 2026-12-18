@@ -109,6 +109,14 @@ const childEnv = {
   LIVEKIT_API_URL: 'http://127.0.0.1:7880',
   LIVEKIT_API_KEY: 'rehearsal',
   LIVEKIT_API_SECRET: `rehearsal-${randomBytes(24).toString('hex')}`,
+  // The demo seed (demo >= 1.3.0) puts the Support chat live, and support >= 0.2.1 refuses to go
+  // live without a decision, chat and embedding model resolvable. Throwaway eigenInference settings
+  // make them resolvable; nothing listens on that port, so any model call fails fast.
+  PLATFORM_LLM_PROVIDER: 'opper',
+  PLATFORM_LLM_BASE_URL: 'http://127.0.0.1:9/v3/compat',
+  PLATFORM_LLM_API_KEY: `rehearsal-${randomBytes(24).toString('hex')}`,
+  PLATFORM_LLM_MODEL_CHAT: 'rehearsal',
+  PLATFORM_LLM_MODEL_EMBEDDING: 'ovhcloud/Qwen3-Embedding-8B',
 }
 
 let interrupted = false
