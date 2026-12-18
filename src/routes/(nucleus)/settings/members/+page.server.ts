@@ -25,8 +25,6 @@ import {
   readOpenJoin,
   setOpenJoin,
 } from '$lib/server/members'
-import { readCompanyLanguage, setCompanyLanguage } from '$lib/server/members/language'
-import { dbLanguageStore } from '$lib/server/members/language-db'
 
 /**
  * Settings → Members: the owner and admins see who belongs to the company,
@@ -80,11 +78,10 @@ export const load: PageServerLoad = async (event) => {
   if (!roleCan(actor.role, 'members.manage'))
     error(403, 'Only the owner or an admin can manage members.')
   const deps = await memberDeps()
-  const [list, groups, openJoin, companyLanguage, plan, privacy] = await Promise.all([
+  const [list, groups, openJoin, plan, privacy] = await Promise.all([
     listMembers(actor, deps),
     listGroups(actor, await groupDeps()),
     readOpenJoin(actor, await openJoinDeps()),
-    readCompanyLanguage(actor, { store: dbLanguageStore }),
     _planDeps.usage(),
     _privacyDeps.read(),
   ])
@@ -93,7 +90,6 @@ export const load: PageServerLoad = async (event) => {
     groups,
     ...openJoin,
     privacy: privacyLine(privacy, list.members),
-    companyLanguage: companyLanguage.locale,
     plan,
     me: { id: user.id, role: actor.role },
     companyName: deps.companyName,
@@ -108,7 +104,6 @@ type MembersAction =
   | 'updateGroup'
   | 'deleteGroup'
   | 'setOpenJoin'
-  | 'setCompanyLanguage'
   | 'billing'
 
 const ATTEMPTED: Record<MembersAction, string> = {
@@ -119,7 +114,6 @@ const ATTEMPTED: Record<MembersAction, string> = {
   updateGroup: 'Changing a group (Settings → Members)',
   deleteGroup: 'Deleting a group (Settings → Members)',
   setOpenJoin: 'Switching open join (Settings → Members)',
-  setCompanyLanguage: 'Setting the company language (Settings → Members)',
   billing: 'Opening payment and invoices (Settings → Members)',
 }
 
@@ -139,8 +133,6 @@ function agentInput(action: MembersAction, form: FormData): Record<string, unkno
       return { on: str('on') }
     case 'billing':
       return {}
-    case 'setCompanyLanguage':
-      return { locale: str('locale') }
     case 'createGroup':
     case 'updateGroup':
       return {
@@ -276,17 +268,6 @@ export const actions: Actions = {
         await humanActor(event.locals.user!.id),
         { on: raw === 'true' },
         await openJoinDeps(),
-      )
-    }),
-  setCompanyLanguage: (event) =>
-    act(event, 'setCompanyLanguage', async (form) => {
-      const raw = form.get('locale')?.toString()
-      if (raw !== 'en' && raw !== 'de')
-        throw new MemberError('invalid_input', m.settings_members_pick_language())
-      await setCompanyLanguage(
-        await humanActor(event.locals.user!.id),
-        { locale: raw },
-        { store: dbLanguageStore },
       )
     }),
 }

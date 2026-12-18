@@ -389,7 +389,7 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
       name: 'members.get_company_language',
       module: MEMBERS_MODULE_ID,
       summary:
-        'The company’s default language (Settings → Members): what members who never chose their own language see. locale null = never set (English).',
+        'The company’s default language (Settings → Company): what members who never chose their own language see. locale null = never set (English).',
       auditClass: 'read',
       inputSchema: listInput,
       permission: { roles: ['admin', 'agent'] },
@@ -400,7 +400,7 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
       name: 'members.set_company_language',
       module: MEMBERS_MODULE_ID,
       summary:
-        'Set the company’s default language, en or de (Settings → Members). Members who chose their own language keep it; everyone else sees the company language.',
+        'Set the company’s default language, en or de (Settings → Company). Members who chose their own language keep it; everyone else sees the company language.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: (input: z.infer<typeof companyLanguageInput>) =>

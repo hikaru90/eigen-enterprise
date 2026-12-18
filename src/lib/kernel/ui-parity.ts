@@ -693,7 +693,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/settings/members ?/deleteGroup': tool('members.group_delete'),
   '/(nucleus)/settings/members ?/invite': tool('members.invite'),
   '/(nucleus)/settings/members ?/remove': tool('members.remove'),
-  '/(nucleus)/settings/members ?/setCompanyLanguage': tool('members.set_company_language'),
+  '/(nucleus)/settings/company ?/setCompanyLanguage': tool('members.set_company_language'),
   '/(nucleus)/settings/members ?/setOpenJoin': tool('members.set_open_join'),
   '/(nucleus)/settings/members ?/setRole': tool('members.set_role'),
   '/(nucleus)/settings/members ?/updateGroup': tool('members.group_update'),

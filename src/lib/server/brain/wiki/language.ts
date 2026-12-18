@@ -3,7 +3,7 @@ import { WIKI_WRITE_SYSTEM } from './write-system'
 
 /**
  * The one language the whole wiki is written in (live, 2026-12-03: German sources became English
- * pages, because the prompt named no language): the company language (Settings → Members) when
+ * pages, because the prompt named no language): the company language (Settings → Company) when
  * set, else the company owner's own. Structure only: settings are read, no text is inspected.
  */
 export type WikiLanguageDeps = {

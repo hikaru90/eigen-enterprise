@@ -17,6 +17,7 @@
   import LogoCropper from '$lib/components/settings/logo-cropper.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
+  import { UI_LOCALE_OPTIONS } from '$lib/i18n/ui-locale'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
@@ -34,6 +35,9 @@
    * (Contribute `8c371cea`); "Save logo" uploads the file with that crop. The
    * server keeps the upload as the original, so "Adjust crop" can change the
    * crop later without uploading again. An SVG uploads as it is.
+   *
+   * The company language (the default everyone sees) is set here, with the
+   * other company-wide settings (it used to sit in Settings → Members).
    */
   let { data, form }: PageProps = $props()
 
@@ -45,6 +49,7 @@
       ? form
       : null,
   )
+  const languageResult = $derived(form?.action === 'setCompanyLanguage' ? form : null)
 
   /** What this page knows before the server answers: a file on its way, or why it was not sent. */
   type LogoLocal = { kind: 'uploading'; label: string } | { kind: 'refused'; error: string }
@@ -343,6 +348,46 @@
       {m.settings_company_logo_mac_hint()}
     </p>
   </section>
+
+  <form
+    method="post"
+    action="?/setCompanyLanguage"
+    use:enhance={() =>
+      async ({ update }) => {
+        await update({ reset: false })
+      }}
+    class="space-y-3 rounded-lg border border-border p-4"
+    data-testid="company-language"
+  >
+    <div>
+      <h3 class="text-sm font-medium">{m.company_language_title()}</h3>
+      <p class="text-xs text-foreground/60">{m.company_language_help()}</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <select
+        name="locale"
+        aria-label={m.company_language_title()}
+        class="border border-border bg-background px-2 py-1 text-xs"
+        data-testid="company-language-select"
+        value={data.companyLanguage ?? 'en'}
+      >
+        {#each UI_LOCALE_OPTIONS as option (option.value)}
+          <option value={option.value}>{option.label}</option>
+        {/each}
+      </select>
+      <Button type="submit" size="sm" data-testid="company-language-save">{m.company_language_save()}</Button>
+    </div>
+    {#if languageResult?.error}
+      <ErrorNotice
+        class="text-xs"
+        error={languageResult.error}
+        agent={'agent' in languageResult ? languageResult.agent : null}
+        attempted={m.company_language_attempted()}
+      />
+    {:else if languageResult?.ok}
+      <p class="text-xs text-foreground/60" role="status">{m.settings_company_saved()}</p>
+    {/if}
+  </form>
 
   <!-- Traces: the traces module's page (its own route under /settings/company/signals); navigation only. -->
   <a

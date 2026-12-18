@@ -229,3 +229,9 @@ describe('payment and invoices', () => {
     roleOf.value = 'owner'
   })
 })
+
+describe('Settings → Members: the company language moved to Settings → Company', () => {
+  it('has no company-language action here (it is set once, in Settings → Company)', () => {
+    expect('setCompanyLanguage' in actions).toBe(false)
+  })
+})

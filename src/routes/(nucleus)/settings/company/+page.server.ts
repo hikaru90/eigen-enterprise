@@ -9,6 +9,9 @@ import { removeCompanyLogo, saveCompanyName } from '$lib/server/company/service'
 import { companyProfileStore } from '$lib/server/company/store'
 import { refusalReport } from '$lib/server/errors/report'
 import { companyIdentity } from '$lib/server/overview/sources'
+import { humanActor, MemberError } from '$lib/server/members'
+import { readCompanyLanguage, setCompanyLanguage } from '$lib/server/members/language'
+import { dbLanguageStore } from '$lib/server/members/language-db'
 
 /**
  * Settings → Company (Contribute `6a3b17ba`): the company's name and logo —
@@ -26,6 +29,10 @@ import { companyIdentity } from '$lib/server/overview/sources'
  * shared with the eigenEnterprise makers (plan/contribute-phone-home.md §5):
  * on by default, the exact field list, and where sending stands — the Make a
  * wish module's embed (contribute.share-settings, its own setSharing action).
+ *
+ * The company language (wish 1fa4af6f) is set here too, with the company-wide
+ * settings (moved from Settings → Members, wish 2026-12-18): the same service
+ * as members.set_company_language.
  */
 
 const REASON = 'Only the owner or an admin can change the company name and logo.'
@@ -40,18 +47,20 @@ function parseCrop(raw: FormDataEntryValue | null): unknown {
   }
 }
 
-type CompanyAction = 'saveName' | 'uploadLogo' | 'recropLogo'
+type CompanyAction = 'saveName' | 'uploadLogo' | 'recropLogo' | 'setCompanyLanguage'
 
 const ATTEMPTED: Record<CompanyAction, string> = {
   saveName: 'Saving the company name in Settings → Company',
   uploadLogo: 'Uploading the company logo in Settings → Company',
   recropLogo: 'Cropping the company logo again in Settings → Company',
+  setCompanyLanguage: 'Setting the company language in Settings → Company',
 }
 
 const WHERE: Record<CompanyAction, string> = {
   saveName: 'saveCompanyName (src/lib/server/company/service.ts)',
   uploadLogo: 'uploadCompanyLogo (src/lib/server/company/logo-actions.ts)',
   recropLogo: 'recropCompanyLogo (src/lib/server/company/logo-actions.ts)',
+  setCompanyLanguage: 'setCompanyLanguage (src/lib/server/members/language.ts)',
 }
 
 /** A refusal (not an exception): the person's sentence unchanged + the agent half. */
@@ -69,8 +78,11 @@ function refuse(status: number, action: CompanyAction, sentence: string, input?:
 }
 
 export const load: PageServerLoad = async (event) => {
-  await requireCapability(event.locals, 'company.manage', REASON)
-  const identity = await companyIdentity()
+  const { user } = await requireCapability(event.locals, 'company.manage', REASON)
+  const [identity, language] = await Promise.all([
+    companyIdentity(),
+    readCompanyLanguage(await humanActor(user.id), { store: dbLanguageStore }),
+  ])
   return {
     company: {
       name: identity.name,
@@ -84,6 +96,8 @@ export const load: PageServerLoad = async (event) => {
           }
         : null,
     },
+    // The company's default UI language (null: never chosen, so English).
+    companyLanguage: language.locale,
     // Sharing proposals with the makers (plan/contribute-phone-home.md §5): the Make a wish module's
     // embed; owner only (its card renders nothing for an admin), its own setSharing action.
     share: await loadEmbed(event, 'contribute.share-settings'),
@@ -126,5 +140,18 @@ export const actions: Actions = {
     const { user } = await requireCapability(locals, 'company.manage', REASON)
     await removeCompanyLogo(user.id, companyStorage())
     return { action: 'removeLogo', ok: true }
+  },  setCompanyLanguage: async ({ locals, request }) => {
+    const { user } = await requireCapability(locals, 'company.manage', REASON)
+    const locale = (await request.formData()).get('locale')?.toString()
+    if (locale !== 'en' && locale !== 'de') {
+      return refuse(400, 'setCompanyLanguage', m.settings_members_pick_language(), { locale })
+    }
+    try {
+      await setCompanyLanguage(await humanActor(user.id), { locale }, { store: dbLanguageStore })
+    } catch (err) {
+      if (err instanceof MemberError) return refuse(403, 'setCompanyLanguage', err.message, { locale })
+      throw err
+    }
+    return { action: 'setCompanyLanguage', ok: true }
   },
 }
