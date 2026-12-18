@@ -46,6 +46,28 @@ function entry(written: WrittenEntry): ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   entry({
+    version: '0.6.6',
+    date: '2026-12-18',
+    en: [
+      'Error messages, refusals and notices from every module now come in your language too: Drive, Calendar, Calls, Messages, Contacts, CRM, AI co-workers, Recap, SEO, Domains, Brand, Website, Make a wish, Support and the demo.',
+      'Activity and Overview show what you and the assistant did in your own language.',
+      'Questions the assistant asks you to decide, errors on sent mails, domain check problems and the reason a newsletter paused itself are shown in your language.',
+      'Emails to guests outside the company (call and calendar invitations, replies) are written in the company\'s language.',
+      'Traces stay on your own server: nothing is sent anywhere, and Settings › Company › Traces shows your company\'s own traces.',
+      'Support: the chat in each hosted instance signs in with a pass from eigenEnterprise Cloud; sites no longer have a secret to copy.',
+      'Make a wish: the makers\' answer (shipped, declined, a note) comes back to your board.',
+    ],
+    de: [
+      'Fehlermeldungen, Ablehnungen und Hinweise aus allen Modulen kommen jetzt auch in deiner Sprache: Ablage, Kalender, Anrufe, Nachrichten, Kontakte, CRM, KI-Kollegen, Rückblick, SEO, Domains, Marke, Webseite, Wünsche, Support und die Demo.',
+      'Aktivität und Übersicht zeigen in deiner Sprache, was du und der Assistent getan habt.',
+      'Fragen, die der Assistent dir zur Entscheidung stellt, Fehler bei gesendeten Mails, Probleme bei der Domainprüfung und der Grund, warum ein Newsletter pausiert wurde, erscheinen in deiner Sprache.',
+      'E-Mails an Gäste außerhalb der Firma (Einladungen zu Anrufen und Terminen, Antworten) sind in der Sprache der Firma geschrieben.',
+      'Traces bleiben auf deinem eigenen Server: Nichts wird irgendwohin gesendet, und Einstellungen › Firma › Traces zeigt die eigenen Traces deiner Firma.',
+      'Support: Der Chat in jeder gehosteten Instanz meldet sich mit einem Pass von eigenEnterprise Cloud an; Seiten haben kein Geheimnis mehr zum Kopieren.',
+      'Wünsche: Die Antwort der Macher (ausgeliefert, abgelehnt, eine Notiz) kommt zurück auf dein Board.',
+    ],
+  }),
+  entry({
     version: '0.6.5',
     date: '2026-12-17',
     en: [
