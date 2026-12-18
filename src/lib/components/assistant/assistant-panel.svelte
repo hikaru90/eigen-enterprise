@@ -84,6 +84,19 @@
     assistant.commitWidth()
   }
 
+  /** Double-click on the edge: the split goes back to the middle and stays there. */
+  function onEdgeDoubleClick(event: MouseEvent): void {
+    const area = (event.currentTarget as HTMLElement).closest('aside')?.parentElement
+    if (area) assistant.splitInMiddle(area.clientWidth, true)
+  }
+
+  /** The panel opens split in the middle of the page area while no width was chosen (wish d553350c). */
+  function splitOnOpen(node: HTMLElement): void {
+    if (!assistant.widthChosen && isDesktop() && node.parentElement) {
+      assistant.splitInMiddle(node.parentElement.clientWidth, false)
+    }
+  }
+
   function onEdgeKeydown(event: KeyboardEvent): void {
     const step = event.key === 'ArrowLeft' ? KEY_STEP : event.key === 'ArrowRight' ? -KEY_STEP : 0
     if (!step) return
@@ -118,6 +131,7 @@
     aria-label={m.chat_panel_label()}
     data-testid="assistant-panel"
     data-dragging={dragging ? 'true' : undefined}
+    use:splitOnOpen
     style="--assistant-panel-w: {assistant.width}px{isDesktop() ? '' : `; ${MOBILE_SHEET_STYLE}`}"
     transition:panelSlide={{
       side: 'right',
@@ -140,10 +154,18 @@
       aria-valuenow={assistant.width}
       tabindex="0"
       data-testid="assistant-resize"
-      class="absolute inset-y-0 -left-1 z-10 hidden w-2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-[3px] after:w-px after:bg-transparent hover:after:bg-primary/40 focus-visible:after:bg-primary md:block"
+      title={m.chat_panel_resize_hint()}
+      class="group absolute inset-y-0 -left-1.5 z-10 hidden w-3 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-[5px] after:w-px after:bg-transparent hover:after:bg-primary/40 focus-visible:after:bg-primary md:block"
       onpointerdown={onPointerDown}
+      ondblclick={onEdgeDoubleClick}
       onkeydown={onEdgeKeydown}
-    ></div>
+    >
+      <!-- The grip: shows the edge can be dragged. -->
+      <span
+        aria-hidden="true"
+        class="absolute top-1/2 left-[3px] h-8 w-[5px] -translate-y-1/2 rounded-full bg-border transition-colors group-hover:bg-primary/50 group-focus-visible:bg-primary"
+      ></span>
+    </div>
 
     <header
       class="flex h-12 shrink-0 items-center gap-1 border-b border-border px-2 pt-[env(safe-area-inset-top)]"

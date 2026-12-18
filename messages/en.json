@@ -5292,5 +5292,6 @@
   "ui_ai_usage_pill_loading": "Reading the breakdown…",
   "ui_ai_usage_pill_calls": "{count} calls",
   "ui_ai_usage_pill_all": "All my AI usage",
-  "ui_ai_usage_pill_settings": "AI settings"
+  "ui_ai_usage_pill_settings": "AI settings",
+  "chat_panel_resize_hint": "Drag to resize · double-click to split in the middle"
 }

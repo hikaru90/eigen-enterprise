@@ -207,7 +207,7 @@
   {:else}
     <div
       bind:this={transcriptEl}
-      class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-4 pb-4"
+      class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-[max(1rem,calc((100%-48rem)/2))] pt-4 pb-4"
       role="log"
       aria-label={m.chat_transcript_label()}
       data-testid="nucleus-transcript"

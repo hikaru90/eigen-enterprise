@@ -10,7 +10,7 @@ import { FakeMediaRecorder, installVoiceDoubles } from '$lib/test/voice-doubles'
 import { DICTATION_MISSING_MESSAGE } from '$lib/voice/dictation-readiness'
 import { HANDOFF_PENDING_KEY } from './handoff'
 import { PANEL_SESSION_KEY } from './panel-session'
-import { PANEL_DEFAULT_WIDTH, PANEL_MIN_WIDTH, PANEL_WIDTH_KEY, panelMaxWidth } from './panel-width'
+import { PANEL_MIN_WIDTH, PANEL_WIDTH_KEY, middleSplitWidth, panelMaxWidth } from './panel-width'
 
 /**
  * The one assistant (polish P-1) in the real shell: the top bar, ⌘K, the
@@ -483,10 +483,28 @@ describe('assistant panel', () => {
     expect(JSON.parse(sessionStorage.getItem(PANEL_SESSION_KEY)!)).toMatchObject({ tab: 'chat', run: 9 })
   })
 
-  it('resizes by dragging its left edge, within 320px and 60% of the window, and remembers it', async () => {
+  /** Where the panel opens with no remembered width: split in the middle of the area it shares (wish d553350c). */
+  const middle = () => middleSplitWidth(panel().element().parentElement!.clientWidth, window.innerWidth)
+
+  it('opens split in the middle; a double-click on the edge puts it back there and remembers it', async () => {
     await openPanel()
     const edge = page.getByTestId('assistant-resize')
-    await expect.element(edge).toHaveAttribute('aria-valuenow', String(PANEL_DEFAULT_WIDTH))
+    const start = middle()
+    await expect.element(edge).toHaveAttribute('aria-valuenow', String(start))
+    expect(localStorage.getItem(PANEL_WIDTH_KEY)).toBeNull()
+    edge.element().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    await expect.element(edge).toHaveAttribute('aria-valuenow', String(Math.min(start + 24, panelMaxWidth(window.innerWidth))))
+    edge.element().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    await expect.element(edge).toHaveAttribute('aria-valuenow', String(start))
+    expect(localStorage.getItem(PANEL_WIDTH_KEY)).toBe(String(start))
+  })
+
+  it('resizes by dragging its left edge, within 320px and 60% of the window, and remembers it', async () => {
+    localStorage.setItem(PANEL_WIDTH_KEY, String(PANEL_MIN_WIDTH + 100))
+    const START_WIDTH = PANEL_MIN_WIDTH + 100
+    await openPanel()
+    const edge = page.getByTestId('assistant-resize')
+    await expect.element(edge).toHaveAttribute('aria-valuenow', String(START_WIDTH))
     const el = edge.element()
     const drag = (fromX: number, toX: number) => {
       el.dispatchEvent(
@@ -495,10 +513,10 @@ describe('assistant panel', () => {
       window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: toX }))
       window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, clientX: toX }))
     }
-    expect(panelMaxWidth(window.innerWidth)).toBeGreaterThan(PANEL_DEFAULT_WIDTH + 40)
+    expect(panelMaxWidth(window.innerWidth)).toBeGreaterThan(START_WIDTH + 40)
     // Wider by 40px.
     drag(800, 760)
-    await expect.element(edge).toHaveAttribute('aria-valuenow', String(PANEL_DEFAULT_WIDTH + 40))
+    await expect.element(edge).toHaveAttribute('aria-valuenow', String(START_WIDTH + 40))
     // Far to the left: capped at 60% of the window.
     drag(800, -5000)
     const max = panelMaxWidth(window.innerWidth)
@@ -538,6 +556,8 @@ describe('assistant panel', () => {
   })
 
   it('disables transition while pointer resize drag is active and closes cleanly', async () => {
+    const START_WIDTH = PANEL_MIN_WIDTH + 100
+    localStorage.setItem(PANEL_WIDTH_KEY, String(START_WIDTH))
     await openPanel()
     const edge = page.getByTestId('assistant-resize')
     const el = edge.element()
@@ -546,7 +566,7 @@ describe('assistant panel', () => {
     await expect.element(panel()).toHaveAttribute('data-dragging', 'true')
 
     window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: 760 }))
-    await expect.element(edge).toHaveAttribute('aria-valuenow', String(PANEL_DEFAULT_WIDTH + 40))
+    await expect.element(edge).toHaveAttribute('aria-valuenow', String(START_WIDTH + 40))
 
     window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, clientX: 760 }))
     await expect.element(panel()).not.toHaveAttribute('data-dragging')

@@ -52,3 +52,12 @@ describe('assistant panel width', () => {
     expect(() => writePanelWidth(broken, 400)).not.toThrow()
   })
 })
+
+describe('middleSplitWidth (wish d553350c)', () => {
+  it('takes half of the shared area, within the bounds', async () => {
+    const { middleSplitWidth, PANEL_MIN_WIDTH } = await import('./panel-width')
+    expect(middleSplitWidth(1200, 1440)).toBe(600)
+    expect(middleSplitWidth(500, 800)).toBe(PANEL_MIN_WIDTH)
+    expect(middleSplitWidth(2000, 1000)).toBe(600)
+  })
+})

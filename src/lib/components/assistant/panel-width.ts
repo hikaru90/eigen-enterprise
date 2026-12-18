@@ -21,6 +21,15 @@ export function clampPanelWidth(width: number, viewportWidth: number): number {
   return Math.round(Math.min(Math.max(width, PANEL_MIN_WIDTH), panelMaxWidth(viewportWidth)))
 }
 
+/**
+ * The split in the middle (wish d553350c): the panel takes half of the area it shares with the
+ * page (the shell's content panel), within the usual bounds. The panel opens there while no width
+ * is remembered, and a double-click on its edge puts it back there.
+ */
+export function middleSplitWidth(containerWidth: number, viewportWidth: number): number {
+  return clampPanelWidth(containerWidth / 2, viewportWidth)
+}
+
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
 
 /** The remembered width, or null when nothing (usable) is stored. */
