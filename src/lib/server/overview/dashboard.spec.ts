@@ -47,20 +47,20 @@ vi.mock('$lib/server/db', () => {
     chain.limit = async () => rows()
     return chain
   }
-  return {
-    getDb: () => ({
-      select: () => ({
-        from: (table: { [k: symbol]: unknown }) => {
-          const name = String(
-            Object.getOwnPropertySymbols(table)
-              .map((s) => table[s])
-              .find((v) => typeof v === 'string'),
-          )
-          return query(() => (name === 'kernel_events' ? eventRows : journeyRows))
-        },
-      }),
+  const db = () => ({
+    select: () => ({
+      from: (table: { [k: symbol]: unknown }) => {
+        const name = String(
+          Object.getOwnPropertySymbols(table)
+            .map((s) => table[s])
+            .find((v) => typeof v === 'string'),
+        )
+        return query(() => (name === 'kernel_events' ? eventRows : journeyRows))
+      },
     }),
-  }
+  })
+  // Company-level reads (the founding journey) go through companyDb() (overview/sources.ts).
+  return { getDb: db, companyDb: db }
 })
 
 vi.mock('$lib/server/memory/assigned-tasks/live', () => ({ assignedTaskDeps: async () => assignedTasks.deps }))

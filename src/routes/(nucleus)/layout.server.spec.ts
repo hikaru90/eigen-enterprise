@@ -11,9 +11,11 @@ const { kernelHolder, journeyRows, profile, roleMock } = vi.hoisted(() => ({
 // The help bubble's EE_SUPPORT_PASS is read from $env/dynamic/private, which Vitest fills once at
 // start-up; the specs below set the pass per case, so the module reads the live process env.
 vi.mock('$env/dynamic/private', () => ({ env: process.env }))
-vi.mock('$lib/server/company/store', () => ({
-  companyProfileStore: () => ({ get: async () => (profile.row ? { ...profile.row, updatedBy: 'u', updatedAt: new Date() } : null) }),
-}))
+vi.mock('$lib/server/company/store', () => {
+  const store = () => ({ get: async () => (profile.row ? { ...profile.row, updatedBy: 'u', updatedAt: new Date() } : null) })
+  // The company identity reads through companyDb() (overview/sources.ts), so dbCompanyProfileStore.
+  return { companyProfileStore: store, dbCompanyProfileStore: store }
+})
 vi.mock('$lib/server/auth/user-role', () => ({ getUserRole: roleMock }))
 // The top bar's Make a wish button is the Make a wish module's embed (contribute.wish-button).
 const { embedMock } = vi.hoisted(() => ({ embedMock: vi.fn(async (_event: unknown, name: string) => ({ embed: name })) }))
@@ -27,8 +29,8 @@ vi.mock('../../../modules/index', () => ({ bootstrapKernel: () => kernelHolder.k
 vi.mock('../../lib/core-modules/orchestrator/brain', () => ({
   WEBSITE_FOUNDING_JOURNEY: { kind: 'website-founding' },
 }))
-vi.mock('$lib/server/db', () => ({
-  getDb: () => ({
+vi.mock('$lib/server/db', () => {
+  const db = () => ({
     select: () => ({
       from: () => {
         const chain: Record<string, unknown> = {}
@@ -37,8 +39,10 @@ vi.mock('$lib/server/db', () => ({
         return chain
       },
     }),
-  }),
-}))
+  })
+  // Company-level reads (the founding journey) go through companyDb() (overview/sources.ts).
+  return { getDb: db, companyDb: db }
+})
 
 const { readiness } = vi.hoisted(() => ({
   readiness: vi.fn(async (_userId: string) => ({ ready: false, missing: 'endpoint_key' }) as const),
