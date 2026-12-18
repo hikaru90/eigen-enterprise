@@ -21,13 +21,23 @@ export async function embedOneByOne(
 ): Promise<unknown> {
   const bodies: unknown[] = new Array(texts.length)
   let next = 0
+  let failed = false
   const worker = async () => {
-    while (next < texts.length) {
+    while (!failed && next < texts.length) {
       const i = next++
-      bodies[i] = await embedOne(texts[i]!)
+      try {
+        bodies[i] = await embedOne(texts[i]!)
+      } catch (error) {
+        failed = true
+        throw error
+      }
     }
   }
-  await Promise.all(Array.from({ length: Math.min(concurrency, texts.length) }, worker))
+  // A failure starts no further request, and the call settles only once every request in flight
+  // has: nothing of this batch keeps calling the model after the caller has seen the error.
+  const settled = await Promise.allSettled(Array.from({ length: Math.min(concurrency, texts.length) }, worker))
+  const rejected = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected')
+  if (rejected) throw rejected.reason
   return mergeEmbeddingBodies(bodies)
 }
 

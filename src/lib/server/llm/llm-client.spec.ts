@@ -2263,20 +2263,21 @@ describe('llm client response parsing and options', () => {
     )
   })
 
-  it('embedding logs and previews array input', async () => {
+  it('embedding logs and previews array input (each text is its own request: embedding-split.ts)', async () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => response(true, 200, { usage: { total_tokens: 2 }, data: [] })),
+      vi.fn(async () => response(true, 200, { usage: { total_tokens: 1 }, data: [{ embedding: [0.1], index: 0 }] })),
     )
     await llmCreateEmbeddings({
       task: 'memory.capture_embedding',
       userId: 'u1',
       input: ['short', 'x'.repeat(200)],
     })
+    expect(fetch).toHaveBeenCalledTimes(2)
     expect(logSpy).toHaveBeenCalledWith('[llm.embedding] input[0]: short')
     expect(logSpy).toHaveBeenCalledWith(
-      expect.stringMatching(/\[llm\.embedding\] input\[1\]: x+\.\.\./),
+      expect.stringMatching(/\[llm\.embedding\] input\[0\]: x+\.\.\./),
     )
     expect(logActivityCallMock).toHaveBeenCalledWith(
       expect.anything(),

@@ -20,6 +20,20 @@ describe('embedOneByOne', () => {
       return { data: [{ embedding: [1] }] }
     })).rejects.toThrow('LLM HTTP 400')
   })
+
+  it('after a failure starts no further request and settles only when the ones in flight have', async () => {
+    const started: string[] = []
+    let slowDone = false
+    await expect(embedOneByOne(['fail', 'slow', 'c', 'd'], async (t) => {
+      started.push(t)
+      if (t === 'fail') throw new Error('LLM HTTP 400')
+      await new Promise((r) => setTimeout(r, 10))
+      if (t === 'slow') slowDone = true
+      return { data: [{ embedding: [1] }] }
+    }, 2)).rejects.toThrow('LLM HTTP 400')
+    expect(slowDone).toBe(true)
+    expect(started).toEqual(['fail', 'slow'])
+  })
 })
 
 describe('mergeEmbeddingBodies', () => {

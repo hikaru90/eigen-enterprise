@@ -20,8 +20,8 @@ vi.mock('$lib/server/settings/member-ai-cap-page', () => ({ loadMemberAiCap: loa
 
 import { GET } from './+server'
 
-async function call(user: { id: string } | null) {
-  const res = (await GET({ locals: { user } } as never)) as Response
+async function call(user: { id: string } | null, url = new URL('http://localhost/api/assistant/usage')) {
+  const res = (await GET({ locals: { user }, url } as never)) as Response
   return { status: res.status, body: (await res.json()) as Record<string, unknown> }
 }
 
