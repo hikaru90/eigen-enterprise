@@ -2,6 +2,7 @@ import type { RequestEvent } from '@sveltejs/kit'
 import { randomUUID } from 'node:crypto'
 import { fail } from '@sveltejs/kit'
 import type { AiUsageToday } from '$lib/ai-usage/usage'
+import type { MyAiUsageOutput } from '$lib/kernel/member-ai-cap-tools'
 import { KernelError } from '$lib/kernel/errors'
 import { getUserRole, isAdminRole, kernelRolesFor } from '$lib/server/auth/user-role'
 import { appKernel } from '$lib/server/boot'
@@ -25,6 +26,23 @@ export async function loadMemberAiCap(userId: string): Promise<MemberAiCapPageDa
     { principal: { id: userId, kind: 'human', roles: kernelRolesFor(role) }, requestId: randomUUID() },
   )) as AiUsageToday
   return { usage }
+}
+
+/**
+ * The chat's AI usage pill dropdown (wish 2e5c0e37): today's use plus today's breakdown by
+ * product and task (settings.my_ai_usage {breakdown, from: today, to: today}, as the person).
+ */
+export async function loadMyAiUsageToday(userId: string, today: string): Promise<MyAiUsageOutput> {
+  const role = await getUserRole(userId)
+  if (!role) throw new Error(`No member ${userId}: the AI usage is read for a member of the company.`)
+  const kernel = await appKernel()
+  const out = (await kernel.registry.execute(
+    'settings.my_ai_usage',
+    { breakdown: true, from: today, to: today },
+    { principal: { id: userId, kind: 'human', roles: kernelRolesFor(role) }, requestId: randomUUID() },
+  )) as MyAiUsageOutput
+  if (!out.breakdown) throw new Error('settings.my_ai_usage answered without the breakdown it was asked for.')
+  return out
 }
 
 /** The form's amount: empty = no cap; otherwise a positive number of dollars. */

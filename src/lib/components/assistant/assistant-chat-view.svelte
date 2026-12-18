@@ -14,7 +14,7 @@
   import { resolve } from '$app/paths'
   import { replyCostAmount, replyCostLine, replyCostOpen, type ReplyCost } from '$lib/ai-usage/usage'
   import { putApprovalMode } from '$lib/chat/approvals-client'
-  import AiUsageMeter from '$lib/components/ai-usage-meter.svelte'
+  import AiUsagePill from '$lib/components/ai-usage-pill.svelte'
   import ApprovalCard from '$lib/components/approval-card.svelte'
   import ApprovalModeSelect from '$lib/components/approval-mode-select.svelte'
   import ChatMarkdown from '$lib/components/chat-markdown.svelte'
@@ -207,7 +207,7 @@
   {:else}
     <div
       bind:this={transcriptEl}
-      class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-4 pb-4"
+      class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-[max(1rem,calc((100%-48rem)/2))] pt-4 pb-4"
       role="log"
       aria-label={m.chat_transcript_label()}
       data-testid="nucleus-transcript"
@@ -504,13 +504,7 @@
       {/if}
       {#if chat.usage}
         <!-- In a narrow panel the header has no room: the meter sits here instead. -->
-        <a
-          href={resolve('/settings/llm')}
-          class="rounded-full @sm:hidden"
-          data-testid="assistant-usage-footer-link"
-        >
-          <AiUsageMeter usage={chat.usage} variant="compact" testid="assistant-usage-footer" />
-        </a>
+        <AiUsagePill usage={chat.usage} testid="assistant-usage-footer" class="@sm:hidden" />
       {:else if chat.usageFailed}
         <p class="text-xs text-muted-foreground" data-testid="assistant-usage-failed">
           {m.chat_usage_failed()}

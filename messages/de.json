@@ -5284,5 +5284,14 @@
   "activity_memory_unbind_agent_project": "Einen verbundenen Agenten von einem Projekt gelöst",
   "activity_memory_capture_thought": "Einen Gedanken gespeichert",
   "activity_memory_create_text_file": "Eine Notiz geschrieben",
-  "activity_memory_update_text_file": "Eine Notiz geändert"
+  "activity_memory_update_text_file": "Eine Notiz geändert",
+  "ui_ai_usage_pill_label": "Deine KI-Nutzung heute — Aufschlüsselung zeigen",
+  "ui_ai_usage_pill_by_task": "Heute nach Aufgabe",
+  "ui_ai_usage_pill_nothing": "Heute noch keine KI-Aufrufe von dir.",
+  "ui_ai_usage_pill_failed": "Die Aufschlüsselung konnte nicht gelesen werden.",
+  "ui_ai_usage_pill_loading": "Aufschlüsselung wird gelesen…",
+  "ui_ai_usage_pill_calls": "{count} Aufrufe",
+  "ui_ai_usage_pill_all": "Meine gesamte KI-Nutzung",
+  "ui_ai_usage_pill_settings": "KI-Einstellungen",
+  "chat_panel_resize_hint": "Ziehen zum Anpassen · Doppelklick teilt in der Mitte"
 }
