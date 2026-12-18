@@ -385,8 +385,12 @@
      page. No fixed-height box with its own clipped scroller: with the Lightning card and
      Patterns above it, that box left the list no room (on a phone, none at all). -->
 <div class="flex w-full shrink-0 flex-col pt-6 pb-10 sm:px-3" data-testid="brain-knows">
-  <!-- Full width (wish e2fed409): on wide screens, input on the left, the Patterns cluster on the right. -->
-  <div class="relative z-10 grid shrink-0 gap-4 bg-background px-5 xl:grid-cols-2 xl:items-start">
+  <!-- Full width (wishes e2fed409, 2026-12-18): on wide screens the input and the questions
+       (Lightning, grounding) share a row, both short; Patterns get the full width below, so
+       its cards wrap in their own grid instead of being squeezed into half a row, and the
+       question column no longer sits beside a tall Patterns block with empty space under it. -->
+  <div class="relative z-10 flex shrink-0 flex-col gap-4 bg-background px-5">
+    <div class="grid gap-4 xl:grid-cols-2 xl:items-start">
     <div class="min-w-0 space-y-4">
       <TellTheBrain />
       <a
@@ -396,6 +400,8 @@
       >
         {m.memory_intake_open()}
       </a>
+    </div>
+    <div class="min-w-0 space-y-4">
       <LightningCard />
       {#if groundingQuestion && !groundingQuestionDismissed}
         {#if groundingQuestion.kind === 'relevance'}
@@ -417,6 +423,7 @@
           />
         {/if}
       {/if}
+    </div>
     </div>
     <div class="min-w-0"><BrainPatterns /></div>
   </div>
