@@ -46,6 +46,12 @@ function entry(written: WrittenEntry): ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   entry({
+    version: '0.6.10',
+    date: '2026-12-18',
+    en: ['Make a wish: wishes written between 0.6.6 and 0.6.8 that never reached the makers are sent now.'],
+    de: ['Wünsch dir was: Wünsche aus 0.6.6 bis 0.6.8, die nie bei den Machern ankamen, werden jetzt gesendet.'],
+  }),
+  entry({
     version: '0.6.9',
     date: '2026-12-18',
     en: [
