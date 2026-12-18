@@ -1,7 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import path from 'node:path'
-import { parse } from 'svelte/compiler'
-import ts from 'typescript'
+import { i18nScope, type I18nScope } from '../../../contracts/sdk/i18n-scan/scope.ts'
 
 /**
  * What must stay fully translated (no hard-coded person-visible text; see
@@ -15,6 +12,8 @@ import ts from 'typescript'
  *  2. a `.ts` file a scanned `.svelte` file imports directly (relative or `$lib/`),
  * minus the excluded paths and the server-only/tool-only code below (server code
  * and kernel tool descriptions are read by agents, not rendered).
+ * The rules themselves are the SDK's (contracts/sdk/i18n-scan/scope.ts), shared with
+ * every module repo's `check:i18n`; this file is the core's configuration.
  */
 
 /** Repo-relative roots scanned for `.svelte` and UI `.ts` files. Missing roots are skipped. */
@@ -47,109 +46,20 @@ const SERVER_ONLY: readonly string[] = [
   'src/lib/kernel/',
 ]
 
-const UI_DIRS = new Set(['ui', 'components', 'shell', 'routes'])
-
-function glob(rule: string): RegExp {
-  const body = rule
-    .split('*')
-    .map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
-    .join('[^/]*')
-  // `*/x/` matches the directory anywhere; a plain rule matches from the root.
-  if (rule.startsWith('*/')) return new RegExp(`(^|/)${body.slice('[^/]*/'.length)}`)
-  if (rule.startsWith('*')) return new RegExp(`${body}$`)
-  return new RegExp(`^${body}`)
+/** The core's scope (the SDK rules with the roots, exclusions and `$lib` alias above). */
+export function coreScope(root: string): I18nScope {
+  return i18nScope(root, {
+    roots: SCAN_ROOTS,
+    excluded: EXCLUDED,
+    serverOnly: (f) => SERVER_ONLY.some((s) => f.startsWith(s)),
+    alias: (spec) => (spec.startsWith('$lib/') ? `src/lib/${spec.slice('$lib/'.length)}` : undefined),
+  })
 }
 
-const EXCLUDE_RES = EXCLUDED.map((e) => glob(e.path))
-
-export function isExcluded(rel: string): boolean {
-  return EXCLUDE_RES.some((re) => re.test(rel))
-}
-
-function walk(root: string, dir: string, out: string[]): void {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue
-    const full = path.join(dir, entry.name)
-    if (entry.isDirectory()) walk(root, full, out)
-    else out.push(path.relative(root, full).split(path.sep).join('/'))
-  }
-}
-
-function allFiles(root: string): string[] {
-  const out: string[] = []
-  for (const r of SCAN_ROOTS) {
-    const full = path.join(root, r)
-    if (existsSync(full) && statSync(full).isDirectory()) walk(root, full, out)
-  }
-  return out
-}
-
-const isTs = (f: string) =>
-  f.endsWith('.ts') &&
-  !/\.(spec|test|e2e)\.ts$/.test(f) &&
-  !f.endsWith('.d.ts') &&
-  !/\.(spec|test)\.svelte\.ts$/.test(f)
+export const isExcluded = (rel: string): boolean => coreScope('.').isExcluded(rel)
 
 /** Every `.svelte` file that must be translated, repo-relative and sorted. */
-export function translatedFiles(root: string): string[] {
-  return allFiles(root)
-    .filter((f) => f.endsWith('.svelte') && !isExcluded(f))
-    .sort()
-}
-
-/** The script blocks of a Svelte file, as one TS source (for import lookup only). */
-function svelteScripts(source: string): string {
-  const ast = parse(source, { modern: true })
-  return [ast.module, ast.instance]
-    .filter((s) => s !== null && s !== undefined)
-    .map((s) => {
-      const content = s.content as unknown as { start: number; end: number }
-      return source.slice(content.start, content.end)
-    })
-    .join('\n')
-}
-
-function resolveImport(root: string, fromFile: string, spec: string): string | undefined {
-  let base: string
-  if (spec.startsWith('$lib/')) base = path.join(root, 'src/lib', spec.slice('$lib/'.length))
-  else if (spec.startsWith('.')) base = path.join(root, path.dirname(fromFile), spec)
-  else return undefined
-  const candidates = [base, `${base}.ts`, path.join(base, 'index.ts')]
-  if (base.endsWith('.js')) candidates.push(base.replace(/\.js$/, '.ts'))
-  for (const c of candidates) {
-    if (c.endsWith('.ts') && existsSync(c) && statSync(c).isFile()) {
-      return path.relative(root, c).split(path.sep).join('/')
-    }
-  }
-  return undefined
-}
+export const translatedFiles = (root: string): string[] => coreScope(root).translatedFiles()
 
 /** The UI-facing `.ts` files (rules above), repo-relative and sorted. */
-export function uiTsFiles(root: string): string[] {
-  const files = allFiles(root)
-  const ui = new Set<string>()
-  for (const f of files) {
-    if (!isTs(f) || isExcluded(f) || SERVER_ONLY.some((s) => f.startsWith(s))) continue
-    const dirs = f.split('/').slice(0, -1)
-    if (dirs.some((d) => UI_DIRS.has(d))) ui.add(f)
-  }
-  for (const f of translatedFiles(root)) {
-    const info = ts.preProcessFile(
-      svelteScripts(readFileSync(path.join(root, f), 'utf8')),
-      true,
-      true,
-    )
-    for (const imp of info.importedFiles) {
-      const target = resolveImport(root, f, imp.fileName)
-      if (
-        !target ||
-        !isTs(target) ||
-        isExcluded(target) ||
-        SERVER_ONLY.some((s) => target.startsWith(s))
-      )
-        continue
-      ui.add(target)
-    }
-  }
-  return [...ui].sort()
-}
+export const uiTsFiles = (root: string): string[] => coreScope(root).uiTsFiles()

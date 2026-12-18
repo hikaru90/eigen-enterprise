@@ -29,7 +29,7 @@ process. Apache-2.0.
 ```sh
 npm ci
 npx playwright install chromium   # once: component tests run in a real browser
-npm run gate                      # check:imports + check:types (svelte-check) + test; no core checkout needed
+npm run gate                      # check:imports + check:i18n (no hard-coded text) + check:types (svelte-check) + test; no core checkout needed
 ```
 
 `npm run gate` is what the `gate` workflow runs on every push to `main` and every pull request.

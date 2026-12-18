@@ -8,6 +8,7 @@ import {
   bindCoreOfficialHost,
   bindCorePageActions,
   bindCorePageHost,
+  bindCoreReaderLocaleHost,
   officialBoxTraces,
   officialDecisions,
   officialSdkAudit,
@@ -222,6 +223,7 @@ export function officialModuleContext(
   bindCoreOfficialHost()
   bindCorePageHost(kernel)
   bindCorePageActions()
+  bindCoreReaderLocaleHost()
   return {
     registry: kernel.registry,
     modules: kernel.modules,
