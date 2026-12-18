@@ -4877,6 +4877,20 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.reply_suggestion_dismiss": {
+    input: {
+      "draftId": string
+      "version": number
+    }
+    output: unknown
+  }
+  "email.reply_suggestion_use": {
+    input: {
+      "draftId": string
+      "version": number
+    }
+    output: unknown
+  }
   "email.reputation_check": {
     input: Record<string, never>
     output: unknown
@@ -11241,6 +11255,8 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.queue_retry_failed",
   "email.queue_status",
   "email.recipient_suggest",
+  "email.reply_suggestion_dismiss",
+  "email.reply_suggestion_use",
   "email.reputation_check",
   "email.reputation_get",
   "email.reputation_resume",
