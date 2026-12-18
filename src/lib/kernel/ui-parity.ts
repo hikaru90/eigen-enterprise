@@ -611,6 +611,8 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/calls/[id]/guests POST': tool('calls.invite_guests'),
   '/api/calls/[id]/guests/[guestId] DELETE': tool('calls.remove_guest'),
   '/api/calls/[id]/hangup POST': human(CALL_PRESENCE),
+  '/api/calls/[id]/members POST': tool('calls.invite_members'),
+  '/api/calls/[id]/mute POST': tool('calls.mute'),
   '/api/calls/[id]/transcript DELETE': tool('calls.transcript_delete'),
   '/api/calls/[id]/transcript POST': transport(SPEECH),
   '/api/calls/[id]/transcription POST': human(CALL_CONSENT),
@@ -625,6 +627,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/calls/guest/[token]/transcription POST': human(CALL_GUEST),
   '/api/calls/livekit POST': transport(WEBHOOK),
   '/api/calls/meetings POST': tool('calls.schedule'),
+  '/api/calls/settings PUT': tool('calls.settings_set'),
 
   // ─── Contribute ───────────────────────────────────────────────────────────
   '/api/contribute POST': tool('contribute.propose'),

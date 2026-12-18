@@ -6586,6 +6586,48 @@
     {
       "approval": {
         "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "user_ids": {
+            "description": "colleagues to ring into the call (member ids)",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "call_id",
+          "user_ids"
+        ],
+        "type": "object"
+      },
+      "module": "calls",
+      "name": "calls.invite_members",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
         "gated": false,
         "risk": null
       },
@@ -6607,6 +6649,43 @@
       },
       "module": "calls",
       "name": "calls.list",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "user_id": {
+            "description": "whose microphone to mute: yourself, or (admins) anyone in the call",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id",
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "module": "calls",
+      "name": "calls.mute",
       "output": null,
       "permission": {
         "roles": [
@@ -6916,6 +6995,58 @@
           "admin",
           "agent",
           "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "calls",
+      "name": "calls.settings_get",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "noise_suppression": {
+            "description": "false: no microphone in the company’s calls runs noise suppression (echo cancellation stays on)",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "noise_suppression"
+        ],
+        "type": "object"
+      },
+      "module": "calls",
+      "name": "calls.settings_set",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
         ]
       }
     },

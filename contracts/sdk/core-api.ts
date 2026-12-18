@@ -1078,10 +1078,24 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "calls.invite_members": {
+    input: {
+      "call_id": string
+      "user_ids": Array<string>
+    }
+    output: unknown
+  }
   "calls.list": {
     input: {
       "include_cancelled"?: boolean
       "limit"?: number
+    }
+    output: unknown
+  }
+  "calls.mute": {
+    input: {
+      "call_id": string
+      "user_id": string
     }
     output: unknown
   }
@@ -1136,6 +1150,16 @@ export type CoreApiTools = {
       "time_zone": string
       "title"?: string
       "user_ids"?: Array<string>
+    }
+    output: unknown
+  }
+  "calls.settings_get": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "calls.settings_set": {
+    input: {
+      "noise_suppression": boolean
     }
     output: unknown
   }
@@ -10952,13 +10976,17 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "calls.chat_read",
   "calls.end",
   "calls.invite_guests",
+  "calls.invite_members",
   "calls.list",
+  "calls.mute",
   "calls.recap_get",
   "calls.recap_todos",
   "calls.recap_todos_take",
   "calls.remove_guest",
   "calls.reschedule",
   "calls.schedule",
+  "calls.settings_get",
+  "calls.settings_set",
   "calls.start",
   "calls.transcript_delete",
   "calls.transcript_read",

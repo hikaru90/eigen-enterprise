@@ -20,9 +20,9 @@ const sha256 = (b: Buffer) => createHash('sha256').update(b).digest('hex')
 describe('validateLock', () => {
   it('accepts the shipped lock: all 21 official modules, each from its own repo (plan/phase-module-repos.md §4)', () => {
     expect(readModulesLock()).toEqual([
-      { id: 'brand', version: '1.5.0', repo: 'hikaru90/ee-mod-brand', sha256: 'a17ca0e07181c153b0a70490b72a8a778df70da23a698f2560eb1f1ee7d47684' },
-      { id: 'calendar', version: '1.10.0', repo: 'hikaru90/ee-mod-calendar', sha256: '2bf0c91c2c8cd06d8323fc3c0fc44e3ef1f1b1e54b7dd91ee5a437e6daa7d84a' },
-      { id: 'calls', version: '1.10.0', repo: 'hikaru90/ee-mod-calls', sha256: '252ba7fcbb41153fbe3afd06abf15492ef9a7dd6d5643b7a02a612c1a2455a16' },
+      { id: 'brand', version: '1.5.1', repo: 'hikaru90/ee-mod-brand', sha256: 'e58dc78ede4d92eacf6aa287d62eaf7fe4bd9995c251450a454344d50557707f' },
+      { id: 'calendar', version: '1.10.1', repo: 'hikaru90/ee-mod-calendar', sha256: '1eade42882afc64d44a6b0f59d10afa8c1256e0cda145a42a4e394cc8a0d461c' },
+      { id: 'calls', version: '1.11.0', repo: 'hikaru90/ee-mod-calls', sha256: 'bf2ecb30cea6127330b5b10793c880ff9ed1000e96786d362b5ad2778b8a9a35' },
       { id: 'connect-hub', version: '1.0.0', repo: 'hikaru90/ee-mod-connect-hub', sha256: 'c97a453c7422e67930c2e9d5ad90510e08658d171db5053ae43e8605979f361d' },
       { id: 'contacts', version: '1.3.0', repo: 'hikaru90/ee-mod-contacts', sha256: '6405da09abf4e9421a9206bbea7090667c9d81e447fc3e37649ec94f035c00c8' },
       { id: 'contribute', version: '1.3.0', repo: 'hikaru90/ee-mod-contribute', sha256: '406d82a5930cbb9e5dc3ab86df97bd914b1e912ddbffa64f5bdfee6ed8230815' },
@@ -34,7 +34,7 @@ describe('validateLock', () => {
       { id: 'drive', version: '1.5.0', repo: 'hikaru90/ee-mod-drive', sha256: '5c2c126ae4f0f7e4a66404e2d46ab25aed9c39c6ef931e81b50694c9e400a9ac' },
       { id: 'messages', version: '1.3.0', repo: 'hikaru90/ee-mod-messages', sha256: '1a4441e89f2172556621c662201c090c3edb0d73c26fd51ac29ebd2e8048ae79' },
       { id: 'module-hub', version: '1.0.0', repo: 'hikaru90/ee-mod-module-hub', sha256: '049f05a7eab1efe4b63d2e8188c73d1d41510687a3748b0335abaa5af5978c1f' },
-      { id: 'recap', version: '1.3.0', repo: 'hikaru90/ee-mod-recap', sha256: '8794af0bb2f8212bbd2caea1f5c91106977498a0bc23775d0225c2249ceaa560' },
+      { id: 'recap', version: '1.4.0', repo: 'hikaru90/ee-mod-recap', sha256: 'e957a2e61ee45f26bc98be7e1fda413bf913d101e57bf13b08a87a5f92dfdfd2' },
       { id: 'repos', version: '1.1.0', repo: 'hikaru90/ee-mod-repos', sha256: 'e30b358adc8af2e1802143888d51228ab3636a20c96bd44da4150b011c421523' },
       { id: 'search-console', version: '0.9.0', repo: 'hikaru90/ee-mod-search-console', sha256: 'c10fdab3f581a74734e4d521954a3e7e70d84cf6f8fe34353d10621992414926' },
       { id: 'support', version: '0.2.1', repo: 'hikaru90/ee-mod-support', sha256: 'ccdcf5d5ad7b55e81f0b1eda3f8652f2cf7aafa305bf60212b398819dd7f51ec' },
