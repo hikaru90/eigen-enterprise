@@ -34,7 +34,7 @@ describe('deprecation window (R4: 2 minor releases and 30 days, whichever is lat
   })
 
   it('deprecates the named model/provider outputs for their label (wish 60bd7be2), besides handover and routing rules', () => {
-    const rest = DEPRECATIONS.filter((d) => !d.item.startsWith('tool:handover.') && d.since !== '0.5.64')
+    const rest = DEPRECATIONS.filter((d) => !d.item.startsWith('tool:handover.') && d.since === '0.5.48')
     expect(rest.map((d) => [d.item, d.replacement])).toEqual([
       ...['create', 'get', 'update', 'enable', 'disable', 'remove'].map((v) => [`tool:coworkers.${v}.output.modelId`, `tool:coworkers.${v}.output.modelLabel`]),
       ['tool:coworkers.list.output.coworkers.[].modelId', 'tool:coworkers.list.output.coworkers.[].modelLabel'],
@@ -45,6 +45,17 @@ describe('deprecation window (R4: 2 minor releases and 30 days, whichever is lat
       expect(d).toMatchObject({ since: '0.5.48', sinceDate: '2026-11-28' })
       expect(d.howToMigrate).toContain('eigenInference')
     }
+  })
+
+  it('deprecates the support site secret tools and the conversations\' identity (Support 0.2.1; the secret is gone, 2026-12-17)', () => {
+    const support = DEPRECATIONS.filter((d) => d.item.startsWith('tool:support.'))
+    expect(support.map((d) => [d.item, d.replacement])).toEqual([
+      ['tool:support.site_secret_reveal', null],
+      ['tool:support.site_secret_rotate', null],
+      ...['close', 'hand_back', 'take_over'].map((v) => [`tool:support.${v}.output.conversation.identity`, `tool:support.${v}.output.conversation.visitorIdentity`]),
+      ['tool:support.conversations_list.output.conversations.[].identity', 'tool:support.conversations_list.output.conversations.[].visitorIdentity'],
+    ])
+    for (const d of support) expect(d).toMatchObject({ since: '0.6.6', sinceDate: '2026-12-18' })
   })
 
   it('deprecates exactly the handover.* tools (wish f3fc516e: Handover goes), with nothing replacing them', () => {

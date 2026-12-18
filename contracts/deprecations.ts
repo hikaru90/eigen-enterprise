@@ -189,7 +189,47 @@ const TRACES_PRIVATE_DEPRECATIONS: readonly Deprecation[] = [
   })),
 ]
 
-export const DEPRECATIONS: readonly Deprecation[] = [...HANDOVER_DEPRECATIONS, ...LABEL_DEPRECATIONS, ...ROUTING_RULE_DEPRECATIONS, ...TRACES_PRIVATE_DEPRECATIONS]
+/**
+ * Support sites have no secret any more (owner, 2026-12-17; Support 0.2.0): a website chat is anonymous,
+ * an eigenEnterprise customer's chat is proven by the pass Cloud signs. Support 0.2.1 keeps the old
+ * contract until the window ends: the two secret tools stay registered and always refuse, and a
+ * conversation's `identity` keeps its shape but is always null (the person as their instance states
+ * them is the additive `visitorIdentity`).
+ */
+const SUPPORT_SECRET_GONE =
+  'Support sites have no secret any more; nothing replaces it, so stop calling support.site_secret_reveal and ' +
+  'support.site_secret_rotate (they always refuse). A website chat is anonymous; for eigenEnterprise customers ' +
+  'add a site of kind instances whose chats Cloud-signed passes prove: support.site_create {name, kind: "instances", passIssuer: "https://cloud.eigenenterprise.app"}.'
+const SUPPORT_IDENTITY_TO_VISITOR =
+  'A support conversation\'s identity ({userId, email, name}) is always null now: no chat carries a signed identity. ' +
+  'Read visitorIdentity ({email, name} | null), the person as their eigenEnterprise instance states them (unsigned). ' +
+  'Example: support.conversations_list {} → read .conversations[].visitorIdentity.name, not .conversations[].identity.'
+
+const SUPPORT_SECRET_DEPRECATIONS: readonly Deprecation[] = [
+  ...['support.site_secret_reveal', 'support.site_secret_rotate'].map((name) => ({
+    item: `tool:${name}`,
+    since: '0.6.6',
+    sinceDate: '2026-12-18',
+    replacement: null,
+    howToMigrate: SUPPORT_SECRET_GONE,
+  })),
+  ...['support.close', 'support.hand_back', 'support.take_over'].map((name) => ({
+    item: `tool:${name}.output.conversation.identity`,
+    since: '0.6.6',
+    sinceDate: '2026-12-18',
+    replacement: `tool:${name}.output.conversation.visitorIdentity`,
+    howToMigrate: SUPPORT_IDENTITY_TO_VISITOR,
+  })),
+  {
+    item: 'tool:support.conversations_list.output.conversations.[].identity',
+    since: '0.6.6',
+    sinceDate: '2026-12-18',
+    replacement: 'tool:support.conversations_list.output.conversations.[].visitorIdentity',
+    howToMigrate: SUPPORT_IDENTITY_TO_VISITOR,
+  },
+]
+
+export const DEPRECATIONS: readonly Deprecation[] = [...HANDOVER_DEPRECATIONS, ...LABEL_DEPRECATIONS, ...ROUTING_RULE_DEPRECATIONS, ...TRACES_PRIVATE_DEPRECATIONS, ...SUPPORT_SECRET_DEPRECATIONS]
 
 
 /** Minimum number of minor releases a deprecated item keeps working. */

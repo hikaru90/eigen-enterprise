@@ -138,8 +138,6 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/support/settings ?/rules': tool('support.rules_set'),
   '/(nucleus)/m/support/settings ?/siteCreate': tool('support.site_create'),
   '/(nucleus)/m/support/settings ?/siteUpdate': tool('support.site_update'),
-  '/(nucleus)/m/support/settings ?/reveal': tool('support.site_secret_reveal'),
-  '/(nucleus)/m/support/settings ?/rotate': tool('support.site_secret_rotate'),
   '/(nucleus)/m/support/settings ?/style': tool('support.style_set'),
   '/(nucleus)/m/support/settings ?/knowledge': tool('support.knowledge_sources_set'),
   '/(nucleus)/m/search-console/settings ?/connect': tool('search_console.connect'),

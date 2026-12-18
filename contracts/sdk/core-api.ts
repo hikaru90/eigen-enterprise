@@ -9877,6 +9877,10 @@ export type CoreApiTools = {
     input: Record<string, never>
     output: unknown
   }
+  "support.ai_readiness": {
+    input: Record<string, never>
+    output: unknown
+  }
   "support.booking_pages": {
     input: Record<string, never>
     output: unknown
@@ -9888,7 +9892,10 @@ export type CoreApiTools = {
     output: {
       "conversation": {
         "area": string | null
+        "box": string | null
         "closedAt": string | null
+        "company": string | null
+        "companyName": string | null
         "consentAt": string | null
         "email": string | null
         "escalatedAt": string | null
@@ -9902,10 +9909,15 @@ export type CoreApiTools = {
         "language": string | null
         "lastMessageAt": string
         "mood": ("calm" | "unsure" | "annoyed" | "angry") | null
+        "plan": ("pro" | "free") | null
         "siteId": string
         "startedAt": string
         "state": "open" | "waiting" | "with_person" | "closed"
         "tier": "visitor" | "user" | "pro"
+        "visitorIdentity": ({
+          "email": string | null
+          "name": string | null
+        }) | null
       }
     }
   }
@@ -9920,13 +9932,17 @@ export type CoreApiTools = {
       "areas"?: Array<string>
       "limit"?: number
       "moods"?: Array<"calm" | "unsure" | "annoyed" | "angry">
+      "siteIds"?: Array<string>
       "states"?: Array<"open" | "waiting" | "with_person" | "closed">
       "tiers"?: Array<"visitor" | "user" | "pro">
     }
     output: {
       "conversations": Array<{
         "area": string | null
+        "box": string | null
         "closedAt": string | null
+        "company": string | null
+        "companyName": string | null
         "consentAt": string | null
         "email": string | null
         "escalatedAt": string | null
@@ -9940,10 +9956,15 @@ export type CoreApiTools = {
         "language": string | null
         "lastMessageAt": string
         "mood": ("calm" | "unsure" | "annoyed" | "angry") | null
+        "plan": ("pro" | "free") | null
         "siteId": string
         "startedAt": string
         "state": "open" | "waiting" | "with_person" | "closed"
         "tier": "visitor" | "user" | "pro"
+        "visitorIdentity": ({
+          "email": string | null
+          "name": string | null
+        }) | null
       }>
       "people": Record<string, string>
     }
@@ -10011,7 +10032,10 @@ export type CoreApiTools = {
     output: {
       "conversation": {
         "area": string | null
+        "box": string | null
         "closedAt": string | null
+        "company": string | null
+        "companyName": string | null
         "consentAt": string | null
         "email": string | null
         "escalatedAt": string | null
@@ -10025,10 +10049,15 @@ export type CoreApiTools = {
         "language": string | null
         "lastMessageAt": string
         "mood": ("calm" | "unsure" | "annoyed" | "angry") | null
+        "plan": ("pro" | "free") | null
         "siteId": string
         "startedAt": string
         "state": "open" | "waiting" | "with_person" | "closed"
         "tier": "visitor" | "user" | "pro"
+        "visitorIdentity": ({
+          "email": string | null
+          "name": string | null
+        }) | null
       }
     }
   }
@@ -10096,8 +10125,10 @@ export type CoreApiTools = {
   }
   "support.site_create": {
     input: {
-      "allowedOrigins": Array<string>
+      "allowedOrigins"?: Array<string>
+      "kind"?: "website" | "instances"
       "name": string
+      "passIssuer"?: string
     }
     output: unknown
   }
@@ -10117,6 +10148,7 @@ export type CoreApiTools = {
     input: {
       "allowedOrigins"?: Array<string>
       "name"?: string
+      "passIssuer"?: string
       "siteId": string
     }
     output: unknown
@@ -10184,7 +10216,10 @@ export type CoreApiTools = {
     output: {
       "conversation": {
         "area": string | null
+        "box": string | null
         "closedAt": string | null
+        "company": string | null
+        "companyName": string | null
         "consentAt": string | null
         "email": string | null
         "escalatedAt": string | null
@@ -10198,10 +10233,15 @@ export type CoreApiTools = {
         "language": string | null
         "lastMessageAt": string
         "mood": ("calm" | "unsure" | "annoyed" | "angry") | null
+        "plan": ("pro" | "free") | null
         "siteId": string
         "startedAt": string
         "state": "open" | "waiting" | "with_person" | "closed"
         "tier": "visitor" | "user" | "pro"
+        "visitorIdentity": ({
+          "email": string | null
+          "name": string | null
+        }) | null
       }
     }
   }
@@ -11523,6 +11563,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "substrate.health",
   "substrate.secret_set",
   "substrate.status",
+  "support.ai_readiness",
   "support.booking_pages",
   "support.close",
   "support.conversation_get",
