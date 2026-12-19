@@ -57,7 +57,11 @@ export function parseFontFaceCss(css: string): RemoteFontFace[] {
   const faces: RemoteFontFace[] = []
   for (const [, body] of css.matchAll(/@font-face\s*\{([^}]*)\}/g)) {
     const prop = (name: string) => new RegExp(`${name}\\s*:\\s*([^;]+);`).exec(body)?.[1].trim() ?? null
-    const url = /url\(\s*['"]?(https:\/\/[^'")\s]+\.woff2)['"]?\s*\)/.exec(body)?.[1]
+    // A woff2 face: its URL ends in .woff2, or Google serves it as /l/font?kit=… declared format('woff2')
+    // (it does so intermittently; every face of a family then came back without the suffix).
+    const url =
+      /url\(\s*['"]?(https:\/\/[^'")\s]+\.woff2)['"]?\s*\)/.exec(body)?.[1] ??
+      /url\(\s*['"]?(https:\/\/[^'")\s]+)['"]?\s*\)\s*format\(\s*['"]woff2['"]\s*\)/.exec(body)?.[1]
     const weight = prop('font-weight') ?? '400'
     const style = prop('font-style') ?? 'normal'
     const unicodeRange = prop('unicode-range')

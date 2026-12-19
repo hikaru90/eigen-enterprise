@@ -45,6 +45,26 @@ describe('parseFontFaceCss', () => {
       { url: 'https://fonts.gstatic.com/s/inter/v13/latin.woff2', weight: '400', style: 'italic', unicodeRange: 'U+0000-00FF' },
     ])
   })
+
+  it("reads Google's /l/font?kit= faces declared format('woff2') (no .woff2 suffix); other formats stay skipped", () => {
+    const css = `/* latin */
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/l/font?kit=vEFF2_tTDB4M7&skey=1d2b3a&v=v15) format('woff2');
+  unicode-range: U+0000-00FF;
+}
+@font-face {
+  font-family: 'Source Serif 4';
+  font-weight: 700;
+  src: url(https://fonts.gstatic.com/l/font?kit=abc&skey=1d2b3a&v=v15) format('truetype');
+}`
+    expect(parseFontFaceCss(css)).toEqual([
+      { url: 'https://fonts.gstatic.com/l/font?kit=vEFF2_tTDB4M7&skey=1d2b3a&v=v15', weight: '400', style: 'normal', unicodeRange: 'U+0000-00FF' },
+    ])
+  })
 })
 
 describe('fontFaceCss', () => {
