@@ -131,6 +131,11 @@ as the solid coral card (`--gradient-coral`) and as the taupe-into-coral transcr
 **Type.** Inter for the UI (titles medium, −0.02em); Geist Mono for display moments
 (the greeting "Hey, …", big numbers, transcripts, times). No serif.
 
+**Motion — modals (2026-12-19).** Every Dialog and AlertDialog opens with focus-blur: the
+page behind defocuses under a light veil (no dark scrim), the panel condenses out of the
+blur and its sections follow in a short stagger; closing is quicker and refocuses the page
+while the panel dissolves. Spec and timings: [`docs/design/focus-blur-motion.md`](design/focus-blur-motion.md).
+
 **Details.** A floating label pill at the top of a stage (`.stage-tag`); labels with a
 1px hairline on their left (`.hairline`); white tick marks on the black widget's edges;
 the dot-matrix display (coral when something waits); grey pill controls with a white

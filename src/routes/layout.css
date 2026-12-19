@@ -1040,3 +1040,98 @@
 @utility animate-marketing-float {
   animation: marketing-float 4s ease-in-out infinite;
 }
+
+/* Focus-blur motion for every modal (Dialog, AlertDialog) — the spec is
+   docs/design/focus-blur-motion.md. Opening defocuses the page behind (a
+   backdrop-blur ramp plus a light veil, not a dark scrim); the panel
+   condenses out of that blur, and its sections follow in a short stagger.
+   Closing is quicker and the page refocuses while the panel dissolves.
+   Panel and veil use CSS transitions on bits-ui's data-starting-style /
+   data-ending-style, so closing while a panel is still opening reverses
+   from where it is instead of jumping. Only opacity, transform and filter
+   animate. */
+@layer components {
+  .focus-scrim {
+    background-color: color-mix(
+      in oklab,
+      color-mix(in oklab, var(--background) 80%, var(--overlay)) 50%,
+      transparent
+    );
+    -webkit-backdrop-filter: blur(18px) saturate(1.05);
+    backdrop-filter: blur(18px) saturate(1.05);
+    transition-property: background-color, backdrop-filter, -webkit-backdrop-filter;
+    transition-duration: 260ms;
+    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .focus-scrim[data-starting-style],
+  .focus-scrim[data-ending-style] {
+    background-color: transparent;
+    -webkit-backdrop-filter: blur(0px) saturate(1);
+    backdrop-filter: blur(0px) saturate(1);
+  }
+  .focus-scrim[data-ending-style] {
+    transition-duration: 220ms;
+  }
+
+  .focus-panel {
+    transform-origin: 50% 35%;
+    transition-property: opacity, transform, filter;
+    transition-duration: 420ms;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    transition-delay: 60ms;
+  }
+  .focus-panel[data-starting-style] {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.92);
+    filter: blur(8px);
+  }
+  .focus-panel[data-ending-style] {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.95);
+    filter: blur(8px);
+    transition-duration: 200ms;
+    transition-timing-function: cubic-bezier(0.25, 0.8, 0.25, 1);
+    transition-delay: 0ms;
+  }
+
+  /* The panel's sections (header, body, footer) follow it in, 40ms apart —
+     the launcher tiles' stagger. Enter only; `backwards` leaves no transform
+     or filter behind once they have landed. */
+  .focus-panel > * {
+    animation: focus-rise 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    animation-delay: 270ms;
+  }
+  .focus-panel > :nth-child(1) {
+    animation-delay: 110ms;
+  }
+  .focus-panel > :nth-child(2) {
+    animation-delay: 150ms;
+  }
+  .focus-panel > :nth-child(3) {
+    animation-delay: 190ms;
+  }
+  .focus-panel > :nth-child(4) {
+    animation-delay: 230ms;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .focus-panel,
+    .focus-panel > * {
+      transition-delay: 0ms;
+      animation: none;
+    }
+    .focus-panel[data-starting-style],
+    .focus-panel[data-ending-style] {
+      transform: none;
+      filter: none;
+    }
+  }
+}
+
+@keyframes focus-rise {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+    filter: blur(4px);
+  }
+}
