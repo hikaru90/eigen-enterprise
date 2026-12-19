@@ -18,6 +18,7 @@
   import { withFontFallbacks } from '$lib/brand-theme/font-stack'
   import { startCaptureQueueRunner } from '$lib/capture/queue'
   import AppUpdatedBanner from '$lib/components/app-updated-banner.svelte'
+  import PageLoader from '$lib/components/brand/page-loader.svelte'
 
   // E2E hydration marker: SvelteKit hydration replaces the SSR DOM, wiping values
   // typed into pre-hydration inputs. Tests wait for this flag before interacting.
@@ -189,3 +190,4 @@
   {@render children()}
 </div>
 <AppUpdatedBanner />
+<PageLoader />
