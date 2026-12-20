@@ -5340,5 +5340,8 @@
   "ui_ai_usage_pill_calls": "{count} calls",
   "ui_ai_usage_pill_all": "All my AI usage",
   "ui_ai_usage_pill_settings": "AI settings",
-  "chat_panel_resize_hint": "Drag to resize · double-click to split in the middle"
+  "chat_panel_resize_hint": "Drag to resize · double-click to split in the middle",
+  "ui_error_open_plugins": "Open Settings → Plugins",
+  "ui_error_plugin_off_ask": "Ask an admin to switch it on.",
+  "ui_error_plugin_off_manage": "You can switch it on again in Settings → Plugins; everything in it is kept."
 }

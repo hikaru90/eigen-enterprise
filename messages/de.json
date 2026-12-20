@@ -5340,5 +5340,8 @@
   "ui_ai_usage_pill_calls": "{count} Aufrufe",
   "ui_ai_usage_pill_all": "Meine gesamte KI-Nutzung",
   "ui_ai_usage_pill_settings": "KI-Einstellungen",
-  "chat_panel_resize_hint": "Ziehen zum Anpassen · Doppelklick teilt in der Mitte"
+  "chat_panel_resize_hint": "Ziehen zum Anpassen · Doppelklick teilt in der Mitte",
+  "ui_error_open_plugins": "Einstellungen → Plugins öffnen",
+  "ui_error_plugin_off_ask": "Bitte einen Admin, es einzuschalten.",
+  "ui_error_plugin_off_manage": "Du kannst es unter Einstellungen → Plugins wieder einschalten; alles darin bleibt erhalten."
 }
