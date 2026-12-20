@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Zap from '@lucide/svelte/icons/zap'
   import { onMount } from 'svelte'
   import type { LightningAnswer, LightningView } from '$lib/memory/lightning'
   import { Button } from '$lib/components/ui/button'
@@ -69,16 +70,16 @@
   })
 </script>
 
+<!-- The bolt on the Ask field's yellow mark (owner 2026-12-20: "just like Ask the company brain"). -->
 {#snippet mark()}
-  <span class="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-(--mark-memory)" aria-hidden="true">
-    <svg viewBox="0 0 12 12" class="size-3" fill="none" stroke="#111" stroke-width="1.1" stroke-linejoin="round">
-      <path d="M6.6 1.5 3 6.6h2.6L5 10.5l4-5.4H6.3z" />
-    </svg>
+  <span class="mark mark-yellow size-8 shrink-0 rounded-full" aria-hidden="true">
+    <Zap class="size-4" strokeWidth={2} />
   </span>
 {/snippet}
 
 {#if phase.kind === 'view' && phase.view.state !== 'card'}
-  <p class="flex items-center gap-2 text-sm text-muted-foreground" data-testid="lightning-quiet">
+  <!-- Quiet: the same yellow edge as the Ask pill, the line in it. -->
+  <p class="ai-edge flex min-h-10 items-center gap-2.5 rounded-full py-1 pr-4 pl-1 text-sm text-muted-foreground" data-testid="lightning-quiet">
     {@render mark()}
     {phase.view.state === 'clear' ? m.lightning_clear() : m.lightning_limit()}
   </p>

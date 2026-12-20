@@ -81,7 +81,6 @@
       part="drive"
       infoLabel={m.drive_nav_about({ name: data.drive.name })}
       infoTestId="drive-info"
-      status={{ label: data.drive.active ? m.drive_nav_active() : m.drive_nav_not_active(), on: data.drive.active }}
       class="px-4 @2xl:border-b @2xl:border-border @2xl:px-6"
     >
       {#snippet info()}

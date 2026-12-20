@@ -16,8 +16,8 @@
    * module id) puts the part's mark — its icon on its website colour — next
    * to the title, as on the dashboard's module cards. `lead` is an area's
    * primary switch (Email's Mailbox | Studio): its own row, left-aligned under
-   * the title; with it the tabs go quiet (`tabsStyle: 'underline'`) so they
-   * read as the second level.
+   * the title; the tabs follow on their own row in the same pill track as
+   * every other set of tabs (owner 2026-12-20: one tab style, no underlines).
    */
   let {
     title,
@@ -30,7 +30,6 @@
     actions,
     lead,
     tabs,
-    tabsStyle = 'pills',
     current,
     navLabel,
     navTestId,
@@ -46,7 +45,6 @@
     status?: { label: string; on: boolean } | null
     actions?: Snippet
     lead?: Snippet
-    tabsStyle?: 'pills' | 'underline'
     tabs?: readonly Pick<AreaTab, 'id' | 'label' | 'href'>[]
     current?: string | null
     navLabel?: string
@@ -68,26 +66,7 @@
       {@render lead()}
     </div>
   {/if}
-  {#if tabs && tabs.length > 0 && tabsStyle === 'underline'}
-    <!-- Second level under a lead switch: plain text tabs on a hairline, the current one underlined. -->
-    <nav
-      class="{description || lead ? 'mt-4' : 'mt-1'} flex max-w-full gap-4 overflow-x-auto border-b border-border"
-      aria-label={navLabel ?? m.nav_page_sections({ title })}
-      data-testid={navTestId}
-    >
-      {#each tabs as tab (tab.id)}
-        <a
-          href={appHref(tab.href)}
-          aria-current={current === tab.id ? 'page' : undefined}
-          data-testid={tabTestId(tab.id)}
-          class="-mb-px shrink-0 border-b-2 pt-1 pb-2 text-[13px] whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {current ===
-          tab.id
-            ? 'border-foreground font-medium text-foreground'
-            : 'border-transparent text-muted-foreground hover:text-foreground'}">{tab.label}</a
-        >
-      {/each}
-    </nav>
-  {:else if tabs && tabs.length > 0}
+  {#if tabs && tabs.length > 0}
     <!-- Controls are pills: a pill track, the current tab the white pill on it. -->
     <nav
       class="{description || lead ? 'mt-4' : 'mt-1'} flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full bg-muted p-1"

@@ -534,11 +534,12 @@
       </div>
     {:else}
     <div
-      class="relative flex shrink-0 items-center pt-3 pb-1 {rail ? 'px-2' : 'px-3'} {rowRing(false)} {onDashboard
+      class="relative box-content flex h-14 shrink-0 items-center pt-[env(safe-area-inset-top)] {rail ? 'px-2' : 'px-3'} {rowRing(false)} {onDashboard
         ? '[--presence-ring:var(--accent)]'
         : ''}"
     >
-      <!-- The company is the way home: its dashboard at / (polish P-2). -->
+      <!-- The company is the way home: its dashboard at / (polish P-2). Its row is the top bar's
+           row (h-14, the same safe-area inset), so company and Menu share one centre line. -->
       <a
         href={resolve('/')}
         onclick={closeDrawer}
@@ -547,8 +548,8 @@
         data-testid="shell-company-link"
         title={m.nav_shell_dashboard()}
         style={onDash.length > 0 ? `padding-right: ${stackRoom(onDash.length)}px;` : undefined}
-        class="group flex h-11 min-w-0 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring
-          {rail ? 'mx-auto w-11 justify-center' : 'flex-1 gap-2.5 pr-3 pl-1.5'}
+        class="group flex h-10 min-w-0 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring
+          {rail ? 'mx-auto w-10 justify-center' : 'flex-1 gap-2.5 pr-3 pl-1'}
           {onDashboard ? 'bg-accent' : 'hover:bg-accent'}"
       >
         {#if companyLogo}
@@ -832,9 +833,11 @@
       data-testid="shell-panel"
     >
       <!-- The page's own width is the query container: pages lay out by @-variants (@3xl:, @5xl:),
-           never by the window's breakpoints, because the nav and the assistant panel narrow it. -->
+           never by the window's breakpoints, because the nav and the assistant panel narrow it.
+           No rubber-band bounce (owner 2026-12-20): pulled past its end the pane stays put instead
+           of showing the panel's ground behind a page that paints its own (the dashboard's tiles). -->
       <div
-        class="@container relative flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain"
+        class="@container relative flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-none"
         data-testid="shell-content"
       >
         {@render notice?.()}

@@ -81,7 +81,6 @@
     navTestId="email-nav"
     tabTestId={(id) => `email-tab-${id}`}
     lead={studioTabs.length > 0 ? modeSwitch : undefined}
-    tabsStyle={studioTabs.length > 0 ? 'underline' : 'pills'}
   >
     {#snippet actions()}
       <MailKindsInfo current={kind} />
@@ -92,7 +91,7 @@
   </PageHeader>
   {#if sections}
     <nav
-      class="mt-4 mb-6 flex flex-wrap gap-1"
+      class="mt-4 mb-6 flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full bg-muted p-1"
       aria-label={sections.label}
       data-testid={`email-${sections.id}-nav`}
     >
@@ -101,9 +100,9 @@
           href={appHref(tab.href)}
           aria-current={sectionCurrent === tab.id ? 'page' : undefined}
           data-testid={`email-${sections.id}-tab-${tab.id}`}
-          class="rounded-md px-2.5 py-1 text-[13px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60 {sectionCurrent ===
+          class="shrink-0 rounded-full px-3.5 py-1.5 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {sectionCurrent ===
           tab.id
-            ? 'bg-muted font-medium text-foreground'
+            ? 'bg-card font-medium text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08)]'
             : 'text-muted-foreground hover:text-foreground'}">{tab.label}</a
         >
       {/each}

@@ -376,7 +376,11 @@
    * hairlines, no big numbers, nothing moving. Buttons are the app's Button (dark = the one main step).
    */
   /** A row: the line (a link to the item) with its quiet second line, actions at the end — they wrap under it, never squeeze it. */
-  const itemRow = 'flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3'
+  /** One item with its actions (owner 2026-12-20): its own raised card, so the text on the left and the
+   *  buttons on the right read as one thing however far apart they sit. 12px round the 32px buttons. */
+  const itemRow = 'flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl bg-(--tiles-raised) py-3 pr-3 pl-4'
+  /** A list of item cards: close together, the cards themselves separate them. */
+  const cardList = 'flex min-w-0 flex-col gap-2'
   const rowText = 'flex min-w-0 grow basis-56 flex-col gap-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md'
   /** A row that is itself a link: the whole line opens the item. */
   const linkRow =
@@ -761,7 +765,7 @@
     {#if needsYou === 0}
       {@render empty(m.dashboard_nothing_waiting(), 'dashboard-needs-you-empty')}
     {:else}
-      <ul class={list} data-testid="dashboard-tasks">
+      <ul class={cardList} data-testid="dashboard-tasks">
         {#if providerMissing}
           <!-- Set-up steps (owner 2026-12-20): an item here, not a banner over the dashboard. -->
           <li class={itemRow} data-testid="dashboard-provider-notice">

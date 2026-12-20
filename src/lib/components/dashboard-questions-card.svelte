@@ -34,7 +34,7 @@
     class="stage h-full bg-card text-card-foreground [--on-soft:var(--muted-foreground)] [--on-wash:var(--muted)] items-stretch justify-start gap-3 p-5"
     data-testid="dashboard-questions"
   >
-    <div class="hairline">
+    <div>
       <h2 class="text-[15px] leading-snug font-medium">{m.dashboard_questions_title()}</h2>
       <p class="on-soft text-sm">{m.dashboard_questions_hint()}</p>
     </div>

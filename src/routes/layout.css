@@ -517,12 +517,6 @@
     background: var(--gradient-ring);
   }
 
-  /* The label with a hairline on its left ("| Adaptive / Social Profile"). */
-  .hairline {
-    border-left: 1px solid currentColor;
-    padding-left: 0.625rem;
-  }
-
   /* Round controls: a grey pill or circle with a white glyph. */
   .ctrl {
     display: inline-grid;
