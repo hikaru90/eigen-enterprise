@@ -27,7 +27,7 @@
 
 <svelte:head><title>{docTitle(m.brain_link_settings(), m.brain_title())}</title></svelte:head>
 
-<div class="w-full px-4 pt-8 pb-16 sm:px-8">
+<div class="w-full px-4 pt-8 pb-16 sm:px-6">
   <section aria-labelledby="settings-heading" data-testid="memory-settings">
     <h2 id="settings-heading" class="text-[13px] font-medium">{m.memory_settings_title()}</h2>
     <p class="mt-1 text-sm text-muted-foreground">

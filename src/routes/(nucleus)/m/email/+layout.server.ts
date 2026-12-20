@@ -1,5 +1,6 @@
 import type { LayoutServerLoad } from './$types'
 import { appKernel } from '$lib/server/boot'
+import { refuseSwitchedOffPage } from '$lib/server/plugins/page-guard'
 import { EMAIL_MODULE_ID } from '../../../../lib/core-modules/email/manifest'
 import { requireMember } from './access.server'
 
@@ -10,6 +11,8 @@ import { requireMember } from './access.server'
  * default sender", so eigenEnterprise Mail can add its first sender there).
  */
 export const load: LayoutServerLoad = async ({ locals }) => {
+  // A switched-off plugin's page: the switched-off page in the shell, before any of its data loads.
+  refuseSwitchedOffPage(locals)
   const me = await requireMember(locals)
   const kernel = await appKernel()
   const active = (await kernel.activations.get(EMAIL_MODULE_ID)) === true

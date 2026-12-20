@@ -12,14 +12,15 @@
 
 <div class="flex-1 bg-(--tiles-ground)">
 <PageFrame testid="dashboard-loading">
-  <div role="status" aria-live="polite" aria-busy="true">
+  <!-- The title slot as the real dashboard has it: the greeting centred in the pane's first 64px row. -->
+  <div role="status" aria-live="polite" aria-busy="true" data-page-head>
     <span class="sr-only">{m.dashboard_loading()}</span>
-    <div class="flex min-w-0 items-start justify-between gap-3" aria-hidden="true">
-      <div class="flex min-w-0 flex-col gap-2.5">
+    <div class="flex min-w-0 items-start justify-between gap-3 pt-4" aria-hidden="true">
+      <div class="flex min-w-0 flex-col gap-4">
         <Skeleton class="h-8 w-64 max-w-full rounded-full" />
         <Skeleton class="h-4 w-80 max-w-full rounded-full" />
       </div>
-      <Skeleton class="mt-1 h-8 w-28 shrink-0 rounded-full" />
+      <Skeleton class="h-8 w-28 shrink-0 rounded-full" />
     </div>
     <div class="mt-6 grid min-w-0 grid-cols-1 gap-4 @lg:grid-cols-2" aria-hidden="true">
       {#each [true, false, false, false, false] as wide, i (i)}

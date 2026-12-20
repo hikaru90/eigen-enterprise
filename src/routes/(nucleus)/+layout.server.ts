@@ -1,12 +1,10 @@
 import type { LayoutServerLoad } from './$types'
-import { error } from '@sveltejs/kit'
 import { env } from '$env/dynamic/private'
 import { isHosted } from '$lib/server/hosted'
 import type { UnreadSeed } from '$lib/messages/unread-count.svelte'
 import { loadEmbed } from '$lib/module-host/embed'
 import type { EmbedPayload } from '$lib/module-host/embed-payload'
 import { getPort } from '$lib/module-host/ports'
-import { pluginOffMessage } from '$lib/plugins/routes'
 import type { MessagesChat } from '$lib/ports/messages'
 import { userCapabilities } from '$lib/server/auth/require-capability'
 import { appKernel } from '$lib/server/boot'
@@ -47,9 +45,9 @@ async function messagesUnread(userId: string): Promise<UnreadSeed> {
 export const load: LayoutServerLoad = async (event): Promise<{ shell: ShellData | null; liveFeeds?: LiveFeeds; messagesUnread?: UnreadSeed; callWaitingAlerts?: boolean; coworkerProfile?: EmbedPayload | null; support?: SupportBubble | null }> => {
   const { locals } = event
   if (!locals.user) return { shell: null }
-  // A page of a switched-off plugin (the plugin gate, src/hooks.server.ts): one
-  // clear page instead of the plugin's own, which would fail or work regardless.
-  if (locals.pluginOff) error(404, { message: pluginOffMessage(locals.pluginOff.name), pluginOff: locals.pluginOff })
+  // A page of a switched-off plugin (the plugin gate, src/hooks.server.ts) keeps the shell (owner,
+  // 2026-12-20): this load answers as always; the plugin page's own first load refuses it
+  // ($lib/server/plugins/page-guard) and (nucleus)/+error.svelte shows the switched-off page.
   const kernel = await appKernel()
   const [identity, capabilities, activations] = await Promise.all([
     companyIdentity(),

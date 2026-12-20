@@ -5,6 +5,7 @@ import { getPort } from '$lib/module-host/ports'
 import type { DriveActor, DriveFilesPort } from '$lib/ports/drive'
 import { userCapabilities } from '$lib/server/auth/require-capability'
 import { appKernel } from '$lib/server/boot'
+import { refuseSwitchedOffPage } from '$lib/server/plugins/page-guard'
 import { formatBytes } from '$lib/server/drive-files/limits'
 import { driveFiles } from '$lib/server/drive-files/port'
 
@@ -61,6 +62,8 @@ export const load: LayoutServerLoad = async (event) => {
   // Layout loads finish inside the request before this load may redirect (round 6 X3b).
   await event.parent()
   if (!event.locals.user) throw redirect(302, '/login')
+  // A switched-off plugin's page: the switched-off page in the shell, before any of its data loads.
+  refuseSwitchedOffPage(event.locals)
   // Drive's uploads refresh the storage figure alone (modules/drive/invalidation.ts DRIVE_STORAGE).
   event.depends('drive:storage')
   const kernel = await appKernel()

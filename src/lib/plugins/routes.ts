@@ -206,7 +206,7 @@ export const CORE_ROUTES: readonly string[] = [
   '/api/webhooks',
 ]
 
-/** What the switched-off page of a plugin shows (the plugin gate hands it to the error page). */
+/** What the switched-off page of a plugin shows (the plugin gate hands it on; the page guard throws it to (nucleus)/+error.svelte). */
 export type PluginOff = {
   id: string
   name: string

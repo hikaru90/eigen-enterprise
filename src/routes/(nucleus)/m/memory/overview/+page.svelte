@@ -41,7 +41,7 @@
 
 <svelte:head><title>{docTitle(m.brain_link_overview(), m.brain_title())}</title></svelte:head>
 
-<div class="w-full min-w-0 px-4 pt-6 pb-16 sm:px-8" data-testid="brain-overview-page">
+<div class="w-full min-w-0 px-4 pt-6 pb-16 sm:px-6" data-testid="brain-overview-page">
   <p class="max-w-[70ch] text-sm text-muted-foreground">{m.brain_overview_line()}</p>
 
   <dl class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5">

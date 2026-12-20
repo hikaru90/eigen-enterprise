@@ -4,6 +4,7 @@
   import type { PluginRef, PluginRow } from './+page.server'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
+  import { page } from '$app/state'
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
@@ -90,7 +91,15 @@
 
 {#snippet pluginItem(plugin: PluginRow)}
   {@const result = resultFor(plugin.id)}
-  <li class="rounded-lg border border-border p-4" data-testid={`plugin-${plugin.id}`}>
+  <!-- #plugin-<id> (a switched-off module's page links here): scrolled to and outlined. -->
+  <li
+    id="plugin-{plugin.id}"
+    class="scroll-mt-20 rounded-lg border p-4 {page.url.hash === `#plugin-${plugin.id}`
+      ? 'border-primary ring-2 ring-primary/20'
+      : 'border-border'}"
+    data-testid={`plugin-${plugin.id}`}
+    data-highlighted={page.url.hash === `#plugin-${plugin.id}` || undefined}
+  >
     <div class="flex items-start gap-3">
       <div class="min-w-0 flex-1 space-y-1">
         <div class="flex flex-wrap items-center gap-2">

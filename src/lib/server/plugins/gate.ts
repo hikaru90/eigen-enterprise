@@ -8,10 +8,12 @@ import { pluginOffMessage, routeOwner, type PluginOff } from '$lib/plugins/route
  * before any route code runs:
  * - a route no plugin owns (the core, sign-in, the public site) passes;
  * - a switched-on plugin passes;
- * - a page of a switched-off plugin renders one clear page: the hook hands
- *   `pluginOff` to the (nucleus) layout load, which answers it as a 404 page
- *   ("<Plugin> is switched off", and for the owner/admins the way to Settings
- *   → Plugins). A form action posted to such a page never runs.
+ * - a page of a switched-off plugin renders its switched-off page inside the
+ *   shell (owner, 2026-12-20): the hook hands `pluginOff` on in `locals`, the
+ *   plugin page's own first load refuses it before any module code or data
+ *   runs ($lib/server/plugins/page-guard) and (nucleus)/+error.svelte shows
+ *   "<Plugin> is switched off" (owner/admins can switch it on there). A form
+ *   action posted to such a page never runs.
  * - an API of a switched-off plugin answers 409 { code: 'plugin_inactive' };
  * - a provider webhook gets its decided policy (drop / refuse / open — see
  *   $lib/plugins/routes), webhooks being called without a session.

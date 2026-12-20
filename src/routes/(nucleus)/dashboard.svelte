@@ -528,11 +528,12 @@
 
 <div class="flex-1 bg-(--tiles-ground) text-(--tiles-ink)">
 <PageFrame testid="dashboard">
-  <div class="flex min-w-0 flex-wrap items-start justify-between gap-3" data-greeting={greeting ? greeting.part : 'plain'} data-greeting-error={greetingError ?? undefined}>
+  <!-- The title slot (docs/design-system.md › Page frame): the greeting's row is the pane's first 64px row; Customize sits centred in it. -->
+  <div class="flex min-w-0 flex-wrap items-start justify-between gap-x-3" data-page-head data-greeting={greeting ? greeting.part : 'plain'} data-greeting-error={greetingError ?? undefined}>
     <PageHeader {title} description={subline} />
     <button
       type="button"
-      class="{softPill} mt-1 gap-2"
+      class="{softPill} mt-4 gap-2"
       aria-pressed={customizing}
       onclick={() => (customizing = !customizing)}
       data-testid="dashboard-customize"

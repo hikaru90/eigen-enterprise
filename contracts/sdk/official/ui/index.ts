@@ -305,3 +305,10 @@ export {
   type ViewKind,
   type ViewState,
 } from '$lib/components/records'
+// ── appended (the one title slot, owner 2026-12-20) ───────────────────────────────────────────
+/**
+ * The title row alone (mark, h1, "?", status pill, actions): the pane's first 64px row. A module
+ * with a second sidebar (Messages' conversation list) heads that sidebar with it (`class="px-6"`
+ * plus a hairline) so its title sits exactly where `PageHeader` puts every other area's.
+ */
+export { default as PageTitle } from '$lib/components/page/page-title.svelte'
