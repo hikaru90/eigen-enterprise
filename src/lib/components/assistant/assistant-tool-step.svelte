@@ -129,7 +129,7 @@
       ></span>
       {#if inputSummary}
         <p
-          class="min-h-6 truncate py-0.5 text-[12.5px] leading-5 text-muted-foreground group-data-[open=true]/step:hidden"
+          class="min-h-6 truncate py-0.5 text-[13px] leading-5 text-muted-foreground group-data-[open=true]/step:hidden"
           data-testid="{testid}-input-inline"
         >
           {inputSummary}
@@ -148,7 +148,7 @@
   {:else if outcome}
     <p
       class={[
-        'flex min-h-6 min-w-0 items-center gap-2 text-[12.5px] leading-5 group-data-[open=true]/step:hidden',
+        'flex min-h-6 min-w-0 items-center gap-2 text-[13px] leading-5 group-data-[open=true]/step:hidden',
         status === 'done'
           ? 'text-success'
           : status === 'failed'
@@ -179,7 +179,7 @@
 
   {#if open}
     <dl
-      class="my-1 grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-lg bg-muted/50 px-3 py-2 text-[12.5px]"
+      class="my-1 grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-lg bg-muted/50 px-3 py-2 text-[13px]"
       data-testid="{testid}-details"
     >
       <dt class="text-muted-foreground">{m.chat_step_tool()}</dt>

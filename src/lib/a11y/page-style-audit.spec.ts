@@ -150,6 +150,18 @@ describe('outline-none without a focus replacement', () => {
     expect(kinds(source)).toEqual(['no-focus-style:outline-none'])
   })
 
+  it('reads attribute expressions that carry comments (an apostrophe there opens no string)', () => {
+    const source = `<span
+  class={[
+    // the pill's trigger is the lit surface /* it's */
+    'outline-none',
+    /* don't { */ on && 'x',
+  ]}
+>a</span>
+<p class="text-[9px]">b</p>`
+    expect(kinds(source)).toEqual(['no-focus-style:outline-none', 'tiny-text:text-[9px]'])
+  })
+
   it('reads a class string built in script on its own: it must carry the focus style', () => {
     expect(kinds("<script>const a = 'outline-none focus-visible:ring-2'</script>")).toEqual([])
     expect(kinds("<script>const a = `x outline-none ${on ? 'y' : 'z'}` // it's</script>")).toEqual([

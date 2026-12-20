@@ -295,7 +295,7 @@
           aria-activedescendant={search.selected >= 0
             ? `${resultsId}-${search.selected}`
             : undefined}
-          class={active ? 'text-lg outline-none' : 'text-sm outline-none'}
+          class="outline-hidden {active ? 'text-lg' : 'text-sm'}"
           hidden={voiceActive}
         />
         <!-- At rest a press must not move focus first: that floats the spotlight away from

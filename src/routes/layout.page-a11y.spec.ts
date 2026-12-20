@@ -39,6 +39,16 @@ const contexts = {
  */
 const ACCEPTED: { file: string; match: string; why: string }[] = [
   {
+    file: 'src/lib/components/app-shell.svelte',
+    match: 'text-[10px]',
+    why: "the sidebar's count pill: up to two tabular digits in a 24×16 ghost stadium, sized by the owner (2026-12-20: smaller pills, smaller text); the row's name carries the count in words for screen readers",
+  },
+  {
+    file: 'src/lib/components/app-shell.svelte',
+    match: 'text-[9px]',
+    why: "the collapsed rail's count pill on the icon's corner (20×14), the same owner sizing; the link's accessible name carries the count",
+  },
+  {
     file: 'src/lib/components/ui/alert-dialog/alert-dialog-content.svelte',
     match: 'outline-hidden',
     why: 'focus scope container; focus goes to its buttons',
@@ -47,6 +57,11 @@ const ACCEPTED: { file: string; match: string; why: string }[] = [
     file: 'src/lib/components/ui/popover/popover-content.svelte',
     match: 'outline-hidden',
     why: 'focus scope container; focus goes to its first control',
+  },
+  {
+    file: 'src/lib/components/assistant/assistant-bar.svelte',
+    match: 'outline-hidden',
+    why: 'the ask field: focusing it opens the spotlight, and the pill turns its yellow halo up on :focus-within (layout.css .ask-pill); outline-hidden keeps the forced-colors outline',
   },
 ]
 

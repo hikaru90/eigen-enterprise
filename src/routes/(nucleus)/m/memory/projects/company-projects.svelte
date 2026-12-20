@@ -550,7 +550,7 @@
                 {@render card(p, false)}
               </div>
             {:else}
-              <p class="px-3 pt-4 pb-6 text-center text-sm text-muted-foreground/70">{m.projects_column_empty()}</p>
+              <p class="px-3 pt-4 pb-6 text-center text-sm text-muted-foreground">{m.projects_column_empty()}</p>
             {/each}
           </div>
         {/each}

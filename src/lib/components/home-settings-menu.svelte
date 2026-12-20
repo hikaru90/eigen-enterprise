@@ -280,7 +280,7 @@
             </label>
             <p
               id="shell-presence-share-where-hint"
-              class="-mt-1 pr-2.5 pb-1 pl-[2.6rem] text-[11.5px] leading-snug text-muted-foreground/80"
+              class="-mt-1 pr-2.5 pb-1 pl-[2.6rem] text-xs leading-snug text-muted-foreground"
               data-testid="presence-share-where-hint"
             >
               {m.presence_share_where_hint()}

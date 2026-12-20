@@ -147,19 +147,29 @@
     data.source ? filterSnoozedItems(data.source.items) : ([] as TemporalEventListItem[]),
   )
 
-  const filteredTodoItems = $derived(filterTimelineItemsBySearch(data.todoItems, searchQuery))
-  const filteredDoneItems = $derived(filterTimelineItemsBySearch(data.doneItems, searchQuery))
-  const filteredOverdueItems = $derived(filterTimelineItemsBySearch(data.overdueItems, searchQuery))
+  /** The own rows each tab renders: searched, and none at all while `hideOwn` shows only the extra rows. */
+  const ownRows = (items: TemporalEventListItem[]) =>
+    hideOwn ? [] : filterTimelineItemsBySearch(items, searchQuery)
+  const filteredTodoItems = $derived(ownRows(data.todoItems))
+  const filteredDoneItems = $derived(ownRows(data.doneItems))
+  const filteredOverdueItems = $derived(ownRows(data.overdueItems))
 
-  const searchedExtraRows = $derived(extraRows.filter((row) => matchesSearch(row.title, searchQuery)))
-  const segmentExtraRows = $derived(searchedExtraRows.filter((row) => row.segment === nowSegment))
-  const extraCount = (segment: NowSegment) => searchedExtraRows.filter((row) => row.segment === segment).length
+  /** The extra rows (other task stores) each tab renders, searched like the own ones. */
+  const extraRowsBySegment = $derived.by(() => {
+    const searched = extraRows.filter((row) => matchesSearch(row.title, searchQuery))
+    return {
+      todo: searched.filter((row) => row.segment === 'todo'),
+      done: searched.filter((row) => row.segment === 'done'),
+      overdue: searched.filter((row) => row.segment === 'overdue'),
+    } satisfies Record<NowSegment, TaskExtraRow[]>
+  })
+  const segmentExtraRows = $derived(extraRowsBySegment[nowSegment])
 
   /** Counts are the lengths of the exact arrays each tab renders — never a parallel source. */
   const tabCounts = $derived({
-    todo: (hideOwn ? 0 : filteredTodoItems.length) + extraCount('todo'),
-    done: (hideOwn ? 0 : filteredDoneItems.length) + extraCount('done'),
-    overdue: (hideOwn ? 0 : filteredOverdueItems.length) + extraCount('overdue'),
+    todo: filteredTodoItems.length + extraRowsBySegment.todo.length,
+    done: filteredDoneItems.length + extraRowsBySegment.done.length,
+    overdue: filteredOverdueItems.length + extraRowsBySegment.overdue.length,
   })
 
   const selectedItem = $derived.by(() => {

@@ -108,9 +108,10 @@ describe('timeline client load wiring contract', () => {
     const pageLoad = readTimeline('timeline-page-load.ts')
     expect(pageLoad).toContain('prefetchedAuthorScope')
 
-    // The Projects page (the Tasks page became its #todos section) must forward the scope to the shell.
-    const projectsPage = readTimeline('../(nucleus)/m/memory/projects/+page.svelte')
-    expect(projectsPage).toContain('prefetchedAuthorScope')
+    // Memory › Tasks (owner 2026-12-20: the Projects page's former #todos section became the Tasks
+    // tab) hosts the task shell and must forward the scope to it.
+    const tasksPage = readTimeline('../(nucleus)/m/memory/tasks/+page.svelte')
+    expect(tasksPage).toContain('prefetchedAuthorScope')
 
     // Shell must consult the scope-vs-view mismatch helper in onMount.
     const shell = readTimeline('timeline-shell.svelte')

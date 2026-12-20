@@ -20,7 +20,6 @@ const repo = path.resolve(here, '../../..')
 const NO_DICTATION: Record<string, string> = {
   'src/routes/(nucleus)/settings/drive-storage/+page.svelte': 'bucket name, region, endpoint URL and access keys: credentials and identifiers, never spoken',
   'src/lib/components/event-form/agenda-field.svelte': 'agenda rows (shared by the call and calendar forms): a short point title and its minutes, edited row by row; the call notes (shared Textarea) take dictation',
-  'src/lib/components/event-form/guest-picker.svelte': 'the guests field (shared by the call and calendar forms) filters members to pick as chips or takes an email address (search-as-filter)',
   'src/lib/components/email/owl-studio/owl-studio.svelte': 'CSS property values, HTML attribute names/values, raw HTML and a layer rename in the visual builder: code and short labels; the email copy is edited in the canvas',
   'src/routes/(nucleus)/m/email/marketing/design/+page.svelte': 'a saved section’s raw HTML: code (its name and description are shared Inputs with dictation)',
   // The records UI (CRM C2): cell editors and pickers take short typed values; long text goes in the module's notes (shared Textarea).

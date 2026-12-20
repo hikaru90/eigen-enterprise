@@ -19,11 +19,18 @@ export const KERNEL_GREETING_TOOL_NAMES = ['dashboard.greeting'] as const
 export const DAY_PARTS = ['morning', 'afternoon', 'evening'] as const
 export type DayPart = (typeof DAY_PARTS)[number]
 
-/** A calendar day as YYYY-MM-DD that exists (2026-02-30 does not). */
+/**
+ * A calendar day as YYYY-MM-DD that exists (2026-02-30 does not). Zod v4 still runs the refine
+ * after the regex failed, so the refine never trusts its input to be a date: an unparseable day
+ * ('20.12.2026') is an invalid input, never a RangeError from toISOString.
+ */
 const isoDay = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'day is YYYY-MM-DD')
-  .refine((d) => new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d, 'day is not a calendar day')
+  .refine((d) => {
+    const at = Date.parse(`${d}T00:00:00Z`)
+    return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === d
+  }, 'day is not a calendar day')
 
 export const greetingInputSchema = z
   .object({

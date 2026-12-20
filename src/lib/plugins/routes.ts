@@ -200,6 +200,9 @@ export const CORE_ROUTES: readonly string[] = [
   // Quick search, the ⌘K spotlight's results (search.quick, wish b932e322): part of the shell.
   '/api/search',
   '/api/session',
+  // The sidebar's numbers and marks (shell.attention): part of the shell; the tool reads each
+  // module only while it is on.
+  '/api/shell',
   '/api/settings',
   '/api/tts',
   '/api/voice',

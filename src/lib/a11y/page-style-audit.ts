@@ -115,7 +115,11 @@ function markupOnly(source: string): string {
 
 type Tag = { name: string; start: number; end: number; ancestors: Tag[] }
 
-/** Index of the `>` closing the tag that opens at `start`, skipping quotes and `{…}` expressions. */
+/**
+ * Index of the `>` closing the tag that opens at `start`, skipping quotes and
+ * `{…}` expressions — and JS comments inside an expression, whose text (an
+ * apostrophe, a brace) is not code.
+ */
 function tagEnd(markup: string, start: number): number {
   let depth = 0
   let quote: string | null = null
@@ -124,6 +128,12 @@ function tagEnd(markup: string, start: number): number {
     if (quote) {
       if (c === '\\') i++
       else if (c === quote) quote = null
+      continue
+    }
+    if (depth > 0 && c === '/' && (markup[i + 1] === '/' || markup[i + 1] === '*')) {
+      const close = markup[i + 1] === '/' ? markup.indexOf('\n', i) : markup.indexOf('*/', i + 2)
+      if (close < 0) break
+      i = markup[i + 1] === '/' ? close : close + 1
       continue
     }
     if (c === '"' || c === "'" || c === '`') quote = c

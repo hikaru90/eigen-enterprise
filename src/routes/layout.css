@@ -709,17 +709,19 @@
   --primary-foreground: #1d2833;
   --secondary: #293f52;
   --secondary-foreground: #e1e5ea;
-  --muted: #293f52;
+  /* A hair below the hover step so foreground/60 (4.5:1) and ring/60 (3:1) still
+     read on it (layout.page-a11y.spec.ts). */
+  --muted: #243848;
   --muted-foreground: #a5abb4;
   --surface-tint-1: #273239;
   --surface-tint-2: #2a332a;
   --surface-tint-3: #382e26;
   --accent: #293f52;
   --accent-foreground: #e1e5ea;
-  --destructive: oklch(0.76 0.1 22);
+  --destructive: oklch(0.79 0.1 22);
   --success: oklch(0.75 0.09 152);
   --border: rgb(255 255 255 / 9%);
-  --input: rgb(255 255 255 / 36%);
+  --input: rgb(255 255 255 / 37%);
   --ring: #70b9ee;
   --chart-1: oklch(0.8 0 0);
   --chart-2: oklch(0.68 0 0);
@@ -1053,10 +1055,10 @@
     --muted-foreground: #a5abb4;
     --accent: #233544;
     --accent-foreground: #e1e5ea;
-    --destructive: oklch(0.76 0.1 22);
+    --destructive: oklch(0.79 0.1 22);
     --success: oklch(0.75 0.09 152);
     --border: rgb(255 255 255 / 9%);
-    --input: rgb(255 255 255 / 36%);
+    --input: rgb(255 255 255 / 37%);
     --ring: #70b9ee;
     --sidebar: #17212b;
     --sidebar-foreground: #e1e5ea;
