@@ -8,7 +8,7 @@ import type { EmbedPayload } from '$lib/module-host/embed'
 import { CompanyPresence } from '$lib/presence/company-presence.svelte'
 import type { WhereReport } from '$lib/presence/where'
 import { buildShellNav } from '$lib/shell/nav'
-import { SIDEBAR_COLLAPSED_KEY } from '$lib/shell/sidebar-pref'
+import { SIDEBAR_COLLAPSED_KEY, SIDEBAR_INACTIVE_OPEN_KEY } from '$lib/shell/sidebar-pref'
 import AppShell from './app-shell.svelte'
 import { PANEL_SESSION_KEY } from './assistant/panel-session'
 
@@ -82,6 +82,7 @@ function renderShell(
 describe('app-shell.svelte', () => {
   beforeEach(() => {
     localStorage.removeItem(SIDEBAR_COLLAPSED_KEY)
+    localStorage.removeItem(SIDEBAR_INACTIVE_OPEN_KEY)
     sessionStorage.removeItem(PANEL_SESSION_KEY)
   })
 
@@ -106,7 +107,9 @@ describe('app-shell.svelte', () => {
       .toHaveAttribute('href', '/calls')
     await expect.element(page.getByTestId('shell-nav-calls').first()).toHaveTextContent('Calls')
     await expect.element(page.getByTestId('shell-nav-brand')).not.toBeInTheDocument()
-    await expect.element(page.getByTestId('shell-nav-repo').first()).toHaveTextContent('Off')
+    // Switched off: listed in the "Not active" group after the active entries, no "Off" chip.
+    await expect.element(page.getByTestId('shell-nav-repo').first()).toHaveTextContent('Repo')
+    await expect.element(page.getByTestId('shell-nav-repo').first()).not.toHaveTextContent('Off')
     await expect
       .element(page.getByTestId('shell-nav-settings').first())
       .toHaveAttribute('href', '/settings')
@@ -127,6 +130,79 @@ describe('app-shell.svelte', () => {
     await expect.element(page.getByTestId('shell-nav-count-website')).not.toBeInTheDocument()
     await r.rerender({ navCounts: { email: 0 } })
     await expect.element(page.getByTestId('shell-nav-count-email')).not.toBeInTheDocument()
+  })
+
+  it('a count pill shows 99 at most and is not coral; its words keep the real count (owner, 2026-12-20)', async () => {
+    render(AppShell, {
+      shell: { companyName: 'K', companyLogo: null, capabilities, nav, assistant: true },
+      pathname: '/m/email',
+      user: { name: 'Alex', email: 'alex@k.test' },
+      presence: null,
+      navCounts: { email: 128, calls: 2 },
+      children,
+    })
+    const email = page.getByTestId('shell-nav-count-email').first()
+    await expect.element(email).toHaveTextContent('99')
+    await expect.element(email).toHaveAttribute('aria-label', '128 unread')
+    // Every row that has one shows it, not only the current row.
+    await expect.element(page.getByTestId('shell-nav-count-calls').first()).toHaveTextContent('2')
+    for (const pill of [email.element(), page.getByTestId('shell-nav-count-calls').first().element()])
+      expect(pill.className).not.toMatch(/coral/)
+    // The current row is the black pill alone: no coral dot beside it.
+    expect(page.getByTestId('shell-nav-email').first().element().querySelector('.bg-coral')).toBeNull()
+  })
+
+  it('an entry that needs me without a number gets a "!" pill (navAttention)', async () => {
+    render(AppShell, {
+      shell: { companyName: 'K', companyLogo: null, capabilities, nav, assistant: true },
+      pathname: '/m/email',
+      user: { name: 'Alex', email: 'alex@k.test' },
+      presence: null,
+      navAttention: ['website'],
+      children,
+    })
+    const pill = page.getByTestId('shell-nav-attention-website').first()
+    await expect.element(pill).toHaveTextContent('!')
+    await expect.element(pill).toHaveAttribute('aria-label', 'Needs your attention')
+  })
+
+  describe('the "Not active" group (owner, 2026-12-20)', () => {
+    it('lists the switched-off modules after the active ones, opens and closes, and remembers it', async () => {
+      renderShell('/m/website')
+      const toggle = page.getByTestId('shell-nav-inactive-toggle').first()
+      await expect.element(toggle).toHaveTextContent('Not active')
+      await expect.element(toggle).toHaveTextContent('1')
+      await expect.element(toggle).toHaveAttribute('aria-expanded', 'true')
+      await expect
+        .element(page.getByTestId('shell-nav-inactive').first().getByTestId('shell-nav-repo'))
+        .toBeInTheDocument()
+      // The active list holds only active entries.
+      expect(
+        page.getByTestId('shell-nav').first().element().querySelector('[data-testid="shell-nav-repo"]'),
+      ).toBeNull()
+      await toggle.click()
+      await expect.element(toggle).toHaveAttribute('aria-expanded', 'false')
+      await expect.element(page.getByTestId('shell-nav-repo')).not.toBeInTheDocument()
+      expect(localStorage.getItem(SIDEBAR_INACTIVE_OPEN_KEY)).toBe('0')
+    })
+
+    it('closed, it still shows the switched-off entry I am on', async () => {
+      localStorage.setItem(SIDEBAR_INACTIVE_OPEN_KEY, '0')
+      renderShell('/m/repo')
+      await expect
+        .element(page.getByTestId('shell-nav-inactive-toggle').first())
+        .toHaveAttribute('aria-expanded', 'false')
+      await expect.element(page.getByTestId('shell-nav-repo').first()).toHaveAttribute('aria-current', 'page')
+    })
+
+    it('pins Settings at the foot, outside the scrolling list', async () => {
+      renderShell()
+      const pinned = page.getByTestId('shell-nav-pinned').first()
+      await expect.element(pinned.getByTestId('shell-nav-settings')).toBeInTheDocument()
+      expect(
+        page.getByTestId('shell-nav-scroll').first().element().querySelector('[data-testid="shell-nav-settings"]'),
+      ).toBeNull()
+    })
   })
 
   it('has no Assistant, Overview or Agent entry (the top bar and the company badge replace them)', async () => {
@@ -239,7 +315,10 @@ describe('app-shell.svelte', () => {
     })
     await expect
       .element(page.getByTestId('shell-user-avatar').first())
-      .toHaveAttribute('src', '/api/profile/picture/abc')
+      .toHaveAttribute('data-has-image', 'true')
+    expect(page.getByTestId('shell-user-avatar').first().element().querySelector('img')?.getAttribute('src')).toBe(
+      '/api/profile/picture/abc',
+    )
     await expect.element(page.getByTestId('shell-user-initial')).not.toBeInTheDocument()
   })
 

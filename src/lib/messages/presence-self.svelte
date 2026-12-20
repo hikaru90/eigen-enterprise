@@ -6,7 +6,6 @@
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import type { ShownError } from '$lib/errors/agent-report'
   import { presenceLabel, type PresenceView } from './presence'
-  import PresenceDot from './presence-dot.svelte'
 
   /**
    * My own status at the foot of the Messages sidebar (where Slack and Teams
@@ -50,16 +49,15 @@
 
 <div class="shrink-0 border-t border-border px-3 py-2.5" data-testid="presence-self">
   <div class="flex items-center gap-2.5">
-    <span class="relative shrink-0">
-      <UserAvatar {name} {image} size="md" testid="presence-self-avatar" />
-      <PresenceDot
-        {presence}
-        {now}
-        size={12}
-        class="absolute -right-1 -bottom-1"
-        testid="presence-self-dot"
-      />
-    </span>
+    <UserAvatar
+      {name}
+      {image}
+      size="md"
+      {presence}
+      {now}
+      testid="presence-self-avatar"
+      dotTestid="presence-self-dot"
+    />
     <div class="min-w-0 flex-1">
       <p class="truncate text-sm font-semibold">{name}</p>
       <p class="truncate text-xs text-muted-foreground" data-testid="presence-self-label">
