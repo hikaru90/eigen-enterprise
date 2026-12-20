@@ -349,14 +349,16 @@ function attachLogoHover(el: LogoHost, scene: LogoScene, { interactive = true } 
   };
   el.dataset.logoState = 'idle';
   draw();
+  // One named handler, so cleanup removes the listener it added (the inline arrow never came off).
+  const onEnter = () => start();
   if (interactive) {
-    el.addEventListener('mouseenter', () => start());
+    el.addEventListener('mouseenter', onEnter);
     el.addEventListener('mouseleave', stop);
   }
   el._logoCleanup = () => {
     disposed = true;
     cancelAnimationFrame(raf);
-    el.removeEventListener('mouseenter', start);
+    el.removeEventListener('mouseenter', onEnter);
     el.removeEventListener('mouseleave', stop);
   };
   return { start, stop, destroy: () => el._logoCleanup?.() };
