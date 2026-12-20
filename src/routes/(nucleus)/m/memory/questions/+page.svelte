@@ -17,7 +17,7 @@
 
 <svelte:head><title>{docTitle(m.memory_tab_questions(), m.memory_questions_messages_title())}</title></svelte:head>
 
-<div class="w-full min-w-0 px-4 pt-4 pb-10 sm:px-8">
+<div class="w-full min-w-0 px-4 pt-4 pb-10 sm:px-6">
   <Questions
     questions={data.questions}
     tags={data.tags}

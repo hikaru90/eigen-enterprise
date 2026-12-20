@@ -11,7 +11,7 @@
 
 <svelte:head><title>{docTitle(m.memory_intake_title(), m.brain_title())}</title></svelte:head>
 
-<div class="w-full min-w-0 px-4 pt-6 pb-10 sm:px-8" data-testid="memory-intake-page">
+<div class="w-full min-w-0 px-4 pt-6 pb-10 sm:px-6" data-testid="memory-intake-page">
   <a
     href={resolve('/m/memory/capture')}
     class="mb-3 inline-flex items-center gap-1 rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"

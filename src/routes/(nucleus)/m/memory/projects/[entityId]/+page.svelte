@@ -304,7 +304,7 @@
 <svelte:head><title>{docTitle(m.memory_task_project(), m.projects_title())}</title></svelte:head>
 
 <div
-  class="flex min-h-[70dvh] w-full flex-1 flex-col overflow-hidden px-4 pt-6 sm:px-8"
+  class="flex min-h-[70dvh] w-full flex-1 flex-col overflow-hidden px-4 pt-6 sm:px-6"
   data-testid="project-detail-page"
 >
   <header class="border-border shrink-0 space-y-3 border-b pb-3">

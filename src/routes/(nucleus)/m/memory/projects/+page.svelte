@@ -80,7 +80,7 @@
 
 <svelte:head><title>{docTitle(m.memory_tab_projects(), m.projects_title())}</title></svelte:head>
 
-<div class="flex w-full min-w-0 flex-col gap-6 px-4 pt-4 pb-16 sm:px-8">
+<div class="flex w-full min-w-0 flex-col gap-6 px-4 pt-4 pb-16 sm:px-6">
   <div class="flex items-center justify-between gap-3">
     <h2 class="text-base font-semibold text-foreground">{m.projects_title()}</h2>
     <TimelineDateRangeDial

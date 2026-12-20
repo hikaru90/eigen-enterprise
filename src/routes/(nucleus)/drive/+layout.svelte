@@ -12,15 +12,15 @@
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
   import DrivePrivacyNote from '$lib/components/drive/drive-privacy-note.svelte'
-  import StatusPill from '$lib/components/page/status-pill.svelte'
-  import InfoPopover from '$lib/components/ui/info-popover.svelte'
+  import PageTitle from '$lib/components/page/page-title.svelte'
   import { driveSection, GITHUB_SOURCE, sourceSection, type DriveSection } from '../../../../contracts/sdk/official/published/drive/sections'
   import { ownerModuleBlurb } from '$lib/shell/module-copy'
   import { m } from '$lib/paraglide/messages.js'
 
   /**
    * The Drive area as an app (P-3): full width and height, no centred frame.
-   * A left rail — the one `h1`, its "?" (what Drive is, who can see it), status, My drive · Shared with me · Messages
+   * A left rail — its first 64px row is the one title slot (`PageTitle`: the mark, the one `h1`, its "?" (what Drive
+   * is, who can see it), status) over a hairline — then My drive · Shared with me · Messages
    * · one section per read-only source root (e.g. GitHub, listed from the
    * roots that exist; "Connect GitHub" while there is no GitHub folder and the
    * person may connect one) · Archived · Trash, the storage note — and the browser
@@ -72,20 +72,26 @@
 
 <div class="flex min-h-0 w-full flex-1 flex-col @2xl:flex-row" data-testid="drive-page">
   <aside
-    class="flex shrink-0 flex-col gap-3 border-b border-border bg-muted/20 px-4 py-4 @2xl:w-60 @2xl:gap-6 @2xl:border-r @2xl:border-b-0 @2xl:px-3 @2xl:py-6"
+    class="flex shrink-0 flex-col border-b border-border bg-muted/20 pb-3 @2xl:w-64 @2xl:border-r @2xl:border-b-0 @2xl:pb-6"
     data-testid="drive-rail"
   >
-    <div class="flex items-center gap-2 @2xl:px-2">
-      <h1 class="text-lg font-semibold tracking-tight">{data.drive.name}</h1>
-      <InfoPopover label={m.drive_nav_about({ name: data.drive.name })} testid="drive-info">
+    <!-- The one title slot: the rail's first 64px row, the mark 24px from the pane edge, a hairline under it. -->
+    <PageTitle
+      title={data.drive.name}
+      part="drive"
+      infoLabel={m.drive_nav_about({ name: data.drive.name })}
+      infoTestId="drive-info"
+      status={{ label: data.drive.active ? m.drive_nav_active() : m.drive_nav_not_active(), on: data.drive.active }}
+      class="px-4 @2xl:border-b @2xl:border-border @2xl:px-6"
+    >
+      {#snippet info()}
         <p>{ownerModuleBlurb('drive', '')}</p>
         <DrivePrivacyNote />
-      </InfoPopover>
-      <StatusPill label={data.drive.active ? m.drive_nav_active() : m.drive_nav_not_active()} on={data.drive.active} />
-    </div>
+      {/snippet}
+    </PageTitle>
     <nav
       aria-label={m.drive_nav_sections()}
-      class="-mx-1 flex gap-1 overflow-x-auto @2xl:mx-0 @2xl:flex-col @2xl:overflow-visible"
+      class="flex gap-1 overflow-x-auto px-1 @2xl:mt-3 @2xl:flex-col @2xl:overflow-visible @2xl:px-3"
       data-testid="drive-nav"
     >
       {#each sections as section (section.id)}
@@ -96,7 +102,7 @@
             ? `${resolve(section.href)}?${section.query}`
             : resolve(section.href)}
           aria-current={current === section.id ? 'page' : undefined}
-          class="flex shrink-0 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm whitespace-nowrap transition-colors {current ===
+          class="flex shrink-0 items-center gap-2.5 rounded-md px-3 py-1.5 text-sm whitespace-nowrap transition-colors {current ===
           section.id
             ? 'bg-accent font-medium text-accent-foreground'
             : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
@@ -108,7 +114,7 @@
         <!-- eslint-enable svelte/no-navigation-without-resolve -->
       {/each}
     </nav>
-    <div class="hidden flex-col gap-1 px-2 text-xs text-muted-foreground @2xl:mt-auto @2xl:flex">
+    <div class="hidden flex-col gap-1 px-6 pt-6 text-xs text-muted-foreground @2xl:mt-auto @2xl:flex">
       {#if data.drive.storageUsed !== null}
         <span class="flex items-center gap-1.5">
           <HardDriveIcon class="size-3.5" aria-hidden="true" />

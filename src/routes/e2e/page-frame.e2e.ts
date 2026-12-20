@@ -5,7 +5,7 @@ import { registerUser } from './test-helpers'
 /**
  * C3b proof: one page frame. Every area page opens with the same PageHeader
  * (h1, description, optional status pill and actions, tabs below) on the
- * same left edge, and uses the full width of the pane (polish P-3); the
+ * same left edge — the one title slot: the pane's first 64px row, 24px in — and uses the full width of the pane (polish P-3); the
  * signed-out pages share the shell's tokens and the one
  * wordmark. Screenshots go to PAGE_FRAME_SHOTS (default
  * test-results/page-frame) and are meant to be looked at side by side.
@@ -88,6 +88,19 @@ test('every area page wears the one page header', async ({ page, context }) => {
     lefts[path] = await h1Left(page)
     await page.screenshot({ path: `${SHOTS}/area${path === '/' ? '-dashboard' : path.replaceAll('/', '-')}.png` })
   }
+  // The one title slot (owner, 2026-12-20): the mark (or the dashboard's h1) 24px in from the pane's
+  // left edge, centred in the pane's first 64px row. (The official modules' pages — Website, Brand,
+  // Calls … — carry the frame they were built with: they follow once rebuilt on this core.)
+  for (const path of ['/', '/m/email', '/assistant', '/m/memory']) {
+    await page.goto(path)
+    const pane = (await page.getByTestId('shell-content').boundingBox())!
+    const mark = header(page).getByTestId('page-mark')
+    const first = (await mark.count()) > 0 ? mark : header(page).locator('h1')
+    const box = (await first.boundingBox())!
+    expect(Math.abs(box.x - pane.x - 24), `${path} x`).toBeLessThan(2)
+    expect(Math.abs(box.y + box.height / 2 - pane.y - 32), `${path} y`).toBeLessThan(2)
+  }
+
   // One left edge for every framed page.
   const edge = lefts['/']
   for (const path of ['/m/website', '/m/email', '/brand', '/assistant', '/m/memory'])

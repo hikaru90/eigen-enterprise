@@ -6,8 +6,9 @@ import { pluginGate, type PluginGateDeps } from './gate'
  * The plugin gate as a `handle` step (src/hooks.server.ts, after sign-in is
  * known). An answer the gate gives (an API's 409, a webhook's drop/refusal,
  * a refused form action) is returned before any route code runs; a page of a
- * switched-off plugin resolves with `locals.pluginOff` set, and the (nucleus)
- * layout load renders it as the switched-off page.
+ * switched-off plugin resolves with `locals.pluginOff` set: the shell loads as
+ * usual and the plugin page's first load refuses it (./page-guard), so the
+ * switched-off page shows inside the shell.
  */
 export function pluginHandle(deps: PluginGateDeps): Handle {
   return async ({ event, resolve }) => {

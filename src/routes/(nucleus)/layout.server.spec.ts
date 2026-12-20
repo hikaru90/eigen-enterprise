@@ -178,17 +178,17 @@ describe('(nucleus) layout load', () => {
     expect(data.shell.companyLogo).toBeNull()
   })
 
-  // The plugin gate (src/hooks.server.ts) marks a page of a switched-off plugin; this load renders it.
+  // The plugin gate (src/hooks.server.ts) marks a page of a switched-off plugin; the shell stays (owner,
+  // 2026-12-20): this load answers as usual and the plugin page's own first load refuses it
+  // ($lib/server/plugins/page-guard), so (nucleus)/+error.svelte shows the switched-off page inside the shell.
   it.each([false, true])(
-    'renders a switched-off plugin page as one clear 404 page (canManage %s), never the page itself',
+    'keeps the shell for a switched-off plugin page (canManage %s): the sidebar and top bar stay',
     async (canManage) => {
       kernelHolder.kernel = await kernel([])
       const pluginOff = { id: 'drive', name: 'Drive', canManage }
-      const e = { parent: async () => ({}), locals: { user: { id: 'u1' }, pluginOff } } as unknown as Parameters<typeof load>[0]
-      await expect(load(e)).rejects.toMatchObject({
-        status: 404,
-        body: { message: 'Drive is switched off', pluginOff },
-      })
+      const e = { parent: async () => ({}), locals: { user: { id: 'u1' }, pluginOff }, url: new URL('http://os.test/drive') } as unknown as Parameters<typeof load>[0]
+      const data = (await load(e)) as { shell: import('$lib/shell/nav').ShellData | null }
+      expect(data.shell).not.toBeNull()
     },
   )
 

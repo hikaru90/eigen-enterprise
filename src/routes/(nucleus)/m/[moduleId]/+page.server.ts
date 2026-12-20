@@ -4,6 +4,7 @@ import { officialModulesReady, resolveRoute } from '$lib/module-host/mount-table
 import { load as officialModulePage } from '$lib/module-host/page'
 import { isUserAdmin } from '$lib/server/auth/user-role'
 import { appKernel } from '$lib/server/boot'
+import { refuseSwitchedOffPage } from '$lib/server/plugins/page-guard'
 import { moduleOverview } from '$lib/server/overview/overview'
 import { humanContext, overviewResultSources } from '$lib/server/overview/sources'
 
@@ -24,6 +25,8 @@ export const load: PageServerLoad = async (event) => {
   // Layout loads finish inside the request before this load may redirect (round 6 X3b).
   await event.parent()
   if (!event.locals.user) throw redirect(302, '/login')
+  // A switched-off plugin's page: the switched-off page in the shell, before any of its data loads.
+  refuseSwitchedOffPage(event.locals)
   // An official module that mounts a page at its own /m/<id> owns this URL (plan/phase-module-
   // releases.md §9): this route outranks the /m/[moduleId]/[...path] forwarder, so it forwards.
   await officialModulesReady()

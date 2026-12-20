@@ -200,10 +200,31 @@ the part colours do not appear on a Tiles board.
 Every area page inside the shell opens the same way. Use the shared components in
 `src/lib/components/page/`; never hand-roll a header, breadcrumb or tab bar.
 
+- **The one title slot (owner, 2026-12-20 — binding).** Every area's mark and title sit
+  in the pane's **first 64px row, 24px from the pane's left edge, vertically centred** —
+  the same spot whether the area has a second sidebar or not:
+  - **Standalone** (Calls, Calendar, Website, Projects, Contribute, What's new, the
+    Company area, …): `PageFrame` (24px side inset, no padding above the header) +
+    `PageHeader`, whose first row is that 64px row — mark (32px) + `h1` (22px medium),
+    the "?" and the status pill after it, the actions right-aligned in the same row. The
+    description, the `lead` switch and the tabs follow below it.
+  - **With a second sidebar** (Drive's rail; Messages' conversation list in its module):
+    the sidebar's top row is the same row — `PageTitle` with `class="px-6"` — with a 1px
+    hairline under it (an icon action such as "New message" at its right end). The
+    sidebar's rows are inset so their icons line up under the mark (24px from the pane
+    edge: list padding 12px + row padding 12px). The main pane's own header (a
+    conversation's or folder's name) is also 64px with a hairline, so the two read as one
+    band.
+  - **`PageTitle`** (`src/lib/components/page/page-title.svelte`, also in the module UI
+    kit) is that row alone; `PageHeader` renders it. Never hand-roll an area title.
+  - A page inside `PageFrame` that does not open with a header keeps 24px above its first
+    block (the frame drops its top padding only when the first child is a header,
+    `data-page-head`), so nothing sits glued to the top.
 - **`PageHeader`** — `h1` title (the area name: Website, Email, Brand, Assistant,
-  Memory, Drive; Settings has its own layout, below; the dashboard at `/` greets by name instead), an optional one-line plain-language description, an optional
-  status pill, optional actions on the right, and optional sub-nav **tabs below** the
-  header (`tabs` from `src/lib/shell/area-nav.ts`,
+  Memory, Drive; Settings has its own layout, below; the dashboard at `/` greets by name
+  instead, in the same row), an optional one-line plain-language description, an optional
+  status pill, optional actions on the right of the title row, and optional sub-nav
+  **tabs below** the header (`tabs` from `src/lib/shell/area-nav.ts`,
   `memory-surface-nav.ts`). One `h1` per page.
 - **`StatusPill`** — the one status style: a bordered pill chip with a dot (`bg-success` when
   on, muted when off) and a short label ("Active", "Not active", "Connected").
@@ -220,8 +241,9 @@ Every area page inside the shell opens the same way. Use the shared components i
 ### Content width rule (polish P-3: full width is the rule)
 
 - **`PageFrame`** — every area page uses the **full width** of the content pane:
-  `px-4 sm:px-8`, `pt-6 sm:pt-10`, no centred `max-w-*` column. The header and the content
-  share this frame, so the left edge never moves between pages. There is no width
+  `px-4 sm:px-6` (24px; 16px on a phone), no padding above a header (its 64px row places
+  the title; 24px above anything else), no centred `max-w-*` column. The header and the
+  content share this frame, so the left edge never moves between pages. There is no width
   variant any more (the old `width="default"` centred `max-w-5xl` column and
   `width="full"` are gone).
 - **Forms and reading text** inside it cap themselves at **`max-w-3xl`** (Website
@@ -229,7 +251,14 @@ Every area page inside the shell opens the same way. Use the shared components i
 - **Card grids** (Brand styles, Website apps, the dashboard) grow their columns with the
   width (`sm:grid-cols-2 xl:grid-cols-3 …`) instead of capping the frame.
 - App-style areas (Messages, Drive) and full-pane tools (the brand set editor) render
-  their own panes without the frame's padding.
+  their own panes without the frame's padding — their title still sits in the one title
+  slot (above).
+- **A switched-off module** opens inside the shell at its own URL (owner, 2026-12-20): the
+  title slot with the module's mark in grey and a "Not active" pill, then one card (the
+  mark, "{Name} is switched off", what it does, that nothing is lost). Owner/admins get
+  "Switch on {Name}" (`kernel.module_activate`, Settings › Plugins' own action) and "Open
+  Settings › Plugins" (its row highlighted); members read that an admin can switch it on.
+  Nothing of the module loads (`$lib/server/plugins/page-guard`).
 - The **assistant** is not a page: the shell's top bar ("Ask the company brain… ⌘K") opens
   it as a resizable panel on the right of every signed-in page. Its linkable pages
   (`/assistant`, `/assistant/[id]`, `/assistant/activity`) use the frame like any area.

@@ -1,6 +1,7 @@
 import type { LayoutServerLoad } from './$types'
 import { error, redirect } from '@sveltejs/kit'
 import { appKernel } from '$lib/server/boot'
+import { refuseSwitchedOffPage } from '$lib/server/plugins/page-guard'
 import { MEMORY_MODULE_ID } from '../../../../lib/core-modules/memory/manifest'
 
 /**
@@ -13,6 +14,8 @@ export const load: LayoutServerLoad = async (event) => {
   // Layout loads finish inside the request before this load may redirect (round 6 X3b).
   await event.parent()
   if (!event.locals.user) throw redirect(302, '/login')
+  // A switched-off plugin's page: the switched-off page in the shell, before any of its data loads.
+  refuseSwitchedOffPage(event.locals)
   const kernel = await appKernel()
   const manifest = kernel.modules.get(MEMORY_MODULE_ID)
   if (!manifest) throw error(404, 'No such module')

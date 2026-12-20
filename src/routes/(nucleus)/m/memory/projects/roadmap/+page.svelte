@@ -69,7 +69,7 @@
 </svelte:head>
 
 <div
-  class="flex min-h-0 w-full flex-1 flex-col px-4 pt-6 pb-10 sm:px-8"
+  class="flex min-h-0 w-full flex-1 flex-col px-4 pt-6 pb-10 sm:px-6"
   data-testid="roadmap-project-page"
 >
   <header class="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">

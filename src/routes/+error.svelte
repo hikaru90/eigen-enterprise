@@ -11,7 +11,6 @@
     status={page.status}
     message={page.error?.message}
     signedIn={!!page.data.user}
-    pluginOff={page.error?.pluginOff ?? null}
     agent={page.error?.agent ?? null}
   />
 </PublicSurface>

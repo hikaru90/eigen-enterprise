@@ -104,7 +104,7 @@
   {#if dashboard}
     {#if dashboardCache.error}
       <!-- A read in the background failed: the kept dashboard stays, and says so. -->
-      <div class="px-4 pt-4 sm:px-8" data-testid="dashboard-refresh-error">
+      <div class="px-4 pt-4 sm:px-6" data-testid="dashboard-refresh-error">
         <ErrorNotice error={m.dashboard_refresh_failed()} attempted="Refreshing the dashboard (GET /api/dashboard)">
           <button type="button" class="text-sm underline underline-offset-2" onclick={retry}>{m.dashboard_try_again()}</button>
         </ErrorNotice>

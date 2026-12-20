@@ -9,6 +9,7 @@ import {
   type ModuleEvent,
   type ModuleShellFlags,
 } from '../../../contracts/official-module'
+import { refuseSwitchedOffPage } from '$lib/server/plugins/page-guard'
 import { officialModulesReady, resolveRoute } from './mount-table'
 
 /**
@@ -69,6 +70,8 @@ function shellFlags(data: Data, where: string): ModuleShellFlags {
 export async function load(
   event: ServerLoadEvent,
 ): Promise<{ island: IslandPayload } & ModuleShellFlags> {
+  // A switched-off module: its page is the switched-off page in the shell, no module code runs.
+  refuseSwitchedOffPage(event.locals)
   await officialModulesReady()
   const resolved = resolveRoute(event.url.pathname, 'page')
   if (!resolved || !resolved.route.page) throw error(404, 'Not Found')
