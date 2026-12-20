@@ -46,6 +46,28 @@ function entry(written: WrittenEntry): ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   entry({
+    version: '0.6.12',
+    date: '2026-12-20',
+    en: [
+      'A calmer look everywhere: every page opens with its icon and title in the same spot, buttons come in two sizes with a soft lit surface, tabs are one pill style, and section headings lose their side lines.',
+      'Sidebar: unread messages, emails, missed calls and calendar invitations show as small counts; parts that are switched off sit together under "Not active"; your picture, status and preferences open from one button at the bottom. A switched-off part now opens inside the app and tells you how to turn it on.',
+      'Dashboard: calm tiles, a greeting that sums up your day, "Needs you" items as cards, and the quick question from the company brain in the same yellow frame as "Ask the company brain".',
+      'Ask the company brain glows yellow and opens in a soft spotlight; Chat sits top right next to the bell, and Menu opens and closes the sidebar.',
+      'Projects: a new board with Someday / Active / Done, a list view, a team strip, and a Tasks tab.',
+      'Calendar: one clean toolbar, the calendar at full width, settings behind the gear, and colleagues\' availability beside it only while you pick someone. Calls: transcription info in a small popover.',
+      'Settings has its own section list; pages rearrange themselves when the chat panel is open instead of squeezing; dialogs open with a gentle blur.',
+    ],
+    de: [
+      'Ruhigeres Aussehen überall: Jede Seite beginnt mit Symbol und Titel an derselben Stelle, Schaltflächen gibt es in zwei Größen mit weicher Lichtkante, Reiter haben einen Pillen-Stil, Abschnittsüberschriften verlieren ihre Seitenlinien.',
+      'Seitenleiste: Ungelesene Nachrichten, E-Mails, verpasste Anrufe und Kalendereinladungen erscheinen als kleine Zahlen; ausgeschaltete Bereiche stehen gesammelt unter „Nicht aktiv“; Bild, Status und Einstellungen öffnen sich über eine Schaltfläche unten. Ein ausgeschalteter Bereich öffnet sich jetzt in der App und sagt, wie man ihn einschaltet.',
+      'Dashboard: ruhige Kacheln, eine Begrüßung, die den Tag zusammenfasst, „Braucht dich“-Einträge als Karten, und die schnelle Frage des Firmengehirns im selben gelben Rahmen wie „Frag das Firmengehirn“.',
+      '„Frag das Firmengehirn“ leuchtet gelb und öffnet sich in einem weichen Spotlight; Chat sitzt oben rechts neben der Glocke, und Menü blendet die Seitenleiste ein und aus.',
+      'Projekte: ein neues Board mit Irgendwann / Aktiv / Erledigt, eine Listenansicht, eine Team-Leiste und ein Reiter Aufgaben.',
+      'Kalender: eine aufgeräumte Werkzeugleiste, der Kalender in voller Breite, Einstellungen hinter dem Zahnrad, und die Verfügbarkeit von Kolleginnen und Kollegen daneben nur, solange du jemanden auswählst. Anrufe: Transkriptions-Infos in einem kleinen Popover.',
+      'Die Einstellungen haben ihre eigene Abschnittsliste; Seiten ordnen sich bei offenem Chat-Panel neu an, statt sich zu quetschen; Dialoge öffnen sich mit sanfter Unschärfe.',
+    ],
+  }),
+  entry({
     version: '0.6.11',
     date: '2026-12-19',
     en: [
