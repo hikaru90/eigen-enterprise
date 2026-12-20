@@ -114,6 +114,7 @@ export const AI_TASKS = {
   'brain.entity_embedding': { product: 'brain', label: 'Entity embeddings', reasoning: 'none' },
   'brain.company_content_embedding': { product: 'brain', label: 'Company graph embeddings', reasoning: 'none' },
   'brain.patterns_digest': { product: 'brain', label: "What's happening digests", reasoning: 'low' },
+  'brain.dashboard_greeting': { product: 'brain', label: 'Dashboard greeting lines', reasoning: 'none' },
   'brain.memory_patterns': { product: 'brain', label: 'Brain patterns', reasoning: 'none' },
   'brain.lightning_deck': { product: 'brain', label: 'Lightning questions', reasoning: 'low' },
   'brain.wiki_compile': { product: 'brain', label: 'Company wiki pages', reasoning: 'low' },

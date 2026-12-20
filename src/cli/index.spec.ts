@@ -343,6 +343,7 @@ describe('runCli: happy paths through the full registry pipeline', () => {
           'dashboard.inbox_done',
           'dashboard.inbox_undone',
           'dashboard.inbox_done_list',
+          'dashboard.greeting',
           'security.status',
           'security.check_now',
           'security.accept',

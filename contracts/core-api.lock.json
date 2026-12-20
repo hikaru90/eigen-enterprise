@@ -14160,6 +14160,85 @@
       "auditClass": "read",
       "input": {
         "additionalProperties": false,
+        "properties": {
+          "day": {
+            "description": "Your local day, YYYY-MM-DD (today where you are).",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "part": {
+            "description": "Your local part of the day: morning, afternoon or evening.",
+            "enum": [
+              "morning",
+              "afternoon",
+              "evening"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "part"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "dashboard.greeting",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "line": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "status": {
+                "const": "written",
+                "type": "string"
+              },
+              "writtenAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "line",
+              "status",
+              "writtenAt"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "no_ai",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
         "properties": {},
         "type": "object"
       },

@@ -2345,6 +2345,19 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "dashboard.greeting": {
+    input: {
+      "day": string
+      "part": "morning" | "afternoon" | "evening"
+    }
+    output: ({
+      "line": string
+      "status": "written"
+      "writtenAt": string
+    }) | ({
+      "status": "no_ai"
+    })
+  }
   "dashboard.inbox": {
     input: Record<string, never>
     output: {
@@ -11071,6 +11084,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "crm.view_delete",
   "crm.view_update",
   "crm.views_list",
+  "dashboard.greeting",
   "dashboard.inbox",
   "dashboard.inbox_done",
   "dashboard.inbox_done_list",

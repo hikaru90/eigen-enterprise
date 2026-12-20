@@ -709,6 +709,11 @@ export const userPreference = pgTable(
     dashboardHiddenTiles: jsonb('dashboard_hidden_tiles').$type<string[]>().notNull().default([]),
     /** The dashboard sections this person hid and their order (src/lib/dashboard/sections.ts, wish 57d4249f). */
     dashboardSections: jsonb('dashboard_sections').$type<{ hidden: string[]; order: string[] }>().notNull().default({ hidden: [], order: [] }),
+    /** The dashboard greeting lines this person got, newest last (0297, src/lib/server/dashboard/greeting.ts): one per (local day, day part). */
+    dashboardGreetings: jsonb('dashboard_greetings')
+      .$type<Array<{ day: string; part: 'morning' | 'afternoon' | 'evening'; line: string; writtenAt: string }>>()
+      .notNull()
+      .default([]),
     /** "Share where I am" (plan/phase-multiplayer-presence.md): off = others see the status, never the place. */
     shareWhere: boolean('share_where').notNull().default(true),
     updatedAt: timestamp('updated_at')
