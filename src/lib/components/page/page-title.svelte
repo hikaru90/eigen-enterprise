@@ -8,7 +8,8 @@
 
   /**
    * The one title slot (owner, 2026-12-20; docs/design-system.md › Page frame): an area's
-   * mark and title sit in the pane's first 64px row, vertically centred — the same row in
+   * mark and title sit in the pane's first 80px row, vertically centred (the 32px mark 24px
+   * below the pane's top edge, the same 24px as its left inset — owner 2026-12-20) — the same row in
    * every layout. A standalone page gets it through `PageHeader` inside `PageFrame` (the
    * frame's 24px side inset); an app-style area with a second sidebar (Drive's rail,
    * Messages' conversation list) puts it at the top of that sidebar with `class="px-6"`
@@ -47,7 +48,7 @@
 </script>
 
 <div
-  class="flex min-h-16 min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2 {className}"
+  class="flex min-h-20 min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2 {className}"
   data-page-head
   data-testid={testid}
 >

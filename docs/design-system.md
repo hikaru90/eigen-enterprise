@@ -201,11 +201,12 @@ Every area page inside the shell opens the same way. Use the shared components i
 `src/lib/components/page/`; never hand-roll a header, breadcrumb or tab bar.
 
 - **The one title slot (owner, 2026-12-20 — binding).** Every area's mark and title sit
-  in the pane's **first 64px row, 24px from the pane's left edge, vertically centred** —
+  in the pane's **first 80px row, 24px from the pane's left edge, vertically centred** (so the
+  32px mark is 24px from the top too: the same inset on both sides) —
   the same spot whether the area has a second sidebar or not:
   - **Standalone** (Calls, Calendar, Website, Projects, Contribute, What's new, the
     Company area, …): `PageFrame` (24px side inset, no padding above the header) +
-    `PageHeader`, whose first row is that 64px row — mark (32px) + `h1` (22px medium),
+    `PageHeader`, whose first row is that 80px row — mark (32px) + `h1` (22px medium),
     the "?" and the status pill after it, the actions right-aligned in the same row. The
     description, the `lead` switch and the tabs follow below it.
   - **With a second sidebar** (Drive's rail; Messages' conversation list in its module):
@@ -213,7 +214,7 @@ Every area page inside the shell opens the same way. Use the shared components i
     hairline under it (an icon action such as "New message" at its right end). The
     sidebar's rows are inset so their icons line up under the mark (24px from the pane
     edge: list padding 12px + row padding 12px). The main pane's own header (a
-    conversation's or folder's name) is also 64px with a hairline, so the two read as one
+    conversation's or folder's name) is also 80px with a hairline, so the two read as one
     band.
   - **`PageTitle`** (`src/lib/components/page/page-title.svelte`, also in the module UI
     kit) is that row alone; `PageHeader` renders it. Never hand-roll an area title.
@@ -228,8 +229,8 @@ Every area page inside the shell opens the same way. Use the shared components i
   `memory-surface-nav.ts`). One `h1` per page.
 - **`StatusPill`** — the one status style: a bordered pill chip with a dot (`bg-success` when
   on, muted when off) and a short label ("Active", "Not active", "Connected").
-- **`SectionHeader`** — the `h2` heading of a tab's content, with the hairline label
-  (15px medium title, optional description, a 1px rule on the left) and optional actions
+- **`SectionHeader`** — the `h2` heading of a tab's content, (15px medium title, optional description; no rule on the left — owner
+  2026-12-20) and optional actions
   (e.g. Roadmap's "Add item").
 - **Back links** (`← Back to apps`, `← Back to runs`) appear only on detail pages, as a
   small muted link above the detail's `h2`. No breadcrumbs, no underlined text-link
@@ -241,7 +242,7 @@ Every area page inside the shell opens the same way. Use the shared components i
 ### Content width rule (polish P-3: full width is the rule)
 
 - **`PageFrame`** — every area page uses the **full width** of the content pane:
-  `px-4 sm:px-6` (24px; 16px on a phone), no padding above a header (its 64px row places
+  `px-4 sm:px-6` (24px; 16px on a phone), no padding above a header (its 80px row places
   the title; 24px above anything else), no centred `max-w-*` column. The header and the
   content share this frame, so the left edge never moves between pages. There is no width
   variant any more (the old `width="default"` centred `max-w-5xl` column and

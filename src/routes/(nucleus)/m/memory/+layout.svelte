@@ -85,7 +85,7 @@
   data-testid="memory-page"
   data-section={section}
 >
-  <!-- The header's own 64px row places the title (the one title slot): no padding above it. -->
+  <!-- The header's own 80px row places the title (the one title slot): no padding above it. -->
   <div class="w-full px-4 sm:px-6">
     {#if section === 'brain'}
       <CompanyHeader

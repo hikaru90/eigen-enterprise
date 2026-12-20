@@ -19,7 +19,7 @@
 
   /**
    * The Drive area as an app (P-3): full width and height, no centred frame.
-   * A left rail — its first 64px row is the one title slot (`PageTitle`: the mark, the one `h1`, its "?" (what Drive
+   * A left rail — its first 80px row is the one title slot (`PageTitle`: the mark, the one `h1`, its "?" (what Drive
    * is, who can see it), status) over a hairline — then My drive · Shared with me · Messages
    * · one section per read-only source root (e.g. GitHub, listed from the
    * roots that exist; "Connect GitHub" while there is no GitHub folder and the
@@ -75,7 +75,7 @@
     class="flex shrink-0 flex-col border-b border-border bg-muted/20 pb-3 @2xl:w-64 @2xl:border-r @2xl:border-b-0 @2xl:pb-6"
     data-testid="drive-rail"
   >
-    <!-- The one title slot: the rail's first 64px row, the mark 24px from the pane edge, a hairline under it. -->
+    <!-- The one title slot: the rail's first 80px row, the mark 24px from the pane's top and left edges, a hairline under it. -->
     <PageTitle
       title={data.drive.name}
       part="drive"

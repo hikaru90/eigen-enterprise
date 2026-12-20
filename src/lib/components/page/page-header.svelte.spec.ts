@@ -34,16 +34,16 @@ describe('page-header: the one page frame', () => {
       .toHaveAttribute('href', '/assistant/activity')
   })
 
-  it('puts the mark and the title in the one title slot: a 64px row, the mark first, centred', async () => {
+  it('puts the mark and the title in the one title slot: an 80px row (24px above the 32px mark, as on its left), the mark first, centred', async () => {
     const actions = createRawSnippet(() => ({ render: () => '<button type="button">Start a call</button>' }))
     render(PageHeader, { props: { title: 'Calls', part: 'calls', description: 'Who called.', actions } })
     const row = page.getByTestId('page-header').element().firstElementChild as HTMLElement
     expect(row.hasAttribute('data-page-head')).toBe(true)
     const rowBox = row.getBoundingClientRect()
-    expect(rowBox.height).toBe(64)
+    expect(rowBox.height).toBe(80)
     const mark = page.getByTestId('page-mark').element().getBoundingClientRect()
     expect(mark.left - rowBox.left).toBe(0)
-    expect(mark.top + mark.height / 2 - rowBox.top).toBe(32)
+    expect(mark.top - rowBox.top).toBe(24)
     // The actions share the row; the description follows below it.
     expect(row.contains(page.getByRole('button', { name: 'Start a call' }).element())).toBe(true)
     expect(page.getByTestId('page-description').element().getBoundingClientRect().top).toBeGreaterThanOrEqual(rowBox.bottom)

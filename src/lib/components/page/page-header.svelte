@@ -7,7 +7,7 @@
   import PageTitle from './page-title.svelte'
 
   /**
-   * The one page header (C3b): the title row (`PageTitle`: the pane's first 64px row —
+   * The one page header (C3b): the title row (`PageTitle`: the pane's first 80px row —
    * mark, h1, "?", status pill, actions at its right end), then an optional short subline
    * (`description`, a few words — not an explanation), optional status pill,
    * optional actions on the right, optional sub-nav tabs below. What a page

@@ -9,7 +9,7 @@
    *
    * The one title slot (owner, 2026-12-20): a page that opens with its header
    * (`PageHeader` / `PageTitle`, marked `data-page-head`) starts at the pane's
-   * top edge — the header's own 64px row places the title. A page without one
+   * top edge — the header's own 80px row places the title. A page without one
    * keeps 24px above its first block, so nothing sits glued to the top.
    */
   let { testid, children }: { testid?: string; children: Snippet } = $props()
