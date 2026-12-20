@@ -525,8 +525,10 @@ describe('app-shell.svelte', () => {
       await expect.element(sidebar.getByTestId('shell-user')).toHaveTextContent('Alex')
       // The status sits in the footer, below the nav — not inside it.
       const footer = sidebar.getByTestId('shell-user-footer').element()
-      expect(footer.contains(sidebar.getByTestId('shell-presence-trigger').element())).toBe(true)
-      expect(footer.contains(sidebar.getByTestId('home-settings-trigger').element())).toBe(true)
+      // One profile card: my status and my preferences open from the same place.
+      const card = sidebar.getByTestId('home-settings-trigger').element()
+      expect(footer.contains(card)).toBe(true)
+      expect(card.contains(sidebar.getByTestId('shell-presence-label').element())).toBe(true)
     })
 
     it('on phones the menu button carries my status dot, and the drawer shows the status', async () => {
@@ -545,7 +547,7 @@ describe('app-shell.svelte', () => {
 
     it('with Messages off there is no status at all (off means off)', async () => {
       renderShell('/m/website', { name: 'Alex', email: 'alex@k.test' }, null, null)
-      await expect.element(page.getByTestId('shell-presence-trigger')).not.toBeInTheDocument()
+      await expect.element(page.getByTestId('shell-presence-label')).not.toBeInTheDocument()
       await expect.element(page.getByTestId('shell-menu-presence')).not.toBeInTheDocument()
       await expect.element(page.getByTestId('shell-menu-toggle')).toHaveAccessibleName('Open menu')
       await expect.element(page.getByTestId('shell-user').first()).toHaveTextContent('Alex')
@@ -712,7 +714,7 @@ describe('app-shell.svelte', () => {
           expect(
             footer.getByText('Alex', { exact: true }).element().closest('.sr-only'),
           ).not.toBeNull()
-          await footer.getByRole('button', { name: 'Your preferences' }).click()
+          await footer.getByRole('button', { name: /Your preferences/ }).click()
           await expect.element(page.getByTestId('home-settings-menu')).toBeVisible()
           await expect.element(page.getByTestId('sign-out')).toBeVisible()
         }))

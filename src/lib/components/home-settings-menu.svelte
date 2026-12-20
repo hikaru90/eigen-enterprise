@@ -1,20 +1,43 @@
+<script lang="ts" module>
+  import type { SelfPresence } from '$lib/messages/self-presence.svelte'
+
+  /** Me at the foot of the sidebar: who the card shows, and my status keeper (null while Messages is off). */
+  export type MenuMe = {
+    name: string
+    email: string | null
+    image: string | null
+    presence: SelfPresence | null
+    /** The collapsed sidebar rail: the avatar only (the words stay for screen readers); the menu opens to the right. */
+    compact?: boolean
+  }
+</script>
+
 <script lang="ts">
   import AudioLines from '@lucide/svelte/icons/audio-lines'
   import ChevronDown from '@lucide/svelte/icons/chevron-down'
+  import Cog from '@lucide/svelte/icons/cog'
   import Download from '@lucide/svelte/icons/download'
+  import Gauge from '@lucide/svelte/icons/gauge'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import LogOut from '@lucide/svelte/icons/log-out'
+  import MapPin from '@lucide/svelte/icons/map-pin'
+  import Moon from '@lucide/svelte/icons/moon'
+  import Palette from '@lucide/svelte/icons/palette'
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
   import Speech from '@lucide/svelte/icons/speech'
   import UserCog from '@lucide/svelte/icons/user-cog'
   import Volume2 from '@lucide/svelte/icons/volume-2'
-  import VolumeX from '@lucide/svelte/icons/volume-x'
   import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
+  import { usageMeter, type AiUsageToday } from '$lib/ai-usage/usage'
   import { requestSignOut } from '$lib/auth/sign-out'
   import AudioDevicesSettings from '$lib/components/audio-devices-settings.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import * as Popover from '$lib/components/ui/popover'
+  import { Switch } from '$lib/components/ui/switch'
+  import UserAvatar from '$lib/components/user-avatar.svelte'
+  import { presenceLabel } from '$lib/messages/presence'
+  import PresenceDot from '$lib/messages/presence-dot.svelte'
   import { m } from '$lib/paraglide/messages.js'
   import { isStandalone } from '$lib/pwa/install'
   import InstallAppDialog from '$lib/pwa/install-app-dialog.svelte'
@@ -24,21 +47,21 @@
   import ThemeSwitch from '$lib/theme/theme-switch.svelte'
 
   /**
-   * The personal menu next to the signed-in name: this person's own quick
-   * preferences, in one place. Settings itself lives only in the main nav (one
-   * entry, 81319f0e); this menu holds what is per person / per device: theme
-   * (Light · Dark · System), sound (boot sequence), assistant voice on/off,
-   * audio devices (microphone + speaker, shared with calls), the reading voice's
-   * speed and volume, "Install app" (hidden inside the installed app), and
-   * sign out.
+   * Me and my preferences at the foot of the sidebar (owner, 2026-12-20): one
+   * profile card — my picture with its status dot, my name, my status in words
+   * and a cog — that opens one menu card stacked right above it. The menu holds
+   * my AI use today (settings.my_ai_usage, as in the assistant panel), my status
+   * (Do not disturb, Share where I am — what the separate status card held
+   * before), then what is per person / per device: theme (Light · Dark ·
+   * System), sound (boot sequence), assistant voice, audio devices (shared with
+   * calls), the reading voice's speed and volume, "Install app" (hidden inside
+   * the installed app), and sign out. Settings itself lives only in the main nav
+   * (81319f0e).
+   *
+   * Without `me` (the first-run frame) the trigger is the plain cog in the
+   * corner and the menu holds the preferences only.
    */
-
-  /**
-   * Where the menu floats (wish 8ac386b0): it sits at the foot of the sidebar,
-   * so it opens upward over everything (portaled, above the page panel);
-   * from the collapsed rail it opens to the right, beside the rail.
-   */
-  let { side = 'top' }: { side?: 'top' | 'right' } = $props()
+  let { side = 'top', me = null }: { side?: 'top' | 'right'; me?: MenuMe | null } = $props()
 
   let menuOpen = $state(false)
   let signingOut = $state(false)
@@ -51,20 +74,54 @@
   let error = $state<string | null>(null)
   let runningAsApp = $state(false)
   let installDialog = $state<ReturnType<typeof InstallAppDialog> | null>(null)
+  /** My AI use today, read each time the menu opens; null until read. */
+  let usage = $state<AiUsageToday | null>(null)
+  let usageError = $state<string | null>(null)
+
+  const self = $derived(me?.presence ?? null)
+  const view = $derived(self?.view ?? null)
+  const statusLabel = $derived(
+    view
+      ? presenceLabel(view, new Date())
+      : self?.error
+        ? m.presence_status_unavailable()
+        : m.presence_checking(),
+  )
+  const meter = $derived(usage ? usageMeter(usage) : null)
+  /** Ten segments, like a battery: how many are filled. */
+  const filled = $derived(meter?.kind === 'capped' ? Math.round(meter.share * 10) : 0)
+  const hot = $derived(meter?.kind === 'capped' && meter.zone !== 'ok')
+  const menuSide = $derived(me ? (me.compact ? 'right' : 'top') : side)
+
+  const row =
+    'flex w-full cursor-pointer items-center gap-3 rounded-[11px] border border-transparent px-2.5 h-9 text-left text-[13.5px] text-muted-foreground transition-colors hover:border-foreground/[0.06] hover:bg-foreground/[0.05] hover:text-foreground focus-visible:border-foreground/[0.06] focus-visible:bg-foreground/[0.05] focus-visible:text-foreground focus-visible:outline-none disabled:opacity-50'
+  const icon = 'size-4 shrink-0'
 
   function openInstall(): void {
     menuOpen = false
     installDialog?.show()
   }
 
-  function toggleSound(): void {
-    soundOn = !soundOn
-    setSoundEnabled(soundOn)
+  function setSound(on: boolean): void {
+    soundOn = on
+    setSoundEnabled(on)
   }
 
-  function toggleVoice(): void {
-    voiceOn = !voiceOn
-    setVoiceEnabled(voiceOn)
+  function setVoice(on: boolean): void {
+    voiceOn = on
+    setVoiceEnabled(on)
+  }
+
+  async function readUsage(): Promise<void> {
+    usageError = null
+    try {
+      const res = await fetch('/api/assistant/usage', { headers: { accept: 'application/json' } })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      usage = (await res.json()) as AiUsageToday
+    } catch (err) {
+      usage = null
+      usageError = err instanceof Error ? err.message : String(err)
+    }
   }
 
   function syncMenu(): void {
@@ -73,6 +130,7 @@
     devicesOpen = false
     playbackOpen = false
     runningAsApp = isStandalone()
+    if (me) void readUsage()
   }
 
   async function signOut(confirmLockout = false): Promise<void> {
@@ -97,67 +155,238 @@
 </script>
 
 <Popover.Root bind:open={menuOpen} onOpenChange={(open) => open && syncMenu()}>
-  <Popover.Trigger
-    class="text-muted-foreground hover:text-foreground flex size-8 cursor-pointer items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-1 -ring"
-    aria-label={m.nav_menu_preferences()}
-    data-testid="home-settings-trigger"
-  >
-    <UserCog class="pointer-events-none size-5 shrink-0" aria-hidden="true" strokeWidth={1.75} />
-  </Popover.Trigger>
+  {#if me}
+    <Popover.Trigger
+      class="group/me flex w-full min-w-0 cursor-pointer items-center text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/60 {me.compact
+        ? 'justify-center rounded-full p-0.5'
+        : 'gap-3 rounded-[18px] border border-foreground/[0.07] bg-card p-2 shadow-[0_8px_24px_-14px_rgb(0_0_0/0.35)]'}"
+      data-testid="home-settings-trigger"
+    >
+      <span class="relative shrink-0">
+        {#if self}
+          <UserAvatar name={me.name} image={me.image} size="md" round testid="shell-presence-avatar" />
+        {:else if me.image}
+          <img
+            src={me.image}
+            alt=""
+            class="size-9 rounded-full object-cover"
+            data-testid="shell-user-avatar"
+          />
+        {:else}
+          <span
+            class="flex size-9 items-center justify-center rounded-full bg-primary font-mono text-xs text-primary-foreground"
+            data-testid="shell-user-initial"
+            aria-hidden="true">{me.name.slice(0, 1).toUpperCase()}</span
+          >
+        {/if}
+        {#if view}
+          <PresenceDot
+            presence={view}
+            now={new Date()}
+            size={11}
+            class="absolute -right-0.5 -bottom-0.5"
+            testid="shell-presence-dot"
+          />
+        {/if}
+      </span>
+      <span class={me.compact ? 'sr-only' : 'min-w-0 flex-1 leading-tight'}>
+        <span class="block truncate text-sm font-medium text-foreground" data-testid="shell-user"
+          >{me.name}</span
+        >
+        {#if self}
+          <span
+            class="mt-0.5 block truncate text-xs {self.error && !view
+              ? 'text-destructive'
+              : 'text-muted-foreground'}"
+            data-testid="shell-presence-label">{statusLabel}</span
+          >
+        {:else if me.email && me.email !== me.name}
+          <span class="mt-0.5 block truncate text-xs text-muted-foreground">{me.email}</span>
+        {/if}
+        <span class="sr-only">{m.nav_menu_preferences()}</span>
+      </span>
+      {#if !me.compact}
+        <span
+          class="flex size-8 shrink-0 items-center justify-center text-muted-foreground transition-colors group-hover/me:text-foreground group-data-[state=open]/me:text-foreground"
+          aria-hidden="true"
+        >
+          <Cog
+            class="size-[18px] transition-transform duration-300 group-data-[state=open]/me:rotate-60"
+            strokeWidth={1.75}
+          />
+        </span>
+      {/if}
+    </Popover.Trigger>
+  {:else}
+    <Popover.Trigger
+      class="text-muted-foreground hover:text-foreground flex size-8 cursor-pointer items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-1 -ring"
+      aria-label={m.nav_menu_preferences()}
+      data-testid="home-settings-trigger"
+    >
+      <UserCog class="pointer-events-none size-5 shrink-0" aria-hidden="true" strokeWidth={1.75} />
+    </Popover.Trigger>
+  {/if}
   <Popover.Content
-    align="end"
-    {side}
+    align={me ? 'start' : 'end'}
+    side={menuSide}
     sideOffset={8}
     collisionPadding={8}
-    class="z-50 max-h-[calc(100dvh-1rem)] w-60 gap-1 overflow-x-hidden overflow-y-auto pt-2 pb-2"
+    class="z-50 max-h-[calc(100dvh-1rem)] gap-0 overflow-x-hidden overflow-y-auto rounded-[18px] border border-foreground/[0.07] bg-card p-1.5 text-sm shadow-[0_12px_32px_-14px_rgb(0_0_0/0.4)] ring-0 {me &&
+    !me.compact
+      ? 'w-(--bits-popover-anchor-width) min-w-60'
+      : 'w-64'}"
     data-testid="home-settings-menu"
   >
-    {#if !runningAsApp}
-      <button
-        type="button"
-        class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-white/25 disabled:opacity-50 dark:hover:bg-accent"
-        onclick={openInstall}
-        data-testid="install-app"
-      >
-        <Download class="size-4 shrink-0 opacity-80" strokeWidth={1.75} />
-        {m.nav_menu_install_app()}
-      </button>
-    {/if}
-    <div class="bg-border my-1 h-px"></div>
-    <div class="py-1">
-      <ThemeSwitch testid="menu-theme-switch" class="w-full" />
-    </div>
-    <button
-      type="button"
-      class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-white/25 disabled:opacity-50 dark:hover:bg-accent"
-      onclick={toggleSound}
-      data-testid="sound-toggle"
-    >
-      {#if soundOn}
-        <Volume2 class="size-4 shrink-0 opacity-80" strokeWidth={1.75} />
-        {m.nav_menu_sound_on()}
-      {:else}
-        <VolumeX class="size-4 shrink-0 opacity-80" strokeWidth={1.75} />
-        {m.nav_menu_sound_off()}
+    {#if me}
+      <!-- My AI use today against the daily cap (settings.my_ai_usage). -->
+      <div class="px-2.5 pt-2 pb-2.5" data-testid="menu-ai-usage">
+        {#if self && me.email}
+          <p class="mb-2 truncate text-xs text-muted-foreground" data-testid="shell-presence-email">
+            {me.email}
+          </p>
+        {/if}
+        <div class="flex items-center gap-3">
+          <Gauge class="{icon} text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+          <span class="flex-1 text-[13.5px] font-medium text-foreground">{m.nav_menu_ai_today()}</span>
+          {#if meter?.kind === 'capped'}
+            <span
+              class="flex gap-0.5"
+              role="meter"
+              aria-label={m.ui_ai_usage_meter_label()}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(meter.share * 100)}
+              data-zone={meter.zone}
+              data-testid="menu-ai-usage-bars"
+            >
+              {#each Array.from({ length: 10 }, (_, i) => i) as i (i)}
+                <span
+                  class="h-3 w-[5px] rounded-[2px] {i < filled
+                    ? hot
+                      ? 'bg-destructive'
+                      : 'bg-foreground/80'
+                    : 'bg-foreground/[0.12]'}"
+                ></span>
+              {/each}
+            </span>
+            <span
+              class="min-w-8 text-right text-xs tabular-nums {hot
+                ? 'text-destructive'
+                : 'text-muted-foreground'}">{Math.round(meter.share * 100)}%</span
+            >
+          {/if}
+        </div>
+        {#if usageError}
+          <ErrorNotice
+            class="mt-1.5 text-xs leading-relaxed"
+            error={usageError}
+            attempted={m.nav_menu_ai_attempted()}
+          />
+        {:else}
+          <p class="mt-1.5 text-xs leading-relaxed text-muted-foreground" data-testid="menu-ai-usage-note">
+            {#if meter?.kind === 'capped'}
+              {m.ui_ai_usage_spent_of_cap({ spent: meter.spent, cap: meter.cap })} ·
+            {:else if meter}
+              {m.ui_ai_usage_spent_today({ spent: meter.spent })} ·
+            {/if}
+            <a
+              href={resolve('/settings/ai-usage')}
+              class="text-foreground/80 underline decoration-1 underline-offset-[3px] hover:text-foreground"
+              onclick={() => (menuOpen = false)}
+              data-testid="menu-ai-usage-link">{m.nav_menu_ai_see_usage()}</a
+            >
+          </p>
+        {/if}
+      </div>
+      <div class="mx-1.5 mb-1 h-px bg-foreground/[0.07]"></div>
+
+      {#if self}
+        <!-- My status (what the separate status card held): Do not disturb, Share where I am. -->
+        {#if view}
+          <label
+            for="shell-presence-dnd"
+            class={row}
+            title="Others see that you’d rather not be disturbed. Notifications still arrive."
+          >
+            <Moon class={icon} strokeWidth={1.75} aria-hidden="true" />
+            <span class="flex-1">{m.presence_dnd()}</span>
+            <Switch
+              id="shell-presence-dnd"
+              size="sm"
+              disabled={self.saving}
+              data-testid="presence-dnd"
+              bind:checked={() => view?.doNotDisturb ?? false, (on) => void self?.setDoNotDisturb(on)}
+            />
+          </label>
+          {#if self.shareWhere !== null}
+            <label for="shell-presence-dnd-share-where" class={row}>
+              <MapPin class={icon} strokeWidth={1.75} aria-hidden="true" />
+              <span class="flex-1">{m.presence_share_where()}</span>
+              <Switch
+                id="shell-presence-dnd-share-where"
+                size="sm"
+                disabled={self.saving}
+                data-testid="presence-share-where"
+                aria-describedby="shell-presence-share-where-hint"
+                bind:checked={() => self?.shareWhere ?? false, (on) => void self?.setShareWhere(on)}
+              />
+            </label>
+            <p
+              id="shell-presence-share-where-hint"
+              class="-mt-1 pr-2.5 pb-1 pl-[2.6rem] text-[11.5px] leading-snug text-muted-foreground/80"
+              data-testid="presence-share-where-hint"
+            >
+              Others see which page you’re on; files and chats only if they can open them.
+            </p>
+          {/if}
+        {:else if !self.error}
+          <p class="px-2.5 py-2 text-xs text-muted-foreground">{m.presence_checking()}</p>
+        {/if}
+        {#if self.error}
+          <ErrorNotice
+            class="px-2.5 py-1.5 text-xs leading-relaxed"
+            error={self.error.error}
+            agent={self.error.agent}
+            attempted="Keeping my status (presence) up to date"
+          />
+        {/if}
+        <div class="mx-1.5 my-1 h-px bg-foreground/[0.07]"></div>
       {/if}
-    </button>
+    {/if}
+
+    <div class="flex h-10 items-center gap-3 pr-1 pl-2.5 text-[13.5px] text-muted-foreground">
+      <Palette class={icon} strokeWidth={1.75} aria-hidden="true" />
+      <span class="flex-1">{m.settings_theme_title()}</span>
+      <ThemeSwitch testid="menu-theme-switch" iconsOnly />
+    </div>
+    <label for="menu-sound" class={row}>
+      <Volume2 class={icon} strokeWidth={1.75} aria-hidden="true" />
+      <span class="flex-1">{m.nav_menu_sound()}</span>
+      <Switch
+        id="menu-sound"
+        size="sm"
+        data-testid="sound-toggle"
+        bind:checked={() => soundOn, (on) => setSound(on)}
+      />
+    </label>
+    <label for="menu-voice" class={row} data-testid="voice-row">
+      <Speech class={icon} strokeWidth={1.75} aria-hidden="true" />
+      <span class="flex-1">{m.nav_menu_voice()}</span>
+      <Switch
+        id="menu-voice"
+        size="sm"
+        data-testid="voice-toggle"
+        bind:checked={() => voiceOn, (on) => setVoice(on)}
+      />
+    </label>
     <button
       type="button"
-      class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-white/25 disabled:opacity-50 dark:hover:bg-accent"
-      onclick={toggleVoice}
-      data-testid="voice-toggle"
-    >
-      <Speech class="size-4 shrink-0 opacity-80" strokeWidth={1.75} />
-      {voiceOn ? m.nav_menu_voice_on() : m.nav_menu_voice_off()}
-    </button>
-    <button
-      type="button"
-      class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-white/25 disabled:opacity-50 dark:hover:bg-accent"
+      class={row}
       aria-expanded={devicesOpen}
       onclick={() => (devicesOpen = !devicesOpen)}
       data-testid="audio-devices-toggle"
     >
-      <AudioLines class="size-4 shrink-0 opacity-80" strokeWidth={1.75} />
+      <AudioLines class={icon} strokeWidth={1.75} aria-hidden="true" />
       <span class="flex-1">{m.nav_menu_audio_devices()}</span>
       <ChevronDown
         class="size-3.5 shrink-0 opacity-60 transition-transform {devicesOpen ? 'rotate-180' : ''}"
@@ -169,12 +398,12 @@
     {/if}
     <button
       type="button"
-      class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-white/25 disabled:opacity-50 dark:hover:bg-accent"
+      class={row}
       aria-expanded={playbackOpen}
       onclick={() => (playbackOpen = !playbackOpen)}
       data-testid="voice-playback-toggle"
     >
-      <SlidersHorizontal class="size-4 shrink-0 opacity-80" strokeWidth={1.75} />
+      <SlidersHorizontal class={icon} strokeWidth={1.75} aria-hidden="true" />
       <span class="flex-1">{m.nav_menu_voice_playback()}</span>
       <ChevronDown
         class="size-3.5 shrink-0 opacity-60 transition-transform {playbackOpen ? 'rotate-180' : ''}"
@@ -184,24 +413,30 @@
     {#if playbackOpen}
       <VoicePlaybackControls />
     {/if}
-    <div class="bg-border my-1 h-px"></div>
+    <div class="mx-1.5 my-1 h-px bg-foreground/[0.07]"></div>
+    {#if !runningAsApp}
+      <button type="button" class={row} onclick={openInstall} data-testid="install-app">
+        <Download class={icon} strokeWidth={1.75} aria-hidden="true" />
+        {m.nav_menu_install_app()}
+      </button>
+    {/if}
     <button
       type="button"
-      class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-white/25 disabled:opacity-50 dark:hover:bg-accent"
+      class={row}
       disabled={signingOut}
       onclick={() => void signOut()}
       data-testid="sign-out"
     >
       {#if signingOut}
-        <LoaderCircle class="size-4 shrink-0 animate-spin" strokeWidth={1.75} />
+        <LoaderCircle class="{icon} animate-spin" strokeWidth={1.75} />
       {:else}
-        <LogOut class="size-4 shrink-0 opacity-80" strokeWidth={1.75} />
+        <LogOut class={icon} strokeWidth={1.75} aria-hidden="true" />
       {/if}
       {m.nav_menu_sign_out()}
     </button>
     {#if lockout}
       <div
-        class="mt-1 space-y-1.5 px-2 text-xs leading-relaxed"
+        class="mt-1 space-y-1.5 px-2.5 pb-1 text-xs leading-relaxed"
         role="alert"
         data-testid="sign-out-lockout"
       >
@@ -223,7 +458,7 @@
     {/if}
     {#if error}
       <ErrorNotice
-        class="mt-1 px-2 text-xs leading-relaxed"
+        class="mt-1 px-2.5 pb-1 text-xs leading-relaxed"
         {error}
         attempted={m.nav_menu_sign_out_attempted()}
       />

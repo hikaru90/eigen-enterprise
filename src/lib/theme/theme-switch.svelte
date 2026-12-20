@@ -19,8 +19,16 @@
    * follows the OS. Every switch on screen listens for the change, so the
    * settings menu and Settings → Account never disagree.
    */
-  let { testid = 'theme-switch', class: className = '' }: { testid?: string; class?: string } =
-    $props()
+  let {
+    testid = 'theme-switch',
+    class: className = '',
+    iconsOnly = false,
+  }: {
+    testid?: string
+    class?: string
+    /** Icons only (the sidebar's profile menu); each choice keeps its name for screen readers and as its tooltip. */
+    iconsOnly?: boolean
+  } = $props()
 
   const icons = { light: Sun, dark: Moon, system: Monitor } as const
   const labels = {
@@ -99,16 +107,19 @@
       role="radio"
       aria-checked={chosen}
       tabindex={chosen ? 0 : -1}
-      class="flex flex-auto cursor-pointer items-center justify-center gap-1 rounded-sm px-1.5 py-1 text-xs transition-colors {chosen
+      class="flex flex-auto cursor-pointer items-center justify-center gap-1 rounded-sm text-xs transition-colors {iconsOnly
+        ? 'h-6 w-7'
+        : 'px-1.5 py-1'} {chosen
         ? 'bg-foreground text-background'
         : 'text-foreground hover:bg-accent hover:text-accent-foreground'}"
       onclick={() => choose(option)}
       onkeydown={(event) => onKeydown(event, index)}
       data-testid="{testid}-{option}"
       data-theme-value={option}
+      title={iconsOnly ? labels[option]() : undefined}
     >
       <Icon class="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-      {labels[option]()}
+      {#if iconsOnly}<span class="sr-only">{labels[option]()}</span>{:else}{labels[option]()}{/if}
     </button>
   {/each}
 </div>

@@ -28,7 +28,6 @@
   import type { SwipeDirection } from '$lib/gestures/swipe'
   import { presenceLabel } from '$lib/messages/presence'
   import PresenceDot from '$lib/messages/presence-dot.svelte'
-  import PresenceNav from '$lib/messages/presence-nav.svelte'
   import type { SelfPresence } from '$lib/messages/self-presence.svelte'
   import * as Popover from '$lib/components/ui/popover'
   import { m } from '$lib/paraglide/messages.js'
@@ -572,47 +571,22 @@
       {/if}
     </nav>
     {/if}
-    <!-- Me and my preferences (wish 8ac386b0): kept inside the sidebar's width (the name
-         truncates), the menus float above the page. In the rail: the avatar over the menu. -->
+    <!-- Me and my preferences (wish 8ac386b0, card owner 2026-12-20): one profile card inside the
+         sidebar's width (the name truncates); my status, AI use and preferences open in one menu
+         card above it, portaled over the page. In the rail: the avatar only, the menu to the right. -->
     <div
-      class="mb-3 flex min-w-0 shrink-0 items-center gap-2.5 overflow-hidden rounded-full bg-card p-1.5 {rail
-        ? 'mx-auto flex-col gap-1.5'
-        : 'mx-3'}"
+      class="mb-2 flex min-w-0 shrink-0 overflow-hidden p-1 {rail ? 'mx-auto' : 'mx-2'}"
       data-testid="shell-user-footer"
     >
-      {#if presence}
-        <PresenceNav
-          self={presence}
-          name={userLabel}
-          email={user?.name && user.email ? user.email : null}
-          image={userImage}
-          compact={rail}
-        />
-      {:else if userImage}
-        <img
-          src={userImage}
-          alt={rail ? userLabel : ''}
-          title={rail ? userLabel : undefined}
-          class="size-8 shrink-0 rounded-full object-cover"
-          data-testid="shell-user-avatar"
-        />
-      {:else}
-        <span
-          class="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary font-mono text-xs text-primary-foreground"
-          data-testid="shell-user-initial"
-          title={rail ? userLabel : undefined}
-          aria-hidden="true">{userLabel.slice(0, 1).toUpperCase()}</span
-        >
-      {/if}
-      {#if !presence}
-        <div class={rail ? 'sr-only' : 'min-w-0 flex-1'}>
-          <p class="truncate text-[13px] font-medium" data-testid="shell-user">{userLabel}</p>
-          {#if user?.name && user.email}<p class="truncate text-xs text-muted-foreground">
-              {user.email}
-            </p>{/if}
-        </div>
-      {/if}
-      <HomeSettingsMenu side={rail ? 'right' : 'top'} />
+      <HomeSettingsMenu
+        me={{
+          name: userLabel,
+          email: user?.name && user.email ? user.email : null,
+          image: userImage,
+          presence,
+          compact: rail,
+        }}
+      />
     </div>
   </div>
 {/snippet}
