@@ -715,7 +715,7 @@
   const fieldClass = 'h-7 min-w-0 rounded-md border border-input bg-transparent px-1.5 text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring'
 </script>
 
-<div class="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)_320px] xl:items-start" data-testid="owl-studio">
+<div class="grid gap-4 @5xl:grid-cols-[260px_minmax(0,1fr)_320px] @5xl:items-start" data-testid="owl-studio">
   <!-- Sections -->
   <section
     class="rounded-lg border border-border p-3 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto"

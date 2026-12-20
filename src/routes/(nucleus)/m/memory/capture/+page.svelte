@@ -390,7 +390,7 @@
        its cards wrap in their own grid instead of being squeezed into half a row, and the
        question column no longer sits beside a tall Patterns block with empty space under it. -->
   <div class="relative z-10 flex shrink-0 flex-col gap-4 bg-background px-5">
-    <div class="grid gap-4 xl:grid-cols-2 xl:items-start">
+    <div class="grid gap-4 @5xl:grid-cols-2 @5xl:items-start">
     <div class="min-w-0 space-y-4">
       <TellTheBrain />
       <a

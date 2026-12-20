@@ -36,7 +36,7 @@
   {#each groups as g (g.group)}
     <div>
       <p class="text-xs text-muted-foreground">{GROUP[g.group]?.() ?? g.group}</p>
-      <div class="mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+      <div class="mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-2 @3xl:grid-cols-3">
         {#each g.events as e (e.type)}
           <label class="flex items-center gap-2 text-sm" for={`${idPrefix}-${e.type}`}>
             <input

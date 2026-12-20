@@ -156,7 +156,7 @@
     </form>
   {/if}
 
-  <div class="mt-6 grid min-h-0 flex-1 gap-4 md:grid-cols-3">
+  <div class="mt-6 grid min-h-0 flex-1 gap-4 @2xl:grid-cols-3">
     {#each columns as column (column.status)}
       {@const items = itemsIn(column.status)}
       <section

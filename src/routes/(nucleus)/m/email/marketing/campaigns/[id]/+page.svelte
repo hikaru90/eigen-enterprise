@@ -131,7 +131,7 @@
   {#if resumeError}<ErrorNotice {...resumeError} class="mt-2" />{/if}
 </div>
 
-<div class="mt-6 grid gap-10 xl:grid-cols-[minmax(0,40rem)_minmax(0,1fr)]">
+<div class="mt-6 grid gap-10 @5xl:grid-cols-[minmax(0,40rem)_minmax(0,1fr)]">
   <div class="flex flex-col gap-8">
     <form
       method="POST"

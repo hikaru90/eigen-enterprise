@@ -66,7 +66,7 @@
 <form
   method="POST"
   action="?/save"
-  class="mt-3 grid gap-8 2xl:grid-cols-2"
+  class="mt-3 grid gap-8 @7xl:grid-cols-2"
   data-testid="layout-editor"
   use:enhance={() => {
     busy = true

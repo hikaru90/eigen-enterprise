@@ -49,7 +49,7 @@
   </div>
 </div>
 
-<div class="mt-6 grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+<div class="mt-6 grid gap-8 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
   <div class="min-w-0">
     <dl class="divide-y divide-border rounded-lg border border-border text-sm">
       {#each [[m.email_to(), msg.to], [m.email_from(), msg.from], [m.email_log_reply_to(), msg.replyTo], [m.email_sent_by(), `${sourceLabel(msg.source)}${msg.apiKeyName ? ` · ${m.email_log_key({ name: msg.apiKeyName })}` : ''}`], [m.email_log_created(), when(msg.createdAt)], [m.email_log_scheduled_for(), msg.scheduledAt ? when(msg.scheduledAt) : null], [m.email_log_ses_id(), msg.sesMessageId]] as [label, value] (label)}

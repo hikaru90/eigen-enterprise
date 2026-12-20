@@ -103,7 +103,7 @@
 
   <RecordHighlights {record} attributes={highlights} />
 
-  <div class={['flex flex-col gap-6 lg:items-start', panel === 'left' ? 'lg:flex-row-reverse' : 'lg:flex-row']}>
+  <div class={['flex flex-col gap-6 @3xl:items-start', panel === 'left' ? '@3xl:flex-row-reverse' : '@3xl:flex-row']}>
     <section class="flex min-w-0 flex-1 flex-col gap-4" aria-label={record.title}>
       {#if tabs.length}
         <div class="flex items-center gap-1 border-b border-border pb-2" role="tablist" aria-label={record.title}>
@@ -138,7 +138,7 @@
       {/if}
     </section>
 
-    <aside class="flex w-full shrink-0 flex-col gap-2 lg:w-[22rem]" aria-labelledby="{uid}-details" data-testid="record-page-details">
+    <aside class="flex w-full shrink-0 flex-col gap-2 @3xl:w-[22rem]" aria-labelledby="{uid}-details" data-testid="record-page-details">
       <h3 id="{uid}-details" class="text-xs font-medium text-muted-foreground">{m.records_details()}</h3>
       <div class="rounded-lg border border-border bg-card px-2 py-1.5">
         <RecordFields

@@ -23,7 +23,7 @@
   description={m.email_layouts_description({ slot: '{{ content }}' })}
 />
 
-<div class="mt-5 grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+<div class="mt-5 grid gap-8 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
   <div class="min-w-0">
     {#if data.email.isAdmin}
       <form

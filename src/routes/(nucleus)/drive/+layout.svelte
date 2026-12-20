@@ -70,12 +70,12 @@
   const current = $derived(driveSection(page.url.pathname, data.rootHref, data.sources, page.url.search))
 </script>
 
-<div class="flex min-h-0 w-full flex-1 flex-col md:flex-row" data-testid="drive-page">
+<div class="flex min-h-0 w-full flex-1 flex-col @2xl:flex-row" data-testid="drive-page">
   <aside
-    class="flex shrink-0 flex-col gap-3 border-b border-border bg-muted/20 px-4 py-4 md:w-60 md:gap-6 md:border-r md:border-b-0 md:px-3 md:py-6"
+    class="flex shrink-0 flex-col gap-3 border-b border-border bg-muted/20 px-4 py-4 @2xl:w-60 @2xl:gap-6 @2xl:border-r @2xl:border-b-0 @2xl:px-3 @2xl:py-6"
     data-testid="drive-rail"
   >
-    <div class="flex items-center gap-2 md:px-2">
+    <div class="flex items-center gap-2 @2xl:px-2">
       <h1 class="text-lg font-semibold tracking-tight">{data.drive.name}</h1>
       <InfoPopover label={m.drive_nav_about({ name: data.drive.name })} testid="drive-info">
         <p>{ownerModuleBlurb('drive', '')}</p>
@@ -85,7 +85,7 @@
     </div>
     <nav
       aria-label={m.drive_nav_sections()}
-      class="-mx-1 flex gap-1 overflow-x-auto md:mx-0 md:flex-col md:overflow-visible"
+      class="-mx-1 flex gap-1 overflow-x-auto @2xl:mx-0 @2xl:flex-col @2xl:overflow-visible"
       data-testid="drive-nav"
     >
       {#each sections as section (section.id)}
@@ -108,7 +108,7 @@
         <!-- eslint-enable svelte/no-navigation-without-resolve -->
       {/each}
     </nav>
-    <div class="hidden flex-col gap-1 px-2 text-xs text-muted-foreground md:mt-auto md:flex">
+    <div class="hidden flex-col gap-1 px-2 text-xs text-muted-foreground @2xl:mt-auto @2xl:flex">
       {#if data.drive.storageUsed !== null}
         <span class="flex items-center gap-1.5">
           <HardDriveIcon class="size-3.5" aria-hidden="true" />

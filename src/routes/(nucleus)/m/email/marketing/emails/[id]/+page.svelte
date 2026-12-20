@@ -121,7 +121,7 @@
 <form method="POST" action="?/save" class="mt-3" use:enhance={enhanced('save')} data-testid="owl-email-editor">
   <input type="hidden" name="body" value={docJson} />
   <input type="hidden" name="sampleVariables" value={JSON.stringify(sampleValues)} />
-  <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] lg:items-end">
+  <div class="grid gap-3 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] @3xl:items-end">
     <div class="grid gap-1.5">
       <Label for="owl-name">{m.coworkers_field_name()}</Label>
       <Input id="owl-name" name="name" bind:value={name} required />
@@ -149,7 +149,7 @@
     {/if}
   </div>
 
-  <div class="mt-3 grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+  <div class="mt-3 grid gap-3 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
     <div class="grid gap-1.5">
       <Label for="owl-description">{m.email_template_description()}</Label>
       <Input id="owl-description" name="description" bind:value={description} placeholder={m.email_template_description_placeholder()} data-testid="owl-description" />
@@ -182,7 +182,7 @@
     <p class="mt-2 text-sm text-muted-foreground">{m.email_template_no_variables()}</p>
   {:else}
     <p class="mt-1 text-xs text-muted-foreground">{m.email_owl_test_values_hint()}</p>
-    <div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="mt-3 grid gap-2 sm:grid-cols-2 @3xl:grid-cols-3">
       {#each variables as v (v.name)}
         <label class="grid gap-1 text-xs">
           <span><code class="font-mono">{v.name}</code> {v.required ? '' : m.email_template_optional()}</span>

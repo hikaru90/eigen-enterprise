@@ -145,7 +145,7 @@
   {/if}
 
   <!-- One tinted cluster for both maps (wish 860b5c9d), side by side on wide screens (wish e2fed409). -->
-  <div class="mt-10 grid gap-8 rounded-2xl bg-surface-tint-1 p-4 sm:p-5 2xl:grid-cols-2">
+  <div class="mt-10 grid gap-8 rounded-2xl bg-surface-tint-1 p-4 sm:p-5 @7xl:grid-cols-2">
   <section class="min-w-0" aria-labelledby="graph-map-heading">
     <h2 id="graph-map-heading" class="text-[13px] font-medium">{m.brain_overview_graph_map()}</h2>
     {#await data.graphMap}

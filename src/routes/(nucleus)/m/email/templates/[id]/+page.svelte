@@ -142,7 +142,7 @@
 >
   <input type="hidden" name="format" value={format} />
   <input type="hidden" name="sampleVariables" value={sampleJson} />
-  <div class="grid gap-8 2xl:grid-cols-2">
+  <div class="grid gap-8 @7xl:grid-cols-2">
     <div class="flex min-w-0 flex-col gap-4">
       <div class="grid gap-3 sm:grid-cols-2">
         <div class="grid gap-1.5">

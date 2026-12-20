@@ -20,9 +20,9 @@
       </div>
       <Skeleton class="mt-1 h-8 w-28 shrink-0 rounded-full" />
     </div>
-    <div class="mt-4 grid min-w-0 grid-cols-1 gap-2 md:grid-cols-2" aria-hidden="true">
+    <div class="mt-4 grid min-w-0 grid-cols-1 gap-2 @lg:grid-cols-2" aria-hidden="true">
       {#each [true, false, false, false, false] as wide, i (i)}
-        <div class="flex min-w-0 flex-col gap-3 rounded-[1.75rem] bg-card p-5 {wide ? 'md:col-span-2' : ''}">
+        <div class="flex min-w-0 flex-col gap-3 rounded-[1.75rem] bg-card p-5 {wide ? '@lg:col-span-2' : ''}">
           <Skeleton class="h-5 w-32 rounded-full" />
           <Skeleton class="h-11 w-full rounded-full bg-background" />
           <Skeleton class="h-11 w-full rounded-full bg-background" />

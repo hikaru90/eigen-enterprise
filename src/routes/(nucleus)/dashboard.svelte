@@ -553,7 +553,7 @@
     </div>
   {/if}
 
-  <div class="mt-4 grid min-w-0 grid-cols-1 gap-2 md:grid-cols-4" data-testid="dashboard-sections">
+  <div class="mt-4 grid min-w-0 grid-cols-1 gap-2 @3xl:grid-cols-4" data-testid="dashboard-sections">
     {#each shownSections as id (id)}
       {#if id === 'needs_you'}
         {@render frame('needs_you', needsYou, needsYouBody)}

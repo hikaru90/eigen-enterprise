@@ -81,7 +81,7 @@
   <p class="mt-2 text-sm text-muted-foreground" data-testid="webhook-test-queued">{m.email_webhooks_test_queued()}</p>
 {/if}
 
-<div class="mt-6 grid gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+<div class="mt-6 grid gap-x-10 gap-y-8 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
   <section aria-labelledby="webhook-log">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h3 id="webhook-log" class="text-sm font-medium">{m.email_webhooks_log()}</h3>

@@ -180,7 +180,7 @@
   {#if feedback('save')?.ok}<p class="text-sm" role="status" data-testid="flow-saved">{m.email_saved()}</p>{/if}
   {#if saveError}<ErrorNotice {...saveError} />{/if}
 
-  <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_18rem]">
+  <div class="grid gap-3 @3xl:grid-cols-[minmax(0,1fr)_18rem]">
     <div class="relative h-[32rem] overflow-hidden rounded-lg border border-border bg-background" data-testid="flow-canvas">
       {#if isAdmin}
         <div class="absolute top-2 left-2 z-10 flex flex-wrap gap-1">
@@ -317,7 +317,7 @@
   </div>
 </form>
 
-<div class="mt-8 grid gap-8 xl:grid-cols-2">
+<div class="mt-8 grid gap-8 @5xl:grid-cols-2">
   <section aria-labelledby="people-heading">
     <h3 id="people-heading" class="text-sm font-medium">{m.email_flow_people()}</h3>
     {#if data.enrollments.length === 0}

@@ -156,7 +156,7 @@
   </form>
 {/snippet}
 
-<div class="grid gap-x-10 gap-y-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+<div class="grid gap-x-10 gap-y-2 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
   <section aria-labelledby="setup-heading">
     <SectionHeader
       title={m.email_setup_title()}

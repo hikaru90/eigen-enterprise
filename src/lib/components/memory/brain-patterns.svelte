@@ -60,7 +60,7 @@
     {#if view.patterns.length === 0}
       <p class="text-sm text-muted-foreground">{m.brain_patterns_none()}</p>
     {:else}
-      <ul class="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+      <ul class="grid gap-3 sm:grid-cols-2 @7xl:grid-cols-3">
         {#each view.patterns.slice(0, limit) as pattern (pattern.title)}
           {@const sketch = clusterSketchLayout(pattern.graph)}
           <li class="flex gap-3 rounded-2xl border border-border bg-card p-4" data-testid="brain-pattern">

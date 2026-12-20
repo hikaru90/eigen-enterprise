@@ -53,7 +53,7 @@
   </p>
 {:else}
   {@const r = data.reputation}
-  <div class="mt-5 grid gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+  <div class="mt-5 grid gap-x-10 gap-y-6 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
     <section aria-labelledby="reputation-state">
       <div
         class="rounded-lg border px-4 py-4 sm:px-5 {problem(r.band)

@@ -751,8 +751,10 @@
       class="relative mx-2 mb-[max(0.5rem,env(safe-area-inset-bottom))] flex min-h-0 min-w-0 flex-1 flex-row overflow-hidden rounded-xl bg-background md:ml-0"
       data-testid="shell-panel"
     >
+      <!-- The page's own width is the query container: pages lay out by @-variants (@3xl:, @5xl:),
+           never by the window's breakpoints, because the nav and the assistant panel narrow it. -->
       <div
-        class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain"
+        class="@container relative flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain"
         data-testid="shell-content"
       >
         {@render notice?.()}

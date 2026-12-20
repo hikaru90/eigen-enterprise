@@ -363,7 +363,7 @@
     {#if data.assets.length === 0}
       <p class="text-sm text-muted-foreground">{m.email_design_no_assets()}</p>
     {:else}
-      <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="design-asset-list">
+      <ul class="grid gap-3 sm:grid-cols-2 @3xl:grid-cols-3" data-testid="design-asset-list">
         {#each data.assets as a (a.id)}
           <li class="space-y-2 rounded-lg border border-border p-3">
             <div class="flex h-28 items-center justify-center overflow-hidden rounded-md bg-muted/40">
@@ -431,7 +431,7 @@
     {:else}
       <ul class="space-y-4" data-testid="design-section-list">
         {#each data.sections as s (s.id)}
-          <li class="grid gap-4 rounded-lg border border-border p-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <li class="grid gap-4 rounded-lg border border-border p-3 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div class="overflow-hidden rounded-md border border-border bg-white">
               <iframe title={s.name} sandbox="" srcdoc={sectionDoc(htmlDrafts[s.id] ?? s.html)} class="h-56 w-full border-0"></iframe>
             </div>

@@ -74,7 +74,7 @@
   <title>{docTitle(data.page ? `${data.page.title} · ${m.brain_wiki_title()}` : m.brain_wiki_title())}</title>
 </svelte:head>
 
-<div class="grid w-full gap-6 px-4 py-6 sm:px-8 md:grid-cols-[18rem_minmax(0,1fr)]" data-testid="brain-wiki">
+<div class="grid w-full gap-6 px-4 py-6 sm:px-8 @3xl:grid-cols-[18rem_minmax(0,1fr)]" data-testid="brain-wiki">
   <aside class="flex min-w-0 flex-col gap-4" aria-label={m.brain_wiki_title()}>
     <form method="GET" action={base} class="flex gap-2" role="search">
       {#if data.slug}<input type="hidden" name="page" value={data.slug} />{/if}

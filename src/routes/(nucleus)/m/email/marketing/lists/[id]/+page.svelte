@@ -73,7 +73,7 @@
   {#if l.description}<p class="mt-1 text-sm text-muted-foreground">{l.description}</p>{/if}
 </div>
 
-<div class="mt-6 grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+<div class="mt-6 grid gap-8 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
   <div class="min-w-0">
     {#if data.email.isAdmin}
       <form method="POST" action="?/add" class="grid max-w-3xl gap-3 sm:grid-cols-[2fr_1fr_1fr]" use:enhance data-testid="contact-add">
