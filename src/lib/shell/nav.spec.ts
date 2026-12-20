@@ -2,7 +2,7 @@ import { moduleName } from './module-name'
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLocale } from '$lib/paraglide/runtime'
 import { CAPABILITIES, type Capabilities } from '$lib/access/capabilities'
-import { buildShellNav, currentNavId, IN_SHELL, navItemCurrent, shellVisible } from './nav'
+import { buildShellNav, currentNavId, IN_SHELL, navItemCurrent, shellVisible, sidebarGroups } from './nav'
 
 const manifest = (id: string, name: string) => ({ id, name, description: `${name} does work.` })
 const owner = Object.fromEntries(CAPABILITIES.map((c) => [c, true])) as Capabilities
@@ -344,5 +344,23 @@ describe('the German nav (wish d43077fa: no Denglisch)', () => {
       expect(item.name, item.id).not.toBe(english[i].name)
       expect(manifestNames.has(item.name), item.id).toBe(false)
     }
+  })
+})
+
+describe('sidebarGroups (owner, 2026-12-20)', () => {
+  it('lists the active entries in order, then the switched-off ones, and pins Settings', () => {
+    const nav = buildShellNav(
+      [manifest('drive', 'Drive'), manifest('messages', 'Messages'), manifest('email', 'Email')],
+      new Map([
+        ['messages', true],
+        ['email', false],
+        ['drive', true],
+      ]),
+      owner,
+    )
+    const groups = sidebarGroups(nav.items)
+    expect(groups.active.map((i) => i.id)).toEqual(['messages', 'drive', 'company'])
+    expect(groups.inactive.map((i) => i.id)).toEqual(['email'])
+    expect(groups.pinned.map((i) => i.id)).toEqual(['settings'])
   })
 })

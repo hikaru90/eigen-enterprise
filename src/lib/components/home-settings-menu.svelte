@@ -15,7 +15,7 @@
 <script lang="ts">
   import AudioLines from '@lucide/svelte/icons/audio-lines'
   import ChevronDown from '@lucide/svelte/icons/chevron-down'
-  import Cog from '@lucide/svelte/icons/cog'
+  import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down'
   import Download from '@lucide/svelte/icons/download'
   import Gauge from '@lucide/svelte/icons/gauge'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
@@ -37,7 +37,6 @@
   import { Switch } from '$lib/components/ui/switch'
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import { presenceLabel } from '$lib/messages/presence'
-  import PresenceDot from '$lib/messages/presence-dot.svelte'
   import { m } from '$lib/paraglide/messages.js'
   import { isStandalone } from '$lib/pwa/install'
   import InstallAppDialog from '$lib/pwa/install-app-dialog.svelte'
@@ -48,18 +47,19 @@
 
   /**
    * Me and my preferences at the foot of the sidebar (owner, 2026-12-20): one
-   * profile card — my picture with its status dot, my name, my status in words
-   * and a cog — that opens one menu card stacked right above it. The menu holds
-   * my AI use today (settings.my_ai_usage, as in the assistant panel), my status
-   * (Do not disturb, Share where I am — what the separate status card held
-   * before), then what is per person / per device: theme (Light · Dark ·
-   * System), sound (boot sequence), assistant voice, audio devices (shared with
-   * calls), the reading voice's speed and volume, "Install app" (hidden inside
-   * the installed app), and sign out. Settings itself lives only in the main nav
-   * (81319f0e).
+   * button — a pill on the card ground with my picture and its status dot, my
+   * name, my status in words and ⇕ (no cog: Settings' cog in the nav is the only
+   * one) — that opens one menu: upward, to the right from the collapsed rail.
+   * The menu starts with me (picture, name, email), then my status (Do not
+   * disturb, Share where I am), my AI use today (settings.my_ai_usage, as in the
+   * assistant panel), then what is per person / per device: theme (Light ·
+   * Dark · System), sound (boot sequence), assistant voice, audio devices
+   * (shared with calls), the reading voice's speed and volume, "Install app"
+   * (hidden inside the installed app), and sign out. Without Messages (no
+   * presence) the same button and menu work without the status part.
    *
-   * Without `me` (the first-run frame) the trigger is the plain cog in the
-   * corner and the menu holds the preferences only.
+   * Without `me` (the first-run frame, which has no nav) the trigger is the
+   * plain preferences icon in the corner and the menu holds the preferences only.
    */
   let { side = 'top', me = null }: { side?: 'top' | 'right'; me?: MenuMe | null } = $props()
 
@@ -92,6 +92,10 @@
   const filled = $derived(meter?.kind === 'capped' ? Math.round(meter.share * 10) : 0)
   const hot = $derived(meter?.kind === 'capped' && meter.zone !== 'ok')
   const menuSide = $derived(me ? (me.compact ? 'right' : 'top') : side)
+  /** The picture's test id: what the footer showed before it was one avatar (status / picture / initial). */
+  const avatarTestid = $derived(
+    self ? 'shell-presence-avatar' : me?.image ? 'shell-user-avatar' : 'shell-user-initial',
+  )
 
   const row =
     'flex w-full cursor-pointer items-center gap-3 rounded-[11px] border border-transparent px-2.5 h-9 text-left text-[13.5px] text-muted-foreground transition-colors hover:border-foreground/[0.06] hover:bg-foreground/[0.05] hover:text-foreground focus-visible:border-foreground/[0.06] focus-visible:bg-foreground/[0.05] focus-visible:text-foreground focus-visible:outline-none disabled:opacity-50'
@@ -156,65 +160,45 @@
 
 <Popover.Root bind:open={menuOpen} onOpenChange={(open) => open && syncMenu()}>
   {#if me}
+    <!-- One pill, 6px inset all round so the 32px picture is concentric in its 44px; the status
+         dot's ring is the card it sits on. -->
     <Popover.Trigger
-      class="group/me flex w-full min-w-0 cursor-pointer items-center text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/60 {me.compact
-        ? 'justify-center rounded-full p-0.5'
-        : 'gap-3 rounded-[18px] border border-foreground/[0.07] bg-card p-2 shadow-[0_8px_24px_-14px_rgb(0_0_0/0.35)]'}"
+      class="group/me flex h-11 min-w-0 cursor-pointer items-center rounded-full bg-card p-1.5 text-left text-card-foreground outline-none [--presence-ring:var(--card)] hover:shadow-[inset_0_0_0_1px_var(--border)] focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:shadow-[inset_0_0_0_1px_var(--border)] {me.compact
+        ? 'w-11 justify-center'
+        : 'w-full gap-2.5 pr-3'}"
       data-testid="home-settings-trigger"
     >
-      <span class="relative shrink-0">
-        {#if self}
-          <UserAvatar name={me.name} image={me.image} size="md" round testid="shell-presence-avatar" />
-        {:else if me.image}
-          <img
-            src={me.image}
-            alt=""
-            class="size-9 rounded-full object-cover"
-            data-testid="shell-user-avatar"
-          />
-        {:else}
-          <span
-            class="flex size-9 items-center justify-center rounded-full bg-primary font-mono text-xs text-primary-foreground"
-            data-testid="shell-user-initial"
-            aria-hidden="true">{me.name.slice(0, 1).toUpperCase()}</span
-          >
-        {/if}
-        {#if view}
-          <PresenceDot
-            presence={view}
-            now={new Date()}
-            size={11}
-            class="absolute -right-0.5 -bottom-0.5"
-            testid="shell-presence-dot"
-          />
-        {/if}
-      </span>
+      <UserAvatar
+        name={me.name}
+        image={me.image}
+        size={32}
+        round
+        presence={view}
+        testid={avatarTestid}
+        dotTestid="shell-presence-dot"
+      />
       <span class={me.compact ? 'sr-only' : 'min-w-0 flex-1 leading-tight'}>
-        <span class="block truncate text-sm font-medium text-foreground" data-testid="shell-user"
+        <span class="block truncate text-[13px] font-medium text-foreground" data-testid="shell-user"
           >{me.name}</span
         >
         {#if self}
           <span
-            class="mt-0.5 block truncate text-xs {self.error && !view
+            class="block truncate text-xs {self.error && !view
               ? 'text-destructive'
               : 'text-muted-foreground'}"
             data-testid="shell-presence-label">{statusLabel}</span
           >
         {:else if me.email && me.email !== me.name}
-          <span class="mt-0.5 block truncate text-xs text-muted-foreground">{me.email}</span>
+          <span class="block truncate text-xs text-muted-foreground">{me.email}</span>
         {/if}
         <span class="sr-only">{m.nav_menu_preferences()}</span>
       </span>
       {#if !me.compact}
-        <span
-          class="flex size-8 shrink-0 items-center justify-center text-muted-foreground transition-colors group-hover/me:text-foreground group-data-[state=open]/me:text-foreground"
+        <ChevronsUpDown
+          class="size-4 shrink-0 text-muted-foreground transition-colors group-hover/me:text-foreground group-data-[state=open]/me:text-foreground"
+          strokeWidth={1.75}
           aria-hidden="true"
-        >
-          <Cog
-            class="size-[18px] transition-transform duration-300 group-data-[state=open]/me:rotate-60"
-            strokeWidth={1.75}
-          />
-        </span>
+        />
       {/if}
     </Popover.Trigger>
   {:else}
@@ -231,20 +215,89 @@
     side={menuSide}
     sideOffset={8}
     collisionPadding={8}
-    class="z-50 max-h-[calc(100dvh-1rem)] gap-0 overflow-x-hidden overflow-y-auto rounded-[18px] border border-foreground/[0.07] bg-card p-1.5 text-sm shadow-[0_12px_32px_-14px_rgb(0_0_0/0.4)] ring-0 {me &&
+    class="z-50 max-h-[calc(100dvh-1rem)] gap-0 overflow-x-hidden overflow-y-auto rounded-2xl border border-foreground/[0.07] bg-card p-1.5 text-sm shadow-[0_12px_32px_-14px_rgb(0_0_0/0.4)] ring-0 [--presence-ring:var(--card)] {me &&
     !me.compact
-      ? 'w-(--bits-popover-anchor-width) min-w-60'
+      ? 'w-(--bits-popover-anchor-width) min-w-64'
       : 'w-64'}"
     data-testid="home-settings-menu"
   >
     {#if me}
+      <!-- Me: picture (40) with its status dot, name and email. -->
+      <div class="flex min-w-0 items-center gap-2.5 px-2 pt-2 pb-2.5" data-testid="menu-me">
+        <UserAvatar
+          name={me.name}
+          image={me.image}
+          size={40}
+          round
+          presence={view}
+          testid="menu-avatar"
+          dotTestid="menu-presence-dot"
+        />
+        <span class="min-w-0 flex-1 leading-tight">
+          <span class="block truncate text-[13.5px] font-medium text-foreground">{me.name}</span>
+          {#if me.email}
+            <span class="mt-0.5 block truncate text-xs text-muted-foreground" data-testid="shell-presence-email"
+              >{me.email}</span
+            >
+          {/if}
+        </span>
+      </div>
+      <div class="mx-1.5 mb-1 h-px bg-foreground/[0.07]"></div>
+      {#if self}
+        <!-- My status (what the separate status card held): Do not disturb, Share where I am. -->
+        {#if view}
+          <label
+            for="shell-presence-dnd"
+            class={row}
+            title={m.presence_dnd_hint()}
+          >
+            <Moon class={icon} strokeWidth={1.75} aria-hidden="true" />
+            <span class="flex-1">{m.presence_dnd()}</span>
+            <Switch
+              id="shell-presence-dnd"
+              size="sm"
+              disabled={self.saving}
+              data-testid="presence-dnd"
+              bind:checked={() => view?.doNotDisturb ?? false, (on) => void self?.setDoNotDisturb(on)}
+            />
+          </label>
+          {#if self.shareWhere !== null}
+            <label for="shell-presence-dnd-share-where" class={row}>
+              <MapPin class={icon} strokeWidth={1.75} aria-hidden="true" />
+              <span class="flex-1">{m.presence_share_where()}</span>
+              <Switch
+                id="shell-presence-dnd-share-where"
+                size="sm"
+                disabled={self.saving}
+                data-testid="presence-share-where"
+                aria-describedby="shell-presence-share-where-hint"
+                bind:checked={() => self?.shareWhere ?? false, (on) => void self?.setShareWhere(on)}
+              />
+            </label>
+            <p
+              id="shell-presence-share-where-hint"
+              class="-mt-1 pr-2.5 pb-1 pl-[2.6rem] text-[11.5px] leading-snug text-muted-foreground/80"
+              data-testid="presence-share-where-hint"
+            >
+              {m.presence_share_where_hint()}
+            </p>
+          {/if}
+        {:else if !self.error}
+          <p class="px-2.5 py-2 text-xs text-muted-foreground">{m.presence_checking()}</p>
+        {/if}
+        {#if self.error}
+          <ErrorNotice
+            class="px-2.5 py-1.5 text-xs leading-relaxed"
+            error={self.error.error}
+            agent={self.error.agent}
+            attempted="Keeping my status (presence) up to date"
+          />
+        {/if}
+        <div class="mx-1.5 my-1 h-px bg-foreground/[0.07]"></div>
+      {/if}
+
       <!-- My AI use today against the daily cap (settings.my_ai_usage). -->
       <div class="px-2.5 pt-2 pb-2.5" data-testid="menu-ai-usage">
-        {#if self && me.email}
-          <p class="mb-2 truncate text-xs text-muted-foreground" data-testid="shell-presence-email">
-            {me.email}
-          </p>
-        {/if}
         <div class="flex items-center gap-3">
           <Gauge class="{icon} text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
           <span class="flex-1 text-[13.5px] font-medium text-foreground">{m.nav_menu_ai_today()}</span>
@@ -299,59 +352,6 @@
         {/if}
       </div>
       <div class="mx-1.5 mb-1 h-px bg-foreground/[0.07]"></div>
-
-      {#if self}
-        <!-- My status (what the separate status card held): Do not disturb, Share where I am. -->
-        {#if view}
-          <label
-            for="shell-presence-dnd"
-            class={row}
-            title="Others see that you’d rather not be disturbed. Notifications still arrive."
-          >
-            <Moon class={icon} strokeWidth={1.75} aria-hidden="true" />
-            <span class="flex-1">{m.presence_dnd()}</span>
-            <Switch
-              id="shell-presence-dnd"
-              size="sm"
-              disabled={self.saving}
-              data-testid="presence-dnd"
-              bind:checked={() => view?.doNotDisturb ?? false, (on) => void self?.setDoNotDisturb(on)}
-            />
-          </label>
-          {#if self.shareWhere !== null}
-            <label for="shell-presence-dnd-share-where" class={row}>
-              <MapPin class={icon} strokeWidth={1.75} aria-hidden="true" />
-              <span class="flex-1">{m.presence_share_where()}</span>
-              <Switch
-                id="shell-presence-dnd-share-where"
-                size="sm"
-                disabled={self.saving}
-                data-testid="presence-share-where"
-                aria-describedby="shell-presence-share-where-hint"
-                bind:checked={() => self?.shareWhere ?? false, (on) => void self?.setShareWhere(on)}
-              />
-            </label>
-            <p
-              id="shell-presence-share-where-hint"
-              class="-mt-1 pr-2.5 pb-1 pl-[2.6rem] text-[11.5px] leading-snug text-muted-foreground/80"
-              data-testid="presence-share-where-hint"
-            >
-              Others see which page you’re on; files and chats only if they can open them.
-            </p>
-          {/if}
-        {:else if !self.error}
-          <p class="px-2.5 py-2 text-xs text-muted-foreground">{m.presence_checking()}</p>
-        {/if}
-        {#if self.error}
-          <ErrorNotice
-            class="px-2.5 py-1.5 text-xs leading-relaxed"
-            error={self.error.error}
-            agent={self.error.agent}
-            attempted="Keeping my status (presence) up to date"
-          />
-        {/if}
-        <div class="mx-1.5 my-1 h-px bg-foreground/[0.07]"></div>
-      {/if}
     {/if}
 
     <div class="flex h-10 items-center gap-3 pr-1 pl-2.5 text-[13.5px] text-muted-foreground">

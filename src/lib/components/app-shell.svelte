@@ -1,6 +1,7 @@
 <script lang="ts">
   /* eslint-disable svelte/no-navigation-without-resolve -- data-held hrefs go through appHref(), which calls resolve() */
   import type { Snippet } from 'svelte'
+  import ChevronDown from '@lucide/svelte/icons/chevron-down'
   import CircleAlert from '@lucide/svelte/icons/circle-alert'
   import Menu from '@lucide/svelte/icons/menu'
   import PanelLeftClose from '@lucide/svelte/icons/panel-left-close'
@@ -37,10 +38,12 @@
   import { appHref } from '$lib/shell/href'
   import { currentSettingsSection } from '$lib/shell/settings-nav'
   import { iconFor } from '$lib/shell/module-icon'
-  import { currentNavId, type ShellData, type ShellNavItem } from '$lib/shell/nav'
+  import { currentNavId, sidebarGroups, type ShellData, type ShellNavItem } from '$lib/shell/nav'
   import {
     isSidebarToggleKey,
+    readInactiveOpen,
     readSidebarCollapsed,
+    writeInactiveOpen,
     writeSidebarCollapsed,
   } from '$lib/shell/sidebar-pref'
   import { cancelSpeak, speak } from '$lib/speech/tts'
@@ -81,6 +84,12 @@
    * the people working there right now; the top bar shows who is "Here with
    * you" (same page or item). The collapsed sidebar's toggle says how many
    * are at work; the phone drawer is the sidebar, so it shows the same.
+   *
+   * The sidebar (owner, 2026-12-20): the active entries in the fixed order,
+   * then the switched-off modules in a "Not active" group that opens and closes
+   * (remembered per browser), Settings pinned at the foot above me. Counts are
+   * small black-and-white ghost pills on every entry that has one; coral means
+   * "waiting" only, so the current entry is the black pill alone.
    */
   let {
     shell,
@@ -90,6 +99,7 @@
     company = null,
     where = null,
     navCounts = {},
+    navAttention = [],
     inkFrame = true,
     notice,
     children,
@@ -107,8 +117,16 @@
     company?: CompanyPresence | null
     /** Where this tab is (what its heartbeat reports): "Here with you" are the people at the same place. */
     where?: WhereReport | null
-    /** A live count per nav entry id (Messages' unread, wish f397009a): a right-aligned pill, hidden at 0. */
+    /**
+     * A live count per nav entry id (Messages' unread, wish f397009a): a ghost pill at the row's
+     * right end (99 at most; its words say the real count), hidden at 0.
+     */
     navCounts?: Readonly<Record<string, number>>
+    /**
+     * Entry ids that need you without a number (Website: a failed deploy, a domain or certificate
+     * problem): the same pill with "!" in it. It wins over a count on the same entry.
+     */
+    navAttention?: readonly string[]
     /**
      * The app's own style: the frame follows the theme (.frame-night /
      * .frame-scope — near-white in light mode, the board's ink in dark mode), the
@@ -127,6 +145,8 @@
   let drawerOpen = $state(false)
   // Read on mount: the server cannot know this browser's choice.
   let sidebarCollapsed = $state(false)
+  // The "Not active" group: open until this browser closes it (read on mount, like the rail).
+  let inactiveOpen = $state(true)
   // Enable sidebar transitions only after initial mount so stored collapsed state never flash-animates.
   let mounted = $state(false)
   let swipeOffset = $state(0)
@@ -191,6 +211,7 @@
   onMount(() => {
     dashboardWarmth?.start()
     sidebarCollapsed = readSidebarCollapsed(() => localStorage)
+    inactiveOpen = readInactiveOpen(() => localStorage)
     queueMicrotask(() => {
       mounted = true
     })
@@ -229,8 +250,12 @@
     if (currentSettingsSection(from.url.pathname) === null && currentSettingsSection(to.url.pathname) !== null)
       settingsBack = from.url.pathname + from.url.search
   })
-  const mainItems = $derived(shell.nav.items.filter((i) => i.id !== 'settings'))
-  const footerItems = $derived(shell.nav.items.filter((i) => i.id === 'settings'))
+  const groups = $derived(sidebarGroups(shell.nav.items))
+  /** The switched-off entries shown: all while the group is open, else only the current one (never hide where I am). */
+  const inactiveShown = $derived(
+    inactiveOpen ? groups.inactive : groups.inactive.filter((i) => i.id === currentId),
+  )
+  const attentionIds = $derived(new Set(navAttention))
   const onDashboard = $derived(pathname === '/')
 
   const companyName = $derived(shell.companyName ?? m.nav_shell_your_company())
@@ -258,11 +283,23 @@
         ? m.nav_shell_expand_sidebar()
         : m.nav_shell_collapse_sidebar(),
   )
-  /** The rail link's accessible name: the entry, its unread count, whether it is off. */
-  function railLabel(name: string, count: number, off: boolean): string {
-    const withCount = count > 0 ? m.nav_shell_rail_unread({ name, count }) : name
+  /** The rail link's accessible name: the entry, whether it needs me or its unread count, whether it is off. */
+  function railLabel(name: string, count: number, attention: boolean, off: boolean): string {
+    const withCount = attention
+      ? m.nav_shell_rail_attention({ name })
+      : count > 0
+        ? m.nav_shell_rail_unread({ name, count })
+        : name
     return off ? m.nav_shell_rail_off({ name: withCount }) : withCount
   }
+  /**
+   * A row's presence avatars sit on the row: their dots' ring is the row's ground
+   * (the black current pill, the hover tint), else the sidebar's.
+   */
+  const rowRing = (current: boolean) =>
+    current
+      ? '[--presence-ring:var(--primary)] dark:[--presence-ring:var(--accent)]'
+      : 'has-[a:hover]:[--presence-ring:var(--accent)]'
   const peopleIn = (area: string): PresencePerson[] => company?.peopleIn(area) ?? []
   /** Room for the avatar stack at the right end of a pill (20px avatars overlapping by 6px, +n chip). */
   const stackRoom = (n: number) => 12 + 20 + (Math.min(n, 3) - 1) * 14 + (n > 3 ? 20 : 0)
@@ -277,6 +314,10 @@
   function toggleSidebar(): void {
     sidebarCollapsed = !sidebarCollapsed
     writeSidebarCollapsed(() => localStorage, sidebarCollapsed)
+  }
+  function toggleInactive(): void {
+    inactiveOpen = !inactiveOpen
+    writeInactiveOpen(() => localStorage, inactiveOpen)
   }
   /** Tailwind's `md`: the docked sidebar instead of the drawer. */
   const DESKTOP = '(min-width: 48rem)'
@@ -419,19 +460,21 @@
   {@const dimmed = !item.active}
   {@const here = rail ? [] : peopleIn(item.id)}
   {@const count = navCounts[item.id] ?? 0}
-  <!-- Controls are pills (the board): the current page is the white pill with the coral dot.
-       In the collapsed rail (wish 89aa9432) the pill is the icon alone; its name is the link's
-       accessible name and its tooltip. -->
+  {@const attention = attentionIds.has(item.id)}
+  {@const pill = attention ? '!' : count > 0 ? String(Math.min(count, 99)) : null}
+  <!-- Controls are pills (the board): the current page is the black pill, nothing more (coral
+       means "waiting" only). In the collapsed rail (wish 89aa9432) the pill is the icon alone; its
+       name is the link's accessible name and its tooltip. -->
   <a
     href={appHref(item.href)}
     onclick={closeDrawer}
     aria-current={current ? 'page' : undefined}
-    aria-label={rail ? railLabel(item.name, count, dimmed) : undefined}
+    aria-label={rail ? railLabel(item.name, count, attention, dimmed) : undefined}
     title={rail ? item.name : undefined}
     data-testid="shell-nav-{item.id}"
     style={here.length > 0 ? `padding-right: ${stackRoom(here.length)}px;` : undefined}
     class="group relative flex h-8 min-w-0 items-center rounded-full text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring
-      {rail ? 'mx-auto w-8 justify-center' : 'gap-2.5 px-3'}
+      {rail ? 'mx-auto w-8 justify-center' : `gap-2.5 pl-3 ${pill ? 'pr-2' : 'pr-3'}`}
       {current
       ? 'bg-primary font-medium text-primary-foreground dark:bg-accent dark:text-accent-foreground'
       : dimmed
@@ -443,28 +486,25 @@
       aria-hidden="true"
       strokeWidth={1.75}
     />
-    {#if rail}
-      {#if count > 0}
-        <span
-          class="pointer-events-none absolute top-0.5 right-0.5 size-2 rounded-full bg-coral ring-2 ring-sidebar"
-          aria-hidden="true"
-          data-testid="shell-nav-count-{item.id}"
-        ></span>
-      {/if}
-    {:else}
-      <span class="min-w-0 truncate">{item.name}</span>
-      {#if count > 0}
-        <span
-          class="ml-auto min-w-5 shrink-0 rounded-full bg-coral px-1.5 text-center text-[13px] leading-5 font-semibold tabular-nums text-white"
-          aria-label={m.nav_shell_unread({ count: navCounts[item.id] })}
-          data-testid="shell-nav-count-{item.id}"
-          >{navCounts[item.id] > 99 ? '99+' : navCounts[item.id]}</span
-        >
-      {:else if current}<span
-          class="ml-auto size-1.5 shrink-0 rounded-full bg-coral"
-          aria-hidden="true"
-        ></span>{/if}
-      {#if dimmed}<span class="chip chip-line ml-auto shrink-0">{m.nav_shell_off()}</span>{/if}
+    {#if !rail}<span class="min-w-0 truncate">{item.name}</span>{/if}
+    {#if pill}
+      <!-- A ghost pill: one fixed stadium, always wider than tall (1 and 99 the same shape), a 1px
+           inset ring with no blur and no fill, in the row's own text colour (white on the current
+           row). In the rail it rides on the icon's corner on the sidebar's ground. -->
+      <span
+        class="pointer-events-none inline-grid shrink-0 place-items-center rounded-full leading-none font-semibold tabular-nums {rail
+          ? 'absolute -top-[3px] -right-[9px] h-3.5 w-5 bg-sidebar text-[9px] text-sidebar-foreground shadow-[inset_0_0_0_1px_currentColor,0_0_0_2px_var(--sidebar)]'
+          : 'ml-auto h-4 w-6 text-[10px] shadow-[inset_0_0_0_1px_currentColor]'}"
+        aria-label={rail
+          ? undefined
+          : attention
+            ? m.nav_shell_needs_attention()
+            : m.nav_shell_unread({ count })}
+        aria-hidden={rail ? 'true' : undefined}
+        title={attention ? m.nav_shell_needs_attention() : m.nav_shell_unread({ count })}
+        data-testid={attention ? `shell-nav-attention-${item.id}` : `shell-nav-count-${item.id}`}
+        >{pill}</span
+      >
     {/if}
   </a>
   {#if here.length > 0}
@@ -493,7 +533,11 @@
         />
       </div>
     {:else}
-    <div class="relative flex shrink-0 items-center pt-3 pb-1 {rail ? 'px-2' : 'px-3'}">
+    <div
+      class="relative flex shrink-0 items-center pt-3 pb-1 {rail ? 'px-2' : 'px-3'} {rowRing(false)} {onDashboard
+        ? '[--presence-ring:var(--accent)]'
+        : ''}"
+    >
       <!-- The company is the way home: its dashboard at / (polish P-2). -->
       <a
         href={resolve('/')}
@@ -547,15 +591,43 @@
       data-testid="shell-nav-scroll"
     >
       <ul class="flex flex-col gap-0.5" data-testid="shell-nav">
-        {#each mainItems as item (item.id)}<li class="relative">
+        {#each groups.active as item (item.id)}<li class="relative {rowRing(currentId === item.id)}">
             {@render navLink(item, rail)}
           </li>{/each}
       </ul>
-      <ul class="mt-5 flex flex-col gap-0.5">
-        {#each footerItems as item (item.id)}<li class="relative">
-            {@render navLink(item, rail)}
-          </li>{/each}
-      </ul>
+      {#if groups.inactive.length > 0}
+        <!-- The switched-off modules, after the active ones (owner, 2026-12-20): dimmed, no chip. -->
+        <button
+          type="button"
+          class="mt-4 mb-0.5 flex h-8 items-center gap-1.5 rounded-full text-xs font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring {rail
+            ? 'mx-auto w-8 justify-center'
+            : 'w-full px-3'}"
+          aria-expanded={inactiveOpen}
+          aria-label={rail ? m.nav_shell_not_active_group({ count: groups.inactive.length }) : undefined}
+          title={m.nav_shell_not_active_group({ count: groups.inactive.length })}
+          onclick={toggleInactive}
+          data-testid="shell-nav-inactive-toggle"
+        >
+          {#if !rail}
+            <span>{m.nav_shell_not_active()}</span>
+            <span class="font-mono">{groups.inactive.length}</span>
+          {/if}
+          <ChevronDown
+            class="size-3.5 shrink-0 transition-transform duration-150 motion-reduce:transition-none {rail
+              ? ''
+              : 'ml-auto'} {inactiveOpen ? '' : '-rotate-90'}"
+            aria-hidden="true"
+            strokeWidth={1.75}
+          />
+        </button>
+        {#if inactiveShown.length > 0}
+          <ul class="flex flex-col gap-0.5" data-testid="shell-nav-inactive">
+            {#each inactiveShown as item (item.id)}<li class="relative {rowRing(currentId === item.id)}">
+                {@render navLink(item, rail)}
+              </li>{/each}
+          </ul>
+        {/if}
+      {/if}
       {#if rail}
         <!-- Expand again from the rail itself, not only from the top bar. -->
         <button
@@ -570,10 +642,18 @@
         </button>
       {/if}
     </nav>
+    <!-- Settings, pinned at the foot outside the scrolling list: its cog is the only cog. -->
+    {#if groups.pinned.length > 0}
+      <ul class="flex shrink-0 flex-col gap-0.5 pt-1 pb-1 {rail ? 'px-2' : 'px-3'}" data-testid="shell-nav-pinned">
+        {#each groups.pinned as item (item.id)}<li class="relative {rowRing(currentId === item.id)}">
+            {@render navLink(item, rail)}
+          </li>{/each}
+      </ul>
     {/if}
-    <!-- Me and my preferences (wish 8ac386b0, card owner 2026-12-20): one profile card inside the
-         sidebar's width (the name truncates); my status, AI use and preferences open in one menu
-         card above it, portaled over the page. In the rail: the avatar only, the menu to the right. -->
+    {/if}
+    <!-- Me and my preferences (wish 8ac386b0, owner 2026-12-20): one button inside the sidebar's
+         width (the name truncates); my status, AI use and preferences open in one menu above it,
+         portaled over the page. In the rail: the avatar only, the menu to the right. -->
     <div
       class="mb-2 flex min-w-0 shrink-0 overflow-hidden p-1 {rail ? 'mx-auto' : 'mx-2'}"
       data-testid="shell-user-footer"
@@ -608,7 +688,7 @@
       ? 'w-14'
       : 'w-56'} {mounted
       ? 'transition-[width] duration-200 ease-out motion-reduce:transition-none'
-      : ''} {inkFrame ? 'frame-scope' : 'bg-sidebar'}"
+      : ''} {inkFrame ? 'frame-scope' : 'bg-sidebar'} [--presence-ring:var(--sidebar)]"
     data-testid="shell-sidebar"
     data-collapsed={sidebarCollapsed ? 'true' : 'false'}
   >
@@ -629,7 +709,7 @@
       ></button>
       <aside
         id="shell-drawer"
-        class="absolute inset-y-0 left-0 w-72 max-w-[85vw] rounded-r-2xl pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-foreground shadow-xl {inkFrame
+        class="absolute inset-y-0 left-0 w-72 max-w-[85vw] rounded-r-2xl pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-foreground shadow-xl [--presence-ring:var(--sidebar)] {inkFrame
           ? 'frame-scope bg-sidebar'
           : 'bg-sidebar'}"
         data-testid="shell-drawer"

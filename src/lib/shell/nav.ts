@@ -159,6 +159,24 @@ export function buildShellNav(
   return { items: items.filter((item) => canOpen(capabilities, item.href)) }
 }
 
+/**
+ * The sidebar's groups (owner, 2026-12-20): the active entries in the fixed
+ * order, then the switched-off modules (the collapsible "Not active" group),
+ * and Settings pinned at the foot, outside the scrolling list.
+ */
+export function sidebarGroups(items: readonly ShellNavItem[]): {
+  active: ShellNavItem[]
+  inactive: ShellNavItem[]
+  pinned: ShellNavItem[]
+} {
+  const listed = items.filter((i) => i.id !== 'settings')
+  return {
+    active: listed.filter((i) => i.active),
+    inactive: listed.filter((i) => !i.active),
+    pinned: items.filter((i) => i.id === 'settings'),
+  }
+}
+
 /** What the signed-in layout hands the shell. */
 export type ShellData = {
   /** Settings → Company, else the founding journey; null until the company has been named. */
