@@ -5,6 +5,7 @@
   import { invalidateAll } from '$app/navigation'
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
   import type { VolumeJob, VolumeStep } from '$lib/server/ee/client'
@@ -129,7 +130,7 @@
   <title>{docTitle(m.settings_section_encryption(), m.settings_title())}</title>
 </svelte:head>
 
-<h2 class="text-base font-semibold tracking-tight">{m.settings_section_encryption()}</h2>
+<SettingsHeader title={m.settings_section_encryption()} />
 
 {#if !info.onBox}
   <p
@@ -205,7 +206,7 @@
 
     {#if info.waiting}
       <div
-        class="mt-4 max-w-xl rounded-lg border border-border px-4 py-3"
+        class="mt-4 rounded-lg border border-border px-4 py-3"
         data-testid="encryption-waiting"
       >
         <p class="text-sm font-medium">
@@ -226,7 +227,7 @@
         >
       </p>
     {:else}
-      <div class="mt-6 max-w-xl divide-y divide-border rounded-lg border border-border">
+      <div class="mt-6 divide-y divide-border rounded-lg border border-border">
         <section class="space-y-3 p-4">
           <h3 class="text-sm font-semibold">{m.settings_encryption_connect_title()}</h3>
           {#if info.state === 'none'}

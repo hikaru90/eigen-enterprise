@@ -4,6 +4,7 @@
   import type { Pathname } from '$app/types'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import SectionHeader from '$lib/components/page/section-header.svelte'
+  import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Label } from '$lib/components/ui/label'
   import { Textarea } from '$lib/components/ui/textarea'
@@ -168,8 +169,8 @@
   </ul>
 {/snippet}
 
-<div class="max-w-3xl min-w-0">
-  <SectionHeader title={m.security_title()} description={m.security_intro()}>
+<div class="min-w-0">
+  <SettingsHeader title={m.security_title()} description={m.security_intro()}>
     {#snippet actions()}
       <form
         method="post"
@@ -187,7 +188,7 @@
         </Button>
       </form>
     {/snippet}
-  </SectionHeader>
+  </SettingsHeader>
 
   <p class="mt-4 text-sm text-muted-foreground" data-testid="security-last-checked">
     {security.lastCheckedAt ? m.security_last_checked({ when: when(security.lastCheckedAt) }) : m.security_never_checked()}

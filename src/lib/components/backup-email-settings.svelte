@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms'
+  import SettingsField from '$lib/components/settings/settings-field.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { m } from '$lib/paraglide/messages.js'
@@ -23,14 +24,12 @@
   let changing = $state(false)
 </script>
 
-<section class="space-y-3 rounded-lg border border-border p-4" data-testid="settings-backup-email">
-  <div>
-    <h3 class="text-sm font-medium">{m.backup_email_title()}</h3>
-    <p class="text-xs text-foreground/60" data-testid="backup-email-why">{m.backup_email_why()}</p>
-  </div>
+<SettingsField label={m.backup_email_title()} optional testid="settings-backup-email">
+  {#snippet help()}<span data-testid="backup-email-why">{m.backup_email_why()}</span>{/snippet}
+  <div class="space-y-3">
 
   {#if backup && !backup.verified}
-    <p class="text-xs" role="status" data-testid="backup-email-pending">
+    <p class="text-sm" role="status" data-testid="backup-email-pending">
       {m.backup_email_pending({ email: backup.email })}
     </p>
     <form method="post" action="?/backupVerify" use:enhance class="flex flex-wrap items-end gap-2">
@@ -54,9 +53,9 @@
       >
     </form>
   {:else if backup && !changing}
-    <p class="text-xs" data-testid="backup-email-verified">{m.backup_email_verified({ email: backup.email })}</p>
+    <p class="text-sm" data-testid="backup-email-verified">{m.backup_email_verified({ email: backup.email })}</p>
   {:else if !backup}
-    <p class="text-xs text-muted-foreground">{m.backup_email_none()}</p>
+    <p class="sr-only">{m.backup_email_none()}</p>
   {/if}
 
   {#if !backup || changing}
@@ -68,13 +67,18 @@
           changing = false
           await update()
         }}
-      class="flex flex-wrap items-end gap-2"
+      class="flex flex-wrap items-center gap-2"
     >
-      <label class="block min-w-56 flex-1 space-y-1.5">
-        <span class="text-xs font-medium">{m.backup_email_label()}</span>
-        <Input type="email" name="email" autocomplete="email" data-testid="backup-email-input" />
-      </label>
-      <Button type="submit" variant="outline" size="sm" data-testid="backup-email-send">{m.backup_email_send()}</Button>
+      <Input
+        type="email"
+        name="email"
+        autocomplete="email"
+        aria-label={m.backup_email_label()}
+        placeholder={m.backup_email_label()}
+        class="h-10 min-w-56 flex-1"
+        data-testid="backup-email-input"
+      />
+      <Button type="submit" variant="outline" class="h-10" data-testid="backup-email-send">{m.backup_email_send()}</Button>
     </form>
   {/if}
 
@@ -92,4 +96,5 @@
   {/if}
 
   {#if error}<p class="text-xs text-destructive" role="alert" data-testid="backup-email-error">{error}</p>{/if}
-</section>
+  </div>
+</SettingsField>

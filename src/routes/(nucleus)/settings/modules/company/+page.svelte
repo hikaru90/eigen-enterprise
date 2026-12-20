@@ -3,6 +3,7 @@
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
@@ -37,10 +38,11 @@
   <title>{docTitle(m.settings_company_modules_title(), m.settings_title())}</title>
 </svelte:head>
 
-<h2 class="text-base font-semibold tracking-tight">{m.settings_company_modules_title()}</h2>
-<p class="mt-1 text-sm text-foreground/60">
-  {m.settings_company_modules_intro()} <a class="underline" href={resolve('/settings/modules')}>{m.settings_section_plugins()}</a>.
-</p>
+<SettingsHeader title={m.settings_company_modules_title()}>
+  {#snippet description()}
+    {m.settings_company_modules_intro()} <a class="underline" href={resolve('/settings/modules')}>{m.settings_section_plugins()}</a>.
+  {/snippet}
+</SettingsHeader>
 
 {#if !data.sharing}
   <section class="mt-6 rounded-lg border border-border p-4" data-testid="company-modules-sharing">

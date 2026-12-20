@@ -4,6 +4,7 @@
   import type { PageProps } from './$types'
   import { invalidateAll } from '$app/navigation'
   import { authClient } from '$lib/auth-client'
+  import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { Badge } from '$lib/components/ui/badge'
   import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
@@ -43,10 +44,11 @@
   <title>{docTitle(m.settings_section_passkeys(), m.settings_title())}</title>
 </svelte:head>
 
-<h2 class="text-base font-semibold tracking-tight">{m.settings_section_passkeys()}</h2>
-<p class="mt-1 text-sm text-foreground/60">
-  {m.settings_passkeys_intro_before()} <span class="font-mono text-xs">{data.origin}</span>{m.settings_passkeys_intro_after()}
-</p>
+<SettingsHeader title={m.settings_section_passkeys()}>
+  {#snippet description()}
+    {m.settings_passkeys_intro_before()} <span class="font-mono text-xs">{data.origin}</span>{m.settings_passkeys_intro_after()}
+  {/snippet}
+</SettingsHeader>
 
 <section class="mt-8 space-y-3" data-testid="passkeys">
   <div class="flex flex-wrap items-center justify-between gap-3">

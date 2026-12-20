@@ -2,6 +2,7 @@
   import type { PageProps } from './$types'
   import { enhance } from '$app/forms'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import type { AgentReport } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
@@ -61,11 +62,14 @@
   <title>{docTitle(m.settings_sign_in_apps_title(), m.settings_title())}</title>
 </svelte:head>
 
-<h2 class="text-base font-semibold tracking-tight">{m.settings_sign_in_apps_title()}</h2>
-<p class="mt-2 max-w-2xl text-xs text-foreground/60">{m.settings_sign_in_apps_intro()}</p>
+<SettingsHeader title={m.settings_sign_in_apps_title()}>
+  {#snippet description()}
+    {m.settings_sign_in_apps_intro()}
+  {/snippet}
+</SettingsHeader>
 
 {#each providers as p (p.provider)}
-  <section class="mt-8 max-w-2xl space-y-4 border border-border p-4" data-testid={`sign-in-apps-${p.provider}`}>
+  <section class="mt-8 space-y-4 border border-border p-4" data-testid={`sign-in-apps-${p.provider}`}>
     <div class="flex flex-wrap items-baseline justify-between gap-2">
       <h3 class="text-sm font-semibold">{p.label}</h3>
       <span

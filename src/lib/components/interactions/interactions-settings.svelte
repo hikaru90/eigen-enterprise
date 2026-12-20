@@ -3,6 +3,8 @@
   import type { AgentReport } from '$lib/errors/agent-report'
   import { enhance } from '$app/forms'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import SettingsRow from '$lib/components/settings/settings-row.svelte'
+  import SettingsRows from '$lib/components/settings/settings-rows.svelte'
   import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
 
@@ -41,64 +43,66 @@
     })[s]
 </script>
 
-<section class="space-y-3 rounded-lg border border-border p-4" data-testid="settings-interactions">
-  <div class="flex flex-wrap items-start justify-between gap-3">
-    <div class="min-w-0 max-w-[60ch] space-y-1">
-      <h3 class="text-sm font-medium">{m.interactions_settings_title()}</h3>
-      <p class="text-xs text-muted-foreground">{m.interactions_settings_help()}</p>
-      <p class="text-xs" data-testid="settings-interactions-state">
+<SettingsRows testid="settings-interactions">
+  <SettingsRow title={m.interactions_settings_title()}>
+    {#snippet help()}
+      <p>{m.interactions_settings_help()}</p>
+      <p class="mt-1 text-foreground" data-testid="settings-interactions-state">
         {interactions.included ? m.interactions_settings_in() : m.interactions_settings_out()}
       </p>
-    </div>
-    <form method="post" action="?/setInteractions" use:enhance={submit}>
-      <input type="hidden" name="included" value={interactions.included ? 'false' : 'true'} />
-      <Button type="submit" variant="outline" size="sm" disabled={busy} data-testid="settings-interactions-toggle">
-        {interactions.included ? m.interactions_settings_exclude() : m.interactions_settings_include()}
-      </Button>
-    </form>
-  </div>
-  {#if outcome('participation')?.error}
-    {@const o = outcome('participation')!}
-    <ErrorNotice class="text-xs" error={o.error!} agent={o.agent ?? null} attempted={m.interactions_settings_attempted()} />
-  {:else if outcome('participation')}
-    {@const o = outcome('participation')!}
-    <p class="text-xs text-muted-foreground" role="status" data-testid="settings-interactions-done">
-      {o.included ? m.interactions_settings_included() : m.interactions_settings_removed({ count: o.removed ?? 0 })}
-    </p>
-  {/if}
+    {/snippet}
+    {#snippet control()}
+      <form method="post" action="?/setInteractions" use:enhance={submit}>
+        <input type="hidden" name="included" value={interactions.included ? 'false' : 'true'} />
+        <Button type="submit" variant="outline" size="sm" disabled={busy} data-testid="settings-interactions-toggle">
+          {interactions.included ? m.interactions_settings_exclude() : m.interactions_settings_include()}
+        </Button>
+      </form>
+    {/snippet}
+    {#if outcome('participation')?.error}
+      {@const o = outcome('participation')!}
+      <ErrorNotice class="text-xs" error={o.error!} agent={o.agent ?? null} attempted={m.interactions_settings_attempted()} />
+    {:else if outcome('participation')}
+      {@const o = outcome('participation')!}
+      <p class="text-xs text-muted-foreground" role="status" data-testid="settings-interactions-done">
+        {o.included ? m.interactions_settings_included() : m.interactions_settings_removed({ count: o.removed ?? 0 })}
+      </p>
+    {/if}
+  </SettingsRow>
 
   {#if interactions.admin}
     {@const last = interactions.admin.lastRun}
-    <div class="flex flex-wrap items-start justify-between gap-3 border-t border-border pt-3" data-testid="settings-interactions-backfill">
-      <div class="min-w-0 max-w-[60ch] space-y-1">
-        <p class="text-sm font-medium">{m.interactions_backfill_title()}</p>
-        <p class="text-xs text-muted-foreground">{m.interactions_backfill_help()}</p>
-        <p class="text-xs text-muted-foreground" data-testid="settings-interactions-backfill-last">
+    <SettingsRow title={m.interactions_backfill_title()} testid="settings-interactions-backfill">
+      {#snippet help()}
+        <p>{m.interactions_backfill_help()}</p>
+        <p class="mt-1" data-testid="settings-interactions-backfill-last">
           {last ? m.interactions_backfill_last({ status: statusLabel(last.status), count: reports(last) }) : m.interactions_backfill_last_none()}
         </p>
         {#if last?.status === 'failed' && last.error}
-          <p class="text-xs text-destructive">{last.error}</p>
+          <p class="mt-1 text-destructive">{last.error}</p>
         {/if}
-      </div>
-      <form method="post" action="?/interactionsBackfill" use:enhance={submit}>
-        <Button
-          type="submit"
-          variant="outline"
-          size="sm"
-          disabled={busy || last?.status === 'pending' || last?.status === 'running'}
-          data-testid="settings-interactions-backfill-run"
-        >
-          {m.interactions_backfill_button()}
-        </Button>
-      </form>
-    </div>
-    {#if outcome('backfill')?.error}
-      {@const o = outcome('backfill')!}
-      <ErrorNotice class="text-xs" error={o.error!} agent={o.agent ?? null} attempted={m.interactions_backfill_attempted()} />
-    {:else if outcome('backfill')}
-      <p class="text-xs text-muted-foreground" role="status" data-testid="settings-interactions-backfill-started">
-        {m.interactions_backfill_started()}
-      </p>
-    {/if}
+      {/snippet}
+      {#snippet control()}
+        <form method="post" action="?/interactionsBackfill" use:enhance={submit}>
+          <Button
+            type="submit"
+            variant="outline"
+            size="sm"
+            disabled={busy || last?.status === 'pending' || last?.status === 'running'}
+            data-testid="settings-interactions-backfill-run"
+          >
+            {m.interactions_backfill_button()}
+          </Button>
+        </form>
+      {/snippet}
+      {#if outcome('backfill')?.error}
+        {@const o = outcome('backfill')!}
+        <ErrorNotice class="text-xs" error={o.error!} agent={o.agent ?? null} attempted={m.interactions_backfill_attempted()} />
+      {:else if outcome('backfill')}
+        <p class="text-xs text-muted-foreground" role="status" data-testid="settings-interactions-backfill-started">
+          {m.interactions_backfill_started()}
+        </p>
+      {/if}
+    </SettingsRow>
   {/if}
-</section>
+</SettingsRows>

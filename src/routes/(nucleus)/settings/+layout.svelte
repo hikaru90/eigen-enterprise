@@ -1,29 +1,34 @@
 <script lang="ts">
+  import { resolve } from '$app/paths'
   import { page } from '$app/state'
   import CompanyHeader from '$lib/components/page/company-header.svelte'
   import PageFrame from '$lib/components/page/page-frame.svelte'
-  import PageHeader from '$lib/components/page/page-header.svelte'
+  import * as Breadcrumb from '$lib/components/ui/breadcrumb'
   import { m } from '$lib/paraglide/messages.js'
   import { currentCompanySection } from '$lib/shell/company-nav'
-  import { currentSettingsSection, settingsSections } from '$lib/shell/settings-nav'
+  import { currentSettingsSection, SETTINGS_SECTIONS, type SettingsGroup } from '$lib/shell/settings-nav'
 
   /**
-   * Settings inside the shell: the one page header with the company-wide
-   * sections as tabs below it (rule 3) — only the ones this person may open
-   * (the shell's capability set). The Company area (Contribute 0e10c045) keeps
-   * its pages here but has its own header and tabs — the sidebar's Company entry
-   * (CompanyHeader, also worn by the AI Co-workers and Brand pages).
-   * Pages outside those sections render bare.
+   * Settings inside the shell (owner, 2026-12-20): the shell's sidebar turns
+   * into the settings sidebar (SettingsSidebar, only the sections this person
+   * may open), and the page sits under a breadcrumb in one wide centred column.
+   * Each section page opens with its own SettingsHeader (the page's h1).
+   * The Company area (Contribute 0e10c045) keeps its pages here but has its
+   * own header and tabs — the sidebar's Company entry (CompanyHeader, also
+   * worn by the AI Co-workers and Brand pages). Pages outside those sections
+   * render bare.
    */
   let { data, children } = $props()
 
-  const settingsTabs = $derived(
-    data.shell
-      ? settingsSections(data.shell.capabilities, { hosted: data.shell.hosted }).map((s) => ({ id: s.id, label: s.name, href: s.href }))
-      : [],
-  )
   const current = $derived(currentSettingsSection(page.url.pathname))
+  const section = $derived(SETTINGS_SECTIONS.find((s) => s.id === current) ?? null)
   const companyCurrent = $derived(currentCompanySection(page.url.pathname))
+
+  const GROUP_LABEL: Record<SettingsGroup, () => string> = {
+    you: () => m.settings_group_you(),
+    company: () => m.settings_group_company(),
+    server: () => m.settings_group_server(),
+  }
 </script>
 
 {#if companyCurrent}
@@ -33,25 +38,28 @@
       {@render children()}
     </div>
   </PageFrame>
-{:else if current}
-  <PageFrame testid="settings-frame">
-    <PageHeader
-      title={m.settings_title()}
-      part="settings"
-      tabs={settingsTabs}
-      {current}
-      navLabel={m.settings_sections()}
-      navTestId="settings-nav"
-      tabTestId={(id) => `settings-nav-${id}`}
+{:else if section}
+  <div class="flex w-full min-w-0 flex-col" data-page-frame data-testid="settings-frame">
+    <Breadcrumb.Root
+      class="sticky top-0 z-10 flex h-13 shrink-0 items-center border-b border-border bg-background px-4 sm:px-6"
+      data-testid="settings-breadcrumb"
     >
-      {#snippet info()}
-        <p>{m.settings_info()}</p>
-      {/snippet}
-    </PageHeader>
-    <div class="mt-8 min-w-0">
+      <Breadcrumb.List class="min-w-0 flex-nowrap gap-2 text-sm text-muted-foreground">
+        <Breadcrumb.Item>
+          <Breadcrumb.Link href={resolve('/settings')}>{m.settings_title()}</Breadcrumb.Link>
+        </Breadcrumb.Item>
+        <Breadcrumb.Separator class="opacity-50">/</Breadcrumb.Separator>
+        <Breadcrumb.Item>{GROUP_LABEL[section.group]()}</Breadcrumb.Item>
+        <Breadcrumb.Separator class="opacity-50">/</Breadcrumb.Separator>
+        <Breadcrumb.Item class="min-w-0">
+          <Breadcrumb.Page class="truncate font-medium">{section.name}</Breadcrumb.Page>
+        </Breadcrumb.Item>
+      </Breadcrumb.List>
+    </Breadcrumb.Root>
+    <div class="mx-auto w-full max-w-[66rem] min-w-0 px-4 pt-8 pb-24 sm:px-10 sm:pt-12">
       {@render children()}
     </div>
-  </PageFrame>
+  </div>
 {:else}
   {@render children()}
 {/if}

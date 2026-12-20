@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import SettingsRow from '$lib/components/settings/settings-row.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Switch } from '$lib/components/ui/switch'
   import { m } from '$lib/paraglide/messages.js'
@@ -59,12 +60,10 @@
   }
 </script>
 
-<section id="recap" class="scroll-mt-6 space-y-3 rounded-lg border border-border p-4" data-testid="settings-recap">
-  <div class="flex items-start justify-between gap-3">
-    <div class="space-y-1">
-      <h3 class="text-sm font-medium">{m.recap_settings_title()}</h3>
-      <p class="text-xs text-foreground/60">{m.recap_settings_description()}</p>
-    </div>
+<!-- A row of Settings → Account's Preferences list (SettingsRow): what it is, its switch, its state below. -->
+<div id="recap" class="scroll-mt-6" data-testid="settings-recap">
+<SettingsRow title={m.recap_settings_title()} help={m.recap_settings_description()}>
+  {#snippet control()}
     {#if view?.kind === 'settings'}
       {@const settings = view.settings}
       <Switch
@@ -72,10 +71,10 @@
         disabled={saving}
         aria-label={m.recap_settings_switch_label()}
         data-testid="recap-switch"
-        class="mt-0.5"
       />
     {/if}
-  </div>
+  {/snippet}
+  <div class="space-y-2">
 
   {#if view === null && error === null}
     <p class="text-xs text-foreground/60">{m.recap_settings_loading()}</p>
@@ -132,4 +131,6 @@
   {#if error}
     <ErrorNotice class="text-xs" {error} agent={null} attempted="Changing the daily recap (Settings → Account)" />
   {/if}
-</section>
+  </div>
+</SettingsRow>
+</div>

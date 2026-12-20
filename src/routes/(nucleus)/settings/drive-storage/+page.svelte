@@ -4,6 +4,7 @@
   import { enhance } from '$app/forms'
   import { invalidateAll } from '$app/navigation'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import type { AgentReport } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
@@ -63,13 +64,16 @@
   <title>{docTitle(m.drive_storage_title(), m.settings_title())}</title>
 </svelte:head>
 
-<h2 class="text-base font-semibold tracking-tight">{m.drive_storage_title()}</h2>
-<p class="mt-2 max-w-2xl text-xs text-foreground/60">{m.drive_storage_intro()}</p>
+<SettingsHeader title={m.drive_storage_title()}>
+  {#snippet description()}
+    {m.drive_storage_intro()}
+  {/snippet}
+</SettingsHeader>
 <p class="mt-4 text-xs font-medium" data-testid="drive-storage-backend">
   {s3 ? m.drive_storage_now_s3({ bucket: s3.bucket }) : m.drive_storage_now_local()}
 </p>
 
-<section class="mt-8 max-w-2xl space-y-3" data-testid="drive-storage-s3">
+<section class="mt-8 space-y-3" data-testid="drive-storage-s3">
   <h3 class="text-sm font-semibold">{m.drive_storage_s3_heading()}</h3>
   <p class="text-xs text-foreground/60">{m.drive_storage_s3_help()}</p>
   <form
@@ -159,7 +163,7 @@
 </section>
 
 {#if s3}
-  <section class="mt-10 max-w-2xl space-y-3" data-testid="drive-storage-copy">
+  <section class="mt-10 space-y-3" data-testid="drive-storage-copy">
     <h3 class="text-sm font-semibold">{m.drive_storage_copy_heading()}</h3>
     <p class="text-xs text-foreground/60">{m.drive_storage_copy_help()}</p>
     <p class="text-xs" data-testid="drive-storage-copy-status">

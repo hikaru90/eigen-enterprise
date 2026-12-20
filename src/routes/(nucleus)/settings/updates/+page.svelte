@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { PageProps } from './$types'
@@ -113,7 +114,7 @@
   <title>{docTitle(m.settings_section_updates(), m.settings_title())}</title>
 </svelte:head>
 
-<h2 class="text-base font-semibold tracking-tight">{m.settings_section_updates()}</h2>
+<SettingsHeader title={m.settings_section_updates()} />
 
 {#if !info.onBox}
   <p

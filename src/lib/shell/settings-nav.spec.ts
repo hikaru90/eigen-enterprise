@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CAPABILITIES, canOpen, type Capabilities } from '$lib/access/capabilities'
-import { currentSettingsSection, SETTINGS_SECTIONS, settingsSections } from './settings-nav'
+import { currentSettingsSection, groupedSettingsSections, SETTINGS_SECTIONS, settingsSections } from './settings-nav'
 
 const caps = (granted: readonly string[]) =>
   Object.fromEntries(CAPABILITIES.map((c) => [c, granted.includes(c)])) as Capabilities
@@ -10,6 +10,18 @@ const admin = caps(CAPABILITIES.filter((c) => c !== 'backups.manage' && c !== 'e
 const member = caps([])
 
 describe('settings sub-navigation', () => {
+  it('groups the sidebar into You, Company and Server, each group in the one order', () => {
+    expect(
+      groupedSettingsSections(settingsSections(owner, { hosted: false })).map((g) => [g.group, g.sections.map((s) => s.id)]),
+    ).toEqual([
+      ['you', ['account', 'passkeys']],
+      ['company', ['domains', 'llm', 'ai-usage', 'api-keys', 'modules', 'drive-storage', 'sign-in-apps']],
+      ['server', ['security', 'updates', 'backups', 'encryption', 'export']],
+    ])
+  })
+  it('leaves out a group with nothing this person may open', () => {
+    expect(groupedSettingsSections(settingsSections(member)).map((g) => g.group)).not.toContain('server')
+  })
   it('holds only company-wide sections (rule 3), in one order', () => {
     expect(settingsSections(admin).map((s) => s.name)).toEqual([
       'Account',

@@ -6,6 +6,7 @@
   import Trash2 from '@lucide/svelte/icons/trash-2'
   import { base } from '$app/paths'
   import { page } from '$app/stores'
+  import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { Button } from '$lib/components/ui/button'
   import * as Card from '$lib/components/ui/card'
   import * as Dialog from '$lib/components/ui/dialog'
@@ -181,8 +182,11 @@
 
 <div class="space-y-6">
   <header>
-    <h2 class="text-base font-semibold tracking-tight">{m.settings_section_api_keys()}</h2>
-    <p class="mt-1 text-sm text-foreground/60">{m.settings_apikeys_intro()}</p>
+    <SettingsHeader title={m.settings_section_api_keys()}>
+      {#snippet description()}
+        {m.settings_apikeys_intro()}
+      {/snippet}
+    </SettingsHeader>
   </header>
 
   <!-- Usage instructions -->

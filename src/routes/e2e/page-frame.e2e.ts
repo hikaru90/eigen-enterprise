@@ -69,7 +69,6 @@ test('every area page wears the one page header', async ({ page, context }) => {
     ['/brand', 'Company', 'brand-nav'],
     ['/assistant', 'Your company brain', 'assistant-area-nav'],
     ['/m/memory', 'Projects', 'memory-nav'],
-    ['/settings', 'Settings', 'settings-nav'],
   ]
   const lefts: Record<string, number> = {}
   for (const [path, title, nav] of areas) {
@@ -91,8 +90,17 @@ test('every area page wears the one page header', async ({ page, context }) => {
   }
   // One left edge for every framed page.
   const edge = lefts['/']
-  for (const path of ['/m/website', '/m/email', '/brand', '/assistant', '/m/memory', '/settings'])
+  for (const path of ['/m/website', '/m/email', '/brand', '/assistant', '/m/memory'])
     expect(Math.abs(lefts[path] - edge), path).toBeLessThan(2)
+
+  // Settings is the exception (owner, 2026-12-20): its own sidebar, a breadcrumb, each section's
+  // title as the page's one h1, the page in one wide centred column.
+  await page.goto('/settings')
+  await expect(page.getByTestId('settings-sidebar').getByTestId('settings-nav').locator('[aria-current="page"]')).toHaveCount(1)
+  await expect(page.getByTestId('settings-breadcrumb')).toContainText('Account')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+  await expect(page.getByTestId('settings-header').getByRole('heading', { level: 1, name: 'Account' })).toBeVisible()
+  await page.screenshot({ path: `${SHOTS}/area-settings.png` })
 
   // Full width (P-3): the frame fills the content pane — no centred max-w column.
   for (const path of ['/', '/m/email', '/assistant', '/m/memory', '/settings']) {

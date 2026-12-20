@@ -4,7 +4,7 @@
   import { USAGE_PRODUCT_IDS, usageProductLabel, usageTaskLabel, type AiAmounts, type AiUsageOverview, type AiUsageProductId } from '$lib/ai-usage/overview'
   import { formatAiUsd, formatTokens } from '$lib/ai-usage/usage'
   import { AI_USAGE_PERIODS, dailyBars, formatShown, periodLabel, providerUsdOf, shownAmount, usedProducts, type AiUsagePeriod } from '$lib/ai-usage/view'
-  import SectionHeader from '$lib/components/page/section-header.svelte'
+  import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { m } from '$lib/paraglide/messages.js'
   import { getLocale } from '$lib/paraglide/runtime'
 
@@ -86,7 +86,7 @@
 {/snippet}
 
 <div class="space-y-8" data-testid="ai-usage">
-  <SectionHeader
+  <SettingsHeader
     title={scope === 'mine' ? m.ai_usage_mine_title() : m.settings_section_ai_usage()}
     description={scope === 'mine'
       ? m.ai_usage_mine_intro()
@@ -107,7 +107,7 @@
         {/each}
       </nav>
     {/snippet}
-  </SectionHeader>
+  </SettingsHeader>
 
   {#if billing}
     <p class="text-sm text-muted-foreground" data-testid="ai-usage-billing">{billingLine(billing)}</p>

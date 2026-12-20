@@ -164,9 +164,9 @@ Every area page inside the shell opens the same way. Use the shared components i
 `src/lib/components/page/`; never hand-roll a header, breadcrumb or tab bar.
 
 - **`PageHeader`** — `h1` title (the area name: Website, Email, Brand, Assistant,
-  Memory, Drive, Settings; the dashboard at `/` greets by name instead), an optional one-line plain-language description, an optional
+  Memory, Drive; Settings has its own layout, below; the dashboard at `/` greets by name instead), an optional one-line plain-language description, an optional
   status pill, optional actions on the right, and optional sub-nav **tabs below** the
-  header (`tabs` from `src/lib/shell/area-nav.ts`, `settings-nav.ts`,
+  header (`tabs` from `src/lib/shell/area-nav.ts`,
   `memory-surface-nav.ts`). One `h1` per page.
 - **`StatusPill`** — the one status style: a bordered pill chip with a dot (`bg-success` when
   on, muted when off) and a short label ("Active", "Not active", "Connected").
@@ -187,8 +187,8 @@ Every area page inside the shell opens the same way. Use the shared components i
   share this frame, so the left edge never moves between pages. There is no width
   variant any more (the old `width="default"` centred `max-w-5xl` column and
   `width="full"` are gone).
-- **Forms and reading text** inside it cap themselves at **`max-w-2xl`** (Settings) or
-  **`max-w-3xl`** (Website site/settings, detail pages) — left-aligned, never re-centred.
+- **Forms and reading text** inside it cap themselves at **`max-w-3xl`** (Website
+  site/settings, detail pages) — left-aligned, never re-centred.
 - **Card grids** (Brand styles, Website apps, the dashboard) grow their columns with the
   width (`sm:grid-cols-2 xl:grid-cols-3 …`) instead of capping the frame.
 - App-style areas (Messages, Drive) and full-pane tools (the brand set editor) render
@@ -196,6 +196,26 @@ Every area page inside the shell opens the same way. Use the shared components i
 - The **assistant** is not a page: the shell's top bar ("Ask the company brain… ⌘K") opens
   it as a resizable panel on the right of every signed-in page. Its linkable pages
   (`/assistant`, `/assistant/[id]`, `/assistant/activity`) use the frame like any area.
+
+### Settings (owner, 2026-12-20 — the one exception to the page frame)
+
+Settings is laid out like a settings app, not like an area:
+
+- **Its own sidebar.** While a settings section is open, the shell sidebar shows
+  `SettingsSidebar` (`src/lib/components/settings/`): "Back to main menu" (to the last page
+  outside settings), a search box narrowing the sections by name, and the sections this
+  person may open in three groups — **You**, **Company**, **Server**
+  (`groupedSettingsSections` in `settings-nav.ts`). No tabs.
+- **A breadcrumb bar** across the top of the pane (Settings / group / section), then the page
+  in **one wide centred column** (`max-w-[66rem]`), inputs at the column's full width.
+- **`SettingsHeader`** opens every section page: the section's `h1`, a line under it, the
+  page's main action on the right, a hairline below.
+- **`SettingsField`** — a stacked field: label (`optional` adds "(optional)"), a help line,
+  the control at full width.
+- **`SettingsRows` + `SettingsRow`** — switches, choices and per-item actions: one bordered
+  list, each row its title and help on the left, its control on the right.
+
+The Company area (Members, Org chart, Company profile, …) keeps `PageFrame` + `CompanyHeader`.
 
 ### Signed-out and public pages
 

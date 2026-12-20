@@ -5,6 +5,7 @@
   import { invalidateAll } from '$app/navigation'
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import type { AgentReport } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
   import type { BackupRun } from '$lib/server/ee/client'
@@ -153,10 +154,11 @@
   <title>{docTitle(m.settings_section_backups(), m.settings_title())}</title>
 </svelte:head>
 
-<h2 class="text-base font-semibold tracking-tight">{m.settings_section_backups()}</h2>
-<p class="mt-1 text-sm text-foreground/60">
-  {m.settings_backups_intro()}
-</p>
+<SettingsHeader title={m.settings_section_backups()}>
+  {#snippet description()}
+    {m.settings_backups_intro()}
+  {/snippet}
+</SettingsHeader>
 
 {#if !backups.managed}
   <p

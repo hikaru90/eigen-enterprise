@@ -52,13 +52,20 @@ async function newAdmin(context: BrowserContext, page: Page): Promise<void> {
 
 const sidebar = (page: Page) => page.getByTestId('shell-sidebar')
 
-/** `current` = the one highlighted sidebar entry (a nav id or 'company-link'), or null for none. */
+/**
+ * `current` = the one highlighted sidebar entry (a nav id or 'company-link'), or null for none.
+ * 'settings': a settings section is open, so the sidebar is the settings sidebar (owner,
+ * 2026-12-20) with its open section the one highlighted entry.
+ */
 async function expectInShell(page: Page, current: string | null, title: RegExp): Promise<void> {
   await expect(page.getByTestId('app-shell')).toBeVisible()
   // The assistant's top bar is on every signed-in page.
   await expect(page.getByTestId('assistant-bar-input')).toBeVisible()
   await expect(sidebar(page).locator('[aria-current="page"]')).toHaveCount(current ? 1 : 0)
-  if (current) {
+  if (current === 'settings') {
+    await expect(sidebar(page).getByTestId('settings-sidebar')).toBeVisible()
+    await expect(sidebar(page).getByTestId('shell-nav')).toHaveCount(0)
+  } else if (current) {
     const testid = current === 'company-link' ? 'shell-company-link' : `shell-nav-${current}`
     await expect(sidebar(page).getByTestId(testid)).toHaveAttribute('aria-current', 'page')
   }
@@ -75,7 +82,7 @@ test('every navigation entry and settings section renders inside the one shell',
 
   // No Assistant, Overview or Agent entry any more (P-1, P-2).
   // One page load proves all three (the loop reloaded the same page per entry).
-  await page.goto('/settings')
+  await page.goto('/')
   for (const gone of ['chat', 'overview', 'agent']) {
     await expect(sidebar(page).getByTestId(`shell-nav-${gone}`)).toHaveCount(0)
   }
@@ -90,13 +97,17 @@ test('every navigation entry and settings section renders inside the one shell',
     ['memory', /\/m\/memory\/projects$/, /^Projects · Projects · eigenEnterprise$/],
     ['settings', /\/settings$/, /^Account · Settings · eigenEnterprise$/],
   ]
-  await page.goto('/settings')
+  await page.goto('/')
   for (const [id, url, title] of entries) {
     await sidebar(page).getByTestId(`shell-nav-${id}`).click()
     await expect(page).toHaveURL(url)
     await expectInShell(page, id, title)
     await page.screenshot({ path: `${SHOTS}/nav-${id}.png` })
   }
+  // Settings' "Back to main menu" returns to the page Settings was opened from, main nav back.
+  await sidebar(page).getByTestId('settings-back').click()
+  await expect(page).toHaveURL(/\/m\/memory\/projects$/)
+  await expect(sidebar(page).getByTestId('shell-nav')).toBeVisible()
   // The company badge opens the dashboard.
   await sidebar(page).getByTestId('shell-company-link').click()
   await expect(page).toHaveURL(/\/$/)
@@ -132,6 +143,7 @@ test('every navigation entry and settings section renders inside the one shell',
   // (Contribute 0e10c045): same address, its own header and tabs inside the one shell.
   await page.goto('/settings')
   await expect(page.getByTestId('settings-nav-members')).toHaveCount(0)
+  await page.goto('/')
   await sidebar(page).getByTestId('shell-nav-company').click()
   await expect(page.getByTestId('company-frame')).toBeVisible()
   await page.getByTestId('company-nav-members').click()
@@ -164,8 +176,9 @@ test('every navigation entry and settings section renders inside the one shell',
     await expect(page).toHaveURL(url)
     await expectInShell(page, 'settings', new RegExp(`^${name} · Settings · eigenEnterprise$`))
     await expect(page.getByTestId(`settings-nav-${id}`)).toHaveAttribute('aria-current', 'page')
-    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
-    await expect(page.getByRole('heading', { level: 2, name })).toBeVisible()
+    // Each section page's own title is its h1, under the Settings breadcrumb.
+    await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
+    await expect(page.getByTestId('settings-breadcrumb')).toContainText(name)
     await page.screenshot({ path: `${SHOTS}/settings-${id}.png`, fullPage: true })
   }
   // Passkeys never hang on "Loading…"; the current session is listed.

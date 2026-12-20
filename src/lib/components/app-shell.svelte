@@ -18,6 +18,7 @@
   import ModuleEmbed from '$lib/components/module-embed.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import HomeSettingsMenu from '$lib/components/home-settings-menu.svelte'
+  import SettingsSidebar from '$lib/components/settings/settings-sidebar.svelte'
   import NotificationBell from '$lib/components/notification-bell.svelte'
   import { dashboardCache } from '$lib/dashboard/dashboard-cache.svelte'
   import { browserWhenIdle, IdlePrefetch } from '$lib/dashboard/idle-prefetch'
@@ -35,6 +36,7 @@
   import PresenceStack from '$lib/presence/presence-stack.svelte'
   import { DASHBOARD_AREA, type WhereReport } from '$lib/presence/where'
   import { appHref } from '$lib/shell/href'
+  import { currentSettingsSection } from '$lib/shell/settings-nav'
   import { iconFor } from '$lib/shell/module-icon'
   import { currentNavId, type ShellData, type ShellNavItem } from '$lib/shell/nav'
   import {
@@ -219,6 +221,15 @@
   })
 
   const currentId = $derived(currentNavId(shell.nav.items, pathname))
+  // In a settings section the sidebar is the settings sidebar (owner, 2026-12-20);
+  // "Back to main menu" returns to the last page outside settings (the dashboard on a fresh load).
+  const settingsCurrent = $derived(currentSettingsSection(pathname))
+  let settingsBack = $state(resolve('/'))
+  afterNavigate(({ from, to }) => {
+    if (!from || !to) return
+    if (currentSettingsSection(from.url.pathname) === null && currentSettingsSection(to.url.pathname) !== null)
+      settingsBack = from.url.pathname + from.url.search
+  })
   const mainItems = $derived(shell.nav.items.filter((i) => i.id !== 'settings'))
   const footerItems = $derived(shell.nav.items.filter((i) => i.id === 'settings'))
   const onDashboard = $derived(pathname === '/')
@@ -471,6 +482,18 @@
 {#snippet sidebar(rail: boolean)}
   {@const onDash = rail ? [] : peopleIn(DASHBOARD_AREA)}
   <div class="flex h-full min-h-0 flex-col">
+    {#if settingsCurrent}
+      <div class="min-h-0 flex-1">
+        <SettingsSidebar
+          capabilities={shell.capabilities}
+          hosted={shell.hosted ?? false}
+          current={settingsCurrent}
+          backHref={settingsBack}
+          {rail}
+          onnavigate={closeDrawer}
+        />
+      </div>
+    {:else}
     <div class="relative flex shrink-0 items-center pt-3 pb-1 {rail ? 'px-2' : 'px-3'}">
       <!-- The company is the way home: its dashboard at / (polish P-2). -->
       <a
@@ -548,6 +571,7 @@
         </button>
       {/if}
     </nav>
+    {/if}
     <!-- Me and my preferences (wish 8ac386b0): kept inside the sidebar's width (the name
          truncates), the menus float above the page. In the rail: the avatar over the menu. -->
     <div

@@ -7,6 +7,7 @@
   import AiMonthlyLimit from '$lib/components/settings/ai-monthly-limit.svelte'
   import AiReplyBudget from '$lib/components/settings/ai-reply-budget.svelte'
   import MemberAiCap from '$lib/components/settings/member-ai-cap.svelte'
+  import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import SpeechStatus from '$lib/components/settings/speech-status.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
@@ -40,12 +41,13 @@
   <title>{docTitle(m.settings_section_llm(), m.settings_title())}</title>
 </svelte:head>
 
-<h2 class="text-base font-semibold tracking-tight">{m.settings_section_llm()}</h2>
-<p class="mt-1 text-sm text-muted-foreground">
-  {m.settings_llm_intro()}
-</p>
+<SettingsHeader title={m.settings_section_llm()}>
+  {#snippet description()}
+    {m.settings_llm_intro()}
+  {/snippet}
+</SettingsHeader>
 
-<div class="mt-8 max-w-2xl space-y-8">
+<div class="mt-8 space-y-8">
   <section class="space-y-3" data-testid="eigen-inference">
     <form
       method="post"

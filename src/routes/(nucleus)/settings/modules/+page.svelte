@@ -4,6 +4,7 @@
   import type { PluginRef, PluginRow } from './+page.server'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
+  import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Switch } from '$lib/components/ui/switch'
@@ -81,10 +82,11 @@
   <title>{docTitle(m.settings_section_plugins(), m.settings_title())}</title>
 </svelte:head>
 
-<h2 class="text-base font-semibold tracking-tight">{m.settings_section_plugins()}</h2>
-<p class="mt-1 text-sm text-foreground/60">
-  {m.settings_modules_intro()}
-</p>
+<SettingsHeader title={m.settings_section_plugins()}>
+  {#snippet description()}
+    {m.settings_modules_intro()}
+  {/snippet}
+</SettingsHeader>
 
 {#snippet pluginItem(plugin: PluginRow)}
   {@const result = resultFor(plugin.id)}

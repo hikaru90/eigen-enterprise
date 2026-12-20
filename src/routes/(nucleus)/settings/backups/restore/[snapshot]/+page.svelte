@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { PageProps } from './$types'
@@ -118,11 +119,13 @@
   <title>{docTitle(m.settings_restore_title(), m.settings_title())}</title>
 </svelte:head>
 
-<a
-  href={resolve('/(nucleus)/settings/backups')}
-  class="text-xs text-foreground/60 hover:text-foreground">{m.settings_restore_back()}</a
->
-<h2 class="mt-2 text-base font-semibold tracking-tight">{m.settings_restore_title()}</h2>
+<SettingsHeader title={m.settings_restore_title()}>
+  {#snippet before()}
+    <a href={resolve('/(nucleus)/settings/backups')} class="text-xs text-foreground/60 hover:text-foreground"
+      >{m.settings_restore_back()}</a
+    >
+  {/snippet}
+</SettingsHeader>
 
 {#if !info.managed}
   <p

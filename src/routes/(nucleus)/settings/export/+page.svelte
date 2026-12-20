@@ -5,6 +5,7 @@
   import { invalidateAll } from '$app/navigation'
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import type { CompanyExportView } from '$lib/kernel/export-tools'
   import type { CompanyImportView } from '$lib/kernel/import-tools'
@@ -100,13 +101,12 @@
   <title>{docTitle(m.settings_section_export(), m.settings_title())}</title>
 </svelte:head>
 
-<h2 class="text-base font-semibold tracking-tight">{m.settings_section_export()}</h2>
-<p class="mt-2 max-w-prose text-sm text-foreground/70">
-  {m.settings_export_intro()}
-</p>
-<p class="mt-2 max-w-prose text-xs text-foreground/60">
-  {m.settings_export_private()}
-</p>
+<SettingsHeader title={m.settings_section_export()}>
+  {#snippet description()}
+    <p>{m.settings_export_intro()}</p>
+    <p class="mt-1 text-xs">{m.settings_export_private()}</p>
+  {/snippet}
+</SettingsHeader>
 
 {#if error}
   <div class="mt-4"><ErrorNotice error={error.error} agent={error.agent} /></div>
