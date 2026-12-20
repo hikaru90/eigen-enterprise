@@ -122,6 +122,7 @@
         dashboardCache.keepSections(prefs)
       }}
       brainLive
+      greetingLive
     />
   {:else if dashboardCache.error && !dashboardCache.loading}
     <PageFrame testid="dashboard-load-error">

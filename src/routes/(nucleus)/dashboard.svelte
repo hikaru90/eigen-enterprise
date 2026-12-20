@@ -2,6 +2,7 @@
   /* eslint-disable svelte/no-navigation-without-resolve -- inbox hrefs are server-built app paths, opened through appHref() */
   import ArrowDown from '@lucide/svelte/icons/arrow-down'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
+  import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right'
   import Check from '@lucide/svelte/icons/check'
   import Eye from '@lucide/svelte/icons/eye'
   import EyeOff from '@lucide/svelte/icons/eye-off'
@@ -10,14 +11,14 @@
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
   import { enhance } from '$app/forms'
   import { afterNavigate, invalidateAll } from '$app/navigation'
-  import { tick } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import { resolve } from '$app/paths'
   import { canOpen, type Capabilities } from '$lib/access/capabilities'
   import { postApprovalDecision, type ApprovalDecision } from '$lib/chat/approvals-client'
   import { assistantIfOn } from '$lib/components/assistant/context'
   import DashboardQuestionsCard from '$lib/components/dashboard-questions-card.svelte'
   import BrainSlot from '$lib/components/dashboard/brain-slot.svelte'
-  import PatternsCard from '$lib/components/dashboard/patterns-card.svelte'
+  import CompanyGlance from '$lib/components/dashboard/company-glance.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import PageFrame from '$lib/components/page/page-frame.svelte'
   import PageHeader from '$lib/components/page/page-header.svelte'
@@ -31,7 +32,6 @@
   import { appHref } from '$lib/shell/href'
   import type { Pathname } from '$app/types'
   import { iconFor } from '$lib/shell/module-icon'
-  import ThemeSwitch from '$lib/theme/theme-switch.svelte'
 
   /**
    * The dashboard at `/` is the person's inbox (wish 57d4249f): what they missed and what needs
@@ -50,6 +50,7 @@
     mailMissing,
     saveSections,
     brainLive = false,
+    greetingLive = false,
   }: {
     dashboard: Dashboard
     greetingName: string | null
@@ -64,6 +65,8 @@
     saveSections: (prefs: SectionPrefs) => Promise<void>
     /** Loads the brain's lightning question + patterns in the Company brain section (off in harnesses). */
     brainLive?: boolean
+    /** Asks for the AI-written greeting line (dashboard.greeting) on mount (off in harnesses). */
+    greetingLive?: boolean
   } = $props()
 
   // The board shows the person's choice at once; the saved choice catches up behind it.
@@ -138,7 +141,8 @@
     event.preventDefault()
     changeSections({ ...prefs, order: moveSection(prefs, id, step, shownSections) })
   }
-  const widthSpan: Record<SectionWidth, string> = { full: 'md:col-span-4', half: 'md:col-span-2', quarter: 'md:col-span-1' }
+  // The grid is 4 columns from @3xl (the page's own width); a span follows the same query.
+  const widthSpan: Record<SectionWidth, string> = { full: '@3xl:col-span-4', half: '@3xl:col-span-2', quarter: '@3xl:col-span-1' }
   const widthName: Record<SectionWidth, () => string> = {
     full: m.dashboard_width_full,
     half: m.dashboard_width_half,
@@ -192,8 +196,10 @@
       moduleNotices.length,
   )
   const warnings = $derived((dashboard.backup ? 1 : 0) + (dashboard.update ? 1 : 0))
+  // Set-up steps that need this person (owner 2026-12-20: listed in Needs you, no banners of their own).
+  const setupCount = $derived((providerMissing ? 1 : 0) + (mailMissing ? 1 : 0))
   // Open questions colleagues asked me count as waiting on me (wish f3fc516e).
-  const needsYou = $derived(overview.approvals.length + taskCount + warnings + dashboard.questionsForMe.length)
+  const needsYou = $derived(overview.approvals.length + taskCount + warnings + setupCount + dashboard.questionsForMe.length)
   // Assigned tasks live in Projects › Todos, reminders in Memory › Reminders; the dashboard's buttons post to those pages' actions.
   const tasksPage = resolve('/m/memory/projects')
   const remindersPage = resolve('/m/memory/reminders')
@@ -238,7 +244,49 @@
     }
   const dateTime = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
-  const title = $derived(greetingName ? m.dashboard_title_named({ name: greetingName }) : m.dashboard_title())
+  /**
+   * The header (owner 2026-12-20): with the company's AI connected, it greets by the time of day and
+   * the subline is a short line the AI wrote about where the company stands (dashboard.greeting,
+   * GET /api/dashboard/greeting, at most one model call per person and part of the day). Without AI —
+   * or until the line is in — it stays "Welcome back" and "What you missed". The part of the day is
+   * the browser's clock (structure, no model), so it is only known after mount.
+   */
+  type DayPart = 'morning' | 'afternoon' | 'evening'
+  let greeting = $state<{ part: DayPart; line: string } | null>(null)
+  let greetingError = $state<string | null>(null)
+  const greetingTitle: Record<DayPart, (name: string | null) => string> = {
+    morning: (name) => (name ? m.dashboard_greeting_morning({ name }) : m.dashboard_greeting_morning_plain()),
+    afternoon: (name) => (name ? m.dashboard_greeting_afternoon({ name }) : m.dashboard_greeting_afternoon_plain()),
+    evening: (name) => (name ? m.dashboard_greeting_evening({ name }) : m.dashboard_greeting_evening_plain()),
+  }
+  onMount(() => {
+    if (!greetingLive || providerMissing) return
+    const now = new Date()
+    const hour = now.getHours()
+    const part: DayPart = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    void fetch(`/api/dashboard/greeting?part=${part}&day=${day}`)
+      .then(async (res) => {
+        const body = (await res.json().catch(() => null)) as { status?: string; line?: string; error?: string } | null
+        if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`)
+        // No AI for this person (no provider, AI switched off): the plain header is the answer.
+        if (body?.status === 'written' && body.line) greeting = { part, line: body.line }
+      })
+      .catch((err: unknown) => {
+        // The plain header stays; the reason is kept on the header for whoever looks (never canned text).
+        greetingError = err instanceof Error ? err.message : String(err)
+      })
+  })
+  const title = $derived(
+    greeting
+      ? greetingTitle[greeting.part](greetingName)
+      : greetingName
+        ? m.dashboard_title_named({ name: greetingName })
+        : m.dashboard_title(),
+  )
+  const subline = $derived(
+    greeting ? greeting.line : companyName ? m.dashboard_description_company({ company: companyName }) : m.dashboard_description(),
+  )
 
   /** A section whose read failed (dashboard.inbox `failed`): its card shows the error, the rest still loads. */
   const failureOf = (id: SectionId) => inbox.failed.find((f) => f.section === id)
@@ -270,8 +318,11 @@
     recap: m.dashboard_section_recap,
     security: m.dashboard_section_security,
   }
-  /** Each section's page: where "Open" leads. */
+  /** Each section's page: where "Open" leads (owner 2026-12-20: every section has one). */
   const sectionPage: Partial<Record<SectionId, Pathname>> = {
+    // Tasks given to you live on Projects; reminders and questions link from their own rows.
+    needs_you: '/m/memory/projects',
+    brain: '/m/memory/projects',
     messages: '/messages',
     coworkers: '/settings/org',
     calls: '/calls',
@@ -280,6 +331,9 @@
     drive: '/drive',
     security: '/settings/security',
   }
+  /** Where a section's Open leads: its page; Recap has none of its own, so its settings. */
+  const sectionHref = (id: SectionId): string | null =>
+    id === 'recap' ? `${resolve('/settings')}#recap` : sectionPage[id] ? appHref(sectionPage[id]) : null
   const layout = $derived(sectionLayout(prefs))
   // The customize list offers every section whose module is on (Today even on a free day).
   const customizable = $derived(layout.filter((s) => s.id === 'today' ? inbox.today !== null : available(s.id) || s.id === 'needs_you'))
@@ -313,54 +367,83 @@
   /** The display shows at most two digits, like the website's. */
   const count = (n: number) => (n > 99 ? '99+' : String(n))
 
-  /** A section's stage on the theme tokens: white with dark text in light, dark grey with light text in dark. */
-  const cardStage = 'bg-card text-card-foreground [--on-soft:var(--muted-foreground)] [--on-wash:var(--muted)]'
+  /**
+   * The Tiles look (docs/design-system.md › Tiles, owner 2026-12-20): paper tiles on the stone ground,
+   * one cobalt accent, quiet rows without fills. Pills: ink for the one main step, raised for the rest.
+   */
   const inkPill =
-    'inline-flex h-8 shrink-0 items-center rounded-full bg-primary px-3.5 text-sm font-medium text-primary-foreground outline-none hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
-  const row =
-    'flex h-11 min-w-0 items-center justify-between gap-3 rounded-full bg-background pr-1.5 pl-1.5 text-sm'
-  const taskRow =
-    'flex min-h-11 min-w-0 items-center justify-between gap-3 rounded-[1.375rem] bg-background py-1.5 pr-1.5 pl-1.5 text-sm'
-  const linkRow =
-    'flex min-h-11 min-w-0 items-center justify-between gap-3 rounded-[1.375rem] bg-background py-1.5 pr-3 pl-1.5 text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring'
+    'inline-flex h-8 shrink-0 items-center rounded-full bg-(--tiles-ink) px-3.5 text-sm font-medium text-(--tiles-surface) outline-none hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
   const softPill =
-    'inline-flex h-8 shrink-0 items-center rounded-full bg-muted px-3.5 text-sm font-medium outline-none hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
+    'inline-flex h-8 shrink-0 items-center rounded-full bg-(--tiles-raised) px-3.5 text-sm font-medium text-(--tiles-ink) outline-none hover:bg-(--tiles-track) focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
+  /** A row in a section's list: a dot, the line and its quiet meta, actions at the end (wrapping, never clipped). */
+  const itemRow = 'flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5 text-sm'
+  /** A row that is itself a link: the whole line opens the item. */
+  const linkRow =
+    '-mx-2 flex min-w-0 items-center gap-3 rounded-xl px-2 py-2.5 text-sm outline-none transition-colors hover:bg-(--tiles-raised) focus-visible:ring-2 focus-visible:ring-ring'
+  /** The list around rows: hairlines between them, none around. */
+  const list = 'flex min-w-0 flex-col divide-y divide-(--tiles-track)'
+  /** The dot before a row: cobalt = new or waiting on you, pale = for your information, red = broken. */
+  const dotTone = { attention: 'bg-(--tiles-accent)', info: 'bg-(--tiles-tick)', bad: 'bg-destructive' } as const
+  type Dot = keyof typeof dotTone
+  const headButton =
+    'grid size-7 shrink-0 place-items-center rounded-full text-(--tiles-soft) outline-none transition-colors hover:bg-(--tiles-raised) hover:text-(--tiles-ink) focus-visible:ring-2 focus-visible:ring-ring'
   const iconButton =
-    'grid size-8 shrink-0 place-items-center rounded-full bg-muted outline-none hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40'
+    'grid size-8 shrink-0 place-items-center rounded-full bg-(--tiles-raised) outline-none hover:bg-(--tiles-track) focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40'
+
+  // Today: the next event that has not started yet gets the cobalt rule and an "in 3 h" pill.
+  const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto', style: 'narrow' })
+  const startsIn = (iso: string, now: number) => {
+    const minutes = Math.round((Date.parse(iso) - now) / 60_000)
+    return minutes < 60 ? relative.format(minutes, 'minute') : relative.format(Math.round(minutes / 60), 'hour')
+  }
+  const todayDate = new Date()
+  const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(todayDate)
+  const monthName = new Intl.DateTimeFormat(undefined, { month: 'long' }).format(todayDate)
 </script>
 
-<!-- One section's frame: the same card stage, heading, count and Open link everywhere. -->
-{#snippet frame(id: SectionId, badge: number | null, body: import('svelte').Snippet)}
+<!-- One section's tile: the same head (grip · label · Open · width) and an optional reading everywhere. -->
+{#snippet frame(id: SectionId, figure: { value: number; sub: string } | null, body: import('svelte').Snippet, index: number)}
   {@const Icon = iconFor(id === 'security' ? id : (SECTION_MODULE[id] ?? 'dashboard'))}
   {@const width = sectionWidth(prefs, id)}
   {@const name = sectionName[id]()}
+  {@const open = sectionHref(id)}
   <section
-    class="stage {cardStage} h-full min-w-0 items-stretch justify-start gap-3 p-5 {widthSpan[width]} {dragging === id ? 'opacity-50' : ''} {dragging && dropBefore === id ? 'ring-2 ring-ring' : ''} scroll-mt-4 transition-shadow duration-500 {ringed === id ? 'ring-2 ring-ring' : ''}"
+    class="tile tile-enter group/tile @container h-full min-w-0 {widthSpan[width]} {dragging === id ? 'opacity-50' : ''} {dragging && dropBefore === id ? 'ring-2 ring-ring' : ''} scroll-mt-4 {ringed === id ? 'ring-2 ring-ring' : ''}"
+    style="--i: {index}"
     data-focused={ringed === id ? 'true' : undefined}
     data-testid="dashboard-section-{id}"
     data-section-id={id}
     data-width={width}
     aria-label={name}
   >
-    <div class="hairline flex items-start justify-between gap-3">
-      <div class="relative -my-1 -ml-2 flex shrink-0 items-center">
+    <div class="flex min-w-0 items-center gap-1">
+      <button
+        type="button"
+        class="{headButton} -ml-1.5 cursor-grab touch-none opacity-0 group-hover/tile:opacity-100 focus-visible:opacity-100 active:cursor-grabbing [@media(hover:none)]:opacity-100"
+        aria-label={m.dashboard_section_drag({ name })}
+        title={m.dashboard_section_drag({ name })}
+        data-testid="dashboard-drag-{id}"
+        onpointerdown={(e) => onHandleDown(e, id)}
+        onpointermove={onHandleMove}
+        onpointerup={onHandleUp}
+        onpointercancel={() => ((dragging = null), (dropBefore = undefined))}
+        onkeydown={(e) => onHandleKey(e, id)}
+      >
+        <GripVertical class="size-4" aria-hidden="true" strokeWidth={1.75} />
+      </button>
+      <h2 class="mr-auto flex min-w-0 items-center gap-2 text-[13px] leading-snug text-(--tiles-soft)">
+        <Icon class="size-4 shrink-0 text-(--tiles-accent)" aria-hidden="true" strokeWidth={1.75} />
+        <span class="min-w-0 wrap-break-word">{name}</span>
+      </h2>
+      {#if open}
+        <a href={open} class={headButton} aria-label={m.dashboard_open_section({ name })} title={m.dashboard_open_section({ name })} data-testid="dashboard-open-{id}">
+          <ArrowUpRight class="size-4" aria-hidden="true" strokeWidth={1.75} />
+        </a>
+      {/if}
+      <div class="relative shrink-0">
         <button
           type="button"
-          class="grid size-7 cursor-grab touch-none place-items-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
-          aria-label={m.dashboard_section_drag({ name })}
-          title={m.dashboard_section_drag({ name })}
-          data-testid="dashboard-drag-{id}"
-          onpointerdown={(e) => onHandleDown(e, id)}
-          onpointermove={onHandleMove}
-          onpointerup={onHandleUp}
-          onpointercancel={() => ((dragging = null), (dropBefore = undefined))}
-          onkeydown={(e) => onHandleKey(e, id)}
-        >
-          <GripVertical class="size-4" aria-hidden="true" strokeWidth={1.75} />
-        </button>
-        <button
-          type="button"
-          class="grid size-7 place-items-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+          class={headButton}
           aria-label={m.dashboard_section_width({ name })}
           title={m.dashboard_section_width({ name })}
           aria-haspopup="menu"
@@ -368,14 +451,14 @@
           data-testid="dashboard-width-{id}"
           onclick={() => (widthMenu = widthMenu === id ? null : id)}
         >
-          <Settings2 class="size-3.5" aria-hidden="true" strokeWidth={1.75} />
+          <Settings2 class="size-4" aria-hidden="true" strokeWidth={1.75} />
         </button>
         {#if widthMenu === id}
           <div
             role="menu"
             tabindex="-1"
             aria-label={m.dashboard_section_width({ name })}
-            class="absolute top-full left-0 z-20 mt-1 flex w-44 flex-col gap-0.5 rounded-2xl border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+            class="absolute top-full right-0 z-20 mt-1 flex w-44 flex-col gap-0.5 rounded-2xl border border-border bg-popover p-1 text-popover-foreground shadow-lg"
             data-testid="dashboard-width-menu-{id}"
             onkeydown={(e) => e.key === 'Escape' && (widthMenu = null)}
           >
@@ -395,54 +478,46 @@
           </div>
         {/if}
       </div>
-      <h2 class="mr-auto flex min-w-0 items-center gap-2 text-[15px] leading-snug font-medium">
-        <Icon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" strokeWidth={1.75} />
-        <span class="truncate">{name}</span>
-        {#if badge !== null}
-          <span
-            class="chip h-6 px-2.5 font-mono text-[13px] {badge > 0 ? 'bg-(--tone-coral) text-white' : 'bg-muted'}"
-            data-testid="dashboard-section-{id}-count">{count(badge)}</span
-          >
-        {/if}
-      </h2>
-      {#if sectionPage[id]}
-        <a href={appHref(sectionPage[id])} class="{softPill} h-7 px-3 text-[13px]">{m.dashboard_open()}</a>
-      {/if}
     </div>
+    {#if figure}
+      <div class="min-w-0">
+        <p class="tile-figure" data-testid="dashboard-section-{id}-count">{count(figure.value)}</p>
+        <p class="tile-sub mt-1.5">{figure.sub}</p>
+      </div>
+    {/if}
     {@render body()}
   </section>
 {/snippet}
 
+<!-- Nothing to show: a quiet line, no fill, no mark (owner 2026-12-20: calm when all is well). -->
 {#snippet empty(text: string, testid: string)}
-  <p class="{row} pr-4 text-muted-foreground" data-testid={testid}>
-    <span class="flex min-w-0 items-center gap-3">
-      <span class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary" aria-hidden="true"
-        ><span class="size-2 rounded-full bg-background dark:bg-muted-foreground"></span></span
-      >
-      {text}
-    </span>
-  </p>
+  <p class="tile-sub py-1" data-testid={testid}>{text}</p>
 {/snippet}
 
-{#snippet linked(href: string, title: string, meta: string, testid: string, dot: string = 'bg-coral')}
+{#snippet dot(tone: Dot)}
+  <span class="size-1.5 shrink-0 rounded-full {dotTone[tone]}" aria-hidden="true"></span>
+{/snippet}
+
+<!-- A row's text: the line, and its quiet meta under it. -->
+{#snippet lines(title: string, meta: string)}
+  <span class="flex min-w-0 flex-1 flex-col">
+    <span class="wrap-break-word">{title}</span>
+    {#if meta}<span class="wrap-break-word text-(--tiles-soft)">{meta}</span>{/if}
+  </span>
+{/snippet}
+
+{#snippet linked(href: string, title: string, meta: string, testid: string, tone: Dot = 'attention')}
   <li>
     <a href={appHref(href as Pathname)} class={linkRow} data-testid={testid}>
-      <span class="flex min-w-0 items-center gap-3">
-        <span class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary" aria-hidden="true"
-          ><span class="size-2 rounded-full {dot}"></span></span
-        >
-        <span class="flex min-w-0 flex-col">
-          <span class="truncate">{title}</span>
-          {#if meta}<span class="truncate text-muted-foreground">{meta}</span>{/if}
-        </span>
-      </span>
+      {@render dot(tone)}
+      {@render lines(title, meta)}
     </a>
   </li>
 {/snippet}
 
 <!-- Needs-you check-off (wish 10323d4d): "I have handled / taken note of it" — off my dashboard, decides nothing. -->
 {#snippet doneButton(kind: DoneKind, id: string)}
-  <form method="POST" action="{resolve('/')}?/inboxDone" use:enhance={doneSubmit(kind, id)}>
+  <form method="POST" action="{resolve('/')}?/inboxDone" use:enhance={doneSubmit(kind, id)} class="flex">
     <input type="hidden" name="kind" value={kind} />
     <input type="hidden" name="id" value={id} />
     <button type="submit" class="{softPill} gap-1.5" title={m.dashboard_done_title()} data-testid="dashboard-item-done" data-kind={kind}>
@@ -451,18 +526,13 @@
   </form>
 {/snippet}
 
+<div class="flex-1 bg-(--tiles-ground) text-(--tiles-ink)">
 <PageFrame testid="dashboard">
-  <div class="flex min-w-0 items-start justify-between gap-3">
-    <PageHeader
-      {title}
-      description={companyName ? m.dashboard_description_company({ company: companyName }) : m.dashboard_description()}
-    />
-    <div class="mt-1 flex shrink-0 items-center gap-2">
-    <!-- Light / dark right from the dashboard: the same switch as Settings (members.set_my_appearance). -->
-    <ThemeSwitch testid="dashboard-theme-switch" />
+  <div class="flex min-w-0 flex-wrap items-start justify-between gap-3" data-greeting={greeting ? greeting.part : 'plain'} data-greeting-error={greetingError ?? undefined}>
+    <PageHeader {title} description={subline} />
     <button
       type="button"
-      class="{softPill} gap-2"
+      class="{softPill} mt-1 gap-2"
       aria-pressed={customizing}
       onclick={() => (customizing = !customizing)}
       data-testid="dashboard-customize"
@@ -470,19 +540,20 @@
       <SlidersHorizontal class="size-4" aria-hidden="true" strokeWidth={1.75} />
       {customizing ? m.dashboard_customize_done() : m.dashboard_customize()}
     </button>
-    </div>
   </div>
 
   {#if customizing}
     <!-- The person's own choice: show/hide and order (dashboard.set_sections). -->
-    <section class="mt-4 rounded-[1.75rem] bg-card p-4" data-testid="dashboard-customize-panel" aria-label={m.dashboard_customize_title()}>
-      <h2 class="text-[15px] font-medium">{m.dashboard_customize_title()}</h2>
-      <p class="text-sm text-muted-foreground">{m.dashboard_customize_hint()}</p>
-      <ul class="mt-3 flex flex-col gap-1.5">
+    <section class="tile mt-6" data-testid="dashboard-customize-panel" aria-label={m.dashboard_customize_title()}>
+      <div>
+        <h2 class="text-[15px] font-medium">{m.dashboard_customize_title()}</h2>
+        <p class="tile-sub">{m.dashboard_customize_hint()}</p>
+      </div>
+      <ul class={list}>
         {#each customizable as s, i (s.id)}
           {@const name = sectionName[s.id]()}
-          <li class={taskRow} data-testid="dashboard-customize-{s.id}" data-hidden={s.hidden}>
-            <span class="min-w-0 truncate pl-2.5 {s.hidden ? 'text-muted-foreground line-through' : ''}">{name}</span>
+          <li class={itemRow} data-testid="dashboard-customize-{s.id}" data-hidden={s.hidden}>
+            <span class="min-w-0 wrap-break-word {s.hidden ? 'text-(--tiles-soft) line-through' : ''}">{name}</span>
             <span class="flex shrink-0 items-center gap-1.5">
               <button type="button" class={iconButton} aria-label={m.dashboard_section_up({ name })} disabled={i === 0} onclick={() => move(s.id, -1)}>
                 <ArrowUp class="size-4" aria-hidden="true" strokeWidth={1.75} />
@@ -509,152 +580,133 @@
     <ErrorNotice class="mt-2" testid="dashboard-sections-error" error={sectionsError} attempted="Saving your dashboard sections" />
   {/if}
 
-  {#if providerMissing}
-    <!-- Kept from the former full-screen gate: without a provider the assistant cannot work. -->
-    <div
-      class="mt-4 flex min-w-0 flex-col gap-3 rounded-[1.75rem] bg-foreground p-2 text-background dark:bg-secondary dark:text-secondary-foreground sm:flex-row sm:items-center sm:rounded-full"
-      data-testid="dashboard-provider-notice"
-    >
-      <span class="flex min-w-0 items-center gap-3">
-        <span class="ring-face size-9 shrink-0" aria-hidden="true"></span>
-        <span class="min-w-0 text-sm">
-          <span class="font-medium">{m.dashboard_provider_title()}</span>
-          <span class="text-background/65 dark:text-muted-foreground">{m.dashboard_provider_body()}</span>
-        </span>
-      </span>
-      <a
-        href={resolve('/settings/llm')}
-        class="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-background px-4 text-sm font-medium text-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-background dark:focus-visible:ring-ring sm:ml-auto"
-        data-testid="dashboard-provider-connect">{m.dashboard_provider_connect()}</a
-      >
-    </div>
-  {/if}
-
-  {#if mailMissing}
-    <!-- Sign-in codes go out by email: without a sender nobody gets back in by code (passkeys still work). -->
-    <div
-      class="mt-4 flex min-w-0 flex-col gap-3 rounded-[1.75rem] bg-foreground p-2 text-background dark:bg-secondary dark:text-secondary-foreground sm:flex-row sm:items-center sm:rounded-full"
-      data-testid="dashboard-mail-notice"
-    >
-      <span class="flex min-w-0 items-center gap-3">
-        <span class="ring-face size-9 shrink-0" aria-hidden="true"></span>
-        <span class="min-w-0 text-sm">
-          <span class="font-medium">{m.dashboard_mail_title()}</span>
-          <span class="text-background/65 dark:text-muted-foreground"
-            >{m.dashboard_mail_body()}</span
-          >
-        </span>
-      </span>
-      <a
-        href={resolve('/m/email/setup')}
-        class="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-background px-4 text-sm font-medium text-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-background dark:focus-visible:ring-ring sm:ml-auto"
-        data-testid="dashboard-mail-setup">{m.dashboard_mail_setup()}</a
-      >
-    </div>
-  {/if}
-
-  <div class="mt-4 grid min-w-0 grid-cols-1 gap-2 @3xl:grid-cols-4" data-testid="dashboard-sections">
-    {#each shownSections as id (id)}
+  <div class="mt-6 grid min-w-0 grid-cols-1 gap-4 @3xl:grid-cols-4" data-testid="dashboard-sections">
+    {#each shownSections as id, index (id)}
       {#if id === 'needs_you'}
-        {@render frame('needs_you', needsYou, needsYouBody)}
+        {@render frame('needs_you', needsYou > 0 ? { value: needsYou, sub: m.dashboard_figure_waiting() } : null, needsYouBody, index)}
       {:else if failureOf(id)}
         {@const failure = failureOf(id)!}
         {#snippet failedBody()}
           <ErrorNotice testid="dashboard-section-error-{id}" error={failure.error} agent={failure.agent} />
         {/snippet}
-        {@render frame(id, null, failedBody)}
+        {@render frame(id, null, failedBody, index)}
       {:else if id === 'messages' && inbox.messages}
         {@const messages = inbox.messages}
         {#snippet messagesBody()}
           {#if messages.conversations.length === 0}
             {@render empty(m.dashboard_messages_empty(), 'dashboard-messages-empty')}
           {:else}
-            <ul class="flex flex-col gap-1.5">
+            <ul class={list}>
               {#each messages.conversations as c (c.conversationId)}
                 {@render linked(c.href, `${c.title} · ${m.dashboard_messages_unread({ count: c.unread })}`, [c.author, c.text].filter(Boolean).join(': '), 'dashboard-message')}
               {/each}
             </ul>
           {/if}
         {/snippet}
-        {@render frame('messages', messages.unread, messagesBody)}
+        {@render frame('messages', messages.unread > 0 ? { value: messages.unread, sub: m.dashboard_figure_unread() } : null, messagesBody, index)}
       {:else if id === 'coworkers' && inbox.coworkers}
         {@const work = inbox.coworkers.work}
         {#snippet coworkersBody()}
           {#if work.length === 0}
             {@render empty(m.dashboard_coworkers_empty(), 'dashboard-coworkers-empty')}
           {:else}
-            <ul class="flex flex-col gap-1.5">
+            <ul class={list}>
               {#each work as w (w.runId)}
-                {@render linked(w.href, `${w.coworkerName} · ${triggerLabel(w.trigger as never)}`, whenDay(w.at), 'dashboard-coworker-work', 'bg-background')}
+                {@render linked(w.href, `${w.coworkerName} · ${triggerLabel(w.trigger as never)}`, whenDay(w.at), 'dashboard-coworker-work', 'info')}
               {/each}
             </ul>
           {/if}
         {/snippet}
-        {@render frame('coworkers', null, coworkersBody)}
+        {@render frame('coworkers', null, coworkersBody, index)}
       {:else if id === 'calls' && inbox.calls}
         {@const calls = inbox.calls}
         {#snippet callsBody()}
           {#if calls.upcoming.length === 0 && calls.recaps.length === 0}
             {@render empty(m.dashboard_calls_empty(), 'dashboard-calls-empty')}
           {:else}
-            <ul class="flex flex-col gap-1.5">
+            <ul class={list}>
               {#each calls.upcoming as c (c.callId)}
-                {@render linked(c.href, c.title, c.state === 'scheduled' ? whenDay(c.at) : m.dashboard_calls_live(), 'dashboard-call', c.state === 'scheduled' ? 'bg-background' : 'bg-coral')}
+                {@render linked(c.href, c.title, c.state === 'scheduled' ? whenDay(c.at) : m.dashboard_calls_live(), 'dashboard-call', c.state === 'scheduled' ? 'info' : 'attention')}
               {/each}
               {#each calls.recaps as r (r.callId)}
-                {@render linked(r.href, `${m.dashboard_calls_recap()}: ${r.title}`, r.recap, 'dashboard-call-recap', 'bg-background')}
+                {@render linked(r.href, `${m.dashboard_calls_recap()}: ${r.title}`, r.recap, 'dashboard-call-recap', 'info')}
               {/each}
             </ul>
           {/if}
         {/snippet}
-        {@render frame('calls', null, callsBody)}
+        {@render frame('calls', null, callsBody, index)}
       {:else if id === 'today' && inbox.today}
         {@const today = inbox.today}
+        {@const now = Date.now()}
+        {@const nextKey = today.events.find((e) => !e.allDay && e.at && Date.parse(e.at) > now)?.key ?? null}
         {#snippet todayBody()}
-          <ol class="flex flex-col gap-1.5">
-            {#each today.events as e (e.key)}
-              {@render linked(e.href, e.title, e.allDay ? m.dashboard_today_all_day() : `${when(e.at ?? e.end)} – ${when(e.end)}`, 'dashboard-today-event', 'bg-background')}
-            {/each}
-          </ol>
+          <!-- The calendar tile: the date on one side, the day's agenda on the other (stacked when narrow). -->
+          <div class="tile-split tile-split-wide">
+            <div class="flex min-w-0 flex-col">
+              <p class="tile-sub">{weekday}</p>
+              <p class="tile-figure tile-figure-xl my-2">{todayDate.getDate()}</p>
+              <p class="text-[15px]">{monthName}</p>
+              <p class="tile-sub" data-testid="dashboard-section-today-count">{m.dashboard_today_count({ count: today.events.length })}</p>
+            </div>
+            <ol class="flex min-w-0 flex-col justify-center gap-4">
+              {#each today.events as e (e.key)}
+                <li>
+                  <a
+                    href={appHref(e.href as Pathname)}
+                    class="tile-event -mx-2 rounded-xl px-2 py-1 outline-none transition-colors hover:bg-(--tiles-raised) focus-visible:ring-2 focus-visible:ring-ring"
+                    data-next={e.key === nextKey ? '' : undefined}
+                    data-testid="dashboard-today-event"
+                  >
+                    <span class="tile-mono">{e.allDay ? m.dashboard_today_all_day() : when(e.at ?? e.end)}</span>
+                    <span class="min-w-0">
+                      <span class="tile-event-title block">{e.title}</span>
+                      <span class="tile-sub block">{e.allDay ? '' : `${when(e.at ?? e.end)} – ${when(e.end)}`}</span>
+                    </span>
+                    {#if e.key === nextKey && e.at}<span class="tile-pill">{startsIn(e.at, now)}</span>{/if}
+                  </a>
+                </li>
+              {/each}
+            </ol>
+          </div>
         {/snippet}
-        {@render frame('today', today.events.length, todayBody)}
+        {@render frame('today', null, todayBody, index)}
       {:else if id === 'email' && inbox.email}
         {@const email = inbox.email}
         {#snippet emailBody()}
           {#if email.unread === 0}
             {@render empty(m.dashboard_email_empty(), 'dashboard-email-empty')}
           {:else}
-            <p class="text-sm text-muted-foreground" data-testid="dashboard-email-unread">{m.dashboard_email_unread({ count: email.unread })}</p>
-            <ul class="flex flex-col gap-1.5">
+            <span class="sr-only" data-testid="dashboard-email-unread">{m.dashboard_email_unread({ count: email.unread })}</span>
+            <ul class={list}>
               {#each email.newest as mail (mail.messageId)}
                 {@render linked(mail.href, mail.subject, `${mail.from} · ${whenDay(mail.at)}`, 'dashboard-mail')}
               {/each}
             </ul>
           {/if}
         {/snippet}
-        {@render frame('email', email.unread, emailBody)}
+        {@render frame('email', email.unread > 0 ? { value: email.unread, sub: m.dashboard_figure_new() } : null, emailBody, index)}
       {:else if id === 'drive' && inbox.drive}
         {@const drive = inbox.drive}
         {#snippet driveBody()}
           {#if drive.added === 0}
             {@render empty(m.dashboard_drive_empty(), 'dashboard-drive-empty')}
           {:else}
-            <p class="text-sm text-muted-foreground" data-testid="dashboard-drive-added">{m.dashboard_drive_added({ count: drive.added })}</p>
-            <ul class="flex flex-col gap-1.5">
+            <span class="sr-only" data-testid="dashboard-drive-added">{m.dashboard_drive_added({ count: drive.added })}</span>
+            <ul class={list}>
               {#each drive.newest as file (file.fileId)}
-                {@render linked(file.href, file.name, whenDay(file.at), 'dashboard-drive-file', 'bg-background')}
+                {@render linked(file.href, file.name, whenDay(file.at), 'dashboard-drive-file', 'info')}
               {/each}
             </ul>
           {/if}
         {/snippet}
-        {@render frame('drive', null, driveBody)}
+        {@render frame('drive', drive.added > 0 ? { value: drive.added, sub: m.dashboard_figure_added() } : null, driveBody, index)}
       {:else if id === 'recap' && inbox.recap}
         {@const recap = inbox.recap}
         {#snippet recapBody()}
           {#if recap.latest}
-            <div class="flex flex-col gap-1.5 rounded-[1.375rem] bg-background p-4" data-testid="dashboard-recap-latest">
-              <p class="text-sm whitespace-pre-line" data-testid="dashboard-recap-text">{recap.latest.text}</p>
-              <p class="text-xs text-muted-foreground">{m.dashboard_recap_of({ when: dateTime.format(new Date(recap.latest.at)) })}</p>
+            <div class="flex min-w-0 flex-col gap-2" data-testid="dashboard-recap-latest">
+              <p class="text-[15px] leading-relaxed whitespace-pre-line" data-testid="dashboard-recap-text">{recap.latest.text}</p>
+              <p class="tile-mono">{m.dashboard_recap_of({ when: dateTime.format(new Date(recap.latest.at)) })}</p>
             </div>
           {:else}
             {@render empty(
@@ -667,34 +719,35 @@
             )}
           {/if}
           {#if recap.latest && recap.nextAt}
-            <p class="text-xs text-muted-foreground" data-testid="dashboard-recap-next">{m.dashboard_recap_next({ when: dateTime.format(new Date(recap.nextAt)) })}</p>
+            <p class="tile-sub" data-testid="dashboard-recap-next">{m.dashboard_recap_next({ when: dateTime.format(new Date(recap.nextAt)) })}</p>
           {/if}
           {#if recapRun}
-            <p class="text-sm text-muted-foreground" role="status" data-testid="dashboard-recap-run-result">{recapRun}</p>
+            <p class="tile-sub" role="status" data-testid="dashboard-recap-run-result">{recapRun}</p>
           {/if}
-          <div class="flex flex-wrap items-center gap-1.5">
+          <!-- Forms are flex boxes so their buttons sit on the same line as the links beside them. -->
+          <div class="mt-auto flex flex-wrap items-center gap-2">
             {#if recap.enabled}
-              <form method="POST" action="{resolve('/')}?/recapRunNow" use:enhance={recapSubmit}>
+              <form method="POST" action="{resolve('/')}?/recapRunNow" use:enhance={recapSubmit} class="flex">
                 <button type="submit" class={softPill} data-testid="dashboard-recap-run-now">{m.dashboard_recap_run_now()}</button>
               </form>
             {/if}
-            <a href="{resolve('/settings')}#recap" class={softPill} data-testid="dashboard-recap-settings">{m.dashboard_recap_settings()}</a>
           </div>
           {#if recap.enabled}
-            <p class="text-xs text-muted-foreground" data-testid="dashboard-recap-run-now-hint">{m.dashboard_recap_run_now_hint()}</p>
+            <p class="tile-sub" data-testid="dashboard-recap-run-now-hint">{m.dashboard_recap_run_now_hint()}</p>
           {/if}
         {/snippet}
-        {@render frame('recap', null, recapBody)}
+        {@render frame('recap', null, recapBody, index)}
       {:else if id === 'security' && inbox.security}
         {@const security = inbox.security}
+        {@const open = security.critical + security.attention}
         {#snippet securityBody()}
           <!-- Numbers, no score: what could not be checked is said, never counted as fine. -->
-          <ul class="flex flex-col gap-1.5">
+          <ul class={list}>
             {@render linked(
               security.href,
               security.checkedAt === null
                 ? m.security_never_checked()
-                : security.critical + security.attention > 0
+                : open > 0
                   ? m.dashboard_security_open({ critical: security.critical, attention: security.attention })
                   : m.dashboard_security_none(),
               [
@@ -704,32 +757,32 @@
                 .filter(Boolean)
                 .join(' · '),
               'dashboard-security',
-              security.critical > 0 ? 'bg-destructive' : security.attention > 0 ? 'bg-coral' : 'bg-background',
+              security.critical > 0 ? 'bad' : security.attention > 0 ? 'attention' : 'info',
             )}
           </ul>
         {/snippet}
-        {@render frame('security', security.checkedAt === null ? null : security.critical + security.attention, securityBody)}
+        {@render frame('security', security.checkedAt !== null && open > 0 ? { value: open, sub: m.dashboard_figure_findings() } : null, securityBody, index)}
       {:else if id === 'brain'}
         {#snippet brainBody()}
+          <!-- The company at a glance: projects, this week's closures, the next date, activity (owner 2026-12-20). -->
+          <CompanyGlance patterns={dashboard.patterns} live={brainLive} />
           <!-- Lightning question + patterns, ported from eigenMesh (fetched on mount). -->
           <BrainSlot live={brainLive} />
-          <!-- What's happening (wish 75a4e570): the brain's digest of observable activity. -->
-          <PatternsCard patterns={dashboard.patterns} />
         {/snippet}
-        {@render frame('brain', null, brainBody)}
+        {@render frame('brain', null, brainBody, index)}
       {/if}
     {/each}
   </div>
 </PageFrame>
+</div>
 
 {#snippet needsYouBody()}
-  <div id="needs-you" class="flex scroll-mt-6 flex-col gap-3" data-testid="overview-approvals">
-    <p class="on-soft text-sm">{m.dashboard_needs_you_hint()}</p>
+  <div id="needs-you" class="flex min-w-0 scroll-mt-6 flex-col gap-2" data-testid="overview-approvals">
     <span class="sr-only">{m.dashboard_needs_you_count({ count: needsYou })}</span>
     {#if lastDone}
-      <div class="{row} pr-1.5 pl-4 text-muted-foreground" data-testid="dashboard-done-notice" role="status">
-        <span class="min-w-0 truncate">{m.dashboard_done_notice()}</span>
-        <form method="POST" action="{resolve('/')}?/inboxUndone" use:enhance={undoSubmit}>
+      <div class="{itemRow} text-(--tiles-soft)" data-testid="dashboard-done-notice" role="status">
+        <span class="min-w-0 wrap-break-word">{m.dashboard_done_notice()}</span>
+        <form method="POST" action="{resolve('/')}?/inboxUndone" use:enhance={undoSubmit} class="flex">
           <input type="hidden" name="kind" value={lastDone.kind} />
           <input type="hidden" name="id" value={lastDone.id} />
           <button type="submit" class={softPill} data-testid="dashboard-done-undo">{m.dashboard_done_undo()}</button>
@@ -739,149 +792,123 @@
     {#if doneError}
       <ErrorNotice class="text-sm" error={doneError} attempted="Ticking off an item in Needs you" />
     {/if}
-    {#if dashboard.backup}
-      <div class={row} data-testid="overview-backup-notice" data-kind={dashboard.backup.kind}>
-        <span class="flex min-w-0 items-center gap-3">
-          <span
-            class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary"
-            aria-hidden="true"><span class="size-2 rounded-full bg-destructive"></span></span
-          >
-          <span class="min-w-0 truncate">{dashboard.backup.text}</span>
-        </span>
-        <a href={resolve('/settings/backups')} class={inkPill}>{m.dashboard_open_backups()}</a>
-      </div>
-    {/if}
-    {#if dashboard.update}
-      <div class={row} data-testid="overview-update-notice" data-kind={dashboard.update.kind}>
-        <span class="flex min-w-0 items-center gap-3">
-          <span
-            class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary"
-            aria-hidden="true"><span class="size-2 rounded-full bg-destructive"></span></span
-          >
-          <span class="min-w-0 truncate">{dashboard.update.text}</span>
-        </span>
-        <a href={resolve('/settings/updates')} class={inkPill}>{m.dashboard_open_updates()}</a>
-      </div>
-    {/if}
-    {#if taskCount > 0}
-      <!-- Tasks other members gave this person, what happened on the ones they gave out, and their own due reminders. -->
-      <ul class="flex flex-col gap-1.5" data-testid="dashboard-tasks">
-        {#each tasks.assignedToMe as task (task.id)}
-          <li class={taskRow} data-testid="dashboard-task-assigned">
-            <span class="flex min-w-0 items-center gap-3">
-              <span
-                class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary"
-                aria-hidden="true"><span class="size-2 rounded-full bg-coral"></span></span
-              >
-              <span class="flex min-w-0 flex-col">
-                <span class="truncate">{task.title}</span>
-                <span class="truncate text-muted-foreground"
-                  >{metaLine(task)}{task.context ? ` · ${task.context}` : ''}</span
-                >
-              </span>
+    {#if needsYou === 0}
+      {@render empty(m.dashboard_nothing_waiting(), 'dashboard-needs-you-empty')}
+    {:else}
+      <ul class={list} data-testid="dashboard-tasks">
+        {#if providerMissing}
+          <!-- Set-up steps (owner 2026-12-20): an item here, not a banner over the dashboard. -->
+          <li class={itemRow} data-testid="dashboard-provider-notice">
+            <span class="flex min-w-0 flex-1 items-center gap-3">
+              {@render dot('attention')}
+              {@render lines(m.dashboard_provider_title(), m.dashboard_provider_body())}
             </span>
-            <span class="flex shrink-0 items-center gap-1.5">
+            <a href={resolve('/settings/llm')} class="{inkPill} ml-auto" data-testid="dashboard-provider-connect">{m.dashboard_provider_connect()}</a>
+          </li>
+        {/if}
+        {#if mailMissing}
+          <!-- Sign-in codes go out by email: without a sender nobody gets back in by code (passkeys still work). -->
+          <li class={itemRow} data-testid="dashboard-mail-notice">
+            <span class="flex min-w-0 flex-1 items-center gap-3">
+              {@render dot('attention')}
+              {@render lines(m.dashboard_mail_title(), m.dashboard_mail_body())}
+            </span>
+            <a href={resolve('/m/email/setup')} class="{inkPill} ml-auto" data-testid="dashboard-mail-setup">{m.dashboard_mail_setup()}</a>
+          </li>
+        {/if}
+        {#if dashboard.backup}
+          <li class={itemRow} data-testid="overview-backup-notice" data-kind={dashboard.backup.kind}>
+            <span class="flex min-w-0 flex-1 items-center gap-3">
+              {@render dot('bad')}
+              {@render lines(dashboard.backup.text, '')}
+            </span>
+            <a href={resolve('/settings/backups')} class="{inkPill} ml-auto">{m.dashboard_open_backups()}</a>
+          </li>
+        {/if}
+        {#if dashboard.update}
+          <li class={itemRow} data-testid="overview-update-notice" data-kind={dashboard.update.kind}>
+            <span class="flex min-w-0 flex-1 items-center gap-3">
+              {@render dot('bad')}
+              {@render lines(dashboard.update.text, '')}
+            </span>
+            <a href={resolve('/settings/updates')} class="{inkPill} ml-auto">{m.dashboard_open_updates()}</a>
+          </li>
+        {/if}
+        <!-- Tasks other members gave this person, what happened on the ones they gave out, and their own due reminders. -->
+        {#each tasks.assignedToMe as task (task.id)}
+          <li class={itemRow} data-testid="dashboard-task-assigned">
+            <span class="flex min-w-0 flex-1 items-center gap-3">
+              {@render dot('attention')}
+              {@render lines(task.title, `${metaLine(task)}${task.context ? ` · ${task.context}` : ''}`)}
+            </span>
+            <span class="ml-auto flex shrink-0 items-center gap-1.5">
               <a href="{tasksPage}#assigned-{task.id}" class={softPill}>{m.dashboard_open()}</a>
-              <form method="POST" action="{tasksPage}?/complete" use:enhance>
+              <form method="POST" action="{tasksPage}?/complete" use:enhance class="flex">
                 <input type="hidden" name="task_id" value={task.id} />
-                <button type="submit" class={inkPill} data-testid="dashboard-task-done"
-                  >{m.dashboard_task_done()}</button
-                >
+                <button type="submit" class={inkPill} data-testid="dashboard-task-done">{m.dashboard_task_done()}</button>
               </form>
             </span>
           </li>
         {/each}
         {#each tasks.updates as task (task.id)}
-          <li class={taskRow} data-testid="dashboard-task-update">
-            <span class="flex min-w-0 items-center gap-3">
-              <span
-                class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary"
-                aria-hidden="true"><span class="size-2 rounded-full bg-background dark:bg-muted-foreground"></span></span
-              >
-              <span class="flex min-w-0 flex-col">
-                <span class="truncate">{updateLine(task)}</span>
-                <span class="truncate text-muted-foreground">{metaLine(task)}</span>
-              </span>
+          <li class={itemRow} data-testid="dashboard-task-update">
+            <span class="flex min-w-0 flex-1 items-center gap-3">
+              {@render dot('info')}
+              {@render lines(updateLine(task), metaLine(task))}
             </span>
-            <span class="flex shrink-0 items-center gap-1.5">
+            <span class="ml-auto flex shrink-0 items-center gap-1.5">
               <a href="{tasksPage}#assigned-{task.id}" class={softPill}>{m.dashboard_open()}</a>
-              <form method="POST" action="{tasksPage}?/seen" use:enhance>
+              <form method="POST" action="{tasksPage}?/seen" use:enhance class="flex">
                 <input type="hidden" name="task_id" value={task.id} />
-                <button type="submit" class={inkPill} data-testid="dashboard-task-seen"
-                  >{m.dashboard_task_seen()}</button
-                >
+                <button type="submit" class={inkPill} data-testid="dashboard-task-seen">{m.dashboard_task_seen()}</button>
               </form>
             </span>
           </li>
         {/each}
         {#each reminders as reminder (reminder.id)}
-          <li class={taskRow} data-testid="dashboard-reminder">
-            <span class="flex min-w-0 items-center gap-3">
-              <span
-                class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary"
-                aria-hidden="true"><span class="size-2 rounded-full bg-coral"></span></span
-              >
-              <span class="flex min-w-0 flex-col">
-                <span class="truncate">{reminder.title}</span>
-                <span class="truncate text-muted-foreground"
-                  >{dueLine(reminder)}{reminder.note ? ` · ${reminder.note}` : ''}</span
-                >
-              </span>
+          <li class={itemRow} data-testid="dashboard-reminder">
+            <span class="flex min-w-0 flex-1 items-center gap-3">
+              {@render dot('attention')}
+              {@render lines(reminder.title, `${dueLine(reminder)}${reminder.note ? ` · ${reminder.note}` : ''}`)}
             </span>
-            <span class="flex shrink-0 items-center gap-1.5">
+            <span class="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5">
               <a href="{remindersPage}#reminder-{reminder.id}" class={softPill}>{m.dashboard_open()}</a>
-              <form method="POST" action="{remindersPage}?/snooze" use:enhance>
+              <form method="POST" action="{remindersPage}?/snooze" use:enhance class="flex">
                 <input type="hidden" name="reminder_id" value={reminder.id} />
                 <input type="hidden" name="minutes" value={DASHBOARD_SNOOZE_MINUTES} />
-                <button
-                  type="submit"
-                  class={softPill}
-                  title={m.dashboard_reminder_snooze_title()}
-                  data-testid="dashboard-reminder-snooze">{m.dashboard_reminder_later()}</button
+                <button type="submit" class={softPill} title={m.dashboard_reminder_snooze_title()} data-testid="dashboard-reminder-snooze"
+                  >{m.dashboard_reminder_later()}</button
                 >
               </form>
               {#if reminder.due && reminder.due.count > 1}
-                <form method="POST" action="{remindersPage}?/complete" use:enhance>
+                <form method="POST" action="{remindersPage}?/complete" use:enhance class="flex">
                   <input type="hidden" name="reminder_id" value={reminder.id} />
                   <input type="hidden" name="all" value="1" />
-                  <button
-                    type="submit"
-                    class={softPill}
-                    data-testid="dashboard-reminder-done-all"
+                  <button type="submit" class={softPill} data-testid="dashboard-reminder-done-all"
                     >{m.dashboard_reminder_done_all({ count: reminder.due.count })}</button
                   >
                 </form>
               {/if}
-              <form method="POST" action="{remindersPage}?/complete" use:enhance>
+              <form method="POST" action="{remindersPage}?/complete" use:enhance class="flex">
                 <input type="hidden" name="reminder_id" value={reminder.id} />
-                <button type="submit" class={inkPill} data-testid="dashboard-reminder-done"
-                  >{m.dashboard_task_done()}</button
-                >
+                <button type="submit" class={inkPill} data-testid="dashboard-reminder-done">{m.dashboard_task_done()}</button>
               </form>
             </span>
           </li>
         {/each}
         {#each coworkerNotices as notice (notice.run.id)}
-          <li class={taskRow} data-testid="dashboard-coworker-notice" data-status={notice.run.status}>
-            <span class="flex min-w-0 items-center gap-3">
-              <span class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary" aria-hidden="true"
-                ><span class="size-2 rounded-full {notice.run.status === 'done' ? 'bg-background' : 'bg-coral'}"></span></span
-              >
-              <span class="flex min-w-0 flex-col">
-                <span class="truncate"
-                  >{m.coworkers_notice_line({
-                    name: notice.coworker.name,
-                    trigger: triggerLabel(notice.run.triggerKind),
-                    status: statusLabel(notice.run),
-                  })}</span
-                >
-                <span class="truncate text-muted-foreground">{when(notice.at)}</span>
-              </span>
+          <li class={itemRow} data-testid="dashboard-coworker-notice" data-status={notice.run.status}>
+            <span class="flex min-w-0 flex-1 items-center gap-3">
+              {@render dot(notice.run.status === 'done' ? 'info' : 'attention')}
+              {@render lines(
+                m.coworkers_notice_line({ name: notice.coworker.name, trigger: triggerLabel(notice.run.triggerKind), status: statusLabel(notice.run) }),
+                when(notice.at),
+              )}
             </span>
-            <span class="flex shrink-0 items-center gap-1.5">
+            <span class="ml-auto flex shrink-0 items-center gap-1.5">
               <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a server-built link (the post, the task or the profile) -->
               <a href={notice.href} class={softPill} data-testid="dashboard-coworker-notice-open">{m.coworkers_notice_open()}</a>
-              <form method="POST" action="{resolve('/(nucleus)/settings/org/[id]', { id: notice.coworker.id })}?/noticeSeen" use:enhance>
+              <form method="POST" action="{resolve('/(nucleus)/settings/org/[id]', { id: notice.coworker.id })}?/noticeSeen" use:enhance class="flex">
                 <input type="hidden" name="run_id" value={notice.run.id} />
                 <button type="submit" class={inkPill} data-testid="dashboard-coworker-notice-seen">{m.coworkers_notice_seen()}</button>
               </form>
@@ -889,85 +916,56 @@
           </li>
         {/each}
         {#each decisionQuestions as question (question.id)}
-          <li class={taskRow} data-testid="dashboard-decision-question" data-kind={question.kind}>
-            <span class="flex min-w-0 items-center gap-3">
-              <span class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary" aria-hidden="true"
-                ><span class="size-2 rounded-full bg-coral"></span></span
-              >
-              <span class="flex min-w-0 flex-col">
-                <span class="truncate">{question.question}</span>
-                <span class="truncate text-muted-foreground">{question.title} · {when(question.askedAt)}</span>
-              </span>
+          <li class={itemRow} data-testid="dashboard-decision-question" data-kind={question.kind}>
+            <span class="flex min-w-0 flex-1 items-center gap-3">
+              {@render dot('attention')}
+              {@render lines(question.question, `${question.title} · ${when(question.askedAt)}`)}
             </span>
             <!-- One answer from the closed set: decisions.answer, logged as the human label. -->
-            <span class="flex shrink-0 items-center gap-1.5">
-            <form method="POST" action="{resolve('/')}?/decisionAnswer" use:enhance class="flex shrink-0 items-center gap-1.5">
-              <input type="hidden" name="decision_id" value={question.id} />
-              {#each question.choices as option, i (option.choice)}
-                <button
-                  type="submit"
-                  name="choice"
-                  value={option.choice}
-                  class={i === 0 ? inkPill : softPill}
-                  data-testid="dashboard-decision-answer">{option.label}</button
-                >
-              {/each}
-            </form>
-            {@render doneButton('decision', question.id)}
+            <span class="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+              <form method="POST" action="{resolve('/')}?/decisionAnswer" use:enhance class="flex shrink-0 flex-wrap items-center gap-1.5">
+                <input type="hidden" name="decision_id" value={question.id} />
+                {#each question.choices as option, i (option.choice)}
+                  <button type="submit" name="choice" value={option.choice} class={i === 0 ? inkPill : softPill} data-testid="dashboard-decision-answer"
+                    >{option.label}</button
+                  >
+                {/each}
+              </form>
+              {@render doneButton('decision', question.id)}
             </span>
           </li>
         {/each}
         {#each moduleNotices as notice (notice.kind === 'module_sharing' ? 'sharing' : `${notice.kind}:${notice.moduleId}`)}
-          <li class={taskRow} data-testid="dashboard-module-notice" data-kind={notice.kind}>
-            <span class="flex min-w-0 items-center gap-3">
-              <span class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary" aria-hidden="true"
-                ><span class="size-2 rounded-full bg-coral"></span></span
-              >
-              <span class="flex min-w-0 flex-col">
-                <span class="truncate"
-                  >{notice.kind === 'module_deploy_needs_admin'
-                    ? m.dashboard_module_deploy_waiting({ name: notice.name, commit: notice.commit.slice(0, 12) })
-                    : notice.sentence}</span
-                >
-              </span>
+          <li class={itemRow} data-testid="dashboard-module-notice" data-kind={notice.kind}>
+            <span class="flex min-w-0 flex-1 items-center gap-3">
+              {@render dot('attention')}
+              {@render lines(
+                notice.kind === 'module_deploy_needs_admin'
+                  ? m.dashboard_module_deploy_waiting({ name: notice.name, commit: notice.commit.slice(0, 12) })
+                  : notice.sentence,
+                '',
+              )}
             </span>
             {#if notice.kind === 'module_sharing'}
-              <form method="POST" action="{resolve('/settings/modules/company')}?/acceptSharing" use:enhance>
+              <form method="POST" action="{resolve('/settings/modules/company')}?/acceptSharing" use:enhance class="ml-auto flex">
                 <button type="submit" class={inkPill} data-testid="dashboard-module-sharing-ok">{m.dashboard_module_sharing_ok()}</button>
               </form>
             {:else}
-              <span class="flex shrink-0 items-center gap-1.5">
+              <span class="ml-auto flex shrink-0 items-center gap-1.5">
                 <a href={resolve('/settings/modules/company')} class={softPill} data-testid="dashboard-module-open">{m.dashboard_open()}</a>
                 {@render doneButton('module', moduleNoticeId(notice))}
               </span>
             {/if}
           </li>
         {/each}
-      </ul>
-    {/if}
-    {#if overview.approvals.length === 0 && warnings === 0 && taskCount === 0 && dashboard.questionsForMe.length === 0}
-      <p class="{row} pr-4 text-muted-foreground">
-        <span class="flex min-w-0 items-center gap-3">
-          <span
-            class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary"
-            aria-hidden="true"><span class="size-2 rounded-full bg-background dark:bg-muted-foreground"></span></span
-          >
-          {m.dashboard_nothing_waiting()}
-        </span>
-      </p>
-    {:else if overview.approvals.length > 0}
-      <ul class="flex flex-col gap-1.5">
         {#each overview.approvals as approval (approval.id)}
-          <li class={row}>
-            <span class="flex min-w-0 items-center gap-3">
-              <span
-                class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary"
-                aria-hidden="true"><span class="size-2 rounded-full bg-coral"></span></span
-              >
-              <span class="min-w-0 truncate">{approval.text}</span>
+          <li class={itemRow}>
+            <span class="flex min-w-0 flex-1 items-center gap-3">
+              {@render dot('attention')}
+              {@render lines(approval.text, '')}
             </span>
             <!-- Decided here (owner/admin) or in the conversation that raised it; Done only takes it off my list. -->
-            <span class="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+            <span class="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5">
               {#if canManagePlugins}
                 <button
                   type="button"
@@ -985,46 +983,36 @@
                 >
               {/if}
               {#if assistant}
-                <button
-                  type="button"
-                  onclick={() => assistant.openPanel('chat')}
-                  class={inkPill}
-                  data-testid="overview-approval-review">{m.dashboard_approval_review()}</button
+                <button type="button" onclick={() => assistant.openPanel('chat')} class={inkPill} data-testid="overview-approval-review"
+                  >{m.dashboard_approval_review()}</button
                 >
               {/if}
               {@render doneButton('approval', approval.id)}
             </span>
           </li>
           {#if approvalError?.id === approval.id}
-            <li>
-              <ErrorNotice
-                class="text-xs"
-                error={approvalError.message}
-                attempted={`Deciding the approval for ${approval.text} on the dashboard (Needs you)`}
-              />
+            <li class="py-2">
+              <ErrorNotice class="text-xs" error={approvalError.message} attempted={`Deciding the approval for ${approval.text} on the dashboard (Needs you)`} />
             </li>
           {/if}
         {/each}
       </ul>
-      {#if !assistant}
-        <p
-          class="text-sm text-muted-foreground"
-          data-testid="overview-approvals-assistant-off"
-        >
+      {#if overview.approvals.length > 0 && !assistant}
+        <p class="tile-sub" data-testid="overview-approvals-assistant-off">
           {m.dashboard_approvals_brain_off()}{#if canManagePlugins}
             {m.dashboard_approvals_switch_on()} <a
               href={resolve('/settings/modules')}
-              class="underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              class="underline underline-offset-2 outline-none hover:text-(--tiles-ink) focus-visible:ring-2 focus-visible:ring-ring"
               >{m.dashboard_settings_plugins()}</a
             >.{/if}
         </p>
       {/if}
-    {/if}
-    {#if dashboard.questionsForMe.length > 0}
-      <!-- Questions colleagues asked me, answerable here (wish f3fc516e). -->
-      <DashboardQuestionsCard questions={dashboard.questionsForMe}>
-        {#snippet done(id)}{@render doneButton('question', id)}{/snippet}
-      </DashboardQuestionsCard>
+      {#if dashboard.questionsForMe.length > 0}
+        <!-- Questions colleagues asked me, answerable here (wish f3fc516e). -->
+        <DashboardQuestionsCard questions={dashboard.questionsForMe}>
+          {#snippet done(id)}{@render doneButton('question', id)}{/snippet}
+        </DashboardQuestionsCard>
+      {/if}
     {/if}
   </div>
 {/snippet}

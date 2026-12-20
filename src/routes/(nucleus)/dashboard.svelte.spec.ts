@@ -132,8 +132,10 @@ function fixedColourClasses(root: Element): string[] {
 describe('dashboard.svelte', () => {
   afterEach(() => document.documentElement.classList.remove('dark'))
 
-  it('without company email: a notice says sign-in codes depend on it and links to the email setup', async () => {
+  it('without company email: an item in Needs you says sign-in codes depend on it and links to the email setup', async () => {
     renderDashboard(controller(), {}, { mailMissing: true })
+    // Owner 2026-12-20: set-up steps are Needs-you items, not banners over the dashboard.
+    expect(page.getByTestId('dashboard-mail-notice').element().closest('[data-section-id]')?.getAttribute('data-section-id')).toBe('needs_you')
     await expect.element(page.getByTestId('dashboard-mail-notice')).toHaveTextContent(/Set up company email/)
     await expect.element(page.getByTestId('dashboard-mail-notice')).toHaveTextContent(/sign-in codes/)
     await expect.element(page.getByTestId('dashboard-mail-setup')).toHaveAttribute('href', '/m/email/setup')
@@ -154,10 +156,39 @@ describe('dashboard.svelte', () => {
     await expect.element(page.getByTestId('dashboard-mail-notice')).not.toBeInTheDocument()
   })
 
-  it('offers the light / dark switch in its header (the account appearance setting)', async () => {
+  it('has no light / dark switch of its own: the theme lives in the profile menu and Settings (owner 2026-12-20)', async () => {
     renderDashboard(controller())
-    await expect.element(page.getByTestId('dashboard-theme-switch-light')).toBeInTheDocument()
-    await expect.element(page.getByTestId('dashboard-theme-switch-dark')).toBeInTheDocument()
+    await expect.element(page.getByTestId('dashboard-customize')).toBeInTheDocument()
+    expect(document.querySelector('[data-testid^="dashboard-theme-switch"]')).toBeNull()
+  })
+
+  it('every section has Open (top right, beside its width menu) and no hairline down its left edge', async () => {
+    renderDashboard(controller(), { memoryOn: true })
+    await expect.element(page.getByTestId('dashboard-section-brain')).toBeInTheDocument()
+    for (const section of document.querySelectorAll('[data-testid="dashboard-sections"] > section')) {
+      const id = section.getAttribute('data-section-id')
+      expect(section.querySelector(`[data-testid="dashboard-open-${id}"]`), `${id} has Open`).not.toBeNull()
+      expect(section.querySelector('.hairline'), `${id} has no hairline`).toBeNull()
+    }
+    await expect.element(page.getByTestId('dashboard-open-brain')).toHaveAttribute('href', '/m/memory/projects')
+    await expect.element(page.getByTestId('dashboard-section-brain')).toHaveAccessibleName('Projects')
+  })
+
+  it('nothing waiting: one quiet line, no figure and no filled mark (owner 2026-12-20)', async () => {
+    render(Harness, {
+      assistant: controller(),
+      saveSections: async () => {},
+      dashboard: { ...dashboard, overview: { ...dashboard.overview, approvals: [] }, inbox: noInbox, sections: { hidden: [], order: [] } },
+      greetingName: 'Alex',
+      companyName: 'Kindred',
+      capabilities,
+      providerMissing: false,
+      mailMissing: false,
+    })
+    await expect.element(page.getByTestId('dashboard-needs-you-empty')).toHaveTextContent('Nothing waiting on you.')
+    const section = page.getByTestId('dashboard-section-needs_you').element()
+    expect(section.querySelector('[data-testid="dashboard-section-needs_you-count"]')).toBeNull()
+    expect(page.getByTestId('dashboard-needs-you-empty').element().children).toHaveLength(0)
   })
 
   it('with the Assistant on: the approval Review opens the panel', async () => {
@@ -240,7 +271,7 @@ describe('dashboard.svelte', () => {
     await expect.element(page.getByTestId('dashboard-drive-file')).toHaveAttribute('href', '/drive/file/f1')
   })
 
-  it('the Company brain section shows while Memory is on, with no captured thoughts', async () => {
+  it('the Projects section (formerly Company brain) shows while Memory is on, with no captured thoughts', async () => {
     renderDashboard(controller(), { memoryOn: true })
     await expect.element(page.getByTestId('dashboard-section-brain')).toBeInTheDocument()
     // Stream M's slot renders nothing without data.
@@ -248,7 +279,7 @@ describe('dashboard.svelte', () => {
   })
 
 
-  it('Company brain comes first, even above Needs you (owner wish)', async () => {
+  it('Projects (the brain section) comes first, even above Needs you (owner wish)', async () => {
     renderDashboard(controller(), { memoryOn: true })
     await expect.element(page.getByTestId('dashboard-section-brain')).toBeInTheDocument()
     const ids = [...document.querySelectorAll('[data-testid="dashboard-sections"] > section')].map((el) => el.getAttribute('data-testid'))
@@ -272,7 +303,8 @@ describe('dashboard.svelte', () => {
     const board = page.getByTestId('dashboard-sections').element().parentElement!
     expect(fixedColourClasses(board)).toEqual([])
     for (const section of board.querySelectorAll('[data-testid^="dashboard-section-"]:not([data-testid$="-count"])')) {
-      expect(section.className).toMatch(/\bbg-card\b/)
+      // The Tiles look (docs/design-system.md › Tiles): every section is a tile on --tiles-* tokens.
+      expect(section.className).toMatch(/\btile\b/)
       expect(section.className).toMatch(/\btext-card-foreground\b/)
     }
     // The theme itself turns dark: the card token the stages use is a dark grey with light text.
@@ -370,7 +402,7 @@ describe('dashboard.svelte', () => {
     await expect.element(page.getByTestId('dashboard-task-done')).toBeInTheDocument()
     await expect.element(page.getByTestId('dashboard-task-update')).toHaveTextContent(/Sam completed 'Book the venue'.*To Sam/)
     await expect.element(page.getByTestId('dashboard-task-seen')).toBeInTheDocument()
-    const links = page.getByRole('link', { name: 'Open' })
+    const links = page.getByTestId('dashboard-task-assigned').getByRole('link', { name: 'Open', exact: true })
     await expect.element(links.first()).toHaveAttribute('href', '/m/memory/projects#assigned-t1')
     // 1 approval + 2 tasks waiting.
     await expect.element(page.getByText('3 waiting on you')).toBeInTheDocument()
@@ -529,7 +561,8 @@ describe('dashboard.svelte', () => {
     await expect.element(page.getByTestId('dashboard-recap-text')).toHaveTextContent('You have 1 unread message in #general.')
     await expect.element(page.getByTestId('dashboard-recap-next')).toHaveTextContent(/Next one/)
     expect(page.getByTestId('dashboard-recap-run-now').element().closest('form')!.getAttribute('action')).toBe('/?/recapRunNow')
-    await expect.element(page.getByTestId('dashboard-recap-settings')).toHaveAttribute('href', '/settings#recap')
+    // Recap has no page of its own: its Open (top right) leads to its settings.
+    await expect.element(page.getByTestId('dashboard-open-recap')).toHaveAttribute('href', '/settings#recap')
     // Wish (2026-12-16): the button says what it does, a quiet pill with a one-line hint.
     await expect.element(page.getByTestId('dashboard-recap-run-now')).toHaveTextContent("Write today's recap now")
     await expect.element(page.getByTestId('dashboard-recap-run-now-hint')).toHaveTextContent(/instead of waiting for the morning/)
@@ -545,7 +578,7 @@ describe('dashboard.svelte', () => {
     const off = renderDashboard(controller(), { inbox: { recap: { enabled: false, timeZone: 'Europe/Berlin', latest: null, nextAt: null } } })
     await expect.element(page.getByTestId('dashboard-recap-empty')).toHaveTextContent('Your daily recap is switched off.')
     await expect.element(page.getByTestId('dashboard-recap-run-now')).not.toBeInTheDocument()
-    await expect.element(page.getByTestId('dashboard-recap-settings')).toBeInTheDocument()
+    await expect.element(page.getByTestId('dashboard-open-recap')).toBeInTheDocument()
     off.unmount()
     renderDashboard(controller())
     await expect.element(page.getByTestId('dashboard-section-recap')).not.toBeInTheDocument()

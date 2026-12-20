@@ -5,11 +5,12 @@
 
   /**
    * The dashboard while its first read for this tab runs (lib/dashboard/dashboard-cache.svelte.ts):
-   * the page's shape — the greeting, Needs you across, the sections in two columns — so nothing
+   * the page's shape — the greeting, then paper tiles on the stone ground (docs/design-system.md › Tiles) — so nothing
    * jumps when the data lands. Later visits show the kept dashboard instead.
    */
 </script>
 
+<div class="flex-1 bg-(--tiles-ground)">
 <PageFrame testid="dashboard-loading">
   <div role="status" aria-live="polite" aria-busy="true">
     <span class="sr-only">{m.dashboard_loading()}</span>
@@ -20,14 +21,16 @@
       </div>
       <Skeleton class="mt-1 h-8 w-28 shrink-0 rounded-full" />
     </div>
-    <div class="mt-4 grid min-w-0 grid-cols-1 gap-2 @lg:grid-cols-2" aria-hidden="true">
+    <div class="mt-6 grid min-w-0 grid-cols-1 gap-4 @lg:grid-cols-2" aria-hidden="true">
       {#each [true, false, false, false, false] as wide, i (i)}
-        <div class="flex min-w-0 flex-col gap-3 rounded-[1.75rem] bg-card p-5 {wide ? '@lg:col-span-2' : ''}">
-          <Skeleton class="h-5 w-32 rounded-full" />
-          <Skeleton class="h-11 w-full rounded-full bg-background" />
-          <Skeleton class="h-11 w-full rounded-full bg-background" />
+        <div class="tile {wide ? '@lg:col-span-2' : ''}">
+          <Skeleton class="h-4 w-28 rounded-full bg-(--tiles-track)" />
+          <Skeleton class="h-12 w-20 rounded-xl bg-(--tiles-track)" />
+          <Skeleton class="h-4 w-full rounded-full bg-(--tiles-track)" />
+          <Skeleton class="h-4 w-2/3 rounded-full bg-(--tiles-track)" />
         </div>
       {/each}
     </div>
   </div>
 </PageFrame>
+</div>
