@@ -275,7 +275,8 @@ describe('dashboard.svelte', () => {
     renderDashboard(controller(), { memoryOn: true })
     await expect.element(page.getByTestId('dashboard-section-brain')).toBeInTheDocument()
     // Stream M's slot renders nothing without data.
-    await expect.element(page.getByTestId('dashboard-brain-slot')).not.toBeInTheDocument()
+    // The lightning question and brain patterns load only live (off in this harness).
+    expect(document.querySelector('[data-testid="lightning-card"]')).toBeNull()
   })
 
 
@@ -299,7 +300,7 @@ describe('dashboard.svelte', () => {
       { mailMissing: true, questionsForMe: [{ id: 'q1', text: 'Which logo?', author: { name: 'Sam' }, createdAt: '2026-12-01T10:00:00Z' }] as unknown as Dashboard['questionsForMe'] },
     )
     await expect.element(page.getByTestId('dashboard-recap-text')).toBeInTheDocument()
-    await expect.element(page.getByTestId('dashboard-patterns')).toBeInTheDocument()
+    await expect.element(page.getByTestId('dashboard-company-glance')).toBeInTheDocument()
     const board = page.getByTestId('dashboard-sections').element().parentElement!
     expect(fixedColourClasses(board)).toEqual([])
     for (const section of board.querySelectorAll('[data-testid^="dashboard-section-"]:not([data-testid$="-count"])')) {
@@ -402,8 +403,8 @@ describe('dashboard.svelte', () => {
     await expect.element(page.getByTestId('dashboard-task-done')).toBeInTheDocument()
     await expect.element(page.getByTestId('dashboard-task-update')).toHaveTextContent(/Sam completed 'Book the venue'.*To Sam/)
     await expect.element(page.getByTestId('dashboard-task-seen')).toBeInTheDocument()
-    const links = page.getByTestId('dashboard-task-assigned').getByRole('link', { name: 'Open', exact: true })
-    await expect.element(links.first()).toHaveAttribute('href', '/m/memory/projects#assigned-t1')
+    // Round 3 (owner 2026-12-20): the row's title is the link — no separate Open pill.
+    await expect.element(page.getByTestId('dashboard-task-assigned').getByTestId('dashboard-task-open')).toHaveAttribute('href', '/m/memory/projects#assigned-t1')
     // 1 approval + 2 tasks waiting.
     await expect.element(page.getByText('3 waiting on you')).toBeInTheDocument()
   })
@@ -429,7 +430,7 @@ describe('dashboard.svelte', () => {
     await expect.element(row.getByTestId('dashboard-reminder-done')).toHaveTextContent('Done')
     await expect.element(row.getByTestId('dashboard-reminder-done-all')).toHaveTextContent('All 2 done')
     await expect.element(row.getByTestId('dashboard-reminder-snooze')).toBeInTheDocument()
-    await expect.element(row.getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/m/memory/reminders#reminder-r1')
+    await expect.element(row.getByTestId('dashboard-reminder-open')).toHaveAttribute('href', '/m/memory/reminders#reminder-r1')
     // 1 approval + 1 reminder waiting (one item however many occurrences are open).
     await expect.element(page.getByText('2 waiting on you')).toBeInTheDocument()
   })
@@ -545,7 +546,7 @@ describe('dashboard.svelte', () => {
   })
 
   // Wish b62eee0d: the daily recap is a dashboard section (no sidebar entry), with Make it now and its settings.
-  it('the Recap section shows my latest recap, when the next one comes, Make it now and the recap settings', async () => {
+  it('the Recap section shows my latest recap with its time at the end, Refresh top right and Open to its settings', async () => {
     renderDashboard(controller(), {
       inbox: {
         recap: {
@@ -559,13 +560,14 @@ describe('dashboard.svelte', () => {
     const section = page.getByTestId('dashboard-section-recap')
     await expect.element(section).toHaveAccessibleName('Recap')
     await expect.element(page.getByTestId('dashboard-recap-text')).toHaveTextContent('You have 1 unread message in #general.')
-    await expect.element(page.getByTestId('dashboard-recap-next')).toHaveTextContent(/Next one/)
+    // Owner 2026-12-20: no separate lines for when it was written or when the next one comes.
+    expect(document.querySelector('[data-testid="dashboard-recap-next"]')).toBeNull()
     expect(page.getByTestId('dashboard-recap-run-now').element().closest('form')!.getAttribute('action')).toBe('/?/recapRunNow')
     // Recap has no page of its own: its Open (top right) leads to its settings.
     await expect.element(page.getByTestId('dashboard-open-recap')).toHaveAttribute('href', '/settings#recap')
-    // Wish (2026-12-16): the button says what it does, a quiet pill with a one-line hint.
-    await expect.element(page.getByTestId('dashboard-recap-run-now')).toHaveTextContent("Write today's recap now")
-    await expect.element(page.getByTestId('dashboard-recap-run-now-hint')).toHaveTextContent(/instead of waiting for the morning/)
+    // Owner 2026-12-20: "Refresh" in the section's head, no subline (the hint is its tooltip).
+    await expect.element(page.getByTestId('dashboard-recap-run-now')).toHaveTextContent('Refresh')
+    await expect.element(page.getByTestId('dashboard-recap-run-now')).toHaveAttribute('title', /instead of waiting for the morning/)
   })
 
   it('no recap yet: says so and when the next one comes; switched off: says so, no Make it now; module off: no section', async () => {
@@ -619,7 +621,8 @@ describe('dashboard.svelte', () => {
       ]),
     )
     expect(posted).toHaveLength(4)
-    await expect.element(page.getByTestId('dashboard-item-done').first()).toHaveTextContent('Done')
+    // A quiet ✓ named for what it does.
+    await expect.element(page.getByTestId('dashboard-item-done').first()).toHaveAccessibleName(/./)
     // The approval is still decided where it was raised: Review stays beside Done.
     await expect.element(page.getByTestId('overview-approval-review')).toBeInTheDocument()
   })

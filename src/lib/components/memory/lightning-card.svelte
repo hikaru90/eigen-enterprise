@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import type { LightningAnswer, LightningView } from '$lib/memory/lightning'
+  import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
 
   /**
@@ -69,8 +70,8 @@
 </script>
 
 {#snippet mark()}
-  <span class="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-(--mark-memory)" aria-hidden="true">
-    <svg viewBox="0 0 12 12" class="size-2.5" fill="none" stroke="#111" stroke-width="1" stroke-linejoin="round">
+  <span class="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-(--mark-memory)" aria-hidden="true">
+    <svg viewBox="0 0 12 12" class="size-3" fill="none" stroke="#111" stroke-width="1.1" stroke-linejoin="round">
       <path d="M6.6 1.5 3 6.6h2.6L5 10.5l4-5.4H6.3z" />
     </svg>
   </span>
@@ -82,17 +83,18 @@
     {phase.view.state === 'clear' ? m.lightning_clear() : m.lightning_limit()}
   </p>
 {:else}
+  <!-- The AI edge (owner 2026-12-20): the question is the AI's, so it wears the Ask field's yellow ring. -->
   <section
-    class="rounded-2xl border border-border px-5 py-4"
+    class="ai-edge rounded-2xl p-5"
     aria-label={m.lightning_label()}
     aria-busy={phase.kind === 'loading' || answering !== null}
     data-testid="lightning-card"
   >
-    <div class="flex items-center gap-2 text-xs text-muted-foreground">
+    <div class="flex items-center gap-2.5 text-[13px] font-medium text-foreground">
       {@render mark()}
       <span>{m.lightning_label()}</span>
       {#if phase.kind === 'view' && phase.view.state === 'card' && phase.view.remaining > 0}
-        <span class="ml-auto tabular-nums">{m.lightning_remaining({ count: phase.view.remaining })}</span>
+        <span class="ml-auto font-normal text-muted-foreground tabular-nums">{m.lightning_remaining({ count: phase.view.remaining })}</span>
       {/if}
     </div>
     {#if phase.kind === 'loading'}
@@ -107,20 +109,18 @@
     {:else if phase.view.state === 'card'}
       {@const card = phase.view.card}
       <p class="mt-3 text-lg leading-snug text-foreground" data-testid="lightning-text">{card.text}</p>
-      <p class="mt-1 text-sm text-muted-foreground">{card.why}</p>
+      <p class="mt-1.5 text-sm text-muted-foreground">{card.why}</p>
       {#if card.suggestedStep}
         <p class="mt-1 text-sm text-muted-foreground">{m.lightning_suggested({ step: card.suggestedStep })}</p>
       {/if}
-      <div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+      <!-- The answers as buttons: the first one dark (the likely one), the rest light. -->
+      <div class="mt-4 flex flex-wrap gap-2">
         {#each card.answers as value, i (value)}
-          <button
-            type="button"
-            class="underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:opacity-50 {i === 0
-              ? 'font-medium text-foreground'
-              : 'text-muted-foreground hover:text-foreground'}"
+          <Button
+            variant={i === 0 ? 'default' : 'outline'}
             disabled={answering !== null}
             data-testid="lightning-answer-{value}"
-            onclick={() => void answer(card.id, value)}>{LABELS[value]()}</button
+            onclick={() => void answer(card.id, value)}>{LABELS[value]()}</Button
           >
         {/each}
       </div>

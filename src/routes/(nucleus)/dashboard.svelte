@@ -17,9 +17,11 @@
   import { postApprovalDecision, type ApprovalDecision } from '$lib/chat/approvals-client'
   import { assistantIfOn } from '$lib/components/assistant/context'
   import DashboardQuestionsCard from '$lib/components/dashboard-questions-card.svelte'
-  import BrainSlot from '$lib/components/dashboard/brain-slot.svelte'
   import CompanyGlance from '$lib/components/dashboard/company-glance.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import BrainPatterns from '$lib/components/memory/brain-patterns.svelte'
+  import LightningCard from '$lib/components/memory/lightning-card.svelte'
+  import { Button } from '$lib/components/ui/button'
   import PageFrame from '$lib/components/page/page-frame.svelte'
   import PageHeader from '$lib/components/page/page-header.svelte'
   import { statusLabel, triggerLabel } from '$lib/coworkers/run-format'
@@ -141,8 +143,9 @@
     event.preventDefault()
     changeSections({ ...prefs, order: moveSection(prefs, id, step, shownSections) })
   }
-  // The grid is 4 columns from @3xl (the page's own width); a span follows the same query.
-  const widthSpan: Record<SectionWidth, string> = { full: '@3xl:col-span-4', half: '@3xl:col-span-2', quarter: '@3xl:col-span-1' }
+  // The grid follows the page's own width: one column, two from @2xl, four from @5xl (a quarter
+  // tile is never narrower than half a two-column row). A span follows the same queries.
+  const widthSpan: Record<SectionWidth, string> = { full: '@2xl:col-span-2 @5xl:col-span-4', half: '@2xl:col-span-2', quarter: '' }
   const widthName: Record<SectionWidth, () => string> = {
     full: m.dashboard_width_full,
     half: m.dashboard_width_half,
@@ -368,27 +371,21 @@
   const count = (n: number) => (n > 99 ? '99+' : String(n))
 
   /**
-   * The Tiles look (docs/design-system.md › Tiles, owner 2026-12-20): paper tiles on the stone ground,
-   * one cobalt accent, quiet rows without fills. Pills: ink for the one main step, raised for the rest.
+   * The Tiles look, round 3 (owner 2026-12-20): paper tiles with air (p-6, 24px between a title and
+   * its content), dark text for what matters and grey only for the line under it, no dots, no
+   * hairlines, no big numbers, nothing moving. Buttons are the app's Button (dark = the one main step).
    */
-  const inkPill =
-    'inline-flex h-8 shrink-0 items-center rounded-full bg-(--tiles-ink) px-3.5 text-sm font-medium text-(--tiles-surface) outline-none hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
-  const softPill =
-    'inline-flex h-8 shrink-0 items-center rounded-full bg-(--tiles-raised) px-3.5 text-sm font-medium text-(--tiles-ink) outline-none hover:bg-(--tiles-track) focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
-  /** A row in a section's list: a dot, the line and its quiet meta, actions at the end (wrapping, never clipped). */
-  const itemRow = 'flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5 text-sm'
+  /** A row: the line (a link to the item) with its quiet second line, actions at the end — they wrap under it, never squeeze it. */
+  const itemRow = 'flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3'
+  const rowText = 'flex min-w-0 grow basis-56 flex-col gap-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md'
   /** A row that is itself a link: the whole line opens the item. */
   const linkRow =
-    '-mx-2 flex min-w-0 items-center gap-3 rounded-xl px-2 py-2.5 text-sm outline-none transition-colors hover:bg-(--tiles-raised) focus-visible:ring-2 focus-visible:ring-ring'
-  /** The list around rows: hairlines between them, none around. */
-  const list = 'flex min-w-0 flex-col divide-y divide-(--tiles-track)'
-  /** The dot before a row: cobalt = new or waiting on you, pale = for your information, red = broken. */
-  const dotTone = { attention: 'bg-(--tiles-accent)', info: 'bg-(--tiles-tick)', bad: 'bg-destructive' } as const
-  type Dot = keyof typeof dotTone
+    '-mx-3 flex min-w-0 flex-col gap-0.5 rounded-xl px-3 py-2 outline-none transition-colors hover:bg-(--tiles-raised) focus-visible:ring-2 focus-visible:ring-ring'
+  /** The list around rows: space between them, no lines. */
+  const list = 'flex min-w-0 flex-col gap-4'
+  const actions = 'ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2'
   const headButton =
-    'grid size-7 shrink-0 place-items-center rounded-full text-(--tiles-soft) outline-none transition-colors hover:bg-(--tiles-raised) hover:text-(--tiles-ink) focus-visible:ring-2 focus-visible:ring-ring'
-  const iconButton =
-    'grid size-8 shrink-0 place-items-center rounded-full bg-(--tiles-raised) outline-none hover:bg-(--tiles-track) focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40'
+    'grid size-8 shrink-0 place-items-center rounded-full text-(--tiles-soft) outline-none transition-colors hover:bg-(--tiles-raised) hover:text-(--tiles-ink) focus-visible:ring-2 focus-visible:ring-ring'
 
   // Today: the next event that has not started yet gets the cobalt rule and an "in 3 h" pill.
   const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto', style: 'narrow' })
@@ -396,20 +393,19 @@
     const minutes = Math.round((Date.parse(iso) - now) / 60_000)
     return minutes < 60 ? relative.format(minutes, 'minute') : relative.format(Math.round(minutes / 60), 'hour')
   }
-  const todayDate = new Date()
-  const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(todayDate)
-  const monthName = new Intl.DateTimeFormat(undefined, { month: 'long' }).format(todayDate)
+  /** The recap's own time, after its text ("Sat 18:00"). */
+  const shortWhen = (iso: string) => whenDay(iso)
 </script>
 
-<!-- One section's tile: the same head (grip · label · Open · width) and an optional reading everywhere. -->
-{#snippet frame(id: SectionId, figure: { value: number; sub: string } | null, body: import('svelte').Snippet, index: number)}
+<!-- One section's tile: title (dark) with a small count, then the tools top right — its own step,
+     move, Open, width — and 24px of air before the content. -->
+{#snippet frame(id: SectionId, badge: number | null, body: import('svelte').Snippet, extra: import('svelte').Snippet | null = null)}
   {@const Icon = iconFor(id === 'security' ? id : (SECTION_MODULE[id] ?? 'dashboard'))}
   {@const width = sectionWidth(prefs, id)}
   {@const name = sectionName[id]()}
   {@const open = sectionHref(id)}
   <section
-    class="tile tile-enter group/tile @container h-full min-w-0 {widthSpan[width]} {dragging === id ? 'opacity-50' : ''} {dragging && dropBefore === id ? 'ring-2 ring-ring' : ''} scroll-mt-4 {ringed === id ? 'ring-2 ring-ring' : ''}"
-    style="--i: {index}"
+    class="tile @container h-full min-w-0 gap-6 p-6 {widthSpan[width]} {dragging === id ? 'opacity-50' : ''} {dragging && dropBefore === id ? 'ring-2 ring-ring' : ''} scroll-mt-4 {ringed === id ? 'ring-2 ring-ring' : ''}"
     data-focused={ringed === id ? 'true' : undefined}
     data-testid="dashboard-section-{id}"
     data-section-id={id}
@@ -417,9 +413,17 @@
     aria-label={name}
   >
     <div class="flex min-w-0 items-center gap-1">
+      <h2 class="mr-auto flex min-w-0 items-center gap-2.5 text-[15px] leading-snug font-medium">
+        <Icon class="size-4 shrink-0 text-(--tiles-accent)" aria-hidden="true" strokeWidth={1.75} />
+        <span class="min-w-0 wrap-break-word">{name}</span>
+        {#if badge !== null && badge > 0}
+          <span class="font-display text-[13px] font-normal text-(--tiles-soft) tabular-nums" data-testid="dashboard-section-{id}-count">{count(badge)}</span>
+        {/if}
+      </h2>
+      {#if extra}{@render extra()}{/if}
       <button
         type="button"
-        class="{headButton} -ml-1.5 cursor-grab touch-none opacity-0 group-hover/tile:opacity-100 focus-visible:opacity-100 active:cursor-grabbing [@media(hover:none)]:opacity-100"
+        class="{headButton} cursor-grab touch-none active:cursor-grabbing"
         aria-label={m.dashboard_section_drag({ name })}
         title={m.dashboard_section_drag({ name })}
         data-testid="dashboard-drag-{id}"
@@ -431,10 +435,6 @@
       >
         <GripVertical class="size-4" aria-hidden="true" strokeWidth={1.75} />
       </button>
-      <h2 class="mr-auto flex min-w-0 items-center gap-2 text-[13px] leading-snug text-(--tiles-soft)">
-        <Icon class="size-4 shrink-0 text-(--tiles-accent)" aria-hidden="true" strokeWidth={1.75} />
-        <span class="min-w-0 wrap-break-word">{name}</span>
-      </h2>
       {#if open}
         <a href={open} class={headButton} aria-label={m.dashboard_open_section({ name })} title={m.dashboard_open_section({ name })} data-testid="dashboard-open-{id}">
           <ArrowUpRight class="size-4" aria-hidden="true" strokeWidth={1.75} />
@@ -479,97 +479,78 @@
         {/if}
       </div>
     </div>
-    {#if figure}
-      <div class="min-w-0">
-        <p class="tile-figure" data-testid="dashboard-section-{id}-count">{count(figure.value)}</p>
-        <p class="tile-sub mt-1.5">{figure.sub}</p>
-      </div>
-    {/if}
     {@render body()}
   </section>
 {/snippet}
 
-<!-- Nothing to show: a quiet line, no fill, no mark (owner 2026-12-20: calm when all is well). -->
+<!-- Nothing to show: one quiet line (owner 2026-12-20: calm when all is well). -->
 {#snippet empty(text: string, testid: string)}
-  <p class="tile-sub py-1" data-testid={testid}>{text}</p>
+  <p class="text-[15px] text-(--tiles-soft)" data-testid={testid}>{text}</p>
 {/snippet}
 
-{#snippet dot(tone: Dot)}
-  <span class="size-1.5 shrink-0 rounded-full {dotTone[tone]}" aria-hidden="true"></span>
-{/snippet}
-
-<!-- A row's text: the line, and its quiet meta under it. -->
+<!-- A row's text: the line in dark, its second line in grey. -->
 {#snippet lines(title: string, meta: string)}
-  <span class="flex min-w-0 flex-1 flex-col">
-    <span class="wrap-break-word">{title}</span>
-    {#if meta}<span class="wrap-break-word text-(--tiles-soft)">{meta}</span>{/if}
-  </span>
+  <span class="text-[15px] wrap-break-word">{title}</span>
+  {#if meta}<span class="text-sm wrap-break-word text-(--tiles-soft)">{meta}</span>{/if}
 {/snippet}
 
-{#snippet linked(href: string, title: string, meta: string, testid: string, tone: Dot = 'attention')}
+{#snippet linked(href: string, title: string, meta: string, testid: string)}
   <li>
     <a href={appHref(href as Pathname)} class={linkRow} data-testid={testid}>
-      {@render dot(tone)}
       {@render lines(title, meta)}
     </a>
   </li>
 {/snippet}
 
-<!-- Needs-you check-off (wish 10323d4d): "I have handled / taken note of it" — off my dashboard, decides nothing. -->
+<!-- Needs-you check-off (wish 10323d4d): "I have handled / taken note of it" — off my dashboard, decides nothing. A quiet ✓. -->
 {#snippet doneButton(kind: DoneKind, id: string)}
   <form method="POST" action="{resolve('/')}?/inboxDone" use:enhance={doneSubmit(kind, id)} class="flex">
     <input type="hidden" name="kind" value={kind} />
     <input type="hidden" name="id" value={id} />
-    <button type="submit" class="{softPill} gap-1.5" title={m.dashboard_done_title()} data-testid="dashboard-item-done" data-kind={kind}>
-      <Check class="size-4" aria-hidden="true" strokeWidth={1.75} />{m.dashboard_done()}
-    </button>
+    <Button type="submit" variant="ghost" size="icon" title={m.dashboard_done_title()} aria-label={m.dashboard_done_title()} data-testid="dashboard-item-done" data-kind={kind}>
+      <Check class="size-4" aria-hidden="true" strokeWidth={1.75} />
+    </Button>
   </form>
 {/snippet}
 
 <div class="flex-1 bg-(--tiles-ground) text-(--tiles-ink)">
 <PageFrame testid="dashboard">
-  <div class="flex min-w-0 flex-wrap items-start justify-between gap-3" data-greeting={greeting ? greeting.part : 'plain'} data-greeting-error={greetingError ?? undefined}>
+  <div class="flex min-w-0 flex-wrap items-start justify-between gap-4" data-greeting={greeting ? greeting.part : 'plain'} data-greeting-error={greetingError ?? undefined}>
     <PageHeader {title} description={subline} />
-    <button
-      type="button"
-      class="{softPill} mt-1 gap-2"
-      aria-pressed={customizing}
-      onclick={() => (customizing = !customizing)}
-      data-testid="dashboard-customize"
-    >
+    <Button variant="outline" class="mt-1" aria-pressed={customizing} onclick={() => (customizing = !customizing)} data-testid="dashboard-customize">
       <SlidersHorizontal class="size-4" aria-hidden="true" strokeWidth={1.75} />
       {customizing ? m.dashboard_customize_done() : m.dashboard_customize()}
-    </button>
+    </Button>
   </div>
 
   {#if customizing}
     <!-- The person's own choice: show/hide and order (dashboard.set_sections). -->
-    <section class="tile mt-6" data-testid="dashboard-customize-panel" aria-label={m.dashboard_customize_title()}>
+    <section class="tile mt-8 gap-6 p-6" data-testid="dashboard-customize-panel" aria-label={m.dashboard_customize_title()}>
       <div>
         <h2 class="text-[15px] font-medium">{m.dashboard_customize_title()}</h2>
-        <p class="tile-sub">{m.dashboard_customize_hint()}</p>
+        <p class="mt-1 text-sm text-(--tiles-soft)">{m.dashboard_customize_hint()}</p>
       </div>
-      <ul class={list}>
+      <ul class="flex min-w-0 flex-col gap-2">
         {#each customizable as s, i (s.id)}
           {@const name = sectionName[s.id]()}
           <li class={itemRow} data-testid="dashboard-customize-{s.id}" data-hidden={s.hidden}>
-            <span class="min-w-0 wrap-break-word {s.hidden ? 'text-(--tiles-soft) line-through' : ''}">{name}</span>
+            <span class="min-w-0 text-[15px] wrap-break-word {s.hidden ? 'text-(--tiles-soft) line-through' : ''}">{name}</span>
             <span class="flex shrink-0 items-center gap-1.5">
-              <button type="button" class={iconButton} aria-label={m.dashboard_section_up({ name })} disabled={i === 0} onclick={() => move(s.id, -1)}>
+              <Button variant="outline" size="icon" aria-label={m.dashboard_section_up({ name })} disabled={i === 0} onclick={() => move(s.id, -1)}>
                 <ArrowUp class="size-4" aria-hidden="true" strokeWidth={1.75} />
-              </button>
-              <button type="button" class={iconButton} aria-label={m.dashboard_section_down({ name })} disabled={i === customizable.length - 1} onclick={() => move(s.id, 1)}>
+              </Button>
+              <Button variant="outline" size="icon" aria-label={m.dashboard_section_down({ name })} disabled={i === customizable.length - 1} onclick={() => move(s.id, 1)}>
                 <ArrowDown class="size-4" aria-hidden="true" strokeWidth={1.75} />
-              </button>
-              <button
-                type="button"
-                class={iconButton}
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
                 aria-label={s.hidden ? m.dashboard_section_show({ name }) : m.dashboard_section_hide({ name })}
                 onclick={() => toggleSection(s.id)}
                 data-testid="dashboard-toggle-{s.id}"
               >
                 {#if s.hidden}<EyeOff class="size-4" aria-hidden="true" strokeWidth={1.75} />{:else}<Eye class="size-4" aria-hidden="true" strokeWidth={1.75} />{/if}
-              </button>
+              </Button>
             </span>
           </li>
         {/each}
@@ -580,16 +561,16 @@
     <ErrorNotice class="mt-2" testid="dashboard-sections-error" error={sectionsError} attempted="Saving your dashboard sections" />
   {/if}
 
-  <div class="mt-6 grid min-w-0 grid-cols-1 gap-4 @3xl:grid-cols-4" data-testid="dashboard-sections">
-    {#each shownSections as id, index (id)}
+  <div class="mt-10 grid min-w-0 grid-cols-1 gap-5 @2xl:grid-cols-2 @5xl:grid-cols-4" data-testid="dashboard-sections">
+    {#each shownSections as id (id)}
       {#if id === 'needs_you'}
-        {@render frame('needs_you', needsYou > 0 ? { value: needsYou, sub: m.dashboard_figure_waiting() } : null, needsYouBody, index)}
+        {@render frame('needs_you', needsYou, needsYouBody)}
       {:else if failureOf(id)}
         {@const failure = failureOf(id)!}
         {#snippet failedBody()}
           <ErrorNotice testid="dashboard-section-error-{id}" error={failure.error} agent={failure.agent} />
         {/snippet}
-        {@render frame(id, null, failedBody, index)}
+        {@render frame(id, null, failedBody)}
       {:else if id === 'messages' && inbox.messages}
         {@const messages = inbox.messages}
         {#snippet messagesBody()}
@@ -603,7 +584,7 @@
             </ul>
           {/if}
         {/snippet}
-        {@render frame('messages', messages.unread > 0 ? { value: messages.unread, sub: m.dashboard_figure_unread() } : null, messagesBody, index)}
+        {@render frame('messages', messages.unread, messagesBody)}
       {:else if id === 'coworkers' && inbox.coworkers}
         {@const work = inbox.coworkers.work}
         {#snippet coworkersBody()}
@@ -612,12 +593,12 @@
           {:else}
             <ul class={list}>
               {#each work as w (w.runId)}
-                {@render linked(w.href, `${w.coworkerName} · ${triggerLabel(w.trigger as never)}`, whenDay(w.at), 'dashboard-coworker-work', 'info')}
+                {@render linked(w.href, `${w.coworkerName} · ${triggerLabel(w.trigger as never)}`, whenDay(w.at), 'dashboard-coworker-work')}
               {/each}
             </ul>
           {/if}
         {/snippet}
-        {@render frame('coworkers', null, coworkersBody, index)}
+        {@render frame('coworkers', null, coworkersBody)}
       {:else if id === 'calls' && inbox.calls}
         {@const calls = inbox.calls}
         {#snippet callsBody()}
@@ -626,50 +607,42 @@
           {:else}
             <ul class={list}>
               {#each calls.upcoming as c (c.callId)}
-                {@render linked(c.href, c.title, c.state === 'scheduled' ? whenDay(c.at) : m.dashboard_calls_live(), 'dashboard-call', c.state === 'scheduled' ? 'info' : 'attention')}
+                {@render linked(c.href, c.title, c.state === 'scheduled' ? whenDay(c.at) : m.dashboard_calls_live(), 'dashboard-call')}
               {/each}
               {#each calls.recaps as r (r.callId)}
-                {@render linked(r.href, `${m.dashboard_calls_recap()}: ${r.title}`, r.recap, 'dashboard-call-recap', 'info')}
+                {@render linked(r.href, `${m.dashboard_calls_recap()}: ${r.title}`, r.recap, 'dashboard-call-recap')}
               {/each}
             </ul>
           {/if}
         {/snippet}
-        {@render frame('calls', null, callsBody, index)}
+        {@render frame('calls', null, callsBody)}
       {:else if id === 'today' && inbox.today}
         {@const today = inbox.today}
         {@const now = Date.now()}
         {@const nextKey = today.events.find((e) => !e.allDay && e.at && Date.parse(e.at) > now)?.key ?? null}
         {#snippet todayBody()}
-          <!-- The calendar tile: the date on one side, the day's agenda on the other (stacked when narrow). -->
-          <div class="tile-split tile-split-wide">
-            <div class="flex min-w-0 flex-col">
-              <p class="tile-sub">{weekday}</p>
-              <p class="tile-figure tile-figure-xl my-2">{todayDate.getDate()}</p>
-              <p class="text-[15px]">{monthName}</p>
-              <p class="tile-sub" data-testid="dashboard-section-today-count">{m.dashboard_today_count({ count: today.events.length })}</p>
-            </div>
-            <ol class="flex min-w-0 flex-col justify-center gap-4">
-              {#each today.events as e (e.key)}
-                <li>
-                  <a
-                    href={appHref(e.href as Pathname)}
-                    class="tile-event -mx-2 rounded-xl px-2 py-1 outline-none transition-colors hover:bg-(--tiles-raised) focus-visible:ring-2 focus-visible:ring-ring"
-                    data-next={e.key === nextKey ? '' : undefined}
-                    data-testid="dashboard-today-event"
-                  >
-                    <span class="tile-mono">{e.allDay ? m.dashboard_today_all_day() : when(e.at ?? e.end)}</span>
-                    <span class="min-w-0">
-                      <span class="tile-event-title block">{e.title}</span>
-                      <span class="tile-sub block">{e.allDay ? '' : `${when(e.at ?? e.end)} – ${when(e.end)}`}</span>
-                    </span>
-                    {#if e.key === nextKey && e.at}<span class="tile-pill">{startsIn(e.at, now)}</span>{/if}
-                  </a>
-                </li>
-              {/each}
-            </ol>
-          </div>
+          <!-- What's on today, nothing else: time · a rule (cobalt for the next one) · what and until when. -->
+          <ol class={list}>
+            {#each today.events as e (e.key)}
+              <li>
+                <a
+                  href={appHref(e.href as Pathname)}
+                  class="-mx-3 grid grid-cols-[3rem_2px_minmax(0,1fr)] items-start gap-x-3.5 rounded-xl px-3 py-2 outline-none transition-colors hover:bg-(--tiles-raised) focus-visible:ring-2 focus-visible:ring-ring"
+                  data-next={e.key === nextKey ? '' : undefined}
+                  data-testid="dashboard-today-event"
+                >
+                  <span class="pt-0.5 font-display text-[13px] text-(--tiles-soft) tabular-nums">{e.allDay ? m.dashboard_today_all_day() : when(e.at ?? e.end)}</span>
+                  <span class="self-stretch rounded-full {e.key === nextKey ? 'bg-(--tiles-accent)' : 'bg-(--tiles-track)'}" aria-hidden="true"></span>
+                  <span class="flex min-w-0 flex-col gap-0.5">
+                    {@render lines(e.title, e.allDay ? '' : m.dashboard_today_until({ time: when(e.end) }))}
+                    {#if e.key === nextKey && e.at}<span class="tile-pill mt-1.5 self-start">{startsIn(e.at, now)}</span>{/if}
+                  </span>
+                </a>
+              </li>
+            {/each}
+          </ol>
         {/snippet}
-        {@render frame('today', null, todayBody, index)}
+        {@render frame('today', null, todayBody)}
       {:else if id === 'email' && inbox.email}
         {@const email = inbox.email}
         {#snippet emailBody()}
@@ -684,59 +657,46 @@
             </ul>
           {/if}
         {/snippet}
-        {@render frame('email', email.unread > 0 ? { value: email.unread, sub: m.dashboard_figure_new() } : null, emailBody, index)}
+        {@render frame('email', email.unread, emailBody)}
       {:else if id === 'drive' && inbox.drive}
         {@const drive = inbox.drive}
         {#snippet driveBody()}
           {#if drive.added === 0}
             {@render empty(m.dashboard_drive_empty(), 'dashboard-drive-empty')}
           {:else}
-            <span class="sr-only" data-testid="dashboard-drive-added">{m.dashboard_drive_added({ count: drive.added })}</span>
+            <p class="-mt-2 text-sm text-(--tiles-soft)" data-testid="dashboard-drive-added">{m.dashboard_drive_added({ count: drive.added })}</p>
             <ul class={list}>
               {#each drive.newest as file (file.fileId)}
-                {@render linked(file.href, file.name, whenDay(file.at), 'dashboard-drive-file', 'info')}
+                {@render linked(file.href, file.name, whenDay(file.at), 'dashboard-drive-file')}
               {/each}
             </ul>
           {/if}
         {/snippet}
-        {@render frame('drive', drive.added > 0 ? { value: drive.added, sub: m.dashboard_figure_added() } : null, driveBody, index)}
+        {@render frame('drive', null, driveBody)}
       {:else if id === 'recap' && inbox.recap}
         {@const recap = inbox.recap}
-        {#snippet recapBody()}
-          {#if recap.latest}
-            <div class="flex min-w-0 flex-col gap-2" data-testid="dashboard-recap-latest">
-              <p class="text-[15px] leading-relaxed whitespace-pre-line" data-testid="dashboard-recap-text">{recap.latest.text}</p>
-              <p class="tile-mono">{m.dashboard_recap_of({ when: dateTime.format(new Date(recap.latest.at)) })}</p>
-            </div>
-          {:else}
-            {@render empty(
-              !recap.enabled
-                ? m.dashboard_recap_off()
-                : recap.nextAt
-                  ? m.dashboard_recap_empty_next({ when: dateTime.format(new Date(recap.nextAt)) })
-                  : m.dashboard_recap_no_zone(),
-              'dashboard-recap-empty',
-            )}
-          {/if}
-          {#if recap.latest && recap.nextAt}
-            <p class="tile-sub" data-testid="dashboard-recap-next">{m.dashboard_recap_next({ when: dateTime.format(new Date(recap.nextAt)) })}</p>
-          {/if}
-          {#if recapRun}
-            <p class="tile-sub" role="status" data-testid="dashboard-recap-run-result">{recapRun}</p>
-          {/if}
-          <!-- Forms are flex boxes so their buttons sit on the same line as the links beside them. -->
-          <div class="mt-auto flex flex-wrap items-center gap-2">
-            {#if recap.enabled}
-              <form method="POST" action="{resolve('/')}?/recapRunNow" use:enhance={recapSubmit} class="flex">
-                <button type="submit" class={softPill} data-testid="dashboard-recap-run-now">{m.dashboard_recap_run_now()}</button>
-              </form>
-            {/if}
-          </div>
+        {#snippet recapRefresh()}
           {#if recap.enabled}
-            <p class="tile-sub" data-testid="dashboard-recap-run-now-hint">{m.dashboard_recap_run_now_hint()}</p>
+            <!-- recap.run_now: write today's recap now (owner 2026-12-20: "Refresh", top right, no hint). -->
+            <form method="POST" action="{resolve('/')}?/recapRunNow" use:enhance={recapSubmit} class="mr-1 flex">
+              <Button type="submit" variant="outline" size="sm" title={m.dashboard_recap_run_now_hint()} data-testid="dashboard-recap-run-now">{m.dashboard_recap_refresh()}</Button>
+            </form>
           {/if}
         {/snippet}
-        {@render frame('recap', null, recapBody, index)}
+        {#snippet recapBody()}
+          {#if recap.latest}
+            <!-- The recap's text, its time at the end of it — no separate lines for when. -->
+            <p class="text-[15px] leading-relaxed whitespace-pre-line" data-testid="dashboard-recap-text">
+              {recap.latest.text} <span class="font-display text-[13px] whitespace-nowrap text-(--tiles-soft)">{shortWhen(recap.latest.at)}</span>
+            </p>
+          {:else}
+            {@render empty(!recap.enabled ? m.dashboard_recap_off() : recap.nextAt ? m.dashboard_recap_empty_next({ when: dateTime.format(new Date(recap.nextAt)) }) : m.dashboard_recap_no_zone(), 'dashboard-recap-empty')}
+          {/if}
+          {#if recapRun}
+            <p class="text-sm text-(--tiles-soft)" role="status" data-testid="dashboard-recap-run-result">{recapRun}</p>
+          {/if}
+        {/snippet}
+        {@render frame('recap', null, recapBody, recapRefresh)}
       {:else if id === 'security' && inbox.security}
         {@const security = inbox.security}
         {@const open = security.critical + security.attention}
@@ -757,19 +717,24 @@
                 .filter(Boolean)
                 .join(' · '),
               'dashboard-security',
-              security.critical > 0 ? 'bad' : security.attention > 0 ? 'attention' : 'info',
             )}
           </ul>
         {/snippet}
-        {@render frame('security', security.checkedAt !== null && open > 0 ? { value: open, sub: m.dashboard_figure_findings() } : null, securityBody, index)}
+        {@render frame('security', security.checkedAt === null ? null : open, securityBody)}
       {:else if id === 'brain'}
         {#snippet brainBody()}
-          <!-- The company at a glance: projects, this week's closures, the next date, activity (owner 2026-12-20). -->
-          <CompanyGlance patterns={dashboard.patterns} live={brainLive} />
-          <!-- Lightning question + patterns, ported from eigenMesh (fetched on mount). -->
-          <BrainSlot live={brainLive} />
+          {#if brainLive}
+            <!-- The lightning question first (owner 2026-12-20), in the AI edge. -->
+            <LightningCard />
+          {/if}
+          <!-- The company at a glance: three readings, then the leading projects. -->
+          <CompanyGlance live={brainLive} />
+          {#if brainLive}
+            <!-- What the brain noticed in your thoughts (kept, owner 2026-12-20: "the patterns are fine"). -->
+            <BrainPatterns limit={2} />
+          {/if}
         {/snippet}
-        {@render frame('brain', null, brainBody, index)}
+        {@render frame('brain', null, brainBody)}
       {/if}
     {/each}
   </div>
@@ -777,15 +742,15 @@
 </div>
 
 {#snippet needsYouBody()}
-  <div id="needs-you" class="flex min-w-0 scroll-mt-6 flex-col gap-2" data-testid="overview-approvals">
+  <div id="needs-you" class="flex min-w-0 scroll-mt-6 flex-col gap-4" data-testid="overview-approvals">
     <span class="sr-only">{m.dashboard_needs_you_count({ count: needsYou })}</span>
     {#if lastDone}
       <div class="{itemRow} text-(--tiles-soft)" data-testid="dashboard-done-notice" role="status">
-        <span class="min-w-0 wrap-break-word">{m.dashboard_done_notice()}</span>
+        <span class="min-w-0 text-sm wrap-break-word">{m.dashboard_done_notice()}</span>
         <form method="POST" action="{resolve('/')}?/inboxUndone" use:enhance={undoSubmit} class="flex">
           <input type="hidden" name="kind" value={lastDone.kind} />
           <input type="hidden" name="id" value={lastDone.id} />
-          <button type="submit" class={softPill} data-testid="dashboard-done-undo">{m.dashboard_done_undo()}</button>
+          <Button type="submit" variant="outline" data-testid="dashboard-done-undo">{m.dashboard_done_undo()}</Button>
         </form>
       </div>
     {/if}
@@ -799,136 +764,98 @@
         {#if providerMissing}
           <!-- Set-up steps (owner 2026-12-20): an item here, not a banner over the dashboard. -->
           <li class={itemRow} data-testid="dashboard-provider-notice">
-            <span class="flex min-w-0 flex-1 items-center gap-3">
-              {@render dot('attention')}
-              {@render lines(m.dashboard_provider_title(), m.dashboard_provider_body())}
-            </span>
-            <a href={resolve('/settings/llm')} class="{inkPill} ml-auto" data-testid="dashboard-provider-connect">{m.dashboard_provider_connect()}</a>
+            <a href={resolve('/settings/llm')} class={rowText}>{@render lines(m.dashboard_provider_title(), m.dashboard_provider_body())}</a>
+            <span class={actions}><Button href={resolve('/settings/llm')} data-testid="dashboard-provider-connect">{m.dashboard_provider_connect()}</Button></span>
           </li>
         {/if}
         {#if mailMissing}
           <!-- Sign-in codes go out by email: without a sender nobody gets back in by code (passkeys still work). -->
           <li class={itemRow} data-testid="dashboard-mail-notice">
-            <span class="flex min-w-0 flex-1 items-center gap-3">
-              {@render dot('attention')}
-              {@render lines(m.dashboard_mail_title(), m.dashboard_mail_body())}
-            </span>
-            <a href={resolve('/m/email/setup')} class="{inkPill} ml-auto" data-testid="dashboard-mail-setup">{m.dashboard_mail_setup()}</a>
+            <a href={resolve('/m/email/setup')} class={rowText}>{@render lines(m.dashboard_mail_title(), m.dashboard_mail_body())}</a>
+            <span class={actions}><Button href={resolve('/m/email/setup')} data-testid="dashboard-mail-setup">{m.dashboard_mail_setup()}</Button></span>
           </li>
         {/if}
         {#if dashboard.backup}
           <li class={itemRow} data-testid="overview-backup-notice" data-kind={dashboard.backup.kind}>
-            <span class="flex min-w-0 flex-1 items-center gap-3">
-              {@render dot('bad')}
-              {@render lines(dashboard.backup.text, '')}
-            </span>
-            <a href={resolve('/settings/backups')} class="{inkPill} ml-auto">{m.dashboard_open_backups()}</a>
+            <a href={resolve('/settings/backups')} class={rowText}><span class="text-[15px] wrap-break-word text-destructive">{dashboard.backup.text}</span></a>
+            <span class={actions}><Button href={resolve('/settings/backups')}>{m.dashboard_open_backups()}</Button></span>
           </li>
         {/if}
         {#if dashboard.update}
           <li class={itemRow} data-testid="overview-update-notice" data-kind={dashboard.update.kind}>
-            <span class="flex min-w-0 flex-1 items-center gap-3">
-              {@render dot('bad')}
-              {@render lines(dashboard.update.text, '')}
-            </span>
-            <a href={resolve('/settings/updates')} class="{inkPill} ml-auto">{m.dashboard_open_updates()}</a>
+            <a href={resolve('/settings/updates')} class={rowText}><span class="text-[15px] wrap-break-word text-destructive">{dashboard.update.text}</span></a>
+            <span class={actions}><Button href={resolve('/settings/updates')}>{m.dashboard_open_updates()}</Button></span>
           </li>
         {/if}
-        <!-- Tasks other members gave this person, what happened on the ones they gave out, and their own due reminders. -->
+        <!-- Tasks other members gave this person (the title opens it), what happened on the ones they gave out, and their own due reminders. -->
         {#each tasks.assignedToMe as task (task.id)}
           <li class={itemRow} data-testid="dashboard-task-assigned">
-            <span class="flex min-w-0 flex-1 items-center gap-3">
-              {@render dot('attention')}
-              {@render lines(task.title, `${metaLine(task)}${task.context ? ` · ${task.context}` : ''}`)}
-            </span>
-            <span class="ml-auto flex shrink-0 items-center gap-1.5">
-              <a href="{tasksPage}#assigned-{task.id}" class={softPill}>{m.dashboard_open()}</a>
+            <a href="{tasksPage}#assigned-{task.id}" class={rowText} data-testid="dashboard-task-open">{@render lines(task.title, `${metaLine(task)}${task.context ? ` · ${task.context}` : ''}`)}</a>
+            <span class={actions}>
               <form method="POST" action="{tasksPage}?/complete" use:enhance class="flex">
                 <input type="hidden" name="task_id" value={task.id} />
-                <button type="submit" class={inkPill} data-testid="dashboard-task-done">{m.dashboard_task_done()}</button>
+                <Button type="submit" data-testid="dashboard-task-done">{m.dashboard_task_done()}</Button>
               </form>
             </span>
           </li>
         {/each}
         {#each tasks.updates as task (task.id)}
           <li class={itemRow} data-testid="dashboard-task-update">
-            <span class="flex min-w-0 flex-1 items-center gap-3">
-              {@render dot('info')}
-              {@render lines(updateLine(task), metaLine(task))}
-            </span>
-            <span class="ml-auto flex shrink-0 items-center gap-1.5">
-              <a href="{tasksPage}#assigned-{task.id}" class={softPill}>{m.dashboard_open()}</a>
+            <a href="{tasksPage}#assigned-{task.id}" class={rowText} data-testid="dashboard-task-open">{@render lines(updateLine(task), metaLine(task))}</a>
+            <span class={actions}>
               <form method="POST" action="{tasksPage}?/seen" use:enhance class="flex">
                 <input type="hidden" name="task_id" value={task.id} />
-                <button type="submit" class={inkPill} data-testid="dashboard-task-seen">{m.dashboard_task_seen()}</button>
+                <Button type="submit" variant="outline" data-testid="dashboard-task-seen">{m.dashboard_task_seen()}</Button>
               </form>
             </span>
           </li>
         {/each}
         {#each reminders as reminder (reminder.id)}
           <li class={itemRow} data-testid="dashboard-reminder">
-            <span class="flex min-w-0 flex-1 items-center gap-3">
-              {@render dot('attention')}
-              {@render lines(reminder.title, `${dueLine(reminder)}${reminder.note ? ` · ${reminder.note}` : ''}`)}
-            </span>
-            <span class="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-              <a href="{remindersPage}#reminder-{reminder.id}" class={softPill}>{m.dashboard_open()}</a>
+            <a href="{remindersPage}#reminder-{reminder.id}" class={rowText} data-testid="dashboard-reminder-open">{@render lines(reminder.title, `${dueLine(reminder)}${reminder.note ? ` · ${reminder.note}` : ''}`)}</a>
+            <span class={actions}>
               <form method="POST" action="{remindersPage}?/snooze" use:enhance class="flex">
                 <input type="hidden" name="reminder_id" value={reminder.id} />
                 <input type="hidden" name="minutes" value={DASHBOARD_SNOOZE_MINUTES} />
-                <button type="submit" class={softPill} title={m.dashboard_reminder_snooze_title()} data-testid="dashboard-reminder-snooze"
-                  >{m.dashboard_reminder_later()}</button
-                >
+                <Button type="submit" variant="outline" title={m.dashboard_reminder_snooze_title()} data-testid="dashboard-reminder-snooze">{m.dashboard_reminder_later()}</Button>
               </form>
               {#if reminder.due && reminder.due.count > 1}
                 <form method="POST" action="{remindersPage}?/complete" use:enhance class="flex">
                   <input type="hidden" name="reminder_id" value={reminder.id} />
                   <input type="hidden" name="all" value="1" />
-                  <button type="submit" class={softPill} data-testid="dashboard-reminder-done-all"
-                    >{m.dashboard_reminder_done_all({ count: reminder.due.count })}</button
-                  >
+                  <Button type="submit" variant="outline" data-testid="dashboard-reminder-done-all">{m.dashboard_reminder_done_all({ count: reminder.due.count })}</Button>
                 </form>
               {/if}
               <form method="POST" action="{remindersPage}?/complete" use:enhance class="flex">
                 <input type="hidden" name="reminder_id" value={reminder.id} />
-                <button type="submit" class={inkPill} data-testid="dashboard-reminder-done">{m.dashboard_task_done()}</button>
+                <Button type="submit" data-testid="dashboard-reminder-done">{m.dashboard_task_done()}</Button>
               </form>
             </span>
           </li>
         {/each}
         {#each coworkerNotices as notice (notice.run.id)}
           <li class={itemRow} data-testid="dashboard-coworker-notice" data-status={notice.run.status}>
-            <span class="flex min-w-0 flex-1 items-center gap-3">
-              {@render dot(notice.run.status === 'done' ? 'info' : 'attention')}
-              {@render lines(
-                m.coworkers_notice_line({ name: notice.coworker.name, trigger: triggerLabel(notice.run.triggerKind), status: statusLabel(notice.run) }),
-                when(notice.at),
-              )}
-            </span>
-            <span class="ml-auto flex shrink-0 items-center gap-1.5">
-              <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a server-built link (the post, the task or the profile) -->
-              <a href={notice.href} class={softPill} data-testid="dashboard-coworker-notice-open">{m.coworkers_notice_open()}</a>
+            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a server-built link (the post, the task or the profile) -->
+            <a href={notice.href} class={rowText} data-testid="dashboard-coworker-notice-open"
+              >{@render lines(m.coworkers_notice_line({ name: notice.coworker.name, trigger: triggerLabel(notice.run.triggerKind), status: statusLabel(notice.run) }), when(notice.at))}</a
+            >
+            <span class={actions}>
               <form method="POST" action="{resolve('/(nucleus)/settings/org/[id]', { id: notice.coworker.id })}?/noticeSeen" use:enhance class="flex">
                 <input type="hidden" name="run_id" value={notice.run.id} />
-                <button type="submit" class={inkPill} data-testid="dashboard-coworker-notice-seen">{m.coworkers_notice_seen()}</button>
+                <Button type="submit" variant="outline" data-testid="dashboard-coworker-notice-seen">{m.coworkers_notice_seen()}</Button>
               </form>
             </span>
           </li>
         {/each}
         {#each decisionQuestions as question (question.id)}
           <li class={itemRow} data-testid="dashboard-decision-question" data-kind={question.kind}>
-            <span class="flex min-w-0 flex-1 items-center gap-3">
-              {@render dot('attention')}
-              {@render lines(question.question, `${question.title} · ${when(question.askedAt)}`)}
-            </span>
+            <span class={rowText}>{@render lines(question.question, `${question.title} · ${when(question.askedAt)}`)}</span>
             <!-- One answer from the closed set: decisions.answer, logged as the human label. -->
-            <span class="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-              <form method="POST" action="{resolve('/')}?/decisionAnswer" use:enhance class="flex shrink-0 flex-wrap items-center gap-1.5">
+            <span class={actions}>
+              <form method="POST" action="{resolve('/')}?/decisionAnswer" use:enhance class="flex shrink-0 flex-wrap items-center gap-2">
                 <input type="hidden" name="decision_id" value={question.id} />
                 {#each question.choices as option, i (option.choice)}
-                  <button type="submit" name="choice" value={option.choice} class={i === 0 ? inkPill : softPill} data-testid="dashboard-decision-answer"
-                    >{option.label}</button
-                  >
+                  <Button type="submit" name="choice" value={option.choice} variant={i === 0 ? 'default' : 'outline'} data-testid="dashboard-decision-answer">{option.label}</Button>
                 {/each}
               </form>
               {@render doneButton('decision', question.id)}
@@ -937,72 +864,53 @@
         {/each}
         {#each moduleNotices as notice (notice.kind === 'module_sharing' ? 'sharing' : `${notice.kind}:${notice.moduleId}`)}
           <li class={itemRow} data-testid="dashboard-module-notice" data-kind={notice.kind}>
-            <span class="flex min-w-0 flex-1 items-center gap-3">
-              {@render dot('attention')}
-              {@render lines(
+            <a href={resolve('/settings/modules/company')} class={rowText} data-testid="dashboard-module-open"
+              >{@render lines(
                 notice.kind === 'module_deploy_needs_admin'
                   ? m.dashboard_module_deploy_waiting({ name: notice.name, commit: notice.commit.slice(0, 12) })
                   : notice.sentence,
                 '',
-              )}
-            </span>
-            {#if notice.kind === 'module_sharing'}
-              <form method="POST" action="{resolve('/settings/modules/company')}?/acceptSharing" use:enhance class="ml-auto flex">
-                <button type="submit" class={inkPill} data-testid="dashboard-module-sharing-ok">{m.dashboard_module_sharing_ok()}</button>
-              </form>
-            {:else}
-              <span class="ml-auto flex shrink-0 items-center gap-1.5">
-                <a href={resolve('/settings/modules/company')} class={softPill} data-testid="dashboard-module-open">{m.dashboard_open()}</a>
+              )}</a
+            >
+            <span class={actions}>
+              {#if notice.kind === 'module_sharing'}
+                <form method="POST" action="{resolve('/settings/modules/company')}?/acceptSharing" use:enhance class="flex">
+                  <Button type="submit" data-testid="dashboard-module-sharing-ok">{m.dashboard_module_sharing_ok()}</Button>
+                </form>
+              {:else}
                 {@render doneButton('module', moduleNoticeId(notice))}
-              </span>
-            {/if}
+              {/if}
+            </span>
           </li>
         {/each}
         {#each overview.approvals as approval (approval.id)}
           <li class={itemRow}>
-            <span class="flex min-w-0 flex-1 items-center gap-3">
-              {@render dot('attention')}
-              {@render lines(approval.text, '')}
-            </span>
-            <!-- Decided here (owner/admin) or in the conversation that raised it; Done only takes it off my list. -->
-            <span class="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+            <span class={rowText}>{@render lines(approval.text, m.dashboard_approval_kind())}</span>
+            <!-- Decided here (owner/admin) or in the conversation that raised it; ✓ only takes it off my list. -->
+            <span class={actions}>
               {#if canManagePlugins}
-                <button
-                  type="button"
-                  onclick={() => decideApproval(approval.id, 'approved')}
-                  disabled={decidingApproval !== null}
-                  class="{inkPill} disabled:opacity-50"
-                  data-testid="overview-approval-approve">{m.ui_approval_approve()}</button
-                >
-                <button
-                  type="button"
-                  onclick={() => decideApproval(approval.id, 'denied')}
-                  disabled={decidingApproval !== null}
-                  class="{softPill} disabled:opacity-50"
-                  data-testid="overview-approval-deny">{m.ui_approval_deny()}</button
-                >
+                <Button onclick={() => decideApproval(approval.id, 'approved')} disabled={decidingApproval !== null} data-testid="overview-approval-approve">{m.ui_approval_approve()}</Button>
+                <Button variant="outline" onclick={() => decideApproval(approval.id, 'denied')} disabled={decidingApproval !== null} data-testid="overview-approval-deny">{m.ui_approval_deny()}</Button>
               {/if}
               {#if assistant}
-                <button type="button" onclick={() => assistant.openPanel('chat')} class={inkPill} data-testid="overview-approval-review"
-                  >{m.dashboard_approval_review()}</button
-                >
+                <Button variant={canManagePlugins ? 'outline' : 'default'} onclick={() => assistant.openPanel('chat')} data-testid="overview-approval-review">{m.dashboard_approval_review()}</Button>
               {/if}
               {@render doneButton('approval', approval.id)}
             </span>
           </li>
           {#if approvalError?.id === approval.id}
-            <li class="py-2">
+            <li>
               <ErrorNotice class="text-xs" error={approvalError.message} attempted={`Deciding the approval for ${approval.text} on the dashboard (Needs you)`} />
             </li>
           {/if}
         {/each}
       </ul>
       {#if overview.approvals.length > 0 && !assistant}
-        <p class="tile-sub" data-testid="overview-approvals-assistant-off">
+        <p class="text-sm text-(--tiles-soft)" data-testid="overview-approvals-assistant-off">
           {m.dashboard_approvals_brain_off()}{#if canManagePlugins}
             {m.dashboard_approvals_switch_on()} <a
               href={resolve('/settings/modules')}
-              class="underline underline-offset-2 outline-none hover:text-(--tiles-ink) focus-visible:ring-2 focus-visible:ring-ring"
+              class="text-(--tiles-ink) underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >{m.dashboard_settings_plugins()}</a
             >.{/if}
         </p>

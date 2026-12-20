@@ -7,6 +7,8 @@
 @import '@fontsource/geist-mono/latin-400.css';
 /* The paper & cobalt widget board (docs/design-system.md › Tiles). */
 @import '../lib/styles/tiles.css';
+/* The AI edge: the yellow ring + travelling light on what the AI brings you. */
+@import '../lib/styles/ai-edge.css';
 
 @font-face {
   font-family: 'MontserratThin';

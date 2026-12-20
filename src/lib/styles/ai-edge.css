@@ -1,0 +1,68 @@
+/*
+ * The AI edge (owner 2026-12-20): whatever the company AI brings you — the lightning question,
+ * a "describe it and the AI fills it in" field — wears the Ask field's yellow: a thin edge, a soft
+ * glow, and one slow light travelling round it. The card ground stays the theme's, so text keeps
+ * its contrast. Still under reduced motion. Put `.ai-edge` on the box (with its own radius).
+ */
+@property --ai-edge-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@layer components {
+  .ai-edge {
+    position: relative;
+    isolation: isolate;
+    background: var(--card);
+  }
+  /* The edge: a 1.5px ring cut out of a conic gradient whose bright band travels round. */
+  .ai-edge::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    padding: 1.5px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(
+      from var(--ai-edge-angle),
+      rgb(255 200 0 / 55%) 0deg,
+      rgb(255 200 0 / 55%) 250deg,
+      rgb(255 236 140) 300deg,
+      rgb(255 200 0 / 55%) 350deg
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    animation: ai-edge-travel 7s linear infinite;
+  }
+  /* The glow, behind everything in the box. */
+  .ai-edge::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow:
+      0 0 12px 0 rgb(255 200 0 / 32%),
+      0 0 28px 2px rgb(255 200 0 / 14%);
+  }
+}
+
+@keyframes ai-edge-travel {
+  to {
+    --ai-edge-angle: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-edge::before {
+    animation: none;
+  }
+}

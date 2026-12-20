@@ -18,7 +18,7 @@
  *
  * Everything reads its colour from --tiles-* tokens, so the kit follows light
  * and dark (Ocean) mode. Sampled values are kept except where AA demanded a
- * step (secondary text #85827f → #6b6865).
+ * step (secondary text #85827f → #5b5753).
  */
 
 @layer base {
@@ -33,7 +33,8 @@
     --tiles-tick: #d3d0cc;
     /* Text */
     --tiles-ink: #141316;
-    --tiles-soft: #6b6865;
+    /* Secondary text a clear step darker than sampled (owner 2026-12-20: more contrast). */
+    --tiles-soft: #5b5753;
     /* One accent: cobalt. --tiles-accent marks (dots, bars, rules, rings);
        --tiles-accent-fill sits behind white text (pills, switches). */
     --tiles-accent: #2b33ff;
@@ -71,7 +72,7 @@
     --tiles-paper: #3a3f45;
     --tiles-tick: #3d4955;
     --tiles-ink: #e1e5ea;
-    --tiles-soft: #a5abb4;
+    --tiles-soft: #b3b9c2;
     --tiles-accent: #5a66ff;
     --tiles-accent-fill: #4552ff;
     --tiles-accent-halo: rgb(90 102 255 / 22%);
