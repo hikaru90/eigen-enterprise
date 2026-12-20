@@ -24,6 +24,8 @@
   import SupportBubble from '$lib/support/support-bubble.svelte'
   import { shellVisible } from '$lib/shell/nav'
   import NavProgress from '$lib/shell/nav-progress.svelte'
+  import { navAttentionOf, navCountsOf } from '$lib/shell/nav-attention'
+  import { NavAttention } from '$lib/shell/nav-attention.svelte'
   import { ShellFeeds } from '$lib/shell/shell-feeds'
   import ClosureToast from '$lib/tasks/closure-toast.svelte'
   import { ClosureToasts } from '$lib/tasks/closure-toasts.svelte'
@@ -41,6 +43,15 @@
   // The sidebar's Messages counter (wish f397009a): seeded by the load, live from the messages stream.
   // svelte-ignore state_referenced_locally
   const unread = data.user && data.messagesUnread ? new MessagesUnread(data.messagesUnread) : null
+  // The sidebar's other numbers and marks (owner, 2026-12-20; shell.attention): the layout load
+  // streams them and re-runs on every navigation, so they are followed after each one; when the
+  // tab comes back they are asked for again. Messages keeps its live counter above.
+  const attention = new NavAttention()
+  const onAttentionVisible = () => {
+    if (document.visibilityState === 'visible') attention.refresh()
+  }
+  const navCounts = $derived(navCountsOf(attention.view, unread ? unread.total : null))
+  const navAttention = $derived(navAttentionOf(attention.view))
   const resume = () => {
     unread?.resume()
     liveCalls.resume()
@@ -107,6 +118,7 @@
   afterNavigate(() => {
     presenceBeat?.moved()
     shellFeeds.sync(withShell)
+    attention.follow(data.shellAttention)
   })
 
   // A co-worker's profile panel, opened from anywhere on the page (an island too: $lib/coworkers/open-profile).
@@ -129,6 +141,7 @@
       window.addEventListener('online', resume)
       document.addEventListener('visibilitychange', onVisible)
     }
+    document.addEventListener('visibilitychange', onAttentionVisible)
     if (data.liveFeeds?.calls) liveCalls.connect(() => new EventSource('/api/calls/stream'))
     shellFeeds.sync(withShell)
     if (selfPresence) {
@@ -156,6 +169,7 @@
     window.removeEventListener(COWORKER_PROFILE_EVENT, onOpenProfile)
     window.removeEventListener('online', resume)
     document.removeEventListener('visibilitychange', onVisible)
+    document.removeEventListener('visibilitychange', onAttentionVisible)
   })
 
   // Decided from page data, no effect: the welcome tour and the first-run
@@ -190,7 +204,8 @@
       presence={selfPresence}
       {company}
       where={myWhere}
-      navCounts={unread ? { messages: unread.total } : {}}
+      {navCounts}
+      {navAttention}
       inkFrame={!brandActive}
     >
       {#snippet notice()}
