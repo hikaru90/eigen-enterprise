@@ -328,7 +328,9 @@ describe('the spotlight (Contribute ccb12fab)', () => {
     await openFromOpener()
     const field = getComputedStyle(spotlight().element())
     expect(field.animationName).toBe('assistant-spotlight-in')
-    expect(parseFloat(field.animationDuration)).toBeLessThanOrEqual(0.2)
+    // Owner 2026-12-20: the modals' focus-blur motion (docs/design/focus-blur-motion.md) — the
+    // field condenses out of the blur in 420 ms, no longer than a dialog takes.
+    expect(parseFloat(field.animationDuration)).toBeLessThanOrEqual(0.42)
     expect(getComputedStyle(spotlightBackdrop().element()).animationName).toBe('assistant-spotlight-dim')
   })
 
@@ -888,13 +890,16 @@ describe('assistant panel', () => {
 
     it('the speaker says what it is: a labelled "Read replies aloud" switch with its state', async () => {
       await openPanel()
-      const toggle = page.getByRole('switch', { name: 'Read replies aloud: on' })
+      // Owner 2026-12-20: a real switch — its label says what it does, the switch holds the state.
+      const toggle = page.getByRole('switch', { name: 'Read replies aloud', exact: true })
       await expect.element(toggle).toBeVisible()
-      await expect.element(toggle).toHaveTextContent('Read replies aloud: On')
+      await expect.element(toggle).toBeChecked()
+      await expect.element(page.getByText('Read replies aloud', { exact: true })).toBeVisible()
+      // Its tooltip still says the state in words.
+      await expect.element(toggle).toHaveAttribute('title', expect.stringContaining('Replies are read aloud'))
       await toggle.click()
-      await expect
-        .element(page.getByRole('switch', { name: 'Read replies aloud: off' }))
-        .toBeInTheDocument()
+      await expect.element(toggle).not.toBeChecked()
+      await expect.element(toggle).toHaveAttribute('title', expect.stringContaining('Replies are not read aloud'))
       localStorage.removeItem('ee-voice')
     })
 

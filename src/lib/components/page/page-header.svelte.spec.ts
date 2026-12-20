@@ -1,11 +1,37 @@
 import { createRawSnippet } from 'svelte'
-import { describe, expect, it } from 'vitest'
+import { compile } from 'tailwindcss'
+import preflight from 'tailwindcss/preflight.css?raw'
+import theme from 'tailwindcss/theme.css?raw'
+import { afterEach, describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
 import { ASSISTANT_TABS } from '$lib/shell/area-nav'
 import PageHeader from './page-header.svelte'
 
+/**
+ * The title slot's geometry is CSS, and the component config runs without the Tailwind plugin, so
+ * the geometry spec compiles the real Tailwind utilities for every class on the page and injects
+ * them (as brain-page-scroll.svelte.spec.ts does): the header is laid out as in the app.
+ */
+let style: HTMLStyleElement | null = null
+async function applyTailwind(): Promise<void> {
+  const classes = new Set<string>()
+  for (const el of document.querySelectorAll<HTMLElement>('[class]')) {
+    for (const c of el.getAttribute('class')?.split(/\s+/) ?? []) if (c) classes.add(c)
+  }
+  const compiler = await compile(`${theme}\n${preflight}\n@tailwind utilities;`)
+  style?.remove()
+  style = document.createElement('style')
+  style.textContent = compiler.build([...classes])
+  document.head.append(style)
+}
+
 describe('page-header: the one page frame', () => {
+  afterEach(() => {
+    style?.remove()
+    style = null
+  })
+
   it('renders the title as h1, the description, a dotted status pill and tabs below', async () => {
     render(PageHeader, {
       props: {
@@ -37,6 +63,8 @@ describe('page-header: the one page frame', () => {
   it('puts the mark and the title in the one title slot: an 80px row (24px above the 32px mark, as on its left), the mark first, centred', async () => {
     const actions = createRawSnippet(() => ({ render: () => '<button type="button">Start a call</button>' }))
     render(PageHeader, { props: { title: 'Calls', part: 'calls', description: 'Who called.', actions } })
+    await expect.element(page.getByTestId('page-mark')).toBeInTheDocument()
+    await applyTailwind()
     const row = page.getByTestId('page-header').element().firstElementChild as HTMLElement
     expect(row.hasAttribute('data-page-head')).toBe(true)
     const rowBox = row.getBoundingClientRect()

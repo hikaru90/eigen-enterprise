@@ -303,15 +303,26 @@ describe('dashboard.svelte', () => {
     await expect.element(page.getByTestId('dashboard-company-glance')).toBeInTheDocument()
     const board = page.getByTestId('dashboard-sections').element().parentElement!
     expect(fixedColourClasses(board)).toEqual([])
-    for (const section of board.querySelectorAll('[data-testid^="dashboard-section-"]:not([data-testid$="-count"])')) {
-      // The Tiles look (docs/design-system.md › Tiles): every section is a tile on --tiles-* tokens.
+    // The Tiles look (docs/design-system.md › Tiles): every section is a tile, its surface and text the
+    // --tiles-* tokens (no colour of its own), so the theme decides both.
+    const probe = document.createElement('div')
+    probe.style.backgroundColor = 'var(--tiles-surface)'
+    probe.style.color = 'var(--tiles-ink)'
+    document.body.append(probe)
+    const tokens = getComputedStyle(probe)
+    const sections = board.querySelectorAll('[data-testid^="dashboard-section-"]:not([data-testid$="-count"])')
+    expect(sections.length).toBeGreaterThan(0)
+    for (const section of sections) {
       expect(section.className).toMatch(/\btile\b/)
-      expect(section.className).toMatch(/\btext-card-foreground\b/)
+      const own = getComputedStyle(section)
+      expect(own.backgroundColor).toBe(tokens.backgroundColor)
+      expect(own.color).toBe(tokens.color)
     }
-    // The theme itself turns dark: the card token the stages use is a dark grey with light text.
+    probe.remove()
+    // The theme itself turns dark (Ocean dark): the tile tokens are a slate card with light text.
     const root = getComputedStyle(document.documentElement)
-    expect(root.getPropertyValue('--card').trim()).toBe('#1d1d1d')
-    expect(root.getPropertyValue('--card-foreground').trim()).toBe('#e4e4e2')
+    expect(root.getPropertyValue('--tiles-surface').trim()).toBe('#242f3b')
+    expect(root.getPropertyValue('--tiles-ink').trim()).toBe('#e1e5ea')
   })
 
   it('Customize hides and reorders sections; each change is saved as the whole choice', async () => {
@@ -567,7 +578,7 @@ describe('dashboard.svelte', () => {
     await expect.element(page.getByTestId('dashboard-open-recap')).toHaveAttribute('href', '/settings#recap')
     // Owner 2026-12-20: "Refresh" in the section's head, no subline (the hint is its tooltip).
     await expect.element(page.getByTestId('dashboard-recap-run-now')).toHaveTextContent('Refresh')
-    await expect.element(page.getByTestId('dashboard-recap-run-now')).toHaveAttribute('title', /instead of waiting for the morning/)
+    await expect.element(page.getByTestId('dashboard-recap-run-now')).toHaveAttribute('title', expect.stringMatching(/instead of waiting for the morning/))
   })
 
   it('no recap yet: says so and when the next one comes; switched off: says so, no Make it now; module off: no section', async () => {

@@ -63,13 +63,18 @@ describe('ai-usage-overview.svelte', () => {
     await expect.element(hostedNav.getByRole('link', { name: 'All time (invoiced)' })).toBeVisible()
   })
 
-  it('the active period pill is the royal blue, the inactive ones muted (Contribute 5e9d1936)', async () => {
+  it('the active period pill is the lit pill on the track, the inactive ones muted (Contribute 5e9d1936)', async () => {
     render(AiUsageOverview, { overview, period: '7', scope: 'company' })
     const nav = page.getByRole('navigation', { name: 'Period' })
+    // Owner 2026-12-20: one tab style everywhere — the current one is the lit light pill (surface-light).
     const active = nav.getByRole('link', { name: 'Last 7 days' })
-    await expect.element(active).toHaveClass('bg-(--tone-blue)')
+    await expect.element(active).toHaveClass('surface-light')
+    await expect.element(active).toHaveAttribute('aria-current', 'page')
+    await expect.element(active).not.toHaveClass('text-muted-foreground')
     const inactive = nav.getByRole('link', { name: 'Last 30 days' })
-    await expect.element(inactive).not.toHaveClass('bg-(--tone-blue)')
+    await expect.element(inactive).not.toHaveClass('surface-light')
+    await expect.element(inactive).not.toHaveAttribute('aria-current')
+    await expect.element(inactive).toHaveClass('text-muted-foreground')
   })
 
   it('lists every product, also at zero, and opens a product into its tasks', async () => {

@@ -45,8 +45,12 @@
 <div class="flex min-w-0 flex-row flex-wrap items-center gap-x-2 gap-y-1 text-xs">
   {#if current}
     <Select.Root type="single" value={current} onValueChange={(v) => void handleChange(v)} disabled={saving}>
+      <!-- A select-only combobox (as the native <select> it replaced): bits-ui's trigger is a plain
+           button, and a button's aria-label hides its text, so the current mode would go unheard.
+           As a combobox, "Approvals" is its name and the shown mode its value. -->
       <Select.Trigger
         size="sm"
+        role="combobox"
         aria-label={m.ui_approval_mode_label()}
         data-testid="approval-mode"
         class="surface-light h-7 gap-1 rounded-full border-0 bg-[#f4f4f4] pr-2 pl-3 text-xs font-medium dark:bg-[#2f3b47]"
