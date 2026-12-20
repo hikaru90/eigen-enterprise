@@ -817,7 +817,7 @@
           data-testid="assistant-toggle"
         >
           <!-- With room (lg and up): "Chat", then the icon — the mirror of the menu toggle. -->
-          <span class="hidden text-sm lg:inline" aria-hidden="true">{m.chat_panel_label()}</span>
+          <span class="hidden text-sm lg:inline" aria-hidden="true">{m.chat_tab_chat()}</span>
           {#if assistant.open}
             <PanelRightClose class="size-4" aria-hidden="true" strokeWidth={1.75} />
           {:else}

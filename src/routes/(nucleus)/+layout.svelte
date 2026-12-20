@@ -43,9 +43,9 @@
   // The sidebar's Messages counter (wish f397009a): seeded by the load, live from the messages stream.
   // svelte-ignore state_referenced_locally
   const unread = data.user && data.messagesUnread ? new MessagesUnread(data.messagesUnread) : null
-  // The sidebar's other numbers and marks (owner, 2026-12-20; shell.attention): the layout load
-  // streams them and re-runs on every navigation, so they are followed after each one; when the
-  // tab comes back they are asked for again. Messages keeps its live counter above.
+  // The sidebar's other numbers and marks (owner, 2026-12-20; shell.attention): asked for after every
+  // navigation and when the tab comes back (GET /api/shell/attention; never streamed from the layout
+  // load, which would turn a page's 404 into a 200). Messages keeps its live counter above.
   const attention = new NavAttention()
   const onAttentionVisible = () => {
     if (document.visibilityState === 'visible') attention.refresh()
@@ -118,7 +118,7 @@
   afterNavigate(() => {
     presenceBeat?.moved()
     shellFeeds.sync(withShell)
-    attention.follow(data.shellAttention)
+    attention.refresh()
   })
 
   // A co-worker's profile panel, opened from anywhere on the page (an island too: $lib/coworkers/open-profile).

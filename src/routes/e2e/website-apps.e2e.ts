@@ -195,8 +195,9 @@ test.describe('website apps (the module cut, no ee attached)', () => {
     )
     // ...and nothing pins the module to the light palette any more: the page ground is the dark one.
     await expect(page.locator('.marketing-light-theme')).toHaveCount(0)
+    // (Ocean dark, owner 2026-12-19/20: --background #1d2833; was #161616.)
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
-      'rgb(22, 22, 22)',
+      'rgb(29, 40, 51)',
     )
 
     // No ee: the explicit not-managed alert instead of a broken-looking page.

@@ -346,14 +346,14 @@
         <span class="mr-auto flex gap-1">
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon"
             aria-label={m.graph_timeline_project_focus_up({ label: p.label })}
             disabled={busy || ownActive[0] === p.id}
             onclick={() => void moveFocus(p.id, -1)}><ArrowUp /></Button
           >
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon"
             aria-label={m.graph_timeline_project_focus_down({ label: p.label })}
             disabled={busy || ownActive.at(-1) === p.id}
             onclick={() => void moveFocus(p.id, 1)}><ArrowDown /></Button
@@ -363,13 +363,13 @@
       {#if movable}
         <span class="contents" role="group" aria-label={m.projects_move_to({ label: p.label })}>
           {#each KANBAN_COLUMNS.filter((c) => c !== p.status) as c (c)}
-            <Button variant="outline" size="sm" disabled={busy} onclick={() => void setStatus(p.id, c)}
+            <Button variant="outline" disabled={busy} onclick={() => void setStatus(p.id, c)}
               >{COLUMN_LABEL[c]()}</Button
             >
           {/each}
         </span>
       {/if}
-      <Button href={href(p)} size="sm">{m.projects_open()}<ArrowUpRightIcon data-icon="inline-end" /></Button>
+      <Button href={href(p)}>{m.projects_open()}<ArrowUpRightIcon data-icon="inline-end" /></Button>
     </div>
   </div>
 {/snippet}

@@ -155,7 +155,11 @@ test('a call runs in its own tab: the main tab browses freely, the call tab cann
   await expect(annCall.getByTestId('call-view')).toHaveAttribute('data-phase', 'connected')
   // One call at a time across tabs: a meeting cannot be started from the main tab.
   await openNewCall(ann.page)
-  await ann.page.locator(`[data-testid="new-call-person"][data-email="${ben.email}"]`).check()
+  // Who: the guest picker (a search for colleagues and addresses); pick Bill from its list.
+  await ann.page.getByLabel('Guests', { exact: true }).click()
+  await ann.page.getByPlaceholder('Add people by name or email').fill(ben.name)
+  await ann.page.getByRole('option', { name: ben.name }).click()
+  await ann.page.keyboard.press('Escape')
   await ann.page.getByTestId('new-call-submit').click()
   await expect(ann.page.getByTestId('new-call-error')).toContainText("You're already in a call")
   expect(ann.ctx.pages()).toHaveLength(pages)
@@ -218,7 +222,11 @@ test('a call runs in its own tab: the main tab browses freely, the call tab cann
   await expect(benCall.getByTestId('call-ended')).toHaveAttribute('data-reason', 'call_over')
   await expect.poll(async () => (await stored(callId)).state).toBe('ended')
   await openNewCall(ann.page)
-  await ann.page.locator(`[data-testid="new-call-person"][data-email="${ben.email}"]`).check()
+  // Who: the guest picker (a search for colleagues and addresses); pick Bill from its list.
+  await ann.page.getByLabel('Guests', { exact: true }).click()
+  await ann.page.getByPlaceholder('Add people by name or email').fill(ben.name)
+  await ann.page.getByRole('option', { name: ben.name }).click()
+  await ann.page.keyboard.press('Escape')
   const [meetingTab] = await Promise.all([
     ann.ctx.waitForEvent('page'),
     ann.page.getByTestId('new-call-submit').click(),

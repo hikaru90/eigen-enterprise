@@ -131,7 +131,8 @@ test('Drive: two members — create, upload, share view → edit, preview, renam
   await a.getByTestId('drive-tab-mine').click()
   await expect(a).toHaveURL(/\/drive\?origin=mine$/)
   await expect(a.getByTestId('drive-tab-mine')).toHaveAttribute('aria-current', 'page')
-  await expect(a.getByTestId('module-status')).toHaveText(/Active/)
+  // The rail's title row is the mark, the full name and its "?" (owner 2026-12-20: the status pill went so "Drive" is never cut off).
+  await expect(a.getByTestId('drive-rail').getByRole('heading', { level: 1, name: 'Drive' })).toBeVisible()
   await expect(a.getByTestId('drive-storage')).toHaveText(/used/)
   await expect(a).toHaveTitle(/My drive · Drive · eigenEnterprise/)
 

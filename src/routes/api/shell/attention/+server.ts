@@ -4,8 +4,8 @@ import { KernelError } from '$lib/kernel/errors'
 import { personRun, type PersonRunner } from '$lib/server/org/person-run'
 
 /**
- * The sidebar's numbers and marks for the signed-in person, re-read when their tab comes back
- * (the layout load streams them on every navigation): a thin client of shell.attention.
+ * The sidebar's numbers and marks for the signed-in person, asked for after every navigation and
+ * when their tab comes back: a thin client of shell.attention.
  * GET /api/shell/attention → { counts, attention, failed }.
  */
 

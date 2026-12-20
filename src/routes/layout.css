@@ -1239,8 +1239,9 @@ select:not([multiple]):not([size]):not([data-slot]) {
   }
 }
 @utility surface-ink {
-  background-color: #161616;
-  color: #ffffff;
+  /* The theme's primary (a brand style re-skins it; Ocean dark's primary is this pill's slate). */
+  background-color: var(--primary);
+  color: var(--primary-foreground);
   --tw-shadow:
     inset 0 1px 1px rgb(255 255 255 / 28%), inset 0 0 2px 1px rgb(255 255 255 / 7%),
     0 0.5px 0 0.5px rgb(0 0 0 / 35%), 0 2px 4px rgb(0 0 0 / 14%);
@@ -1248,17 +1249,12 @@ select:not([multiple]):not([size]):not([data-slot]) {
     var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
     var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
   &:hover:not(:disabled, [aria-disabled='true']) {
-    background-color: #2a2a2a;
+    background-color: color-mix(in oklab, var(--primary) 88%, var(--primary-foreground));
   }
   @variant dark {
-    background-color: #d0d8e1;
-    color: #1d2833;
     --tw-shadow:
       inset 0 1.5px 1px rgb(255 255 255 / 90%), inset 0 0 2px 1px rgb(255 255 255 / 30%),
       0 0.5px 0 0.5px rgb(0 0 0 / 40%), 0 2px 4px rgb(0 0 0 / 20%);
-    &:hover:not(:disabled, [aria-disabled='true']) {
-      background-color: #dde4eb;
-    }
   }
 }
 

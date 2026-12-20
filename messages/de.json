@@ -1656,7 +1656,6 @@
   "chat_bar_placeholder": "Frag das Firmengehirn…",
   "chat_bar_ask": "Fragen",
   "chat_panel_open": "Assistenten öffnen",
-  "chat_panel_label": "Chat",
   "nav_shell_menu_label": "Menü",
   "chat_attach_too_many": "Eine Nachricht kann höchstens {max} Dateien mitnehmen; {count} nicht angehängt.",
   "chat_attach_failed": "„{name}“ konnte nicht angehängt werden. Versuch es bitte nochmal.",

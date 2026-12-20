@@ -1,11 +1,10 @@
 import type { ShellAttention } from '$lib/kernel/shell-tools'
 
 /**
- * The sidebar's figures in the browser (owner, 2026-12-20; shell.attention). The layout's load
- * hands them as a promise (streamed, so a page change never waits for them) and re-runs on every
- * navigation: the layout follows each new one after the navigation. When the tab comes back the
- * layout asks again (`refresh`, GET /api/shell/attention). The newest answer wins; the last figures
- * stay shown until the next ones arrive.
+ * The sidebar's figures in the browser (owner, 2026-12-20; shell.attention). The layout asks for them
+ * (`refresh`, GET /api/shell/attention) after every navigation and when the tab comes back — never
+ * streamed from the layout load, which would send a page's 404 as a 200. The newest answer wins; the
+ * last figures stay shown until the next ones arrive.
  */
 export class NavAttention {
   #view = $state<ShellAttention | null>(null)

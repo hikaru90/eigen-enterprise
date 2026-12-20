@@ -30,7 +30,11 @@ test('a guest outside the company joins from a personal link (no account), shows
 
   // New call: guests by email first; start now → the host's call tab opens, the guest's link comes back once.
   await ann.page.getByTestId('calls-new-call').click()
-  await ann.page.getByLabel('Guests (email)').fill(guestEmail)
+  // The guest picker: type the address, invite it ("Invite <address>"), close the list.
+  await ann.page.getByLabel('Guests', { exact: true }).click()
+  await ann.page.getByPlaceholder('Add people by name or email').fill(guestEmail)
+  await ann.page.getByRole('option', { name: `Invite ${guestEmail}` }).click()
+  await ann.page.keyboard.press('Escape')
   await expect(ann.page.getByLabel('Other call link (Zoom, Teams, Google Meet …)')).toBeVisible()
   const scheduled = ann.page.waitForResponse(
     (r) => r.url().endsWith('/api/calls/meetings') && r.request().method() === 'POST',

@@ -77,7 +77,8 @@ test('Memory is one module page: nav → Projects → sub-pages → what the bra
     await expect(page.getByTestId('projects-kanban')).toBeVisible()
     await expect(page.getByTestId('projects-todos')).toHaveCount(0)
     await expect(page.getByTestId('module-status')).toHaveText('Active')
-    await expect(page.getByText('Not active')).toHaveCount(0)
+    // On the page itself (the sidebar's 'Not active' group lists the switched-off parts, owner 2026-12-20).
+    await expect(page.getByTestId('shell-content').getByText('Not active')).toHaveCount(0)
     await expect(page.getByTestId('memory-tab-description')).toHaveText(
       'An outcome with several steps.',
     )

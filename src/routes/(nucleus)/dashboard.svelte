@@ -684,7 +684,7 @@
           {#if recap.enabled}
             <!-- recap.run_now: write today's recap now (owner 2026-12-20: "Refresh", top right, no hint). -->
             <form method="POST" action="{resolve('/')}?/recapRunNow" use:enhance={recapSubmit} class="mr-1 flex">
-              <Button type="submit" variant="outline" size="sm" title={m.dashboard_recap_run_now_hint()} data-testid="dashboard-recap-run-now">{m.dashboard_recap_refresh()}</Button>
+              <Button type="submit" variant="outline" title={m.dashboard_recap_run_now_hint()} data-testid="dashboard-recap-run-now">{m.dashboard_recap_refresh()}</Button>
             </form>
           {/if}
         {/snippet}
