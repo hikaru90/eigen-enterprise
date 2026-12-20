@@ -3,6 +3,7 @@
   import Mail from '@lucide/svelte/icons/mail'
   import Plus from '@lucide/svelte/icons/plus'
   import Trash2 from '@lucide/svelte/icons/trash-2'
+  import { Button } from '$lib/components/ui/button'
   import { goto } from '$app/navigation'
   import { page } from '$app/state'
   import PageFrame from '$lib/components/page/page-frame.svelte'
@@ -216,12 +217,12 @@
             {searchRecords}
           >
             {#snippet actions()}
-              <button type="button" class="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-sm hover:bg-muted">
+              <Button variant="outline" type="button" >
                 <Mail class="size-3.5" aria-hidden="true" />Compose email
-              </button>
-              <button type="button" class="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3 text-sm text-primary-foreground hover:bg-primary/85">
+              </Button>
+              <Button type="button" >
                 <Plus class="size-3.5" aria-hidden="true" />Add to list
-              </button>
+              </Button>
             {/snippet}
             {#snippet activity()}
               <RecordTimeline items={timelineOf(rec.title)} today="2026-12-15" />
@@ -263,13 +264,12 @@
         {searchRecords}
       >
         {#snippet actions()}
-          <button
+          <Button
             type="button"
-            class="inline-flex h-7 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/85"
             onclick={() => (o === 'deals' ? addDeal('lead') : undefined)}
           >
             <Plus class="size-3.5" aria-hidden="true" />New {OBJECTS.find((x) => x.id === o)?.singular.toLowerCase()}
-          </button>
+          </Button>
         {/snippet}
       </RecordsToolbar>
 
@@ -309,16 +309,17 @@
           {searchRecords}
         >
           {#snippet bulkActions(ids)}
-            <button
+            <Button
+              variant="ghost"
               type="button"
-              class="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs hover:bg-primary-foreground/15"
+              class="hover:bg-primary-foreground/15 hover:text-primary-foreground dark:hover:bg-primary-foreground/15"
               onclick={() => deleteSelected(o, ids)}
             >
               <Trash2 class="size-3.5" aria-hidden="true" />Delete
-            </button>
-            <button type="button" class="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs hover:bg-primary-foreground/15">
+            </Button>
+            <Button variant="ghost" type="button" class="hover:bg-primary-foreground/15 hover:text-primary-foreground dark:hover:bg-primary-foreground/15">
               <Plus class="size-3.5" aria-hidden="true" />Add to list
-            </button>
+            </Button>
           {/snippet}
           {#snippet empty()}
             <p class="font-medium text-foreground">No {OBJECTS.find((x) => x.id === o)?.label.toLowerCase()} yet</p>

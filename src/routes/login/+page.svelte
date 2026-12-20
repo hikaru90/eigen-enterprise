@@ -156,11 +156,12 @@
           {/if}
 
           {#if !showEmailCode}
-            <button
+            <Button
+              variant="link"
               type="button"
-              class="text-muted-foreground block w-full text-center text-xs underline-offset-2 hover:underline"
+              class="text-muted-foreground h-auto w-full p-0 font-normal underline-offset-2"
               data-testid="email-code-fallback"
-              onclick={() => (emailChosen = true)}>{m.login_email_code_fallback()}</button
+              onclick={() => (emailChosen = true)}>{m.login_email_code_fallback()}</Button
             >
           {:else}
           <form
@@ -190,12 +191,13 @@
             </div>
             <Button type="submit" variant="outline" class="w-full rounded-[4px]">{m.auth_send_code()}</Button>
             <!-- Contribute 979cad5c: the main mailbox is out of reach — the same code, to the confirmed backup address. -->
-            <button
+            <Button
+              variant="link"
               type="submit"
               name="to"
               value="backup"
-              class="text-muted-foreground block w-full text-center text-xs underline-offset-2 hover:underline"
-              data-testid="send-code-backup">{m.login_send_code_backup()}</button
+              class="text-muted-foreground h-auto w-full p-0 font-normal underline-offset-2"
+              data-testid="send-code-backup">{m.login_send_code_backup()}</Button
             >
             {#if form && 'message' in form && form.message}
               <ErrorNotice

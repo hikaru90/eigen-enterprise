@@ -118,7 +118,6 @@
       </p>
       <Button
         class="mt-3"
-        size="sm"
         variant="outline"
         onclick={() => {
           newKey = null
@@ -161,7 +160,7 @@
                 <code class="font-mono">{key.keyPrefix}…</code> · {m.email_keys_used({ created: when(key.createdAt), used: when(key.lastUsedAt) })}
               </span>
             </span>
-            {#if canManage}<Button size="sm" variant="outline" onclick={() => void revoke(key)}
+            {#if canManage}<Button variant="outline" onclick={() => void revoke(key)}
                 >{m.email_keys_revoke()}</Button
               >{/if}
           </li>

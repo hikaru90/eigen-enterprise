@@ -4,6 +4,7 @@
   import SquarePen from '@lucide/svelte/icons/square-pen'
   import X from '@lucide/svelte/icons/x'
   import AiUsagePill from '$lib/components/ai-usage-pill.svelte'
+  import { Button } from '$lib/components/ui/button'
   import { panelSlide } from '$lib/gestures/panel-slide'
   import { m } from '$lib/paraglide/messages.js'
   import ArtifactPanel from './artifact-panel.svelte'
@@ -161,17 +162,17 @@
     </div>
 
     <header
-      class="flex h-12 shrink-0 items-center gap-1 border-b border-border px-2 pt-[env(safe-area-inset-top)]"
+      class="flex h-12 min-w-0 shrink-0 flex-row items-center gap-1 border-b border-border px-2 pt-[env(safe-area-inset-top)]"
     >
       <div
-        class="flex min-w-0 flex-1 items-center gap-0.5"
+        class="mr-auto flex shrink-0 items-center gap-0.5 rounded-full bg-muted p-0.5"
         role="tablist"
         aria-label={m.chat_panel_sections()}
       >
         {#each tabs as tab, i (tab.id)}
           {@const selected = assistant.tab === tab.id}
-          <button
-            type="button"
+          <Button
+            variant={selected ? 'secondary' : 'ghost'}
             role="tab"
             id="assistant-tab-{tab.id}"
             aria-selected={selected}
@@ -180,39 +181,39 @@
             data-testid="assistant-tab-{tab.id}"
             onclick={() => assistant.selectTab(tab.id)}
             onkeydown={(e) => onTabKeydown(e, i)}
-            class="h-7 rounded-md px-2.5 text-[13px] outline-none focus-visible:ring-2 -ring
-              {selected
-              ? 'bg-primary/[0.08] font-medium text-foreground'
-              : 'text-foreground/60 hover:bg-primary/[0.05] hover:text-foreground'}"
+            class={selected ? 'font-medium' : 'text-muted-foreground hover:text-foreground'}
           >
             {tab.label()}
-          </button>
+          </Button>
         {/each}
       </div>
       {#if assistant.chat.usage}
         <!-- The person's AI use today (settings.my_ai_usage); the chat tab shows it when the panel is narrow. -->
         <AiUsagePill usage={assistant.chat.usage} testid="assistant-usage" class="hidden @sm:inline-flex" />
       {/if}
-      <button
-        type="button"
-        class="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13px] text-foreground/70 outline-none hover:bg-primary/[0.06] hover:text-foreground focus-visible:ring-2 -ring"
+      <Button
+        variant="ghost"
+        class="shrink-0 text-foreground/70"
         onclick={() => assistant.newConversation()}
         data-testid="assistant-new-conversation"
         title={m.chat_new_conversation()}
       >
         <SquarePen class="size-4" aria-hidden="true" strokeWidth={1.75} />
-        <span class="hidden lg:inline">{m.chat_new_conversation()}</span>
-        <span class="sr-only lg:hidden">{m.chat_new_conversation()}</span>
-      </button>
-      <button
-        type="button"
-        class="flex size-7 shrink-0 items-center justify-center rounded-md text-foreground/60 outline-none hover:bg-primary/[0.06] hover:text-foreground focus-visible:ring-2 -ring"
+        <!-- The panel's own width decides (owner 2026-12-20: nothing may be cut off): the label only
+             when the header has room for it next to the tabs, the usage pill and the close button. -->
+        <span class="hidden @lg:inline">{m.chat_new_conversation()}</span>
+        <span class="sr-only @lg:hidden">{m.chat_new_conversation()}</span>
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        class="shrink-0 text-foreground/60"
         aria-label={m.chat_panel_close()}
         onclick={() => assistant.close()}
         data-testid="assistant-close"
       >
         <X class="size-4" aria-hidden="true" strokeWidth={1.75} />
-      </button>
+      </Button>
     </header>
 
     <div

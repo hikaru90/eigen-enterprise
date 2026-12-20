@@ -91,7 +91,7 @@
   </PageHeader>
   {#if sections}
     <nav
-      class="mt-4 mb-6 flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full bg-muted p-1"
+      class="mt-4 mb-6 inline-flex w-fit flex-wrap gap-0.5 rounded-full bg-muted p-0.5"
       aria-label={sections.label}
       data-testid={`email-${sections.id}-nav`}
     >
@@ -100,9 +100,9 @@
           href={appHref(tab.href)}
           aria-current={sectionCurrent === tab.id ? 'page' : undefined}
           data-testid={`email-${sections.id}-tab-${tab.id}`}
-          class="shrink-0 rounded-full px-3.5 py-1.5 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {sectionCurrent ===
+          class="rounded-full px-2.5 py-1 text-[13px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60 {sectionCurrent ===
           tab.id
-            ? 'bg-card font-medium text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08)]'
+            ? 'surface-light font-medium'
             : 'text-muted-foreground hover:text-foreground'}">{tab.label}</a
         >
       {/each}

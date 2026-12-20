@@ -27,6 +27,7 @@
 
 <script lang="ts">
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
   import { rememberMicrophoneLabel } from '$lib/voice/microphone'
   import { onDestroy, onMount } from 'svelte'
@@ -165,15 +166,14 @@
     {#if loaded && unlabelled}
       <div class="flex flex-col gap-1.5">
         <p class={noteClass}>{m.ui_audio_names_after_permission()}</p>
-        <button
-          type="button"
-          class="border-border text-foreground hover:bg-white/25 dark:hover:bg-white/10 h-7 cursor-pointer rounded-sm border px-2 text-xs disabled:opacity-50"
+        <Button
+          variant="outline"
           disabled={asking}
           onclick={() => void allowMicrophone()}
           data-testid="audio-devices-allow"
         >
           {m.ui_audio_allow()}
-        </button>
+        </Button>
       </div>
     {/if}
     {#each ROWS as row (row.kind)}

@@ -71,7 +71,7 @@
           </h3>
           {#if data.email.isAdmin}
             <form method="POST" action="?/check" use:enhance>
-              <Button type="submit" size="sm" variant="outline" data-testid="reputation-check"
+              <Button type="submit" variant="outline" data-testid="reputation-check"
                 >{m.email_reputation_check_now()}</Button
               >
             </form>

@@ -2,6 +2,7 @@
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import { onMount } from 'svelte'
   import { invalidateAll } from '$app/navigation'
+  import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
   import ErrorNotice from '$lib/components/error-notice.svelte'
 
@@ -328,16 +329,15 @@
         {#if connectedSummary}
           <p class="text-muted-foreground mt-1 text-xs">{connectedSummary}</p>
         {/if}
-        <button
-          type="button"
-          class="mt-4 h-11 w-full bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90"
+        <Button
+          class="mt-4 w-full"
           onclick={() => {
             onconnected?.()
             void invalidateAll()
           }}
         >
           {m.welcome_provider_enter()} →
-        </button>
+        </Button>
       </div>
     {:else if step === 'method'}
       <div class="mt-8 grid grid-cols-1 gap-3">
@@ -396,13 +396,13 @@
               error={catalogError}
               attempted="Loading the AI provider list (GET /api/onboarding/catalog)"
             />
-            <button
-              type="button"
-              class="mt-3 h-9 border-2 border-primary px-4 text-xs font-medium"
+            <Button
+              variant="outline"
+              class="mt-3"
               onclick={() => void loadCatalog()}
             >
               {m.welcome_provider_retry()}
-            </button>
+            </Button>
           </div>
         {:else}
           <div class="mt-6">
@@ -457,13 +457,12 @@
             error={subModelsError}
             attempted="Loading the provider's models (GET /api/onboarding/catalog/models)"
           />
-          <button
-            type="button"
-            class="h-9 border-2 border-primary px-4 text-xs font-medium"
+          <Button
+            variant="outline"
             onclick={() => void loadSubscriptionModels(subscriptionFlow!)}
           >
             {m.welcome_provider_retry()}
-          </button>
+          </Button>
         {:else}
           <div>
             <label
@@ -513,14 +512,13 @@
               {m.welcome_provider_no_embeddings()}
             </p>
           {/if}
-          <button
-            type="button"
+          <Button
             disabled={!chosenChatModel.trim()}
             onclick={confirmModels}
-            class="h-11 w-full bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-70"
+            class="w-full"
           >
             {m.member_welcome_continue()}
-          </button>
+          </Button>
           {#if error}
             <ErrorNotice
               class="text-xs leading-relaxed"
@@ -627,11 +625,10 @@
             attempted="Connecting the AI provider with its API key and testing it during onboarding"
           />
         {/if}
-        <button
-          type="button"
+        <Button
           onclick={() => void connect()}
           disabled={connecting}
-          class="flex h-11 w-full items-center justify-center bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-70"
+          class="w-full"
         >
           {#if connecting}
             <LoaderCircle class="size-4 animate-spin" strokeWidth={1.75} />
@@ -639,7 +636,7 @@
           {:else}
             {m.welcome_provider_connect()}
           {/if}
-        </button>
+        </Button>
         <p class="text-muted-foreground text-center text-xs leading-relaxed">
           {m.welcome_provider_verified_hint()}
         </p>
@@ -652,15 +649,15 @@
         <p class="text-sm leading-relaxed">
           {m.welcome_provider_device_at()}
           {#if verificationUri}
-            <button
-              type="button"
-              class="font-medium underline underline-offset-2"
+            <Button
+              variant="link"
+              class="h-auto px-0 text-[length:inherit] text-inherit whitespace-normal break-all underline underline-offset-2"
               onclick={() => {
                 if (verificationUri) window.open(verificationUri, '_blank', 'noopener,noreferrer')
               }}
             >
               {verificationUri}
-            </button>
+            </Button>
           {/if}
           {m.welcome_provider_device_enter()}
         </p>
@@ -685,13 +682,14 @@
 
     {#if step !== 'method' && step !== 'connected' && byokUiEnabled}
       <div class="mt-6 text-center">
-        <button
-          type="button"
-          class="text-muted-foreground text-xs underline underline-offset-2 hover:text-foreground"
+        <Button
+          variant="link"
+          size="xs"
+          class="h-auto px-0 text-muted-foreground underline underline-offset-2 hover:text-foreground"
           onclick={back}
         >
           ← {m.welcome_back()}
-        </button>
+        </Button>
       </div>
     {/if}
   </div>

@@ -117,13 +117,13 @@
         <Button
           type="button"
           variant="outline"
-          class="h-9 flex-1 text-xs"
+          class="flex-1"
           disabled={busy}
           onclick={() => onDialogOpenChange(false)}
         >
           {m.graph_temporal_cancel()}
         </Button>
-        <Button type="submit" class="h-9 flex-1 text-xs" disabled={busy || !label.trim()}>
+        <Button type="submit" class="flex-1" disabled={busy || !label.trim()}>
           {#if busy}
             <LoaderCircleIcon class="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />
           {:else}

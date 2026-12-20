@@ -65,12 +65,10 @@ describe('voice-output-toggle.svelte', () => {
     expect(window.localStorage.getItem('ee-voice')).toBeNull()
   })
 
-  it('says what it does and its state — in words, in its tooltip, and to assistive tech (Contribute: clarify the speaker)', async () => {
+  it('is a labelled switch (owner 2026-12-20: a toggle, not a button) whose tooltip says the state in words', async () => {
     render(VoiceOutputToggle)
-    await expect
-      .element(page.getByRole('switch', { name: 'Read replies aloud: on' }))
-      .toBeInTheDocument()
-    await expect.element(toggle()).toHaveTextContent('Read replies aloud: On')
+    await expect.element(page.getByRole('switch', { name: 'Read replies aloud' })).toBeInTheDocument()
+    await expect.element(page.getByText('Read replies aloud')).toBeInTheDocument()
     await expect
       .element(toggle())
       .toHaveAttribute(
@@ -78,10 +76,7 @@ describe('voice-output-toggle.svelte', () => {
         'Replies are read aloud as they arrive. Click to stop reading them aloud.',
       )
     await toggle().click()
-    await expect
-      .element(page.getByRole('switch', { name: 'Read replies aloud: off' }))
-      .toBeInTheDocument()
-    await expect.element(toggle()).toHaveTextContent('Read replies aloud: Off')
+    await expect.element(toggle()).toHaveAttribute('aria-checked', 'false')
     await expect
       .element(toggle())
       .toHaveAttribute('title', 'Replies are not read aloud. Click to have them read aloud.')

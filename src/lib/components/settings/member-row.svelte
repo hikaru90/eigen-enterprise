@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
+  import { Button } from '$lib/components/ui/button'
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import AiMark from '$lib/coworkers/ai-mark.svelte'
   import { m } from '$lib/paraglide/messages.js'
@@ -51,12 +52,12 @@
           <option value="admin">{m.settings_member_row_admin()}</option>
           <option value="member">{m.settings_member_row_member()}</option>
         </select>
-        <button type="submit" class="border border-border px-2 py-1 text-xs hover:border-primary">{m.settings_member_row_save()}</button>
+        <Button variant="outline" size="xs" type="submit">{m.settings_member_row_save()}</Button>
       </form>
       {#if m_.id !== meId}
         <form method="post" action="?/remove" use:enhance>
           <input type="hidden" name="userId" value={m_.id} />
-          <button type="submit" class="px-2 py-1 text-xs text-red-700 dark:text-destructive hover:underline" data-testid="member-remove">{m.settings_member_row_remove()}</button>
+          <Button variant="destructive" size="xs" type="submit" data-testid="member-remove">{m.settings_member_row_remove()}</Button>
         </form>
       {/if}
     </div>

@@ -157,7 +157,7 @@
 <div class="flex min-h-0 flex-1 flex-col" data-testid="assistant-chat">
   {#if chat.providerReady === false}
     <div
-      class="mx-3 mt-3 flex flex-col gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-sm"
+      class="mx-3 mt-3 flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 text-sm"
       data-testid="assistant-provider-missing"
     >
       <p class="flex items-center gap-2 font-medium">
@@ -169,7 +169,6 @@
       </p>
       <Button
         href={resolve('/settings/llm')}
-        size="sm"
         class="self-start"
         data-testid="assistant-provider-setup">{m.chat_provider_setup()}</Button
       >
@@ -183,7 +182,7 @@
       error={m.chat_load_failed()}
       attempted="Loading the assistant conversation"
     >
-      <Button size="sm" variant="outline" onclick={() => void chat.reload()}>{m.chat_try_again()}</Button>
+      <Button variant="outline" onclick={() => void chat.reload()}>{m.chat_try_again()}</Button>
     </ErrorNotice>
   {/if}
 
@@ -248,9 +247,10 @@
               </p>
             {/if}
             {#if chat.editableKey === entry.key && assistant.editing?.key !== entry.key}
-              <button
-                type="button"
-                class="mt-1 inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+              <Button
+                variant="ghost"
+                size="xs"
+                class="mt-1 text-muted-foreground"
                 aria-label={m.chat_edit_label()}
                 title={m.chat_edit_title()}
                 data-testid="assistant-message-edit"
@@ -258,7 +258,7 @@
               >
                 <Pencil class="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 {m.chat_edit()}
-              </button>
+              </Button>
             {/if}
           </div>
         {:else if entry.role === 'assistant'}
@@ -372,11 +372,12 @@
             <Pencil class="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             {m.chat_editing_line()}
           </span>
-          <button
-            type="button"
-            class="cursor-pointer rounded-full px-2 py-0.5 text-foreground hover:bg-background"
+          <Button
+            variant="ghost"
+            size="xs"
+            class="text-foreground hover:bg-background"
             aria-label={m.chat_cancel_editing()}
-            onclick={() => assistant.cancelEdit()}>{m.chat_cancel()}</button
+            onclick={() => assistant.cancelEdit()}>{m.chat_cancel()}</Button
           >
         </div>
         {#if assistant.editing.missingFiles.length > 0}
@@ -405,7 +406,7 @@
     {/if}
     <div
       data-testid="nucleus-chatbox"
-      class="flex items-end gap-1 rounded-3xl border border-border bg-card p-1.5 shadow-xs transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring"
+      class="flex flex-row items-end gap-1 rounded-3xl border border-border bg-card p-1.5 shadow-xs transition-colors focus-within:border-foreground/35"
     >
       <input
         bind:this={fileInputEl}
@@ -418,19 +419,17 @@
         data-testid="assistant-attach-input"
         onchange={handleFilesChosen}
       />
-      <button
-        type="button"
-        class={[
-          'grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50',
-          voiceActive && 'hidden',
-        ]}
+      <Button
+        variant="ghost"
+        size="icon"
+        class={['shrink-0 text-muted-foreground disabled:cursor-not-allowed', voiceActive && 'hidden']}
         aria-label={m.chat_attach_files()}
         title={m.chat_attach_files_title({ limits: assistantAttachmentLimitsText() })}
         data-testid="assistant-attach"
         onclick={() => fileInputEl?.click()}
       >
         <Paperclip class="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-      </button>
+      </Button>
       <GrowingField
         bind:ref={inputEl}
         bind:value={assistant.draft}
@@ -462,10 +461,8 @@
         aria-label={steerable ? m.chat_steer() : chat.busy ? m.chat_stop() : m.chat_send()}
         title={steerable ? m.chat_steer() : chat.background ? m.chat_background_title() : undefined}
         data-testid="assistant-send"
-        class={[
-          'size-9 shrink-0 rounded-full bg-primary p-0 text-primary-foreground hover:bg-primary/85',
-          voiceActive && 'hidden',
-        ]}
+        size="icon"
+        class={['shrink-0', voiceActive && 'hidden']}
       >
         {#if chat.busy && !steerable}
           <Square class="size-3.5 shrink-0 fill-current" strokeWidth={1.75} />
@@ -482,12 +479,22 @@
         attempted="Attaching a file to an assistant message"
       />
     {/each}
-    <div class="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1">
+    <!-- One row, justify-between (owner 2026-12-20): reading aloud on the left; the approval mode,
+         compact and today's spend on the right; the right group wraps under it when there is no room. -->
+    <div class="mt-2 flex flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-1">
       <VoiceOutputToggle />
+      <span class="ml-auto flex shrink-0 flex-row flex-wrap items-center justify-end gap-1.5">
+      {#if chat.isAdmin && chat.approvalMode}
+        <ApprovalModeSelect
+          mode={chat.approvalMode.status === 'ok' ? chat.approvalMode.mode : null}
+          save={(mode) => putApprovalMode(assistant.fetch, mode)}
+        />
+      {/if}
       {#if chat.sessionId && chat.entries.length > 0}
-        <button
-          type="button"
-          class="inline-flex items-center gap-1 rounded-full text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
+        <Button
+          variant="ghost"
+          size="xs"
+          class="text-muted-foreground"
           title={m.assistant_compact_hint()}
           disabled={chat.busy || chat.compacting}
           onclick={() => void chat.compact()}
@@ -500,16 +507,17 @@
             <FoldVertical class="size-3" aria-hidden="true" strokeWidth={1.75} />
             {m.assistant_compact()}
           {/if}
-        </button>
+        </Button>
       {/if}
       {#if chat.usage}
         <!-- In a narrow panel the header has no room: the meter sits here instead. -->
-        <AiUsagePill usage={chat.usage} testid="assistant-usage-footer" class="@sm:hidden" />
+        <AiUsagePill usage={chat.usage} testid="assistant-usage-footer" class="@sm:hidden" align="end" side="top" />
       {:else if chat.usageFailed}
         <p class="text-xs text-muted-foreground" data-testid="assistant-usage-failed">
           {m.chat_usage_failed()}
         </p>
       {/if}
+      </span>
     </div>
     {#if chat.compactResult === 'nothing_to_compact'}
       <p class="mt-1 px-1 text-xs text-muted-foreground" data-testid="assistant-compact-nothing">
@@ -522,14 +530,6 @@
         error={m.assistant_compact_failed()}
         attempted="Compacting the assistant conversation"
       />
-    {/if}
-    {#if chat.isAdmin && chat.approvalMode}
-      <div class="mt-2 px-1">
-        <ApprovalModeSelect
-          mode={chat.approvalMode.status === 'ok' ? chat.approvalMode.mode : null}
-          save={(mode) => putApprovalMode(assistant.fetch, mode)}
-        />
-      </div>
     {/if}
   </footer>
 </div>

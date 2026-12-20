@@ -134,7 +134,8 @@ export class AssignedTaskError extends Error {
   }
 }
 
-export const TASKS_URL = '/m/memory/projects#assigned'
+export const TASKS_URL = '/m/memory/tasks'
+export const FORMER_MEMBER = 'A former member'
 const TITLE_MAX = 200
 const CONTEXT_MAX = 4000
 const COMMENT_MAX = 4000

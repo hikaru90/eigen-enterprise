@@ -4,6 +4,7 @@
   import { formatAiUsd, usageTaskLines, type AiUsageToday, type UsageTaskLine } from '$lib/ai-usage/usage'
   import type { MyAiUsageOutput } from '$lib/kernel/member-ai-cap-tools'
   import AiUsageMeter from '$lib/components/ai-usage-meter.svelte'
+  import { Button } from '$lib/components/ui/button'
   import * as Popover from '$lib/components/ui/popover'
   import { m } from '$lib/paraglide/messages.js'
 
@@ -17,7 +18,17 @@
     testid,
     class: className = '',
     fetcher = fetch,
-  }: { usage: AiUsageToday; testid: string; class?: string; fetcher?: typeof fetch } = $props()
+    align = 'end',
+    side = 'bottom',
+  }: {
+    usage: AiUsageToday
+    testid: string
+    class?: string
+    fetcher?: typeof fetch
+    /** Where the dropdown opens: the header pill sits right (end, below), the footer pill left (start, above). */
+    align?: 'start' | 'end'
+    side?: 'top' | 'bottom'
+  } = $props()
 
   let open = $state(false)
   let lines = $state<UsageTaskLine[] | null>(null)
@@ -47,26 +58,31 @@
 
 <Popover.Root bind:open {onOpenChange}>
   <Popover.Trigger
-    class={['shrink-0 cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring', className]}
+    class={[
+      'surface-light inline-flex shrink-0 cursor-pointer flex-row items-center rounded-full outline-none focus-visible:ring-1 focus-visible:ring-ring',
+      className,
+    ]}
     aria-label={m.ui_ai_usage_pill_label()}
     data-testid="{testid}-link"
   >
     <AiUsageMeter {usage} variant="compact" {testid} />
   </Popover.Trigger>
-  <Popover.Content align="end" class="w-80 space-y-3 p-3" data-testid="{testid}-dropdown">
-    <AiUsageMeter {usage} variant="full" testid="{testid}-detail" />
-    <div class="space-y-1.5 border-t pt-3">
+  <Popover.Content {align} {side} sideOffset={6} class="w-80 gap-0 rounded-2xl p-0 text-sm" data-testid="{testid}-dropdown">
+    <div class="p-4">
+      <AiUsageMeter {usage} variant="full" testid="{testid}-detail" />
+    </div>
+    <div class="flex flex-col gap-2 border-t border-border p-4">
       <p class="text-xs font-medium text-muted-foreground">{m.ui_ai_usage_pill_by_task()}</p>
       {#if failed}
-        <p class="text-sm text-destructive" data-testid="{testid}-breakdown-failed">{m.ui_ai_usage_pill_failed()}</p>
+        <p class="text-destructive" data-testid="{testid}-breakdown-failed">{m.ui_ai_usage_pill_failed()}</p>
       {:else if lines === null}
-        <p class="text-sm text-muted-foreground">{m.ui_ai_usage_pill_loading()}</p>
+        <p class="text-muted-foreground">{m.ui_ai_usage_pill_loading()}</p>
       {:else if lines.length === 0}
-        <p class="text-sm text-muted-foreground">{m.ui_ai_usage_pill_nothing()}</p>
+        <p class="text-muted-foreground">{m.ui_ai_usage_pill_nothing()}</p>
       {:else}
-        <ul class="max-h-56 space-y-1 overflow-y-auto text-sm" data-testid="{testid}-breakdown">
+        <ul class="flex max-h-56 flex-col gap-1.5 overflow-y-auto" data-testid="{testid}-breakdown">
           {#each lines as line (line.key)}
-            <li class="flex items-baseline justify-between gap-3">
+            <li class="flex flex-row items-baseline justify-between gap-3">
               <span class="min-w-0 truncate">{line.label}</span>
               <span class="shrink-0 tabular-nums text-muted-foreground">
                 {amount(line)} · {m.ui_ai_usage_pill_calls({ count: line.calls })}
@@ -76,13 +92,13 @@
         </ul>
       {/if}
     </div>
-    <div class="flex flex-wrap gap-x-4 gap-y-1 border-t pt-3 text-sm">
-      <a href={resolve('/settings/ai-usage')} class="underline-offset-2 hover:underline" data-testid="{testid}-all">
+    <div class="flex flex-row flex-wrap items-center gap-2 border-t border-border p-4">
+      <Button href={resolve('/settings/ai-usage')} variant="secondary" data-testid="{testid}-all">
         {m.ui_ai_usage_pill_all()}
-      </a>
-      <a href={resolve('/settings/llm')} class="underline-offset-2 hover:underline" data-testid="{testid}-settings">
+      </Button>
+      <Button href={resolve('/settings/llm')} variant="ghost" data-testid="{testid}-settings">
         {m.ui_ai_usage_pill_settings()}
-      </a>
+      </Button>
     </div>
   </Popover.Content>
 </Popover.Root>

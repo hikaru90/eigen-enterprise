@@ -82,7 +82,7 @@ describe('app shell follows the theme (wish b8ee8878)', () => {
     expect(light.frame).not.toBe(dark.frame)
     expect(light.panel).not.toBe(dark.panel)
     // The dark chrome is near-black, never pure black; the light chrome is light.
-    expect(dark.sidebar).toBe('#101010')
+    expect(dark.sidebar).toBe('#17212b')
     expect(light.sidebar).toBe('#fafafa')
   })
 })

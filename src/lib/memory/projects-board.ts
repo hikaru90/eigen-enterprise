@@ -10,9 +10,12 @@ export const BOARD_GROUPS: readonly BoardGroup[] = ['stalled', 'active', 'waitin
 export type BoardView = 'list' | 'kanban' | 'timeline'
 export const BOARD_VIEWS: readonly BoardView[] = ['list', 'kanban', 'timeline']
 
-/** `?view=` → a view; anything else is the default list. */
+/** The view without a `?view=` (owner 2026-12-20: the board first, like a kanban of cards). */
+export const DEFAULT_BOARD_VIEW: BoardView = 'kanban'
+
+/** `?view=` → a view; anything else is the default board. */
 export function boardViewOf(raw: string | null): BoardView {
-  return (BOARD_VIEWS as readonly string[]).includes(raw ?? '') ? (raw as BoardView) : 'list'
+  return (BOARD_VIEWS as readonly string[]).includes(raw ?? '') ? (raw as BoardView) : DEFAULT_BOARD_VIEW
 }
 
 type Grouped = { gtdGroup: BoardGroup; roadmap: boolean }
@@ -30,7 +33,41 @@ function roadmapFirst<P extends { roadmap: boolean }>(list: P[]): P[] {
 }
 
 export type KanbanColumn = 'active' | 'someday' | 'completed'
-export const KANBAN_COLUMNS: readonly KanbanColumn[] = ['active', 'someday', 'completed']
+/** Left to right the way work flows: what may come, what runs, what is done. */
+export const KANBAN_COLUMNS: readonly KanbanColumn[] = ['someday', 'active', 'completed']
+
+export type ProjectPriority = 'high' | 'medium' | 'low'
+
+/**
+ * A project's priority, read from its owner's focus order (memory.set_project_focus) — no field of
+ * its own (owner 2026-12-20). Per owner, their active projects in focus order (ranked first, then the
+ * unranked): the top third is high, the middle third medium, the rest low. Someday is low; a
+ * completed project has none (absent from the map). Structure only: a rank turned into a band.
+ */
+export function priorityByProject<
+  P extends { id: string; owner: { id: string }; focusRank: number | null; status: string },
+>(projects: P[]): Map<string, ProjectPriority> {
+  const out = new Map<string, ProjectPriority>()
+  const byOwner = new Map<string, P[]>()
+  for (const p of projects) {
+    if (p.status === 'someday') out.set(p.id, 'low')
+    if (p.status !== 'active') continue
+    byOwner.set(p.owner.id, [...(byOwner.get(p.owner.id) ?? []), p])
+  }
+  for (const list of byOwner.values()) {
+    const ordered = [...list].sort(
+      (a, b) => (a.focusRank ?? Number.POSITIVE_INFINITY) - (b.focusRank ?? Number.POSITIVE_INFINITY),
+    )
+    const n = ordered.length
+    ordered.forEach((p, i) => out.set(p.id, i < n / 3 ? 'high' : i < (2 * n) / 3 ? 'medium' : 'low'))
+  }
+  return out
+}
+
+/** Done over all tasks of a project, as a whole percent (0 when it has no tasks yet). */
+export function progressPct(tasks: { done: number; total: number }): number {
+  return tasks.total > 0 ? Math.round((tasks.done / tasks.total) * 100) : 0
+}
 
 /** Kanban columns are the project's status: stalled / waiting projects are active ones. */
 export function kanbanColumns<P extends Grouped & { status: string }>(projects: P[]): Record<KanbanColumn, P[]> {

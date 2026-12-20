@@ -46,10 +46,8 @@
   const dayLabel = (day: string) => dayFormat.format(new Date(`${day}T12:00:00Z`))
   const timeLabel = (iso: string) => timeFormat.format(new Date(iso))
   const chip = (on: boolean) =>
-    `rounded-full border px-2.5 py-1 text-xs transition-colors outline-none focus-visible:ring-2 -ring ${
-      on
-        ? 'border-foreground bg-foreground text-background'
-        : 'border-border text-foreground/70 hover:text-foreground'
+    `rounded-full px-2.5 py-1 text-xs transition-colors outline-none focus-visible:ring-2 -ring ${
+      on ? 'surface-light font-medium' : 'text-muted-foreground hover:text-foreground'
     }`
   const gatewayProviderSet = $derived(new Set<string>(data.gatewayProviders))
   let allCalls = $state<ActivityCallRow[]>([])
@@ -243,7 +241,7 @@
 <section class="mt-6" aria-label={m.chat_activity_log()} data-testid="activity-log">
   {#if data.modules.length > 1}
     <nav
-      class="mb-4 flex flex-wrap gap-1.5"
+      class="mb-4 inline-flex flex-wrap gap-0.5 rounded-full bg-muted p-0.5"
       aria-label={m.chat_activity_filter()}
       data-testid="activity-filter"
     >
@@ -485,13 +483,12 @@
   {#if totalPages > 1}
     <div class="mt-4 flex items-center justify-center gap-3">
       {#if currentPage > 1}
-        <button
+        <Button
+          variant="outline"
           onclick={() => {
             currentPage = currentPage - 1
-          }}
+          }}>{m.chat_activity_previous()}</Button
         >
-          <Button variant="outline" size="xs">{m.chat_activity_previous()}</Button>
-        </button>
       {/if}
       <span class="text-muted-foreground text-xs">
         {sort
@@ -499,13 +496,12 @@
           : m.chat_activity_page_groups({ page: currentPage, pages: totalPages, count: grouped.length })}
       </span>
       {#if currentPage < totalPages}
-        <button
+        <Button
+          variant="outline"
           onclick={() => {
             currentPage = currentPage + 1
-          }}
+          }}>{m.chat_activity_next()}</Button
         >
-          <Button variant="outline" size="xs">{m.chat_activity_next()}</Button>
-        </button>
       {/if}
     </div>
   {/if}

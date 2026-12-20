@@ -66,9 +66,11 @@ const SERVER_ONLY = (p) => p.split('/').includes('server') || /\.server\.[a-z]+$
  * their editors and view rules in src/lib/components/records, 20 files / ~138 KB): 156 files / 414,734
  * bytes before, 176 files / ~553 KB with it; the rest is headroom for the CRM / Contacts pages built on it.
  * Raise again only deliberately, with the reason here.
+ * Raised 2026-12-19 (owner: forms use shadcn-svelte's own parts, not hand-built ones): Select, Switch,
+ * Command (+ input-group), Toggle Group, Field, Button Group and Badge take the kit to 234 files / ~616 KB.
  */
-export const MAX_FILES = 200
-export const MAX_BYTES = 640_000
+export const MAX_FILES = 280
+export const MAX_BYTES = 760_000
 const PARAGLIDE = '$lib/paraglide/'
 /**
  * SvelteKit's generated route types. A module repo has no route manifest, so a type-only import of it

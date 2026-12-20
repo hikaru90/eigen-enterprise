@@ -1,8 +1,6 @@
 <script lang="ts">
   import type { AssistantController } from './assistant-controller.svelte'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
-  import PanelRightClose from '@lucide/svelte/icons/panel-right-close'
-  import PanelRightOpen from '@lucide/svelte/icons/panel-right-open'
   import { onMount, tick } from 'svelte'
   import { goto } from '$app/navigation'
   import type { Pathname } from '$app/types'
@@ -11,8 +9,10 @@
   import { m } from '$lib/paraglide/messages.js'
   import { appHref } from '$lib/shell/href'
   import { isApplePlatform, modKeyLabel } from '$lib/shell/shortcut-keys'
+  import ShimmerLabel from './shimmer-label.svelte'
   import { dictateInto } from '$lib/voice/dictation-insert'
   import VoiceDictation from '$lib/voice/voice-dictation.svelte'
+  import { busyStep, type BrainActivity, type BrainActivityKind } from './brain-activity'
   import GrowingField from './growing-field.svelte'
   import MemoryBrain from './memory-brain.svelte'
   import MemoryToast from './memory-toast.svelte'
@@ -72,6 +72,32 @@
   let returnTo: HTMLElement | null = null
   const search = new SpotlightSearch()
   const resultsId = 'assistant-spotlight-results'
+
+  /**
+   * What the brain is doing, for the line over the empty field at rest (owner,
+   * 2026-12-19): the one door sorting what was typed, then the chat's current step.
+   */
+  const SORTING: BrainActivity = { kind: 'sorting', at: 0 }
+  const brainBusy = $derived(assistant.door.busy || assistant.chat.busy)
+  const brainActivity = $derived(assistant.door.busy ? SORTING : assistant.chat.activity)
+  const stepNames: Record<BrainActivityKind, () => string> = {
+    thinking: () => m.brain_activity_thinking(),
+    searching: () => m.brain_activity_searching(),
+    reading: () => m.brain_activity_reading(),
+    writing: () => m.brain_activity_writing(),
+    sorting: () => m.brain_activity_sorting(),
+    working: () => m.brain_activity_working(),
+    waiting: () => m.brain_activity_waiting(),
+    remembering: () => m.brain_activity_remembering(),
+    cli: () => m.brain_activity_cli(),
+    done: () => m.brain_activity_done(),
+    error: () => m.brain_activity_error(),
+  }
+  /** The step's name while the brain works and the pill rests empty; null: the placeholder shows. */
+  const stepLine = $derived.by(() => {
+    if (!brainBusy || active || voiceActive || value) return null
+    return stepNames[busyStep(brainActivity)]()
+  })
 
   onMount(() => {
     touch = typesOnTouch()
@@ -194,13 +220,14 @@
 <svelte:window onkeydown={onWindowKeydown} />
 
 {#if active}
-  <!-- The dimmed page: a click anywhere on it closes the spotlight. Pressing it
-       must not move focus first (that would close without giving focus back). -->
+  <!-- The page behind goes out of focus (blurred under a light veil, not darkened: the calendar
+       dialog's focus-scrim); a click anywhere on it closes the spotlight. Pressing it must not
+       move focus first (that would close without giving focus back). -->
   <button
     type="button"
     tabindex="-1"
     aria-label={m.chat_close()}
-    class="spotlight-dim fixed inset-0 z-[55] cursor-default bg-overlay/40 backdrop-blur-[2px]"
+    class="spotlight-dim focus-scrim fixed inset-0 z-[55] cursor-default"
     onmousedown={(event) => event.preventDefault()}
     onclick={() => close(true)}
     data-testid="assistant-spotlight-backdrop"
@@ -221,7 +248,7 @@
       aria-modal={active ? 'true' : undefined}
       aria-label={active ? m.chat_bar_ask_label() : undefined}
       class={active
-        ? 'spotlight-in fixed inset-x-4 top-[18vh] z-[56] mx-auto flex min-h-14 max-w-2xl'
+        ? 'spotlight-in fixed inset-x-4 top-[20vh] z-[56] mx-auto flex min-h-16 max-w-[44rem]'
         : 'flex h-full min-w-0 flex-1'}
       onfocusin={onFocusIn}
       onfocusout={onFocusOut}
@@ -230,22 +257,31 @@
     >
       <form
         class={[
-          'ask-pill relative flex min-w-0 flex-1 transition-colors focus-within:ring-2 focus-within:ring-ring',
+          'ask-pill relative flex min-w-0 flex-1 transition-colors',
           active
-            ? 'items-end gap-3 rounded-[1.75rem] py-2 pr-2 pl-2 shadow-2xl'
-            : 'h-full items-center gap-2.5 rounded-full pr-1.5 pl-1 hover:bg-accent',
+            ? 'spotlight-surface items-end gap-3 rounded-[2rem] p-2.5'
+            : 'h-full items-center gap-2.5 rounded-full pr-2 pl-1',
         ]}
         onsubmit={submit}
         role="search"
       >
         <MemoryBrain saved={assistant.chat.memorySaved} {active} />
+        {#if stepLine}
+          <!-- Over the empty field at rest: what the brain is doing (the field keeps its place). -->
+          <span
+            class="pointer-events-none absolute inset-y-0 left-[2.875rem] flex items-center text-sm"
+            aria-hidden="true"
+          >
+            <ShimmerLabel text={stepLine} testid="assistant-bar-step" />
+          </span>
+        {/if}
         <GrowingField
           bind:ref={inputEl}
           bind:value
           maxLines={active ? 8 : 1}
           enterkeyhint={touch ? 'enter' : 'send'}
           autocomplete="off"
-          placeholder={m.chat_bar_placeholder()}
+          placeholder={stepLine ? '' : m.chat_bar_placeholder()}
           aria-label={m.chat_bar_ask_label()}
           aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
           data-testid="assistant-bar-input"
@@ -259,7 +295,7 @@
           aria-activedescendant={search.selected >= 0
             ? `${resultsId}-${search.selected}`
             : undefined}
-          class={active ? 'text-base outline-none' : 'text-sm outline-none'}
+          class={active ? 'text-lg outline-none' : 'text-sm outline-none'}
           hidden={voiceActive}
         />
         <!-- At rest a press must not move focus first: that floats the spotlight away from
@@ -270,7 +306,7 @@
           class={[
             'flex items-center',
             voiceActive ? 'min-w-0 flex-1' : 'shrink-0',
-            !active && 'pr-1',
+            active ? 'h-12' : 'pr-1',
           ]}
           onmousedown={(event) => {
             if (!active) event.preventDefault()
@@ -286,14 +322,18 @@
         {#if voiceActive}
           <!-- the voice bar holds the row: no Esc hint or Ask until the words are in -->
         {:else if active}
-          <kbd
-            class="chip chip-line pointer-events-none hidden shrink-0 text-muted-foreground sm:inline-flex"
-            data-testid="assistant-spotlight-hint"
-            aria-hidden="true">Esc</kbd
-          >
+          <!-- Every control sits in a row as tall as the brain and the Ask button, centred in
+               it; when the text grows to several lines they stay on its last line. -->
+          <span class="hidden h-12 shrink-0 items-center sm:flex">
+            <kbd
+              class="chip chip-line pointer-events-none text-muted-foreground"
+              data-testid="assistant-spotlight-hint"
+              aria-hidden="true">Esc</kbd
+            >
+          </span>
           <button
             type="submit"
-            class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            class="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             aria-label={m.chat_bar_ask()}
             disabled={!value.trim() || assistant.door.busy}
             data-testid="assistant-spotlight-submit"
@@ -313,47 +353,38 @@
       </form>
     </div>
   </div>
-  <button
-    type="button"
-    class="flex size-10 shrink-0 items-center justify-center rounded-full bg-card text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-    aria-label={assistant.open ? m.chat_panel_close() : m.chat_panel_open()}
-    aria-expanded={assistant.open}
-    aria-controls="assistant-panel"
-    onclick={() => assistant.toggle()}
-    data-testid="assistant-toggle"
-  >
-    {#if assistant.open}
-      <PanelRightClose class="size-4" aria-hidden="true" strokeWidth={1.75} />
-    {:else}
-      <PanelRightOpen class="size-4" aria-hidden="true" strokeWidth={1.75} />
-    {/if}
-  </button>
 </div>
 
 <style>
-  /* Restrained: a short fade with a slight settle, no bounce (owner taste). */
+  /* Opening is the calendar dialog's motion (layout.css focus-panel / focus-scrim,
+     docs/design/focus-blur-motion.md): the page behind blurs under a light veil while the
+     field condenses out of that blur. Only opacity, transform and filter animate. */
   .spotlight-in {
-    animation: assistant-spotlight-in 180ms cubic-bezier(0.2, 0, 0, 1) both;
+    transform-origin: 50% 35%;
+    animation: assistant-spotlight-in 420ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
   }
   .spotlight-dim {
-    animation: assistant-spotlight-dim 180ms ease-out both;
+    animation: assistant-spotlight-dim 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  /* A quiet edge instead of a focus ring: a hairline and a soft, wide shadow. */
+  .spotlight-surface {
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--foreground) 7%, transparent),
+      0 2px 6px -2px color-mix(in oklab, var(--foreground) 10%, transparent),
+      0 28px 64px -18px color-mix(in oklab, var(--foreground) 28%, transparent);
   }
   @keyframes -global-assistant-spotlight-in {
     from {
       opacity: 0;
-      transform: translateY(-6px) scale(0.98);
-    }
-    to {
-      opacity: 1;
-      transform: none;
+      transform: translateY(-12px) scale(0.92);
+      filter: blur(8px);
     }
   }
   @keyframes -global-assistant-spotlight-dim {
     from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
+      background-color: transparent;
+      -webkit-backdrop-filter: blur(0px) saturate(1);
+      backdrop-filter: blur(0px) saturate(1);
     }
   }
   @media (prefers-reduced-motion: reduce) {

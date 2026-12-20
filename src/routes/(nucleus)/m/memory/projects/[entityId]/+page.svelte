@@ -293,12 +293,11 @@
     }
   }
 
-  const ghostIconClass = 'h-auto rounded-md p-1.5 text-foreground hover:text-foreground/70'
-  const filledPillClass = 'h-auto shrink-0 rounded-md px-3 py-1 text-xs font-medium'
+  /** On a ghost xs Button: the chosen tab is the lit pill, the others sit flat on the track. */
   const viewPillClass = (active: boolean) =>
     active
-      ? 'rounded-md bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground'
-      : 'rounded-md px-3 py-1 text-xs text-muted-foreground hover:text-foreground'
+      ? 'surface-light font-medium'
+      : 'font-normal text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent'
 </script>
 
 <svelte:head><title>{docTitle(m.memory_task_project(), m.projects_title())}</title></svelte:head>
@@ -344,14 +343,15 @@
           >
             <span class="text-muted-foreground">{m.memory_tab_notes()}:</span>
             {#each data.documents as doc (doc.id)}
-              <a
+              <Button size="xs"
                 href={resolve(`/drive/file/${doc.id}`)}
-                class="border-border hover:bg-muted inline-flex max-w-56 items-center gap-1 rounded-full border px-2 py-0.5"
+                variant="secondary"
+                class="max-w-56 font-normal"
                 data-testid="project-document-link"
               >
                 <FileTextIcon class="size-3 shrink-0" aria-hidden="true" />
                 <span class="truncate">{doc.title || doc.preview || doc.id}</span>
-              </a>
+              </Button>
             {/each}
           </nav>
         {/if}
@@ -373,10 +373,10 @@
       </div>
       <div class="flex shrink-0 items-center gap-1" class:hidden={readOnly}>
         {#if project.status === 'active'}
-          <Button
+          <Button size="icon"
             type="button"
             variant="ghost"
-            class="h-auto rounded-full p-1.5 text-destructive hover:bg-destructive/10"
+            class="text-destructive hover:bg-destructive/10"
             aria-label={m.graph_timeline_delete_project()}
             onclick={() => (dismissOpen = true)}
           >
@@ -387,7 +387,7 @@
           <Button
             type="button"
             variant={completeIsProminent(completable) ? 'default' : 'outline'}
-            class={filledPillClass}
+            class="shrink-0"
             disabled={completing}
             onclick={() => void completeProject()}
             data-testid="project-complete"
@@ -399,7 +399,7 @@
         <Button
           type="button"
           variant="ghost"
-          class={ghostIconClass}
+          size="icon"
           aria-label={m.graph_timeline_edit_project()}
           onclick={() => (editOpen = true)}
         >
@@ -419,50 +419,54 @@
 
     <div class="flex flex-wrap items-center gap-2">
       <div
-        class="border-border flex items-center gap-0.5 rounded-full border bg-muted/20 p-0.5"
+        class="inline-flex items-center gap-0.5 rounded-full bg-muted p-0.5"
         role="tablist"
         aria-label={m.graph_timeline_project_views_aria()}
       >
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="xs"
           role="tab"
           class={viewPillClass(viewMode === 'list')}
           aria-selected={viewMode === 'list'}
           onclick={() => void setViewMode('list')}
         >
           {m.graph_timeline_project_view_list()}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="ghost"
+          size="xs"
           role="tab"
           class={viewPillClass(viewMode === 'timeline')}
           aria-selected={viewMode === 'timeline'}
           onclick={() => void setViewMode('timeline')}
         >
           {m.graph_timeline_project_view_timeline()}
-        </button>
+        </Button>
         {#if !readOnly}
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="xs"
             role="tab"
             class={viewPillClass(viewMode === 'kanban')}
             aria-selected={viewMode === 'kanban'}
             onclick={() => void setViewMode('kanban')}
           >
             {m.graph_timeline_project_view_kanban()}
-          </button>
+          </Button>
         {/if}
       </div>
 
       <div
-        class="border-border flex items-center gap-0.5 rounded-full border bg-muted/20 p-0.5"
+        class="inline-flex items-center gap-0.5 rounded-full bg-muted p-0.5"
         role="tablist"
         aria-label={m.graph_timeline_project_status_filter_aria()}
         data-testid="project-status-filter"
       >
         {#each statusFilterOptions as option (option.value)}
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="xs"
             role="tab"
             class={viewPillClass(statusFilter === option.value)}
             aria-selected={statusFilter === option.value}
@@ -471,7 +475,7 @@
             data-testid="project-status-filter-{option.value}"
           >
             {option.label}
-          </button>
+          </Button>
         {/each}
       </div>
     </div>
@@ -504,7 +508,6 @@
       </p>
       <Button
         type="button"
-        class="{filledPillClass} gap-1"
         disabled={reviewing}
         onclick={() => void openReview()}
         data-testid="project-review"

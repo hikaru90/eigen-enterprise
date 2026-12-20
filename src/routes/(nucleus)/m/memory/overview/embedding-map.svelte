@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { goto } from '$app/navigation'
   import { ENTITY_COLOR, entityKindLabel, moduleColor, moduleLabel, sourceKindLabel, WIKI_COLOR } from '$lib/memory/brain-overview'
+  import { Button } from '$lib/components/ui/button'
   import { resolveAppPath } from '$lib/navigation/resolve-app-path'
   import { m } from '$lib/paraglide/messages.js'
   import type { BrainEmbeddingMap, BrainEmbeddingPoint } from '$lib/server/brain/overview'
@@ -134,9 +135,10 @@
     <ul class="flex flex-wrap gap-2 border-t border-border px-4 py-2 text-xs">
       {#each groups as g (g.key)}
         <li>
-          <button
-            type="button"
-            class={['inline-flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60', hidden[g.key] ? 'text-muted-foreground line-through' : 'text-foreground']}
+          <Button
+            variant={hidden[g.key] ? 'ghost' : 'secondary'}
+            size="xs"
+            class="font-normal {hidden[g.key] ? 'text-muted-foreground line-through' : ''}"
             aria-pressed={!hidden[g.key]}
             onclick={() => (hidden = { ...hidden, [g.key]: !hidden[g.key] })}
             data-testid="embedding-legend-{g.key}"
@@ -150,7 +152,7 @@
             {/if}
             {g.label}
             <span class="tabular-nums text-muted-foreground">{g.count}</span>
-          </button>
+          </Button>
         </li>
       {/each}
     </ul>

@@ -76,14 +76,14 @@
 <div class="flex flex-col items-center gap-4" data-testid="ai-credit-buy">
   {#if confirmUrl}
     <p class="text-center text-sm text-balance" role="status">{m.ai_credit_confirm()}</p>
-    <Button href={confirmUrl} target="_blank" rel="noopener noreferrer" size="lg" data-testid="ai-credit-confirm">{m.ai_credit_confirm_open()}</Button>
+    <Button href={confirmUrl} target="_blank" rel="noopener noreferrer" data-testid="ai-credit-confirm">{m.ai_credit_confirm_open()}</Button>
   {:else}
     <div class="flex items-center gap-4" role="group" aria-label={m.ai_credit_amount()}>
       <Button variant="outline" size="icon" aria-label={m.ai_credit_less({ step: credit.stepEuros })} disabled={busy || euros <= credit.minEuros} onclick={() => choose(euros - credit.stepEuros)}><Minus aria-hidden="true" /></Button>
       <output class="min-w-24 text-center text-3xl font-light tabular-nums" aria-live="polite" data-testid="ai-credit-euros">{m.ai_credit_euros({ euros })}</output>
       <Button variant="outline" size="icon" aria-label={m.ai_credit_more({ step: credit.stepEuros })} disabled={busy || euros >= credit.maxEuros} onclick={() => choose(euros + credit.stepEuros)}><Plus aria-hidden="true" /></Button>
     </div>
-    <Button size="lg" class="min-w-64" disabled={busy} aria-busy={busy} onclick={() => void pay()} data-testid="ai-credit-pay">
+    <Button class="min-w-64" disabled={busy} aria-busy={busy} onclick={() => void pay()} data-testid="ai-credit-pay">
       {busy ? m.ai_credit_paying() : m.ai_credit_pay({ euros })}
     </Button>
     <p class="max-w-sm text-center text-xs text-balance text-muted-foreground">{m.ai_credit_fineprint()}</p>

@@ -45,16 +45,16 @@
       <div class="flex flex-wrap gap-2">
         {#if queue.paused}
           <form method="POST" action="?/queueResume" use:enhance>
-            <Button type="submit" size="sm" variant="outline" data-testid="queue-resume">{m.email_queue_resume()}</Button>
+            <Button type="submit" variant="outline" data-testid="queue-resume">{m.email_queue_resume()}</Button>
           </form>
         {:else}
           <form method="POST" action="?/queuePause" use:enhance>
-            <Button type="submit" size="sm" variant="ghost" data-testid="queue-pause">{m.email_queue_pause()}</Button>
+            <Button type="submit" variant="ghost" data-testid="queue-pause">{m.email_queue_pause()}</Button>
           </form>
         {/if}
         {#if queue.totals.failed > 0}
           <form method="POST" action="?/queueRetry" use:enhance>
-            <Button type="submit" size="sm" variant="outline" data-testid="queue-retry">{m.email_queue_retry_all()}</Button>
+            <Button type="submit" variant="outline" data-testid="queue-retry">{m.email_queue_retry_all()}</Button>
           </form>
         {/if}
       </div>
@@ -90,7 +90,7 @@
             {#if isAdmin}
               <form method="POST" action="?/queueRetry" use:enhance>
                 <input type="hidden" name="jobId" value={f.id} />
-                <Button type="submit" size="sm" variant="ghost">{m.email_queue_retry()}</Button>
+                <Button type="submit" variant="ghost">{m.email_queue_retry()}</Button>
               </form>
             {/if}
           </li>

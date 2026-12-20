@@ -41,7 +41,7 @@
 </script>
 
 <div class="flex flex-col items-start gap-2">
-  <Button type="button" size="sm" disabled={busy} onclick={open} data-testid="profile-message">
+  <Button type="button" disabled={busy} onclick={open} data-testid="profile-message">
     <MessageSquare aria-hidden="true" />{m.coworkers_message()}<span class="sr-only">: {name}</span>
   </Button>
   {#if failed}

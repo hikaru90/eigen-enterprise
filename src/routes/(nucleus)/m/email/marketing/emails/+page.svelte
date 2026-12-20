@@ -69,22 +69,24 @@
   <div class="mt-6 flex flex-wrap items-center gap-2" data-testid="owl-email-filter">
     <Input bind:value={query} placeholder={m.email_template_search()} class="h-8 w-56 text-sm" />
     {#each allTags as tag (tag)}
-      <button
-        type="button"
+      <Button
+        variant={selected.includes(tag) ? 'secondary' : 'ghost'}
+        size="xs"
         aria-pressed={selected.includes(tag)}
-        class="rounded-full border px-2.5 py-0.5 text-xs {selected.includes(tag) ? 'border-ring bg-muted font-medium' : 'border-border text-muted-foreground hover:bg-muted/50'}"
-        onclick={() => toggle(tag)}>{tag}</button
+        class={selected.includes(tag) ? 'font-medium' : 'font-normal text-muted-foreground'}
+        onclick={() => toggle(tag)}>{tag}</Button
       >
     {/each}
     {#if allTags.length > 0}
-      <button
-        type="button"
+      <Button
+        variant={untaggedOnly ? 'secondary' : 'ghost'}
+        size="xs"
         aria-pressed={untaggedOnly}
-        class="rounded-full border px-2.5 py-0.5 text-xs {untaggedOnly ? 'border-ring bg-muted font-medium' : 'border-border text-muted-foreground hover:bg-muted/50'}"
+        class={untaggedOnly ? 'font-medium' : 'font-normal text-muted-foreground'}
         onclick={() => {
           untaggedOnly = !untaggedOnly
           selected = []
-        }}>{m.email_template_untagged()}</button
+        }}>{m.email_template_untagged()}</Button
       >
     {/if}
   </div>
@@ -117,7 +119,7 @@
           <span class="flex flex-wrap items-center gap-1">
             {#each e.tags as tag (tag)}<span class="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">{tag}</span>{/each}
             {#if data.email.isAdmin}
-              <button type="button" class="text-xs text-muted-foreground underline-offset-4 hover:underline" onclick={() => (editing = e.id)}>{m.email_template_edit_tags()}</button>
+              <Button variant="link" class="h-auto p-0 text-xs font-normal text-muted-foreground" onclick={() => (editing = e.id)}>{m.email_template_edit_tags()}</Button>
             {/if}
           </span>
         {/if}

@@ -7,6 +7,7 @@
    * Same chrome / motion as graph-filters-toolbar search.
    */
   import { browser } from '$app/environment'
+  import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
   import {
@@ -198,19 +199,21 @@
         : 'flex-row items-center'}"
     >
       {#if searchFilterActive && !filterOpen}
-        <button
-          type="button"
-          class="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive/20 text-destructive transition-colors hover:bg-destructive/30 focus-visible:outline-none focus-visible:ring-1 -ring dark:bg-destructive/30 dark:hover:bg-destructive/40"
+        <Button
+          variant="destructive"
+          size="icon"
+          class="shrink-0"
           onclick={() => {
             setSearch('')
           }}
           aria-label={m.ui_clear_search_filter()}
         >
           <XIcon class="size-3" strokeWidth={2} aria-hidden="true" />
-        </button>
+        </Button>
       {/if}
-      <button
-        type="button"
+      <Button
+        variant={searchFilterActive || filterOpen ? 'secondary' : 'ghost'}
+        size="icon"
         class={graphFilterTriggerClass(searchFilterActive || filterOpen)}
         aria-label={triggerLabel}
         aria-expanded={filterOpen}
@@ -218,7 +221,7 @@
         onclick={onIconClick}
       >
         <SearchIcon class="size-3 shrink-0 opacity-90" strokeWidth={1.75} aria-hidden="true" />
-      </button>
+      </Button>
     </div>
 
     {#if filterOpen}

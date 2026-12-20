@@ -72,16 +72,16 @@
         aria-checked={data.ai.useEigenInference}
         aria-labelledby="eigen-inference-label"
         disabled={!data.canManageAi}
-        class="relative mt-0.5 inline-flex h-[18px] w-8 shrink-0 items-center rounded-full border border-transparent transition-colors outline-none focus-visible:ring-2 -ring disabled:cursor-not-allowed disabled:opacity-50 {data
+        class="relative mt-0.5 inline-flex h-[18px] w-8 shrink-0 flex-row items-center justify-start rounded-full p-0.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 {data
           .ai.useEigenInference
           ? 'bg-primary'
-          : 'bg-input'}"
+          : 'bg-foreground/20'}"
       >
         <span
-          class="pointer-events-none block size-4 rounded-full bg-background transition-transform {data
+          class="pointer-events-none block size-3.5 shrink-0 rounded-full bg-background transition-transform duration-150 {data
             .ai.useEigenInference
-            ? 'translate-x-[14px]'
-            : 'translate-x-0'}"
+            ? 'translate-x-3.5 dark:bg-primary-foreground'
+            : 'translate-x-0 dark:bg-foreground'}"
         ></span>
       </button>
     </form>
@@ -254,7 +254,7 @@
           </div>
 
           <div class="flex items-center gap-3">
-            <Button type="submit" variant="outline" size="sm">{m.settings_llm_save()}</Button>
+            <Button type="submit" variant="outline">{m.settings_llm_save()}</Button>
             {#if form?.llmMessage}
               <p class="text-sm text-muted-foreground" role="status">{form.llmMessage}</p>
             {/if}

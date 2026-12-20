@@ -29,6 +29,11 @@ export type CompanyProject = {
   nextAction: { title: string; responsibleId: string } | null
   /** Tasks of this project closed in the last 7 days (private ones counted, never named). */
   closedThisWeek: number
+  /**
+   * Every task of the project, from every store (the owner's task thoughts the viewer may read and the
+   * tasks assigned in it): how many are done and how many there are (archived ones left out). Counts only.
+   */
+  tasks: { done: number; total: number }
   createdAt: string
   /** ISO instant the project was completed; null unless completed. */
   completedAt: string | null

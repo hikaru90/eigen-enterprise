@@ -5,6 +5,7 @@
   import Paperclip from '@lucide/svelte/icons/paperclip'
   import Trash2 from '@lucide/svelte/icons/trash-2'
   import { enhance } from '$app/forms'
+  import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
   import { shortWhen } from './display'
 
@@ -64,11 +65,13 @@
         >
           <input type="hidden" name="draftId" value={d.id} />
           <input type="hidden" name="draftVersion" value={d.version} />
-          <button
+          <Button
+            variant="ghost"
+            size="icon"
             type="submit"
-            class="rounded-md p-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
+            class="text-muted-foreground"
             aria-label={m.email_draft_delete({ subject: d.subject || m.email_inbox_no_subject() })}
-            ><Trash2 class="size-4" aria-hidden="true" /></button
+            ><Trash2 class="size-4" aria-hidden="true" /></Button
           >
         </form>
       </li>

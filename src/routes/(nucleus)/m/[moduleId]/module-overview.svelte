@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { PageData } from './$types'
   import { resolve } from '$app/paths'
+  import { Button } from '$lib/components/ui/button'
   import ModuleSettingsSection from '$lib/components/module-settings-section.svelte'
   import OverviewModule from '$lib/components/overview-module.svelte'
   import PageFrame from '$lib/components/page/page-frame.svelte'
@@ -35,11 +36,7 @@
       <p class="mt-1 text-sm text-foreground/60">
         {m.modules_overview_inactive_body()}
       </p>
-      <a
-        href={resolve('/')}
-        class="mt-4 inline-flex h-8 items-center rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground outline-none hover:bg-primary/85 focus-visible:ring-2 -ring focus-visible:ring-offset-2"
-        >{m.modules_overview_open_chat()}</a
-      >
+      <Button href={resolve('/')} class="mt-4">{m.modules_overview_open_chat()}</Button>
     </section>
   {:else}
     <section class="mt-8" aria-labelledby="results-heading">

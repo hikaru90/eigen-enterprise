@@ -226,7 +226,7 @@
       </div>
       {#if isAdmin}
         <div class="flex items-center gap-3">
-          <Button type="submit" size="sm" disabled={busy === 'tokens'}>{m.email_design_save_values()}</Button>
+          <Button type="submit" disabled={busy === 'tokens'}>{m.email_design_save_values()}</Button>
           <span class="text-xs text-muted-foreground">{m.email_design_values_help()}</span>
         </div>
       {/if}
@@ -287,8 +287,8 @@
         {#if p.assetIds.length > 0}<p class="text-xs text-muted-foreground">{m.email_design_proposal_assets({ count: p.assetIds.length })}</p>{/if}
         {#if isAdmin}
           <div class="flex gap-2">
-            <Button type="submit" size="sm" disabled={busy === 'accept'} data-testid="design-accept">{m.email_design_accept()}</Button>
-            <Button type="submit" size="sm" variant="outline" formaction="?/dismiss" disabled={busy === 'accept'}>{m.email_design_dismiss()}</Button>
+            <Button type="submit" disabled={busy === 'accept'} data-testid="design-accept">{m.email_design_accept()}</Button>
+            <Button type="submit" variant="outline" formaction="?/dismiss" disabled={busy === 'accept'}>{m.email_design_dismiss()}</Button>
           </div>
         {/if}
       </form>
@@ -304,7 +304,7 @@
     <p class="max-w-3xl text-sm text-muted-foreground">{m.email_design_notes_intro()}</p>
     <form method="POST" action="?/notes" use:enhance={enhanced('notes')} class="max-w-3xl space-y-2">
       <Textarea name="notes" rows={10} value={data.design.notes} disabled={!isAdmin} class="font-mono text-xs" data-testid="design-notes" />
-      {#if isAdmin}<Button type="submit" size="sm" disabled={busy === 'notes'}>{m.email_design_save_notes()}</Button>{/if}
+      {#if isAdmin}<Button type="submit" disabled={busy === 'notes'}>{m.email_design_save_notes()}</Button>{/if}
       {#if feedback('notes')?.ok}<p class="text-sm" role="status">{m.email_saved()}</p>{/if}
       {#if shownErrorOf(feedback('notes'))}<ErrorNotice {...shownErrorOf(feedback('notes'))!} />{/if}
     </form>
@@ -375,9 +375,9 @@
             </div>
             <p class="truncate text-sm font-medium" title={a.name}>{a.name}</p>
             <p class="text-xs text-muted-foreground">{a.kind} · {a.mime} · {kb(a.size)}</p>
-            <button type="button" class="text-xs underline-offset-4 hover:underline" onclick={() => void copyUrl(a.url)}>
+            <Button variant="link" class="h-auto justify-start p-0 text-xs font-normal text-foreground" onclick={() => void copyUrl(a.url)}>
               {copied === a.url ? m.email_asset_copied() : m.email_asset_copy_url()}
-            </button>
+            </Button>
             {#if isAdmin}
               <form method="POST" action="?/asset" enctype="multipart/form-data" use:enhance={enhanced('asset')} class="flex flex-wrap items-center gap-1.5">
                 <input type="hidden" name="id" value={a.id} />

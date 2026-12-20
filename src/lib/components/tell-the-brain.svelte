@@ -1,6 +1,7 @@
 <script lang="ts">
   import Sparkles from '@lucide/svelte/icons/sparkles'
   import { assistantIfOn } from '$lib/components/assistant/context'
+  import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
 
   /**
@@ -22,15 +23,15 @@
 >
   {#if assistant}
     <p class="min-w-0">{m.memory_tell_brain()}</p>
-    <button
-      type="button"
-      class="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-sm text-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60"
+    <Button
+      variant="outline"
+      class="shrink-0"
       data-testid="tell-the-brain-open"
       onclick={() => assistant.focusBar()}
     >
       <Sparkles class="size-4" aria-hidden="true" />
       {m.memory_tell_brain_open()}
-    </button>
+    </Button>
   {:else}
     <p class="min-w-0" data-testid="tell-the-brain-off">{m.memory_tell_brain_off()}</p>
   {/if}

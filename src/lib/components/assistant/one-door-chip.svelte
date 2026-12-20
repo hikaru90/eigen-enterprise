@@ -2,6 +2,7 @@
   /* eslint-disable svelte/no-navigation-without-resolve -- the href arrives from memory.route_input
      (an app path with a query, built server-side by intakeItemHref), not a route literal */
   import type { InputRoute, OneDoor } from './one-door.svelte'
+  import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
   import { ROUTES } from './one-door.svelte'
 
@@ -46,27 +47,27 @@
     {:else if door.state.kind === 'filed'}
       <span>{m.one_door_filed({ route: label(door.state.route) })}</span>
       <a class="underline-offset-2 hover:underline" href={door.state.url} data-testid="one-door-open">{m.one_door_open()}</a>
-      <button type="button" class="underline-offset-2 hover:underline" onclick={() => (changing = !changing)} data-testid="one-door-change">
+      <Button variant="link" size="xs" class="h-auto px-0 text-inherit underline-offset-2" onclick={() => (changing = !changing)} data-testid="one-door-change">
         {m.one_door_change()}
-      </button>
+      </Button>
       {#if changing}
         {@const current = door.state.route}
         {#each ROUTES.filter((r) => r !== current) as r (r)}
-          <button type="button" class="chip chip-line" onclick={() => pick(r)} data-testid="one-door-choice-{r}">{label(r)}</button>
+          <Button variant="outline" size="xs" onclick={() => pick(r)} data-testid="one-door-choice-{r}">{label(r)}</Button>
         {/each}
       {/if}
     {:else if door.state.kind === 'unsure'}
       <span>{m.one_door_unsure()}</span>
       {#each door.state.choices as r (r)}
-        <button type="button" class="chip chip-line" onclick={() => pick(r)} data-testid="one-door-choice-{r}">{label(r)}</button>
+        <Button variant="outline" size="xs" onclick={() => pick(r)} data-testid="one-door-choice-{r}">{label(r)}</Button>
       {/each}
     {:else if door.state.kind === 'failed'}
       {@const text = door.state.text}
       <span class="text-destructive" data-testid="one-door-error">{m.one_door_failed({ error: door.state.error })}</span>
-      <button type="button" class="underline-offset-2 hover:underline" onclick={() => retry(text)}>{m.one_door_retry()}</button>
+      <Button variant="link" size="xs" class="h-auto px-0 text-inherit underline-offset-2" onclick={() => retry(text)}>{m.one_door_retry()}</Button>
     {/if}
     {#if door.state.kind !== 'routing'}
-      <button type="button" class="ml-auto text-muted-foreground hover:text-foreground" onclick={() => door.dismiss()} aria-label={m.one_door_dismiss()}>×</button>
+      <Button variant="ghost" size="icon-xs" class="ml-auto text-muted-foreground" onclick={() => door.dismiss()} aria-label={m.one_door_dismiss()}>×</Button>
     {/if}
   </div>
 {/if}

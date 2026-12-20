@@ -5,6 +5,7 @@
   import { invalidateAll } from '$app/navigation'
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { Button } from '$lib/components/ui/button'
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import type { AgentReport } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
@@ -144,10 +145,6 @@
 
   const input =
     'border-input bg-card h-9 w-full border px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring'
-  const primary =
-    'h-9 bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50'
-  const secondary =
-    'h-9 border border-border px-3 text-xs hover:border-primary disabled:cursor-not-allowed disabled:opacity-50'
 </script>
 
 <svelte:head>
@@ -194,8 +191,8 @@
           class="border-input bg-card h-9 min-w-0 flex-1 border px-2.5 font-mono text-xs tracking-wide"
           onfocus={(e) => e.currentTarget.select()}
         />
-        <button type="button" class={secondary} onclick={() => copyCode(recoveryCode)}
-          >{copied ? m.settings_backups_copied() : m.settings_backups_copy()}</button
+        <Button variant="outline" type="button" onclick={() => copyCode(recoveryCode)}
+          >{copied ? m.settings_backups_copied() : m.settings_backups_copy()}</Button
         >
       </div>
       <label class="flex items-center gap-2 text-xs">
@@ -206,12 +203,11 @@
         />
         {m.settings_backups_code_stored()}
       </label>
-      <button
+      <Button
         type="button"
-        class={primary}
         disabled={!codeStored}
         onclick={() => (codeDismissed = true)}
-        data-testid="backups-recovery-code-done">{m.settings_backups_done()}</button
+        data-testid="backups-recovery-code-done">{m.settings_backups_done()}</Button
       >
     </section>
   {:else}
@@ -247,11 +243,10 @@
               }
             }}
           >
-            <button
+            <Button
               type="submit"
-              class={primary}
               disabled={running || busy === 'run'}
-              data-testid="backups-run-now">{running ? m.settings_backups_backing_up() : m.settings_backups_back_up_now()}</button
+              data-testid="backups-run-now">{running ? m.settings_backups_backing_up() : m.settings_backups_back_up_now()}</Button
             >
           </form>
         {/if}
@@ -415,19 +410,20 @@
                           }}
                         >
                           <input type="hidden" name="snapshotId" value={snap.id} />
-                          <button
+                          <Button
+                            variant="outline"
                             type="submit"
-                            class="h-8 border border-border px-2.5 text-xs hover:border-primary disabled:cursor-not-allowed disabled:opacity-50"
                             disabled={checking || restoring || running || checkBusy !== null}
-                            data-testid="backups-check">{m.settings_backups_check_word()}</button
+                            data-testid="backups-check">{m.settings_backups_check_word()}</Button
                           >
                         </form>
-                        <a
+                        <Button
+                          variant="outline"
                           href={resolve('/(nucleus)/settings/backups/restore/[snapshot]', {
                             snapshot: snap.id,
                           })}
-                          class="inline-flex h-8 items-center border border-border px-2.5 text-xs hover:border-red-700 dark:hover:border-destructive"
-                          data-testid="backups-restore">{m.settings_backups_restore_link()}</a
+                          class="hover:text-red-700 dark:hover:text-destructive"
+                          data-testid="backups-restore">{m.settings_backups_restore_link()}</Button
                         >
                       </div>
                     </td>
@@ -584,18 +580,17 @@
           {m.settings_backups_minute_random()}
         </p>
         <div class="flex flex-wrap items-center gap-2">
-          <button
+          <Button
+            variant="outline"
             type="submit"
             formaction="?/test"
-            class={secondary}
             disabled={busy !== null}
             data-testid="backups-test"
           >
             {busy === 'test' ? m.settings_backups_testing() : m.settings_backups_test_connection()}
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
-            class={primary}
             disabled={!tested || busy !== null}
             data-testid="backups-save"
           >
@@ -604,7 +599,7 @@
               : status.configured
                 ? m.settings_backups_save_changes()
                 : m.settings_backups_save_and_turn_on()}
-          </button>
+          </Button>
           {#if !tested}
             <span class="text-xs text-muted-foreground">{m.settings_backups_test_first()}</span>
           {/if}

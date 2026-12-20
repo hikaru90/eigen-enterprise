@@ -19,7 +19,6 @@
 </script>
 
 <Button
-  size="lg"
   class={cn('min-w-32', className)}
   {...rest}
   disabled={rest.disabled || busy}

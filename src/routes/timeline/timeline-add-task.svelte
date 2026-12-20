@@ -62,7 +62,7 @@
       type="submit"
       variant="outline"
       size="icon"
-      class="size-9 shrink-0"
+      class="shrink-0"
       title={m.graph_timeline_add_task_submit()}
       disabled={!canAdd}
     >

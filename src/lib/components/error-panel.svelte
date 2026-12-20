@@ -67,10 +67,10 @@
     />
   </div>
   {#if signedIn}
-    <Button href={resolve('/')} class="mt-8" size="lg" data-testid="error-back">{m.ui_error_back_dashboard()}</Button
+    <Button href={resolve('/')} class="mt-8" data-testid="error-back">{m.ui_error_back_dashboard()}</Button
     >
   {:else}
-    <Button href={resolve('/login')} class="mt-8" size="lg" data-testid="error-back">{m.auth_sign_in()}</Button
+    <Button href={resolve('/login')} class="mt-8" data-testid="error-back">{m.auth_sign_in()}</Button
     >
   {/if}
 </div>

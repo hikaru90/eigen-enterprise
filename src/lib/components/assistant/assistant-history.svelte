@@ -68,7 +68,7 @@
         class="mx-2 flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm"
       >
         <span class="text-foreground/70">{failed}</span>
-        <Button size="sm" variant="outline" onclick={() => void load()}>{m.chat_try_again()}</Button>
+        <Button variant="outline" onclick={() => void load()}>{m.chat_try_again()}</Button>
       </div>
     {:else if runs === null}
       <div class="flex justify-center py-6">
@@ -79,7 +79,7 @@
         class="mx-2 flex flex-col items-start gap-2 rounded-md border border-border px-3 py-3 text-sm"
       >
         <p class="text-foreground/60">{m.chat_history_empty()}</p>
-        <Button size="sm" variant="outline" onclick={() => assistant.newConversation()}
+        <Button variant="outline" onclick={() => assistant.newConversation()}
           >{m.chat_history_start()}</Button
         >
       </div>
@@ -152,7 +152,7 @@
                   <Button
                     size="icon"
                     variant="ghost"
-                    class="size-7 shrink-0 text-muted-foreground hover:text-foreground [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/run:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100"
+                    class="shrink-0 text-muted-foreground hover:text-foreground [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/run:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100"
                     aria-label={m.chat_history_rename_label()}
                     title={m.chat_rename()}
                     data-testid="assistant-history-rename"

@@ -91,7 +91,7 @@ async function dispatchOneEventReminder(
   const o: L = { locale: await memberUiLocale(row.userId) }
   const title = KIND_LABELS[row.kind]?.(o) ?? m.graph_temporal_kind_inferred_event({}, o)
   const body = m.event_reminder_push_body({ minutes: row.leadMinutes, summary: row.semanticSummary }, o)
-  const url = `/m/memory/projects?event=${row.temporalEventId}#todos`
+  const url = `/m/memory/tasks?event=${row.temporalEventId}`
   const tag = `event-${row.temporalEventId}-${row.leadMinutes}`
 
   // Push and email are independent channels: each channel failure is logged

@@ -25,7 +25,7 @@
   description={m.chat_conversations_line()}
 >
   {#snippet actions()}
-    <Button size="sm" onclick={() => assistant.newConversation()} data-testid="runs-new"
+    <Button onclick={() => assistant.newConversation()} data-testid="runs-new"
       >{m.chat_new_conversation()}</Button
     >
   {/snippet}
@@ -38,7 +38,7 @@
     data-testid="runs-empty"
   >
     <span>{m.chat_conversations_empty()}</span>
-    <Button size="sm" variant="outline" onclick={() => assistant.focusBar()}
+    <Button variant="outline" onclick={() => assistant.focusBar()}
       >{m.chat_bar_ask_label()}</Button
     >
   </div>
@@ -77,7 +77,7 @@
               <Button
                 size="icon"
                 variant="ghost"
-                class="size-7 shrink-0 text-muted-foreground hover:text-foreground [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/run:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100"
+                class="shrink-0 text-muted-foreground hover:text-foreground [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/run:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100"
                 aria-label={m.chat_history_rename_label()}
                 title={m.chat_rename()}
                 data-testid="runs-item-rename"

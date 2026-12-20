@@ -191,6 +191,8 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/calendar ?/acceptProposal': tool('calendar.accept_proposal'),
   '/(nucleus)/m/calendar ?/respond': tool('calendar.respond'),
   '/(nucleus)/m/calendar ?/callNotes': tool('calendar.call_notes'),
+  // The event dialog's guest field: contacts and people mailed with, as you type (owner 2026-12-19).
+  '/(nucleus)/m/calendar ?/people': tool('email.recipient_suggest'),
   '/(nucleus)/m/calendar/booking ?/createBookingPage': tool('calendar.create_booking_page'),
   '/(nucleus)/m/calendar/booking ?/updateBookingPage': tool('calendar.update_booking_page'),
   '/(nucleus)/m/calendar/booking ?/setBookingActive': tool('calendar.update_booking_page'),
@@ -417,10 +419,10 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/memory/settings ?/rebuildGraph': tool('brain.graph_rebuild'),
   // Company brain › Wiki (owner, 2026-12-10): "Correct this page".
   '/(nucleus)/m/memory/wiki ?/correct': tool('brain.wiki_correct'),
-  '/(nucleus)/m/memory/projects ?/comment': tool('tasks.comment'),
-  '/(nucleus)/m/memory/projects ?/complete': tool('tasks.complete'),
-  '/(nucleus)/m/memory/projects ?/seen': tool('tasks.mark_seen'),
   '/(nucleus)/m/memory/projects ?/status': tool('memory.set_project_status'),
+  '/(nucleus)/m/memory/tasks ?/comment': tool('tasks.comment'),
+  '/(nucleus)/m/memory/tasks ?/complete': tool('tasks.complete'),
+  '/(nucleus)/m/memory/tasks ?/seen': tool('tasks.mark_seen'),
   '/api/capture/category POST': tool('memory.set_thought_category'),
   '/api/tasks/closures/[closureId]/applause POST': tool('tasks.applaud'),
   '/api/tasks/closures/[closureId]/applause DELETE': tool('tasks.unapplaud'),

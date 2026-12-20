@@ -122,7 +122,7 @@
       type="button"
       variant="ghost"
       size="icon"
-      class="size-8 shrink-0 text-foreground hover:text-foreground/70"
+      class="shrink-0 text-foreground hover:text-foreground/70"
       disabled={loading}
       onclick={dismiss}
       aria-label={m.ui_grounding_dismiss()}
@@ -144,8 +144,6 @@
       <Button
         type="button"
         variant="ghost"
-        size="sm"
-        class="text-sm"
         disabled={loading}
         onclick={dismiss}
       >
@@ -154,8 +152,6 @@
       <Button
         type="button"
         variant="outline"
-        size="sm"
-        class="text-sm"
         disabled={loading}
         onclick={() => submitRelevanceAction('archive')}
       >
@@ -163,8 +159,6 @@
       </Button>
       <Button
         type="button"
-        size="sm"
-        class="text-sm"
         disabled={loading}
         onclick={() => submitRelevanceAction('keep')}
       >
@@ -188,8 +182,6 @@
       <Button
         type="button"
         variant="ghost"
-        size="sm"
-        class="text-sm"
         disabled={loading}
         onclick={dismiss}
       >
@@ -197,8 +189,6 @@
       </Button>
       <Button
         type="button"
-        size="sm"
-        class="text-sm"
         disabled={!answer.trim() || loading}
         onclick={submitGroundingAnswer}
       >

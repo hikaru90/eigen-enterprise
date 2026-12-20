@@ -102,7 +102,6 @@
           <Button
             type="button"
             variant="outline"
-            size="sm"
             disabled={testing !== null}
             onclick={() => void test(d.id)}
             data-testid={`push-device-test-${d.id}`}

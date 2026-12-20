@@ -62,7 +62,7 @@
 {#if !connected}
   <div class="rounded-lg border border-border px-4 py-4 text-sm" data-testid="email-not-connected">
     <p>{m.email_inbox_outbox_not_connected()}</p>
-    <Button class="mt-3" size="sm" href="/m/email/setup" data-testid="email-go-setup">{m.email_inbox_outbox_set_up()}</Button>
+    <Button class="mt-3" href="/m/email/setup" data-testid="email-go-setup">{m.email_inbox_outbox_set_up()}</Button>
   </div>
 {:else}
   <div class="flex flex-col gap-8">

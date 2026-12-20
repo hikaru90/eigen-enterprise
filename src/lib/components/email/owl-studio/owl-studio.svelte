@@ -711,7 +711,7 @@
     return html ? `<!DOCTYPE html><html><body style="margin:0;background:#fff">${html}</body></html>` : ''
   }
 
-  const iconButton = 'rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30'
+  const iconButton = 'text-muted-foreground disabled:opacity-30'
   const fieldClass = 'h-7 min-w-0 rounded-md border border-input bg-transparent px-1.5 text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring'
 </script>
 
@@ -728,12 +728,12 @@
       </h2>
       <div class="flex items-center gap-1">
         {#if aiEndpoint && canEdit}
-          <Button size="sm" variant="outline" onclick={() => (aiTarget = { kind: 'email' })} title={m.email_ai_open_email()} data-testid="owl-ai">
+          <Button variant="outline" onclick={() => (aiTarget = { kind: 'email' })} title={m.email_ai_open_email()} data-testid="owl-ai">
             <Sparkles />
             {m.email_ai_button()}
           </Button>
         {/if}
-        <Button size="sm" variant="outline" onclick={() => (addOpen = !addOpen)} aria-expanded={addOpen} data-testid="owl-add">
+        <Button variant="outline" onclick={() => (addOpen = !addOpen)} aria-expanded={addOpen} data-testid="owl-add">
           <Plus />
           {m.email_owl_add()}
         </Button>
@@ -863,23 +863,25 @@
                   </button>
                 {/if}
                 <div class="flex items-center">
-                  <button type="button" class={iconButton} aria-label={m.email_owl_rename()} title={m.email_owl_rename()} onclick={() => startRename(section)}><Pencil class="size-3.5" /></button>
-                  <button type="button" class={iconButton} aria-label={m.email_owl_move_up()} title={m.email_owl_move_up()} disabled={i === 0} onclick={() => moveSection(section.id, -1)}><ChevronUp class="size-3.5" /></button>
-                  <button type="button" class={iconButton} aria-label={m.email_owl_move_down()} title={m.email_owl_move_down()} disabled={i === currentDoc.sections.length - 1} onclick={() => moveSection(section.id, 1)}><ChevronDown class="size-3.5" /></button>
-                  <button type="button" class={iconButton} aria-label={m.email_owl_duplicate()} title={m.email_owl_duplicate()} onclick={() => duplicateSection(section)}><Copy class="size-3.5" /></button>
+                  <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_rename()} title={m.email_owl_rename()} onclick={() => startRename(section)}><Pencil class="size-3.5" /></Button>
+                  <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_move_up()} title={m.email_owl_move_up()} disabled={i === 0} onclick={() => moveSection(section.id, -1)}><ChevronUp class="size-3.5" /></Button>
+                  <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_move_down()} title={m.email_owl_move_down()} disabled={i === currentDoc.sections.length - 1} onclick={() => moveSection(section.id, 1)}><ChevronDown class="size-3.5" /></Button>
+                  <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_duplicate()} title={m.email_owl_duplicate()} onclick={() => duplicateSection(section)}><Copy class="size-3.5" /></Button>
                   {#if canEdit && saveSection}
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
                       class={iconButton}
                       aria-label={savedOf(section) ? m.email_section_update_button() : m.email_section_save_button()}
                       title={savedOf(section) ? m.email_section_update_button() : m.email_section_save_button()}
                       onclick={() => openSave(section)}
-                      data-testid={`owl-save-section-${i}`}><BookmarkPlus class="size-3.5" /></button
+                      data-testid={`owl-save-section-${i}`}><BookmarkPlus class="size-3.5" /></Button
                     >
                   {/if}
                   {#if aiEndpoint && canEdit}
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
                       class={iconButton}
                       aria-label={m.email_ai_open_section()}
                       title={m.email_ai_open_section()}
@@ -887,16 +889,17 @@
                         selectSection(section)
                         aiTarget = { kind: 'section', sectionId: section.id, label: section.label }
                       }}
-                      data-testid={`owl-ai-section-${i}`}><Sparkles class="size-3.5" /></button
+                      data-testid={`owl-ai-section-${i}`}><Sparkles class="size-3.5" /></Button
                     >
                   {/if}
-                  <button
-                    type="button"
-                    class="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    class="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                     aria-label={m.email_owl_remove()}
                     title={m.email_owl_remove()}
                     onclick={() => removeSection(section.id)}
-                    data-testid={`owl-remove-${i}`}><Trash2 class="size-3.5" /></button
+                    data-testid={`owl-remove-${i}`}><Trash2 class="size-3.5" /></Button
                   >
                 </div>
               </div>
@@ -910,31 +913,33 @@
   <!-- Preview -->
   <section class="flex min-w-0 flex-col rounded-lg border border-border p-3" aria-label={m.email_owl_preview_title()}>
     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-0.5 rounded-md border border-border p-0.5" role="group" aria-label={m.email_owl_device()}>
-        <button
-          type="button"
+      <div class="inline-flex items-center gap-0.5 rounded-full bg-muted p-0.5" role="group" aria-label={m.email_owl_device()}>
+        <Button
+          variant={device === 'desktop' ? 'secondary' : 'ghost'}
+          size="xs"
           aria-pressed={device === 'desktop'}
-          class="flex items-center gap-1 rounded px-2 py-1 text-xs {device === 'desktop' ? 'bg-muted font-medium' : 'text-muted-foreground'}"
-          onclick={() => (device = 'desktop')}><Monitor class="size-3.5" />{m.email_owl_desktop()}</button
+          class={device === 'desktop' ? '' : 'text-muted-foreground hover:text-foreground'}
+          onclick={() => (device = 'desktop')}><Monitor class="size-3.5" />{m.email_owl_desktop()}</Button
         >
-        <button
-          type="button"
+        <Button
+          variant={device === 'mobile' ? 'secondary' : 'ghost'}
+          size="xs"
           aria-pressed={device === 'mobile'}
-          class="flex items-center gap-1 rounded px-2 py-1 text-xs {device === 'mobile' ? 'bg-muted font-medium' : 'text-muted-foreground'}"
-          onclick={() => (device = 'mobile')}><Smartphone class="size-3.5" />{m.email_owl_mobile()}</button
+          class={device === 'mobile' ? '' : 'text-muted-foreground hover:text-foreground'}
+          onclick={() => (device = 'mobile')}><Smartphone class="size-3.5" />{m.email_owl_mobile()}</Button
         >
       </div>
       {#if errorCount > 0 || warningCount > 0}
-        <button
-          type="button"
+        <Button
+          variant={errorCount > 0 ? 'destructive' : 'secondary'}
+          size="xs"
           aria-expanded={issuesOpen}
-          class="flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs {errorCount > 0 ? 'border-destructive/40 text-destructive' : 'border-border text-muted-foreground'}"
           onclick={() => (issuesOpen = !issuesOpen)}
           data-testid="owl-issues-toggle"
         >
           {#if errorCount > 0}<XCircle class="size-3.5" />{errorCount === 1 ? m.email_owl_errors_one({ count: errorCount }) : m.email_owl_errors_other({ count: errorCount })}{/if}
           {#if warningCount > 0}<AlertTriangle class="size-3.5" />{warningCount === 1 ? m.email_owl_warnings_one({ count: warningCount }) : m.email_owl_warnings_other({ count: warningCount })}{/if}
-        </button>
+        </Button>
       {/if}
     </div>
 
@@ -993,9 +998,9 @@
         {inspector ? m.email_owl_element() : selectedSection ? m.email_owl_content() : m.email_owl_details()}
       </h2>
       {#if inspector}
-        <button type="button" class="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onclick={clearSelection}>
+        <Button variant="link" size="xs" class="h-auto px-0 text-muted-foreground hover:text-foreground" onclick={clearSelection}>
           {m.email_owl_clear_selection()}
-        </button>
+        </Button>
       {/if}
     </div>
 
@@ -1004,9 +1009,9 @@
         {#if selectedIsEmailContainer}
           <div class="rounded-md bg-muted/50 px-2.5 py-2 text-xs text-muted-foreground">
             <p>{m.email_owl_container_help()}</p>
-            <button type="button" class="mt-1.5 text-foreground underline underline-offset-4" onclick={clearSectionBackgrounds}>
+            <Button variant="link" size="xs" class="mt-1.5 h-auto px-0 text-foreground underline" onclick={clearSectionBackgrounds}>
               {m.email_owl_clear_section_bg()}
-            </button>
+            </Button>
             <span class="mt-0.5 block">{m.email_owl_clear_section_bg_help()}</span>
           </div>
         {/if}
@@ -1022,14 +1027,15 @@
           <nav class="flex flex-wrap items-center gap-1 text-xs text-muted-foreground" aria-label={m.email_owl_element()}>
             {#each inspector.breadcrumbs as crumb, i (crumb.owlId)}
               {#if i > 0}<span aria-hidden="true">/</span>{/if}
-              <button
-                type="button"
-                class="rounded px-1 font-mono hover:bg-muted hover:text-foreground {crumb.owlId === selectedOwlId ? 'bg-muted text-foreground' : ''}"
+              <Button
+                variant="ghost"
+                size="xs"
+                class="font-mono {crumb.owlId === selectedOwlId ? 'bg-muted text-foreground' : ''}"
                 onpointerenter={() => setBreadcrumbHover(crumb.owlId)}
                 onpointerleave={() => setBreadcrumbHover(null)}
                 onfocus={() => setBreadcrumbHover(crumb.owlId)}
                 onblur={() => setBreadcrumbHover(null)}
-                onclick={() => selectOwlId(crumb.owlId, selectedId)}>&lt;{crumb.tag}&gt;</button
+                onclick={() => selectOwlId(crumb.owlId, selectedId)}>&lt;{crumb.tag}&gt;</Button
               >
             {/each}
           </nav>
@@ -1102,7 +1108,7 @@
                 {:else}
                   <input bind:value={row.value} onchange={applyStyleRows} aria-label={row.prop} class="{fieldClass} flex-1 font-mono" />
                 {/if}
-                <button type="button" class={iconButton} aria-label={m.email_owl_remove_row()} onclick={() => removeStyleRow(index)}>×</button>
+                <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_remove_row()} onclick={() => removeStyleRow(index)}>×</Button>
               </div>
             {/each}
           </div>
@@ -1116,7 +1122,7 @@
               <div class="flex gap-1">
                 <input bind:value={row.name} onchange={applyAttrRows} aria-label={m.email_owl_attribute_name()} class="{fieldClass} w-20 shrink-0 font-mono" />
                 <input bind:value={row.value} onchange={applyAttrRows} aria-label={m.email_owl_attribute_value()} class="{fieldClass} flex-1 font-mono" />
-                <button type="button" class={iconButton} aria-label={m.email_owl_remove_row()} onclick={() => removeAttrRow(index)}>×</button>
+                <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_remove_row()} onclick={() => removeAttrRow(index)}>×</Button>
               </div>
             {/each}
           </div>
@@ -1159,9 +1165,9 @@
           <div class="space-y-1.5 {slot.owlId === editOwlId ? 'rounded-md border border-ring p-2' : ''}">
             <div class="flex items-baseline justify-between gap-2 text-xs">
               <label class="font-medium" for={fieldId}>{slot.label ?? slot.name}</label>
-              <button type="button" class="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onclick={() => selectOwlId(slot.owlId, selectedSection?.id ?? null)}>
+              <Button variant="link" size="xs" class="h-auto px-0 text-muted-foreground hover:text-foreground" onclick={() => selectOwlId(slot.owlId, selectedSection?.id ?? null)}>
                 {m.email_owl_select_element()}
-              </button>
+              </Button>
             </div>
             {#if slot.type === 'text'}
               <Textarea

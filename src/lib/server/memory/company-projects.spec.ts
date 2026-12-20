@@ -17,6 +17,7 @@ function facts(over: Partial<ProjectFacts> & { id: string }): ProjectFacts {
     people: [],
     nextAction: { title: 'Do it', responsibleId: 'ann' },
     closedThisWeek: 0,
+    tasks: { done: 0, total: 0 },
     createdAt: '2026-11-01T00:00:00.000Z',
     completedAt: null,
     ...over,

@@ -103,7 +103,7 @@
       </CompanyHeader>
       {#if brainTabs.length > 0}
         <nav
-          class="mt-5 flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full bg-muted p-1"
+          class="mt-5 flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full bg-muted p-0.5"
           aria-label={m.brain_nav_pages()}
           data-testid="memory-nav"
         >
@@ -114,7 +114,7 @@
               data-testid="memory-tab-{tab.id}"
               class="shrink-0 rounded-full px-3.5 py-1.5 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {header.current ===
               tab.id
-                ? 'bg-card font-medium text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08)]'
+                ? 'surface-light font-medium'
                 : 'text-muted-foreground hover:text-foreground'}">{tab.label}</a
             >
           {/each}

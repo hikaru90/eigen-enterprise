@@ -66,10 +66,10 @@
             >
           </div>
         </button>
-        <Button
+        <Button size="xs"
           type="button"
-          variant="ghost"
-          class="h-auto shrink-0 rounded-full border border-border px-2 py-0.5 text-xs text-foreground hover:text-foreground/70"
+          variant="secondary"
+          class="shrink-0"
           onclick={() => onAssign(task)}
         >
           {m.graph_timeline_task_assign()}

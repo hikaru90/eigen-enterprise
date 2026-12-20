@@ -51,7 +51,6 @@
       type="button"
       variant="outline"
       size="icon"
-      class="size-8"
       onclick={() => shiftMonth(-1)}
     >
       <ChevronLeft class="size-4" aria-hidden="true" />
@@ -62,7 +61,6 @@
       type="button"
       variant="outline"
       size="icon"
-      class="size-8"
       onclick={() => shiftMonth(1)}
     >
       <ChevronRight class="size-4" aria-hidden="true" />

@@ -240,7 +240,7 @@
       </Card.Description>
     </Card.Header>
     <Card.Content>
-      <Button variant="outline" size="sm" class="rounded-[4px]" onclick={openDialog}>
+      <Button variant="outline" class="rounded-[4px]" onclick={openDialog}>
         {m.settings_apikeys_generate_new()}
       </Button>
     </Card.Content>
@@ -323,14 +323,16 @@
                   </select>
                 </label>
               {/if}
-              <button
+              <Button
+                variant="ghost"
+                size="icon-xs"
                 type="button"
-                class="ml-2 shrink-0 rounded-sm p-1.5 text-muted-foreground hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950"
+                class="ml-2 text-muted-foreground hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950"
                 onclick={() => confirmDelete(key.id, key.name)}
                 aria-label={m.settings_apikeys_delete_key()}
               >
                 <Trash2 class="size-3.5" strokeWidth={1.75} />
-              </button>
+              </Button>
             </div>
           {/each}
         </div>
@@ -398,7 +400,6 @@
       <Dialog.Footer>
         <Button
           variant="outline"
-          size="sm"
           class="rounded-[4px]"
           onclick={closeDialog}
           disabled={generating}
@@ -406,7 +407,6 @@
           {m.settings_apikeys_cancel()}
         </Button>
         <Button
-          size="sm"
           class="rounded-[4px]"
           onclick={() => void generateKey()}
           disabled={generating}
@@ -428,9 +428,11 @@
             class="block break-all rounded-sm border border-black/10 bg-black/5 px-3 py-2.5 pr-9 text-xs leading-relaxed text-foreground dark:border-white/10 dark:bg-white/5"
             >{generatedKey}</code
           >
-          <button
+          <Button
+            variant="ghost"
+            size="icon-xs"
             type="button"
-            class="absolute right-1.5 top-1.5 rounded-sm p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
+            class="absolute right-1.5 top-1.5 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
             onclick={() => void copyKey()}
             aria-label={m.settings_apikeys_copy_key()}
           >
@@ -439,7 +441,7 @@
             {:else}
               <CopyIcon class="size-4" strokeWidth={1.75} />
             {/if}
-          </button>
+          </Button>
         </div>
         <p class="text-xs text-amber-600 dark:text-amber-400">
           {m.settings_apikeys_not_shown_again()}
@@ -447,7 +449,7 @@
       </div>
 
       <Dialog.Footer>
-        <Button size="sm" class="rounded-[4px]" onclick={closeDialog}>{m.settings_apikeys_done()}</Button>
+        <Button class="rounded-[4px]" onclick={closeDialog}>{m.settings_apikeys_done()}</Button>
       </Dialog.Footer>
     {/if}
   </Dialog.Content>
@@ -465,7 +467,6 @@
     <Dialog.Footer>
       <Button
         variant="outline"
-        size="sm"
         class="rounded-[4px]"
         onclick={() => {
           confirmDeleteOpen = false
@@ -477,7 +478,6 @@
       </Button>
       <Button
         variant="destructive"
-        size="sm"
         class="rounded-[4px]"
         onclick={() => void deleteKey()}
         disabled={deleting}

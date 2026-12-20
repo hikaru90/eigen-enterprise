@@ -65,7 +65,7 @@
 
     {#if msg.status === 'scheduled' && data.email.isAdmin}
       <form method="POST" action="?/cancel" class="mt-4" use:enhance>
-        <Button type="submit" variant="outline" size="sm" data-testid="log-cancel"
+        <Button type="submit" variant="outline" data-testid="log-cancel"
           >{m.email_log_cancel_send()}</Button
         >
         {#if cancelError}<ErrorNotice {...cancelError} class="mt-2" />{/if}
@@ -76,20 +76,18 @@
       <div class="flex items-center justify-between gap-3">
         <h3 id="content-heading" class="text-sm font-medium">{m.email_log_content()}</h3>
         {#if msg.contentStored}
-          <div class="flex gap-1 text-[13px]">
-            <button
-              type="button"
-              class="rounded px-2 py-1 {view === 'html'
-                ? 'bg-muted font-medium'
-                : 'text-muted-foreground'}"
-              onclick={() => (view = 'html')}>HTML</button
+          <div class="inline-flex gap-0.5 rounded-full bg-muted p-0.5 text-[13px]">
+            <Button
+              variant="ghost"
+              size="xs"
+              class="{view === 'html' ? 'surface-light font-medium' : 'font-normal text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent'}"
+              onclick={() => (view = 'html')}>HTML</Button
             >
-            <button
-              type="button"
-              class="rounded px-2 py-1 {view === 'text'
-                ? 'bg-muted font-medium'
-                : 'text-muted-foreground'}"
-              onclick={() => (view = 'text')}>{m.email_log_text()}</button
+            <Button
+              variant="ghost"
+              size="xs"
+              class="{view === 'text' ? 'surface-light font-medium' : 'font-normal text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent'}"
+              onclick={() => (view = 'text')}>{m.email_log_text()}</Button
             >
           </div>
         {/if}

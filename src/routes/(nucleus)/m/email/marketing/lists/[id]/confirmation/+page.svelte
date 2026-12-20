@@ -64,7 +64,7 @@
     <form method="POST" action="?/design" class="mt-8 rounded-lg border border-border px-4 py-3" use:enhance>
       <h3 class="text-sm font-medium">{m.email_list_confirmation_design_title()}</h3>
       <p class="mt-1 text-sm text-muted-foreground">{m.email_list_confirmation_design_hint()}</p>
-      <Button type="submit" size="sm" variant="outline" class="mt-3" data-testid="confirmation-design">{m.email_list_confirmation_design()}</Button>
+      <Button type="submit" variant="outline" class="mt-3" data-testid="confirmation-design">{m.email_list_confirmation_design()}</Button>
       {#if designError}<ErrorNotice {...designError} class="mt-2" />{/if}
     </form>
   {/if}

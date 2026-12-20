@@ -2,6 +2,7 @@
   import type { TemporalEventListItem } from '../api/temporal-events/+server'
   import PencilIcon from '@lucide/svelte/icons/pencil'
   import MemoryAuthorBadge from '$lib/components/memory-author-badge.svelte'
+  import { Button } from '$lib/components/ui/button'
   import { graphEnergyLevelLabel } from '$lib/graph/graph-i18n'
   import { hapticConfirm } from '$lib/haptics'
   import { m } from '$lib/paraglide/messages.js'
@@ -22,6 +23,8 @@
     showWhen?: boolean
     timeZone?: string
     showOverdueDuration?: boolean
+    /** The project chip; off inside a project's own group on Memory › Tasks. */
+    showProject?: boolean
     onSelect: (item: TemporalEventListItem) => void
     onQuickAction: (eventId: string, action: 'mark_done' | 'reopen') => void
     onLongPress?: (item: TemporalEventListItem) => void
@@ -35,6 +38,7 @@
     showWhen = true,
     timeZone,
     showOverdueDuration: _showOverdueDuration = false,
+    showProject = true,
     onSelect,
     onQuickAction,
     onLongPress,
@@ -126,7 +130,7 @@
           </span>
           <MemoryAuthorBadge author={item.author} authorLabel={item.authorLabel} size="sm" />
         </div>
-        {#if item.projectLabel}
+        {#if showProject && item.projectLabel}
           <span
             class="text-foreground shrink-0 max-w-[120px] truncate rounded-full border border-border px-2 py-0.5 text-xs leading-tight dark:text-foreground"
             title={item.projectLabel}
@@ -182,12 +186,13 @@
     </span>
   </button>
   {#if !item.projectEntityId && !completed && onAssignProject}
-    <button
+    <Button size="xs"
       type="button"
-      class="mt-0.5 h-auto shrink-0 cursor-pointer rounded-full border border-border px-2 py-0.5 text-xs text-foreground transition-colors hover:bg-muted"
+      variant="secondary"
+      class="mt-0.5 shrink-0"
       onclick={() => onAssignProject(item)}
     >
       {m.graph_timeline_task_assign()}
-    </button>
+    </Button>
   {/if}
 </li>

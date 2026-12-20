@@ -3,6 +3,7 @@
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { Button } from '$lib/components/ui/button'
   import Input from '$lib/components/ui/input/input.svelte'
   import Textarea from '$lib/components/ui/textarea/textarea.svelte'
   import type { ShownError } from '$lib/errors/agent-report'
@@ -124,14 +125,10 @@
       ...(q.status === 'closed' ? [m.questions_closed()] : []),
     ].join(' · ')
 
-  const pill =
-    'inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
-  const ink = `${pill} bg-primary text-primary-foreground hover:opacity-85`
-  const soft = `${pill} bg-muted text-foreground hover:bg-muted/70`
   const chip =
     'inline-flex h-6 items-center rounded-full bg-muted px-2.5 text-xs text-muted-foreground'
   const filterChip = (on: boolean) =>
-    `inline-flex h-7 items-center rounded-full px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${on ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground'}`
+    `inline-flex h-7 items-center rounded-full px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${on ? 'surface-light font-medium' : 'text-muted-foreground hover:text-foreground'}`
 </script>
 
 {#snippet message(id: string)}
@@ -181,15 +178,15 @@
       <div class="flex flex-wrap items-center gap-1.5" data-testid="question-tag-suggestions">
         <span class="text-xs text-muted-foreground">{m.questions_tags_in_use()}:</span>
         {#each tags as t (t.tag)}
-          <button type="button" class="{chip} hover:text-foreground" onclick={() => addTag(t.tag)}
-            >#{t.tag}</button
+          <Button variant="secondary" size="xs" class="font-normal text-muted-foreground hover:text-foreground" onclick={() => addTag(t.tag)}
+            >#{t.tag}</Button
           >
         {/each}
       </div>
     {/if}
     <fieldset class="flex min-w-0 flex-col gap-2">
       <legend class="sr-only">{m.questions_audience_label()}</legend>
-      <div class="flex flex-wrap gap-1.5">
+      <div class="inline-flex w-fit flex-wrap gap-0.5 rounded-full bg-muted p-0.5">
         {#each audienceOptions as o (o.id)}
           <label class="cursor-pointer">
             <input
@@ -202,7 +199,7 @@
               data-testid="question-audience-{o.id}"
             />
             <span
-              class="inline-flex h-8 items-center rounded-full bg-muted px-3.5 text-sm text-muted-foreground peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+              class="inline-flex h-8 items-center rounded-full px-3.5 text-sm text-muted-foreground hover:text-foreground peer-checked:surface-light peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
               >{o.label}</span
             >
           </label>
@@ -224,7 +221,7 @@
                       data-testid="question-pick-{item.id}"
                     />
                     <span
-                      class="inline-flex h-7 items-center rounded-full bg-muted px-3 text-sm text-muted-foreground peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+                      class="inline-flex h-7 items-center rounded-full px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground peer-checked:surface-light peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
                       >{item.name}</span
                     >
                   </label>
@@ -236,8 +233,8 @@
       {/if}
     </fieldset>
     <div>
-      <button type="submit" class={ink} data-testid="question-ask"
-        >{m.questions_ask_submit()}</button
+      <Button type="submit" data-testid="question-ask"
+        >{m.questions_ask_submit()}</Button
       >
     </div>
     {@render message('new')}
@@ -245,7 +242,7 @@
 
   <!-- eslint-disable svelte/no-navigation-without-resolve -- the filter links are resolve() of this page plus their query string -->
   <nav class="flex min-w-0 flex-col gap-2" aria-label={m.questions_filter_label()}>
-    <div class="flex flex-wrap gap-1.5">
+    <div class="inline-flex w-fit flex-wrap gap-0.5 rounded-full bg-muted p-0.5">
       {#each statusLinks as l (l.id)}
         <a
           href={`${resolve('/m/memory/questions')}${l.query}`}
@@ -257,7 +254,7 @@
     </div>
     {#if tags.length > 0}
       <div
-        class="flex flex-wrap gap-1.5"
+        class="inline-flex w-fit flex-wrap gap-0.5 rounded-full bg-muted p-0.5"
         aria-label={m.questions_filter_tags_label()}
         data-testid="questions-tag-filter"
       >
@@ -317,10 +314,11 @@
             {#if q.mine && q.status === 'open'}
               <form method="POST" action="?/close" use:enhance>
                 <input type="hidden" name="question_id" value={q.id} />
-                <button
+                <Button
                   type="submit"
-                  class="{pill} text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                  data-testid="question-close">{m.questions_close()}</button
+                  variant="ghost"
+                  class="text-muted-foreground"
+                  data-testid="question-close">{m.questions_close()}</Button
                 >
               </form>
             {/if}
@@ -334,10 +332,11 @@
                 }}
               >
                 <input type="hidden" name="question_id" value={q.id} />
-                <button
+                <Button
                   type="submit"
-                  class="{pill} text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                  data-testid="question-delete">{m.questions_delete()}</button
+                  variant="ghost"
+                  class="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  data-testid="question-delete">{m.questions_delete()}</Button
                 >
               </form>
             {/if}
@@ -376,14 +375,14 @@
                         data-testid="question-answer-edit-text"
                       />
                       <div class="flex gap-1.5">
-                        <button type="submit" class={soft} data-testid="question-answer-save"
-                          >{m.questions_answer_save()}</button
+                        <Button type="submit" variant="secondary" data-testid="question-answer-save"
+                          >{m.questions_answer_save()}</Button
                         >
-                        <button
-                          type="button"
-                          class="{pill} text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                        <Button
+                          variant="ghost"
+                          class="text-muted-foreground"
                           onclick={cancelEdit}
-                          data-testid="question-answer-cancel">{m.questions_answer_cancel()}</button
+                          data-testid="question-answer-cancel">{m.questions_answer_cancel()}</Button
                         >
                       </div>
                     </form>
@@ -397,11 +396,11 @@
                         data-testid="question-answer-edited">({m.questions_answer_edited()})</span
                       >{/if}
                     {#if a.mine && q.status === 'open'}
-                      <button
-                        type="button"
-                        class="ml-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                      <Button
+                        variant="link"
+                        class="ml-1 h-auto p-0 text-xs font-normal text-muted-foreground underline-offset-2 hover:text-foreground"
                         onclick={() => startEdit(a)}
-                        data-testid="question-answer-edit">{m.questions_answer_edit()}</button
+                        data-testid="question-answer-edit">{m.questions_answer_edit()}</Button
                       >
                     {/if}
                   {/if}
@@ -429,8 +428,8 @@
                 class="h-8"
                 data-testid="question-answer-text"
               />
-              <button type="submit" class={soft} data-testid="question-answer"
-                >{m.questions_answer_submit()}</button
+              <Button type="submit" variant="secondary" data-testid="question-answer"
+                >{m.questions_answer_submit()}</Button
               >
             </form>
           {/if}

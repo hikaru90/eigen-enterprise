@@ -165,7 +165,7 @@
       <Button
         type="button"
         variant="outline"
-        class="h-9 w-full text-xs"
+        class="w-full"
         onclick={() => onDrawerOpenChange(false)}
       >
         {m.graph_dialog_cancel()}

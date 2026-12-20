@@ -39,7 +39,7 @@
 </script>
 
 <div
-  class="grid w-full grid-cols-3 rounded-2xl border border-border bg-muted/30 p-0.5"
+  class="grid w-full grid-cols-3 gap-0.5 rounded-2xl bg-muted p-0.5"
   role="tablist"
   aria-label={m.graph_timeline_tasks_segments_aria()}
 >
@@ -50,19 +50,19 @@
       aria-selected={segment === tab.segment}
       class="flex cursor-pointer flex-col items-center justify-center rounded-xl px-1.5 py-1.5 text-center transition-colors {segment ===
       tab.segment
-        ? 'bg-muted/60 opacity-100'
-        : 'bg-transparent opacity-70 hover:bg-muted/40 hover:opacity-100'}"
+        ? 'surface-light'
+        : 'bg-transparent text-muted-foreground hover:text-foreground'}"
       onclick={() => onSegmentChange(tab.segment)}
     >
       <p
         class="text-base font-semibold tabular-nums leading-none {segment === tab.segment
-          ? 'text-foreground'
+          ? ''
           : tab.countClass}"
       >
         {tab.count > 0 || tab.segment !== 'overdue' ? tab.count : '—'}
       </p>
       <p
-        class="text-foreground mt-0.5 text-xs {segment === tab.segment
+        class="mt-0.5 text-xs {segment === tab.segment
           ? 'font-medium'
           : 'font-normal'}"
       >

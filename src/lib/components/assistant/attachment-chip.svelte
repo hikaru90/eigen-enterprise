@@ -4,6 +4,7 @@
   import Image from '@lucide/svelte/icons/image'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import X from '@lucide/svelte/icons/x'
+  import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
   import { formatAttachmentSize } from './attachments'
 
@@ -53,14 +54,15 @@
     {reading ? m.chat_attachment_reading() : formatAttachmentSize(sizeBytes)}
   </span>
   {#if onremove}
-    <button
-      type="button"
-      class="grid size-5 shrink-0 cursor-pointer place-items-center rounded-sm text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground"
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      class="shrink-0 text-muted-foreground"
       aria-label={m.chat_attachment_remove({ name })}
       title={m.chat_attachment_remove({ name })}
       onclick={onremove}
     >
       <X class="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-    </button>
+    </Button>
   {/if}
 </li>

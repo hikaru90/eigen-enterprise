@@ -50,7 +50,7 @@ export async function liveRouteDeps(): Promise<RouteDeps> {
       if (route === 'task') {
         const { liveOwnTaskService } = await import('$lib/server/memory/own-tasks')
         const { taskId } = await (await liveOwnTaskService()).create(userId, { text, source: via === 'self' ? 'api' : 'agent' })
-        return { id: taskId, url: '/m/memory/projects#todos' }
+        return { id: taskId, url: '/m/memory/tasks' }
       }
       // A document is kept as written and private to its writer until they share it.
       const { createTextFile } = await import('$lib/server/text-files/service')

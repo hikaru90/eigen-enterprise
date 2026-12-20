@@ -6,6 +6,8 @@
   import Menu from '@lucide/svelte/icons/menu'
   import PanelLeftClose from '@lucide/svelte/icons/panel-left-close'
   import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open'
+  import PanelRightClose from '@lucide/svelte/icons/panel-right-close'
+  import PanelRightOpen from '@lucide/svelte/icons/panel-right-open'
   import X from '@lucide/svelte/icons/x'
   import { onDestroy, onMount } from 'svelte'
   import { fade, fly } from 'svelte/transition'
@@ -19,8 +21,8 @@
   import ModuleEmbed from '$lib/components/module-embed.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import HomeSettingsMenu from '$lib/components/home-settings-menu.svelte'
-  import SettingsSidebar from '$lib/components/settings/settings-sidebar.svelte'
   import NotificationBell from '$lib/components/notification-bell.svelte'
+  import { Button } from '$lib/components/ui/button'
   import { dashboardCache } from '$lib/dashboard/dashboard-cache.svelte'
   import { browserWhenIdle, IdlePrefetch } from '$lib/dashboard/idle-prefetch'
   import { motionDuration, prefersReducedMotion } from '$lib/gestures/panel-slide'
@@ -36,7 +38,6 @@
   import PresenceStack from '$lib/presence/presence-stack.svelte'
   import { DASHBOARD_AREA, type WhereReport } from '$lib/presence/where'
   import { appHref } from '$lib/shell/href'
-  import { currentSettingsSection } from '$lib/shell/settings-nav'
   import { iconFor } from '$lib/shell/module-icon'
   import { currentNavId, sidebarGroups, type ShellData, type ShellNavItem } from '$lib/shell/nav'
   import {
@@ -241,15 +242,6 @@
   })
 
   const currentId = $derived(currentNavId(shell.nav.items, pathname))
-  // In a settings section the sidebar is the settings sidebar (owner, 2026-12-20);
-  // "Back to main menu" returns to the last page outside settings (the dashboard on a fresh load).
-  const settingsCurrent = $derived(currentSettingsSection(pathname))
-  let settingsBack = $state(resolve('/'))
-  afterNavigate(({ from, to }) => {
-    if (!from || !to) return
-    if (currentSettingsSection(from.url.pathname) === null && currentSettingsSection(to.url.pathname) !== null)
-      settingsBack = from.url.pathname + from.url.search
-  })
   const groups = $derived(sidebarGroups(shell.nav.items))
   /** The switched-off entries shown: all while the group is open, else only the current one (never hide where I am). */
   const inactiveShown = $derived(
@@ -521,18 +513,6 @@
 {#snippet sidebar(rail: boolean)}
   {@const onDash = rail ? [] : peopleIn(DASHBOARD_AREA)}
   <div class="flex h-full min-h-0 flex-col">
-    {#if settingsCurrent}
-      <div class="min-h-0 flex-1">
-        <SettingsSidebar
-          capabilities={shell.capabilities}
-          hosted={shell.hosted ?? false}
-          current={settingsCurrent}
-          backHref={settingsBack}
-          {rail}
-          onnavigate={closeDrawer}
-        />
-      </div>
-    {:else}
     <div
       class="relative box-content flex h-14 shrink-0 items-center pt-[env(safe-area-inset-top)] {rail ? 'px-2' : 'px-3'} {rowRing(false)} {onDashboard
         ? '[--presence-ring:var(--accent)]'
@@ -631,16 +611,17 @@
       {/if}
       {#if rail}
         <!-- Expand again from the rail itself, not only from the top bar. -->
-        <button
-          type="button"
-          class="mx-auto mt-5 flex size-8 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        <Button
+          variant="ghost"
+          size="icon"
+          class="mx-auto mt-5 text-muted-foreground"
           aria-label={m.nav_shell_expand_sidebar()}
           title={m.nav_shell_expand_sidebar()}
           onclick={toggleSidebar}
           data-testid="shell-rail-expand"
         >
           <PanelLeftOpen class="size-4" aria-hidden="true" strokeWidth={1.75} />
-        </button>
+        </Button>
       {/if}
     </nav>
     <!-- Settings, pinned at the foot outside the scrolling list: its cog is the only cog. -->
@@ -650,7 +631,6 @@
             {@render navLink(item, rail)}
           </li>{/each}
       </ul>
-    {/if}
     {/if}
     <!-- Me and my preferences (wish 8ac386b0, owner 2026-12-20): one button inside the sidebar's
          width (the name truncates); my status, AI use and preferences open in one menu above it,
@@ -737,9 +717,10 @@
         : ''}"
       data-testid="shell-topbar"
     >
-      <button
-        type="button"
-        class="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-card text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+      <Button
+        variant="secondary"
+        size="icon"
+        class="relative md:hidden"
         aria-label={menuLabel}
         aria-expanded={drawerOpen}
         aria-controls="shell-drawer"
@@ -760,11 +741,12 @@
             testid="shell-menu-presence"
           />
         {/if}
-      </button>
-      <!-- Desktop: collapse / expand the sidebar (⌘\ / Ctrl+\). -->
+      </Button>
+      <!-- Desktop: collapse / expand the sidebar (⌘\ / Ctrl+\). The mirror of the Chat toggle on the
+           right (owner 2026-12-20): the same lit light pill, 36px like every control in the top bar. -->
       <button
         type="button"
-        class="relative hidden size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:flex"
+        class="surface-light relative hidden size-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex lg:w-auto lg:pr-4 lg:pl-3"
         aria-label={toggleLabel}
         aria-expanded={!sidebarCollapsed}
         aria-controls="shell-sidebar"
@@ -786,6 +768,8 @@
         {:else}
           <PanelLeftClose class="size-4" aria-hidden="true" strokeWidth={1.75} />
         {/if}
+        <!-- With room (lg and up) the toggle says what it is: icon, then "Menu" (owner 2026-12-20). -->
+        <span class="hidden text-sm lg:inline" aria-hidden="true">{m.nav_shell_menu_label()}</span>
       </button>
       <div class="flex min-w-0 flex-1 justify-center">
         {#if assistant}
@@ -820,6 +804,26 @@
           side="bottom"
           testid="shell-here-with-you"
         />
+      {/if}
+      {#if assistant}
+        <!-- The chat panel's toggle, top right beside the bell (owner 2026-12-20), not next to the Ask pill. -->
+        <button
+          type="button"
+          class="surface-light relative flex size-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-auto lg:pr-3 lg:pl-4"
+          aria-label={assistant.open ? m.chat_panel_close() : m.chat_panel_open()}
+          aria-expanded={assistant.open}
+          aria-controls="assistant-panel"
+          onclick={() => assistant.toggle()}
+          data-testid="assistant-toggle"
+        >
+          <!-- With room (lg and up): "Chat", then the icon — the mirror of the menu toggle. -->
+          <span class="hidden text-sm lg:inline" aria-hidden="true">{m.chat_panel_label()}</span>
+          {#if assistant.open}
+            <PanelRightClose class="size-4" aria-hidden="true" strokeWidth={1.75} />
+          {:else}
+            <PanelRightOpen class="size-4" aria-hidden="true" strokeWidth={1.75} />
+          {/if}
+        </button>
       {/if}
       <!-- What needs me: questions asked of me, tasks, co-worker results (the bell). -->
       <NotificationBell />

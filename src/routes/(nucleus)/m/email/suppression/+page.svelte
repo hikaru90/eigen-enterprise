@@ -109,7 +109,7 @@
     <option value="" selected={data.reason === ''}>{m.email_suppression_all_reasons()}</option>
     {#each Object.keys(REASON_LABEL) as r (r)}<option value={r} selected={data.reason === r}>{REASON_LABEL[r]!()}</option>{/each}
   </select>
-  <Button type="submit" size="sm" variant="ghost">{m.email_search()}</Button>
+  <Button type="submit" variant="ghost">{m.email_search()}</Button>
 </form>
 
 {#if data.suppressions.length === 0}
@@ -133,7 +133,7 @@
         {#if data.email.isAdmin}
           <form method="POST" action="?/remove" use:enhance>
             <input type="hidden" name="email" value={s.email} />
-            <Button type="submit" size="sm" variant="ghost">{m.coworkers_remove()}</Button>
+            <Button type="submit" variant="ghost">{m.coworkers_remove()}</Button>
           </form>
         {/if}
       </li>

@@ -99,7 +99,7 @@
 {#snippet flagForm(action: string, label: string, testid: string, icon?: boolean)}
   <form method="POST" action={`?/${action}`} use:enhance={submit}>
     <input type="hidden" name="messageId" value={reader.id} />
-    <Button type="submit" size="sm" variant="outline" disabled={busy} data-testid={testid}>
+    <Button type="submit" variant="outline" disabled={busy} data-testid={testid}>
       {#if icon}<Star
           class={action === 'unstar' ? 'fill-current text-amber-500 dark:text-(--tone-yellow)' : ''}
           aria-hidden="true"
@@ -139,7 +139,6 @@
           <input type="hidden" name="folder" value={move.folder} />
           <Button
             type="submit"
-            size="sm"
             variant="outline"
             disabled={busy}
             data-testid={`inbox-move-${move.folder}`}>{move.label}</Button
@@ -156,7 +155,7 @@
           }}
         >
           <input type="hidden" name="messageId" value={reader.id} />
-          <Button type="submit" size="sm" variant="outline" disabled={busy} data-testid="inbox-delete-forever"
+          <Button type="submit" variant="outline" disabled={busy} data-testid="inbox-delete-forever"
             >{m.email_inbox_delete_forever()}</Button
           >
         </form>
@@ -207,7 +206,7 @@
       <span class="text-muted-foreground"
         >{m.email_inbox_images_blocked()}</span
       >
-      <Button href={imagesHref} size="sm" variant="outline" data-testid="inbox-show-images"
+      <Button href={imagesHref} variant="outline" data-testid="inbox-show-images"
         >{m.email_inbox_show_images()}</Button
       >
     </div>

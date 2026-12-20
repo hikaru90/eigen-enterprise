@@ -210,7 +210,7 @@
         data-testid="company-name-input"
       />
     </label>
-    <Button type="submit" size="sm" data-testid="company-name-save">{m.settings_company_save_name()}</Button>
+    <Button type="submit" data-testid="company-name-save">{m.settings_company_save_name()}</Button>
     {#if nameResult?.error}
       <ErrorNotice
         class="text-xs"
@@ -279,7 +279,6 @@
         />
         <Button
           type="button"
-          size="sm"
           variant="outline"
           disabled={uploading}
           onclick={() => fileInput?.click()}
@@ -297,7 +296,6 @@
         {#if data.company.logo.original}
           <Button
             type="button"
-            size="sm"
             variant="outline"
             disabled={uploading}
             onclick={adjustCrop}
@@ -314,7 +312,6 @@
         >
           <Button
             type="submit"
-            size="sm"
             variant="ghost"
             disabled={uploading}
             data-testid="company-logo-remove">{m.settings_company_logo_remove()}</Button
@@ -375,7 +372,7 @@
           <option value={option.value}>{option.label}</option>
         {/each}
       </select>
-      <Button type="submit" size="sm" data-testid="company-language-save">{m.company_language_save()}</Button>
+      <Button type="submit" data-testid="company-language-save">{m.company_language_save()}</Button>
     </div>
     {#if languageResult?.error}
       <ErrorNotice

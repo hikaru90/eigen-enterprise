@@ -71,7 +71,7 @@
           </p>
         </div>
         <form method="POST" action="?/retryFailed" use:enhance={run('retryFailed')}>
-          <Button type="submit" variant="outline" size="sm" disabled={busy !== null || maintenance.failed === 0} data-testid="brain-maint-retry">
+          <Button type="submit" variant="outline" disabled={busy !== null || maintenance.failed === 0} data-testid="brain-maint-retry">
             {m.brain_maint_retry()}
           </Button>
         </form>
@@ -86,7 +86,7 @@
           <p class="text-sm text-muted-foreground">{m.brain_maint_resend_line()}</p>
         </div>
         <form method="POST" action="?/resendAll" use:enhance={run('resendAll')}>
-          <Button type="submit" variant="outline" size="sm" disabled={busy !== null} data-testid="brain-maint-resend">
+          <Button type="submit" variant="outline" disabled={busy !== null} data-testid="brain-maint-resend">
             {m.brain_maint_resend()}
           </Button>
         </form>
@@ -100,7 +100,7 @@
           <p class="text-sm font-medium">{m.brain_maint_rebuild()}</p>
           <p class="text-sm text-muted-foreground">{m.brain_maint_rebuild_line()}</p>
         </div>
-        <Button type="button" variant="outline" size="sm" disabled={busy !== null} onclick={() => (rebuildOpen = true)} data-testid="brain-maint-rebuild">
+        <Button type="button" variant="outline" disabled={busy !== null} onclick={() => (rebuildOpen = true)} data-testid="brain-maint-rebuild">
           {m.brain_maint_rebuild()}
         </Button>
       </div>
@@ -114,7 +114,7 @@
           <p class="text-sm text-muted-foreground">{m.brain_maint_graph_line()}</p>
         </div>
         <form method="POST" action="?/rebuildGraph" use:enhance={run('rebuildGraph')}>
-          <Button type="submit" variant="outline" size="sm" disabled={busy !== null} data-testid="brain-maint-graph">
+          <Button type="submit" variant="outline" disabled={busy !== null} data-testid="brain-maint-graph">
             {m.brain_maint_graph()}
           </Button>
         </form>

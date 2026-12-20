@@ -4,6 +4,7 @@
   import { enhance } from '$app/forms'
   import { invalidateAll } from '$app/navigation'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { Button } from '$lib/components/ui/button'
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import type { AgentReport } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
@@ -54,10 +55,6 @@
 
   const input =
     'border-input bg-card h-9 w-full border px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring'
-  const primary =
-    'h-9 bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50'
-  const secondary =
-    'h-9 border border-border px-3 text-xs hover:border-primary disabled:cursor-not-allowed disabled:opacity-50'
 </script>
 
 <svelte:head>
@@ -136,12 +133,12 @@
       </div>
     </div>
     <div class="flex flex-wrap gap-2">
-      <button type="submit" formaction="?/test" class={secondary} disabled={busy !== null} data-testid="drive-storage-test">
+      <Button variant="outline" type="submit" formaction="?/test" disabled={busy !== null} data-testid="drive-storage-test">
         {m.drive_storage_test()}
-      </button>
-      <button type="submit" class={primary} disabled={busy !== null} data-testid="drive-storage-save">
+      </Button>
+      <Button type="submit" disabled={busy !== null} data-testid="drive-storage-save">
         {m.drive_storage_save()}
-      </button>
+      </Button>
     </div>
     {#if feedback('test')?.ok}
       <p class="text-xs text-foreground/70" data-testid="drive-storage-test-ok">{m.drive_storage_test_ok()}</p>
@@ -191,11 +188,11 @@
           }
         }}
       >
-        <button type="submit" class={primary} disabled={busy !== null || copy.state === 'running'} data-testid="drive-storage-copy-start">
+        <Button type="submit" disabled={busy !== null || copy.state === 'running'} data-testid="drive-storage-copy-start">
           {m.drive_storage_copy_start()}
-        </button>
+        </Button>
       </form>
-      <button type="button" class={secondary} onclick={() => invalidateAll()}>{m.drive_storage_refresh()}</button>
+      <Button variant="outline" type="button" onclick={() => invalidateAll()}>{m.drive_storage_refresh()}</Button>
     </div>
     {#if feedback('copy')?.error}
       <ErrorNotice

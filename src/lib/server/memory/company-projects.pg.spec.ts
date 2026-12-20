@@ -29,6 +29,7 @@ describe.skipIf(!url)('company projects (Postgres)', () => {
     }
     return async () => {
       await sql`delete from task_closure where principal_id in (${ann}, ${ben})`
+      await sql`delete from assigned_tasks where assigner_id in (${ann}, ${ben})`
       for (const id of [ann, ben]) {
         await sql`delete from thought where user_id = ${id}`
         await sql`delete from canonical_entity where user_id = ${id}`
@@ -51,6 +52,15 @@ describe.skipIf(!url)('company projects (Postgres)', () => {
     await sql`insert into thought (id, user_id, raw_text, normalized_text, category, lifecycle_status) values (${id}, ${userId}, ${text}, ${text}, 'task', 'open')`
     await sql`insert into thought_entity (thought_id, entity_id, user_id) values (${id}, ${projectId}, ${userId})`
     await sql`update canonical_entity set next_action_thought_id = ${id} where id = ${projectId}`
+  }
+  async function taskThought(userId: string, projectId: string, lifecycle: 'open' | 'completed' | 'archived') {
+    const id = randomUUID()
+    await sql`insert into thought (id, user_id, raw_text, normalized_text, category, lifecycle_status) values (${id}, ${userId}, 'step', 'step', 'task', ${lifecycle})`
+    await sql`insert into thought_entity (thought_id, entity_id, user_id) values (${id}, ${projectId}, ${userId})`
+  }
+  async function assigned(assigner: string, assignee: string, projectId: string, status: 'open' | 'done') {
+    await sql`insert into assigned_tasks (id, assigner_id, assignee_id, title, status, created_via, project_entity_id)
+      values (${randomUUID()}, ${assigner}, ${assignee}, 'step', ${status}, 'person', ${projectId})`
   }
   async function closure(principalId: string, projectId: string, closedAt: Date) {
     await sql`insert into task_closure (principal_id, closed_at, task_store, task_ref, project_entity_id, shared)
@@ -81,6 +91,19 @@ describe.skipIf(!url)('company projects (Postgres)', () => {
     await closure(ben, shared, new Date(Date.now() - 9 * 86_400_000))
     const out = await load(ann)
     expect(out.projects.find((p) => p.id === shared)!.closedThisWeek).toBe(2)
+  })
+
+  it('tasks counts every task of the project from both stores (done / total), archived ones left out', async () => {
+    const shared = await project(ben, 'Shared', 'company')
+    await taskThought(ben, shared, 'completed')
+    await taskThought(ben, shared, 'open')
+    await taskThought(ben, shared, 'archived')
+    await assigned(ben, ann, shared, 'done')
+    await assigned(ben, ann, shared, 'open')
+    await assigned(ben, ann, shared, 'open')
+    const out = await load(ann)
+    expect(out.projects.find((p) => p.id === shared)!.tasks).toEqual({ done: 2, total: 5 })
+    await sql`delete from assigned_tasks where assigner_id = ${ben}`
   })
 
   it('a completed project is done for 14 days, then left out; reopening clears its completion time', async () => {

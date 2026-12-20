@@ -85,7 +85,7 @@
           <Button
             size="icon"
             variant="ghost"
-            class="size-7 shrink-0 text-muted-foreground hover:text-foreground"
+            class="shrink-0 text-muted-foreground hover:text-foreground"
             aria-label={m.chat_history_rename_label()}
             title={m.chat_rename()}
             data-testid="run-title-rename"
@@ -104,7 +104,6 @@
   {#if data.run.renamable && data.run.chat}
     <div>
       <Button
-        size="sm"
         variant="outline"
         data-testid="run-continue-chat"
         onclick={() => assistant.openConversation(data.run.id)}>{m.chat_continue()}</Button

@@ -118,23 +118,21 @@
       <div class="space-y-1.5">
         <Label class="text-xs">{m.graph_timeline_create_project_status()}</Label>
         <div
-          class="border-border inline-flex w-full rounded-md border p-0.5"
+          class="inline-flex w-full gap-0.5 rounded-full bg-muted p-0.5"
           role="group"
           aria-label={m.graph_timeline_create_project_status()}
         >
           {#each statusOptions as option (option.id)}
-            <button
-              type="button"
-              class="flex-1 rounded-sm px-2 py-1 font-mono text-xs uppercase tracking-wide transition-colors {status ===
-              option.id
-                ? 'bg-foreground text-background'
-                : 'text-foreground hover:bg-muted/40'}"
+            <Button
+              variant="ghost"
+              size="xs"
+              class="flex-1 font-mono font-normal uppercase tracking-wide {status === option.id ? 'surface-light' : 'text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent'}"
               aria-pressed={status === option.id}
               disabled={busy}
               onclick={() => (status = option.id)}
             >
               {option.label}
-            </button>
+            </Button>
           {/each}
         </div>
       </div>
@@ -160,13 +158,13 @@
         <Button
           type="button"
           variant="outline"
-          class="h-9 flex-1 text-xs"
+          class="flex-1"
           disabled={busy}
           onclick={() => onDialogOpenChange(false)}
         >
           {m.graph_temporal_cancel()}
         </Button>
-        <Button type="submit" class="h-9 flex-1 text-xs" disabled={busy || !label.trim()}>
+        <Button type="submit" class="flex-1" disabled={busy || !label.trim()}>
           {#if busy}
             <LoaderCircleIcon class="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />
           {:else}

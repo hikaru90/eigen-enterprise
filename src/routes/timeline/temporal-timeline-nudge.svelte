@@ -2,6 +2,7 @@
   import LoaderCircleIcon from '@lucide/svelte/icons/loader-circle'
   import SparklesIcon from '@lucide/svelte/icons/sparkles'
   import { onMount } from 'svelte'
+  import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
 
   type Suggestion = {
@@ -63,13 +64,9 @@
             })}
           </p>
           {#if onAccept}
-            <button
-              type="button"
-              class="text-foreground hover:bg-muted/60 rounded-md border border-border px-2.5 py-1 text-xs transition-colors"
-              onclick={accept}
-            >
+            <Button variant="outline" class="font-normal" onclick={accept}>
               {m.graph_timeline_nudge_accept()}
-            </button>
+            </Button>
           {/if}
         </div>
       </div>

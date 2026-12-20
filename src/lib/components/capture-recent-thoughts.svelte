@@ -226,10 +226,10 @@
                 </button>
                 <div class="-mt-0.5 flex shrink-0 items-center gap-1">
                   {#if state === 'failed'}
-                    <Button
+                    <Button size="xs"
                       type="button"
                       variant="ghost"
-                      class="h-auto rounded-full px-2 py-0.5 text-sm text-muted-foreground hover:text-foreground"
+                      class="rounded-full text-muted-foreground hover:text-foreground"
                       disabled={retryingId === snippet.id}
                       data-testid="brain-knows-retry"
                       onclick={() => onRetry(snippet.id)}
@@ -237,10 +237,10 @@
                       {retryingId === snippet.id ? m.memory_knows_retrying() : m.memory_knows_retry()}
                     </Button>
                   {/if}
-                  <Button
+                  <Button size="icon"
                     type="button"
                     variant="ghost"
-                    class="h-auto rounded-full p-1.5 text-destructive hover:bg-destructive/10"
+                    class="rounded-full text-destructive hover:bg-destructive/10"
                     aria-label={deletingId === snippet.id ? m.memory_knows_deleting() : m.memory_knows_delete()}
                     disabled={deletingId === snippet.id}
                     data-testid="brain-knows-delete"

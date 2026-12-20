@@ -87,19 +87,19 @@
               >
                 {m.notes_open_in_library()}
               </a>
-              <Button
+              <Button size="xs"
                 type="button"
                 variant="ghost"
-                class="h-auto px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground"
+                class="text-muted-foreground hover:text-foreground"
                 onclick={() => openEdit(file.id)}
               >
                 {m.notes_edit()}
               </Button>
               {#if onUnlink}
-                <Button
+                <Button size="xs"
                   type="button"
                   variant="ghost"
-                  class="h-auto px-2 py-0.5 text-xs text-muted-foreground hover:text-destructive"
+                  class="text-muted-foreground hover:text-destructive"
                   onclick={() => onUnlink(file.id)}
                 >
                   {m.notes_unlink()}

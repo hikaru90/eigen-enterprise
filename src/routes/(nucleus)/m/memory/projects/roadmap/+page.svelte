@@ -94,8 +94,6 @@
     </div>
     {#if data.canEdit && !adding}
       <Button
-        size="sm"
-        class="gap-1"
         onclick={() => (adding = true)}
         data-testid="roadmap-add-open"
       >
@@ -147,10 +145,10 @@
           {#each kinds as k (k)}<option value={k}>{kindLabel(k)}</option>{/each}
         </select>
         <div class="ml-auto flex gap-2">
-          <Button type="button" variant="ghost" size="sm" onclick={() => (adding = false)}
+          <Button type="button" variant="ghost" onclick={() => (adding = false)}
             >{m.memory_roadmap_cancel()}</Button
           >
-          <Button type="submit" size="sm">{m.memory_roadmap_add_to_planned()}</Button>
+          <Button type="submit">{m.memory_roadmap_add_to_planned()}</Button>
         </div>
       </div>
     </form>
@@ -200,10 +198,10 @@
                     {#each kinds as k (k)}<option value={k}>{kindLabel(k)}</option>{/each}
                   </select>
                   <div class="ml-auto flex gap-1">
-                    <Button type="button" variant="ghost" size="sm" onclick={() => (editing = null)}
+                    <Button type="button" variant="ghost" onclick={() => (editing = null)}
                       >{m.memory_roadmap_cancel()}</Button
                     >
-                    <Button type="submit" size="sm">{m.memory_roadmap_save()}</Button>
+                    <Button type="submit">{m.memory_roadmap_save()}</Button>
                   </div>
                 </div>
               </form>
@@ -226,10 +224,10 @@
                     <form method="POST" action="?/update" use:enhance>
                       <input type="hidden" name="id" value={item.id} />
                       <input type="hidden" name="status" value={move.to} />
-                      <Button type="submit" variant="outline" size="sm">{move.label}</Button>
+                      <Button type="submit" variant="outline">{move.label}</Button>
                     </form>
                   {/each}
-                  <Button variant="ghost" size="sm" onclick={() => (editing = item.id)}
+                  <Button variant="ghost" onclick={() => (editing = item.id)}
                     >{m.memory_roadmap_edit()}</Button
                   >
                 </div>

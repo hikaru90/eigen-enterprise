@@ -75,7 +75,7 @@
           type="button"
           variant="outline"
           size="icon"
-          class="size-8 shrink-0"
+          class="shrink-0"
           title={sortDirection === 'asc' ? m.memory_timeline_sort_asc() : m.memory_timeline_sort_desc()}
           onclick={onSortDirectionToggle}
         >

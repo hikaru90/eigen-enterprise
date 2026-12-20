@@ -71,7 +71,7 @@
         class="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm"
       >
         <span class="text-foreground/70">{m.chat_activity_load_failed()}</span>
-        <Button size="sm" variant="outline" onclick={() => void load()}>{m.chat_try_again()}</Button>
+        <Button variant="outline" onclick={() => void load()}>{m.chat_try_again()}</Button>
       </div>
     {:else if log === null}
       <div class="flex justify-center py-6">

@@ -1,6 +1,7 @@
 <script lang="ts">
   import X from '@lucide/svelte/icons/x'
   import Users from '@lucide/svelte/icons/users'
+  import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
   import {
     formatPerson,
@@ -209,14 +210,15 @@
         data-invalid={valid ? undefined : 'true'}
       >
         <span class="truncate">{label}</span>
-        <button
-          type="button"
-          class="grid size-4 shrink-0 place-items-center rounded-full hover:bg-foreground/10"
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          class="shrink-0 hover:bg-foreground/10"
           aria-label={m.email_inbox_recipient_remove({ address: addressOf(chip) })}
           onclick={() => remove(i)}
         >
           <X class="size-3" aria-hidden="true" />
-        </button>
+        </Button>
       </span>
     {/each}
     <input

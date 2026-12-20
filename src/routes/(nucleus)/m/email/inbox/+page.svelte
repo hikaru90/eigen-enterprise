@@ -580,7 +580,6 @@
       </p>
       <Button
         class="mt-4"
-        size="sm"
         href={resolve('/m/email/setup')}
         data-testid="inbox-start-domain">{m.email_inbox_start_go_setup()}</Button
       >
@@ -610,7 +609,7 @@
         <select id="inbox-mine-domain" name="domainId" class={selectClass}>
           {#each data.start.domains as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
         </select>
-        <Button type="submit" size="sm" disabled={creating}
+        <Button type="submit" disabled={creating}
           >{creating ? m.email_inbox_start_creating() : m.email_inbox_start_create()}</Button
         >
         {#if createError}<ErrorNotice {...createError} class="w-full" />{/if}
@@ -693,7 +692,7 @@
                 >
               {/each}
             </select>
-            <noscript><Button type="submit" size="sm" variant="outline">{m.dashboard_open()}</Button></noscript>
+            <noscript><Button type="submit" variant="outline">{m.dashboard_open()}</Button></noscript>
           </form>
         {:else}
           <p
@@ -746,7 +745,7 @@
             {#each places as p (p.href)}<option value={p.href} selected={p.here}>{p.label}</option
               >{/each}
           </select>
-          <Button href={newMailHref} size="sm" class="ml-auto"
+          <Button href={newMailHref} class="ml-auto"
             ><PenLine aria-hidden="true" />{m.email_inbox_new_mail()}</Button
           >
         </div>
@@ -778,7 +777,7 @@
               aria-label={m.email_inbox_search_place({ place: folderLabel })}
               class="h-8"
             />
-            <Button type="submit" size="sm" variant="outline">{m.email_inbox_search()}</Button>
+            <Button type="submit" variant="outline">{m.email_inbox_search()}</Button>
           </form>{/if}
           {#if live === 'reconnecting'}<span class="text-xs text-muted-foreground" role="status"
               >{m.drive_sheet_reconnecting()}</span
@@ -820,15 +819,15 @@
                   onclear={clearSelection}
                 />
               {:else}
-              <nav class="mr-auto flex gap-0.5" aria-label={m.graph_filter()} data-testid="inbox-filters">
+              <nav class="mr-auto inline-flex gap-0.5 rounded-full bg-muted p-0.5" aria-label={m.graph_filter()} data-testid="inbox-filters">
                 {#each [{ id: null, label: m.questions_filter_all() }, { id: 'unread', label: m.email_inbox_filter_unread() }, { id: 'attachments', label: m.email_inbox_attachments() }] as const as f (f.id ?? 'all')}
                   <a
                     href={filterHref(f.id)}
                     aria-current={inbox.filter === f.id ? 'true' : undefined}
                     data-testid={`inbox-filter-${f.id ?? 'all'}`}
-                    class="rounded-md px-2 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/60 {inbox.filter ===
+                    class="rounded-full px-2 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/60 {inbox.filter ===
                     f.id
-                      ? 'bg-muted font-medium text-foreground'
+                      ? 'surface-light font-medium'
                       : 'text-muted-foreground hover:text-foreground'}">{f.label}</a
                   >
                 {/each}

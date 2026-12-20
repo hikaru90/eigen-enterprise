@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { Button } from '$lib/components/ui/button'
   import { clusterSketchLayout } from '$lib/memory/brain-patterns/cluster-sketch'
   import type { BrainPatternsView } from '$lib/memory/brain-patterns/view'
   import { m } from '$lib/paraglide/messages.js'
@@ -47,10 +48,10 @@
     <p class="text-sm text-muted-foreground" data-testid="brain-patterns-loading">{m.brain_patterns_loading()}</p>
   {:else if phase.kind === 'error'}
     <p class="text-sm text-destructive" role="alert" data-testid="brain-patterns-error">{phase.message}</p>
-    <button
-      type="button"
-      class="text-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-      onclick={() => void load()}>{m.lightning_try_again()}</button
+    <Button
+      variant="link"
+      class="h-auto px-0 text-sm text-foreground underline"
+      onclick={() => void load()}>{m.lightning_try_again()}</Button
     >
   {:else if phase.view.status === 'empty'}
     <p class="text-sm text-muted-foreground" data-testid="brain-patterns-empty">{m.brain_patterns_empty({ days: phase.view.windowDays })}</p>

@@ -156,8 +156,6 @@
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              class="h-8 text-xs"
               disabled={busy}
               onclick={() => onAssignAgent()}
             >
@@ -173,8 +171,6 @@
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              class="h-8 text-xs"
               disabled={busy}
               onclick={() => onQuickAction(item.id, 'archive')}
             >
@@ -205,8 +201,7 @@
         />
         <Button
           type="submit"
-          size="sm"
-          class="h-8 shrink-0 text-xs"
+          class="shrink-0"
           disabled={busy || !instruction.trim()}
         >
           {#if busy}
@@ -306,8 +301,8 @@
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                class="h-6 px-2 text-xs normal-case"
+                size="xs"
+                class="normal-case"
                 disabled={busy}
                 data-testid="temporal-event-thought-edit"
                 onclick={() => {
@@ -338,8 +333,6 @@
                 <div class="flex gap-2">
                   <Button
                     type="submit"
-                    size="sm"
-                    class="h-8 text-xs"
                     disabled={busy || !thoughtDraft.trim()}
                     data-testid="temporal-event-thought-save"
                   >
@@ -348,8 +341,6 @@
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
-                    class="h-8 text-xs"
                     data-testid="temporal-event-thought-cancel"
                     onclick={() => (thoughtDraft = null)}
                   >

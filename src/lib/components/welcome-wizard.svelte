@@ -689,7 +689,6 @@
               </FirstRunContinue>
             {/if}
             <Button
-              size="lg"
               variant={canBuy ? 'outline' : 'default'}
               class="w-64"
               onclick={() => (domainChoice = 'have')}
@@ -709,9 +708,9 @@
         {#if !bought && hostedAddress}
           <!-- A hosted box: the free address replaces Skip (plan/hosted-address.md §1). -->
           <div>
-            <button
-              type="button"
-              class="mt-3 h-11 w-64 px-4 text-sm font-medium text-foreground underline-offset-4 hover:underline disabled:opacity-50"
+            <Button
+              variant="link"
+              class="mt-3 w-64 text-foreground"
               disabled={hostedSaving}
               onclick={() => void useHostedAddress()}
               data-testid="onboarding-domain-hosted"
@@ -721,7 +720,7 @@
               {:else}
                 {m.welcome_domain_use_hosted({ domain: hostedAddress.mailDomain })}
               {/if}
-            </button>
+            </Button>
           </div>
           {#if hostedError}
             <ErrorNotice
@@ -986,7 +985,7 @@
               }}
             />
           </div>
-          <Button variant="outline" size="lg" class="mt-4 min-w-64" onclick={afterMail} disabled={completing} data-testid="onboarding-credit-later">{m.welcome_credit_later()}</Button>
+          <Button variant="outline" class="mt-4 min-w-64" onclick={afterMail} disabled={completing} data-testid="onboarding-credit-later">{m.welcome_credit_later()}</Button>
           <p class="mt-3 text-xs text-balance text-muted-foreground">{m.welcome_credit_later_note()}</p>
           {#if byokUiEnabled}
             <div>

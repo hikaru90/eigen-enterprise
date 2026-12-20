@@ -31,7 +31,7 @@ export type InboxSourceData = {
 }
 
 const REMINDERS_HREF = '/m/memory/reminders'
-const TASKS_HREF = '/m/memory/projects#assigned'
+const TASKS_HREF = '/m/memory/tasks'
 type L = { locale?: Locale }
 const ASSIGNER_NEWS: Record<string, (p: { name: string }, o: L) => string> = {
   completed: (p, o) => m.bell_task_completed(p, o),

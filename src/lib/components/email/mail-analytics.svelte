@@ -1,5 +1,6 @@
 <script lang="ts">
   /* eslint-disable svelte/no-navigation-without-resolve -- filter links are relative query strings on this page */
+  import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
   import {
     ANALYTICS_METRICS,
@@ -80,12 +81,12 @@
 
 <section class="mt-6" data-testid={testid} aria-label={m.email_analytics_title()}>
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-    <nav class="flex gap-1" aria-label={m.email_analytics_period()}>
+    <nav class="inline-flex gap-0.5 rounded-full bg-muted p-0.5" aria-label={m.email_analytics_period()}>
       {#each ANALYTICS_PERIODS as d (d)}
         <a
           href={query(d)}
-          class="rounded-md px-2.5 py-1 text-sm {d === days
-            ? 'bg-muted font-medium text-foreground'
+          class="rounded-full px-2.5 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring {d === days
+            ? 'surface-light font-medium'
             : 'text-muted-foreground hover:text-foreground'}"
           aria-current={d === days ? 'page' : undefined}
           data-testid={`${testid}-days-${d}`}>{m.email_analytics_days({ days: d })}</a
@@ -109,7 +110,7 @@
           <option value={sender} selected>{sender}</option>
         {/if}
       </select>
-      <noscript><button type="submit" class="text-sm underline">{m.email_search()}</button></noscript>
+      <noscript><Button variant="link" type="submit" class="h-auto px-0 text-sm underline">{m.email_search()}</Button></noscript>
     </form>
   </div>
 
@@ -119,7 +120,7 @@
       <button
         type="button"
         class="rounded-lg border px-3 py-2.5 text-left transition-colors {metric === k
-          ? 'border-foreground/40 bg-muted/60'
+          ? 'surface-light border-transparent'
           : 'border-border hover:bg-muted/40'}"
         aria-pressed={metric === k}
         onclick={() => (metric = k)}

@@ -5,6 +5,7 @@
   import X from '@lucide/svelte/icons/x'
   import { onDestroy, onMount } from 'svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { Button } from '$lib/components/ui/button'
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import type { ShownError } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
@@ -190,19 +191,19 @@
           </p>
         {/if}
         <div class="mt-3 flex gap-2">
-          <button
-            type="button"
-            class="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-destructive text-sm font-medium text-white hover:bg-destructive/90 disabled:opacity-60"
+          <Button
+            variant="ghost"
+            class="surface-rim flex-1 bg-destructive text-white hover:bg-destructive/90 hover:text-white dark:hover:bg-destructive/90"
             disabled={busy[c.id] !== undefined}
             data-testid="incoming-call-decline"
-            onclick={() => decline(c)}><PhoneOff class="size-4" aria-hidden="true" />{m.calls_ring_decline()}</button
+            onclick={() => decline(c)}><PhoneOff class="size-4" aria-hidden="true" />{m.calls_ring_decline()}</Button
           >
-          <button
-            type="button"
-            class="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-success text-sm font-medium text-background hover:bg-success/90 disabled:opacity-60"
+          <Button
+            variant="ghost"
+            class="surface-rim flex-1 bg-success text-background hover:bg-success/90 hover:text-background dark:hover:bg-success/90"
             disabled={busy[c.id] !== undefined || blocked(c)}
             data-testid="incoming-call-accept"
-            onclick={() => accept(c)}><Phone class="size-4" aria-hidden="true" />{m.calls_ring_join()}</button
+            onclick={() => accept(c)}><Phone class="size-4" aria-hidden="true" />{m.calls_ring_join()}</Button
           >
         </div>
       </div>
@@ -222,20 +223,21 @@
               {m.calls_waiting_who({ names: inTheRoom(c, me ?? '') })}
             </p>
           </div>
-          <button
-            type="button"
-            class="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+          <Button
+            variant="ghost"
+            size="icon"
+            class="shrink-0 text-muted-foreground"
             aria-label={m.calls_ring_dismiss()}
             data-testid="waiting-call-dismiss"
-            onclick={() => (waiting = waiting.filter((w) => w.id !== c.id))}><X class="size-4" /></button
+            onclick={() => (waiting = waiting.filter((w) => w.id !== c.id))}><X class="size-4" /></Button
           >
         </div>
-        <button
-          type="button"
-          class="mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-success text-sm font-medium text-background hover:bg-success/90 disabled:opacity-60"
+        <Button
+          variant="ghost"
+          class="surface-rim mt-3 w-full bg-success text-background hover:bg-success/90 hover:text-background dark:hover:bg-success/90"
           disabled={blocked(c)}
           data-testid="waiting-call-join"
-          onclick={() => joinWaiting(c)}><Phone class="size-4" aria-hidden="true" />{m.calls_ring_join()}</button
+          onclick={() => joinWaiting(c)}><Phone class="size-4" aria-hidden="true" />{m.calls_ring_join()}</Button
         >
       </div>
     {/each}
@@ -253,12 +255,13 @@
             attempted={m.calls_ring_failed_attempted()}
           />
         </div>
-        <button
-          type="button"
-          class="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+        <Button
+          variant="ghost"
+          size="icon"
+          class="shrink-0 text-muted-foreground"
           aria-label={m.calls_ring_dismiss()}
           onclick={() => (failed = failed.filter((x) => x.call.id !== f.call.id))}
-          ><X class="size-4" /></button
+          ><X class="size-4" /></Button
         >
       </div>
     {/each}

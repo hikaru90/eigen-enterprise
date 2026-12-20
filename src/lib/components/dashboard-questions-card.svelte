@@ -3,6 +3,7 @@
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
   import DictationField from '$lib/voice/dictation-field.svelte'
   import type { TeamQuestionView } from '$lib/server/memory/team-questions/service'
@@ -74,15 +75,16 @@
                 class="h-8 w-full min-w-0 rounded-full border bg-background py-0 pr-9 pl-3 text-sm"
               />
             </DictationField>
-            <button
+            <Button
               type="submit"
-              class="inline-flex h-8 shrink-0 items-center rounded-full bg-primary px-3.5 text-sm font-medium text-primary-foreground outline-none hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring"
-              >{m.dashboard_questions_answer()}</button
+              class="shrink-0"
+              >{m.dashboard_questions_answer()}</Button
             >
-            <a
+            <Button
               href={page}
-              class="inline-flex h-8 shrink-0 items-center rounded-full bg-muted px-3.5 text-sm font-medium outline-none hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring"
-              data-testid="dashboard-question-open">{m.dashboard_open()}</a
+              variant="secondary"
+              class="shrink-0"
+              data-testid="dashboard-question-open">{m.dashboard_open()}</Button
             >
           </form>
           {#if done}<div class="flex justify-end">{@render done(q.id)}</div>{/if}

@@ -96,7 +96,7 @@
 <div
   role="radiogroup"
   aria-label={m.settings_theme_title()}
-  class="inline-flex items-center gap-0.5 rounded-md border border-border p-0.5 {className}"
+  class="inline-flex items-center gap-0.5 rounded-full bg-muted p-0.5 {className}"
   data-testid={testid}
 >
   {#each THEME_PREFERENCES as option, index (option)}
@@ -107,11 +107,11 @@
       role="radio"
       aria-checked={chosen}
       tabindex={chosen ? 0 : -1}
-      class="flex flex-auto cursor-pointer items-center justify-center gap-1 rounded-sm text-xs transition-colors {iconsOnly
+      class="flex flex-auto cursor-pointer items-center justify-center gap-1 rounded-full text-xs font-medium transition-colors outline-none focus-visible:ring-1 focus-visible:ring-ring {iconsOnly
         ? 'h-6 w-7'
-        : 'px-1.5 py-1'} {chosen
-        ? 'bg-foreground text-background'
-        : 'text-foreground hover:bg-accent hover:text-accent-foreground'}"
+        : 'px-2.5 py-1'} {chosen
+        ? 'surface-light'
+        : 'text-muted-foreground hover:text-foreground'}"
       onclick={() => choose(option)}
       onkeydown={(event) => onKeydown(event, index)}
       data-testid="{testid}-{option}"

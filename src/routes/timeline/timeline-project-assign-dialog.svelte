@@ -248,7 +248,7 @@
       <Button
         type="button"
         variant="outline"
-        class="h-9 w-full text-xs"
+        class="w-full"
         onclick={() => onDialogOpenChange(false)}
       >
         {m.graph_temporal_cancel()}

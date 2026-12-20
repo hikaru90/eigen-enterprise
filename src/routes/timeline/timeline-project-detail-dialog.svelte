@@ -49,9 +49,6 @@
     onDelete,
   }: Props = $props()
 
-  const ghostPillClass =
-    'h-auto shrink-0 rounded-full border border-border px-2 py-0.5 text-xs text-foreground hover:text-foreground/70'
-
   function closeDrawer() {
     open = false
     onClose()
@@ -84,20 +81,20 @@
           </div>
           <div class="flex shrink-0 items-center gap-1">
             {#if project.status === 'active'}
-              <Button
+              <Button size="icon"
                 type="button"
                 variant="ghost"
-                class="h-auto rounded-full p-1.5 text-destructive hover:bg-destructive/10"
+                class="text-destructive hover:bg-destructive/10"
                 aria-label={m.graph_timeline_delete_project()}
                 onclick={onDelete}
               >
                 <Trash2 class="size-4" strokeWidth={2} aria-hidden="true" />
               </Button>
             {/if}
-            <Button
+            <Button size="icon"
               type="button"
               variant="ghost"
-              class="h-auto rounded-md p-1.5 text-foreground hover:text-foreground/70"
+              class="text-foreground hover:text-foreground/70"
               aria-label={m.graph_timeline_edit_project()}
               onclick={onEdit}
             >
@@ -149,8 +146,9 @@
             {#if !nextCompleted}
               <Button
                 type="button"
-                variant="ghost"
-                class={ghostPillClass}
+                variant="secondary"
+                size="xs"
+                class="shrink-0"
                 onclick={() => onAssignAgent(nextActionItem)}
               >
                 {m.graph_timeline_assign_agent()}
@@ -206,8 +204,9 @@
                 {#if !taskCompleted}
                   <Button
                     type="button"
-                    variant="ghost"
-                    class={ghostPillClass}
+                    variant="secondary"
+                    size="xs"
+                    class="shrink-0"
                     onclick={() => onAssignAgent(task)}
                   >
                     {m.graph_timeline_assign_agent()}

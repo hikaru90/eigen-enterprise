@@ -2,6 +2,7 @@
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { Button } from '$lib/components/ui/button'
   import type { PageProps } from './$types'
   import { onMount, untrack } from 'svelte'
   import { enhance } from '$app/forms'
@@ -104,10 +105,6 @@
     }
   })
 
-  const primary =
-    'h-9 bg-primary px-3 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
-  const secondary =
-    'inline-flex h-9 items-center border border-border px-3 text-xs hover:border-primary disabled:cursor-not-allowed disabled:opacity-50'
 </script>
 
 <svelte:head>
@@ -164,10 +161,11 @@
               ? m.settings_updates_kept_with_copy({ copy: job.safetyCopy })
               : m.settings_updates_kept()}
           </p>
-          <a
+          <Button
+            variant="outline"
             href={resolve('/(nucleus)/settings/updates')}
             data-sveltekit-reload
-            class="{secondary} mt-3">{m.settings_updates_reload()}</a
+            class="mt-3">{m.settings_updates_reload()}</Button
           >
         </div>
       {:else}
@@ -318,8 +316,8 @@
             }}
           >
             <input type="hidden" name="release" value={latest.name} />
-            <button type="submit" class={primary} disabled={busy} data-testid="updates-start"
-              >{busy ? m.settings_updates_starting() : m.settings_updates_start({ version: latest.version })}</button
+            <Button type="submit" disabled={busy} data-testid="updates-start"
+              >{busy ? m.settings_updates_starting() : m.settings_updates_start({ version: latest.version })}</Button
             >
           </form>
         </div>

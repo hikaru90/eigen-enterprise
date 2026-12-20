@@ -1,6 +1,6 @@
-import { and, eq, gte, inArray, isNull, lte, or } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm'
 import { withDbUser } from '$lib/server/db'
-import { canonicalEntity } from '$lib/server/db/schema'
+import { canonicalEntity, thought, thoughtEntity } from '$lib/server/db/schema'
 import { assignedTaskDeps } from '$lib/server/memory/assigned-tasks/live'
 import { projectPeople } from '$lib/server/memory/assigned-tasks/service'
 import {
@@ -83,11 +83,28 @@ export async function loadCompanyProjects(
     for (const d of await closureDays(db, closureOpts)) {
       if (d.projectEntityId) closed.set(d.projectEntityId, (closed.get(d.projectEntityId) ?? 0) + d.closed)
     }
+    // Task thoughts per project, in the viewer's session (RLS: only what the viewer may read).
+    const thoughtTasks = new Map<string, { done: number; open: number }>()
+    for (const t of await db
+      .select({
+        projectId: thoughtEntity.entityId,
+        done: sql<number>`count(*) filter (where ${thought.lifecycleStatus} = 'completed')::int`,
+        open: sql<number>`count(*) filter (where ${thought.lifecycleStatus} not in ('completed', 'archived'))::int`,
+      })
+      .from(thoughtEntity)
+      .innerJoin(thought, and(eq(thought.id, thoughtEntity.thoughtId), eq(thought.userId, thoughtEntity.userId)))
+      .where(and(inArray(thoughtEntity.entityId, ids), eq(thought.category, 'task')))
+      .groupBy(thoughtEntity.entityId)) {
+      thoughtTasks.set(t.projectId, { done: t.done, open: t.open })
+    }
     const names = await shownOwnerNamesOf(viewerId, [...new Set(rows.map((r) => r.ownerId))])
 
     const out: ProjectFacts[] = []
     for (const r of rows) {
       const item = live.get(r.id)
+      const inProject = assigned.filter((t) => t.projectEntityId === r.id)
+      const own = thoughtTasks.get(r.id) ?? { done: 0, open: 0 }
+      const done = own.done + inProject.filter((t) => t.status === 'done').length
       const milestones = item ? item.milestones : await listMilestonesForProject(r.ownerId, r.id)
       out.push({
         id: r.id,
@@ -105,9 +122,10 @@ export async function loadCompanyProjects(
             : nextActionOf(
                 r.ownerId,
                 item?.nextAction ? { title: item.nextAction.summary } : null,
-                assigned.filter((t) => t.projectEntityId === r.id),
+                inProject,
               ),
         closedThisWeek: closed.get(r.id) ?? 0,
+        tasks: { done, total: done + own.open + inProject.filter((t) => t.status === 'open').length },
         createdAt: r.createdAt.toISOString(),
         completedAt: r.completedAt?.toISOString() ?? null,
       })

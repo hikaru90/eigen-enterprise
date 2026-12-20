@@ -6,7 +6,7 @@ const TEST_PROJECT = 'QA Test Project'
 const UNASSIGNED_TASK = 'Remember to buy milk and eggs from the grocery store'
 
 /**
- * Memory › Projects › My todos: a task in no project is listed under "No project"
+ * Memory › Tasks (its own tab since 2026-12-20): a task in no project is listed under the Inbox
  * (the todos' Inbox, plan/phase-projects-gtd.md) with Assign; choosing a project
  * in the dialog files it there at once.
  *
@@ -38,7 +38,7 @@ test.describe('Projects: unassigned task assignment @qa', () => {
     })
 
     await test.step('add a task in no project from My todos', async () => {
-      await gotoHydrated(page, '/m/memory/projects')
+      await gotoHydrated(page, '/m/memory/tasks')
       const todos = page.getByTestId('projects-todos')
       const field = todos.getByTestId('timeline-add-task').getByRole('textbox')
       await field.fill(UNASSIGNED_TASK)

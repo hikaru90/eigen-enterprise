@@ -117,13 +117,14 @@
   <div class="flex flex-col gap-1">
     <div class="flex items-center justify-between px-2.5">
       <h3 class="text-xs font-medium tracking-wide text-muted-foreground uppercase">{m.email_inbox_labels()}</h3>
-      <button
-        type="button"
-        class="rounded-md p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        class="text-muted-foreground"
         aria-expanded={adding}
         aria-label={m.email_inbox_new_label()}
         data-testid="inbox-label-new"
-        onclick={() => (adding = !adding)}><Plus class="size-3.5" aria-hidden="true" /></button
+        onclick={() => (adding = !adding)}><Plus class="size-3.5" aria-hidden="true" /></Button
       >
     </div>
     {#if labels.length === 0 && !adding}
@@ -153,10 +154,12 @@
               }}
             >
               <input type="hidden" name="labelId" value={l.id} />
-              <button
+              <Button
+                variant="ghost"
+                size="icon-xs"
                 type="submit"
-                class="rounded-md p-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
-                aria-label={m.email_inbox_label_remove({ name: l.name })}><X class="size-3.5" aria-hidden="true" /></button
+                class="text-muted-foreground"
+                aria-label={m.email_inbox_label_remove({ name: l.name })}><X class="size-3.5" aria-hidden="true" /></Button
               >
             </form>
           </div>
@@ -194,8 +197,8 @@
           {/each}
         </fieldset>
         <div class="flex gap-2">
-          <Button type="submit" size="sm">{m.email_inbox_create_label()}</Button>
-          <Button type="button" size="sm" variant="ghost" onclick={() => (adding = false)}>{m.contribute_cancel()}</Button>
+          <Button type="submit">{m.email_inbox_create_label()}</Button>
+          <Button type="button" variant="ghost" onclick={() => (adding = false)}>{m.contribute_cancel()}</Button>
         </div>
       </form>
     {/if}

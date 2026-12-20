@@ -287,7 +287,7 @@
         <Button
           type="button"
           variant="outline"
-          class="h-9 flex-1 text-xs"
+          class="flex-1"
           disabled={busy}
           onclick={() => onDialogOpenChange(false)}
         >
@@ -295,7 +295,7 @@
         </Button>
         <Button
           type="button"
-          class="h-9 flex-1 text-xs"
+          class="flex-1"
           disabled={busy || !review}
           onclick={() => void applySelected()}
         >

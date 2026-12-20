@@ -36,7 +36,7 @@
       onclick={() => remember(md)}
       class="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {mode ===
       md
-        ? 'bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08)]'
+        ? 'surface-light'
         : 'text-muted-foreground hover:text-foreground'}"
       data-testid="email-mode-{md}"><Icon class="size-4" aria-hidden="true" />{LABELS[md]()}</a
     >

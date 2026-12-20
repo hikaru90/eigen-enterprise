@@ -35,7 +35,7 @@
 <SectionHeader title={m.email_webhooks_title()} description={m.email_webhooks_description()}>
   {#snippet actions()}
     {#if data.email.isAdmin && !adding}
-      <Button size="sm" variant="outline" onclick={() => (adding = true)} data-testid="webhook-add-open"
+      <Button variant="outline" onclick={() => (adding = true)} data-testid="webhook-add-open"
         >{m.email_webhooks_add()}</Button
       >
     {/if}

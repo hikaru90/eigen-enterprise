@@ -13,6 +13,7 @@
   import Trash from '@lucide/svelte/icons/trash-2'
   import X from '@lucide/svelte/icons/x'
   import { enhance } from '$app/forms'
+  import { Button, buttonVariants } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
   import { labelDot, moveActions } from './display'
 
@@ -51,8 +52,9 @@
     ;(event.currentTarget as HTMLElement).closest('details')?.removeAttribute('open')
   }
 
-  const btn =
-    'inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-background px-2 text-[13px] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60 disabled:opacity-50'
+  // The bulk actions are the shared outline Button at xs (a dense toolbar over the list, owner
+  // 2026-12-20); delete-forever is the destructive variant. The label menu's <summary> cannot be a
+  // component, so it takes the same variant classes.
 </script>
 
 <form
@@ -69,11 +71,12 @@
     >{m.email_inbox_selected_count({ count: items.length })}</span
   >
   <span class="flex flex-wrap items-center gap-1">
-    <button
+    <Button
+      variant="outline"
+      size="xs"
       type="submit"
       name="do"
       value={anyUnread ? 'read' : 'unread'}
-      class={btn}
       disabled={busy}
       data-testid="inbox-bulk-read"
     >
@@ -81,22 +84,24 @@
           class="size-3.5"
           aria-hidden="true"
         />{m.email_inbox_mark_unread()}{/if}
-    </button>
-    <button
+    </Button>
+    <Button
+      variant="outline"
+      size="xs"
       type="submit"
       name="do"
       value={allStarred ? 'unstar' : 'star'}
-      class={btn}
       disabled={busy}
       data-testid="inbox-bulk-star"
-      ><Star class="size-3.5" aria-hidden="true" />{allStarred ? m.email_inbox_unstar() : m.email_inbox_star()}</button
+      ><Star class="size-3.5" aria-hidden="true" />{allStarred ? m.email_inbox_unstar() : m.email_inbox_star()}</Button
     >
     {#if labels.length > 0}
       <details class="relative" data-testid="inbox-bulk-label">
-        <summary class="{btn} cursor-pointer list-none [&::-webkit-details-marker]:hidden"
+        <summary
+          class="{buttonVariants({ variant: 'outline', size: 'xs' })} list-none [&::-webkit-details-marker]:hidden"
           ><Tag class="size-3.5" aria-hidden="true" />{m.email_inbox_label()}</summary
         >
-        <div class="absolute top-8 left-0 z-20 w-56 rounded-lg border border-border bg-popover p-1 shadow-md">
+        <div class="absolute top-7 left-0 z-20 w-56 rounded-lg border border-border bg-popover p-1 shadow-md">
           {#each labels as l (l.id)}
             {@const on = allHave(l.id)}
             <button
@@ -121,36 +126,39 @@
     {/if}
     {#each moves as move (move.folder)}
       {@const Icon = MOVE_ICON[move.folder]}
-      <button
+      <Button
+        variant="outline"
+        size="xs"
         type="submit"
         name="do"
         value={move.folder}
-        class={btn}
         disabled={busy}
-        data-testid={`inbox-bulk-${move.folder}`}><Icon class="size-3.5" aria-hidden="true" />{move.label}</button
+        data-testid={`inbox-bulk-${move.folder}`}><Icon class="size-3.5" aria-hidden="true" />{move.label}</Button
       >
     {/each}
     {#if folder === 'trash'}
-      <button
+      <Button
+        variant="destructive"
+        size="xs"
         type="submit"
         formaction="?/deleteForever"
-        class="{btn} text-destructive"
         disabled={busy}
         onclick={(event) => {
           if (!confirm(m.email_inbox_delete_forever_confirm({ count: items.length }))) event.preventDefault()
         }}
-        data-testid="inbox-bulk-delete-forever"><Trash class="size-3.5" aria-hidden="true" />{m.email_inbox_delete_forever()}</button
+        data-testid="inbox-bulk-delete-forever"><Trash class="size-3.5" aria-hidden="true" />{m.email_inbox_delete_forever()}</Button
       >
     {/if}
   </span>
-  <button
-    type="button"
-    class="ml-auto inline-flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
+  <Button
+    variant="ghost"
+    size="icon-xs"
+    class="ml-auto text-muted-foreground"
     aria-label={m.email_inbox_selection_clear()}
     title={m.email_inbox_selection_clear()}
     data-testid="inbox-selection-clear"
     onclick={onclear}
   >
     <X class="size-4" aria-hidden="true" />
-  </button>
+  </Button>
 </form>

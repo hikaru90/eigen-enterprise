@@ -125,7 +125,6 @@
       <p class="text-sm" data-testid="install-unsupported">{guide.message}</p>
       <Button
         variant="outline"
-        size="sm"
         class="justify-self-start"
         onclick={() => void copyLink()}
         data-testid="install-copy-link"

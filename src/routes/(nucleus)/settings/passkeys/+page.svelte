@@ -53,7 +53,7 @@
 <section class="mt-8 space-y-3" data-testid="passkeys">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <h3 class="text-sm font-semibold">{m.settings_passkeys_yours()}</h3>
-    <Button type="button" size="sm" onclick={addPasskey} disabled={adding}>
+    <Button type="button" onclick={addPasskey} disabled={adding}>
       {adding ? m.settings_passkeys_waiting() : m.settings_passkeys_add()}
     </Button>
   </div>

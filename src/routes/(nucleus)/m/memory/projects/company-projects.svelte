@@ -1,19 +1,36 @@
 <script lang="ts">
   import ArrowDown from '@lucide/svelte/icons/arrow-down'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
+  import ArrowUpRightIcon from '@lucide/svelte/icons/arrow-up-right'
+  import ChartGanttIcon from '@lucide/svelte/icons/chart-gantt'
+  import CircleIcon from '@lucide/svelte/icons/circle'
+  import CircleAlertIcon from '@lucide/svelte/icons/circle-alert'
+  import CircleCheckIcon from '@lucide/svelte/icons/circle-check'
+  import CircleDashedIcon from '@lucide/svelte/icons/circle-dashed'
+  import FlagIcon from '@lucide/svelte/icons/flag'
+  import KanbanIcon from '@lucide/svelte/icons/kanban'
+  import ListIcon from '@lucide/svelte/icons/list'
+  import ListChecksIcon from '@lucide/svelte/icons/list-checks'
   import PlusIcon from '@lucide/svelte/icons/plus'
+  import { flip } from 'svelte/animate'
+  import { crossfade, slide } from 'svelte/transition'
   import { resolve } from '$app/paths'
+  import { Button } from '$lib/components/ui/button'
   import UserAvatar from '$lib/components/user-avatar.svelte'
+  import { prefersReducedMotion } from '$lib/gestures/panel-slide'
   import {
     canMove,
     focusAfter,
     groupForList,
     KANBAN_COLUMNS,
     kanbanColumns,
+    priorityByProject,
+    progressPct,
     timelineLayout,
     type BoardGroup,
     type BoardView,
     type KanbanColumn,
+    type ProjectPriority,
   } from '$lib/memory/projects-board'
   import { m } from '$lib/paraglide/messages.js'
   import type { CompanyProject } from '$lib/server/memory/company-projects'
@@ -23,8 +40,16 @@
 
   /**
    * Projects › Company projects (plan/phase-projects-gtd.md, "The page" §3): every project I may see
-   * (memory.company_projects) as a GTD list, a kanban or a timeline. View and filter are URL state
-   * (?view=, ?who=). Only my own projects change: focus order (memory.set_project_focus) and status
+   * (memory.company_projects) as a board (the default: Someday / Active / Done), a GTD list or a
+   * timeline. View and filter are URL state (?view=, ?who=).
+   *
+   * Look (owner 2026-12-20, the "agent inbox" reference video): each column / group is a soft grey
+   * tray with an uppercase header and a count badge; a project is a white card — mark + title, the
+   * owner · next action as its description, a footer with its state on the left and its numbers on
+   * the right. A card opens in place (milestones, people, actions); the project page is one click
+   * further. Board and List share the trays: the board lays them side by side, the list stacks them.
+   *
+   * Only my own projects change: focus order (memory.set_project_focus) and status
    * (memory.set_project_status); colleagues' are read-only. Stalled = needs you → the coral mark.
    */
   let {
@@ -59,16 +84,37 @@
     someday: m.projects_group_someday,
     completed: m.projects_column_done,
   }
-  const VIEWS: Array<{ id: BoardView; label: () => string }> = [
-    { id: 'list', label: m.projects_view_list },
-    { id: 'kanban', label: m.projects_view_kanban },
-    { id: 'timeline', label: m.projects_view_timeline },
+  const COLUMN_ICON = { someday: CircleDashedIcon, active: CircleIcon, completed: CircleCheckIcon }
+  const GROUP_ICON: Record<BoardGroup, typeof CircleIcon> = {
+    stalled: CircleAlertIcon,
+    active: CircleIcon,
+    waiting: CircleIcon,
+    someday: CircleDashedIcon,
+    done: CircleCheckIcon,
+  }
+  const VIEWS: Array<{ id: BoardView; label: () => string; icon: typeof KanbanIcon }> = [
+    { id: 'kanban', label: m.projects_view_kanban, icon: KanbanIcon },
+    { id: 'list', label: m.projects_view_list, icon: ListIcon },
+    { id: 'timeline', label: m.projects_view_timeline, icon: ChartGanttIcon },
   ]
+  const PRIORITY_LABEL: Record<ProjectPriority, () => string> = {
+    high: m.projects_priority_high,
+    medium: m.projects_priority_medium,
+    low: m.projects_priority_low,
+  }
+  const PRIORITY_BARS: Record<ProjectPriority, number> = { high: 3, medium: 2, low: 1 }
+  const RING_R = 6
+  const RING_C = 2 * Math.PI * RING_R
+
+  /** A card that changes column flies there (reference video); none of it with reduced motion. */
+  const motion = (ms: number) => (prefersReducedMotion() ? 0 : ms)
+  const [send, receive] = crossfade({ duration: () => motion(260), fallback: (node) => slide(node, { duration: motion(180) }) })
 
   const pictureOf = $derived(new Map(people.map((p) => [p.id, p.picture])))
   const groups = $derived(groupForList(projects))
   const columns = $derived(kanbanColumns(projects))
   const timeline = $derived(timelineLayout(projects, new Date()))
+  const priority = $derived(priorityByProject(projects))
   /** My own active projects in my focus order (the up/down buttons move within it). */
   const ownActive = $derived(
     projects
@@ -83,6 +129,8 @@
   let createOpen = $state(false)
   let dragging = $state<string | null>(null)
   let dropOn = $state<KanbanColumn | null>(null)
+  /** The one card opened in place (reference: a card unfolds its detail and actions). */
+  let openId = $state<string | null>(null)
 
   const markClass = (p: CompanyProject) =>
     p.gtdGroup === 'stalled'
@@ -93,6 +141,15 @@
 
   const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
   const href = (p: CompanyProject) => resolve(`/m/memory/projects/${p.id}`)
+  /** The deadline as a word when it is close (today / tomorrow), else the day; null without one. */
+  function dueOf(p: CompanyProject): string | null {
+    if (!p.deadline) return null
+    const today = new Date()
+    const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    if (p.deadline === key(today)) return m.projects_today()
+    if (p.deadline === key(new Date(today.getTime() + 86_400_000))) return m.projects_tomorrow()
+    return day(`${p.deadline}T12:00:00`)
+  }
 
   async function moveFocus(id: string, step: -1 | 1) {
     const to = focusAfter(ownActive, id, step)
@@ -140,27 +197,235 @@
     dropOn = null
     if (id) void setStatus(id, col)
   }
+
+  function toggle(id: string) {
+    openId = openId === id ? null : id
+  }
 </script>
 
 {#snippet mark(p: CompanyProject)}
   <span class="size-2.5 shrink-0 rounded-[3px] {markClass(p)}" aria-hidden="true"></span>
 {/snippet}
 
-{#snippet avatars(p: CompanyProject)}
-  {#if p.people.length > 0}
-    <span class="flex shrink-0 -space-x-1.5" aria-label={m.projects_people()}>
-      {#each p.people.slice(0, 4) as person (person.id)}
-        <UserAvatar
-          name={person.name}
-          image={pictureOf.get(person.id) ?? null}
-          size="xs"
-          round
-          class="ring-2 ring-card"
-          testid="project-person"
-        />
-      {/each}
+{#snippet countBadge(n: number)}
+  <span class="rounded-md bg-foreground/[0.06] px-1.5 py-px text-xs font-medium text-muted-foreground tabular-nums"
+    >{n}</span
+  >
+{/snippet}
+
+{#snippet ring(pct: number)}
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="shrink-0">
+    <circle cx="8" cy="8" r={RING_R} fill="none" stroke="currentColor" stroke-opacity="0.18" stroke-width="2.2" />
+    <circle
+      cx="8"
+      cy="8"
+      r={RING_R}
+      fill="none"
+      stroke="var(--tone-blue)"
+      stroke-width="2.2"
+      stroke-linecap="round"
+      stroke-dasharray="{Math.max((RING_C * pct) / 100, 0.01)} {RING_C}"
+      transform="rotate(-90 8 8)"
+    />
+  </svg>
+{/snippet}
+
+<!-- The footer's left side: where the project stands, in the reference's "status · time" slot. -->
+{#snippet standing(p: CompanyProject, wide: boolean)}
+  {@const pct = progressPct(p.tasks)}
+  <span class="flex min-w-0 items-center gap-2" data-testid="kanban-card-state">
+    {#if p.gtdGroup === 'done'}
+      <span class="size-2 shrink-0 rounded-full bg-[var(--tone-green)]" aria-hidden="true"></span>
+      <span class="truncate">{p.completedAt ? m.projects_done_on({ date: day(p.completedAt) }) : m.projects_column_done()}</span>
+    {:else if p.gtdGroup === 'stalled'}
+      <CircleAlertIcon class="size-4 shrink-0 text-[var(--tone-coral)]" aria-hidden="true" />
+      <span class="truncate">{m.projects_group_stalled()}</span>
+    {:else if p.gtdGroup === 'someday'}
+      <CircleDashedIcon class="size-4 shrink-0" aria-hidden="true" />
+      <span class="truncate">{m.projects_group_someday()}</span>
+    {:else}
+      {@render ring(pct)}
+      <span class="truncate" aria-label={m.projects_progress({ pct })}>
+        {#if wide}{p.gtdGroup === 'waiting' ? m.projects_group_waiting() : m.projects_group_active()} · {/if}{pct}%
+      </span>
+    {/if}
+  </span>
+{/snippet}
+
+<!-- The footer's right side: the project's numbers, split by hairlines like the reference's counters. -->
+{#snippet numbers(p: CompanyProject)}
+  {@const prio = priority.get(p.id)}
+  {@const due = p.gtdGroup === 'done' ? null : dueOf(p)}
+  <span class="ml-auto flex shrink-0 items-center gap-2.5 tabular-nums">
+    {#if prio}
+      <span
+        class="flex items-center"
+        title="{PRIORITY_LABEL[prio]()} · {m.projects_priority_hint()}"
+        data-testid="kanban-card-priority"
+        data-priority={prio}
+      >
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+          {#each [0, 1, 2] as i (i)}
+            <rect
+              x={1 + i * 4}
+              y={8 - i * 3}
+              width="2.4"
+              height={3 + i * 3}
+              rx="1"
+              fill="currentColor"
+              opacity={i < PRIORITY_BARS[prio] ? 1 : 0.25}
+            />
+          {/each}
+        </svg>
+        <span class="sr-only">{PRIORITY_LABEL[prio]()}</span>
+      </span>
+    {/if}
+    {#if due}
+      <span class="h-3.5 w-px bg-border" aria-hidden="true"></span>
+      <span class="flex items-center gap-1.5" data-testid="kanban-card-when">
+        <FlagIcon class="size-3.5" aria-hidden="true" />{due}
+      </span>
+    {/if}
+    <span class="h-3.5 w-px bg-border" aria-hidden="true"></span>
+    <span
+      class="flex items-center gap-1.5"
+      data-testid="kanban-card-tasks"
+      title={m.projects_task_count({ done: p.tasks.done, total: p.tasks.total })}
+    >
+      <ListChecksIcon class="size-3.5" aria-hidden="true" />{p.tasks.done}/{p.tasks.total}
     </span>
-  {/if}
+  </span>
+{/snippet}
+
+<!-- The opened card: milestones as a small timeline, who works in it, then the actions. -->
+{#snippet detail(p: CompanyProject)}
+  {@const movable = canMove(p, viewerId)}
+  {@const mine = ownActive.includes(p.id)}
+  <div class="mt-3 flex flex-col gap-3 border-t border-border pt-3" transition:slide={{ duration: motion(180) }}>
+    <p class="text-xs text-muted-foreground">{m.projects_owned_by({ name: p.owner.name })}</p>
+    {#if p.milestones.length > 0}
+      <ol class="flex flex-col" aria-label={m.projects_milestones()}>
+        {#each p.milestones as ms, i (i)}
+          <li class="relative flex items-start gap-3 pb-2.5 pl-4 last:pb-0">
+            {#if i < p.milestones.length - 1}
+              <span class="absolute top-2.5 bottom-0 left-[3px] w-px bg-border" aria-hidden="true"></span>
+            {/if}
+            <span
+              class="absolute top-[7px] left-0 size-[7px] rounded-full {ms.done ? 'bg-foreground' : 'bg-muted-foreground/40'}"
+              aria-hidden="true"
+            ></span>
+            <span class="min-w-0 flex-1 text-sm {ms.done ? 'text-muted-foreground line-through' : 'text-foreground'}"
+              >{ms.label}</span
+            >
+            {#if ms.date}
+              <span class="shrink-0 text-xs text-muted-foreground tabular-nums">{day(`${ms.date}T12:00:00`)}</span>
+            {/if}
+          </li>
+        {/each}
+      </ol>
+    {/if}
+    {#if p.people.length > 0}
+      <div class="flex items-center gap-2 text-xs text-muted-foreground">
+        <span class="flex shrink-0 -space-x-1.5" aria-label={m.projects_people()}>
+          {#each p.people.slice(0, 6) as person (person.id)}
+            <UserAvatar
+              name={person.name}
+              image={pictureOf.get(person.id) ?? null}
+              size="xs"
+              round
+              class="ring-2 ring-card"
+              testid="project-person"
+            />
+          {/each}
+        </span>
+        <span class="truncate">{p.people.map((x) => x.name).join(', ')}</span>
+      </div>
+    {/if}
+    <div class="flex flex-wrap items-center justify-end gap-2">
+      {#if mine}
+        <span class="mr-auto flex gap-1">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={m.graph_timeline_project_focus_up({ label: p.label })}
+            disabled={busy || ownActive[0] === p.id}
+            onclick={() => void moveFocus(p.id, -1)}><ArrowUp /></Button
+          >
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={m.graph_timeline_project_focus_down({ label: p.label })}
+            disabled={busy || ownActive.at(-1) === p.id}
+            onclick={() => void moveFocus(p.id, 1)}><ArrowDown /></Button
+          >
+        </span>
+      {/if}
+      {#if movable}
+        <span class="contents" role="group" aria-label={m.projects_move_to({ label: p.label })}>
+          {#each KANBAN_COLUMNS.filter((c) => c !== p.status) as c (c)}
+            <Button variant="outline" size="sm" disabled={busy} onclick={() => void setStatus(p.id, c)}
+              >{COLUMN_LABEL[c]()}</Button
+            >
+          {/each}
+        </span>
+      {/if}
+      <Button href={href(p)} size="sm">{m.projects_open()}<ArrowUpRightIcon data-icon="inline-end" /></Button>
+    </div>
+  </div>
+{/snippet}
+
+{#snippet card(p: CompanyProject, wide: boolean)}
+  {@const movable = canMove(p, viewerId)}
+  {@const open = openId === p.id}
+  <div
+    class="rounded-xl border bg-card p-4 text-left shadow-[0_1px_2px_rgb(0_0_0/0.05)] transition-[box-shadow,opacity] hover:shadow-[0_2px_8px_rgb(0_0_0/0.07)] {p.gtdGroup ===
+    'stalled'
+      ? 'border-[var(--tone-coral)]/45'
+      : 'border-border/70'} {movable && !wide ? 'cursor-grab active:cursor-grabbing' : ''} {dragging === p.id
+      ? 'opacity-40'
+      : ''}"
+    role="group"
+    aria-label={p.label}
+    draggable={movable && !wide && !busy && !open}
+    ondragstart={(e) => {
+      dragging = p.id
+      e.dataTransfer?.setData('text/plain', p.id)
+    }}
+    ondragend={() => {
+      dragging = null
+      dropOn = null
+    }}
+    data-testid={wide ? 'project-row' : 'kanban-card'}
+    data-group={p.gtdGroup}
+    data-movable={movable}
+  >
+    <button
+      type="button"
+      class="block w-full cursor-[inherit] text-left outline-none focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-ring"
+      aria-expanded={open}
+      onclick={() => toggle(p.id)}
+    >
+      <span class="flex min-w-0 items-center gap-2.5">
+        {@render mark(p)}
+        <span class="min-w-0 truncate text-[15px] leading-snug font-medium text-foreground">{p.label}</span>
+        {#if p.roadmap}
+          <span class="shrink-0 rounded-md bg-muted px-1.5 py-px text-xs text-muted-foreground"
+            >{m.projects_roadmap_badge()}</span
+          >
+        {/if}
+      </span>
+      <span
+        class="mt-1.5 block text-sm leading-relaxed text-muted-foreground {wide ? 'truncate' : 'line-clamp-2'}"
+      >
+        {p.owner.name} · {p.nextAction ? p.nextAction.title : m.projects_no_next()}
+      </span>
+      <span class="mt-3 flex items-center gap-3 text-sm whitespace-nowrap text-muted-foreground">
+        {@render standing(p, wide)}
+        {@render numbers(p)}
+      </span>
+    </button>
+    {#if open}{@render detail(p)}{/if}
+  </div>
 {/snippet}
 
 <section aria-labelledby="company-projects-title" data-testid="company-projects">
@@ -173,16 +438,16 @@
         <button
           type="button"
           class="rounded-full px-3 py-1 text-xs whitespace-nowrap {who === f.id
-            ? 'bg-card font-medium text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08)]'
+            ? 'surface-light font-medium'
             : 'text-muted-foreground hover:text-foreground'}"
           aria-pressed={who === f.id}
           onclick={() => onwho(f.id)}>{f.label}</button
         >
       {/each}
       <select
-        class="max-w-[9rem] rounded-full bg-transparent px-2 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring {personValue
-          ? 'bg-card font-medium text-foreground'
-          : 'text-muted-foreground'}"
+        class="max-w-[9rem] rounded-full px-2 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring {personValue
+          ? 'surface-light font-medium'
+          : 'bg-transparent text-muted-foreground'}"
         aria-label={m.projects_filter_person()}
         value={personValue}
         onchange={(e) => onwho(e.currentTarget.value || null)}
@@ -193,27 +458,24 @@
         {/each}
       </select>
     </div>
-    <div class="flex w-fit gap-0.5 rounded-full bg-muted p-1" role="group" aria-label={m.projects_view_label()}>
+    <!-- Board / List (/ Timeline) as the reference's segmented switch: icon + word, the chosen one raised. -->
+    <div class="flex w-fit gap-0.5 rounded-[14px] bg-muted p-1" role="group" aria-label={m.projects_view_label()}>
       {#each VIEWS as v (v.id)}
+        {@const Icon = v.icon}
         <button
           type="button"
-          class="rounded-full px-3 py-1 text-xs whitespace-nowrap {view === v.id
-            ? 'bg-card font-medium text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08)]'
+          class="flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm whitespace-nowrap transition-colors {view === v.id
+            ? 'surface-light font-medium'
             : 'text-muted-foreground hover:text-foreground'}"
           aria-pressed={view === v.id}
           data-testid="projects-view-{v.id}"
-          onclick={() => onview(v.id)}>{v.label()}</button
+          onclick={() => onview(v.id)}><Icon class="size-4" aria-hidden="true" />{v.label()}</button
         >
       {/each}
     </div>
-    <button
-      type="button"
-      class="inline-flex items-center gap-1 rounded-full bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90"
-      onclick={() => (createOpen = true)}
-      data-testid="projects-create"
-    >
-      <PlusIcon class="size-3.5" />{m.graph_timeline_create_project()}
-    </button>
+    <Button onclick={() => (createOpen = true)} data-testid="projects-create">
+      <PlusIcon data-icon="inline-start" />{m.graph_timeline_create_project()}
+    </Button>
   </div>
 
   {#if failure}
@@ -221,74 +483,44 @@
   {/if}
 
   {#if projects.length === 0}
-    <p class="rounded-xl border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
+    <p class="rounded-2xl bg-muted/60 px-4 py-10 text-center text-sm text-muted-foreground">
       {m.projects_empty()}
     </p>
   {:else if view === 'list'}
-    <div class="flex flex-col gap-4" data-testid="projects-list">
+    <div class="flex flex-col gap-3" data-testid="projects-list">
       {#each groups as g (g.group)}
-        <div>
-          <h3 class="mb-1.5 flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground">
-            {GROUP_LABEL[g.group]()} <span class="tabular-nums">{g.projects.length}</span>
+        {@const GroupIcon = GROUP_ICON[g.group]}
+        <div class="rounded-2xl bg-muted/60 p-1.5" role="list" aria-label={GROUP_LABEL[g.group]()}>
+          <h3
+            class="flex items-center gap-2.5 px-3 pt-2 pb-2.5 text-xs font-medium tracking-[0.12em] text-muted-foreground uppercase"
+          >
+            <GroupIcon
+              class="size-4 {g.group === 'stalled' ? 'text-[var(--tone-coral)]' : ''}"
+              aria-hidden="true"
+            />
+            {GROUP_LABEL[g.group]()}
+            {@render countBadge(g.projects.length)}
           </h3>
-          <ul class="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+          <div class="flex flex-col gap-1.5">
             {#each g.projects as p (p.id)}
-              {@const mine = ownActive.includes(p.id)}
-              <li class="flex items-center gap-2 px-3 py-2.5" data-testid="project-row" data-group={g.group}>
-                {@render mark(p)}
-                <a href={href(p)} class="grid min-w-0 flex-1 gap-0.5 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] sm:items-center sm:gap-3">
-                  <span class="flex min-w-0 items-center gap-1.5">
-                    <span class="truncate text-sm text-foreground">{p.label}</span>
-                    {#if p.roadmap}
-                      <span class="shrink-0 rounded-full bg-muted px-1.5 py-px text-xs text-muted-foreground"
-                        >{m.projects_roadmap_badge()}</span
-                      >
-                    {/if}
-                  </span>
-                  <span class="min-w-0 truncate text-xs text-muted-foreground">
-                    {p.nextAction ? p.nextAction.title : m.projects_no_next()}
-                  </span>
-                  <span class="flex items-center gap-2 text-xs whitespace-nowrap text-muted-foreground">
-                    <span class="truncate">{p.owner.name}</span>
-                    {@render avatars(p)}
-                    {#if p.deadline}<span>{m.projects_due({ date: day(p.deadline) })}</span>{/if}
-                    {#if p.closedThisWeek > 0}<span>{m.projects_closed_week({ count: p.closedThisWeek })}</span>{/if}
-                  </span>
-                </a>
-                {#if mine}
-                  <span class="flex shrink-0 flex-col">
-                    <button
-                      type="button"
-                      class="rounded p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30"
-                      aria-label={m.graph_timeline_project_focus_up({ label: p.label })}
-                      disabled={busy || ownActive[0] === p.id}
-                      onclick={() => void moveFocus(p.id, -1)}><ArrowUp class="size-3.5" /></button
-                    >
-                    <button
-                      type="button"
-                      class="rounded p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30"
-                      aria-label={m.graph_timeline_project_focus_down({ label: p.label })}
-                      disabled={busy || ownActive.at(-1) === p.id}
-                      onclick={() => void moveFocus(p.id, 1)}><ArrowDown class="size-3.5" /></button
-                    >
-                  </span>
-                {/if}
-              </li>
+              <div role="listitem" animate:flip={{ duration: motion(220) }}>{@render card(p, true)}</div>
             {/each}
-          </ul>
+          </div>
         </div>
       {/each}
     </div>
   {:else if view === 'kanban'}
-    <div class="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0" data-testid="projects-kanban">
-      <div class="grid min-w-[42rem] grid-cols-3 gap-3">
+    <div class="@container" data-testid="projects-kanban">
+      <div class="grid grid-cols-1 items-start gap-3 @2xl:grid-cols-3">
         {#each KANBAN_COLUMNS as col (col)}
+          {@const ColumnIcon = COLUMN_ICON[col]}
           <div
-            class="flex min-h-40 flex-col gap-2 rounded-xl bg-muted/60 p-2 transition-shadow {dropOn === col
+            class="flex flex-col gap-1.5 rounded-2xl bg-muted/60 p-1.5 transition-shadow {dropOn === col
               ? 'shadow-[inset_0_0_0_2px_var(--ring)]'
               : ''}"
             role="list"
             aria-label={COLUMN_LABEL[col]()}
+            data-testid="projects-column-{col}"
             ondragover={(e) => {
               if (dragging) {
                 e.preventDefault()
@@ -301,51 +533,24 @@
               drop(col)
             }}
           >
-            <h3 class="flex items-center gap-2 px-1 pt-1 text-xs font-medium text-muted-foreground">
-              {COLUMN_LABEL[col]()} <span class="tabular-nums">{columns[col].length}</span>
+            <h3
+              class="grid grid-cols-[1.75rem_minmax(0,1fr)_1.75rem] items-center px-2 pt-1.5 pb-1 text-xs font-medium tracking-[0.12em] text-muted-foreground uppercase"
+            >
+              <ColumnIcon class="size-4" aria-hidden="true" />
+              <span class="truncate text-center">{COLUMN_LABEL[col]()}</span>
+              <span class="justify-self-end">{@render countBadge(columns[col].length)}</span>
             </h3>
             {#each columns[col] as p (p.id)}
-              {@const movable = canMove(p, viewerId)}
               <div
                 role="listitem"
-                class="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-2.5 {movable
-                  ? 'cursor-grab active:cursor-grabbing'
-                  : ''} {dragging === p.id ? 'opacity-50' : ''}"
-                draggable={movable && !busy}
-                ondragstart={(e) => {
-                  dragging = p.id
-                  e.dataTransfer?.setData('text/plain', p.id)
-                }}
-                ondragend={() => {
-                  dragging = null
-                  dropOn = null
-                }}
-                data-testid="kanban-card"
-                data-movable={movable}
+                animate:flip={{ duration: motion(220) }}
+                in:receive={{ key: p.id }}
+                out:send={{ key: p.id }}
               >
-                <a href={href(p)} class="flex min-w-0 items-center gap-2">
-                  {@render mark(p)}
-                  <span class="truncate text-sm text-foreground">{p.label}</span>
-                </a>
-                <span class="truncate text-xs text-muted-foreground">
-                  {p.nextAction ? p.nextAction.title : m.projects_no_next()}
-                </span>
-                <span class="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span class="truncate">{p.owner.name}</span>
-                  {@render avatars(p)}
-                  {#if movable}
-                    <select
-                      class="ml-auto rounded-full bg-muted px-1.5 py-0.5 text-xs"
-                      aria-label={m.projects_move_to({ label: p.label })}
-                      value={p.status}
-                      disabled={busy}
-                      onchange={(e) => void setStatus(p.id, e.currentTarget.value as KanbanColumn)}
-                    >
-                      {#each KANBAN_COLUMNS as c (c)}<option value={c}>{COLUMN_LABEL[c]()}</option>{/each}
-                    </select>
-                  {/if}
-                </span>
+                {@render card(p, false)}
               </div>
+            {:else}
+              <p class="px-3 pt-4 pb-6 text-center text-sm text-muted-foreground/70">{m.projects_column_empty()}</p>
             {/each}
           </div>
         {/each}

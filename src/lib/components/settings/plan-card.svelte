@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from '$lib/components/ui/button'
   import { formatEur } from '$lib/domains/contract'
   import { m } from '$lib/paraglide/messages.js'
   import type { PlanUsage } from '$lib/plan/plan'
@@ -42,18 +43,16 @@
   </dl>
   {#if isOwner && onFree && onupgrade && plan.nextPerson}
     <div class="space-y-1" data-testid="plan-upgrade-offer">
-      <button
-        type="button"
-        class="h-9 bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+      <Button
         onclick={onupgrade}
-        data-testid="plan-upgrade-open">{m.settings_plan_upgrade_button()}</button
+        data-testid="plan-upgrade-open">{m.settings_plan_upgrade_button()}</Button
       >
       <p class="text-muted-foreground text-xs">{m.settings_plan_upgrade_card_body({ price: formatEur(plan.nextPerson.seatCents) })}</p>
     </div>
   {/if}
   {#if isOwner}
     <form method="post" action="?/billing" class="space-y-1">
-      <button type="submit" class="h-9 border border-border px-3 text-xs hover:border-primary" data-testid="plan-billing">{m.settings_plan_billing()}</button>
+      <Button variant="outline" type="submit" data-testid="plan-billing">{m.settings_plan_billing()}</Button>
       <p class="text-muted-foreground text-xs">{m.settings_plan_billing_body()}</p>
     </form>
   {/if}

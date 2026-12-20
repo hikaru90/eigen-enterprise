@@ -140,7 +140,6 @@
     />
     <Button
       type="submit"
-      size="sm"
       variant={where === 'step' ? 'default' : 'outline'}
       disabled={busy === 'addDomain'}
       data-testid={where === 'step' ? 'email-step-add-domain' : undefined}
@@ -220,7 +219,6 @@
                 {:else}
                   <Button
                     class="mt-3"
-                    size="sm"
                     variant="outline"
                     onclick={() => (changingKeys = true)}>{m.email_setup_change_keys()}</Button
                   >
@@ -231,7 +229,6 @@
             {:else if step.id === 'dns' && firstDomain && !step.done}
               <Button
                 class="mt-3"
-                size="sm"
                 href={`/m/email/domains/${firstDomain.id}`}
                 data-testid="email-step-dns">{m.email_setup_see_dns()}</Button
               >
@@ -263,7 +260,6 @@
                 {/if}
                 <Button
                   type="submit"
-                  size="sm"
                   variant={step.done ? 'outline' : 'default'}
                   disabled={busy === 'test'}
                   data-testid="email-send-test">{m.email_setup_send_test_to({ email: data.me.email })}</Button
@@ -400,7 +396,7 @@
           {#if eventsError}<ErrorNotice {...eventsError} class="mt-1" />{/if}
           {#if isAdmin && account.events.status !== 'ready'}
             <form method="POST" action="?/events" class="mt-2" use:enhance>
-              <Button type="submit" size="sm" variant="outline">{m.email_setup_again()}</Button>
+              <Button type="submit" variant="outline">{m.email_setup_again()}</Button>
             </form>
           {/if}
         </div>
@@ -453,7 +449,6 @@
               >
                 <Button
                   type="submit"
-                  size="sm"
                   variant="outline"
                   disabled={busy === 'receiving'}
                   data-testid="email-receiving-setup"

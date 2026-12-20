@@ -122,10 +122,10 @@
     {/if}
 
     <div class="mt-6 flex flex-wrap items-center gap-3">
-      <nav class="flex gap-1 text-[13px]" aria-label={m.email_list_filter_contacts()}>
+      <nav class="inline-flex gap-0.5 rounded-full bg-muted p-0.5 text-[13px]" aria-label={m.email_list_filter_contacts()}>
         {#each [['', m.email_list_filter_all()], ['subscribed', m.email_contact_status_subscribed()], ['pending', m.email_list_filter_waiting()], ['unsubscribed', m.email_public_unsubscribed_short()]] as [s, label] (s)}
           <a
-            class="rounded px-2 py-1 {data.status === s ? 'bg-muted font-medium' : 'text-muted-foreground hover:text-foreground'}"
+            class="rounded-full px-2 py-1 {data.status === s ? 'surface-light font-medium' : 'text-muted-foreground hover:text-foreground'}"
             href={href({ status: s || null, cursor: null })}>{label}</a
           >
         {/each}
@@ -156,7 +156,7 @@
         >
           {#each picked as id (id)}<input type="hidden" name="ids" value={id} />{/each}
           <span>{m.email_list_picked({ count: picked.length })}</span>
-          <Button type="submit" size="sm" variant="outline" class="text-destructive" data-testid="contacts-remove-many">{m.email_list_remove_picked()}</Button>
+          <Button type="submit" variant="outline" class="text-destructive" data-testid="contacts-remove-many">{m.email_list_remove_picked()}</Button>
         </form>
       {/if}
       {#if feedback('removeMany')?.ok}<p class="mt-2 text-sm" role="status">{m.email_list_removed_many({ count: feedback('removeMany')?.removed ?? 0 })}</p>{/if}
@@ -188,12 +188,12 @@
                 {#if c.status === 'pending' && l.doubleOptIn}
                   <form method="POST" action="?/resend" use:enhance>
                     <input type="hidden" name="id" value={c.id} />
-                    <Button type="submit" size="sm" variant="ghost" data-testid="contact-resend">{m.email_list_resend()}</Button>
+                    <Button type="submit" variant="ghost" data-testid="contact-resend">{m.email_list_resend()}</Button>
                   </form>
                 {/if}
                 <form method="POST" action="?/remove" use:enhance>
                   <input type="hidden" name="id" value={c.id} />
-                  <Button type="submit" size="sm" variant="ghost">{m.coworkers_remove()}</Button>
+                  <Button type="submit" variant="ghost">{m.coworkers_remove()}</Button>
                 </form>
               {/if}
             </div>
@@ -221,11 +221,11 @@
                     </div>
                   {/each}
                   <div class="flex flex-wrap items-center gap-2 sm:col-span-3">
-                    <Button type="submit" size="sm" variant="outline">{m.graph_save()}</Button>
+                    <Button type="submit" variant="outline">{m.graph_save()}</Button>
                     {#if c.status === 'subscribed'}
-                      <Button type="submit" size="sm" variant="ghost" name="subscribed" value="false">{m.email_list_unsubscribe_contact()}</Button>
+                      <Button type="submit" variant="ghost" name="subscribed" value="false">{m.email_list_unsubscribe_contact()}</Button>
                     {:else}
-                      <Button type="submit" size="sm" variant="ghost" name="subscribed" value="true">{m.email_list_subscribe_contact()}</Button>
+                      <Button type="submit" variant="ghost" name="subscribed" value="true">{m.email_list_subscribe_contact()}</Button>
                     {/if}
                   </div>
                 </form>
@@ -275,7 +275,7 @@
             <code class="truncate font-mono">{data.signupUrl}</code><CopyButton value={data.signupUrl} label={m.email_list_copy_signup()} />
           </p>
         {/if}
-        <Button type="submit" size="sm" variant="outline">{m.email_list_save_settings()}</Button>
+        <Button type="submit" variant="outline">{m.email_list_save_settings()}</Button>
         {#if feedback('settings')?.ok}<p class="text-sm" role="status">{m.email_saved()}</p>{/if}
         {#if errorOf('settings')}<ErrorNotice {...errorOf('settings')!} />{/if}
       </form>
@@ -284,7 +284,7 @@
         <h3 class="text-sm font-medium">{m.email_import()}</h3>
         <p class="text-xs text-muted-foreground">{m.email_list_import_hint_fields()}</p>
         <textarea name="csv" rows="5" class="rounded-md border border-input bg-transparent px-3 py-2 font-mono text-xs" placeholder={m.email_list_import_placeholder()}></textarea>
-        <Button type="submit" size="sm" variant="outline">{m.email_import()}</Button>
+        <Button type="submit" variant="outline">{m.email_import()}</Button>
         {#if feedback('import')?.ok}
           <p class="text-sm" role="status">
             {feedback('import')?.invalid?.length
@@ -300,7 +300,7 @@
 
       <div class="flex flex-wrap gap-2">
         <form method="POST" action="?/duplicate" use:enhance>
-          <Button type="submit" size="sm" variant="outline" data-testid="list-duplicate">{m.email_list_duplicate()}</Button>
+          <Button type="submit" variant="outline" data-testid="list-duplicate">{m.email_list_duplicate()}</Button>
         </form>
         <form
           method="POST"
@@ -309,7 +309,7 @@
             if (!confirm(m.email_list_delete_confirm({ name: l.name }))) cancel()
           }}
         >
-          <Button type="submit" size="sm" variant="ghost" class="text-destructive">{m.email_list_delete()}</Button>
+          <Button type="submit" variant="ghost" class="text-destructive">{m.email_list_delete()}</Button>
         </form>
       </div>
       {#if errorOf('duplicate')}<ErrorNotice {...errorOf('duplicate')!} />{/if}

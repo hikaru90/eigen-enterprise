@@ -51,7 +51,7 @@
     </p>
     {#if data.isOwner}
       <form method="post" action="?/acceptSharing" use:enhance class="mt-3">
-        <Button type="submit" size="sm" data-testid="company-modules-accept-sharing">{m.settings_company_modules_ok()}</Button>
+        <Button type="submit" data-testid="company-modules-accept-sharing">{m.settings_company_modules_ok()}</Button>
       </form>
     {:else}
       <p class="mt-2 text-xs text-foreground/60">{m.settings_company_modules_owner_ok()}</p>
@@ -89,7 +89,7 @@
             <span class="text-foreground/70"
               >{m.settings_company_modules_waiting_deploy({ commit: mod.pendingDeploy.commit.slice(0, 12) })}</span
             >
-            <Button type="submit" size="sm" data-testid="company-module-deploy">{m.settings_company_modules_deploy()}</Button>
+            <Button type="submit" data-testid="company-module-deploy">{m.settings_company_modules_deploy()}</Button>
           </form>
           {#if mod.pendingDeploy.widens && mod.pendingDeploy.widens.length > 0}
             <div class="mt-2 text-xs text-foreground/70" data-testid="company-module-widens">
@@ -121,11 +121,11 @@
             <form method="post" action="?/remove" use:enhance class="flex items-center gap-2 text-xs">
               <input type="hidden" name="id" value={mod.id} />
               <span>{m.settings_company_modules_remove_confirm({ name: mod.name })}</span>
-              <Button type="submit" size="sm" variant="destructive" data-testid="company-module-remove-confirm">{m.settings_company_modules_remove()}</Button>
-              <Button type="button" size="sm" variant="ghost" onclick={() => (confirmingRemove = null)}>{m.settings_modules_cancel()}</Button>
+              <Button type="submit" variant="destructive" data-testid="company-module-remove-confirm">{m.settings_company_modules_remove()}</Button>
+              <Button type="button" variant="ghost" onclick={() => (confirmingRemove = null)}>{m.settings_modules_cancel()}</Button>
             </form>
           {:else}
-            <Button type="button" size="sm" variant="ghost" onclick={() => (confirmingRemove = mod.id)} data-testid="company-module-remove"
+            <Button type="button" variant="ghost" onclick={() => (confirmingRemove = mod.id)} data-testid="company-module-remove"
               >{m.settings_company_modules_remove_ellipsis()}</Button
             >
           {/if}

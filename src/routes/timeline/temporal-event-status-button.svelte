@@ -2,6 +2,7 @@
   import type { TemporalEventListItem } from '../api/temporal-events/+server'
   import CheckIcon from '@lucide/svelte/icons/check'
   import LoaderCircleIcon from '@lucide/svelte/icons/loader-circle'
+  import { Button } from '$lib/components/ui/button'
   import { hapticConfirm } from '$lib/haptics'
   import { m } from '$lib/paraglide/messages.js'
   import { isTemporalEventCompleted } from './temporal-events-utils'
@@ -69,11 +70,9 @@
     </span>
   </button>
 {:else}
-  <button
-    type="button"
-    class="h-8 shrink-0 rounded-md border border-border px-3 text-xs font-medium transition-colors disabled:opacity-50 {completed
-      ? 'bg-muted/30 text-foreground hover:bg-muted/50'
-      : 'border-transparent bg-primary text-primary-foreground hover:bg-primary/90'}"
+  <Button
+    variant={completed ? 'outline' : 'default'}
+    class="shrink-0"
     disabled={busy}
     onclick={handleClick}
   >
@@ -81,5 +80,5 @@
       <LoaderCircleIcon class="mr-1 inline size-3.5 animate-spin" aria-hidden="true" />
     {/if}
     {actionLabel}
-  </button>
+  </Button>
 {/if}

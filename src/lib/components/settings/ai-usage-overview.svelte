@@ -4,6 +4,7 @@
   import { USAGE_PRODUCT_IDS, usageProductLabel, usageTaskLabel, type AiAmounts, type AiUsageOverview, type AiUsageProductId } from '$lib/ai-usage/overview'
   import { formatAiUsd, formatTokens } from '$lib/ai-usage/usage'
   import { AI_USAGE_PERIODS, dailyBars, formatShown, periodLabel, providerUsdOf, shownAmount, usedProducts, type AiUsagePeriod } from '$lib/ai-usage/view'
+  import { Button } from '$lib/components/ui/button'
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { m } from '$lib/paraglide/messages.js'
   import { getLocale } from '$lib/paraglide/runtime'
@@ -95,12 +96,12 @@
       : m.settings_aiusage_intro()}
   >
     {#snippet actions()}
-      <nav class="flex gap-1" aria-label={m.settings_aiusage_period()} data-sveltekit-noscroll>
+      <nav class="inline-flex gap-0.5 rounded-full bg-muted p-0.5" aria-label={m.settings_aiusage_period()} data-sveltekit-noscroll>
         {#each AI_USAGE_PERIODS as option (option.id)}
           <a
             href={resolve(`/settings/ai-usage?period=${option.id}`)}
             aria-current={period === option.id ? 'page' : undefined}
-            class={['rounded-full px-3 py-1 text-sm', period === option.id ? 'bg-(--tone-blue) text-white' : 'text-muted-foreground hover:bg-muted']}
+            class={['rounded-full px-3 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring', period === option.id ? 'surface-light font-medium' : 'text-muted-foreground hover:text-foreground']}
           >
             {periodLabel(option.id, billing)}
           </a>
@@ -178,16 +179,16 @@
         </div>
         <div class="mt-3 flex flex-wrap gap-1.5" aria-label={m.settings_aiusage_mark_product()} role="group">
           {#each legend as product (product.id)}
-            <button
-              type="button"
-              class={['flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs', picked === product.id && 'bg-muted']}
+            <Button
+              variant={picked === product.id ? 'secondary' : 'ghost'}
+              size="xs"
               aria-pressed={picked === product.id}
               onclick={() => (picked = picked === product.id ? null : product.id)}
             >
               <span class={['size-2 rounded-full', segmentFaded(product.id) && 'opacity-20']} style:background-color={segmentTone(product.id)}></span>
               {usageProductLabel(product.id)}
               <span class="font-mono text-muted-foreground">{amountOf(product)}</span>
-            </button>
+            </Button>
           {/each}
         </div>
       </div>

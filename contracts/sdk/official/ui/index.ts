@@ -312,3 +312,18 @@ export {
  * plus a hairline) so its title sits exactly where `PageHeader` puts every other area's.
  */
 export { default as PageTitle } from '$lib/components/page/page-title.svelte'
+// ── appended (calendar redesign, owner 2026-12-19): shadcn-svelte's own parts, the standard library ──
+/**
+ * The registry components a form or settings page composes from (https://www.shadcn-svelte.com/docs/components):
+ * Select (drop-downs), Switch, Command (+ Popover: the combobox), Toggle Group, Field (label, description,
+ * separator, horizontal rows), Button Group, Badge. Inside a Dialog (z-[60]) give Select/Popover content
+ * `class="z-[70]"`. The guest picker's contacts answer is `GuestSuggestion` (email.recipient_suggest's shape).
+ */
+export * as Select from '$lib/components/ui/select'
+export { Switch } from '$lib/components/ui/switch'
+export * as Command from '$lib/components/ui/command'
+export * as ToggleGroup from '$lib/components/ui/toggle-group'
+export * as Field from '$lib/components/ui/field'
+export * as ButtonGroup from '$lib/components/ui/button-group'
+export { Badge } from '$lib/components/ui/badge'
+export type { GuestSuggestion } from '$lib/components/event-form/email-guest'

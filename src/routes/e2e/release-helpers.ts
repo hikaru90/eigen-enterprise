@@ -28,7 +28,8 @@ const QUICK_MS = 1_500
 const ACTION_MS = 6_000
 
 /** Locale-neutral timeline project UI labels (EN + DE). */
-const ADD_PROJECT_BTN = /Add project|Projekt anlegen/i
+/** The Projects header's create button (the board's columns carry their own "Add project" too). */
+const ADD_PROJECT_TESTID = 'projects-create'
 const CREATE_PROJECT_SUBMIT = /Create project|Projekt anlegen/i
 const EDIT_PROJECT_BTN = /Edit project|Projekt bearbeiten/i
 const SAVE_PROJECT_BTN = /Save changes|Änderungen speichern/i
@@ -681,7 +682,7 @@ async function gotoTimelineProjectsView(page: Page): Promise<void> {
   await page.goto('/m/memory/projects', { waitUntil: 'domcontentloaded' })
 
   for (let attempt = 0; attempt < 4; attempt++) {
-    if (await visible(page.getByRole('button', { name: ADD_PROJECT_BTN }))) {
+    if (await visible(page.getByTestId(ADD_PROJECT_TESTID))) {
       return
     }
     await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => undefined)
@@ -691,7 +692,7 @@ async function gotoTimelineProjectsView(page: Page): Promise<void> {
 
 async function createProjectViaUi(page: Page, label: string): Promise<TimelineProjectRow> {
   await gotoTimelineProjectsView(page)
-  await page.getByRole('button', { name: ADD_PROJECT_BTN }).click()
+  await page.getByTestId(ADD_PROJECT_TESTID).click()
   const createDialog = page
     .getByRole('dialog')
     .filter({ has: page.locator('#create-project-label') })
@@ -1475,7 +1476,7 @@ export async function assertTimelineSharedFiltersAndDial(page: Page): Promise<vo
 
     const beforeProjectsNav = listUrls.length
     await page.goto('/m/memory/projects', { waitUntil: 'domcontentloaded' })
-    await expect(page.getByRole('button', { name: ADD_PROJECT_BTN })).toBeVisible({
+    await expect(page.getByTestId(ADD_PROJECT_TESTID)).toBeVisible({
       timeout: RELEASE_WAIT_MS,
     })
 
@@ -1583,7 +1584,7 @@ export async function assertTimelineSsotCountsAndLists(page: Page): Promise<void
   page.on('request', onRequest)
   try {
     await page.goto('/m/memory/projects', { waitUntil: 'domcontentloaded' })
-    await expect(page.getByRole('button', { name: ADD_PROJECT_BTN })).toBeVisible({
+    await expect(page.getByTestId(ADD_PROJECT_TESTID)).toBeVisible({
       timeout: RELEASE_WAIT_MS,
     })
     await new Promise((r) => setTimeout(r, 800))

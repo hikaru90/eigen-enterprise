@@ -106,8 +106,9 @@ test('every area page wears the one page header', async ({ page, context }) => {
   for (const path of ['/m/website', '/m/email', '/brand', '/assistant', '/m/memory'])
     expect(Math.abs(lefts[path] - edge), path).toBeLessThan(2)
 
-  // Settings is the exception (owner, 2026-12-20): its own sidebar, a breadcrumb, each section's
-  // title as the page's one h1, the page in one wide centred column.
+  // Settings is the exception (owner, 2026-12-20): a breadcrumb, its own sidebar beside the
+  // section (the main nav stays), each section's title as the page's one h1, the section in one
+  // wide centred column.
   await page.goto('/settings')
   await expect(page.getByTestId('settings-sidebar').getByTestId('settings-nav').locator('[aria-current="page"]')).toHaveCount(1)
   await expect(page.getByTestId('settings-breadcrumb')).toContainText('Account')

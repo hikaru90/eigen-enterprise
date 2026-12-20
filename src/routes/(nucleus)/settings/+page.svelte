@@ -89,7 +89,7 @@
         autocomplete="email"
         class="h-10 min-w-56 flex-1"
       />
-      <Button type="submit" variant="outline" class="h-10">{m.settings_account_update_email()}</Button>
+      <Button type="submit" variant="outline" >{m.settings_account_update_email()}</Button>
     </form>
     {#if form?.emailMessage}
       <p class="mt-2 text-xs text-muted-foreground" role="status">{form.emailMessage}</p>
@@ -169,7 +169,6 @@
         <Button
           type="button"
           variant="outline"
-          size="sm"
           disabled={signingOut}
           onclick={() => void signOut()}
           data-testid="settings-sign-out"

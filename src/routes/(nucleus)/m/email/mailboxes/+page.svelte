@@ -309,7 +309,7 @@
             <option value="">{m.email_mailboxes_catch_all_off()}</option>
             {#each data.admin.mailboxes as b (b.id)}<option value={b.id}>{b.address}</option>{/each}
           </select>
-          <Button type="submit" size="sm" variant="outline" disabled={busy}
+          <Button type="submit" variant="outline" disabled={busy}
             >{m.email_mailboxes_save()}</Button
           >
         </form>
@@ -366,9 +366,9 @@
                       <input type="hidden" name="address" value={alias} />
                       <Button
                         type="submit"
-                        size="sm"
+                        size="xs"
                         variant="ghost"
-                        class="h-6 px-2 text-destructive"
+                        class="text-destructive"
                         aria-label={m.email_mailboxes_remove_alias({ alias })}>{m.coworkers_remove()}</Button
                       >
                     </form>
@@ -382,20 +382,17 @@
 
           <div class="flex flex-wrap items-center gap-2">
             <Button
-              size="sm"
               variant={openHere === 'address' ? 'secondary' : 'outline'}
               onclick={() => toggle(b.id, 'address')}
               aria-expanded={openHere === 'address'}>{m.email_mailboxes_change_address()}</Button
             >
             <Button
-              size="sm"
               variant={openHere === 'alias' ? 'secondary' : 'outline'}
               onclick={() => toggle(b.id, 'alias')}
               aria-expanded={openHere === 'alias'}>{m.email_mailboxes_add_alias()}</Button
             >
             {#if b.kind === 'shared'}
               <Button
-                size="sm"
                 variant={openHere === 'owner' ? 'secondary' : 'outline'}
                 onclick={() => toggle(b.id, 'owner')}
                 aria-expanded={openHere === 'owner'}>{m.email_mailboxes_change_owner()}</Button
@@ -404,16 +401,15 @@
             {#if b.disabled}
               <form method="POST" action="?/enable" use:enhance>
                 <input type="hidden" name="mailboxId" value={b.id} />
-                <Button type="submit" size="sm" variant="outline">{m.email_mailboxes_turn_on()}</Button>
+                <Button type="submit" variant="outline">{m.email_mailboxes_turn_on()}</Button>
               </form>
             {:else}
               <form method="POST" action="?/disable" use:enhance>
                 <input type="hidden" name="mailboxId" value={b.id} />
-                <Button type="submit" size="sm" variant="ghost">{m.email_mailboxes_stop()}</Button>
+                <Button type="submit" variant="ghost">{m.email_mailboxes_stop()}</Button>
               </form>
             {/if}
             <Button
-              size="sm"
               variant="ghost"
               class="text-destructive"
               onclick={() => toggle(b.id, 'delete')}
@@ -457,10 +453,10 @@
                   {#each data.admin.domains as d (d.id)}<option value={d.id}>@{d.name}</option
                     >{/each}
                 </select>
-                <Button type="submit" size="sm" disabled={busy}
+                <Button type="submit" disabled={busy}
                   >{openHere === 'address' ? m.email_mailboxes_change_address() : m.email_mailboxes_add_alias()}</Button
                 >
-                <Button type="button" size="sm" variant="ghost" onclick={() => (open = null)}
+                <Button type="button" variant="ghost" onclick={() => (open = null)}
                   >{m.graph_cancel()}</Button
                 >
               </div>
@@ -489,8 +485,8 @@
                   {#each data.admin.members as mem (mem.id)}<option value={mem.id}>{mem.name}</option
                     >{/each}
                 </select>
-                <Button type="submit" size="sm" disabled={busy}>{m.email_mailboxes_change_owner()}</Button>
-                <Button type="button" size="sm" variant="ghost" onclick={() => (open = null)}
+                <Button type="submit" disabled={busy}>{m.email_mailboxes_change_owner()}</Button>
+                <Button type="button" variant="ghost" onclick={() => (open = null)}
                   >{m.graph_cancel()}</Button
                 >
               </div>
@@ -515,10 +511,10 @@
                     : m.email_mailboxes_delete_rest_other({ count: b.messages })}
               </p>
               <div class="flex flex-wrap gap-2">
-                <Button type="submit" size="sm" variant="destructive" disabled={busy}
+                <Button type="submit" variant="destructive" disabled={busy}
                   >{m.graph_temporal_remove_event()}</Button
                 >
-                <Button type="button" size="sm" variant="ghost" onclick={() => (open = null)}
+                <Button type="button" variant="ghost" onclick={() => (open = null)}
                   >{m.graph_cancel()}</Button
                 >
               </div>

@@ -138,11 +138,11 @@
           </div>
           <div class="flex gap-2">
             {#if data.history}
-              <a href={pageHref(p.slug)} class={buttonVariants({ variant: 'outline', size: 'sm' })}>{m.brain_wiki_history_back()}</a>
+              <a href={pageHref(p.slug)} class={buttonVariants({ variant: 'outline' })}>{m.brain_wiki_history_back()}</a>
             {:else}
-              <a href={pageHref(p.slug, { history: '1' })} class={buttonVariants({ variant: 'outline', size: 'sm' })} data-testid="brain-wiki-history-link">{m.brain_wiki_history()}</a>
+              <a href={pageHref(p.slug, { history: '1' })} class={buttonVariants({ variant: 'outline' })} data-testid="brain-wiki-history-link">{m.brain_wiki_history()}</a>
             {/if}
-            <Button variant="outline" size="sm" onclick={() => (correcting = !correcting)} data-testid="brain-wiki-correct-open">{m.brain_wiki_correct()}</Button>
+            <Button variant="outline" onclick={() => (correcting = !correcting)} data-testid="brain-wiki-correct-open">{m.brain_wiki_correct()}</Button>
           </div>
         </header>
 
@@ -162,8 +162,8 @@
             <p class="text-sm text-muted-foreground">{m.brain_wiki_correct_hint()}</p>
             <Textarea name="statement" required maxlength={4000} rows={3} />
             <div class="flex gap-2">
-              <Button type="submit" size="sm">{m.brain_wiki_correct_send()}</Button>
-              <Button type="button" variant="ghost" size="sm" onclick={() => (correcting = false)}>{m.brain_wiki_correct_cancel()}</Button>
+              <Button type="submit">{m.brain_wiki_correct_send()}</Button>
+              <Button type="button" variant="ghost" onclick={() => (correcting = false)}>{m.brain_wiki_correct_cancel()}</Button>
             </div>
           </form>
         {/if}

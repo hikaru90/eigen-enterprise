@@ -123,8 +123,6 @@
     onRefresh?.()
   }
 
-  const filledPillClass =
-    'h-auto shrink-0 rounded-md px-3 py-1 text-xs font-medium'
   const projectCardClass =
     'mb-2 flex w-full flex-col gap-y-1 rounded-lg border border-border bg-card py-3.5 px-4 text-left transition-colors hover:bg-muted/50'
 </script>
@@ -137,7 +135,7 @@
       </h2>
       <Button
         type="button"
-        class="{filledPillClass} gap-1 py-1.5"
+        class="shrink-0"
         onclick={() => (createDialogOpen = true)}
       >
         <PlusIcon class="size-3.5" aria-hidden="true" />
@@ -243,7 +241,6 @@
                   type="button"
                   size="icon"
                   variant="ghost"
-                  class="size-7"
                   disabled={focusBusy || focusAt === 0}
                   onclick={() => moveFocus(project.entityId, -1)}
                   aria-label={m.graph_timeline_project_focus_up({ label: project.label })}
@@ -253,7 +250,6 @@
                   type="button"
                   size="icon"
                   variant="ghost"
-                  class="size-7"
                   disabled={focusBusy || focusAt === focusIds.length - 1}
                   onclick={() => moveFocus(project.entityId, 1)}
                   aria-label={m.graph_timeline_project_focus_down({ label: project.label })}

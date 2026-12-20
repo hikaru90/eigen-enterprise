@@ -142,8 +142,7 @@
         <Button
           type="button"
           variant="outline"
-          size="sm"
-          class="h-8 shrink-0 px-2 font-mono text-xs"
+          class="shrink-0 font-mono"
           disabled={submitting || !phrase.trim()}
           onclick={() => void submitPhrase(phrase)}
         >

@@ -54,7 +54,7 @@
     {#snippet control()}
       <form method="post" action="?/setInteractions" use:enhance={submit}>
         <input type="hidden" name="included" value={interactions.included ? 'false' : 'true'} />
-        <Button type="submit" variant="outline" size="sm" disabled={busy} data-testid="settings-interactions-toggle">
+        <Button type="submit" variant="outline" disabled={busy} data-testid="settings-interactions-toggle">
           {interactions.included ? m.interactions_settings_exclude() : m.interactions_settings_include()}
         </Button>
       </form>
@@ -87,7 +87,6 @@
           <Button
             type="submit"
             variant="outline"
-            size="sm"
             disabled={busy || last?.status === 'pending' || last?.status === 'running'}
             data-testid="settings-interactions-backfill-run"
           >

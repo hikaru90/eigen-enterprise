@@ -12,6 +12,7 @@
   import Check from '@lucide/svelte/icons/check'
   import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down'
   import { onDestroy } from 'svelte'
+  import { Button } from '$lib/components/ui/button'
   import { cn } from '$lib/utils'
   import { m } from '$lib/paraglide/messages.js'
 
@@ -139,16 +140,17 @@
         mono && 'font-mono',
       )}
     />
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="xs"
       tabindex="-1"
       aria-label={m.email_owl_combobox_toggle()}
-      class="absolute inset-y-0 end-0 flex items-center px-1.5 text-muted-foreground"
+      class="absolute inset-y-0 end-0 text-muted-foreground hover:bg-transparent"
       onmousedown={(e) => e.preventDefault()}
       onclick={() => (open ? closePanel() : (inputEl?.focus(), openPanel()))}
     >
       <ChevronsUpDown class="size-3.5 opacity-60" />
-    </button>
+    </Button>
   </div>
 
   {#if open}

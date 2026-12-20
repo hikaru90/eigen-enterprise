@@ -315,20 +315,18 @@
     <div class="flex min-w-0 flex-col gap-3">
       <div class="flex items-center justify-between gap-3">
         <h3 class="text-sm font-medium">{m.email_preview()}</h3>
-        <div class="flex gap-1 text-[13px]">
-          <button
-            type="button"
-            class="rounded px-2 py-1 {view === 'html'
-              ? 'bg-muted font-medium'
-              : 'text-muted-foreground'}"
-            onclick={() => (view = 'html')}>HTML</button
+        <div class="inline-flex gap-0.5 rounded-full bg-muted p-0.5 text-[13px]">
+          <Button
+            variant="ghost"
+            size="xs"
+            class="{view === 'html' ? 'surface-light font-medium' : 'font-normal text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent'}"
+            onclick={() => (view = 'html')}>HTML</Button
           >
-          <button
-            type="button"
-            class="rounded px-2 py-1 {view === 'text'
-              ? 'bg-muted font-medium'
-              : 'text-muted-foreground'}"
-            onclick={() => (view = 'text')}>{m.email_log_text()}</button
+          <Button
+            variant="ghost"
+            size="xs"
+            class="{view === 'text' ? 'surface-light font-medium' : 'font-normal text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent'}"
+            onclick={() => (view = 'text')}>{m.email_log_text()}</Button
           >
         </div>
       </div>

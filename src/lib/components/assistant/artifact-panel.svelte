@@ -1,8 +1,10 @@
 <script lang="ts">
   import type { ArtifactPanel } from './artifact-panel-state.svelte'
+  import ExternalLink from '@lucide/svelte/icons/external-link'
   import FileDown from '@lucide/svelte/icons/file-down'
   import X from '@lucide/svelte/icons/x'
   import { resolve } from '$app/paths'
+  import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
 
   /**
@@ -19,7 +21,7 @@
     data-testid="artifact-panel"
     class="fixed inset-0 z-[60] flex min-h-0 flex-col bg-background md:relative md:inset-auto md:z-auto md:min-w-[22rem] md:flex-1 md:border-l md:border-border"
   >
-    <header class="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3 pt-[env(safe-area-inset-top)]">
+    <header class="@container flex h-12 shrink-0 items-center gap-1 border-b border-border px-3 pt-[env(safe-area-inset-top)]">
       <div class="min-w-0 flex-1">
         <p class="truncate text-[13px] font-medium" data-testid="artifact-name">{panel.view?.name ?? m.chat_artifact_opening()}</p>
         {#if panel.view?.kind === 'deck'}
@@ -27,43 +29,56 @@
         {/if}
       </div>
       {#if panel.view}
-        <a
+        <!-- The header's own width decides (owner: nothing may be cut off): the labels only when
+             there is room; below 32rem the actions are their icons, the names stay for screen readers. -->
+        <Button
+          variant="ghost"
           href={resolve('/(nucleus)/drive/[...path]', { path: `file/${panel.view.fileId}` })}
-          class="rounded-md px-2 py-1 text-[13px] text-foreground/70 hover:bg-primary/[0.06] hover:text-foreground"
-          data-testid="artifact-open-drive">{m.chat_artifact_open_drive()}</a
+          class="shrink-0 text-foreground/70"
+          title={m.chat_artifact_open_drive()}
+          data-testid="artifact-open-drive"
         >
-        <button
-          type="button"
-          class="flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] text-foreground/70 hover:bg-primary/[0.06] hover:text-foreground disabled:opacity-50"
+          <ExternalLink class="size-4" aria-hidden="true" strokeWidth={1.75} />
+          <span class="hidden @lg:inline">{m.chat_artifact_open_drive()}</span>
+          <span class="sr-only @lg:hidden">{m.chat_artifact_open_drive()}</span>
+        </Button>
+        <Button
+          variant="ghost"
+          class="shrink-0 text-foreground/70"
+          title={m.chat_artifact_export_pdf()}
           disabled={panel.exported.status === 'exporting'}
           onclick={() => panel.exportPdf()}
           data-testid="artifact-export-pdf"
         >
           <FileDown class="size-4" aria-hidden="true" strokeWidth={1.75} />
-          {panel.exported.status === 'exporting' ? m.chat_artifact_exporting() : m.chat_artifact_export_pdf()}
-        </button>
+          <span class="hidden @lg:inline">{panel.exported.status === 'exporting' ? m.chat_artifact_exporting() : m.chat_artifact_export_pdf()}</span>
+          <span class="sr-only @lg:hidden">{panel.exported.status === 'exporting' ? m.chat_artifact_exporting() : m.chat_artifact_export_pdf()}</span>
+        </Button>
         {#if panel.view.kind === 'deck'}
-          <button
-            type="button"
-            class="flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] text-foreground/70 hover:bg-primary/[0.06] hover:text-foreground disabled:opacity-50"
+          <Button
+            variant="ghost"
+            class="shrink-0 text-foreground/70"
+            title={m.chat_artifact_export_pptx()}
             disabled={panel.exported.status === 'exporting'}
             onclick={() => panel.exportPptx()}
             data-testid="artifact-export-pptx"
           >
             <FileDown class="size-4" aria-hidden="true" strokeWidth={1.75} />
-            {m.chat_artifact_export_pptx()}
-          </button>
+            <span class="hidden @lg:inline">{m.chat_artifact_export_pptx()}</span>
+            <span class="sr-only @lg:hidden">{m.chat_artifact_export_pptx()}</span>
+          </Button>
         {/if}
       {/if}
-      <button
-        type="button"
-        class="flex size-7 items-center justify-center rounded-md text-foreground/60 hover:bg-primary/[0.06] hover:text-foreground"
+      <Button
+        variant="ghost"
+        size="icon"
+        class="shrink-0 text-foreground/60"
         aria-label={m.chat_artifact_close()}
         onclick={() => panel.close()}
         data-testid="artifact-close"
       >
         <X class="size-4" aria-hidden="true" strokeWidth={1.75} />
-      </button>
+      </Button>
     </header>
     {#if panel.exported.status === 'done'}
       <p class="border-b border-border px-3 py-1.5 text-[13px]" data-testid="artifact-exported">

@@ -388,20 +388,18 @@
         {#if cameraStream}
           <Button
             type="button"
-            size="sm"
             onclick={capturePhoto}
             data-testid="profile-camera-capture"
           >
             <Aperture class="size-4" />
             {m.profile_camera_capture()}
           </Button>
-          <Button type="button" size="sm" variant="outline" onclick={closeCamera}
+          <Button type="button" variant="outline" onclick={closeCamera}
             >{m.profile_camera_cancel()}</Button
           >
         {:else if source}
           <Button
             type="button"
-            size="sm"
             variant="outline"
             onclick={discardSource}
             disabled={saving}
@@ -410,7 +408,6 @@
         {:else}
           <Button
             type="button"
-            size="sm"
             variant="outline"
             onclick={() => fileInput?.click()}
             data-testid="profile-picture-choose"
@@ -420,7 +417,6 @@
           </Button>
           <Button
             type="button"
-            size="sm"
             variant="outline"
             onclick={openCamera}
             data-testid="profile-picture-camera"

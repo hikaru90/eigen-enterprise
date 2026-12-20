@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ApprovalDecision } from '$lib/chat/approvals-client'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
 
   type Props = {
@@ -27,7 +28,7 @@
 </script>
 
 <div
-  class="my-2 rounded-2xl border-2 border-foreground bg-card px-4 py-3 text-card-foreground"
+  class="my-2 rounded-2xl border-2 border-foreground bg-card p-4 text-card-foreground"
   data-testid="approval-card"
 >
   <p class="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
@@ -39,22 +40,19 @@
   {#if status === 'pending'}
     {#if canDecide}
       <div class="mt-3 flex flex-wrap gap-2">
-        <button
-          type="button"
-          class="rounded-full bg-primary px-4 py-1.5 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+        <Button
           disabled={deciding}
           onclick={() => ondecide('approved')}
         >
           {m.ui_approval_approve()}
-        </button>
-        <button
-          type="button"
-          class="rounded-full border-2 border-primary bg-background px-4 py-1 text-sm text-primary hover:bg-primary/5 disabled:opacity-50"
+        </Button>
+        <Button
+          variant="outline"
           disabled={deciding}
           onclick={() => ondecide('denied')}
         >
           {m.ui_approval_deny()}
-        </button>
+        </Button>
       </div>
     {:else}
       <p class="mt-2 text-xs text-muted-foreground">{m.ui_approval_waiting()}</p>

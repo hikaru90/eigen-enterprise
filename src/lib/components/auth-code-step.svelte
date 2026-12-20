@@ -86,7 +86,7 @@
   <input type="hidden" name="email" value={email} />
   <input type="hidden" name="acceptTerms" value="on" />
   {#if backup}<input type="hidden" name="to" value="backup" />{/if}
-  <button type="submit" class="text-muted-foreground text-xs underline-offset-2 hover:underline">
+  <Button variant="link" size="xs" type="submit" class="h-auto px-0 text-muted-foreground underline-offset-2">
     {m.auth_code_resend()}
-  </button>
+  </Button>
 </form>

@@ -358,14 +358,14 @@
       </h3>
       <Button
         type="button"
-        size="icon-sm"
+        size="icon"
         variant="ghost"
         aria-label={m.email_inbox_compose_minimise()}
         onclick={() => (size = 'minimised')}><Minus aria-hidden="true" /></Button
       >
       <Button
         type="button"
-        size="icon-sm"
+        size="icon"
         variant="ghost"
         class="hidden md:inline-flex"
         aria-label={size === 'large' ? m.email_inbox_compose_shrink() : m.email_inbox_compose_expand()}
@@ -375,7 +375,7 @@
           />{/if}</Button
       >
     {/if}
-    <Button href={discardHref} onclick={closeForm} size="icon-sm" variant="ghost" aria-label={m.graph_close()}
+    <Button href={discardHref} onclick={closeForm} size="icon" variant="ghost" aria-label={m.graph_close()}
       ><X aria-hidden="true" /></Button
     >
   </header>
@@ -415,9 +415,9 @@
         <p>{gone ? m.email_draft_gone() : m.email_draft_conflict()}</p>
         <div class="flex flex-wrap gap-2">
           {#if !gone}
-            <Button type="button" size="sm" variant="outline" onclick={openOther}>{m.email_draft_open_other()}</Button>
+            <Button type="button" variant="outline" onclick={openOther}>{m.email_draft_open_other()}</Button>
           {/if}
-          <Button type="button" size="sm" variant="outline" onclick={keepMine}>{m.email_draft_keep_mine()}</Button>
+          <Button type="button" variant="outline" onclick={keepMine}>{m.email_draft_keep_mine()}</Button>
         </div>
       </div>
     {/if}
@@ -471,7 +471,6 @@
         {#if !showBcc}
           <Button
             type="button"
-            size="sm"
             variant="ghost"
             onclick={revealBcc}
             aria-controls="compose-bcc-row"
@@ -523,7 +522,6 @@
     <div class="flex flex-wrap items-center gap-2">
       <Button
         type="button"
-        size="sm"
         variant="ghost"
         disabled={signing || busy}
         onclick={() => void generateSignature()}
@@ -563,11 +561,12 @@
           <li class="inline-flex items-center gap-1.5 rounded-md border border-border py-0.5 pr-1 pl-2 text-xs">
             <Paperclip class="size-3.5" aria-hidden="true" />{a.filename}
             <span class="text-muted-foreground">{fileSize(a.sizeBytes)}</span>
-            <button
-              type="button"
-              class="rounded p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              class="text-muted-foreground"
               aria-label={m.email_draft_remove_file({ name: a.filename })}
-              onclick={() => removeKept(a.id)}><X class="size-3.5" aria-hidden="true" /></button
+              onclick={() => removeKept(a.id)}><X class="size-3.5" aria-hidden="true" /></Button
             >
           </li>
         {/each}
@@ -575,11 +574,12 @@
           <li class="inline-flex items-center gap-1.5 rounded-md border border-dashed border-border py-0.5 pr-1 pl-2 text-xs">
             <Paperclip class="size-3.5" aria-hidden="true" />{f.name}
             <span class="text-muted-foreground">{fileSize(f.size)}</span>
-            <button
-              type="button"
-              class="rounded p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              class="text-muted-foreground"
               aria-label={m.email_draft_remove_file({ name: f.name })}
-              onclick={() => dropFile(f)}><X class="size-3.5" aria-hidden="true" /></button
+              onclick={() => dropFile(f)}><X class="size-3.5" aria-hidden="true" /></Button
             >
           </li>
         {/each}
@@ -603,19 +603,17 @@
     <div class="flex flex-wrap items-center gap-2 pt-1">
       <Button
         type="submit"
-        size="sm"
         disabled={busy || draft.blocked !== null || gone || status === 'conflict'}
         data-testid="compose-send">{busy ? m.email_inbox_compose_sending() : m.wish_composer_send()}</Button
       >
       <Button
         type="button"
-        size="sm"
         variant="outline"
         disabled={busy || status === 'saving' || gone || status === 'conflict'}
         onclick={() => void saver.saveNow()}
         data-testid="compose-save-draft">{m.email_draft_save()}</Button
       >
-      <Button href={discardHref} onclick={discardForm} size="sm" variant="ghost" data-testid="compose-discard"
+      <Button href={discardHref} onclick={discardForm} variant="ghost" data-testid="compose-discard"
         >{m.email_inbox_compose_discard()}</Button
       >
       {#if busy}<span class="text-xs text-muted-foreground" role="status">{m.email_inbox_compose_sending()}</span>

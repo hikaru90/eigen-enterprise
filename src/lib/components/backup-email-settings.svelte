@@ -44,12 +44,12 @@
           data-testid="backup-email-code"
         />
       </label>
-      <Button type="submit" size="sm" data-testid="backup-email-confirm">{m.backup_email_confirm()}</Button>
+      <Button type="submit" data-testid="backup-email-confirm">{m.backup_email_confirm()}</Button>
     </form>
     <form method="post" action="?/backupSet" use:enhance>
       <input type="hidden" name="email" value={backup.email} />
-      <button type="submit" class="text-xs text-muted-foreground underline-offset-2 hover:underline"
-        >{m.backup_email_resend()}</button
+      <Button variant="link" size="xs" type="submit" class="h-auto px-0 text-muted-foreground underline-offset-2"
+        >{m.backup_email_resend()}</Button
       >
     </form>
   {:else if backup && !changing}
@@ -78,19 +78,19 @@
         class="h-10 min-w-56 flex-1"
         data-testid="backup-email-input"
       />
-      <Button type="submit" variant="outline" class="h-10" data-testid="backup-email-send">{m.backup_email_send()}</Button>
+      <Button type="submit" variant="outline" data-testid="backup-email-send">{m.backup_email_send()}</Button>
     </form>
   {/if}
 
   {#if backup}
     <div class="flex flex-wrap gap-2">
       {#if backup.verified && !changing}
-        <Button type="button" variant="ghost" size="sm" onclick={() => (changing = true)} data-testid="backup-email-change"
+        <Button type="button" variant="ghost" onclick={() => (changing = true)} data-testid="backup-email-change"
           >{m.backup_email_change()}</Button
         >
       {/if}
       <form method="post" action="?/backupRemove" use:enhance>
-        <Button type="submit" variant="ghost" size="sm" data-testid="backup-email-remove">{m.backup_email_remove()}</Button>
+        <Button type="submit" variant="ghost" data-testid="backup-email-remove">{m.backup_email_remove()}</Button>
       </form>
     </div>
   {/if}

@@ -39,7 +39,7 @@
           class="w-40 font-mono"
         />
       </div>
-      <Button type="submit" variant="outline" size="sm">{m.settings_ai_cap_save()}</Button>
+      <Button type="submit" variant="outline">{m.settings_ai_cap_save()}</Button>
     </form>
     <p class="text-sm text-muted-foreground" data-testid="ai-monthly-limit-spent">
       {off ? m.settings_ai_budget_off() : reached ? m.settings_ai_limit_reached({ amount: formatAiEur(spentEur) }) : m.settings_ai_limit_spent({ amount: formatAiEur(spentEur) })}

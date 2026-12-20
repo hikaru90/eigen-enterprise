@@ -19,7 +19,6 @@
 
 <Button
   variant="ghost"
-  size="sm"
   class={cn('text-muted-foreground', className)}
   {...rest}
   disabled={rest.disabled || busy}

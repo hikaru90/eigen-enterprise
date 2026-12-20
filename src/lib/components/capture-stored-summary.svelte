@@ -118,16 +118,17 @@
 
     {#if thought.cues.length > 0}
       <div class="space-y-1">
-        <button
-          type="button"
-          class="text-xs font-medium text-foreground hover:underline"
+        <Button
+          variant="link"
+          size="xs"
+          class="h-auto px-0 text-foreground"
           onclick={() => {
             cuesExpanded = !cuesExpanded
           }}
         >
           {m.memory_stored_cues({ count: thought.cues.length })}
           <span class="text-muted-foreground font-normal">{cuesExpanded ? '▾' : '▸'}</span>
-        </button>
+        </Button>
         {#if cuesExpanded}
           <ul class="flex flex-wrap gap-1.5 text-xs text-muted-foreground">
             {#each thought.cues as cue (cue)}
@@ -166,20 +167,20 @@
       {#if onToggleEdit || onDelete}
         <div class="flex items-center gap-1 shrink-0 -mt-0.5">
           {#if onToggleEdit}
-            <Button
+            <Button size="xs"
               type="button"
               variant="ghost"
-              class="h-auto px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground"
+              class="text-muted-foreground hover:text-foreground"
               onclick={onToggleEdit}
             >
               {showEdit ? m.memory_stored_cancel_edit() : m.memory_stored_edit()}
             </Button>
           {/if}
           {#if onDelete}
-            <Button
+            <Button size="xs"
               type="button"
               variant="ghost"
-              class="h-auto px-2 py-0.5 text-xs text-muted-foreground hover:text-destructive"
+              class="text-muted-foreground hover:text-destructive"
               disabled={deleteBusy}
               onclick={onDelete}
             >

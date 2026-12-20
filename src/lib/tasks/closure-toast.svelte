@@ -42,7 +42,6 @@
         <div class="mt-2 flex items-center gap-2">
           {#if toast.kind === 'single'}
             <Button
-              size="sm"
               variant={toasts.applauded ? 'secondary' : 'default'}
               disabled={toasts.saving || toasts.applauded}
               onclick={() => toasts.applaud()}
@@ -51,7 +50,7 @@
               {toasts.applauded ? m.task_closure_toast_applauded() : m.task_closure_toast_applaud()}
             </Button>
           {:else}
-            <Button size="sm" variant="secondary" href="/m/memory/projects" onclick={() => toasts.dismiss()}>
+            <Button variant="secondary" href="/m/memory/projects" onclick={() => toasts.dismiss()}>
               {m.task_closure_toast_see()}
             </Button>
           {/if}
@@ -60,14 +59,15 @@
           <p class="mt-2 text-xs text-destructive" role="alert">{toasts.error}</p>
         {/if}
       </div>
-      <button
-        type="button"
-        class="rounded p-1 text-muted-foreground hover:text-foreground"
+      <Button
+        variant="ghost"
+        size="icon"
+        class="text-muted-foreground"
         aria-label={m.task_closure_toast_dismiss()}
         onclick={() => toasts.dismiss()}
       >
         <X class="size-4" />
-      </button>
+      </Button>
     </div>
   </div>
 {/if}

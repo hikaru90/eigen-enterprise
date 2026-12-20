@@ -63,7 +63,7 @@ test('Memory is one module page: nav → Projects → sub-pages → what the bra
   await page.setViewportSize({ width: 1280, height: 860 })
   const ownerId = await newOwner(context, page)
 
-  await test.step('open Projects from the navigation: Active, it lands on Projects with my todos (Projects GTD S2)', async () => {
+  await test.step('open Projects from the navigation: Active, it lands on Projects; Tasks is the second tab (2026-12-20)', async () => {
     await page.goto('/')
     const navEntry = page.getByTestId('shell-sidebar').getByTestId('shell-nav-memory')
     await expect(navEntry).toHaveAttribute('href', '/m/memory')
@@ -71,13 +71,13 @@ test('Memory is one module page: nav → Projects → sub-pages → what the bra
     await navEntry.click()
     await expect(page).toHaveURL(/\/m\/memory\/projects$/)
     await expectMemoryTab(page, 'projects', /^Projects · Projects · eigenEnterprise$/)
-    // S2 merged the Tasks tab into Projects: no Tasks tab, the todos are a section of the page.
-    await expect(page.getByTestId('memory-tab-tasks')).toHaveCount(0)
+    // Projects · Tasks tabs (owner 2026-12-20): the board here, the todos on Tasks.
+    await expect(page.getByTestId('memory-tab-tasks')).toHaveCount(1)
     await expect(page.getByTestId('company-projects')).toBeVisible()
-    await expect(page.getByTestId('projects-todos')).toBeVisible()
+    await expect(page.getByTestId('projects-kanban')).toBeVisible()
+    await expect(page.getByTestId('projects-todos')).toHaveCount(0)
     await expect(page.getByTestId('module-status')).toHaveText('Active')
     await expect(page.getByText('Not active')).toHaveCount(0)
-    await expect(page.getByTestId('my-work')).toBeVisible()
     await expect(page.getByTestId('memory-tab-description')).toHaveText(
       'An outcome with several steps.',
     )
@@ -110,10 +110,14 @@ test('Memory is one module page: nav → Projects → sub-pages → what the bra
   // The Company brain's pages carry their own tabs: back to Projects through the sidebar.
   await page.getByTestId('shell-sidebar').getByTestId('shell-nav-memory').click()
   await expect(page).toHaveURL(/\/m\/memory\/projects$/)
-  await test.step('the old Tasks URL redirects to the todos on Projects', async () => {
-    await page.goto('/m/memory/tasks')
-    await expect(page).toHaveURL(/\/m\/memory\/projects#todos$/)
-    await expectMemoryTab(page, 'projects', /^Projects · Projects · eigenEnterprise$/)
+  await test.step('the Tasks tab lists my todos; an old link to the Projects todos lands there', async () => {
+    await page.getByTestId('memory-tab-tasks').click()
+    await expect(page).toHaveURL(/\/m\/memory\/tasks$/)
+    await expectMemoryTab(page, 'tasks', /^Tasks · Projects · eigenEnterprise$/)
+    await expect(page.getByTestId('projects-todos')).toBeVisible()
+    await page.goto('/m/memory/projects?segment=overdue#todos')
+    await expect(page).toHaveURL(/\/m\/memory\/tasks\?segment=overdue$/)
+    await expectMemoryTab(page, 'tasks', /^Tasks · Projects · eigenEnterprise$/)
     // Settled means hydrated; 'networkidle' never comes while the shell's
     // call feed (SSE, /api/calls/stream) is open.
     await waitForHydration(page)
@@ -165,6 +169,8 @@ test('Memory is one module page: nav → Projects → sub-pages → what the bra
 
     await page.getByTestId('shell-sidebar').getByTestId('shell-nav-memory').click()
     await expect(page).toHaveURL(/\/m\/memory\/projects$/)
+    await page.getByTestId('memory-tab-tasks').click()
+    await expect(page).toHaveURL(/\/m\/memory\/tasks$/)
     await page.getByTestId('projects-todos').getByRole('tab', { name: /to\s*do/i }).click()
     const row2 = page.getByRole('button', { name: new RegExp(`flyer order ${stamp}`) }).first()
     await expect(row2).toBeVisible({ timeout: 30_000 })

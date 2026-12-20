@@ -32,7 +32,7 @@
           {:else}
             <form method="POST" action="?/todoTask" use:enhance={submit}>
               <input type="hidden" name="todoId" value={todo.id} />
-              <Button type="submit" size="sm" variant="outline" disabled={busy} aria-label={m.email_notes_make_task_of({ todo: todo.text })}
+              <Button type="submit" variant="outline" disabled={busy} aria-label={m.email_notes_make_task_of({ todo: todo.text })}
                 >{m.email_notes_make_task()}</Button
               >
             </form>

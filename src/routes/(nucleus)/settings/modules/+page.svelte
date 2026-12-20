@@ -188,10 +188,10 @@
           </ul>
           <input type="hidden" name="module_id" value={plugin.id} />
           <div class="flex gap-2 pt-1">
-            <Button type="submit" size="sm" variant="destructive" disabled={pending !== null}
+            <Button type="submit" variant="destructive" disabled={pending !== null}
               >{m.settings_modules_switch_off()}</Button
             >
-            <Button type="button" size="sm" variant="ghost" onclick={() => (confirming = null)}
+            <Button type="button" variant="ghost" onclick={() => (confirming = null)}
               >{m.settings_modules_cancel()}</Button
             >
           </div>
@@ -256,7 +256,6 @@
               {#if deletingData !== stored.moduleId}
                 <Button
                   type="button"
-                  size="sm"
                   variant="outline"
                   onclick={() => {
                     deletingData = stored.moduleId
@@ -287,12 +286,11 @@
                 <div class="flex gap-2 pt-1">
                   <Button
                     type="submit"
-                    size="sm"
                     variant="destructive"
                     disabled={pending !== null || typedId !== stored.moduleId}
                     >{m.settings_modules_removed_data_delete()}</Button
                   >
-                  <Button type="button" size="sm" variant="ghost" onclick={() => (deletingData = null)}
+                  <Button type="button" variant="ghost" onclick={() => (deletingData = null)}
                     >{m.settings_modules_cancel()}</Button
                   >
                 </div>

@@ -5,6 +5,7 @@
   import { invalidateAll } from '$app/navigation'
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { Button } from '$lib/components/ui/button'
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import type { CompanyExportView } from '$lib/kernel/export-tools'
@@ -62,10 +63,6 @@
     }
   }
 
-  const primary =
-    'h-9 bg-primary px-3 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
-  const secondary =
-    'inline-flex h-9 items-center border border-border px-3 text-xs hover:border-primary disabled:cursor-not-allowed disabled:opacity-50'
 
   const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '')
   const size = (bytes: number | null) => {
@@ -124,9 +121,9 @@
     }
   }}
 >
-  <button class={primary} type="submit" disabled={busy || building} data-testid="export-start">
+  <Button type="submit" disabled={busy || building} data-testid="export-start">
     {building ? m.settings_export_building() : m.settings_export_start()}
-  </button>
+  </Button>
 </form>
 
 <section class="mt-8" aria-labelledby="export-history">
@@ -158,18 +155,18 @@
             </div>
             <div class="flex gap-2">
               {#if e.downloadPath}
-                <a
-                  class={secondary}
+                <Button
+                  variant="outline"
                   href={resolve('/api/exports/[id]/download', { id: e.id })}
                   download
                   data-sveltekit-reload
-                  data-testid="export-download">{m.settings_export_download()}</a
+                  data-testid="export-download">{m.settings_export_download()}</Button
                 >
               {/if}
               {#if e.status === 'done' || e.status === 'failed'}
                 <form method="POST" action="?/delete" use:enhance>
                   <input type="hidden" name="id" value={e.id} />
-                  <button class={secondary} type="submit">{m.settings_export_delete()}</button>
+                  <Button variant="outline" type="submit">{m.settings_export_delete()}</Button>
                 </form>
               {/if}
             </div>
@@ -195,9 +192,9 @@
           onchange={(e) => (archive = (e.currentTarget as HTMLInputElement).files?.[0] ?? null)}
         />
       </label>
-      <button class={primary} type="submit" disabled={!archive || uploadPercent !== null} data-testid="import-upload">
+      <Button type="submit" disabled={!archive || uploadPercent !== null} data-testid="import-upload">
         {uploadPercent !== null ? m.settings_import_uploading({ percent: uploadPercent }) : m.settings_import_upload()}
-      </button>
+      </Button>
     </form>
     {#if uploadError}
       <p class="mt-2 text-xs text-red-700 dark:text-destructive" role="alert">{m.settings_import_upload_failed({ error: uploadError })}</p>
@@ -239,14 +236,14 @@
               </li>
             {/each}
           </ul>
-          <button class={`${secondary} mt-3`} type="submit" data-testid="import-save">{m.settings_import_save()}</button>
+          <Button variant="outline" class="mt-3" type="submit" data-testid="import-save">{m.settings_import_save()}</Button>
         </form>
         {#if unassigned}
           <p class="mt-3 text-xs text-foreground/60">{m.settings_import_unassigned({ count: unassigned })}</p>
         {/if}
         <form method="POST" action="?/importRun" class="mt-3" use:enhance>
           <input type="hidden" name="id" value={imp.id} />
-          <button class={primary} type="submit" disabled={!imp.ready} data-testid="import-run">{m.settings_import_run()}</button>
+          <Button type="submit" disabled={!imp.ready} data-testid="import-run">{m.settings_import_run()}</Button>
         </form>
       {/if}
 

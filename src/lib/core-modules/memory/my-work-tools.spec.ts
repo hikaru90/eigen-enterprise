@@ -69,9 +69,9 @@ describe('memory.my_work', () => {
     expect(out.items.map((i) => [i.source, i.id, i.title, i.href])).toEqual([
       ['reminder', 'r1', 'Timesheet', '/m/memory/reminders'],
       ['follow_up', 'c1', 'Carla Weiss: Send the deck', '/m/email/people/c1'],
-      ['assigned', 'a1', 'Check the invoice', '/m/memory/projects#assigned'],
-      ['own', 't1', 'Write the offer', '/m/memory/projects#own'],
-      ['handover', 'e1', 'billing: Run billing monthly.', '/m/memory/projects#assigned'],
+      ['assigned', 'a1', 'Check the invoice', '/m/memory/tasks'],
+      ['own', 't1', 'Write the offer', '/m/memory/tasks'],
+      ['handover', 'e1', 'billing: Run billing monthly.', '/m/memory/tasks'],
     ])
     expect(out.items.find((i) => i.id === 'a1')?.from).toBe('Ana')
     expect(out.items.find((i) => i.id === 'e1')?.from).toBe('Ben leaves')

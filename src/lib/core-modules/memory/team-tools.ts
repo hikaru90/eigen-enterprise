@@ -134,7 +134,7 @@ export function createTeamTools(opts: TeamToolDeps = {}): ToolDescriptor[] {
       name: 'memory.company_projects',
       module: 'memory',
       summary:
-        'Every project you may see (yours, colleagues’ company-visible ones, the Roadmap first) in GTD groups: stalled (active, no next action), active, waiting (the next action is someone else’s), someday, done (completed in the window). Each with owner, status, focusRank, deadline, milestones, people (open / done recently), nextAction {title, responsibleId}, closedThisWeek. `who` keeps projects that member owns or works on; `from`/`to` scopes closures and completed projects.',
+        'Every project you may see (yours, colleagues’ company-visible ones, the Roadmap first) in GTD groups: stalled (active, no next action), active, waiting (the next action is someone else’s), someday, done (completed in the window). Each with owner, status, focusRank, deadline, milestones, people (open / done recently), nextAction {title, responsibleId}, closedThisWeek, tasks {done, total} (every task of the project from both stores, counts only). `who` keeps projects that member owns or works on; `from`/`to` scopes closures and completed projects.',
       auditClass: 'read',
       inputSchema: projectsInput,
       permission: READERS,

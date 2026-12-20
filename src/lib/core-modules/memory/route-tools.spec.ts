@@ -17,7 +17,7 @@ describe('memory.route_input', () => {
       label: async () => {},
       file: async (route, userId) => {
         filed.push(`${route}:${userId}`)
-        return { id: 't1', url: '/m/memory/projects#todos' }
+        return { id: 't1', url: '/m/memory/tasks' }
       },
       unfile: async () => {},
     }

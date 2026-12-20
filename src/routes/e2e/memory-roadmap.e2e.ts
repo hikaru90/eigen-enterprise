@@ -71,7 +71,8 @@ test('Memory → Projects → Roadmap: listed first, migrated, add · start · s
   const admin = await signIn(browser, 'admin')
 
   await test.step('Projects lists the Roadmap first, flagged', async () => {
-    await admin.goto('/m/memory/projects')
+    // The list view (the board is the default since 2026-12-20).
+    await admin.goto('/m/memory/projects?view=list')
     await expect(admin.getByTestId('memory-tab-projects')).toHaveAttribute('aria-current', 'page')
     const row = roadmapRow(admin)
     // Exactly one: the company's Roadmap (the owner's system project), whoever looks.
@@ -165,7 +166,7 @@ test('Memory → Projects → Roadmap: listed first, migrated, add · start · s
 
   await test.step('a member reads the same board, without edit controls', async () => {
     const member = await signIn(browser, 'member')
-    await member.goto('/m/memory/projects')
+    await member.goto('/m/memory/projects?view=list')
     await expect(roadmapRow(member)).toHaveCount(1)
     await roadmapRow(member).getByRole('link').click()
     await expect(member).toHaveURL(/\/m\/memory\/projects\/roadmap$/)

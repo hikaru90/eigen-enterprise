@@ -3,9 +3,10 @@ import { CAPABILITIES, type Capabilities } from '$lib/access/capabilities'
 import { activeBrainLink, activeMemorySurfaceTab, BRAIN_LINKS, brainLinks, MEMORY_TABS, memorySection } from './memory-surface-nav'
 
 describe('MEMORY_TABS', () => {
-  it('is the Projects area: one Projects tab — Tasks moved into its Todos (plan/phase-projects-gtd.md)', () => {
+  it('is the Projects area: Projects and Tasks tabs (owner 2026-12-20)', () => {
     expect(MEMORY_TABS.map((t) => [t.id, t.label(), t.href])).toEqual([
       ['projects', 'Projects', '/m/memory/projects'],
+      ['tasks', 'Tasks', '/m/memory/tasks'],
     ])
   })
 
@@ -17,6 +18,7 @@ describe('MEMORY_TABS', () => {
   it('every tab explains itself in one line', () => {
     expect(Object.fromEntries(MEMORY_TABS.map((t) => [t.id, t.description()]))).toEqual({
       projects: 'An outcome with several steps.',
+      tasks: 'One step someone does.',
     })
     for (const tab of MEMORY_TABS) expect(tab.description()).not.toContain('\n')
   })
@@ -27,6 +29,7 @@ describe('activeMemorySurfaceTab', () => {
     ['/m/memory/projects', 'projects'],
     ['/m/memory/projects/roadmap', 'projects'],
     ['/m/memory/projects/7f1c2a9e-3b4d-4c5e-8f6a-1b2c3d4e5f60', 'projects'],
+    ['/m/memory/tasks', 'tasks'],
   ])('%s -> %s', (path, tab) => {
     expect(activeMemorySurfaceTab(path)).toBe(tab)
   })

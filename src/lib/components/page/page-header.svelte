@@ -67,7 +67,8 @@
     </div>
   {/if}
   {#if tabs && tabs.length > 0}
-    <!-- Controls are pills: a pill track, the current tab the white pill on it. -->
+    <!-- Controls are pills: a pill track, the current tab the lit light pill on it (surface-light). One
+         style for every tab row, second levels too (owner 2026-12-20: no underlined tabs). -->
     <nav
       class="{description || lead ? 'mt-4' : 'mt-1'} flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full bg-muted p-1"
       aria-label={navLabel ?? m.nav_page_sections({ title })}
@@ -80,7 +81,7 @@
           data-testid={tabTestId(tab.id)}
           class="shrink-0 rounded-full px-3.5 py-1.5 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {current ===
           tab.id
-            ? 'bg-card font-medium text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08)]'
+            ? 'surface-light font-medium'
             : 'text-muted-foreground hover:text-foreground'}">{tab.label}</a
         >
       {/each}

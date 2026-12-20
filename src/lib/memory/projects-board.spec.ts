@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { boardViewOf, canMove, focusAfter, groupForList, kanbanColumns, sparklinePoints, timelineLayout } from './projects-board'
+import {
+  boardViewOf,
+  canMove,
+  focusAfter,
+  groupForList,
+  KANBAN_COLUMNS,
+  kanbanColumns,
+  priorityByProject,
+  progressPct,
+  sparklinePoints,
+  timelineLayout,
+} from './projects-board'
 
 const p = (id: string, over: Record<string, unknown> = {}) => ({
   id,
@@ -14,11 +25,52 @@ const p = (id: string, over: Record<string, unknown> = {}) => ({
 })
 
 describe('projects board', () => {
-  it('reads the view from the URL, list by default', () => {
-    expect(boardViewOf('kanban')).toBe('kanban')
+  it('reads the view from the URL, the board by default (owner 2026-12-20)', () => {
+    expect(boardViewOf('list')).toBe('list')
     expect(boardViewOf('timeline')).toBe('timeline')
-    expect(boardViewOf(null)).toBe('list')
-    expect(boardViewOf('gantt')).toBe('list')
+    expect(boardViewOf(null)).toBe('kanban')
+    expect(boardViewOf('gantt')).toBe('kanban')
+  })
+
+  it('orders the board columns Someday, Active, Done', () => {
+    expect(KANBAN_COLUMNS).toEqual(['someday', 'active', 'completed'])
+  })
+
+  it('derives priority from each owner’s focus order: top third high, middle medium, rest low', () => {
+    const p = (id: string, owner: string, focusRank: number | null, status = 'active') => ({
+      id,
+      owner: { id: owner },
+      focusRank,
+      status,
+    })
+    const out = priorityByProject([
+      p('a1', 'ana', 1),
+      p('a2', 'ana', 2),
+      p('a3', 'ana', 3),
+      p('a4', 'ana', null),
+      p('a5', 'ana', 5),
+      p('a6', 'ana', 6),
+      p('b1', 'ben', null),
+      p('s1', 'ana', null, 'someday'),
+      p('d1', 'ana', 1, 'completed'),
+    ])
+    expect(out.get('a1')).toBe('high')
+    expect(out.get('a2')).toBe('high')
+    expect(out.get('a3')).toBe('medium')
+    expect(out.get('a5')).toBe('medium')
+    expect(out.get('a6')).toBe('low')
+    // Unranked active projects come after the ranked ones.
+    expect(out.get('a4')).toBe('low')
+    // One active project alone is the owner's top priority.
+    expect(out.get('b1')).toBe('high')
+    expect(out.get('s1')).toBe('low')
+    expect(out.has('d1')).toBe(false)
+  })
+
+  it('progress is done over all tasks, 0 without tasks', () => {
+    expect(progressPct({ done: 6, total: 8 })).toBe(75)
+    expect(progressPct({ done: 1, total: 3 })).toBe(33)
+    expect(progressPct({ done: 0, total: 0 })).toBe(0)
   })
 
   it('groups in GTD order, drops empty groups, roadmap first', () => {

@@ -27,7 +27,8 @@
   <span
     class={[
       'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] tabular-nums',
-      red ? 'bg-destructive/10 text-destructive' : 'bg-muted text-foreground',
+      // The pill around it (ai-usage-pill's trigger) is the lit surface; the meter only tints when red.
+      red ? 'bg-destructive/10 text-destructive' : 'text-foreground',
     ]}
     title={sentence}
     data-testid={testid}

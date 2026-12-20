@@ -80,14 +80,15 @@
       </div>
 
       {#if from || to}
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="xs"
           onclick={() => applyDates()}
-          class="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1 text-xs transition-colors"
+          class="text-muted-foreground"
         >
           <X class="size-3" />
           {m.ui_date_range_clear()}
-        </button>
+        </Button>
       {/if}
 
       {#if from || to}

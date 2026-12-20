@@ -3,7 +3,7 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import Wrench from '@lucide/svelte/icons/wrench'
-  import ChatToolStep from '$lib/components/chat-tool-step.svelte'
+  import AssistantToolStep from './assistant-tool-step.svelte'
   import { m } from '$lib/paraglide/messages.js'
   import { toolStepLabel } from '$lib/tool-steps/summary'
   import { toolGroupSummary } from './transcript-groups'
@@ -47,14 +47,14 @@
       aria-hidden="true"
     />
   </summary>
-  <div class="mt-1 border-l border-border pl-2">
-    {#each steps as step (step.key)}
-      <ChatToolStep
+  <div class="ml-3 flex min-w-0 flex-col pt-0.5 pb-1" data-testid="assistant-tool-tree">
+    {#each steps as step, i (step.key)}
+      <AssistantToolStep
         tool={step.tool}
         status={step.status}
         inputSummary={step.inputSummary}
         resultSummary={step.resultSummary}
-        testid="tool-preview"
+        last={i === steps.length - 1}
       />
     {/each}
   </div>

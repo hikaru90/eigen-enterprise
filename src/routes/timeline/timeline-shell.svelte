@@ -5,7 +5,7 @@
   import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw'
   import Undo2Icon from '@lucide/svelte/icons/undo-2'
   import XIcon from '@lucide/svelte/icons/x'
-  import { onMount } from 'svelte'
+  import { onMount, type Snippet } from 'svelte'
   import { submitCaptureRaw } from '$lib/capture/queue/submit-capture'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import MorphSearchControl from '$lib/components/morph-search-control.svelte'
@@ -13,6 +13,7 @@
   import type { ShownError } from '$lib/errors/agent-report'
   import type { CurrentUserView } from '$lib/memory/current-user-view'
   import { requestErrorOf, shownOf } from '$lib/memory/request-error'
+  import { matchesSearch, type TaskExtraRow } from '$lib/memory/task-rows'
   import { m } from '$lib/paraglide/messages.js'
   import { subscribeCurrentUserView } from '$lib/stores/current-user-view.svelte'
   import {
@@ -71,6 +72,17 @@
     initialSegment?: NowSegment | null
     /** Called after a task is completed, reopened, added, edited, deleted or assigned to a project. */
     onMutated?: () => void | Promise<void>
+    /**
+     * Memory › Tasks (owner 2026-12-20): rows grouped by project, with rows from the other task
+     * stores (assigned between members, other places) mixed in and counted in the segments;
+     * `extraRow` draws one. `hideOwn` shows only those rows; `toolbar` sits next to the segments.
+     */
+    grouped?: boolean
+    extraRows?: TaskExtraRow[]
+    extraRow?: Snippet<[TaskExtraRow]>
+    hideOwn?: boolean
+    toolbar?: Snippet
+    emptyText?: string | null
   }
 
   let {
@@ -87,6 +99,12 @@
     eventReminderLeadMinutes = 10,
     initialSegment = null,
     onMutated,
+    grouped = false,
+    extraRows = [],
+    extraRow,
+    hideOwn = false,
+    toolbar,
+    emptyText = null,
   }: Props = $props()
 
   const data = createTimelineData({
@@ -133,11 +151,15 @@
   const filteredDoneItems = $derived(filterTimelineItemsBySearch(data.doneItems, searchQuery))
   const filteredOverdueItems = $derived(filterTimelineItemsBySearch(data.overdueItems, searchQuery))
 
+  const searchedExtraRows = $derived(extraRows.filter((row) => matchesSearch(row.title, searchQuery)))
+  const segmentExtraRows = $derived(searchedExtraRows.filter((row) => row.segment === nowSegment))
+  const extraCount = (segment: NowSegment) => searchedExtraRows.filter((row) => row.segment === segment).length
+
   /** Counts are the lengths of the exact arrays each tab renders — never a parallel source. */
   const tabCounts = $derived({
-    todo: filteredTodoItems.length,
-    done: filteredDoneItems.length,
-    overdue: filteredOverdueItems.length,
+    todo: (hideOwn ? 0 : filteredTodoItems.length) + extraCount('todo'),
+    done: (hideOwn ? 0 : filteredDoneItems.length) + extraCount('done'),
+    overdue: (hideOwn ? 0 : filteredOverdueItems.length) + extraCount('overdue'),
   })
 
   const selectedItem = $derived.by(() => {
@@ -163,7 +185,9 @@
     data.phase === 'ready' &&
       data.todoItems.length === 0 &&
       mode === 'tasks' &&
-      nowSegment === 'todo',
+      nowSegment === 'todo' &&
+      !hideOwn &&
+      !extraRows.some((row) => row.segment === 'todo'),
   )
 
   const totalReadyCount = $derived(data.source?.items.length ?? 0)
@@ -190,8 +214,8 @@
         if (hit) setSelection(hit)
       }
     }
-    if (initialSegment === 'overdue') {
-      nowSegment = 'overdue'
+    if (initialSegment) {
+      nowSegment = initialSegment
     }
 
     let previousView: CurrentUserView | null = data.dataView
@@ -470,6 +494,7 @@
         <div class="min-w-0 flex-1">
           <TemporalTodaySegmentTabs segment={nowSegment} {tabCounts} onSegmentChange={setNowSegment} />
         </div>
+        {@render toolbar?.()}
       {/if}
       <div class="flex shrink-0 items-center gap-1">
         {#if mode === 'tasks'}
@@ -493,7 +518,7 @@
           type="button"
           variant="ghost"
           size="icon"
-          class="size-7 shrink-0 text-foreground hover:bg-muted"
+          class="shrink-0 text-foreground hover:bg-muted"
           title={m.graph_temporal_refresh()}
           disabled={refreshBusy}
           onclick={refreshAll}
@@ -536,7 +561,7 @@
             type="button"
             variant="ghost"
             size="icon"
-            class="size-7 shrink-0 text-foreground hover:bg-muted"
+            class="shrink-0 text-foreground hover:bg-muted"
             title={m.graph_temporal_refresh()}
             disabled={refreshBusy}
             onclick={refreshAll}
@@ -552,11 +577,11 @@
     </TemporalTimelineHeader>
   {/if}
 
-  {#if mode === 'tasks'}
+  {#if mode === 'tasks' && !hideOwn}
     <TimelineAddTask {addTask} />
   {/if}
 
-  {#if snoozedItems.length > 0}
+  {#if snoozedItems.length > 0 && !hideOwn}
     <div class="border-border shrink-0 border-b px-3 py-1.5">
       <p class="text-muted-foreground mb-1 font-mono text-xs uppercase">
         {m.graph_timeline_snoozed()} ({snoozedItems.length})
@@ -635,8 +660,13 @@
           onLongPress={openProjectAssign}
           onAssignProject={openProjectAssign}
           onGoToOverdue={goToOverdue}
+          {grouped}
+          extraRows={segmentExtraRows}
+          {extraRow}
+          {hideOwn}
+          {emptyText}
         />
-        {#if nowSegment === 'todo'}
+        {#if nowSegment === 'todo' && !hideOwn}
           <div class="shrink-0 pb-12">
             <TemporalTimelineNudge onAccept={onReschedule} />
           </div>
@@ -669,8 +699,6 @@
           <Button
             type="button"
             variant="outline"
-            size="sm"
-            class="h-7 gap-1 px-2.5 text-xs"
             data-testid="timeline-undo"
             disabled={actionBusy}
             onclick={undoQuickAction}
@@ -682,7 +710,7 @@
             type="button"
             variant="ghost"
             size="icon"
-            class="text-muted-foreground hover:text-foreground size-7"
+            class="text-muted-foreground hover:text-foreground"
             aria-label={m.graph_close()}
             title={m.graph_close()}
             data-testid="timeline-toast-dismiss"

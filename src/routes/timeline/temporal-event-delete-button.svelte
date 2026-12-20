@@ -28,7 +28,7 @@
   type="button"
   variant="outline"
   size="icon"
-  class="size-8 hover:text-destructive"
+  class="hover:text-destructive"
   {disabled}
   title={m.graph_temporal_remove_event()}
   data-testid="temporal-event-delete"

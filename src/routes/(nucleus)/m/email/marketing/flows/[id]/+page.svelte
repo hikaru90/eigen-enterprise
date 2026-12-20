@@ -123,10 +123,10 @@
       <form method="POST" action="?/status" use:enhance>
         {#if data.flow.status === 'active'}
           <input type="hidden" name="status" value="paused" />
-          <Button type="submit" size="sm" variant="outline" data-testid="flow-pause">{m.coworkers_rhythm_pause()}</Button>
+          <Button type="submit" variant="outline" data-testid="flow-pause">{m.coworkers_rhythm_pause()}</Button>
         {:else}
           <input type="hidden" name="status" value="active" />
-          <Button type="submit" size="sm" data-testid="flow-activate"
+          <Button type="submit" data-testid="flow-activate"
             >{data.flow.status === 'paused' ? m.coworkers_rhythm_resume() : m.email_flow_start()}</Button
           >
         {/if}
@@ -186,16 +186,15 @@
         <div class="absolute top-2 left-2 z-10 flex flex-wrap gap-1">
           <Button
             type="button"
-            size="sm"
             variant="outline"
             onclick={() => add('sendEmail')}
             disabled={data.templates.length === 0}
             data-testid="flow-add-send">{m.email_flow_add_send()}</Button
           >
-          <Button type="button" size="sm" variant="outline" onclick={() => add('wait')} data-testid="flow-add-wait"
+          <Button type="button" variant="outline" onclick={() => add('wait')} data-testid="flow-add-wait"
             >{m.email_flow_add_wait()}</Button
           >
-          <Button type="button" size="sm" variant="outline" onclick={() => add('end')} data-testid="flow-add-end"
+          <Button type="button" variant="outline" onclick={() => add('end')} data-testid="flow-add-end"
             >{m.email_flow_add_end()}</Button
           >
         </div>
@@ -299,7 +298,7 @@
           <p class="mt-2 text-sm text-muted-foreground">{m.email_flow_end_hint()}</p>
         {/if}
         {#if isAdmin && selected.type !== 'trigger'}
-          <Button type="button" variant="ghost" size="sm" class="mt-4 text-destructive" onclick={removeSelected} data-testid="flow-node-remove"
+          <Button type="button" variant="ghost" class="mt-4 text-destructive" onclick={removeSelected} data-testid="flow-node-remove"
             >{m.email_flow_remove_step()}</Button
           >
         {/if}

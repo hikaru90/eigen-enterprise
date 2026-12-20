@@ -2,6 +2,7 @@
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { Button } from '$lib/components/ui/button'
   import type { PageProps } from './$types'
   import { onMount, untrack } from 'svelte'
   import { enhance } from '$app/forms'
@@ -109,10 +110,6 @@
 
   const input =
     'border-input bg-card h-9 w-full border px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring'
-  const danger =
-    'h-9 bg-red-700 px-3 text-xs font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50'
-  const secondary =
-    'inline-flex h-9 items-center border border-border px-3 text-xs hover:border-primary disabled:cursor-not-allowed disabled:opacity-50'
 </script>
 
 <svelte:head>
@@ -152,7 +149,7 @@
         <p class="mt-1 text-xs text-foreground/70">
           {m.settings_restore_restored_body({ when: when(snapshotTime(job.snapshotId)) })}
         </p>
-        <a href={resolve('/')} data-sveltekit-reload class="{secondary} mt-3">{m.settings_restore_open_company()}</a>
+        <Button variant="outline" href={resolve('/')} data-sveltekit-reload class="mt-3">{m.settings_restore_open_company()}</Button>
       </div>
     {:else}
       <ErrorNotice
@@ -162,8 +159,8 @@
         error={job.error ?? m.settings_restore_no_reason()}
         attempted={`Restoring the backup ${job.snapshotId} (ee restore job ${job.id})`}
       >
-        <button type="button" class="{secondary} mt-2" onclick={() => (dismissed = true)}
-          >{m.settings_restore_start_over()}</button
+        <Button variant="outline" type="button" class="mt-2" onclick={() => (dismissed = true)}
+          >{m.settings_restore_start_over()}</Button
         >
       </ErrorNotice>
     {/if}
@@ -178,7 +175,7 @@
         <p class="mt-1 text-xs text-foreground/70">
           {m.settings_restore_signed_out_body()}
         </p>
-        <a href={resolve('/login')} data-sveltekit-reload class="{secondary} mt-3">{m.settings_restore_sign_in()}</a>
+        <Button variant="outline" href={resolve('/login')} data-sveltekit-reload class="mt-3">{m.settings_restore_sign_in()}</Button>
       </div>
     {/if}
 
@@ -312,8 +309,8 @@
               data-testid="restore-code"
               bind:value={recoveryCode}
             />
-            <button type="button" class={secondary} onclick={() => (showCode = !showCode)}
-              >{showCode ? m.settings_restore_hide() : m.settings_restore_show()}</button
+            <Button variant="outline" type="button" onclick={() => (showCode = !showCode)}
+              >{showCode ? m.settings_restore_hide() : m.settings_restore_show()}</Button
             >
           </div>
           <p class="text-xs text-muted-foreground">
@@ -335,11 +332,11 @@
             bind:value={confirmName}
           />
         </div>
-        <button
+        <Button
+          variant="destructive"
           type="submit"
-          class={danger}
           disabled={!nameOk || recoveryCode.trim() === '' || busy}
-          data-testid="restore-submit">{busy ? m.settings_restore_starting() : m.settings_restore_submit()}</button
+          data-testid="restore-submit">{busy ? m.settings_restore_starting() : m.settings_restore_submit()}</Button
         >
         {#if error}
           <ErrorNotice

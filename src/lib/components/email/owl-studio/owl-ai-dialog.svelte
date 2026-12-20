@@ -181,16 +181,16 @@
     </Dialog.Header>
 
     {#if modes.length > 1}
-      <div class="flex gap-1 rounded-md border border-border p-1" role="tablist">
+      <div class="flex w-fit max-w-full gap-0.5 rounded-full bg-muted p-0.5" role="tablist">
         {#each modes as mo (mo)}
-          <button
-            type="button"
+          <Button
+            variant={mode === mo ? 'secondary' : 'ghost'}
             role="tab"
             aria-selected={mode === mo}
-            class="rounded px-3 py-1.5 text-sm {mode === mo ? 'bg-muted font-medium' : 'text-muted-foreground hover:bg-muted/50'}"
+            class="{mode === mo ? '' : 'text-muted-foreground hover:text-foreground'}"
             disabled={busy}
             onclick={() => setMode(mo)}
-            data-testid={`owl-ai-mode-${mo}`}>{label(mo)}</button
+            data-testid={`owl-ai-mode-${mo}`}>{label(mo)}</Button
           >
         {/each}
       </div>

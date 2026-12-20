@@ -35,19 +35,19 @@
         <input type="hidden" name="draftId" value={reply.draftId} />
         <input type="hidden" name="draftVersion" value={reply.version} />
         <input type="hidden" name="open" value={href} />
-        <Button type="submit" size="sm" disabled={busy} data-testid="prepared-reply-use">{m.email_reply_use()}</Button>
+        <Button type="submit" disabled={busy} data-testid="prepared-reply-use">{m.email_reply_use()}</Button>
       </form>
       <form method="POST" action="?/dismissSuggestion" use:enhance={submit}>
         <input type="hidden" name="draftId" value={reply.draftId} />
         <input type="hidden" name="draftVersion" value={reply.version} />
-        <Button type="submit" size="sm" variant="ghost" disabled={busy} data-testid="prepared-reply-dismiss">{m.email_reply_dismiss()}</Button>
+        <Button type="submit" variant="ghost" disabled={busy} data-testid="prepared-reply-dismiss">{m.email_reply_dismiss()}</Button>
       </form>
     {:else}
-      <Button {href} size="sm" data-testid="prepared-reply-open">{m.email_reply_open()}</Button>
+      <Button {href} data-testid="prepared-reply-open">{m.email_reply_open()}</Button>
       <form method="POST" action="?/deleteDraft" use:enhance={submit}>
         <input type="hidden" name="draftId" value={reply.draftId} />
         <input type="hidden" name="draftVersion" value={reply.version} />
-        <Button type="submit" size="sm" variant="ghost" disabled={busy}>{m.email_inbox_compose_discard()}</Button>
+        <Button type="submit" variant="ghost" disabled={busy}>{m.email_inbox_compose_discard()}</Button>
       </form>
     {/if}
   </div>

@@ -80,7 +80,7 @@
         >{statusLabel(s)}</option
       >{/each}
   </select>
-  <Button type="submit" variant="outline" size="sm">{m.email_logs_filter()}</Button>
+  <Button type="submit" variant="outline">{m.email_logs_filter()}</Button>
   {#if data.filter.q || data.filter.status}<a
       class="text-[13px] text-muted-foreground hover:text-foreground"
       href={base}>{m.email_logs_clear()}</a

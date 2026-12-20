@@ -145,7 +145,7 @@
       </label>
 
       <div class="flex flex-wrap items-center gap-3">
-        <Button type="submit" size="sm" disabled={saving}>{saving
+        <Button type="submit" disabled={saving}>{saving
             ? m.memory_settings_saving()
             : m.memory_settings_save()}</Button>
         {#if form && 'saved' in form && form.message}
@@ -202,7 +202,6 @@
         <Button
           type="button"
           variant="outline"
-          size="sm"
           disabled={data.archivedCount === 0}
           onclick={() => (archivedOpen = true)}
           data-testid="memory-delete-archived"
@@ -247,7 +246,7 @@
           />
         </div>
         <div class="flex flex-wrap items-center gap-3">
-          <Button type="submit" variant="destructive" size="sm" disabled={!allArmed || deletingAll}>
+          <Button type="submit" variant="destructive" disabled={!allArmed || deletingAll}>
             {deletingAll ? m.memory_data_deleting() : m.memory_data_delete_all()}
           </Button>
           {#if form && 'deletedAll' in form && form.deletedAll}

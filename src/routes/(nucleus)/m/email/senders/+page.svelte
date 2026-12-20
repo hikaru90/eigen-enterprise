@@ -113,11 +113,11 @@
         {:else if data.email.isAdmin && s.id}
           <form method="POST" action="?/makeDefault" use:enhance>
             <input type="hidden" name="id" value={s.id} />
-            <Button type="submit" size="sm" variant="outline">{m.email_senders_make_default()}</Button>
+            <Button type="submit" variant="outline">{m.email_senders_make_default()}</Button>
           </form>
           <form method="POST" action="?/remove" use:enhance>
             <input type="hidden" name="id" value={s.id} />
-            <Button type="submit" size="sm" variant="ghost" class="text-destructive">{m.coworkers_remove()}</Button>
+            <Button type="submit" variant="ghost" class="text-destructive">{m.coworkers_remove()}</Button>
           </form>
         {/if}
       </li>

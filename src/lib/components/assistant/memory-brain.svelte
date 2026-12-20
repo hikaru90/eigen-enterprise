@@ -24,11 +24,11 @@
   data-testid="assistant-bar-brain-link"
 >
   <span
-    class={['mark mark-yellow rounded-full', active ? 'size-10' : 'size-8']}
+    class={['mark mark-yellow rounded-full', active ? 'size-12' : 'size-8']}
     aria-hidden="true"
     data-testid="assistant-bar-spark"
   >
-    <Brain class={active ? 'size-5' : 'size-4'} strokeWidth={2} data-testid="assistant-bar-brain" />
+    <Brain class={active ? 'size-6' : 'size-4'} strokeWidth={2} data-testid="assistant-bar-brain" />
   </span>
   {#if saved}
     {#key saved.id}

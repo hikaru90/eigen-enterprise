@@ -18,7 +18,7 @@
     data-testid="app-updated-banner"
   >
     <ErrorNotice error={m.ui_app_updated()} attempted="Loading part of eigenEnterprise in the browser">
-      <Button size="sm" variant="outline" onclick={() => reload()}>{m.ui_reload()}</Button>
+      <Button variant="outline" onclick={() => reload()}>{m.ui_reload()}</Button>
     </ErrorNotice>
   </div>
 {/if}

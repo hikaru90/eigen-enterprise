@@ -91,11 +91,11 @@
     </div>
   {:else}
     <p class="text-muted-foreground text-xs">
-      <button
-        type="button"
-        class="underline underline-offset-4"
+      <Button
+        variant="link"
+        class="h-auto px-0 text-[length:inherit] text-inherit underline"
         onclick={() => (confirmSkip = true)}
-        data-testid="{testId}-skip-passkey">{m.auth_passkey_skip()}</button
+        data-testid="{testId}-skip-passkey">{m.auth_passkey_skip()}</Button
       >
     </p>
   {/if}

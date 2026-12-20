@@ -47,7 +47,7 @@
             class="w-40 font-mono"
           />
         </div>
-        <Button type="submit" variant="outline" size="sm">{m.settings_ai_cap_save()}</Button>
+        <Button type="submit" variant="outline">{m.settings_ai_cap_save()}</Button>
       </form>
     {:else}
       <p class="text-sm" data-testid="member-ai-cap-value">

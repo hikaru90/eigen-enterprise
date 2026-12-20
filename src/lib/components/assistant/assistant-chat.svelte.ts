@@ -17,6 +17,7 @@ import {
 } from '$lib/chat/consume-chat-ndjson'
 import { m } from '$lib/paraglide/messages.js'
 import { ArtifactPanel } from './artifact-panel-state.svelte'
+import { activityKindForEvent, type BrainActivity, type BrainActivityKind } from './brain-activity'
 import {
   assistantTurnFromResponse,
   failedTurn,
@@ -132,6 +133,11 @@ export class AssistantChat {
   /** The latest memory a turn saved (memory.saved stream lines): the brain's +1 and the toast. */
   memorySaved = $state<MemorySave | null>(null)
   #memorySaves = 0
+  /**
+   * What the brain is doing in the turn this page streams (brain-activity.ts): the Ask pill's
+   * step line names it; done or error when the turn ended. null: nothing yet.
+   */
+  activity = $state<BrainActivity | null>(null)
 
   /** The artifact the assistant created or changed, open beside the chat (plan/phase-artifacts.md). */
   readonly artifact: ArtifactPanel
@@ -480,6 +486,7 @@ export class AssistantChat {
     this.#sentFiles.clear()
     this.sessionId = null
     this.status = null
+    this.activity = null
     this.approvalErrors = {}
     this.artifact.close()
     this.generation += 1
@@ -559,12 +566,17 @@ export class AssistantChat {
     await this.#stream({ bootstrap: true, approvalContinuation: approvalId })
   }
 
+  #setActivity(kind: BrainActivityKind | null): void {
+    this.activity = kind === null ? null : { kind, at: Date.now() }
+  }
+
   async #stream(request: ChatRequestBody, turn?: StreamTurn): Promise<ResendOutcome> {
     // A steering message rides beside the running turn: the chat stays that turn's (busy, status, Stop).
     const steering = turn?.steering === true
     if (!steering) {
       this.busy = true
       this.status = null
+      this.#setActivity('thinking')
     }
     this.#changed()
     const body: ChatRequestBody = this.sessionId
@@ -596,6 +608,8 @@ export class AssistantChat {
       const done = await consumeChatNdjsonStream(
         res,
         (event) => {
+          const step = activityKindForEvent(event)
+          if (step && generation === this.generation) this.#setActivity(step)
           if (event.type === 'turn.accepted') {
             if (turn && generation === this.generation) this.#accepted(turn.userKey, event)
             return
@@ -641,13 +655,18 @@ export class AssistantChat {
         // Background work the reply set off still runs: its cost line follows it until done.
         if (done.usage && replyCostOpen(done.usage) && done.messageId) this.#followReplyCost(done.messageId)
       }
+      this.#setActivity('done')
       return 'sent'
     } catch (err) {
       if (generation !== this.generation) return 'failed'
       if ((err as Error)?.name === 'AbortError') {
         // Stop ends the running turn's stream, which says so once; a steering stream ends quietly.
-        if (!steering) this.#append(failedTurn(m.chat_stopped()))
+        if (!steering) {
+          this.#setActivity(null)
+          this.#append(failedTurn(m.chat_stopped()))
+        }
       } else {
+        this.#setActivity('error')
         console.error('[assistant] chat stream failed', err)
         // No raw error text reaches the user (code <-> harness <-> user).
         const message = chatFailureMessage(err)

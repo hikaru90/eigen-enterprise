@@ -88,7 +88,7 @@
 
 {#snippet pageLink(c: SecurityCheckView)}
   {#if canOpenPage(c.href)}
-    <Button href={appHref(c.href as Pathname)} variant="outline" size="sm" data-testid="security-open-page">{m.security_open_page()}</Button>
+    <Button href={appHref(c.href as Pathname)} variant="outline" data-testid="security-open-page">{m.security_open_page()}</Button>
   {:else}
     <span class="text-sm text-muted-foreground" data-testid="security-owner-page">{m.security_owner_page()}</span>
   {/if}
@@ -143,8 +143,8 @@
         <Label for="security-note-{c.id}">{m.security_accept_note()}</Label>
         <Textarea id="security-note-{c.id}" name="note" required maxlength={500} />
         <div class="flex flex-wrap gap-2">
-          <Button type="submit" size="sm">{m.security_accept_save()}</Button>
-          <Button type="button" variant="ghost" size="sm" onclick={() => (accepting = null)}>{m.security_accept_cancel()}</Button>
+          <Button type="submit">{m.security_accept_save()}</Button>
+          <Button type="button" variant="ghost" onclick={() => (accepting = null)}>{m.security_accept_cancel()}</Button>
         </div>
       </form>
     {:else}
@@ -153,10 +153,10 @@
         {#if c.accepted}
           <form method="post" action="?/undoAccept" use:enhance>
             <input type="hidden" name="check_id" value={c.id} />
-            <Button type="submit" variant="ghost" size="sm" data-testid="security-undo">{m.security_accept_undo()}</Button>
+            <Button type="submit" variant="ghost" data-testid="security-undo">{m.security_accept_undo()}</Button>
           </form>
         {:else if isOpen(c)}
-          <Button type="button" variant="ghost" size="sm" onclick={() => (accepting = c.id)} data-testid="security-accept">{m.security_accept()}</Button>
+          <Button type="button" variant="ghost" onclick={() => (accepting = c.id)} data-testid="security-accept">{m.security_accept()}</Button>
         {/if}
       </div>
     {/if}
@@ -183,7 +183,7 @@
           }
         }}
       >
-        <Button type="submit" size="sm" disabled={busy || security.running} data-testid="security-check-now">
+        <Button type="submit" disabled={busy || security.running} data-testid="security-check-now">
           {busy || security.running ? m.security_checking() : m.security_check_now()}
         </Button>
       </form>

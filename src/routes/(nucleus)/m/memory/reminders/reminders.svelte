@@ -7,6 +7,7 @@
   import { m } from '$lib/paraglide/messages.js'
   import type { ReminderView } from '$lib/server/memory/reminders/service'
   import DictationField from '$lib/voice/dictation-field.svelte'
+  import { Button } from '$lib/components/ui/button'
 
   /**
    * Memory › Reminders: the person's own recurring reminders (Contribute
@@ -44,10 +45,6 @@
       if (result.type === 'success') editing = null
     }
 
-  const pill =
-    'inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
-  const ink = `${pill} bg-primary text-primary-foreground hover:opacity-85`
-  const soft = `${pill} bg-muted text-foreground hover:bg-muted/70`
   const field =
     'h-8 min-w-0 rounded-full border border-input bg-background px-3.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
   /** A free-text field with the dictation mic docked inside it. */
@@ -60,7 +57,7 @@
 </script>
 
 {#snippet dayPicker(selected: readonly string[], prefix: string)}
-  <fieldset class="flex flex-wrap gap-1.5">
+  <fieldset class="inline-flex flex-wrap gap-0.5 rounded-full bg-muted p-0.5">
     <legend class="sr-only">{m.reminders_weekdays()}</legend>
     {#each weekdays as [code, label] (code)}
       <label class="cursor-pointer">
@@ -73,7 +70,7 @@
           data-testid="{prefix}-day-{code}"
         />
         <span
-          class="inline-flex h-8 min-w-11 items-center justify-center rounded-full bg-muted px-2.5 text-sm text-muted-foreground peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+          class="inline-flex h-8 min-w-11 items-center justify-center rounded-full px-2.5 text-sm text-muted-foreground hover:text-foreground peer-checked:surface-light peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
           >{label}</span
         >
       </label>
@@ -139,7 +136,7 @@
         value="09:00"
         class="{field} w-28"
       />
-      <button type="submit" class={ink} data-testid="reminder-create">{m.reminders_add()}</button>
+      <Button type="submit" data-testid="reminder-create">{m.reminders_add()}</Button>
     </div>
     {@render message('new')}
   </form>
@@ -203,8 +200,8 @@
                 />
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
-                <button type="submit" class={ink} data-testid="reminder-save">{m.reminders_save()}</button>
-                <button type="button" class={soft} onclick={() => (editing = null)}>{m.reminders_cancel()}</button>
+                <Button type="submit" data-testid="reminder-save">{m.reminders_save()}</Button>
+                <Button variant="secondary" onclick={() => (editing = null)}>{m.reminders_cancel()}</Button>
               </div>
             </form>
           {:else}
@@ -225,11 +222,10 @@
                 {/if}
               </div>
               <div class="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-                <button
-                  type="button"
-                  class={soft}
+                <Button
+                  variant="secondary"
                   onclick={() => (editing = r.id)}
-                  data-testid="reminder-edit-open">{m.reminders_edit()}</button
+                  data-testid="reminder-edit-open">{m.reminders_edit()}</Button
                 >
                 <form
                   method="POST"
@@ -237,19 +233,20 @@
                   use:enhance
                 >
                   <input type="hidden" name="reminder_id" value={r.id} />
-                  <button
+                  <Button
                     type="submit"
-                    class={soft}
+                    variant="secondary"
                     data-testid="reminder-{r.status === 'paused' ? 'resume' : 'pause'}"
-                    >{r.status === 'paused' ? m.reminders_resume() : m.reminders_pause()}</button
+                    >{r.status === 'paused' ? m.reminders_resume() : m.reminders_pause()}</Button
                   >
                 </form>
                 <form method="POST" action="?/delete" use:enhance>
                   <input type="hidden" name="reminder_id" value={r.id} />
-                  <button
+                  <Button
                     type="submit"
-                    class="{pill} text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                    data-testid="reminder-delete">{m.reminders_delete()}</button
+                    variant="ghost"
+                    class="text-muted-foreground"
+                    data-testid="reminder-delete">{m.reminders_delete()}</Button
                   >
                 </form>
               </div>
@@ -279,11 +276,11 @@
                           >{o.label}</option
                         >{/each}
                     </select>
-                    <button type="submit" class={soft} data-testid="reminder-snooze">{m.reminders_snooze()}</button>
+                    <Button type="submit" variant="secondary" data-testid="reminder-snooze">{m.reminders_snooze()}</Button>
                   </form>
                   <form method="POST" action="?/complete" use:enhance>
                     <input type="hidden" name="reminder_id" value={r.id} />
-                    <button type="submit" class={ink} data-testid="reminder-done">{m.reminders_done()}</button>
+                    <Button type="submit" data-testid="reminder-done">{m.reminders_done()}</Button>
                   </form>
                 </div>
               </div>

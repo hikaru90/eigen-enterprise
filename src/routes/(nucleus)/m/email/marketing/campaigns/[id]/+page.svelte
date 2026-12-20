@@ -99,7 +99,7 @@
     >
     {#if isAdmin && (c.status === 'scheduled' || c.status === 'running')}
       <form method="POST" action="?/pause" use:enhance>
-        <Button type="submit" size="sm" variant="outline" data-testid="campaign-pause"
+        <Button type="submit" variant="outline" data-testid="campaign-pause"
           >{m.coworkers_rhythm_pause()}</Button
         >
       </form>
@@ -108,7 +108,6 @@
       <form method="POST" action="?/resume" use:enhance>
         <Button
           type="submit"
-          size="sm"
           data-testid="campaign-resume"
           onclick={(e) => {
             if (!confirm(m.email_campaign_resume_confirm({ name: c.name }))) e.preventDefault()

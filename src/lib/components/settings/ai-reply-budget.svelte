@@ -37,7 +37,7 @@
           class="w-40 font-mono"
         />
       </div>
-      <Button type="submit" variant="outline" size="sm">{m.settings_ai_reply_budget_save()}</Button>
+      <Button type="submit" variant="outline">{m.settings_ai_reply_budget_save()}</Button>
     </form>
     {#if message}
       <p class="text-sm text-muted-foreground" role="status">{message}</p>

@@ -14,8 +14,6 @@ describe('routeRedirectFor: every old URL keeps its target, status and query', (
   it.each([
     ['/m/memory', 307, '/m/memory/projects'],
     ['/m/memory?x=1', 307, '/m/memory/projects'],
-    ['/m/memory/tasks', 308, '/m/memory/projects#todos'],
-    ['/m/memory/tasks?event=e1&segment=overdue', 308, '/m/memory/projects?event=e1&segment=overdue#todos'],
     ['/settings/coworkers', 308, '/coworkers'],
     ['/settings/coworkers/x?a=1', 308, '/coworkers/x?a=1'],
     ['/settings/coworkers/a/b', 308, '/coworkers/a/b'],
@@ -39,6 +37,9 @@ describe('routeRedirectFor: every old URL keeps its target, status and query', (
 
   it.each([
     '/m/memory/projects',
+    // A page again (owner 2026-12-20: Projects · Tasks tabs).
+    '/m/memory/tasks',
+    '/m/memory/tasks?event=e1&segment=overdue',
     '/m/memory/tasks/x',
     '/m/email/domains/d1',
     '/m/email/marketing/lists',

@@ -112,7 +112,6 @@
           <Button
             type="button"
             variant="outline"
-            size="sm"
             disabled={saving}
             onclick={() =>
               void apply({ companyTimeZone: deviceTimeZone }, m.recap_settings_saved_zone({ timeZone: deviceTimeZone }))}

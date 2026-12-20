@@ -2,6 +2,7 @@
   import type { PageProps } from './$types'
   import { enhance } from '$app/forms'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { Button } from '$lib/components/ui/button'
   import MemberRow from '$lib/components/settings/member-row.svelte'
   import { shownErrorOf, type AgentReport } from '$lib/errors/agent-report'
   import { formerMemberLabel } from '$lib/members/former-member'
@@ -149,13 +150,13 @@
     </p>
     <form method="post" action="?/setOpenJoin" use:enhance class="flex items-center gap-2">
       <input type="hidden" name="on" value={data.openJoin ? 'false' : 'true'} />
-      <button
+      <Button
+        variant={data.openJoin ? 'secondary' : 'ghost'}
         type="submit"
         role="switch"
         aria-checked={data.openJoin}
         data-testid="open-join-toggle"
-        class="border border-border px-3 py-1 text-xs hover:border-primary"
-        >{data.openJoin ? msg.settings_members_open_join_turn_off() : msg.settings_members_open_join_turn_on()}</button
+        >{data.openJoin ? msg.settings_members_open_join_turn_off() : msg.settings_members_open_join_turn_on()}</Button
       >
     </form>
     {#if feedback('setOpenJoin')?.error}
@@ -233,10 +234,9 @@
           <span>{msg.settings_plan_accept({ price: formatEur(next.seatCents) })}</span>
         </label>
       {/if}
-      <button
+      <Button
         type="submit"
-        class="h-9 bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-        >{needsUpgrade ? msg.settings_plan_upgrade_invite() : msg.settings_members_create_invite()}</button
+        >{needsUpgrade ? msg.settings_plan_upgrade_invite() : msg.settings_members_create_invite()}</Button
       >
     </form>
     {/if}
@@ -257,11 +257,11 @@
             class="border-input bg-card h-9 min-w-0 flex-1 border px-2.5 font-mono text-xs"
             onfocus={(e) => e.currentTarget.select()}
           />
-          <button
+          <Button
+            variant="outline"
             type="button"
-            class="h-9 border border-border px-3 text-xs hover:border-primary"
             onclick={() => copyInvite(url)}
-            data-testid="invite-link-copy">{copied ? msg.settings_members_copied() : msg.settings_members_copy_link()}</button
+            data-testid="invite-link-copy">{copied ? msg.settings_members_copied() : msg.settings_members_copy_link()}</Button
           >
         </div>
         {#if copyError}
@@ -365,17 +365,16 @@
                   {/each}
                 </fieldset>
                 <div class="flex gap-2">
-                  <button
+                  <Button
                     type="submit"
-                    class="h-8 bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-                    >{msg.settings_members_save_group()}</button
+                    >{msg.settings_members_save_group()}</Button
                   >
                 </div>
               </form>
               <form method="post" action="?/deleteGroup" use:enhance class="mt-2">
                 <input type="hidden" name="groupId" value={g.id} />
-                <button type="submit" class="text-xs text-red-700 dark:text-destructive hover:underline"
-                  >{msg.settings_members_delete_group()}</button
+                <Button variant="link" type="submit" class="h-auto px-0 font-normal text-red-700 dark:text-destructive"
+                  >{msg.settings_members_delete_group()}</Button
                 >
               </form>
             </details>
@@ -439,10 +438,9 @@
           </label>
         {/each}
       </fieldset>
-      <button
+      <Button
         type="submit"
-        class="h-9 bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-        >{msg.settings_members_create_group()}</button
+        >{msg.settings_members_create_group()}</Button
       >
     </form>
     {#each ['createGroup', 'updateGroup', 'deleteGroup'] as a (a)}

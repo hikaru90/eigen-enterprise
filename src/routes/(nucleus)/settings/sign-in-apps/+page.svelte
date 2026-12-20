@@ -2,6 +2,7 @@
   import type { PageProps } from './$types'
   import { enhance } from '$app/forms'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { Button } from '$lib/components/ui/button'
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import type { AgentReport } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
@@ -51,10 +52,6 @@
 
   const input =
     'border-input bg-card h-9 w-full border px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring'
-  const primary =
-    'h-9 bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50'
-  const secondary =
-    'h-9 border border-border px-3 text-xs hover:border-primary disabled:cursor-not-allowed disabled:opacity-50'
   const link = 'underline underline-offset-2 hover:text-foreground'
 </script>
 
@@ -142,13 +139,13 @@
             <li class="flex items-center gap-2">
               <code class="min-w-0 flex-1 break-all bg-muted px-2 py-1 font-mono text-xs">{row.value}</code>
               {#if row.note}<span class="hidden text-xs text-muted-foreground sm:inline">{row.note}</span>{/if}
-              <button
+              <Button
+                variant="outline"
                 type="button"
-                class="h-7 shrink-0 border border-border px-2 text-xs hover:border-primary"
                 onclick={() => copy(row.value)}
               >
                 {copied === row.value ? m.settings_sign_in_apps_copied() : m.settings_sign_in_apps_copy()}
-              </button>
+              </Button>
             </li>
           {/each}
         </ul>
@@ -193,20 +190,20 @@
         </div>
       {/if}
       <div class="flex flex-wrap gap-2">
-        <button type="submit" class={primary} disabled={busy !== null} data-testid={`sign-in-apps-${p.provider}-save`}>
+        <Button type="submit" disabled={busy !== null} data-testid={`sign-in-apps-${p.provider}-save`}>
           {m.settings_sign_in_apps_save()}
-        </button>
+        </Button>
         {#if p.source === 'settings'}
-          <button
+          <Button
+            variant="outline"
             type="submit"
             formaction="?/clear"
             formnovalidate
-            class={secondary}
             disabled={busy !== null}
             data-testid={`sign-in-apps-${p.provider}-clear`}
           >
             {m.settings_sign_in_apps_remove()}
-          </button>
+          </Button>
         {/if}
       </div>
       {#if feedback('save', p.provider)?.ok}

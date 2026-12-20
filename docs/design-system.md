@@ -268,13 +268,16 @@ Every area page inside the shell opens the same way. Use the shared components i
 
 Settings is laid out like a settings app, not like an area:
 
-- **Its own sidebar.** While a settings section is open, the shell sidebar shows
-  `SettingsSidebar` (`src/lib/components/settings/`): "Back to main menu" (to the last page
-  outside settings), a search box narrowing the sections by name, and the sections this
-  person may open in three groups — **You**, **Company**, **Server**
-  (`groupedSettingsSections` in `settings-nav.ts`). No tabs.
-- **A breadcrumb bar** across the top of the pane (Settings / group / section), then the page
-  in **one wide centred column** (`max-w-[66rem]`), inputs at the column's full width.
+- **Its own sidebar, inside the page.** The shell sidebar stays the main nav (Settings
+  highlighted). Under the breadcrumb, the settings page has a second column on the left,
+  `SettingsSidebar` (`src/lib/components/settings/`): a search box narrowing the sections by
+  name, and the sections this person may open in three groups — **You**, **Company**,
+  **Server** (`groupedSettingsSections` in `settings-nav.ts`). It stays in view while the
+  section scrolls; on a narrow pane (below `@3xl`) it sits above the section and its links
+  wrap. No tabs.
+- **A breadcrumb bar** across the top of the pane (Settings / group / section), then the section
+  in **one wide centred column** (`max-w-[66rem]`) right of the settings sidebar, inputs at the
+  column's full width.
 - **`SettingsHeader`** opens every section page: the section's `h1`, a line under it, the
   page's main action on the right, a hairline below.
 - **`SettingsField`** — a stacked field: label (`optional` adds "(optional)"), a help line,

@@ -53,11 +53,11 @@
   {#snippet actions()}
     {#if isAdmin}
       <form method="POST" action="?/test" use:enhance>
-        <Button type="submit" size="sm" variant="outline" data-testid="webhook-test">{m.email_webhooks_send_test()}</Button>
+        <Button type="submit" variant="outline" data-testid="webhook-test">{m.email_webhooks_send_test()}</Button>
       </form>
       <form method="POST" action="?/status" use:enhance>
         <input type="hidden" name="status" value={w.status === 'active' ? 'paused' : 'active'} />
-        <Button type="submit" size="sm" variant="ghost" data-testid="webhook-toggle"
+        <Button type="submit" variant="ghost" data-testid="webhook-toggle"
           >{w.status === 'active' ? m.email_webhooks_pause() : m.email_webhooks_resume()}</Button
         >
       </form>
@@ -111,7 +111,7 @@
             {#if isAdmin && c.status !== 'pending' && c.status !== 'in_progress'}
               <form method="POST" action="?/retry" use:enhance>
                 <input type="hidden" name="callId" value={c.id} />
-                <Button type="submit" size="sm" variant="ghost">{m.email_webhooks_retry()}</Button>
+                <Button type="submit" variant="ghost">{m.email_webhooks_retry()}</Button>
               </form>
             {/if}
           </li>
@@ -160,7 +160,7 @@
         <div class="mt-2 flex flex-wrap gap-2">
           {#if !secret}
             <form method="POST" action="?/reveal" use:enhance>
-              <Button type="submit" size="sm" variant="outline" data-testid="webhook-reveal">{m.email_webhooks_reveal()}</Button>
+              <Button type="submit" variant="outline" data-testid="webhook-reveal">{m.email_webhooks_reveal()}</Button>
             </form>
           {/if}
           <form
@@ -170,7 +170,7 @@
               if (!confirm(m.email_webhooks_rotate_confirm())) cancel()
             }}
           >
-            <Button type="submit" size="sm" variant="ghost" data-testid="webhook-rotate">{m.email_webhooks_rotate()}</Button>
+            <Button type="submit" variant="ghost" data-testid="webhook-rotate">{m.email_webhooks_rotate()}</Button>
           </form>
         </div>
         {#if errorOf('reveal')}<ErrorNotice {...errorOf('reveal')!} class="mt-2" />{/if}
@@ -202,7 +202,7 @@
           if (!confirm(m.email_webhooks_delete_confirm())) cancel()
         }}
       >
-        <Button type="submit" size="sm" variant="ghost" class="text-destructive" data-testid="webhook-delete">{m.email_webhooks_delete()}</Button>
+        <Button type="submit" variant="ghost" class="text-destructive" data-testid="webhook-delete">{m.email_webhooks_delete()}</Button>
         {#if errorOf('delete')}<ErrorNotice {...errorOf('delete')!} class="mt-2" />{/if}
       </form>
     {:else}

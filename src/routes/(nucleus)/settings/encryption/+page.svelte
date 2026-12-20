@@ -5,6 +5,7 @@
   import { invalidateAll } from '$app/navigation'
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { Button } from '$lib/components/ui/button'
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
@@ -120,10 +121,6 @@
     }
   }
 
-  const primary =
-    'h-9 bg-primary px-3 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
-  const secondary =
-    'inline-flex h-9 items-center border border-border px-3 text-xs hover:border-primary disabled:cursor-not-allowed disabled:opacity-50'
 </script>
 
 <svelte:head>
@@ -244,8 +241,8 @@
                   class="mt-1 h-9 w-full border border-border bg-background px-2 font-mono text-xs"
                 />
               </label>
-              <button type="submit" class={primary} disabled={busy}
-                >{m.settings_encryption_connect()}</button
+              <Button type="submit" disabled={busy}
+                >{m.settings_encryption_connect()}</Button
               >
             </form>
           {:else}
@@ -265,16 +262,16 @@
             >
               {recoveryCode}
             </p>
-            <button
+            <Button
+              variant="outline"
               type="button"
-              class={secondary}
               onclick={async () => {
                 await navigator.clipboard.writeText(recoveryCode!)
                 copied = true
               }}
               >{copied
                 ? m.settings_encryption_recovery_copied()
-                : m.settings_encryption_recovery_copy()}</button
+                : m.settings_encryption_recovery_copy()}</Button
             >
             <label class="flex items-start gap-2 text-xs">
               <input
@@ -287,8 +284,8 @@
             </label>
           {:else if info.state === 'connected'}
             <form method="post" action="?/recovery" use:enhance={submitting}>
-              <button type="submit" class={secondary} disabled={busy}
-                >{m.settings_encryption_recovery_show()}</button
+              <Button variant="outline" type="submit" disabled={busy}
+                >{m.settings_encryption_recovery_show()}</Button
               >
             </form>
           {/if}
@@ -299,12 +296,11 @@
           <p class="text-xs text-foreground/70">{m.settings_encryption_start_text()}</p>
           <form method="post" action="?/encrypt" use:enhance={submitting}>
             <input type="hidden" name="recoveryCode" value={recoveryCode ?? ''} />
-            <button
+            <Button
               type="submit"
-              class={primary}
               disabled={busy || !recoveryCode || !kept}
               data-testid="encryption-start"
-              >{busy ? m.settings_encryption_starting() : m.settings_encryption_start()}</button
+              >{busy ? m.settings_encryption_starting() : m.settings_encryption_start()}</Button
             >
           </form>
         </section>

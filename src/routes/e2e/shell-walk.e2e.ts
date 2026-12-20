@@ -54,8 +54,8 @@ const sidebar = (page: Page) => page.getByTestId('shell-sidebar')
 
 /**
  * `current` = the one highlighted sidebar entry (a nav id or 'company-link'), or null for none.
- * 'settings': a settings section is open, so the sidebar is the settings sidebar (owner,
- * 2026-12-20) with its open section the one highlighted entry.
+ * 'settings': the main nav stays and highlights Settings; the settings page carries its own
+ * sidebar beside the section (owner, 2026-12-20).
  */
 async function expectInShell(page: Page, current: string | null, title: RegExp): Promise<void> {
   await expect(page.getByTestId('app-shell')).toBeVisible()
@@ -63,8 +63,8 @@ async function expectInShell(page: Page, current: string | null, title: RegExp):
   await expect(page.getByTestId('assistant-bar-input')).toBeVisible()
   await expect(sidebar(page).locator('[aria-current="page"]')).toHaveCount(current ? 1 : 0)
   if (current === 'settings') {
-    await expect(sidebar(page).getByTestId('settings-sidebar')).toBeVisible()
-    await expect(sidebar(page).getByTestId('shell-nav')).toHaveCount(0)
+    await expect(sidebar(page).getByTestId('shell-nav-settings')).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByTestId('settings-frame').getByTestId('settings-sidebar')).toBeVisible()
   } else if (current) {
     const testid = current === 'company-link' ? 'shell-company-link' : `shell-nav-${current}`
     await expect(sidebar(page).getByTestId(testid)).toHaveAttribute('aria-current', 'page')
@@ -104,10 +104,6 @@ test('every navigation entry and settings section renders inside the one shell',
     await expectInShell(page, id, title)
     await page.screenshot({ path: `${SHOTS}/nav-${id}.png` })
   }
-  // Settings' "Back to main menu" returns to the page Settings was opened from, main nav back.
-  await sidebar(page).getByTestId('settings-back').click()
-  await expect(page).toHaveURL(/\/m\/memory\/projects$/)
-  await expect(sidebar(page).getByTestId('shell-nav')).toBeVisible()
   // The company badge opens the dashboard.
   await sidebar(page).getByTestId('shell-company-link').click()
   await expect(page).toHaveURL(/\/$/)
@@ -196,6 +192,7 @@ test('every navigation entry and settings section renders inside the one shell',
   // The assistant's linkable pages belong to no nav entry: the top bar is their way in.
   const kept: Array<[string, string | null]> = [
     ['/m/memory/projects', 'memory'],
+    ['/m/memory/tasks', 'memory'],
     // The company brain is a Company tab (wish b3200002): its pages mark Company, not Projects.
     ['/m/memory/capture', 'company'],
     ['/assistant', null],
@@ -211,11 +208,8 @@ test('every navigation entry and settings section renders inside the one shell',
   }
 
   // Moved URLs redirect (src/lib/server/route-redirects.ts) and land inside the shell: /m/memory is
-  // Projects, and the removed Tasks tab answers 308 to Projects' todos, keeping its query (Projects GTD S2).
-  const redirects: Array<[string, number, RegExp]> = [
-    ['/m/memory', 307, /\/m\/memory\/projects$/],
-    ['/m/memory/tasks?segment=overdue', 308, /\/m\/memory\/projects\?segment=overdue#todos$/],
-  ]
+  // Projects. (/m/memory/tasks is a page again since 2026-12-20: the Tasks tab.)
+  const redirects: Array<[string, number, RegExp]> = [['/m/memory', 307, /\/m\/memory\/projects$/]]
   for (const [path, status, to] of redirects) {
     const res = await page.goto(path, { waitUntil: 'commit' })
     const first = await res?.request().redirectedFrom()?.response()

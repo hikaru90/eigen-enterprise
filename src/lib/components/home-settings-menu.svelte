@@ -33,6 +33,7 @@
   import { requestSignOut } from '$lib/auth/sign-out'
   import AudioDevicesSettings from '$lib/components/audio-devices-settings.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { Button } from '$lib/components/ui/button'
   import * as Popover from '$lib/components/ui/popover'
   import { Switch } from '$lib/components/ui/switch'
   import UserAvatar from '$lib/components/user-avatar.svelte'
@@ -99,6 +100,9 @@
 
   const row =
     'flex w-full cursor-pointer items-center gap-3 rounded-[11px] border border-transparent px-2.5 h-9 text-left text-[13.5px] text-muted-foreground transition-colors hover:border-foreground/[0.06] hover:bg-foreground/[0.05] hover:text-foreground focus-visible:border-foreground/[0.06] focus-visible:bg-foreground/[0.05] focus-visible:text-foreground focus-visible:outline-none disabled:opacity-50'
+  /** A row holding a switch: no hover box (the switch is the control), the words darken. */
+  const toggleRow =
+    'flex w-full cursor-pointer items-center gap-3 px-2.5 h-9 text-left text-[13.5px] text-muted-foreground transition-colors hover:text-foreground focus-within:text-foreground'
   const icon = 'size-4 shrink-0'
 
   function openInstall(): void {
@@ -359,22 +363,22 @@
       <span class="flex-1">{m.settings_theme_title()}</span>
       <ThemeSwitch testid="menu-theme-switch" iconsOnly />
     </div>
-    <label for="menu-sound" class={row}>
+    <label for="menu-sound" class={toggleRow}>
       <Volume2 class={icon} strokeWidth={1.75} aria-hidden="true" />
       <span class="flex-1">{m.nav_menu_sound()}</span>
       <Switch
         id="menu-sound"
-        size="sm"
+        size="xs"
         data-testid="sound-toggle"
         bind:checked={() => soundOn, (on) => setSound(on)}
       />
     </label>
-    <label for="menu-voice" class={row} data-testid="voice-row">
+    <label for="menu-voice" class={toggleRow} data-testid="voice-row">
       <Speech class={icon} strokeWidth={1.75} aria-hidden="true" />
       <span class="flex-1">{m.nav_menu_voice()}</span>
       <Switch
         id="menu-voice"
-        size="sm"
+        size="xs"
         data-testid="voice-toggle"
         bind:checked={() => voiceOn, (on) => setVoice(on)}
       />
@@ -447,11 +451,11 @@
             class="underline underline-offset-4"
             onclick={() => (menuOpen = false)}>{m.nav_menu_add_passkey()}</a
           >
-          <button
-            type="button"
-            class="underline underline-offset-4"
+          <Button
+            variant="link"
+            class="h-auto px-0 text-[length:inherit] text-inherit underline"
             onclick={() => void signOut(true)}
-            data-testid="sign-out-anyway">{m.nav_menu_sign_out_anyway()}</button
+            data-testid="sign-out-anyway">{m.nav_menu_sign_out_anyway()}</Button
           >
         </p>
       </div>

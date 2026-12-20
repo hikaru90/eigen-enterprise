@@ -67,7 +67,7 @@ function setup() {
 
 const as = (id: string, search = '') => ({
   parent: async () => ({}),
-  url: new URL(`http://x/m/memory/projects${search}`),
+  url: new URL(`http://x/m/memory/tasks${search}`),
   locals: { user: { id, name: id } } as unknown as App.Locals,
 })
 const post = (id: string, fields: Record<string, string>) => {
@@ -75,13 +75,13 @@ const post = (id: string, fields: Record<string, string>) => {
   for (const [k, v] of Object.entries(fields)) form.set(k, v)
   return {
     ...as(id),
-    request: new Request('http://x/m/memory/projects', { method: 'POST', body: form }),
+    request: new Request('http://x/m/memory/tasks', { method: 'POST', body: form }),
   }
 }
 type Ev = Parameters<typeof load>[0]
 type ActEv = Parameters<(typeof actions)['complete']>[0]
 
-describe('Projects page todos: everything assigned to me (wish b3333130)', () => {
+describe('Memory › Tasks: everything assigned to me (wish b3333130; its own tab since 2026-12-20)', () => {
   it('reads only external memory.my_work sources through the registry without duplicating own/assigned tasks', async () => {
     setup()
     execute.mockClear()
@@ -101,7 +101,7 @@ describe('Projects page todos: everything assigned to me (wish b3333130)', () =>
     expect(data.myWork.items).toEqual(items)
   })
 
-  it('threads the top-right date range URL params to timeline, team, projects and my_work', async () => {
+  it('threads the top-right date range URL params to the timeline and my_work', async () => {
     setup()
     execute.mockClear()
     loadTimelineMock.mockClear()
@@ -116,16 +116,8 @@ describe('Projects page todos: everything assigned to me (wish b3333130)', () =>
       expect.anything(),
       { from, to, includeUndated: false, includeProjects: false },
     )
-    expect(execute).toHaveBeenCalledWith(
-      'memory.team_overview',
-      { from, to },
-      expect.anything(),
-    )
-    expect(execute).toHaveBeenCalledWith(
-      'memory.company_projects',
-      { from, to },
-      expect.anything(),
-    )
+    expect(execute).not.toHaveBeenCalledWith('memory.team_overview', expect.anything(), expect.anything())
+    expect(execute).not.toHaveBeenCalledWith('memory.company_projects', expect.anything(), expect.anything())
     expect(execute).toHaveBeenCalledWith(
       'memory.my_work',
       { sources: ['handover', 'follow_up', 'reminder'], from, to, includeUndated: false },
@@ -184,7 +176,7 @@ describe('Memory › Tasks page: assigned tasks', () => {
     expect(refused.status).toBe(404)
     expect(refused.data.error).toMatch(/not found/)
     expect(refused.data.agent).toMatchObject({
-      attempted: 'Completing an assigned task on /m/memory/projects',
+      attempted: 'Completing an assigned task on /m/memory/tasks',
       input: { task_id: t.id },
       code: 'AssignedTaskError',
     })

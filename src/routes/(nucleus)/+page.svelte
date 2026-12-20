@@ -7,6 +7,7 @@
   import { markChatOpenPending, markHandoffPending } from '$lib/components/assistant/handoff'
   import DashboardSkeleton from '$lib/components/dashboard/dashboard-skeleton.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { Button } from '$lib/components/ui/button'
   import FirstRunFrame from '$lib/components/first-run-frame.svelte'
   import MemberWelcome, { type MemberHandoff } from '$lib/components/member-welcome.svelte'
   import PageFrame from '$lib/components/page/page-frame.svelte'
@@ -106,7 +107,7 @@
       <!-- A read in the background failed: the kept dashboard stays, and says so. -->
       <div class="px-4 pt-4 sm:px-6" data-testid="dashboard-refresh-error">
         <ErrorNotice error={m.dashboard_refresh_failed()} attempted="Refreshing the dashboard (GET /api/dashboard)">
-          <button type="button" class="text-sm underline underline-offset-2" onclick={retry}>{m.dashboard_try_again()}</button>
+          <Button variant="link" type="button" class="h-auto p-0 text-sm font-normal text-inherit underline underline-offset-2" onclick={retry}>{m.dashboard_try_again()}</Button>
         </ErrorNotice>
       </div>
     {/if}
@@ -127,7 +128,7 @@
   {:else if dashboardCache.error && !dashboardCache.loading}
     <PageFrame testid="dashboard-load-error">
       <ErrorNotice error={m.dashboard_load_failed()} attempted="Loading the dashboard (GET /api/dashboard)">
-        <button type="button" class="text-sm underline underline-offset-2" onclick={retry}>{m.dashboard_try_again()}</button>
+        <Button variant="link" type="button" class="h-auto p-0 text-sm font-normal text-inherit underline underline-offset-2" onclick={retry}>{m.dashboard_try_again()}</Button>
       </ErrorNotice>
     </PageFrame>
   {:else}

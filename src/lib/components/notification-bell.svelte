@@ -5,6 +5,7 @@
   import { afterNavigate } from '$app/navigation'
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { Button } from '$lib/components/ui/button'
   import * as Popover from '$lib/components/ui/popover'
   import { m } from '$lib/paraglide/messages.js'
   import { appHref } from '$lib/shell/href'
@@ -100,7 +101,7 @@
 
 <Popover.Root bind:open>
   <Popover.Trigger
-    class="relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-card text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-primary data-[state=open]:text-primary-foreground"
+    class="surface-light relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
     aria-label={count > 0 ? m.memory_bell_label_unread({ count }) : m.memory_bell_label()}
     data-testid="notification-bell"
   >
@@ -122,11 +123,12 @@
     <div class="flex items-center justify-between gap-2 border-b px-4 py-3">
       <h2 class="text-sm font-medium">{m.memory_bell_title()}</h2>
       {#if unreadKeys.length > 0}
-        <button
-          type="button"
-          class="text-xs text-muted-foreground hover:text-foreground"
+        <Button
+          variant="ghost"
+          size="xs"
+          class="text-muted-foreground"
           data-testid="notification-bell-mark-all"
-          onclick={() => void markRead(unreadKeys)}>{m.memory_bell_mark_all()}</button
+          onclick={() => void markRead(unreadKeys)}>{m.memory_bell_mark_all()}</Button
         >
       {/if}
     </div>

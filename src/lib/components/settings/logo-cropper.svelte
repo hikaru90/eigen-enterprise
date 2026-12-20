@@ -255,14 +255,12 @@
   <div class="flex flex-wrap gap-2">
     <Button
       type="button"
-      size="sm"
       disabled={!size || busy}
       onclick={() => onsave(cropOf(view, FRAME))}
       data-testid="logo-crop-save">{m.settings_logo_save()}</Button
     >
     <Button
       type="button"
-      size="sm"
       variant="outline"
       disabled={!size || busy}
       onclick={() => size && (view = fitView(size, FRAME))}
@@ -270,7 +268,6 @@
     >
     <Button
       type="button"
-      size="sm"
       variant="ghost"
       disabled={busy}
       onclick={oncancel}
