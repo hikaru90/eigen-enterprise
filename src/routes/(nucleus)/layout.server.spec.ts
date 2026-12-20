@@ -58,6 +58,12 @@ vi.mock('$lib/module-host/ports', async (orig) => ({
   },
 }))
 
+// The sidebar's numbers and marks (shell.attention as the person): its own spec covers the reads.
+const { attentionMock } = vi.hoisted(() => ({
+  attentionMock: vi.fn(async (_userId: string) => ({ counts: [{ module: 'email' as const, count: 3 }], attention: [], failed: [] })),
+}))
+vi.mock('$lib/server/shell/attention-live', () => ({ sidebarAttentionFor: attentionMock }))
+
 import { load } from './+layout.server'
 
 async function kernel(active: string[]) {
@@ -113,6 +119,14 @@ describe('(nucleus) layout load', () => {
     expect(on.messagesUnread).toEqual({ cursor: 41, byConversation: { c1: 2, c2: 0 } })
     kernelHolder.kernel = await kernel([])
     expect(((await load(event({ id: 'owner' }))) as { messagesUnread?: unknown }).messagesUnread).toBeUndefined()
+  })
+
+  it('hands the sidebar figures over as a promise (streamed: no page waits for the modules), read as the person', async () => {
+    kernelHolder.kernel = await kernel([])
+    const data = (await load(event({ id: 'member-1' }))) as { shellAttention?: Promise<unknown> }
+    expect(attentionMock).toHaveBeenCalledWith('member-1')
+    expect(data.shellAttention).toBeInstanceOf(Promise)
+    expect(await data.shellAttention).toEqual({ counts: [{ module: 'email', count: 3 }], attention: [], failed: [] })
   })
 
   it('places the Make a wish button: the contribute.wish-button embed, with this layout’s event', async () => {

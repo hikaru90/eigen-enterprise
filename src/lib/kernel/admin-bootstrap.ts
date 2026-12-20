@@ -48,6 +48,7 @@ import { createSecurityTools, KERNEL_SECURITY_TOOL_NAMES, type SecurityPort } fr
 import { createSearchTools, KERNEL_SEARCH_TOOL_NAMES, type QuickSearchPort } from './search-tools'
 import { createDashboardTools, KERNEL_DASHBOARD_TOOL_NAMES, type DashboardPort } from './dashboard-tools'
 import { createGreetingTools, KERNEL_GREETING_TOOL_NAMES, type GreetingPort } from './greeting-tools'
+import { createShellTools, KERNEL_SHELL_TOOL_NAMES, type ShellAttentionPort } from './shell-tools'
 import { createSettingsTools, KERNEL_SETTINGS_TOOL_NAMES, type SettingsPort } from './settings-tools'
 import {
   createToolSearchTools,
@@ -114,6 +115,8 @@ export type RegisterAdminToolsOptions = {
   dashboard?: DashboardPort
   /** Overrides the live dashboard-greeting port (tests inject fakes). */
   greeting?: GreetingPort
+  /** Overrides the live sidebar-attention port (tests inject fakes). */
+  shellAttention?: ShellAttentionPort
   /** Overrides the live security-checks port (tests inject fakes). */
   security?: SecurityPort
   /** Overrides the gateway embedding behind kernel.tool_search (tests inject fakes). */
@@ -162,6 +165,7 @@ export async function registerAdminTools(
       ...KERNEL_SEARCH_TOOL_NAMES,
       ...KERNEL_DASHBOARD_TOOL_NAMES,
       ...KERNEL_GREETING_TOOL_NAMES,
+      ...KERNEL_SHELL_TOOL_NAMES,
       ...KERNEL_SECURITY_TOOL_NAMES,
       ...KERNEL_TOOL_SEARCH_TOOL_NAMES,
     ].every(
@@ -205,6 +209,7 @@ export async function registerAdminTools(
     ...createSearchTools({ port: options.search ?? liveSearchPort() }),
     ...createDashboardTools({ port: options.dashboard ?? liveDashboardPort() }),
     ...createGreetingTools({ port: options.greeting ?? liveGreetingPort() }),
+    ...createShellTools({ port: options.shellAttention ?? liveShellAttentionPort() }),
     ...createSecurityTools({ port: options.security ?? liveSecurityPort() }),
     ...createToolSearchTools({
       tools: () => kernel.registry.list(),
@@ -516,6 +521,12 @@ function liveDashboardPort(): DashboardPort {
 function liveGreetingPort(): GreetingPort {
   const live = async () => (await import('$lib/server/dashboard/greeting-live')).liveGreetingPort
   return { greeting: async (ctx, input) => (await live()).greeting(ctx, input) }
+}
+
+/** The live sidebar-attention port, loaded on first use (like the dashboard port). */
+function liveShellAttentionPort(): ShellAttentionPort {
+  const live = async () => (await import('$lib/server/shell/attention-live')).liveShellAttentionPort
+  return { attention: async (ctx) => (await live()).attention(ctx) }
 }
 
 /**

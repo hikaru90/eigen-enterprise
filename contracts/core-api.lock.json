@@ -57699,6 +57699,126 @@
         "gated": false,
         "risk": null
       },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "shell.attention",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "attention": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "module": {
+                  "enum": [
+                    "website"
+                  ],
+                  "type": "string"
+                },
+                "reasons": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "app_failed",
+                          "certificate_failing"
+                        ],
+                        "type": "string"
+                      },
+                      "subject": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "subject"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "module",
+                "reasons"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "counts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "module": {
+                  "enum": [
+                    "messages",
+                    "email",
+                    "calls",
+                    "calendar"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "count",
+                "module"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "failed": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "error": {
+                  "type": "string"
+                },
+                "module": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "error",
+                "module"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "attention",
+          "counts",
+          "failed"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
       "auditClass": "mutate",
       "input": {
         "properties": {

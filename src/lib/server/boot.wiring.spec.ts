@@ -394,6 +394,8 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'dashboard.set_sections',
   // The line under the dashboard greeting, written from what the member may see.
   'dashboard.greeting',
+  // The sidebar's numbers and marks, each read from its module as the member.
+  'shell.attention',
   // Wish b932e322: quick search (the ⌘K spotlight) for every member.
   'search.quick',
   'org.chart',

@@ -9900,6 +9900,26 @@ export type CoreApiTools = {
       }>
     }
   }
+  "shell.attention": {
+    input: Record<string, never>
+    output: {
+      "attention": Array<{
+        "module": "website"
+        "reasons": Array<{
+          "kind": "app_failed" | "certificate_failing"
+          "subject": string
+        }>
+      }>
+      "counts": Array<{
+        "count": number
+        "module": "messages" | "email" | "calls" | "calendar"
+      }>
+      "failed": Array<{
+        "error": string
+        "module": string
+      }>
+    }
+  }
   "substrate.app_remove": {
     input: {
       "name": string
@@ -11654,6 +11674,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "settings.privacy_mode_get",
   "settings.privacy_mode_set",
   "settings.update",
+  "shell.attention",
   "substrate.app_remove",
   "substrate.backup_status",
   "substrate.domain_add",

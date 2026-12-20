@@ -15,6 +15,8 @@ import { companyIdentity } from '$lib/server/overview/sources'
 import { supportBubble, supportPassFromEnv, type SupportBubble } from '$lib/server/support/pass'
 import { loadCallWaitingAlertsEnabled } from '$lib/server/settings/notification-settings'
 import { buildShellNav, type ShellData } from '$lib/shell/nav'
+import type { ShellAttention } from '$lib/kernel/shell-tools'
+import { sidebarAttentionFor } from '$lib/server/shell/attention-live'
 import { ASSISTANT_MODULE_ID } from '../../lib/core-modules/assistant/manifest'
 
 /**
@@ -44,12 +46,18 @@ async function messagesUnread(userId: string): Promise<UnreadSeed> {
   return (await getPort<MessagesChat>('messages.chat')).unreadSeed(userId)
 }
 
-export const load: LayoutServerLoad = async (event): Promise<{ shell: ShellData | null; liveFeeds?: LiveFeeds; messagesUnread?: UnreadSeed; callWaitingAlerts?: boolean; coworkerProfile?: EmbedPayload | null; support?: SupportBubble | null }> => {
+export const load: LayoutServerLoad = async (event): Promise<{ shell: ShellData | null; liveFeeds?: LiveFeeds; messagesUnread?: UnreadSeed; shellAttention?: Promise<ShellAttention>; callWaitingAlerts?: boolean; coworkerProfile?: EmbedPayload | null; support?: SupportBubble | null }> => {
   const { locals } = event
   if (!locals.user) return { shell: null }
   // A page of a switched-off plugin (the plugin gate, src/hooks.server.ts): one
   // clear page instead of the plugin's own, which would fail or work regardless.
   if (locals.pluginOff) error(404, { message: pluginOffMessage(locals.pluginOff.name), pluginOff: locals.pluginOff })
+  // The sidebar's numbers and marks (owner, 2026-12-20; shell.attention as this person): started
+  // first and handed over unawaited, so SvelteKit streams them and no page waits for the modules'
+  // reads. This load re-runs on every navigation (it reads the address), so they are fresh after
+  // each; the layout asks /api/shell/attention again when the tab comes back. Never rejects (a
+  // module's failure is logged and left out).
+  const shellAttention = sidebarAttentionFor(locals.user.id)
   const kernel = await appKernel()
   const [identity, capabilities, activations] = await Promise.all([
     companyIdentity(),
@@ -60,6 +68,7 @@ export const load: LayoutServerLoad = async (event): Promise<{ shell: ShellData 
   const callsOn = activations.get('calls') === true
   return {
     ...(messagesOn ? { messagesUnread: await messagesUnread(locals.user.id) } : {}),
+    shellAttention,
     // Wish round 12-10: the "people are waiting in your call" card + jingle (Settings → Notifications).
     callWaitingAlerts: callsOn && (await loadCallWaitingAlertsEnabled(locals.user.id)),
     // A co-worker's profile panel: co-workers' embed `coworkers.profile-panel`, while the address names
