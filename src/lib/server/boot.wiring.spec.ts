@@ -392,6 +392,8 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'dashboard.inbox_undone',
   'dashboard.sections',
   'dashboard.set_sections',
+  // The line under the dashboard greeting, written from what the member may see.
+  'dashboard.greeting',
   // Wish b932e322: quick search (the ⌘K spotlight) for every member.
   'search.quick',
   'org.chart',

@@ -82,6 +82,7 @@ const TASKS: Readonly<Record<AiTaskId, (o: In) => string>> = {
   'brain.entity_embedding': (o) => m.ai_usage_task_brain_entity_embedding({}, o),
   'brain.company_content_embedding': (o) => m.ai_usage_task_brain_company_content_embedding({}, o),
   'brain.patterns_digest': (o) => m.ai_usage_task_brain_patterns_digest({}, o),
+  'brain.dashboard_greeting': (o) => m.ai_usage_task_brain_dashboard_greeting({}, o),
   'brain.memory_patterns': (o) => m.ai_usage_task_brain_memory_patterns({}, o),
   'brain.lightning_deck': (o) => m.ai_usage_task_brain_lightning_deck({}, o),
   'brain.wiki_compile': (o) => m.ai_usage_task_brain_wiki_compile({}, o),

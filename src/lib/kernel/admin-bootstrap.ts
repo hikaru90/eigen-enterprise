@@ -47,6 +47,7 @@ import { createPatternTools, KERNEL_PATTERN_TOOL_NAMES, type PatternsPort } from
 import { createSecurityTools, KERNEL_SECURITY_TOOL_NAMES, type SecurityPort } from './security-tools'
 import { createSearchTools, KERNEL_SEARCH_TOOL_NAMES, type QuickSearchPort } from './search-tools'
 import { createDashboardTools, KERNEL_DASHBOARD_TOOL_NAMES, type DashboardPort } from './dashboard-tools'
+import { createGreetingTools, KERNEL_GREETING_TOOL_NAMES, type GreetingPort } from './greeting-tools'
 import { createSettingsTools, KERNEL_SETTINGS_TOOL_NAMES, type SettingsPort } from './settings-tools'
 import {
   createToolSearchTools,
@@ -111,6 +112,8 @@ export type RegisterAdminToolsOptions = {
   search?: QuickSearchPort
   /** Overrides the live dashboard port (tests inject fakes). */
   dashboard?: DashboardPort
+  /** Overrides the live dashboard-greeting port (tests inject fakes). */
+  greeting?: GreetingPort
   /** Overrides the live security-checks port (tests inject fakes). */
   security?: SecurityPort
   /** Overrides the gateway embedding behind kernel.tool_search (tests inject fakes). */
@@ -158,6 +161,7 @@ export async function registerAdminTools(
       ...KERNEL_PATTERN_TOOL_NAMES,
       ...KERNEL_SEARCH_TOOL_NAMES,
       ...KERNEL_DASHBOARD_TOOL_NAMES,
+      ...KERNEL_GREETING_TOOL_NAMES,
       ...KERNEL_SECURITY_TOOL_NAMES,
       ...KERNEL_TOOL_SEARCH_TOOL_NAMES,
     ].every(
@@ -200,6 +204,7 @@ export async function registerAdminTools(
     ...createPatternTools({ port: options.patterns ?? livePatternsPort() }),
     ...createSearchTools({ port: options.search ?? liveSearchPort() }),
     ...createDashboardTools({ port: options.dashboard ?? liveDashboardPort() }),
+    ...createGreetingTools({ port: options.greeting ?? liveGreetingPort() }),
     ...createSecurityTools({ port: options.security ?? liveSecurityPort() }),
     ...createToolSearchTools({
       tools: () => kernel.registry.list(),
@@ -505,6 +510,12 @@ function liveDashboardPort(): DashboardPort {
     markDone: async (userId, key) => (await live()).markDone(userId, key),
     undoDone: async (userId, key) => (await live()).undoDone(userId, key),
   }
+}
+
+/** The live dashboard-greeting port, loaded on first use (like the dashboard port). */
+function liveGreetingPort(): GreetingPort {
+  const live = async () => (await import('$lib/server/dashboard/greeting-live')).liveGreetingPort
+  return { greeting: async (ctx, input) => (await live()).greeting(ctx, input) }
 }
 
 /**

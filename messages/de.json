@@ -4431,6 +4431,7 @@
   "ai_usage_task_brain_entity_embedding": "Embeddings für Entitäten",
   "ai_usage_task_brain_company_content_embedding": "Embeddings für den Firmengraphen",
   "ai_usage_task_brain_patterns_digest": "Überblicke „Was gerade passiert“",
+  "ai_usage_task_brain_dashboard_greeting": "Begrüßungszeilen auf dem Dashboard",
   "ai_usage_task_brain_memory_patterns": "Muster im Firmengehirn",
   "ai_usage_task_brain_lightning_deck": "Blitzfragen",
   "ai_usage_task_brain_wiki_compile": "Seiten im Firmenwiki",

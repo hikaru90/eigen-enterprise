@@ -4431,6 +4431,7 @@
   "ai_usage_task_brain_entity_embedding": "Entity embeddings",
   "ai_usage_task_brain_company_content_embedding": "Company graph embeddings",
   "ai_usage_task_brain_patterns_digest": "What's happening digests",
+  "ai_usage_task_brain_dashboard_greeting": "Dashboard greeting lines",
   "ai_usage_task_brain_memory_patterns": "Brain patterns",
   "ai_usage_task_brain_lightning_deck": "Lightning questions",
   "ai_usage_task_brain_wiki_compile": "Company wiki pages",

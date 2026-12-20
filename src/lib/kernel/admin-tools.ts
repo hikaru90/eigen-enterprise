@@ -23,6 +23,7 @@ import { KERNEL_NOTIFICATION_TOOL_NAMES } from './notification-tools'
 import { KERNEL_WHATS_NEW_TOOL_NAMES } from './whats-new-tools'
 import { KERNEL_OPERATIONS_TOOL_NAMES } from './operations-tools'
 import { KERNEL_DASHBOARD_TOOL_NAMES } from './dashboard-tools'
+import { KERNEL_GREETING_TOOL_NAMES } from './greeting-tools'
 import { KERNEL_PATTERN_TOOL_NAMES } from './pattern-tools'
 import { KERNEL_SEARCH_TOOL_NAMES } from './search-tools'
 import { KERNEL_SECURITY_TOOL_NAMES } from './security-tools'
@@ -68,7 +69,7 @@ export const kernelManifest: ModuleManifest = {
   // `settings`: the company settings tools (settings-tools.ts) belong to the kernel core;
   // `notifications`: a person's own notification devices (notification-tools.ts).
   // `decisions`: the decision plane's kinds, log and Needs you questions (decision-tools.ts, CB2).
-  // `dashboard`: What's happening, the brain's activity digest (pattern-tools.ts), and the person's inbox + section choice (dashboard-tools.ts).
+  // `dashboard`: What's happening, the brain's activity digest (pattern-tools.ts), the person's inbox + section choice (dashboard-tools.ts) and the line under their greeting (greeting-tools.ts).
   // `security`: the read-only checks of this install, Settings → Security (security-tools.ts).
   // `search`: quick search, the ⌘K spotlight's results (search-tools.ts, wish b932e322).
   toolNamespaces: [KERNEL_MODULE_ID, 'settings', 'notifications', 'decisions', 'dashboard', 'search', 'security'],
@@ -95,6 +96,7 @@ export const kernelManifest: ModuleManifest = {
     ...KERNEL_PATTERN_TOOL_NAMES,
     ...KERNEL_SEARCH_TOOL_NAMES,
     ...KERNEL_DASHBOARD_TOOL_NAMES,
+    ...KERNEL_GREETING_TOOL_NAMES,
     ...KERNEL_SECURITY_TOOL_NAMES,
     ...KERNEL_TOOL_SEARCH_TOOL_NAMES,
   ],
