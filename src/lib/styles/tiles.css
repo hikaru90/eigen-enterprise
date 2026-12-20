@@ -1,0 +1,610 @@
+/*
+ * Tiles — the "paper & cobalt" widget board (docs/design-system.md › Tiles).
+ *
+ * Extracted from a reference video (godly.design post 620, 2026-12-20): warm
+ * paper tiles on a stone ground, one cobalt accent, light oversized numerals,
+ * mono for times and axes, one dark "night" tile with a cobalt glow.
+ *
+ * Use it anywhere a page shows several small, self-contained readings
+ * (dashboard sections, module overviews, a call's side panel):
+ *
+ *   <div class="tiles">
+ *     <section class="tile tile-enter" style="--i: 0">
+ *       <header class="tile-head"><span class="tile-label">Steps</span><span class="tile-meta">Today</span></header>
+ *       <p class="tile-figure">8,250</p>
+ *       <p class="tile-sub">of 10,000 · 82%</p>
+ *     </section>
+ *   </div>
+ *
+ * Everything reads its colour from --tiles-* tokens, so the kit follows light
+ * and dark (Ocean) mode. Sampled values are kept except where AA demanded a
+ * step (secondary text #85827f → #6b6865).
+ */
+
+@layer base {
+  :root {
+    /* Grounds */
+    --tiles-ground: #e7e5e1;
+    --tiles-surface: #f8f6f4;
+    --tiles-raised: #f1eeeb;
+    --tiles-track: #eae7e4;
+    --tiles-paper: #e7e0d2;
+    /* The dial's unlit ticks (a step darker than the track: thin marks). */
+    --tiles-tick: #d3d0cc;
+    /* Text */
+    --tiles-ink: #141316;
+    --tiles-soft: #6b6865;
+    /* One accent: cobalt. --tiles-accent marks (dots, bars, rules, rings);
+       --tiles-accent-fill sits behind white text (pills, switches). */
+    --tiles-accent: #2b33ff;
+    --tiles-accent-fill: #2b33ff;
+    --tiles-accent-halo: rgb(43 51 255 / 16%);
+    --tiles-on-accent: #ffffff;
+    /* A second, warm accent for art only (the record sleeve's sun). */
+    --tiles-peach: #ffb489;
+    /* Data: dark bars on a pale track. */
+    --tiles-bar: #36353a;
+    /* The night tile: near-black with cobalt light top right. */
+    --tiles-night: #131217;
+    --tiles-night-ink: #f4f2f0;
+    --tiles-night-soft: #b4b1ba;
+    --tiles-night-raised: #2a292c;
+    --tiles-night-glow:
+      radial-gradient(70% 75% at 85% 0%, rgb(43 51 255 / 62%), rgb(31 36 141 / 30%) 45%, rgb(19 18 23 / 0%) 75%),
+      #131217;
+    /* Lift: a white top edge and a soft fall-off below. */
+    --tiles-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 75%),
+      0 1px 2px rgb(20 19 22 / 5%),
+      0 14px 30px -12px rgb(20 19 22 / 18%);
+    --tiles-radius: 1.5rem;
+    --tiles-gap: 1rem;
+  }
+
+  /* Ocean dark: tiles take the app's slate ladder; the accent steps lighter so
+     marks keep 3:1 on the card, white pill text keeps 4.5:1 on its fill. */
+  .dark {
+    --tiles-ground: #1d2833;
+    --tiles-surface: #242f3b;
+    --tiles-raised: #2b3742;
+    --tiles-track: #2b3742;
+    --tiles-paper: #3a3f45;
+    --tiles-tick: #3d4955;
+    --tiles-ink: #e1e5ea;
+    --tiles-soft: #a5abb4;
+    --tiles-accent: #5a66ff;
+    --tiles-accent-fill: #4552ff;
+    --tiles-accent-halo: rgb(90 102 255 / 22%);
+    --tiles-bar: #c9ced6;
+    --tiles-night: #17212b;
+    --tiles-night-raised: #2b3742;
+    --tiles-night-glow:
+      radial-gradient(70% 75% at 85% 0%, rgb(69 82 255 / 50%), rgb(31 36 141 / 26%) 45%, rgb(23 33 43 / 0%) 75%),
+      #17212b;
+    --tiles-shadow: none;
+  }
+}
+
+@layer components {
+  /* ── Board ─────────────────────────────────────────────────────────── */
+
+  /* The ground and the grid. Tiles flow 1 → 4 columns by the board's own
+     width (container query), never the window's. */
+  .tiles {
+    container-type: inline-size;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    grid-auto-flow: dense;
+    gap: var(--tiles-gap);
+    padding: var(--tiles-gap);
+    border-radius: 0.75rem;
+    background: var(--tiles-ground);
+    color: var(--tiles-ink);
+  }
+  /* A board without its own ground (tiles straight on the page). */
+  .tiles-bare {
+    padding: 0;
+    background: none;
+  }
+
+  /* ── Tile ──────────────────────────────────────────────────────────── */
+
+  .tile {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.75rem;
+    overflow: hidden;
+    border-radius: var(--tiles-radius);
+    padding: 1rem;
+    background: var(--tiles-surface);
+    color: var(--tiles-ink);
+    box-shadow: var(--tiles-shadow);
+    --on-soft: var(--tiles-soft);
+  }
+  @supports (corner-shape: squircle) {
+    .tile {
+      border-radius: calc(var(--tiles-radius) * 1.6);
+      corner-shape: squircle;
+    }
+  }
+  /* Two columns wide once the board has room for two. */
+  @container (min-width: 32rem) {
+    .tile-wide {
+      grid-column: span 2;
+    }
+  }
+  /* Two rows tall (the weather and record tiles are square, the calendar long). */
+  .tile-tall {
+    grid-row: span 2;
+  }
+
+  /* The night tile: the one dark object on the board ("Focus: On"). */
+  .tile-night {
+    background: var(--tiles-night-glow);
+    color: var(--tiles-night-ink);
+    box-shadow: none;
+    --tiles-soft: var(--tiles-night-soft);
+    --tiles-raised: var(--tiles-night-raised);
+    --tiles-track: var(--tiles-night-raised);
+    --on-soft: var(--tiles-night-soft);
+  }
+
+  /* ── Header ────────────────────────────────────────────────────────── */
+
+  .tile-head {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  /* "• Lisbon" — a cobalt dot, then a quiet label. */
+  .tile-label {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--tiles-soft);
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .tile-label::before {
+    content: '';
+    width: 0.375rem;
+    height: 0.375rem;
+    flex: none;
+    border-radius: 50%;
+    background: var(--tiles-accent);
+  }
+  /* "H 26° · L 17°" — the reading's context, right-aligned. */
+  .tile-meta {
+    flex: none;
+    color: var(--tiles-soft);
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── Type ──────────────────────────────────────────────────────────── */
+
+  /* The reading: light, oversized, tight. Scales with the tile's board. */
+  .tile-figure {
+    margin: 0;
+    font-size: clamp(2.75rem, 1.75rem + 3cqi, 4.25rem);
+    font-weight: 300;
+    line-height: 0.95;
+    letter-spacing: -0.045em;
+    font-variant-numeric: tabular-nums;
+  }
+  /* The calendar's "30": the board's one giant numeral. */
+  .tile-figure-xl {
+    font-size: clamp(4.5rem, 3rem + 6cqi, 7.5rem);
+    letter-spacing: -0.06em;
+  }
+  /* A title in a tile ("Paper Moons", "On"). */
+  .tile-title {
+    margin: 0;
+    font-size: 1.375rem;
+    font-weight: 400;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+  .tile-sub {
+    margin: 0;
+    color: var(--tiles-soft);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+  /* Times, axes, durations: mono, quiet ("07:42", "M T W", "13:30"). */
+  .tile-mono {
+    color: var(--tiles-soft);
+    font-family: var(--font-display);
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── Marks ─────────────────────────────────────────────────────────── */
+
+  /* "in 3 h" — the cobalt pill, mono. */
+  .tile-pill {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    height: 1.5rem;
+    padding: 0 0.625rem;
+    border-radius: 999px;
+    background: var(--tiles-accent-fill);
+    color: var(--tiles-on-accent);
+    font-family: var(--font-display);
+    font-size: 0.8125rem;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  /* An icon in a soft rounded square (battery rows). */
+  .tile-well {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.75rem;
+    background: var(--tiles-raised);
+    box-shadow: inset 0 0 0 1px rgb(20 19 22 / 6%);
+    color: var(--tiles-ink);
+  }
+  /* The round version (the night tile's moon). */
+  .tile-well-round {
+    width: 3.25rem;
+    height: 3.25rem;
+    border-radius: 50%;
+  }
+  /* "Now playing" equaliser: four cobalt bars that breathe. */
+  .tile-eq {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 0.875rem;
+  }
+  .tile-eq > i {
+    width: 2px;
+    height: 100%;
+    border-radius: 1px;
+    background: var(--tiles-accent);
+    transform-origin: bottom;
+    animation: tiles-eq 0.9s ease-in-out infinite alternate;
+  }
+  .tile-eq > i:nth-child(2) {
+    animation-delay: -0.3s;
+  }
+  .tile-eq > i:nth-child(3) {
+    animation-delay: -0.6s;
+  }
+  .tile-eq > i:nth-child(4) {
+    animation-delay: -0.15s;
+  }
+
+  /* ── Data ──────────────────────────────────────────────────────────── */
+
+  /* A meter: an 8px track and a fill to --value (0–100).
+     .tile-meter-live fills with cobalt and a moving sheen (charging). */
+  .tile-meter {
+    position: relative;
+    height: 0.5rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--tiles-track);
+  }
+  .tile-meter::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: calc(var(--value, 0) * 1%);
+    border-radius: inherit;
+    background: var(--tiles-ink);
+    transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .tile-meter-live::after {
+    background:
+      linear-gradient(90deg, rgb(255 255 255 / 0%), rgb(255 255 255 / 55%), rgb(255 255 255 / 0%)) 0 0 / 40% 100%
+        no-repeat,
+      var(--tiles-accent);
+    animation: tiles-sheen 2.4s linear infinite;
+  }
+
+  /* Week bars: each .tile-bar sets --value (0–100); the current one is cobalt. */
+  .tile-bars {
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    gap: 0.5rem;
+    align-items: end;
+    height: 5rem;
+  }
+  .tile-bar {
+    position: relative;
+    height: 100%;
+    border-radius: 0.375rem;
+    background: var(--tiles-track);
+  }
+  .tile-bar::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: calc(var(--value, 0) * 1%);
+    border-radius: inherit;
+    background: var(--tiles-bar);
+    transition: height 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .tile-bar[data-current]::after {
+    background: var(--tiles-accent);
+  }
+  /* The axis under the bars ("M T W T F S S"), mono, the current day in ink. */
+  .tile-axis {
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    gap: 0.5rem;
+    text-align: center;
+  }
+  .tile-axis > [data-current] {
+    color: var(--tiles-ink);
+  }
+
+  /* The tick dial (focus timer): 60 ticks round a ring, cobalt up to --value
+     (0–100), pale after. Put the reading inside; it centres itself. */
+  .tile-dial {
+    position: relative;
+    display: grid;
+    width: min(100%, 11rem);
+    aspect-ratio: 1;
+    margin-inline: auto;
+    place-items: center;
+    text-align: center;
+  }
+  .tile-dial::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(var(--tiles-accent) calc(var(--value, 0) * 1%), var(--tiles-tick) 0);
+    -webkit-mask-image:
+      repeating-conic-gradient(#000 0 0.9deg, transparent 0.9deg 6deg),
+      radial-gradient(closest-side, transparent 80%, #000 81%, #000 100%, transparent);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      repeating-conic-gradient(#000 0 0.9deg, transparent 0.9deg 6deg),
+      radial-gradient(closest-side, transparent 80%, #000 81%, #000 100%, transparent);
+    mask-composite: intersect;
+  }
+  .tile-dial > * {
+    position: relative;
+  }
+  .tile-dial .tile-figure {
+    font-size: clamp(1.75rem, 1.25rem + 2cqi, 2.5rem);
+    letter-spacing: -0.03em;
+  }
+
+  /* The day arc (sunrise → sunset): one SVG path drawn twice — pale dots for
+     the whole day, cobalt up to --value (0–100) — and a dot at that point
+     (place it with path.getPointAtLength(total * value / 100)).
+     <svg class="tile-arc" viewBox="0 0 200 64" style="--value: 62">
+       <path class="tile-arc-rest" pathLength="1" d="M4 62 Q100 -10 196 62"/>
+       <path class="tile-arc-done" pathLength="1" d="M4 62 Q100 -10 196 62"/>
+       <circle class="tile-arc-dot" r="4.5" cx="…" cy="…"/></svg> */
+  .tile-arc {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    fill: none;
+  }
+  .tile-arc-done {
+    stroke: var(--tiles-accent);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-dasharray: calc(var(--value, 0) / 100) 1;
+    animation: tiles-draw 1.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .tile-arc-rest {
+    stroke: var(--tiles-soft);
+    stroke-width: 1.25;
+    stroke-dasharray: 0.006 0.018;
+    opacity: 0.6;
+  }
+  .tile-arc-dot {
+    fill: var(--tiles-accent);
+    stroke: var(--tiles-accent-halo);
+    stroke-width: 8;
+    paint-order: stroke;
+  }
+
+  /* ── Lists ─────────────────────────────────────────────────────────── */
+
+  /* An agenda row: mono time | a 2px rule | title over a quiet line.
+     data-next turns the rule cobalt. */
+  .tile-event {
+    display: grid;
+    grid-template-columns: auto 2px minmax(0, 1fr) auto;
+    gap: 0.75rem;
+    align-items: start;
+  }
+  .tile-event > .tile-mono {
+    padding-top: 0.125rem;
+  }
+  .tile-event::before {
+    content: '';
+    grid-column: 2;
+    grid-row: 1;
+    align-self: stretch;
+    border-radius: 1px;
+    background: var(--tiles-track);
+  }
+  .tile-event[data-next]::before {
+    background: var(--tiles-accent);
+  }
+  .tile-event > :nth-child(2) {
+    grid-column: 3;
+  }
+  .tile-event-title {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  /* A hairline between a tile's two halves (the calendar's date | agenda). */
+  .tile-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+  @container (min-width: 32rem) {
+    .tile-wide .tile-split,
+    .tile-split-wide {
+      grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1.4fr);
+    }
+    .tile-wide .tile-split::before,
+    .tile-split-wide::before {
+      content: '';
+      grid-column: 2;
+      grid-row: 1;
+      background: var(--tiles-track);
+    }
+    .tile-wide .tile-split > :last-child,
+    .tile-split-wide > :last-child {
+      grid-column: 3;
+    }
+  }
+
+  /* ── Media ─────────────────────────────────────────────────────────── */
+
+  /* Artwork: a soft square (the record sleeve). */
+  .tile-art {
+    position: relative;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 1rem;
+    background: var(--tiles-paper);
+  }
+  /* The round ink play button. */
+  .tile-play {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    background: var(--tiles-ink);
+    color: var(--tiles-surface);
+  }
+  /* A thin scrubber with a white knob at --value (0–100). */
+  .tile-scrub {
+    position: relative;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--tiles-track);
+  }
+  .tile-scrub::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: calc(var(--value, 0) * 1%);
+    border-radius: inherit;
+    background: var(--tiles-ink);
+  }
+  .tile-scrub::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: calc(var(--value, 0) * 1%);
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 50%;
+    background: var(--tiles-surface);
+    box-shadow: 0 0 0 1px rgb(20 19 22 / 18%), 0 1px 3px rgb(20 19 22 / 18%);
+    transform: translate(-50%, -50%);
+  }
+
+  /* ── Motion ────────────────────────────────────────────────────────── */
+
+  /* Tiles rise in, one after another: set --i (0, 1, 2…) on each. */
+  .tile-enter {
+    animation: tiles-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--i, 0) * 70ms);
+  }
+  /* A tile changing state (Off → On): colour eases, never snaps. */
+  .tile,
+  .tile-pill {
+    transition:
+      background-color 0.5s ease,
+      color 0.5s ease,
+      box-shadow 0.5s ease;
+  }
+}
+
+/* The shadcn Switch, board-sized and cobalt when on. Unlayered on purpose:
+   the Switch paints itself with Tailwind utilities, which beat any rule in
+   @layer components. */
+.tiles [data-slot='switch'] {
+  width: 3rem;
+  height: 1.75rem;
+  padding-inline: 2px;
+}
+.tiles [data-slot='switch']:is([data-state='checked'], [data-checked]) {
+  background: var(--tiles-accent-fill);
+}
+.tiles [data-slot='switch-thumb'] {
+  width: 1.375rem;
+  height: 1.375rem;
+  background: #ffffff;
+}
+.tiles [data-slot='switch-thumb']:is([data-state='checked'], [data-checked]) {
+  /* track 3rem − 2 × 1px border − 2 × 2px padding − thumb */
+  translate: calc(3rem - 6px - 1.375rem) 0;
+}
+
+/* Reduced motion: tiles are simply there (no staggered wait), bars and the
+   equaliser hold still. */
+@media (prefers-reduced-motion: reduce) {
+  .tile-enter,
+  .tile-eq > i,
+  .tile-meter-live::after {
+    animation: none;
+  }
+}
+
+@keyframes tiles-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes tiles-draw {
+  from {
+    stroke-dasharray: 0 1;
+  }
+}
+@keyframes tiles-eq {
+  from {
+    transform: scaleY(0.3);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes tiles-sheen {
+  from {
+    background-position: -40% 0, 0 0;
+  }
+  to {
+    background-position: 140% 0, 0 0;
+  }
+}

@@ -158,6 +158,43 @@ in small doses, on top of the board — the stages stay neutral:
 One mark per card or header; no part colour in the nav or the "Go to" pills. Every new
 surface is held to AA in `src/routes/layout.contrast.spec.ts` (against every gradient stop).
 
+## Tiles (paper & cobalt widget board — 2026-12-20)
+
+Extracted from a reference video (godly.design post 620): a board of small, self-contained
+readings (weather, now playing, focus timer, steps, batteries, calendar, focus mode). Classes
+live in `src/lib/styles/tiles.css` (imported by `layout.css`), tokens are `--tiles-*` and follow
+light and Ocean dark. AA held by `src/lib/styles/tiles.contrast.spec.ts`. Use it wherever a page
+shows several readings side by side: dashboard sections, module overviews, a call's side panel.
+
+**Palette (sampled).** Ground stone `#e7e5e1`, tile paper `#f8f6f4`, track `#eae7e4`, ink
+`#141316`, secondary `#6b6865` (the video's `#85827f`, darkened for AA). One accent: cobalt
+`#2b33ff` — the label dots, the current bar, the next event's rule, the dial's lit ticks, the
+pill, the switch. Night tile `#131217` with cobalt light top right. Peach `#ffb489` and sleeve
+paper `#e7e0d2` for artwork only.
+
+**Type.** Readings are Inter Light (300), oversized and tight (−0.045em, tabular); the date is
+the one giant numeral (`.tile-figure-xl`). Labels 13px secondary. Times, axes and durations are
+Geist Mono (`.tile-mono`).
+
+| Class | What |
+| --- | --- |
+| `.tiles` (`.tiles-bare`) | the board: stone ground, 1–4 columns by its own width |
+| `.tile`, `.tile-wide`, `.tile-tall`, `.tile-night` | a tile (24px, squircle where supported, white top edge + soft shadow); 2 columns; 2 rows; the dark one |
+| `.tile-head`, `.tile-label`, `.tile-meta` | "• Lisbon ……… H 26° · L 17°" |
+| `.tile-figure`, `.tile-figure-xl`, `.tile-title`, `.tile-sub`, `.tile-mono` | type steps |
+| `.tile-pill`, `.tile-well` (`-round`), `.tile-eq` | cobalt mono pill; icon square; the breathing "now playing" bars |
+| `.tile-meter` (`-live`) | 8px meter to `--value`; live = cobalt with a moving sheen |
+| `.tile-bars` + `.tile-bar[data-current]`, `.tile-axis` | week bars to `--value` |
+| `.tile-dial` | 60-tick ring, cobalt to `--value`; reading inside |
+| `.tile-arc` (`-rest`, `-done`, `-dot`) | the day arc in SVG, drawn to `--value` |
+| `.tile-event[data-next]`, `.tile-split` | agenda row (time · rule · title); date │ agenda halves |
+| `.tile-art`, `.tile-play`, `.tile-scrub` | artwork square, ink play button, scrubber to `--value` |
+| `.tile-enter` + `--i` | staggered rise-in (70 ms apart); off under reduced motion |
+
+Inside `.tiles` the shadcn Switch is board-sized and cobalt when on. Numbers count up on first
+show (a Svelte `Tween`, not CSS). Cobalt is the board's only accent — the Workspace's coral and
+the part colours do not appear on a Tiles board.
+
 ## Page frame (app shell, C3b — binding)
 
 Every area page inside the shell opens the same way. Use the shared components in
