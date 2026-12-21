@@ -159,6 +159,7 @@ export default defineConfig({
       'src/lib/components/page/company-header.svelte.spec.ts',
       'src/lib/components/ui/info-popover.svelte.spec.ts',
       'src/lib/components/page/status-pill.svelte.spec.ts',
+      'src/lib/components/page/pill-tabs.svelte.spec.ts',
       'src/lib/components/ui/info-popover.svelte.spec.ts',
       'src/lib/components/drive/drive-privacy-note.svelte.spec.ts',
       // Office viewers (plan/phase-office-files.md): every format's component specs.
