@@ -35,4 +35,26 @@ describe('kit rules', () => {
 <button class="absolute h-6 rounded-sm border" style="top: 10px">Event</button>`
     expect(kitHits('x.svelte', src)).toEqual([])
   })
+
+  it('catches hand-built tab bars: a role=tablist element and a rounded-full bg-muted p-0.5/p-1 track', () => {
+    const src = `<div class="flex gap-0.5 rounded-full bg-muted p-0.5" role="tablist"><button>A</button></div>
+<div class="inline-flex items-center gap-0.5 rounded-full bg-muted/60 p-1"><button>Week</button></div>
+<fieldset class="inline-flex flex-wrap gap-0.5 rounded-full bg-muted p-0.5"><label>One</label></fieldset>
+<div class="flex gap-1 border-b border-border" role="tablist"><button>Tab</button></div>`
+    const hits = kitHits('x.svelte', src)
+    expect(hits.map((h) => `${h.line} ${h.rule}`)).toEqual(['1 hand-built-tabs', '2 hand-built-tabs', '3 hand-built-tabs', '4 hand-built-tabs'])
+    expect(hits[0].message).toContain('PillTabs')
+  })
+
+  it('lets PillTabs, avatars/dots/meters and the kit parts (ui/) through', () => {
+    const use = `<PillTabs role="tablist" label="Views" tabs={tabs} current="a" />
+<span class="flex size-5 items-center justify-center rounded-full bg-muted"></span>
+<div class="h-2 overflow-hidden rounded-full bg-muted"></div>
+<span class="rounded-full bg-muted px-1.5">3</span>`
+    expect(kitHits('x.svelte', use)).toEqual([])
+    const track = `<div class="relative flex h-(--control-h) items-center gap-0.5 rounded-full bg-muted p-1 {className}" {role}></div>`
+    expect(kitHits('src/lib/components/page/pill-tabs.svelte', track)).toEqual([])
+    const primitive = `<div class="inline-flex items-center rounded-full bg-muted p-1" role="tablist"></div>`
+    expect(kitHits('src/lib/components/ui/tabs/tabs-list.svelte', primitive)).toEqual([])
+  })
 })
