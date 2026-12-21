@@ -83,33 +83,33 @@
 
   <button
     type="button"
-    class="flex min-h-7 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md pr-1 text-left text-[13px] select-none"
+    class="flex min-h-7 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md pr-1 text-left type-body select-none"
     aria-expanded={open}
     onclick={() => (open = !open)}
   >
-    <span class="grid size-4 shrink-0 place-items-center" aria-hidden="true">
+    <span class="flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
       {#if status === 'running'}
         <span
           class="size-3.5 animate-spin rounded-full border-[1.5px] border-muted border-t-accent-wish"
         ></span>
       {:else if status === 'done'}
-        <span class="grid size-4 place-items-center rounded-full bg-success text-background">
-          <CheckIcon class="size-2.5" strokeWidth={3.5} />
+        <span class="flex size-4 items-center justify-center rounded-full bg-success text-background">
+          <CheckIcon class="size-3" strokeWidth={3.5} />
         </span>
       {:else if status === 'failed'}
-        <span class="grid size-4 place-items-center rounded-full bg-destructive text-background">
-          <XIcon class="size-2.5" strokeWidth={3.5} />
+        <span class="flex size-4 items-center justify-center rounded-full bg-destructive text-background">
+          <XIcon class="size-3" strokeWidth={3.5} />
         </span>
       {:else if status === 'retried'}
-        <span class="grid size-4 place-items-center rounded-full bg-muted text-muted-foreground">
-          <RotateCcw class="size-2.5" strokeWidth={3} />
+        <span class="flex size-4 items-center justify-center rounded-full bg-muted text-muted-foreground">
+          <RotateCcw class="size-3" strokeWidth={3} />
         </span>
       {:else}
         <span class="size-3.5 rounded-full border-[1.5px] border-dashed border-muted-foreground/50"
         ></span>
       {/if}
     </span>
-    <span class="flex min-w-0 flex-1 items-baseline gap-1.5">
+    <span class="flex min-w-0 flex-1 items-center gap-1.5">
       <span class="min-w-0 truncate font-medium text-foreground" data-testid="{testid}-title"
         >{label.title}</span
       >
@@ -120,8 +120,7 @@
     {#if status}
       <span class="sr-only" data-testid="{testid}-state">{stateText[status]()}</span>
     {/if}
-    <ChevronRight
-      class="size-3.5 shrink-0 text-muted-foreground opacity-0 transition group-hover/step:opacity-100 group-data-[open=true]/step:rotate-90 group-data-[open=true]/step:opacity-100"
+    <ChevronRight      class="size-4 shrink-0 text-muted-foreground opacity-0 transition group-hover/step:opacity-100 group-data-[open=true]/step:rotate-90 group-data-[open=true]/step:opacity-100"
       aria-hidden="true"
     />
   </button>
@@ -137,7 +136,7 @@
       ></span>
       {#if inputSummary}
         <p
-          class="min-h-6 truncate py-0.5 text-[13px] leading-5 text-muted-foreground group-data-[open=true]/step:hidden"
+          class="min-h-6 truncate py-0.5 type-body text-muted-foreground group-data-[open=true]/step:hidden"
           data-testid="{testid}-input-inline"
         >
           {inputSummary}
@@ -156,7 +155,7 @@
   {:else if outcome}
     <p
       class={[
-        'flex min-h-6 min-w-0 items-center gap-2 text-[13px] leading-5 group-data-[open=true]/step:hidden',
+        'flex min-h-6 min-w-0 items-center gap-2 type-body group-data-[open=true]/step:hidden',
         status === 'done'
           ? 'text-success'
           : status === 'failed'
@@ -166,7 +165,7 @@
     >
       <span
         class={[
-          'grid size-4 shrink-0 place-items-center rounded-full',
+          'flex size-4 shrink-0 items-center justify-center rounded-full',
           status === 'done'
             ? 'bg-success/15'
             : status === 'failed'
@@ -176,11 +175,11 @@
         aria-hidden="true"
       >
         {#if status === 'failed'}
-          <XIcon class="size-2.5" strokeWidth={3} />
+          <XIcon class="size-3" strokeWidth={3} />
         {:else if status === 'retried'}
-          <RotateCcw class="size-2.5" strokeWidth={3} />
+          <RotateCcw class="size-3" strokeWidth={3} />
         {:else}
-          <CheckIcon class="size-2.5" strokeWidth={3} />
+          <CheckIcon class="size-3" strokeWidth={3} />
         {/if}
       </span>
       <span class="min-w-0 truncate">{outcome}</span>
@@ -189,7 +188,7 @@
 
   {#if open}
     <dl
-      class="my-1 grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-lg bg-muted/50 px-3 py-2 text-[13px]"
+      class="my-1 grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-lg bg-muted/50 px-3 py-2 type-body"
       data-testid="{testid}-details"
     >
       <dt class="text-muted-foreground">{m.chat_step_tool()}</dt>

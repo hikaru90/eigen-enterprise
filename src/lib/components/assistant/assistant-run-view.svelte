@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import { onMount } from 'svelte'
   import { resolve } from '$app/paths'
@@ -43,12 +44,9 @@
     >
   </div>
   <div class="min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-4">
-    <h3
-      class="text-sm font-semibold tracking-tight wrap-break-word"
-      data-testid="assistant-history-run-title"
-    >
+    <Heading level={3} class="wrap-break-word" data-testid="assistant-history-run-title">
       {run.title}
-    </h3>
+    </Heading>
     <p class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
       <span>{m.chat_started({ when: when(run.createdAt) })}</span>
       <span>{m.chat_last_activity({ when: when(run.updatedAt) })}</span>

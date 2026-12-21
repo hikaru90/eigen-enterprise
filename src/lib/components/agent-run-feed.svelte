@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { FeedLine, FeedState, RunConnection } from '$lib/agent-runs/feed'
   import ChatToolStep from '$lib/components/chat-tool-step.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
@@ -31,7 +32,7 @@
 
 <section class="min-w-0">
   <div class="flex items-center justify-between gap-3">
-    <h2 class="text-[13px] font-medium">{m.ui_run_feed_title()}</h2>
+    <Heading level={3} as="h2">{m.ui_run_feed_title()}</Heading>
     <span
       class="inline-flex items-center gap-1.5 text-xs text-foreground/60"
       data-testid="run-feed-status"
@@ -93,7 +94,7 @@
           <span class="mr-2 text-xs text-muted-foreground">{m.ui_run_feed_agent()}</span>
           <span class="break-words whitespace-pre-wrap">{line.text}</span>
           {#if line.status === 'running'}<span
-              class="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-foreground/40 align-middle"
+              class="ml-0.5 inline-flex h-3.5 w-1.5 animate-pulse bg-foreground/40"
               aria-hidden="true"
             ></span>{/if}
         </li>

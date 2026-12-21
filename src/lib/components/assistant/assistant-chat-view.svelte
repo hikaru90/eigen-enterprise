@@ -224,13 +224,13 @@
         <LoaderCircle class="size-4 animate-spin text-muted-foreground" aria-label={m.chat_loading()} />
       {:else}
         <span
-          class="mb-2 grid size-10 place-items-center rounded-full bg-primary text-primary-foreground"
+          class="mb-2 flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground"
           aria-hidden="true"
         >
           <Sparkles class="size-4" strokeWidth={1.75} />
         </span>
-        <p class="text-base font-medium tracking-tight text-foreground">{m.chat_empty_title()}</p>
-        <p class="text-xs text-muted-foreground">
+        <p class="type-section text-foreground">{m.chat_empty_title()}</p>
+        <p class="type-small text-muted-foreground">
           {m.chat_empty_line()}
         </p>
       {/if}
@@ -300,7 +300,7 @@
           {#if entry.aiOff}
             <div class="space-y-2 rounded-lg border border-border px-4 py-3 text-sm" data-testid="ai-off" role="status">
               <p>{entry.content}</p>
-              <a href={resolve('/settings/llm')} class="inline-block font-medium underline underline-offset-2">{entry.aiOff === 'credit' ? m.chat_ai_credit_link() : m.chat_ai_budget_link()}</a>
+              <a href={resolve('/settings/llm')} class="block w-fit font-medium underline underline-offset-2">{entry.aiOff === 'credit' ? m.chat_ai_credit_link() : m.chat_ai_budget_link()}</a>
             </div>
           {:else if entry.stopped}
             <!-- The person's own Stop (wish c08b7460): a status, not an error to report. -->
@@ -368,10 +368,10 @@
                     data-testid="assistant-continue"
                     onclick={() => assistant.continueQuestion()}
                   >
-                    <Play class="size-3.5" aria-hidden="true" strokeWidth={1.75} />
+                    <Play aria-hidden="true" strokeWidth={1.75} />
                     {m.chat_budget_continue()}
                   </Button>
-                  <span class="text-xs text-muted-foreground">
+                  <span class="type-small text-muted-foreground">
                     {entry.budgetEnd === 'cost' ? m.chat_budget_end_cost() : m.chat_budget_end_steps()}
                   </span>
                 </div>
@@ -380,7 +380,7 @@
           {/if}
         {:else if entry.role === 'compaction'}
           <div
-            class="flex items-center gap-2 py-2 text-[13px] text-muted-foreground"
+            class="flex items-center gap-2 py-2 type-small text-muted-foreground"
             role="note"
             data-testid="assistant-compaction-marker"
           >
@@ -409,10 +409,10 @@
 
       {#if chat.busy}
         <div
-          class="mt-1 inline-flex max-w-full items-center gap-2 rounded-full bg-muted px-3 py-1 text-sm text-muted-foreground"
+          class="mt-1 inline-flex max-w-full items-center gap-2 rounded-full bg-muted px-3 py-1 type-body text-muted-foreground"
           data-testid="assistant-busy"
         >
-          <LoaderCircle class="size-3.5 shrink-0 animate-spin" strokeWidth={1.75} />
+          <LoaderCircle class="size-4 shrink-0 animate-spin" strokeWidth={1.75} />
           <span class="min-w-0 truncate">{chat.status ?? m.chat_working()}</span>
         </div>
       {/if}
@@ -535,9 +535,9 @@
         class={['shrink-0', voiceActive && 'hidden']}
       >
         {#if chat.busy && !steerable}
-          <Square class="size-3.5 shrink-0 fill-current" strokeWidth={1.75} />
+          <Square class="fill-current" strokeWidth={1.75} />
         {:else}
-          <ArrowUp class="size-4 shrink-0" strokeWidth={2} />
+          <ArrowUp strokeWidth={2} />
         {/if}
       </Button>
     </div>

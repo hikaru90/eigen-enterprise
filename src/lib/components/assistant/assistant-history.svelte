@@ -7,6 +7,7 @@
   import { resolve } from '$app/paths'
   import type { RunSummary } from '$lib/agent-runs/feed'
   import { Button } from '$lib/components/ui/button'
+  import * as Item from '$lib/components/ui/item'
   import { m } from '$lib/paraglide/messages.js'
   import AssistantRunView from './assistant-run-view.svelte'
   import RunTitleEditor from './run-title-editor.svelte'
@@ -110,18 +111,19 @@
                 inputClass="my-1 ml-1"
               >
                 {#snippet display(start)}
-                  <button
-                    type="button"
-                    class="group flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm outline-none hover:bg-primary/[0.05] focus-visible:ring-2 -ring"
+                  <Item.Root
+                    size="xs"
+                    class="group min-w-0 flex-1 cursor-pointer flex-nowrap text-left"
                     data-testid="assistant-history-item"
                     data-run-id={run.id}
-                    onclick={() => open(run)}
                   >
+                    {#snippet child({ props })}
+                  <button type="button" {...props} onclick={() => open(run)}>
                     <span class="flex min-w-0 flex-1 flex-col">
                       <span class="truncate font-medium" data-testid="assistant-history-title"
                         >{run.title}</span
                       >
-                      <span class="truncate text-xs text-muted-foreground">
+                      <span class="truncate type-small text-muted-foreground">
                         <time datetime={run.updatedAt}>{when(run.updatedAt)}</time>
                         {#if run.running}
                           <span class="text-foreground/70" data-testid="assistant-history-running"
@@ -135,6 +137,8 @@
                       aria-hidden="true"
                     />
                   </button>
+                    {/snippet}
+                  </Item.Root>
                   {#if run.renamable}
                     <Button
                       size="icon"
@@ -145,7 +149,7 @@
                       data-testid="assistant-history-rename"
                       onclick={start}
                     >
-                      <Pencil class="size-3.5" aria-hidden="true" />
+                      <Pencil aria-hidden="true" />
                     </Button>
                   {/if}
                 {/snippet}

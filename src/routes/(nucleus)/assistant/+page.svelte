@@ -83,7 +83,7 @@
                 data-testid="runs-item-rename"
                 onclick={start}
               >
-                <Pencil class="size-3.5" aria-hidden="true" />
+                <Pencil aria-hidden="true" />
               </Button>
             {/if}
           {/snippet}

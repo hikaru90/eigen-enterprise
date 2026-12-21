@@ -222,11 +222,11 @@
       <!-- Legend -->
       <div class="mb-2 flex items-center gap-4 px-2 text-xs">
         <div class="flex items-center gap-1.5">
-          <span class="inline-block h-2.5 w-2.5 rounded-sm bg-foreground/55"></span>
+          <span class="flex size-2.5 shrink-0 rounded-sm bg-foreground/55"></span>
           <span class="text-muted-foreground">{m.chat_spend_legend_total()}</span>
         </div>
         <div class="flex items-center gap-1.5">
-          <span class="inline-block h-0.5 w-3 rounded bg-blue-500"></span>
+          <span class="flex h-0.5 w-3 shrink-0 rounded bg-blue-500"></span>
           <span class="text-muted-foreground">{m.chat_spend_legend_avg()}</span>
         </div>
       </div>

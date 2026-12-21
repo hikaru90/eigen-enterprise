@@ -23,9 +23,9 @@
   >
     <header class="@container flex h-12 shrink-0 items-center gap-1 border-b border-border px-3 pt-[env(safe-area-inset-top)]">
       <div class="min-w-0 flex-1">
-        <p class="truncate text-[13px] font-medium" data-testid="artifact-name">{panel.view?.name ?? m.chat_artifact_opening()}</p>
+        <p class="truncate type-body font-medium" data-testid="artifact-name">{panel.view?.name ?? m.chat_artifact_opening()}</p>
         {#if panel.view?.kind === 'deck'}
-          <p class="text-[13px] text-muted-foreground">{panel.view.slideCount === 1 ? m.chat_artifact_slides_one({ count: panel.view.slideCount }) : m.chat_artifact_slides_many({ count: String(panel.view.slideCount) })}</p>
+          <p class="type-small text-muted-foreground">{panel.view.slideCount === 1 ? m.chat_artifact_slides_one({ count: panel.view.slideCount }) : m.chat_artifact_slides_many({ count: String(panel.view.slideCount) })}</p>
         {/if}
       </div>
       {#if panel.view}
@@ -81,15 +81,15 @@
       </Button>
     </header>
     {#if panel.exported.status === 'done'}
-      <p class="border-b border-border px-3 py-1.5 text-[13px]" data-testid="artifact-exported">
+      <p class="border-b border-border px-3 py-1.5 type-body" data-testid="artifact-exported">
         {m.chat_artifact_saved_before()} <a class="underline" href={resolve('/(nucleus)/drive/[...path]', { path: `file/${panel.exported.fileId}` })}>{panel.exported.name}</a> {m.chat_artifact_saved_after()}
       </p>
     {:else if panel.exported.status === 'failed'}
-      <p class="border-b border-border px-3 py-1.5 text-[13px] text-destructive" role="alert">{panel.exported.message}</p>
+      <p class="border-b border-border px-3 py-1.5 type-body text-destructive" role="alert">{panel.exported.message}</p>
     {/if}
     <div class="relative min-h-0 flex-1 bg-muted/30">
       {#if panel.status === 'failed'}
-        <p class="p-4 text-[13px] text-destructive" role="alert" data-testid="artifact-error">{panel.error}</p>
+        <p class="p-4 type-body text-destructive" role="alert" data-testid="artifact-error">{panel.error}</p>
       {:else if panel.view}
         {#key panel.view.viewUrl}
           <iframe
@@ -103,7 +103,7 @@
         {/key}
       {/if}
       {#if panel.status === 'loading'}
-        <p class="absolute right-3 top-2 text-[13px] text-muted-foreground" aria-live="polite">{m.chat_artifact_updating()}</p>
+        <p class="absolute right-3 top-2 type-body text-muted-foreground" aria-live="polite">{m.chat_artifact_updating()}</p>
       {/if}
     </div>
   </section>

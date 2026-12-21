@@ -35,7 +35,7 @@
 
 <li
   class={[
-    'inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-sm border py-1 pr-1.5 pl-2 text-xs',
+    'inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-sm border py-1 pr-1.5 pl-2 type-small',
     tone === 'user'
       ? 'border-primary-foreground/30 bg-primary-foreground/10 text-primary-foreground dark:border-border dark:bg-foreground/[0.06] dark:text-foreground'
       : 'border-border bg-muted/50 text-foreground',
@@ -43,11 +43,11 @@
   data-testid={testid}
 >
   {#if reading}
-    <LoaderCircle class="size-3.5 shrink-0 animate-spin" strokeWidth={1.75} aria-label={m.chat_attachment_reading_label()} />
+    <LoaderCircle class="size-3 shrink-0 animate-spin" strokeWidth={1.75} aria-label={m.chat_attachment_reading_label()} />
   {:else if kind === 'image'}
-    <Image class="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+    <Image class="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
   {:else}
-    <FileText class="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+    <FileText class="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
   {/if}
   <span class="min-w-0 truncate" title={name}>{name}</span>
   <span class={tone === 'user' ? 'shrink-0 opacity-75' : 'shrink-0 text-muted-foreground'}>
@@ -62,7 +62,7 @@
       title={m.chat_attachment_remove({ name })}
       onclick={onremove}
     >
-      <X class="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+      <X strokeWidth={1.75} aria-hidden="true" />
     </Button>
   {/if}
 </li>

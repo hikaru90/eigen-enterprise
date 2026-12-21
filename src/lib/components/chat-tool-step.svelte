@@ -52,9 +52,9 @@
   data-status={status ?? 'unknown'}
 >
   <summary
-    class="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-1.5 text-[13px] select-none hover:bg-muted/60 [&::-webkit-details-marker]:hidden"
+    class="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-1.5 type-body select-none hover:bg-muted/60 [&::-webkit-details-marker]:hidden"
   >
-    <span class="grid size-5 shrink-0 place-items-center rounded-full bg-muted" aria-hidden="true">
+    <span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted" aria-hidden="true">
       {#if status === 'running'}
         <LoaderCircleIcon class="size-3 animate-spin text-muted-foreground" strokeWidth={2} />
       {:else if status === 'done'}
@@ -69,7 +69,7 @@
         <Wrench class="size-3 text-muted-foreground" strokeWidth={2} />
       {/if}
     </span>
-    <span class="flex min-w-0 flex-1 items-baseline gap-1.5">
+    <span class="flex min-w-0 flex-1 items-center gap-1.5">
       <span class="shrink-0 font-medium text-foreground" data-testid="{testid}-title">{label.title}</span>
       {#if label.area}
         <span class="shrink-0 text-muted-foreground">· {label.area}</span>
@@ -87,13 +87,12 @@
       >
       <span class="sr-only">{stateText[status]()}</span>
     {/if}
-    <ChevronRight
-      class="size-3.5 shrink-0 text-muted-foreground transition-transform group-open/step:rotate-90"
+    <ChevronRight      class="size-4 shrink-0 text-muted-foreground transition-transform group-open/step:rotate-90"
       aria-hidden="true"
     />
   </summary>
   <dl
-    class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 border-t border-border px-3 py-2 text-[13px]"
+    class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 border-t border-border px-3 py-2 type-body"
     data-testid="{testid}-details"
   >
     <dt class="text-muted-foreground">{m.chat_step_tool()}</dt>

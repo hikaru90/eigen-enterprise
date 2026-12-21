@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { AssistantController } from './assistant-controller.svelte'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
+  import { Button } from '$lib/components/ui/button'
+  import { Kbd } from '$lib/components/ui/kbd'
   import { onMount, tick } from 'svelte'
   import { goto } from '$app/navigation'
   import type { Pathname } from '$app/types'
@@ -297,7 +299,7 @@
           aria-activedescendant={search.selected >= 0
             ? `${resultsId}-${search.selected}`
             : undefined}
-          class="outline-hidden {active ? 'text-lg' : 'text-sm'}"
+          class="outline-hidden {active ? 'type-section' : 'type-body'}"
           hidden={voiceActive}
         />
         <!-- At rest a press must not move focus first: that floats the spotlight away from
@@ -327,26 +329,21 @@
           <!-- Every control sits in a row as tall as the brain and the Ask button, centred in
                it; when the text grows to several lines they stay on its last line. -->
           <span class="hidden h-12 shrink-0 items-center sm:flex">
-            <kbd
-              class="chip chip-line pointer-events-none text-muted-foreground"
-              data-testid="assistant-spotlight-hint"
-              aria-hidden="true">Esc</kbd
-            >
+            <Kbd data-testid="assistant-spotlight-hint" aria-hidden="true">Esc</Kbd>
           </span>
-          <button
+          <Button
             type="submit"
-            class="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            size="icon"
+            class="shrink-0 rounded-full"
             aria-label={m.chat_bar_ask()}
             disabled={!value.trim() || assistant.door.busy}
             data-testid="assistant-spotlight-submit"
           >
-            <ArrowUp class="size-5" aria-hidden="true" strokeWidth={2} />
-          </button>
+            <ArrowUp aria-hidden="true" strokeWidth={2} />
+          </Button>
         {:else}
-          <kbd
-            class="chip chip-line pointer-events-none hidden shrink-0 text-muted-foreground sm:inline-flex"
-            data-testid="assistant-bar-shortcut"
-            aria-hidden="true">{modKeyLabel(isMac, m.shortcut_ctrl_key())} K</kbd
+          <Kbd class="hidden shrink-0 sm:inline-flex" data-testid="assistant-bar-shortcut" aria-hidden="true"
+            >{modKeyLabel(isMac, m.shortcut_ctrl_key())} K</Kbd
           >
         {/if}
         {#if active && !voiceActive}

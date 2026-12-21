@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import { onMount } from 'svelte'
   /* eslint-disable svelte/no-navigation-without-resolve -- the module filter is resolve() + a query string */
   import { SvelteMap } from 'svelte/reactivity'
@@ -272,7 +273,7 @@
     <div class="flex flex-col gap-6">
       {#each data.log as group (group.day)}
         <section aria-label={dayLabel(group.day)} data-testid="activity-day">
-          <h2 class="mb-2 text-[13px] font-medium text-foreground/70">{dayLabel(group.day)}</h2>
+          <Heading level={3} as="h2" class="mb-2 text-foreground/70">{dayLabel(group.day)}</Heading>
           <ul class="divide-y divide-border overflow-hidden rounded-lg border border-border">
             {#each group.entries as entry (entry.id)}
               <li class="px-4 py-2.5 text-sm" data-testid="activity-entry">
@@ -319,7 +320,7 @@
 </section>
 
 <div class="mt-10 flex items-center justify-between">
-  <h2 class="text-sm font-semibold">{m.chat_activity_ai_usage()}</h2>
+  <Heading level={2}>{m.chat_activity_ai_usage()}</Heading>
   <AiDateRangePicker
     from={fromDate ?? undefined}
     to={toDate ?? undefined}
@@ -394,7 +395,7 @@
             >
               <td class="p-2 whitespace-nowrap">
                 {#if hasMultipleCalls}
-                  <span class="inline-block w-4 text-muted-foreground text-xs"
+                  <span class="inline-flex w-4 items-center justify-center type-small text-muted-foreground"
                     >{isExpanded ? '▼' : '▶'}</span
                   >
                 {/if}

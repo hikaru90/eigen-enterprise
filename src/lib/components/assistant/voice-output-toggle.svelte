@@ -53,7 +53,7 @@
           title={m.chat_voice_playback()}
           data-testid="assistant-voice-playback"
         >
-          <SlidersHorizontal class="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <SlidersHorizontal strokeWidth={1.75} aria-hidden="true" />
         </Button>
       {/snippet}
     </Popover.Trigger>

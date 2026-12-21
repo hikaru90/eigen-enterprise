@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageData } from './$types'
   import Pencil from '@lucide/svelte/icons/pencil'
   import { onMount } from 'svelte'
@@ -31,7 +32,7 @@
 
 <a
   href={resolve('/(nucleus)/assistant')}
-  class="mt-6 inline-block text-xs text-muted-foreground hover:underline"
+  class="mt-6 flex w-fit items-center type-small text-muted-foreground hover:underline"
   data-testid="back-link">{m.chat_back_to_conversations()}</a
 >
 <header class="mt-2 flex min-w-0 flex-col gap-1" data-testid="run-header">
@@ -41,18 +42,14 @@
     renamable={data.run.renamable}
     {fetch}
     onrenamed={() => void invalidateAll()}
-    inputClass="text-base font-semibold"
+    inputClass="type-section"
   >
     {#snippet display(start)}
       <div class="group/run flex min-w-0 items-center gap-1">
         <!-- Double-click is a shortcut; the pencil button is the accessible way in. -->
-        <h2
-          class="text-base font-semibold tracking-tight wrap-break-word"
-          data-testid="run-title"
-          ondblclick={start}
-        >
+        <Heading level={2} class="wrap-break-word" data-testid="run-title" ondblclick={start}>
           {data.run.title}
-        </h2>
+        </Heading>
         {#if data.run.renamable}
           <Button
             size="icon"
@@ -63,7 +60,7 @@
             data-testid="run-title-rename"
             onclick={start}
           >
-            <Pencil class="size-3.5" aria-hidden="true" />
+            <Pencil aria-hidden="true" />
           </Button>
         {/if}
       </div>

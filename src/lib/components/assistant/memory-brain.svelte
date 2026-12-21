@@ -28,7 +28,7 @@
     aria-hidden="true"
     data-testid="assistant-bar-spark"
   >
-    <Brain class={active ? 'size-6' : 'size-4'} strokeWidth={2} data-testid="assistant-bar-brain" />
+    <Brain class={active ? 'size-5' : 'size-4'} strokeWidth={2} data-testid="assistant-bar-brain" />
   </span>
   {#if saved}
     {#key saved.id}

@@ -52,7 +52,7 @@
     <UserAvatar
       {name}
       {image}
-      size="md"
+      size="default"
       {presence}
       {now}
       testid="presence-self-avatar"

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { AssistantController } from './assistant-controller.svelte'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import { onMount } from 'svelte'
@@ -85,7 +86,7 @@
       <div class="flex flex-col gap-5">
         {#each log as group (group.day)}
           <section aria-label={dayLabel(group.day)} data-testid="assistant-activity-day">
-            <h3 class="mb-1.5 text-xs font-medium text-foreground/60">{dayLabel(group.day)}</h3>
+            <Heading level={3} class="mb-1.5 type-small text-foreground/60">{dayLabel(group.day)}</Heading>
             <ol class="flex flex-col gap-2 border-l border-border pl-3">
               {#each group.entries as entry (entry.id)}
                 <li class="relative min-w-0 text-sm" data-testid="assistant-activity-entry">
