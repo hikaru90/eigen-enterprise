@@ -219,7 +219,7 @@
     side={menuSide}
     sideOffset={8}
     collisionPadding={8}
-    class="z-50 max-h-[calc(100dvh-1rem)] gap-0 overflow-x-hidden overflow-y-auto rounded-2xl border border-foreground/[0.07] bg-card p-1.5 text-sm shadow-[0_12px_32px_-14px_rgb(0_0_0/0.4)] ring-0 [--presence-ring:var(--card)] {me &&
+    class="z-50 max-h-[calc(100dvh-1rem)] gap-0 overflow-x-hidden overflow-y-auto rounded-2xl p-1.5 text-sm [--presence-ring:var(--card)] {me &&
     !me.compact
       ? 'w-(--bits-popover-anchor-width) min-w-64'
       : 'w-64'}"
