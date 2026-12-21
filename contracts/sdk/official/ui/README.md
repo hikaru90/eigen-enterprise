@@ -129,3 +129,13 @@ client; Contacts and Drive tables can follow. All from `$lib/components/records`
 | --------------------------------------- | ------------------------------- |
 | `rememberedValue`, `oneOf`, `sortStateOf` | `$lib/stores/remembered-view` |
 | `PillTabs`                              | `$lib/components/page/pill-tabs.svelte` |
+
+## Floating surfaces are glass, and always a shadcn part (owner, 2026-12-21)
+
+Everything that floats over the page is a shadcn-svelte part, never a hand-built absolute div:
+action menus → `DropdownMenu`, pickers/panels/autocompletes → `Popover` (+ `Command` for a
+searchable list), drop-downs → `Select`. Their content carries the core `glass` utility
+(`src/routes/layout.css`: frosted, slightly translucent, strong blur), so the look changes in one
+place. Don't add bg/border/shadow/rounded to the content. Rows keep plain `hover:bg-muted` /
+`bg-accent`: glass redeclares both as a translucent foreground tint, so hovers never punch a solid
+block into it. Toasts and inline tooltips stay solid.

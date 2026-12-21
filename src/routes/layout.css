@@ -1276,3 +1276,27 @@ select:not([multiple]):not([size]):not([data-slot]) {
     animation: none;
   }
 }
+
+/* Glass — the one surface for everything that floats over the page
+   (popovers, dropdowns, menus, pickers). Owner rule 2026-12-21: frosted,
+   slightly translucent, strong blur. Inside it, accent/muted are redeclared
+   as a foreground tint, so hover/highlight rows (hover:bg-muted,
+   data-highlighted:bg-accent, …) stay translucent instead of punching a
+   solid block into the glass. */
+@utility glass {
+  background-color: color-mix(in oklab, white 35%, transparent);
+  border: 1px solid color-mix(in oklab, white 80%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(1.5) brightness(1.05);
+  backdrop-filter: blur(28px) saturate(1.5) brightness(1.05);
+  --accent: color-mix(in oklab, var(--foreground) 7%, transparent);
+  --muted: color-mix(in oklab, var(--foreground) 6%, transparent);
+
+  &:is(.dark *:not(.marketing-light-theme *)) {
+    background-color: color-mix(in oklab, var(--popover) 78%, transparent);
+    border-color: var(--border);
+    -webkit-backdrop-filter: blur(32px) saturate(1.3);
+    backdrop-filter: blur(32px) saturate(1.3);
+    --accent: color-mix(in oklab, var(--foreground) 10%, transparent);
+    --muted: color-mix(in oklab, var(--foreground) 8%, transparent);
+  }
+}

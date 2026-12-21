@@ -11,14 +11,16 @@
 <script lang="ts">
   import Check from '@lucide/svelte/icons/check'
   import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down'
-  import { onDestroy } from 'svelte'
   import { Button } from '$lib/components/ui/button'
+  import * as Popover from '$lib/components/ui/popover'
   import { cn } from '$lib/utils'
   import { m } from '$lib/paraglide/messages.js'
 
   /**
    * A text field with a filtered option list (Owlery's SearchCombobox): type a value
    * or pick one. The field shows the committed value while closed and the query while open.
+   * The list is a shadcn Popover anchored to the field (the one popover surface); the field keeps
+   * focus and its own ↑/↓/Enter/Escape, and leaving it closes the list.
    */
   let {
     value = $bindable(''),
@@ -41,7 +43,8 @@
   let open = $state(false)
   let query = $state('')
   let highlight = $state(0)
-  let root = $state<HTMLDivElement | null>(null)
+  /** The field and its toggle: the list floats under it, and a press on it is never "outside". */
+  let anchor = $state<HTMLDivElement | null>(null)
   let inputEl = $state<HTMLInputElement | null>(null)
   const listId = `owl-cb-${Math.random().toString(36).slice(2, 9)}`
 
@@ -51,24 +54,16 @@
     return options.filter((o) => `${o.label} ${o.value} ${o.keywords ?? ''}`.toLowerCase().includes(q))
   })
 
-  function onDocumentPointerDown(e: PointerEvent) {
-    if (open && root && !root.contains(e.target as Node)) closePanel()
-  }
-
   function openPanel() {
     if (open) return
-    document.addEventListener('pointerdown', onDocumentPointerDown)
     open = true
     query = value
     highlight = Math.max(0, filtered.findIndex((o) => o.value === value))
   }
 
   function closePanel() {
-    document.removeEventListener('pointerdown', onDocumentPointerDown)
     open = false
   }
-
-  onDestroy(() => document.removeEventListener('pointerdown', onDocumentPointerDown))
 
   function commit(next: string) {
     value = next
@@ -113,8 +108,8 @@
   }
 </script>
 
-<div bind:this={root} class={cn('relative min-w-0', className)}>
-  <div class="relative flex min-w-0 items-center">
+<div class={cn('relative min-w-0', className)}>
+  <div bind:this={anchor} class="relative flex min-w-0 items-center">
     <input
       bind:this={inputEl}
       type="text"
@@ -153,41 +148,54 @@
     </Button>
   </div>
 
-  {#if open}
-    <ul
-      id={listId}
-      role="listbox"
-      class="absolute z-50 mt-1 max-h-48 w-full min-w-[10rem] overflow-auto rounded-md border border-border bg-popover py-1 text-popover-foreground shadow-md"
+  <Popover.Root
+    {open}
+    onOpenChange={(next) => {
+      if (!next) closePanel()
+    }}
+  >
+    <!-- A press inside the list must not take focus from the field (its blur closes the list). -->
+    <Popover.Content
+      customAnchor={anchor}
+      side="bottom"
+      align="start"
+      trapFocus={false}
+      onOpenAutoFocus={(e) => e.preventDefault()}
+      onCloseAutoFocus={(e) => e.preventDefault()}
+      onmousedown={(e) => e.preventDefault()}
+      class="w-(--bits-popover-anchor-width) min-w-[10rem] gap-0 p-1"
     >
-      {#if filtered.length === 0}
-        <li class="px-2 py-1.5 text-xs text-muted-foreground">{m.email_owl_combobox_none()}</li>
-      {:else}
-        {#each filtered as opt, i (opt.value + opt.label)}
-          <li role="presentation">
-            <button
-              type="button"
-              role="option"
-              aria-selected={opt.value === value}
-              class="flex w-full items-center gap-2 px-2 py-1.5 text-left text-xs hover:bg-muted {i === highlight
-                ? 'bg-muted'
-                : ''}"
-              onmousedown={(e) => e.preventDefault()}
-              onclick={() => commit(opt.value)}
-            >
-              <Check class="size-3.5 shrink-0 {opt.value === value ? 'opacity-100' : 'opacity-0'}" />
-              {#if opt.swatch}
-                <span class="size-4 shrink-0 rounded-sm border border-border" style:background-color={opt.swatch}></span>
-              {/if}
-              <span class="min-w-0 truncate">
-                <span class={mono ? 'font-mono' : ''}>{opt.label}</span>
-                {#if opt.label.toLowerCase() !== opt.value.toLowerCase()}
-                  <span class="ms-1 text-muted-foreground">{opt.value}</span>
+      <ul id={listId} role="listbox" class="max-h-48 overflow-auto">
+        {#if filtered.length === 0}
+          <li class="px-2 py-1.5 text-xs text-muted-foreground">{m.email_owl_combobox_none()}</li>
+        {:else}
+          {#each filtered as opt, i (opt.value + opt.label)}
+            <li role="presentation">
+              <button
+                type="button"
+                role="option"
+                aria-selected={opt.value === value}
+                class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted {i === highlight
+                  ? 'bg-muted'
+                  : ''}"
+                onmousedown={(e) => e.preventDefault()}
+                onclick={() => commit(opt.value)}
+              >
+                <Check class="size-3.5 shrink-0 {opt.value === value ? 'opacity-100' : 'opacity-0'}" />
+                {#if opt.swatch}
+                  <span class="size-4 shrink-0 rounded-sm border border-border" style:background-color={opt.swatch}></span>
                 {/if}
-              </span>
-            </button>
-          </li>
-        {/each}
-      {/if}
-    </ul>
-  {/if}
+                <span class="min-w-0 truncate">
+                  <span class={mono ? 'font-mono' : ''}>{opt.label}</span>
+                  {#if opt.label.toLowerCase() !== opt.value.toLowerCase()}
+                    <span class="ms-1 text-muted-foreground">{opt.value}</span>
+                  {/if}
+                </span>
+              </button>
+            </li>
+          {/each}
+        {/if}
+      </ul>
+    </Popover.Content>
+  </Popover.Root>
 </div>

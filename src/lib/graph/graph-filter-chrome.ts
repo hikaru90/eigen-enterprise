@@ -1,6 +1,6 @@
-/** Shared frosted chrome for graph / timeline filter controls (matches bottom view tabs). */
+/** Shared frosted chrome for graph / timeline filter controls — the company-wide `glass` surface (layout.css). */
 const GRAPH_FILTER_GLASS_BASE =
-  'border border-white/80 bg-white/20 shadow-xl shadow-black/5 backdrop-blur-md brightness-105 dark:border-border dark:bg-popover/85 dark:backdrop-blur-xl dark:brightness-100'
+  'glass shadow-xl shadow-black/5'
 
 /** Single-line pill controls (icon rows, popover triggers). */
 export const GRAPH_FILTER_GLASS = `rounded-full ${GRAPH_FILTER_GLASS_BASE}`
