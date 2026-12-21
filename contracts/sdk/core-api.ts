@@ -2366,8 +2366,14 @@ export type CoreApiTools = {
           "at": string | null
           "callId": string
           "href": string
+          "people": Array<{
+            "guest": boolean
+            "name": string
+          }>
           "recap": string
+          "startedAt": string
           "title": string
+          "topic": string | null
         }>
         "upcoming": Array<{
           "at": string | null

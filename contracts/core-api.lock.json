@@ -14268,19 +14268,50 @@
                         "href": {
                           "type": "string"
                         },
+                        "people": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "guest": {
+                                "type": "boolean"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "guest",
+                              "name"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
                         "recap": {
+                          "type": "string"
+                        },
+                        "startedAt": {
                           "type": "string"
                         },
                         "title": {
                           "type": "string"
+                        },
+                        "topic": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
                         "at",
                         "callId",
                         "href",
+                        "people",
                         "recap",
-                        "title"
+                        "startedAt",
+                        "title",
+                        "topic"
                       ],
                       "type": "object"
                     },

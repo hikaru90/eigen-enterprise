@@ -10,9 +10,9 @@
     "sha256": "52877b31260342ed52ec9798cb76575ae646f10336f440e276fe1539e1009e1c"
   },
   "calls": {
-    "version": "1.12.0",
+    "version": "1.13.0",
     "repo": "hikaru90/ee-mod-calls",
-    "sha256": "8e5d25f17436ce9069cdcd585fc8336966192c5ce0789b0f262ff47c24d27444"
+    "sha256": "8a68525bc4d306d3a287ad180683a2c64dbb17ce108cfa4ae8a3acef1f80e661"
   },
   "connect-hub": {
     "version": "1.0.1",
@@ -25,9 +25,9 @@
     "sha256": "333902181be7b2928b9847355d0d96238139372d1f84e7d1675db8bbf9c7d2da"
   },
   "contribute": {
-    "version": "1.3.1",
+    "version": "1.3.2",
     "repo": "hikaru90/ee-mod-contribute",
-    "sha256": "1d0aeebd3c9c30cbe276981bbc09551216c73f9b1207ca74d5f1c2b72dc85e02"
+    "sha256": "c7d51545c1561d4682126b034e60e44f9baf9dfbafe14737603f82ba131f0b52"
   },
   "contribute-hub": {
     "version": "1.0.1",

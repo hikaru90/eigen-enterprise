@@ -22,10 +22,10 @@ describe('validateLock', () => {
     expect(readModulesLock()).toEqual([
       { id: 'brand', version: '1.5.2', repo: 'hikaru90/ee-mod-brand', sha256: '3c439d36532425567f19fcc09aec1f66851b15453c71d055d1c8ec7b2577425b' },
       { id: 'calendar', version: '1.11.0', repo: 'hikaru90/ee-mod-calendar', sha256: '52877b31260342ed52ec9798cb76575ae646f10336f440e276fe1539e1009e1c' },
-      { id: 'calls', version: '1.12.0', repo: 'hikaru90/ee-mod-calls', sha256: '8e5d25f17436ce9069cdcd585fc8336966192c5ce0789b0f262ff47c24d27444' },
+      { id: 'calls', version: '1.13.0', repo: 'hikaru90/ee-mod-calls', sha256: '8a68525bc4d306d3a287ad180683a2c64dbb17ce108cfa4ae8a3acef1f80e661' },
       { id: 'connect-hub', version: '1.0.1', repo: 'hikaru90/ee-mod-connect-hub', sha256: '31d441b424f1e864146c8c6a67058653c48ddc87164178bc7c8a9f86c68c752e' },
       { id: 'contacts', version: '1.3.1', repo: 'hikaru90/ee-mod-contacts', sha256: '333902181be7b2928b9847355d0d96238139372d1f84e7d1675db8bbf9c7d2da' },
-      { id: 'contribute', version: '1.3.1', repo: 'hikaru90/ee-mod-contribute', sha256: '1d0aeebd3c9c30cbe276981bbc09551216c73f9b1207ca74d5f1c2b72dc85e02' },
+      { id: 'contribute', version: '1.3.2', repo: 'hikaru90/ee-mod-contribute', sha256: 'c7d51545c1561d4682126b034e60e44f9baf9dfbafe14737603f82ba131f0b52' },
       { id: 'contribute-hub', version: '1.0.1', repo: 'hikaru90/ee-mod-contribute-hub', sha256: '496078de3c9b3d9b90710d5de12da9eaf729ebca449710160168c2079a47b9fe' },
       { id: 'coworkers', version: '1.4.1', repo: 'hikaru90/ee-mod-coworkers', sha256: '48842ea7d2416442a2b8b1f6eeee8e3559fd385e7272db5b7417f57a27e58725' },
       { id: 'crm', version: '0.3.1', repo: 'hikaru90/ee-mod-crm', sha256: 'df5201e4aef4a31a12517bd587344867877ac15b38175b9aa803dedc34edcea9' },
