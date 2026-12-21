@@ -132,15 +132,15 @@ describe('ai-usage-overview.svelte', () => {
   })
 
   it('hovering a day floats its readout over the bars: the card keeps its height (no layout shift, owner 12-21)', async () => {
+    // Component specs run without Tailwind (vitest.browser.config.ts): the float is the readout's
+    // `absolute` class over the chart's `relative` box, not a computed style or a measured height.
     render(AiUsageOverview, { overview, period: '7', scope: 'company', calls: [] })
     const chart = page.getByTestId('ai-usage-day').first()
-    const card = chart.element().closest('.rounded-lg') as HTMLElement
-    const before = card.getBoundingClientRect().height
     await chart.hover()
     const detail = page.getByTestId('ai-usage-day-detail')
     await expect.element(detail).toBeVisible()
-    expect(getComputedStyle(detail.element()).position).toBe('absolute')
-    expect(card.getBoundingClientRect().height).toBe(before)
+    expect(detail.element().classList.contains('absolute')).toBe(true)
+    expect(detail.element().parentElement?.closest('.relative')).not.toBeNull()
   })
 
   it('the call log lists the period’s calls one attempt at a time; a failed one shows its error', async () => {
