@@ -46,11 +46,12 @@ describe('kit rules', () => {
     expect(hits[0].message).toContain('PillTabs')
   })
 
-  it('lets PillTabs, avatars/dots/meters and the kit parts (ui/) through', () => {
+  it('lets PillTabs, avatars/dots/meters, a canvas strip (data-canvas-tabs) and the kit parts (ui/) through', () => {
     const use = `<PillTabs role="tablist" label="Views" tabs={tabs} current="a" />
 <span class="flex size-5 items-center justify-center rounded-full bg-muted"></span>
 <div class="h-2 overflow-hidden rounded-full bg-muted"></div>
-<span class="rounded-full bg-muted px-1.5">3</span>`
+<span class="rounded-full bg-muted px-1.5">3</span>
+<div class="flex items-center gap-0.5 border-t bg-muted/30 px-1 py-1" role="tablist" data-canvas-tabs aria-label="Sheets"></div>`
     expect(kitHits('x.svelte', use)).toEqual([])
     const track = `<div class="relative flex h-(--control-h) items-center gap-0.5 rounded-full bg-muted p-1 {className}" {role}></div>`
     expect(kitHits('src/lib/components/page/pill-tabs.svelte', track)).toEqual([])

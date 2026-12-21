@@ -117,7 +117,8 @@ export function kitHits(file: string, src: string): KitHit[] {
     }
     // A tab bar drawn by hand: a plain element that says it is a tablist, or the PillTabs track look
     // (rounded-full + bg-muted + p-0.5/p-1 together; an avatar, dot or meter has no track padding).
-    if (!tabHome && /^[a-z]/.test(name)) {
+    // A canvas's own strip of tabs (a spreadsheet's sheet tabs under its grid) says so with `data-canvas-tabs`.
+    if (!tabHome && /^[a-z]/.test(name) && !/\sdata-canvas-tabs[\s=>]/.test(tag)) {
       const tablist = /\srole=(?:"tablist"|'tablist')/.test(tag)
       const track = cls.some((c) => PILL.test(c)) && cls.some((c) => MUTED.test(c)) && cls.some((c) => TRACK_PAD.test(c))
       if (tablist || track) hit(m.index, 'hand-built-tabs', tag)
