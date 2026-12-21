@@ -766,7 +766,7 @@ describe('assistant panel', () => {
     await expect.element(page.getByTestId('memory-toast-gist')).toHaveTextContent('Acme renews in March')
   })
 
-  it('the header shows today’s AI use against the cap, red from 80 %; a click opens today's biggest uses as bars with links to all usage and the settings', async () => {
+  it('the header shows today’s AI use against the cap, red from 80 %; a click opens today’s biggest uses as bars with links to all usage and the settings', async () => {
     usageToday = { ...usageToday, spentUsd: 0.42, remainingUsd: 0.08 }
     await openPanel()
     const meter = page.getByTestId('assistant-usage')
