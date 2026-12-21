@@ -1,107 +1,107 @@
 {
   "brand": {
-    "version": "1.7.0",
+    "version": "1.7.1",
     "repo": "hikaru90/ee-mod-brand",
-    "sha256": "a3b4a9280a0cd0f1fb8834a7d9d6726150346ab2d2f6d2044fa4d8eabd94b8e4"
+    "sha256": "25e63b76db6aed1a37f3988ef734664879e4431a9b91f5a3040ea5045f32e5c6"
   },
   "calendar": {
-    "version": "1.12.0",
+    "version": "1.12.1",
     "repo": "hikaru90/ee-mod-calendar",
-    "sha256": "48e8429fc8a10ed52cb0f45583e946ae186c1215b1aa9032a6058a7c2d2f4795"
+    "sha256": "e8d592a687c127325bff83596aa84884ff30ddaf5929dd9ecd6c6eb85e654dc6"
   },
   "calls": {
-    "version": "1.14.0",
+    "version": "1.14.1",
     "repo": "hikaru90/ee-mod-calls",
-    "sha256": "e47be53f9eb21fbc7cfb32bffd34caf0e2c7bbce1989eb43a9f19719bf229086"
+    "sha256": "22262256d4b3c2447af8c44e278ba57f5387c0126133c8c208c89c90f8c073c3"
   },
   "connect-hub": {
-    "version": "1.1.0",
+    "version": "1.1.1",
     "repo": "hikaru90/ee-mod-connect-hub",
-    "sha256": "69ce56205db8ee6a05af88292a55d84d03c4318d8fc7bf32cb3435cc636b0925"
+    "sha256": "eaf6a3e57a1cbe77beec9caee40c6d47c59504b955f806279d32cc4d04c42858"
   },
   "contacts": {
-    "version": "1.5.0",
+    "version": "1.5.1",
     "repo": "hikaru90/ee-mod-contacts",
-    "sha256": "6a911b960a2d6753dc3e5bc0149dbdc58e1ee4dd806d927ee547ea0d97b51fbe"
+    "sha256": "987e40f3fef8c6004d31e17158920946f3748b9d9c2aa42f5931d2a02a3b507c"
   },
   "contribute": {
-    "version": "1.5.0",
+    "version": "1.5.1",
     "repo": "hikaru90/ee-mod-contribute",
-    "sha256": "907ee59e77424d2e347438382bed67017f9786046e3dc72afa26d27500bd468b"
+    "sha256": "b6e7da8cde5238fa04c3366f10df1e57b98fadf662aeda7c8a23fee58027f4d1"
   },
   "contribute-hub": {
-    "version": "1.1.0",
+    "version": "1.1.1",
     "repo": "hikaru90/ee-mod-contribute-hub",
-    "sha256": "51ac7ef7159d3d1b67b5cf1f3a805cba852b05f8e04cf134245727add41b1191"
+    "sha256": "2f60fa1eff451ed65757c0cd8586a2031f17b31bc2a321d63be29f2e6cc045d8"
   },
   "coworkers": {
-    "version": "1.5.0",
+    "version": "1.5.1",
     "repo": "hikaru90/ee-mod-coworkers",
-    "sha256": "de4ff2f02e4d54597ee75a5a746e6ce8380a3218ec539767599e46eff0ee4808"
+    "sha256": "d62c61bb255ccf02ca7406e2c4c9062d5f80a3ebfc6d7f1ecfac7813557e07c3"
   },
   "crm": {
-    "version": "0.4.0",
+    "version": "0.4.1",
     "repo": "hikaru90/ee-mod-crm",
-    "sha256": "4dc2714d9c8d184d75ea823e3ad9e83825eb204588e29a8031a25c6c9d320c3b"
+    "sha256": "dda0561d6c93ef1c8b11f7bc032439b2d5d35e92ab90eff32adbbc8c50ce3de9"
   },
   "demo": {
-    "version": "1.4.0",
+    "version": "1.4.1",
     "repo": "hikaru90/ee-mod-demo",
-    "sha256": "a1fa7346d019193863cd771c88e54fce8dcc280913c1a358995498fd7fa372f6"
+    "sha256": "60f8de41f3a9d7609812400334f443a9efea3ac9286357cfab72de12f32f7782"
   },
   "domains": {
-    "version": "1.4.0",
+    "version": "1.4.1",
     "repo": "hikaru90/ee-mod-domains",
-    "sha256": "d6b3fcc036740e9ccac81d3968151442b076d7f6bbe6cbdc8dbcf2768c709791"
+    "sha256": "3e3dea2a8cb5e89ca076f59ee4bd39772f65cc9d9b785c89133ab1c152fcfe7f"
   },
   "drive": {
-    "version": "1.7.0",
+    "version": "1.7.1",
     "repo": "hikaru90/ee-mod-drive",
-    "sha256": "120ca1bb9b81d4d1f3371e30fac083acbe7f3e2b3d63df080db48be5f6381535"
+    "sha256": "079f4e6904b3f238e673f2f6bbd200f9bb19daa7e81ec8429ee13d2d909679c5"
   },
   "messages": {
-    "version": "1.5.0",
+    "version": "1.5.1",
     "repo": "hikaru90/ee-mod-messages",
-    "sha256": "0c9b1a5873fa2fa3200780d47d144a1a0d7d713a4a59198f208b7bd909dfc211"
+    "sha256": "67b7e6c8b6d969615edc7df13374faa80392c994b568c2710d9fd40586d63338"
   },
   "module-hub": {
-    "version": "1.1.0",
+    "version": "1.1.1",
     "repo": "hikaru90/ee-mod-module-hub",
-    "sha256": "b9cec388199fffd203152430c27e10cd2bc6514f2672c0972bb91976097d29e3"
+    "sha256": "6b7ecda78db730b936f54713a468371c564b7405b0e77a36fda562f90be358da"
   },
   "recap": {
-    "version": "1.5.0",
+    "version": "1.5.1",
     "repo": "hikaru90/ee-mod-recap",
-    "sha256": "bea4c09f9a427e59855c214cb3842e830f5fc47f89d396ef6cf479b267a40f83"
+    "sha256": "8bbddc67793e35520ff0f899c58547083ea073b8e916b84c5db9830ea2620a25"
   },
   "repos": {
-    "version": "1.2.0",
+    "version": "1.2.1",
     "repo": "hikaru90/ee-mod-repos",
-    "sha256": "98df4dc946dfccbc1c90dfeeb5893170e8aecfa0008fecf109411aeee88f1618"
+    "sha256": "4104b955b953068b96132bb83d46f3bc57576f357b2190e2f0e87791175584be"
   },
   "search-console": {
-    "version": "0.11.0",
+    "version": "0.11.1",
     "repo": "hikaru90/ee-mod-search-console",
-    "sha256": "471b882f825179e1b10f4cef9bae4f3f4124ddb4ddb0d13fe71bf89cc4f18096"
+    "sha256": "cc62daf0f46a7624911f0b59ccc3cad539b2777a64151fc5cff1754d00ec4cfb"
   },
   "support": {
-    "version": "0.4.0",
+    "version": "0.4.1",
     "repo": "hikaru90/ee-mod-support",
-    "sha256": "ed35321c942bad11d24577c26df7b87feeda594f9646c560513a9527d69d6236"
+    "sha256": "ba24150ac400f53a3680c8595de0f263736ec97f3d42225f79422ce03dfaa633"
   },
   "trace-hub": {
-    "version": "1.1.0",
+    "version": "1.1.1",
     "repo": "hikaru90/ee-mod-trace-hub",
-    "sha256": "b77b728c1ae7e736d81401cff29a09a07eb4cf1b8b090321843494e408529c66"
+    "sha256": "6563e008ad78ba110ecb0ef3872a228053741d786520ca1d4e4bdafe40c34fdb"
   },
   "traces": {
-    "version": "2.1.0",
+    "version": "2.1.1",
     "repo": "hikaru90/ee-mod-traces",
-    "sha256": "f900854565a6fc8d6231c44e5b52f53cfb3c8c344fdfab0182b999fd7ec5ef89"
+    "sha256": "4d32af551f8d737d542edcd02f78242fc347d9484be7276c0430721e89563309"
   },
   "website": {
-    "version": "1.3.0",
+    "version": "1.3.1",
     "repo": "hikaru90/ee-mod-website",
-    "sha256": "f1bb4d2121b0efe41b5f2595d2a4237aa1c07c920f4d77fc9477f02ba9fc3a8c"
+    "sha256": "2e5b2f0c450f7141350f54dbc28155b8183cba2fed916ce82f20b24f775dcc77"
   }
 }
