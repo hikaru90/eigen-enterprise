@@ -19,6 +19,7 @@
   import MemoryPrivateSwitch from '$lib/components/memory-private-switch.svelte'
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
   import { Button } from '$lib/components/ui/button'
+  import PillTabs from '$lib/components/page/pill-tabs.svelte'
   import type { ShownError } from '$lib/errors/agent-report'
   import type { ReviewProjectResponse } from '$lib/memory/project-review-types'
   import type { ProjectTaskStatusFilter } from '$lib/memory/project-task-status-filter'
@@ -292,12 +293,6 @@
       completing = false
     }
   }
-
-  /** On a ghost xs Button: the chosen tab is the lit pill, the others sit flat on the track. */
-  const viewPillClass = (active: boolean) =>
-    active
-      ? 'surface-light font-medium'
-      : 'font-normal text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent'
 </script>
 
 <svelte:head><title>{docTitle(m.memory_task_project(), m.projects_title())}</title></svelte:head>
@@ -418,66 +413,27 @@
     {/if}
 
     <div class="flex flex-wrap items-center gap-2">
-      <div
-        class="inline-flex items-center gap-0.5 rounded-full bg-muted p-0.5"
+      <PillTabs
         role="tablist"
-        aria-label={m.graph_timeline_project_views_aria()}
-      >
-        <Button
-          variant="ghost"
-          size="xs"
-          role="tab"
-          class={viewPillClass(viewMode === 'list')}
-          aria-selected={viewMode === 'list'}
-          onclick={() => void setViewMode('list')}
-        >
-          {m.graph_timeline_project_view_list()}
-        </Button>
-        <Button
-          variant="ghost"
-          size="xs"
-          role="tab"
-          class={viewPillClass(viewMode === 'timeline')}
-          aria-selected={viewMode === 'timeline'}
-          onclick={() => void setViewMode('timeline')}
-        >
-          {m.graph_timeline_project_view_timeline()}
-        </Button>
-        {#if !readOnly}
-          <Button
-            variant="ghost"
-            size="xs"
-            role="tab"
-            class={viewPillClass(viewMode === 'kanban')}
-            aria-selected={viewMode === 'kanban'}
-            onclick={() => void setViewMode('kanban')}
-          >
-            {m.graph_timeline_project_view_kanban()}
-          </Button>
-        {/if}
-      </div>
+        label={m.graph_timeline_project_views_aria()}
+        current={viewMode}
+        tabs={[
+          { id: 'list' as const, label: m.graph_timeline_project_view_list() },
+          { id: 'timeline' as const, label: m.graph_timeline_project_view_timeline() },
+          ...(readOnly ? [] : [{ id: 'kanban' as const, label: m.graph_timeline_project_view_kanban() }]),
+        ]}
+        onselect={(mode) => void setViewMode(mode)}
+      />
 
-      <div
-        class="inline-flex items-center gap-0.5 rounded-full bg-muted p-0.5"
+      <PillTabs
         role="tablist"
-        aria-label={m.graph_timeline_project_status_filter_aria()}
-        data-testid="project-status-filter"
-      >
-        {#each statusFilterOptions as option (option.value)}
-          <Button
-            variant="ghost"
-            size="xs"
-            role="tab"
-            class={viewPillClass(statusFilter === option.value)}
-            aria-selected={statusFilter === option.value}
-            aria-label={option.label}
-            onclick={() => void setStatusFilter(option.value)}
-            data-testid="project-status-filter-{option.value}"
-          >
-            {option.label}
-          </Button>
-        {/each}
-      </div>
+        label={m.graph_timeline_project_status_filter_aria()}
+        testId="project-status-filter"
+        current={statusFilter}
+        tabs={statusFilterOptions.map((option) => ({ id: option.value, label: option.label }))}
+        tabTestId={(value) => `project-status-filter-${value}`}
+        onselect={(value) => void setStatusFilter(value)}
+      />
     </div>
 
     {#if !readOnly}

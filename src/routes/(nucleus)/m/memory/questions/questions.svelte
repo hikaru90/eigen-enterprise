@@ -4,6 +4,7 @@
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import PillTabs from '$lib/components/page/pill-tabs.svelte'
   import { Button } from '$lib/components/ui/button'
   import Input from '$lib/components/ui/input/input.svelte'
   import Textarea from '$lib/components/ui/textarea/textarea.svelte'
@@ -128,8 +129,6 @@
 
   const chip =
     'inline-flex h-6 items-center rounded-full bg-muted px-2.5 text-xs text-muted-foreground'
-  const filterChip = (on: boolean) =>
-    `inline-flex h-7 items-center rounded-full px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${on ? 'surface-light font-medium' : 'text-muted-foreground hover:text-foreground'}`
 </script>
 
 {#snippet message(id: string)}
@@ -187,25 +186,15 @@
     {/if}
     <fieldset class="flex min-w-0 flex-col gap-2">
       <legend class="sr-only">{m.questions_audience_label()}</legend>
-      <div class="inline-flex w-fit flex-wrap gap-0.5 rounded-full bg-muted p-0.5">
-        {#each audienceOptions as o (o.id)}
-          <label class="cursor-pointer">
-            <input
-              type="radio"
-              name="audience"
-              value={o.id}
-              checked={askOf === o.id}
-              onchange={() => (askOf = o.id)}
-              class="peer sr-only"
-              data-testid="question-audience-{o.id}"
-            />
-            <span
-              class="inline-flex h-8 items-center rounded-full px-3.5 text-sm text-muted-foreground hover:text-foreground peer-checked:surface-light peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
-              >{o.label}</span
-            >
-          </label>
-        {/each}
-      </div>
+      <PillTabs
+        role="radiogroup"
+        label={m.questions_audience_label()}
+        current={askOf}
+        tabs={audienceOptions}
+        tabTestId={(id) => `question-audience-${id}`}
+        onselect={(id) => (askOf = id)}
+      />
+      <input type="hidden" name="audience" value={askOf} />
       {#if askOf === 'chosen'}
         <div class="flex min-w-0 flex-col gap-2" data-testid="question-audience-picker">
           {#each pickSections as section (section.key)}
@@ -241,41 +230,29 @@
     {@render message('new')}
   </form>
 
-  <!-- eslint-disable svelte/no-navigation-without-resolve -- the filter links are resolve() of this page plus their query string -->
-  <nav class="flex min-w-0 flex-col gap-2" aria-label={m.questions_filter_label()}>
-    <div class="inline-flex w-fit flex-wrap gap-0.5 rounded-full bg-muted p-0.5">
-      {#each statusLinks as l (l.id)}
-        <a
-          href={`${resolve('/m/memory/questions')}${l.query}`}
-          class={filterChip(l.on)}
-          aria-current={l.on ? 'page' : undefined}
-          data-testid="questions-filter-{l.id}">{l.label}</a
-        >
-      {/each}
-    </div>
+  <!-- The filter links are resolve() of this page plus their query string. -->
+  <div class="flex min-w-0 flex-col gap-2">
+    <PillTabs
+      label={m.questions_filter_label()}
+      current={statusLinks.find((l) => l.on)?.id ?? null}
+      tabs={statusLinks.map((l) => ({ id: l.id, label: l.label, href: `${resolve('/m/memory/questions')}${l.query}` }))}
+      resolved
+      tabTestId={(id) => `questions-filter-${id}`}
+    />
     {#if tags.length > 0}
-      <div
-        class="inline-flex w-fit flex-wrap gap-0.5 rounded-full bg-muted p-0.5"
-        aria-label={m.questions_filter_tags_label()}
-        data-testid="questions-tag-filter"
-      >
-        <a
-          href={`${resolve('/m/memory/questions')}${queryOf({ tag: null })}`}
-          class={filterChip(!filter.tag)}
-          aria-current={!filter.tag ? 'page' : undefined}>{m.questions_filter_any_tag()}</a
-        >
-        {#each tags as t (t.tag)}
-          <a
-            href={`${resolve('/m/memory/questions')}${queryOf({ tag: t.tag })}`}
-            class={filterChip(filter.tag === t.tag)}
-            aria-current={filter.tag === t.tag ? 'page' : undefined}
-            data-testid="questions-tag-{t.tag}">#{t.tag}</a
-          >
-        {/each}
-      </div>
+      <PillTabs
+        label={m.questions_filter_tags_label()}
+        testId="questions-tag-filter"
+        current={filter.tag ?? null}
+        tabs={[
+          { id: null, label: m.questions_filter_any_tag(), href: `${resolve('/m/memory/questions')}${queryOf({ tag: null })}` },
+          ...tags.map((t) => ({ id: t.tag, label: `#${t.tag}`, href: `${resolve('/m/memory/questions')}${queryOf({ tag: t.tag })}` })),
+        ]}
+        resolved
+        tabTestId={(id) => (id === null ? undefined : `questions-tag-${id}`)}
+      />
     {/if}
-  </nav>
-  <!-- eslint-enable svelte/no-navigation-without-resolve -->
+  </div>
 
   {#if questions.length === 0}
     <p class="text-sm text-muted-foreground" data-testid="questions-empty">

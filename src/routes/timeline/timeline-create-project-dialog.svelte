@@ -5,6 +5,7 @@
   import PlusIcon from '@lucide/svelte/icons/plus'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import MemoryPrivateSwitch from '$lib/components/memory-private-switch.svelte'
+  import PillTabs from '$lib/components/page/pill-tabs.svelte'
   import { Button } from '$lib/components/ui/button'
   import * as Dialog from '$lib/components/ui/dialog'
   import { Input } from '$lib/components/ui/input'
@@ -117,24 +118,14 @@
 
       <div class="space-y-1.5">
         <Label class="text-xs">{m.graph_timeline_create_project_status()}</Label>
-        <div
-          class="inline-flex w-full gap-0.5 rounded-full bg-muted p-0.5"
+        <PillTabs
           role="group"
-          aria-label={m.graph_timeline_create_project_status()}
-        >
-          {#each statusOptions as option (option.id)}
-            <Button
-              variant="ghost"
-              size="xs"
-              class="flex-1 font-mono font-normal uppercase tracking-wide {status === option.id ? 'surface-light' : 'text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent'}"
-              aria-pressed={status === option.id}
-              disabled={busy}
-              onclick={() => (status = option.id)}
-            >
-              {option.label}
-            </Button>
-          {/each}
-        </div>
+          fill
+          label={m.graph_timeline_create_project_status()}
+          current={status}
+          tabs={statusOptions.map((option) => ({ ...option, disabled: busy }))}
+          onselect={(id) => (status = id)}
+        />
       </div>
 
       <MemoryPrivateSwitch
