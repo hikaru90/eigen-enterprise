@@ -508,7 +508,7 @@
         variant="outline"
         class="pointer-events-none border-current {rail
           ? 'absolute -top-2 -right-3 origin-top-right scale-75 bg-sidebar text-sidebar-foreground'
-          : 'ml-auto'}"
+          : 'ml-auto text-inherit'}"
         aria-label={rail
           ? undefined
           : attention
