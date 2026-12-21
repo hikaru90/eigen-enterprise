@@ -41,4 +41,6 @@
 // 1.13.0: OAuthErrorCode gains `revoked` (contracts/sdk/official/oauth.ts) — the provider withdrew a stored grant
 // (invalid_grant on refresh, the relay's grant_revoked), so a module offers connecting again instead of reporting a
 // fault; it was `upstream` before. Additive for the union; a module that maps it requires ^1.13.0.
-export const CORE_API_VERSION = '1.13.0'
+// 1.14.0: the business ledger is a Pro feature (owner 2026-12-21) — PlanFeature gains 'ledger' (planOf(ctx).includes /
+// assertIncluded), settings.plan_get gains `ledger`; additive. The ledger module requires ^1.14.0.
+export const CORE_API_VERSION = '1.14.0'

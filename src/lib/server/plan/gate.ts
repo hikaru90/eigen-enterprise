@@ -28,7 +28,7 @@ export const SMALL_WRITE_BYTES = 1024 * 1024
 const COWORKER_TOOLS: ReadonlySet<string> = new Set(['coworkers.turn', 'coworkers.create', 'coworkers.enable', 'coworkers.rhythm_create', 'coworkers.rhythm_run_now'])
 const BACKUP_TOOLS: ReadonlySet<string> = new Set(['kernel.backup_run', 'substrate.backup_status'])
 
-export const planRefusal = (what: 'people' | 'storage' | 'memories' | 'coworkers' | 'backups' | 'crm' | 'seo', message: string) => new KernelError('plan_limit', message, { limit: what })
+export const planRefusal = (what: 'people' | 'storage' | 'memories' | 'coworkers' | 'backups' | 'crm' | 'seo' | 'ledger', message: string) => new KernelError('plan_limit', message, { limit: what })
 export const isPlanRefusal = (err: unknown): err is KernelError => err instanceof KernelError && err.code === 'plan_limit'
 
 const FROM_THIRD = 'They come with Professional, from the 3rd person (Settings → Members).'
@@ -36,6 +36,7 @@ export const COWORKERS_NOT_INCLUDED = `AI co-workers are not part of the Free pl
 export const BACKUPS_NOT_INCLUDED = `Your own backups are not part of the Free plan. ${FROM_THIRD}`
 export const CRM_NOT_INCLUDED = 'The CRM is not part of the Free plan. It comes with Professional, from the 3rd person (Settings → Members). Nothing in it is deleted.'
 export const SEO_NOT_INCLUDED = 'SEO is not part of the Free plan. It comes with Professional, from the 3rd person (Settings → Members). The numbers already fetched stay readable.'
+export const LEDGER_NOT_INCLUDED = 'The business ledger is not part of the Free plan. It comes with Professional, from the 3rd person (Settings → Members). Everything already kept stays readable and exportable.'
 
 export function createPlanGate(deps: { plan: () => Plan | null; counts: PlanCounts }) {
   const { counts } = deps
@@ -61,6 +62,10 @@ export function createPlanGate(deps: { plan: () => Plan | null; counts: PlanCoun
     const l = await limits()
     if (l && !l.seo) throw planRefusal('seo', SEO_NOT_INCLUDED)
   }
+  const assertLedger = async () => {
+    const l = await limits()
+    if (l && !l.ledger) throw planRefusal('ledger', LEDGER_NOT_INCLUDED)
+  }
   /** How many more memories fit; null = no limit. */
   const memoryRoom = async (): Promise<number | null> => {
     const l = await limits()
@@ -75,8 +80,10 @@ export function createPlanGate(deps: { plan: () => Plan | null; counts: PlanCoun
     assertCrm,
     /** The SEO module's writes and syncs (it calls this itself: the numbers already fetched stay readable). */
     assertSeo,
+    /** The ledger module's writes (it calls this itself: everything already kept stays readable and exportable). */
+    assertLedger,
     /** Whether the plan includes a paid feature now (no plan = yes); counts people only. */
-    async includes(feature: 'coworkers' | 'backups' | 'crm' | 'seo'): Promise<boolean> {
+    async includes(feature: 'coworkers' | 'backups' | 'crm' | 'seo' | 'ledger'): Promise<boolean> {
       const l = await limits()
       return l === null || l[feature]
     },
@@ -122,6 +129,7 @@ export function createPlanGate(deps: { plan: () => Plan | null; counts: PlanCoun
         backups: l?.backups ?? true,
         crm: l?.crm ?? true,
         seo: l?.seo ?? true,
+        ledger: l?.ledger ?? true,
         nextPerson: next,
       })
     },

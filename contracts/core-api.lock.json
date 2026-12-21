@@ -1,5 +1,5 @@
 {
-  "coreApi": "1.13.0",
+  "coreApi": "1.14.0",
   "events": [
     {
       "module": "members",
@@ -57214,6 +57214,9 @@
           "crm": {
             "type": "boolean"
           },
+          "ledger": {
+            "type": "boolean"
+          },
           "limited": {
             "type": "boolean"
           },
@@ -57309,6 +57312,7 @@
           "backups",
           "coworkers",
           "crm",
+          "ledger",
           "limited",
           "memories",
           "nextPerson",
@@ -57360,6 +57364,9 @@
           "crm": {
             "type": "boolean"
           },
+          "ledger": {
+            "type": "boolean"
+          },
           "limited": {
             "type": "boolean"
           },
@@ -57455,6 +57462,7 @@
           "backups",
           "coworkers",
           "crm",
+          "ledger",
           "limited",
           "memories",
           "nextPerson",

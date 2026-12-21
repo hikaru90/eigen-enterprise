@@ -1394,6 +1394,7 @@
   "settings_plan_backups": "Eigene Backups",
   "settings_plan_crm": "CRM",
   "settings_plan_seo": "SEO",
+  "settings_plan_ledger": "Geschäftsbuch",
   "settings_plan_included": "enthalten",
   "settings_plan_from_third": "ab der 3. Person",
   "settings_plan_next_price": "Jede weitere Person kostet {price} im Monat.",

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { planV1 } from '../../../ee/src/fleet/protocol'
 import { amountFor, limitsFor, planFromEnv, planSchema, seatsFull, type Plan } from './plan'
 
-const FREE = { storageBytes: { base: 5, perSeat: 0 }, memories: { base: 10, perSeat: 0 }, coworkers: false, backups: false, crm: false, seo: false }
-const PRO = { storageBytes: { base: 0, perSeat: 10 }, memories: { base: 0, perSeat: 40 }, coworkers: true, backups: true, crm: true, seo: true }
+const FREE = { storageBytes: { base: 5, perSeat: 0 }, memories: { base: 10, perSeat: 0 }, coworkers: false, backups: false, crm: false, seo: false, ledger: false }
+const PRO = { storageBytes: { base: 0, perSeat: 10 }, memories: { base: 0, perSeat: 40 }, coworkers: true, backups: true, crm: true, seo: true, ledger: true }
 const free: Plan = { maxSeats: 2, tiers: [{ fromSeats: 1, limits: FREE }], upgrade: { seatCents: 3000 } }
 const pro: Plan = { maxSeats: null, tiers: [{ fromSeats: 1, limits: FREE }, { fromSeats: 3, limits: PRO }], upgrade: { seatCents: 3000 } }
 
