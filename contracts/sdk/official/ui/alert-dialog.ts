@@ -11,3 +11,5 @@ export { default as Title } from '$lib/components/ui/alert-dialog/alert-dialog-t
 export { default as Description } from '$lib/components/ui/alert-dialog/alert-dialog-description.svelte'
 export { default as Footer } from '$lib/components/ui/alert-dialog/alert-dialog-footer.svelte'
 export { default as Cancel } from '$lib/components/ui/alert-dialog/alert-dialog-cancel.svelte'
+export { default as Action } from '$lib/components/ui/alert-dialog/alert-dialog-action.svelte'
+export { default as Trigger } from '$lib/components/ui/alert-dialog/alert-dialog-trigger.svelte'

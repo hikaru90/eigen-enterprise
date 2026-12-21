@@ -219,7 +219,7 @@ the gate requires zero.
 
 | You need | Use | Sizes / variants |
 |---|---|---|
-| an action | `Button` | `default` 32 · `xs` 24 · `icon` 32 · `icon-xs` 24; variant `default` (ink), `outline`, `secondary`, `ghost`, `destructive`, `accent` (the one coloured button), `link` (text) |
+| an action | `Button` | `default` 32 · `xs` 24 · `icon` 32 · `icon-xs` 24; variant `default` (ink), `outline`, `secondary`, `ghost`, `destructive`, `accent` (the one coloured button), `link` (text); on the always-dark call stage `inverse` (toggles: `aria-pressed` turns it white) and `danger` (solid red: hang up / leave) |
 | a chip, tag, count, status | `Badge` | one height (24); variant `outline`, `secondary`, `muted`, `default`, `destructive`; `dot="on|wait|off|bad"` for status. `StatusPill` = Badge outline + dot |
 | a switch between views | `PillTabs` | one size: 32 track, 24 items; links (`href`), buttons (`onselect`) or form submits (`name`); `role` nav · group · tablist · radiogroup (arrow keys); items may carry a `count` (+ `countTone`) and be `disabled`; `fill` for full width |
 | a page title | `PageHeader` / `PageTitle` | renders `Heading level=1` in the 80px row |
