@@ -1394,6 +1394,7 @@
   "settings_plan_backups": "Eigene Backups",
   "settings_plan_crm": "CRM",
   "settings_plan_seo": "SEO",
+  "settings_plan_ledger": "Geschäftsbuch",
   "settings_plan_included": "enthalten",
   "settings_plan_from_third": "ab der 3. Person",
   "settings_plan_next_price": "Jede weitere Person kostet {price} im Monat.",
@@ -5414,5 +5415,13 @@
   "ui_error_plugin_off_ask": "Bitte einen Admin, es einzuschalten.",
   "ui_error_plugin_off_manage": "Du kannst es unter Einstellungen → Plugins wieder einschalten; alles darin bleibt erhalten.",
   "chat_voice_label": "Antworten vorlesen",
-  "ui_loading": "Wird geladen"
+  "ui_loading": "Wird geladen",
+  "activity_ledger_witness_now": "Das Geschäftsbuch von der Cloud bezeugen lassen",
+  "ledger_alarm_title": "Das Geschäftsbuch ist nicht mehr unverändert",
+  "ledger_alarm_body": "{ledger}, Eintrag {seq}",
+  "security_ledger_intact_title": "Geschäftsbuch",
+  "security_ledger_intact_ok": "Das Geschäftsbuch ist unverändert: Jeder Eintrag passt noch zu seiner Kette und zu dem, was die Cloud bezeugt hat.",
+  "security_ledger_intact_found": "Das Geschäftsbuch ist nicht mehr unverändert ({count}).",
+  "security_ledger_intact_why": "Das Geschäftsbuch belegt, was geschehen ist. Ein geänderter Eintrag heißt: Jemand hat die Geschichte umgeschrieben, oder die Daten sind beschädigt.",
+  "security_ledger_intact_fix": "Ändere nichts am Server. Stelle das neueste Backup von vor dem genannten Eintrag wieder her und melde dich beim Support."
 }

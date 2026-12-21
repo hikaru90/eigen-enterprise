@@ -37,7 +37,7 @@ describe('Settings → Members: copying an invite link', () => {
 describe('Settings → Members: the plan', () => {
   const plan = (over = {}) => ({
     limited: true, people: { used: 2, invited: 0, max: 2 }, storageBytes: { used: 1024 ** 3, max: 5 * 1024 ** 3 }, memories: { used: 10_000, max: 10_000 },
-    coworkers: false, backups: false, crm: false, seo: false, nextPerson: { seatCents: 3000, needsUpgrade: true }, ...over,
+    coworkers: false, backups: false, crm: false, seo: false, ledger: false, nextPerson: { seatCents: 3000, needsUpgrade: true }, ...over,
   })
   const withPlan = (role: 'owner' | 'admin', p: unknown) =>
     ({ data: { members: [], invites: [], groups: [], openJoin: false, privacy: { on: false, shownPeople: [] }, me: { id: 'me', role }, companyName: 'Kindred', plan: p }, form: null, params: {} }) as never

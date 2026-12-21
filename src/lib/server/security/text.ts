@@ -218,6 +218,16 @@ const TEXT: Record<SecurityCheckId, Text> = {
       listed: msg(m.security_public_booking_listed),
     },
   },
+  ledger_intact: {
+    href: '/settings/security',
+    title: plain(m.security_ledger_intact_title),
+    why: plain(m.security_ledger_intact_why),
+    fix: plain(m.security_ledger_intact_fix),
+    found: {
+      ok: msg(m.security_ledger_intact_ok),
+      found: msg(m.security_ledger_intact_found),
+    },
+  },
 }
 
 const ITEM: Record<NonNullable<CheckItem['code']>, (p: Params, o: In) => string> = {

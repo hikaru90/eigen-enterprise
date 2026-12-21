@@ -22,6 +22,8 @@ const limitsSchema = z.object({
   crm: z.boolean().default(false),
   /** The SEO module (Pro only, owner 2026-12-15). Absent = NOT included, as `crm`. */
   seo: z.boolean().default(false),
+  /** The business ledger (GoBD archive + bookkeeping). Pro only (owner 2026-12-21). Absent = NOT included, as crm/seo. */
+  ledger: z.boolean().default(false),
 })
 export type PlanLimits = z.infer<typeof limitsSchema>
 
@@ -70,6 +72,7 @@ export const planUsageSchema = z.object({
   backups: z.boolean(),
   crm: z.boolean(),
   seo: z.boolean(),
+  ledger: z.boolean(),
   /** The price of each further person (EUR cents per month, before VAT) and whether the owner must accept it first. */
   nextPerson: z.object({ seatCents: z.number(), needsUpgrade: z.boolean() }).nullable(),
 })

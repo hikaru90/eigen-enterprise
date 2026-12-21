@@ -28,6 +28,7 @@
     { id: 'backups', label: m.settings_plan_backups(), value: plan.backups ? m.settings_plan_included() : m.settings_plan_from_third(), note: null },
     { id: 'crm', label: m.settings_plan_crm(), value: plan.crm ? m.settings_plan_included() : m.settings_plan_from_third(), note: null },
     { id: 'seo', label: m.settings_plan_seo(), value: plan.seo ? m.settings_plan_included() : m.settings_plan_from_third(), note: null },
+    { id: 'ledger', label: m.settings_plan_ledger(), value: plan.ledger ? m.settings_plan_included() : m.settings_plan_from_third(), note: null },
   ])
 </script>
 

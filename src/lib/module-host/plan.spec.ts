@@ -12,7 +12,7 @@ vi.mock('$lib/server/plan', async () => {
   return { planGate: createPlanGate({ plan: () => live.plan, counts }) }
 })
 
-const FREE = { storageBytes: null, memories: null, coworkers: false, backups: false, crm: false, seo: false }
+const FREE = { storageBytes: null, memories: null, coworkers: false, backups: false, crm: false, seo: false, ledger: false }
 const free: Plan = { maxSeats: 2, tiers: [{ fromSeats: 1, limits: FREE }], upgrade: null }
 
 describe('ctx.plan', () => {

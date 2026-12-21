@@ -66,6 +66,8 @@ export type SecuritySources = {
   consoleHttp(): Promise<'redirects' | 'plain'>
   /** The switched-on booking pages; null while the calendar is off. */
   bookingPages(): Promise<Array<{ id: string; title: string; slug: string }> | null>
+  /** What is wrong with the business ledger (ledger/witness-run.ts ledgerFindings); null while no ledger has an event. */
+  ledgers(): Promise<Array<{ ledger: string; seq: number; reason: 'chain' | 'witness' }> | null>
 }
 
 export class CheckUnavailableError extends Error {}
@@ -248,6 +250,15 @@ const CHECKS: Record<SecurityCheckId, (s: SecuritySources) => Promise<Answer | n
     if (!pages) return null
     return ok(pages.length ? 'listed' : 'ok', { params: { count: pages.length }, items: pages.map((p) => ({ key: p.id, label: `${p.title} (/book/${p.slug})` })) })
   },
+  // The business ledger (plan/phase-business-ledger.md §4.1): a broken chain or a history Cloud witnessed differently.
+  ledger_intact: async (s) => {
+    const found = await s.ledgers()
+    if (found === null) return null
+    return fromItems(
+      found.map((f) => ({ key: `${f.ledger}:${f.seq}:${f.reason}`, label: `${f.ledger} #${f.seq}`, status: 'critical' as const })),
+      null,
+    )
+  },
 }
 
 function keyItem(k: SecurityKey, people: readonly SecurityPerson[]): CheckItem {
@@ -277,6 +288,7 @@ function readOnce(s: SecuritySources): SecuritySources {
     domains: once(() => s.domains()),
     consoleHttp: once(() => s.consoleHttp()),
     bookingPages: once(() => s.bookingPages()),
+    ledgers: once(() => s.ledgers()),
   }
 }
 

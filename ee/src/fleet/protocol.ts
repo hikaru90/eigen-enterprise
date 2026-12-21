@@ -295,6 +295,8 @@ export const planLimitsV1 = z.object({
   crm: z.boolean().default(false),
   /** The SEO module (Pro only, owner 2026-12-15): optional on the wire and absent = not included, as `crm`. */
   seo: z.boolean().default(false),
+  /** The business ledger (GoBD archive + bookkeeping). Pro only (owner 2026-12-21): optional on the wire, absent = not included, as `crm`/`seo`. */
+  ledger: z.boolean().default(false),
 })
 export type PlanLimitsV1 = z.infer<typeof planLimitsV1>
 

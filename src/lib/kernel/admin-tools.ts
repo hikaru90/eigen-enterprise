@@ -28,6 +28,7 @@ import { KERNEL_SHELL_TOOL_NAMES } from './shell-tools'
 import { KERNEL_PATTERN_TOOL_NAMES } from './pattern-tools'
 import { KERNEL_SEARCH_TOOL_NAMES } from './search-tools'
 import { KERNEL_SECURITY_TOOL_NAMES } from './security-tools'
+import { KERNEL_LEDGER_TOOL_NAMES } from './ledger-tools'
 import { isDirectHuman } from './principals'
 import { KERNEL_SETTINGS_TOOL_NAMES } from './settings-tools'
 import { KERNEL_TOOL_SEARCH_TOOL_NAMES } from './tool-search'
@@ -71,10 +72,11 @@ export const kernelManifest: ModuleManifest = {
   // `notifications`: a person's own notification devices (notification-tools.ts).
   // `decisions`: the decision plane's kinds, log and Needs you questions (decision-tools.ts, CB2).
   // `dashboard`: What's happening, the brain's activity digest (pattern-tools.ts), the person's inbox + section choice (dashboard-tools.ts) and the line under their greeting (greeting-tools.ts).
+  // `ledger`: the business ledgers' audit reads, head and chain check, and witnessing by Cloud now (ledger-tools.ts, plan/phase-business-ledger.md A0).
   // `security`: the read-only checks of this install, Settings → Security (security-tools.ts).
   // `search`: quick search, the ⌘K spotlight's results (search-tools.ts, wish b932e322).
   // `shell`: the sidebar's numbers and marks, what waits for the person in each part of the app (shell-tools.ts).
-  toolNamespaces: [KERNEL_MODULE_ID, 'settings', 'notifications', 'decisions', 'dashboard', 'search', 'security', 'shell'],
+  toolNamespaces: [KERNEL_MODULE_ID, 'settings', 'notifications', 'decisions', 'dashboard', 'search', 'security', 'shell', 'ledger'],
   tools: [
     ...KERNEL_ADMIN_TOOL_NAMES,
     ...KERNEL_SETTINGS_TOOL_NAMES,
@@ -101,6 +103,7 @@ export const kernelManifest: ModuleManifest = {
     ...KERNEL_GREETING_TOOL_NAMES,
     ...KERNEL_SHELL_TOOL_NAMES,
     ...KERNEL_SECURITY_TOOL_NAMES,
+    ...KERNEL_LEDGER_TOOL_NAMES,
     ...KERNEL_TOOL_SEARCH_TOOL_NAMES,
   ],
   permissions: { roles: ['admin'] },
