@@ -68,8 +68,21 @@ else
   echo "  none — every module runs its pinned release"
 fi
 
-say "building the release ($ARCH)"
+say "module host surface"
+# release.sh refuses a stale surface. When another session pushed a change without
+# regenerating it, the box still builds (regenerated here, box-only) and says so loudly.
 npx svelte-kit sync >/dev/null 2>&1 || true
+npx paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide >/dev/null 2>&1 || die "paraglide compile failed"
+node scripts/module-build/surface.mjs >/dev/null || die "surface generation failed"
+if ! git diff --quiet -- contracts/host-surface.lock.json contracts/host-surface.compatible.json src/lib/module-host/surface.generated.ts; then
+  git add contracts/host-surface.lock.json contracts/host-surface.compatible.json src/lib/module-host/surface.generated.ts
+  git -c user.name=box -c user.email=box@localhost commit -qm "LOCAL BOX BUILD ONLY (never push): host surface regenerated"
+  echo "  ⚠ GitHub main's host surface is stale — regenerated for this build only; push the regeneration to main"
+else
+  echo "  up to date"
+fi
+
+say "building the release ($ARCH)"
 bash scripts/release.sh "$ARCH" >"$WT/.box-release.log" 2>&1 || { tail -30 "$WT/.box-release.log"; die "release build failed — see $WT/.box-release.log"; }
 
 DIR="/var/lib/ee-local-release-$NAME"
