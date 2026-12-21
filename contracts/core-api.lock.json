@@ -36418,6 +36418,341 @@
         "properties": {},
         "type": "object"
       },
+      "module": "kernel",
+      "name": "ledger.status",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "ledgers": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "hash": {
+                  "type": "string"
+                },
+                "lastVerify": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "type": "string"
+                        },
+                        "ok": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "lastWitness": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "keyId": {
+                          "type": "string"
+                        },
+                        "seq": {
+                          "type": "number"
+                        },
+                        "witnessedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "keyId",
+                        "seq",
+                        "witnessedAt"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ledger": {
+                  "enum": [
+                    "archive",
+                    "journal"
+                  ],
+                  "type": "string"
+                },
+                "seq": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "updatedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "witnessState": {
+                  "enum": [
+                    "witnessed",
+                    "behind",
+                    "unwitnessed"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "hash",
+                "lastVerify",
+                "lastWitness",
+                "ledger",
+                "seq",
+                "updatedAt",
+                "witnessState"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "witnessing": {
+            "enum": [
+              "cloud",
+              "none"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "ledgers",
+          "witnessing"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "ledger": {
+            "enum": [
+              "archive",
+              "journal"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "ledger.verify",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "items": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "headHash": {
+                      "type": "string"
+                    },
+                    "headSeq": {
+                      "type": "number"
+                    },
+                    "ledger": {
+                      "enum": [
+                        "archive",
+                        "journal"
+                      ],
+                      "type": "string"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "headHash",
+                    "headSeq",
+                    "ledger",
+                    "ok"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "firstBadSeq": {
+                      "type": "number"
+                    },
+                    "ledger": {
+                      "enum": [
+                        "archive",
+                        "journal"
+                      ],
+                      "type": "string"
+                    },
+                    "ok": {
+                      "const": false,
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "firstBadSeq",
+                    "ledger",
+                    "ok",
+                    "reason"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "ledger.witness_now",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "unwitnessed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "current": {
+                "items": {
+                  "enum": [
+                    "archive",
+                    "journal"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "status": {
+                "const": "done",
+                "type": "string"
+              },
+              "witnessed": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "keyId": {
+                      "type": "string"
+                    },
+                    "ledger": {
+                      "enum": [
+                        "archive",
+                        "journal"
+                      ],
+                      "type": "string"
+                    },
+                    "seq": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "keyId",
+                    "ledger",
+                    "seq"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "current",
+              "status",
+              "witnessed"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
       "module": "members",
       "name": "members.get_company_language",
       "output": null,
@@ -39843,6 +40178,52 @@
         "roles": [
           "admin",
           "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "column": {
+            "description": "The board column: someday, active or completed.",
+            "enum": [
+              "someday",
+              "active",
+              "completed"
+            ],
+            "type": "string"
+          },
+          "project_entity_ids": {
+            "description": "The column’s projects top to bottom (ids from memory.company_projects); projects left out follow in the board’s order.",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "required": [
+          "column",
+          "project_entity_ids"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "memory.set_projects_board_order",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
           "member"
         ]
       }
@@ -53171,7 +53552,8 @@
               "mail_dkim",
               "mail_dmarc",
               "public_sites",
-              "public_booking"
+              "public_booking",
+              "ledger_intact"
             ],
             "type": "string"
           },
@@ -53256,7 +53638,8 @@
                     "mail_dkim",
                     "mail_dmarc",
                     "public_sites",
-                    "public_booking"
+                    "public_booking",
+                    "ledger_intact"
                   ],
                   "type": "string"
                 },
@@ -53395,7 +53778,8 @@
                     "mail_dkim",
                     "mail_dmarc",
                     "public_sites",
-                    "public_booking"
+                    "public_booking",
+                    "ledger_intact"
                   ],
                   "type": "string"
                 },
@@ -53549,7 +53933,8 @@
                     "mail_dkim",
                     "mail_dmarc",
                     "public_sites",
-                    "public_booking"
+                    "public_booking",
+                    "ledger_intact"
                   ],
                   "type": "string"
                 },
@@ -53688,7 +54073,8 @@
                     "mail_dkim",
                     "mail_dmarc",
                     "public_sites",
-                    "public_booking"
+                    "public_booking",
+                    "ledger_intact"
                   ],
                   "type": "string"
                 },
@@ -53842,7 +54228,8 @@
                     "mail_dkim",
                     "mail_dmarc",
                     "public_sites",
-                    "public_booking"
+                    "public_booking",
+                    "ledger_intact"
                   ],
                   "type": "string"
                 },
@@ -53981,7 +54368,8 @@
                     "mail_dkim",
                     "mail_dmarc",
                     "public_sites",
-                    "public_booking"
+                    "public_booking",
+                    "ledger_intact"
                   ],
                   "type": "string"
                 },
@@ -54086,7 +54474,8 @@
               "mail_dkim",
               "mail_dmarc",
               "public_sites",
-              "public_booking"
+              "public_booking",
+              "ledger_intact"
             ],
             "type": "string"
           }
@@ -54164,7 +54553,8 @@
                     "mail_dkim",
                     "mail_dmarc",
                     "public_sites",
-                    "public_booking"
+                    "public_booking",
+                    "ledger_intact"
                   ],
                   "type": "string"
                 },
@@ -54303,7 +54693,8 @@
                     "mail_dkim",
                     "mail_dmarc",
                     "public_sites",
-                    "public_booking"
+                    "public_booking",
+                    "ledger_intact"
                   ],
                   "type": "string"
                 },
