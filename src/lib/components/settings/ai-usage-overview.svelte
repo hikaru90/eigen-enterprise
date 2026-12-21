@@ -136,7 +136,7 @@
   <dl class="grid grid-cols-1 gap-3 sm:grid-cols-3">
     <div class="{card} p-4">
       <dt class="text-sm text-muted-foreground">{billing ? m.settings_aiusage_invoiced() : m.settings_aiusage_spend()}</dt>
-      <dd class="type-title mt-1" data-testid="ai-usage-spend">{amountOf(overview.totals)}</dd>
+      <dd class="type-display mt-1" data-testid="ai-usage-spend">{amountOf(overview.totals)}</dd>
       {#if billing}
         <dd class="text-xs text-muted-foreground" data-testid="ai-usage-provider-usd">
           {m.settings_aiusage_provider_cost({ amount: formatAiUsd(providerUsdOf(overview.totals)) })}
@@ -145,11 +145,11 @@
     </div>
     <div class="{card} p-4">
       <dt class="text-sm text-muted-foreground">{m.settings_aiusage_calls()}</dt>
-      <dd class="type-title mt-1" data-testid="ai-usage-calls">{count(overview.totals.calls)}</dd>
+      <dd class="type-display mt-1" data-testid="ai-usage-calls">{count(overview.totals.calls)}</dd>
     </div>
     <div class="{card} p-4">
       <dt class="text-sm text-muted-foreground">{m.settings_aiusage_tokens()}</dt>
-      <dd class="type-title mt-1" data-testid="ai-usage-tokens">{tokensOf(overview.totals)}</dd>
+      <dd class="type-display mt-1" data-testid="ai-usage-tokens">{tokensOf(overview.totals)}</dd>
       <dd class="text-xs text-muted-foreground">{m.settings_aiusage_cached({ tokens: formatTokens(overview.totals.cachedTokens) })}</dd>
     </div>
   </dl>

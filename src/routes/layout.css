@@ -1321,13 +1321,21 @@ select:not([multiple]):not([size]):not([data-slot]) {
 }
 
 /* THE TYPE SCALE (owner 2026-12-21: one scale, no hand-set sizes). Heading/Text (ui/typography) use these;
-   a raw text-[..px] is a kit-rules error. title = the page h1, section = h2, label = h3 / card and row
+   a raw text-[..px] is a kit-rules error. display = a big figure (stat tiles, amounts; never words), title = the page h1, section = h2, label = h3 / card and row
    titles, body = running text, small = meta and control labels, mono = ids, times, counts. */
 @utility type-title {
   font-size: 1.375rem;
   line-height: 1.25;
   font-weight: 500;
   letter-spacing: -0.02em;
+}
+/* Big figures only (a stat tile's number, an amount being chosen): never words. */
+@utility type-display {
+  font-size: 1.75rem;
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
 }
 @utility type-section {
   font-size: 0.9375rem;

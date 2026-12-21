@@ -354,8 +354,8 @@
         ><span id="compose-heading">{subject.trim() || TITLES[draft.mode]()}</span></button
       >
     {:else}
-      <Heading level={3} id="compose-heading" class="min-w-0 flex-1 truncate">
-        {TITLES[draft.mode]()}
+      <Heading level={3} id="compose-heading" class="flex-1">
+        <span class="truncate">{TITLES[draft.mode]()}</span>
       </Heading>
       <Button
         type="button"

@@ -5413,5 +5413,6 @@
   "ui_error_open_plugins": "Einstellungen → Plugins öffnen",
   "ui_error_plugin_off_ask": "Bitte einen Admin, es einzuschalten.",
   "ui_error_plugin_off_manage": "Du kannst es unter Einstellungen → Plugins wieder einschalten; alles darin bleibt erhalten.",
-  "chat_voice_label": "Antworten vorlesen"
+  "chat_voice_label": "Antworten vorlesen",
+  "ui_loading": "Wird geladen"
 }

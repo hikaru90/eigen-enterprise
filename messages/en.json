@@ -5413,5 +5413,6 @@
   "ui_error_open_plugins": "Open Settings → Plugins",
   "ui_error_plugin_off_ask": "Ask an admin to switch it on.",
   "ui_error_plugin_off_manage": "You can switch it on again in Settings → Plugins; everything in it is kept.",
-  "chat_voice_label": "Read replies aloud"
+  "chat_voice_label": "Read replies aloud",
+  "ui_loading": "Loading"
 }

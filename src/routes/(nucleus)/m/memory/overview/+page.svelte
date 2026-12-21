@@ -55,7 +55,7 @@
     ] as tile (tile.id)}
       <div class="rounded-md border border-border bg-card px-3 py-2" data-testid="overview-tile-{tile.id}">
         <dt class="text-xs text-muted-foreground">{tile.label}</dt>
-        <dd class="type-title tabular-nums text-foreground">{nf.format(tile.value)}</dd>
+        <dd class="type-display text-foreground">{nf.format(tile.value)}</dd>
       </div>
     {/each}
   </dl>

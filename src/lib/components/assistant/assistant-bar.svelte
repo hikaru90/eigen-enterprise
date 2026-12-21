@@ -334,7 +334,7 @@
           <Button
             type="submit"
             size="icon"
-            class="shrink-0 rounded-full"
+            class="shrink-0"
             aria-label={m.chat_bar_ask()}
             disabled={!value.trim() || assistant.door.busy}
             data-testid="assistant-spotlight-submit"

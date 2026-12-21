@@ -346,3 +346,5 @@ export * as Item from '$lib/components/ui/item'
 export * as Empty from '$lib/components/ui/empty'
 export * as Kbd from '$lib/components/ui/kbd'
 export { Spinner } from '$lib/components/ui/spinner'
+/** One of N with radio semantics (a form choice); a view switch is PillTabs (role radiogroup when it is a choice). */
+export * as RadioGroup from '$lib/components/ui/radio-group'

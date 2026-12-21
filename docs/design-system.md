@@ -221,20 +221,22 @@ the gate requires zero.
 |---|---|---|
 | an action | `Button` | `default` 32 · `xs` 24 · `icon` 32 · `icon-xs` 24; variant `default` (ink), `outline`, `secondary`, `ghost`, `destructive`, `accent` (the one coloured button), `link` (text) |
 | a chip, tag, count, status | `Badge` | one height (24); variant `outline`, `secondary`, `muted`, `default`, `destructive`; `dot="on|wait|off|bad"` for status. `StatusPill` = Badge outline + dot |
-| a switch between views | `PillTabs` | one size: 32 track, 24 items; links (`href`), buttons (`onselect`) or form submits (`name`) |
+| a switch between views | `PillTabs` | one size: 32 track, 24 items; links (`href`), buttons (`onselect`) or form submits (`name`); `role` nav · group · tablist · radiogroup (arrow keys); items may carry a `count` (+ `countTone`) and be `disabled`; `fill` for full width |
 | a page title | `PageHeader` / `PageTitle` | renders `Heading level=1` in the 80px row |
 | a section title | `SectionHeader` | renders `Heading level=2` |
 | a card / panel / dialog / group title | `Heading level={3}` | (`as` changes only the tag) |
 | any other words | `Text` | `size` body 14 · small 12 · mono 12; `tone` muted/destructive/success; `as="p"` for paragraphs, `span` (default) for a line in a row |
 | a person | `UserAvatar` (on `Avatar`) | `sm` 24 · `default` 32 · `lg` 48 · `xl` 96; `round` for a circle; `presence` adds the dot |
-| a row in a list (clickable or not) | `Item` (`Item.Root`, `Media`, `Content`, `Title`, `Description`, `Actions`) | variant `default`/`outline`/`muted` |
+| a row in a list (clickable or not) | `Item` (`Item.Root`, `Media`, `Content`, `Title`, `Description`, `Actions`) | variant `default`/`outline`/`muted`; `href` makes it a link row, the `child` snippet wraps your own `<button>`; a toggle chip with a picture is an outline Item, `rounded-full` |
 | a menu entry | `DropdownMenu` / `Command` items | — |
 | nothing here yet | `Empty` | icon, title, description, action |
 | a key hint | `Kbd` | — |
 | loading | `Spinner` / `Skeleton` | — |
-| a form field | `Field` + `Input`/`Select`/`Textarea`/`Switch`/`Checkbox` | — |
+| a form field | `Field` + `Input`/`Select`/`Textarea`/`Switch`/`Checkbox`/`RadioGroup` | — |
+| a big figure (stat tile, amount) | `Text size="display"` / `type-display` | 28px, never words |
+| a person chip | `Badge` with a `UserAvatar size="sm"` first | the badge tightens its inset itself |
 
-The type scale (`Heading`/`Text`, or the `type-*` utilities inside a kit part): **title** 22px medium ·
+The type scale (`Heading`/`Text`, or the `type-*` utilities inside a kit part): **display** 28px medium (a big figure — a stat tile's number, an amount — never words) · **title** 22px medium ·
 **section** 15px medium · **label** 14px medium · **body** 14px · **small** 12px · **mono** 12px. No
 `text-[…px]`, `text-base/lg/xl…`, `leading-*` or `tracking-*` nudges outside the kit.
 
@@ -264,6 +266,10 @@ One gutter (24px) and one bar height (56px) line the whole screen up:
   centred in it, and every label starts at the same x.
 - Every page uses `PageFrame` + `PageHeader` (or `PageTitle` in a second sidebar), so the title, its
   actions and the tabs are in the same place on every page.
+- Canvas items drawn at a computed position (calendar event blocks, markers: `absolute` + an inline position
+  style) are not controls in the flow; they keep their own box but their text is on the type scale.
+- Brand artwork (Brand's specimens, posters, social graphics) draws the company's own typography: its sizes are
+  the artwork's, not the app's.
 
 ## Page frame (app shell, C3b — binding)
 

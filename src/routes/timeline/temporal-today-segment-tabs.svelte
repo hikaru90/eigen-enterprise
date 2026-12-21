@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { NowSegment } from './temporal-events-utils'
   import { m } from '$lib/paraglide/messages.js'
+  import PillTabs from '$lib/components/page/pill-tabs.svelte'
 
   type TimelineSegmentTabCounts = {
     todo: number
@@ -16,50 +17,25 @@
 
   let { segment, tabCounts, onSegmentChange }: Props = $props()
 
-  const todayTabItems = $derived([
+  // The kit's PillTabs as tabs (owner 2026-12-21: shadcn for everything): each segment with its count,
+  // the overdue count red while there is any.
+  const tabs = $derived([
+    { id: 'todo' as const, label: m.graph_timeline_pill_todo(), count: tabCounts.todo },
     {
-      segment: 'todo' as const,
-      count: tabCounts.todo,
-      label: m.graph_timeline_pill_todo(),
-      countClass: 'text-foreground',
-    },
-    {
-      segment: 'overdue' as const,
-      count: tabCounts.overdue,
+      id: 'overdue' as const,
       label: m.graph_timeline_pill_overdue(),
-      countClass: tabCounts.overdue > 0 ? 'text-destructive' : 'text-foreground',
+      count: tabCounts.overdue > 0 ? tabCounts.overdue : '—',
+      countTone: tabCounts.overdue > 0 ? ('destructive' as const) : ('default' as const),
     },
-    {
-      segment: 'done' as const,
-      count: tabCounts.done,
-      label: m.graph_timeline_pill_done(),
-      countClass: 'text-primary',
-    },
-  ] as const)
+    { id: 'done' as const, label: m.graph_timeline_pill_done(), count: tabCounts.done, countTone: 'primary' as const },
+  ])
 </script>
 
-<div
-  class="grid w-full grid-cols-3 gap-0.5 rounded-2xl bg-muted p-0.5"
+<PillTabs
   role="tablist"
-  aria-label={m.graph_timeline_tasks_segments_aria()}
->
-  {#each todayTabItems as tab (tab.segment)}
-    <button
-      type="button"
-      role="tab"
-      aria-selected={segment === tab.segment}
-      class="flex cursor-pointer flex-col items-center justify-center rounded-xl px-1.5 py-1.5 text-center transition-colors {segment ===
-      tab.segment
-        ? 'surface-light'
-        : 'bg-transparent text-muted-foreground hover:text-foreground'}"
-      onclick={() => onSegmentChange(tab.segment)}
-    >
-      <p class="type-section tabular-nums {segment === tab.segment ? '' : tab.countClass}">
-        {tab.count > 0 || tab.segment !== 'overdue' ? tab.count : '—'}
-      </p>
-      <p class="type-small {segment === tab.segment ? 'font-medium' : 'font-normal'}">
-        {tab.label}
-      </p>
-    </button>
-  {/each}
-</div>
+  fill
+  label={m.graph_timeline_tasks_segments_aria()}
+  current={segment}
+  {tabs}
+  onselect={onSegmentChange}
+/>

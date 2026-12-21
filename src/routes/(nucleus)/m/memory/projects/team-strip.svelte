@@ -1,4 +1,5 @@
 <script lang="ts">
+  import * as Item from '$lib/components/ui/item'
   import { Badge } from '$lib/components/ui/badge'
   import { Heading } from '$lib/components/ui/typography'
   import UserAvatar from '$lib/components/user-avatar.svelte'
@@ -28,11 +29,12 @@
     {#each team.rows as row (row.id)}
       {@const on = selected === row.id}
       <li class="shrink-0">
+        <!-- A toggle chip: the kit's Item (outline, pill-shaped) around the button. -->
+        <Item.Root variant="outline" size="xs" class="rounded-full bg-card {on ? 'border-foreground' : ''}">
+          {#snippet child({ props })}
         <button
+          {...props}
           type="button"
-          class="flex items-center gap-2.5 rounded-full border bg-card py-1.5 pr-4 pl-2.25 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring {on
-            ? 'border-foreground'
-            : 'border-border'}"
           aria-pressed={on}
           aria-label={m.projects_team_filter({ name: row.name })}
           title={row.topProjects.map((p) => p.label).join(' · ')}
@@ -50,7 +52,7 @@
             class="[--presence-ring:var(--card)]"
             dotTestid="team-row-presence"
           />
-          <span class="flex flex-col leading-tight">
+          <span class="flex flex-col">
             <span class="flex items-center gap-1.5 type-body text-foreground">
               {row.name}
               {#if row.kind === 'coworker'}
@@ -79,6 +81,8 @@
             />
           </svg>
         </button>
+          {/snippet}
+        </Item.Root>
       </li>
     {/each}
   </ul>

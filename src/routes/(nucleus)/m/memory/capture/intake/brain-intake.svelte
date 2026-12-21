@@ -46,7 +46,7 @@
     {#each INTAKE_PERIODS as period (period)}
       <div class="rounded-sm border border-border px-3 py-2" data-testid="intake-total-{period}">
         <dt class="text-xs text-muted-foreground">{intakePeriodLabel(period)}</dt>
-        <dd class="type-title tabular-nums text-foreground">{intake.totals[period]}</dd>
+        <dd class="type-display text-foreground">{intake.totals[period]}</dd>
       </div>
     {/each}
   </dl>

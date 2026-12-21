@@ -228,7 +228,7 @@
   {#if picked.length + emails.length > 0}
     <div class="flex flex-wrap gap-1.5" data-testid="{idPrefix}-guests-picked">
       {#each picked as p (p.id)}
-        <Badge variant="secondary" class="gap-1 pl-0.5" data-testid="{idPrefix}-person-chip" data-member={p.id}>
+        <Badge variant="secondary" class="gap-1" data-testid="{idPrefix}-person-chip" data-member={p.id}>
           <UserAvatar name={p.name} image={p.image ?? null} size="sm" />
           {p.name}
           <button type="button" class="opacity-60 hover:opacity-100" aria-label={m.calls_form_remove({ email: p.name })} onclick={() => toggleMember(p.id)}

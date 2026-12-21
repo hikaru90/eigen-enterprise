@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Loader2Icon from '@lucide/svelte/icons/loader-2';
 	import { cn } from "$lib/utils.js";
+	import { m } from "$lib/paraglide/messages.js";
 	import type { SVGAttributes } from "svelte/elements";
 
 	let {
@@ -12,7 +13,7 @@
 		color,
 		stroke,
 		className: legacyClassName,
-		"aria-label": ariaLabel = "Loading",
+		"aria-label": ariaLabel = m.ui_loading(),
 		...restProps
 	}: SVGAttributes<SVGSVGElement> = $props();
 </script>

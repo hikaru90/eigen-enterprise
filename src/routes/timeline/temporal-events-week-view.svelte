@@ -128,7 +128,7 @@
             {#each placements.filter((p) => p.dayIndex === dayIndex) as p (`${p.item.id}-${p.startMinutes}`)}
               <button
                 type="button"
-                class="pointer-events-auto absolute left-0.5 right-0.5 overflow-hidden rounded-sm border px-1 py-0.5 text-left text-xs leading-tight shadow-sm {selectedItemId ===
+                class="pointer-events-auto absolute left-0.5 right-0.5 flex items-start overflow-hidden rounded-sm border px-1 py-0.5 text-left type-small shadow-sm {selectedItemId ===
                 p.item.id
                   ? 'ring-primary ring-2'
                   : ''}"

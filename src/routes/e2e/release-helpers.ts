@@ -1634,7 +1634,8 @@ async function exerciseMemoryUi(page: Page): Promise<void> {
 
   await page.getByRole('link', { name: 'Tasks', exact: true }).click()
   for (const segment of ['To do', 'Done', 'Overdue'] as const) {
-    const segTab = page.getByRole('tab', { name: segment, exact: true })
+    // The segment tab's name is its label and its count ("To do 3").
+    const segTab = page.getByRole('tab', { name: new RegExp(`^${segment}`) })
     if (await segTab.isVisible().catch(() => false)) {
       await segTab.click()
     }
