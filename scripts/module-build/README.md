@@ -41,7 +41,8 @@ modules/<id>/
   load or `null`), `page { load, actions, render, client }` and/or `endpoint`. `render(props)` is a
   `svelte/server` render of a generated island root: the layouts' `+layout.svelte` (outer → inner,
   `data = props.layoutData[level]`, `children` snippet) around `+page.svelte` (`data`, `form`).
-- `client/<entry>.js`: one entry per page (`page.client`, a path under `client/`), exporting
+- `client/pages.js`: ONE entry for all of the module's pages (every `page.client`; its root shows the page for
+  `props.route`, so a layout the pages share stays mounted between them), plus one per embed, each exporting
   `hydrate(target, props)` → `{ update, destroy }`; each entry is its own self-contained bundle (no shared chunks), so two islands of one module share no shim state.
   Vite `base` is `/_modules/<id>/<version>/`. `client/<id>.css`: the module's Tailwind.
 - `migrations/`: copied as is.

@@ -111,6 +111,7 @@ export async function load(
     url: event.url.href,
     params,
     status: 200,
+    route: route.pattern,
   }
   // page.data inside the module = the core's layout data + the module's (module keys win), as
   // SvelteKit gives a page; coreData reaches the server render only, never the payload.

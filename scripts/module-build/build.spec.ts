@@ -92,7 +92,9 @@ describe('module build: the hello fixture', () => {
     expect((mod.manifest as { id: string }).id).toBe('hello')
     const hello = mod.routes.find((r) => r.pattern === '/m/hello')!
     expect(hello.layoutLoads).toHaveLength(1)
-    expect(hello.page?.client).toBe('m-hello.js')
+    // One client entry for all of a module's pages: a layout they share stays mounted between them.
+    expect(hello.page?.client).toBe('pages.js')
+    expect(new Set(mod.routes.filter((r) => r.page).map((r) => r.page!.client))).toEqual(new Set(['pages.js']))
   })
 
   it('runs loads (through the host surface), actions, endpoints and tools', async () => {
@@ -149,7 +151,7 @@ describe('module build: the hello fixture', () => {
     )
   })
 
-  it('writes one client entry per page and the module css', () => {
+  it('writes one client entry for all pages and the module css', () => {
     for (const r of mod.routes.filter((r) => r.page)) {
       const entry = readFileSync(path.join(OUT, 'client', r.page!.client), 'utf8')
       expect(entry).toMatch(/export\s*\{[^}]*\bhydrate\b/)

@@ -31,7 +31,7 @@ import {
   officialModuleJson,
 } from '../../contracts/official-module.ts'
 import { readOfficialRelease } from './official-modules.mjs'
-import { entryName, scanEmbeds, scanRoutes, underPrefix } from './routes.mjs'
+import { scanEmbeds, scanRoutes, underPrefix } from './routes.mjs'
 import {
   CLIENT_BRIDGES,
   CLIENT_CORE_REDIRECTS,
@@ -143,6 +143,8 @@ function generate(dir, routes, embeds, gen) {
     `import { withRenderProps } from ${js(path.join(SHIMS, 'server/render-props.ts'))}`,
     `const METHODS = ${js(MODULE_HTTP_METHODS)}`,
     `const renderWith = (Root) => (props) => withRenderProps(props, () => { const { coreData: _core, ...island } = props; const r = render(Root, { props: { island } }); return { html: r.body, head: r.head } })`,
+    // A page's server render always shows its own route (the client learns it from the core's payload, props.route).
+    `const renderPage = (Root, route) => { const r = renderWith(Root); return (props) => r({ ...props, route }) }`,
     `const endpointOf = (mod, file) => { const out = {}; for (const m of METHODS) if (typeof mod[m] === 'function') out[m] = mod[m]; if (!Object.keys(out).length) throw new Error(file + ': exports no HTTP method'); return out }`,
     `const loadOf = (mod, file) => { if (mod.load !== undefined && typeof mod.load !== 'function') throw new Error(file + ': load is not a function'); return mod.load ?? null }`,
     `const actionsOf = (mod, file) => { const a = mod.actions; if (a === undefined) return undefined; if (!a || typeof a !== 'object' || Object.values(a).some((f) => typeof f !== 'function')) throw new Error(file + ': actions must be an object of functions'); return a }`,
@@ -158,43 +160,77 @@ function generate(dir, routes, embeds, gen) {
     server.push(star ? `import * as ${name} from ${js(file)}` : `import ${name} from ${js(file)}`)
     return name
   }
-  routes.forEach((route, i) => {
+  // One island root and one client entry for ALL of the module's pages (owner 2026-12-21: moving between a
+  // module's pages rebuilt the whole page — its header and tabs included — because every page was its own
+  // entry). The root picks the page by `island.route` (the route pattern, set by the core's page host); a
+  // layout two routes share is the same component, so it stays mounted and only the page inside it changes.
+  const pageRoutes = routes.filter((r) => r.page)
+  let pagesRoot = null
+  const PAGES_ENTRY = 'pages'
+  if (pageRoutes.length) {
+    const lines = ['<script module>']
+    const comp = new Map()
+    const compName = (file, prefix) => {
+      if (!comp.has(file)) {
+        const name = `${prefix}${comp.size}`
+        comp.set(file, name)
+        lines.push(`  import ${name} from ${js(file)}`)
+      }
+      return comp.get(file)
+    }
+    const table = pageRoutes.map((route) => {
+      const chain = route.layouts
+        .map((l, li) => (l.svelte ? `{ C: ${compName(l.svelte, 'L')}, li: ${li} }` : null))
+        .filter(Boolean)
+      return `    ${js(route.pattern)}: { layouts: [${chain.join(', ')}], page: ${compName(route.page.svelte, 'P')} },`
+    })
+    lines.push(
+      '  const ROUTES = {',
+      ...table,
+      '  }',
+      '</script>',
+      '',
+      '<script>',
+      '  let { island } = $props()',
+      '  const r = $derived(ROUTES[island.route])',
+      '</script>',
+      '',
+      '{#snippet chain(i)}',
+      '  {#if i < r.layouts.length}',
+      '    {@const L = r.layouts[i]}',
+      '    <L.C data={island.layoutData[L.li]}>{@render chain(i + 1)}</L.C>',
+      '  {:else}',
+      '    <r.page data={island.data} form={island.form} />',
+      '  {/if}',
+      '{/snippet}',
+      '',
+      '{#if !r}',
+      // Fail loud: a payload without a known route is a core/bundle mismatch, never a blank page.
+      '  {(() => { throw new Error(`module island: no page for route ${JSON.stringify(island.route)}`) })()}',
+      '{:else}',
+      '  {@render chain(0)}',
+      '{/if}',
+      '',
+    )
+    const rootFile = path.join(gen, 'root-pages.svelte')
+    writeFileSync(rootFile, lines.join('\n'))
+    const entryFile = path.join(gen, 'entry-pages.svelte.js')
+    writeFileSync(entryFile, clientEntrySource(rootFile))
+    clientEntries[PAGES_ENTRY] = entryFile
+    pagesRoot = imp(rootFile, false)
+  }
+  routes.forEach((route) => {
     const layoutLoads = route.layouts.map((l) =>
       l.server ? `loadOf(${imp(l.server, true)}, ${js(l.server)})` : 'null',
     )
     const parts = [`pattern: ${js(route.pattern)}`, `layoutLoads: [${layoutLoads.join(', ')}]`]
     if (route.page) {
-      // The island root: module layouts (outer → inner) around the page.
-      const lines = ['<script>']
-      route.layouts.forEach(
-        (l, li) => l.svelte && lines.push(`  import L${li} from ${js(l.svelte)}`),
-      )
-      lines.push(
-        `  import Page from ${js(route.page.svelte)}`,
-        '  let { island } = $props()',
-        '</script>',
-        '',
-      )
-      let markup = '<Page data={island.data} form={island.form} />'
-      for (let li = route.layouts.length - 1; li >= 0; li--) {
-        if (route.layouts[li].svelte)
-          markup = `<L${li} data={island.layoutData[${li}]}>${markup}</L${li}>`
-      }
-      lines.push(markup, '')
-      const rootFile = path.join(gen, `root-${i}.svelte`)
-      writeFileSync(rootFile, lines.join('\n'))
-      const name = entryName(route.pattern)
-      if (clientEntries[name]) throw new Error(`two pages share the client entry name "${name}"`)
-      const entryFile = path.join(gen, `entry-${i}.svelte.js`)
-      writeFileSync(entryFile, clientEntrySource(rootFile))
-      clientEntries[name] = entryFile
       const page = route.page.server ? imp(route.page.server, true) : null
-      const root = imp(rootFile, false)
       const pageParts = [
         page ? `load: loadOf(${page}, ${js(route.page.server)}) ?? undefined` : null,
         page ? `actions: actionsOf(${page}, ${js(route.page.server)})` : null,
-        `render: renderWith(${root})`,
-        `client: ${js(`${name}.js`)}`,
+        `render: renderPage(${pagesRoot}, ${js(route.pattern)})`,
+        `client: ${js(`${PAGES_ENTRY}.js`)}`,
       ].filter(Boolean)
       parts.push(`page: { ${pageParts.join(', ')} }`)
     }
