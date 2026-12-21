@@ -6,6 +6,7 @@
   import ListFilter from '@lucide/svelte/icons/list-filter'
   import Plus from '@lucide/svelte/icons/plus'
   import Table2 from '@lucide/svelte/icons/table-2'
+  import Users from '@lucide/svelte/icons/users'
   import X from '@lucide/svelte/icons/x'
   import { tick, type Snippet } from 'svelte'
   import { Button } from '$lib/components/ui/button'
@@ -196,7 +197,7 @@
       class="min-w-0"
       label={m.records_views()}
       current={activeViewId}
-      tabs={views.map((v) => ({ id: v.id, label: v.name, icon: v.kind === 'board' ? Kanban : Table2, title: v.shared ? m.records_shared() : undefined }))}
+      tabs={views.map((v) => ({ id: v.id, label: v.name, icon: v.kind === 'board' ? Kanban : Table2, title: v.shared ? m.records_shared() : undefined, iconEnd: v.shared ? Users : undefined, iconEndLabel: v.shared ? m.records_shared() : undefined }))}
       tabTestId={() => 'records-view-tab'}
       onselect={onSelectView}
     />

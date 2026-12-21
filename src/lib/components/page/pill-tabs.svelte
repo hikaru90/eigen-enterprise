@@ -22,6 +22,9 @@
     label: string
     href?: string
     icon?: Component<{ class?: string; 'aria-hidden'?: boolean | 'true' }>
+    /** A marker after the label (e.g. a shared view's people icon), named by `iconEndLabel` for screen readers. */
+    iconEnd?: Component<{ class?: string; 'aria-hidden'?: boolean | 'true' }>
+    iconEndLabel?: string
     title?: string
     /** Runs on a link click before navigation (e.g. remember a choice in a cookie). */
     onclick?: () => void
@@ -112,6 +115,7 @@
   {#if tab.icon}<tab.icon class={iconSize} aria-hidden="true" />{/if}
   <!-- The ::after twin (medium weight, zero height, invisible) fixes the width for both weights; text stays single. -->
   {#if iconOnly && tab.icon}<span class="sr-only">{tab.label}</span>{:else}<span class="pill-tabs-label" data-label={tab.label}>{tab.label}</span>{/if}
+  {#if tab.iconEnd}<tab.iconEnd class="{iconSize} opacity-70" aria-hidden="true" />{#if tab.iconEndLabel}<span class="sr-only">{tab.iconEndLabel}</span>{/if}{/if}
   {#if tab.count !== undefined}<span class="type-mono {COUNT_TONE[tab.countTone ?? 'default']}">{tab.count}</span>{/if}
 {/snippet}
 
