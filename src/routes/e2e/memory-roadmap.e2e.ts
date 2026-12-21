@@ -84,7 +84,9 @@ test('Memory → Projects → Roadmap: listed first, migrated, add · start · s
     await admin.screenshot({ path: `${SHOTS}/1-projects-roadmap-first.png`, fullPage: true })
     // A row opens in place (owner 2026-12-20); its Open link is the project's entity id, and the
     // Roadmap system project redirects to its board.
+    await waitForHydration(admin)
     await row.getByRole('button', { expanded: false }).first().click()
+    await expect(row.getByRole('button', { expanded: true })).toHaveCount(1)
     await row.getByRole('link', { name: /^Open/ }).click()
     await expect(admin).toHaveURL(/\/m\/memory\/projects\/roadmap$/)
   })
@@ -170,7 +172,9 @@ test('Memory → Projects → Roadmap: listed first, migrated, add · start · s
     const member = await signIn(browser, 'member')
     await member.goto('/m/memory/projects?view=list')
     await expect(roadmapRow(member)).toHaveCount(1)
+    await waitForHydration(member)
     await roadmapRow(member).getByRole('button', { expanded: false }).first().click()
+    await expect(roadmapRow(member).getByRole('button', { expanded: true })).toHaveCount(1)
     await roadmapRow(member).getByRole('link', { name: /^Open/ }).click()
     await expect(member).toHaveURL(/\/m\/memory\/projects\/roadmap$/)
     await expect(member.getByTestId('roadmap-shipped').getByText(`${itemTitle} v2`)).toBeVisible()
