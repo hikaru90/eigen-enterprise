@@ -1,6 +1,6 @@
 import type { AiBilling } from '../ai-usage/billing'
 import type { AiUsageRow } from '../ai-usage/overview'
-import type { AiUsagePort } from './ai-usage-tools'
+import type { AiCallsFilter, AiUsagePort } from './ai-usage-tools'
 import type { ToolContext } from './types'
 import { describe, expect, it } from 'vitest'
 import { InMemoryApprovalModeStore, InMemoryApprovalStore, ModeAwareApprovalPolicy } from './approvals'
@@ -97,15 +97,19 @@ function makePort(billing: AiBilling | null = null) {
     ...over,
   })
   const periods: Array<{ from: string | null; to: string | null }> = []
+  const callFilters: AiCallsFilter[] = []
   const usage: AiUsagePort = {
     rows: async (period) => {
       periods.push(period)
       return [row('u-mia'), row('u-mia', { model: 'm/two', costUsd: 2 }), row('u-admin', { costUsd: 50 })]
     },
     billing: async () => billing,
-    calls: async () => [],
+    calls: async (filter) => {
+      callFilters.push(filter)
+      return []
+    },
   }
-  return { port, usage, periods, sets, usageCalls, replyCalls, replyBillings }
+  return { port, usage, periods, callFilters, sets, usageCalls, replyCalls, replyBillings }
 }
 
 function makeRegistry(mode: 'ask' | 'reasonable' | 'allow_all' = 'allow_all', billing: AiBilling | null = null) {
@@ -144,6 +148,7 @@ describe('member AI cap tools surface', () => {
       'settings.member_ai_cap_get',
       'settings.member_ai_cap_set',
       'settings.my_ai_usage',
+      'settings.my_ai_calls',
     ])
     const set = tools.find((t) => t.name === 'settings.member_ai_cap_set')
     expect(set).toMatchObject({ auditClass: 'mutate', approvalAlways: true, approvalRisk: 'internal' })
@@ -297,5 +302,24 @@ describe('settings.my_ai_usage breakdown (f869112e: a member sees their own usag
     await expect(fx.registry.execute('settings.my_ai_usage', { breakdown: true, from: '2026-11-30', to: '2026-11-01' }, member)).rejects.toMatchObject({
       code: 'invalid_input',
     })
+  })
+})
+
+describe('settings.my_ai_calls (the log behind a member’s own AI usage, owner 12-21)', () => {
+  it('reads only the caller’s calls, with the filter passed through', async () => {
+    const fx = makeRegistry()
+    expect(await fx.registry.execute('settings.my_ai_calls', { since: '2026-11-01T00:00:00Z', outcome: 'error', limit: 20 }, member)).toEqual({ calls: [] })
+    expect(fx.callFilters).toEqual([
+      { since: '2026-11-01T00:00:00Z', until: null, task: null, outcome: 'error', userId: 'u-mia', traceId: null, limit: 20 },
+    ])
+  })
+  it('takes no user_id; a reversed period is refused; an agent that is no person is denied', async () => {
+    const fx = makeRegistry()
+    await expect(fx.registry.execute('settings.my_ai_calls', { user_id: 'u-admin' }, member)).rejects.toMatchObject({ code: 'invalid_input' })
+    await expect(
+      fx.registry.execute('settings.my_ai_calls', { since: '2026-11-30T00:00:00Z', until: '2026-11-01T00:00:00Z' }, member),
+    ).rejects.toMatchObject({ code: 'invalid_input' })
+    await expect(fx.registry.execute('settings.my_ai_calls', {}, bareAgent)).rejects.toMatchObject({ code: 'permission_denied' })
+    expect(fx.callFilters).toEqual([])
   })
 })

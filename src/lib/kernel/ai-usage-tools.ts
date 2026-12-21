@@ -28,7 +28,7 @@ const inputSchema = z
 /** The closed outcomes of one model-call attempt (activity_call_log.outcome). */
 const CALL_OUTCOMES = ['ok', 'error', 'cut_short'] as const
 
-const callsInputSchema = z
+export const callsInputSchema = z
   .object({
     /** Earliest moment included (ISO date-time, UTC); omitted: no lower bound. */
     since: z.iso.datetime({ offset: true }).optional(),
@@ -81,7 +81,7 @@ export const aiCallSchema = z.object({
 })
 export type AiCall = z.infer<typeof aiCallSchema>
 
-const callsOutputSchema = z.object({ calls: z.array(aiCallSchema) })
+export const callsOutputSchema = z.object({ calls: z.array(aiCallSchema) })
 
 /** Server-side read behind the tools (live: $lib/server/ai-usage/store). */
 export type AiUsagePort = {

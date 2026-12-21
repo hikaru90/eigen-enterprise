@@ -1,5 +1,5 @@
 import { fact } from '$lib/i18n/stored-fact'
-import type { AiUsagePort } from './ai-usage-tools'
+import { callsInputSchema, callsOutputSchema, type AiUsagePort } from './ai-usage-tools'
 import type { ToolContext, ToolDescriptor } from './types'
 import { z } from 'zod'
 import { aiBillingSchema, invoicedEur, type AiBilling } from '../ai-usage/billing'
@@ -19,6 +19,7 @@ export const KERNEL_MEMBER_AI_CAP_TOOL_NAMES = [
   'settings.member_ai_cap_get',
   'settings.member_ai_cap_set',
   'settings.my_ai_usage',
+  'settings.my_ai_calls',
 ] as const
 
 export const KERNEL_MEMBER_AI_CAP_MODULE_ID = 'kernel'
@@ -69,6 +70,9 @@ const usageInputSchema = z
     to: z.iso.date().optional(),
   })
   .strict()
+
+/** settings.ai_calls' filter without user_id: always the caller's own calls. */
+const myCallsInputSchema = callsInputSchema.omit({ user_id: true })
 
 const capSchema = z.object({ capUsd: z.number().positive().nullable() })
 
@@ -182,6 +186,25 @@ export function createMemberAiCapTools(deps: MemberAiCapToolDeps): ToolDescripto
           throw new KernelError('invalid_input', `No assistant reply ${reply_message_id} of yours.`)
         }
         return { ...today, reply: reply.usage }
+      },
+    },
+    {
+      name: 'settings.my_ai_calls',
+      module: KERNEL_MEMBER_AI_CAP_MODULE_ID,
+      summary:
+        'Your own model calls one attempt at a time, newest first (the log behind your AI usage): when, task, model, which attempt, how it ended (ok · error · cut_short), how long it took, what it cost, its tokens and its traceId (calls sharing one belong to one question or run); for a failed attempt the error. Never the call’s input. Optional {since, until} (ISO date-time), task, outcome, trace_id, limit (default 50, at most 200). Owner and admins read everyone’s with settings.ai_calls.',
+      auditClass: 'read',
+      inputSchema: myCallsInputSchema,
+      outputSchema: callsOutputSchema,
+      // Every person reads their own calls (admins hold 'member' too); an agent that is no person has none.
+      permission: { roles: ['member'] },
+      handler: async (ctx, input) => {
+        const { since = null, until = null, task = null, outcome = null, trace_id = null, limit = 50 } = myCallsInputSchema.parse(input ?? {})
+        if (since !== null && until !== null && Date.parse(since) > Date.parse(until)) {
+          throw new KernelError('invalid_input', `The period ends (${until}) before it starts (${since}).`)
+        }
+        const person = personOf(ctx)
+        return { calls: await deps.usage.calls({ since, until, task, outcome, userId: person, traceId: trace_id, limit }) }
       },
     },
   ]

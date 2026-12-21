@@ -848,6 +848,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'search_console.top_pages',
   'search_console.top_queries',
   'settings.my_ai_usage',
+  'settings.my_ai_calls',
   // Support (plan/phase-support.md): the desk is a member's work; settings writes stay admin-only.
   'support.ai_readiness',
   'support.close',

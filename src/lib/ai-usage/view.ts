@@ -75,3 +75,28 @@ export function dailyBars(overview: AiUsageOverview): DailyBar[] {
 export function usedProducts(overview: AiUsageOverview): AiUsageOverview['products'] {
   return overview.products.filter((p) => shownAmount(p, overview.billing) > 0)
 }
+
+// Muted design tokens (softened toward grey), stable per product by its place in the catalog
+// order; past six hues the cycle repeats lighter. The unattributed bucket stays plain grey.
+const HUES = ['--tone-blue', '--tone-green', '--tone-coral', '--tone-yellow', '--tone-taupe', '--tone-ice']
+
+/** A product's colour in the usage chart, its legend and the usage pill's bars (one colour per product everywhere). */
+export function productTone(id: AiUsageProductId): string {
+  const i = USAGE_PRODUCT_IDS.indexOf(id)
+  if (i === USAGE_PRODUCT_IDS.length - 1) return 'var(--tone-grey)'
+  const strength = i < HUES.length ? 75 : 45
+  return `color-mix(in oklab, var(${HUES[i % HUES.length]}) ${strength}%, var(--tone-grey))`
+}
+
+/** One horizontal bar of the usage pill: a product, its amount and its share of the largest. */
+export type ProductBar = { id: AiUsageProductId; label: string; amount: number; share: number; calls: number }
+
+/** The products that used the most in the overview, largest first, at most `limit`; share 1 = the largest. */
+export function topProductBars(overview: AiUsageOverview, limit: number): ProductBar[] {
+  const used = usedProducts(overview)
+    .map((p) => ({ id: p.id, label: usageProductLabel(p.id), amount: shownAmount(p, overview.billing), calls: p.calls }))
+    .sort((a, b) => b.amount - a.amount || b.calls - a.calls)
+    .slice(0, limit)
+  const top = used[0]?.amount ?? 0
+  return used.map((p) => ({ ...p, share: top > 0 ? p.amount / top : 0 }))
+}

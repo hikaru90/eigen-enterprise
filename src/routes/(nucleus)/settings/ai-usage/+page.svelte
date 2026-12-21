@@ -9,4 +9,4 @@
 
 <svelte:head><title>{docTitle(m.settings_section_ai_usage(), m.settings_title())}</title></svelte:head>
 
-<AiUsageOverview overview={data.overview} period={data.period} scope={data.scope} />
+<AiUsageOverview overview={data.overview} calls={data.calls} period={data.period} scope={data.scope} />

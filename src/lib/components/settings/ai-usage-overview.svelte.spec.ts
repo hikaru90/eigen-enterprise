@@ -35,13 +35,13 @@ const rowOf = (testid: string) => page.getByTestId(testid)
 
 describe('ai-usage-overview.svelte', () => {
   it("a member's own usage (f869112e): titled as theirs, the same folds, no per-person table", async () => {
-    render(AiUsageOverview, { overview, period: '7', scope: 'mine' })
+    render(AiUsageOverview, { overview, period: '7', scope: 'mine', calls: [] })
     await expect.element(page.getByRole('heading', { name: 'Your AI usage' })).toBeVisible()
     await expect.element(page.getByTestId('ai-usage-spend')).toHaveTextContent('$2.00')
     expect(page.getByTestId('ai-usage-people').elements()).toHaveLength(0)
   })
   it('shows the totals, a bar for every day and the period switch', async () => {
-    render(AiUsageOverview, { overview, period: '7', scope: 'company' })
+    render(AiUsageOverview, { overview, period: '7', scope: 'company', calls: [] })
     await expect.element(page.getByTestId('ai-usage-spend')).toHaveTextContent('$2.00')
     await expect.element(page.getByTestId('ai-usage-calls')).toHaveTextContent('5')
     await expect.element(page.getByTestId('ai-usage-tokens')).toHaveTextContent('2.4k tokens')
@@ -51,20 +51,20 @@ describe('ai-usage-overview.svelte', () => {
   })
 
   it('the period pills say what they span (Contribute f3d03bd0) and, on the hosted plan, that it is invoiced (Contribute cfc2df03)', async () => {
-    render(AiUsageOverview, { overview, period: '30', scope: 'company' })
+    render(AiUsageOverview, { overview, period: '30', scope: 'company', calls: [] })
     const nav = page.getByRole('navigation', { name: 'Period' })
     await expect.element(nav.getByRole('link', { name: 'Last 30 days', exact: true })).toHaveAttribute('aria-current', 'page')
     await expect.element(nav.getByRole('link', { name: 'All time' })).toBeVisible()
     const billing = { currency: 'EUR' as const, markup: 1.2, usdToEur: 0.95, rateDay: '2026-11-27' }
     const hosted = foldAiUsage([], { from: '2026-11-25', to: '2026-11-27' }, billing)
-    render(AiUsageOverview, { overview: hosted, period: '7', scope: 'company' })
+    render(AiUsageOverview, { overview: hosted, period: '7', scope: 'company', calls: [] })
     const hostedNav = page.getByRole('navigation', { name: 'Period' })
     await expect.element(hostedNav.getByRole('link', { name: 'Last 7 days (invoiced)' })).toHaveAttribute('aria-current', 'page')
     await expect.element(hostedNav.getByRole('link', { name: 'All time (invoiced)' })).toBeVisible()
   })
 
   it('the active period pill is the lit pill on the track, the inactive ones muted (Contribute 5e9d1936)', async () => {
-    render(AiUsageOverview, { overview, period: '7', scope: 'company' })
+    render(AiUsageOverview, { overview, period: '7', scope: 'company', calls: [] })
     const nav = page.getByRole('navigation', { name: 'Period' })
     // Owner 2026-12-20: one tab style everywhere — the current one is the lit light pill (surface-light).
     const active = nav.getByRole('link', { name: 'Last 7 days' })
@@ -78,7 +78,7 @@ describe('ai-usage-overview.svelte', () => {
   })
 
   it('lists every product, also at zero, and opens a product into its tasks', async () => {
-    render(AiUsageOverview, { overview, period: '7', scope: 'company' })
+    render(AiUsageOverview, { overview, period: '7', scope: 'company', calls: [] })
     expect(page.getByTestId('ai-usage-product-row').elements()).toHaveLength(AI_PRODUCT_IDS.length + 1)
     expect(page.getByText('Ranking search results').elements()).toHaveLength(0)
     // exact: the "Your company brain" row would otherwise also match (Contribute 6e858f16 rename).
@@ -87,7 +87,7 @@ describe('ai-usage-overview.svelte', () => {
   })
 
   it('shows each person and co-worker with their products behind their row', async () => {
-    render(AiUsageOverview, { overview, period: '7', scope: 'company' })
+    render(AiUsageOverview, { overview, period: '7', scope: 'company', calls: [] })
     const people = rowOf('ai-usage-people')
     await expect.element(people.getByText('AI co-worker', { exact: true })).toBeVisible()
     await people.getByRole('button', { name: 'Mia' }).click()
@@ -95,13 +95,13 @@ describe('ai-usage-overview.svelte', () => {
   })
 
   it('names the models, a call without a recorded one as such', async () => {
-    render(AiUsageOverview, { overview, period: '7', scope: 'company' })
+    render(AiUsageOverview, { overview, period: '7', scope: 'company', calls: [] })
     await expect.element(rowOf('ai-usage-models').getByText('m/one')).toBeVisible()
     await expect.element(rowOf('ai-usage-models').getByText('Not recorded')).toBeVisible()
   })
 
   it('self-hosted: USD as logged, no billing line', async () => {
-    render(AiUsageOverview, { overview, period: '7', scope: 'company' })
+    render(AiUsageOverview, { overview, period: '7', scope: 'company', calls: [] })
     await expect.element(page.getByTestId('ai-usage-spend')).toHaveTextContent('$2.00')
     expect(page.getByTestId('ai-usage-billing').elements()).toHaveLength(0)
     expect(page.getByTestId('ai-usage-provider-usd').elements()).toHaveLength(0)
@@ -114,7 +114,7 @@ describe('ai-usage-overview.svelte', () => {
       { from: '2026-11-25', to: '2026-11-27' },
       billing,
     )
-    render(AiUsageOverview, { overview: hosted, period: '7', scope: 'company' })
+    render(AiUsageOverview, { overview: hosted, period: '7', scope: 'company', calls: [] })
     await expect.element(page.getByTestId('ai-usage-spend')).toHaveTextContent('€1.71')
     await expect.element(page.getByTestId('ai-usage-provider-usd')).toHaveTextContent('$1.50 provider cost')
     await expect.element(page.getByTestId('ai-usage-billing')).toHaveTextContent('provider cost × 1.2, at 1 USD = 0.95 EUR (rate of 2026-11-27)')
@@ -127,7 +127,32 @@ describe('ai-usage-overview.svelte', () => {
   })
 
   it('says so when the period has no calls', async () => {
-    render(AiUsageOverview, { overview: foldAiUsage([], { from: '2026-11-21', to: '2026-11-27' }), period: '7', scope: 'company' })
+    render(AiUsageOverview, { overview: foldAiUsage([], { from: '2026-11-21', to: '2026-11-27' }), period: '7', scope: 'company', calls: [] })
     await expect.element(page.getByTestId('ai-usage-empty')).toBeVisible()
+  })
+
+  it('hovering a day floats its readout over the bars: the card keeps its height (no layout shift, owner 12-21)', async () => {
+    render(AiUsageOverview, { overview, period: '7', scope: 'company', calls: [] })
+    const chart = page.getByTestId('ai-usage-day').first()
+    const card = chart.element().closest('.rounded-lg') as HTMLElement
+    const before = card.getBoundingClientRect().height
+    await chart.hover()
+    const detail = page.getByTestId('ai-usage-day-detail')
+    await expect.element(detail).toBeVisible()
+    expect(getComputedStyle(detail.element()).position).toBe('absolute')
+    expect(card.getBoundingClientRect().height).toBe(before)
+  })
+
+  it('the call log lists the period’s calls one attempt at a time; a failed one shows its error', async () => {
+    const calls = [
+      { at: '2026-11-27T10:00:00.000Z', userId: 'u-mia', name: 'Mia', task: 'assistant.turn', model: 'm/one', operation: 'chat', attempt: 2, outcome: 'error' as const, durationMs: 1500, costUsd: 0.002, error: 'provider timed out', traceId: null, promptTokens: 100, completionTokens: 20, cachedTokens: null },
+      { at: '2026-11-27T09:00:00.000Z', userId: 'u-mia', name: 'Mia', task: 'assistant.turn', model: 'm/one', operation: 'chat', attempt: 1, outcome: 'ok' as const, durationMs: 800, costUsd: 0.01, error: null, traceId: null, promptTokens: 1000, completionTokens: 200, cachedTokens: 0 },
+    ]
+    render(AiUsageOverview, { overview, period: '7', scope: 'company', calls })
+    expect(page.getByTestId('ai-usage-log-row').elements()).toHaveLength(2)
+    await expect.element(page.getByTestId('ai-usage-log-error')).toHaveTextContent('provider timed out')
+    await expect.element(page.getByTestId('ai-usage-log-row').first()).toHaveTextContent(/Failed · attempt 2/)
+    render(AiUsageOverview, { overview, period: '7', scope: 'mine', calls: [] })
+    await expect.element(page.getByTestId('ai-usage-log-empty')).toBeVisible()
   })
 })

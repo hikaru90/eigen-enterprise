@@ -766,7 +766,7 @@ describe('assistant panel', () => {
     await expect.element(page.getByTestId('memory-toast-gist')).toHaveTextContent('Acme renews in March')
   })
 
-  it('the header shows today’s AI use against the cap, red from 80 %; a click opens the breakdown with a link to the settings', async () => {
+  it('the header shows today’s AI use against the cap, red from 80 %; a click opens today's biggest uses as bars with links to all usage and the settings', async () => {
     usageToday = { ...usageToday, spentUsd: 0.42, remainingUsd: 0.08 }
     await openPanel()
     const meter = page.getByTestId('assistant-usage')
@@ -774,7 +774,9 @@ describe('assistant panel', () => {
     await expect.element(meter).toHaveAttribute('data-zone', 'near')
     await expect.element(meter).toHaveTextContent(/\$0\.42 \/ \$0\.50/)
     await page.getByTestId('assistant-usage-link').click()
-    await expect.element(page.getByTestId('assistant-usage-breakdown')).toHaveTextContent(/Assistant · Replies/)
+    // An overview by product (horizontal bars), not the task-by-task list — that lives on the usage page.
+    await expect.element(page.getByTestId('assistant-usage-breakdown')).toHaveTextContent(/Your company brain\s*\$0\.42/)
+    await expect.element(page.getByTestId('assistant-usage-breakdown')).not.toHaveTextContent(/Replies/)
     await expect.element(page.getByTestId('assistant-usage-settings')).toHaveAttribute('href', '/settings/llm')
     await expect.element(page.getByTestId('assistant-usage-all')).toHaveAttribute('href', '/settings/ai-usage')
     await page.getByTestId('assistant-usage-link').click()

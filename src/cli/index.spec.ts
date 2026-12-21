@@ -305,6 +305,7 @@ describe('runCli: happy paths through the full registry pipeline', () => {
           'settings.member_ai_cap_get',
           'settings.member_ai_cap_set',
           'settings.my_ai_usage',
+          'settings.my_ai_calls',
           'settings.privacy_mode_get',
           'settings.privacy_mode_set',
           'settings.ai_monthly_limit_get',
