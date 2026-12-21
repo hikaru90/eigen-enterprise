@@ -8,8 +8,8 @@ import { requestUpgrade } from './upgrade'
 
 const MB = 1024 ** 2
 const GB = 1024 ** 3
-const FREE = { storageBytes: { base: 5 * GB, perSeat: 0 }, memories: { base: 10_000, perSeat: 0 }, coworkers: false, backups: false, crm: false, seo: false }
-const PRO = { storageBytes: { base: 0, perSeat: 10 * GB }, memories: { base: 0, perSeat: 40_000 }, coworkers: true, backups: true, crm: true, seo: true }
+const FREE = { storageBytes: { base: 5 * GB, perSeat: 0 }, memories: { base: 10_000, perSeat: 0 }, coworkers: false, backups: false, crm: false, seo: false, ledger: false }
+const PRO = { storageBytes: { base: 0, perSeat: 10 * GB }, memories: { base: 0, perSeat: 40_000 }, coworkers: true, backups: true, crm: true, seo: true, ledger: true }
 const free: Plan = { maxSeats: 2, tiers: [{ fromSeats: 1, limits: FREE }], upgrade: { seatCents: 3000 } }
 const pro: Plan = { maxSeats: null, tiers: [{ fromSeats: 1, limits: FREE }, { fromSeats: 3, limits: PRO }], upgrade: { seatCents: 3000 } }
 
@@ -85,10 +85,10 @@ describe('the plan gate', () => {
   it('usage: what is used of what, and whether the next person needs the owner’s yes', async () => {
     expect(await gate(free, { people: 1, invites: 1, storage: GB, memories: 5 }).gate.usage()).toEqual({
       limited: true, people: { used: 1, invited: 1, max: 2 }, storageBytes: { used: GB, max: 5 * GB }, memories: { used: 5, max: 10_000 },
-      coworkers: false, backups: false, crm: false, seo: false, nextPerson: { seatCents: 3000, needsUpgrade: true },
+      coworkers: false, backups: false, crm: false, seo: false, ledger: false, nextPerson: { seatCents: 3000, needsUpgrade: true },
     })
-    expect(await gate(pro, { people: 3 }).gate.usage()).toMatchObject({ coworkers: true, backups: true, crm: true, seo: true })
-    expect(await gate(null).gate.usage()).toMatchObject({ limited: false, coworkers: true, crm: true, seo: true, nextPerson: null, people: { max: null } })
+    expect(await gate(pro, { people: 3 }).gate.usage()).toMatchObject({ coworkers: true, backups: true, crm: true, seo: true, ledger: true })
+    expect(await gate(null).gate.usage()).toMatchObject({ limited: false, coworkers: true, crm: true, seo: true, ledger: true, nextPerson: null, people: { max: null } })
   })
 })
 

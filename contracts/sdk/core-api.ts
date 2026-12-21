@@ -9811,6 +9811,7 @@ export type CoreApiTools = {
       "backups": boolean
       "coworkers": boolean
       "crm": boolean
+      "ledger": boolean
       "limited": boolean
       "memories": {
         "max": number | null
@@ -9840,6 +9841,7 @@ export type CoreApiTools = {
       "backups": boolean
       "coworkers": boolean
       "crm": boolean
+      "ledger": boolean
       "limited": boolean
       "memories": {
         "max": number | null
