@@ -23,6 +23,8 @@ export type NucleusConversationTurn = {
   providerSetup?: true
   /** On a failed turn: AI is off because the company has no credit (or, by contract, no budget) — no error, a choice the owner makes (view owns the URL). */
   aiOff?: 'credit' | 'budget'
+  /** The person's own Stop ended the reply (wish c08b7460): a quiet status, not an error. */
+  stopped?: true
   /** A member turn's attached files (chips: name, kind, size — the text went to the model). */
   attachments?: AssistantAttachmentMeta[]
   /** A member turn's stored message id (chat_message) — what Edit names; absent until the server accepted it. */
@@ -156,6 +158,14 @@ export function failedTurn(
     ...(opts?.providerSetup ? { providerSetup: true } : {}),
     ...(opts?.aiOff ? { aiOff: opts.aiOff } : {}),
   }
+}
+
+/**
+ * The person pressed Stop (wish c08b7460): "Stopped." as a quiet status line. It is not an
+ * error — a turn that ended for any other reason is a failedTurn with an honest message.
+ */
+export function stoppedTurn(): NucleusConversationTurn {
+  return { role: 'assistant', content: m.chat_stopped(), stopped: true }
 }
 
 /** A tool step: the tool, its bounded input summary, and how it went once it ended. */

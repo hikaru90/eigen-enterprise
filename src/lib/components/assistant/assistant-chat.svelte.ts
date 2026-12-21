@@ -23,6 +23,7 @@ import {
   failedTurn,
   nucleusTurnForProgressEvent,
   statusLabelForProgressEvent,
+  stoppedTurn,
   userTurn,
   withApprovalStatus,
   withRunningStepsStopped,
@@ -659,12 +660,24 @@ export class AssistantChat {
       return 'sent'
     } catch (err) {
       if (generation !== this.generation) return 'failed'
-      if ((err as Error)?.name === 'AbortError') {
-        // Stop ends the running turn's stream, which says so once; a steering stream ends quietly.
+      if ((err as Error)?.name === 'AbortError' && ac.signal.aborted) {
+        // The person's Stop (only stop() aborts this stream's controller while its generation
+        // lasts) ends the running turn's stream, which says so once; a steering stream ends quietly.
         if (!steering) {
           this.#setActivity(null)
-          this.#append(failedTurn(m.chat_stopped()))
+          this.#append(stoppedTurn())
         }
+      } else if ((err as Error)?.name === 'AbortError') {
+        // Wish c08b7460: the browser cancelled the request itself (WebKit cancels a load as
+        // "Fetch is aborted"; Firefox on a navigation that turns into a download) — no Stop was
+        // pressed. The turn runs on on the server; never call this "Stopped.".
+        this.#setActivity('error')
+        console.error('[assistant] chat stream cut off without a Stop', {
+          sessionId: this.sessionId,
+          steering,
+          error: err,
+        })
+        this.#append(failedTurn(m.chat_stream_cut_off()))
       } else {
         this.#setActivity('error')
         console.error('[assistant] chat stream failed', err)

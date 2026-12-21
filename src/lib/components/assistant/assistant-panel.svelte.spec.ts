@@ -1031,6 +1031,34 @@ describe('assistant panel', () => {
       await expect.element(page.getByTestId('assistant-editing')).not.toBeInTheDocument()
     })
 
+    it("Stop says Stopped. as a quiet status, not an error to report (wish c08b7460)", async () => {
+      chatReplies = [hangingTurn('m-1')]
+      await openPanel()
+      await composer().fill('Answer Lena in #general')
+      await page.getByTestId('assistant-send').click()
+      await page.getByRole('button', { name: 'Stop' }).click()
+      await expect.element(page.getByTestId('assistant-stopped')).toHaveTextContent('Stopped.')
+      expect(transcript().getByRole('alert').elements()).toHaveLength(0)
+      expect(page.getByRole('button', { name: /agent instructions/i }).elements()).toHaveLength(0)
+    })
+
+    it('the second click of a double-click on Send never stops the turn it just started (wish c08b7460)', async () => {
+      chatReplies = [hangingTurn('m-1')]
+      await openPanel()
+      await composer().fill('Answer Lena in #general')
+      await page.getByTestId('assistant-send').click()
+      const stop = page.getByRole('button', { name: 'Stop' })
+      await expect.element(stop).toBeInTheDocument()
+      // The double-click's second click lands on the button that is Stop now (click count 2).
+      stop.element().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 2 }))
+      await new Promise((r) => setTimeout(r, 50))
+      expect(page.getByText('Stopped.').elements()).toHaveLength(0)
+      await expect.element(page.getByTestId('assistant-busy')).toBeInTheDocument()
+      // A deliberate single click still stops it.
+      await stop.click()
+      await expect.element(page.getByTestId('assistant-stopped')).toHaveTextContent('Stopped.')
+    })
+
     it('also after a finished reply, only on the latest message; Cancel gives the composer back', async () => {
       conversation = {
         ...conversation,

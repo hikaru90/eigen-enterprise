@@ -1736,6 +1736,7 @@
   "chat_approval_already_decided": "This request was already decided.",
   "chat_approval_failed": "That did not go through. Please try again.",
   "chat_stopped": "Stopped.",
+  "chat_stream_cut_off": "The connection to the assistant broke off before the reply arrived. The reply may still finish: open this chat again in a moment to see it.",
   "chat_preparing_reply": "Preparing your reply…",
   "chat_artifact_open_failed": "The artifact could not be opened.",
   "chat_artifact_pdf_failed": "The PDF could not be made.",

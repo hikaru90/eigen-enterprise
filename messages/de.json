@@ -1734,6 +1734,7 @@
   "chat_approval_already_decided": "Über diese Anfrage wurde schon entschieden.",
   "chat_approval_failed": "Das hat nicht geklappt. Versuch es bitte nochmal.",
   "chat_stopped": "Gestoppt.",
+  "chat_stream_cut_off": "Die Verbindung zum Assistenten ist abgebrochen, bevor die Antwort ankam. Die Antwort kann trotzdem fertig werden: Öffne diesen Chat gleich noch einmal, um sie zu sehen.",
   "chat_preparing_reply": "Deine Antwort wird vorbereitet…",
   "chat_artifact_open_failed": "Das Artefakt konnte nicht geöffnet werden.",
   "chat_artifact_pdf_failed": "Das PDF konnte nicht erstellt werden.",

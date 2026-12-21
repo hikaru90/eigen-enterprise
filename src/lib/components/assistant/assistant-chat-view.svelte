@@ -104,6 +104,16 @@
    */
   const steerable = $derived(chat.busy && canSend && !assistant.editing)
 
+  /**
+   * The send button turns into Stop the moment a message goes out (wish c08b7460): the second
+   * click of a double-click (MouseEvent.detail 2+) belongs to the send, never stops the turn it
+   * just started. A single click, or Enter/Space on the button (detail 0), stops.
+   */
+  function stopClicked(event: MouseEvent): void {
+    if (event.detail > 1) return
+    chat.stop()
+  }
+
   function send(): void {
     if (!canSend || (chat.busy && assistant.editing)) return
     if (voiceActive) return
@@ -267,6 +277,11 @@
               <p>{entry.content}</p>
               <a href={resolve('/settings/llm')} class="inline-block font-medium underline underline-offset-2">{entry.aiOff === 'credit' ? m.chat_ai_credit_link() : m.chat_ai_budget_link()}</a>
             </div>
+          {:else if entry.stopped}
+            <!-- The person's own Stop (wish c08b7460): a status, not an error to report. -->
+            <p class="py-1.5 text-sm text-muted-foreground" role="status" data-testid="assistant-stopped">
+              {entry.content}
+            </p>
           {:else if entry.failed}
             <ErrorNotice
               class="py-1.5 leading-relaxed wrap-break-word"
@@ -456,7 +471,7 @@
       </div>
       <Button
         type="button"
-        onclick={chat.busy && !steerable ? () => chat.stop() : send}
+        onclick={chat.busy && !steerable ? stopClicked : send}
         disabled={chat.busy ? chat.background && !steerable : !canSend}
         aria-label={steerable ? m.chat_steer() : chat.busy ? m.chat_stop() : m.chat_send()}
         title={steerable ? m.chat_steer() : chat.background ? m.chat_background_title() : undefined}
