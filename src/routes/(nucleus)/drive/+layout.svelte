@@ -122,9 +122,12 @@
       <span>{m.drive_nav_storage_note()}</span>
     </div>
   </aside>
-  <!-- Drive's pages are module islands (plan/phase-module-releases.md §10): the island's wrapper keeps the column's flex sizing. -->
+  <!-- Drive's pages are module islands (plan/phase-module-releases.md §10): the island's wrapper keeps the column's flex sizing.
+       IslandHost prints `[data-island]` inside its own `display: contents` div, so the island is a grandchild here
+       (`&>*>`); a direct-child selector never matched, the island grew to its content and the whole pane scrolled
+       past the rail (owner 2026-12-21: the rail stays put, only the files scroll). -->
   <div
-    class="flex min-h-0 min-w-0 flex-1 flex-col [&>[data-island]]:flex [&>[data-island]]:min-h-0 [&>[data-island]]:min-w-0 [&>[data-island]]:flex-1 [&>[data-island]]:flex-col"
+    class="flex min-h-0 min-w-0 flex-1 flex-col [&>*>[data-island]]:flex [&>*>[data-island]]:min-h-0 [&>*>[data-island]]:min-w-0 [&>*>[data-island]]:flex-1 [&>*>[data-island]]:flex-col"
   >
     {@render children()}
   </div>

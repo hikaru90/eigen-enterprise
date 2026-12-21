@@ -21,3 +21,12 @@
 {:else}
   <ModuleOverview {data} />
 {/if}
+
+<style>
+  /* Support's desk is an app pane like Messages (owner 2026-12-21): its root is flex-1/h-full, so the island's
+     box stays out of the layout — the desk fills the pane's height, its chat list rail stretches to the bottom
+     and only the list, the chat and the details scroll, never the whole pane. */
+  :global(div[data-island='support']) {
+    display: contents;
+  }
+</style>
