@@ -5611,6 +5611,13 @@
     "$lib/shell/href": ["appHref"],
     "$lib/shell/module-tone": ["isDark", "markOf", "toneOf"],
     "$lib/shell/title": ["PRODUCT_NAME", "docTitle"],
+    "$lib/stores/remembered-view": [
+      "oneOf",
+      "rememberedParams",
+      "rememberedValue",
+      "restoredSearch",
+      "sortStateOf"
+    ],
     "$lib/svelte/change-feed": ["ChangeFeed"],
     "$lib/table/sort": ["ariaSort", "nextSort", "sortRows"],
     "$lib/utils": ["cn"],

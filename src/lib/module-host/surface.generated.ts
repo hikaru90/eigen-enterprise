@@ -37,15 +37,16 @@ import * as s32 from '$lib/shell/company-nav'
 import * as s33 from '$lib/shell/href'
 import * as s34 from '$lib/shell/module-tone'
 import * as s35 from '$lib/shell/title'
-import * as s36 from '$lib/svelte/change-feed'
-import * as s37 from '$lib/table/sort'
-import * as s38 from '$lib/utils'
-import * as s39 from '$lib/utils.js'
-import * as s40 from '$lib/voice/clip-speech'
-import * as s41 from '$lib/voice/dictation-insert'
-import * as s42 from '$lib/voice/microphone'
-import * as s43 from '$lib/voice/transcribe-voice-clip'
-import * as s44 from '$lib/voice/voice-message'
+import * as s36 from '$lib/stores/remembered-view'
+import * as s37 from '$lib/svelte/change-feed'
+import * as s38 from '$lib/table/sort'
+import * as s39 from '$lib/utils'
+import * as s40 from '$lib/utils.js'
+import * as s41 from '$lib/voice/clip-speech'
+import * as s42 from '$lib/voice/dictation-insert'
+import * as s43 from '$lib/voice/microphone'
+import * as s44 from '$lib/voice/transcribe-voice-clip'
+import * as s45 from '$lib/voice/voice-message'
 
 export const HOST_SURFACE: HostSurface = {
   '@sveltejs/kit': s0,
@@ -84,19 +85,20 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/shell/href': s33,
   '$lib/shell/module-tone': s34,
   '$lib/shell/title': s35,
-  '$lib/svelte/change-feed': s36,
-  '$lib/table/sort': s37,
-  '$lib/utils': s38,
-  '$lib/utils.js': s39,
-  '$lib/voice/clip-speech': s40,
-  '$lib/voice/dictation-insert': s41,
-  '$lib/voice/microphone': s42,
-  '$lib/voice/transcribe-voice-clip': s43,
-  '$lib/voice/voice-message': s44,
+  '$lib/stores/remembered-view': s36,
+  '$lib/svelte/change-feed': s37,
+  '$lib/table/sort': s38,
+  '$lib/utils': s39,
+  '$lib/utils.js': s40,
+  '$lib/voice/clip-speech': s41,
+  '$lib/voice/dictation-insert': s42,
+  '$lib/voice/microphone': s43,
+  '$lib/voice/transcribe-voice-clip': s44,
+  '$lib/voice/voice-message': s45,
 }
 /** sha256 of contracts/host-surface.lock.json; every bundle carries the one it was built against. */
 export const HOST_SURFACE_SHA256 =
-  'c552926b1e786e34c91c4256b122d58cb3d10845dcd8cc6fd21f3a7d8fe10694'
+  '3d36ef1b08f1be9871bbaaff8f7a51c08707f6a24e973c5bc0ceb8dcda4bf644'
 /** Earlier surfaces this core still offers in full (contracts/host-surface.compatible.json): a bundle built against one loads too. */
 export const HOST_SURFACE_COMPATIBLE: readonly string[] = [
   '0ef668f59758232d770f448b102b997c140d9e6535c2c51bb00ccbf78b1de9cd',
@@ -127,6 +129,7 @@ export const HOST_SURFACE_COMPATIBLE: readonly string[] = [
   'b6dd5c68ebddf313b50133d806a8a6ee68d890684408c9d3e449cd50075ce28c',
   'be352fba4f602bcac0e238db87a67b1ec529092c88be37a23dad6eeecb8a5b0f',
   'c2de7d360e2ee7a314945da7095dbb86504840ba424e3980ad1ce947140bf7c3',
+  'c552926b1e786e34c91c4256b122d58cb3d10845dcd8cc6fd21f3a7d8fe10694',
   'e142d75aba087818b40cd13914363f9511a7df1e4e03d9d1368590720c7b6456',
   'ed3664f823fc99889f43611ff450eca59a382fe41ea827955bc6ab55ba3ffff4',
   'f069625fe8533a2b69333419df0867fe349afe2607374749a4d6de2de30e2f58',
