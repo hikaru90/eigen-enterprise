@@ -1,13 +1,14 @@
 <script lang="ts">
   import CheckIcon from '@lucide/svelte/icons/check'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
+  import RotateCcw from '@lucide/svelte/icons/rotate-ccw'
   import XIcon from '@lucide/svelte/icons/x'
   import { m } from '$lib/paraglide/messages.js'
   import { toolStepLabel, type ToolStepStatus } from '$lib/tool-steps/summary'
 
   /**
    * One tool the assistant ran, as a node of the chat's step tree: a connector from the
-   * group's rail into a status mark (spinning ring, green check, red cross), the tool in
+   * group's rail into a status mark (spinning ring, green check, red cross, grey retry), the tool in
    * words, what it was given on a nested line and what came back on the line below.
    * Opened, the step shows the tool's own name and the full input and result
    * (secret-free summaries, $lib/tool-steps/summary).
@@ -39,6 +40,7 @@
     running: () => m.chat_step_running(),
     done: () => m.chat_step_done(),
     failed: () => m.chat_step_failed(),
+    retried: () => m.chat_step_retried(),
     stopped: () => m.chat_step_stopped_long(),
   }
   /** The connector and nested lines take the step's state colour. */
@@ -54,9 +56,11 @@
   const outcome = $derived(
     status === 'done' || status === 'failed'
       ? (resultSummary ?? (status === 'failed' ? m.chat_step_failed() : m.chat_step_nothing()))
-      : status === 'stopped'
-        ? m.chat_step_stopped_long()
-        : null,
+      : status === 'retried'
+        ? (resultSummary ?? m.chat_step_retried())
+        : status === 'stopped'
+          ? m.chat_step_stopped_long()
+          : null,
   )
 </script>
 
@@ -95,6 +99,10 @@
       {:else if status === 'failed'}
         <span class="grid size-4 place-items-center rounded-full bg-destructive text-background">
           <XIcon class="size-2.5" strokeWidth={3.5} />
+        </span>
+      {:else if status === 'retried'}
+        <span class="grid size-4 place-items-center rounded-full bg-muted text-muted-foreground">
+          <RotateCcw class="size-2.5" strokeWidth={3} />
         </span>
       {:else}
         <span class="size-3.5 rounded-full border-[1.5px] border-dashed border-muted-foreground/50"
@@ -169,6 +177,8 @@
       >
         {#if status === 'failed'}
           <XIcon class="size-2.5" strokeWidth={3} />
+        {:else if status === 'retried'}
+          <RotateCcw class="size-2.5" strokeWidth={3} />
         {:else}
           <CheckIcon class="size-2.5" strokeWidth={3} />
         {/if}

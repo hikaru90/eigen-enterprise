@@ -514,10 +514,12 @@
       />
     {/each}
     <!-- One row, justify-between (owner 2026-12-20): reading aloud on the left; the approval mode,
-         compact and today's spend on the right; the right group wraps under it when there is no room. -->
-    <div class="mt-2 flex flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-1">
+         compact and today's spend on the right. The row itself never wraps (a whole group dropping to a
+         lone second line read as a broken layout, owner 2026-12-21): when room runs out, the voice label
+         takes a second line and the right-hand controls wrap among themselves, still right-aligned. -->
+    <div class="mt-2 flex flex-row items-center justify-between gap-2 px-1">
       <VoiceOutputToggle />
-      <span class="ml-auto flex shrink-0 flex-row flex-wrap items-center justify-end gap-1.5">
+      <span class="ml-auto flex min-w-0 flex-row flex-wrap items-center justify-end gap-1.5">
       {#if chat.isAdmin && chat.approvalMode}
         <ApprovalModeSelect
           mode={chat.approvalMode.status === 'ok' ? chat.approvalMode.mode : null}

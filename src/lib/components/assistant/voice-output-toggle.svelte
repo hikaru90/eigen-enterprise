@@ -30,8 +30,8 @@
   }
 </script>
 
-<span class="inline-flex shrink-0 flex-row items-center gap-1">
-  <label class="inline-flex cursor-pointer flex-row items-center gap-2 pl-1 text-xs text-foreground">
+<span class="inline-flex min-w-0 flex-row items-center gap-1">
+  <label class="inline-flex min-w-0 cursor-pointer flex-row items-center gap-2 pl-1 text-xs leading-tight text-foreground">
     <Switch
       checked={on}
       onCheckedChange={setOn}
