@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
+import { KeptRead } from '$lib/dashboard/kept-read.svelte'
 import type { LightningView } from '$lib/memory/lightning'
 import LightningCard from './lightning-card.svelte'
 
@@ -44,5 +45,24 @@ describe('lightning-card', () => {
     await expect.element(page.getByTestId('lightning-error')).toBeInTheDocument()
     await page.getByRole('button', { name: 'Try again' }).click()
     await expect.element(page.getByTestId('lightning-quiet')).toHaveTextContent('Nothing needs you right now.')
+  })
+
+  it("with the tab's kept read, coming back shows the current card at once — the answered one never comes back", async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST' ? reply(card('c2', 'Call the landlord.')) : reply(card('c1', 'Change the key battery: still open?')),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const kept = new KeptRead<LightningView>('/api/memory/lightning')
+    const first = render(LightningCard, { props: { kept } })
+    await expect.element(page.getByTestId('lightning-text')).toHaveTextContent('Change the key battery: still open?')
+    await page.getByTestId('lightning-answer-done').click()
+    await expect.element(page.getByTestId('lightning-text')).toHaveTextContent('Call the landlord.')
+    first.unmount()
+    const reads = fetchMock.mock.calls.length
+    render(LightningCard, { props: { kept } })
+    // In the first paint, no "Writing…" line in between, and nothing read again while it is current.
+    expect(document.querySelector('[data-testid="lightning-loading"]')).toBeNull()
+    await expect.element(page.getByTestId('lightning-text')).toHaveTextContent('Call the landlord.')
+    expect(fetchMock.mock.calls.length).toBe(reads)
   })
 })

@@ -23,7 +23,7 @@
   import HomeSettingsMenu from '$lib/components/home-settings-menu.svelte'
   import NotificationBell from '$lib/components/notification-bell.svelte'
   import { Button } from '$lib/components/ui/button'
-  import { dashboardCache } from '$lib/dashboard/dashboard-cache.svelte'
+  import { warmDashboard } from '$lib/dashboard/dashboard-reads.svelte'
   import { browserWhenIdle, IdlePrefetch } from '$lib/dashboard/idle-prefetch'
   import { motionDuration, prefersReducedMotion } from '$lib/gestures/panel-slide'
   import { drawerFollow, peekOffset, sideMove, type SidePanels } from '$lib/gestures/side-swipe'
@@ -191,7 +191,7 @@
 
   // The dashboard stays warm while this tab is quiet (lib/dashboard/idle-prefetch.ts): visible, no page
   // change running, the assistant's thread idle or empty, not on the dashboard itself. Clicking Dashboard
-  // then shows it at once (the dashboard cache).
+  // then shows it whole at once (the dashboard cache and its own reads, lib/dashboard/dashboard-reads).
   // svelte-ignore state_referenced_locally
   const dashboardWarmth = user?.id
     ? new IdlePrefetch({
@@ -200,7 +200,7 @@
           navigating.to === null &&
           pathname !== '/' &&
           !(assistant?.chat.busy || assistant?.chat.background),
-        prefetch: () => dashboardCache.ensure(user.id as string),
+        prefetch: () => warmDashboard(user.id as string),
         whenIdle: browserWhenIdle,
         after: (run, ms) => {
           const id = window.setTimeout(run, ms)
@@ -512,7 +512,10 @@
 
 {#snippet sidebar(rail: boolean)}
   {@const onDash = rail ? [] : peopleIn(DASHBOARD_AREA)}
-  <div class="flex h-full min-h-0 flex-col">
+  <!-- Preloaded (owner wish 2026-12-21: "pages should be preloaded"): every page the sidebar links to
+       has its code fetched once the link is on screen, and its data on hover or touch (app.html's
+       hover default), so a click shows the page whole instead of waiting for it. -->
+  <div class="flex h-full min-h-0 flex-col" data-sveltekit-preload-code="viewport">
     <div
       class="relative box-content flex h-14 shrink-0 items-center pt-[env(safe-area-inset-top)] {rail ? 'px-2' : 'px-3'} {rowRing(false)} {onDashboard
         ? '[--presence-ring:var(--accent)]'

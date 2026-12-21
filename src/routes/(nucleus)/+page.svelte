@@ -13,6 +13,7 @@
   import PageFrame from '$lib/components/page/page-frame.svelte'
   import WelcomeWizard from '$lib/components/welcome-wizard.svelte'
   import { dashboardCache, dashboardOnScreen } from '$lib/dashboard/dashboard-cache.svelte'
+  import { dashboardReads } from '$lib/dashboard/dashboard-reads.svelte'
   import { saveSections } from '$lib/dashboard/save-sections'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
@@ -28,6 +29,8 @@
   // The dashboard's data: in the browser from the tab's dashboard cache (shown at once on a visit,
   // read again in the background, +page.ts); on the server from the first load's inline data.
   const dashboard = $derived(browser ? dashboardCache.value : data.dashboard)
+  // Its own reads (the greeting line, the brain's tile), kept for the tab like the data itself.
+  const reads = $derived(browser && data.user ? dashboardReads.of(data.user.id) : null)
   // While it is on screen, a reload of the page's data means "read it again now" (+page.ts).
   onMount(() => {
     dashboardOnScreen.current = true
@@ -124,6 +127,7 @@
       }}
       brainLive
       greetingLive
+      {reads}
     />
   {:else if dashboardCache.error && !dashboardCache.loading}
     <PageFrame testid="dashboard-load-error">

@@ -12,6 +12,7 @@
   import { enhance } from '$app/forms'
   import { afterNavigate, invalidateAll } from '$app/navigation'
   import { onMount, tick } from 'svelte'
+  import { browser } from '$app/environment'
   import { resolve } from '$app/paths'
   import { canOpen, type Capabilities } from '$lib/access/capabilities'
   import { postApprovalDecision, type ApprovalDecision } from '$lib/chat/approvals-client'
@@ -25,6 +26,7 @@
   import PageFrame from '$lib/components/page/page-frame.svelte'
   import PageHeader from '$lib/components/page/page-header.svelte'
   import { statusLabel, triggerLabel } from '$lib/coworkers/run-format'
+  import { DashboardReads, greetingAt, type DayPart } from '$lib/dashboard/dashboard-reads.svelte'
   import { moduleNoticeId, type DoneKind } from '$lib/dashboard/needs-you-done'
   import { isSection, moveSection, placeSection, SECTION_FOCUS_PARAM, SECTION_MODULE, SECTION_WIDTHS, sectionLayout, sectionWidth, type SectionId, type SectionPrefs, type SectionWidth } from '$lib/dashboard/sections'
   import { metaLine, updateLine } from '$lib/memory/assigned-task-format'
@@ -53,6 +55,7 @@
     saveSections,
     brainLive = false,
     greetingLive = false,
+    reads = null,
   }: {
     dashboard: Dashboard
     greetingName: string | null
@@ -69,7 +72,12 @@
     brainLive?: boolean
     /** Asks for the AI-written greeting line (dashboard.greeting) on mount (off in harnesses). */
     greetingLive?: boolean
+    /** The tab's kept reads (lib/dashboard/dashboard-reads.svelte.ts): a revisit shows the greeting line and the brain's tile at once. */
+    reads?: DashboardReads | null
   } = $props()
+  // Without the tab's (a harness, the server render): this mount's own, nothing kept between mounts.
+  // svelte-ignore state_referenced_locally
+  const kept = reads ?? new DashboardReads()
 
   // The board shows the person's choice at once; the saved choice catches up behind it.
   // A newer saved choice (a background read: changed on another device) replaces it.
@@ -252,34 +260,26 @@
    * the subline is a short line the AI wrote about where the company stands (dashboard.greeting,
    * GET /api/dashboard/greeting, at most one model call per person and part of the day). Without AI —
    * or until the line is in — it stays "Welcome back" and "What you missed". The part of the day is
-   * the browser's clock (structure, no model), so it is only known after mount.
+   * the browser's clock (structure, no model), so the server render never has the line.
    */
-  type DayPart = 'morning' | 'afternoon' | 'evening'
-  let greeting = $state<{ part: DayPart; line: string } | null>(null)
-  let greetingError = $state<string | null>(null)
   const greetingTitle: Record<DayPart, (name: string | null) => string> = {
     morning: (name) => (name ? m.dashboard_greeting_morning({ name }) : m.dashboard_greeting_morning_plain()),
     afternoon: (name) => (name ? m.dashboard_greeting_afternoon({ name }) : m.dashboard_greeting_afternoon_plain()),
     evening: (name) => (name ? m.dashboard_greeting_evening({ name }) : m.dashboard_greeting_evening_plain()),
   }
+  // The line for now, kept for the tab (dashboard-reads.svelte.ts): coming back shows it at once
+  // instead of swapping the header after the page is in. The browser's clock only (null on the server).
+  // svelte-ignore state_referenced_locally
+  const greetingFor = browser && greetingLive && !providerMissing ? greetingAt(new Date()) : null
+  const greetingRead = greetingFor ? kept.greeting(greetingFor) : null
   onMount(() => {
-    if (!greetingLive || providerMissing) return
-    const now = new Date()
-    const hour = now.getHours()
-    const part: DayPart = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'
-    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-    void fetch(`/api/dashboard/greeting?part=${part}&day=${day}`)
-      .then(async (res) => {
-        const body = (await res.json().catch(() => null)) as { status?: string; line?: string; error?: string } | null
-        if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`)
-        // No AI for this person (no provider, AI switched off): the plain header is the answer.
-        if (body?.status === 'written' && body.line) greeting = { part, line: body.line }
-      })
-      .catch((err: unknown) => {
-        // The plain header stays; the reason is kept on the header for whoever looks (never canned text).
-        greetingError = err instanceof Error ? err.message : String(err)
-      })
+    void greetingRead?.ensure()
   })
+  const greeting = $derived<{ part: DayPart; line: string } | null>(
+    greetingFor && greetingRead?.value?.status === 'written' && greetingRead.value.line ? { part: greetingFor.part, line: greetingRead.value.line } : null,
+  )
+  // The plain header stays on a failure; the reason is kept on the header for whoever looks (never canned text).
+  const greetingError = $derived(greetingRead?.error?.detail ?? null)
   const title = $derived(
     greeting
       ? greetingTitle[greeting.part](greetingName)
@@ -730,13 +730,13 @@
         {#snippet brainBody()}
           {#if brainLive}
             <!-- The lightning question first (owner 2026-12-20), in the AI edge. -->
-            <LightningCard />
+            <LightningCard kept={kept.lightning} />
           {/if}
           <!-- The company at a glance: three readings, then the leading projects. -->
-          <CompanyGlance live={brainLive} />
+          <CompanyGlance live={brainLive} kept={kept.glance} />
           {#if brainLive}
             <!-- What the brain noticed in your thoughts (kept, owner 2026-12-20: "the patterns are fine"). -->
-            <BrainPatterns limit={2} />
+            <BrainPatterns limit={2} kept={kept.patterns} />
           {/if}
         {/snippet}
         {@render frame('brain', null, brainBody)}

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
+import { KeptRead } from '$lib/dashboard/kept-read.svelte'
+import type { BrainPatternsView } from '$lib/memory/brain-patterns/view'
 import BrainPatterns from './brain-patterns.svelte'
 
 const ok = {
@@ -47,5 +49,18 @@ describe('brain-patterns', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'Brain patterns could not be loaded right now. Try again.' }), { status: 502 })))
     render(BrainPatterns)
     await expect.element(page.getByTestId('brain-patterns-error')).toBeInTheDocument()
+  })
+
+  it("with the tab's kept read, coming back shows the patterns at once without reading again", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(ok), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const kept = new KeptRead<BrainPatternsView>('/api/memory/patterns')
+    const first = render(BrainPatterns, { props: { kept } })
+    await expect.element(page.getByTestId('brain-patterns-insight')).toHaveTextContent('Lately, you keep returning to the studio.')
+    first.unmount()
+    render(BrainPatterns, { props: { kept } })
+    expect(document.querySelector('[data-testid="brain-patterns-loading"]')).toBeNull()
+    await expect.element(page.getByTestId('brain-patterns-insight')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

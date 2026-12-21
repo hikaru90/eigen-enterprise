@@ -1,6 +1,7 @@
 <script lang="ts">
   import Zap from '@lucide/svelte/icons/zap'
   import { onMount } from 'svelte'
+  import { KeptRead, readJson } from '$lib/dashboard/kept-read.svelte'
   import type { LightningAnswer, LightningView } from '$lib/memory/lightning'
   import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
@@ -9,14 +10,31 @@
    * Lightning questions (wishes 2026-12-03 stream M, ported from eigenMesh "Now"): one quick
    * question about the person's own pile, answered in one tap; the answer's response is the next
    * card. A client of memory.lightning_next (GET) and memory.lightning_answer (POST) through
-   * /api/memory/lightning. Fetches once on mount (unless `initial` is given), so a page load is
-   * never held up by the deck's model call. Reusable: brain page, Projects, dashboard.
+   * /api/memory/lightning. Reads after mount (unless `initial` is given), so a page load is
+   * never held up by the deck's model call; with the tab's kept read (`kept`) a revisit shows the
+   * current card at once. Reusable: brain page, Projects, dashboard.
    */
-  let { endpoint = '/api/memory/lightning', initial = null }: { endpoint?: string; initial?: LightningView | null } = $props()
+  let {
+    endpoint = '/api/memory/lightning',
+    initial = null,
+    kept = null,
+  }: {
+    endpoint?: string
+    initial?: LightningView | null
+    /** The tab's kept read (lib/dashboard/dashboard-reads.svelte.ts): a revisit shows the current card at once. */
+    kept?: KeptRead<LightningView> | null
+  } = $props()
 
   type Phase = { kind: 'loading' } | { kind: 'view'; view: LightningView } | { kind: 'error'; message: string }
   // svelte-ignore state_referenced_locally
-  let phase = $state<Phase>(initial ? { kind: 'view', view: initial } : { kind: 'loading' })
+  const read = kept ?? new KeptRead<LightningView>(endpoint, undefined, initial)
+  const phase = $derived<Phase>(
+    read.error
+      ? { kind: 'error', message: read.error.said ?? m.lightning_error() }
+      : read.value
+        ? { kind: 'view', view: read.value }
+        : { kind: 'loading' },
+  )
   let answering = $state<LightningAnswer | null>(null)
 
   const LABELS: Record<LightningAnswer, () => string> = {
@@ -29,44 +47,30 @@
     finished: m.lightning_answer_finished,
   }
 
-  async function settle(res: Response): Promise<void> {
-    const body = (await res.json().catch(() => null)) as (LightningView & { error?: undefined }) | { error?: string } | null
-    if (!res.ok || !body || 'error' in body) {
-      phase = { kind: 'error', message: (body && 'error' in body && body.error) || m.lightning_error() }
-      return
-    }
-    phase = { kind: 'view', view: body as LightningView }
-  }
-
-  async function load(): Promise<void> {
-    phase = { kind: 'loading' }
-    try {
-      await settle(await fetch(endpoint))
-    } catch {
-      phase = { kind: 'error', message: m.lightning_error() }
-    }
-  }
+  const load = (): Promise<void> => read.refresh()
 
   async function answer(cardId: string, value: LightningAnswer): Promise<void> {
     if (answering) return
     answering = value
     try {
-      await settle(
-        await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ cardId, answer: value }),
-        }),
-      )
-    } catch {
-      phase = { kind: 'error', message: m.lightning_error() }
+      const res = await fetch(read.url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ cardId, answer: value }),
+      })
+      // The answer's response is the next card: kept, so coming back shows it, not the answered one.
+      const next = await readJson<LightningView>(res, `POST ${read.url}`)
+      if ('failure' in next) read.fail(next.failure)
+      else read.keep(next.value)
+    } catch (err) {
+      read.fail({ said: null, detail: `POST ${read.url} failed: ${err instanceof Error ? err.message : String(err)}` })
     } finally {
       answering = null
     }
   }
 
   onMount(() => {
-    if (!initial) void load()
+    if (!initial) void read.ensure()
   })
 </script>
 

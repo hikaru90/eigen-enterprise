@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { KeptRead } from '$lib/dashboard/kept-read.svelte'
   import { Button } from '$lib/components/ui/button'
   import { clusterSketchLayout } from '$lib/memory/brain-patterns/cluster-sketch'
   import type { BrainPatternsView } from '$lib/memory/brain-patterns/view'
@@ -9,36 +10,38 @@
    * Brain patterns (wishes 2026-12-03 stream M, ported from eigenMesh Patterns): what the brain
    * noticed across the person's recent thoughts — the insight, then each pattern with its slice
    * of the knowledge graph drawn as a small sketch (the graph's own entities and relations,
-   * nothing invented). A client of memory.patterns through /api/memory/patterns, fetched once on
-   * mount (the day's one judge call never holds up a page load). Reusable: brain page, dashboard.
+   * nothing invented). A client of memory.patterns through /api/memory/patterns, read after mount
+   * (the day's one judge call never holds up a page load); with the tab's kept read (`kept`) a
+   * revisit shows the last patterns at once. Reusable: brain page, dashboard.
    */
   let {
     endpoint = '/api/memory/patterns',
     initial = null,
     limit = 5,
-  }: { endpoint?: string; initial?: BrainPatternsView | null; limit?: number } = $props()
+    kept = null,
+  }: {
+    endpoint?: string
+    initial?: BrainPatternsView | null
+    limit?: number
+    /** The tab's kept read (lib/dashboard/dashboard-reads.svelte.ts): a revisit shows the last patterns at once. */
+    kept?: KeptRead<BrainPatternsView> | null
+  } = $props()
 
   type Phase = { kind: 'loading' } | { kind: 'view'; view: BrainPatternsView } | { kind: 'error'; message: string }
   // svelte-ignore state_referenced_locally
-  let phase = $state<Phase>(initial ? { kind: 'view', view: initial } : { kind: 'loading' })
+  const read = kept ?? new KeptRead<BrainPatternsView>(endpoint, undefined, initial)
+  const phase = $derived<Phase>(
+    read.error
+      ? { kind: 'error', message: read.error.said ?? m.brain_patterns_error() }
+      : read.value
+        ? { kind: 'view', view: read.value }
+        : { kind: 'loading' },
+  )
 
-  async function load(): Promise<void> {
-    phase = { kind: 'loading' }
-    try {
-      const res = await fetch(endpoint)
-      const body = (await res.json().catch(() => null)) as BrainPatternsView | { error?: string } | null
-      if (!res.ok || !body || 'error' in body) {
-        phase = { kind: 'error', message: (body && 'error' in body && body.error) || m.brain_patterns_error() }
-        return
-      }
-      phase = { kind: 'view', view: body as BrainPatternsView }
-    } catch {
-      phase = { kind: 'error', message: m.brain_patterns_error() }
-    }
-  }
+  const load = (): Promise<void> => read.refresh()
 
   onMount(() => {
-    if (!initial) void load()
+    if (!initial) void read.ensure()
   })
 </script>
 
