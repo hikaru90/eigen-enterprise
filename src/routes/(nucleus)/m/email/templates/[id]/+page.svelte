@@ -6,6 +6,7 @@
   import { resolve } from '$app/paths'
   import CopyButton from '$lib/components/email/copy-button.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import PillTabs from '$lib/components/page/pill-tabs.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
@@ -51,6 +52,10 @@
   let preview = $state<Preview>({})
   const previewError = $derived(shownErrorOf(preview))
   let view = $state<'html' | 'text'>('html')
+  const viewTabs = $derived([
+    { id: 'html' as const, label: 'HTML' },
+    { id: 'text' as const, label: m.email_log_text() },
+  ])
   let busy = $state<string | null>(null)
   let timer: ReturnType<typeof setTimeout> | null = null
 
@@ -316,20 +321,7 @@
     <div class="flex min-w-0 flex-col gap-3">
       <div class="flex items-center justify-between gap-3">
         <Heading level={3}>{m.email_preview()}</Heading>
-        <div class="inline-flex gap-0.5 rounded-full bg-muted p-0.5 type-body">
-          <Button
-            variant="ghost"
-            size="xs"
-            class="{view === 'html' ? 'surface-light font-medium' : 'font-normal text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent'}"
-            onclick={() => (view = 'html')}>HTML</Button
-          >
-          <Button
-            variant="ghost"
-            size="xs"
-            class="{view === 'text' ? 'surface-light font-medium' : 'font-normal text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent'}"
-            onclick={() => (view = 'text')}>{m.email_log_text()}</Button
-          >
-        </div>
+        <PillTabs tabs={viewTabs} current={view} role="group" label={m.email_preview()} onselect={(next) => (view = next)} />
       </div>
       {#if previewError}
         <ErrorNotice {...previewError} attempted={m.email_template_preview_attempted()} />

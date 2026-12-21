@@ -14,6 +14,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import AiStreamFeed from '$lib/components/ai/ai-stream-feed.svelte'
+  import PillTabs from '$lib/components/page/pill-tabs.svelte'
   import { Button } from '$lib/components/ui/button'
   import * as Dialog from '$lib/components/ui/dialog'
   import { Textarea } from '$lib/components/ui/textarea'
@@ -66,6 +67,11 @@
     target.kind === 'email' ? m.email_ai_title_email() : m.email_ai_title_part({ label: target.label }),
   )
   const label = (mo: Mode) => (mo === 'compose' ? m.email_ai_mode_compose() : mo === 'copy' ? m.email_ai_mode_copy() : m.email_ai_mode_edit())
+  const modeTabs = $derived(modes.map((mo) => ({ id: mo, label: label(mo), disabled: busy })))
+  const scopeTabs = $derived([
+    { id: 'element' as const, label: m.email_ai_scope_element(), disabled: busy },
+    { id: 'section' as const, label: m.email_ai_scope_section(), disabled: busy },
+  ])
 
   function setMode(next: Mode) {
     if (busy) return
@@ -181,29 +187,27 @@
     </Dialog.Header>
 
     {#if modes.length > 1}
-      <div class="flex w-fit max-w-full gap-0.5 rounded-full bg-muted p-0.5" role="tablist">
-        {#each modes as mo (mo)}
-          <Button
-            variant={mode === mo ? 'secondary' : 'ghost'}
-            role="tab"
-            aria-selected={mode === mo}
-            class="{mode === mo ? '' : 'text-muted-foreground hover:text-foreground'}"
-            disabled={busy}
-            onclick={() => setMode(mo)}
-            data-testid={`owl-ai-mode-${mo}`}>{label(mo)}</Button
-          >
-        {/each}
-      </div>
+      <PillTabs
+        tabs={modeTabs}
+        current={mode}
+        role="tablist"
+        label={title}
+        tabTestId={(mo) => `owl-ai-mode-${mo}`}
+        onselect={setMode}
+      />
     {/if}
 
     {#if mode === 'compose' && getDoc().sections.length > 0}
       <p class="rounded-md border border-border bg-muted/30 px-3 py-2 text-sm">{m.email_ai_compose_replaces({ count: getDoc().sections.length })}</p>
     {/if}
     {#if mode === 'edit' && target.kind === 'element'}
-      <div class="flex items-center gap-3 text-sm" role="radiogroup" aria-label={m.email_ai_scope()}>
-        <label class="flex items-center gap-1.5"><input type="radio" bind:group={scope} value="element" disabled={busy} />{m.email_ai_scope_element()}</label>
-        <label class="flex items-center gap-1.5"><input type="radio" bind:group={scope} value="section" disabled={busy} />{m.email_ai_scope_section()}</label>
-      </div>
+      <PillTabs
+        tabs={scopeTabs}
+        current={scope}
+        role="radiogroup"
+        label={m.email_ai_scope()}
+        onselect={(next) => (scope = next)}
+      />
     {/if}
 
     <label class="grid gap-1.5 text-sm">

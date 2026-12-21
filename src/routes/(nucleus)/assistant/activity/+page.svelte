@@ -15,6 +15,7 @@
   } from '$lib/activity/spend-chart'
   import AiDateRangePicker from '$lib/components/ai-date-range-picker.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import PillTabs from '$lib/components/page/pill-tabs.svelte'
   import SectionHeader from '$lib/components/page/section-header.svelte'
   import { Button } from '$lib/components/ui/button'
   import * as Card from '$lib/components/ui/card'
@@ -46,10 +47,15 @@
   /** Days group in UTC (server); the label names that UTC day. */
   const dayLabel = (day: string) => dayFormat.format(new Date(`${day}T12:00:00Z`))
   const timeLabel = (iso: string) => timeFormat.format(new Date(iso))
-  const chip = (on: boolean) =>
-    `rounded-full px-2.5 py-1 text-xs transition-colors outline-none focus-visible:ring-2 -ring ${
-      on ? 'surface-light font-medium' : 'text-muted-foreground hover:text-foreground'
-    }`
+  /** The module filter: all, then one link per module that has activity (`?module=`). */
+  const filterTabs = $derived([
+    { id: null, label: m.chat_activity_all(), href: resolve('/(nucleus)/assistant/activity') },
+    ...data.modules.map((mod) => ({
+      id: mod.id,
+      label: mod.label,
+      href: `${resolve('/(nucleus)/assistant/activity')}?module=${encodeURIComponent(mod.id)}`,
+    })),
+  ])
   const gatewayProviderSet = $derived(new Set<string>(data.gatewayProviders))
   let allCalls = $state<ActivityCallRow[]>([])
   let isLoading = $state(true)
@@ -241,25 +247,15 @@
 
 <section class="mt-6" aria-label={m.chat_activity_log()} data-testid="activity-log">
   {#if data.modules.length > 1}
-    <nav
-      class="mb-4 inline-flex flex-wrap gap-0.5 rounded-full bg-muted p-0.5"
-      aria-label={m.chat_activity_filter()}
-      data-testid="activity-filter"
-    >
-      <a
-        href={resolve('/(nucleus)/assistant/activity')}
-        aria-current={data.module === null ? 'page' : undefined}
-        class={chip(data.module === null)}>{m.chat_activity_all()}</a
-      >
-      {#each data.modules as mod (mod.id)}
-        <a
-          href={`${resolve('/(nucleus)/assistant/activity')}?module=${encodeURIComponent(mod.id)}`}
-          aria-current={data.module === mod.id ? 'page' : undefined}
-          data-testid="activity-filter-{mod.id}"
-          class={chip(data.module === mod.id)}>{mod.label}</a
-        >
-      {/each}
-    </nav>
+    <PillTabs
+      tabs={filterTabs}
+      current={data.module}
+      resolved
+      label={m.chat_activity_filter()}
+      testId="activity-filter"
+      tabTestId={(id) => (id === null ? undefined : `activity-filter-${id}`)}
+      class="mb-4"
+    />
   {/if}
 
   {#if data.log.length === 0}

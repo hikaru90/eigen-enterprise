@@ -4,6 +4,7 @@
   import SquarePen from '@lucide/svelte/icons/square-pen'
   import X from '@lucide/svelte/icons/x'
   import AiUsagePill from '$lib/components/ai-usage-pill.svelte'
+  import PillTabs from '$lib/components/page/pill-tabs.svelte'
   import { Button } from '$lib/components/ui/button'
   import { panelSlide } from '$lib/gestures/panel-slide'
   import { m } from '$lib/paraglide/messages.js'
@@ -21,11 +22,11 @@
    */
   let { assistant }: { assistant: AssistantController } = $props()
 
-  const tabs: Array<{ id: AssistantTab; label: () => string }> = [
-    { id: 'chat', label: () => m.chat_tab_chat() },
-    { id: 'history', label: () => m.chat_tab_history() },
-    { id: 'activity', label: () => m.chat_tab_activity() },
-  ]
+  const tabs: Array<{ id: AssistantTab; label: string }> = $derived([
+    { id: 'chat', label: m.chat_tab_chat() },
+    { id: 'history', label: m.chat_tab_history() },
+    { id: 'activity', label: m.chat_tab_activity() },
+  ])
   /** One arrow-key press on the resize edge. */
   const KEY_STEP = 24
   const DESKTOP = '(min-width: 48rem)'
@@ -99,15 +100,6 @@
     assistant.resizeTo(assistant.width + step)
     assistant.commitWidth()
   }
-
-  function onTabKeydown(event: KeyboardEvent, index: number): void {
-    const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-    if (!delta) return
-    event.preventDefault()
-    const next = tabs[(index + delta + tabs.length) % tabs.length]
-    assistant.selectTab(next.id)
-    document.getElementById(`assistant-tab-${next.id}`)?.focus()
-  }
 </script>
 
 <svelte:window
@@ -164,29 +156,16 @@
     <header
       class="flex h-12 min-w-0 shrink-0 flex-row items-center gap-1 border-b border-border px-2 pt-[env(safe-area-inset-top)]"
     >
-      <div
-        class="mr-auto flex shrink-0 items-center gap-0.5 rounded-full bg-muted p-0.5"
+      <!-- The kit's one tab style (owner 2026-12-21); it moves with the arrow keys itself. -->
+      <PillTabs
+        {tabs}
+        current={assistant.tab}
         role="tablist"
-        aria-label={m.chat_panel_sections()}
-      >
-        {#each tabs as tab, i (tab.id)}
-          {@const selected = assistant.tab === tab.id}
-          <Button
-            variant={selected ? 'secondary' : 'ghost'}
-            role="tab"
-            id="assistant-tab-{tab.id}"
-            aria-selected={selected}
-            aria-controls="assistant-tabpanel"
-            tabindex={selected ? 0 : -1}
-            data-testid="assistant-tab-{tab.id}"
-            onclick={() => assistant.selectTab(tab.id)}
-            onkeydown={(e) => onTabKeydown(e, i)}
-            class={selected ? 'font-medium' : 'text-muted-foreground hover:text-foreground'}
-          >
-            {tab.label()}
-          </Button>
-        {/each}
-      </div>
+        label={m.chat_panel_sections()}
+        tabTestId={(id) => `assistant-tab-${id}`}
+        onselect={(id) => assistant.selectTab(id)}
+        class="mr-auto shrink-0"
+      />
       {#if assistant.chat.usage}
         <!-- The person's AI use today (settings.my_ai_usage); the chat tab shows it when the panel is narrow. -->
         <AiUsagePill usage={assistant.chat.usage} testid="assistant-usage" class="hidden @sm:inline-flex" />
@@ -219,7 +198,7 @@
     <div
       id="assistant-tabpanel"
       role="tabpanel"
-      aria-labelledby="assistant-tab-{assistant.tab}"
+      aria-label={tabs.find((tab) => tab.id === assistant.tab)?.label}
       class="flex min-h-0 flex-1 flex-col"
     >
       {#if assistant.tab === 'chat'}

@@ -14,6 +14,7 @@
 </script>
 
 <script lang="ts">
+  import PillTabs from '$lib/components/page/pill-tabs.svelte'
   import * as Item from '$lib/components/ui/item'
   import { Heading } from '$lib/components/ui/typography'
   import AlertTriangle from '@lucide/svelte/icons/alert-triangle'
@@ -149,6 +150,10 @@
   let renameDraft = $state('')
   let renameInputEl = $state<HTMLInputElement | null>(null)
   let device = $state<'desktop' | 'mobile'>('desktop')
+  const deviceTabs = $derived([
+    { id: 'desktop' as const, label: m.email_owl_desktop(), icon: Monitor },
+    { id: 'mobile' as const, label: m.email_owl_mobile(), icon: Smartphone },
+  ])
   let preview = $state<OwlStudioPreview | null>(null)
   let compileError = $state<string | null>(null)
   let addOpen = $state(false)
@@ -917,22 +922,7 @@
   <!-- Preview -->
   <section class="flex min-w-0 flex-col rounded-lg border border-border p-3" aria-label={m.email_owl_preview_title()}>
     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-      <div class="inline-flex items-center gap-0.5 rounded-full bg-muted p-0.5" role="group" aria-label={m.email_owl_device()}>
-        <Button
-          variant={device === 'desktop' ? 'secondary' : 'ghost'}
-          size="xs"
-          aria-pressed={device === 'desktop'}
-          class={device === 'desktop' ? '' : 'text-muted-foreground hover:text-foreground'}
-          onclick={() => (device = 'desktop')}><Monitor />{m.email_owl_desktop()}</Button
-        >
-        <Button
-          variant={device === 'mobile' ? 'secondary' : 'ghost'}
-          size="xs"
-          aria-pressed={device === 'mobile'}
-          class={device === 'mobile' ? '' : 'text-muted-foreground hover:text-foreground'}
-          onclick={() => (device = 'mobile')}><Smartphone />{m.email_owl_mobile()}</Button
-        >
-      </div>
+      <PillTabs tabs={deviceTabs} current={device} role="group" label={m.email_owl_device()} onselect={(next) => (device = next)} />
       {#if errorCount > 0 || warningCount > 0}
         <Button
           variant={errorCount > 0 ? 'destructive' : 'secondary'}

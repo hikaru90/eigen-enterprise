@@ -5,6 +5,7 @@
   import { resolve } from '$app/paths'
   import MessageStatus from '$lib/components/email/message-status.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import PillTabs from '$lib/components/page/pill-tabs.svelte'
   import { Button } from '$lib/components/ui/button'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
@@ -15,6 +16,10 @@
   const msg = $derived(data.message)
   const cancelError = $derived(form?.action === 'cancel' ? shownErrorOf(form) : null)
   let view = $state<'html' | 'text'>('html')
+  const viewTabs = $derived([
+    { id: 'html' as const, label: 'HTML' },
+    { id: 'text' as const, label: m.email_log_text() },
+  ])
   const when = (iso: string) =>
     new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
 
@@ -77,20 +82,7 @@
       <div class="flex items-center justify-between gap-3">
         <Heading level={3} id="content-heading">{m.email_log_content()}</Heading>
         {#if msg.contentStored}
-          <div class="inline-flex gap-0.5 rounded-full bg-muted p-0.5 type-body">
-            <Button
-              variant="ghost"
-              size="xs"
-              class="{view === 'html' ? 'surface-light font-medium' : 'font-normal text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent'}"
-              onclick={() => (view = 'html')}>HTML</Button
-            >
-            <Button
-              variant="ghost"
-              size="xs"
-              class="{view === 'text' ? 'surface-light font-medium' : 'font-normal text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent'}"
-              onclick={() => (view = 'text')}>{m.email_log_text()}</Button
-            >
-          </div>
+          <PillTabs tabs={viewTabs} current={view} role="group" label={m.email_log_content()} onselect={(next) => (view = next)} />
         {/if}
       </div>
       {#if !msg.contentStored}
