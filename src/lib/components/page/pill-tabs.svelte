@@ -1,3 +1,18 @@
+<script lang="ts" module>
+  /**
+   * Where each track's pill last stood, for the track that replaces it (owner 2026-12-21: "I want it to use the
+   * sliding tab component" — a module page's tabs live inside its island, so every tab click mounts a fresh
+   * track; without this its pill would appear in place instead of sliding). Kept on globalThis because the core
+   * and each module bundle carry their own copy of this component. Keyed by the track's label and item ids. A
+   * track records its pill on every placement (`at` unset while it lives) and stamps `at` when it goes; a new
+   * track takes the position if the old one still lives (mounted before it left) or left within CARRY_MS.
+   */
+  type Carry = { x: number; w: number; at?: number }
+  const CARRY_MS = 3000
+  const carried: Map<string, Carry> = ((globalThis as { __eePillTabsCarry?: Map<string, Carry> }).__eePillTabsCarry ??=
+    new Map())
+</script>
+
 <script lang="ts" generics="T extends string | null = string">
   /* eslint-disable svelte/no-navigation-without-resolve -- tab hrefs go through appHref(), which calls resolve() */
   import type { Component, Snippet } from 'svelte'
@@ -73,20 +88,45 @@
   let pill = $state<{ x: number; w: number } | null>(null)
   let animate = $state(false)
 
+  const carryKey = $derived(`${label}|${tabs.map((t) => t.id).join(',')}`)
+
   function measure(track: HTMLElement) {
+    // Reads `current` so the attachment re-places the pill when the item changes.
+    void current
+    const key = carryKey
     const place = () => {
       const active = track.querySelector<HTMLElement>('[data-pill-on]')
       pill = active ? { x: active.offsetLeft, w: active.offsetWidth } : null
+      if (pill) carried.set(key, { ...pill })
     }
-    // Reads `current` so the attachment re-places the pill when the item changes.
-    void current
-    place()
-    const observer = new ResizeObserver(place)
+    const from = animate ? undefined : carried.get(key)
+    // While a carried pill waits for its first frame, the observer's first call must not move it.
+    let holding = false
+    if (from && (from.at === undefined || Date.now() - from.at < CARRY_MS)) {
+      // A fresh track replacing one a navigation took away: paint the pill where the old one stood, then slide.
+      holding = true
+      pill = { x: from.x, w: from.w }
+      requestAnimationFrame(() => {
+        animate = true
+        requestAnimationFrame(() => {
+          holding = false
+          place()
+        })
+      })
+    } else {
+      place()
+      // Slide only from the second placement on; the first lands in place.
+      requestAnimationFrame(() => (animate = true))
+    }
+    const observer = new ResizeObserver(() => {
+      if (!holding) place()
+    })
     observer.observe(track)
     for (const child of track.children) observer.observe(child)
-    // Slide only from the second placement on; the first lands in place.
-    requestAnimationFrame(() => (animate = true))
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      if (pill) carried.set(key, { ...pill, at: Date.now() })
+    }
   }
 
   // One size (owner 2026-12-21, The kit): the track is a control (--control-h, 32px), its items xs controls
