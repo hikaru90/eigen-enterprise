@@ -1680,6 +1680,7 @@
   "chat_empty_title": "Was brauchst du?",
   "chat_empty_line": "Frag nach allem in der Firma, oder lass es die Arbeit machen.",
   "chat_transcript_label": "Unterhaltung",
+  "chat_jump_to_end": "Zum Ende springen",
   "chat_attached_files": "Angehängte Dateien",
   "chat_edit_label": "Nachricht bearbeiten",
   "chat_edit_title": "Bearbeiten und nochmal senden",

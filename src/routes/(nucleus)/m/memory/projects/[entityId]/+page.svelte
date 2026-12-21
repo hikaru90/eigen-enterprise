@@ -9,9 +9,8 @@
   import PencilLine from '@lucide/svelte/icons/pencil-line'
   import SparklesIcon from '@lucide/svelte/icons/sparkles'
   import Trash2 from '@lucide/svelte/icons/trash-2'
-  import { onMount } from 'svelte'
   import { deserialize } from '$app/forms'
-  import { goto, invalidate } from '$app/navigation'
+  import { afterNavigate, goto, invalidate } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
   import ErrorNotice from '$lib/components/error-notice.svelte'
@@ -24,10 +23,10 @@
   import type { ProjectTaskStatusFilter } from '$lib/memory/project-task-status-filter'
   import type { ProjectViewMode } from '$lib/memory/project-view-mode'
   import { canCompleteProject, completeIsProminent } from '$lib/memory/project-complete'
-  import { parseProjectViewMode } from '$lib/memory/project-view-mode'
   import { requestErrorOf, shownOf } from '$lib/memory/request-error'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
+  import { rememberedParams } from '$lib/stores/remembered-view'
   import ProjectGanttView from '../../../../../timeline/project-gantt-view.svelte'
   import ProjectKanbanView from '../../../../../timeline/project-kanban-view.svelte'
   import ProjectListView from '../../../../../timeline/project-list-view.svelte'
@@ -38,8 +37,6 @@
   import ProjectReviewDialog from './project-review-dialog.svelte'
 
   let { data }: { data: PageData } = $props()
-
-  const VIEW_STORAGE_KEY = 'project-view-mode'
 
   const project = $derived(data.project)
   /** A colleague's shared project: read-only (plan/shared-memory-voice-agent-tools.md §1). */
@@ -102,22 +99,23 @@
     await invalidate('timeline:temporal-events')
   }
 
-  onMount(() => {
-    const stored =
-      typeof localStorage !== 'undefined' ? localStorage.getItem(VIEW_STORAGE_KEY) : null
-    const fromQuery = page.url.searchParams.get('view')
-    if (!fromQuery && stored) {
-      const parsed = parseProjectViewMode(stored)
-      if (parsed !== viewMode) {
-        void setViewMode(parsed)
-      }
+  /**
+   * The view (list · timeline · board) and the open/all filter come back on every project I open
+   * (owner 2026-12-21). afterNavigate, not onMount: moving between projects keeps this page mounted.
+   */
+  const remembered = rememberedParams('memory-project', ['view', 'status'])
+  afterNavigate(() => {
+    const search = remembered.restore(page.url)
+    if (search) {
+      void goto(resolve(`/m/memory/projects/${project.entityId}${search}`), {
+        replaceState: true,
+        noScroll: true,
+        keepFocus: true,
+      })
     }
   })
 
   async function setViewMode(next: ProjectViewMode) {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(VIEW_STORAGE_KEY, next)
-    }
     await gotoWithParam('view', next)
   }
 
@@ -129,6 +127,7 @@
   async function gotoWithParam(key: 'view' | 'status', value: string) {
     const url = new URL(page.url)
     url.searchParams.set(key, value)
+    remembered.save(url.searchParams)
     const search = url.search ? `?${url.searchParams.toString()}` : ''
     await goto(resolve(`/m/memory/projects/${project.entityId}${search}`), {
       replaceState: true,

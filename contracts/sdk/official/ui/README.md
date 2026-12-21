@@ -122,3 +122,10 @@ client; Contacts and Drive tables can follow. All from `$lib/components/records`
 | `OPERATORS_BY_TYPE`, `UNARY_OPERATORS`, `operandKind`, `newClause`, `withOperator`, `clauseIsComplete`, `matches`, `compareValues`, `applyView`, `sortBy`, `moveColumn`, `toggleColumn`, `resizeColumn`, `viewsDiffer` | `records/view.ts` (the filter/sort rules; the records query takes the same clauses) |
 | `formatCurrency`, `formatDate`, `operatorLabel`, `valueText`, `RECORD_TONE` | `records/format.ts` |
 | `Select`, `Switch`, `Command`, `ToggleGroup`, `Field`, `ButtonGroup`, `Badge` (shadcn-svelte registry parts), `GuestSuggestion` | `$lib/components/ui/*`, `$lib/components/event-form/email-guest` |
+
+### Appended (remembered view settings)
+
+| export                                  | core source                     |
+| --------------------------------------- | ------------------------------- |
+| `rememberedValue`, `oneOf`, `sortStateOf` | `$lib/stores/remembered-view` |
+| `PillTabs`                              | `$lib/components/page/pill-tabs.svelte` |

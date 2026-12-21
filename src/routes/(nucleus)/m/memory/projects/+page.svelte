@@ -2,7 +2,7 @@
   import type { PageData } from './$types'
   import { onMount } from 'svelte'
   import { SvelteURLSearchParams } from 'svelte/reactivity'
-  import { goto, invalidateAll } from '$app/navigation'
+  import { afterNavigate, goto, invalidateAll } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
   import {
@@ -13,6 +13,7 @@
   import { applyProjectsDateRangeParams } from '$lib/memory/projects-date-range'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
+  import { rememberedParams } from '$lib/stores/remembered-view'
   import type { TimelineDateRangeValue } from '$lib/memory/timeline-date-range'
   import TimelineDateRangeDial from '../../../../timeline/timeline-date-range-dial.svelte'
   import CompanyProjects from './company-projects.svelte'
@@ -28,6 +29,18 @@
   const view = $derived(boardViewOf(page.url.searchParams.get('view')))
 
   /**
+   * Board · list · timeline and the person filter come back when I return (owner 2026-12-21). The
+   * date range is not remembered: its presets are fixed dates, so "Last week" would go stale.
+   */
+  const remembered = rememberedParams('memory-projects', ['view', 'who'])
+  afterNavigate(() => {
+    if (isLegacyTodosHash(location.hash)) return
+    const search = remembered.restore(page.url)
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- the path is resolve()d; only the query is appended
+    if (search) void goto(`${resolve('/m/memory/projects')}${search}${location.hash}`, { replaceState: true, noScroll: true, keepFocus: true })
+  })
+
+  /**
    * Links sent before the Tasks tab (notifications, emails, a browser that cached the old 308 from
    * /m/memory/tasks) point at this page's former todos: #todos, #own, #assigned, #assigned-<id>.
    * They land on Tasks with their query (?event=, ?segment=) and anchor. Client-side, so a cached
@@ -35,12 +48,16 @@
    */
   onMount(() => {
     const hash = location.hash
-    if (hash === '#todos' || hash === '#own' || hash === '#assigned' || hash.startsWith('#assigned-')) {
+    if (isLegacyTodosHash(hash)) {
       const anchor = hash.startsWith('#assigned-') ? hash : ''
       // eslint-disable-next-line svelte/no-navigation-without-resolve -- the path is resolve()d; query and anchor are appended
       void goto(`${resolve('/m/memory/tasks')}${location.search}${anchor}`, { replaceState: true })
     }
   })
+
+  function isLegacyTodosHash(hash: string): boolean {
+    return hash === '#todos' || hash === '#own' || hash === '#assigned' || hash.startsWith('#assigned-')
+  }
 
   async function navigateWithParams(
     mutate: (params: SvelteURLSearchParams) => void,
@@ -48,6 +65,7 @@
   ) {
     const query = new SvelteURLSearchParams(page.url.search)
     mutate(query)
+    remembered.save(query)
     const search = query.toString()
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- the path is resolve()d; only the query is appended
     await goto(`${resolve('/m/memory/projects')}${search ? `?${search}` : ''}`, {

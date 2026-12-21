@@ -3,7 +3,7 @@
   import type { MyWorkSource } from '../../../../../lib/core-modules/memory/my-work-tools'
   import type { ActionData, PageData } from './$types'
   import { SvelteURLSearchParams } from 'svelte/reactivity'
-  import { goto, invalidateAll } from '$app/navigation'
+  import { afterNavigate, goto, invalidateAll } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
   import LightningCard from '$lib/components/memory/lightning-card.svelte'
@@ -15,6 +15,7 @@
   import { assignedTaskRows, externalTaskRows, segmentOf, type TaskExtraRow } from '$lib/memory/task-rows'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
+  import { rememberedParams } from '$lib/stores/remembered-view'
   import TimelineDateRangeDial, {
     type TimelineDateRangeValue,
   } from '../../../../timeline/timeline-date-range-dial.svelte'
@@ -85,9 +86,21 @@
       month: 'short',
     })
 
+  /**
+   * "Mine · I assigned" comes back when I return (owner 2026-12-21). A link to one task (?event=,
+   * #assigned-<id>) picks its own list, so it is left as sent.
+   */
+  const remembered = rememberedParams('memory-tasks', ['scope'])
+  afterNavigate(() => {
+    if (page.url.hash.startsWith('#assigned-') || page.url.searchParams.has('event')) return
+    const search = remembered.restore(page.url)
+    if (search) void goto(`${resolve('/m/memory/tasks')}${search}`, { replaceState: true, noScroll: true, keepFocus: true })
+  })
+
   async function navigateWithParams(mutate: (params: SvelteURLSearchParams) => void, replaceState = false) {
     const query = new SvelteURLSearchParams(page.url.search)
     mutate(query)
+    remembered.save(query)
     const search = query.toString()
     await goto(`${resolve('/m/memory/tasks')}${search ? `?${search}` : ''}`, {
       noScroll: true,

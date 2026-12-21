@@ -1,11 +1,11 @@
 <script lang="ts">
-  /* eslint-disable svelte/no-navigation-without-resolve -- brain tab hrefs go through appHref(), which calls resolve() */
   import type { LayoutData } from './$types'
   import { onMount, type Snippet } from 'svelte'
   import { page } from '$app/state'
   import { enterPrivateAnalyticsSurface } from '$lib/analytics/posthog-client'
   import CompanyHeader from '$lib/components/page/company-header.svelte'
   import PageHeader from '$lib/components/page/page-header.svelte'
+  import PillTabs from '$lib/components/page/pill-tabs.svelte'
   import {
     activeBrainLink,
     activeMemorySurfaceTab,
@@ -14,7 +14,6 @@
     memorySection,
   } from '$lib/memory/memory-surface-nav'
   import { m } from '$lib/paraglide/messages.js'
-  import { appHref } from '$lib/shell/href'
   import MemoryPrivacyNote from './memory-privacy-note.svelte'
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props()
@@ -102,23 +101,14 @@
         {/snippet}
       </CompanyHeader>
       {#if brainTabs.length > 0}
-        <nav
-          class="mt-5 flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full bg-muted p-0.5"
-          aria-label={m.brain_nav_pages()}
-          data-testid="memory-nav"
-        >
-          {#each brainTabs as tab (tab.id)}
-            <a
-              href={appHref(tab.href)}
-              aria-current={header.current === tab.id ? 'page' : undefined}
-              data-testid="memory-tab-{tab.id}"
-              class="shrink-0 rounded-full px-3.5 py-1.5 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {header.current ===
-              tab.id
-                ? 'surface-light font-medium'
-                : 'text-muted-foreground hover:text-foreground'}">{tab.label}</a
-            >
-          {/each}
-        </nav>
+        <PillTabs
+          class="mt-5"
+          tabs={brainTabs}
+          current={header.current}
+          label={m.brain_nav_pages()}
+          testId="memory-nav"
+          tabTestId={(id) => `memory-tab-${id}`}
+        />
       {/if}
     {:else}
       <PageHeader

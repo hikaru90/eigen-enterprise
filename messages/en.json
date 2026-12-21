@@ -1682,6 +1682,7 @@
   "chat_empty_title": "What do you need?",
   "chat_empty_line": "Ask about anything in the company, or ask it to do the work.",
   "chat_transcript_label": "Conversation",
+  "chat_jump_to_end": "Jump to end",
   "chat_attached_files": "Attached files",
   "chat_edit_label": "Edit message",
   "chat_edit_title": "Edit and send again",

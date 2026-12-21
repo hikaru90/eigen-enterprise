@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { AssistantController } from './assistant-controller.svelte'
   import { pastedImageFiles } from './pasted-images'
+  import ArrowDown from '@lucide/svelte/icons/arrow-down'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import FoldVertical from '@lucide/svelte/icons/fold-vertical'
@@ -78,10 +79,30 @@
     return replyCostOpen(cost) ? `${title}. ${m.chat_reply_cost_open_title()}` : title
   }
 
+  /** The newest line is in view; otherwise "Jump to end" shows over the transcript. */
+  let atEnd = $state(true)
+
+  function measureEnd(el: HTMLElement): void {
+    atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 48
+  }
+
   function scrollToBottom(): void {
     const el = transcriptEl
     if (!el) return
-    requestAnimationFrame(() => el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }))
+    requestAnimationFrame(() => {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'instant' })
+      measureEnd(el)
+    })
+  }
+
+  /** "Jump to end": the transcript slides down (scrolling re-measures, so the button leaves at the end). */
+  function jumpToEnd(): void {
+    transcriptEl?.scrollTo({ top: transcriptEl.scrollHeight, behavior: 'smooth' })
+  }
+
+  /** The transcript mounts once a conversation has entries (often after loading): measure it then. */
+  function trackEnd(el: HTMLElement): void {
+    requestAnimationFrame(() => measureEnd(el))
   }
 
   onMount(() => {
@@ -215,8 +236,11 @@
       {/if}
     </div>
   {:else}
+    <div class="relative flex min-h-0 min-w-0 flex-1 flex-col">
     <div
       bind:this={transcriptEl}
+      {@attach trackEnd}
+      onscroll={(e) => measureEnd(e.currentTarget)}
       class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-[max(1rem,calc((100%-48rem)/2))] pt-4 pb-4"
       role="log"
       aria-label={m.chat_transcript_label()}
@@ -392,6 +416,18 @@
           <span class="min-w-0 truncate">{chat.status ?? m.chat_working()}</span>
         </div>
       {/if}
+    </div>
+    {#if !atEnd}
+      <Button
+        variant="secondary"
+        class="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full shadow-md"
+        onclick={jumpToEnd}
+        data-testid="assistant-jump-to-end"
+      >
+        <ArrowDown class="size-4" aria-hidden="true" strokeWidth={1.75} />
+        {m.chat_jump_to_end()}
+      </Button>
+    {/if}
     </div>
   {/if}
 

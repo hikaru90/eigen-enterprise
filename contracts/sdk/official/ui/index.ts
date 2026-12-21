@@ -327,3 +327,8 @@ export * as Field from '$lib/components/ui/field'
 export * as ButtonGroup from '$lib/components/ui/button-group'
 export { Badge } from '$lib/components/ui/badge'
 export type { GuestSuggestion } from '$lib/components/event-form/email-guest'
+// ── appended (remembered view settings, owner 2026-12-21) ───────────────────────────────────────
+/** A board's view, filter or sort kept per browser across visits (localStorage). */
+export { rememberedValue, oneOf, sortStateOf } from '$lib/stores/remembered-view'
+/** The pill tab track with the sliding white pill (owner 2026-12-21: one tab style). */
+export { default as PillTabs } from '$lib/components/page/pill-tabs.svelte'
