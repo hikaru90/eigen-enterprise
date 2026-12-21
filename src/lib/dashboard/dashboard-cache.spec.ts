@@ -129,4 +129,13 @@ describe('the dashboard cache', () => {
     expect(cache.loading).toBe(false)
     log.mockRestore()
   })
+
+  it('holds what it kept for this person only, however old (a visit then shows it at once)', async () => {
+    const { cache, tick } = setup()
+    expect(cache.holds('u1')).toBe(false)
+    cache.seed('u1', dash('first'))
+    tick(DASHBOARD_FRESH_MS * 10)
+    expect(cache.holds('u1')).toBe(true)
+    expect(cache.holds('u2')).toBe(false)
+  })
 })

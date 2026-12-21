@@ -54,6 +54,11 @@ export class DashboardCache {
     this.error = null
   }
 
+  /** Whether something is kept for this person (shown at once on a visit, however old). */
+  holds(owner: string): boolean {
+    return owner === this.#owner && this.value !== null
+  }
+
   /** Whether a read is due: nothing kept, or what is kept is older than {@link DASHBOARD_FRESH_MS}. */
   stale(owner: string): boolean {
     return owner !== this.#owner || this.value === null || this.#deps.now() - this.#readAt >= DASHBOARD_FRESH_MS

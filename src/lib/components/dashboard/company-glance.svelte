@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths'
   import { onMount } from 'svelte'
+  import { KeptRead } from '$lib/dashboard/kept-read.svelte'
   import { m } from '$lib/paraglide/messages.js'
   import type { CompanyProject, CompanyProjects } from '$lib/server/memory/company-projects'
 
@@ -8,30 +9,34 @@
    * The company at a glance (the dashboard's Projects tile, owner 2026-12-20): three readings in one
    * shape — how many projects are moving, what got closed this week, the next date — then the leading
    * projects with their progress and next step. Nothing moves, nothing is decoration. A client of
-   * memory.company_projects (GET /api/memory/company-projects), fetched on mount so it never holds up
-   * the dashboard. Every number is an observation, counted here (structure, no model).
+   * memory.company_projects (GET /api/memory/company-projects), read after mount so it never holds up
+   * the dashboard, and kept for the tab when the dashboard hands its read in (`kept`). Every number is an observation, counted here (structure, no model).
    */
-  let { live = false, endpoint = '/api/memory/company-projects' }: { live?: boolean; endpoint?: string } = $props()
+  let {
+    live = false,
+    endpoint = '/api/memory/company-projects',
+    kept = null,
+  }: {
+    live?: boolean
+    endpoint?: string
+    /** The tab's kept read (lib/dashboard/dashboard-reads.svelte.ts): a revisit shows its last answer at once. */
+    kept?: KeptRead<CompanyProjects> | null
+  } = $props()
 
   type Phase = { kind: 'loading' } | { kind: 'view'; projects: CompanyProject[] } | { kind: 'error'; message: string }
-  let phase = $state<Phase>({ kind: 'loading' })
+  // svelte-ignore state_referenced_locally
+  const read = kept ?? new KeptRead<CompanyProjects>(endpoint)
+  const phase = $derived<Phase>(
+    read.error
+      ? { kind: 'error', message: read.error.said ?? m.dashboard_glance_error() }
+      : read.value
+        ? { kind: 'view', projects: read.value.projects }
+        : { kind: 'loading' },
+  )
 
-  async function load(): Promise<void> {
-    phase = { kind: 'loading' }
-    try {
-      const res = await fetch(endpoint)
-      const body = (await res.json().catch(() => null)) as CompanyProjects | { error?: string } | null
-      if (!res.ok || !body || 'error' in body) {
-        phase = { kind: 'error', message: (body && 'error' in body && body.error) || m.dashboard_glance_error() }
-        return
-      }
-      phase = { kind: 'view', projects: (body as CompanyProjects).projects }
-    } catch {
-      phase = { kind: 'error', message: m.dashboard_glance_error() }
-    }
-  }
+  const load = (): Promise<void> => read.refresh()
   onMount(() => {
-    if (live) void load()
+    if (live) void read.ensure()
   })
 
   const MOVING = new Set(['active', 'waiting', 'stalled'])
