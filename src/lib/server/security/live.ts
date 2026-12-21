@@ -111,6 +111,8 @@ export function liveSecuritySources(now: Date, client = new EeClient()): Securit
       const { getPort } = await import('$lib/module-host/ports')
       return (await getPort<import('$lib/ports/calendar').CalendarBookingPages>('calendar.booking-pages')).active()
     },
+    // The business ledger: a broken chain or a history Cloud witnessed differently (plan/phase-business-ledger.md §4.1).
+    ledgers: async () => (await import('$lib/server/ledger/live')).liveLedgerFindings(),
   }
 }
 

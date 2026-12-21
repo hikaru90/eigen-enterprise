@@ -352,6 +352,7 @@ describe('runCli: happy paths through the full registry pipeline', () => {
           'security.undo_accept',
           'ledger.status',
           'ledger.verify',
+          'ledger.witness_now',
           'kernel.tool_search',
         ],
         active: true,

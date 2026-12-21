@@ -415,8 +415,9 @@ function liveLedgerPort(): LedgerPort {
   const live = async () => (await import('$lib/server/ledger/live')).liveLedgerPort
   return {
     canAudit: async (userId) => (await live()).canAudit(userId),
-    heads: async () => (await live()).heads(),
+    status: async () => (await live()).status(),
     verify: async (ledger) => (await live()).verify(ledger),
+    witnessNow: async () => (await live()).witnessNow(),
   }
 }
 

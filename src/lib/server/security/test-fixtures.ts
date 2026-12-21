@@ -80,5 +80,6 @@ export const fineSources = (over: Partial<SecuritySources> = {}): SecuritySource
   domains: async () => domains([host('os.acme.test', { records: [record('web', 'ok')] })]),
   consoleHttp: async () => 'redirects',
   bookingPages: async () => [],
+  ledgers: async () => null,
   ...over,
 })

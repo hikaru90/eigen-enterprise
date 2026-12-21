@@ -5415,5 +5415,13 @@
   "ui_error_plugin_off_ask": "Ask an admin to switch it on.",
   "ui_error_plugin_off_manage": "You can switch it on again in Settings → Plugins; everything in it is kept.",
   "chat_voice_label": "Read replies aloud",
-  "ui_loading": "Loading"
+  "ui_loading": "Loading",
+  "activity_ledger_witness_now": "Had Cloud witness the business ledger",
+  "ledger_alarm_title": "The business ledger’s history no longer matches",
+  "ledger_alarm_body": "{ledger}, entry {seq}",
+  "security_ledger_intact_title": "Business ledger",
+  "security_ledger_intact_ok": "The business ledger is unchanged: every entry still matches its chain and what Cloud witnessed.",
+  "security_ledger_intact_found": "The business ledger’s history no longer matches ({count}).",
+  "security_ledger_intact_why": "The ledger is the proof of what happened. A changed entry means someone rewrote history, or the data is damaged.",
+  "security_ledger_intact_fix": "Do not change anything on the server. Restore the newest backup from before the named entry and contact support."
 }

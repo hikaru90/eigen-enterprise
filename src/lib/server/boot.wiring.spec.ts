@@ -1219,6 +1219,7 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'search_console.sites',
   'ledger.status',
   'ledger.verify',
+  'ledger.witness_now',
   'security.accept',
   'security.check_now',
   'security.status',

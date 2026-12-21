@@ -29,6 +29,7 @@ import { platformAiFromEnv } from '$lib/server/llm/platform-llm'
 import { runWithRequestAiContext } from '$lib/server/llm/request-context'
 import { startNotificationDispatchTicker } from '$lib/server/memory/notification-dispatch-ticker'
 import { startSecurityTicker } from '$lib/server/security/live'
+import { startLedgerTicker } from '$lib/server/ledger/live'
 import { startReleaseNoticeTicker, startUpgradeNotice } from '$lib/server/updates/live'
 import { logOpsStartupDiagnostics } from '$lib/server/ops/startup-diagnostics'
 import { pluginHandle } from '$lib/server/plugins/handle'
@@ -66,6 +67,8 @@ if (!building) {
   startWatchdogNoticeTicker()
   // The read-only security checks of this install, once a day (Settings → Security).
   startSecurityTicker()
+  // The business ledger: witnessed by Cloud nightly, its chains recomputed weekly (plan/phase-business-ledger.md §4.1).
+  startLedgerTicker()
   // Composition root: kernel → orchestrator → chat gateway. bootApp memoizes,
   // so repeated hook loads boot once per process; a failed boot logs and fails
   // loud (unhandled rejection) — the memo is cleared so the next call retries.

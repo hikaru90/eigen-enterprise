@@ -72,7 +72,7 @@ export const kernelManifest: ModuleManifest = {
   // `notifications`: a person's own notification devices (notification-tools.ts).
   // `decisions`: the decision plane's kinds, log and Needs you questions (decision-tools.ts, CB2).
   // `dashboard`: What's happening, the brain's activity digest (pattern-tools.ts), the person's inbox + section choice (dashboard-tools.ts) and the line under their greeting (greeting-tools.ts).
-  // `ledger`: the business ledgers' audit reads, head and chain check (ledger-tools.ts, plan/phase-business-ledger.md A0).
+  // `ledger`: the business ledgers' audit reads, head and chain check, and witnessing by Cloud now (ledger-tools.ts, plan/phase-business-ledger.md A0).
   // `security`: the read-only checks of this install, Settings → Security (security-tools.ts).
   // `search`: quick search, the ⌘K spotlight's results (search-tools.ts, wish b932e322).
   // `shell`: the sidebar's numbers and marks, what waits for the person in each part of the app (shell-tools.ts).

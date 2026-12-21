@@ -25,6 +25,7 @@ export const SECURITY_CHECKS = [
   'mail_dmarc',
   'public_sites',
   'public_booking',
+  'ledger_intact',
 ] as const
 export type SecurityCheckId = (typeof SECURITY_CHECKS)[number]
 
