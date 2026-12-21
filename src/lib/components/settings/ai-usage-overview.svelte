@@ -357,7 +357,7 @@
                   {#if call.model === null}<span class="font-sans text-muted-foreground">{m.settings_aiusage_not_recorded()}</span>{:else}{call.model}{/if}
                 </td>
                 <td class={['px-3 py-2 whitespace-nowrap', call.outcome !== null && call.outcome !== 'ok' && 'text-destructive']}>
-                  {call.outcome === null ? '—' : OUTCOME_LABEL[call.outcome]()}{#if call.attempt !== null && call.attempt > 1}{' '}<span class="text-muted-foreground">· {m.settings_aiusage_log_attempt({ attempt: call.attempt })}</span>{/if}
+                  {call.outcome === null ? '—' : OUTCOME_LABEL[call.outcome]()}{#if call.attempt !== null && call.attempt > 1}<span class="text-muted-foreground">&nbsp;· {m.settings_aiusage_log_attempt({ attempt: call.attempt })}</span>{/if}
                 </td>
                 <td class="px-3 py-2 text-right font-mono tabular-nums whitespace-nowrap">{durationOf(call.durationMs)}</td>
                 <td class="px-3 py-2 text-right font-mono tabular-nums whitespace-nowrap">{formatAiUsd(call.costUsd)}</td>
