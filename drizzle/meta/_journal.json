@@ -2031,6 +2031,13 @@
       "when": 1795200000297,
       "tag": "0297_dashboard_greeting",
       "breakpoints": true
+    },
+    {
+      "idx": 298,
+      "version": "7",
+      "when": 1795200000298,
+      "tag": "0298_projects_board_order",
+      "breakpoints": true
     }
   ]
 }

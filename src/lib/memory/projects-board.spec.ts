@@ -6,6 +6,7 @@ import {
   groupForList,
   KANBAN_COLUMNS,
   kanbanColumns,
+  placeInColumn,
   priorityByProject,
   progressPct,
   sparklinePoints,
@@ -94,6 +95,22 @@ describe('projects board', () => {
     expect(cols.active.map((x) => x.id)).toEqual(['s', 'w'])
     expect(cols.someday.map((x) => x.id)).toEqual(['d'])
     expect(cols.completed.map((x) => x.id)).toEqual(['c'])
+  })
+
+  it('orders a column by the person’s arrangement, the rest after it, the Roadmap first', () => {
+    const cols = kanbanColumns(
+      [p('r', { roadmap: true }), p('a'), p('b'), p('c')],
+      { active: ['c', 'x', 'a'] },
+    )
+    expect(cols.active.map((x) => x.id)).toEqual(['r', 'c', 'a', 'b'])
+  })
+
+  it('places a dropped card before another, or at the end, keeping arranged ids the filter hides', () => {
+    expect(placeInColumn(['a', 'b', 'c'], [], 'c', 'a')).toEqual(['c', 'a', 'b'])
+    expect(placeInColumn(['a', 'b', 'c'], [], 'a', null)).toEqual(['b', 'c', 'a'])
+    expect(placeInColumn(['a', 'b'], ['h', 'a'], 'b', 'a')).toEqual(['b', 'a', 'h'])
+    // A card coming from another column lands where it was dropped.
+    expect(placeInColumn(['a', 'b'], [], 'n', 'b')).toEqual(['a', 'n', 'b'])
   })
 
   it('lets only the owner move a card', () => {

@@ -30,6 +30,8 @@ function services(over: Partial<TeamServices> = {}): TeamServices {
       member === 'ben'
         ? { items: [{ kind: 'own', id: 't1', title: 'Call Acme', project: { entityId: 'p1', label: 'Launch' } }], privateCount: 2 }
         : { items: [], privateCount: 0 },
+    boardOrder: async () => ({}),
+    setBoardColumnOrder: async (_viewer, column, ids) => ({ [column]: ids }),
     privacy: privacyOff,
     ...over,
   }
@@ -40,13 +42,16 @@ function tool(name: string, s: TeamServices, run = vi.fn(async () => ({ people: 
 }
 
 describe('memory.team_overview', () => {
-  it('is registered as a read for members and the agent', () => {
+  it('reads are registered for members and the agent; arranging the board is a person’s own write', () => {
     const tools = createTeamTools()
     expect(tools.map((t) => t.name)).toEqual([...TEAM_TOOL_NAMES])
-    for (const t of tools) {
+    for (const t of tools.filter((x) => x.name !== 'memory.set_projects_board_order')) {
       expect(t.auditClass).toBe('read')
       expect(t.permission.roles).toEqual(['admin', 'member', 'agent'])
     }
+    const arrange = tools.find((x) => x.name === 'memory.set_projects_board_order')!
+    expect(arrange.auditClass).toBe('mutate')
+    expect(arrange.permission.roles).toEqual(['admin', 'member'])
   })
 
   it('one row per person and AI co-worker, ranked by closed (AI included), with sparkline, presence and next actions', async () => {
@@ -129,5 +134,26 @@ describe('memory.team_overview in privacy mode (phase-privacy-mode.md P3)', () =
     // Ann is hidden from everyone but herself.
     const own = (await tool('memory.team_overview', services({ privacy })).handler(ctx, {})) as TeamOverview
     expect(own.rows.map((r) => r.id).sort()).toEqual(['ann', 'ben', 'bot'])
+  })
+})
+
+describe('memory.set_projects_board_order', () => {
+  const a = '7f1c2a9e-3b4d-4c5e-8f6a-1b2c3d4e5f60'
+  const b = '7f1c2a9e-3b4d-4c5e-8f6a-1b2c3d4e5f61'
+
+  it('arranges one column of the caller’s own board, and company_projects returns it', async () => {
+    const setBoardColumnOrder = vi.fn(async (_v: string, column: string, ids: string[]) => ({ [column]: ids }))
+    const s = services({ setBoardColumnOrder, boardOrder: async () => ({ active: [b, a] }) })
+    const out = await tool('memory.set_projects_board_order', s).handler(ctx, { column: 'active', project_entity_ids: [b, a] })
+    expect(setBoardColumnOrder).toHaveBeenCalledWith('ann', 'active', [b, a])
+    expect(out).toEqual({ boardOrder: { active: [b, a] } })
+    const read = (await tool('memory.company_projects', s).handler(ctx, {})) as { boardOrder: unknown }
+    expect(read.boardOrder).toEqual({ active: [b, a] })
+  })
+
+  it('refuses a column that is no board column', async () => {
+    await expect(
+      tool('memory.set_projects_board_order', services()).handler(ctx, { column: 'waiting', project_entity_ids: [a] }),
+    ).rejects.toThrow()
   })
 })

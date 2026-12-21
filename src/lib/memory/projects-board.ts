@@ -70,14 +70,47 @@ export function progressPct(tasks: { done: number; total: number }): number {
 }
 
 /** Kanban columns are the project's status: stalled / waiting projects are active ones. */
-export function kanbanColumns<P extends Grouped & { status: string }>(projects: P[]): Record<KanbanColumn, P[]> {
+export function kanbanColumns<P extends Grouped & { id: string; status: string }>(
+  projects: P[],
+  order: BoardOrder = {},
+): Record<KanbanColumn, P[]> {
   const out: Record<KanbanColumn, P[]> = { active: [], someday: [], completed: [] }
   for (const p of projects) {
     const col = (KANBAN_COLUMNS as readonly string[]).includes(p.status) ? (p.status as KanbanColumn) : null
     if (col) out[col].push(p)
   }
-  for (const c of KANBAN_COLUMNS) out[c] = roadmapFirst(out[c])
+  // The Roadmap leads every view; the person's arrangement orders the rest.
+  for (const c of KANBAN_COLUMNS) out[c] = roadmapFirst(arranged(out[c], order[c] ?? []))
   return out
+}
+
+/**
+ * The person's own board order (memory.set_projects_board_order, owner 2026-12-21): per column,
+ * the project ids in the order they dragged them. Their view only — nobody else's board changes.
+ */
+export type BoardOrder = Partial<Record<KanbanColumn, string[]>>
+
+/** The most ids one column keeps (a board with more projects keeps the rest in the board's order). */
+export const BOARD_ORDER_MAX = 500
+
+/** The arranged ids first, in their order; every other project after them, in the board's order. */
+function arranged<P extends { id: string }>(list: P[], ids: string[]): P[] {
+  const at = new Map(ids.map((id, i) => [id, i]))
+  const placed = list.filter((p) => at.has(p.id)).sort((a, b) => at.get(a.id)! - at.get(b.id)!)
+  return [...placed, ...list.filter((p) => !at.has(p.id))]
+}
+
+/**
+ * A column's new order after dropping `id` before `beforeId` (null: at the end). `shown` is the column
+ * as the board shows it now; ids arranged earlier but not shown (another `who` filter) keep their place
+ * after the shown ones, so a filtered view never forgets the rest.
+ */
+export function placeInColumn(shown: string[], stored: string[], id: string, beforeId: string | null): string[] {
+  const rest = shown.filter((x) => x !== id)
+  const at = beforeId === null ? rest.length : rest.indexOf(beforeId)
+  const next = [...rest.slice(0, at < 0 ? rest.length : at), id, ...rest.slice(at < 0 ? rest.length : at)]
+  const seen = new Set(next)
+  return [...next, ...stored.filter((x) => !seen.has(x))].slice(0, BOARD_ORDER_MAX)
 }
 
 /** Who may drag a card: only its owner (memory.set_project_status refuses everyone else). */

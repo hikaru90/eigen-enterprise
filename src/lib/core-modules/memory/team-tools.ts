@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import { fact } from '$lib/i18n/stored-fact'
+import { BOARD_ORDER_MAX, KANBAN_COLUMNS, type BoardOrder, type KanbanColumn } from '$lib/memory/projects-board'
 import type { CompanyProjects } from '$lib/server/memory/company-projects'
 import type { MemberNextActions } from '$lib/server/memory/project-focus'
 import type { PrivacyReader } from '$lib/server/privacy/rule'
@@ -33,6 +35,9 @@ export type TeamServices = {
   closureDays(since?: Date, until?: Date): Promise<ClosureDay[]>
   closureCounts(since?: Date, until?: Date): Promise<ClosureCount[]>
   companyProjects(viewerId: string, who?: string, range?: { from?: string | null; to?: string | null }): Promise<CompanyProjects>
+  /** The viewer's own board order (projects-board-order.ts); their view only. */
+  boardOrder(viewerId: string): Promise<BoardOrder>
+  setBoardColumnOrder(viewerId: string, column: KanbanColumn, ids: string[]): Promise<BoardOrder>
   /** RLS-correct: a colleague's private next actions are counted (project-focus.ts memberNextActionsCounted). */
   nextActions(viewerId: string, memberId: string): Promise<MemberNextActions>
   /** Privacy mode for the viewer ($lib/server/privacy): hidden people get no row. */
@@ -50,15 +55,18 @@ const liveRun: RunTool = async (ctx, name, input) => {
 }
 
 async function liveServices(): Promise<TeamServices> {
-  const [{ getDb }, closures, live, focus, members, profile] = await Promise.all([
+  const [{ getDb }, closures, live, focus, members, profile, board] = await Promise.all([
     import('$lib/server/db'),
     import('$lib/server/tasks/closures'),
     import('$lib/server/memory/company-projects-live'),
     import('$lib/server/memory/project-focus'),
     import('$lib/server/members/db-store'),
     import('$lib/profile/profile'),
+    import('$lib/server/memory/projects-board-order'),
   ])
   return {
+    boardOrder: board.getBoardOrder,
+    setBoardColumnOrder: board.setBoardColumnOrder,
     members: async () =>
       (await members.dbMemberStore.listMembers()).map((m) => ({
         id: m.id,
@@ -107,6 +115,19 @@ const projectsInput = z
 
 const READERS = { roles: ['admin', 'member', 'agent'] }
 
+const boardOrderInput = z
+  .object({
+    column: z.enum(KANBAN_COLUMNS as [KanbanColumn, ...KanbanColumn[]]).describe('The board column: someday, active or completed.'),
+    project_entity_ids: z
+      .array(z.string().uuid())
+      .max(BOARD_ORDER_MAX)
+      .describe('The column’s projects top to bottom (ids from memory.company_projects); projects left out follow in the board’s order.'),
+  })
+  .strict()
+
+/** What memory.company_projects returns: the projects plus the viewer's own board order. */
+export type CompanyProjectsView = CompanyProjects & { boardOrder: BoardOrder }
+
 export function createTeamTools(opts: TeamToolDeps = {}): ToolDescriptor[] {
   const services = opts.services ?? liveServices
   const run = opts.run ?? liveRun
@@ -134,17 +155,36 @@ export function createTeamTools(opts: TeamToolDeps = {}): ToolDescriptor[] {
       name: 'memory.company_projects',
       module: 'memory',
       summary:
-        'Every project you may see (yours, colleagues’ company-visible ones, the Roadmap first) in GTD groups: stalled (active, no next action), active, waiting (the next action is someone else’s), someday, done (completed in the window). Each with owner, status, focusRank, deadline, milestones, people (open / done recently), nextAction {title, responsibleId}, closedThisWeek, tasks {done, total} (every task of the project from both stores, counts only). `who` keeps projects that member owns or works on; `from`/`to` scopes closures and completed projects.',
+        'Every project you may see (yours, colleagues’ company-visible ones, the Roadmap first) plus boardOrder (your own board’s column order, memory.set_projects_board_order), in GTD groups: stalled (active, no next action), active, waiting (the next action is someone else’s), someday, done (completed in the window). Each with owner, status, focusRank, deadline, milestones, people (open / done recently), nextAction {title, responsibleId}, closedThisWeek, tasks {done, total} (every task of the project from both stores, counts only). `who` keeps projects that member owns or works on; `from`/`to` scopes closures and completed projects.',
       auditClass: 'read',
       inputSchema: projectsInput,
       permission: READERS,
       handler: async (ctx, input) => {
         const i = projectsInput.parse(input)
         const s = await services()
-        if (i.from !== undefined || i.to !== undefined) {
-          return s.companyProjects(ctx.principal.id, i.who, { from: i.from ?? null, to: i.to ?? null })
-        }
-        return s.companyProjects(ctx.principal.id, i.who)
+        const [read, boardOrder] = await Promise.all([
+          i.from !== undefined || i.to !== undefined
+            ? s.companyProjects(ctx.principal.id, i.who, { from: i.from ?? null, to: i.to ?? null })
+            : s.companyProjects(ctx.principal.id, i.who),
+          s.boardOrder(ctx.principal.id),
+        ])
+        return { ...read, boardOrder } satisfies CompanyProjectsView
+      },
+    },
+    {
+      name: 'memory.set_projects_board_order',
+      module: 'memory',
+      summary:
+        'Arrange one column of your own Projects board (drag a card within a column): the column’s projects top to bottom. Your view only — nobody else’s board, focus order (memory.set_project_focus) or project changes; the Roadmap stays first. memory.company_projects returns it as boardOrder.',
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      activity: () => fact('activity_memory_set_projects_board_order'),
+      inputSchema: boardOrderInput,
+      permission: { roles: ['admin', 'member'] },
+      handler: async (ctx, input) => {
+        const i = boardOrderInput.parse(input)
+        const boardOrder = await (await services()).setBoardColumnOrder(ctx.principal.id, i.column, i.project_entity_ids)
+        return { boardOrder }
       },
     },
   ]

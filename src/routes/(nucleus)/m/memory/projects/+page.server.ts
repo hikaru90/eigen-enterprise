@@ -6,7 +6,7 @@ import { parseProjectsDateRange } from '$lib/memory/projects-date-range'
 import { getUserRole, kernelRolesFor } from '$lib/server/auth/user-role'
 import { appKernel } from '$lib/server/boot'
 import { errorReport } from '$lib/server/errors/report'
-import type { CompanyProjects } from '$lib/server/memory/company-projects'
+import type { CompanyProjectsView } from '$lib/core-modules/memory/team-tools'
 import type { TeamOverview } from '$lib/server/memory/team-overview'
 import { getUserPreferredTimezone } from '$lib/server/memory/user-timezone'
 
@@ -26,12 +26,20 @@ export const load: PageServerLoad = async (event) => {
   const [preferredTimezone, team, projects] = await Promise.all([
     getUserPreferredTimezone(user.id),
     runAs<TeamOverview>(user.id, 'memory.team_overview', rangeInput),
-    runAs<CompanyProjects>(user.id, 'memory.company_projects', {
+    runAs<CompanyProjectsView>(user.id, 'memory.company_projects', {
       ...(who === undefined ? {} : { who }),
       ...rangeInput,
     }),
   ])
-  return { user, preferredTimezone, team, projects: projects.projects, who: who ?? null, dateRange }
+  return {
+    user,
+    preferredTimezone,
+    team,
+    projects: projects.projects,
+    boardOrder: projects.boardOrder,
+    who: who ?? null,
+    dateRange,
+  }
 }
 
 async function runAs<T>(userId: string, name: string, input: Record<string, unknown>): Promise<T> {
@@ -67,6 +75,28 @@ export const actions: Actions = {
           ...errorReport(err, {
             attempted: 'Moving a project on the Projects board',
             input: { project_entity_id: project, status },
+            plain: (e) => (e instanceof Error ? e.message : String(e)),
+          }),
+        })
+      }
+      throw err
+    }
+  },
+  /** A card dropped within its column: memory.set_projects_board_order as me (my own board only). */
+  order: async ({ locals, request }) => {
+    const userId = signedIn(locals)
+    const form = await request.formData()
+    const column = form.get('column')
+    const ids = form.getAll('project_entity_id').filter((v): v is string => typeof v === 'string' && v !== '')
+    try {
+      await runAs(userId, 'memory.set_projects_board_order', { column, project_entity_ids: ids })
+      return { ok: true as const }
+    } catch (err) {
+      if (err instanceof KernelError) {
+        return fail(err.code === 'permission_denied' ? 403 : 400, {
+          ...errorReport(err, {
+            attempted: 'Arranging a column of the Projects board',
+            input: { column, project_entity_ids: ids },
             plain: (e) => (e instanceof Error ? e.message : String(e)),
           }),
         })

@@ -420,6 +420,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   // Company brain › Wiki (owner, 2026-12-10): "Correct this page".
   '/(nucleus)/m/memory/wiki ?/correct': tool('brain.wiki_correct'),
   '/(nucleus)/m/memory/projects ?/status': tool('memory.set_project_status'),
+  '/(nucleus)/m/memory/projects ?/order': tool('memory.set_projects_board_order'),
   '/(nucleus)/m/memory/tasks ?/comment': tool('tasks.comment'),
   '/(nucleus)/m/memory/tasks ?/complete': tool('tasks.complete'),
   '/(nucleus)/m/memory/tasks ?/seen': tool('tasks.mark_seen'),

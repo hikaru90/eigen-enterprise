@@ -141,7 +141,7 @@ export const BRAIN_GRAPH_TOOL_NAMES = ['brain.search', 'brain.entity_list', 'bra
 /** Everything assigned to me in one list — Projects › Tasks (my-work-tools.ts, wish b3333130). */
 export const MY_WORK_TOOL_NAMES = ['memory.my_work'] as const
 /** The Projects page's reads (team-tools.ts, plan/phase-projects-gtd.md). */
-export const TEAM_TOOL_NAMES = ['memory.team_overview', 'memory.company_projects'] as const
+export const TEAM_TOOL_NAMES = ['memory.team_overview', 'memory.company_projects', 'memory.set_projects_board_order'] as const
 
 /** Projects, scheduled tasks, timeline items, assigned-task "seen" (project-schedule-tools.ts). */
 export const PROJECT_SCHEDULE_TOOL_NAMES = [

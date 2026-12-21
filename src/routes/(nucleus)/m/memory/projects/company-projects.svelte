@@ -25,10 +25,12 @@
     groupForList,
     KANBAN_COLUMNS,
     kanbanColumns,
+    placeInColumn,
     priorityByProject,
     progressPct,
     timelineLayout,
     type BoardGroup,
+    type BoardOrder,
     type BoardView,
     type KanbanColumn,
     type ProjectPriority,
@@ -52,9 +54,12 @@
    *
    * Only my own projects change: focus order (memory.set_project_focus) and status
    * (memory.set_project_status); colleagues' are read-only. Stalled = needs you → the coral mark.
+   * The board's column order is mine to arrange, every card included (memory.set_projects_board_order,
+   * owner 2026-12-21): a card dropped within its column lands where it was dropped, for me only.
    */
   let {
     projects,
+    boardOrder,
     view,
     who,
     viewerId,
@@ -64,6 +69,7 @@
     onchanged,
   }: {
     projects: CompanyProject[]
+    boardOrder: BoardOrder
     view: BoardView
     who: string | null
     viewerId: string
@@ -113,7 +119,10 @@
 
   const pictureOf = $derived(new Map(people.map((p) => [p.id, p.picture])))
   const groups = $derived(groupForList(projects))
-  const columns = $derived(kanbanColumns(projects))
+  /** The order just dropped, shown until the saved one comes back (then the server's again). */
+  let arranging = $state<BoardOrder | null>(null)
+  const order = $derived(arranging ?? boardOrder)
+  const columns = $derived(kanbanColumns(projects, order))
   const timeline = $derived(timelineLayout(projects, new Date()))
   const priority = $derived(priorityByProject(projects))
   /** My own active projects in my focus order (the up/down buttons move within it). */
@@ -130,6 +139,8 @@
   let createOpen = $state(false)
   let dragging = $state<string | null>(null)
   let dropOn = $state<KanbanColumn | null>(null)
+  /** Where the dragged card would land: before this card, or at the column's end (null). */
+  let dropBefore = $state<string | null>(null)
   /** The one card opened in place (reference: a card unfolds its detail and actions). */
   let openId = $state<string | null>(null)
 
@@ -192,11 +203,60 @@
     }
   }
 
-  function drop(col: KanbanColumn) {
+  /** A drop is allowed in the card's own column (arranging) and, for my own projects, any other (moving). */
+  function canDropIn(col: KanbanColumn): boolean {
+    const p = dragging ? projects.find((x) => x.id === dragging) : undefined
+    return p !== undefined && (p.status === col || canMove(p, viewerId))
+  }
+
+  /** Over a card: land before it in its upper half, after it in its lower half. */
+  function overCard(e: DragEvent, col: KanbanColumn, index: number) {
+    if (!canDropIn(col)) return
+    e.preventDefault()
+    e.stopPropagation()
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    const lower = e.clientY > rect.top + rect.height / 2
+    dropOn = col
+    dropBefore = lower ? (columns[col][index + 1]?.id ?? null) : columns[col][index]!.id
+  }
+
+  async function saveOrder(col: KanbanColumn, ids: string[]) {
+    arranging = { ...order, [col]: ids }
+    const body = new FormData()
+    body.set('column', col)
+    for (const id of ids) body.append('project_entity_id', id)
+    const res = await fetch('?/order', { method: 'POST', body, headers: { accept: 'application/json' } })
+    const result = (await res.json()) as { type: string }
+    if (!res.ok || result.type !== 'success') throw new Error(result.type)
+  }
+
+  async function drop(col: KanbanColumn) {
     const id = dragging
+    const before = dropBefore
     dragging = null
     dropOn = null
-    if (id) void setStatus(id, col)
+    dropBefore = null
+    const p = id ? projects.find((x) => x.id === id) : undefined
+    if (!p) return
+    const shown = columns[col].map((x) => x.id)
+    const next = placeInColumn(shown, order[col] ?? [], p.id, before)
+    if (p.status !== col) {
+      await setStatus(p.id, col)
+      if (projects.find((x) => x.id === p.id)?.status !== col) return
+    } else if (next.slice(0, shown.length).join() === shown.join()) {
+      return
+    }
+    busy = true
+    failure = null
+    try {
+      await saveOrder(col, next)
+      await onchanged()
+    } catch {
+      failure = m.projects_order_error()
+    } finally {
+      arranging = null
+      busy = false
+    }
   }
 
   function toggle(id: string) {
@@ -382,19 +442,21 @@
     class="rounded-xl border bg-card p-4 text-left shadow-[0_1px_2px_rgb(0_0_0/0.05)] transition-[box-shadow,opacity] hover:shadow-[0_2px_8px_rgb(0_0_0/0.07)] {p.gtdGroup ===
     'stalled'
       ? 'border-[var(--tone-coral)]/45'
-      : 'border-border/70'} {movable && !wide ? 'cursor-grab active:cursor-grabbing' : ''} {dragging === p.id
+      : 'border-border/70'} {!wide ? 'cursor-grab active:cursor-grabbing' : ''} {dragging === p.id
       ? 'opacity-40'
       : ''}"
     role="group"
     aria-label={p.label}
-    draggable={movable && !wide && !busy && !open}
+    draggable={!wide && !busy && !open}
     ondragstart={(e) => {
       dragging = p.id
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
       e.dataTransfer?.setData('text/plain', p.id)
     }}
     ondragend={() => {
       dragging = null
       dropOn = null
+      dropBefore = null
     }}
     data-testid={wide ? 'project-row' : 'kanban-card'}
     data-group={p.gtdGroup}
@@ -519,15 +581,21 @@
             aria-label={COLUMN_LABEL[col]()}
             data-testid="projects-column-{col}"
             ondragover={(e) => {
-              if (dragging) {
+              if (canDropIn(col)) {
                 e.preventDefault()
+                // Over the tray itself (its header, the space below the cards): the column's end.
                 dropOn = col
+                dropBefore = null
               }
             }}
-            ondragleave={() => (dropOn = dropOn === col ? null : dropOn)}
+            ondragleave={(e) => {
+              if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) {
+                dropOn = dropOn === col ? null : dropOn
+              }
+            }}
             ondrop={(e) => {
               e.preventDefault()
-              drop(col)
+              void drop(col)
             }}
           >
             <h3
@@ -537,13 +605,30 @@
               <span class="truncate text-center">{COLUMN_LABEL[col]()}</span>
               <span class="justify-self-end">{@render countBadge(columns[col].length)}</span>
             </h3>
-            {#each columns[col] as p (p.id)}
+            {#each columns[col] as p, index (p.id)}
               <div
                 role="listitem"
+                class="relative"
                 animate:flip={{ duration: motion(220) }}
                 in:receive={{ key: p.id }}
                 out:send={{ key: p.id }}
+                ondragover={(e) => overCard(e, col, index)}
+                ondrop={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  void drop(col)
+                }}
               >
+                <!-- Where the card lands: a line in the gap above (or below the last), floating — no layout shift. -->
+                {#if dragging && dragging !== p.id && dropOn === col && (dropBefore === p.id || (dropBefore === null && index === columns[col].length - 1))}
+                  <span
+                    class="pointer-events-none absolute inset-x-2 h-0.5 rounded-full bg-ring {dropBefore === p.id
+                      ? '-top-1'
+                      : '-bottom-1'}"
+                    aria-hidden="true"
+                    data-testid="kanban-drop-line"
+                  ></span>
+                {/if}
                 {@render card(p, false)}
               </div>
             {:else}

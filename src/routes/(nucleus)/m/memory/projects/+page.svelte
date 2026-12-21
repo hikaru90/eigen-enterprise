@@ -109,6 +109,7 @@
   <TeamStrip team={data.team} selected={data.who} onselect={(id) => void setParam('who', id)} />
   <CompanyProjects
     projects={data.projects}
+    boardOrder={data.boardOrder}
     {view}
     who={data.who}
     viewerId={data.user.id}

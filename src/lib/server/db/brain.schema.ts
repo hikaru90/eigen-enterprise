@@ -714,6 +714,11 @@ export const userPreference = pgTable(
       .$type<Array<{ day: string; part: 'morning' | 'afternoon' | 'evening'; line: string; writtenAt: string }>>()
       .notNull()
       .default([]),
+    /** The person's own Projects board order, per column (0298, src/lib/memory/projects-board.ts). */
+    projectsBoardOrder: jsonb('projects_board_order')
+      .$type<Partial<Record<'someday' | 'active' | 'completed', string[]>>>()
+      .notNull()
+      .default({}),
     /** "Share where I am" (plan/phase-multiplayer-presence.md): off = others see the status, never the place. */
     shareWhere: boolean('share_where').notNull().default(true),
     updatedAt: timestamp('updated_at')
