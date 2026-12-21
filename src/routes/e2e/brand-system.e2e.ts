@@ -92,16 +92,6 @@ test.afterAll(async () => {
 /** Buttons are pills by design (d89071fa: the app follows the website — pill
  *  buttons), so their corner radius is at least half their height whatever
  *  the set's --radius; cards and inputs carry the set's radius. */
-async function isPill(page: Page, selector: string): Promise<boolean> {
-  return page
-    .locator(selector)
-    .first()
-    .evaluate((el) => {
-      const s = getComputedStyle(el)
-      return parseFloat(s.borderTopLeftRadius) >= el.getBoundingClientRect().height / 2
-    })
-}
-
 async function computed(page: Page, selector: string, prop: string): Promise<string> {
   return page
     .locator(selector)
@@ -162,7 +152,8 @@ test('a member sees every component in the active style, light and dark', async 
   expect(await computed(page, primary, 'background-color')).toBe('rgb(255, 0, 128)')
   expect(await computed(page, primary, 'color')).toBe('rgb(26, 16, 51)')
   // Input rounded-md = --radius * 0.8 = 1.2rem = 19.2px; card rounded-lg = --radius = 24px.
-  expect(await isPill(page, primary)).toBe(true)
+  // Buttons are rounded, not pill (owner 2026-12-21): the kit's --button-radius, not the brand's --radius.
+  expect(await computed(page, primary, 'border-top-left-radius')).toBe('11px')
   expect(
     await computed(
       page,
@@ -208,7 +199,8 @@ test('a member sees every component in the active style, light and dark', async 
   )
   expect(await computed(page, '[data-type-step="h1"]', 'color')).toBe('rgb(245, 240, 255)')
   expect(await computed(page, '[data-type-step="h1"]', 'font-family')).toContain('Playfair Display')
-  expect(await isPill(page, primary)).toBe(true)
+  // Buttons are rounded, not pill (owner 2026-12-21): the kit's --button-radius, not the brand's --radius.
+  expect(await computed(page, primary, 'border-top-left-radius')).toBe('11px')
   // The page header outside the scope stays on the app theme (switch is page-scoped).
   expect(await computed(page, 'main h1, h1', 'color')).not.toBe('rgb(245, 240, 255)')
   await page.screenshot({ path: `${SHOTS}/dark.png`, fullPage: true })
