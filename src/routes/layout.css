@@ -140,17 +140,18 @@
     --accent-wish-foreground: #ffffff;
     /* The light app frame (wish e1ac469b): near-white with a soft royal-blue
        light in the top right, where the Make a wish button sits. Every layer is
-       the button's own blue (#1f43ff) — no second, lavender tint (owner 12-21). */
+       the button's own blue (#1f43ff) — no second, lavender tint (owner 12-21).
+       Half the size it was (owner 12-21): the glow stays close to the button. */
     --gradient-dawn:
-      radial-gradient(100% 120% at 100% 0%, rgba(31, 67, 255, 0.18), rgba(31, 67, 255, 0) 70%),
-      radial-gradient(55% 70% at 94% 0%, rgba(31, 67, 255, 0.12), rgba(31, 67, 255, 0) 70%),
+      radial-gradient(50% 60% at 100% 0%, rgba(31, 67, 255, 0.18), rgba(31, 67, 255, 0) 70%),
+      radial-gradient(27.5% 35% at 97% 0%, rgba(31, 67, 255, 0.12), rgba(31, 67, 255, 0) 70%),
       #fafafa;
     /* The dark app frame: deep ocean slate with a soft royal-blue light in the top
        right, where the Make a wish button sits (wish e1ac469b). Nothing else glows.
        Every layer is the dark button's own blue (#3355ff), no lavender tint. */
     --gradient-night:
-      radial-gradient(90% 105% at 100% 0%, rgba(51, 85, 255, 0.3), rgba(51, 85, 255, 0) 70%),
-      radial-gradient(50% 60% at 94% 0%, rgba(51, 85, 255, 0.12), rgba(51, 85, 255, 0) 70%),
+      radial-gradient(45% 52.5% at 100% 0%, rgba(51, 85, 255, 0.3), rgba(51, 85, 255, 0) 70%),
+      radial-gradient(25% 30% at 97% 0%, rgba(51, 85, 255, 0.12), rgba(51, 85, 255, 0) 70%),
       #17212b;
     /* The website's "Upgrades" pillar: warm light rising from below on near-black
        (a step softer than the website's, next to the coral heat capsule). */
