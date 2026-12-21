@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import ChevronDown from '@lucide/svelte/icons/chevron-down'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import LoaderCircleIcon from '@lucide/svelte/icons/loader-circle'
@@ -147,7 +148,7 @@
 {:else}
   <div class="flex flex-col">
     <div class="sticky top-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 bg-background pb-2">
-      <h2 class="text-sm font-medium text-muted-foreground">{m.memory_knows_list_label()}</h2>
+      <Heading level={3} as="h2" class="text-muted-foreground">{m.memory_knows_list_label()}</Heading>
       {#if categories.length > 1 || categoryFilter !== 'all'}
         <Select.Root
           type="single"

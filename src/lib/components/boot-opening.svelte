@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import { fade, fly } from 'svelte/transition'
   import { m } from '$lib/paraglide/messages.js'
 
@@ -41,13 +42,12 @@
       </button>
     </div>
   {:else}
-    <h1
-      class="text-center text-3xl font-light tracking-tight text-balance sm:text-4xl"
-      in:fly={{ y: 10 * motion, duration: 700 * motion }}
-    >
-      <button type="button" class="cursor-pointer text-inherit" onclick={onadvance} aria-label={continueLabel}>
-        {greeting}
-      </button>
-    </h1>
+    <div in:fly={{ y: 10 * motion, duration: 700 * motion }}>
+      <Heading level={1} class="justify-center text-center text-balance">
+        <button type="button" class="cursor-pointer text-inherit" onclick={onadvance} aria-label={continueLabel}>
+          {greeting}
+        </button>
+      </Heading>
+    </div>
   {/if}
 </div>

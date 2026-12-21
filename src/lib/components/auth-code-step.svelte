@@ -68,7 +68,7 @@
       maxlength="6"
       pattern={CODE_PATTERN}
       required
-      class="border-input bg-card text-foreground h-11 w-full border px-2.5 text-center font-mono text-lg tracking-[0.5em] focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+      class="border-input bg-card text-foreground h-11 w-full border px-2.5 text-center font-mono type-section tracking-[0.5em] focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
     />
   </div>
   <Button type="submit" class="w-full rounded-[4px]">{m.auth_code_continue()}</Button>

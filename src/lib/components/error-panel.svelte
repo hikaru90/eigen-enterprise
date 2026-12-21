@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import { resolve } from '$app/paths'
   import CopyAgentInstructions from '$lib/components/copy-agent-instructions.svelte'
   import Wordmark from '$lib/components/page/wordmark.svelte'
@@ -49,7 +50,7 @@
   {#if !isForbidden}
     <p class="text-xs text-muted-foreground tabular-nums">{m.ui_error_status({ status })}</p>
   {/if}
-  <h1 class="mt-2 text-xl font-semibold tracking-tight">{heading}</h1>
+  <Heading level={1} class="mt-2">{heading}</Heading>
   {#if isNotFound}
     <p class="mt-2 text-sm text-foreground/60">{m.ui_error_address_gone()}</p>
   {:else if isForbidden}

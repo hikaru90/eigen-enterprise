@@ -75,9 +75,9 @@
      dashboard's own font and text scale (owner 2026-12-21: no display figures, no second font). -->
 {#snippet stat(label: string, value: string, sub: string, testid: string)}
   <div class="min-w-0">
-    <dt class="text-[13px] text-(--tiles-soft)">{label}</dt>
-    <dd class="mt-1 text-[15px] leading-snug font-medium tabular-nums" data-testid={testid}>{value}</dd>
-    <dd class="mt-0.5 text-[13px] wrap-break-word text-(--tiles-soft)">{sub}</dd>
+    <dt class="type-small text-(--tiles-soft)">{label}</dt>
+    <dd class="mt-1 type-section tabular-nums" data-testid={testid}>{value}</dd>
+    <dd class="mt-0.5 type-small wrap-break-word text-(--tiles-soft)">{sub}</dd>
   </div>
 {/snippet}
 
@@ -109,7 +109,7 @@
     </dl>
 
     {#if projects.length === 0}
-      <p class="text-[15px] text-(--tiles-soft)" data-testid="dashboard-glance-empty">{m.dashboard_glance_empty()}</p>
+      <p class="type-body text-(--tiles-soft)" data-testid="dashboard-glance-empty">{m.dashboard_glance_empty()}</p>
     {:else}
       <ul class="grid min-w-0 grid-cols-1 gap-x-10 gap-y-7 @xl:grid-cols-2" data-testid="dashboard-glance-projects">
         {#each projects.slice(0, 4) as p (p.id)}
@@ -117,8 +117,8 @@
           <li class="min-w-0" data-testid="dashboard-glance-project" data-group={p.gtdGroup}>
             <a href={resolve('/m/memory/projects')} class="group flex min-w-0 flex-col gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <span class="flex min-w-0 items-baseline justify-between gap-3">
-                <span class="min-w-0 text-[15px] font-medium wrap-break-word group-hover:underline group-hover:underline-offset-2">{p.label}</span>
-                <span class="shrink-0 text-[13px] text-(--tiles-soft) tabular-nums" title={m.dashboard_glance_tasks({ done: p.tasks.done, total: p.tasks.total })}
+                <span class="min-w-0 type-label wrap-break-word group-hover:underline group-hover:underline-offset-2">{p.label}</span>
+                <span class="shrink-0 type-small text-(--tiles-soft) tabular-nums" title={m.dashboard_glance_tasks({ done: p.tasks.done, total: p.tasks.total })}
                   >{p.tasks.done}/{p.tasks.total}</span
                 >
               </span>

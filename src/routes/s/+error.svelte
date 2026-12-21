@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
   import PublicSurface from '$lib/components/page/public-surface.svelte'
@@ -20,7 +21,7 @@
     data-testid="site-error"
   >
     <p class="text-xs text-muted-foreground tabular-nums">{m.ui_error_status({ status: page.status })}</p>
-    <h1 class="mt-2 text-xl font-semibold tracking-tight">{heading}</h1>
+    <Heading level={1} class="mt-2">{heading}</Heading>
     <p class="mt-2 text-sm text-muted-foreground">
       {isNotFound ? m.auth_site_error_gone() : m.auth_site_error_retry()}
     </p>

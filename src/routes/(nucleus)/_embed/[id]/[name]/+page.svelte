@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
@@ -12,7 +13,7 @@
 </svelte:head>
 
 <section class="flex flex-col gap-2 p-6">
-  <h1 class="text-xl font-medium text-foreground">{m.embed_heading({ embed: data.embed })}</h1>
+  <Heading level={1}>{m.embed_heading({ embed: data.embed })}</Heading>
   <p class="text-muted-foreground">
     {m.embed_body({ embed: data.embed })}
   </p>

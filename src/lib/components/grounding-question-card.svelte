@@ -116,7 +116,7 @@
       <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {isRelevance ? m.ui_grounding_relevance_title() : m.ui_grounding_title()}
       </p>
-      <p class="text-base leading-relaxed text-foreground">{question}</p>
+      <p class="type-body text-foreground">{question}</p>
     </div>
     <Button
       type="button"
@@ -172,7 +172,7 @@
       onkeydown={enterSends(() => {
         if (answer.trim() && !loading) void submitGroundingAnswer()
       })}
-      class="min-h-[80px] resize-none rounded-md border border-border bg-muted/40 p-3 text-base leading-relaxed"
+      class="min-h-[80px] resize-none rounded-md border border-border bg-muted/40 p-3 type-body"
       disabled={loading}
     />
     {#if err}

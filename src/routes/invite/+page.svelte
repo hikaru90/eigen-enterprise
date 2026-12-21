@@ -57,7 +57,7 @@
         <p class="text-xs" data-testid="invite-unavailable">{data.message}</p>
         <a
           href={resolve('/login')}
-          class="inline-block text-xs font-medium underline underline-offset-4"
+          class="type-small font-medium underline underline-offset-4"
           data-testid="invite-sign-in">{m.auth_sign_in()}</a
         >
       {:else}

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Heading, Text } from '$lib/components/ui/typography'
+  import * as Item from '$lib/components/ui/item'
   /* eslint-disable svelte/no-navigation-without-resolve -- inbox hrefs are server-built app paths, opened through appHref() */
   import ArrowDown from '@lucide/svelte/icons/arrow-down'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
@@ -432,13 +434,13 @@
     aria-label={name}
   >
     <div class="flex min-w-0 items-center gap-1">
-      <h2 class="mr-auto flex min-w-0 items-center gap-2.5 text-[15px] leading-snug font-medium">
+      <Heading level={2} class="mr-auto gap-2.5">
         <Icon class="size-4 shrink-0 text-(--tiles-accent)" aria-hidden="true" strokeWidth={1.75} />
         <span class="min-w-0 wrap-break-word">{name}</span>
         {#if badge !== null && badge > 0}
-          <span class="text-[13px] font-normal text-(--tiles-soft) tabular-nums" data-testid="dashboard-section-{id}-count">{count(badge)}</span>
+          <Text size="small" class="font-normal text-(--tiles-soft) tabular-nums" data-testid="dashboard-section-{id}-count">{count(badge)}</Text>
         {/if}
-      </h2>
+      </Heading>
       {#if extra}{@render extra()}{/if}
       <button
         type="button"
@@ -491,12 +493,12 @@
 
 <!-- Nothing to show: one quiet line (owner 2026-12-20: calm when all is well). -->
 {#snippet empty(text: string, testid: string)}
-  <p class="text-[15px] text-(--tiles-soft)" data-testid={testid}>{text}</p>
+  <p class="type-body text-(--tiles-soft)" data-testid={testid}>{text}</p>
 {/snippet}
 
 <!-- A row's text: the line in dark, its second line in grey. -->
 {#snippet lines(title: string, meta: string)}
-  <span class="text-[15px] wrap-break-word">{title}</span>
+  <span class="type-body wrap-break-word">{title}</span>
   {#if meta}<span class="text-sm wrap-break-word text-(--tiles-soft)">{meta}</span>{/if}
 {/snippet}
 
@@ -534,14 +536,14 @@
     <!-- The person's own choice: show/hide and order (dashboard.set_sections). -->
     <section class="tile mt-8 gap-6 p-6" data-testid="dashboard-customize-panel" aria-label={m.dashboard_customize_title()}>
       <div>
-        <h2 class="text-[15px] font-medium">{m.dashboard_customize_title()}</h2>
+        <Heading level={2}>{m.dashboard_customize_title()}</Heading>
         <p class="mt-1 text-sm text-(--tiles-soft)">{m.dashboard_customize_hint()}</p>
       </div>
       <ul class="flex min-w-0 flex-col gap-2">
         {#each customizable as s, i (s.id)}
           {@const name = sectionName[s.id]()}
           <li class={itemRow} data-testid="dashboard-customize-{s.id}" data-hidden={s.hidden}>
-            <span class="min-w-0 text-[15px] wrap-break-word {s.hidden ? 'text-(--tiles-soft) line-through' : ''}">{name}</span>
+            <span class="min-w-0 type-body wrap-break-word {s.hidden ? 'text-(--tiles-soft) line-through' : ''}">{name}</span>
             <span class="flex shrink-0 items-center gap-1.5">
               <Button variant="outline" size="icon" aria-label={m.dashboard_section_up({ name })} disabled={i === 0} onclick={() => move(s.id, -1)}>
                 <ArrowUp class="size-4" aria-hidden="true" strokeWidth={1.75} />
@@ -620,7 +622,7 @@
                 <!-- A call with a recap (owner 2026-12-21): who was in it, when, and one line on what it was about — never the recap. -->
                 <li>
                   <a href={appHref(r.href as Pathname)} class={linkRow} data-testid="dashboard-call-recap">
-                    <span class="text-[15px] wrap-break-word">{m.dashboard_calls_recap()}: {r.title}</span>
+                    <span class="type-body wrap-break-word">{m.dashboard_calls_recap()}: {r.title}</span>
                     <span class="text-sm wrap-break-word text-(--tiles-soft)" data-testid="dashboard-call-recap-meta"
                       >{tookPlace(r.startedAt, r.at)}{#if r.people.length > 0}{` · ${peopleLine(r.people)}`}{/if}</span
                     >
@@ -643,19 +645,22 @@
           <ol class={list}>
             {#each today.events as e (e.key)}
               <li>
-                <a
-                  href={appHref(e.href as Pathname)}
-                  class="-mx-3 grid grid-cols-[3rem_2px_minmax(0,1fr)] items-start gap-x-3.5 rounded-xl px-3 py-2 outline-none transition-colors hover:bg-(--tiles-raised) focus-visible:ring-2 focus-visible:ring-ring"
+                <Item.Root
+                  class="-mx-3 flex-nowrap items-start gap-3.5 rounded-xl"
                   data-next={e.key === nextKey ? '' : undefined}
                   data-testid="dashboard-today-event"
                 >
-                  <span class="pt-0.5 text-[13px] text-(--tiles-soft) tabular-nums">{e.allDay ? m.dashboard_today_all_day() : when(e.at ?? e.end)}</span>
-                  <span class="self-stretch rounded-full {e.key === nextKey ? 'bg-(--tiles-accent)' : 'bg-(--tiles-track)'}" aria-hidden="true"></span>
-                  <span class="flex min-w-0 flex-col gap-0.5">
-                    {@render lines(e.title, e.allDay ? '' : m.dashboard_today_until({ time: when(e.end) }))}
-                    {#if e.key === nextKey && e.at}<span class="tile-pill mt-1.5 self-start">{startsIn(e.at, now)}</span>{/if}
-                  </span>
-                </a>
+                  {#snippet child({ props })}
+                    <a href={appHref(e.href as Pathname)} {...props}>
+                      <span class="w-12 shrink-0 type-small text-(--tiles-soft) tabular-nums">{e.allDay ? m.dashboard_today_all_day() : when(e.at ?? e.end)}</span>
+                      <span class="w-0.5 shrink-0 self-stretch rounded-full {e.key === nextKey ? 'bg-(--tiles-accent)' : 'bg-(--tiles-track)'}" aria-hidden="true"></span>
+                      <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                        {@render lines(e.title, e.allDay ? '' : m.dashboard_today_until({ time: when(e.end) }))}
+                        {#if e.key === nextKey && e.at}<span class="tile-pill mt-1.5 self-start">{startsIn(e.at, now)}</span>{/if}
+                      </span>
+                    </a>
+                  {/snippet}
+                </Item.Root>
               </li>
             {/each}
           </ol>
@@ -704,8 +709,8 @@
         {#snippet recapBody()}
           {#if recap.latest}
             <!-- The recap's text, its time at the end of it — no separate lines for when. -->
-            <p class="text-[15px] leading-relaxed whitespace-pre-line" data-testid="dashboard-recap-text">
-              {recap.latest.text} <span class="text-[13px] whitespace-nowrap text-(--tiles-soft)">{shortWhen(recap.latest.at)}</span>
+            <p class="type-body whitespace-pre-line" data-testid="dashboard-recap-text">
+              {recap.latest.text} <span class="type-small whitespace-nowrap text-(--tiles-soft)">{shortWhen(recap.latest.at)}</span>
             </p>
           {:else}
             {@render empty(!recap.enabled ? m.dashboard_recap_off() : recap.nextAt ? m.dashboard_recap_empty_next({ when: dateTime.format(new Date(recap.nextAt)) }) : m.dashboard_recap_no_zone(), 'dashboard-recap-empty')}
@@ -795,13 +800,13 @@
         {/if}
         {#if dashboard.backup}
           <li class={itemRow} data-testid="overview-backup-notice" data-kind={dashboard.backup.kind}>
-            <a href={resolve('/settings/backups')} class={rowText}><span class="text-[15px] wrap-break-word text-destructive">{dashboard.backup.text}</span></a>
+            <a href={resolve('/settings/backups')} class={rowText}><span class="type-body wrap-break-word text-destructive">{dashboard.backup.text}</span></a>
             <span class={actions}><Button href={resolve('/settings/backups')}>{m.dashboard_open_backups()}</Button></span>
           </li>
         {/if}
         {#if dashboard.update}
           <li class={itemRow} data-testid="overview-update-notice" data-kind={dashboard.update.kind}>
-            <a href={resolve('/settings/updates')} class={rowText}><span class="text-[15px] wrap-break-word text-destructive">{dashboard.update.text}</span></a>
+            <a href={resolve('/settings/updates')} class={rowText}><span class="type-body wrap-break-word text-destructive">{dashboard.update.text}</span></a>
             <span class={actions}><Button href={resolve('/settings/updates')}>{m.dashboard_open_updates()}</Button></span>
           </li>
         {/if}

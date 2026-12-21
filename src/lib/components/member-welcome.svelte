@@ -19,6 +19,8 @@
 </script>
 
 <script lang="ts">
+  import { Heading, Text } from '$lib/components/ui/typography'
+  import UserAvatar from '$lib/components/user-avatar.svelte'
   import Bell from '@lucide/svelte/icons/bell'
   import Check from '@lucide/svelte/icons/check'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
@@ -132,14 +134,6 @@
   const reachableDone = $derived(
     (install === 'hidden' || install === 'done') && push !== 'ask' && push !== 'install-first',
   )
-
-  /** Up to two initials for a person without a picture. */
-  function initials(name: string): string {
-    const parts = name.trim().split(/\s+/).filter(Boolean)
-    return (
-      (parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : '')
-    ).toUpperCase()
-  }
 
   function pulse(): void {
     if (isSoundEnabled()) playActPulse()
@@ -270,8 +264,8 @@
   // The owner tour's tokens (welcome-wizard.svelte), one scale for every act: the lines' type
   // (sentences), its quiet line, its Continue buttons (text on the lines, filled on content
   // acts as in its domain/mail acts) and its muted Skip.
-  const lineClass = 'text-2xl font-light tracking-tight text-balance sm:text-3xl'
-  const quietClass = 'text-base leading-relaxed text-balance text-muted-foreground sm:text-lg'
+  const lineClass = 'type-title text-balance'
+  const quietClass = 'type-body text-balance text-muted-foreground'
   /** One row of the reachable list: icon · label · state — every row the same width and height. */
   const rowClass =
     'grid h-14 w-full grid-cols-[1.25rem_1fr_1.25rem] items-center gap-3 px-3 text-left text-sm'
@@ -336,31 +330,18 @@
             {m.member_welcome_invited_by({ inviter: inviterName })}
           </p>
         {/if}
-        <h1 class="{lineClass} {inviterName ? 'mt-2' : ''}">{m.member_welcome_team()}</h1>
+        <Heading level={1} class="justify-center text-center text-balance {inviterName ? 'mt-2' : ''}">{m.member_welcome_team()}</Heading>
         <ul
           class="mt-6 flex w-fit max-w-full flex-col gap-1 text-left"
           data-testid="member-welcome-team"
         >
           {#each team as person (person.id)}
             <li class="flex h-12 min-w-0 items-center gap-3">
-              {#if person.image}
-                <img
-                  src={person.image}
-                  alt={person.name}
-                  class="size-9 shrink-0 rounded-full object-cover"
-                />
-              {:else}
-                <span
-                  class="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-xs font-medium text-muted-foreground"
-                  aria-hidden="true">{initials(person.name)}</span
-                >
-              {/if}
+              <UserAvatar name={person.name} image={person.image ?? null} round />
               <span class="flex min-w-0 flex-col">
-                <span class="truncate text-sm leading-5 font-medium">{person.name}</span>
+                <Text truncate class="font-medium">{person.name}</Text>
                 {#if person.title}
-                  <span class="truncate text-xs leading-4 text-muted-foreground"
-                    >{person.title}</span
-                  >
+                  <Text size="small" tone="muted" truncate>{person.title}</Text>
                 {/if}
               </span>
             </li>
@@ -379,7 +360,7 @@
         in:fly={{ y: 10 * motion, duration: 700 * motion }}
         data-testid="member-welcome-reachable"
       >
-        <h1 class={lineClass}>{m.member_welcome_reachable()}</h1>
+        <Heading level={1} class="justify-center text-center text-balance">{m.member_welcome_reachable()}</Heading>
         <div
           class="mt-6 flex w-full max-w-xs flex-col divide-y divide-border border-y border-border"
         >

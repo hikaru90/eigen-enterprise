@@ -46,11 +46,11 @@
 
 <Popover.Root bind:open>
   <Popover.Trigger
-    class="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1.5 text-xs transition-colors"
+    class="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1.5 type-small transition-colors"
     aria-label={m.ui_date_range_filter_label()}
   >
     <span>{rangeLabel}</span>
-    <CalendarDays class="size-3.5 shrink-0" />
+    <CalendarDays class="size-3 shrink-0" />
   </Popover.Trigger>
   <Popover.Content align="end" class="w-64 p-3">
     <div class="flex flex-col gap-2">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from '$lib/components/ui/button'
   import type { LayoutData } from './$types'
   import type { Snippet } from 'svelte'
   import ArchiveIcon from '@lucide/svelte/icons/archive'
@@ -96,27 +97,25 @@
       {#each sections as section (section.id)}
         {@const Icon = section.icon}
         <!-- eslint-disable svelte/no-navigation-without-resolve -- section.href goes through resolve() before appending section.query -->
-        <a
+        <Button
           href={section.query
             ? `${resolve(section.href)}?${section.query}`
             : resolve(section.href)}
+          variant={current === section.id ? 'secondary' : 'ghost'}
           aria-current={current === section.id ? 'page' : undefined}
-          class="flex shrink-0 items-center gap-2.5 rounded-md px-3 py-1.5 text-sm whitespace-nowrap transition-colors {current ===
-          section.id
-            ? 'bg-accent font-medium text-accent-foreground'
-            : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
+          class="shrink-0 justify-start {current === section.id ? '' : 'text-muted-foreground'}"
           data-testid="drive-tab-{section.id}"
         >
-          <Icon class="size-4 shrink-0" aria-hidden="true" />
+          <Icon aria-hidden="true" />
           {section.label}
-        </a>
+        </Button>
         <!-- eslint-enable svelte/no-navigation-without-resolve -->
       {/each}
     </nav>
     <div class="hidden flex-col gap-1 px-6 pt-6 text-xs text-muted-foreground @2xl:mt-auto @2xl:flex">
       {#if data.drive.storageUsed !== null}
         <span class="flex items-center gap-1.5">
-          <HardDriveIcon class="size-3.5" aria-hidden="true" />
+          <HardDriveIcon class="size-3" aria-hidden="true" />
           <span data-testid="drive-storage">{m.drive_nav_storage_used({ used: data.drive.storageUsed })}</span>
         </span>
       {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import { onMount } from 'svelte'
   import { fly } from 'svelte/transition'
@@ -528,9 +529,9 @@
       <BootOpening {act} {greeting} {motion} onadvance={advanceFromClick} />
     {:else if act === 'name'}
       <div class="mx-auto max-w-md" in:fly={{ y: 10 * motion, duration: 700 * motion }}>
-        <h1 class="text-center text-2xl font-light tracking-tight text-balance sm:text-3xl">
+        <Heading level={1} class="justify-center text-center text-balance">
           {m.welcome_name_question()}
-        </h1>
+        </Heading>
         <form
           class="mt-8 flex flex-col items-center gap-4"
           onsubmit={(e) => {
@@ -544,7 +545,7 @@
             aria-label={m.welcome_name_label()}
             autocomplete="given-name"
             maxlength="80"
-            class="focus:border-primary h-11 w-full border-0 border-b border-primary/25 bg-transparent px-1 text-center text-lg outline-none disabled:opacity-50"
+            class="focus:border-primary h-11 w-full border-0 border-b border-primary/25 bg-transparent px-1 text-center type-section outline-none disabled:opacity-50"
             disabled={savingName}
           />
           <FirstRunContinue type="submit" busy={savingName}>{m.member_welcome_continue()}</FirstRunContinue>
@@ -563,8 +564,8 @@
           <button type="button" class="cursor-pointer text-inherit" onclick={advanceFromClick}>
             <span
               class={lines[lineIndex].quiet
-                ? 'block text-base leading-relaxed text-balance text-muted-foreground sm:text-lg'
-                : 'block text-2xl font-light tracking-tight text-balance sm:text-3xl'}
+                ? 'block type-body text-balance text-muted-foreground'
+                : 'block type-title text-balance'}
               in:fly={{ y: 10 * motion, duration: 700 * motion }}
             >
               {lines[lineIndex].text}
@@ -591,9 +592,9 @@
       >
         {#if !managedMail && !canBuy}
           <!-- A self-hosted box: its own domain, verified through its own Amazon SES (the next act). -->
-          <h1 class="text-2xl font-light tracking-tight text-balance sm:text-3xl">
+          <Heading level={1} class="text-balance">
             {m.welcome_domain_own_heading()}
-          </h1>
+          </Heading>
           <p class="text-muted-foreground mt-4 text-sm text-balance">
             {m.welcome_domain_own_why()}
           </p>
@@ -609,9 +610,9 @@
             {m.welcome_domain_have_access()}
           </FirstRunContinue>
         {:else if bought}
-          <h1 class="text-2xl font-light tracking-tight text-balance sm:text-3xl">
+          <Heading level={1} class="text-balance">
             {domainHeading()}
-          </h1>
+          </Heading>
           <div class="mt-8">
             {#key bought.name}
               <DomainProgress
@@ -646,14 +647,14 @@
             </FirstRunContinue>
           {/if}
         {:else if domainChoice === 'buy'}
-          <h1 class="text-2xl font-light tracking-tight text-balance sm:text-3xl">
+          <Heading level={1} class="text-balance">
             {m.welcome_domain_find_name()}
-          </h1>
+          </Heading>
           <div class="mt-8">
             <DomainBuy registrant={setup?.registrant ?? EMPTY_REGISTRANT} onbought={onBought} />
           </div>
         {:else if domainChoice === 'have'}
-          <h1 class="text-2xl font-light tracking-tight text-balance sm:text-3xl">{m.welcome_domain_yours()}</h1>
+          <Heading level={1} class="text-balance">{m.welcome_domain_yours()}</Heading>
           <p class="text-muted-foreground mt-4 text-sm text-balance">
             {m.welcome_domain_enter_hint()}
           </p>
@@ -671,9 +672,9 @@
             </FirstRunContinue>
           {/if}
         {:else}
-          <h1 class="text-2xl font-light tracking-tight text-balance sm:text-3xl">
+          <Heading level={1} class="text-balance">
             {domainHeading()}
-          </h1>
+          </Heading>
           <p class="text-muted-foreground mt-4 text-sm text-balance">
             {m.welcome_domain_why()}
           </p>
@@ -748,9 +749,9 @@
         in:fly={{ y: 10 * motion, duration: 700 * motion }}
         data-testid="onboarding-mail-no-domain"
       >
-        <h1 class="text-2xl font-light tracking-tight text-balance sm:text-3xl">
+        <Heading level={1} class="text-balance">
           {managedMail ? senderHeading() : mailHeading()}
-        </h1>
+        </Heading>
         <p class="text-muted-foreground mt-4 text-sm text-balance">
           {canBuy ? m.welcome_mail_needs_domain_buy() : m.welcome_mail_needs_domain_add()}
         </p>
@@ -770,11 +771,11 @@
         in:fly={{ y: 10 * motion, duration: 700 * motion }}
         data-testid="onboarding-mail-managed"
       >
-        <h1 class="text-center text-2xl font-light tracking-tight text-balance sm:text-3xl">
+        <Heading level={1} class="justify-center text-center text-balance">
           {senderHeading()}
-        </h1>
+        </Heading>
         {#if senderSet}
-          <p class="mt-8 text-center text-base text-balance" role="status">
+          <p class="mt-8 text-center type-body text-balance" role="status">
             {m.welcome_sender_set({ address: senderSet.address })}
           </p>
           {#if !senderSet.ready}
@@ -816,7 +817,7 @@
                   class={inputClass}
                   disabled={senderSaving}
                 />
-                <span class="pb-2 text-base text-foreground" data-testid="sender-domain"
+                <span class="pb-2 type-body text-foreground" data-testid="sender-domain"
                   >@{domainName}</span
                 >
               </span>
@@ -840,11 +841,11 @@
         in:fly={{ y: 10 * motion, duration: 700 * motion }}
         data-testid="onboarding-mail"
       >
-        <h1 class="text-center text-2xl font-light tracking-tight text-balance sm:text-3xl">
+        <Heading level={1} class="justify-center text-center text-balance">
           {mailHeading()}
-        </h1>
+        </Heading>
         {#if mailSentTo}
-          <p class="mt-8 text-center text-base text-balance" role="status">
+          <p class="mt-8 text-center type-body text-balance" role="status">
             {m.welcome_mail_test_sent({ to: mailSentTo })}
           </p>
           <div class="text-center">
@@ -969,7 +970,7 @@
       </div>
     {:else if act === 'credit'}
       <div class="mx-auto w-full max-w-md text-center" in:fly={{ y: 10 * motion, duration: 700 * motion }} data-testid="onboarding-credit">
-        <h1 class="text-2xl font-light tracking-tight text-balance sm:text-3xl">{boughtCredit ? m.welcome_credit_ready() : m.welcome_credit_heading()}</h1>
+        <Heading level={1} class="text-balance">{boughtCredit ? m.welcome_credit_ready() : m.welcome_credit_heading()}</Heading>
         {#if boughtCredit}
           <p class="mt-4 text-sm text-balance text-muted-foreground" role="status">{m.ai_credit_thanks()}</p>
           <FirstRunContinue type="button" onclick={afterMail} data-testid="onboarding-continue" class="mt-8" busy={completing}>{m.member_welcome_continue()}</FirstRunContinue>
@@ -996,9 +997,9 @@
       </div>
     {:else if act === 'mind'}
       <div class="mx-auto w-full max-w-lg" in:fly={{ y: 10 * motion, duration: 700 * motion }}>
-        <h1 class="text-center text-2xl font-light tracking-tight text-balance sm:text-3xl">
+        <Heading level={1} class="justify-center text-center text-balance">
           {mindHeading()}
-        </h1>
+        </Heading>
         <div class="mt-8">
           <ProviderOnboarding {byokUiEnabled} embedded onconnected={onMindConnected} />
         </div>

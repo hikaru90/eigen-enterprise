@@ -123,7 +123,7 @@
         onclick={() => void saveNote()}
       >
         {#if saving}
-          <LoaderCircleIcon class="mr-1 size-3.5 animate-spin" aria-hidden="true" />
+          <LoaderCircleIcon class="animate-spin" aria-hidden="true" />
         {/if}
         {m.notes_save()}
       </Button>

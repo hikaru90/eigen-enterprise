@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading, Text } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import PageFrame from '$lib/components/page/page-frame.svelte'
   import PageHeader from '$lib/components/page/page-header.svelte'
@@ -30,10 +31,10 @@
           id="v{release.version}"
           data-testid="whats-new-release"
         >
-          <h2 class="flex items-baseline gap-2 text-base font-medium">
+          <Heading level={2}>
             {release.version}
-            <span class="text-sm font-normal text-muted-foreground">{dateOf(release.date)}</span>
-          </h2>
+            <Text tone="muted">{dateOf(release.date)}</Text>
+          </Heading>
           <ul class="mt-2 list-disc space-y-1 pl-5 text-sm">
             {#each release.changes as change, i (i)}
               <li>{change}</li>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { Snippet } from 'svelte'
   import Brain from '@lucide/svelte/icons/brain'
 
@@ -28,11 +29,11 @@
 </script>
 
 <section class="brain-note {className}" aria-label={label ?? heading} data-testid={testid} data-brain-note>
-  <h4 class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+  <Heading level={3} as="h4" class="type-small text-muted-foreground">
     <span class="mark mark-yellow size-5 rounded-full" aria-hidden="true">
       <Brain class="size-3" strokeWidth={2} />
     </span>
     {heading}
-  </h4>
+  </Heading>
   {@render children()}
 </section>

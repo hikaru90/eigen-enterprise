@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   /* eslint-disable svelte/no-navigation-without-resolve -- data-held hrefs go through appHref(), which calls resolve() */
   import Bell from '@lucide/svelte/icons/bell'
   import { onMount } from 'svelte'
@@ -108,7 +109,7 @@
     <Bell class="size-4" aria-hidden="true" strokeWidth={1.75} />
     {#if count > 0}
       <span
-        class="pointer-events-none absolute -top-0.5 -right-0.5 inline-grid h-5 min-w-5 place-items-center rounded-full bg-destructive px-1 font-mono text-[13px] leading-none text-white"
+        class="pointer-events-none absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 type-mono text-white"
         data-testid="notification-bell-count"
         aria-hidden="true">{count > 99 ? '99+' : count}</span
       >
@@ -121,7 +122,7 @@
     class="w-[min(24rem,calc(100vw-1.5rem))] p-0"
   >
     <div class="flex items-center justify-between gap-2 border-b px-4 py-3">
-      <h2 class="text-sm font-medium">{m.memory_bell_title()}</h2>
+      <Heading level={3} as="h2">{m.memory_bell_title()}</Heading>
       {#if unreadKeys.length > 0}
         <Button
           variant="ghost"

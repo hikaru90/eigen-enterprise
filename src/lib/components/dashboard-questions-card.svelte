@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { Snippet } from 'svelte'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
@@ -35,14 +36,14 @@
        question as one of Needs you's raised item cards, its answer and Done on one row. -->
   <section class="flex min-w-0 flex-col gap-2" aria-labelledby="dashboard-questions-title" data-testid="dashboard-questions">
     <div class="mt-2">
-      <h3 id="dashboard-questions-title" class="text-[15px] leading-snug font-medium">{m.dashboard_questions_title()}</h3>
+      <Heading level={3} id="dashboard-questions-title">{m.dashboard_questions_title()}</Heading>
       <p class="text-sm text-(--tiles-soft)">{m.dashboard_questions_hint()}</p>
     </div>
     <ul class="flex min-w-0 flex-col gap-2">
       {#each questions as q (q.id)}
         <li class="flex min-w-0 flex-col gap-3 rounded-2xl bg-(--tiles-raised) py-3 pr-3 pl-4" data-testid="dashboard-question">
           <div class="flex min-w-0 flex-col gap-0.5">
-            <p class="text-[15px] wrap-break-word">{q.text}</p>
+            <p class="type-body wrap-break-word">{q.text}</p>
             <p class="text-sm text-(--tiles-soft)">{q.askedByBrain ? m.questions_from_brain() : m.dashboard_questions_from({ name: q.author.name })}</p>
           </div>
           <div class="flex min-w-0 items-center gap-2">

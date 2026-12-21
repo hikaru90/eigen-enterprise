@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from '$lib/components/ui/button'
   import Monitor from '@lucide/svelte/icons/monitor'
   import Moon from '@lucide/svelte/icons/moon'
   import Sun from '@lucide/svelte/icons/sun'
@@ -102,27 +103,25 @@
   {#each THEME_PREFERENCES as option, index (option)}
     {@const Icon = icons[option]}
     {@const chosen = current === option}
-    <button
+    <Button
       type="button"
+      variant={chosen ? 'outline' : 'ghost'}
+      size={iconsOnly ? 'icon-xs' : 'xs'}
       role="radio"
       aria-checked={chosen}
       tabindex={chosen ? 0 : -1}
-      class="flex flex-auto cursor-pointer items-center justify-center gap-1 rounded-full text-xs font-medium transition-colors outline-none focus-visible:ring-1 focus-visible:ring-ring {iconsOnly
-        ? 'h-6 w-7'
-        : 'px-2.5 py-1'} {chosen
-        ? 'surface-light'
-        : 'text-muted-foreground hover:text-foreground'}"
+      class="flex-auto rounded-full {chosen ? '' : 'text-muted-foreground'}"
       onclick={() => choose(option)}
       onkeydown={(event) => onKeydown(event, index)}
       data-testid="{testid}-{option}"
       data-theme-value={option}
       title={iconsOnly ? labels[option]() : undefined}
     >
-      <Icon class="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+      <Icon strokeWidth={1.75} aria-hidden="true" />
       {#if iconsOnly}<span class="sr-only">{labels[option]()}</span>{:else}{labels[option]()}{/if}
-    </button>
+    </Button>
   {/each}
 </div>
 {#if saveError}
-  <p role="alert" class="mt-1 text-xs text-destructive" data-testid="{testid}-error">{saveError}</p>
+  <p role="alert" class="mt-1 type-small text-destructive" data-testid="{testid}-error">{saveError}</p>
 {/if}

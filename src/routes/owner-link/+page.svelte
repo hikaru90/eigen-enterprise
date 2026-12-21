@@ -60,7 +60,7 @@
         <p class="text-xs" data-testid="owner-link-unavailable">{data.message}</p>
         <a
           href={resolve('/login')}
-          class="inline-block text-xs font-medium underline underline-offset-4">{m.auth_sign_in()}</a
+          class="type-small font-medium underline underline-offset-4">{m.auth_sign_in()}</a
         >
       {/if}
     </Card.Content>
