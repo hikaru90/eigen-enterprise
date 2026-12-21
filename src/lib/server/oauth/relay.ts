@@ -201,7 +201,7 @@ export function createRelayClient(identity: RelayIdentity, opts: { now?: () => D
     async refresh(provider, refreshToken) {
       const res = await call('the token refresh', { method: 'POST', path: RELAY_PATHS.refresh, body: JSON.stringify({ provider, refreshToken }) })
       if (res.status === 409 && relayError(res.text).code === 'grant_revoked') {
-        throw new OAuthError('upstream', `${PROVIDER_LABEL[provider]} token refresh failed (grant_revoked): the account’s access was withdrawn, connect it again.`)
+        throw new OAuthError('revoked', `${PROVIDER_LABEL[provider]} token refresh failed (grant_revoked): the account’s access was withdrawn, connect it again.`)
       }
       const t = parsed('the token refresh', res, refreshAnswer)
       return { accessToken: t.accessToken, expiresAt: t.expiresAt, refreshToken: t.refreshToken ?? null }

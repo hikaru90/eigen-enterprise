@@ -87,6 +87,7 @@ describe('sign-in relay client', () => {
     answer = { status: 409, text: JSON.stringify({ error: 'Microsoft no longer accepts this connection: connect again', code: 'grant_revoked' }) }
     const err = await relay.refresh('microsoft', 'ref-1').catch((e: unknown) => e)
     expect(err).toBeInstanceOf(OAuthError)
+    expect((err as OAuthError).code).toBe('revoked')
     expect((err as Error).message).toMatch(/grant_revoked.*connect it again/)
   })
 

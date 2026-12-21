@@ -169,7 +169,7 @@ describe('host OAuth via the makers’ sign-in relay', () => {
     await relayConnected(h)
     h.setNow(new Date('2026-12-04T14:00:00Z'))
     const err = await h.client.accessToken('ana', 'google').catch((e: unknown) => e)
-    expect((err as OAuthError).code).toBe('upstream')
+    expect((err as OAuthError).code).toBe('revoked')
     expect((err as Error).message).toMatch(/grant_revoked/)
   })
 

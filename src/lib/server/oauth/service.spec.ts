@@ -315,6 +315,25 @@ describe('access tokens', () => {
     expect(deps.seal.open(row.refreshTokenSealed, row.id, 'refresh')).toBe('ref-2')
   })
 
+  it('a grant Google withdrew (invalid_grant on refresh) is `revoked`; any other refusal stays `upstream`', async () => {
+    let refusal: Record<string, string> = { error: 'invalid_grant', error_description: 'Token has been expired or revoked.' }
+    const { host, setNow } = setup({
+      handlers: [
+        (c) => {
+          if (c.url.href !== 'https://oauth2.googleapis.com/token') return null
+          if (new URLSearchParams(c.body).get('grant_type') === 'refresh_token') return json(400, refusal)
+          return googleToken()(c)
+        },
+      ],
+    })
+    const a = await connect(host)
+    await host.completeCallback({ provider: 'google', state: a.state, code: 'c', signedInAs: null })
+    setNow(new Date(NOW.getTime() + 3600_000))
+    await expect(a.client.accessToken('ana', 'google')).rejects.toMatchObject({ code: 'revoked', message: expect.stringMatching(/invalid_grant.*connect it again/) })
+    refusal = { error: 'invalid_client' }
+    await expect(a.client.accessToken('ana', 'google')).rejects.toMatchObject({ code: 'upstream', message: expect.stringMatching(/invalid_client/) })
+  })
+
   it('a module only reaches its own grants; no grant is a loud not_found', async () => {
     const { host } = setup({ handlers: [googleToken()] })
     const a = await connect(host, 'search-console')

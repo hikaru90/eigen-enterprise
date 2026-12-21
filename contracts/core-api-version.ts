@@ -38,4 +38,7 @@
 // 1.12.0: module i18n on the server — the reader's language for a module's server-side text (readerLocale(event),
 // toolLocale(ctx), personLocale(id), companyLocale(); contracts/sdk/official/reader-locale.ts) and the i18n scanner
 // for module repos (contracts/sdk/i18n-scan, `check:i18n`); additive. A module that uses them requires ^1.12.0.
-export const CORE_API_VERSION = '1.12.0'
+// 1.13.0: OAuthErrorCode gains `revoked` (contracts/sdk/official/oauth.ts) — the provider withdrew a stored grant
+// (invalid_grant on refresh, the relay's grant_revoked), so a module offers connecting again instead of reporting a
+// fault; it was `upstream` before. Additive for the union; a module that maps it requires ^1.13.0.
+export const CORE_API_VERSION = '1.13.0'

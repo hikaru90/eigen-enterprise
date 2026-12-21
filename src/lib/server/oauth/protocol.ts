@@ -121,9 +121,16 @@ export async function exchangeCode(
   return { ...t, refreshToken: t.refreshToken }
 }
 
-/** A fresh access token; the provider may rotate the refresh token (Microsoft does). */
+/**
+ * A fresh access token; the provider may rotate the refresh token (Microsoft does). A grant the provider
+ * withdrew (`invalid_grant`: access removed in the account, password changed, token expired) fails as
+ * `revoked`, so a module can offer connecting again instead of reporting a fault.
+ */
 export async function refreshAccess(cfg: ClientConfig, refreshToken: string, scopes: readonly string[], f: Fetch, now: Date): Promise<TokenSet> {
-  return tokenRequest(cfg, { grant_type: 'refresh_token', refresh_token: refreshToken, scope: scopes.join(' ') }, f, now, 'token refresh')
+  const a = await tokenAnswer(cfg, { grant_type: 'refresh_token', refresh_token: refreshToken, scope: scopes.join(' ') }, f, now, 'token refresh')
+  if (a.ok) return a.tokens
+  if (a.error === 'invalid_grant') throw new OAuthError('revoked', `${a.message}: the account’s access was withdrawn, connect it again.`)
+  throw new OAuthError('upstream', a.message)
 }
 
 /** The `email` claim of an id token straight from the token endpoint (TLS, our own client: no signature check needed for a label). */

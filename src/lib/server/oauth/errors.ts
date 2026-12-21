@@ -4,7 +4,7 @@
  */
 export class OAuthError extends Error {
   constructor(
-    readonly code: 'invalid' | 'forbidden' | 'not_found' | 'upstream' | 'not_configured' | 'unavailable',
+    readonly code: 'invalid' | 'forbidden' | 'not_found' | 'upstream' | 'revoked' | 'not_configured' | 'unavailable',
     message: string,
     options?: { cause?: unknown },
   ) {
@@ -19,6 +19,8 @@ export const OAUTH_ERROR_STATUS: Record<OAuthError['code'], number> = {
   not_found: 404,
   /** The provider refused (token endpoint, profile read). */
   upstream: 502,
+  /** The provider withdrew a stored grant (invalid_grant, the relay's grant_revoked): the person connects again. */
+  revoked: 409,
   /** The provider's client settings are missing or conflict: the message names them. */
   not_configured: 503,
   /** The module that started the sign-in is switched off or not loaded. */
