@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
@@ -21,8 +22,8 @@
 <svelte:head><title>{docTitle(m.email_list_confirmation_mail(), m.wish_area_email())}</title></svelte:head>
 
 <div class="mt-8 max-w-2xl">
-  <a class="text-[13px] text-muted-foreground hover:text-foreground" href={resolve(`/m/email/marketing/lists/${l.id}`)}>← {l.name}</a>
-  <h2 class="mt-2 text-base font-semibold tracking-tight">{m.email_list_confirmation_mail()}</h2>
+  <a class="type-body text-muted-foreground hover:text-foreground" href={resolve(`/m/email/marketing/lists/${l.id}`)}>← {l.name}</a>
+  <Heading level={2} class="mt-2">{m.email_list_confirmation_mail()}</Heading>
   <p class="mt-1 text-sm text-muted-foreground">{m.email_list_confirmation_intro()}</p>
   {#if !l.doubleOptIn}
     <p class="mt-2 text-sm text-destructive" data-testid="confirmation-off">{m.email_list_confirmation_off()}</p>
@@ -62,7 +63,7 @@
 
   {#if data.email.isAdmin}
     <form method="POST" action="?/design" class="mt-8 rounded-lg border border-border px-4 py-3" use:enhance>
-      <h3 class="text-sm font-medium">{m.email_list_confirmation_design_title()}</h3>
+      <Heading level={3}>{m.email_list_confirmation_design_title()}</Heading>
       <p class="mt-1 text-sm text-muted-foreground">{m.email_list_confirmation_design_hint()}</p>
       <Button type="submit" variant="outline" class="mt-3" data-testid="confirmation-design">{m.email_list_confirmation_design()}</Button>
       {#if designError}<ErrorNotice {...designError} class="mt-2" />{/if}

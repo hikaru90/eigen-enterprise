@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { Snippet } from 'svelte'
   import PublicSurface from '$lib/components/page/public-surface.svelte'
 
@@ -11,7 +12,7 @@
 
 <PublicSurface>
   <main class="mx-auto w-full max-w-md px-4 pt-16 pb-16 sm:px-5" data-testid="mail-public">
-    <h1 class="text-xl font-semibold tracking-tight">{title}</h1>
+    <Heading level={1}>{title}</Heading>
     <div class="mt-4 text-sm">{@render children()}</div>
   </main>
 </PublicSurface>

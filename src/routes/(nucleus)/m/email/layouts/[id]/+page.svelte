@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import { onMount, untrack } from 'svelte'
   import { enhance } from '$app/forms'
@@ -58,7 +59,7 @@
 
 <div class="mt-8">
   <a
-    class="text-[13px] text-muted-foreground hover:text-foreground"
+    class="type-body text-muted-foreground hover:text-foreground"
     href={resolve('/m/email/layouts')}>{m.email_layout_back()}</a
   >
 </div>
@@ -145,7 +146,7 @@
   </div>
 
   <div class="flex min-w-0 flex-col gap-4">
-    <h3 class="text-sm font-medium">{m.email_preview()}</h3>
+    <Heading level={3}>{m.email_preview()}</Heading>
     {#if previewError}<ErrorNotice
         {...previewError}
         attempted={m.email_layout_preview_attempted()}

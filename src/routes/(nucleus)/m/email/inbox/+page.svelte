@@ -1,4 +1,6 @@
 <script lang="ts">
+  import PillTabs from '$lib/components/page/pill-tabs.svelte'
+  import { Heading } from '$lib/components/ui/typography'
   import { SearchField } from '$lib/components/ui/search-field'
   /* eslint-disable svelte/no-navigation-without-resolve -- every href and goto target is built by inboxHref() on resolve('/m/email/inbox') */
   import type { SavedDraft } from '../../../../../lib/core-modules/email/inbox/send'
@@ -576,7 +578,7 @@
     data-testid="inbox-no-mailbox"
     aria-labelledby="inbox-start-heading"
   >
-    <h2 id="inbox-start-heading" class="text-base font-medium">{m.email_inbox_start_heading()}</h2>
+    <Heading level={2} id="inbox-start-heading">{m.email_inbox_start_heading()}</Heading>
     {#if !data.start.canCreate}
       <p class="mt-1 text-sm text-muted-foreground">
         {m.email_inbox_start_no_mailbox()}
@@ -608,7 +610,6 @@
           name="localPart"
           required
           value={data.start.suggested ?? ''}
-          class="h-8 w-48"
           autocomplete="off"
         />
         <span class="text-sm text-muted-foreground">@</span>
@@ -637,7 +638,7 @@
       <p
         id="inbox-sent-confirmation"
         tabindex="-1"
-        class="rounded-lg border border-border px-3 py-2 text-[13px] outline-none"
+        class="rounded-lg border border-border px-3 py-2 type-body outline-none"
         role="status"
         data-testid="inbox-sent-confirmation"
       >
@@ -645,13 +646,13 @@
       </p>
     {/if}
     {#if inbox.box.disabled}
-      <p class="text-[13px] text-muted-foreground" data-testid="inbox-disabled">
+      <p class="type-body text-muted-foreground" data-testid="inbox-disabled">
         {m.email_inbox_disabled()}
       </p>
     {/if}
     {#if inbox.receivingOff}
       <p
-        class="rounded-lg border border-border px-3 py-2 text-[13px] text-muted-foreground"
+        class="rounded-lg border border-border px-3 py-2 type-body text-muted-foreground"
         data-testid="inbox-receiving-off"
       >
         {m.email_inbox_receiving_off_before({ address: inbox.box.address })}
@@ -703,7 +704,7 @@
           </form>
         {:else}
           <p
-            class="truncate px-1 text-[13px] text-muted-foreground"
+            class="truncate px-1 type-body text-muted-foreground"
             data-testid="inbox-address"
             title={inbox.box.address}
           >
@@ -758,7 +759,7 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h2 class="text-base font-medium" data-testid="inbox-place">{folderLabel}</h2>
+          <Heading level={2} data-testid="inbox-place">{folderLabel}</Heading>
           {#if !inbox.drafts}<form
             method="GET"
             action={base}
@@ -825,19 +826,15 @@
                   onclear={clearSelection}
                 />
               {:else}
-              <nav class="mr-auto inline-flex gap-0.5 rounded-full bg-muted p-0.5" aria-label={m.graph_filter()} data-testid="inbox-filters">
-                {#each [{ id: null, label: m.questions_filter_all() }, { id: 'unread', label: m.email_inbox_filter_unread() }, { id: 'attachments', label: m.email_inbox_attachments() }] as const as f (f.id ?? 'all')}
-                  <a
-                    href={filterHref(f.id)}
-                    aria-current={inbox.filter === f.id ? 'true' : undefined}
-                    data-testid={`inbox-filter-${f.id ?? 'all'}`}
-                    class="rounded-full px-2 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/60 {inbox.filter ===
-                    f.id
-                      ? 'surface-light font-medium'
-                      : 'text-muted-foreground hover:text-foreground'}">{f.label}</a
-                  >
-                {/each}
-              </nav>
+              <PillTabs
+                class="mr-auto"
+                tabs={[{ id: null, label: m.questions_filter_all(), href: filterHref(null) }, { id: 'unread', label: m.email_inbox_filter_unread(), href: filterHref('unread') }, { id: 'attachments', label: m.email_inbox_attachments(), href: filterHref('attachments') }]}
+                current={inbox.filter ?? null}
+                resolved
+                label={m.graph_filter()}
+                testId="inbox-filters"
+                tabTestId={(id) => `inbox-filter-${id ?? 'all'}`}
+              />
               <a
                 href={sortHref(inbox.sort === 'oldest' ? null : 'oldest')}
                 class="text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"

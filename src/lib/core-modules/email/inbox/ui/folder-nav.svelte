@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   /* eslint-disable svelte/no-navigation-without-resolve -- hrefs come from the page, built on resolve('/m/email/inbox') */
   import type { Folder } from '../types'
   import type { FolderView, LabelView } from '../view'
@@ -116,7 +117,7 @@
 
   <div class="flex flex-col gap-1">
     <div class="flex items-center justify-between px-2.5">
-      <h3 class="text-xs font-medium tracking-wide text-muted-foreground uppercase">{m.email_inbox_labels()}</h3>
+      <Heading level={3} class="text-muted-foreground uppercase">{m.email_inbox_labels()}</Heading>
       <Button
         variant="ghost"
         size="icon-xs"
@@ -124,7 +125,7 @@
         aria-expanded={adding}
         aria-label={m.email_inbox_new_label()}
         data-testid="inbox-label-new"
-        onclick={() => (adding = !adding)}><Plus class="size-3.5" aria-hidden="true" /></Button
+        onclick={() => (adding = !adding)}><Plus aria-hidden="true" /></Button
       >
     </div>
     {#if labels.length === 0 && !adding}
@@ -159,7 +160,7 @@
                 size="icon-xs"
                 type="submit"
                 class="text-muted-foreground"
-                aria-label={m.email_inbox_label_remove({ name: l.name })}><X class="size-3.5" aria-hidden="true" /></Button
+                aria-label={m.email_inbox_label_remove({ name: l.name })}><X aria-hidden="true" /></Button
               >
             </form>
           </div>
@@ -182,7 +183,7 @@
       >
         <input type="hidden" name="mailboxId" value={mailboxId} />
         <label class="sr-only" for="inbox-label-name">{m.email_inbox_label_name()}</label>
-        <Input id="inbox-label-name" name="name" required maxlength={40} placeholder={m.email_inbox_label_name()} class="h-8" autocomplete="off" />
+        <Input id="inbox-label-name" name="name" required maxlength={40} placeholder={m.email_inbox_label_name()} autocomplete="off" />
         <fieldset class="flex flex-wrap gap-1.5">
           <legend class="sr-only">{m.email_inbox_colour()}</legend>
           {#each LABEL_COLORS as c, i (c)}

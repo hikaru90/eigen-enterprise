@@ -78,7 +78,7 @@
       <SectionHeader title={m.email_inbox_folder_sent()} testid="email-sent-header">
         {#snippet actions()}
           <a
-            class="text-[13px] text-muted-foreground underline-offset-4 hover:underline"
+            class="type-body text-muted-foreground underline-offset-4 hover:underline"
             href={resolve('/m/email/logs')}>{m.email_inbox_outbox_all_mail()}</a
           >
         {/snippet}

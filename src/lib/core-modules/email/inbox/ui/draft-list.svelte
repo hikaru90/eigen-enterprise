@@ -39,7 +39,7 @@
         >
           <span class="truncate text-sm">{d.to.trim() || m.email_draft_no_recipient()}</span>
           <span class="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-            {#if d.hasAttachments}<Paperclip class="size-3.5" aria-hidden="true" /><span class="sr-only"
+            {#if d.hasAttachments}<Paperclip class="size-3" aria-hidden="true" /><span class="sr-only"
                 >{m.email_inbox_item_has_attachments()}&nbsp;</span
               >{/if}
             <time datetime={d.updatedAt}>{shortWhen(d.updatedAt, now)}</time>

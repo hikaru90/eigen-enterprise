@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import { enhance } from '$app/forms'
@@ -47,11 +48,11 @@
 
 <div class="mt-8">
   <a
-    class="text-[13px] text-muted-foreground hover:text-foreground"
+    class="type-body text-muted-foreground hover:text-foreground"
     href={resolve('/m/email/setup')}>{m.email_domain_back()}</a
   >
   <div class="mt-2 flex flex-wrap items-center gap-3">
-    <h2 class="text-base font-semibold tracking-tight" data-testid="domain-name">{d.name}</h2>
+    <Heading level={2} data-testid="domain-name">{d.name}</Heading>
     <DnsStatus status={d.status} />
   </div>
   <p class="mt-1 text-sm text-muted-foreground" data-testid="domain-summary">

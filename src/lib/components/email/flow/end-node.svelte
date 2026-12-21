@@ -13,6 +13,6 @@
 >
   <Handle type="target" position={Position.Top} />
   <p class="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-    <Flag class="size-3.5" />{m.email_flow_node_end()}
+    <Flag class="size-3" />{m.email_flow_node_end()}
   </p>
 </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { ComposeDraft, SavedDraft } from '../send'
   import type { DraftSaveError, DraftSaveResult, DraftSaverStatus } from './draft-saver'
   import type { Person, Suggestion } from './recipient-field'
@@ -353,9 +354,9 @@
         ><span id="compose-heading">{subject.trim() || TITLES[draft.mode]()}</span></button
       >
     {:else}
-      <h3 id="compose-heading" class="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">
+      <Heading level={3} id="compose-heading" class="min-w-0 flex-1 truncate">
         {TITLES[draft.mode]()}
-      </h3>
+      </Heading>
       <Button
         type="button"
         size="icon"
@@ -408,7 +409,7 @@
 
     {#if gone || status === 'conflict'}
       <div
-        class="grid gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-[13px]"
+        class="grid gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2.5 type-body"
         role="alert"
         data-testid="draft-conflict"
       >
@@ -430,7 +431,7 @@
       />
     {/if}
     {#if origin === 'ai'}
-      <p class="rounded-lg border border-border px-3 py-2 text-[13px] text-muted-foreground" data-testid="draft-by-ai">
+      <p class="rounded-lg border border-border px-3 py-2 type-body text-muted-foreground" data-testid="draft-by-ai">
         {m.email_draft_by_ai_hint()}
       </p>
     {/if}
@@ -504,7 +505,6 @@
         name="subject"
         bind:value={subject}
         maxlength={500}
-        class="h-8"
         data-testid="compose-subject"
       />
     </div>
@@ -540,7 +540,7 @@
           <li
             class="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs"
           >
-            <Paperclip class="size-3.5" aria-hidden="true" />{a.filename}
+            <Paperclip class="size-3" aria-hidden="true" />{a.filename}
             <span class="text-muted-foreground">{fileSize(a.sizeBytes)}</span>
           </li>
         {/each}
@@ -549,7 +549,7 @@
             class="inline-flex items-center gap-1.5 rounded-md border border-dashed border-border px-2 py-1 text-xs text-muted-foreground"
             data-testid="compose-not-forwarded"
           >
-            <Paperclip class="size-3.5" aria-hidden="true" />{a.filename} · {m.email_inbox_compose_not_included({ reason: a.reason })}
+            <Paperclip class="size-3" aria-hidden="true" />{a.filename} · {m.email_inbox_compose_not_included({ reason: a.reason })}
           </li>
         {/each}
       </ul>
@@ -559,27 +559,27 @@
       <ul class="flex flex-wrap gap-2" aria-label={m.email_inbox_attachments()} data-testid="draft-attachments">
         {#each keptFiles as a (a.id)}
           <li class="inline-flex items-center gap-1.5 rounded-md border border-border py-0.5 pr-1 pl-2 text-xs">
-            <Paperclip class="size-3.5" aria-hidden="true" />{a.filename}
+            <Paperclip class="size-3" aria-hidden="true" />{a.filename}
             <span class="text-muted-foreground">{fileSize(a.sizeBytes)}</span>
             <Button
               variant="ghost"
               size="icon-xs"
               class="text-muted-foreground"
               aria-label={m.email_draft_remove_file({ name: a.filename })}
-              onclick={() => removeKept(a.id)}><X class="size-3.5" aria-hidden="true" /></Button
+              onclick={() => removeKept(a.id)}><X aria-hidden="true" /></Button
             >
           </li>
         {/each}
         {#each files as f (f)}
           <li class="inline-flex items-center gap-1.5 rounded-md border border-dashed border-border py-0.5 pr-1 pl-2 text-xs">
-            <Paperclip class="size-3.5" aria-hidden="true" />{f.name}
+            <Paperclip class="size-3" aria-hidden="true" />{f.name}
             <span class="text-muted-foreground">{fileSize(f.size)}</span>
             <Button
               variant="ghost"
               size="icon-xs"
               class="text-muted-foreground"
               aria-label={m.email_draft_remove_file({ name: f.name })}
-              onclick={() => dropFile(f)}><X class="size-3.5" aria-hidden="true" /></Button
+              onclick={() => dropFile(f)}><X aria-hidden="true" /></Button
             >
           </li>
         {/each}

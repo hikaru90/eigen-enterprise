@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PillTabs from '$lib/components/page/pill-tabs.svelte'
   /* eslint-disable svelte/no-navigation-without-resolve -- section hrefs go through appHref(), which calls resolve() */
   import type { LayoutData } from './$types'
   import type { Pathname } from '$app/types'
@@ -90,23 +91,14 @@
     {/snippet}
   </PageHeader>
   {#if sections}
-    <nav
-      class="mt-4 mb-6 inline-flex w-fit flex-wrap gap-0.5 rounded-full bg-muted p-0.5"
-      aria-label={sections.label}
-      data-testid={`email-${sections.id}-nav`}
-    >
-      {#each sections.tabs as tab (tab.id)}
-        <a
-          href={appHref(tab.href)}
-          aria-current={sectionCurrent === tab.id ? 'page' : undefined}
-          data-testid={`email-${sections.id}-tab-${tab.id}`}
-          class="rounded-full px-2.5 py-1 text-[13px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60 {sectionCurrent ===
-          tab.id
-            ? 'surface-light font-medium'
-            : 'text-muted-foreground hover:text-foreground'}">{tab.label}</a
-        >
-      {/each}
-    </nav>
+    <PillTabs
+      class="mt-4 mb-6"
+      tabs={sections.tabs.map((tab) => ({ id: tab.id, label: tab.label, href: tab.href }))}
+      current={sectionCurrent}
+      label={sections.label}
+      testId={`email-${sections.id}-nav`}
+      tabTestId={(id) => `email-${sections.id}-tab-${id}`}
+    />
   {/if}
   {@render children()}
 </PageFrame>

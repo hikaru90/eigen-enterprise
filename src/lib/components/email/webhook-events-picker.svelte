@@ -47,7 +47,7 @@
               checked={selected.includes(e.type)}
               class="size-4 rounded-sm border-input accent-foreground"
             />
-            <code class="text-[13px]">{e.type}</code>
+            <code class="type-body">{e.type}</code>
           </label>
         {/each}
       </div>

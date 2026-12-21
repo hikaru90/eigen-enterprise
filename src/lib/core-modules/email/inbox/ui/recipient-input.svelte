@@ -276,7 +276,7 @@
             id="{listId}-{i}"
             role="option"
             aria-selected={i === active}
-            class="flex cursor-pointer items-baseline gap-2 rounded-md px-3 py-1.5 {i === active
+            class="flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 {i === active
               ? 'bg-muted'
               : ''} {o.kind === 'company' && i > 0 ? 'mt-1 border-t border-border' : ''}"
             onmousedown={(e) => {
@@ -295,7 +295,7 @@
               <span class="ml-auto shrink-0 text-xs text-muted-foreground">{SOURCES[o.s.source]()}</span>
             {:else}
               <span class="inline-flex min-w-0 items-center gap-2 font-medium"
-                ><Users class="size-3.5 self-center" aria-hidden="true" />{m.email_inbox_recipient_company()}</span
+                ><Users class="size-3 self-center" aria-hidden="true" />{m.email_inbox_recipient_company()}</span
               >
               <span class="ml-auto shrink-0 text-xs text-muted-foreground">{m.email_inbox_recipient_company_hint()}</span>
             {/if}

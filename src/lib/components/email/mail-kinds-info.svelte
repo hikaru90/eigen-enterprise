@@ -13,7 +13,7 @@
 
 <Popover.Root>
   <Popover.Trigger
-    class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted data-[state=open]:text-foreground"
+    class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 type-body text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted data-[state=open]:text-foreground"
     aria-label={m.email_kinds_trigger_label()}
     data-testid="mail-kinds-trigger"
   >

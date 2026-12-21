@@ -113,7 +113,7 @@
             editing = null
           }}>
             <input type="hidden" name="id" value={e.id} />
-            <Input name="tags" value={e.tags.join(', ')} class="h-7 w-56 text-xs" placeholder={m.email_template_tags_placeholder()} />
+            <Input name="tags" value={e.tags.join(', ')} class="text-xs" placeholder={m.email_template_tags_placeholder()} />
             <Button type="submit" size="xs">{m.graph_save()}</Button>
           </form>
         {:else}

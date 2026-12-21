@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PreparedReply } from '../view'
   import type { SubmitFunction } from '@sveltejs/kit'
   import { enhance } from '$app/forms'
@@ -23,10 +24,10 @@
   aria-label={reply.suggested ? m.email_reply_suggested() : m.email_reply_ready()}
   data-testid="prepared-reply"
 >
-  <h4 class="flex flex-wrap items-center gap-2 text-sm font-medium">
+  <Heading level={3} as="h4" class="flex flex-wrap items-center gap-2">
     {reply.suggested ? m.email_reply_suggested() : m.email_reply_ready()}
     <span class="rounded-full border border-border px-1.5 py-px text-xs font-normal">{m.email_draft_by_ai()}</span>
-  </h4>
+  </Heading>
   <p class="mt-0.5 text-xs text-muted-foreground">{reply.suggested ? m.email_reply_suggested_hint() : m.email_reply_ready_hint()}</p>
   <pre class="mt-2 max-h-72 overflow-y-auto font-sans text-sm break-words whitespace-pre-wrap">{reply.text}</pre>
   <div class="mt-3 flex flex-wrap gap-2">

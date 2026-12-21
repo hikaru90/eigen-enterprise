@@ -14,7 +14,7 @@
   data-testid="flow-node-trigger"
 >
   <p class="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-    <UserPlus class="size-3.5 text-emerald-600 dark:text-emerald-400" />{m.email_flow_node_trigger()}
+    <UserPlus class="size-3 text-emerald-600 dark:text-emerald-400" />{m.email_flow_node_trigger()}
   </p>
   <p class="mt-0.5 text-sm font-medium">{labels.listName() ?? m.email_flow_choose_list()}</p>
   <Handle type="source" position={Position.Bottom} />

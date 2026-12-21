@@ -14,6 +14,8 @@
 </script>
 
 <script lang="ts">
+  import * as Item from '$lib/components/ui/item'
+  import { Heading } from '$lib/components/ui/typography'
   import AlertTriangle from '@lucide/svelte/icons/alert-triangle'
   import ChevronDown from '@lucide/svelte/icons/chevron-down'
   import ChevronUp from '@lucide/svelte/icons/chevron-up'
@@ -722,10 +724,10 @@
     aria-labelledby="owl-sections-heading"
   >
     <div class="mb-2 flex items-center justify-between gap-2">
-      <h2 id="owl-sections-heading" class="flex items-center gap-2 text-sm font-medium">
+      <Heading level={3} as="h2" id="owl-sections-heading" class="flex items-center gap-2">
         <Layers class="size-4 text-muted-foreground" />
         {m.email_owl_sections()}
-      </h2>
+      </Heading>
       <div class="flex items-center gap-1">
         {#if aiEndpoint && canEdit}
           <Button variant="outline" onclick={() => (aiTarget = { kind: 'email' })} title={m.email_ai_open_email()} data-testid="owl-ai">
@@ -746,28 +748,30 @@
         {#if savedSections.length > 0}
           <p class="px-1.5 py-1 text-xs font-medium text-muted-foreground">{m.email_owl_saved_sections()}</p>
           {#each savedSections as saved (saved.key)}
-            <button
-              type="button"
-              class="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
-              onclick={() => addSection(saved)}
-              data-testid={`owl-saved-${saved.key}`}
-            >
-              <span class="block font-medium">{saved.name}</span>
-              {#if saved.description}<span class="block text-xs text-muted-foreground">{saved.description}</span>{/if}
-            </button>
+            <Item.Root size="xs">
+              {#snippet child({ props })}
+                <button {...props} type="button" onclick={() => addSection(saved)} data-testid={`owl-saved-${saved.key}`}>
+                  <Item.Content class="text-left">
+                    <Item.Title>{saved.name}</Item.Title>
+                    {#if saved.description}<Item.Description>{saved.description}</Item.Description>{/if}
+                  </Item.Content>
+                </button>
+              {/snippet}
+            </Item.Root>
           {/each}
         {/if}
         <p class="px-1.5 py-1 text-xs font-medium text-muted-foreground">{m.email_owl_library()}</p>
         {#each library as starter (starter.key)}
-          <button
-            type="button"
-            class="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
-            onclick={() => addSection(starter)}
-            data-testid={`owl-library-${starter.key}`}
-          >
-            <span class="block font-medium">{starter.name}</span>
-            {#if starter.description}<span class="block text-xs text-muted-foreground">{starter.description}</span>{/if}
-          </button>
+          <Item.Root size="xs">
+            {#snippet child({ props })}
+              <button {...props} type="button" onclick={() => addSection(starter)} data-testid={`owl-library-${starter.key}`}>
+                <Item.Content class="text-left">
+                  <Item.Title>{starter.name}</Item.Title>
+                  {#if starter.description}<Item.Description>{starter.description}</Item.Description>{/if}
+                </Item.Content>
+              </button>
+            {/snippet}
+          </Item.Root>
         {/each}
       </div>
     {/if}
@@ -863,10 +867,10 @@
                   </button>
                 {/if}
                 <div class="flex items-center">
-                  <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_rename()} title={m.email_owl_rename()} onclick={() => startRename(section)}><Pencil class="size-3.5" /></Button>
-                  <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_move_up()} title={m.email_owl_move_up()} disabled={i === 0} onclick={() => moveSection(section.id, -1)}><ChevronUp class="size-3.5" /></Button>
-                  <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_move_down()} title={m.email_owl_move_down()} disabled={i === currentDoc.sections.length - 1} onclick={() => moveSection(section.id, 1)}><ChevronDown class="size-3.5" /></Button>
-                  <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_duplicate()} title={m.email_owl_duplicate()} onclick={() => duplicateSection(section)}><Copy class="size-3.5" /></Button>
+                  <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_rename()} title={m.email_owl_rename()} onclick={() => startRename(section)}><Pencil /></Button>
+                  <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_move_up()} title={m.email_owl_move_up()} disabled={i === 0} onclick={() => moveSection(section.id, -1)}><ChevronUp /></Button>
+                  <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_move_down()} title={m.email_owl_move_down()} disabled={i === currentDoc.sections.length - 1} onclick={() => moveSection(section.id, 1)}><ChevronDown /></Button>
+                  <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_duplicate()} title={m.email_owl_duplicate()} onclick={() => duplicateSection(section)}><Copy /></Button>
                   {#if canEdit && saveSection}
                     <Button
                       variant="ghost"
@@ -875,7 +879,7 @@
                       aria-label={savedOf(section) ? m.email_section_update_button() : m.email_section_save_button()}
                       title={savedOf(section) ? m.email_section_update_button() : m.email_section_save_button()}
                       onclick={() => openSave(section)}
-                      data-testid={`owl-save-section-${i}`}><BookmarkPlus class="size-3.5" /></Button
+                      data-testid={`owl-save-section-${i}`}><BookmarkPlus /></Button
                     >
                   {/if}
                   {#if aiEndpoint && canEdit}
@@ -889,7 +893,7 @@
                         selectSection(section)
                         aiTarget = { kind: 'section', sectionId: section.id, label: section.label }
                       }}
-                      data-testid={`owl-ai-section-${i}`}><Sparkles class="size-3.5" /></Button
+                      data-testid={`owl-ai-section-${i}`}><Sparkles /></Button
                     >
                   {/if}
                   <Button
@@ -899,7 +903,7 @@
                     aria-label={m.email_owl_remove()}
                     title={m.email_owl_remove()}
                     onclick={() => removeSection(section.id)}
-                    data-testid={`owl-remove-${i}`}><Trash2 class="size-3.5" /></Button
+                    data-testid={`owl-remove-${i}`}><Trash2 /></Button
                   >
                 </div>
               </div>
@@ -919,14 +923,14 @@
           size="xs"
           aria-pressed={device === 'desktop'}
           class={device === 'desktop' ? '' : 'text-muted-foreground hover:text-foreground'}
-          onclick={() => (device = 'desktop')}><Monitor class="size-3.5" />{m.email_owl_desktop()}</Button
+          onclick={() => (device = 'desktop')}><Monitor />{m.email_owl_desktop()}</Button
         >
         <Button
           variant={device === 'mobile' ? 'secondary' : 'ghost'}
           size="xs"
           aria-pressed={device === 'mobile'}
           class={device === 'mobile' ? '' : 'text-muted-foreground hover:text-foreground'}
-          onclick={() => (device = 'mobile')}><Smartphone class="size-3.5" />{m.email_owl_mobile()}</Button
+          onclick={() => (device = 'mobile')}><Smartphone />{m.email_owl_mobile()}</Button
         >
       </div>
       {#if errorCount > 0 || warningCount > 0}
@@ -937,8 +941,8 @@
           onclick={() => (issuesOpen = !issuesOpen)}
           data-testid="owl-issues-toggle"
         >
-          {#if errorCount > 0}<XCircle class="size-3.5" />{errorCount === 1 ? m.email_owl_errors_one({ count: errorCount }) : m.email_owl_errors_other({ count: errorCount })}{/if}
-          {#if warningCount > 0}<AlertTriangle class="size-3.5" />{warningCount === 1 ? m.email_owl_warnings_one({ count: warningCount }) : m.email_owl_warnings_other({ count: warningCount })}{/if}
+          {#if errorCount > 0}<XCircle />{errorCount === 1 ? m.email_owl_errors_one({ count: errorCount }) : m.email_owl_errors_other({ count: errorCount })}{/if}
+          {#if warningCount > 0}<AlertTriangle />{warningCount === 1 ? m.email_owl_warnings_one({ count: warningCount }) : m.email_owl_warnings_other({ count: warningCount })}{/if}
         </Button>
       {/if}
     </div>
@@ -947,14 +951,13 @@
       <ul class="mb-2 max-h-40 space-y-0.5 overflow-auto rounded-md border border-border p-1.5 text-xs" data-testid="owl-issues">
         {#each preview.issues as issue, i (`${issue.code}-${i}`)}
           <li>
-            <button
-              type="button"
-              class="w-full rounded px-2 py-1 text-left hover:bg-muted disabled:hover:bg-transparent {issue.severity === 'error' ? 'text-destructive' : 'text-muted-foreground'}"
-              disabled={!issue.owlId}
-              onclick={() => handleIssueClick(issue)}
-            >
-              <span class="font-mono">{issue.code}</span> — {issue.message}
-            </button>
+            <Item.Root size="xs" class="type-small text-left disabled:hover:bg-transparent {issue.severity === 'error' ? 'text-destructive' : 'text-muted-foreground'}">
+              {#snippet child({ props })}
+                <button {...props} type="button" disabled={!issue.owlId} onclick={() => handleIssueClick(issue)}>
+                  <span><span class="font-mono">{issue.code}</span> — {issue.message}</span>
+                </button>
+              {/snippet}
+            </Item.Root>
           </li>
         {/each}
       </ul>
@@ -994,9 +997,9 @@
     data-testid="owl-inspector"
   >
     <div class="mb-3 flex items-center justify-between gap-2">
-      <h2 id="owl-inspector-heading" class="text-sm font-medium">
+      <Heading level={3} as="h2" id="owl-inspector-heading">
         {inspector ? m.email_owl_element() : selectedSection ? m.email_owl_content() : m.email_owl_details()}
-      </h2>
+      </Heading>
       {#if inspector}
         <Button variant="link" size="xs" class="h-auto px-0 text-muted-foreground hover:text-foreground" onclick={clearSelection}>
           {m.email_owl_clear_selection()}
@@ -1163,7 +1166,7 @@
           {@const value = slotValue(slot)}
           {@const fieldId = `owl-slot-${selectedSection?.id}-${slot.owlId}`}
           <div class="space-y-1.5 {slot.owlId === editOwlId ? 'rounded-md border border-ring p-2' : ''}">
-            <div class="flex items-baseline justify-between gap-2 text-xs">
+            <div class="flex items-center justify-between gap-2 text-xs">
               <label class="font-medium" for={fieldId}>{slot.label ?? slot.name}</label>
               <Button variant="link" size="xs" class="h-auto px-0 text-muted-foreground hover:text-foreground" onclick={() => selectOwlId(slot.owlId, selectedSection?.id ?? null)}>
                 {m.email_owl_select_element()}

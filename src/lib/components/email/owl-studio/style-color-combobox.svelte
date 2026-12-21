@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
   import { hexForColorInput, type BrandColorOption } from '../../../core-modules/email/platform/templates/owl/colors'
   import SearchCombobox, { type ComboboxOption } from './search-combobox.svelte'
@@ -49,16 +50,15 @@
   {#if options.length > 0}
     <div class="flex flex-wrap gap-1">
       {#each options as opt (opt.value + opt.label)}
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="icon-xs"
           title="{opt.label} ({opt.value})"
           aria-label="{opt.label} ({opt.value})"
-          class="size-5 rounded-sm border {value.toLowerCase() === opt.value.toLowerCase()
-            ? 'border-ring ring-1 ring-ring'
-            : 'border-border'}"
-          style:background-color={opt.value}
+          class={value.toLowerCase() === opt.value.toLowerCase() ? 'border-ring ring-1 ring-ring' : ''}
+          style="background-color: {opt.value}"
           onclick={() => pick(opt.value)}
-        ></button>
+        ></Button>
       {/each}
     </div>
   {/if}

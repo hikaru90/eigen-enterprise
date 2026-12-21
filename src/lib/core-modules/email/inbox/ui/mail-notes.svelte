@@ -25,7 +25,7 @@
           <span class="min-w-0 flex-1 {todo.taken ? 'text-muted-foreground' : ''}">{todo.text}</span>
           {#if todo.taken}
             <span class="inline-flex items-center gap-1 text-xs text-muted-foreground"
-              ><Check class="size-3.5" aria-hidden="true" />{todo.taken === 'me'
+              ><Check class="size-3" aria-hidden="true" />{todo.taken === 'me'
                 ? m.email_notes_task_mine()
                 : m.email_notes_task_other()}</span
             >

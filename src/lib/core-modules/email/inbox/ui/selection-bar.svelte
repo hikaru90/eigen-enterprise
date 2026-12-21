@@ -71,7 +71,7 @@
   data-testid="inbox-selection-bar"
 >
   {#each items as i (i.id)}<input type="hidden" name="messageId" value={i.id} />{/each}
-  <span class="text-[13px] font-medium tabular-nums" role="status" data-testid="inbox-selection-count"
+  <span class="type-body font-medium tabular-nums" role="status" data-testid="inbox-selection-count"
     >{m.email_inbox_selected_count({ count: items.length })}</span
   >
   <span class="flex flex-wrap items-center gap-1">
@@ -84,8 +84,7 @@
       disabled={busy}
       data-testid="inbox-bulk-read"
     >
-      {#if anyUnread}<MailOpen class="size-3.5" aria-hidden="true" />{m.email_inbox_mark_read()}{:else}<Mail
-          class="size-3.5"
+      {#if anyUnread}<MailOpen aria-hidden="true" />{m.email_inbox_mark_read()}{:else}<Mail
           aria-hidden="true"
         />{m.email_inbox_mark_unread()}{/if}
     </Button>
@@ -97,7 +96,7 @@
       value={allStarred ? 'unstar' : 'star'}
       disabled={busy}
       data-testid="inbox-bulk-star"
-      ><Star class="size-3.5" aria-hidden="true" />{allStarred ? m.email_inbox_unstar() : m.email_inbox_star()}</Button
+      ><Star aria-hidden="true" />{allStarred ? m.email_inbox_unstar() : m.email_inbox_star()}</Button
     >
     {#if labels.length > 0}
       <button type="submit" name="do" value="" hidden tabindex="-1" bind:this={labelSubmitter}></button>
@@ -105,7 +104,7 @@
         <DropdownMenu.Trigger>
           {#snippet child({ props })}
             <Button {...props} variant="outline" size="xs" disabled={busy} data-testid="inbox-bulk-label"
-              ><Tag class="size-3.5" aria-hidden="true" />{m.email_inbox_label()}</Button
+              ><Tag aria-hidden="true" />{m.email_inbox_label()}</Button
             >
           {/snippet}
         </DropdownMenu.Trigger>
@@ -136,7 +135,7 @@
         name="do"
         value={move.folder}
         disabled={busy}
-        data-testid={`inbox-bulk-${move.folder}`}><Icon class="size-3.5" aria-hidden="true" />{move.label}</Button
+        data-testid={`inbox-bulk-${move.folder}`}><Icon aria-hidden="true" />{move.label}</Button
       >
     {/each}
     {#if folder === 'trash'}
@@ -149,7 +148,7 @@
         onclick={(event) => {
           if (!confirm(m.email_inbox_delete_forever_confirm({ count: items.length }))) event.preventDefault()
         }}
-        data-testid="inbox-bulk-delete-forever"><Trash class="size-3.5" aria-hidden="true" />{m.email_inbox_delete_forever()}</Button
+        data-testid="inbox-bulk-delete-forever"><Trash aria-hidden="true" />{m.email_inbox_delete_forever()}</Button
       >
     {/if}
   </span>

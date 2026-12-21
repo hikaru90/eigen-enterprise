@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import { enhance } from '$app/forms'
   import { invalidateAll } from '$app/navigation'
@@ -186,13 +187,13 @@
 
 <div class="mt-4 space-y-8" data-testid="email-design">
   <header>
-    <h1 class="text-lg font-semibold">{m.email_design_title()}</h1>
+    <Heading level={1}>{m.email_design_title()}</Heading>
     <p class="mt-1 max-w-3xl text-sm text-muted-foreground">{m.email_design_intro()}</p>
   </header>
 
   <!-- Design values -->
   <section aria-labelledby="design-values" class="space-y-3">
-    <h2 id="design-values" class="text-sm font-medium">{m.email_design_values()}</h2>
+    <Heading level={3} as="h2" id="design-values">{m.email_design_values()}</Heading>
     <p class="max-w-3xl text-sm text-muted-foreground">
       {data.design.brandSource === 'visual_set' ? m.email_design_values_from_set() : m.email_design_values_from_app()}
     </p>
@@ -216,7 +217,7 @@
                 <td class="px-3 py-1.5">
                   <span class="flex items-center gap-2">
                     {#if COLOR.has(t) && own}<span class="size-4 shrink-0 rounded-sm border border-border" style:background-color={own} aria-hidden="true"></span>{/if}
-                    <Input name={`token_${t}`} value={own ?? ''} placeholder={m.email_design_follows_brand()} class="h-8 font-mono text-xs" disabled={!isAdmin} data-testid={`design-token-${t}`} />
+                    <Input name={`token_${t}`} value={own ?? ''} placeholder={m.email_design_follows_brand()} class="h-5 font-mono text-xs" disabled={!isAdmin} data-testid={`design-token-${t}`} />
                   </span>
                 </td>
               </tr>
@@ -238,7 +239,7 @@
   <!-- From the website -->
   {#if isAdmin}
     <section aria-labelledby="design-infer" class="space-y-3">
-      <h2 id="design-infer" class="text-sm font-medium">{m.email_design_infer_title()}</h2>
+      <Heading level={3} as="h2" id="design-infer">{m.email_design_infer_title()}</Heading>
       <p class="max-w-3xl text-sm text-muted-foreground">{m.email_design_infer_intro()}</p>
       <div class="flex max-w-xl gap-2">
         <Input bind:value={siteUrl} placeholder="https://example.com" disabled={inferBusy} data-testid="design-infer-url" />
@@ -257,7 +258,7 @@
   {#if data.design.proposal}
     {@const p = data.design.proposal}
     <section aria-labelledby="design-proposal" class="space-y-3 rounded-lg border border-ring/40 p-4" data-testid="design-proposal">
-      <h2 id="design-proposal" class="text-sm font-medium">{m.email_design_proposal_title({ url: p.sourceUrl })}</h2>
+      <Heading level={3} as="h2" id="design-proposal">{m.email_design_proposal_title({ url: p.sourceUrl })}</Heading>
       <form method="POST" action="?/accept" use:enhance={enhanced('accept')} class="space-y-3">
         {#if Object.keys(p.tokens).length === 0}
           <p class="text-sm text-muted-foreground">{m.email_design_proposal_no_values()}</p>
@@ -300,7 +301,7 @@
 
   <!-- Notes -->
   <section aria-labelledby="design-notes" class="space-y-3">
-    <h2 id="design-notes" class="text-sm font-medium">{m.email_design_notes()}</h2>
+    <Heading level={3} as="h2" id="design-notes">{m.email_design_notes()}</Heading>
     <p class="max-w-3xl text-sm text-muted-foreground">{m.email_design_notes_intro()}</p>
     <form method="POST" action="?/notes" use:enhance={enhanced('notes')} class="max-w-3xl space-y-2">
       <Textarea name="notes" rows={10} value={data.design.notes} disabled={!isAdmin} class="font-mono text-xs" data-testid="design-notes" />
@@ -312,7 +313,7 @@
 
   <!-- Assets -->
   <section aria-labelledby="design-assets" class="space-y-3">
-    <h2 id="design-assets" class="text-sm font-medium">{m.email_design_assets()}</h2>
+    <Heading level={3} as="h2" id="design-assets">{m.email_design_assets()}</Heading>
     <p class="max-w-3xl text-sm text-muted-foreground">{m.email_design_assets_intro()}</p>
     {#if isAdmin}
       <div class="flex max-w-3xl flex-wrap items-center gap-2">
@@ -368,7 +369,7 @@
           <li class="space-y-2 rounded-lg border border-border p-3">
             <div class="flex h-28 items-center justify-center overflow-hidden rounded-md bg-muted/40">
               {#if a.kind === 'font'}
-                <span class="text-2xl text-muted-foreground">Aa</span>
+                <span class="type-section text-muted-foreground">Aa</span>
               {:else}
                 <img src={a.path} alt={a.name} class="max-h-full max-w-full object-contain" loading="lazy" />
               {/if}
@@ -381,7 +382,7 @@
             {#if isAdmin}
               <form method="POST" action="?/asset" enctype="multipart/form-data" use:enhance={enhanced('asset')} class="flex flex-wrap items-center gap-1.5">
                 <input type="hidden" name="id" value={a.id} />
-                <Input name="name" value={a.name} class="h-7 flex-1 text-xs" aria-label={m.coworkers_field_name()} />
+                <Input name="name" value={a.name} class="h-5 flex-1 text-xs" aria-label={m.coworkers_field_name()} />
                 <input type="file" name="file" class="w-full text-xs" aria-label={m.email_asset_replace()} />
                 <Button type="submit" size="xs" variant="outline">{m.email_asset_save()}</Button>
               </form>
@@ -413,7 +414,7 @@
 
   <!-- Saved sections -->
   <section aria-labelledby="design-sections" class="space-y-3">
-    <h2 id="design-sections" class="text-sm font-medium">{m.email_design_sections()}</h2>
+    <Heading level={3} as="h2" id="design-sections">{m.email_design_sections()}</Heading>
     <p class="max-w-3xl text-sm text-muted-foreground">{m.email_design_sections_intro()}</p>
     {#if feedback('reapply')?.ok}
       <p class="text-sm" role="status">
@@ -438,8 +439,8 @@
             <div class="space-y-2">
               <form method="POST" action="?/section" use:enhance={enhanced('section')} class="space-y-2">
                 <input type="hidden" name="id" value={s.id} />
-                <Input name="name" value={s.name} disabled={!isAdmin} aria-label={m.coworkers_field_name()} class="h-8 text-sm font-medium" />
-                <Input name="description" value={s.description ?? ''} disabled={!isAdmin} placeholder={m.email_section_description_placeholder()} class="h-8 text-xs" />
+                <Input name="name" value={s.name} disabled={!isAdmin} aria-label={m.coworkers_field_name()} class="text-sm font-medium" />
+                <Input name="description" value={s.description ?? ''} disabled={!isAdmin} placeholder={m.email_section_description_placeholder()} class="text-xs" />
                 <p class="text-xs text-muted-foreground">
                   {s.slots.length ? m.email_section_slots({ names: s.slots.map((x) => x.label ?? x.name).join(', ') }) : m.email_section_no_slots()}
                   · {s.usedBy.length ? m.email_section_used_by({ names: s.usedBy.map((u) => u.name).join(', ') }) : m.email_section_unused()}

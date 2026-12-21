@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import { onMount, untrack } from 'svelte'
   import { enhance } from '$app/forms'
@@ -128,7 +129,7 @@
 
 <div class="mt-8">
   <a
-    class="text-[13px] text-muted-foreground hover:text-foreground"
+    class="type-body text-muted-foreground hover:text-foreground"
     href={resolve('/m/email/templates')}>{m.email_template_back()}</a
   >
 </div>
@@ -245,7 +246,7 @@
         class="rounded-lg border border-border px-4 py-3"
         data-testid="tpl-variables"
       >
-        <h3 id="vars-heading" class="text-sm font-medium">{m.email_template_variables()}</h3>
+        <Heading level={3} id="vars-heading">{m.email_template_variables()}</Heading>
         {#if variables.length === 0}
           <p class="mt-1 text-sm text-muted-foreground">{m.email_template_no_variables()}</p>
         {:else}
@@ -314,8 +315,8 @@
 
     <div class="flex min-w-0 flex-col gap-3">
       <div class="flex items-center justify-between gap-3">
-        <h3 class="text-sm font-medium">{m.email_preview()}</h3>
-        <div class="inline-flex gap-0.5 rounded-full bg-muted p-0.5 text-[13px]">
+        <Heading level={3}>{m.email_preview()}</Heading>
+        <div class="inline-flex gap-0.5 rounded-full bg-muted p-0.5 type-body">
           <Button
             variant="ghost"
             size="xs"

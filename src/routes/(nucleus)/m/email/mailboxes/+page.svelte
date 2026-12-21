@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
@@ -155,7 +156,7 @@
   </p>
 {:else}
   <section class="mt-6 grid max-w-3xl gap-3" aria-labelledby="assign-heading">
-    <h3 id="assign-heading" class="text-sm font-semibold">{m.email_mailboxes_assign_heading()}</h3>
+    <Heading level={3} id="assign-heading">{m.email_mailboxes_assign_heading()}</Heading>
     {#if unassigned.length === 0}
       <p class="text-sm text-muted-foreground">{m.email_mailboxes_all_assigned()}</p>
     {:else}
@@ -209,7 +210,7 @@
   </section>
 
   <section class="mt-8 grid max-w-3xl gap-3" aria-labelledby="shared-heading">
-    <h3 id="shared-heading" class="text-sm font-semibold">{m.email_mailboxes_shared_heading()}</h3>
+    <Heading level={3} id="shared-heading">{m.email_mailboxes_shared_heading()}</Heading>
     <form
       method="POST"
       action="?/shared"
@@ -285,9 +286,9 @@
 
   {#if data.admin.mailboxes.length > 0}
     <section class="mt-8 grid max-w-3xl gap-3" aria-labelledby="catch-all-heading">
-      <h3 id="catch-all-heading" class="text-sm font-semibold">
+      <Heading level={3} id="catch-all-heading">
         {m.email_mailboxes_catch_all_heading()}
-      </h3>
+      </Heading>
       <p class="text-xs text-muted-foreground">{m.email_mailboxes_catch_all_hint()}</p>
       {#each data.admin.domains as d (d.id)}
         <form
@@ -438,7 +439,6 @@
                   name="localPart"
                   required
                   placeholder={openHere === 'address' ? m.email_mailboxes_placeholder_local() : m.email_mailboxes_placeholder_alias()}
-                  class="h-8 w-48"
                   aria-label={openHere === 'address'
                     ? m.email_mailboxes_new_address_for({ address: b.address })
                     : m.email_mailboxes_new_alias_for({ address: b.address })}

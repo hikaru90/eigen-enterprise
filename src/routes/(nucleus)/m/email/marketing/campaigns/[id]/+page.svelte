@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import { untrack } from 'svelte'
   import { enhance } from '$app/forms'
@@ -88,11 +89,11 @@
 
 <div class="mt-8">
   <a
-    class="text-[13px] text-muted-foreground hover:text-foreground"
+    class="type-body text-muted-foreground hover:text-foreground"
     href={resolve('/m/email/marketing/campaigns')}>{m.email_campaign_back()}</a
   >
   <div class="mt-2 flex flex-wrap items-center gap-3">
-    <h2 class="text-base font-semibold tracking-tight">{c.name}</h2>
+    <Heading level={2}>{c.name}</Heading>
     <span
       class="rounded-full border border-border px-2 py-0.5 text-xs font-medium"
       data-testid="campaign-status">{campaignStatusLabel(c.status)}</span
@@ -145,7 +146,7 @@
         }
       }}
     >
-      <h3 class="text-sm font-medium">{m.email_campaign_settings()}</h3>
+      <Heading level={3}>{m.email_campaign_settings()}</Heading>
       <div class="grid gap-1.5">
         <Label for="campaign-name">{m.coworkers_field_name()}</Label>
         <Input id="campaign-name" name="name" bind:value={name} required disabled={!editable} />
@@ -288,7 +289,7 @@
         data-testid="campaign-send"
         use:enhance
       >
-        <h3 class="text-sm font-medium">{m.email_campaign_send()}</h3>
+        <Heading level={3}>{m.email_campaign_send()}</Heading>
         <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
           <label class="flex items-center gap-2">
             <input type="radio" bind:group={sendMode} value="now" class="size-4" />
@@ -301,7 +302,6 @@
           {#if sendMode === 'later'}
             <Input
               type="datetime-local"
-              class="h-8 w-56"
               bind:value={atLocal}
               required
               aria-label={m.email_campaign_send_at()}
@@ -346,13 +346,13 @@
 
   <div class="flex min-w-0 flex-col gap-8">
     <section aria-labelledby="results-heading">
-      <h3 id="results-heading" class="text-sm font-medium">{m.email_campaign_stats()}</h3>
+      <Heading level={3} id="results-heading">{m.email_campaign_stats()}</Heading>
       <dl class="mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-3" data-testid="campaign-stats">
         {#each stats as s (s.key)}
           <div class="bg-background px-4 py-3" data-testid={`campaign-stat-${s.key}`}>
             <dt class="text-xs text-muted-foreground">{s.label}</dt>
-            <dd class="mt-0.5 flex items-baseline gap-2">
-              <span class="text-lg font-semibold tabular-nums">{s.value}</span>
+            <dd class="mt-0.5 flex items-center gap-2">
+              <span class="type-section font-semibold tabular-nums">{s.value}</span>
               {#if s.rate}<span class="text-xs text-muted-foreground tabular-nums">{s.rate}</span>{/if}
             </dd>
           </div>
@@ -363,7 +363,7 @@
 
     {#if isAdmin}
       <section aria-labelledby="recipients-heading">
-        <h3 id="recipients-heading" class="text-sm font-medium">{m.email_campaign_recipients()}</h3>
+        <Heading level={3} id="recipients-heading">{m.email_campaign_recipients()}</Heading>
         {#if data.recipients.length === 0}
           <p class="mt-2 text-sm text-muted-foreground">{m.email_campaign_recipients_empty()}</p>
         {:else}

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import * as Item from '$lib/components/ui/item'
+  import PillTabs from '$lib/components/page/pill-tabs.svelte'
   /* eslint-disable svelte/no-navigation-without-resolve -- filter links are relative query strings on this page */
   import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
@@ -81,18 +83,13 @@
 
 <section class="mt-6" data-testid={testid} aria-label={m.email_analytics_title()}>
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-    <nav class="inline-flex gap-0.5 rounded-full bg-muted p-0.5" aria-label={m.email_analytics_period()}>
-      {#each ANALYTICS_PERIODS as d (d)}
-        <a
-          href={query(d)}
-          class="rounded-full px-2.5 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring {d === days
-            ? 'surface-light font-medium'
-            : 'text-muted-foreground hover:text-foreground'}"
-          aria-current={d === days ? 'page' : undefined}
-          data-testid={`${testid}-days-${d}`}>{m.email_analytics_days({ days: d })}</a
-        >
-      {/each}
-    </nav>
+    <PillTabs
+      tabs={ANALYTICS_PERIODS.map((d) => ({ id: String(d), label: m.email_analytics_days({ days: d }), href: query(d) }))}
+      current={String(days)}
+      resolved
+      label={m.email_analytics_period()}
+      tabTestId={(id) => `${testid}-days-${id}`}
+    />
     <form method="GET" class="flex items-center gap-2">
       <input type="hidden" name="days" value={days} />
       <label class="sr-only" for={`${testid}-sender`}>{m.email_analytics_sender()}</label>
@@ -117,24 +114,22 @@
   <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
     {#each ANALYTICS_METRICS as k (k)}
       {@const r = rate(k)}
-      <button
-        type="button"
-        class="rounded-lg border px-3 py-2.5 text-left transition-colors {metric === k
-          ? 'surface-light border-transparent'
-          : 'border-border hover:bg-muted/40'}"
-        aria-pressed={metric === k}
-        onclick={() => (metric = k)}
-        data-testid={`${testid}-total-${k}`}
-      >
-        <span class="block text-xs text-muted-foreground">{LABEL[k]()}</span>
-        <span class="mt-0.5 block text-xl tabular-nums">{fmt(series.totalCounts[k])}</span>
-        {#if r !== null}<span class="block text-xs text-muted-foreground tabular-nums">{pct(r)}</span>{/if}
-      </button>
+      <Item.Root variant={metric === k ? 'muted' : 'outline'} class={metric === k ? 'surface-light' : ''}>
+        {#snippet child({ props })}
+          <button {...props} type="button" aria-pressed={metric === k} onclick={() => (metric = k)} data-testid={`${testid}-total-${k}`}>
+            <Item.Content class="text-left">
+        <span class="block type-small text-muted-foreground">{LABEL[k]()}</span>
+        <span class="mt-0.5 block type-section tabular-nums">{fmt(series.totalCounts[k])}</span>
+        {#if r !== null}<span class="block type-small text-muted-foreground tabular-nums">{pct(r)}</span>{/if}
+      </Item.Content>
+          </button>
+        {/snippet}
+      </Item.Root>
     {/each}
   </div>
 
   <figure class="mt-4 rounded-lg border border-border px-3 pt-3 pb-1">
-    <figcaption class="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+    <figcaption class="flex items-center justify-between gap-2 text-xs text-muted-foreground">
       <span>{m.email_analytics_per_day({ metric: LABEL[metric]() })}</span>
       <span class="tabular-nums" aria-live="polite">
         {#if hover !== null && points[hover]}{dayLabel(points[hover].date)}: {fmt(points[hover][metric])}{/if}
@@ -180,12 +175,12 @@
   <dl class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4" data-testid={`${testid}-reputation`}>
     <div>
       <dt class="text-xs text-muted-foreground">{m.email_reputation_bounce_rate()}</dt>
-      <dd class="mt-0.5 text-lg tabular-nums">{pct(reputation.bounceRate)}</dd>
+      <dd class="mt-0.5 type-section tabular-nums">{pct(reputation.bounceRate)}</dd>
       <dd class="text-xs text-muted-foreground">{m.email_analytics_hard_bounced({ n: fmt(reputation.hardBounced) })}</dd>
     </div>
     <div>
       <dt class="text-xs text-muted-foreground">{m.email_reputation_complaint_rate()}</dt>
-      <dd class="mt-0.5 text-lg tabular-nums">{pct(reputation.complaintRate)}</dd>
+      <dd class="mt-0.5 type-section tabular-nums">{pct(reputation.complaintRate)}</dd>
       <dd class="text-xs text-muted-foreground">{m.email_analytics_complaints({ n: fmt(reputation.complained) })}</dd>
     </div>
     <div class="col-span-2 self-end text-xs text-muted-foreground">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import { Background, Controls, MiniMap, SvelteFlow, type Connection, type Edge, type Node } from '@xyflow/svelte'
   import '@xyflow/svelte/dist/style.css'
@@ -110,11 +111,11 @@
 
 <div class="mt-8">
   <a
-    class="text-[13px] text-muted-foreground hover:text-foreground"
+    class="type-body text-muted-foreground hover:text-foreground"
     href={resolve('/m/email/marketing/flows')}>{m.email_flow_back()}</a
   >
   <div class="mt-2 flex flex-wrap items-center gap-3">
-    <h2 class="text-base font-semibold tracking-tight">{data.flow.name}</h2>
+    <Heading level={2}>{data.flow.name}</Heading>
     <span
       class="rounded-full border border-border px-2 py-0.5 text-xs font-medium"
       data-testid="flow-status">{STATUS[data.flow.status]?.()}</span
@@ -224,7 +225,7 @@
 
     <aside class="rounded-lg border border-border px-4 py-3" data-testid="flow-node-panel">
       {#if selected}
-        <h3 class="text-sm font-medium">{NODE[selected.type ?? '']?.()}</h3>
+        <Heading level={3}>{NODE[selected.type ?? '']?.()}</Heading>
         {#if selected.type === 'sendEmail'}
           <div class="mt-3 grid gap-3">
             <div class="grid gap-1.5">
@@ -318,7 +319,7 @@
 
 <div class="mt-8 grid gap-8 @5xl:grid-cols-2">
   <section aria-labelledby="people-heading">
-    <h3 id="people-heading" class="text-sm font-medium">{m.email_flow_people()}</h3>
+    <Heading level={3} id="people-heading">{m.email_flow_people()}</Heading>
     {#if data.enrollments.length === 0}
       <p class="mt-2 text-sm text-muted-foreground">{m.email_flow_people_empty()}</p>
     {:else}
@@ -341,7 +342,7 @@
     {/if}
   </section>
   <section aria-labelledby="log-heading">
-    <h3 id="log-heading" class="text-sm font-medium">{m.email_log_what_happened()}</h3>
+    <Heading level={3} id="log-heading">{m.email_log_what_happened()}</Heading>
     {#if data.log.length === 0}
       <p class="mt-2 text-sm text-muted-foreground">{m.email_nothing_yet()}</p>
     {:else}

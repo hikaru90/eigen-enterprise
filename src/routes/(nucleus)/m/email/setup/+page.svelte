@@ -1,4 +1,6 @@
 <script lang="ts">
+  import * as Item from '$lib/components/ui/item'
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import Check from '@lucide/svelte/icons/check'
   import { enhance } from '$app/forms'
@@ -132,7 +134,7 @@
       id={`domain-name-${where}`}
       name="name"
       required
-      class="h-8 max-w-64 flex-1"
+      class="h-5 max-w-64 flex-1"
       placeholder={m.email_setup_domain_placeholder()}
       autocomplete="off"
       value={where === 'step' ? (data.suggestedDomain ?? '') : ''}
@@ -178,19 +180,19 @@
               ? 'border-primary bg-primary text-primary-foreground'
               : 'border-border text-muted-foreground'}"
             aria-hidden="true"
-            >{#if step.done}<Check class="size-3.5" />{:else}{i + 1}{/if}</span
+            >{#if step.done}<Check class="size-3" />{:else}{i + 1}{/if}</span
           >
           <div class="min-w-0 flex-1">
-            <h3 class="text-sm font-medium">
+            <Heading level={3}>
               {step.title}<span class="sr-only">{step.done ? ` ${m.email_setup_step_done()}` : ` ${m.email_setup_step_todo()}`}</span>
-            </h3>
+            </Heading>
             <p class="mt-0.5 text-sm text-muted-foreground">{step.detail}</p>
 
             {#if step.id === 'connect'}
               {#if account?.managed}
                 {#if isAdmin}
                   <details class="mt-3" data-testid="email-own-ses">
-                    <summary class="cursor-pointer text-[13px] text-muted-foreground"
+                    <summary class="cursor-pointer type-body text-muted-foreground"
                       >{m.email_setup_own_ses()}</summary
                     >
                     <p class="mt-2 text-xs text-muted-foreground">
@@ -250,7 +252,7 @@
                   <select
                     id="test-from"
                     name="from"
-                    class="h-8 rounded-md border border-input bg-transparent px-2 text-[13px]"
+                    class="h-8 rounded-md border border-input bg-transparent px-2 type-body"
                   >
                     {#each data.senders as s (s.address)}<option
                         value={s.address}
@@ -390,7 +392,7 @@
           data-testid="email-events"
           data-status={account.events.status}
         >
-          <h3 class="font-medium">{m.email_setup_delivery_tracking()}</h3>
+          <Heading level={3}>{m.email_setup_delivery_tracking()}</Heading>
           <p class="mt-1 text-muted-foreground">{eventsCopy[account.events.status]?.()}</p>
           {#if account.events.error}<ErrorNotice {...account.events.error} class="mt-1" />{/if}
           {#if eventsError}<ErrorNotice {...eventsError} class="mt-1" />{/if}
@@ -407,7 +409,7 @@
             data-testid="email-receiving"
             data-status={r.status}
           >
-            <h3 class="font-medium">{m.email_setup_receiving()}</h3>
+            <Heading level={3}>{m.email_setup_receiving()}</Heading>
             <p class="mt-1 text-muted-foreground">{receivingCopy[r.status]?.()}</p>
             {#if r.error}<ErrorNotice
                 {...r.error}
@@ -460,7 +462,7 @@
             {/if}
             {#if isAdmin}
               <details class="mt-3">
-                <summary class="cursor-pointer text-[13px] text-muted-foreground"
+                <summary class="cursor-pointer type-body text-muted-foreground"
                   >{m.email_setup_iam_summary()}</summary
                 >
                 <p class="mt-2 text-xs text-muted-foreground">
@@ -483,15 +485,11 @@
 
     {#if data.reputation}
       {@const rep = data.reputation}
-      <a
-        class="block rounded-lg border px-4 py-3 text-sm hover:bg-muted/50 {rep.sendingHeld
-          ? 'border-destructive/50'
-          : 'border-border'}"
-        href={resolve('/m/email/reputation')}
-        data-testid="email-reputation"
-        data-band={rep.band}
-      >
-        <span class="flex items-baseline justify-between gap-3">
+      <Item.Root variant="outline" class={rep.sendingHeld ? 'border-destructive/50' : ''}>
+        {#snippet child({ props })}
+          <a {...props} href={resolve('/m/email/reputation')} data-testid="email-reputation" data-band={rep.band}>
+            <Item.Content>
+        <span class="flex items-center justify-between gap-3">
           <span class="font-medium">{m.email_setup_sender_reputation()}</span>
           <span class="text-xs {rep.sendingHeld ? 'text-destructive' : 'text-muted-foreground'}"
             >{reputationLabel[rep.band]?.() ?? rep.band}</span
@@ -502,7 +500,10 @@
             ? ` · ${m.email_setup_flagged({ count: rep.flagged })}`
             : ''}</span
         >
-      </a>
+            </Item.Content>
+          </a>
+        {/snippet}
+      </Item.Root>
     {/if}
 
     {#if account}
@@ -510,7 +511,7 @@
         <SectionHeader title={m.email_setup_recent_mail()}>
           {#snippet actions()}
             <a
-              class="text-[13px] text-muted-foreground underline-offset-4 hover:underline"
+              class="type-body text-muted-foreground underline-offset-4 hover:underline"
               href={resolve('/m/email/logs')}>{m.email_setup_all_logs()}</a
             >
           {/snippet}

@@ -104,10 +104,10 @@
 <svelte:head><title>{docTitle(name || m.email_owl_emails_title(), m.wish_area_email())}</title></svelte:head>
 
 <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
-  <a class="text-[13px] text-muted-foreground hover:text-foreground" href={resolve('/m/email/marketing/emails')}
+  <a class="type-body text-muted-foreground hover:text-foreground" href={resolve('/m/email/marketing/emails')}
     >{m.email_owl_back()}</a
   >
-  <span class="flex items-center gap-3 text-[13px]">
+  <span class="flex items-center gap-3 type-body">
     <a class="text-muted-foreground hover:text-foreground" href={resolve(`/m/email/marketing/emails/${initial.id}/export`)} target="_blank" rel="noopener noreferrer" data-testid="owl-export-open"
       >{m.email_export_open()}</a
     >
@@ -214,7 +214,7 @@
   </details>
 {/if}
 
-<div class="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+<div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
   <p class="min-w-0 truncate" data-testid="owl-preview-subject">
     <span class="text-muted-foreground">{m.email_template_subject_colon()}</span>
     {previewSubject}

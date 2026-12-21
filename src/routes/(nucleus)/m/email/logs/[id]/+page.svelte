@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
@@ -40,11 +41,11 @@
 <svelte:head><title>{docTitle(m.email_logs_title(), m.wish_area_email())}</title></svelte:head>
 
 <div class="mt-8">
-  <a class="text-[13px] text-muted-foreground hover:text-foreground" href={resolve('/m/email/logs')}
+  <a class="type-body text-muted-foreground hover:text-foreground" href={resolve('/m/email/logs')}
     >{m.email_log_back()}</a
   >
   <div class="mt-2 flex flex-wrap items-center gap-3">
-    <h2 class="text-base font-semibold tracking-tight" data-testid="log-subject">{msg.subject}</h2>
+    <Heading level={2} data-testid="log-subject">{msg.subject}</Heading>
     <MessageStatus status={msg.status} />
   </div>
 </div>
@@ -74,9 +75,9 @@
 
     <section class="mt-8" aria-labelledby="content-heading">
       <div class="flex items-center justify-between gap-3">
-        <h3 id="content-heading" class="text-sm font-medium">{m.email_log_content()}</h3>
+        <Heading level={3} id="content-heading">{m.email_log_content()}</Heading>
         {#if msg.contentStored}
-          <div class="inline-flex gap-0.5 rounded-full bg-muted p-0.5 text-[13px]">
+          <div class="inline-flex gap-0.5 rounded-full bg-muted p-0.5 type-body">
             <Button
               variant="ghost"
               size="xs"
@@ -112,7 +113,7 @@
   </div>
 
   <section aria-labelledby="timeline-heading">
-    <h3 id="timeline-heading" class="text-sm font-medium">{m.email_log_what_happened()}</h3>
+    <Heading level={3} id="timeline-heading">{m.email_log_what_happened()}</Heading>
     <ol class="mt-3 border-l border-border pl-5" data-testid="log-timeline">
       {#each data.events as e (e.id)}
         <li class="relative pb-5 last:pb-0" data-testid={`log-event-${e.status}`}>

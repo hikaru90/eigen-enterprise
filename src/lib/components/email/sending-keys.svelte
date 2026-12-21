@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import { onMount } from 'svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
@@ -145,7 +146,7 @@
   {/if}
 
   <div class="mt-5">
-    <h3 class="text-sm font-medium">{m.email_keys_heading()}</h3>
+    <Heading level={3}>{m.email_keys_heading()}</Heading>
     {#if !loaded && !error}
       <p class="mt-2 text-sm text-muted-foreground">{m.graph_loading()}</p>
     {:else if keys.length === 0}

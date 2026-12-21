@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import { enhance } from '$app/forms'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
@@ -33,9 +34,9 @@
 >
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div class="min-w-0">
-      <h3 class="text-sm font-medium {queue.status === 'running' ? '' : 'text-destructive'}">
+      <Heading level={3} class="{queue.status === 'running' ? '' : 'text-destructive'}">
         {m.email_queue_title()} · {STATE[queue.status]()}
-      </h3>
+      </Heading>
       <p class="text-xs text-muted-foreground">
         {m.email_queue_last_tick({ when: when(queue.lastTickAt) })}{#if queue.paused && queue.pausedAt}
           · {m.email_queue_paused_since({ when: when(queue.pausedAt) })}{/if}

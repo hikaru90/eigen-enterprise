@@ -82,7 +82,7 @@
   </select>
   <Button type="submit" variant="outline">{m.email_logs_filter()}</Button>
   {#if data.filter.q || data.filter.status}<a
-      class="text-[13px] text-muted-foreground hover:text-foreground"
+      class="type-body text-muted-foreground hover:text-foreground"
       href={base}>{m.email_logs_clear()}</a
     >{/if}
 </form>
@@ -144,7 +144,7 @@
   </div>
   {#if data.older}
     <a
-      class="mt-3 inline-block text-[13px] text-muted-foreground hover:text-foreground"
+      class="mt-3 flex w-fit items-center type-body text-muted-foreground hover:text-foreground"
       href={olderHref}>{m.email_logs_older()}</a
     >
   {/if}

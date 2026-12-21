@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import { resolve } from '$app/paths'
   import CopyButton from '$lib/components/email/copy-button.svelte'
@@ -89,9 +90,9 @@
 
 <div class="mt-6 grid max-w-4xl gap-8">
   <section aria-labelledby="step-key" data-testid="api-step-key">
-    <h3 id="step-key" class="text-sm font-medium">
+    <Heading level={3} id="step-key">
       <span class="text-muted-foreground">1.</span> {m.email_api_step_key()}
-    </h3>
+    </Heading>
     <p class="mt-1 text-sm text-muted-foreground">
       {m.email_api_step_key_hint()}
     </p>
@@ -101,9 +102,9 @@
   </section>
 
   <section aria-labelledby="step-send" data-testid="api-step-send">
-    <h3 id="step-send" class="text-sm font-medium">
+    <Heading level={3} id="step-send">
       <span class="text-muted-foreground">2.</span> {m.email_api_step_send()}
-    </h3>
+    </Heading>
     <p class="mt-1 text-sm text-muted-foreground">
       {createdKey ? m.email_api_step_send_hint_key() : m.email_api_step_send_hint_env()}
     </p>
@@ -127,9 +128,9 @@
   </section>
 
   <section aria-labelledby="step-check">
-    <h3 id="step-check" class="text-sm font-medium">
+    <Heading level={3} id="step-check">
       <span class="text-muted-foreground">3.</span> {m.email_api_step_check()}
-    </h3>
+    </Heading>
     <p class="mt-1 text-sm text-muted-foreground">
       {m.email_api_step_check_before()} <a class="underline underline-offset-4" href={resolve('/m/email/logs')}
         >{m.email_logs_title()}</a
@@ -138,7 +139,7 @@
   </section>
 
   <section aria-labelledby="ref-heading" class="border-t border-border pt-6">
-    <h3 id="ref-heading" class="text-sm font-medium">{m.email_api_reference()}</h3>
+    <Heading level={3} id="ref-heading">{m.email_api_reference()}</Heading>
     <p class="mt-1 text-xs text-muted-foreground">{m.email_api_unless_template()}</p>
     <div class="mt-3 overflow-x-auto rounded-lg border border-border">
       <table class="w-full text-left text-sm">
@@ -169,7 +170,7 @@
       {/each}
     </dl>
     <section aria-labelledby="v1-heading" class="mt-8" data-testid="api-v1">
-      <h3 id="v1-heading" class="text-sm font-medium">{m.email_api_v1_title()}</h3>
+      <Heading level={3} id="v1-heading">{m.email_api_v1_title()}</Heading>
       <p class="mt-1 text-sm text-muted-foreground">{m.email_api_v1_intro({ shape: '{ error: { message, code } }' })}</p>
       <p class="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
         <code class="font-mono">{data.v1Base}</code>

@@ -9,6 +9,7 @@
 </script>
 
 <script lang="ts">
+  import * as Item from '$lib/components/ui/item'
   import Check from '@lucide/svelte/icons/check'
   import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down'
   import { Button } from '$lib/components/ui/button'
@@ -144,7 +145,7 @@
       onmousedown={(e) => e.preventDefault()}
       onclick={() => (open ? closePanel() : (inputEl?.focus(), openPanel()))}
     >
-      <ChevronsUpDown class="size-3.5 opacity-60" />
+      <ChevronsUpDown class="opacity-60" />
     </Button>
   </div>
 
@@ -171,17 +172,17 @@
         {:else}
           {#each filtered as opt, i (opt.value + opt.label)}
             <li role="presentation">
-              <button
-                type="button"
-                role="option"
-                aria-selected={opt.value === value}
-                class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted {i === highlight
-                  ? 'bg-muted'
-                  : ''}"
-                onmousedown={(e) => e.preventDefault()}
-                onclick={() => commit(opt.value)}
-              >
-                <Check class="size-3.5 shrink-0 {opt.value === value ? 'opacity-100' : 'opacity-0'}" />
+              <Item.Root size="xs" class="type-small text-left {i === highlight ? 'bg-muted' : ''}">
+                {#snippet child({ props })}
+                  <button
+                    {...props}
+                    type="button"
+                    role="option"
+                    aria-selected={opt.value === value}
+                    onmousedown={(e) => e.preventDefault()}
+                    onclick={() => commit(opt.value)}
+                  >
+                <Check class="size-3 shrink-0 {opt.value === value ? 'opacity-100' : 'opacity-0'}" />
                 {#if opt.swatch}
                   <span class="size-4 shrink-0 rounded-sm border border-border" style:background-color={opt.swatch}></span>
                 {/if}
@@ -192,6 +193,8 @@
                   {/if}
                 </span>
               </button>
+                {/snippet}
+              </Item.Root>
             </li>
           {/each}
         {/if}

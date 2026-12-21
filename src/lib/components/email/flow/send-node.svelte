@@ -16,7 +16,7 @@
 >
   <Handle type="target" position={Position.Top} />
   <p class="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-    <Mail class="size-3.5 text-sky-600 dark:text-sky-400" />{m.email_flow_node_send()}
+    <Mail class="size-3 text-sky-600 dark:text-sky-400" />{m.email_flow_node_send()}
   </p>
   <p class="mt-0.5 truncate text-sm font-medium">{(d.templateId ? labels.templateName(d.templateId) : null) ?? m.email_flow_pick_template()}</p>
   {#if d.subject}<p class="truncate text-xs text-muted-foreground">{d.subject}</p>{/if}

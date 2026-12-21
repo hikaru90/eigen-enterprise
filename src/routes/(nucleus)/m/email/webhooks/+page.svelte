@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
@@ -50,7 +51,7 @@
       <code class="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1 text-xs" data-testid="webhook-secret">{created.secret}</code>
       <CopyButton value={created.secret} label={m.email_webhooks_copy_secret()} />
     </div>
-    <a class="mt-2 inline-block text-sm underline underline-offset-4" href={resolve(`/m/email/webhooks/${created.id}`)}
+    <a class="mt-2 flex w-fit items-center type-body underline underline-offset-4" href={resolve(`/m/email/webhooks/${created.id}`)}
       >{m.email_webhooks_open()}</a
     >
   </div>
@@ -116,7 +117,7 @@
 {/if}
 
 <section class="mt-8 max-w-3xl text-sm text-muted-foreground" data-testid="webhooks-howto">
-  <h3 class="text-sm font-medium text-foreground">{m.email_webhooks_howto_title()}</h3>
+  <Heading level={3} class="text-foreground">{m.email_webhooks_howto_title()}</Heading>
   <p class="mt-1">{m.email_webhooks_howto_body()}</p>
   <pre class="mt-2 overflow-x-auto rounded bg-muted px-3 py-2 text-xs text-foreground">{`X-Eigen-Event: email.delivered
 X-Eigen-Event-Id: <id, the same on every retry>

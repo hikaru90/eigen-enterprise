@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
@@ -62,13 +63,13 @@
         data-testid="reputation-state"
         data-band={r.band}
       >
-        <div class="flex flex-wrap items-baseline justify-between gap-3">
-          <h3
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <Heading level={3}
             id="reputation-state"
-            class="text-base font-medium {problem(r.band) ? 'text-destructive' : ''}"
+            class="{problem(r.band) ? 'text-destructive' : ''}"
           >
             {bandLabel(r.band)}
-          </h3>
+          </Heading>
           {#if data.email.isAdmin}
             <form method="POST" action="?/check" use:enhance>
               <Button type="submit" variant="outline" data-testid="reputation-check"
@@ -83,7 +84,7 @@
         <dl class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
           <div>
             <dt class="text-xs text-muted-foreground">{m.email_reputation_bounce_rate()}</dt>
-            <dd class="mt-0.5 text-xl tabular-nums" data-testid="reputation-bounce-rate">
+            <dd class="mt-0.5 type-section tabular-nums" data-testid="reputation-bounce-rate">
               {pct(r.rates.bounceRate)}
             </dd>
             <dd class="text-xs text-muted-foreground">
@@ -96,7 +97,7 @@
           </div>
           <div>
             <dt class="text-xs text-muted-foreground">{m.email_reputation_complaint_rate()}</dt>
-            <dd class="mt-0.5 text-xl tabular-nums" data-testid="reputation-complaint-rate">
+            <dd class="mt-0.5 type-section tabular-nums" data-testid="reputation-complaint-rate">
               {pct(r.rates.complaintRate)}
             </dd>
             <dd class="text-xs text-muted-foreground">
@@ -174,7 +175,7 @@
       {/if}
 
       <section class="mt-8" aria-labelledby="reputation-flagged">
-        <h3 id="reputation-flagged" class="text-sm font-medium">{m.email_reputation_flagged()}</h3>
+        <Heading level={3} id="reputation-flagged">{m.email_reputation_flagged()}</Heading>
         {#if r.slices.length === 0}
           <p class="mt-2 text-sm text-muted-foreground" data-testid="reputation-flagged-empty">
             {m.email_reputation_flagged_empty()}
@@ -190,7 +191,7 @@
                 data-testid={`flagged-${s.dimension}`}
                 data-band={s.band}
               >
-                <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span class="min-w-0 flex-1 truncate text-sm font-medium">
                     {#if s.flowId}<a
                         class="underline underline-offset-4"
@@ -224,7 +225,7 @@
       </section>
 
       <section class="mt-8" aria-labelledby="reputation-history">
-        <h3 id="reputation-history" class="text-sm font-medium">{m.email_reputation_history()}</h3>
+        <Heading level={3} id="reputation-history">{m.email_reputation_history()}</Heading>
         {#if data.history.length === 0}
           <p class="mt-2 text-sm text-muted-foreground">
             {m.email_reputation_history_empty()}
@@ -266,7 +267,7 @@
 
     <aside class="flex flex-col gap-6 text-sm" aria-label={m.email_reputation_criteria_label()}>
       <div class="rounded-lg border border-border px-4 py-3">
-        <h3 class="font-medium">{m.email_reputation_criteria()}</h3>
+        <Heading level={3}>{m.email_reputation_criteria()}</Heading>
         <ul class="mt-2 space-y-1.5 text-muted-foreground">
           <li>
             {m.email_reputation_criteria_bounces({
@@ -303,7 +304,7 @@
       </div>
       {#if data.resumes.length > 0}
         <div class="rounded-lg border border-border px-4 py-3" data-testid="reputation-resumes">
-          <h3 class="font-medium">{m.email_reputation_resumes()}</h3>
+          <Heading level={3}>{m.email_reputation_resumes()}</Heading>
           <ul class="mt-2 space-y-2">
             {#each data.resumes as x (x.id)}
               <li>

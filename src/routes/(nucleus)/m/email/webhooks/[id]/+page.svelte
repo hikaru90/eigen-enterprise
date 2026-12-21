@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   /* eslint-disable svelte/no-navigation-without-resolve -- the log's filter/paging/detail links carry a query string on resolve() */
   import { enhance } from '$app/forms'
@@ -45,7 +46,7 @@
 
 <svelte:head><title>{docTitle(m.email_webhooks_title(), m.wish_area_email())}</title></svelte:head>
 
-<a class="mt-6 inline-block text-[13px] text-muted-foreground hover:text-foreground" href={resolve('/m/email/webhooks')}
+<a class="mt-6 flex w-fit items-center type-body text-muted-foreground hover:text-foreground" href={resolve('/m/email/webhooks')}
   >← {m.email_webhooks_title()}</a
 >
 
@@ -84,7 +85,7 @@
 <div class="mt-6 grid gap-x-10 gap-y-8 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
   <section aria-labelledby="webhook-log">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h3 id="webhook-log" class="text-sm font-medium">{m.email_webhooks_log()}</h3>
+      <Heading level={3} id="webhook-log">{m.email_webhooks_log()}</Heading>
       <nav class="flex flex-wrap gap-1 text-xs">
         <a href={q({})} class={data.filter.status === '' ? 'font-medium' : 'text-muted-foreground'}>{m.email_webhooks_log_all()}</a>
         {#each ['failed', 'pending', 'delivered'] as s (s)}
@@ -101,7 +102,7 @@
         {#each data.calls as c (c.id)}
           <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 sm:px-5" data-testid={`webhook-call-${c.id}`} data-status={c.status}>
             <a class="min-w-0 flex-1 truncate text-sm underline-offset-4 hover:underline" href={q({ status: data.filter.status, call: c.id })}
-              ><code class="text-[13px]">{c.type}</code></a
+              ><code class="type-body">{c.type}</code></a
             >
             <span class="text-xs {c.status === 'failed' ? 'text-destructive' : 'text-muted-foreground'}"
               >{CALL[c.status]?.() ?? c.status}{c.responseStatus ? ` · HTTP ${c.responseStatus}` : ''}{c.attempt > 1
@@ -118,7 +119,7 @@
         {/each}
       </ul>
       {#if data.older}
-        <a class="mt-2 inline-block text-sm text-muted-foreground hover:text-foreground" href={q({ status: data.filter.status, before: data.older })}
+        <a class="mt-2 flex w-fit items-center type-body text-muted-foreground hover:text-foreground" href={q({ status: data.filter.status, before: data.older })}
           >{m.email_webhooks_older()}</a
         >
       {/if}
@@ -126,8 +127,8 @@
 
     {#if data.call}
       <div class="mt-4 rounded-lg border border-border px-4 py-3 sm:px-5" data-testid="webhook-call-detail">
-        <div class="flex items-baseline justify-between gap-2">
-          <h4 class="text-sm font-medium"><code>{data.call.type}</code></h4>
+        <div class="flex items-center justify-between gap-2">
+          <Heading level={3} as="h4"><code>{data.call.type}</code></Heading>
           <a class="text-xs text-muted-foreground hover:text-foreground" href={q({ status: data.filter.status })}>{m.email_webhooks_close()}</a>
         </div>
         <p class="mt-1 text-xs text-muted-foreground">
@@ -148,7 +149,7 @@
 
   <aside class="grid content-start gap-8">
     <section aria-labelledby="webhook-secret-title">
-      <h3 id="webhook-secret-title" class="text-sm font-medium">{m.email_webhooks_secret()}</h3>
+      <Heading level={3} id="webhook-secret-title">{m.email_webhooks_secret()}</Heading>
       <p class="mt-1 text-xs text-muted-foreground">{m.email_webhooks_secret_hint()}</p>
       {#if secret}
         <div class="mt-2 flex items-center gap-2">
@@ -180,7 +181,7 @@
 
     {#if isAdmin}
       <form method="POST" action="?/save" class="grid gap-4" use:enhance={() => async ({ update }) => update({ reset: false })} data-testid="webhook-edit">
-        <h3 class="text-sm font-medium">{m.email_webhooks_settings()}</h3>
+        <Heading level={3}>{m.email_webhooks_settings()}</Heading>
         <div class="grid gap-1.5">
           <Label for="webhook-url">{m.email_webhooks_url()}</Label>
           <Input id="webhook-url" name="url" type="url" required value={w.url} dictation={false} />
@@ -207,7 +208,7 @@
       </form>
     {:else}
       <div class="text-sm">
-        <h3 class="font-medium">{m.email_webhooks_events()}</h3>
+        <Heading level={3}>{m.email_webhooks_events()}</Heading>
         <p class="mt-1 text-muted-foreground">{w.eventTypes.length === 0 ? m.email_webhooks_all_events() : w.eventTypes.join(', ')}</p>
       </div>
     {/if}

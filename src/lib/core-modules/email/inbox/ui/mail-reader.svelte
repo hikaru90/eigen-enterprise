@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   /* eslint-disable svelte/no-navigation-without-resolve -- hrefs come from the page, built on resolve('/m/email/inbox'); attachment links are same-origin download routes */
   import type { ReaderMessage, ReaderView } from '../view'
   import type { SubmitFunction } from '@sveltejs/kit'
@@ -118,7 +119,7 @@
   <div class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
     <a
       href={backHref}
-      class="mr-1 inline-flex items-center gap-1 rounded-md text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
+      class="mr-1 inline-flex items-center gap-1 rounded-md type-body text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
       data-testid="inbox-back"><ArrowLeft class="size-4" aria-hidden="true" />{m.email_inbox_back_to_list()}</a
     >
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label={m.email_inbox_reader_actions()}>
@@ -183,14 +184,14 @@
     />{/if}
 
   <div class="px-4 pt-4">
-    <h3
+    <Heading level={3}
       id="inbox-reader-heading"
       bind:this={heading}
       tabindex="-1"
-      class="text-base font-semibold tracking-tight outline-none"
+      class="outline-none"
     >
       {reader.subject || m.email_inbox_no_subject()}
-    </h3>
+    </Heading>
     <p class="mt-0.5 text-xs text-muted-foreground">
       {m.email_inbox_reader_in_folder({ folder: FOLDER_NAMES[reader.folder]() })}{reader.messages.length > 1
         ? ` · ${m.email_inbox_reader_thread_count({ count: reader.messages.length })}`
@@ -200,7 +201,7 @@
 
   {#if reader.remoteImagesBlocked}
     <div
-      class="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-border px-3 py-2 text-[13px]"
+      class="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-border px-3 py-2 type-body"
       data-testid="inbox-images-blocked"
     >
       <span class="text-muted-foreground"
@@ -238,7 +239,7 @@
               >{msg.snippet}</span
             >
             {#if msg.attachments.length > 0}<Paperclip
-                class="size-3.5 shrink-0 text-muted-foreground"
+                class="shrink-0 text-muted-foreground"
                 aria-label={m.email_inbox_attachments()}
               />{/if}
             <time class="shrink-0 text-xs text-muted-foreground" datetime={msg.receivedAt} title={fullWhen(msg.receivedAt)}
@@ -280,7 +281,7 @@
                 class="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
                 data-testid="inbox-attachments-count"
               >
-                <Paperclip class="size-3.5" aria-hidden="true" />{m.email_inbox_attachments_count({ count: msg.attachments.length })}
+                <Paperclip class="size-3" aria-hidden="true" />{m.email_inbox_attachments_count({ count: msg.attachments.length })}
               </span>
               <ul class="contents" aria-label={m.email_inbox_attachments()}>
               {#each msg.attachments as a (a.id)}
@@ -290,25 +291,26 @@
                       class="inline-flex items-center gap-1.5 rounded-md border border-destructive/40 px-2 py-1 text-xs text-destructive"
                       data-testid={`inbox-attachment-blocked-${a.id}`}
                     >
-                      <Paperclip class="size-3.5" aria-hidden="true" />{a.filename} · {m.email_inbox_attachment_virus()}
+                      <Paperclip class="size-3" aria-hidden="true" />{a.filename} · {m.email_inbox_attachment_virus()}
                     </span>
                   {:else if !a.kept}
                     <span
                       class="inline-flex items-center gap-1.5 rounded-md border border-dashed border-border px-2 py-1 text-xs text-muted-foreground"
                       title={m.email_inbox_attachment_not_kept_title()}
                       data-testid={`inbox-attachment-not-kept-${a.id}`}
-                      ><Paperclip class="size-3.5" aria-hidden="true" />{a.filename}
+                      ><Paperclip class="size-3" aria-hidden="true" />{a.filename}
                       <span>{fileSize(a.sizeBytes)} · {m.email_inbox_attachment_not_kept()}</span></span
                     >
                   {:else}
-                    <a
+                    <Button
+                      variant="outline"
+                      size="xs"
                       href={a.href}
                       download={a.filename}
                       rel="external"
-                      class="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60"
                       data-testid={`inbox-attachment-${a.id}`}
-                      ><Paperclip class="size-3.5" aria-hidden="true" />{a.filename}
-                      <span class="text-muted-foreground">{fileSize(a.sizeBytes)}</span></a
+                      ><Paperclip aria-hidden="true" />{a.filename}
+                      <span class="text-muted-foreground">{fileSize(a.sizeBytes)}</span></Button
                     >
                   {/if}
                 </li>

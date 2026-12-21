@@ -1,4 +1,6 @@
 <script lang="ts">
+  import PillTabs from '$lib/components/page/pill-tabs.svelte'
+  import { Heading } from '$lib/components/ui/typography'
   import { SearchField } from '$lib/components/ui/search-field'
   import type { PageProps } from './$types'
   /* eslint-disable svelte/no-navigation-without-resolve -- the filter, search and page links add a query string to resolve() */
@@ -61,9 +63,9 @@
 <svelte:head><title>{docTitle(m.email_lists_title(), m.wish_area_email())}</title></svelte:head>
 
 <div class="mt-8">
-  <a class="text-[13px] text-muted-foreground hover:text-foreground" href={resolve('/m/email/marketing/lists')}>{m.email_list_back()}</a>
+  <a class="type-body text-muted-foreground hover:text-foreground" href={resolve('/m/email/marketing/lists')}>{m.email_list_back()}</a>
   <div class="mt-2 flex flex-wrap items-center gap-3">
-    <h2 class="text-base font-semibold tracking-tight" data-testid="list-name">{l.emoji ? `${l.emoji} ` : ''}{l.name}</h2>
+    <Heading level={2} data-testid="list-name">{l.emoji ? `${l.emoji} ` : ''}{l.name}</Heading>
     <span class="text-xs text-muted-foreground">{m.email_list_count({ count: l.total })}</span>
     {#if l.doubleOptIn}
       <a class="text-xs underline underline-offset-4" href={resolve(`/m/email/marketing/lists/${l.id}/confirmation`)} data-testid="list-confirmation-link"
@@ -123,14 +125,12 @@
     {/if}
 
     <div class="mt-6 flex flex-wrap items-center gap-3">
-      <nav class="inline-flex gap-0.5 rounded-full bg-muted p-0.5 text-[13px]" aria-label={m.email_list_filter_contacts()}>
-        {#each [['', m.email_list_filter_all()], ['subscribed', m.email_contact_status_subscribed()], ['pending', m.email_list_filter_waiting()], ['unsubscribed', m.email_public_unsubscribed_short()]] as [s, label] (s)}
-          <a
-            class="rounded-full px-2 py-1 {data.status === s ? 'surface-light font-medium' : 'text-muted-foreground hover:text-foreground'}"
-            href={href({ status: s || null, cursor: null })}>{label}</a
-          >
-        {/each}
-      </nav>
+      <PillTabs
+        tabs={([['', m.email_list_filter_all()], ['subscribed', m.email_contact_status_subscribed()], ['pending', m.email_list_filter_waiting()], ['unsubscribed', m.email_public_unsubscribed_short()]] as const).map(([s, label]) => ({ id: s, label, href: href({ status: s || null, cursor: null }) }))}
+        current={data.status ?? ''}
+        resolved
+        label={m.email_list_filter_contacts()}
+      />
       <form method="GET" class="ml-auto flex items-center gap-2" data-testid="contact-search">
         {#if data.status}<input type="hidden" name="status" value={data.status} />{/if}
         <SearchField name="q" value={data.q} placeholder={m.email_list_search_placeholder()} containerClass="w-56" aria-label={m.email_list_search_placeholder()} />
@@ -245,7 +245,7 @@
   {#if data.email.isAdmin}
     <aside class="flex flex-col gap-6">
       <form method="POST" action="?/settings" class="grid gap-3 rounded-lg border border-border px-4 py-3" use:enhance>
-        <h3 class="text-sm font-medium">{m.email_list_settings()}</h3>
+        <Heading level={3}>{m.email_list_settings()}</Heading>
         <div class="grid grid-cols-[4rem_1fr] gap-2">
           <div class="grid gap-1.5">
             <Label for="list-emoji">{m.email_list_emoji()}</Label>
@@ -282,7 +282,7 @@
       </form>
 
       <form method="POST" action="?/import" class="grid gap-2 rounded-lg border border-border px-4 py-3" use:enhance>
-        <h3 class="text-sm font-medium">{m.email_import()}</h3>
+        <Heading level={3}>{m.email_import()}</Heading>
         <p class="text-xs text-muted-foreground">{m.email_list_import_hint_fields()}</p>
         <textarea name="csv" rows="5" class="rounded-md border border-input bg-transparent px-3 py-2 font-mono text-xs" placeholder={m.email_list_import_placeholder()}></textarea>
         <Button type="submit" variant="outline">{m.email_import()}</Button>
