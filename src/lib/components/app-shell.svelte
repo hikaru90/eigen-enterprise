@@ -484,7 +484,7 @@
     data-testid="shell-nav-{item.id}"
     style={!rail && here.length > 0 ? `padding-right: ${stackRoom(here.length)}px;` : undefined}
     class="group relative flex h-(--control-h) min-w-0 items-center rounded-full type-body outline-none focus-visible:ring-2 focus-visible:ring-ring
-      {rail ? 'mx-auto w-(--control-h) justify-center' : `gap-2 pl-1 ${pill ? 'pr-2' : 'pr-3'}`}
+      {rail ? 'mx-auto w-(--control-h) justify-center' : `gap-2 pl-1 ${pill ? 'pr-1' : 'pr-3'}`}
       {current
       ? 'bg-primary font-medium text-primary-foreground dark:bg-accent dark:text-accent-foreground'
       : dimmed
