@@ -1,6 +1,5 @@
 <script lang="ts">
   import PillTabs from '$lib/components/page/pill-tabs.svelte'
-  import { Button } from '$lib/components/ui/button'
   import Monitor from '@lucide/svelte/icons/monitor'
   import Moon from '@lucide/svelte/icons/moon'
   import Sun from '@lucide/svelte/icons/sun'
@@ -39,7 +38,7 @@
     system: m.theme_system,
   } as const
 
-  /** The labelled switch (Settings → Account) is the kit's PillTabs; the icons-only one stays below. */
+  /** The kit's PillTabs: labelled on Settings → Account, icons only (labels for screen readers + tooltip) in the menu. */
   const themeTabs = $derived(
     THEME_PREFERENCES.map((option) => ({ id: option, label: labels[option](), icon: icons[option] })),
   )
@@ -82,66 +81,19 @@
     const body = (await res.json().catch(() => null)) as { error?: string } | null
     saveError = m.theme_save_failed({ reason: body?.error ?? `HTTP ${res.status}` })
   }
-
-  function onKeydown(event: KeyboardEvent, index: number): void {
-    const step =
-      event.key === 'ArrowRight' || event.key === 'ArrowDown'
-        ? 1
-        : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
-          ? -1
-          : 0
-    if (step === 0) return
-    event.preventDefault()
-    const next =
-      THEME_PREFERENCES[(index + step + THEME_PREFERENCES.length) % THEME_PREFERENCES.length]
-    choose(next)
-    const group = (event.currentTarget as HTMLElement).parentElement
-    group?.querySelector<HTMLButtonElement>(`[data-theme-value="${next}"]`)?.focus()
-  }
 </script>
 
-{#if iconsOnly}
-  <!-- Icons only (the sidebar's profile menu): PillTabs always shows its labels, so this track stays hand-built. -->
-  <div
-    role="radiogroup"
-    aria-label={m.settings_theme_title()}
-    class="inline-flex items-center gap-0.5 rounded-full bg-muted p-0.5 {className}"
-    data-testid={testid}
-  >
-    {#each THEME_PREFERENCES as option, index (option)}
-      {@const Icon = icons[option]}
-      {@const chosen = current === option}
-      <Button
-        type="button"
-        variant={chosen ? 'outline' : 'ghost'}
-        size="icon-xs"
-        role="radio"
-        aria-checked={chosen}
-        tabindex={chosen ? 0 : -1}
-        class="flex-auto rounded-full {chosen ? '' : 'text-muted-foreground'}"
-        onclick={() => choose(option)}
-        onkeydown={(event) => onKeydown(event, index)}
-        data-testid="{testid}-{option}"
-        data-theme-value={option}
-        title={labels[option]()}
-      >
-        <Icon strokeWidth={1.75} aria-hidden="true" />
-        <span class="sr-only">{labels[option]()}</span>
-      </Button>
-    {/each}
-  </div>
-{:else}
-  <PillTabs
-    tabs={themeTabs}
-    {current}
-    role="radiogroup"
-    label={m.settings_theme_title()}
-    testId={testid}
-    tabTestId={(option) => `${testid}-${option}`}
-    onselect={choose}
-    class={className}
-  />
-{/if}
+<PillTabs
+  tabs={themeTabs}
+  {current}
+  role="radiogroup"
+  iconOnly={iconsOnly}
+  label={m.settings_theme_title()}
+  testId={testid}
+  tabTestId={(option) => `${testid}-${option}`}
+  onselect={choose}
+  class={className}
+/>
 {#if saveError}
   <p role="alert" class="mt-1 type-small text-destructive" data-testid="{testid}-error">{saveError}</p>
 {/if}
