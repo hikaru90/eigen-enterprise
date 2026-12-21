@@ -101,7 +101,7 @@
               aria-current={here ? 'page' : undefined}
               data-testid="settings-nav-{s.id}"
               class="group flex h-8 min-w-0 items-center gap-2.5 rounded-full px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring
-                {here ? 'surface-light font-medium' : 'text-foreground hover:bg-accent/60'}"
+                {here ? 'surface-rim bg-white/75 font-medium text-foreground dark:bg-white/10' :'text-foreground hover:bg-accent/60'}"
             >
               <Icon
                 class="size-4 shrink-0 {here ? '' : 'text-muted-foreground group-hover:text-foreground'}"
