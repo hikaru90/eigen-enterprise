@@ -40,6 +40,12 @@ try {
   await sql.unsafe(
     `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO eigen_app`,
   )
+  // The ledger is append-only (GoBD, plan/phase-business-ledger.md C1): the blanket grant above
+  // must not hand the app UPDATE/DELETE on it again.
+  const [{ ledger }] = await sql`SELECT to_regclass('public.ledger_events') IS NOT NULL AS ledger`
+  if (ledger) {
+    await sql.unsafe(`REVOKE UPDATE, DELETE, TRUNCATE ON public.ledger_events FROM eigen_app`)
+  }
   await sql.unsafe(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO eigen_app`)
   await sql.unsafe(`
 		ALTER DEFAULT PRIVILEGES FOR ROLE ${quoteIdent(owner)} IN SCHEMA public
