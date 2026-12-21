@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { ActionData, PageData } from './$types'
   import { enhance } from '$app/forms'
   import ErrorNotice from '$lib/components/error-notice.svelte'
@@ -29,7 +30,7 @@
 
 <div class="w-full px-4 pt-8 pb-16 sm:px-6">
   <section aria-labelledby="settings-heading" data-testid="memory-settings">
-    <h2 id="settings-heading" class="text-[13px] font-medium">{m.memory_settings_title()}</h2>
+    <Heading level={2} id="settings-heading">{m.memory_settings_title()}</Heading>
     <p class="mt-1 text-sm text-muted-foreground">
       {m.memory_settings_line()}
     </p>
@@ -178,7 +179,7 @@
     class="mt-10 scroll-mt-6"
     data-testid="memory-your-data"
   >
-    <h2 id="your-data-heading" class="text-[13px] font-medium">{m.memory_data_title()}</h2>
+    <Heading level={2} id="your-data-heading">{m.memory_data_title()}</Heading>
     <p class="mt-1 text-sm text-muted-foreground">
       {m.memory_data_line()}
     </p>

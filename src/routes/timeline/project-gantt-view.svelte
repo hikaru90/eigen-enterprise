@@ -1,4 +1,5 @@
 <script lang="ts">
+  import * as Item from '$lib/components/ui/item'
   import type { TemporalEventListItem } from '../api/temporal-events/+server'
   import { m } from '$lib/paraglide/messages.js'
   import type { ProjectListItem } from '$lib/server/memory/project-list'
@@ -84,17 +85,15 @@
       {#each items as item (item.id)}
         {@const bar = placeGanttBar({ startAt: item.startAt, endAt: item.endAt }, range)}
         {@const completed = isTemporalEventCompleted(item)}
-        <button
-          type="button"
-          class="border-border bg-background hover:bg-muted/20 grid w-full grid-cols-[10rem_1fr] items-center gap-2 rounded-md border px-2 py-2 text-left {selectedItemId ===
-          item.id
-            ? 'ring-primary ring-2'
-            : ''}"
-          onclick={() => onSelect(item)}
-          data-testid="project-gantt-row"
+        <Item.Root
+          variant="outline"
+          size="xs"
+          class="grid grid-cols-[10rem_1fr] bg-background {selectedItemId === item.id ? 'ring-primary ring-2' : ''}"
         >
+          {#snippet child({ props })}
+        <button type="button" {...props} onclick={() => onSelect(item)} data-testid="project-gantt-row">
           <span
-            class="truncate text-xs font-medium {completedEventSummaryClass(completed)}"
+            class="truncate type-small font-medium {completedEventSummaryClass(completed)}"
             title={item.semanticSummary}
           >
             {item.semanticSummary}
@@ -115,6 +114,8 @@
             {/if}
           </div>
         </button>
+          {/snippet}
+        </Item.Root>
       {/each}
     </div>
   {/if}

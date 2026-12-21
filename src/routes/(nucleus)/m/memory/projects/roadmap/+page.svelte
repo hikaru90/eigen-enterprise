@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left'
   import PinIcon from '@lucide/svelte/icons/pin'
@@ -78,11 +79,11 @@
         href={resolve('/m/memory/projects')}
         class="mb-2 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeftIcon class="size-3.5" aria-hidden="true" />
+        <ArrowLeftIcon class="size-3" aria-hidden="true" />
         {m.projects_title()}
       </a>
       <div class="flex flex-wrap items-center gap-2">
-        <h2 class="text-base font-semibold">{m.memory_roadmap_card_title()}</h2>
+        <Heading level={2}>{m.memory_roadmap_card_title()}</Heading>
         <Badge variant="outline" class="gap-1" data-testid="roadmap-system-badge">
           <PinIcon class="size-3" aria-hidden="true" />
           {m.memory_roadmap_system_project()}
@@ -97,7 +98,7 @@
         onclick={() => (adding = true)}
         data-testid="roadmap-add-open"
       >
-        <PlusIcon class="size-3.5" aria-hidden="true" />
+        <PlusIcon aria-hidden="true" />
         {m.memory_roadmap_add_item()}
       </Button>
     {:else if !data.canEdit}
@@ -162,13 +163,13 @@
         aria-label={column.title}
         data-testid="roadmap-{column.status.replace('_', '-')}"
       >
-        <h3 class="flex items-center gap-2 px-1 pb-1 text-[13px] font-medium">
+        <Heading level={3} class="gap-2 px-1 pb-1">
           <span class="size-2 rounded-full {column.dot}" aria-hidden="true"></span>
           {column.title}
           <span class="ml-auto text-xs font-normal text-muted-foreground tabular-nums"
             >{items.length}</span
           >
-        </h3>
+        </Heading>
         {#each items as item (item.id)}
           <article
             class="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 text-sm shadow-xs"

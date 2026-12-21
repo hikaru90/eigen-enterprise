@@ -2,6 +2,7 @@
   import CheckIcon from '@lucide/svelte/icons/check'
   import { onMount } from 'svelte'
   import { enhance } from '$app/forms'
+  import { Button } from '$lib/components/ui/button'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import type { ShownError } from '$lib/errors/agent-report'
@@ -60,21 +61,23 @@
       {#if task.role === 'assignee' && !done}
         <form method="POST" action="{action}?/complete" use:enhance>
           <input type="hidden" name="task_id" value={task.id} />
-          <button
+          <Button
             type="submit"
-            class="grid size-5 place-items-center rounded-full border-2 border-muted-foreground/50 text-transparent transition-colors outline-none hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+            variant="outline"
+            size="icon-xs"
+            class="rounded-full text-transparent hover:border-primary hover:text-primary"
             aria-label={m.memory_assigned_done()}
             title={m.memory_assigned_done()}
-            data-testid="assigned-task-done"><CheckIcon class="size-3" /></button
+            data-testid="assigned-task-done"><CheckIcon /></Button
           >
         </form>
       {:else if done}
-        <span class="grid size-5 place-items-center rounded-full bg-primary text-primary-foreground" aria-hidden="true"
+        <span class="flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground" aria-hidden="true"
           ><CheckIcon class="size-3" /></span
         >
       {:else}
         <!-- Given to someone else: theirs to tick. -->
-        <span class="block size-5 rounded-full border-2 border-dashed border-muted-foreground/40" aria-hidden="true"></span>
+        <span class="flex size-6 rounded-full border-2 border-dashed border-muted-foreground/40" aria-hidden="true"></span>
       {/if}
     </div>
     <button
@@ -86,10 +89,10 @@
       onclick={() => (opened = !open)}
     >
       <span
-        class="text-sm leading-snug wrap-break-word {done ? 'text-muted-foreground line-through' : 'text-foreground'}"
+        class="type-body wrap-break-word {done ? 'text-muted-foreground line-through' : 'text-foreground'}"
         >{task.title}</span
       >
-      <span class="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+      <span class="flex flex-wrap items-center gap-x-1.5 type-small text-muted-foreground">
         <span data-testid="assigned-task-meta">{metaLine(task)}</span>
         {#if task.comments.length > 0}
           <span aria-hidden="true">·</span>
@@ -97,13 +100,12 @@
         {/if}
       </span>
       {#if task.update}
-        <span class="text-xs text-foreground" data-testid="assigned-task-update">
-          <span class="mr-1.5 inline-block size-2 rounded-full bg-coral align-middle" aria-hidden="true"
-          ></span>{updateLine(task)}
+        <span class="flex items-center gap-1.5 type-small text-foreground" data-testid="assigned-task-update">
+          <span class="size-2 shrink-0 rounded-full bg-coral" aria-hidden="true"></span><span>{updateLine(task)}</span>
         </span>
       {/if}
     </button>
-    <UserAvatar name={task.assignee.name} size="xs" round class="mt-0.5 shrink-0" />
+    <UserAvatar name={task.assignee.name} size="sm" round class="mt-0.5 shrink-0" />
   </div>
 
   {#if open}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { TemporalEventListItem } from '../api/temporal-events/+server'
   import MemoryAuthorBadge from '$lib/components/memory-author-badge.svelte'
   import { Button } from '$lib/components/ui/button'
@@ -30,9 +31,9 @@
 
 <section class="mt-4 pt-3" aria-labelledby="unassigned-tasks-heading" data-testid="unassigned-tasks">
   <div class="px-2 pb-2">
-    <h3 id="unassigned-tasks-heading" class="text-sm font-medium text-foreground">
+    <Heading level={3} id="unassigned-tasks-heading" class="text-foreground">
       {m.graph_timeline_project_no_project()} ({tasks.length})
-    </h3>
+    </Heading>
     <p class="mt-0.5 text-xs text-muted-foreground" data-testid="unassigned-tasks-hint">
       {m.graph_timeline_project_no_project_hint()}
     </p>

@@ -70,14 +70,14 @@
       size="icon"
       onclick={() => shiftWeek(-1)}
     >
-      <ChevronLeftIcon class="size-3.5" />
+      <ChevronLeftIcon />
       <span class="sr-only">{m.graph_timeline_week_prev()}</span>
     </Button>
     <span class="text-muted-foreground font-mono text-xs">
       {formatDayHeader(weekDays[0])} – {formatDayHeader(weekDays[6])}
     </span>
     <Button type="button" variant="outline" size="icon" onclick={() => shiftWeek(1)}>
-      <ChevronRightIcon class="size-3.5" />
+      <ChevronRightIcon />
       <span class="sr-only">{m.graph_timeline_week_next()}</span>
     </Button>
   </div>

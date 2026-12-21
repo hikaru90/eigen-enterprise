@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import ArrowDown from '@lucide/svelte/icons/arrow-down'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
   import ArrowUpRightIcon from '@lucide/svelte/icons/arrow-up-right'
@@ -344,7 +345,7 @@
     {#if due}
       <span class="h-3.5 w-px bg-border" aria-hidden="true"></span>
       <span class="flex items-center gap-1.5" data-testid="kanban-card-when">
-        <FlagIcon class="size-3.5" aria-hidden="true" />{due}
+        <FlagIcon class="size-3" aria-hidden="true" />{due}
       </span>
     {/if}
     <span class="h-3.5 w-px bg-border" aria-hidden="true"></span>
@@ -353,7 +354,7 @@
       data-testid="kanban-card-tasks"
       title={m.projects_task_count({ done: p.tasks.done, total: p.tasks.total })}
     >
-      <ListChecksIcon class="size-3.5" aria-hidden="true" />{p.tasks.done}/{p.tasks.total}
+      <ListChecksIcon class="size-3" aria-hidden="true" />{p.tasks.done}/{p.tasks.total}
     </span>
   </span>
 {/snippet}
@@ -392,7 +393,7 @@
             <UserAvatar
               name={person.name}
               image={pictureOf.get(person.id) ?? null}
-              size="xs"
+              size="sm"
               round
               class="ring-2 ring-card"
               testid="project-person"
@@ -470,7 +471,7 @@
     >
       <span class="flex min-w-0 items-center gap-2.5">
         {@render mark(p)}
-        <span class="min-w-0 truncate text-[15px] leading-snug font-medium text-foreground">{p.label}</span>
+        <span class="min-w-0 truncate type-section text-foreground">{p.label}</span>
         {#if p.roadmap}
           <span class="shrink-0 rounded-md bg-muted px-1.5 py-px text-xs text-muted-foreground"
             >{m.projects_roadmap_badge()}</span
@@ -493,9 +494,9 @@
 
 <section aria-labelledby="company-projects-title" data-testid="company-projects">
   <div class="mb-3 flex flex-wrap items-center gap-2">
-    <h2 id="company-projects-title" class="mr-auto text-sm font-medium text-foreground">
+    <Heading level={2} id="company-projects-title" class="mr-auto text-foreground">
       {m.projects_company_title()}
-    </h2>
+    </Heading>
     <PillTabs
       role="group"
       label={m.projects_filter_label()}
@@ -549,8 +550,8 @@
       {#each groups as g (g.group)}
         {@const GroupIcon = GROUP_ICON[g.group]}
         <div class="rounded-2xl bg-muted/60 p-1.5" role="list" aria-label={GROUP_LABEL[g.group]()}>
-          <h3
-            class="flex items-center gap-2.5 px-3 pt-2 pb-2.5 text-xs font-medium tracking-[0.12em] text-muted-foreground uppercase"
+          <Heading level={3}
+            class="gap-2.5 px-3 pt-2 pb-2.5 tracking-[0.12em] text-muted-foreground uppercase"
           >
             <GroupIcon
               class="size-4 {g.group === 'stalled' ? 'text-[var(--tone-coral)]' : ''}"
@@ -558,7 +559,7 @@
             />
             {GROUP_LABEL[g.group]()}
             {@render countBadge(g.projects.length)}
-          </h3>
+          </Heading>
           <div class="flex flex-col gap-1.5">
             {#each g.projects as p (p.id)}
               <div role="listitem" animate:flip={{ duration: motion(220) }}>{@render card(p, true)}</div>
@@ -597,13 +598,13 @@
               void drop(col)
             }}
           >
-            <h3
-              class="grid grid-cols-[1.75rem_minmax(0,1fr)_1.75rem] items-center px-2 pt-1.5 pb-1 text-xs font-medium tracking-[0.12em] text-muted-foreground uppercase"
+            <Heading level={3}
+              class="grid grid-cols-[1.75rem_minmax(0,1fr)_1.75rem] px-2 pt-1.5 pb-1 tracking-[0.12em] text-muted-foreground uppercase"
             >
               <ColumnIcon class="size-4" aria-hidden="true" />
               <span class="truncate text-center">{COLUMN_LABEL[col]()}</span>
               <span class="justify-self-end">{@render countBadge(columns[col].length)}</span>
-            </h3>
+            </Heading>
             {#each columns[col] as p, index (p.id)}
               <div
                 role="listitem"
@@ -682,7 +683,7 @@
         </div>
       {/if}
       {#if timeline.undated.length > 0}
-        <h3 class="mt-4 mb-1.5 px-1 text-xs font-medium text-muted-foreground">{m.projects_timeline_undated()}</h3>
+        <Heading level={3} class="mt-4 mb-1.5 px-1 text-muted-foreground">{m.projects_timeline_undated()}</Heading>
         <ul class="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
           {#each timeline.undated as p (p.id)}
             <li>

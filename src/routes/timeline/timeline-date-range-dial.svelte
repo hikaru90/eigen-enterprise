@@ -115,7 +115,7 @@
     aria-expanded={open}
     aria-controls="timeline-date-range-panel"
   >
-    <CalendarRangeIcon class="size-3.5 shrink-0 opacity-90" strokeWidth={1.75} aria-hidden="true" />
+    <CalendarRangeIcon class="size-4 shrink-0 opacity-90" strokeWidth={1.75} aria-hidden="true" />
     <span class="truncate">{label}</span>
   </Popover.Trigger>
   <Popover.Content
@@ -147,7 +147,7 @@
           onclick={() => void submitPhrase(phrase)}
         >
           {#if submitting}
-            <LoaderCircleIcon class="size-3.5 animate-spin" aria-hidden="true" />
+            <LoaderCircleIcon class="animate-spin" aria-hidden="true" />
           {:else}
             {m.memory_timeline_range_go()}
           {/if}
@@ -163,14 +163,16 @@
       {/if}
       <div class="flex flex-col gap-1">
         {#each presets as preset (preset.id)}
-          <button
+          <Button
             type="button"
-            class="hover:bg-muted rounded-[4px] px-2 py-1.5 text-left font-mono text-xs disabled:opacity-50"
+            variant="ghost"
+            size="xs"
+            class="justify-start font-mono"
             disabled={submitting}
             onclick={() => onPresetClick(preset)}
           >
             {preset.label}
-          </button>
+          </Button>
         {/each}
       </div>
     </div>

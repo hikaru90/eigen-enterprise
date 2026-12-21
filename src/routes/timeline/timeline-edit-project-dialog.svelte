@@ -74,7 +74,7 @@
     class="fixed inset-x-0 bottom-0 top-auto flex max-h-[min(85vh,32rem)] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-t-xl border p-0 shadow-lg sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[min(90vh,36rem)] sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:p-0"
   >
     <div class="border-border shrink-0 border-b px-4 py-3">
-      <Dialog.Title class="flex items-center gap-2 text-base font-semibold">
+      <Dialog.Title class="flex items-center gap-2">
         <FolderKanbanIcon class="text-muted-foreground size-4" aria-hidden="true" />
         {m.graph_timeline_edit_project()}
       </Dialog.Title>
@@ -125,9 +125,9 @@
         </Button>
         <Button type="submit" class="flex-1" disabled={busy || !label.trim()}>
           {#if busy}
-            <LoaderCircleIcon class="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />
+            <LoaderCircleIcon class="animate-spin" aria-hidden="true" />
           {:else}
-            <PencilIcon class="mr-1.5 size-3.5" aria-hidden="true" />
+            <PencilIcon aria-hidden="true" />
           {/if}
           {m.graph_timeline_edit_project_submit()}
         </Button>

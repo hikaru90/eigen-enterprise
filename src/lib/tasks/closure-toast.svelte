@@ -36,7 +36,7 @@
       role="status"
       data-testid="task-closure-toast"
     >
-      <UserAvatar name={who.name} image={who.picture} size="md" />
+      <UserAvatar name={who.name} image={who.picture} />
       <div class="min-w-0 flex-1">
         <p class="text-sm break-words">{text(toast)}</p>
         <div class="mt-2 flex items-center gap-2">

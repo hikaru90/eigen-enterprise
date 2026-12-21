@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Text } from '$lib/components/ui/typography'
+  import * as Item from '$lib/components/ui/item'
   import { SearchField } from '$lib/components/ui/search-field'
   import type { TemporalEventListItem } from '../api/temporal-events/+server'
   import type { AssignProjectResponse } from '../api/timeline/projects/assign/+server'
@@ -119,7 +121,7 @@
     class="fixed inset-x-0 bottom-0 top-auto flex max-h-[min(85vh,28rem)] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-t-xl border p-0 shadow-lg sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[min(90vh,32rem)] sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:p-0"
   >
     <div class="border-border shrink-0 border-b px-4 py-3">
-      <Dialog.Title class="text-base font-semibold"
+      <Dialog.Title
         >{m.graph_timeline_assign_project()}</Dialog.Title
       >
       {#if item}
@@ -177,15 +179,14 @@
         />
       {:else}
         {#if showCreateOption}
-          <button
-            type="button"
-            class="hover:bg-muted/50 flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm transition-colors"
-            disabled={busy}
-            onclick={() => assignToProject({ projectLabel: query.trim() })}
-          >
-            <FolderKanbanIcon class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
-            <span>{m.graph_timeline_assign_project_create({ name: query.trim() })}</span>
-          </button>
+          <Item.Root>
+            {#snippet child({ props })}
+              <button type="button" disabled={busy} onclick={() => assignToProject({ projectLabel: query.trim() })} {...props}>
+                <Item.Media class="text-muted-foreground"><FolderKanbanIcon aria-hidden="true" /></Item.Media>
+                <Item.Content><Text>{m.graph_timeline_assign_project_create({ name: query.trim() })}</Text></Item.Content>
+              </button>
+            {/snippet}
+          </Item.Root>
         {/if}
 
         {#if filteredProjects.length === 0 && !showCreateOption}
@@ -196,12 +197,16 @@
           <ul class="space-y-0.5">
             {#each filteredProjects as project (project.entityId)}
               <li>
+                <Item.Root
+                  class="{dragOverEntityId === project.entityId ? 'bg-muted ring-primary/40 ring-1' : ''} {item?.projectLabel ===
+                  project.label
+                    ? 'opacity-60'
+                    : ''}"
+                >
+                  {#snippet child({ props })}
                 <button
                   type="button"
-                  class="hover:bg-muted/50 flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left transition-colors {dragOverEntityId ===
-                  project.entityId
-                    ? 'bg-muted ring-primary/40 ring-1'
-                    : ''} {item?.projectLabel === project.label ? 'opacity-60' : ''}"
+                  {...props}
                   disabled={busy}
                   ondragover={(e) => {
                     e.preventDefault()
@@ -216,17 +221,14 @@
                   }}
                   onclick={() => assignToProject({ projectEntityId: project.entityId })}
                 >
-                  <FolderKanbanIcon
-                    class="text-muted-foreground size-4 shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span class="min-w-0 flex-1 truncate text-sm font-medium">{project.label}</span>
+                  <Item.Media class="text-muted-foreground"><FolderKanbanIcon aria-hidden="true" /></Item.Media>
+                  <Item.Content class="min-w-0"><Item.Title class="block w-full truncate">{project.label}</Item.Title></Item.Content>
                   {#if project.openTaskCount > 0}
-                    <span class="text-muted-foreground font-mono text-xs tabular-nums">
-                      {project.openTaskCount}
-                    </span>
+                    <Text size="mono" tone="muted">{project.openTaskCount}</Text>
                   {/if}
                 </button>
+                  {/snippet}
+                </Item.Root>
               </li>
             {/each}
           </ul>

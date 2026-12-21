@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import { enterSends } from '$lib/components/keys/enter-sends'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
@@ -150,7 +151,7 @@
     data-testid="question-new"
   >
     <div class="flex min-w-0 flex-col gap-0.5">
-      <h2 class="text-[15px] leading-snug font-medium">{m.questions_ask_title()}</h2>
+      <Heading level={2}>{m.questions_ask_title()}</Heading>
       <p class="text-sm text-muted-foreground">{m.questions_ask_hint()}</p>
     </div>
     <label class="sr-only" for="question-text">{m.questions_text_label()}</label>
@@ -291,17 +292,14 @@
         >
           <div class="flex min-w-0 items-start justify-between gap-3">
             <div class="min-w-0">
-              <h3
-                class="text-[15px] leading-snug font-medium wrap-break-word {q.status === 'closed'
-                  ? 'text-muted-foreground'
-                  : ''}"
+              <Heading level={3}
+                class="wrap-break-word {q.status === 'closed' ? 'text-muted-foreground' : ''}"
                 data-testid="question-title"
               >
-                {#if q.forMe}<span
-                    class="mr-1.5 inline-block size-2 rounded-full bg-coral align-middle"
-                    aria-hidden="true"
-                  ></span>{/if}{q.text}
-              </h3>
+                {#if q.forMe}<span class="size-2 shrink-0 rounded-full bg-coral" aria-hidden="true"></span>{/if}<span
+                  >{q.text}</span
+                >
+              </Heading>
               <p class="text-sm text-muted-foreground" data-testid="question-meta">
                 {metaLine(q)}
               </p>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { TemporalEventListItem } from '../api/temporal-events/+server'
   import type { TimelineQuickAction } from './timeline-item-actions'
   import GripVerticalIcon from '@lucide/svelte/icons/grip-vertical'
@@ -240,7 +241,7 @@
           style="background-color: {col.color}"
           aria-hidden="true"
         ></span>
-        <h3 class="text-foreground text-xs font-semibold">{col.label}</h3>
+        <Heading level={3} class="text-foreground">{col.label}</Heading>
         <span class="text-muted-foreground ml-auto font-mono text-xs">{col.items.length}</span>
       </header>
       <ul class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">

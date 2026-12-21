@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageData } from './$types'
   import { onMount } from 'svelte'
   import { SvelteURLSearchParams } from 'svelte/reactivity'
@@ -95,7 +96,7 @@
 
 <div class="flex w-full min-w-0 flex-col gap-5 px-4 pt-4 pb-16 sm:px-6">
   <div class="flex items-center justify-between gap-3">
-    <h2 class="text-base font-semibold text-foreground">{m.projects_title()}</h2>
+    <Heading level={2} class="text-foreground">{m.projects_title()}</Heading>
     <TimelineDateRangeDial
       from={data.dateRange.from}
       to={data.dateRange.to}

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import * as Item from '$lib/components/ui/item'
+  import { Heading, Text } from '$lib/components/ui/typography'
   import { SearchField } from '$lib/components/ui/search-field'
   /* eslint-disable svelte/no-navigation-without-resolve -- wiki hrefs are built from appHref(), which calls resolve() */
   import type { ActionData, PageData } from './$types'
@@ -85,14 +87,16 @@
     {#if data.hits}
       <div class="flex flex-col gap-1" data-testid="brain-wiki-hits">
         {#each data.hits as hit (hit.slug)}
-          <a
-            href={pageHref(hit.slug)}
-            aria-current={hit.slug === data.slug ? 'page' : undefined}
-            class="rounded-md px-2 py-1.5 text-sm hover:bg-muted {hit.slug === data.slug ? 'bg-muted font-medium' : ''}"
-          >
-            <span class="block truncate">{hit.title}</span>
-            <span class="block truncate text-xs text-muted-foreground">{kindLabel(hit.kind)} · {hit.indexLine}</span>
-          </a>
+          <Item.Root size="xs" class={hit.slug === data.slug ? 'bg-muted' : ''}>
+            {#snippet child({ props })}
+              <a href={pageHref(hit.slug)} aria-current={hit.slug === data.slug ? 'page' : undefined} {...props}>
+                <Item.Content class="min-w-0">
+                  <Item.Title class="block w-full truncate">{hit.title}</Item.Title>
+                  <Item.Description class="truncate">{kindLabel(hit.kind)} · {hit.indexLine}</Item.Description>
+                </Item.Content>
+              </a>
+            {/snippet}
+          </Item.Root>
         {:else}
           <p class="text-sm text-muted-foreground">{m.brain_wiki_search_none()}</p>
         {/each}
@@ -104,17 +108,17 @@
       <nav class="flex flex-col gap-4" data-testid="brain-wiki-index">
         {#each data.index.groups as group (group.kind)}
           <section>
-            <h2 class="mb-1 px-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{kindLabel(group.kind)}</h2>
+            <Heading level={3} as="h2" class="mb-1 px-2 tracking-wide text-muted-foreground uppercase">{kindLabel(group.kind)}</Heading>
             <ul class="flex flex-col">
               {#each group.entries as entry (entry.slug)}
                 <li>
-                  <a
-                    href={pageHref(entry.slug)}
-                    title={entry.indexLine}
-                    aria-current={entry.slug === data.slug ? 'page' : undefined}
-                    class="block truncate rounded-md px-2 py-1 text-sm hover:bg-muted {entry.slug === data.slug ? 'bg-muted font-medium' : ''}"
-                    >{entry.title}</a
-                  >
+                  <Item.Root size="xs" class={entry.slug === data.slug ? 'bg-muted font-medium' : ''}>
+                    {#snippet child({ props })}
+                      <a href={pageHref(entry.slug)} title={entry.indexLine} aria-current={entry.slug === data.slug ? 'page' : undefined} {...props}>
+                        <Text truncate>{entry.title}</Text>
+                      </a>
+                    {/snippet}
+                  </Item.Root>
                 </li>
               {/each}
             </ul>
@@ -131,7 +135,7 @@
         <header class="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div class="min-w-0">
             <p class="text-xs text-muted-foreground">{kindLabel(p.kind)}</p>
-            <h1 class="text-xl font-semibold">{p.title}</h1>
+            <Heading level={1}>{p.title}</Heading>
             <p class="mt-1 text-xs text-muted-foreground" data-testid="brain-wiki-updated">
               {m.brain_wiki_updated({ date: fmtDate(p.updatedAt), version: String(p.version), count: String(p.sourceCount) })}
             </p>
@@ -193,7 +197,7 @@
           <ChatMarkdown content={body} class="wiki-body" />
           {#if p.sections.some((s) => s.sources.length > 0)}
             <section class="mt-6 border-t pt-4" data-testid="brain-wiki-sources">
-              <h2 class="mb-2 text-sm font-medium">{m.brain_wiki_sources()}</h2>
+              <Heading level={2} class="mb-2">{m.brain_wiki_sources()}</Heading>
               {#each p.sections.filter((s) => s.sources.length > 0) as section (section.anchor)}
                 <div class="mb-3">
                   <p class="text-xs text-muted-foreground">{section.heading}</p>

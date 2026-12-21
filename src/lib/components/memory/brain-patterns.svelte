@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import { onMount } from 'svelte'
   import { KeptRead } from '$lib/dashboard/kept-read.svelte'
   import { Button } from '$lib/components/ui/button'
@@ -71,7 +72,7 @@
     <p class="text-sm text-muted-foreground" data-testid="brain-patterns-empty">{m.brain_patterns_empty({ days: phase.view.windowDays })}</p>
   {:else}
     {@const view = phase.view}
-    <p class="{flat ? 'text-[15px]' : 'text-base'} leading-snug text-foreground" data-testid="brain-patterns-insight">{view.insight}</p>
+    <p class="{flat ? 'type-body' : 'type-section'} text-foreground" data-testid="brain-patterns-insight">{view.insight}</p>
     {#if view.patterns.length === 0}
       <p class="text-sm text-muted-foreground">{m.brain_patterns_none()}</p>
     {:else}
@@ -111,7 +112,7 @@
               </svg>
             {/if}
             <div class="min-w-0">
-              <h3 class="text-sm font-medium text-foreground">{pattern.title}</h3>
+              <Heading level={3} class="text-foreground">{pattern.title}</Heading>
               <p class="mt-1 text-sm text-muted-foreground">{pattern.distillation}</p>
               <p class="mt-1 text-xs text-muted-foreground tabular-nums">{m.brain_patterns_thoughts({ count: pattern.thoughtIds.length })}</p>
             </div>

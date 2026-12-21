@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { Snippet } from 'svelte'
   import { m } from '$lib/paraglide/messages.js'
 
@@ -16,7 +17,7 @@
 <header class="shrink-0 px-4 py-2">
   <div class="flex items-center justify-between gap-2">
     <div class="flex min-w-0 items-center gap-2">
-      <h2 class="text-foreground shrink-0 text-[13px] leading-[1.2]">{title}</h2>
+      <Heading level={2} class="text-foreground shrink-0">{title}</Heading>
     </div>
     <div class="flex shrink-0 items-center gap-1">
       {#if titleActions}

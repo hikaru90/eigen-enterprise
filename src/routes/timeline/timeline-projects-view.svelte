@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { TemporalEventListItem } from '../api/temporal-events/+server'
   import type { CreateProjectResponse } from '../api/timeline/projects/+server'
   import type { SetProjectFocusRequest } from '../api/timeline/projects/[entityId]/focus/+server'
@@ -130,15 +131,15 @@
 <div class="flex min-h-0 flex-1 flex-col overflow-hidden px-3">
   <div class="relative z-10 shrink-0 bg-background pb-2">
     <div class="flex flex-wrap items-center justify-between gap-2 pb-2">
-      <h2 class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <Heading level={3} as="h2" class="uppercase tracking-wide text-muted-foreground">
         {m.graph_timeline_projects_aria()}
-      </h2>
+      </Heading>
       <Button
         type="button"
         class="shrink-0"
         onclick={() => (createDialogOpen = true)}
       >
-        <PlusIcon class="size-3.5" aria-hidden="true" />
+        <PlusIcon aria-hidden="true" />
         {m.graph_timeline_create_project()}
       </Button>
     </div>
@@ -244,7 +245,7 @@
                   disabled={focusBusy || focusAt === 0}
                   onclick={() => moveFocus(project.entityId, -1)}
                   aria-label={m.graph_timeline_project_focus_up({ label: project.label })}
-                  ><ArrowUp class="size-3.5" aria-hidden="true" /></Button
+                  ><ArrowUp aria-hidden="true" /></Button
                 >
                 <Button
                   type="button"
@@ -253,7 +254,7 @@
                   disabled={focusBusy || focusAt === focusIds.length - 1}
                   onclick={() => moveFocus(project.entityId, 1)}
                   aria-label={m.graph_timeline_project_focus_down({ label: project.label })}
-                  ><ArrowDown class="size-3.5" aria-hidden="true" /></Button
+                  ><ArrowDown aria-hidden="true" /></Button
                 >
               </div>
             {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { SubmitFunction } from '@sveltejs/kit'
   import { enhance } from '$app/forms'
   import ErrorNotice from '$lib/components/error-notice.svelte'
@@ -97,7 +98,7 @@
     data-testid="reminder-new"
   >
     <div class="flex min-w-0 flex-col gap-0.5">
-      <h2 class="text-[15px] leading-snug font-medium">{m.reminders_new_title()}</h2>
+      <Heading level={2}>{m.reminders_new_title()}</Heading>
       <p class="text-sm text-muted-foreground">
         {m.reminders_new_line({ timeZone })}
       </p>
@@ -207,13 +208,11 @@
           {:else}
             <div class="flex min-w-0 items-start justify-between gap-3">
               <div class="min-w-0">
-                <h3
-                  class="text-[15px] leading-snug font-medium wrap-break-word {r.status === 'paused'
-                    ? 'text-muted-foreground'
-                    : ''}"
+                <Heading level={3}
+                  class="wrap-break-word {r.status === 'paused' ? 'text-muted-foreground' : ''}"
                 >
                   {r.title}
-                </h3>
+                </Heading>
                 <p class="text-sm text-muted-foreground" data-testid="reminder-rhythm">
                   {rhythmLine(r)} · {nextLine(r)}
                 </p>
@@ -256,11 +255,8 @@
                 class="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/50 p-2 pl-3"
                 data-testid="reminder-due"
               >
-                <p class="text-sm">
-                  <span
-                    class="mr-1.5 inline-block size-2 rounded-full bg-coral align-middle"
-                    aria-hidden="true"
-                  ></span>{dueLine(r)}
+                <p class="flex items-center gap-1.5 type-body">
+                  <span class="size-2 shrink-0 rounded-full bg-coral" aria-hidden="true"></span><span>{dueLine(r)}</span>
                 </p>
                 <div class="flex flex-wrap items-center gap-1.5">
                   <form

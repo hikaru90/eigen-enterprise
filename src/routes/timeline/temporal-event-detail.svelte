@@ -205,7 +205,7 @@
           disabled={busy || !instruction.trim()}
         >
           {#if busy}
-            <LoaderCircleIcon class="size-3.5 animate-spin" aria-hidden="true" />
+            <LoaderCircleIcon class="animate-spin" aria-hidden="true" />
           {/if}
           {m.graph_temporal_apply()}
         </Button>

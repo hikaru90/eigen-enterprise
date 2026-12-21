@@ -533,7 +533,7 @@
           disabled={refreshBusy}
           onclick={refreshAll}
         >
-          <RefreshCwIcon class="size-3.5 {refreshBusy ? 'animate-spin' : ''}" aria-hidden="true" />
+          <RefreshCwIcon class={refreshBusy ? 'animate-spin' : ''} aria-hidden="true" />
           <span class="sr-only">{m.graph_temporal_refresh()}</span>
         </Button>
       </div>
@@ -576,7 +576,7 @@
             disabled={refreshBusy}
             onclick={refreshAll}
           >
-            <RefreshCwIcon class="size-3.5 {refreshBusy ? 'animate-spin' : ''}" aria-hidden="true" />
+            <RefreshCwIcon class={refreshBusy ? 'animate-spin' : ''} aria-hidden="true" />
             <span class="sr-only">{m.graph_temporal_refresh()}</span>
           </Button>
         </div>
@@ -598,13 +598,15 @@
       </p>
       <div class="flex flex-wrap gap-1">
         {#each snoozedItems as item (item.id)}
-          <button
+          <Button
             type="button"
-            class="text-muted-foreground hover:text-foreground rounded-sm border border-border px-2 py-0.5 text-xs"
+            variant="outline"
+            size="xs"
+            class="text-muted-foreground hover:text-foreground"
             onclick={() => selectItem(item)}
           >
             {item.semanticSummary}
-          </button>
+          </Button>
         {/each}
       </div>
     </div>
@@ -612,7 +614,7 @@
 
   {#if data.phase === 'loading'}
     <div class="flex flex-1 flex-col items-center justify-center gap-3">
-      <LoaderCircleIcon class="text-muted-foreground size-6 animate-spin" aria-hidden="true" />
+      <LoaderCircleIcon class="text-muted-foreground size-5 animate-spin" aria-hidden="true" />
       <p class="text-muted-foreground text-sm">{m.graph_temporal_loading()}</p>
     </div>
   {:else if data.phase === 'error'}
@@ -713,7 +715,7 @@
             disabled={actionBusy}
             onclick={undoQuickAction}
           >
-            <Undo2Icon class="size-3.5" aria-hidden="true" />
+            <Undo2Icon aria-hidden="true" />
             {m.graph_temporal_undo()}
           </Button>
           <Button
@@ -726,7 +728,7 @@
             data-testid="timeline-toast-dismiss"
             onclick={dismissQuickActionToast}
           >
-            <XIcon class="size-3.5" aria-hidden="true" />
+            <XIcon aria-hidden="true" />
           </Button>
         </div>
       </div>

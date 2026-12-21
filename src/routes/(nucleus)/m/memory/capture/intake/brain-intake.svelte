@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import { resolve } from '$app/paths'
   import {
     INTAKE_PERIODS,
@@ -45,7 +46,7 @@
     {#each INTAKE_PERIODS as period (period)}
       <div class="rounded-sm border border-border px-3 py-2" data-testid="intake-total-{period}">
         <dt class="text-xs text-muted-foreground">{intakePeriodLabel(period)}</dt>
-        <dd class="text-lg font-semibold tabular-nums text-foreground">{intake.totals[period]}</dd>
+        <dd class="type-title tabular-nums text-foreground">{intake.totals[period]}</dd>
       </div>
     {/each}
   </dl>
@@ -56,7 +57,7 @@
     </p>
   {:else}
     <section class="space-y-2">
-      <h3 class="text-sm font-semibold text-foreground">{m.memory_intake_by_source()}</h3>
+      <Heading level={3} class="text-foreground">{m.memory_intake_by_source()}</Heading>
       <div class="overflow-x-auto rounded-sm border border-border">
         <table class="w-full text-sm">
           <thead class="text-xs text-muted-foreground">
@@ -87,7 +88,7 @@
     </section>
 
     <section class="space-y-2">
-      <h3 class="text-sm font-semibold text-foreground">{m.memory_intake_recent()}</h3>
+      <Heading level={3} class="text-foreground">{m.memory_intake_recent()}</Heading>
       <ul class="divide-y divide-border rounded-sm border border-border">
         {#each intake.recent as item (`${item.kind}:${item.id}`)}
           {@const link = intakeItemLink(item.kind, item.id)}

@@ -34,7 +34,7 @@
   data-testid="temporal-event-delete"
   onclick={() => (open = true)}
 >
-  <Trash2Icon class="size-3.5" aria-hidden="true" />
+  <Trash2Icon aria-hidden="true" />
   <span class="sr-only">{m.graph_temporal_remove_event()}</span>
 </Button>
 

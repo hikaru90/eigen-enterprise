@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import { resolve } from '$app/paths'
   import { m } from '$lib/paraglide/messages.js'
 
@@ -46,7 +47,7 @@
   class="space-y-1.5"
   data-testid="memory-privacy-note"
 >
-  <h2 id="memory-privacy-title" class="font-medium text-foreground">{m.memory_privacy_title()}</h2>
+  <Heading level={2} id="memory-privacy-title" class="text-foreground">{m.memory_privacy_title()}</Heading>
   <ul class="list-disc space-y-1 pl-4">
     <li>{m.memory_privacy_shared()}</li>
     <li>{m.memory_privacy_brain()}</li>

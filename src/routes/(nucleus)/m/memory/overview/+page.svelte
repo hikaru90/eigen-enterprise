@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageData } from './$types'
   import { resolve } from '$app/paths'
   import { entityKindColor, entityKindLabel, moduleColor, moduleLabel, percent, sourceKindLabel } from '$lib/memory/brain-overview'
@@ -54,7 +55,7 @@
     ] as tile (tile.id)}
       <div class="rounded-md border border-border bg-card px-3 py-2" data-testid="overview-tile-{tile.id}">
         <dt class="text-xs text-muted-foreground">{tile.label}</dt>
-        <dd class="text-xl font-semibold tabular-nums text-foreground">{nf.format(tile.value)}</dd>
+        <dd class="type-title tabular-nums text-foreground">{nf.format(tile.value)}</dd>
       </div>
     {/each}
   </dl>
@@ -73,7 +74,7 @@
   </ul>
 
   <section class="mt-10" aria-labelledby="coverage-heading">
-    <h2 id="coverage-heading" class="text-[13px] font-medium">{m.brain_overview_coverage()}</h2>
+    <Heading level={2} id="coverage-heading">{m.brain_overview_coverage()}</Heading>
     {#if rows.length === 0}
       <p class="mt-3 text-sm text-muted-foreground">{m.brain_overview_empty()}</p>
     {:else}
@@ -131,7 +132,7 @@
 
   {#if data.overview.entities.length > 0}
     <section class="mt-10 rounded-2xl bg-surface-tint-2 p-4 sm:p-5" aria-labelledby="kinds-heading">
-      <h2 id="kinds-heading" class="text-[13px] font-medium">{m.brain_overview_entity_kinds()}</h2>
+      <Heading level={2} id="kinds-heading">{m.brain_overview_entity_kinds()}</Heading>
       <ul class="mt-3 flex flex-wrap gap-2">
         {#each data.overview.entities as e (e.kind)}
           <li class="inline-flex items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1 text-sm">
@@ -147,7 +148,7 @@
   <!-- One tinted cluster for both maps (wish 860b5c9d), side by side on wide screens (wish e2fed409). -->
   <div class="mt-10 grid gap-8 rounded-2xl bg-surface-tint-1 p-4 sm:p-5 @7xl:grid-cols-2">
   <section class="min-w-0" aria-labelledby="graph-map-heading">
-    <h2 id="graph-map-heading" class="text-[13px] font-medium">{m.brain_overview_graph_map()}</h2>
+    <Heading level={2} id="graph-map-heading">{m.brain_overview_graph_map()}</Heading>
     {#await data.graphMap}
       <p class="mt-3 text-sm text-muted-foreground">{m.brain_overview_loading()}</p>
     {:then graph}
@@ -161,7 +162,7 @@
   </section>
 
   <section class="min-w-0" aria-labelledby="embedding-map-heading">
-    <h2 id="embedding-map-heading" class="text-[13px] font-medium">{m.brain_overview_embedding_map()}</h2>
+    <Heading level={2} id="embedding-map-heading">{m.brain_overview_embedding_map()}</Heading>
     {#await data.embeddingMap}
       <p class="mt-3 text-sm text-muted-foreground">{m.brain_overview_loading()}</p>
     {:then emb}

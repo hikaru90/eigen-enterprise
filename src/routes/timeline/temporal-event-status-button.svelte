@@ -77,7 +77,7 @@
     onclick={handleClick}
   >
     {#if busy}
-      <LoaderCircleIcon class="mr-1 inline size-3.5 animate-spin" aria-hidden="true" />
+      <LoaderCircleIcon class="animate-spin" aria-hidden="true" />
     {/if}
     {actionLabel}
   </Button>

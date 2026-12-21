@@ -1,4 +1,5 @@
 <script lang="ts">
+  import * as Item from '$lib/components/ui/item'
   import type { TemporalEventListItem } from '../api/temporal-events/+server'
   import Bot from '@lucide/svelte/icons/bot'
   import LoaderCircleIcon from '@lucide/svelte/icons/loader-circle'
@@ -99,7 +100,7 @@
     <Drawer.Header class="shrink-0 space-y-1 border-b border-border px-4 pb-3 pt-4 text-left">
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0 flex-1">
-          <Drawer.Title class="flex items-center gap-2 text-base font-semibold">
+          <Drawer.Title class="flex items-center gap-2">
             <Bot
               class="text-muted-foreground size-4 shrink-0"
               strokeWidth={1.75}
@@ -138,15 +139,14 @@
         <ul class="space-y-1">
           {#each agents as agent (agent.id)}
             <li>
-              <button
-                type="button"
-                class="hover:bg-muted/50 flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm"
-                disabled={busy}
-                onclick={() => void assignToAgent(agent.id)}
-              >
-                <Bot class="text-muted-foreground size-4 shrink-0" strokeWidth={1.75} />
-                <span class="truncate font-medium">{agent.name}</span>
-              </button>
+              <Item.Root>
+                {#snippet child({ props })}
+                  <button type="button" disabled={busy} onclick={() => void assignToAgent(agent.id)} {...props}>
+                    <Item.Media class="text-muted-foreground"><Bot strokeWidth={1.75} /></Item.Media>
+                    <Item.Content class="min-w-0"><Item.Title class="block w-full truncate">{agent.name}</Item.Title></Item.Content>
+                  </button>
+                {/snippet}
+              </Item.Root>
             </li>
           {/each}
         </ul>

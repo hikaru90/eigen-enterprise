@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { AgentReport } from '$lib/errors/agent-report'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
@@ -54,7 +55,7 @@
 
 <section aria-labelledby="brain-maint-heading" class="mt-10" data-testid="brain-maintenance">
   <div class="flex flex-wrap items-baseline justify-between gap-2">
-    <h2 id="brain-maint-heading" class="text-[13px] font-medium">{m.brain_maint_title()}</h2>
+    <Heading level={2} id="brain-maint-heading">{m.brain_maint_title()}</Heading>
     <a href={resolve('/m/memory/overview')} class="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
       {m.brain_maint_overview_link()}
     </a>

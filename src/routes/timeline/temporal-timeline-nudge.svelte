@@ -50,7 +50,7 @@
   <div class="border-border bg-muted/25 mx-4 mb-4 rounded-xl border px-3 py-3">
     {#if loading}
       <div class="text-muted-foreground flex items-center gap-2 text-xs">
-        <LoaderCircleIcon class="size-3.5 animate-spin" aria-hidden="true" />
+        <LoaderCircleIcon class="size-3 animate-spin" aria-hidden="true" />
         {m.graph_timeline_nudge_loading()}
       </div>
     {:else if suggestion}

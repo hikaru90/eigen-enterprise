@@ -54,18 +54,10 @@
         : 'bg-transparent text-muted-foreground hover:text-foreground'}"
       onclick={() => onSegmentChange(tab.segment)}
     >
-      <p
-        class="text-base font-semibold tabular-nums leading-none {segment === tab.segment
-          ? ''
-          : tab.countClass}"
-      >
+      <p class="type-section tabular-nums {segment === tab.segment ? '' : tab.countClass}">
         {tab.count > 0 || tab.segment !== 'overdue' ? tab.count : '—'}
       </p>
-      <p
-        class="mt-0.5 text-xs {segment === tab.segment
-          ? 'font-medium'
-          : 'font-normal'}"
-      >
+      <p class="type-small {segment === tab.segment ? 'font-medium' : 'font-normal'}">
         {tab.label}
       </p>
     </button>

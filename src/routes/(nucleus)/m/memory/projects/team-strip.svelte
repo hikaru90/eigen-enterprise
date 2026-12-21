@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Badge } from '$lib/components/ui/badge'
+  import { Heading } from '$lib/components/ui/typography'
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import { sparklinePoints } from '$lib/memory/projects-board'
   import { m } from '$lib/paraglide/messages.js'
@@ -21,7 +23,7 @@
 </script>
 
 <section aria-labelledby="team-title" data-testid="projects-team">
-  <h2 id="team-title" class="sr-only">{m.projects_team_title()}</h2>
+  <Heading level={2} id="team-title" class="sr-only">{m.projects_team_title()}</Heading>
   <ul class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
     {#each team.rows as row (row.id)}
       {@const on = selected === row.id}
@@ -41,7 +43,6 @@
           <UserAvatar
             name={row.name}
             image={row.picture}
-            size={32}
             round
             presence={row.presence === 'online' || row.presence === 'in_call'
               ? { userId: row.id, status: row.presence, doNotDisturb: false, lastSeenAt: null }
@@ -50,15 +51,13 @@
             dotTestid="team-row-presence"
           />
           <span class="flex flex-col leading-tight">
-            <span class="flex items-center gap-1.5 text-sm text-foreground">
+            <span class="flex items-center gap-1.5 type-body text-foreground">
               {row.name}
               {#if row.kind === 'coworker'}
-                <span class="rounded-full bg-muted px-1.5 py-px text-xs font-medium text-muted-foreground"
-                  >{m.projects_team_ai()}</span
-                >
+                <Badge variant="muted">{m.projects_team_ai()}</Badge>
               {/if}
             </span>
-            <span class="text-xs whitespace-nowrap text-muted-foreground"
+            <span class="type-small whitespace-nowrap text-muted-foreground"
               >{m.projects_team_closed({ count: row.closed })} · 👏 {row.applauseReceived}</span
             >
           </span>

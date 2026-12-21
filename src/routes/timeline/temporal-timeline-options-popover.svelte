@@ -80,9 +80,9 @@
           onclick={onSortDirectionToggle}
         >
           {#if sortDirection === 'asc'}
-            <ArrowUpIcon class="size-3.5" aria-hidden="true" />
+            <ArrowUpIcon aria-hidden="true" />
           {:else}
-            <ArrowDownIcon class="size-3.5" aria-hidden="true" />
+            <ArrowDownIcon aria-hidden="true" />
           {/if}
         </Button>
       </div>

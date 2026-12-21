@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { TemporalEventListItem } from '../api/temporal-events/+server'
   import { m } from '$lib/paraglide/messages.js'
   import { filterItemsForUpcomingView, groupByProject } from './temporal-events-utils'
@@ -40,11 +41,11 @@
   {:else}
     {#each projectGroups as group (group.projectKey)}
       <section class="border-border border-b">
-        <h3
-          class="text-muted-foreground bg-muted/20 sticky top-0 z-10 border-b border-border px-4 py-2 font-mono text-xs uppercase tracking-widest"
+        <Heading level={3}
+          class="text-muted-foreground bg-muted/20 sticky top-0 z-10 border-b border-border px-4 py-2 uppercase tracking-widest"
         >
           {m.graph_timeline_project_group({ name: group.projectLabel })}
-        </h3>
+        </Heading>
         <ul>
           {#each group.items as item (item.id)}
             <TemporalTimelineTaskRow

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { TemporalEventListItem } from '../api/temporal-events/+server'
   import type { Snippet } from 'svelte'
   import { isTaskListItem, type NowSegment } from './temporal-events-utils'
@@ -81,9 +82,9 @@
     {/if}
     {#each groups as g (g.key)}
       <section class="min-w-0" data-testid="tasks-group" data-group={g.group.kind}>
-        <h3
+        <Heading level={3}
           id="tasks-group-{g.key}"
-          class="mb-1.5 flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground"
+          class="mb-1.5 gap-2 px-1 text-muted-foreground"
         >
           <span
             class="size-2.5 shrink-0 rounded-[3px] {g.group.kind === 'project'
@@ -93,7 +94,7 @@
           ></span>
           <span class="truncate">{groupLabel(g.group)}</span>
           <span class="tabular-nums">{g.own.length + g.extra.length}</span>
-        </h3>
+        </Heading>
         <ul
           class="overflow-hidden rounded-xl border border-border bg-card"
           role="listbox"

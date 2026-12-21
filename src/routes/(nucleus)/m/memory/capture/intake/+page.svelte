@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageData } from './$types'
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
   import { resolve } from '$app/paths'
@@ -17,10 +18,10 @@
     class="mb-3 inline-flex items-center gap-1 rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
     data-testid="intake-back"
   >
-    <ArrowLeft class="size-3.5" aria-hidden="true" />
+    <ArrowLeft class="size-4" aria-hidden="true" />
     {m.memory_intake_back()}
   </a>
-  <h2 class="mb-1 text-base font-semibold text-foreground">{m.memory_intake_title()}</h2>
+  <Heading level={2} class="mb-1 text-foreground">{m.memory_intake_title()}</Heading>
   <p class="mb-4 max-w-[65ch] text-sm text-muted-foreground">{m.memory_intake_line()}</p>
   <BrainIntakeView intake={data.intake} limit={data.limit} />
 </div>

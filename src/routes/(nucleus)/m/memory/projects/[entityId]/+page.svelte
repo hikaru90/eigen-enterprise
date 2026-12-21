@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { TemporalEventListItem } from '../../../../../api/temporal-events/+server'
   import type { PageData } from './$types'
   import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left'
@@ -312,13 +313,13 @@
           href={resolve('/m/memory/projects')}
           class="text-muted-foreground mb-2 inline-flex items-center gap-1 text-xs hover:text-foreground"
         >
-          <ArrowLeftIcon class="size-3.5" aria-hidden="true" />
+          <ArrowLeftIcon class="size-3" aria-hidden="true" />
           {m.graph_timeline_project_back()}
         </a>
-        <h2 class="flex items-center gap-2 text-base font-semibold">
+        <Heading level={2} class="gap-2">
           <FolderKanbanIcon class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
           <span class="truncate">{displayLabel}</span>
-        </h2>
+        </Heading>
         {#if readOnly}
           <div class="mt-1"><MemoryOwnerLabel name={data.owner.name} /></div>
         {/if}
@@ -391,7 +392,7 @@
             onclick={() => void completeProject()}
             data-testid="project-complete"
           >
-            <CircleCheckIcon class="size-3.5" strokeWidth={2} aria-hidden="true" />
+            <CircleCheckIcon strokeWidth={2} aria-hidden="true" />
             {m.memory_project_complete()}
           </Button>
         {/if}
@@ -514,10 +515,10 @@
         data-testid="project-review"
       >
         {#if reviewing}
-          <LoaderCircleIcon class="size-3.5 animate-spin" aria-hidden="true" />
+          <LoaderCircleIcon class="animate-spin" aria-hidden="true" />
           {m.graph_timeline_project_review_working()}
         {:else}
-          <SparklesIcon class="size-3.5" aria-hidden="true" />
+          <SparklesIcon aria-hidden="true" />
           {m.graph_timeline_project_review()}
         {/if}
       </Button>

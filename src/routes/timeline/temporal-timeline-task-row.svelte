@@ -182,7 +182,7 @@
       aria-hidden="true"
       data-testid="timeline-task-edit-hint"
     >
-      <PencilIcon class="size-3.5" />
+      <PencilIcon class="size-3" />
     </span>
   </button>
   {#if !item.projectEntityId && !completed && onAssignProject}

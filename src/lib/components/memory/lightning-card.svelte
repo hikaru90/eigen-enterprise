@@ -109,7 +109,7 @@
     data-flat={flat ? '' : undefined}
     data-testid="lightning-card"
   >
-    <div class="flex items-center gap-2.5 text-[13px] font-medium text-foreground">
+    <div class="flex items-center gap-2.5 type-label text-foreground">
       {@render mark()}
       <span>{m.lightning_label()}</span>
       {#if phase.kind === 'view' && phase.view.state === 'card' && phase.view.remaining > 0}
@@ -127,7 +127,7 @@
       >
     {:else if phase.view.state === 'card'}
       {@const card = phase.view.card}
-      <p class="mt-3 {flat ? 'text-base' : 'text-lg'} leading-snug text-foreground" data-testid="lightning-text">{card.text}</p>
+      <p class="mt-3 {flat ? 'type-section' : 'type-title'} text-foreground" data-testid="lightning-text">{card.text}</p>
       <p class="mt-1.5 text-sm text-muted-foreground">{card.why}</p>
       {#if card.suggestedStep}
         <p class="mt-1 text-sm text-muted-foreground">{m.lightning_suggested({ step: card.suggestedStep })}</p>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   /* eslint-disable svelte/no-navigation-without-resolve -- other-place hrefs come from memory.my_work (app paths, some with a #fragment) */
   import type { MyWorkSource } from '../../../../../lib/core-modules/memory/my-work-tools'
   import type { ActionData, PageData } from './$types'
@@ -176,7 +177,7 @@
 
 <div class="flex w-full min-w-0 flex-col gap-5 px-4 pt-4 pb-16 sm:px-8">
   <div class="flex items-center justify-between gap-3">
-    <h1 class="text-base font-semibold text-foreground">{m.memory_tab_tasks()}</h1>
+    <Heading level={1} class="text-foreground">{m.memory_tab_tasks()}</Heading>
     <div class="flex items-center gap-3">
       <a
         href={resolve('/m/memory/reminders')}
