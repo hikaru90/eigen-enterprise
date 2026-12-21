@@ -8,6 +8,9 @@ export const buttonVariants = tv({
     variant: {
       // Lit surfaces (owner 2026-12-20, layout.css): default = the ink pill, outline/secondary = the light pill.
       default: 'surface-ink',
+      // The one coloured button (owner 2026-12-21): the wish blue on the same lit build — Make a wish and the few
+      // actions that must not be missed (Drive's Sort loose files). Never a hand-set bg-* on a Button.
+      accent: 'surface-rim bg-accent-wish text-accent-wish-foreground hover:bg-accent-wish/90',
       outline: 'surface-light',
       secondary: 'surface-light',
       ghost:
