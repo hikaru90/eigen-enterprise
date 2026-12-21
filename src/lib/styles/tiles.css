@@ -230,7 +230,7 @@
 
   /* ── Marks ─────────────────────────────────────────────────────────── */
 
-  /* "in 3 h" — the cobalt pill, mono. */
+  /* "in 3 h" — the cobalt pill, in the board's own font (owner 2026-12-21: no second font). */
   .tile-pill {
     display: inline-flex;
     flex: none;
@@ -240,9 +240,9 @@
     border-radius: 999px;
     background: var(--tiles-accent-fill);
     color: var(--tiles-on-accent);
-    font-family: var(--font-display);
     font-size: 0.8125rem;
     line-height: 1;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
   /* An icon in a soft rounded square (battery rows). */

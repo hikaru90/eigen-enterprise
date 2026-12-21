@@ -40,4 +40,12 @@ describe('dashboard questions card', () => {
     render(QuestionsCard, { questions: [] })
     await expect.element(page.getByTestId('dashboard-questions')).not.toBeInTheDocument()
   })
+
+  it('sits straight in Needs you: no box of its own, each question one raised item card (owner 2026-12-21: no box inside a box)', async () => {
+    render(QuestionsCard, { questions: [question('q1', 'Who has the van key?')] })
+    const section = page.getByTestId('dashboard-questions')
+    await expect.element(section).toBeInTheDocument()
+    expect(section.element().className).not.toMatch(/\bstage\b|\bbg-|\bp-\d/)
+    expect(page.getByTestId('dashboard-question').element().className).toMatch(/bg-\(--tiles-raised\)/)
+  })
 })

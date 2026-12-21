@@ -11,8 +11,16 @@
    * card. A client of memory.lightning_next (GET) and memory.lightning_answer (POST) through
    * /api/memory/lightning. Fetches once on mount (unless `initial` is given), so a page load is
    * never held up by the deck's model call. Reusable: brain page, Projects, dashboard.
+   *
+   * `flat` (the dashboard, owner 2026-12-21): the question sits straight in the section it is in —
+   * no box of its own inside the tile, no rounded frame round the line — and the AI's accent is the
+   * Ask field's yellow mark with a small halo.
    */
-  let { endpoint = '/api/memory/lightning', initial = null }: { endpoint?: string; initial?: LightningView | null } = $props()
+  let {
+    endpoint = '/api/memory/lightning',
+    initial = null,
+    flat = false,
+  }: { endpoint?: string; initial?: LightningView | null; flat?: boolean } = $props()
 
   type Phase = { kind: 'loading' } | { kind: 'view'; view: LightningView } | { kind: 'error'; message: string }
   // svelte-ignore state_referenced_locally
@@ -72,23 +80,31 @@
 
 <!-- The bolt on the Ask field's yellow mark (owner 2026-12-20: "just like Ask the company brain"). -->
 {#snippet mark()}
-  <span class="mark mark-yellow size-8 shrink-0 rounded-full" aria-hidden="true">
+  <span class="mark mark-yellow size-8 shrink-0 rounded-full {flat ? 'ai-glow' : ''}" aria-hidden="true" data-testid="lightning-mark">
     <Zap class="size-4" strokeWidth={2} />
   </span>
 {/snippet}
 
 {#if phase.kind === 'view' && phase.view.state !== 'card'}
-  <!-- Quiet: the same yellow edge as the Ask pill, the line in it. -->
-  <p class="ai-edge flex min-h-10 items-center gap-2.5 rounded-full py-1 pr-4 pl-1 text-sm text-muted-foreground" data-testid="lightning-quiet">
+  <!-- Quiet: the same yellow edge as the Ask pill, the line in it — or, flat, the mark and the line alone. -->
+  <p
+    class={flat
+      ? 'flex min-h-8 items-center gap-2.5 text-sm text-muted-foreground'
+      : 'ai-edge flex min-h-10 items-center gap-2.5 rounded-full py-1 pr-4 pl-1 text-sm text-muted-foreground'}
+    data-flat={flat ? '' : undefined}
+    data-testid="lightning-quiet"
+  >
     {@render mark()}
     {phase.view.state === 'clear' ? m.lightning_clear() : m.lightning_limit()}
   </p>
 {:else}
-  <!-- The AI edge (owner 2026-12-20): the question is the AI's, so it wears the Ask field's yellow ring. -->
+  <!-- The AI edge (owner 2026-12-20): the question is the AI's, so it wears the Ask field's yellow ring.
+       Flat (owner 2026-12-21): no box of its own — the mark carries the AI's yellow. -->
   <section
-    class="ai-edge rounded-2xl p-5"
+    class={flat ? 'flex min-w-0 flex-col' : 'ai-edge rounded-2xl p-5'}
     aria-label={m.lightning_label()}
     aria-busy={phase.kind === 'loading' || answering !== null}
+    data-flat={flat ? '' : undefined}
     data-testid="lightning-card"
   >
     <div class="flex items-center gap-2.5 text-[13px] font-medium text-foreground">
@@ -109,7 +125,7 @@
       >
     {:else if phase.view.state === 'card'}
       {@const card = phase.view.card}
-      <p class="mt-3 text-lg leading-snug text-foreground" data-testid="lightning-text">{card.text}</p>
+      <p class="mt-3 {flat ? 'text-base' : 'text-lg'} leading-snug text-foreground" data-testid="lightning-text">{card.text}</p>
       <p class="mt-1.5 text-sm text-muted-foreground">{card.why}</p>
       {#if card.suggestedStep}
         <p class="mt-1 text-sm text-muted-foreground">{m.lightning_suggested({ step: card.suggestedStep })}</p>

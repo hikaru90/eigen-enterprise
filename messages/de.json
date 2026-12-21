@@ -761,6 +761,8 @@
   "dashboard_calls_empty": "Keine anstehenden Calls und keine neuen Zusammenfassungen",
   "dashboard_calls_live": "Läuft gerade",
   "dashboard_calls_recap": "Zusammenfassung",
+  "dashboard_calls_people_more": "+{count} weitere",
+  "dashboard_calls_guest": "{name} (Gast)",
   "dashboard_email_empty": "Keine neuen E-Mails",
   "dashboard_email_unread": "{count} neu",
   "dashboard_drive_empty": "Diese Woche keine neuen Dateien",

@@ -66,16 +66,17 @@
   }
 </script>
 
-<!-- One reading: a quiet label, the value, one line under it. All three share this shape. -->
+<!-- One reading: a quiet label, the value, one line under it. All three share this shape — in the
+     dashboard's own font and text scale (owner 2026-12-21: no display figures, no second font). -->
 {#snippet stat(label: string, value: string, sub: string, testid: string)}
   <div class="min-w-0">
     <dt class="text-[13px] text-(--tiles-soft)">{label}</dt>
-    <dd class="mt-1.5 text-[30px] leading-tight font-light tracking-[-0.03em] tabular-nums" data-testid={testid}>{value}</dd>
-    <dd class="mt-1 text-[13px] wrap-break-word text-(--tiles-soft)">{sub}</dd>
+    <dd class="mt-1 text-[15px] leading-snug font-medium tabular-nums" data-testid={testid}>{value}</dd>
+    <dd class="mt-0.5 text-[13px] wrap-break-word text-(--tiles-soft)">{sub}</dd>
   </div>
 {/snippet}
 
-<div class="flex min-w-0 flex-col gap-8" data-testid="dashboard-company-glance">
+<div class="flex min-w-0 flex-col gap-6" data-testid="dashboard-company-glance">
   {#if phase.kind === 'loading'}
     <p class="text-sm text-(--tiles-soft)" data-testid="dashboard-glance-loading">{m.dashboard_glance_loading()}</p>
   {:else if phase.kind === 'error'}
@@ -92,7 +93,7 @@
     {@const closed = phase.projects.reduce((sum, p) => sum + p.closedThisWeek, 0)}
     {@const closedIn = phase.projects.filter((p) => p.closedThisWeek > 0).length}
     {@const next = nextDate(phase.projects)}
-    <dl class="grid min-w-0 grid-cols-1 gap-x-10 gap-y-6 @md:grid-cols-3" data-testid="dashboard-glance-figures">
+    <dl class="grid min-w-0 grid-cols-1 gap-x-10 gap-y-4 @md:grid-cols-3" data-testid="dashboard-glance-figures">
       {@render stat(m.dashboard_glance_active(), String(projects.length), m.dashboard_glance_active_sub({ stalled, waiting }), 'dashboard-glance-active')}
       {@render stat(m.dashboard_glance_closed(), m.dashboard_glance_closed_value({ count: closed }), m.dashboard_glance_closed_sub({ projects: closedIn }), 'dashboard-glance-closed')}
       {#if next}
@@ -112,7 +113,7 @@
             <a href={resolve('/m/memory/projects')} class="group flex min-w-0 flex-col gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <span class="flex min-w-0 items-baseline justify-between gap-3">
                 <span class="min-w-0 text-[15px] font-medium wrap-break-word group-hover:underline group-hover:underline-offset-2">{p.label}</span>
-                <span class="shrink-0 font-display text-[13px] text-(--tiles-soft) tabular-nums" title={m.dashboard_glance_tasks({ done: p.tasks.done, total: p.tasks.total })}
+                <span class="shrink-0 text-[13px] text-(--tiles-soft) tabular-nums" title={m.dashboard_glance_tasks({ done: p.tasks.done, total: p.tasks.total })}
                   >{p.tasks.done}/{p.tasks.total}</span
                 >
               </span>

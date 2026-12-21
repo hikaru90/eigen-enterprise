@@ -92,16 +92,28 @@ describe('buildInbox (dashboard.inbox, wish 57d4249f)', () => {
     })
   })
 
-  it('calls: live and scheduled-ahead calls are upcoming; ended ones with my recap are recaps', async () => {
+  it('calls: live and scheduled-ahead calls are upcoming; ended ones with a recap list who was in them, when, and the one-line topic (owner 2026-12-21)', async () => {
+    const ann = { name: 'Ann', guest: false, joinedAt: '2026-12-02T09:00:00.000Z' }
     const d = deps(['calls'], {
       'calls.list': () => ({
         calls: [
-          { id: 'k1', title: 'Standup', state: 'scheduled', scheduledStart: '2026-12-03T11:00:00.000Z', startedAt: '2026-12-01T00:00:00.000Z', endedAt: null },
-          { id: 'k2', title: 'Live', state: 'active', scheduledStart: null, startedAt: '2026-12-03T09:50:00.000Z', endedAt: null },
-          { id: 'k3', title: 'Review', state: 'ended', scheduledStart: null, startedAt: '2026-12-02T09:00:00.000Z', endedAt: '2026-12-02T10:00:00.000Z' },
-          { id: 'k4', title: 'Old', state: 'ended', scheduledStart: null, startedAt: '2026-12-01T09:00:00.000Z', endedAt: '2026-12-01T10:00:00.000Z' },
+          { id: 'k1', title: 'Standup', state: 'scheduled', scheduledStart: '2026-12-03T11:00:00.000Z', startedAt: '2026-12-01T00:00:00.000Z', endedAt: null, participants: [] },
+          { id: 'k2', title: 'Live', state: 'active', scheduledStart: null, startedAt: '2026-12-03T09:50:00.000Z', endedAt: null, participants: [ann] },
+          {
+            id: 'k3',
+            title: 'Review',
+            state: 'ended',
+            scheduledStart: null,
+            startedAt: '2026-12-02T09:00:00.000Z',
+            endedAt: '2026-12-02T10:00:00.000Z',
+            // Invited but never came in: not "in the call".
+            participants: [ann, { name: 'kim@acme.io', guest: true, joinedAt: '2026-12-02T09:05:00.000Z' }, { name: 'Ben', guest: false, joinedAt: null }],
+          },
+          { id: 'k4', title: 'Old', state: 'ended', scheduledStart: null, startedAt: '2026-12-01T09:00:00.000Z', endedAt: '2026-12-01T10:00:00.000Z', participants: [ann] },
+          { id: 'k5', title: 'Before topics', state: 'ended', scheduledStart: null, startedAt: '2026-12-02T07:00:00.000Z', endedAt: '2026-12-02T08:00:00.000Z', participants: [ann] },
         ],
-        summaries: { k3: 'We agreed on the launch.', k4: null },
+        summaries: { k3: 'What happened: a long recap.', k4: null, k5: 'An older recap.' },
+        topics: { k3: 'The launch plan and its date.' },
       }),
     })
     expect((await buildInbox(d)).calls).toEqual({
@@ -109,7 +121,22 @@ describe('buildInbox (dashboard.inbox, wish 57d4249f)', () => {
         { callId: 'k2', title: 'Live', state: 'active', at: '2026-12-03T09:50:00.000Z', href: '/calls/k2' },
         { callId: 'k1', title: 'Standup', state: 'scheduled', at: '2026-12-03T11:00:00.000Z', href: '/calls/k1' },
       ],
-      recaps: [{ callId: 'k3', title: 'Review', recap: 'We agreed on the launch.', at: '2026-12-02T10:00:00.000Z', href: '/calls/k3' }],
+      recaps: [
+        {
+          callId: 'k3',
+          title: 'Review',
+          recap: 'What happened: a long recap.',
+          startedAt: '2026-12-02T09:00:00.000Z',
+          at: '2026-12-02T10:00:00.000Z',
+          people: [
+            { name: 'Ann', guest: false },
+            { name: 'kim@acme.io', guest: true },
+          ],
+          topic: 'The launch plan and its date.',
+          href: '/calls/k3',
+        },
+        { callId: 'k5', title: 'Before topics', recap: 'An older recap.', startedAt: '2026-12-02T07:00:00.000Z', at: '2026-12-02T08:00:00.000Z', people: [{ name: 'Ann', guest: false }], topic: null, href: '/calls/k5' },
+      ],
     })
   })
 

@@ -45,4 +45,26 @@ describe('lightning-card', () => {
     await page.getByRole('button', { name: 'Try again' }).click()
     await expect.element(page.getByTestId('lightning-quiet')).toHaveTextContent('Nothing needs you right now.')
   })
+
+  it('flat (the dashboard, owner 2026-12-21): no box of its own and no rounded frame round the line — the yellow mark carries the AI accent', async () => {
+    render(LightningCard, { props: { initial: card('c1', 'Change the key battery: still open?'), flat: true } })
+    const section = page.getByTestId('lightning-card')
+    await expect.element(section).toHaveAttribute('data-flat', '')
+    const cls = section.element().className
+    expect(cls).not.toMatch(/\bai-edge\b|\brounded-|\bp-\d/)
+    expect(page.getByTestId('lightning-mark').element().className).toMatch(/\bmark-yellow\b.*\bai-glow\b/)
+    await expect.element(page.getByTestId('lightning-answer-done')).toBeInTheDocument()
+  })
+
+  it('flat and quiet: the mark and the line, no pill round it', async () => {
+    render(LightningCard, { props: { initial: { state: 'clear' }, flat: true } })
+    const quiet = page.getByTestId('lightning-quiet')
+    await expect.element(quiet).toHaveTextContent('Nothing needs you right now.')
+    expect(quiet.element().className).not.toMatch(/\bai-edge\b|\brounded-/)
+  })
+
+  it('elsewhere (brain page, Projects) it keeps its AI-edge card', async () => {
+    render(LightningCard, { props: { initial: card('c1', 'Change the key battery: still open?') } })
+    expect(page.getByTestId('lightning-card').element().className).toMatch(/\bai-edge\b/)
+  })
 })

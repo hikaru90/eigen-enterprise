@@ -49,7 +49,18 @@ export const inboxSchema = z.object({
   calls: z
     .object({
       upcoming: z.array(z.object({ ...item, callId: z.string(), title: z.string(), state: z.string() })),
-      recaps: z.array(z.object({ ...item, callId: z.string(), title: z.string(), recap: z.string() })),
+      /** Recent calls with a recap: the recap, who was in each, when it started (`at` = when it ended), and the recap's one-sentence topic (null for a recap kept before topic lines). The dashboard shows people, time and topic (owner 2026-12-21). */
+      recaps: z.array(
+        z.object({
+          ...item,
+          callId: z.string(),
+          title: z.string(),
+          recap: z.string(),
+          startedAt: z.string(),
+          people: z.array(z.object({ name: z.string(), guest: z.boolean() })),
+          topic: z.string().nullable(),
+        }),
+      ),
     })
     .nullable(),
   today: z

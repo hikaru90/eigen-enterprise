@@ -11,12 +11,17 @@
    * of the knowledge graph drawn as a small sketch (the graph's own entities and relations,
    * nothing invented). A client of memory.patterns through /api/memory/patterns, fetched once on
    * mount (the day's one judge call never holds up a page load). Reusable: brain page, dashboard.
+   *
+   * Neutral grounds (owner 2026-12-21: the baby-blue ground "looks really terrible"); the one
+   * accent is the sketch's first node. `flat` (the dashboard): no box of its own inside the tile —
+   * a subheading, the insight, and each pattern on the tile's raised item card.
    */
   let {
     endpoint = '/api/memory/patterns',
     initial = null,
     limit = 5,
-  }: { endpoint?: string; initial?: BrainPatternsView | null; limit?: number } = $props()
+    flat = false,
+  }: { endpoint?: string; initial?: BrainPatternsView | null; limit?: number; flat?: boolean } = $props()
 
   type Phase = { kind: 'loading' } | { kind: 'view'; view: BrainPatternsView } | { kind: 'error'; message: string }
   // svelte-ignore state_referenced_locally
@@ -42,8 +47,13 @@
   })
 </script>
 
-<section class="space-y-3 rounded-2xl bg-surface-tint-1 p-4 sm:p-5" aria-labelledby="brain-patterns-title" data-testid="brain-patterns">
-  <h2 id="brain-patterns-title" class="text-sm font-medium text-foreground">{m.brain_patterns_title()}</h2>
+<section
+  class={flat ? 'flex min-w-0 flex-col gap-3' : 'space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5'}
+  aria-labelledby="brain-patterns-title"
+  data-flat={flat ? '' : undefined}
+  data-testid="brain-patterns"
+>
+  <svelte:element this={flat ? 'h3' : 'h2'} id="brain-patterns-title" class="text-sm font-medium text-foreground">{m.brain_patterns_title()}</svelte:element>
   {#if phase.kind === 'loading'}
     <p class="text-sm text-muted-foreground" data-testid="brain-patterns-loading">{m.brain_patterns_loading()}</p>
   {:else if phase.kind === 'error'}
@@ -57,14 +67,14 @@
     <p class="text-sm text-muted-foreground" data-testid="brain-patterns-empty">{m.brain_patterns_empty({ days: phase.view.windowDays })}</p>
   {:else}
     {@const view = phase.view}
-    <p class="text-base leading-snug text-foreground" data-testid="brain-patterns-insight">{view.insight}</p>
+    <p class="{flat ? 'text-[15px]' : 'text-base'} leading-snug text-foreground" data-testid="brain-patterns-insight">{view.insight}</p>
     {#if view.patterns.length === 0}
       <p class="text-sm text-muted-foreground">{m.brain_patterns_none()}</p>
     {:else}
-      <ul class="grid gap-3 sm:grid-cols-2 @7xl:grid-cols-3">
+      <ul class={flat ? 'grid gap-2 @xl:grid-cols-2' : 'grid gap-3 sm:grid-cols-2 @7xl:grid-cols-3'}>
         {#each view.patterns.slice(0, limit) as pattern (pattern.title)}
           {@const sketch = clusterSketchLayout(pattern.graph)}
-          <li class="flex gap-3 rounded-2xl border border-border bg-card p-4" data-testid="brain-pattern">
+          <li class="flex gap-3 rounded-2xl p-4 {flat ? 'bg-(--tiles-raised)' : 'bg-muted/60'}" data-testid="brain-pattern">
             {#if sketch.nodes.length > 0}
               <svg
                 class="size-14 shrink-0 text-foreground"
