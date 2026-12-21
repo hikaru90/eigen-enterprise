@@ -68,8 +68,10 @@ const SERVER_ONLY = (p) => p.split('/').includes('server') || /\.server\.[a-z]+$
  * Raise again only deliberately, with the reason here.
  * Raised 2026-12-19 (owner: forms use shadcn-svelte's own parts, not hand-built ones): Select, Switch,
  * Command (+ input-group), Toggle Group, Field, Button Group and Badge take the kit to 234 files / ~616 KB.
+ * Raised 2026-12-21 (owner: shadcn for everything — The kit): Heading/Text, Avatar, Item, Empty, Kbd and
+ * Spinner take it to 291 files / ~659 KB; 340 leaves room for the kit's next parts (Sheet, Tooltip use).
  */
-export const MAX_FILES = 280
+export const MAX_FILES = 340
 export const MAX_BYTES = 760_000
 const PARAGLIDE = '$lib/paraglide/'
 /**
