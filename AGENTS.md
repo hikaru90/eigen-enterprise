@@ -21,7 +21,8 @@
 ## No dev server, no local box
 
 - There is **no dev server** (owner, 2026-10-23). Do not add a `dev` script or run `vite dev`. The app only runs in its production shape: systemd + Caddy + `ee`.
-- The local box (`os.ee.localhost`) is **retired** (owner, 2026-11-23). Don't install or ship anything to it. "Shipped" means committed and pushed to GitHub (`npm run push -- origin main`); it reaches boxes with the next release.
+- "Shipped" means committed and pushed to GitHub (`npm run push -- origin main`); it reaches boxes with the next release.
+- **The owner looks at UI work on the local box `https://os.ee.localhost` (owner, 2026-12-21).** After pushing UI work, run `npm run box` — the only way to update it: newest GitHub `main` + every official module whose `main` is ahead of its pin, built and installed in one go (it takes over from any other session's install), then signed-in screenshots to look at before handing back. Never install a hand-built or partial state there.
 - Develop against tests: unit (`npm run test:unit`) and component (`npm run test:components`, real Svelte in a real browser). Browser e2e (`npm run test:e2e`) starts its own throwaway harness — Vite in dev mode on :4173 (the sign-in-code harness routes exist only there) + the mock gateway on :5199 — and Playwright stops both when the run ends. It never reuses a running server; nothing stays running.
 - The compose Postgres (`npm run db:up`, :5433) is the test database only.
 - **Release in batches (owner, 2026-12-01):** every `v*` tag runs the release gate (upgrade rehearsal + browser e2e). Tag when a batch of owner-visible work is ready, not per feature or per fix; follow-up fixes land on `main` and ride the next tag. A failed release gate is fixed and re-run on the fix (only the e2e files that failed, plus what the fix touches, run again — `scripts/test-cache/README.md`), never answered with a new version.
