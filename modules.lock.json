@@ -1,8 +1,8 @@
 {
   "brand": {
-    "version": "1.7.1",
+    "version": "1.7.2",
     "repo": "hikaru90/ee-mod-brand",
-    "sha256": "25e63b76db6aed1a37f3988ef734664879e4431a9b91f5a3040ea5045f32e5c6"
+    "sha256": "d2045914127f44dc16a265d5fe7feb1d553bbe76b7e578213d46477d1d486f20"
   },
   "calendar": {
     "version": "1.12.1",

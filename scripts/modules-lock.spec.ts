@@ -20,7 +20,7 @@ const sha256 = (b: Buffer) => createHash('sha256').update(b).digest('hex')
 describe('validateLock', () => {
   it('accepts the shipped lock: all 21 official modules, each from its own repo (plan/phase-module-repos.md §4)', () => {
     expect(readModulesLock()).toEqual([
-      { id: 'brand', version: '1.7.1', repo: 'hikaru90/ee-mod-brand', sha256: '25e63b76db6aed1a37f3988ef734664879e4431a9b91f5a3040ea5045f32e5c6' },
+      { id: 'brand', version: '1.7.2', repo: 'hikaru90/ee-mod-brand', sha256: 'd2045914127f44dc16a265d5fe7feb1d553bbe76b7e578213d46477d1d486f20' },
       { id: 'calendar', version: '1.12.1', repo: 'hikaru90/ee-mod-calendar', sha256: 'e8d592a687c127325bff83596aa84884ff30ddaf5929dd9ecd6c6eb85e654dc6' },
       { id: 'calls', version: '1.14.1', repo: 'hikaru90/ee-mod-calls', sha256: '22262256d4b3c2447af8c44e278ba57f5387c0126133c8c208c89c90f8c073c3' },
       { id: 'connect-hub', version: '1.1.1', repo: 'hikaru90/ee-mod-connect-hub', sha256: 'eaf6a3e57a1cbe77beec9caee40c6d47c59504b955f806279d32cc4d04c42858' },
