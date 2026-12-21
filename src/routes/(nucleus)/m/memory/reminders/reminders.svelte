@@ -4,11 +4,12 @@
   import { enhance } from '$app/forms'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { ShownError } from '$lib/errors/agent-report'
-  import { dueLine, nextLine, rhythmLine, WEEKDAY_LABELS } from '$lib/memory/reminder-format'
+  import { dueLine, nextLine, rhythmLine } from '$lib/memory/reminder-format'
   import { m } from '$lib/paraglide/messages.js'
   import type { ReminderView } from '$lib/server/memory/reminders/service'
   import DictationField from '$lib/voice/dictation-field.svelte'
   import { Button } from '$lib/components/ui/button'
+  import WeekdayPicker from './weekday-picker.svelte'
 
   /**
    * Memory › Reminders: the person's own recurring reminders (Contribute
@@ -29,7 +30,6 @@
     formError?: ({ reminderId: string } & ShownError) | null
   } = $props()
 
-  const weekdays = Object.entries(WEEKDAY_LABELS) as Array<[keyof typeof WEEKDAY_LABELS, string]>
   const snoozeOptions = [
     { minutes: 60, label: m.reminders_snooze_1h() },
     { minutes: 180, label: m.reminders_snooze_3h() },
@@ -56,29 +56,6 @@
   let editTitleEl = $state<HTMLInputElement | null>(null)
   let editNoteEl = $state<HTMLInputElement | null>(null)
 </script>
-
-{#snippet dayPicker(selected: readonly string[], prefix: string)}
-  <fieldset class="inline-flex flex-wrap gap-0.5 rounded-full bg-muted p-0.5">
-    <legend class="sr-only">{m.reminders_weekdays()}</legend>
-    {#each weekdays as [code, label] (code)}
-      <label class="cursor-pointer">
-        <input
-          type="checkbox"
-          name="weekdays"
-          value={code}
-          checked={selected.includes(code)}
-          class="peer sr-only"
-          data-testid="{prefix}-day-{code}"
-        />
-        <span
-          class="inline-flex h-8 min-w-11 items-center justify-center rounded-full px-2.5 text-sm text-muted-foreground hover:text-foreground peer-checked:surface-light peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
-          >{label}</span
-        >
-      </label>
-    {/each}
-  </fieldset>
-{/snippet}
-
 {#snippet message(id: string)}
   {#if formError?.reminderId === id}
     <ErrorNotice
@@ -127,7 +104,7 @@
       />
     </DictationField>
     <div class="flex min-w-0 flex-wrap items-center gap-3">
-      {@render dayPicker([], 'new')}
+      <WeekdayPicker selected={[]} prefix="new" />
       <label class="sr-only" for="reminder-time">{m.reminders_field_time()}</label>
       <input
         id="reminder-time"
@@ -189,7 +166,7 @@
                 />
               </DictationField>
               <div class="flex min-w-0 flex-wrap items-center gap-3">
-                {@render dayPicker(r.weekdays, `edit-${r.id}`)}
+                <WeekdayPicker selected={r.weekdays} prefix={`edit-${r.id}`} />
                 <label class="sr-only" for="time-{r.id}">{m.reminders_field_time()}</label>
                 <input
                   id="time-{r.id}"

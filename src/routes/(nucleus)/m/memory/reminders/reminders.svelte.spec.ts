@@ -26,7 +26,7 @@ describe('Memory › Reminders', () => {
     await expect
       .element(page.getByTestId('reminder-new'))
       .toHaveTextContent(/Times are in Europe\/Berlin/)
-    await expect.element(page.getByTestId('new-day-MO')).not.toBeChecked()
+    await expect.element(page.getByTestId('new-day-MO')).toHaveAttribute('aria-pressed', 'false')
     await expect.element(page.getByTestId('reminders-empty')).toHaveTextContent(/ask the assistant/)
   })
 
@@ -93,9 +93,9 @@ describe('Memory › Reminders', () => {
   it('Edit opens the form with the current weekdays and time; Cancel closes it', async () => {
     render(Reminders, { reminders: [reminder()], timeZone: 'Europe/Berlin' })
     await page.getByTestId('reminder-edit-open').click()
-    await expect.element(page.getByTestId('edit-r1-day-MO')).toBeChecked()
-    await expect.element(page.getByTestId('edit-r1-day-TU')).not.toBeChecked()
-    await expect.element(page.getByTestId('edit-r1-day-TH')).toBeChecked()
+    await expect.element(page.getByTestId('edit-r1-day-MO')).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(page.getByTestId('edit-r1-day-TU')).toHaveAttribute('aria-pressed', 'false')
+    await expect.element(page.getByTestId('edit-r1-day-TH')).toHaveAttribute('aria-pressed', 'true')
     await page.getByRole('button', { name: 'Cancel' }).click()
     await expect.element(page.getByTestId('reminder-edit')).not.toBeInTheDocument()
   })
