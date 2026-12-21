@@ -358,6 +358,8 @@ const NO_BRAIN_REACH = [
 const MEMBER_KEEPS_VIA_BRAIN = [
   // Projects page status (projects S2) and deleting a question (wish 58fe92b1): a member's own word.
   'memory.set_project_status',
+  // Arranging their own Projects board's columns (owner 2026-12-21): their view only.
+  'memory.set_projects_board_order',
   'questions.delete',
   // The company wiki's reads (plan/phase-brain-wiki.md W3): every member's brain reads the one company wiki,
   // corrects it on the member's word (W5), searches it and files durable answers back (W4, company-shared citations only).

@@ -155,7 +155,7 @@ describe('theme-switch.svelte', () => {
     await expect
       .element(page.getByRole('radio', { name: 'Dark' }))
       .toHaveAttribute('aria-checked', 'true')
-    expect(document.activeElement?.getAttribute('data-theme-value')).toBe('dark')
+    expect(document.activeElement).toBe(page.getByRole('radio', { name: 'Dark' }).element())
     expect(localStorage.getItem('theme-preference')).toBe('dark')
   })
 

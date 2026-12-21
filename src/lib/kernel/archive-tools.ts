@@ -47,6 +47,7 @@ export const KERNEL_ARCHIVE_TOOL_NAMES = [
   'archive.holds',
   'archive.settings',
   'archive.law',
+  'archive.verify',
   'archive.put',
   'archive.amend',
   'archive.void',
@@ -55,7 +56,6 @@ export const KERNEL_ARCHIVE_TOOL_NAMES = [
   'archive.hold',
   'archive.release',
   'archive.set_settings',
-  'archive.verify',
 ] as const
 
 /** archive.file returns the bytes inline up to this size; larger ones are downloaded from the page. */
@@ -206,7 +206,7 @@ const historySchema = z.object({
       evidence: classEvidenceSchema.nullable(),
     }),
   ),
-  events: z.array(z.object({ seq: z.number(), at: z.string(), actor: actorSchema, kind: z.string(), payload: z.unknown(), hash: z.string() })),
+  events: z.array(z.object({ seq: z.number(), at: z.string(), actor: actorSchema, kind: z.string(), payload: z.unknown().describe('The event as the archive ledger recorded it (its shape depends on kind).'), hash: z.string() })),
 })
 const settingsSchema = z.object({ financialInstitution: z.boolean(), updatedAt: z.string() })
 

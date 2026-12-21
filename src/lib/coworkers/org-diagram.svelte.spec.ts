@@ -103,12 +103,13 @@ describe('org-diagram.svelte', () => {
     render(OrgDiagram, { people, me: { id: 'ony', canManage: false } })
 
     const olgaAvatar = seatEl('olga').querySelector(':scope > article [data-testid="org-seat-avatar"]')!
-    expect(olgaAvatar.getAttribute('data-has-image')).toBe('true')
+    // The kit's avatar reports a picture once it has loaded: wait for it.
+    await expect.poll(() => olgaAvatar.getAttribute('data-has-image')).toBe('true')
     expect(olgaAvatar.querySelector('img')?.getAttribute('src')).toBe(AVATAR_DATA_URL)
 
     const onyAvatar = seatEl('ony').querySelector(':scope > article [data-testid="org-seat-avatar"]')!
     expect(onyAvatar.getAttribute('data-has-image')).toBe('false')
-    expect(onyAvatar.textContent).toBe('O')
+    expect(onyAvatar.textContent?.trim()).toBe('O')
 
     const mara = seatEl('mara')
     const mark = mara.querySelector(':scope > article [data-testid="ai-mark"]')!

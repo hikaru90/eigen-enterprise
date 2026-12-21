@@ -55,7 +55,7 @@
     extra?: Snippet
   } = $props()
 
-  let heading: HTMLHeadingElement | undefined = $state()
+  let heading = $state<HTMLElement | null>(null)
 
   /** The page moves focus here after opening a mail. */
   export function focusHeading() {
@@ -186,8 +186,8 @@
   <div class="px-4 pt-4">
     <Heading level={3}
       id="inbox-reader-heading"
-      bind:this={heading}
-      tabindex="-1"
+      bind:ref={heading}
+      tabindex={-1}
       class="outline-none"
     >
       {reader.subject || m.email_inbox_no_subject()}

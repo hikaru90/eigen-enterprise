@@ -1,6 +1,5 @@
 <script lang="ts">
   import PillTabs from '$lib/components/page/pill-tabs.svelte'
-  /* eslint-disable svelte/no-navigation-without-resolve -- section hrefs go through appHref(), which calls resolve() */
   import type { LayoutData } from './$types'
   import type { Pathname } from '$app/types'
   import type { Snippet } from 'svelte'
@@ -12,7 +11,6 @@
   import PageHeader from '$lib/components/page/page-header.svelte'
   import { m } from '$lib/paraglide/messages.js'
   import { currentAreaTab } from '$lib/shell/area-nav'
-  import { appHref } from '$lib/shell/href'
   import MailModeSwitch from '$lib/components/email/mail-mode-switch.svelte'
   import {
     EMAIL_MODE_COOKIE,

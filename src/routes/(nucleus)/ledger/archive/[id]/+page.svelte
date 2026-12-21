@@ -35,7 +35,7 @@
   const doc = $derived(data.detail.document)
   const meta = $derived(data.detail.metadata)
   const law = $derived(data.law.classes[doc.retentionClass])
-  const fileUrl = $derived(resolve('/ledger/archive/[id]/file', { id: doc.id }))
+  const fileUrl = $derived(resolve('/(nucleus)/ledger/archive/[id]/file', { id: doc.id }))
   const preview = $derived(
     doc.mime === 'application/pdf' ? 'pdf' : /^image\/(png|jpeg|gif|webp)$/.test(doc.mime) ? 'image' : null,
   )

@@ -139,7 +139,7 @@
     <Button
       variant="ghost"
       size="xs"
-      tabindex="-1"
+      tabindex={-1}
       aria-label={m.email_owl_combobox_toggle()}
       class="absolute inset-y-0 end-0 text-muted-foreground hover:bg-transparent"
       onmousedown={(e) => e.preventDefault()}

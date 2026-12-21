@@ -200,7 +200,10 @@ function generate(dir, routes, embeds, gen) {
       '    {@const L = r.layouts[i]}',
       '    <L.C data={island.layoutData[L.li]}>{@render chain(i + 1)}</L.C>',
       '  {:else}',
-      '    <r.page data={island.data} form={island.form} />',
+      // Through a {@const}: as a tag, `<r.page>` reads the derived's property without unwrapping it
+      // (compiled to `r.page`, always undefined), so every page rendered empty inside its layouts.
+      '    {@const P = r.page}',
+      '    <P data={island.data} form={island.form} />',
       '  {/if}',
       '{/snippet}',
       '',

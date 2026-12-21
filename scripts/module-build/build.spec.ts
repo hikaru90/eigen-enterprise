@@ -19,6 +19,7 @@ const FIXTURE = path.join(REPO, 'contracts/fixtures/official-modules/hello')
 const DIST = path.join(REPO, 'node_modules/.cache/module-build-spec', String(process.pid))
 const OUT = path.join(DIST, 'hello/0.1.0')
 
+/** A page island's props; `route` names the page the module's one client entry shows (the page host always passes it). */
 const props = (over: Partial<IslandProps>): IslandProps => ({
   data: {},
   layoutData: [{ moduleName: 'Hello' }],
@@ -129,24 +130,24 @@ describe('module build: the hello fixture', () => {
   it('renders the island (module layout around the page) on the server', () => {
     const hello = mod.routes.find((r) => r.pattern === '/m/hello')!
     const { html } = hello.page!.render(
-      props({ data: { dbOk: true }, form: { greeting: 'Hello, Ada!' } }),
+      props({ data: { dbOk: true }, form: { greeting: 'Hello, Ada!' }, route: '/m/hello' }),
     )
     expect(html).toContain('Hello module')
     expect(html).toContain('Hello from the hello module.')
     expect(html).toContain('database ok')
     expect(html).toContain('Hello, Ada!')
     const named = mod.routes.find((r) => r.pattern === '/m/hello/[name]')!
-    expect(named.page!.render(props({ data: { text: 'Hello, Cy!' } })).html).toContain('Hello, Cy!')
+    expect(named.page!.render(props({ data: { text: 'Hello, Cy!' }, route: '/m/hello/[name]' })).html).toContain('Hello, Cy!')
   })
 
   it("server render: $app/state's page.data is the core's layout data (coreData) + the module's", () => {
     const named = mod.routes.find((r) => r.pattern === '/m/hello/[name]')!
     const inShell = named.page!.render({
-      ...props({ data: { text: 'Hi' } }),
+      ...props({ data: { text: 'Hi' }, route: '/m/hello/[name]' }),
       coreData: { shell: { user: 'u1' } },
     })
     expect(inShell.html).toContain('inside the shell')
-    expect(named.page!.render(props({ data: { text: 'Hi' } })).html).not.toContain(
+    expect(named.page!.render(props({ data: { text: 'Hi' }, route: '/m/hello/[name]' })).html).not.toContain(
       'inside the shell',
     )
   })
@@ -219,7 +220,7 @@ describe('module build: the hello fixture', () => {
       room: 'hello room',
     })
     const guard = mod.routes.find((r) => r.pattern === '/m/hello/guard')!
-    expect(guard.page!.render(props({})).html).toContain('blocked 0')
+    expect(guard.page!.render(props({ route: '/m/hello/guard' })).html).toContain('blocked 0')
   })
 
   it('§13: bridged specifiers: the island entry reads the core service, the server render an empty keeper', () => {
@@ -228,7 +229,7 @@ describe('module build: the hello fixture', () => {
     expect(client).toContain('presence.focus')
     // The core keeper's context getter never reaches the island (it would throw outside the core tree).
     expect(client).not.toContain('getPresenceFocus() works only under the nucleus layout')
-    expect(presence.page!.render(props({})).html).toContain('focus: none')
+    expect(presence.page!.render(props({ route: '/m/hello/presence' })).html).toContain('focus: none')
   })
 
   it('§11: lists the port and the embed in module.json; the embed loads, acts and renders', async () => {

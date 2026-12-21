@@ -39,7 +39,8 @@ describe('company glance (the dashboard’s Projects readings)', () => {
     await expect.element(page.getByTestId('dashboard-glance-next')).toBeInTheDocument()
     for (const id of ['dashboard-glance-active', 'dashboard-glance-closed', 'dashboard-glance-next']) {
       const cls = page.getByTestId(id).element().className
-      expect(cls).toMatch(/\btext-\[15px\]/)
+      // The kit's type scale (owner 2026-12-21): the section size, never a hand-set one.
+      expect(cls).toMatch(/\btype-section\b/)
       expect(cls).not.toMatch(/font-display|font-light|text-\[(?:[2-9]\d)px\]|tracking-/)
     }
     // Nothing in the glance uses the second (mono) font.

@@ -200,7 +200,7 @@
           {#each data.items as doc (doc.id)}
             <Table.Row data-testid="archive-row">
               <Table.Cell>
-                <a class="font-medium underline-offset-4 hover:underline" href={resolve('/ledger/archive/[id]', { id: doc.id })}>{doc.number}</a>
+                <a class="font-medium underline-offset-4 hover:underline" href={resolve('/(nucleus)/ledger/archive/[id]', { id: doc.id })}>{doc.number}</a>
               </Table.Cell>
               <Table.Cell><Text truncate class="max-w-56">{doc.filename}</Text></Table.Cell>
               <Table.Cell>{docTypeLabel(doc.docType)}</Table.Cell>

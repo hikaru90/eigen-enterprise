@@ -66,13 +66,13 @@ describe('ai-usage-overview.svelte', () => {
   it('the active period pill is the lit pill on the track, the inactive ones muted (Contribute 5e9d1936)', async () => {
     render(AiUsageOverview, { overview, period: '7', scope: 'company', calls: [] })
     const nav = page.getByRole('navigation', { name: 'Period' })
-    // Owner 2026-12-20: one tab style everywhere — the current one is the lit light pill (surface-light).
+    // Owner 2026-12-21: one tab style everywhere — the kit's PillTabs; the current one carries the sliding pill.
     const active = nav.getByRole('link', { name: 'Last 7 days' })
-    await expect.element(active).toHaveClass('surface-light')
+    await expect.element(active).toHaveAttribute('data-pill-on', '')
     await expect.element(active).toHaveAttribute('aria-current', 'page')
     await expect.element(active).not.toHaveClass('text-muted-foreground')
     const inactive = nav.getByRole('link', { name: 'Last 30 days' })
-    await expect.element(inactive).not.toHaveClass('surface-light')
+    await expect.element(inactive).not.toHaveAttribute('data-pill-on')
     await expect.element(inactive).not.toHaveAttribute('aria-current')
     await expect.element(inactive).toHaveClass('text-muted-foreground')
   })

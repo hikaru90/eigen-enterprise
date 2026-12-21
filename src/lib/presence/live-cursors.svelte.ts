@@ -113,6 +113,8 @@ export class LiveCursors {
 
   #apply(frames: CursorFrame[]): void {
     const at = this.env.now()
+    // A scratch map, spread into the reactive `cursors` array below: nothing reads it reactively.
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity
     const next = new Map(this.cursors.map((c) => [c.userId, c]))
     for (const f of frames) {
       if (!f.point) next.delete(f.userId)

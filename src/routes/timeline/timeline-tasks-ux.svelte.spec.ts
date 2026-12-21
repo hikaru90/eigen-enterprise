@@ -62,9 +62,9 @@ describe('Memory Tasks UX (Contributions 7f44bcfa & ea945d0b)', () => {
     const tabs = Array.from(document.querySelectorAll('[role="tab"]'))
     expect(tabs).toHaveLength(3)
     expect(tabs.map((el) => el.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-      '3 To do',
-      '2 Overdue',
-      '1 Done',
+      'To do 3',
+      'Overdue 2',
+      'Done 1',
     ])
 
     await page.getByRole('tab', { name: /Overdue/ }).click()
@@ -183,9 +183,9 @@ describe('Memory Tasks UX (Contributions 7f44bcfa & ea945d0b)', () => {
 
     const tabs = Array.from(document.querySelectorAll('[role="tab"]'))
     expect(tabs.map((el) => el.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-      '1 To do',
-      '1 Overdue',
-      '0 Done',
+      'To do 1',
+      'Overdue 1',
+      'Done 0',
     ])
 
     await page.getByRole('button', { name: /^Submit VAT return/ }).click()

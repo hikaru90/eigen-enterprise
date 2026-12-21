@@ -1647,7 +1647,9 @@
                 "kind": {
                   "type": "string"
                 },
-                "payload": {},
+                "payload": {
+                  "description": "The event as the archive ledger recorded it (its shape depends on kind)."
+                },
                 "seq": {
                   "type": "number"
                 }
@@ -61617,6 +61619,50 @@
                     "null"
                   ]
                 },
+                "last": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "type": "string"
+                        },
+                        "author": {
+                          "enum": [
+                            "visitor",
+                            "bot",
+                            "person"
+                          ],
+                          "type": "string"
+                        },
+                        "failed": {
+                          "type": "boolean"
+                        },
+                        "personId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "author",
+                        "failed",
+                        "personId",
+                        "text"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The newest message: who wrote it, its first 160 characters, when, and whether it failed to be answered."
+                },
                 "lastMessageAt": {
                   "type": "string"
                 },
@@ -61717,6 +61763,7 @@
                 "id",
                 "identity",
                 "language",
+                "last",
                 "lastMessageAt",
                 "mood",
                 "plan",

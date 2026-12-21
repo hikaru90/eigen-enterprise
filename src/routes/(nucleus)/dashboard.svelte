@@ -840,7 +840,7 @@
         {/each}
         {#each tasks.updates as task (task.id)}
           <li class={itemRow} data-testid="dashboard-task-update">
-            <a href="{tasksPage}#assigned-{task.id}" class={rowText} data-testid="dashboard-task-open">{@render lines(updateLine(task), metaLine(task))}</a>
+            <a href="{tasksPage}#assigned-{task.id}" class={rowText} data-testid="dashboard-task-open">{@render lines(updateLine(task) ?? task.title, metaLine(task))}</a>
             <span class={actions}>
               <form method="POST" action="{tasksPage}?/seen" use:enhance class="flex">
                 <input type="hidden" name="task_id" value={task.id} />

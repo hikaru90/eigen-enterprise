@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path'
  * plaintext sha256, so a blob moved under another name does not open.
  */
 
-export interface ArchiveStore {
+export type ArchiveStore = {
   put(bytes: Uint8Array): Promise<{ sha256: string; size: number; existed: boolean }>
   get(sha256: string): Promise<Buffer>
   has(sha256: string): Promise<boolean>

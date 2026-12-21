@@ -142,6 +142,8 @@ export const CORE_ROUTES: readonly string[] = [
   '/contribute',
   '/coworkers',
   '/settings',
+  // The business ledger (plan/phase-business-ledger.md): the core's GoBD archive, Pro only.
+  '/ledger',
   // What changed in each release (kernel.whats_new over src/lib/changelog.ts): the core's, for everyone.
   '/whats-new',
   // The generic module page; each plugin's /m/<id> belongs to that plugin.
@@ -157,6 +159,8 @@ export const CORE_ROUTES: readonly string[] = [
   '/api/agent',
   '/api/agents',
   '/api/approvals',
+  // Live cursors on every page (presence): the core's, whichever module's page they are on.
+  '/api/presence',
   // Dictation in the assistant (and every mic) uses the capture transcription endpoints.
   '/api/capture/transcribe',
   '/api/capture/transcribe-chunk',

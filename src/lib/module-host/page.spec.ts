@@ -110,6 +110,8 @@ describe('page load', () => {
       url: 'https://os.test/m/hello/42',
       params: { id: '42' },
       status: 200,
+      // One client entry per module: the page island names its route so the entry shows that page.
+      route: '/m/hello/[id]',
     }
     // The core's layout data reaches the server render (page.data inside the module) …
     expect(render).toHaveBeenCalledWith({ ...props, coreData: { user: 'u1' } })

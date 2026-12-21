@@ -18,9 +18,8 @@
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
   import { rememberedParams } from '$lib/stores/remembered-view'
-  import TimelineDateRangeDial, {
-    type TimelineDateRangeValue,
-  } from '../../../../timeline/timeline-date-range-dial.svelte'
+  import type { TimelineDateRangeValue } from '$lib/memory/timeline-date-range'
+  import TimelineDateRangeDial from '../../../../timeline/timeline-date-range-dial.svelte'
   import TimelineShell from '../../../../timeline/timeline-shell.svelte'
   import AssignedTaskRow from './assigned-task-row.svelte'
 

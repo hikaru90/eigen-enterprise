@@ -154,6 +154,9 @@ describe('buildShellNav', () => {
       '/m/memory/capture',
       '/m/memory/overview',
       '/m/memory/settings',
+      // The business ledger is a Company section (owner 2026-12-21).
+      '/ledger/archive',
+      '/ledger',
     ])
     for (const [path, id] of [
       ['/coworkers', 'company'],

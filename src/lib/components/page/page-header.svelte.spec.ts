@@ -19,7 +19,9 @@ async function applyTailwind(): Promise<void> {
   for (const el of document.querySelectorAll<HTMLElement>('[class]')) {
     for (const c of el.getAttribute('class')?.split(/\s+/) ?? []) if (c) classes.add(c)
   }
-  const compiler = await compile(`${theme}\n${preflight}\n@tailwind utilities;`)
+  // The kit's size tokens (src/routes/layout.css :root, owner 2026-12-21) the title row is built from.
+  const kit = ':root { --control-h: 2rem; --icon: 1rem; --title-row-h: 5rem; }'
+  const compiler = await compile(`${theme}\n${preflight}\n${kit}\n@tailwind utilities;`)
   style?.remove()
   style = document.createElement('style')
   style.textContent = compiler.build([...classes])
