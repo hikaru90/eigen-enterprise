@@ -3,6 +3,9 @@ import postgres from 'postgres'
 import { becomeCompanyOwner, type CompanyOwnerSwap } from './company-owner'
 import { completeProfileStepInUi, completeProfileViaApi, profileNames, registerUser, waitForHydration } from './test-helpers'
 
+/** The provider prompt: the wizard's heading ('…provider.') or the dashboard's set-up notice ('…provider'). */
+const PROVIDER_PROMPT = /^Connect your AI provider\.?$/
+
 /**
  * The workspace fixes from the multi-member proof run (plan/phase-workspace.md),
  * driven with real members in separate browsers:
@@ -137,7 +140,7 @@ test('workspace fixes: name, invite landing, sidebar, read-first editing, paths,
   await completeProfileStepInUi(b, { firstName: 'Ben', lastName: 'Baker' })
   await expect(b.getByTestId('member-welcome')).toBeVisible()
   await expect(b.getByTestId('skip-onboarding')).toHaveCount(0)
-  await expect(b.getByText('Connect your AI provider.')).toHaveCount(0)
+  await expect(b.getByText(PROVIDER_PROMPT)).toHaveCount(0)
   await b.screenshot({ path: `${SHOTS}/03-ben-lands-in-member-welcome.png` })
   await waitForHydration(b)
   await b.getByTestId('member-welcome-skip').click()
@@ -147,7 +150,7 @@ test('workspace fixes: name, invite landing, sidebar, read-first editing, paths,
   await b.goto('/')
   await expect(b.getByTestId('shell-sidebar')).toBeVisible()
   await expect(b.getByTestId('skip-onboarding')).toHaveCount(0)
-  await expect(b.getByText('Connect your AI provider.')).toHaveCount(0)
+  await expect(b.getByText(PROVIDER_PROMPT)).toHaveCount(0)
   await b.screenshot({ path: `${SHOTS}/04-ben-home-no-onboarding.png` })
 
   const ctxA = await browser.newContext(vp)

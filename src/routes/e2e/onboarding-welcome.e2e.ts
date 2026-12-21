@@ -3,6 +3,9 @@ import postgres from 'postgres'
 import { becomeCompanyOwner, type CompanyOwnerSwap } from './company-owner'
 import { completeProfileStepInUi, gotoHydrated, loginUser, registerUser, signOut } from './test-helpers'
 
+/** The provider prompt: the wizard's heading ('…provider.') or the dashboard's set-up notice ('…provider'). */
+const PROVIDER_PROMPT = /^Connect your AI provider\.?$/
+
 /**
  * Phase-2e: the boot sequence is the FIRST screen on `/` for every production
  * user who has not completed it — a cinematic first run (orb, greeting, name,
@@ -311,7 +314,7 @@ test.describe('welcome boot sequence', () => {
 
     // Skipped, but no provider yet: the hard gate takes over — no provider, no
     // product. The boot sequence never comes back on top of it.
-    await expect(page.getByText('Connect your AI provider.')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText(PROVIDER_PROMPT)).toBeVisible({ timeout: 15_000 })
     await expect(page.getByTestId('welcome-wizard')).not.toBeVisible()
 
     await saveApiKeyViaApi(page)

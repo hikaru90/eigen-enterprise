@@ -2,6 +2,9 @@ import { expect, test, type Page } from './e2e-test'
 import postgres from 'postgres'
 import { registerUser } from './test-helpers'
 
+/** The provider prompt: the wizard's heading ('…provider.') or the dashboard's set-up notice ('…provider'). */
+const PROVIDER_PROMPT = /^Connect your AI provider\.?$/
+
 /**
  * The website-founding journey, live: the 2026-10-14 owner bug report, driven
  * through the real chat surface against a real Postgres.
@@ -166,7 +169,7 @@ test.describe('website-founding journey (live)', () => {
     // Skip the tour; the provider gate is next — connect, land in the chat.
     await expectWizard(page)
     await page.getByTestId('skip-onboarding').click()
-    await expect(page.getByText('Connect your AI provider.')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText(PROVIDER_PROMPT)).toBeVisible({ timeout: 15_000 })
     await saveApiKeyViaApi(page)
     await page.goto('/')
     await expect(page.getByTestId('assistant-bar-input')).toBeVisible({ timeout: 15_000 })

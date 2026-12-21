@@ -2,6 +2,9 @@ import { expect, test, type Page } from './e2e-test'
 import { becomeCompanyOwner, type CompanyOwnerSwap } from './company-owner'
 import { registerUser } from './test-helpers'
 
+/** The provider prompt: the wizard's heading ('…provider.') or the dashboard's set-up notice ('…provider'). */
+const PROVIDER_PROMPT = /^Connect your AI provider\.?$/
+
 /**
  * Phase-2a/2b: provider onboarding is two questions (method → provider), catalog-driven,
  * with sign-ins (the Copilot subscription; OpenRouter's key-creating sign-in on the API-key
@@ -21,11 +24,11 @@ const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 51
 
 async function expectChatVisible(page: Page): Promise<void> {
   await expect(page.getByTestId('assistant-bar-input')).toBeVisible({ timeout: 15_000 })
-  await expect(page.getByText('Connect your AI provider.')).not.toBeVisible()
+  await expect(page.getByText(PROVIDER_PROMPT)).not.toBeVisible()
 }
 
 async function expectWizardVisible(page: Page): Promise<void> {
-  await expect(page.getByText('Connect your AI provider.')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText(PROVIDER_PROMPT)).toBeVisible({ timeout: 15_000 })
 }
 
 async function postJson(page: Page, path: string, data: unknown): Promise<{ status: number; body: Record<string, unknown> }> {
