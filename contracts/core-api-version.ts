@@ -43,4 +43,7 @@
 // fault; it was `upstream` before. Additive for the union; a module that maps it requires ^1.13.0.
 // 1.14.0: the business ledger is a Pro feature (owner 2026-12-21) — PlanFeature gains 'ledger' (planOf(ctx).includes /
 // assertIncluded), settings.plan_get gains `ledger`; additive. The ledger module requires ^1.14.0.
-export const CORE_API_VERSION = '1.14.0'
+// 1.15.0: the GoBD archive (plan/phase-business-ledger.md A1) — ctx.archive (`archiveOf(ctx)`: put, get, find, link; no
+// delete or update verb, a module reads back only what it archived; put is Pro-gated, contracts/sdk/official/archive.ts)
+// and the kernel's archive.* tools; additive. A module that archives requires ^1.15.0.
+export const CORE_API_VERSION = '1.15.0'

@@ -1,5 +1,5 @@
 {
-  "coreApi": "1.14.0",
+  "coreApi": "1.15.0",
   "events": [
     {
       "module": "members",
@@ -612,6 +612,2505 @@
         "roles": [
           "admin",
           "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "base64": {
+            "description": "The file’s bytes, base64.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "filename": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "pdf",
+              "ocr_text",
+              "attachment",
+              "thumbnail",
+              "validation_report"
+            ],
+            "type": "string"
+          },
+          "mime": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "base64",
+          "filename",
+          "id",
+          "kind",
+          "mime"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "archive.add_rendition",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "renditionId": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "renditionId",
+          "sha256"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": false,
+            "description": "The full new metadata (a new version; the old one stays).",
+            "properties": {
+              "amounts": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "gross": {
+                      "pattern": "^-?\\d+\\.\\d{2}$",
+                      "type": "string"
+                    },
+                    "net": {
+                      "pattern": "^-?\\d+\\.\\d{2}$",
+                      "type": "string"
+                    },
+                    "rate": {
+                      "type": "string"
+                    },
+                    "tax": {
+                      "pattern": "^-?\\d+\\.\\d{2}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "gross",
+                    "net",
+                    "rate",
+                    "tax"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "counterparty": {
+                "additionalProperties": false,
+                "properties": {
+                  "contactId": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "vatId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              },
+              "currency": {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              "direction": {
+                "enum": [
+                  "in",
+                  "out",
+                  "internal"
+                ],
+                "type": "string"
+              },
+              "docType": {
+                "enum": [
+                  "invoice_in",
+                  "invoice_out",
+                  "credit_note",
+                  "receipt",
+                  "bank_statement",
+                  "contract",
+                  "offer",
+                  "order",
+                  "order_confirmation",
+                  "complaint",
+                  "letter_in",
+                  "letter_out",
+                  "payroll",
+                  "assessment_notice",
+                  "tax_return",
+                  "annual_statement",
+                  "procedure_doc",
+                  "other"
+                ],
+                "type": "string"
+              },
+              "documentDate": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              "dueDate": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "number": {
+                "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "docType"
+            ],
+            "type": "object"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "retentionClass": {
+            "enum": [
+              "voucher",
+              "business_letter",
+              "books",
+              "tax_other"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "archive.amend",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "retainUntil": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "number",
+          "retainUntil",
+          "version"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "archive.counts",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "type": "number"
+                },
+                "retentionClass": {
+                  "enum": [
+                    "voucher",
+                    "business_letter",
+                    "books",
+                    "tax_other"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "active",
+                    "voided"
+                  ],
+                  "type": "string"
+                },
+                "year": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "count",
+                "retentionClass",
+                "status",
+                "year"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "counts"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "renditionId": {
+            "description": "A rendition instead of the original.",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "archive.file",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "base64": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "mime": {
+            "type": "string"
+          },
+          "size": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "base64",
+          "filename",
+          "mime",
+          "size"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "archive.get",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "document": {
+            "additionalProperties": false,
+            "properties": {
+              "createdAt": {
+                "type": "string"
+              },
+              "createdBy": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "name"
+                ],
+                "type": "object"
+              },
+              "currentVersion": {
+                "type": "number"
+              },
+              "documentDate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "filename": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "mime": {
+                "type": "string"
+              },
+              "number": {
+                "type": "string"
+              },
+              "originalSha256": {
+                "type": "string"
+              },
+              "receivedAt": {
+                "type": "string"
+              },
+              "retainUntil": {
+                "type": "string"
+              },
+              "retentionClass": {
+                "enum": [
+                  "voucher",
+                  "business_letter",
+                  "books",
+                  "tax_other"
+                ],
+                "type": "string"
+              },
+              "size": {
+                "type": "number"
+              },
+              "source": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "upload",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "mail",
+                        "type": "string"
+                      },
+                      "messageId": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "messageId"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "fileId": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "kind": {
+                        "const": "drive",
+                        "type": "string"
+                      },
+                      "revisionId": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "fileId",
+                      "kind"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "module",
+                        "type": "string"
+                      },
+                      "moduleId": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "ref": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "moduleId",
+                      "ref"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "accounting",
+                        "type": "string"
+                      },
+                      "ref": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "ref"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "voided"
+                ],
+                "type": "string"
+              },
+              "voidReason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "createdAt",
+              "createdBy",
+              "currentVersion",
+              "documentDate",
+              "filename",
+              "id",
+              "mime",
+              "number",
+              "originalSha256",
+              "receivedAt",
+              "retainUntil",
+              "retentionClass",
+              "size",
+              "source",
+              "status",
+              "voidReason"
+            ],
+            "type": "object"
+          },
+          "holds": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {
+                  "type": "string"
+                },
+                "createdBy": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "documentIds": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "fiscalYear": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "enum": [
+                    "audit",
+                    "appeal",
+                    "litigation",
+                    "reservation",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "releaseReason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "releasedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "releasedBy": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "kind",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "createdAt",
+                "createdBy",
+                "documentIds",
+                "fiscalYear",
+                "id",
+                "note",
+                "reason",
+                "releaseReason",
+                "releasedAt",
+                "releasedBy"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "links": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "actor": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "relation": {
+                  "type": "string"
+                },
+                "toRef": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "actor",
+                "at",
+                "id",
+                "relation",
+                "toRef"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "metadata": {
+            "additionalProperties": false,
+            "properties": {
+              "amounts": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "gross": {
+                      "pattern": "^-?\\d+\\.\\d{2}$",
+                      "type": "string"
+                    },
+                    "net": {
+                      "pattern": "^-?\\d+\\.\\d{2}$",
+                      "type": "string"
+                    },
+                    "rate": {
+                      "type": "string"
+                    },
+                    "tax": {
+                      "pattern": "^-?\\d+\\.\\d{2}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "gross",
+                    "net",
+                    "rate",
+                    "tax"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "counterparty": {
+                "additionalProperties": false,
+                "properties": {
+                  "contactId": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "vatId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              },
+              "currency": {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              "direction": {
+                "enum": [
+                  "in",
+                  "out",
+                  "internal"
+                ],
+                "type": "string"
+              },
+              "docType": {
+                "enum": [
+                  "invoice_in",
+                  "invoice_out",
+                  "credit_note",
+                  "receipt",
+                  "bank_statement",
+                  "contract",
+                  "offer",
+                  "order",
+                  "order_confirmation",
+                  "complaint",
+                  "letter_in",
+                  "letter_out",
+                  "payroll",
+                  "assessment_notice",
+                  "tax_return",
+                  "annual_statement",
+                  "procedure_doc",
+                  "other"
+                ],
+                "type": "string"
+              },
+              "documentDate": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              "dueDate": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "number": {
+                "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "docType"
+            ],
+            "type": "object"
+          },
+          "renditions": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "actor": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "filename": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "pdf",
+                    "ocr_text",
+                    "attachment",
+                    "thumbnail",
+                    "validation_report"
+                  ],
+                  "type": "string"
+                },
+                "mime": {
+                  "type": "string"
+                },
+                "sha256": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "actor",
+                "createdAt",
+                "filename",
+                "id",
+                "kind",
+                "mime",
+                "sha256"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "document",
+          "holds",
+          "links",
+          "metadata",
+          "renditions"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "archive.history",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "actor": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "payload": {},
+                "seq": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "actor",
+                "at",
+                "hash",
+                "kind",
+                "payload",
+                "seq"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "versions": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "actor": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "anyOf": [
+                    {
+                      "oneOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "by": {
+                              "const": "person",
+                              "type": "string"
+                            },
+                            "userId": {
+                              "minLength": 1,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "by",
+                            "userId"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "by": {
+                              "const": "module",
+                              "type": "string"
+                            },
+                            "moduleId": {
+                              "minLength": 1,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "by",
+                            "moduleId"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "by": {
+                              "const": "decision",
+                              "type": "string"
+                            },
+                            "confidence": {
+                              "maximum": 1,
+                              "minimum": 0,
+                              "type": "number"
+                            },
+                            "kind": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "kindVersion": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "model": {
+                              "minLength": 1,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "by",
+                            "confidence",
+                            "kind",
+                            "kindVersion",
+                            "model"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "metadata": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "amounts": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "gross": {
+                            "pattern": "^-?\\d+\\.\\d{2}$",
+                            "type": "string"
+                          },
+                          "net": {
+                            "pattern": "^-?\\d+\\.\\d{2}$",
+                            "type": "string"
+                          },
+                          "rate": {
+                            "type": "string"
+                          },
+                          "tax": {
+                            "pattern": "^-?\\d+\\.\\d{2}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "gross",
+                          "net",
+                          "rate",
+                          "tax"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "counterparty": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "contactId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "vatId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    "currency": {
+                      "pattern": "^[A-Z]{3}$",
+                      "type": "string"
+                    },
+                    "direction": {
+                      "enum": [
+                        "in",
+                        "out",
+                        "internal"
+                      ],
+                      "type": "string"
+                    },
+                    "docType": {
+                      "enum": [
+                        "invoice_in",
+                        "invoice_out",
+                        "credit_note",
+                        "receipt",
+                        "bank_statement",
+                        "contract",
+                        "offer",
+                        "order",
+                        "order_confirmation",
+                        "complaint",
+                        "letter_in",
+                        "letter_out",
+                        "payroll",
+                        "assessment_notice",
+                        "tax_return",
+                        "annual_statement",
+                        "procedure_doc",
+                        "other"
+                      ],
+                      "type": "string"
+                    },
+                    "documentDate": {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                      "type": "string"
+                    },
+                    "dueDate": {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                      "type": "string"
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "tags": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "docType"
+                  ],
+                  "type": "object"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "retentionClass": {
+                  "enum": [
+                    "voucher",
+                    "business_letter",
+                    "books",
+                    "tax_other"
+                  ],
+                  "type": "string"
+                },
+                "version": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "actor",
+                "at",
+                "evidence",
+                "metadata",
+                "reason",
+                "retentionClass",
+                "version"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "events",
+          "versions"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "description": "Exactly one of these shapes: {fiscalYear, reason, note?} | {documentIds, reason, note?}",
+        "properties": {
+          "documentIds": {
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "fiscalYear": {
+            "maximum": 9999,
+            "minimum": 1900,
+            "type": "integer"
+          },
+          "note": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "audit",
+              "appeal",
+              "litigation",
+              "reservation",
+              "other"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "archive.hold",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "holdId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "holdId"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "description": "true: only holds still in force; false: only released ones.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "archive.holds",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "holds": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {
+                  "type": "string"
+                },
+                "createdBy": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "documentIds": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "fiscalYear": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "enum": [
+                    "audit",
+                    "appeal",
+                    "litigation",
+                    "reservation",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "releaseReason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "releasedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "releasedBy": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "kind",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "createdAt",
+                "createdBy",
+                "documentIds",
+                "fiscalYear",
+                "id",
+                "note",
+                "reason",
+                "releaseReason",
+                "releasedAt",
+                "releasedBy"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "holds"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "archive.law",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "classes": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "basis": {
+                  "type": "string"
+                },
+                "lawYears": {
+                  "type": "number"
+                },
+                "retentionClass": {
+                  "enum": [
+                    "voucher",
+                    "business_letter",
+                    "books",
+                    "tax_other"
+                  ],
+                  "type": "string"
+                },
+                "years": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "basis",
+                "lawYears",
+                "retentionClass",
+                "years"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "financialInstitution": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "classes",
+          "financialInstitution"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "relation": {
+            "description": "How they relate, e.g. attachment_of, corrects, paid_by.",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "toRef": {
+            "description": "archive:<uuid>, mail:<id>, drive:<id> or acc:booking:<id>.",
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "relation",
+          "toRef"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "archive.link",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "linkId": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "linkId",
+          "number"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "nextCursor of the previous page.",
+            "type": "string"
+          },
+          "docType": {
+            "enum": [
+              "invoice_in",
+              "invoice_out",
+              "credit_note",
+              "receipt",
+              "bank_statement",
+              "contract",
+              "offer",
+              "order",
+              "order_confirmation",
+              "complaint",
+              "letter_in",
+              "letter_out",
+              "payroll",
+              "assessment_notice",
+              "tax_return",
+              "annual_statement",
+              "procedure_doc",
+              "other"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "q": {
+            "description": "Text in the filename, the archive number or the counterparty’s name.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "retentionClass": {
+            "enum": [
+              "voucher",
+              "business_letter",
+              "books",
+              "tax_other"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "voided"
+            ],
+            "type": "string"
+          },
+          "year": {
+            "description": "The fiscal year (the year the retention period starts after).",
+            "maximum": 9999,
+            "minimum": 1900,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "archive.list",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "counterpartyName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "createdBy": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "currentVersion": {
+                  "type": "number"
+                },
+                "docType": {
+                  "enum": [
+                    "invoice_in",
+                    "invoice_out",
+                    "credit_note",
+                    "receipt",
+                    "bank_statement",
+                    "contract",
+                    "offer",
+                    "order",
+                    "order_confirmation",
+                    "complaint",
+                    "letter_in",
+                    "letter_out",
+                    "payroll",
+                    "assessment_notice",
+                    "tax_return",
+                    "annual_statement",
+                    "procedure_doc",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "documentDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "filename": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "mime": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "originalSha256": {
+                  "type": "string"
+                },
+                "receivedAt": {
+                  "type": "string"
+                },
+                "retainUntil": {
+                  "type": "string"
+                },
+                "retentionClass": {
+                  "enum": [
+                    "voucher",
+                    "business_letter",
+                    "books",
+                    "tax_other"
+                  ],
+                  "type": "string"
+                },
+                "size": {
+                  "type": "number"
+                },
+                "source": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "upload",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "mail",
+                          "type": "string"
+                        },
+                        "messageId": {
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "messageId"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "fileId": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "drive",
+                          "type": "string"
+                        },
+                        "revisionId": {
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "fileId",
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "module",
+                          "type": "string"
+                        },
+                        "moduleId": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "ref": {
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "moduleId",
+                        "ref"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "accounting",
+                          "type": "string"
+                        },
+                        "ref": {
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "ref"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "active",
+                    "voided"
+                  ],
+                  "type": "string"
+                },
+                "voidReason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "counterpartyName",
+                "createdAt",
+                "createdBy",
+                "currentVersion",
+                "docType",
+                "documentDate",
+                "filename",
+                "id",
+                "mime",
+                "number",
+                "originalSha256",
+                "receivedAt",
+                "retainUntil",
+                "retentionClass",
+                "size",
+                "source",
+                "status",
+                "voidReason"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "base64": {
+            "description": "The file’s bytes, base64.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "filename": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": false,
+            "description": "docType is required; documentDate (YYYY-MM-DD) starts the retention period with the receipt year, whichever is later.",
+            "properties": {
+              "amounts": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "gross": {
+                      "pattern": "^-?\\d+\\.\\d{2}$",
+                      "type": "string"
+                    },
+                    "net": {
+                      "pattern": "^-?\\d+\\.\\d{2}$",
+                      "type": "string"
+                    },
+                    "rate": {
+                      "type": "string"
+                    },
+                    "tax": {
+                      "pattern": "^-?\\d+\\.\\d{2}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "gross",
+                    "net",
+                    "rate",
+                    "tax"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "counterparty": {
+                "additionalProperties": false,
+                "properties": {
+                  "contactId": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "vatId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              },
+              "currency": {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              "direction": {
+                "enum": [
+                  "in",
+                  "out",
+                  "internal"
+                ],
+                "type": "string"
+              },
+              "docType": {
+                "enum": [
+                  "invoice_in",
+                  "invoice_out",
+                  "credit_note",
+                  "receipt",
+                  "bank_statement",
+                  "contract",
+                  "offer",
+                  "order",
+                  "order_confirmation",
+                  "complaint",
+                  "letter_in",
+                  "letter_out",
+                  "payroll",
+                  "assessment_notice",
+                  "tax_return",
+                  "annual_statement",
+                  "procedure_doc",
+                  "other"
+                ],
+                "type": "string"
+              },
+              "documentDate": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              "dueDate": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "number": {
+                "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "docType"
+            ],
+            "type": "object"
+          },
+          "mime": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "receivedAt": {
+            "description": "When the document was received (ISO); default now.",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "retentionClass": {
+            "description": "voucher 8 years (10 for financial institutions), business_letter 6, books 10, tax_other 6 (archive.law).",
+            "enum": [
+              "voucher",
+              "business_letter",
+              "books",
+              "tax_other"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "base64",
+          "filename",
+          "metadata",
+          "mime",
+          "retentionClass"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "archive.put",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "documentId": {
+            "type": "string"
+          },
+          "existing": {
+            "type": "boolean"
+          },
+          "number": {
+            "type": "string"
+          },
+          "retainUntil": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "documentId",
+          "existing",
+          "number",
+          "retainUntil"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "holdId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "holdId",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "archive.release",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "holdId": {
+            "type": "string"
+          },
+          "released": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "holdId",
+          "released"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "financialInstitution": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "financialInstitution"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "archive.set_settings",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "extended": {
+            "type": "number"
+          },
+          "financialInstitution": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "extended",
+          "financialInstitution"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "archive.settings",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "financialInstitution": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "financialInstitution",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "archive.verify",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "blobs": {
+            "additionalProperties": false,
+            "properties": {
+              "bad": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "reason": {
+                      "type": "string"
+                    },
+                    "sha256": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "reason",
+                    "sha256"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "checked": {
+                "type": "number"
+              },
+              "ok": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "bad",
+              "checked",
+              "ok"
+            ],
+            "type": "object"
+          },
+          "ledger": {
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "type": "number"
+                  },
+                  "headHash": {
+                    "type": "string"
+                  },
+                  "headSeq": {
+                    "type": "number"
+                  },
+                  "ok": {
+                    "const": true,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "count",
+                  "headHash",
+                  "headSeq",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "type": "number"
+                  },
+                  "firstBadSeq": {
+                    "type": "number"
+                  },
+                  "ok": {
+                    "const": false,
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "count",
+                  "firstBadSeq",
+                  "ok",
+                  "reason"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "blobs",
+          "ledger"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "archive.void",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "const": "voided",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "status"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
         ]
       }
     },

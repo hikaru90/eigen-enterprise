@@ -5,6 +5,7 @@ import { appendLedgerEvent } from '$lib/server/ledger/append'
 import { periodStartYear, retainUntil as computeRetainUntil } from './retention'
 import type { ArchiveStore } from './store'
 import {
+  ArchiveError,
   ARCHIVED_CLASSES,
   archiveMetadataSchema,
   archiveSourceSchema,
@@ -56,19 +57,19 @@ function event(tx: Tx, actor: ActorSnapshot, kind: string, subjectId: string | n
 
 function assertClass(cls: string): asserts cls is ArchivedClass {
   if (!(ARCHIVED_CLASSES as readonly string[]).includes(cls))
-    throw new Error(`"${cls}" is not an archived retention class (one of ${ARCHIVED_CLASSES.join(', ')}); carriers and not-required documents are never archived`)
+    throw new ArchiveError('invalid', `"${cls}" is not an archived retention class (one of ${ARCHIVED_CLASSES.join(', ')}); carriers and not-required documents are never archived`)
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** A Postgres uuid[] literal (drizzle would expand a JS array into a tuple). */
 function uuidArray(ids: string[]): string {
-  for (const id of ids) if (!UUID.test(id)) throw new Error(`"${id}" is not a document id`)
+  for (const id of ids) if (!UUID.test(id)) throw new ArchiveError('invalid', `"${id}" is not a document id`)
   return `{${ids.join(',')}}`
 }
 
 function nonEmpty(s: string, what: string): string {
-  if (!s.trim()) throw new Error(`${what} is required`)
+  if (!s.trim()) throw new ArchiveError('invalid', `${what} is required`)
   return s.trim()
 }
 
@@ -161,7 +162,7 @@ function toDoc(r: DocRow): ArchiveDocument {
 
 async function lockDoc(tx: Tx, id: string): Promise<ArchiveDocument> {
   const [r] = rows<DocRow>(await tx.execute(sql`SELECT ${DOC_COLUMNS} FROM archive_documents d WHERE d.id = ${id} FOR UPDATE`))
-  if (!r) throw new Error(`archived document ${id} not found`)
+  if (!r) throw new ArchiveError('not_found', `archived document ${id} not found`)
   return toDoc(r)
 }
 
@@ -197,9 +198,9 @@ export async function archivePut(
   const source = plain(archiveSourceSchema.parse(input.source))
   const evidence = plain(classEvidenceSchema.parse(input.evidence))
   const metadata = plain(archiveMetadataSchema.parse(input.metadata))
-  if (input.bytes.byteLength === 0) throw new Error('refusing to archive an empty document')
+  if (input.bytes.byteLength === 0) throw new ArchiveError('invalid', 'refusing to archive an empty document')
   const receivedAt = input.receivedAt ?? new Date()
-  if (Number.isNaN(receivedAt.getTime())) throw new Error('receivedAt is not a valid date')
+  if (Number.isNaN(receivedAt.getTime())) throw new ArchiveError('invalid', 'receivedAt is not a valid date')
 
   const blob = await deps.store.put(input.bytes)
   return inTx(deps.db, async (tx) => {
@@ -258,19 +259,20 @@ export async function archiveAmend(
   input: { metadata?: ArchiveMetadata; retentionClass?: ArchivedClass; reason: string },
 ): Promise<{ version: number; retainUntil: string }> {
   const reason = nonEmpty(input.reason, 'a reason for the change')
-  if (input.metadata === undefined && input.retentionClass === undefined) throw new Error('nothing to amend: give metadata or a retention class')
+  if (input.metadata === undefined && input.retentionClass === undefined) throw new ArchiveError('invalid', 'nothing to amend: give metadata or a retention class')
   if (input.retentionClass !== undefined) assertClass(input.retentionClass)
   const nextMeta = input.metadata === undefined ? undefined : plain(archiveMetadataSchema.parse(input.metadata))
   return inTx(deps.db, async (tx) => {
     const doc = await lockDoc(tx, id)
-    if (doc.status === 'voided') throw new Error(`archived document ${doc.number} is voided; its metadata can no longer change`)
+    if (doc.status === 'voided') throw new ArchiveError('voided', `archived document ${doc.number} is voided; its metadata can no longer change`)
     const metadata = nextMeta ?? (await currentMetadata(tx, doc))
     const cls = input.retentionClass ?? doc.retentionClass
     const documentDate = metadata.documentDate ?? null
     const until = computeRetainUntil(cls, documentDate, new Date(doc.receivedAt), { financialInstitution: await financialInstitution(tx) })
     // 'YYYY-MM-DD' strings compare in date order.
     if (until < doc.retainUntil)
-      throw new Error(
+      throw new ArchiveError(
+        'shortening',
         `this change would end the retention of ${doc.number} on ${until} instead of ${doc.retainUntil}: shortening a retention period needs four eyes`,
       )
     const version = doc.currentVersion + 1
@@ -301,7 +303,7 @@ export async function archiveVoid(deps: ArchiveDeps, actor: ActorSnapshot, id: s
   const why = nonEmpty(reason, 'a reason for voiding')
   await inTx(deps.db, async (tx) => {
     const doc = await lockDoc(tx, id)
-    if (doc.status === 'voided') throw new Error(`archived document ${doc.number} is already voided`)
+    if (doc.status === 'voided') throw new ArchiveError('already', `archived document ${doc.number} is already voided`)
     // Bytes, versions and the retention date stay: voiding marks, it never erases.
     await tx.execute(sql`UPDATE archive_documents SET status = 'voided', void_reason = ${why} WHERE id = ${doc.id}`)
     await event(tx, actor, 'voided', doc.id, { number: doc.number, sha256: doc.originalSha256, reason: why })
@@ -313,12 +315,12 @@ export async function archiveLink(deps: ArchiveDeps, actor: ActorSnapshot, id: s
   const rel = nonEmpty(relation, 'a link relation')
   // Structural check of the reference format only (which store it points into), not its meaning.
   if (!/^(archive:[0-9a-f-]{36}|mail:.+|drive:.+|acc:booking:.+)$/.test(ref))
-    throw new Error(`"${ref}" is not a link target (archive:<uuid>, mail:<id>, drive:<id> or acc:booking:<id>)`)
+    throw new ArchiveError('invalid', `"${ref}" is not a link target (archive:<uuid>, mail:<id>, drive:<id> or acc:booking:<id>)`)
   return inTx(deps.db, async (tx) => {
     const doc = await lockDoc(tx, id)
     if (ref.startsWith('archive:')) {
       const [target] = rows<{ id: string }>(await tx.execute(sql`SELECT id FROM archive_documents WHERE id = ${ref.slice('archive:'.length)}`))
-      if (!target) throw new Error(`link target ${ref} is not an archived document`)
+      if (!target) throw new ArchiveError('invalid', `link target ${ref} is not an archived document`)
     }
     const [l] = rows<{ id: string }>(
       await tx.execute(sql`INSERT INTO archive_links (document_id, to_ref, relation, actor) VALUES (${doc.id}, ${ref}, ${rel}, ${JSON.stringify(actor)}::jsonb) RETURNING id`),
@@ -335,10 +337,10 @@ export async function archiveAddRendition(
   id: string,
   input: { bytes: Uint8Array; kind: RenditionKind; mime: string; filename: string },
 ): Promise<{ renditionId: string; sha256: string }> {
-  if (!(RENDITION_KINDS as readonly string[]).includes(input.kind)) throw new Error(`"${input.kind}" is not a rendition kind (${RENDITION_KINDS.join(', ')})`)
+  if (!(RENDITION_KINDS as readonly string[]).includes(input.kind)) throw new ArchiveError('invalid', `"${input.kind}" is not a rendition kind (${RENDITION_KINDS.join(', ')})`)
   const mime = nonEmpty(input.mime, 'mime')
   const filename = nonEmpty(input.filename, 'filename')
-  if (input.bytes.byteLength === 0) throw new Error('refusing to add an empty rendition')
+  if (input.bytes.byteLength === 0) throw new ArchiveError('invalid', 'refusing to add an empty rendition')
   const blob = await deps.store.put(input.bytes)
   return inTx(deps.db, async (tx) => {
     const doc = await lockDoc(tx, id)
@@ -365,16 +367,16 @@ export async function archiveAddRendition(
 export type HoldScope = { fiscalYear: number } | { documentIds: string[] }
 
 export async function archiveHold(deps: ArchiveDeps, actor: ActorSnapshot, scope: HoldScope, reason: HoldReason, note: string | null): Promise<{ holdId: string }> {
-  if (!(HOLD_REASONS as readonly string[]).includes(reason)) throw new Error(`"${reason}" is not a hold reason (${HOLD_REASONS.join(', ')})`)
+  if (!(HOLD_REASONS as readonly string[]).includes(reason)) throw new ArchiveError('invalid', `"${reason}" is not a hold reason (${HOLD_REASONS.join(', ')})`)
   const fiscalYear = 'fiscalYear' in scope ? scope.fiscalYear : null
   const documentIds = 'documentIds' in scope ? [...new Set(scope.documentIds)] : null
-  if (fiscalYear !== null && (!Number.isInteger(fiscalYear) || fiscalYear < 1900 || fiscalYear > 9999)) throw new Error(`${fiscalYear} is not a fiscal year`)
-  if (documentIds !== null && documentIds.length === 0) throw new Error('a hold on documents needs at least one document')
+  if (fiscalYear !== null && (!Number.isInteger(fiscalYear) || fiscalYear < 1900 || fiscalYear > 9999)) throw new ArchiveError('invalid', `${fiscalYear} is not a fiscal year`)
+  if (documentIds !== null && documentIds.length === 0) throw new ArchiveError('invalid', 'a hold on documents needs at least one document')
   return inTx(deps.db, async (tx) => {
     if (documentIds) {
       const found = rows<{ id: string }>(await tx.execute(sql`SELECT id FROM archive_documents WHERE id = ANY(${uuidArray(documentIds)}::uuid[])`))
       const missing = documentIds.filter((d) => !found.some((f) => f.id === d))
-      if (missing.length) throw new Error(`not archived documents: ${missing.join(', ')}`)
+      if (missing.length) throw new ArchiveError('not_found', `not archived documents: ${missing.join(', ')}`)
     }
     const [h] = rows<{ id: string }>(
       await tx.execute(sql`
@@ -391,8 +393,8 @@ export async function archiveRelease(deps: ArchiveDeps, actor: ActorSnapshot, ho
   const why = nonEmpty(reason, 'a reason for releasing the hold')
   await inTx(deps.db, async (tx) => {
     const [h] = rows<{ id: string; released_at: Date | null }>(await tx.execute(sql`SELECT id, released_at FROM archive_holds WHERE id = ${holdId} FOR UPDATE`))
-    if (!h) throw new Error(`hold ${holdId} not found`)
-    if (h.released_at) throw new Error(`hold ${holdId} was already released on ${iso(h.released_at)}`)
+    if (!h) throw new ArchiveError('not_found', `hold ${holdId} not found`)
+    if (h.released_at) throw new ArchiveError('already', `hold ${holdId} was already released on ${iso(h.released_at)}`)
     await tx.execute(sql`UPDATE archive_holds SET released_at = now(), released_by = ${JSON.stringify(actor)}::jsonb, release_reason = ${why} WHERE id = ${holdId}`)
     await event(tx, actor, 'released', null, { holdId, reason: why })
   })
@@ -467,12 +469,12 @@ function decodeCursor(c: string): [string, string] {
   } catch {
     // fall through to the error below
   }
-  throw new Error('invalid archive list cursor')
+  throw new ArchiveError('invalid', 'invalid archive list cursor')
 }
 
 export async function archiveList(deps: Pick<ArchiveDeps, 'db'>, input: ArchiveListInput): Promise<{ items: ArchiveListItem[]; nextCursor: string | null }> {
-  if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 500) throw new Error('limit must be an integer from 1 to 500')
-  if (input.status !== undefined && !(DOCUMENT_STATUSES as readonly string[]).includes(input.status)) throw new Error(`"${input.status}" is not a document status`)
+  if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 500) throw new ArchiveError('invalid', 'limit must be an integer from 1 to 500')
+  if (input.status !== undefined && !(DOCUMENT_STATUSES as readonly string[]).includes(input.status)) throw new ArchiveError('invalid', `"${input.status}" is not a document status`)
   const where: SQL[] = [sql`TRUE`]
   if (input.year !== undefined) where.push(sql`${PERIOD_YEAR} = ${input.year}`)
   if (input.docType !== undefined) where.push(sql`v.metadata->>'docType' = ${input.docType}`)
@@ -557,7 +559,7 @@ export type ArchiveDocumentDetail = {
 export async function archiveGet(deps: Pick<ArchiveDeps, 'db'>, id: string): Promise<ArchiveDocumentDetail> {
   const db = deps.db
   const [r] = rows<DocRow>(await db.execute(sql`SELECT ${DOC_COLUMNS} FROM archive_documents d WHERE d.id = ${id}`))
-  if (!r) throw new Error(`archived document ${id} not found`)
+  if (!r) throw new ArchiveError('not_found', `archived document ${id} not found`)
   const document = toDoc(r)
   const metadata = await currentMetadata(db, document)
   const renditions = rows<{ id: string; kind: RenditionKind; sha256: string; mime: string; filename: string; created_at: Date | string; actor: ActorSnapshot }>(
@@ -589,7 +591,7 @@ export async function archiveHistory(deps: Pick<ArchiveDeps, 'db'>, id: string):
     metadata: ArchiveMetadata
     evidence: ClassEvidence | null
   }>(await db.execute(sql`SELECT version, at, actor, reason, retention_class, metadata, evidence FROM archive_metadata_versions WHERE document_id = ${id} ORDER BY version`))
-  if (versions.length === 0) throw new Error(`archived document ${id} not found`)
+  if (versions.length === 0) throw new ArchiveError('not_found', `archived document ${id} not found`)
   const events = rows<{ seq: string | number; at: Date | string; actor: ActorSnapshot; kind: string; payload: unknown; hash: string }>(
     await db.execute(sql`SELECT seq, at, actor, kind, payload, hash FROM ledger_events WHERE ledger = ${ARCHIVE} AND subject_id = ${id} ORDER BY seq`),
   )
@@ -615,7 +617,7 @@ export async function archiveReadBlob(deps: ArchiveDeps, id: string, renditionId
     : rows<{ sha256: string; mime: string; filename: string }>(
         await deps.db.execute(sql`SELECT original_sha256 AS sha256, mime, filename FROM archive_documents WHERE id = ${id}`),
       )
-  if (!ref) throw new Error(renditionId ? `rendition ${renditionId} of archived document ${id} not found` : `archived document ${id} not found`)
+  if (!ref) throw new ArchiveError('not_found', renditionId ? `rendition ${renditionId} of archived document ${id} not found` : `archived document ${id} not found`)
   return { bytes: await deps.store.get(ref.sha256), mime: ref.mime, filename: ref.filename }
 }
 

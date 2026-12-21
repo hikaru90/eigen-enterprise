@@ -1502,3 +1502,102 @@ export type _SdkConformanceAiReadiness = [
   // The SDK's slots are exactly the core's model slots.
   Assert<Equal<Sdk.AiSlot, import('$lib/server/llm/model-pool').ModelSlot>>,
 ]
+
+// ── GoBD archive (appended, coreApi 1.15.0): ctx.archive ─────────────────────────────────────────
+/**
+ * `ctx.archive` (contracts/sdk/official/archive.ts): the core's archive ($lib/server/archive), imported
+ * when first called. A module archives as itself (source module + ref, evidence module, actor kind
+ * 'service' with the module's name) and reads back only what it archived. No delete, no update.
+ */
+export function officialSdkArchive(kernel: Pick<OfficialToolContext, 'modules'>): Sdk.HostArchive {
+  const live = () => import('$lib/server/archive/live')
+  const service = () => import('$lib/server/archive/service')
+  const actorOf = (moduleId: string) => {
+    const manifest = kernel.modules.get(moduleId)
+    if (!manifest) throw new Error(`module ${moduleId} is not registered: it cannot archive`)
+    return { id: moduleId, kind: 'service' as const, name: manifest.name }
+  }
+  const mine = (moduleId: string, d: { source: { kind: string; moduleId?: string } }) => d.source.kind === 'module' && d.source.moduleId === moduleId
+  const view = (
+    d: import('$lib/server/archive/service').ArchiveDocument,
+    metadata: import('$lib/server/archive/types').ArchiveMetadata,
+  ): Sdk.ModuleArchivedDocument => ({
+    id: d.id,
+    number: d.number,
+    originalSha256: d.originalSha256,
+    filename: d.filename,
+    mime: d.mime,
+    size: d.size,
+    ref: d.source.kind === 'module' ? d.source.ref : '',
+    retentionClass: d.retentionClass,
+    receivedAt: d.receivedAt,
+    documentDate: d.documentDate,
+    retainUntil: d.retainUntil,
+    status: d.status,
+    voidReason: d.voidReason,
+    metadata,
+    createdAt: d.createdAt,
+  })
+  const getMine = async (moduleId: string, id: string) => {
+    const [{ liveArchiveDeps }, { archiveGet }, { ArchiveError }] = await Promise.all([live(), service(), import('$lib/server/archive/types')])
+    try {
+      const d = await archiveGet(liveArchiveDeps(), id)
+      return mine(moduleId, d.document) ? d : null
+    } catch (err) {
+      if (err instanceof ArchiveError && err.code === 'not_found') return null
+      throw err
+    }
+  }
+  return {
+    put: async (moduleId, input) => {
+      const actor = actorOf(moduleId)
+      const { planGate } = await import('$lib/server/plan')
+      await planGate.assertLedger()
+      const [{ liveArchiveDeps }, { archivePut }] = await Promise.all([live(), service()])
+      return archivePut(liveArchiveDeps(), actor, {
+        bytes: input.bytes,
+        filename: input.filename,
+        mime: input.mime,
+        source: { kind: 'module', moduleId, ref: input.ref },
+        retentionClass: input.retentionClass,
+        evidence: { by: 'module', moduleId },
+        metadata: input.metadata,
+      })
+    },
+    get: async (moduleId, id) => {
+      const d = await getMine(moduleId, id)
+      return d ? view(d.document, d.metadata) : null
+    },
+    find: async (moduleId, query) => {
+      const limit = query.limit ?? 50
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error(`module ${moduleId}: archive find limit must be an integer from 1 to 100`)
+      const [{ liveArchiveDeps }, { archiveList, archiveGet }] = await Promise.all([live(), service()])
+      const deps = liveArchiveDeps()
+      const page = await archiveList(deps, {
+        limit,
+        createdBy: moduleId,
+        cursor: query.cursor ?? null,
+        ...(query.q !== undefined ? { q: query.q } : {}),
+        ...(query.year !== undefined ? { year: query.year } : {}),
+        ...(query.docType !== undefined ? { docType: query.docType } : {}),
+      })
+      const items: Sdk.ModuleArchivedDocument[] = []
+      for (const it of page.items.filter((d) => mine(moduleId, d))) items.push(view(it, (await archiveGet(deps, it.id)).metadata))
+      return { items, nextCursor: page.nextCursor }
+    },
+    link: async (moduleId, id, toRef, relation) => {
+      const actor = actorOf(moduleId)
+      if (!(await getMine(moduleId, id))) throw new Error(`module ${moduleId}: archived document ${id} not found (a module links only what it archived)`)
+      const [{ liveArchiveDeps }, { archiveLink }] = await Promise.all([live(), service()])
+      return archiveLink(liveArchiveDeps(), actor, id, toRef, relation)
+    },
+  }
+}
+
+export type _SdkConformanceArchive = [
+  // The SDK's archive shapes are the core's (one source of the law's classes, doc types and metadata).
+  Assert<Equal<Sdk.ArchiveRetentionClass, import('$lib/server/archive/types').ArchivedClass>>,
+  Assert<Equal<Sdk.ArchiveDocType, import('$lib/server/archive/types').DocType>>,
+  Assert<Sdk.ArchiveDocumentMetadata extends import('$lib/server/archive/types').ArchiveMetadata ? true : false>,
+  Assert<import('$lib/server/archive/types').ArchiveMetadata extends Sdk.ArchiveDocumentMetadata ? true : false>,
+]

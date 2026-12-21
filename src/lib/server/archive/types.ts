@@ -83,3 +83,21 @@ export const classEvidenceSchema = z.discriminatedUnion('by', [
     .strict(),
 ])
 export type ClassEvidence = z.infer<typeof classEvidenceSchema>
+
+/**
+ * What the archive refuses, typed so its callers (the kernel's archive tools) map it to a code without
+ * reading the message: not_found (no such document/rendition/hold), invalid (the input breaks a rule),
+ * voided (the document is voided), already (voided or released before), shortening (the change would
+ * end a retention period earlier: four eyes, not this path).
+ */
+export const ARCHIVE_ERROR_CODES = ['not_found', 'invalid', 'voided', 'already', 'shortening'] as const
+export type ArchiveErrorCode = (typeof ARCHIVE_ERROR_CODES)[number]
+
+export class ArchiveError extends Error {
+  readonly code: ArchiveErrorCode
+  constructor(code: ArchiveErrorCode, message: string) {
+    super(message)
+    this.name = 'ArchiveError'
+    this.code = code
+  }
+}

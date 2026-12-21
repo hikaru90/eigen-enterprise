@@ -46,6 +46,7 @@ import { createPlanTools, KERNEL_PLAN_TOOL_NAMES, type PlanPort } from './plan-t
 import { createPatternTools, KERNEL_PATTERN_TOOL_NAMES, type PatternsPort } from './pattern-tools'
 import { createSecurityTools, KERNEL_SECURITY_TOOL_NAMES, type SecurityPort } from './security-tools'
 import { createLedgerTools, KERNEL_LEDGER_TOOL_NAMES, type LedgerPort } from './ledger-tools'
+import { createArchiveTools, KERNEL_ARCHIVE_TOOL_NAMES, type ArchivePort } from './archive-tools'
 import { createSearchTools, KERNEL_SEARCH_TOOL_NAMES, type QuickSearchPort } from './search-tools'
 import { createDashboardTools, KERNEL_DASHBOARD_TOOL_NAMES, type DashboardPort } from './dashboard-tools'
 import { createGreetingTools, KERNEL_GREETING_TOOL_NAMES, type GreetingPort } from './greeting-tools'
@@ -122,6 +123,8 @@ export type RegisterAdminToolsOptions = {
   security?: SecurityPort
   /** Overrides the live business-ledger audit port (tests inject fakes). */
   ledger?: LedgerPort
+  /** Overrides the live GoBD archive port (tests inject fakes). */
+  archive?: ArchivePort
   /** Overrides the gateway embedding behind kernel.tool_search (tests inject fakes). */
   toolSearchEmbedder?: ToolSearchEmbedder
 }
@@ -171,6 +174,7 @@ export async function registerAdminTools(
       ...KERNEL_SHELL_TOOL_NAMES,
       ...KERNEL_SECURITY_TOOL_NAMES,
       ...KERNEL_LEDGER_TOOL_NAMES,
+      ...KERNEL_ARCHIVE_TOOL_NAMES,
       ...KERNEL_TOOL_SEARCH_TOOL_NAMES,
     ].every(
       (name) => kernel.registry.get(name) !== undefined,
@@ -216,6 +220,7 @@ export async function registerAdminTools(
     ...createShellTools({ port: options.shellAttention ?? liveShellAttentionPort() }),
     ...createSecurityTools({ port: options.security ?? liveSecurityPort() }),
     ...createLedgerTools({ port: options.ledger ?? liveLedgerPort() }),
+    ...createArchiveTools({ port: options.archive ?? liveArchivePort() }),
     ...createToolSearchTools({
       tools: () => kernel.registry.list(),
       isToolActive: (name) => kernel.modules.isToolActive(name),
@@ -418,6 +423,31 @@ function liveLedgerPort(): LedgerPort {
     status: async () => (await live()).status(),
     verify: async (ledger) => (await live()).verify(ledger),
     witnessNow: async () => (await live()).witnessNow(),
+  }
+}
+
+/** The live GoBD archive port, loaded on first use (registering the tools touches no server module). */
+function liveArchivePort(): ArchivePort {
+  const live = async () => (await import('$lib/server/archive/live')).liveArchivePort
+  return {
+    member: async (userId) => (await live()).member(userId),
+    assertLedger: async () => (await live()).assertLedger(),
+    list: async (input) => (await live()).list(input),
+    get: async (id) => (await live()).get(id),
+    history: async (id) => (await live()).history(id),
+    readFile: async (id, renditionId) => (await live()).readFile(id, renditionId),
+    counts: async () => (await live()).counts(),
+    holds: async (input) => (await live()).holds(input),
+    settings: async () => (await live()).settings(),
+    put: async (actor, input) => (await live()).put(actor, input),
+    amend: async (actor, id, input) => (await live()).amend(actor, id, input),
+    void: async (actor, id, reason) => (await live()).void(actor, id, reason),
+    link: async (actor, id, toRef, relation) => (await live()).link(actor, id, toRef, relation),
+    addRendition: async (actor, id, input) => (await live()).addRendition(actor, id, input),
+    hold: async (actor, scope, reason, note) => (await live()).hold(actor, scope, reason, note),
+    release: async (actor, holdId, reason) => (await live()).release(actor, holdId, reason),
+    setSettings: async (actor, input) => (await live()).setSettings(actor, input),
+    verify: async () => (await live()).verify(),
   }
 }
 
