@@ -1363,3 +1363,20 @@ select:not([multiple]):not([size]):not([data-slot]) {
   font-size: 0.75rem;
   line-height: 1rem;
 }
+
+/* A page title's mark is the dashboard tiles' icon (owner 2026-12-21: 'the blue colored icons … should
+   replace the ones from the page titles'): the bare line icon in the one accent, no square. Unlayered so it
+   beats the mark's size/rounded utilities, and in the core's stylesheet so every module's own PageTitle copy
+   (vendored SDK) follows without a rebuild; --icon sizes the icon. */
+[data-page-head] .mark {
+  --icon: 1.25rem;
+  width: auto;
+  height: auto;
+  background: none;
+  box-shadow: none;
+  color: var(--tiles-accent);
+}
+/* A switched-off module's title (PageTitle muted). */
+[data-page-head] .mark[data-muted] {
+  color: var(--muted-foreground);
+}

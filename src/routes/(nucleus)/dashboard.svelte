@@ -435,10 +435,7 @@
   >
     <div class="flex min-w-0 items-center gap-1">
       <Heading level={2} class="mr-auto gap-2.5">
-        <!-- The part's mark like the page titles' (owner 2026-12-21: the dashboard's icons as the Messages mark): ink square, white icon, 24px. -->
-        <span class="mark mark-ink size-6 shrink-0 rounded-[0.4375rem]" aria-hidden="true" data-testid="dashboard-section-{id}-mark">
-          <Icon class="size-3.5" strokeWidth={1.75} />
-        </span>
+        <Icon class="size-4 shrink-0 text-(--tiles-accent)" aria-hidden="true" strokeWidth={1.75} />
         <span class="min-w-0 wrap-break-word">{name}</span>
         {#if badge !== null && badge > 0}
           <Text size="small" class="font-normal text-(--tiles-soft) tabular-nums" data-testid="dashboard-section-{id}-count">{count(badge)}</Text>
