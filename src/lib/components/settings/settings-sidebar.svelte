@@ -73,7 +73,7 @@
 
 <div class="flex min-w-0 flex-col gap-1" data-testid="settings-sidebar">
   <label
-    class="flex h-8 items-center gap-2 rounded-full bg-card px-3 text-sm text-muted-foreground focus-within:ring-2 focus-within:ring-ring"
+    class="surface-rim flex h-8 items-center gap-2 rounded-md bg-card px-3 text-sm text-muted-foreground focus-within:ring-2 focus-within:ring-ring"
   >
     <Search class="size-4 shrink-0" aria-hidden="true" strokeWidth={1.75} />
     <input
