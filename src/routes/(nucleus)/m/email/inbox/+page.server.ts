@@ -3,6 +3,10 @@ import type { DraftFields, DraftView } from '../../../../../lib/core-modules/ema
 import type { ComposeDraft, SavedDraft, Upload } from '../../../../../lib/core-modules/email/inbox/send'
 import type { MoveTarget } from '../../../../../lib/core-modules/email/inbox/types'
 import type { Actions, PageServerLoad } from './$types'
+import type { deleteForever } from '../../../../../lib/core-modules/email/inbox/service'
+import { randomUUID } from 'node:crypto'
+import { KernelError } from '$lib/kernel/errors'
+import { appKernel } from '$lib/server/boot'
 import { error, fail, redirect } from '@sveltejs/kit'
 import type { ErrorReport } from '$lib/errors/agent-report'
 import { loadEmbed } from '$lib/module-host/embed'
@@ -16,7 +20,6 @@ import { composeDraft, composeSaved, sendMail } from '../../../../../lib/core-mo
 import {
   assignPersonalMailbox,
   createLabel,
-  deleteForever,
   deleteLabel,
   folderCounts,
   getThread,
@@ -508,7 +511,17 @@ export const actions: Actions = {
     const form = await request.formData()
     return act('deleteForever', 'Deleting mails in Trash for good', async () => {
       const messageIds = form.getAll('messageId').filter((v): v is string => typeof v === 'string' && isUuid(v))
-      return deleteForever(await inboxDeps(), me.userId, { messageIds })
+      // Through the registry, so the permanent delete is a logged tool.executed kernel event (GoBD).
+      try {
+        return (await (await appKernel()).registry.execute(
+          'email.mail_delete_forever',
+          { messageIds },
+          { principal: { id: me.userId, kind: 'human', roles: [me.isAdmin ? 'admin' : 'member'] }, requestId: randomUUID() },
+        )) as Awaited<ReturnType<typeof deleteForever>>
+      } catch (err) {
+        if (err instanceof KernelError) throw new InboxError('invalid', err.message)
+        throw err
+      }
     })
   },
   move: messageAction('move', async (userId, messageId, form) =>

@@ -52,6 +52,23 @@ vi.mock('../../../../../lib/core-modules/email/platform/receiving-sync', () => (
     return null
   },
 }))
+/** Permanent deletes go through the kernel registry (GoBD: a logged tool.executed event); here the real inbox tools over the fixture. */
+const registryCalls = vi.hoisted(() => [] as Array<{ tool: string; input: unknown; principal: string }>)
+vi.mock('$lib/server/boot', async () => {
+  const { createInboxTools } = await import('../../../../../lib/core-modules/email/inbox/tools')
+  return {
+    appKernel: async () => ({
+      registry: {
+        execute: async (tool: string, input: unknown, ctx: { principal: { id: string } }) => {
+          registryCalls.push({ tool, input, principal: ctx.principal.id })
+          const d = createInboxTools({ inbox: async () => f.deps }).find((t) => t.name === tool)
+          if (!d) throw new Error(`unknown tool ${tool}`)
+          return d.handler(ctx as never, d.inputSchema.parse(input))
+        },
+      },
+    }),
+  }
+})
 vi.mock('../access.server', async (orig) => {
   const real = await orig<typeof import('../access.server')>()
   return { ...real, requireMember: vi.fn(async () => me) }
@@ -324,6 +341,7 @@ describe('Email › Inbox actions', () => {
     await post('move', { messageId: M1, folder: 'trash' })
     expect(await post('deleteForever', { messageId: M1 })).toMatchObject({ deleted: [M1], errors: [] })
     expect(await f.store.getMessage(M1)).toBeNull()
+    expect(registryCalls.at(-1)).toEqual({ tool: 'email.mail_delete_forever', input: { messageIds: [M1] }, principal: me.userId })
   })
 
   it('refuses someone else’s mail and unknown folders with a plain message', async () => {
