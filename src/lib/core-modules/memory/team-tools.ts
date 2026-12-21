@@ -175,7 +175,7 @@ export function createTeamTools(opts: TeamToolDeps = {}): ToolDescriptor[] {
       name: 'memory.set_projects_board_order',
       module: 'memory',
       summary:
-        'Arrange one column of your own Projects board (drag a card within a column): the column’s projects top to bottom. Your view only — nobody else’s board, focus order (memory.set_project_focus) or project changes; the Roadmap stays first. memory.company_projects returns it as boardOrder.',
+        'Arrange one column of your own Projects board (drag a card within a column): the column’s projects top to bottom. Your view only — nobody else’s board, focus order (memory.set_project_focus) or project changes; the Roadmap moves like any card (unarranged, it leads). memory.company_projects returns it as boardOrder.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: () => fact('activity_memory_set_projects_board_order'),

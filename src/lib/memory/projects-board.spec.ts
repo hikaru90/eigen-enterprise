@@ -97,12 +97,18 @@ describe('projects board', () => {
     expect(cols.completed.map((x) => x.id)).toEqual(['c'])
   })
 
-  it('orders a column by the person’s arrangement, the rest after it, the Roadmap first', () => {
+  it('orders a column by the person’s arrangement, the rest after it, the Roadmap leading the rest', () => {
     const cols = kanbanColumns(
-      [p('r', { roadmap: true }), p('a'), p('b'), p('c')],
+      [p('a'), p('r', { roadmap: true }), p('b'), p('c')],
       { active: ['c', 'x', 'a'] },
     )
-    expect(cols.active.map((x) => x.id)).toEqual(['r', 'c', 'a', 'b'])
+    expect(cols.active.map((x) => x.id)).toEqual(['c', 'a', 'r', 'b'])
+    expect(kanbanColumns([p('a'), p('r', { roadmap: true })]).active.map((x) => x.id)).toEqual(['r', 'a'])
+  })
+
+  it('keeps a card dragged below the Roadmap there (owner 2026-12-21: the arrangement wins)', () => {
+    const cols = kanbanColumns([p('r', { roadmap: true }), p('k')], { active: ['k', 'r'] })
+    expect(cols.active.map((x) => x.id)).toEqual(['k', 'r'])
   })
 
   it('places a dropped card before another, or at the end, keeping arranged ids the filter hides', () => {
@@ -111,6 +117,9 @@ describe('projects board', () => {
     expect(placeInColumn(['a', 'b'], ['h', 'a'], 'b', 'a')).toEqual(['b', 'a', 'h'])
     // A card coming from another column lands where it was dropped.
     expect(placeInColumn(['a', 'b'], [], 'n', 'b')).toEqual(['a', 'n', 'b'])
+    // Dropped on its own place (the upper half of itself): it stays, never jumps to the end.
+    expect(placeInColumn(['a', 'b', 'c'], [], 'a', 'a')).toEqual(['a', 'b', 'c'])
+    expect(placeInColumn(['a', 'b', 'c'], [], 'b', 'b')).toEqual(['a', 'b', 'c'])
   })
 
   it('lets only the owner move a card', () => {

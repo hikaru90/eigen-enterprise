@@ -79,8 +79,9 @@ export function kanbanColumns<P extends Grouped & { id: string; status: string }
     const col = (KANBAN_COLUMNS as readonly string[]).includes(p.status) ? (p.status as KanbanColumn) : null
     if (col) out[col].push(p)
   }
-  // The Roadmap leads every view; the person's arrangement orders the rest.
-  for (const c of KANBAN_COLUMNS) out[c] = roadmapFirst(arranged(out[c], order[c] ?? []))
+  // The person's arrangement orders the column, the Roadmap included (owner 2026-12-21: a card dragged
+  // above the Roadmap stays there); what they never arranged follows, the Roadmap leading it.
+  for (const c of KANBAN_COLUMNS) out[c] = arranged(roadmapFirst(out[c]), order[c] ?? [])
   return out
 }
 
@@ -106,6 +107,8 @@ function arranged<P extends { id: string }>(list: P[], ids: string[]): P[] {
  * after the shown ones, so a filtered view never forgets the rest.
  */
 export function placeInColumn(shown: string[], stored: string[], id: string, beforeId: string | null): string[] {
+  // Dropped on its own place: before whatever follows it, so it stays where it is.
+  if (beforeId === id) beforeId = shown[shown.indexOf(id) + 1] ?? null
   const rest = shown.filter((x) => x !== id)
   const at = beforeId === null ? rest.length : rest.indexOf(beforeId)
   const next = [...rest.slice(0, at < 0 ? rest.length : at), id, ...rest.slice(at < 0 ? rest.length : at)]
