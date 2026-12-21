@@ -307,17 +307,19 @@ describe('app-shell.svelte', () => {
     await expect.element(page.getByTestId('shell-company-logo')).not.toBeInTheDocument()
   })
 
+  const PICTURE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
   it("shows the member's picture when there is one, else the initial", async () => {
+    // A picture that really loads: the kit's avatar reports one only once it has (a 404 stays the initial).
     renderShell('/m/website', {
       name: 'Alex',
       email: 'alex@k.test',
-      image: '/api/profile/picture/abc',
+      image: PICTURE,
     })
     await expect
       .element(page.getByTestId('shell-user-avatar').first())
       .toHaveAttribute('data-has-image', 'true')
     expect(page.getByTestId('shell-user-avatar').first().element().querySelector('img')?.getAttribute('src')).toBe(
-      '/api/profile/picture/abc',
+      PICTURE,
     )
     await expect.element(page.getByTestId('shell-user-initial')).not.toBeInTheDocument()
   })
