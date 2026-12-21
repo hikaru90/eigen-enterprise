@@ -1,5 +1,5 @@
 import type { AssistantController } from './assistant-controller.svelte'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
 import type { RunSummary } from '$lib/agent-runs/feed'
@@ -125,9 +125,36 @@ describe('assistant-history.svelte rename', () => {
   })
 })
 
+/** The run feed's EventSource (/api/agent/runs/[id]/events), scripted by the test. */
+class FakeEventSource {
+  readonly url: string
+  closed = false
+  #listeners = new Map<string, Array<(event: MessageEvent<string>) => void>>()
+  constructor(url: string) {
+    this.url = url
+    sources.push(this)
+  }
+  addEventListener(type: string, listener: (event: MessageEvent<string>) => void): void {
+    this.#listeners.set(type, [...(this.#listeners.get(type) ?? []), listener])
+  }
+  emit(type: string, data: unknown): void {
+    const event = new MessageEvent(type, { data: JSON.stringify(data) })
+    for (const listener of this.#listeners.get(type) ?? []) listener(event)
+  }
+  close(): void {
+    this.closed = true
+  }
+}
+let sources: FakeEventSource[]
+
 describe('assistant-history.svelte open (wish b1790492)', () => {
   beforeEach(() => {
     patches = []
+    sources = []
+    vi.stubGlobal('EventSource', FakeEventSource)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   it('my own chat opens back in the panel as the real chat, not the event list', async () => {
@@ -137,11 +164,27 @@ describe('assistant-history.svelte open (wish b1790492)', () => {
     expect(assistant.openConversation).toHaveBeenCalledWith(7)
   })
 
-  it("someone else's conversation is no chat I can continue: it stays a link to its run view", async () => {
-    render(AssistantHistory, { assistant: controller() })
-    const link = page.getByRole('link', { name: /Chat with Ada Park/ })
-    await expect.element(link).toBeInTheDocument()
-    expect(link.element().getAttribute('href')).toMatch(/assistant/)
-    expect(page.getByRole('link', { name: new RegExp(mine.title) }).elements()).toHaveLength(0)
+  it("someone else's conversation opens read-only inside the panel, not as a page beside it (wish a517fcd9)", async () => {
+    const assistant = controller()
+    render(AssistantHistory, { assistant })
+    // No row navigates the page beside the panel.
+    await expect.element(titles().nth(1)).toHaveTextContent('Chat with Ada Park')
+    expect(page.getByRole('link', { name: /Chat with Ada Park/ }).elements()).toHaveLength(0)
+    await page.getByRole('button', { name: /Chat with Ada Park/ }).click()
+    expect(assistant.openConversation).not.toHaveBeenCalled()
+    const view = page.getByTestId('assistant-history-run')
+    await expect.element(view).toHaveAttribute('data-run-id', '8')
+    await expect.element(page.getByTestId('assistant-history-run-title')).toHaveTextContent('Chat with Ada Park')
+    // Its live feed, as on its run page.
+    expect(sources.map((s) => s.url)).toEqual(['/api/agent/runs/8/events'])
+    sources[0]!.emit('snapshot', { running: false, items: [{ kind: 'user_input', text: 'Wie viele Brote?' }] })
+    await expect.element(page.getByTestId('run-feed-user')).toHaveTextContent('Wie viele Brote?')
+    // The run page stays one explicit link away.
+    expect(page.getByTestId('assistant-history-run-page').element().getAttribute('href')).toMatch(/assistant/)
+    // Back: the list again, the feed closed.
+    await page.getByTestId('assistant-history-back').click()
+    await expect.element(titles().first()).toHaveTextContent(mine.title)
+    expect(page.getByTestId('assistant-history-run').elements()).toHaveLength(0)
+    expect(sources[0]!.closed).toBe(true)
   })
 })

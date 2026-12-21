@@ -4,14 +4,7 @@
   import { onMount } from 'svelte'
   import { invalidateAll } from '$app/navigation'
   import { resolve } from '$app/paths'
-  import {
-    applyBatch,
-    feedFromSnapshot,
-    type FeedState,
-    type RunBatch,
-    type RunConnection,
-    type RunSnapshot,
-  } from '$lib/agent-runs/feed'
+  import { RunFeedStream } from '$lib/agent-runs/run-feed-stream.svelte'
   import AgentRunFeed from '$lib/components/agent-run-feed.svelte'
   import { useAssistant } from '$lib/components/assistant/context'
   import RunTitleEditor from '$lib/components/assistant/run-title-editor.svelte'
@@ -22,33 +15,12 @@
   let { data }: { data: PageData } = $props()
   const assistant = useAssistant()
 
-  let feed = $state<FeedState>(feedFromSnapshot({ running: false, items: [] }))
-  let connection = $state<RunConnection>('connecting')
+  const stream = new RunFeedStream()
 
-  // The live feed (D8): one EventSource per open page — snapshot on connect
-  // (and again on every reconnect, so the feed is replaced, never doubled),
-  // then one batch per durable commit. Closed when the page goes away.
+  // The live feed (D8): one EventSource per open page, closed when the page goes away.
   onMount(() => {
-    const source = new EventSource(`/api/agent/runs/${data.run.id}/events`)
-    source.addEventListener('open', () => {
-      connection = 'live'
-    })
-    source.addEventListener('snapshot', (event) => {
-      feed = feedFromSnapshot(JSON.parse((event as MessageEvent<string>).data) as RunSnapshot)
-      connection = 'live'
-    })
-    source.addEventListener('batch', (event) => {
-      const batch = JSON.parse((event as MessageEvent<string>).data) as RunBatch
-      feed = applyBatch(feed, batch.items)
-    })
-    source.addEventListener('end', () => {
-      connection = 'ended'
-      source.close()
-    })
-    source.addEventListener('error', () => {
-      if (connection !== 'ended') connection = 'lost'
-    })
-    return () => source.close()
+    stream.open(data.run.id)
+    return () => stream.close()
   })
 
   const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -118,5 +90,5 @@
 </header>
 
 <div class="mt-6">
-  <AgentRunFeed {feed} {connection} />
+  <AgentRunFeed feed={stream.feed} connection={stream.connection} />
 </div>

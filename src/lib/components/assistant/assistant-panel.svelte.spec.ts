@@ -404,8 +404,20 @@ describe('assistant panel', () => {
       .toHaveAttribute('aria-selected', 'true')
     const item = page.getByTestId('assistant-history-item').first()
     await expect.element(item).toHaveTextContent('Build me a bakery site')
-    // A conversation opens its linkable run view.
-    await expect.element(item).toHaveAttribute('href', '/(nucleus)/assistant/[id]')
+    // A conversation that is no chat of mine opens its run view inside the panel, the page
+    // beside it stays where it is (wish a517fcd9).
+    vi.stubGlobal('EventSource', class {
+      addEventListener(): void {}
+      close(): void {}
+    })
+    expect(item.element().getAttribute('href')).toBeNull()
+    await item.click()
+    await expect
+      .element(page.getByTestId('assistant-history-run-title'))
+      .toHaveTextContent('Build me a bakery site')
+    await expect.element(page.getByText('Page body')).toBeInTheDocument()
+    await page.getByTestId('assistant-history-back').click()
+    await expect.element(page.getByTestId('assistant-history-item').first()).toHaveTextContent('Build me a bakery site')
     await page.getByTestId('assistant-tab-activity').click()
     await expect
       .element(page.getByTestId('assistant-activity-entry'))
