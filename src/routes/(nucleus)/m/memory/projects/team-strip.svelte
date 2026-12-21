@@ -28,7 +28,7 @@
       <li class="shrink-0">
         <button
           type="button"
-          class="flex items-center gap-2.5 rounded-full border bg-card py-1 pr-3.5 pl-1 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring {on
+          class="flex items-center gap-2.5 rounded-full border bg-card py-1.5 pr-4 pl-1.5 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring {on
             ? 'border-foreground'
             : 'border-border'}"
           aria-pressed={on}
