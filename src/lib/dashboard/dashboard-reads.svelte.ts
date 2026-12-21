@@ -41,6 +41,7 @@ export class DashboardReads {
   readonly glance: KeptRead<CompanyProjects>
   readonly lightning: KeptRead<LightningView>
   readonly patterns: KeptRead<BrainPatternsView>
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a lookup of kept reads (each one reactive itself), never rendered
   #greetings = new Map<string, KeptRead<GreetingAnswer>>()
   #deps: KeptReadDeps
 
@@ -103,6 +104,7 @@ export const dashboardReads = new PersonReads()
  * clicking Dashboard shows it whole at once. The greeting line is asked for too: without AI the
  * server answers `no_ai` (no model call), and a written line is kept per part of the day.
  */
+// eslint-disable-next-line svelte/prefer-svelte-reactivity -- the moment of the prefetch, never rendered
 export async function warmDashboard(owner: string, now: Date = new Date()): Promise<void> {
   await dashboardCache.ensure(owner)
   if (dashboardCache.holds(owner) && dashboardCache.value)
