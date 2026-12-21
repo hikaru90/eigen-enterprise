@@ -1,13 +1,13 @@
 {
   "brand": {
-    "version": "1.5.2",
+    "version": "1.6.0",
     "repo": "hikaru90/ee-mod-brand",
-    "sha256": "3c439d36532425567f19fcc09aec1f66851b15453c71d055d1c8ec7b2577425b"
+    "sha256": "feacf7dc239c1ed2ddca2e8eefa2f423c45278e8585b528043ebdcb622074fd9"
   },
   "calendar": {
-    "version": "1.11.0",
+    "version": "1.11.1",
     "repo": "hikaru90/ee-mod-calendar",
-    "sha256": "52877b31260342ed52ec9798cb76575ae646f10336f440e276fe1539e1009e1c"
+    "sha256": "41a5bd8a75fad98fcfcc9c1327ee0d988f7dbac012f1372da222d2aabb50e7b3"
   },
   "calls": {
     "version": "1.13.0",
@@ -20,14 +20,14 @@
     "sha256": "31d441b424f1e864146c8c6a67058653c48ddc87164178bc7c8a9f86c68c752e"
   },
   "contacts": {
-    "version": "1.3.1",
+    "version": "1.4.0",
     "repo": "hikaru90/ee-mod-contacts",
-    "sha256": "333902181be7b2928b9847355d0d96238139372d1f84e7d1675db8bbf9c7d2da"
+    "sha256": "94a77416c4cb5d4276c4d86a1fea9c877d13fccb0f2230bf9b4163245e9bfa85"
   },
   "contribute": {
-    "version": "1.3.2",
+    "version": "1.4.0",
     "repo": "hikaru90/ee-mod-contribute",
-    "sha256": "c7d51545c1561d4682126b034e60e44f9baf9dfbafe14737603f82ba131f0b52"
+    "sha256": "939d71020574dd89387c6f7f8304dcf5a7f0dedf8a0495318963acdd6f800830"
   },
   "contribute-hub": {
     "version": "1.0.1",
@@ -55,9 +55,9 @@
     "sha256": "9cdc6c843abb8c1d48508eafb962225b565d0ac9f2683331ff01d760c5076218"
   },
   "drive": {
-    "version": "1.5.1",
+    "version": "1.6.0",
     "repo": "hikaru90/ee-mod-drive",
-    "sha256": "bcd5f6f8114ce7617476db87a24e50f34a15901af825850aaafada8cc052d90b"
+    "sha256": "576ee0e12ffb940bc27639a0b10b92ddd45a36adc5ab4b82eb3c3ee26c6cda5e"
   },
   "messages": {
     "version": "1.3.1",
@@ -80,9 +80,9 @@
     "sha256": "d4ede849e11b544f5b6b92a5da85d5e49568af6aff582e39dababe5948663ad2"
   },
   "search-console": {
-    "version": "0.9.1",
+    "version": "0.10.0",
     "repo": "hikaru90/ee-mod-search-console",
-    "sha256": "f6a2dbebe2fbe07427bd072143b3a736afe13a02f66ef1ebb97530f60f9d15e8"
+    "sha256": "ca96d6dd3c9f236767156a2fd5e173619dab19fca0b3a2d163007d7ff9e74fbe"
   },
   "support": {
     "version": "0.2.2",

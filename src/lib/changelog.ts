@@ -46,6 +46,24 @@ function entry(written: WrittenEntry): ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   entry({
+    version: '0.6.14',
+    date: '2026-12-21',
+    en: [
+      'Menus, pickers and drop-downs float on frosted glass, and the hand-built menus are now the standard ones.',
+      'Tabs everywhere are one pill track with a sliding white pill.',
+      'Pages remember how you left them: Projects, a project, Tasks, Drive, the Contacts pipeline, Make a wish, Brand › Social and Search Console keep their view, filter and sort in this browser.',
+      'Chat: a "Jump to end" button slides you to the newest message; a step the assistant retried no longer breaks the conversation; the AI usage pill shows today\'s top products, and Settings → AI usage gains a call log.',
+      'Sideways scrolling no longer opens or closes the sidebars; the Make a wish button has a new mark and a bigger glow; the calendar settings title lines up with the icons.',
+    ],
+    de: [
+      'Menüs, Auswahlen und Aufklapplisten liegen auf mattem Glas, und die selbstgebauten Menüs sind jetzt die Standard-Menüs.',
+      'Tabs sind überall eine Pillen-Leiste mit einer gleitenden weißen Pille.',
+      'Seiten merken sich, wie du sie verlassen hast: Projekte, ein Projekt, Aufgaben, Drive, die Kontakt-Pipeline, Wunsch äußern, Marke › Social und Search Console behalten Ansicht, Filter und Sortierung in diesem Browser.',
+      'Chat: Eine Schaltfläche „Zum Ende springen“ gleitet zur neuesten Nachricht; ein Schritt, den der Assistent wiederholt hat, bricht die Unterhaltung nicht mehr; die KI-Nutzungs-Pille zeigt die heutigen Top-Produkte, und Einstellungen → KI-Nutzung bekommt ein Aufrufprotokoll.',
+      'Seitliches Scrollen öffnet oder schließt die Seitenleisten nicht mehr; die Schaltfläche „Wunsch äußern“ hat ein neues Zeichen und einen größeren Schein; der Titel der Kalender-Einstellungen steht bündig mit den Symbolen.',
+    ],
+  }),
+  entry({
     version: '0.6.13',
     date: '2026-12-21',
     en: [
