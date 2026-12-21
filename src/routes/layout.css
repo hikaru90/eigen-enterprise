@@ -168,6 +168,11 @@
     /* Radii follow the board: stages and cards near-square, widgets squircle,
        buttons rounded-md (owner 2026-12-21: rounded, not pill), chips pill, capsules stadium. --radius is the card step. */
     --radius: 0.75rem;
+    /* The two button heights (owner 2026-12-20/21: default and small, nothing else, the same height whatever
+       the content). Buttons read them at runtime, so every module bundle follows the core's heights without
+       a rebuild. */
+    --button-h: 2rem;
+    --button-h-xs: 1.5rem;
     --sidebar: #f7f7f7;
     --sidebar-foreground: #000000;
     --sidebar-primary: #000000;
