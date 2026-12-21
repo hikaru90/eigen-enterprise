@@ -28,6 +28,7 @@ import type { ReposConnectedPort } from '../contracts/sdk/official/ports'
 import { personalMailPort } from '$lib/server/calendar/mail-port'
 import type { AppDatabase } from '$lib/server/db/context'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
+import { coworkerAtWork } from '$lib/server/presence/coworker-where'
 import { createFollowUpTools } from '../src/lib/core-modules/assistant/follow-up-tools'
 import { ASSISTANT_MODULE_ID, assistantManifest } from '../src/lib/core-modules/assistant/manifest'
 import { createAssistantTools } from '../src/lib/core-modules/assistant/tools'
@@ -252,6 +253,8 @@ export type BootstrapKernelOptions = {
    * buildKernel (in-memory specs) runs handlers as called.
    */
   principalScope?: PrincipalScope
+  /** Told of each AI co-worker's tool call (KernelRegistryOptions.onCoworkerCall); the live kernel feeds presence. */
+  onCoworkerCall?: (coworkerId: string, module: string) => void
 }
 
 /**
@@ -333,6 +336,7 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     approvalStore,
     vcsCommitter,
     ...(options.principalScope ? { principalScope: options.principalScope } : {}),
+    ...(options.onCoworkerCall ? { onCoworkerCall: options.onCoworkerCall } : {}),
     // The company's plan on our hosting (plan/plan-limits.md); without one nothing is refused and nothing is read.
     planGate: async (tool) => (await import('$lib/server/plan')).planGate.assertTool(tool),
   })
@@ -420,7 +424,7 @@ let singleton: WiredKernel | null = null
 
 /** Process-wide kernel (first call wins; later options are ignored). */
 export function bootstrapKernel(options: BootstrapKernelOptions = {}): WiredKernel {
-  if (!singleton) singleton = buildKernel({ principalScope: livePrincipalScope, ...options })
+  if (!singleton) singleton = buildKernel({ principalScope: livePrincipalScope, onCoworkerCall: coworkerAtWork, ...options })
   return singleton
 }
 

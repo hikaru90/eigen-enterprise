@@ -43,6 +43,12 @@ export type KernelRegistryOptions = {
   principalScope?: PrincipalScope
   /** Refuses (throws `plan_limit`) a tool the company's plan doesn't include. Absent: no plan, nothing refused. */
   planGate?: (tool: string) => Promise<void>
+  /**
+   * Told of every call an AI co-worker is allowed to make (after the permission check), with the
+   * tool's module — presence shows the co-worker working there (src/lib/server/presence/coworker-where.ts).
+   * Must not throw or wait. Absent (bare in-memory usage, unit tests): nobody is told.
+   */
+  onCoworkerCall?: (coworkerId: string, module: string) => void
 }
 
 export type KernelToolFilter = {
@@ -90,6 +96,7 @@ export class KernelRegistry {
   private readonly vcsCommitter: VcsCommitter | null
   private readonly principalScope: PrincipalScope | undefined
   private readonly planGate: ((tool: string) => Promise<void>) | undefined
+  private readonly onCoworkerCall: ((coworkerId: string, module: string) => void) | undefined
 
   constructor(options: KernelRegistryOptions = {}) {
     this.eventSink = options.eventSink ?? new InMemoryEventSink()
@@ -99,6 +106,7 @@ export class KernelRegistry {
     this.vcsCommitter = options.vcsCommitter === undefined ? null : options.vcsCommitter
     this.principalScope = options.principalScope
     this.planGate = options.planGate
+    this.onCoworkerCall = options.onCoworkerCall
   }
 
   /**
@@ -207,6 +215,9 @@ export class KernelRegistry {
         `principal ${ctx.principal.id} is not permitted to execute ${name}`,
       )
     }
+
+    // An AI co-worker at work: presence shows it in the tool's module (owner 2026-12-21).
+    if (ctx.principal.kind === 'coworker') this.onCoworkerCall?.(ctx.principal.id, descriptor.module)
 
     // (b2) plan: refused before anyone is asked to approve what can't run.
     await this.assertInPlan(name)

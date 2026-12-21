@@ -178,6 +178,17 @@ describe('CompanyPresence (where everyone is working — the live presence feed)
     expect(company.peopleOnItem('conversation', 'f1')).toEqual([])
   })
 
+  it('an AI co-worker at work shows where its tool calls are; paused it is nowhere (owner 2026-12-21)', async () => {
+    const { company, sources } = setup()
+    company.connect()
+    await settle()
+    const drive = { area: 'drive', path: '/drive', item: null }
+    sources[0].emit('presence', { replace: true, people: [entry({ userId: 'nova', status: 'busy', where: drive })] })
+    expect(company.peopleIn('drive').map((p) => [p.userId, p.coworker])).toEqual([['nova', true]])
+    sources[0].emit('presence', { replace: false, people: [entry({ userId: 'nova', status: 'paused', where: drive })] })
+    expect(company.peopleIn('drive')).toEqual([])
+  })
+
   it('peopleOnItem follows the feed: someone who moves on leaves the item', async () => {
     const { company, sources } = setup()
     company.connect()

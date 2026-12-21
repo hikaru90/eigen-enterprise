@@ -126,7 +126,7 @@
   const cursorRoom = (): string | null => {
     if (!company || !withShell || document.visibilityState !== 'visible') return null
     const path = page.url.pathname
-    return company.others.some((p) => p.where.path === path) ? path : null
+    return company.others.some((p) => !p.coworker && p.where.path === path) ? path : null
   }
   const syncCursors = () => cursors?.sync(cursorRoom())
   let dropCursorSync = () => {}

@@ -12,6 +12,7 @@ const person = (userId: string, name: string, place: string | null, status: Pres
   where: { area: 'drive', path: null, item: null },
   place,
   label: place ? `${name} · ${place}` : name,
+  coworker: false,
 })
 
 const four = [
