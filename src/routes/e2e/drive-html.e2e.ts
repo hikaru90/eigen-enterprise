@@ -1,6 +1,6 @@
 import { expect, test } from './e2e-test'
 import postgres from 'postgres'
-import { completeProfileViaApi, profileNames, registerUser } from './test-helpers'
+import { completeProfileViaApi, gotoHydrated, profileNames, registerUser } from './test-helpers'
 
 /**
  * HTML in Drive renders as a page (owner, 2026-11-20): a small site in a
@@ -60,7 +60,8 @@ test('Drive: an HTML file opens as a rendered, sandboxed page with its folder’
   await upload(siteDir, 'app.js', 'text/javascript', JS)
   const indexId = await upload(siteDir, 'index.html', 'text/html', INDEX)
 
-  await page.goto(`/drive/file/${indexId}`)
+  // The frame shows from the server html; Page/Source is the Drive island's switch, live only once it is hydrated.
+  await gotoHydrated(page, `/drive/file/${indexId}`)
   await expect(page.getByTestId('drive-preview')).toHaveAttribute('data-kind', 'html')
   const frameEl = page.getByTestId('drive-html')
   await expect(frameEl).toHaveAttribute('sandbox', 'allow-scripts')

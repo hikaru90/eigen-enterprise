@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from './e2e-test'
 import Papa from 'papaparse'
 import postgres from 'postgres'
-import { completeProfileViaApi, profileNames, registerUser } from './test-helpers'
+import { completeProfileViaApi, gotoHydrated, islandsHydrated, profileNames, registerUser, waitForHydration } from './test-helpers'
 
 /**
  * Drive editors (plan/phase-workspace.md D2, W-1 + W-6) with three members:
@@ -51,6 +51,8 @@ async function newDoc(page: Page, kind: 'document' | 'table', name: string): Pro
   await page.getByTestId('drive-name-input').fill(name)
   await page.getByTestId('drive-name-save').click()
   await expect(page).toHaveURL(/\/drive\/file\//)
+  // A navigation to another Drive page shows its fresh server html first: typed input before the island owns it is lost.
+  await islandsHydrated(page)
   return page.url().split('/').pop()!
 }
 
@@ -89,6 +91,7 @@ test('Drive editors: Markdown with lock + takeover, CSV grid, revisions', async 
   })
   expect(share.status()).toBe(200)
   await a.reload()
+  await waitForHydration(a)
   const editableA = a.getByTestId('drive-md-editable')
   // Opening is reading: no lock until the first keystroke.
   await expect(a.getByTestId('drive-editor-mode')).toHaveAttribute('data-mode', 'reading')
@@ -117,7 +120,8 @@ test('Drive editors: Markdown with lock + takeover, CSV grid, revisions', async 
   await a.screenshot({ path: `${SHOTS}/01-a-editing-markdown.png`, fullPage: true })
 
   // ── V (view only) never gets the editor ─────────────────────────────────
-  await v.goto(`/drive/file/${notesId}`)
+  // Hydrated: the server html alone would pass the never-the-editor checks below without the island having its say.
+  await gotoHydrated(v, `/drive/file/${notesId}`)
   await expect(v.getByTestId('drive-markdown').locator('h1')).toHaveText('Kickoff')
   await expect(v.getByTestId('drive-file')).toContainText('view only')
   await expect(v.getByTestId('drive-md-toolbar')).toHaveCount(0)
@@ -127,13 +131,22 @@ test('Drive editors: Markdown with lock + takeover, CSV grid, revisions', async 
   await v.screenshot({ path: `${SHOTS}/02-v-view-only.png`, fullPage: true })
 
   // ── B opens it: A is editing → read-only + Take over ────────────────────
-  await b.goto(`/drive/file/${notesId}`)
+  await gotoHydrated(b, `/drive/file/${notesId}`)
   await expect(b.getByTestId('drive-lock-banner')).toBeVisible()
   await expect(b.getByTestId('drive-lock-holder')).toHaveText('Ada Owner')
   await expect(b.getByTestId('drive-md-editable')).toHaveAttribute('contenteditable', 'false')
   await expect(b.getByTestId('drive-md-editable').locator('h1')).toHaveText('Kickoff')
   await b.screenshot({ path: `${SHOTS}/03-b-sees-a-editing.png`, fullPage: true })
 
+  // A's editor beats its lock every 15 s (Drive's LOCK_HEARTBEAT_MS, from its mount): a beat after the
+  // takeover tells A before A types, with nothing unsaved — the lost banner with no draft, which is right,
+  // but not this step's case (A's next *edit* refused, the draft kept). The page loads above take most of
+  // a beat on a loaded gate (v0.6.13: B took over 60 ms before A's first beat). B takes over just after
+  // one of A's beats, so B's edit and A's typing fall well inside the next one.
+  await a.waitForResponse(
+    (res) => res.request().method() === 'PUT' && new URL(res.url()).pathname === `/api/drive/files/${notesId}/lock`,
+    { timeout: 20_000 },
+  )
   await b.getByTestId('drive-takeover').click()
   await expect(b.getByTestId('drive-lock-banner')).toHaveCount(0)
   await expect(b.getByTestId('drive-editor-status-bar')).toContainText('Editing')
@@ -219,6 +232,7 @@ test('Drive editors: Markdown with lock + takeover, CSV grid, revisions', async 
   await b.screenshot({ path: `${SHOTS}/08-b-csv-edited.png`, fullPage: true })
 
   await b.reload()
+  await waitForHydration(b)
   await expect(cell(0, 3)).toHaveValue('Note, with comma')
   await expect(cell(1, 3)).toHaveValue('say "fresh"\nand local')
   await expect(cell(3, 1)).toHaveValue('7')
