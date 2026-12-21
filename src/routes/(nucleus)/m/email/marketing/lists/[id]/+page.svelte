@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SearchField } from '$lib/components/ui/search-field'
   import type { PageProps } from './$types'
   /* eslint-disable svelte/no-navigation-without-resolve -- the filter, search and page links add a query string to resolve() */
   import { enhance } from '$app/forms'
@@ -132,7 +133,7 @@
       </nav>
       <form method="GET" class="ml-auto flex items-center gap-2" data-testid="contact-search">
         {#if data.status}<input type="hidden" name="status" value={data.status} />{/if}
-        <Input name="q" value={data.q} placeholder={m.email_list_search_placeholder()} class="h-8 w-56" aria-label={m.email_list_search_placeholder()} />
+        <SearchField name="q" value={data.q} placeholder={m.email_list_search_placeholder()} containerClass="w-56" aria-label={m.email_list_search_placeholder()} />
       </form>
     </div>
 

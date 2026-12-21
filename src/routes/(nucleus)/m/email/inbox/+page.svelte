@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SearchField } from '$lib/components/ui/search-field'
   /* eslint-disable svelte/no-navigation-without-resolve -- every href and goto target is built by inboxHref() on resolve('/m/email/inbox') */
   import type { SavedDraft } from '../../../../../lib/core-modules/email/inbox/send'
   import type { Folder } from '../../../../../lib/core-modules/email/inbox/types'
@@ -775,13 +776,12 @@
             {#if inbox.label}<input type="hidden" name="label" value={inbox.label.id} />{/if}
             {#if inbox.filter}<input type="hidden" name="filter" value={inbox.filter} />{/if}
             {#if inbox.sort}<input type="hidden" name="sort" value={inbox.sort} />{/if}
-            <Input
+            <SearchField
               name="q"
-              type="search"
               value={inbox.q ?? ''}
               placeholder={m.email_inbox_search_place({ place: folderLabel })}
               aria-label={m.email_inbox_search_place({ place: folderLabel })}
-              class="h-8"
+              containerClass="flex-1"
             />
             <Button type="submit" variant="outline">{m.email_inbox_search()}</Button>
           </form>{/if}

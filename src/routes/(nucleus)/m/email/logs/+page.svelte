@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SearchField } from '$lib/components/ui/search-field'
   import type { PageProps } from './$types'
   /* eslint-disable svelte/no-navigation-without-resolve -- the filter/paging links carry a query string on resolve('/m/email/logs') */
   import { resolve } from '$app/paths'
@@ -7,7 +8,6 @@
   import { shownErrorOf } from '$lib/errors/agent-report'
   import SectionHeader from '$lib/components/page/section-header.svelte'
   import { Button } from '$lib/components/ui/button'
-  import { Input } from '$lib/components/ui/input'
   import { docTitle } from '$lib/shell/title'
   import { nextSort, sortRows, type SortState } from '$lib/table/sort'
   import SortableHead from '$lib/table/sortable-head.svelte'
@@ -62,12 +62,12 @@
   class="mt-5 flex flex-wrap items-center gap-2"
   data-testid="logs-filter"
 >
-  <Input
-    dictation={false}
+  <SearchField
     name="q"
     value={data.filter.q}
     placeholder={m.email_logs_search_placeholder()}
-    class="h-9 w-64"
+    aria-label={m.email_logs_search_placeholder()}
+    containerClass="w-64"
   />
   <label class="sr-only" for="logs-status">{m.contribute_status_label()}</label>
   <select

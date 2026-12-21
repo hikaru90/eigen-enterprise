@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SearchField } from '$lib/components/ui/search-field'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import { onMount } from 'svelte'
   import { invalidateAll } from '$app/navigation'
@@ -406,11 +407,10 @@
           </div>
         {:else}
           <div class="mt-6">
-            <input
-              type="search"
+            <SearchField
               placeholder={m.welcome_provider_search()}
+              aria-label={m.welcome_provider_search()}
               bind:value={providerSearch}
-              class="focus:border-primary h-10 w-full border border-primary/20 bg-card px-3 text-sm outline-none"
             />
             <div class="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1">
               {#each filteredCatalog as entry (entry.id)}

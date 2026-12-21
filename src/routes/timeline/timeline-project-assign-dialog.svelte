@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SearchField } from '$lib/components/ui/search-field'
   import type { TemporalEventListItem } from '../api/temporal-events/+server'
   import type { AssignProjectResponse } from '../api/timeline/projects/assign/+server'
   import FolderKanbanIcon from '@lucide/svelte/icons/folder-kanban'
@@ -8,7 +9,6 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import * as Dialog from '$lib/components/ui/dialog'
-  import { Input } from '$lib/components/ui/input'
   import type { ShownError } from '$lib/errors/agent-report'
   import { requestErrorOf, shownOf } from '$lib/memory/request-error'
   import { m } from '$lib/paraglide/messages.js'
@@ -148,11 +148,10 @@
     {/if}
 
     <div class="shrink-0 px-4 py-3">
-      <Input
-        type="search"
+      <SearchField
         placeholder={m.graph_timeline_assign_project_search()}
+        aria-label={m.graph_timeline_assign_project_search()}
         bind:value={query}
-        class="h-9 font-mono text-xs"
         disabled={busy}
         onkeydown={(e) => {
           if (e.key === 'Enter' && showCreateOption) {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SearchField } from '$lib/components/ui/search-field'
   /* eslint-disable svelte/no-navigation-without-resolve -- hrefs go through appHref(), which calls resolve() */
   import type { Component } from 'svelte'
   import Archive from '@lucide/svelte/icons/archive'
@@ -13,7 +14,6 @@
   import LogIn from '@lucide/svelte/icons/log-in'
   import Puzzle from '@lucide/svelte/icons/puzzle'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
-  import Search from '@lucide/svelte/icons/search'
   import ShieldCheck from '@lucide/svelte/icons/shield-check'
   import Sparkles from '@lucide/svelte/icons/sparkles'
   import type { Capabilities } from '$lib/access/capabilities'
@@ -72,19 +72,12 @@
 </script>
 
 <div class="flex min-w-0 flex-col gap-1" data-testid="settings-sidebar">
-  <label
-    class="surface-rim flex h-8 items-center gap-2 rounded-md bg-card px-3 text-sm text-muted-foreground focus-within:ring-2 focus-within:ring-ring"
-  >
-    <Search class="size-4 shrink-0" aria-hidden="true" strokeWidth={1.75} />
-    <input
-      type="search"
-      bind:value={query}
-      placeholder={m.settings_search_placeholder()}
-      aria-label={m.settings_search_placeholder()}
-      class="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
-      data-testid="settings-search"
-    />
-  </label>
+  <SearchField
+    bind:value={query}
+    placeholder={m.settings_search_placeholder()}
+    aria-label={m.settings_search_placeholder()}
+    data-testid="settings-search"
+  />
 
   <nav class="min-w-0" aria-label={m.settings_sections()} data-testid="settings-nav">
     {#each shown as g (g.group)}

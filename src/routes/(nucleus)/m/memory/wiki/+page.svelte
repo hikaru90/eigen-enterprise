@@ -1,11 +1,11 @@
 <script lang="ts">
+  import { SearchField } from '$lib/components/ui/search-field'
   /* eslint-disable svelte/no-navigation-without-resolve -- wiki hrefs are built from appHref(), which calls resolve() */
   import type { ActionData, PageData } from './$types'
   import { enhance } from '$app/forms'
   import ChatMarkdown from '$lib/components/chat-markdown.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button, buttonVariants } from '$lib/components/ui/button'
-  import { Input } from '$lib/components/ui/input'
   import { Textarea } from '$lib/components/ui/textarea'
   import { m } from '$lib/paraglide/messages.js'
   import { appHref } from '$lib/shell/href'
@@ -78,7 +78,7 @@
   <aside class="flex min-w-0 flex-col gap-4" aria-label={m.brain_wiki_title()}>
     <form method="GET" action={base} class="flex gap-2" role="search">
       {#if data.slug}<input type="hidden" name="page" value={data.slug} />{/if}
-      <Input name="q" value={data.query} placeholder={m.brain_wiki_search_placeholder()} aria-label={m.brain_wiki_search_placeholder()} data-testid="brain-wiki-search" />
+      <SearchField containerClass="flex-1" name="q" value={data.query} placeholder={m.brain_wiki_search_placeholder()} aria-label={m.brain_wiki_search_placeholder()} data-testid="brain-wiki-search" />
       <Button type="submit" variant="outline">{m.brain_wiki_search_button()}</Button>
     </form>
 

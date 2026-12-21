@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SearchField } from '$lib/components/ui/search-field'
   import type { PageProps } from './$types'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
@@ -97,12 +98,12 @@
 </p>
 
 <form method="GET" action={base} class="mt-3 flex flex-wrap items-center gap-2">
-  <Input
-    dictation={false}
+  <SearchField
     name="q"
     value={data.q}
     placeholder={m.email_suppression_search_placeholder()}
-    class="h-9 w-64"
+    aria-label={m.email_suppression_search_placeholder()}
+    containerClass="w-64"
   />
   <label class="sr-only" for="suppression-reason">{m.email_suppression_reason()}</label>
   <select id="suppression-reason" name="reason" class="h-9 rounded-md border border-input bg-transparent px-2 text-sm">

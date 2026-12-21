@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SearchField } from '$lib/components/ui/search-field'
   import type { PageProps } from './$types'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
@@ -67,7 +68,7 @@
 
 {#if data.emails.length > 0}
   <div class="mt-6 flex flex-wrap items-center gap-2" data-testid="owl-email-filter">
-    <Input bind:value={query} placeholder={m.email_template_search()} class="h-8 w-56 text-sm" />
+    <SearchField bind:value={query} placeholder={m.email_template_search()} aria-label={m.email_template_search()} containerClass="w-56" />
     {#each allTags as tag (tag)}
       <Button
         variant={selected.includes(tag) ? 'secondary' : 'ghost'}
