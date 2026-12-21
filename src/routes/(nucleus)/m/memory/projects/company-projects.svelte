@@ -498,7 +498,6 @@
     </h2>
     <PillTabs
       role="group"
-      size="sm"
       label={m.projects_filter_label()}
       current={who}
       tabs={[

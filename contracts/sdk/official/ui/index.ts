@@ -335,3 +335,14 @@ export type { GuestSuggestion } from '$lib/components/event-form/email-guest'
 export { rememberedValue, oneOf, sortStateOf } from '$lib/stores/remembered-view'
 /** The pill tab track with the sliding white pill (owner 2026-12-21: one tab style). */
 export { default as PillTabs } from '$lib/components/page/pill-tabs.svelte'
+// ── appended (the kit, owner 2026-12-21: shadcn for everything, one central style) ────────────────
+/** Heading (level 1 page, 2 section, 3 card/panel/dialog) and Text (body/small/mono, muted) — the type scale. */
+export { Heading, Text } from '$lib/components/ui/typography'
+/** The avatar in four sizes (sm 24, default 32, lg 48, xl 96); UserAvatar renders a person on it. */
+export * as Avatar from '$lib/components/ui/avatar'
+/** A list row: media (icon/avatar), content (title, description), actions — every clickable row is an Item. */
+export * as Item from '$lib/components/ui/item'
+/** The empty state: icon, title, description, action. */
+export * as Empty from '$lib/components/ui/empty'
+export * as Kbd from '$lib/components/ui/kbd'
+export { Spinner } from '$lib/components/ui/spinner'

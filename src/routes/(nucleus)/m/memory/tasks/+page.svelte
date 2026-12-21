@@ -130,7 +130,6 @@
 {#snippet scopeToggle()}
   <PillTabs
     role="group"
-    size="sm"
     class="shrink-0"
     label={m.tasks_scope_label()}
     current={scope}

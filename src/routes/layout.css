@@ -171,8 +171,21 @@
     /* The two button heights (owner 2026-12-20/21: default and small, nothing else, the same height whatever
        the content). Buttons read them at runtime, so every module bundle follows the core's heights without
        a rebuild. */
-    --button-h: 2rem;
-    --button-h-xs: 1.5rem;
+    --button-h: var(--control-h);
+    --button-h-xs: var(--control-h-xs);
+    /* THE KIT (owner 2026-12-21, docs/design-system.md › The kit — binding): one central set of sizes.
+       Every control (Button, Input, Select, PillTabs track, toolbar) is --control-h or, in a tight row,
+       --control-h-xs. Icons are --icon (16), --icon-xs (12, inside xs controls and badges) or --icon-lg
+       (20, marks only). The shell grid: the top bar and the sidebar's company row are --shell-bar-h tall;
+       every inset (page, top bar, sidebar) is --shell-gutter, so left edges line up across the screen. */
+    --control-h: 2rem;
+    --control-h-xs: 1.5rem;
+    --icon: 1rem;
+    --icon-xs: 0.75rem;
+    --icon-lg: 1.25rem;
+    --shell-bar-h: 3.5rem;
+    --shell-gutter: 1.5rem;
+    --title-row-h: 5rem;
     --sidebar: #f7f7f7;
     --sidebar-foreground: #000000;
     --sidebar-primary: #000000;
@@ -1305,4 +1318,37 @@ select:not([multiple]):not([size]):not([data-slot]) {
     --accent: color-mix(in oklab, var(--foreground) 10%, transparent);
     --muted: color-mix(in oklab, var(--foreground) 8%, transparent);
   }
+}
+
+/* THE TYPE SCALE (owner 2026-12-21: one scale, no hand-set sizes). Heading/Text (ui/typography) use these;
+   a raw text-[..px] is a kit-rules error. title = the page h1, section = h2, label = h3 / card and row
+   titles, body = running text, small = meta and control labels, mono = ids, times, counts. */
+@utility type-title {
+  font-size: 1.375rem;
+  line-height: 1.25;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+@utility type-section {
+  font-size: 0.9375rem;
+  line-height: 1.375;
+  font-weight: 500;
+}
+@utility type-label {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+}
+@utility type-body {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+@utility type-small {
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+@utility type-mono {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1rem;
 }

@@ -195,6 +195,76 @@ Inside `.tiles` the shadcn Switch is board-sized and cobalt when on. Numbers cou
 show (a Svelte `Tween`, not CSS). Cobalt is the board's only accent — the Workspace's coral and
 the part colours do not appear on a Tiles board.
 
+## The kit (owner 2026-12-21 — binding, read this first)
+
+**shadcn for everything, one central style.** Every control, chip, heading, line of text, icon and avatar is a
+kit component (shadcn-svelte, `src/lib/components/ui/`, exported to modules by the SDK UI kit) at one of the
+kit's sizes. Nothing is hand-sized, hand-padded or nudged; a different look is a `size` or `variant`, never a
+class. Sizes live in one place: the tokens on `:root` in `src/routes/layout.css`. `node
+contracts/sdk/kit-rules/cli.ts <dir>` (a module repo: `npm run check:kit`) lists every break of these rules;
+the gate requires zero.
+
+### Sizes (the tokens)
+
+| Token | Value | Used by |
+|---|---|---|
+| `--control-h` | 32px | Button `default`/`icon`, Input, Select, the PillTabs track, every top-bar and toolbar control |
+| `--control-h-xs` | 24px | Button `xs`/`icon-xs` (only in a tight row: list row, next to a chip, dense toolbar), Badge, PillTabs items |
+| `--icon` / `--icon-xs` / `--icon-lg` | 16 / 12 / 20px | icons: kit parts size their own; a standalone icon is `size-4`, `size-3` (inside xs) or `size-5` (marks only) |
+| `--shell-bar-h` | 56px | the top bar and the sidebar's company row (one centre line) |
+| `--shell-gutter` | 24px | every inset: page content from the pane edge, the top bar's sides, the sidebar's first row below the bar |
+| `--title-row-h` | 80px | the page's title row (PageTitle) |
+
+### Which component
+
+| You need | Use | Sizes / variants |
+|---|---|---|
+| an action | `Button` | `default` 32 · `xs` 24 · `icon` 32 · `icon-xs` 24; variant `default` (ink), `outline`, `secondary`, `ghost`, `destructive`, `accent` (the one coloured button), `link` (text) |
+| a chip, tag, count, status | `Badge` | one height (24); variant `outline`, `secondary`, `muted`, `default`, `destructive`; `dot="on|wait|off|bad"` for status. `StatusPill` = Badge outline + dot |
+| a switch between views | `PillTabs` | one size: 32 track, 24 items; links (`href`), buttons (`onselect`) or form submits (`name`) |
+| a page title | `PageHeader` / `PageTitle` | renders `Heading level=1` in the 80px row |
+| a section title | `SectionHeader` | renders `Heading level=2` |
+| a card / panel / dialog / group title | `Heading level={3}` | (`as` changes only the tag) |
+| any other words | `Text` | `size` body 14 · small 12 · mono 12; `tone` muted/destructive/success; `as="p"` for paragraphs, `span` (default) for a line in a row |
+| a person | `UserAvatar` (on `Avatar`) | `sm` 24 · `default` 32 · `lg` 48 · `xl` 96; `round` for a circle; `presence` adds the dot |
+| a row in a list (clickable or not) | `Item` (`Item.Root`, `Media`, `Content`, `Title`, `Description`, `Actions`) | variant `default`/`outline`/`muted` |
+| a menu entry | `DropdownMenu` / `Command` items | — |
+| nothing here yet | `Empty` | icon, title, description, action |
+| a key hint | `Kbd` | — |
+| loading | `Spinner` / `Skeleton` | — |
+| a form field | `Field` + `Input`/`Select`/`Textarea`/`Switch`/`Checkbox` | — |
+
+The type scale (`Heading`/`Text`, or the `type-*` utilities inside a kit part): **title** 22px medium ·
+**section** 15px medium · **label** 14px medium · **body** 14px · **small** 12px · **mono** 12px. No
+`text-[…px]`, `text-base/lg/xl…`, `leading-*` or `tracking-*` nudges outside the kit.
+
+### Alignment: flexbox, always
+
+- Every row — a control, a chip, a heading with an icon, a list row, a toolbar, a header — is
+  `flex items-center` with `justify-start` (default) or `justify-between`, spaced by `gap-*`. Icons,
+  words, badges and buttons in one row share its centre line; nothing is moved by a pixel with margins,
+  `top-px`, `translate-y`, `leading-none` or line-height tricks.
+- Centring a thing in a box is `flex items-center justify-center`, never `inline-grid` / `place-items-*` /
+  `inline-block`.
+- Running text (a paragraph that wraps, with links or bold inside) stays a block (`Text as="p"`) — the
+  one place that is not flex.
+- Columns are `flex flex-col gap-*` (or `grid` for real 2-D grids of cards); spacing between blocks is
+  `gap` on the parent, not margins on children.
+
+### The shell grid
+
+One gutter (24px) and one bar height (56px) line the whole screen up:
+
+- **Vertical:** the sidebar's company row and the top bar are one 56px band (one centre line). The page's
+  title row starts at the pane's top; its mark sits 24px down, and the sidebar's first nav row starts on
+  that same line (the nav's top padding is the gutter).
+- **Horizontal:** the top bar's first control (Menu) starts where the page's mark and content start —
+  24px in from the pane's left edge — and its last control ends where the page's actions end. In the
+  sidebar every row starts with the same 32px icon slot: the company's mark fills it, a nav icon is
+  centred in it, and every label starts at the same x.
+- Every page uses `PageFrame` + `PageHeader` (or `PageTitle` in a second sidebar), so the title, its
+  actions and the tabs are in the same place on every page.
+
 ## Page frame (app shell, C3b — binding)
 
 Every area page inside the shell opens the same way. Use the shared components in

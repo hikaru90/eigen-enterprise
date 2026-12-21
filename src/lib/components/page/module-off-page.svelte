@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { SubmitFunction } from '@sveltejs/kit'
   import Power from '@lucide/svelte/icons/power'
   import { enhance } from '$app/forms'
@@ -65,10 +66,10 @@
 <PageFrame testid="module-off">
   <PageHeader title={off.name} part={off.id} muted status={{ label: m.module_off_status(), on: false }} />
   <Card.Root class="mt-2 max-w-[35rem] gap-0 rounded-xl p-6 text-sm/relaxed" data-testid="plugin-off" data-plugin={off.id}>
-    <span class="mark mark-{markOf(off.id)} size-11 rounded-xl" aria-hidden="true">
+    <span class="mark mark-{markOf(off.id)} flex size-12 items-center justify-center rounded-xl" aria-hidden="true">
       <Icon class="size-5" strokeWidth={1.75} />
     </span>
-    <h2 class="mt-4 text-[1.0625rem] font-medium tracking-[-0.01em]">{m.module_off_heading({ name: off.name })}</h2>
+    <Heading level={2} class="mt-4">{m.module_off_heading({ name: off.name })}</Heading>
     {#if blurb}
       <p class="mt-1.5" data-testid="plugin-off-blurb">{blurb}</p>
     {/if}

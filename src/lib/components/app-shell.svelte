@@ -22,7 +22,8 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import HomeSettingsMenu from '$lib/components/home-settings-menu.svelte'
   import NotificationBell from '$lib/components/notification-bell.svelte'
-  import { Button } from '$lib/components/ui/button'
+  import { Button, buttonVariants } from '$lib/components/ui/button'
+  import { Badge } from '$lib/components/ui/badge'
   import { warmDashboard } from '$lib/dashboard/dashboard-reads.svelte'
   import { browserWhenIdle, IdlePrefetch } from '$lib/dashboard/idle-prefetch'
   import { motionDuration, prefersReducedMotion } from '$lib/gestures/panel-slide'
@@ -482,28 +483,32 @@
     title={rail ? item.name : undefined}
     data-testid="shell-nav-{item.id}"
     style={!rail && here.length > 0 ? `padding-right: ${stackRoom(here.length)}px;` : undefined}
-    class="group relative flex h-8 min-w-0 items-center rounded-full text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring
-      {rail ? 'mx-auto w-8 justify-center' : `gap-2.5 pl-3 ${pill ? 'pr-2' : 'pr-3'}`}
+    class="group relative flex h-(--control-h) min-w-0 items-center rounded-full type-body outline-none focus-visible:ring-2 focus-visible:ring-ring
+      {rail ? 'mx-auto w-(--control-h) justify-center' : `gap-2 pl-1 ${pill ? 'pr-2' : 'pr-3'}`}
       {current
       ? 'bg-primary font-medium text-primary-foreground dark:bg-accent dark:text-accent-foreground'
       : dimmed
         ? 'text-muted-foreground hover:bg-accent'
         : 'text-foreground hover:bg-accent'}"
   >
-    <Icon
-      class="size-4 shrink-0 {current ? '' : 'text-muted-foreground group-hover:text-foreground'}"
-      aria-hidden="true"
-      strokeWidth={1.75}
-    />
+    <!-- The shell grid's icon slot (owner 2026-12-21): every sidebar row starts with the same 32px slot —
+         the company's mark fills it, a nav icon sits centred in it — so icons and labels line up. -->
+    <span class="flex size-(--control-h) shrink-0 items-center justify-center" aria-hidden="true">
+      <Icon
+        class="size-(--icon) {current ? '' : 'text-muted-foreground group-hover:text-foreground'}"
+        aria-hidden="true"
+        strokeWidth={1.75}
+      />
+    </span>
     {#if !rail}<span class="min-w-0 truncate">{item.name}</span>{/if}
     {#if pill}
-      <!-- A ghost pill: one fixed stadium, always wider than tall (1 and 99 the same shape), a 1px
-           inset ring with no blur and no fill, in the row's own text colour (white on the current
-           row). In the rail it rides on the icon's corner on the sidebar's ground. -->
-      <span
-        class="pointer-events-none inline-grid shrink-0 place-items-center rounded-full leading-none font-semibold tabular-nums {rail
-          ? 'absolute -top-[3px] -right-[9px] h-3.5 w-5 bg-sidebar text-[9px] text-sidebar-foreground shadow-[inset_0_0_0_1px_currentColor,0_0_0_2px_var(--sidebar)]'
-          : 'ml-auto h-4 w-6 text-[10px] shadow-[inset_0_0_0_1px_currentColor]'}"
+      <!-- The count is a kit Badge (outline, in the row's own text colour — white on the current row).
+           In the rail it rides on the icon's corner on the sidebar's ground, at 75 %. -->
+      <Badge
+        variant="outline"
+        class="pointer-events-none border-current {rail
+          ? 'absolute -top-2 -right-3 origin-top-right scale-75 bg-sidebar text-sidebar-foreground'
+          : 'ml-auto'}"
         aria-label={rail
           ? undefined
           : attention
@@ -512,7 +517,7 @@
         aria-hidden={rail ? 'true' : undefined}
         title={attention ? m.nav_shell_needs_attention() : m.nav_shell_unread({ count })}
         data-testid={attention ? `shell-nav-attention-${item.id}` : `shell-nav-count-${item.id}`}
-        >{pill}</span
+        >{pill}</Badge
       >
     {/if}
   </a>
@@ -539,12 +544,13 @@
        hover default), so a click shows the page whole instead of waiting for it. -->
   <div class="flex h-full min-h-0 flex-col" data-sveltekit-preload-code="viewport">
     <div
-      class="relative box-content flex h-14 shrink-0 items-center pt-[env(safe-area-inset-top)] {rail ? 'px-2' : 'px-3'} {rowRing(false)} {onDashboard
+      class="relative box-content flex h-(--shell-bar-h) shrink-0 items-center pt-[env(safe-area-inset-top)] {rail ? 'px-2' : 'px-3'} {rowRing(false)} {onDashboard
         ? '[--presence-ring:var(--accent)]'
         : ''}"
     >
       <!-- The company is the way home: its dashboard at / (polish P-2). Its row is the top bar's
-           row (h-14, the same safe-area inset), so company and Menu share one centre line. -->
+           row (--shell-bar-h, the same safe-area inset), so company and Menu share one centre line; its
+           mark fills the rows' 32px icon slot, its name starts where the nav labels start. -->
       <a
         href={resolve('/')}
         onclick={closeDrawer}
@@ -553,8 +559,8 @@
         data-testid="shell-company-link"
         title={m.nav_shell_dashboard()}
         style={!rail && onDash.length > 0 ? `padding-right: ${stackRoom(onDash.length)}px;` : undefined}
-        class="group flex h-10 min-w-0 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring
-          {rail ? 'mx-auto w-10 justify-center' : 'flex-1 gap-2.5 pr-3 pl-1'}
+        class="group my-2 flex min-w-0 items-center self-stretch rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring
+          {rail ? 'mx-auto aspect-square justify-center' : 'flex-1 gap-2 pr-3 pl-1'}
           {onDashboard ? 'bg-accent' : 'hover:bg-accent'}"
       >
         {#if companyLogo}
@@ -562,22 +568,22 @@
             src={companyLogo}
             alt=""
             data-testid="shell-company-logo"
-            class="size-8 shrink-0 rounded-full object-contain"
+            class="size-(--control-h) shrink-0 rounded-full object-contain"
           />
         {:else}
           <span
             data-testid="shell-company-badge"
-            class="flex size-8 shrink-0 items-center justify-center font-mono text-sm {inkFrame
+            class="flex size-(--control-h) shrink-0 items-center justify-center type-mono {inkFrame
               ? 'ring-face text-[#111111]'
               : 'rounded-md bg-primary text-primary-foreground'}"
             aria-hidden="true">{initial}</span
           >
         {/if}
-        <span class="min-w-0 flex-col leading-tight {rail ? 'sr-only' : 'flex'}">
-          <span class="truncate text-sm font-medium tracking-tight" data-testid="shell-company"
+        <span class="min-w-0 flex-col justify-center {rail ? 'sr-only' : 'flex'}">
+          <span class="truncate type-label" data-testid="shell-company"
             >{companyName}</span
           >
-          <span class="truncate font-mono text-xs text-muted-foreground"
+          <span class="truncate type-mono text-muted-foreground"
             >{m.nav_shell_dashboard()}</span
           >
         </span>
@@ -595,7 +601,7 @@
       {/if}
     </div>
     <nav
-      class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pt-2 pb-4 {rail ? 'px-2' : 'px-3'}"
+      class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pt-(--shell-gutter) pb-4 {rail ? 'px-2' : 'px-3'}"
       aria-label={m.nav_shell_main()}
       data-testid="shell-nav-scroll"
     >
@@ -608,9 +614,9 @@
         <!-- The switched-off modules, after the active ones (owner, 2026-12-20): dimmed, no chip. -->
         <button
           type="button"
-          class="mt-4 mb-0.5 flex h-8 items-center gap-1.5 rounded-full text-xs font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring {rail
-            ? 'mx-auto w-8 justify-center'
-            : 'w-full px-3'}"
+          class="mt-4 mb-0.5 flex h-(--control-h) items-center gap-2 rounded-full type-small font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring {rail
+            ? 'mx-auto w-(--control-h) justify-center'
+            : 'w-full pr-3 pl-1'}"
           aria-expanded={inactiveOpen}
           aria-label={rail ? m.nav_shell_not_active_group({ count: groups.inactive.length }) : undefined}
           title={m.nav_shell_not_active_group({ count: groups.inactive.length })}
@@ -618,11 +624,13 @@
           data-testid="shell-nav-inactive-toggle"
         >
           {#if !rail}
+            <!-- The rows' 32px icon slot is empty here, so the words start where the nav labels start. -->
+            <span class="size-(--control-h) shrink-0" aria-hidden="true"></span>
             <span>{m.nav_shell_not_active()}</span>
-            <span class="font-mono">{groups.inactive.length}</span>
+            <span class="type-mono">{groups.inactive.length}</span>
           {/if}
           <ChevronDown
-            class="size-3.5 shrink-0 transition-transform duration-150 motion-reduce:transition-none {rail
+            class="size-3 shrink-0 transition-transform duration-150 motion-reduce:transition-none {rail
               ? ''
               : 'ml-auto'} {inactiveOpen ? '' : '-rotate-90'}"
             aria-hidden="true"
@@ -738,9 +746,12 @@
     style={columnSwipeStyle}
     ontransitionend={onSwipeTransitionEnd}
   >
-    <!-- The assistant's top bar, on every signed-in page (on phones with the menu). -->
+    <!-- The assistant's top bar, on every signed-in page (on phones with the menu). The shell grid
+         (owner 2026-12-21): its side insets are the page's (--shell-gutter from the pane's edge; the pane
+         sits 8px in on the right), so Menu starts where the page's mark starts and the last control ends
+         where the page's actions end. Every control in it is a kit Button (32px). -->
     <header
-      class="box-content flex h-14 shrink-0 items-center gap-2 px-2 pt-[env(safe-area-inset-top)] text-foreground sm:px-3 {inkFrame
+      class="box-content flex h-(--shell-bar-h) shrink-0 items-center gap-2 px-(--shell-gutter) pt-[env(safe-area-inset-top)] text-foreground md:pr-[calc(var(--shell-gutter)+0.5rem)] {inkFrame
         ? 'frame-scope'
         : ''}"
       data-testid="shell-topbar"
@@ -755,10 +766,7 @@
         onclick={toggleDrawer}
         data-testid="shell-menu-toggle"
       >
-        {#if drawerOpen}<X class="size-5" aria-hidden="true" />{:else}<Menu
-            class="size-5"
-            aria-hidden="true"
-          />{/if}
+        {#if drawerOpen}<X aria-hidden="true" />{:else}<Menu aria-hidden="true" />{/if}
         <!-- Phones: the nav is in the drawer, so my status rides on its button. -->
         {#if myStatus}
           <PresenceDot
@@ -771,10 +779,10 @@
         {/if}
       </Button>
       <!-- Desktop: collapse / expand the sidebar (⌘\ / Ctrl+\). The mirror of the Chat toggle on the
-           right (owner 2026-12-20): the same lit light button (rounded-md, owner 2026-12-21), 36px like every control in the top bar. -->
-      <button
-        type="button"
-        class="surface-light relative hidden size-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex lg:w-auto lg:pr-4 lg:pl-3"
+           right (owner 2026-12-20): a kit Button, icon then "Menu". -->
+      <Button
+        variant="outline"
+        class="relative hidden md:inline-flex"
         aria-label={toggleLabel}
         aria-expanded={!sidebarCollapsed}
         aria-controls="shell-sidebar"
@@ -784,21 +792,21 @@
         data-testid="shell-sidebar-toggle"
       >
         {#if sidebarCollapsed}
-          <PanelLeftOpen class="size-4" aria-hidden="true" strokeWidth={1.75} />
+          <PanelLeftOpen aria-hidden="true" strokeWidth={1.75} />
           <!-- The sidebar's avatars are put away with it: how many are at work stays on its toggle. -->
           {#if atWork > 0}
-            <span
-              class="pointer-events-none absolute -top-0.5 -right-0.5 inline-grid h-4 min-w-4 place-items-center rounded-full bg-card px-1 font-mono text-xs leading-none text-foreground ring-2 ring-sidebar"
+            <Badge
+              variant="outline"
+              class="pointer-events-none absolute -top-2 -right-2 bg-card"
               data-testid="shell-sidebar-presence"
-              aria-hidden="true">{atWork}</span
+              aria-hidden="true">{atWork}</Badge
             >
           {/if}
         {:else}
-          <PanelLeftClose class="size-4" aria-hidden="true" strokeWidth={1.75} />
+          <PanelLeftClose aria-hidden="true" strokeWidth={1.75} />
         {/if}
-        <!-- With room (lg and up) the toggle says what it is: icon, then "Menu" (owner 2026-12-20). -->
-        <span class="hidden text-sm lg:inline" aria-hidden="true">{m.nav_shell_menu_label()}</span>
-      </button>
+        <span aria-hidden="true">{m.nav_shell_menu_label()}</span>
+      </Button>
       <div class="flex min-w-0 flex-1 justify-center">
         {#if assistant}
           <div class="flex w-full max-w-2xl min-w-0">
@@ -810,11 +818,11 @@
         <!-- Where everyone is could not be loaded or went stale: said, never hidden. -->
         <Popover.Root>
           <Popover.Trigger
-            class="flex size-9 shrink-0 items-center justify-center rounded-full text-destructive outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+            class={buttonVariants({ variant: 'ghost', size: 'icon' }) + ' text-destructive'}
             aria-label={m.nav_shell_presence_error()}
             data-testid="shell-presence-error"
           >
-            <CircleAlert class="size-4" aria-hidden="true" strokeWidth={1.75} />
+            <CircleAlert aria-hidden="true" strokeWidth={1.75} />
           </Popover.Trigger>
           <Popover.Content align="end" sideOffset={8} class="w-72 p-3">
             <ErrorNotice
@@ -835,23 +843,22 @@
       {/if}
       {#if assistant}
         <!-- The chat panel's toggle, top right beside the bell (owner 2026-12-20), not next to the Ask pill. -->
-        <button
-          type="button"
-          class="surface-light relative flex size-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-auto lg:pr-3 lg:pl-4"
+        <Button
+          variant="outline"
           aria-label={assistant.open ? m.chat_panel_close() : m.chat_panel_open()}
           aria-expanded={assistant.open}
           aria-controls="assistant-panel"
           onclick={() => assistant.toggle()}
           data-testid="assistant-toggle"
         >
-          <!-- With room (lg and up): "Chat", then the icon — the mirror of the menu toggle. -->
-          <span class="hidden text-sm lg:inline" aria-hidden="true">{m.chat_tab_chat()}</span>
+          <!-- "Chat", then the icon — the mirror of the menu toggle. -->
+          <span aria-hidden="true">{m.chat_tab_chat()}</span>
           {#if assistant.open}
-            <PanelRightClose class="size-4" aria-hidden="true" strokeWidth={1.75} />
+            <PanelRightClose data-icon="inline-end" aria-hidden="true" strokeWidth={1.75} />
           {:else}
-            <PanelRightOpen class="size-4" aria-hidden="true" strokeWidth={1.75} />
+            <PanelRightOpen data-icon="inline-end" aria-hidden="true" strokeWidth={1.75} />
           {/if}
-        </button>
+        </Button>
       {/if}
       <!-- What needs me: questions asked of me, tasks, co-worker results (the bell). -->
       <NotificationBell />
