@@ -45,6 +45,7 @@ import { createOperationsTools, KERNEL_OPERATIONS_TOOL_NAMES, type OperationsPor
 import { createPlanTools, KERNEL_PLAN_TOOL_NAMES, type PlanPort } from './plan-tools'
 import { createPatternTools, KERNEL_PATTERN_TOOL_NAMES, type PatternsPort } from './pattern-tools'
 import { createSecurityTools, KERNEL_SECURITY_TOOL_NAMES, type SecurityPort } from './security-tools'
+import { createLedgerTools, KERNEL_LEDGER_TOOL_NAMES, type LedgerPort } from './ledger-tools'
 import { createSearchTools, KERNEL_SEARCH_TOOL_NAMES, type QuickSearchPort } from './search-tools'
 import { createDashboardTools, KERNEL_DASHBOARD_TOOL_NAMES, type DashboardPort } from './dashboard-tools'
 import { createGreetingTools, KERNEL_GREETING_TOOL_NAMES, type GreetingPort } from './greeting-tools'
@@ -119,6 +120,8 @@ export type RegisterAdminToolsOptions = {
   shellAttention?: ShellAttentionPort
   /** Overrides the live security-checks port (tests inject fakes). */
   security?: SecurityPort
+  /** Overrides the live business-ledger audit port (tests inject fakes). */
+  ledger?: LedgerPort
   /** Overrides the gateway embedding behind kernel.tool_search (tests inject fakes). */
   toolSearchEmbedder?: ToolSearchEmbedder
 }
@@ -167,6 +170,7 @@ export async function registerAdminTools(
       ...KERNEL_GREETING_TOOL_NAMES,
       ...KERNEL_SHELL_TOOL_NAMES,
       ...KERNEL_SECURITY_TOOL_NAMES,
+      ...KERNEL_LEDGER_TOOL_NAMES,
       ...KERNEL_TOOL_SEARCH_TOOL_NAMES,
     ].every(
       (name) => kernel.registry.get(name) !== undefined,
@@ -211,6 +215,7 @@ export async function registerAdminTools(
     ...createGreetingTools({ port: options.greeting ?? liveGreetingPort() }),
     ...createShellTools({ port: options.shellAttention ?? liveShellAttentionPort() }),
     ...createSecurityTools({ port: options.security ?? liveSecurityPort() }),
+    ...createLedgerTools({ port: options.ledger ?? liveLedgerPort() }),
     ...createToolSearchTools({
       tools: () => kernel.registry.list(),
       isToolActive: (name) => kernel.modules.isToolActive(name),
@@ -402,6 +407,16 @@ function liveSecurityPort(): SecurityPort {
     run: async () => (await live()).run(),
     accept: async (id, by, note) => (await live()).accept(id, by, note),
     undoAccept: async (id, by) => (await live()).undoAccept(id, by),
+  }
+}
+
+/** The live business-ledger audit port, loaded on first use (registering the tools touches no server module). */
+function liveLedgerPort(): LedgerPort {
+  const live = async () => (await import('$lib/server/ledger/live')).liveLedgerPort
+  return {
+    canAudit: async (userId) => (await live()).canAudit(userId),
+    heads: async () => (await live()).heads(),
+    verify: async (ledger) => (await live()).verify(ledger),
   }
 }
 
