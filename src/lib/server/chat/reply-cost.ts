@@ -1,9 +1,11 @@
 import { invoicedEur, type AiBilling } from '$lib/ai-usage/billing'
 import { UNATTRIBUTED_ID } from '$lib/ai-usage/overview'
 import type { ReplyCost, ReplyCostPart } from '$lib/ai-usage/usage'
+import type { BudgetEnd } from '$lib/chat/chat-stream-types'
 import { PLATFORM_AI_ACTIVITY_PROVIDER } from '$lib/server/activity/gateway-providers'
-import { openTraceWork, runWithTrace } from '$lib/server/activity/trace-context'
+import { captureTrace, openTraceWork, runWithTrace } from '$lib/server/activity/trace-context'
 import { readTraceCostLive, type TraceCallRow, type TraceCostRead } from '$lib/server/activity/trace-cost'
+import { questionEndOf } from '$lib/server/agent/final-step'
 import { aiBillingFromEnv } from '$lib/server/ai-usage/billing-env'
 
 /**
@@ -15,12 +17,21 @@ import { aiBillingFromEnv } from '$lib/server/ai-usage/billing-env'
  * never frozen: while work the reply set off is still open, it is "so far" (settled: false).
  */
 
-export type MeasuredTurn<T> = { value: T; traceId: string }
+/**
+ * `budgetEnd`: the reply was its question's last step (question-budget.ts) — the harness says so
+ * on the trace, so the chat can offer Continue without reading the reply's words (wish 8571682b).
+ */
+export type MeasuredTurn<T> = { value: T; traceId: string; budgetEnd: BudgetEnd | null }
 
 /** Run one reply in its trace (the caller made the id, so work started before the turn shares it). */
 export async function runMeasuredTurn<T>(traceId: string, fn: () => Promise<T>): Promise<MeasuredTurn<T>> {
   if (!traceId) throw new Error('A reply runs in a trace; no trace id was given.')
-  return runWithTrace(traceId, async () => ({ value: await fn(), traceId }))
+  return runWithTrace(traceId, async () => {
+    const value = await fn()
+    const trace = captureTrace()
+    if (!trace) throw new Error(`reply trace ${traceId} is gone right after its turn`)
+    return { value, traceId, budgetEnd: questionEndOf(trace) }
+  })
 }
 
 /**

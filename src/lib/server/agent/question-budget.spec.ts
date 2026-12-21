@@ -13,6 +13,7 @@ import {
   finalStepAnswer,
   finalStepNote,
   QUESTION_MAX_STEPS,
+  questionEndOf,
   questionSpent,
   type QuestionBudgetDeps,
 } from './question-budget'
@@ -111,6 +112,25 @@ describe('createQuestionBudget', () => {
     const question = freshTrace()
     for (let i = 1; i < QUESTION_MAX_STEPS; i++) await b.beforeStep(row(), { groupId: question.groupId, counter: question.counter })
     expect((await b.beforeStep(row(), { ...question }))?.reason).toBe('steps')
+  })
+
+  it('the last step marks its question as ended at the budget, on the trace — the chat offers Continue by it (wish 8571682b)', async () => {
+    const { budget: b } = budget()
+    const question = freshTrace()
+    for (let i = 1; i < QUESTION_MAX_STEPS; i++) await b.beforeStep(row(), question)
+    expect(questionEndOf(question)).toBeNull()
+    await b.beforeStep(row(), question)
+    // Read through any capture of the same trace (the chat captures it after the turn).
+    expect(questionEndOf({ ...question })).toBe('steps')
+
+    const { budget: costly } = budget({ traceRows: async () => [call({ totalCostUsd: '0.060000' })] })
+    const expensive = freshTrace()
+    await costly.beforeStep(row(), expensive)
+    expect(questionEndOf(expensive)).toBe('cost')
+    // A question within its budget is not marked.
+    const fine = freshTrace()
+    await b.beforeStep(row(), fine)
+    expect(questionEndOf(fine)).toBeNull()
   })
 
   it('co-workers and background runs are no question: never counted, never read', async () => {

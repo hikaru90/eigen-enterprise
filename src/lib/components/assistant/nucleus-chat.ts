@@ -3,7 +3,7 @@ import { aiTaskLabel } from '$lib/ai-usage/labels'
 import { isAiTaskId } from '$lib/ai-usage/tasks'
 import { replyCostSchema, type ReplyCost, type ReplyCostPart } from '$lib/ai-usage/usage'
 import { approvalActionLabel } from '$lib/chat/approval-copy'
-import { CHAT_TOOL_COPY, toolLabel } from '$lib/chat/chat-stream-types'
+import { CHAT_TOOL_COPY, isBudgetEnd, toolLabel, type BudgetEnd } from '$lib/chat/chat-stream-types'
 import type { ChatProgressEvent } from '$lib/chat/consume-chat-ndjson'
 import type { PersistedChatMessage } from '$lib/chat/normalize-messages'
 import { m } from '$lib/paraglide/messages.js'
@@ -41,6 +41,11 @@ export type NucleusConversationTurn = {
   usage?: ReplyCost
   /** An assistant reply's stored message id (chat_message): what its cost is read again by. */
   replyMessageId?: string
+  /**
+   * The reply was its question's last step (the harness set it, metadata.budgetEnd): the chat
+   * offers Continue under it while it is the latest reply (wish 8571682b).
+   */
+  budgetEnd?: BudgetEnd
 }
 
 /** One tool the assistant ran (a step in the transcript). */
@@ -129,10 +134,17 @@ export function assistantTurnFromResponse(
   sanitizedText: string,
   usage?: ReplyCost,
   replyMessageId?: string,
+  budgetEnd?: BudgetEnd | null,
 ): NucleusConversationTurn | null {
   const content = sanitizedText.trim()
   if (!content) return null
-  return { role: 'assistant', content, ...(usage ? { usage } : {}), ...(replyMessageId ? { replyMessageId } : {}) }
+  return {
+    role: 'assistant',
+    content,
+    ...(usage ? { usage } : {}),
+    ...(replyMessageId ? { replyMessageId } : {}),
+    ...(budgetEnd ? { budgetEnd } : {}),
+  }
 }
 
 /**
@@ -288,6 +300,14 @@ function storedReplyCost(m: PersistedChatMessage): ReplyCost | undefined {
   return parsed.data
 }
 
+/** A stored reply's budget end (metadata.budgetEnd); anything else there is a broken row and fails loud. */
+function storedBudgetEnd(m: PersistedChatMessage): BudgetEnd | undefined {
+  const raw = m.metadata?.budgetEnd
+  if (raw === undefined || raw === null) return undefined
+  if (!isBudgetEnd(raw)) throw new Error(`chat message ${m.id} holds a malformed budget end`)
+  return raw
+}
+
 /** A stored step's end: done/failed as recorded; a step stored as running never ended (stopped). */
 function storedToolStep(m: PersistedChatMessage): Parameters<typeof toolPreviewTurn>[2] {
   const meta = m.metadata ?? {}
@@ -324,7 +344,7 @@ export function nucleusTurnsFromPersisted(
     if (variant === 'compaction') {
       out.push(compactionTurn())
     } else if (variant === undefined || variant === null) {
-      const turn = assistantTurnFromResponse(m.content, storedReplyCost(m), m.id)
+      const turn = assistantTurnFromResponse(m.content, storedReplyCost(m), m.id, storedBudgetEnd(m))
       if (turn) out.push(turn)
     } else if (variant === 'thinking') {
       const turn = reasoningTurn(m.content)

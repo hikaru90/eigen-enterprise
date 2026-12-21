@@ -4,7 +4,7 @@ import { error, json } from '@sveltejs/kit'
 import { and, eq, sql } from 'drizzle-orm'
 import type { ReplyCost } from '$lib/ai-usage/usage'
 import { CHAT_ROUTES, isChatRoute, type ChatRoute } from '$lib/chat/chat-routes'
-import { formatToolResultForDisplay, sanitizeFinalAnswerText } from '$lib/chat/chat-stream-types'
+import { formatToolResultForDisplay, sanitizeFinalAnswerText, type BudgetEnd } from '$lib/chat/chat-stream-types'
 import { compactChatIntermediateSteps } from '$lib/chat/normalize-messages'
 import type { AgentReport } from '$lib/errors/agent-report'
 import type { EngineSurfaceEvent } from '$lib/kernel/engine'
@@ -285,12 +285,19 @@ export async function persistStreamedAssistantTurn(input: {
   trace?: string
   /** What the reply cost as of the moment it finished (metadata.usage; settled:false while background work runs). */
   usage?: ReplyCost
+  /** The reply was its question's last step (metadata.budgetEnd): the chat offers Continue under it (wish 8571682b). */
+  budgetEnd?: BudgetEnd | null
 }): Promise<{ messageId: string; storedStepCount: number }> {
   const storedSteps = compactChatIntermediateSteps(input.intermediateSteps)
   const turnOf = input.turnOf ? { turnOf: input.turnOf } : null
   const replyMetadata =
-    turnOf || input.usage || input.trace
-      ? { ...turnOf, ...(input.trace ? { trace: input.trace } : {}), ...(input.usage ? { usage: input.usage } : {}) }
+    turnOf || input.usage || input.trace || input.budgetEnd
+      ? {
+          ...turnOf,
+          ...(input.trace ? { trace: input.trace } : {}),
+          ...(input.usage ? { usage: input.usage } : {}),
+          ...(input.budgetEnd ? { budgetEnd: input.budgetEnd } : {}),
+        }
       : null
   for (const step of storedSteps) {
     await input.db.insert(chatMessage).values({
@@ -721,6 +728,7 @@ export async function handleAgentChatPost(
           ...(userMessageId ? { turnOf: userMessageId } : {}),
           trace: traceId,
           usage,
+          budgetEnd: measured.budgetEnd,
         })
         sendTerminal({
           type: 'done',
@@ -728,6 +736,7 @@ export async function handleAgentChatPost(
           sessionId,
           messageId,
           usage,
+          ...(measured.budgetEnd ? { budgetEnd: measured.budgetEnd } : {}),
         })
 
         if (isFirstMessage && !bootstrap && message.length > 0) {
@@ -788,6 +797,7 @@ export async function handleAgentChatPost(
       ...(userMessageId ? { turnOf: userMessageId } : {}),
       trace: traceId,
       usage,
+      ...(measured.budgetEnd ? { budgetEnd: measured.budgetEnd } : {}),
     })
 
     if (isFirstMessage && !bootstrap && message.length > 0) {
@@ -801,6 +811,7 @@ export async function handleAgentChatPost(
       sessionId,
       messageId,
       usage,
+      ...(measured.budgetEnd ? { budgetEnd: measured.budgetEnd } : {}),
     })
   } catch (err) {
     await reportTurnFailure(options, { err, sessionId, userId: user.id })

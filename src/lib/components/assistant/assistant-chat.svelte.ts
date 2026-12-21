@@ -189,6 +189,17 @@ export class AssistantChat {
    * message, once the server stored it, while no reply runs, and not after an
    * approval card (the decision is on record; a new message is the way on).
    */
+  /**
+   * The entry key of the reply Continue is offered under (wish 8571682b): the latest entry, an
+   * answer the harness marked as its question's last step (budgetEnd), while no reply runs.
+   * Structure only — never the reply's words.
+   */
+  get continuableKey(): string | null {
+    if (this.busy || this.background) return null
+    const last = this.entries.at(-1)
+    return last?.role === 'assistant' && !last.failed && last.budgetEnd ? last.key : null
+  }
+
   get editableKey(): string | null {
     if (this.busy || this.decidingId) return null
     for (let i = this.entries.length - 1; i >= 0; i--) {
@@ -649,7 +660,7 @@ export class AssistantChat {
       }
       const responseText = sanitizeFinalAnswerText(done.response ?? '', answerPreview)
       if (done.sessionId) this.sessionId = done.sessionId
-      const reply = assistantTurnFromResponse(responseText, done.usage, done.messageId)
+      const reply = assistantTurnFromResponse(responseText, done.usage, done.messageId, done.budgetEnd)
       if (reply) {
         this.#deps.speak(reply.content)
         this.#append(reply)

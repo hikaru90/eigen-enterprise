@@ -404,8 +404,20 @@ describe('assistant panel', () => {
       .toHaveAttribute('aria-selected', 'true')
     const item = page.getByTestId('assistant-history-item').first()
     await expect.element(item).toHaveTextContent('Build me a bakery site')
-    // A conversation opens its linkable run view.
-    await expect.element(item).toHaveAttribute('href', '/(nucleus)/assistant/[id]')
+    // A conversation that is no chat of mine opens its run view inside the panel, the page
+    // beside it stays where it is (wish a517fcd9).
+    vi.stubGlobal('EventSource', class {
+      addEventListener(): void {}
+      close(): void {}
+    })
+    expect(item.element().getAttribute('href')).toBeNull()
+    await item.click()
+    await expect
+      .element(page.getByTestId('assistant-history-run-title'))
+      .toHaveTextContent('Build me a bakery site')
+    await expect.element(page.getByText('Page body')).toBeInTheDocument()
+    await page.getByTestId('assistant-history-back').click()
+    await expect.element(page.getByTestId('assistant-history-item').first()).toHaveTextContent('Build me a bakery site')
     await page.getByTestId('assistant-tab-activity').click()
     await expect
       .element(page.getByTestId('assistant-activity-entry'))
@@ -683,6 +695,57 @@ describe('assistant panel', () => {
     await expect.element(steps.nth(1)).toHaveAttribute('data-status', 'failed')
     await expect.element(steps.nth(1)).toHaveTextContent(/subject is required/)
     await expect.element(page.getByTestId('assistant-reply-cost')).toHaveTextContent('$0.0042 · 1.2k tokens')
+  })
+
+  it('a reply that used its question’s budget offers Continue, which sends the continue for me (wish 8571682b)', async () => {
+    chatReplies = [
+      () =>
+        ndjson([
+          {
+            type: 'done',
+            response: 'I checked three of the five pages; the last two are not done yet.',
+            sessionId: 's-1',
+            messageId: 'm-2',
+            budgetEnd: 'steps',
+          },
+        ]),
+    ]
+    await openPanel()
+    await page.getByTestId('assistant-composer-input').fill('Check every page')
+    await page.getByTestId('assistant-send').click()
+    // The reply's own words stay: what it did and what is left.
+    await expect
+      .element(page.getByText('I checked three of the five pages; the last two are not done yet.'))
+      .toBeInTheDocument()
+    const button = page.getByTestId('assistant-continue')
+    await expect.element(button).toHaveTextContent('Continue')
+    await expect
+      .element(page.getByTestId('assistant-continue-row'))
+      .toHaveTextContent('Paused: this question used all its steps.')
+    await button.click()
+    await expect.element(page.getByText('You said: Continue')).toBeInTheDocument()
+    expect(calls.filter((c) => c.url === '/api/chat').at(-1)?.body).toEqual({ message: 'Continue', sessionId: 's-1' })
+    // The new reply answered within its budget: no Continue.
+    expect(page.getByTestId('assistant-continue').elements()).toHaveLength(0)
+  })
+
+  it('a stored reply that ended at the budget offers Continue when the chat loads; an earlier one does not', async () => {
+    conversation = {
+      ...conversation,
+      turns: [
+        { role: 'user', content: 'Check every page' },
+        { role: 'assistant', content: 'Three of five done.', budgetEnd: 'cost', replyMessageId: 'm-1' },
+      ],
+    }
+    await openPanel()
+    await expect.element(page.getByText('Three of five done.')).toBeInTheDocument()
+    await expect
+      .element(page.getByTestId('assistant-continue-row'))
+      .toHaveTextContent('Paused: this answer reached the company\'s cost limit.')
+    await page.getByTestId('assistant-composer-input').fill('Never mind, thanks')
+    await page.getByTestId('assistant-send').click()
+    await expect.element(page.getByText('You said: Never mind, thanks')).toBeInTheDocument()
+    expect(page.getByTestId('assistant-continue').elements()).toHaveLength(0)
   })
 
   it('a memory the turn saved floats a +1 off the brain in the Ask pill and toasts its gist (wish 390d1756)', async () => {

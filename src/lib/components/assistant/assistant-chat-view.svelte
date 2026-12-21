@@ -8,6 +8,7 @@
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import Paperclip from '@lucide/svelte/icons/paperclip'
   import Pencil from '@lucide/svelte/icons/pencil'
+  import Play from '@lucide/svelte/icons/play'
   import Sparkles from '@lucide/svelte/icons/sparkles'
   import Square from '@lucide/svelte/icons/square'
   import { onMount, tick } from 'svelte'
@@ -332,6 +333,24 @@
                     <span class="sr-only">{m.chat_reply_cost_sr()} </span>{costLine(cost)}
                   </p>
                 {/if}
+              {/if}
+              {#if chat.continuableKey === entry.key}
+                <!-- The question used its budget (the harness said so, wish 8571682b): one click
+                     sends the "continue" the person would otherwise type; the reply above says
+                     what is done and what is not. -->
+                <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="assistant-continue-row">
+                  <Button
+                    variant="outline"
+                    data-testid="assistant-continue"
+                    onclick={() => assistant.continueQuestion()}
+                  >
+                    <Play class="size-3.5" aria-hidden="true" strokeWidth={1.75} />
+                    {m.chat_budget_continue()}
+                  </Button>
+                  <span class="text-xs text-muted-foreground">
+                    {entry.budgetEnd === 'cost' ? m.chat_budget_end_cost() : m.chat_budget_end_steps()}
+                  </span>
+                </div>
               {/if}
             </div>
           {/if}
