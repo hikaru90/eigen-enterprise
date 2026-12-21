@@ -104,7 +104,7 @@ export function createAssistantTools(
       name: 'assistant.conversation_get',
       module: ASSISTANT_MODULE_ID,
       summary:
-        'Read one of your own past chats with the company agent as the chat transcript (run_id from assistant.conversation_list). The returned sessionId continues it. Only the person the chat ran for may read it.',
+        'Read one of your own past chats with the company agent as the chat transcript (run_id from assistant.conversation_list). The returned sessionId continues it. A reply turn with budgetEnd (steps | cost) ended its question at the reply budget: a "continue" message in that session is a new question with a fresh budget. Only the person the chat ran for may read it.',
       auditClass: 'read',
       inputSchema: getInput,
       permission: { roles: ['admin', 'member'] },

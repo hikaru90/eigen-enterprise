@@ -4,6 +4,18 @@ import { extractCitationIds, stripCitationTokens } from './citation-tokens'
 
 export type ComposedEvidenceLine = { text: string; id?: string }
 
+/**
+ * Why a reply was the question's last step (src/lib/server/agent/question-budget.ts): it used its
+ * model steps, or it reached the company's limit for one answer. Set by the harness, never read
+ * from the reply's words; the chat offers a Continue button under such a reply (wish 8571682b).
+ */
+export const BUDGET_ENDS = ['steps', 'cost'] as const
+export type BudgetEnd = (typeof BUDGET_ENDS)[number]
+
+export function isBudgetEnd(value: unknown): value is BudgetEnd {
+  return typeof value === 'string' && (BUDGET_ENDS as readonly string[]).includes(value)
+}
+
 export type ChatStreamEvent =
   | { type: 'thinking'; content: string }
   | { type: 'agent_progress'; label: string }
@@ -54,6 +66,8 @@ export type ChatStreamEvent =
       messageId: string
       /** What the reply cost (its model calls, from the gateway's cost log). */
       usage?: ReplyCost
+      /** The reply ended the question at its budget: a "continue" is a new question (wish 8571682b). */
+      budgetEnd?: BudgetEnd
       steered?: never
     }
   /**

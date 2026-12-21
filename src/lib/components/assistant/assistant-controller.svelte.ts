@@ -1,5 +1,6 @@
 import type { AssistantAttachment } from './attachments'
 import type { AssistantTab } from './types'
+import { m } from '$lib/paraglide/messages.js'
 import { AssistantChat, type AssistantChatDeps } from './assistant-chat.svelte'
 import { ComposerAttachments } from './composer-attachments.svelte'
 import { takePendingChatOpen, takePendingHandoff } from './handoff'
@@ -178,6 +179,15 @@ export class AssistantController {
     this.editing = null
     this.draft = edit.stash.draft
     this.attachments.restore(edit.stash.attachments)
+  }
+
+  /**
+   * Continue (wish 8571682b): the reply ended its question at the budget; this sends the "continue"
+   * the person would otherwise type — a new question with a fresh budget, on the same send path.
+   */
+  continueQuestion(): void {
+    if (this.chat.continuableKey === null) return
+    this.ask(m.chat_budget_continue_message())
   }
 
   /** History: one of the person's own past chats opens as the chat, ready to continue (wish b1790492). */

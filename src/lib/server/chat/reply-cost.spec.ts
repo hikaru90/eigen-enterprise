@@ -4,8 +4,9 @@ vi.mock('$lib/server/activity/trace-cost', () => ({ readTraceCostLive: vi.fn() }
 vi.mock('$lib/server/ai-usage/billing-env', () => ({ aiBillingFromEnv: () => null }))
 
 import type { AiBilling } from '$lib/ai-usage/billing'
-import { getCurrentTraceGroupId, trackTraceWork } from '$lib/server/activity/trace-context'
+import { captureTrace, getCurrentTraceGroupId, trackTraceWork } from '$lib/server/activity/trace-context'
 import type { TraceCallRow } from '$lib/server/activity/trace-cost'
+import { markQuestionEnded } from '$lib/server/agent/final-step'
 import { foldReplyCost, readReplyCost, replyCostPartOf, REPLY_UNATTRIBUTED_KEY, runMeasuredTurn } from './reply-cost'
 
 const row = (over: Partial<TraceCallRow> = {}): TraceCallRow => ({
@@ -28,9 +29,18 @@ describe('runMeasuredTurn', () => {
       seen = getCurrentTraceGroupId()
       return 'Hello.'
     })
-    expect(turn).toEqual({ value: 'Hello.', traceId: 'trace-1' })
+    expect(turn).toEqual({ value: 'Hello.', traceId: 'trace-1', budgetEnd: null })
     expect(seen).toBe('trace-1')
     expect(getCurrentTraceGroupId()).toBeUndefined()
+  })
+
+  it('hands back that the reply was its question’s last step, as the harness marked it on the trace (wish 8571682b)', async () => {
+    const turn = await runMeasuredTurn('trace-2', async () => {
+      // The harness re-enters the turn's trace from a capture (durable-harness.ts) and marks it there.
+      markQuestionEnded(captureTrace()!, 'cost')
+      return 'Here is what I have so far.'
+    })
+    expect(turn.budgetEnd).toBe('cost')
   })
 })
 

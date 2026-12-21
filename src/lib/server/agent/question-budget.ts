@@ -4,7 +4,7 @@ import type { CapturedTrace } from '$lib/server/activity/trace-context'
 import type { TraceCallRow } from '$lib/server/activity/trace-cost'
 import { foldReplyCost } from '$lib/server/chat/reply-cost'
 import type { DurableConversationRow } from './conversation-index'
-import type { FinalStep } from './final-step'
+import { markQuestionEnded, type FinalStep } from './final-step'
 
 /**
  * The reply budget of the company brain (owner, 2026-12-15: nobody should fear that a question runs
@@ -92,12 +92,16 @@ export function createQuestionBudget(deps: QuestionBudgetDeps): QuestionBudget {
       if (row.agentId !== deps.agentId || row.runPrincipalId !== null) return null
       const step = (steps.get(trace.counter) ?? 0) + 1
       steps.set(trace.counter, step)
-      if (step >= QUESTION_MAX_STEPS) return { reason: 'steps', note: finalStepNote('steps') }
+      if (step >= QUESTION_MAX_STEPS) {
+        markQuestionEnded(trace, 'steps')
+        return { reason: 'steps', note: finalStepNote('steps') }
+      }
       const [limit, billing, rows] = await Promise.all([deps.limit(), deps.billing(), deps.traceRows(trace.groupId)])
       if (!Number.isFinite(limit) || limit <= 0) throw new Error(`The reply budget must be a positive amount, got ${limit}`)
       const spent = questionSpent(rows, billing)
       if (spent < limit) return null
       const currency = budgetCurrency(billing)
+      markQuestionEnded(trace, 'cost')
       return {
         reason: 'cost',
         note: finalStepNote('cost', { spent: formatBudgetAmount(spent, currency), limit: formatBudgetAmount(limit, currency) }),
@@ -117,4 +121,4 @@ export function liveQuestionBudget(agentId: string): QuestionBudget {
   })
 }
 
-export { finalStepAnswer, type FinalStep } from './final-step'
+export { finalStepAnswer, questionEndOf, type FinalStep } from './final-step'

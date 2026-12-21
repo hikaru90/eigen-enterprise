@@ -68,14 +68,16 @@ vi.mock('$lib/server/activity/trace-context', () => ({
 }))
 // What a reply cost (the trace's cost-log rows, read live): a fixed answer, recorded per call;
 // the trace each turn ran in is recorded too.
-const { readLiveReplyCostMock, turnTraces } = vi.hoisted(() => ({
+// `measuredBudgetEnd.value`: the harness marked the turn as its question's last step (wish 8571682b).
+const { readLiveReplyCostMock, turnTraces, measuredBudgetEnd } = vi.hoisted(() => ({
   readLiveReplyCostMock: vi.fn(async (..._args: unknown[]) => ({ costUsd: 0.0042, tokens: 1234, modelCalls: 2 })),
   turnTraces: [] as string[],
+  measuredBudgetEnd: { value: null as 'steps' | 'cost' | null },
 }))
 vi.mock('$lib/server/chat/reply-cost', () => ({
   runMeasuredTurn: async (traceId: string, fn: () => Promise<unknown>) => {
     turnTraces.push(traceId)
-    return { value: await fn(), traceId }
+    return { value: await fn(), traceId, budgetEnd: measuredBudgetEnd.value }
   },
   readLiveReplyCost: readLiveReplyCostMock,
 }))
@@ -511,6 +513,39 @@ describe('POST /api/chat — harness dispatch', () => {
         metadata: expect.objectContaining({ trace, usage: { costUsd: 0.0042, tokens: 1234, modelCalls: 2 } }),
       }),
     )
+  })
+
+  it('a reply that ended its question at the budget says so on done and on the stored reply (wish 8571682b)', async () => {
+    const { POST } = await import('./+server')
+    runtimeDispatchMock.mockImplementation(async () => 'I checked three of five pages. Say continue and I go on.')
+    const streamDb = buildStreamDb()
+    createScopedDrizzleMock.mockReturnValue(streamDb)
+    measuredBudgetEnd.value = 'steps'
+    try {
+      const res = await POST({
+        locals: { user: { id: 'u1' } },
+        request: ndjsonRequest({ message: 'check every page' }),
+      } as never)
+      const last = (await readNdjsonLines(res)).at(-1)!
+      expect(last).toMatchObject({ type: 'done', budgetEnd: 'steps' })
+      const values = (streamDb.insert.mock.results.at(-1)!.value as { values: ReturnType<typeof vi.fn> }).values
+      const answer = values.mock.calls.at(-1)![0] as { metadata?: Record<string, unknown> }
+      expect(answer.metadata).toMatchObject({ budgetEnd: 'steps' })
+    } finally {
+      measuredBudgetEnd.value = null
+    }
+  })
+
+  it('a reply within its budget carries no budget end', async () => {
+    const { POST } = await import('./+server')
+    runtimeDispatchMock.mockImplementation(async () => 'Done.')
+    const res = await POST({
+      locals: { user: { id: 'u1' } },
+      request: ndjsonRequest({ message: 'hi' }),
+    } as never)
+    const last = (await readNdjsonLines(res)).at(-1)!
+    expect(last.type).toBe('done')
+    expect(last).not.toHaveProperty('budgetEnd')
   })
 
   it('passes approval.required through as a stream event', async () => {

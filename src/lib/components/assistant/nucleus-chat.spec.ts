@@ -400,6 +400,22 @@ describe('nucleusTurnsFromPersisted', () => {
     expect(assistantTurnFromResponse('Hi.', undefined, 'r-2')).toEqual({ role: 'assistant', content: 'Hi.', replyMessageId: 'r-2' })
   })
 
+  it('a stored reply that ended its question at the budget keeps that mark (wish 8571682b); anything else there is a broken row', () => {
+    expect(
+      nucleusTurnsFromPersisted([{ id: 'r-1', role: 'assistant', content: 'Three of five.', metadata: { budgetEnd: 'steps' } }], {}),
+    ).toEqual([{ role: 'assistant', content: 'Three of five.', replyMessageId: 'r-1', budgetEnd: 'steps' }])
+    expect(assistantTurnFromResponse('Hi.', undefined, 'r-2', 'cost')).toEqual({
+      role: 'assistant',
+      content: 'Hi.',
+      replyMessageId: 'r-2',
+      budgetEnd: 'cost',
+    })
+    expect(assistantTurnFromResponse('Hi.', undefined, 'r-2', null)).toEqual({ role: 'assistant', content: 'Hi.', replyMessageId: 'r-2' })
+    expect(() =>
+      nucleusTurnsFromPersisted([{ id: 'r-3', role: 'assistant', content: 'Done.', metadata: { budgetEnd: 'tired' } }], {}),
+    ).toThrow(/malformed budget end/)
+  })
+
   it('names each part of a reply’s cost: the answer, a tool, background work by its task', () => {
     expect(replyCostPartLabel({ kind: 'answer', key: 'assistant.turn' })).toBe('Answer')
     expect(replyCostPartLabel({ kind: 'tool', key: 'some.tool_without_copy' })).toBe('some.tool_without_copy')
