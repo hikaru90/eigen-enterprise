@@ -8,7 +8,7 @@
    */
   import { browser } from '$app/environment'
   import { Button } from '$lib/components/ui/button'
-  import { Input } from '$lib/components/ui/input'
+  import { SearchField } from '$lib/components/ui/search-field'
   import { Label } from '$lib/components/ui/label'
   import {
     GRAPH_FILTER_GLASS_ROW,
@@ -227,11 +227,9 @@
     {#if filterOpen}
       <div class="border-border/40 flex min-h-0 flex-col gap-2 border-t p-3">
         <Label for={inputId} class="text-xs">{triggerLabel}</Label>
-        <Input
+        <SearchField
           bind:ref={searchInputEl}
           id={inputId}
-          type="search"
-          class="font-mono text-xs"
           {placeholder}
           value={search}
           oninput={(e: Event) => {
