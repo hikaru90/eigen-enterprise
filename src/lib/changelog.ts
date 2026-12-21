@@ -46,6 +46,22 @@ function entry(written: WrittenEntry): ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   entry({
+    version: '0.6.13',
+    date: '2026-12-21',
+    en: [
+      'Switching pages is calm again: no loading box over the page, pages load their look before they show, and the dashboard comes back at once with what it showed before.',
+      'Dashboard: the quick question sits straight in its section with a small yellow mark, figures use the normal font at a smaller size, patterns lose the blue background, sections fill the full width instead of leaving empty columns, and a recent call shows who took part, when, and one sentence on what it was about.',
+      'Chat: History opens conversations right in the chat panel; when an answer pauses at its limit, a Continue button picks it up; a connection that breaks off says so instead of showing "Stopped."',
+      'Make a wish: long wishes are shared again (they are condensed for the makers instead of failing).',
+    ],
+    de: [
+      'Seitenwechsel sind wieder ruhig: kein Ladefeld über der Seite, Seiten laden ihr Aussehen, bevor sie erscheinen, und das Dashboard ist beim Zurückkehren sofort mit dem bisherigen Stand da.',
+      'Dashboard: Die schnelle Frage steht direkt in ihrem Abschnitt mit einer kleinen gelben Marke, Zahlen in der normalen Schrift und kleiner, Muster ohne blauen Hintergrund, Abschnitte füllen die volle Breite statt leere Spalten zu lassen, und ein kürzlicher Anruf zeigt, wer dabei war, wann, und einen Satz dazu, worum es ging.',
+      'Chat: Der Verlauf öffnet Unterhaltungen direkt im Chat-Panel; pausiert eine Antwort an ihrer Grenze, macht eine Schaltfläche „Weiter“ dort weiter; eine abgebrochene Verbindung wird als solche gemeldet statt mit „Gestoppt.“',
+      'Wunsch äußern: Lange Wünsche werden wieder geteilt (sie werden für die Macher verdichtet, statt zu scheitern).',
+    ],
+  }),
+  entry({
     version: '0.6.12',
     date: '2026-12-20',
     en: [
