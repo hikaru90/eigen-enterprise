@@ -11,7 +11,11 @@ import { describe, expect, it } from 'vitest'
 
 const root = join(__dirname, '..', '..', '..', '..')
 const SCANNED = ['src', 'modules', 'scripts']
-const EXCLUDED = new Set(['src/lib/server/ledger/append-only.spec.ts', 'src/lib/server/ledger/ledger.pg.spec.ts'])
+const EXCLUDED = new Set([
+  'src/lib/server/ledger/append-only.spec.ts',
+  'src/lib/server/ledger/ledger.pg.spec.ts',
+  'src/lib/server/archive/service.pg.spec.ts',
+])
 const SKIP_DIRS = new Set(['node_modules', '.svelte-kit', 'build', 'dist', 'drizzle'])
 const EXTENSIONS = /\.(ts|js|mjs|cjs|svelte|sql)$/
 
@@ -21,6 +25,14 @@ const FORBIDDEN = [
   /TRUNCATE\s+(TABLE\s+)?"?ledger_events"?\b/i,
   /\.update\(\s*ledgerEvents\b/,
   /\.delete\(\s*ledgerEvents\b/,
+  // Archive (migration 0300): bytes, metadata versions, renditions and links are append-only…
+  /UPDATE\s+"?archive_(blobs|metadata_versions|renditions|links)"?\b/i,
+  /DELETE\s+FROM\s+"?archive_(blobs|metadata_versions|renditions|links)"?\b/i,
+  /\.update\(\s*archive(Blobs|MetadataVersions|Renditions|Links)\b/,
+  // …and no archive row is ever deleted.
+  /DELETE\s+FROM\s+"?archive_(documents|holds|counters)"?\b/i,
+  /TRUNCATE\s+(TABLE\s+)?"?archive_\w+"?/i,
+  /\.delete\(\s*archive(Blobs|MetadataVersions|Renditions|Links|Documents|Holds|Counters)\b/,
 ]
 
 function* files(dir: string): Generator<string> {
@@ -38,8 +50,8 @@ function* files(dir: string): Generator<string> {
   }
 }
 
-describe('ledger_events is append-only in code', () => {
-  it('no source file updates, deletes or truncates ledger events', () => {
+describe('ledger_events and the archive are append-only in code', () => {
+  it('no source file updates, deletes or truncates ledger events or archived records', () => {
     const hits: string[] = []
     for (const top of SCANNED) {
       for (const path of files(join(root, top))) {

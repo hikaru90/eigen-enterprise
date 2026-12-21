@@ -46,6 +46,15 @@ try {
   if (ledger) {
     await sql.unsafe(`REVOKE UPDATE, DELETE, TRUNCATE ON public.ledger_events FROM eigen_app`)
   }
+  // The archive (migration 0300) likewise: bytes, metadata versions, renditions and links are
+  // append-only; documents, holds and counters may change but never be deleted.
+  const [{ archive }] = await sql`SELECT to_regclass('public.archive_documents') IS NOT NULL AS archive`
+  if (archive) {
+    await sql.unsafe(
+      `REVOKE UPDATE, DELETE, TRUNCATE ON public.archive_blobs, public.archive_metadata_versions, public.archive_renditions, public.archive_links FROM eigen_app`,
+    )
+    await sql.unsafe(`REVOKE DELETE, TRUNCATE ON public.archive_documents, public.archive_holds, public.archive_counters FROM eigen_app`)
+  }
   await sql.unsafe(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO eigen_app`)
   await sql.unsafe(`
 		ALTER DEFAULT PRIVILEGES FOR ROLE ${quoteIdent(owner)} IN SCHEMA public
