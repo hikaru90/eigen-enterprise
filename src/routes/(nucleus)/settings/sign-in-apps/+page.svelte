@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import { enhance } from '$app/forms'
   import ErrorNotice from '$lib/components/error-notice.svelte'
@@ -68,7 +69,7 @@
 {#each providers as p (p.provider)}
   <section class="mt-8 space-y-4 border border-border p-4" data-testid={`sign-in-apps-${p.provider}`}>
     <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h3 class="text-sm font-semibold">{p.label}</h3>
+      <Heading level={3}>{p.label}</Heading>
       <span
         class="text-xs {p.conflict ? 'text-destructive' : p.configured ? 'text-foreground/70' : 'text-muted-foreground'}"
         data-testid={`sign-in-apps-${p.provider}-status`}>{statusLabel(p)}</span
@@ -102,7 +103,7 @@
 
     {#if !p.configured}
       <div class="space-y-1">
-        <h4 class="text-xs font-medium">{m.settings_sign_in_apps_guide_heading()}</h4>
+        <Heading level={3} as="h4">{m.settings_sign_in_apps_guide_heading()}</Heading>
         <ol class="list-decimal space-y-1 pl-5 text-xs text-foreground/70">
           {#if p.provider === 'google'}
             <li>
@@ -133,7 +134,7 @@
 
     {#each lists(p) as list (list.heading)}
       <div class="space-y-1">
-        <h4 class="text-xs font-medium">{list.heading}</h4>
+        <Heading level={3} as="h4">{list.heading}</Heading>
         <ul class="space-y-1">
           {#each list.rows as row (row.value)}
             <li class="flex items-center gap-2">

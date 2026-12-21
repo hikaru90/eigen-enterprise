@@ -1,4 +1,6 @@
 <script lang="ts">
+  import PillTabs from '$lib/components/page/pill-tabs.svelte'
+  import { Heading } from '$lib/components/ui/typography'
   import { resolve } from '$app/paths'
   import { billingLine } from '$lib/ai-usage/billing'
   import { usageProductLabel, usageTaskLabel, type AiAmounts, type AiUsageOverview, type AiUsageProductId } from '$lib/ai-usage/overview'
@@ -116,17 +118,14 @@
       : m.settings_aiusage_intro()}
   >
     {#snippet actions()}
-      <nav class="inline-flex gap-0.5 rounded-full bg-muted p-0.5" aria-label={m.settings_aiusage_period()} data-sveltekit-noscroll>
-        {#each AI_USAGE_PERIODS as option (option.id)}
-          <a
-            href={resolve(`/settings/ai-usage?period=${option.id}`)}
-            aria-current={period === option.id ? 'page' : undefined}
-            class={['rounded-full px-3 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring', period === option.id ? 'surface-light font-medium' : 'text-muted-foreground hover:text-foreground']}
-          >
-            {periodLabel(option.id, billing)}
-          </a>
-        {/each}
-      </nav>
+      <div data-sveltekit-noscroll>
+        <PillTabs
+          label={m.settings_aiusage_period()}
+          tabs={AI_USAGE_PERIODS.map((option) => ({ id: option.id, label: periodLabel(option.id, billing), href: resolve(`/settings/ai-usage?period=${option.id}`) }))}
+          current={period}
+          resolved
+        />
+      </div>
     {/snippet}
   </SettingsHeader>
 
@@ -137,7 +136,7 @@
   <dl class="grid grid-cols-1 gap-3 sm:grid-cols-3">
     <div class="{card} p-4">
       <dt class="text-sm text-muted-foreground">{billing ? m.settings_aiusage_invoiced() : m.settings_aiusage_spend()}</dt>
-      <dd class="mt-1 text-2xl font-semibold" data-testid="ai-usage-spend">{amountOf(overview.totals)}</dd>
+      <dd class="type-title mt-1" data-testid="ai-usage-spend">{amountOf(overview.totals)}</dd>
       {#if billing}
         <dd class="text-xs text-muted-foreground" data-testid="ai-usage-provider-usd">
           {m.settings_aiusage_provider_cost({ amount: formatAiUsd(providerUsdOf(overview.totals)) })}
@@ -146,11 +145,11 @@
     </div>
     <div class="{card} p-4">
       <dt class="text-sm text-muted-foreground">{m.settings_aiusage_calls()}</dt>
-      <dd class="mt-1 text-2xl font-semibold" data-testid="ai-usage-calls">{count(overview.totals.calls)}</dd>
+      <dd class="type-title mt-1" data-testid="ai-usage-calls">{count(overview.totals.calls)}</dd>
     </div>
     <div class="{card} p-4">
       <dt class="text-sm text-muted-foreground">{m.settings_aiusage_tokens()}</dt>
-      <dd class="mt-1 text-2xl font-semibold" data-testid="ai-usage-tokens">{tokensOf(overview.totals)}</dd>
+      <dd class="type-title mt-1" data-testid="ai-usage-tokens">{tokensOf(overview.totals)}</dd>
       <dd class="text-xs text-muted-foreground">{m.settings_aiusage_cached({ tokens: formatTokens(overview.totals.cachedTokens) })}</dd>
     </div>
   </dl>
@@ -159,7 +158,7 @@
     <p class="{card} p-6 text-center text-sm text-muted-foreground" data-testid="ai-usage-empty">{m.settings_aiusage_empty()}</p>
   {:else}
     <section class="space-y-3">
-      <h3 class="text-sm font-semibold">{billing ? m.settings_aiusage_invoiced_per_day() : m.settings_aiusage_spend_per_day()}</h3>
+      <Heading level={3}>{billing ? m.settings_aiusage_invoiced_per_day() : m.settings_aiusage_spend_per_day()}</Heading>
       <div class="{card} p-4">
         <p class="text-xs text-muted-foreground">{m.settings_aiusage_full_height({ amount: money(peak) })}</p>
         <div class="relative mt-2">
@@ -238,7 +237,7 @@
   {/if}
 
   <section class="space-y-3" data-testid="ai-usage-products">
-    <h3 class="text-sm font-semibold">{m.settings_aiusage_products()}</h3>
+    <Heading level={3}>{m.settings_aiusage_products()}</Heading>
     <div class="{card} overflow-x-auto">
       <table class="w-full text-sm">
         {@render head(m.settings_aiusage_product())}
@@ -268,7 +267,7 @@
 
   {#if scope === 'company' && overview.people.length > 0}
     <section class="space-y-3" data-testid="ai-usage-people">
-      <h3 class="text-sm font-semibold">{m.settings_aiusage_people()}</h3>
+      <Heading level={3}>{m.settings_aiusage_people()}</Heading>
       <div class="{card} overflow-x-auto">
         <table class="w-full text-sm">
           {@render head(m.settings_aiusage_name())}
@@ -302,7 +301,7 @@
 
   {#if overview.models.length > 0}
     <section class="space-y-3" data-testid="ai-usage-models">
-      <h3 class="text-sm font-semibold">{m.settings_aiusage_models()}</h3>
+      <Heading level={3}>{m.settings_aiusage_models()}</Heading>
       <div class="{card} overflow-x-auto">
         <table class="w-full text-sm">
           {@render head(m.settings_aiusage_model())}
@@ -322,7 +321,7 @@
   {/if}
   <section class="space-y-3" data-testid="ai-usage-log">
     <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <h3 class="text-sm font-semibold">{m.settings_aiusage_log()}</h3>
+      <Heading level={3}>{m.settings_aiusage_log()}</Heading>
       <p class="text-xs text-muted-foreground">{m.settings_aiusage_log_note({ count: count(calls.length) })}</p>
     </div>
     {#if calls.length === 0}

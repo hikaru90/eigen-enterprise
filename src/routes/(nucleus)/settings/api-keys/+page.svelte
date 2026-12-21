@@ -331,7 +331,7 @@
                 onclick={() => confirmDelete(key.id, key.name)}
                 aria-label={m.settings_apikeys_delete_key()}
               >
-                <Trash2 class="size-3.5" strokeWidth={1.75} />
+                <Trash2 class="size-3" strokeWidth={1.75} />
               </Button>
             </div>
           {/each}

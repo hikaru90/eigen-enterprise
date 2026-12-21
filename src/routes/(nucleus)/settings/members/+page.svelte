@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import { enhance } from '$app/forms'
   import ErrorNotice from '$lib/components/error-notice.svelte'
@@ -87,14 +88,14 @@
 
 <div>
   <header class="mb-8">
-    <h2 class="text-base font-semibold tracking-tight">{msg.nav_company_members()}</h2>
+    <Heading level={2}>{msg.nav_company_members()}</Heading>
     <p class="mt-1 text-sm text-foreground/60">
       {msg.settings_members_intro({ company: data.companyName ?? msg.settings_members_your_company() })}
     </p>
   </header>
 
   <section class="mb-10 space-y-2" data-testid="members-roles">
-    <h3 class="text-sm font-semibold">{msg.settings_members_roles_title()}</h3>
+    <Heading level={3}>{msg.settings_members_roles_title()}</Heading>
     <dl class="space-y-2 text-xs">
       <div>
         <dt class="font-medium">{msg.settings_members_role_owner()}</dt>
@@ -118,7 +119,7 @@
   </section>
 
   <section class="space-y-3" data-testid="members-list">
-    <h3 class="text-sm font-semibold">{msg.settings_members_people()}</h3>
+    <Heading level={3}>{msg.settings_members_people()}</Heading>
     <ul class="divide-y divide-border border border-border">
       {#each data.members as m (m.id)}
         <MemberRow member={m} meId={data.me.id} />
@@ -140,7 +141,7 @@
   </section>
 
   <section class="mt-10 space-y-3" data-testid="members-open-join">
-    <h3 class="text-sm font-semibold">{msg.settings_members_open_join_title()}</h3>
+    <Heading level={3}>{msg.settings_members_open_join_title()}</Heading>
     <p class="text-muted-foreground text-xs">
       {#if data.openJoin}
         {msg.settings_members_open_join_on({ company: data.companyName ?? msg.settings_members_your_company() })}
@@ -175,7 +176,7 @@
   {#if data.privacy.on}
     <!-- Read-only (phase-privacy-mode.md P1): owner and admins switch it with settings.privacy_mode_set. -->
     <section class="mt-10 space-y-2" data-testid="members-privacy-mode">
-      <h3 class="text-sm font-semibold">{msg.settings_members_privacy_title()}</h3>
+      <Heading level={3}>{msg.settings_members_privacy_title()}</Heading>
       <p class="text-muted-foreground text-xs">{msg.settings_members_privacy_on()}</p>
       <p class="text-xs" data-testid="members-privacy-shown">
         {#if data.privacy.shownPeople.length > 0}
@@ -196,7 +197,7 @@
   {/if}
 
   <section class="mt-10 space-y-3" data-testid="members-invite">
-    <h3 class="text-sm font-semibold">{msg.settings_members_invite_title()}</h3>
+    <Heading level={3}>{msg.settings_members_invite_title()}</Heading>
     <p class="text-muted-foreground text-xs">
       {msg.settings_members_invite_body()}
     </p>
@@ -287,7 +288,7 @@
       {/if}
     {/if}
     {#if data.invites.length > 0}
-      <h3 class="text-muted-foreground pt-2 text-xs font-medium">{msg.settings_members_pending()}</h3>
+      <Heading level={3} class="text-muted-foreground pt-2">{msg.settings_members_pending()}</Heading>
       <ul class="space-y-1" data-testid="members-pending">
         {#each data.invites as i (i.id)}
           <li class="text-xs">
@@ -299,7 +300,7 @@
   </section>
 
   <section class="mt-10 space-y-3" data-testid="members-groups">
-    <h3 class="text-sm font-semibold">{msg.settings_members_groups()}</h3>
+    <Heading level={3}>{msg.settings_members_groups()}</Heading>
     <p class="text-muted-foreground text-xs">
       {msg.settings_members_groups_body()}
     </p>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import OrgDiagram from '$lib/coworkers/org-diagram.svelte'
   import { m } from '$lib/paraglide/messages.js'
@@ -17,7 +18,7 @@
 
 <div>
   <header class="mb-8">
-    <h2 class="text-base font-semibold tracking-tight">{m.org_page_title()}</h2>
+    <Heading level={2}>{m.org_page_title()}</Heading>
     <p class="mt-1 text-sm text-muted-foreground">
       {data.me.canManage ? m.org_page_intro_admin() : m.org_page_intro_member()}
     </p>

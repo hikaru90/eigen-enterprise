@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import { untrack } from 'svelte'
   import { enhance } from '$app/forms'
@@ -71,7 +72,7 @@
 </p>
 
 <section class="mt-8 space-y-3" data-testid="drive-storage-s3">
-  <h3 class="text-sm font-semibold">{m.drive_storage_s3_heading()}</h3>
+  <Heading level={3}>{m.drive_storage_s3_heading()}</Heading>
   <p class="text-xs text-foreground/60">{m.drive_storage_s3_help()}</p>
   <form
     method="post"
@@ -161,7 +162,7 @@
 
 {#if s3}
   <section class="mt-10 space-y-3" data-testid="drive-storage-copy">
-    <h3 class="text-sm font-semibold">{m.drive_storage_copy_heading()}</h3>
+    <Heading level={3}>{m.drive_storage_copy_heading()}</Heading>
     <p class="text-xs text-foreground/60">{m.drive_storage_copy_help()}</p>
     <p class="text-xs" data-testid="drive-storage-copy-status">
       {m.drive_storage_copy_status({

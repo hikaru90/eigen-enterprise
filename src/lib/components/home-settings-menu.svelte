@@ -175,14 +175,14 @@
       <UserAvatar
         name={me.name}
         image={me.image}
-        size={32}
+        size="default"
         round
         presence={view}
         testid={avatarTestid}
         dotTestid="shell-presence-dot"
       />
-      <span class={me.compact ? 'sr-only' : 'min-w-0 flex-1 leading-tight'}>
-        <span class="block truncate text-[13px] font-medium text-foreground" data-testid="shell-user"
+      <span class={me.compact ? 'sr-only' : 'min-w-0 flex-1'}>
+        <span class="type-label block truncate text-foreground" data-testid="shell-user"
           >{me.name}</span
         >
         {#if self}
@@ -226,21 +226,21 @@
     data-testid="home-settings-menu"
   >
     {#if me}
-      <!-- Me: picture (40) with its status dot, name and email. -->
+      <!-- Me: picture (32) with its status dot, name and email. -->
       <div class="flex min-w-0 items-center gap-2.5 px-2 pt-2 pb-2.5" data-testid="menu-me">
         <UserAvatar
           name={me.name}
           image={me.image}
-          size={40}
+          size="default"
           round
           presence={view}
           testid="menu-avatar"
           dotTestid="menu-presence-dot"
         />
-        <span class="min-w-0 flex-1 leading-tight">
-          <span class="block truncate text-[13.5px] font-medium text-foreground">{me.name}</span>
+        <span class="min-w-0 flex-1">
+          <span class="type-label block truncate text-foreground">{me.name}</span>
           {#if me.email}
-            <span class="mt-0.5 block truncate text-xs text-muted-foreground" data-testid="shell-presence-email"
+            <span class="mt-0.5 type-small block truncate text-muted-foreground" data-testid="shell-presence-email"
               >{me.email}</span
             >
           {/if}
@@ -304,7 +304,7 @@
       <div class="px-2.5 pt-2 pb-2.5" data-testid="menu-ai-usage">
         <div class="flex items-center gap-3">
           <Gauge class="{icon} text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
-          <span class="flex-1 text-[13.5px] font-medium text-foreground">{m.nav_menu_ai_today()}</span>
+          <span class="type-label flex-1 text-foreground">{m.nav_menu_ai_today()}</span>
           {#if meter?.kind === 'capped'}
             <span
               class="flex gap-0.5"
@@ -358,7 +358,7 @@
       <div class="mx-1.5 mb-1 h-px bg-foreground/[0.07]"></div>
     {/if}
 
-    <div class="flex h-10 items-center gap-3 pr-1 pl-2.5 text-[13.5px] text-muted-foreground">
+    <div class="flex h-10 items-center gap-3 pr-1 pl-2.5 type-body text-muted-foreground">
       <Palette class={icon} strokeWidth={1.75} aria-hidden="true" />
       <span class="flex-1">{m.settings_theme_title()}</span>
       <ThemeSwitch testid="menu-theme-switch" iconsOnly />
@@ -393,7 +393,7 @@
       <AudioLines class={icon} strokeWidth={1.75} aria-hidden="true" />
       <span class="flex-1">{m.nav_menu_audio_devices()}</span>
       <ChevronDown
-        class="size-3.5 shrink-0 opacity-60 transition-transform {devicesOpen ? 'rotate-180' : ''}"
+        class="size-3 shrink-0 opacity-60 transition-transform {devicesOpen ? 'rotate-180' : ''}"
         strokeWidth={1.75}
       />
     </button>
@@ -410,7 +410,7 @@
       <SlidersHorizontal class={icon} strokeWidth={1.75} aria-hidden="true" />
       <span class="flex-1">{m.nav_menu_voice_playback()}</span>
       <ChevronDown
-        class="size-3.5 shrink-0 opacity-60 transition-transform {playbackOpen ? 'rotate-180' : ''}"
+        class="size-3 shrink-0 opacity-60 transition-transform {playbackOpen ? 'rotate-180' : ''}"
         strokeWidth={1.75}
       />
     </button>

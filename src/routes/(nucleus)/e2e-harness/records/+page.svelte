@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PillTabs from '$lib/components/page/pill-tabs.svelte'
   /* eslint-disable svelte/no-navigation-without-resolve -- the preview's own query links (?show=…) */
   import Mail from '@lucide/svelte/icons/mail'
   import Plus from '@lucide/svelte/icons/plus'
@@ -178,19 +179,14 @@
 
 <PageFrame testid="records-preview">
   <PageHeader title="Records preview" description="The core's records UI with made-up data (dev and e2e harness only). Edits stay in this tab." />
-  <nav class="mt-4 inline-flex rounded-full bg-muted p-1" aria-label="Preview">
-    {#each tabs as tab (tab.id)}
-      <a
-        href={tab.href}
-        aria-current={show === tab.id ? 'page' : undefined}
-        class={[
-          'rounded-full px-3.5 py-1.5 text-sm whitespace-nowrap',
-          show === tab.id ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
-        ]}
-        data-testid="records-preview-tab-{tab.id}">{tab.label}</a
-      >
-    {/each}
-  </nav>
+  <PillTabs
+    class="mt-4"
+    label="Preview"
+    tabs={tabs}
+    current={show}
+    resolved
+    tabTestId={(id) => `records-preview-tab-${id}`}
+  />
 
   {#if show === 'record'}
     {#if record}
@@ -218,10 +214,10 @@
           >
             {#snippet actions()}
               <Button variant="outline" type="button" >
-                <Mail class="size-3.5" aria-hidden="true" />Compose email
+                <Mail class="size-3" aria-hidden="true" />Compose email
               </Button>
               <Button type="button" >
-                <Plus class="size-3.5" aria-hidden="true" />Add to list
+                <Plus class="size-3" aria-hidden="true" />Add to list
               </Button>
             {/snippet}
             {#snippet activity()}
@@ -268,7 +264,7 @@
             type="button"
             onclick={() => (o === 'deals' ? addDeal('lead') : undefined)}
           >
-            <Plus class="size-3.5" aria-hidden="true" />New {OBJECTS.find((x) => x.id === o)?.singular.toLowerCase()}
+            <Plus class="size-3" aria-hidden="true" />New {OBJECTS.find((x) => x.id === o)?.singular.toLowerCase()}
           </Button>
         {/snippet}
       </RecordsToolbar>
@@ -315,10 +311,10 @@
               class="hover:bg-primary-foreground/15 hover:text-primary-foreground dark:hover:bg-primary-foreground/15"
               onclick={() => deleteSelected(o, ids)}
             >
-              <Trash2 class="size-3.5" aria-hidden="true" />Delete
+              <Trash2 class="size-3" aria-hidden="true" />Delete
             </Button>
             <Button variant="ghost" type="button" class="hover:bg-primary-foreground/15 hover:text-primary-foreground dark:hover:bg-primary-foreground/15">
-              <Plus class="size-3.5" aria-hidden="true" />Add to list
+              <Plus class="size-3" aria-hidden="true" />Add to list
             </Button>
           {/snippet}
           {#snippet empty()}

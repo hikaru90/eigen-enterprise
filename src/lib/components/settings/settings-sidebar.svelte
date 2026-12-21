@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Button } from '$lib/components/ui/button'
   import { SearchField } from '$lib/components/ui/search-field'
-  /* eslint-disable svelte/no-navigation-without-resolve -- hrefs go through appHref(), which calls resolve() */
   import type { Component } from 'svelte'
   import Archive from '@lucide/svelte/icons/archive'
   import CircleUser from '@lucide/svelte/icons/circle-user'
@@ -18,7 +18,6 @@
   import Sparkles from '@lucide/svelte/icons/sparkles'
   import type { Capabilities } from '$lib/access/capabilities'
   import { m } from '$lib/paraglide/messages.js'
-  import { appHref } from '$lib/shell/href'
   import { groupedSettingsSections, settingsSections, type SettingsGroup } from '$lib/shell/settings-nav'
 
   /**
@@ -89,20 +88,21 @@
           {@const Icon = ICONS[s.id]}
           {@const here = current === s.id}
           <li>
-            <a
-              href={appHref(s.href)}
+            <Button
+              variant="ghost"
+              href={s.href}
               aria-current={here ? 'page' : undefined}
               data-testid="settings-nav-{s.id}"
-              class="group flex h-8 min-w-0 items-center gap-2.5 rounded-full px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring
+              class="group w-full min-w-0 justify-start gap-2.5
                 {here ? 'surface-rim bg-white/75 font-medium text-foreground dark:bg-white/10' :'text-foreground hover:bg-accent/60'}"
             >
               <Icon
-                class="size-4 shrink-0 {here ? '' : 'text-muted-foreground group-hover:text-foreground'}"
+                class={here ? '' : 'text-muted-foreground group-hover:text-foreground'}
                 aria-hidden="true"
                 strokeWidth={1.75}
               />
               <span class="min-w-0 truncate">{s.name}</span>
-            </a>
+            </Button>
           </li>
         {/each}
       </ul>

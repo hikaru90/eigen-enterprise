@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import { onMount, untrack } from 'svelte'
   import { enhance } from '$app/forms'
@@ -226,7 +227,7 @@
     {:else}
       <div class="mt-6 divide-y divide-border rounded-lg border border-border">
         <section class="space-y-3 p-4">
-          <h3 class="text-sm font-semibold">{m.settings_encryption_connect_title()}</h3>
+          <Heading level={3}>{m.settings_encryption_connect_title()}</Heading>
           {#if info.state === 'none'}
             <p class="text-xs text-foreground/70">{m.settings_encryption_connect_text()}</p>
             <form method="post" action="?/connect" use:enhance={submitting} class="space-y-3">
@@ -253,7 +254,7 @@
         </section>
 
         <section class="space-y-3 p-4" class:opacity-50={info.state === 'none'}>
-          <h3 class="text-sm font-semibold">{m.settings_encryption_recovery_title()}</h3>
+          <Heading level={3}>{m.settings_encryption_recovery_title()}</Heading>
           <p class="text-xs text-foreground/70">{m.settings_encryption_recovery_text()}</p>
           {#if recoveryCode}
             <p
@@ -292,7 +293,7 @@
         </section>
 
         <section class="space-y-3 p-4" class:opacity-50={!recoveryCode || !kept}>
-          <h3 class="text-sm font-semibold">{m.settings_encryption_start_title()}</h3>
+          <Heading level={3}>{m.settings_encryption_start_title()}</Heading>
           <p class="text-xs text-foreground/70">{m.settings_encryption_start_text()}</p>
           <form method="post" action="?/encrypt" use:enhance={submitting}>
             <input type="hidden" name="recoveryCode" value={recoveryCode ?? ''} />

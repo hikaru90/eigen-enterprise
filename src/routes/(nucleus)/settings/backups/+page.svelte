@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import { onMount, untrack } from 'svelte'
   import { enhance } from '$app/forms'
@@ -170,7 +171,7 @@
       class="mt-8 space-y-3 rounded-lg border-2 border-amber-500/70 dark:border-warning/35 p-4"
       data-testid="backups-recovery-code"
     >
-      <h3 class="text-sm font-semibold">{m.settings_backups_code_title()}</h3>
+      <Heading level={3}>{m.settings_backups_code_title()}</Heading>
       {#if data.hostingKeepsKey}
         <p class="text-xs text-foreground/70" data-testid="backups-recovery-code-hosted">
           {m.settings_backups_code_hosted_before()} <strong>{m.settings_backups_code_only_once()}</strong>
@@ -213,7 +214,7 @@
   {:else}
     <!-- Status -->
     <section class="mt-8 space-y-3" data-testid="backups-status">
-      <h3 class="text-sm font-semibold">{m.settings_backups_status()}</h3>
+      <Heading level={3}>{m.settings_backups_status()}</Heading>
       <div
         class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-4 py-3"
       >
@@ -272,7 +273,7 @@
     <!-- Last runs -->
     {#if status.runs.length > 0}
       <section class="mt-10 space-y-3" data-testid="backups-runs">
-        <h3 class="text-sm font-semibold">{m.settings_backups_last_runs()}</h3>
+        <Heading level={3}>{m.settings_backups_last_runs()}</Heading>
         <div class="overflow-x-auto rounded-lg border border-border">
           <table class="w-full text-left text-xs">
             <thead class="text-muted-foreground">
@@ -331,7 +332,7 @@
     <!-- Backups in the bucket: check one, or restore it -->
     {#if snapshots}
       <section class="mt-10 space-y-3" data-testid="backups-snapshots">
-        <h3 class="text-sm font-semibold">{m.settings_backups_restorable()}</h3>
+        <Heading level={3}>{m.settings_backups_restorable()}</Heading>
         {#if restoring && job}
           <p
             class="rounded-lg border border-amber-500/70 dark:border-warning/35 px-4 py-3 text-xs"
@@ -447,9 +448,9 @@
 
     <!-- Setup -->
     <section class="mt-10 space-y-3" data-testid="backups-setup">
-      <h3 class="text-sm font-semibold">
+      <Heading level={3}>
         {status.configured ? m.settings_backups_storage_bucket() : m.settings_backups_set_up()}
-      </h3>
+      </Heading>
       <p class="text-xs text-foreground/60">
         {m.settings_backups_setup_body()}
       </p>
@@ -633,7 +634,7 @@
 
     <!-- How to restore -->
     <section class="mt-10 space-y-2 pb-10" data-testid="backups-restore-help">
-      <h3 class="text-sm font-semibold">{m.settings_backups_how_to_restore()}</h3>
+      <Heading level={3}>{m.settings_backups_how_to_restore()}</Heading>
       <p class="text-xs text-foreground/70">
         {m.settings_backups_restore_here_before()} <strong>{m.settings_backups_restore_link()}</strong>
         {m.settings_backups_restore_here_after()}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
   import { resolve } from '$app/paths'
@@ -42,11 +43,11 @@
   <header class="flex items-start gap-4">
     <UserAvatar name={p.name} image={p.image ?? null} size="lg" />
     <div class="min-w-0 flex-1 space-y-1">
-      <h2 class="flex flex-wrap items-center gap-2 text-base font-semibold tracking-tight">
+      <Heading level={2} class="flex flex-wrap items-center gap-2">
         <span>{p.name}</span>
         {#if p.kind === 'coworker'}<AiMark {family} />{/if}
         {#if c && !c.enabled}<span class="text-sm font-normal text-muted-foreground">{m.coworkers_off()}</span>{/if}
-      </h2>
+      </Heading>
       <p class="text-sm text-muted-foreground" data-testid="profile-title">{p.title ?? m.org_no_title()}</p>
       {#if c}<MentionHandle handle={c.handle} testid="profile-handle" />{/if}
     </div>
@@ -57,7 +58,7 @@
   {/if}
 
   <section class="rounded-lg border border-border bg-card p-4" aria-labelledby="role-card">
-    <h3 id="role-card" class="text-sm font-semibold">{m.coworkers_role_card()}</h3>
+    <Heading level={3} id="role-card">{m.coworkers_role_card()}</Heading>
     <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-[10rem_1fr]">
       <dt class="font-medium">{m.org_field_accountabilities()}</dt>
       <dd>

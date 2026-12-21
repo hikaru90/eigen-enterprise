@@ -27,9 +27,9 @@
       {#if typeof title === 'string'}{title}{:else}{@render title()}{/if}
     </div>
     {#if typeof help === 'string'}
-      <p class="mt-0.5 text-[13px] text-muted-foreground">{help}</p>
+      <p class="mt-0.5 type-small text-muted-foreground">{help}</p>
     {:else if help}
-      <div class="mt-0.5 text-[13px] text-muted-foreground">{@render help()}</div>
+      <div class="mt-0.5 type-small text-muted-foreground">{@render help()}</div>
     {/if}
   </div>
   {#if control}<div class="flex shrink-0 flex-wrap items-center gap-2">{@render control()}</div>{/if}

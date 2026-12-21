@@ -80,7 +80,7 @@
   {:else}
     <div class="flex items-center gap-4" role="group" aria-label={m.ai_credit_amount()}>
       <Button variant="outline" size="icon" aria-label={m.ai_credit_less({ step: credit.stepEuros })} disabled={busy || euros <= credit.minEuros} onclick={() => choose(euros - credit.stepEuros)}><Minus aria-hidden="true" /></Button>
-      <output class="min-w-24 text-center text-3xl font-light tabular-nums" aria-live="polite" data-testid="ai-credit-euros">{m.ai_credit_euros({ euros })}</output>
+      <output class="min-w-24 text-center type-title tabular-nums" aria-live="polite" data-testid="ai-credit-euros">{m.ai_credit_euros({ euros })}</output>
       <Button variant="outline" size="icon" aria-label={m.ai_credit_more({ step: credit.stepEuros })} disabled={busy || euros >= credit.maxEuros} onclick={() => choose(euros + credit.stepEuros)}><Plus aria-hidden="true" /></Button>
     </div>
     <Button class="min-w-64" disabled={busy} aria-busy={busy} onclick={() => void pay()} data-testid="ai-credit-pay">

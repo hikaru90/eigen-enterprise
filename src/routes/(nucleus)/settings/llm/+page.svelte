@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { ActionData, PageData } from './$types'
   import { enhance } from '$app/forms'
   import ErrorNotice from '$lib/components/error-notice.svelte'
@@ -57,7 +58,7 @@
     >
       <input type="hidden" name="on" value={data.ai.useEigenInference ? 'false' : 'true'} />
       <div>
-        <h3 class="text-sm font-semibold" id="eigen-inference-label">{m.settings_llm_use_eigen()}</h3>
+        <Heading level={3} id="eigen-inference-label">{m.settings_llm_use_eigen()}</Heading>
         <p class="mt-1 text-sm text-muted-foreground">
           {#if data.ai.useEigenInference}
             {m.settings_llm_eigen_on()}
@@ -101,7 +102,7 @@
   {#if !data.ai.useEigenInference}
     <section class="space-y-3" data-testid="model-slots">
       <div>
-        <h3 class="text-sm font-semibold">{m.settings_llm_models()}</h3>
+        <Heading level={3}>{m.settings_llm_models()}</Heading>
         <p class="mt-1 text-sm text-muted-foreground">
           {m.settings_llm_models_help()}
           {#if !data.canManageAi}{m.settings_llm_models_owners()}{/if}
@@ -162,7 +163,7 @@
           data-testid="embedding-slot"
         >
           <div>
-            <p class="text-sm font-medium leading-none">{m.settings_llm_search()}</p>
+            <p class="type-label">{m.settings_llm_search()}</p>
             <p class="text-xs text-muted-foreground">{m.settings_llm_search_hint()}</p>
           </div>
           <div class="space-y-1">

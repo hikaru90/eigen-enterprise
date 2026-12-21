@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { sessionPlace } from '$lib/auth/session-label'
   import type { PageProps } from './$types'
@@ -52,7 +53,7 @@
 
 <section class="mt-8 space-y-3" data-testid="passkeys">
   <div class="flex flex-wrap items-center justify-between gap-3">
-    <h3 class="text-sm font-semibold">{m.settings_passkeys_yours()}</h3>
+    <Heading level={3}>{m.settings_passkeys_yours()}</Heading>
     <Button type="button" onclick={addPasskey} disabled={adding}>
       {adding ? m.settings_passkeys_waiting() : m.settings_passkeys_add()}
     </Button>
@@ -92,7 +93,7 @@
 </section>
 
 <section class="mt-10 space-y-3" data-testid="sessions">
-  <h3 class="text-sm font-semibold">{m.settings_passkeys_sessions()}</h3>
+  <Heading level={3}>{m.settings_passkeys_sessions()}</Heading>
   <ul class="divide-y divide-border rounded-lg border border-border">
     {#each data.sessions as s (s.id)}
       <li class="flex flex-wrap items-center justify-between gap-3 p-3" data-testid="session-row">

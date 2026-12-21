@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import { SearchField } from '$lib/components/ui/search-field'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import { onMount } from 'svelte'
@@ -307,14 +308,10 @@
       </p>
     {/if}
 
-    <h1
-      class={embedded
-        ? 'text-center text-xl font-medium tracking-tight text-balance'
-        : 'mt-8 text-center text-xl font-medium tracking-tight text-balance'}
-    >
+    <Heading level={1} class={embedded ? 'justify-center text-center text-balance' : 'mt-8 justify-center text-center text-balance'}>
       {m.welcome_provider_title()}
-    </h1>
-    <p class="text-muted-foreground mt-2 text-center text-sm leading-relaxed">
+    </Heading>
+    <p class="text-muted-foreground mt-2 text-center type-body">
       {m.welcome_provider_intro()}
     </p>
 
@@ -387,7 +384,7 @@
       {:else}
         {#if catalogLoading}
           <p class="text-muted-foreground mt-6 flex items-center gap-2 text-xs">
-            <LoaderCircle class="size-3.5 animate-spin" strokeWidth={1.75} />
+            <LoaderCircle class="size-3 animate-spin" strokeWidth={1.75} />
             {m.welcome_provider_loading()}
           </p>
         {:else if catalogError}
@@ -448,7 +445,7 @@
         </p>
         {#if subModelsLoading}
           <p class="text-muted-foreground flex items-center gap-2 text-xs">
-            <LoaderCircle class="size-3.5 animate-spin" strokeWidth={1.75} />
+            <LoaderCircle class="size-3 animate-spin" strokeWidth={1.75} />
             {m.welcome_provider_loading_models()}
           </p>
         {:else if subModelsError}
@@ -661,12 +658,12 @@
           {/if}
           {m.welcome_provider_device_enter()}
         </p>
-        <p class="border-2 border-primary px-4 py-3 text-center text-lg font-medium tracking-[0.3em]">
+        <p class="border-2 border-primary px-4 py-3 text-center type-section tracking-[0.3em]">
           {userCode ?? '…'}
         </p>
         {#if connecting}
           <p class="text-muted-foreground flex items-center gap-2 text-xs">
-            <LoaderCircle class="size-3.5 animate-spin" strokeWidth={1.75} />
+            <LoaderCircle class="size-3 animate-spin" strokeWidth={1.75} />
             {m.welcome_provider_waiting()}
           </p>
         {/if}

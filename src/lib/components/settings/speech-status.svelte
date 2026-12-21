@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { m } from '$lib/paraglide/messages.js'
   import {
@@ -36,7 +37,7 @@
 
 <section class="space-y-3" data-testid="speech-status">
   <div>
-    <h3 class="text-sm font-semibold">{m.settings_speech_title()}</h3>
+    <Heading level={3}>{m.settings_speech_title()}</Heading>
     <p class="mt-1 text-sm text-muted-foreground">
       {providerLabel ? m.settings_speech_intro({ provider: providerLabel }) : m.settings_speech_intro_endpoint()}
     </p>

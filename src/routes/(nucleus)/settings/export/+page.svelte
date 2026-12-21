@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import { onMount } from 'svelte'
   import { enhance } from '$app/forms'
@@ -127,7 +128,7 @@
 </form>
 
 <section class="mt-8" aria-labelledby="export-history">
-  <h3 id="export-history" class="text-sm font-semibold">{m.settings_export_history()}</h3>
+  <Heading level={3} id="export-history">{m.settings_export_history()}</Heading>
   {#if data.exports.length === 0}
     <p class="mt-2 text-xs text-foreground/60">{m.settings_export_none()}</p>
   {:else}
@@ -178,7 +179,7 @@
 </section>
 
 <section class="mt-10 border-t border-border pt-8" aria-labelledby="company-import">
-  <h3 id="company-import" class="text-sm font-semibold">{m.settings_import_title()}</h3>
+  <Heading level={3} id="company-import">{m.settings_import_title()}</Heading>
   <p class="mt-2 max-w-prose text-xs text-foreground/60">{m.settings_import_intro()}</p>
 
   {#if !imp || imp.status === 'done' || imp.status === 'failed' || imp.status === 'deleted'}

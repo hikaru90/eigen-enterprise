@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
    
   import { enhance } from '$app/forms'
   import type { Pathname } from '$app/types'
@@ -97,7 +98,7 @@
 {#snippet card(c: SecurityCheckView)}
   <li class="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-4 text-card-foreground" data-testid="security-check-{c.id}" data-status={c.status}>
     <div class="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-1">
-      <h3 class="min-w-0 text-sm font-medium">{c.title}</h3>
+      <Heading level={3} class="min-w-0">{c.title}</Heading>
       {@render mark(c.status)}
     </div>
     <p class="text-sm">{c.found}</p>
@@ -228,7 +229,7 @@
         <ul class="mt-3 flex flex-col gap-2">
           {#each listed as c (c.id)}
             <li class="flex min-w-0 flex-col items-start gap-2 rounded-lg border border-border bg-card p-4 text-card-foreground" data-testid="security-check-{c.id}">
-              <h3 class="text-sm font-medium">{c.title}</h3>
+              <Heading level={3}>{c.title}</Heading>
               <p class="text-sm">{c.found}</p>
               {@render items(c)}
               {#if c.items.length > 0}

@@ -37,9 +37,9 @@
     </p>
   {/if}
   {#if typeof help === 'string'}
-    <p class="mt-0.5 text-[13px] text-muted-foreground">{help}</p>
+    <p class="mt-0.5 type-small text-muted-foreground">{help}</p>
   {:else if help}
-    <div class="mt-0.5 text-[13px] text-muted-foreground">{@render help()}</div>
+    <div class="mt-0.5 type-small text-muted-foreground">{@render help()}</div>
   {/if}
   <div class="mt-2.5 min-w-0">{@render children()}</div>
 </div>

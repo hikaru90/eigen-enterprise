@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import { enhance } from '$app/forms'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
@@ -16,7 +17,7 @@
 
 <section class="space-y-3" data-testid="ai-reply-budget">
   <div>
-    <h3 class="text-sm font-semibold">{m.settings_ai_reply_budget_title()}</h3>
+    <Heading level={3}>{m.settings_ai_reply_budget_title()}</Heading>
     <p class="mt-1 text-sm text-muted-foreground">{m.settings_ai_reply_budget_intro({ steps: budget.maxSteps })}</p>
   </div>
   <div class="space-y-3 rounded-lg border border-border p-4">

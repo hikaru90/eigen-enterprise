@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import { applyAction, deserialize, enhance } from '$app/forms'
   import { invalidateAll } from '$app/navigation'
@@ -182,7 +183,7 @@
 
 <svelte:document onpaste={onPaste} />
 
-<h2 class="text-base font-semibold tracking-tight">{m.nav_company_profile()}</h2>
+<Heading level={2}>{m.nav_company_profile()}</Heading>
 <p class="mt-1 text-sm text-foreground/60">
   {m.settings_company_intro()}
 </p>
@@ -225,7 +226,7 @@
 
   <section class="space-y-4 rounded-lg border border-border p-4" data-testid="company-logo">
     <div>
-      <h3 class="text-sm font-medium">{m.settings_company_logo()}</h3>
+      <Heading level={3}>{m.settings_company_logo()}</Heading>
       <p class="text-xs text-foreground/60">
         {m.settings_company_logo_help({ kb: MAX_LOGO_BYTES / 1024 })}
       </p>
@@ -260,7 +261,7 @@
         />
       {:else}
         <span
-          class="flex size-12 shrink-0 items-center justify-center rounded-md bg-primary text-lg font-semibold text-primary-foreground"
+          class="flex size-12 shrink-0 items-center justify-center rounded-md bg-primary type-section text-primary-foreground"
           aria-hidden="true"
           data-testid="company-logo-initial">{initial}</span
         >
@@ -357,7 +358,7 @@
     data-testid="company-language"
   >
     <div>
-      <h3 class="text-sm font-medium">{m.company_language_title()}</h3>
+      <Heading level={3}>{m.company_language_title()}</Heading>
       <p class="text-xs text-foreground/60">{m.company_language_help()}</p>
     </div>
     <div class="flex items-center gap-2">

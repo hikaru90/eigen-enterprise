@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { Snippet } from 'svelte'
 
   /**
@@ -25,8 +26,8 @@
 </script>
 
 <section class="min-w-0 {className}" data-testid={testid}>
-  {#if title}<h2 class="text-sm font-medium">{title}</h2>{/if}
-  {#if description}<p class="mt-0.5 text-[13px] text-muted-foreground">{description}</p>{/if}
+  {#if title}<Heading level={2}>{title}</Heading>{/if}
+  {#if description}<p class="mt-0.5 type-small text-muted-foreground">{description}</p>{/if}
   <div
     class="divide-y divide-border rounded-lg border border-border bg-card text-card-foreground {title || description
       ? 'mt-3'

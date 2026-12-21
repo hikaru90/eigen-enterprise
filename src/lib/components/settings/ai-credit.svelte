@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import { invalidateAll } from '$app/navigation'
   import { formatAiEur } from '$lib/ai-usage/billing'
   import type { AiCreditView } from '$lib/ai-usage/credit'
@@ -15,7 +16,7 @@
 
 <section class="space-y-3" data-testid="ai-credit">
   <div>
-    <h3 class="text-sm font-semibold">{m.ai_credit_title()}</h3>
+    <Heading level={3}>{m.ai_credit_title()}</Heading>
     <p class="mt-1 text-sm text-muted-foreground">{m.ai_credit_intro()}</p>
     {#if isOwner}<p class="mt-1 text-sm text-muted-foreground" data-testid="ai-credit-own-key">{m.ai_credit_own_key()}</p>{/if}
   </div>

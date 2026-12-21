@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import ModuleEmbed from '$lib/components/module-embed.svelte'
   import { docTitle } from '$lib/shell/title'
@@ -12,7 +13,7 @@
 </svelte:head>
 
 <section class="flex flex-col gap-4 p-6">
-  <h1 class="text-xl font-medium text-foreground">Embed harness</h1>
+  <Heading level={1} class="text-foreground">Embed harness</Heading>
   <p data-testid="host-loads">Host loads: {data.hostLoads}</p>
   {#if !data.card}<p data-testid="no-card">No hello card</p>{/if}
   <ModuleEmbed embed={data.card} />

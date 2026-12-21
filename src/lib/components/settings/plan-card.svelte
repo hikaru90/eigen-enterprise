@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import { Button } from '$lib/components/ui/button'
   import { formatEur } from '$lib/domains/contract'
   import { m } from '$lib/paraglide/messages.js'
@@ -31,7 +32,7 @@
 </script>
 
 <section class="mt-10 space-y-3" data-testid="plan-card">
-  <h3 class="text-sm font-semibold">{m.settings_plan_title()}</h3>
+  <Heading level={3}>{m.settings_plan_title()}</Heading>
   <dl class="divide-y divide-border border border-border text-xs">
     {#each rows as r (r.id)}
       <div class="flex flex-wrap justify-between gap-x-4 gap-y-1 px-3 py-2" data-testid="plan-{r.id}">

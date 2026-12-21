@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
@@ -72,7 +73,7 @@
       {@const result = resultFor(mod.id)}
       <li class="rounded-lg border border-border p-4" data-testid={`company-module-${mod.id}`}>
         <div class="flex flex-wrap items-center gap-2">
-          <h4 class="text-sm font-medium">{mod.name}</h4>
+          <Heading level={3} as="h4">{mod.name}</Heading>
           <span class="text-xs text-foreground/70" data-testid="company-module-state" data-state={mod.state}
             >{STATE[mod.state]?.() ?? mod.state}</span
           >

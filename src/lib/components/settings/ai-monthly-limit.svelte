@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import { enhance } from '$app/forms'
   import { formatAiEur } from '$lib/ai-usage/billing'
   import { Button } from '$lib/components/ui/button'
@@ -19,7 +20,7 @@
 
 <section class="space-y-3" data-testid="ai-monthly-limit">
   <div>
-    <h3 class="text-sm font-semibold">{m.settings_ai_limit_title()}</h3>
+    <Heading level={3}>{m.settings_ai_limit_title()}</Heading>
     <p class="mt-1 text-sm text-muted-foreground">{limit.budgetRequired ? m.settings_ai_budget_intro() : m.settings_ai_limit_intro()}</p>
   </div>
   <div class="space-y-3 rounded-lg border border-border p-4">

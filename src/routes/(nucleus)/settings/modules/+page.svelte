@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { PageProps } from './$types'
   import type { PluginRef, PluginRow } from './+page.server'
@@ -103,7 +104,7 @@
     <div class="flex items-start gap-3">
       <div class="min-w-0 flex-1 space-y-1">
         <div class="flex flex-wrap items-center gap-2">
-          <h4 class="text-sm font-medium">{plugin.name}</h4>
+          <Heading level={3} as="h4">{plugin.name}</Heading>
           <span
             class="rounded-md border border-border px-1.5 py-0.5 text-xs font-medium text-foreground/70"
             data-testid="plugin-origin"
@@ -216,7 +217,7 @@
 
 <div class="mt-8 space-y-8" data-testid="settings-plugins">
   <section class="space-y-3">
-    <h3 class="text-sm font-medium">{m.settings_modules_official_title()}</h3>
+    <Heading level={3}>{m.settings_modules_official_title()}</Heading>
     <p class="text-xs text-foreground/60">
       {m.settings_modules_official_help()}
     </p>
@@ -229,7 +230,7 @@
 
   {#if company.length > 0}
     <section class="space-y-3" data-testid="plugins-company">
-      <h3 class="text-sm font-medium">{m.settings_modules_company_title()}</h3>
+      <Heading level={3}>{m.settings_modules_company_title()}</Heading>
       <p class="text-xs text-foreground/60">{m.settings_modules_company_help()}</p>
       <ul class="space-y-3">
         {#each company as plugin (plugin.id)}
@@ -241,14 +242,14 @@
 
   {#if data.removedData.length > 0 || dataResult}
     <section class="space-y-3" data-testid="plugins-removed-data">
-      <h3 class="text-sm font-medium">{m.settings_modules_removed_data_title()}</h3>
+      <Heading level={3}>{m.settings_modules_removed_data_title()}</Heading>
       <p class="text-xs text-foreground/60">{m.settings_modules_removed_data_help()}</p>
       <ul class="space-y-3">
         {#each data.removedData as stored (stored.moduleId)}
           <li class="rounded-lg border border-border p-4" data-testid={`removed-data-${stored.moduleId}`}>
             <div class="flex items-start gap-3">
               <div class="min-w-0 flex-1 space-y-1">
-                <h4 class="text-sm font-medium">{stored.moduleId}</h4>
+                <Heading level={3} as="h4">{stored.moduleId}</Heading>
                 <p class="text-xs text-foreground/60">
                   {m.settings_modules_removed_data_size({ tables: stored.tables, size: size(stored.bytes) })}
                 </p>

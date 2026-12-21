@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import type { Snippet } from 'svelte'
 
   /**
@@ -26,7 +27,7 @@
   {#if before}<div class="mb-3">{@render before()}</div>{/if}
   <div class="flex min-w-0 flex-wrap items-start justify-between gap-x-6 gap-y-3">
     <div class="min-w-0 flex-1">
-      <h1 class="text-[1.0625rem] leading-tight font-semibold tracking-[-0.01em]">{title}</h1>
+      <Heading level={1}>{title}</Heading>
       {#if typeof description === 'string'}
         <p class="mt-1.5 max-w-[75ch] text-sm text-muted-foreground" data-testid="{testid}-description">{description}</p>
       {:else if description}

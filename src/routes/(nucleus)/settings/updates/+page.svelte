@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import ErrorNotice from '$lib/components/error-notice.svelte'
@@ -272,11 +273,11 @@
         />
       {:else if latest && offered}
         <div class="space-y-3 rounded-lg border border-border p-4" data-testid="updates-available">
-          <h3 class="text-sm font-semibold">
+          <Heading level={3}>
             {latest.state === 'rebuild'
               ? m.settings_updates_rebuild_available({ version: latest.version })
               : m.settings_updates_available({ version: latest.version })}
-          </h3>
+          </Heading>
           {#if latest.notes}
             <pre
               class="max-h-72 overflow-auto whitespace-pre-wrap rounded border border-border p-3 font-mono text-xs text-foreground/80"

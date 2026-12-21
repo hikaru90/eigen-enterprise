@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from '$lib/components/ui/typography'
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import ErrorNotice from '$lib/components/error-notice.svelte'
@@ -233,9 +234,9 @@
 {:else}
   <section class="mt-6 space-y-4" data-testid="restore-confirm">
     <div class="space-y-2 rounded-lg border-2 border-red-700/60 dark:border-destructive/35 p-4">
-      <h3 class="text-sm font-semibold">
+      <Heading level={3}>
         {m.settings_restore_replaces({ when: when(info.takenAt) })}
-      </h3>
+      </Heading>
       <ul class="list-disc space-y-1 pl-5 text-xs text-foreground/75">
         <li>
           <strong>{m.settings_restore_lost_strong()}</strong>{m.settings_restore_lost_rest()}
