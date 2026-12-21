@@ -74,9 +74,9 @@
    * The desktop sidebar collapses (Contribute ff714496) from the top bar or
    * ⌘\ / Ctrl+\, remembered per browser; phones keep the drawer.
    *
-   * Scrolling sideways anywhere in the frame (owner, 2026-11-23) — a finger
-   * flick on touch, a horizontal trackpad scroll on desktop — pulls in the
-   * sides: right brings the nav (the phone drawer, or the collapsed desktop
+   * A sideways finger flick anywhere in the frame on touch (owner,
+   * 2026-11-23) pulls in the sides — trackpad/wheel scrolling does not
+   * (owner, 2026-12-21): right brings the nav (the phone drawer, or the collapsed desktop
    * sidebar), left brings the assistant panel; toward an open side it puts
    * that side away first (side-swipe.ts).
    *

@@ -471,68 +471,26 @@ describe('app-shell.svelte', () => {
       await expect.element(page.getByTestId('assistant-panel')).not.toBeInTheDocument()
     })
 
-    it('on desktop a horizontal trackpad scroll opens the assistant and the collapsed sidebar', async () => {
+    it('on desktop a horizontal trackpad scroll moves no side and is left to the browser (owner, 2026-12-21)', async () => {
       await page.viewport(1280, 800)
       try {
         renderShell()
-        // Vertical scrolling is never taken (nor prevented).
-        const vertical = await scroll('shell-content', 0, 40)
-        expect(vertical.some((e) => e.defaultPrevented)).toBe(false)
-        await expect.element(page.getByTestId('assistant-panel')).not.toBeInTheDocument()
-
-        // Fingers left (deltaX > 0): the assistant comes in; the browser's back/forward swipe is held off.
+        const column = (await page.getByTestId('shell-column').elements())[0] as HTMLElement
         const left = await scroll('shell-content', 40)
-        expect(left.every((e) => e.defaultPrevented)).toBe(true)
-        await expect.element(page.getByTestId('assistant-panel')).toBeInTheDocument()
-        // Fingers right: the assistant goes away; the docked sidebar stays.
-        await scroll('shell-content', -40)
+        expect(left.some((e) => e.defaultPrevented)).toBe(false)
         await expect.element(page.getByTestId('assistant-panel')).not.toBeInTheDocument()
-        await scroll('shell-content', -40)
-        await expect
-          .element(page.getByTestId('shell-sidebar'))
-          .toHaveAttribute('data-collapsed', 'false')
+        expect(column.style.transform).toBe('')
 
-        // Collapsed (the icon rail), a scroll right brings the full sidebar back.
         await page.getByTestId('shell-sidebar-toggle').click()
         await expect
           .element(page.getByTestId('shell-sidebar'))
           .toHaveAttribute('data-collapsed', 'true')
-        await scroll('shell-content', -40)
+        const right = await scroll('shell-content', -40)
+        expect(right.some((e) => e.defaultPrevented)).toBe(false)
         await expect
           .element(page.getByTestId('shell-sidebar'))
-          .toHaveAttribute('data-collapsed', 'false')
-      } finally {
-        await page.viewport(414, 896)
-      }
-    })
-
-    it('shows a bounded live peek on partial horizontal trackpad scroll and springs back on cancel', async () => {
-      await page.viewport(1280, 800)
-      try {
-        renderShell()
-        const content = (await page.getByTestId('shell-content').elements())[0]
-        const column = (await page.getByTestId('shell-column').elements())[0] as HTMLElement
-
-        // With desktop sidebar already open, scrolling right produces no phantom peek.
-        content.dispatchEvent(
-          new WheelEvent('wheel', { deltaX: -40, deltaY: 0, bubbles: true, cancelable: true }),
-        )
-        await Promise.resolve()
+          .toHaveAttribute('data-collapsed', 'true')
         expect(column.style.transform).toBe('')
-
-        // Wait past the wheel gesture gap before starting a left scroll peek.
-        await new Promise((r) => setTimeout(r, 260))
-
-        // Partial scroll left (< 80px) peeks the column left without opening the panel yet.
-        content.dispatchEvent(
-          new WheelEvent('wheel', { deltaX: 40, deltaY: 0, bubbles: true, cancelable: true }),
-        )
-        await expect.poll(() => column.style.transform).toContain('translateX(-')
-        await expect.element(page.getByTestId('assistant-panel')).not.toBeInTheDocument()
-
-        // After the wheel pause + spring-back settle, the offset clears and panel stays closed.
-        await expect.poll(() => column.style.transform, { timeout: 1_500 }).toBe('')
-        await expect.element(page.getByTestId('assistant-panel')).not.toBeInTheDocument()
       } finally {
         await page.viewport(414, 896)
       }
