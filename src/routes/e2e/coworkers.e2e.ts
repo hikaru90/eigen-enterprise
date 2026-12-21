@@ -234,7 +234,7 @@ test('owner creates an AI co-worker and meets it in the org chart, its profile, 
     // the co-workers list at its card (Settings → Co-workers is gone).
     await page.getByTestId('profile-manage').click()
     await expect(page).toHaveURL(new RegExp(`/coworkers#coworker-${cwId}$`))
-    await expect(page.getByTestId('coworkers-tab-manage')).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByTestId('coworkers-tab-manage')).toHaveAttribute('aria-pressed', 'true')
     const card = page.locator(`[data-testid="coworker-card"][data-id="${cwId}"]`)
     await card.getByTestId('coworker-edit').click()
     const edit = card.getByTestId('coworker-edit-form')
