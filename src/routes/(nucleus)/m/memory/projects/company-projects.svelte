@@ -15,6 +15,7 @@
   import { flip } from 'svelte/animate'
   import { crossfade, slide } from 'svelte/transition'
   import { resolve } from '$app/paths'
+  import PillTabs from '$lib/components/page/pill-tabs.svelte'
   import { Button } from '$lib/components/ui/button'
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import { prefersReducedMotion } from '$lib/gestures/panel-slide'
@@ -433,46 +434,42 @@
     <h2 id="company-projects-title" class="mr-auto text-sm font-medium text-foreground">
       {m.projects_company_title()}
     </h2>
-    <div class="flex w-fit gap-0.5 rounded-full bg-muted p-1" role="group" aria-label={m.projects_filter_label()}>
-      {#each [{ id: null, label: m.projects_filter_everyone() }, { id: viewerId, label: m.projects_filter_me() }] as f (f.id ?? 'all')}
-        <button
-          type="button"
-          class="rounded-full px-3 py-1 text-xs whitespace-nowrap {who === f.id
+    <PillTabs
+      role="group"
+      size="sm"
+      label={m.projects_filter_label()}
+      current={who}
+      tabs={[
+        { id: null, label: m.projects_filter_everyone() },
+        { id: viewerId, label: m.projects_filter_me() },
+      ]}
+      onselect={(id) => onwho(id)}
+    >
+      {#snippet trailing()}
+        <select
+          class="relative max-w-[9rem] rounded-full px-2 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring {personValue
             ? 'surface-light font-medium'
-            : 'text-muted-foreground hover:text-foreground'}"
-          aria-pressed={who === f.id}
-          onclick={() => onwho(f.id)}>{f.label}</button
+            : 'bg-transparent text-muted-foreground'}"
+          aria-label={m.projects_filter_person()}
+          value={personValue}
+          onchange={(e) => onwho(e.currentTarget.value || null)}
         >
-      {/each}
-      <select
-        class="max-w-[9rem] rounded-full px-2 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring {personValue
-          ? 'surface-light font-medium'
-          : 'bg-transparent text-muted-foreground'}"
-        aria-label={m.projects_filter_person()}
-        value={personValue}
-        onchange={(e) => onwho(e.currentTarget.value || null)}
-      >
-        <option value="">{m.projects_filter_person()}</option>
-        {#each people.filter((p) => p.id !== viewerId) as p (p.id)}
-          <option value={p.id}>{p.name}</option>
-        {/each}
-      </select>
-    </div>
-    <!-- Board / List (/ Timeline) as the reference's segmented switch: icon + word, the chosen one raised. -->
-    <div class="flex w-fit gap-0.5 rounded-[14px] bg-muted p-1" role="group" aria-label={m.projects_view_label()}>
-      {#each VIEWS as v (v.id)}
-        {@const Icon = v.icon}
-        <button
-          type="button"
-          class="flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm whitespace-nowrap transition-colors {view === v.id
-            ? 'surface-light font-medium'
-            : 'text-muted-foreground hover:text-foreground'}"
-          aria-pressed={view === v.id}
-          data-testid="projects-view-{v.id}"
-          onclick={() => onview(v.id)}><Icon class="size-4" aria-hidden="true" />{v.label()}</button
-        >
-      {/each}
-    </div>
+          <option value="">{m.projects_filter_person()}</option>
+          {#each people.filter((p) => p.id !== viewerId) as p (p.id)}
+            <option value={p.id}>{p.name}</option>
+          {/each}
+        </select>
+      {/snippet}
+    </PillTabs>
+    <!-- Board / List (/ Timeline): the one sliding segmented control, icon + word. -->
+    <PillTabs
+      role="group"
+      label={m.projects_view_label()}
+      current={view}
+      tabs={VIEWS.map((v) => ({ id: v.id, label: v.label(), icon: v.icon }))}
+      tabTestId={(id) => `projects-view-${id}`}
+      onselect={(id) => onview(id)}
+    />
     <Button onclick={() => (createOpen = true)} data-testid="projects-create">
       <PlusIcon data-icon="inline-start" />{m.graph_timeline_create_project()}
     </Button>

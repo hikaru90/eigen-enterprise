@@ -1,14 +1,13 @@
 <script lang="ts">
-  /* eslint-disable svelte/no-navigation-without-resolve -- hrefs go through appHref(), which calls resolve() */
   import Inbox from '@lucide/svelte/icons/inbox'
   import Palette from '@lucide/svelte/icons/palette'
   import { m } from '$lib/paraglide/messages.js'
   import type { Pathname } from '$app/types'
-  import { appHref } from '$lib/shell/href'
+  import PillTabs from '$lib/components/page/pill-tabs.svelte'
 
   /**
-   * The Email area's "Mailbox | Studio" switch (wish round 12-10): the same two-segment control as the calendar's
-   * "Work week | Full week" (modules/calendar/ui/week-view-toggle.svelte), as links. A click remembers the mode in
+   * The Email area's "Mailbox | Studio" switch (wish round 12-10): the one sliding segmented control (PillTabs),
+   * as links. A click remembers the mode in
    * a cookie — a UI convenience only, so /m/email opens it next time. It is the area's first choice, so it sits
    * left under the title as the larger pill track (PageHeader `lead`); the mode's tabs sit quieter below it.
    */
@@ -27,18 +26,11 @@
   }
 </script>
 
-<div class="flex w-fit gap-0.5 rounded-full bg-muted p-1" role="group" aria-label={m.email_mode_nav()} data-testid="email-mode">
-  {#each MODES as md (md)}
-    {@const Icon = ICONS[md]}
-    <a
-      href={appHref(hrefs[md])}
-      aria-current={mode === md ? 'page' : undefined}
-      onclick={() => remember(md)}
-      class="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {mode ===
-      md
-        ? 'surface-light'
-        : 'text-muted-foreground hover:text-foreground'}"
-      data-testid="email-mode-{md}"><Icon class="size-4" aria-hidden="true" />{LABELS[md]()}</a
-    >
-  {/each}
-</div>
+<PillTabs
+  role="group"
+  label={m.email_mode_nav()}
+  testId="email-mode"
+  tabTestId={(md) => `email-mode-${md}`}
+  current={mode}
+  tabs={MODES.map((md) => ({ id: md, label: LABELS[md](), href: hrefs[md], icon: ICONS[md], onclick: () => remember(md) }))}
+/>

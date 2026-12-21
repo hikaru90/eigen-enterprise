@@ -7,6 +7,7 @@
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
   import LightningCard from '$lib/components/memory/lightning-card.svelte'
+  import PillTabs from '$lib/components/page/pill-tabs.svelte'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import {
     applyProjectsDateRangeParams,
@@ -127,19 +128,16 @@
 <svelte:head><title>{docTitle(m.memory_tab_tasks(), m.projects_title())}</title></svelte:head>
 
 {#snippet scopeToggle()}
-  <div class="flex w-fit shrink-0 gap-0.5 rounded-full bg-muted p-1" role="group" aria-label={m.tasks_scope_label()}>
-    {#each SCOPES as s (s.id)}
-      <button
-        type="button"
-        class="rounded-full px-3 py-1 text-xs whitespace-nowrap {scope === s.id
-          ? 'bg-card font-medium text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08)]'
-          : 'text-muted-foreground hover:text-foreground'}"
-        aria-pressed={scope === s.id}
-        data-testid="tasks-scope-{s.id}"
-        onclick={() => void setScope(s.id)}>{s.label()}</button
-      >
-    {/each}
-  </div>
+  <PillTabs
+    role="group"
+    size="sm"
+    class="shrink-0"
+    label={m.tasks_scope_label()}
+    current={scope}
+    tabs={SCOPES.map((s) => ({ id: s.id, label: s.label() }))}
+    tabTestId={(id) => `tasks-scope-${id}`}
+    onselect={(id) => void setScope(id)}
+  />
 {/snippet}
 
 {#snippet extraRow(row: TaskExtraRow)}
