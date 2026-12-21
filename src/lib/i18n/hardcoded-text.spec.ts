@@ -107,6 +107,11 @@ describe('findHardcodedText', () => {
     expect(findHardcodedText(source)).toEqual([{ kind: 'text', text: 'Real words', line: 1 }])
   })
 
+  it('skips the kit\'s Kbd like <kbd> (it renders one): <Kbd>, <Kbd.Root>', () => {
+    const source = `<Kbd>Esc</Kbd> <Kbd.Root>Shift+Enter</Kbd.Root><p>Real words</p>`
+    expect(findHardcodedText(source)).toEqual([{ kind: 'text', text: 'Real words', line: 1 }])
+  })
+
   it('flags read object properties in the <script> blocks with file line numbers', () => {
     const source = `<script lang="ts">
   const tabs = [
