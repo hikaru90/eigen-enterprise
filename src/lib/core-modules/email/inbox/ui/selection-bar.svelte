@@ -3,7 +3,6 @@
   import type { LabelView, MessageListItem } from '../view'
   import type { SubmitFunction } from '@sveltejs/kit'
   import Archive from '@lucide/svelte/icons/archive'
-  import Check from '@lucide/svelte/icons/check'
   import Inbox from '@lucide/svelte/icons/inbox'
   import Mail from '@lucide/svelte/icons/mail'
   import MailOpen from '@lucide/svelte/icons/mail-open'
@@ -13,7 +12,8 @@
   import Trash from '@lucide/svelte/icons/trash-2'
   import X from '@lucide/svelte/icons/x'
   import { enhance } from '$app/forms'
-  import { Button, buttonVariants } from '$lib/components/ui/button'
+  import { Button } from '$lib/components/ui/button'
+  import * as DropdownMenu from '$lib/components/ui/dropdown-menu'
   import { m } from '$lib/paraglide/messages.js'
   import { labelDot, moveActions } from './display'
 
@@ -48,13 +48,17 @@
   const MOVE_ICON = { inbox: Inbox, archive: Archive, spam: ShieldAlert, trash: Trash } as const
   const allHave = (labelId: string) => items.every((i) => i.labelIds.includes(labelId))
 
-  function closeMenu(event: MouseEvent) {
-    ;(event.currentTarget as HTMLElement).closest('details')?.removeAttribute('open')
+  // The label menu lives in a portal, outside this form: a pick submits the form through the hidden
+  // `do` submitter below, carrying label:<id> or unlabel:<id> like the other buttons' values.
+  let labelSubmitter = $state<HTMLButtonElement | null>(null)
+  function pickLabel(labelId: string, on: boolean) {
+    if (!labelSubmitter) return
+    labelSubmitter.value = on ? `unlabel:${labelId}` : `label:${labelId}`
+    labelSubmitter.form?.requestSubmit(labelSubmitter)
   }
 
   // The bulk actions are the shared outline Button at xs (a dense toolbar over the list, owner
-  // 2026-12-20); delete-forever is the destructive variant. The label menu's <summary> cannot be a
-  // component, so it takes the same variant classes.
+  // 2026-12-20); delete-forever is the destructive variant.
 </script>
 
 <form
@@ -96,33 +100,32 @@
       ><Star class="size-3.5" aria-hidden="true" />{allStarred ? m.email_inbox_unstar() : m.email_inbox_star()}</Button
     >
     {#if labels.length > 0}
-      <details class="relative" data-testid="inbox-bulk-label">
-        <summary
-          class="{buttonVariants({ variant: 'outline', size: 'xs' })} list-none [&::-webkit-details-marker]:hidden"
-          ><Tag class="size-3.5" aria-hidden="true" />{m.email_inbox_label()}</summary
-        >
-        <div class="absolute top-7 left-0 z-20 w-56 rounded-lg border border-border bg-popover p-1 shadow-md">
+      <button type="submit" name="do" value="" hidden tabindex="-1" bind:this={labelSubmitter}></button>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger>
+          {#snippet child({ props })}
+            <Button {...props} variant="outline" size="xs" disabled={busy} data-testid="inbox-bulk-label"
+              ><Tag class="size-3.5" aria-hidden="true" />{m.email_inbox_label()}</Button
+            >
+          {/snippet}
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content class="w-56">
           {#each labels as l (l.id)}
             {@const on = allHave(l.id)}
-            <button
-              type="submit"
-              name="do"
-              value={on ? `unlabel:${l.id}` : `label:${l.id}`}
-              role="menuitemcheckbox"
-              aria-checked={on}
+            <DropdownMenu.CheckboxItem
+              checked={on}
+              closeOnSelect
               disabled={busy}
-              onclick={closeMenu}
-              class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] outline-none hover:bg-muted focus-visible:bg-muted"
               data-testid={`inbox-bulk-label-${l.id}`}
+              onSelect={() => pickLabel(l.id, on)}
             >
               <span class="size-2.5 shrink-0 rounded-full" style:background={labelDot(l.color)} aria-hidden="true"
               ></span>
               <span class="min-w-0 flex-1 truncate">{l.name}</span>
-              {#if on}<Check class="size-3.5" aria-hidden="true" />{/if}
-            </button>
+            </DropdownMenu.CheckboxItem>
           {/each}
-        </div>
-      </details>
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
     {/if}
     {#each moves as move (move.folder)}
       {@const Icon = MOVE_ICON[move.folder]}

@@ -2,6 +2,7 @@
   import X from '@lucide/svelte/icons/x'
   import Users from '@lucide/svelte/icons/users'
   import { Button } from '$lib/components/ui/button'
+  import * as Popover from '$lib/components/ui/popover'
   import { m } from '$lib/paraglide/messages.js'
   import {
     formatPerson,
@@ -24,6 +25,8 @@
    * list also offers "Whole company" (↓ in an empty field shows it too), which expands into one chip per person
    * from `company` (the same read with company: true), so you see who gets it.
    * The field posts as before: one comma-separated value in a hidden input.
+   * The list is a shadcn Popover anchored to the chips box (the one popover surface); the
+   * field keeps focus and its own keys, and leaving it closes the list.
    */
   let {
     id,
@@ -56,6 +59,8 @@
   let active = $state(-1)
   let timer: ReturnType<typeof setTimeout> | null = null
   let asked = 0
+  /** The chips box: the list floats under it, and a press on it (a chip's ×) is never "outside". */
+  let anchor = $state<HTMLDivElement | null>(null)
   const open = $derived(items.length > 0)
   const listId = $derived(`${id}-suggestions`)
 
@@ -195,6 +200,7 @@
 
 <div class="relative min-w-0 flex-1">
   <div
+    bind:this={anchor}
     class="flex min-h-8 w-full min-w-0 flex-wrap items-center gap-1 rounded-md border border-input bg-transparent px-1.5 py-1 text-sm focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring"
     data-testid="{testid}-chips"
   >
@@ -241,44 +247,61 @@
     />
   </div>
   <input type="hidden" {name} {value} />
-  {#if open}
-    <ul
-      id={listId}
-      role="listbox"
-      aria-label={m.email_inbox_recipient_suggestions()}
-      class="absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-md border border-border bg-popover py-1 text-popover-foreground shadow-lg"
-      data-testid="{testid}-suggestions"
+  <Popover.Root
+    {open}
+    onOpenChange={(next) => {
+      if (!next) close()
+    }}
+  >
+    <!-- z-[70]: above the compose window (z-50) and any Dialog (z-[60]) the field sits in. -->
+    <Popover.Content
+      customAnchor={anchor}
+      side="bottom"
+      align="start"
+      trapFocus={false}
+      onOpenAutoFocus={(e) => e.preventDefault()}
+      onCloseAutoFocus={(e) => e.preventDefault()}
+      onmousedown={(e) => e.preventDefault()}
+      class="z-[70] w-(--bits-popover-anchor-width) gap-0 p-1 text-sm"
     >
-      {#each items as o, i (o.kind === 'person' ? o.s.address : '*company')}
-        <li
-          id="{listId}-{i}"
-          role="option"
-          aria-selected={i === active}
-          class="flex cursor-pointer items-baseline gap-2 px-3 py-1.5 text-sm {i === active
-            ? 'bg-accent text-accent-foreground'
-            : ''} {o.kind === 'company' && i > 0 ? 'border-t border-border' : ''}"
-          onmousedown={(e) => {
-            // Runs before the input loses focus, which would close the list.
-            e.preventDefault()
-            void pick(o)
-          }}
-          onmouseenter={() => (active = i)}
-          data-testid={o.kind === 'company' ? `${testid}-company` : undefined}
-        >
-          {#if o.kind === 'person'}
-            <span class="min-w-0 truncate">
-              {#if o.s.name}<span class="font-medium">{o.s.name}</span>
-                <span class="text-muted-foreground">{o.s.address}</span>{:else}{o.s.address}{/if}
-            </span>
-            <span class="ml-auto shrink-0 text-xs text-muted-foreground">{SOURCES[o.s.source]()}</span>
-          {:else}
-            <span class="inline-flex min-w-0 items-center gap-2 font-medium"
-              ><Users class="size-3.5 self-center" aria-hidden="true" />{m.email_inbox_recipient_company()}</span
-            >
-            <span class="ml-auto shrink-0 text-xs text-muted-foreground">{m.email_inbox_recipient_company_hint()}</span>
-          {/if}
-        </li>
-      {/each}
-    </ul>
-  {/if}
+      <ul
+        id={listId}
+        role="listbox"
+        aria-label={m.email_inbox_recipient_suggestions()}
+        class="max-h-64 overflow-y-auto"
+        data-testid="{testid}-suggestions"
+      >
+        {#each items as o, i (o.kind === 'person' ? o.s.address : '*company')}
+          <li
+            id="{listId}-{i}"
+            role="option"
+            aria-selected={i === active}
+            class="flex cursor-pointer items-baseline gap-2 rounded-md px-3 py-1.5 {i === active
+              ? 'bg-muted'
+              : ''} {o.kind === 'company' && i > 0 ? 'mt-1 border-t border-border' : ''}"
+            onmousedown={(e) => {
+              // Runs before the input loses focus, which would close the list.
+              e.preventDefault()
+              void pick(o)
+            }}
+            onmouseenter={() => (active = i)}
+            data-testid={o.kind === 'company' ? `${testid}-company` : undefined}
+          >
+            {#if o.kind === 'person'}
+              <span class="min-w-0 truncate">
+                {#if o.s.name}<span class="font-medium">{o.s.name}</span>
+                  <span class="text-muted-foreground">{o.s.address}</span>{:else}{o.s.address}{/if}
+              </span>
+              <span class="ml-auto shrink-0 text-xs text-muted-foreground">{SOURCES[o.s.source]()}</span>
+            {:else}
+              <span class="inline-flex min-w-0 items-center gap-2 font-medium"
+                ><Users class="size-3.5 self-center" aria-hidden="true" />{m.email_inbox_recipient_company()}</span
+              >
+              <span class="ml-auto shrink-0 text-xs text-muted-foreground">{m.email_inbox_recipient_company_hint()}</span>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    </Popover.Content>
+  </Popover.Root>
 </div>

@@ -59,6 +59,7 @@
   let value = $state('')
   let inputEl = $state<HTMLTextAreaElement | undefined>(undefined)
   let dialogEl = $state<HTMLDivElement | undefined>(undefined)
+  let formEl = $state<HTMLFormElement | null>(null)
   // Which modifier the hint names; decided in the browser (the server cannot know).
   let isMac = $state(false)
   let active = $state(false)
@@ -256,6 +257,7 @@
       data-testid="assistant-spotlight"
     >
       <form
+        bind:this={formEl}
         class={[
           'ask-pill relative flex min-w-0 flex-1 transition-colors',
           active
@@ -348,7 +350,7 @@
           >
         {/if}
         {#if active && !voiceActive}
-          <SpotlightResults {search} listId={resultsId} onopen={openResult} />
+          <SpotlightResults {search} listId={resultsId} anchor={formEl} onopen={openResult} />
         {/if}
       </form>
     </div>

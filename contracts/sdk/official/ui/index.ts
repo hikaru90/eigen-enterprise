@@ -322,6 +322,8 @@ export { default as PageTitle } from '$lib/components/page/page-title.svelte'
 export * as Select from '$lib/components/ui/select'
 export { Switch } from '$lib/components/ui/switch'
 export * as Command from '$lib/components/ui/command'
+/** Action menus (⋯ menus, row actions, width pickers). Glass surface built in — never hand-build an absolute dropdown (owner 2026-12-21). */
+export * as DropdownMenu from '$lib/components/ui/dropdown-menu'
 export * as ToggleGroup from '$lib/components/ui/toggle-group'
 export * as Field from '$lib/components/ui/field'
 export * as ButtonGroup from '$lib/components/ui/button-group'

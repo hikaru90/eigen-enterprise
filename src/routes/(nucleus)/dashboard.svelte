@@ -23,6 +23,7 @@
   import BrainPatterns from '$lib/components/memory/brain-patterns.svelte'
   import LightningCard from '$lib/components/memory/lightning-card.svelte'
   import { Button } from '$lib/components/ui/button'
+  import * as DropdownMenu from '$lib/components/ui/dropdown-menu'
   import PageFrame from '$lib/components/page/page-frame.svelte'
   import PageHeader from '$lib/components/page/page-header.svelte'
   import { statusLabel, triggerLabel } from '$lib/coworkers/run-format'
@@ -106,11 +107,8 @@
 
   // Wishes cf0d7b5d / 2508e9b0: a drag handle and a width menu on every section's heading.
   // Each change is saved like Customize's (the whole choice through dashboard.set_sections).
-  const setWidth = (id: SectionId, width: SectionWidth) => {
-    widthMenu = null
+  const setWidth = (id: SectionId, width: SectionWidth) =>
     changeSections({ ...prefs, widths: { ...prefs.widths, [id]: width } })
-  }
-  let widthMenu = $state<SectionId | null>(null)
   let dragging = $state<SectionId | null>(null)
   /** Where the dragged section would land: before this section (null = at the end). */
   let dropBefore = $state<SectionId | null | undefined>(undefined)
@@ -461,44 +459,31 @@
           <ArrowUpRight class="size-4" aria-hidden="true" strokeWidth={1.75} />
         </a>
       {/if}
-      <div class="relative shrink-0">
-        <button
-          type="button"
-          class={headButton}
-          aria-label={m.dashboard_section_width({ name })}
-          title={m.dashboard_section_width({ name })}
-          aria-haspopup="menu"
-          aria-expanded={widthMenu === id}
-          data-testid="dashboard-width-{id}"
-          onclick={() => (widthMenu = widthMenu === id ? null : id)}
-        >
-          <Settings2 class="size-4" aria-hidden="true" strokeWidth={1.75} />
-        </button>
-        {#if widthMenu === id}
-          <div
-            role="menu"
-            tabindex="-1"
-            aria-label={m.dashboard_section_width({ name })}
-            class="absolute top-full right-0 z-20 mt-1 flex w-44 flex-col gap-0.5 rounded-2xl border border-border bg-popover p-1 text-popover-foreground shadow-lg"
-            data-testid="dashboard-width-menu-{id}"
-            onkeydown={(e) => e.key === 'Escape' && (widthMenu = null)}
-          >
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger>
+          {#snippet child({ props })}
+            <button
+              {...props}
+              type="button"
+              class={headButton}
+              aria-label={m.dashboard_section_width({ name })}
+              title={m.dashboard_section_width({ name })}
+              data-testid="dashboard-width-{id}"
+            >
+              <Settings2 class="size-4" aria-hidden="true" strokeWidth={1.75} />
+            </button>
+          {/snippet}
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content align="end" class="w-44" aria-label={m.dashboard_section_width({ name })} data-testid="dashboard-width-menu-{id}">
+          <DropdownMenu.RadioGroup value={width}>
             {#each SECTION_WIDTHS as w (w)}
-              <button
-                type="button"
-                role="menuitemradio"
-                aria-checked={width === w}
-                class="flex h-8 items-center justify-between gap-2 rounded-xl px-2.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted"
-                data-testid="dashboard-width-{id}-{w}"
-                onclick={() => setWidth(id, w)}
-              >
+              <DropdownMenu.RadioItem value={w} closeOnSelect data-testid="dashboard-width-{id}-{w}" onSelect={() => setWidth(id, w)}>
                 {widthName[w]()}
-                {#if width === w}<Check class="size-4" aria-hidden="true" strokeWidth={1.75} />{/if}
-              </button>
+              </DropdownMenu.RadioItem>
             {/each}
-          </div>
-        {/if}
-      </div>
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
     </div>
     {@render body()}
   </section>

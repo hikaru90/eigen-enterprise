@@ -6,7 +6,6 @@
   import type { DraftListItem, MessageListItem } from '../../../../../lib/core-modules/email/inbox/view'
   import type { PageProps } from './$types'
   import type { SubmitFunction } from '@sveltejs/kit'
-  import Check from '@lucide/svelte/icons/check'
   import PenLine from '@lucide/svelte/icons/pen-line'
   import Tag from '@lucide/svelte/icons/tag'
   import { onDestroy, onMount, tick } from 'svelte'
@@ -16,7 +15,8 @@
   import { navigating } from '$app/state'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import ModuleEmbed from '$lib/components/module-embed.svelte'
-  import { Button } from '$lib/components/ui/button'
+  import { Button, buttonVariants } from '$lib/components/ui/button'
+  import * as DropdownMenu from '$lib/components/ui/dropdown-menu'
   import { Input } from '$lib/components/ui/input'
   import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
   import { ResumableStream } from '$lib/messages/resumable-stream'
@@ -409,6 +409,15 @@
     }
   }
 
+  /** The label menu's choice, posted through the one hidden ?/label form (the menu itself lives in a portal). */
+  let labelForm = $state<HTMLFormElement | null>(null)
+  let labelChoice = $state<{ labelId: string; on: boolean } | null>(null)
+  async function toggleLabel(labelId: string, on: boolean) {
+    labelChoice = { labelId, on }
+    await tick()
+    labelForm?.requestSubmit()
+  }
+
   let creating = $state(false)
   let createError = $state<ShownError | null>(null)
   const createSubmit: SubmitFunction = () => {
@@ -512,16 +521,20 @@
 
 {#snippet labelPicker()}
   {#if inbox?.reader}
-    <details class="relative" data-testid="inbox-label-picker">
-      <summary
-        class="inline-flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-md border border-border px-3 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden"
+    <form method="POST" action="?/label" use:enhance={labelSubmit} bind:this={labelForm} hidden>
+      <input type="hidden" name="messageId" value={inbox.reader.id} />
+      <input type="hidden" name="labelId" value={labelChoice?.labelId ?? ''} />
+      <input type="hidden" name="on" value={labelChoice?.on ? '1' : '0'} />
+    </form>
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger
+        class="{buttonVariants({ variant: 'outline' })} gap-1.5"
+        data-testid="inbox-label-picker"
         ><Tag class="size-4" aria-hidden="true" />{m.email_inbox_label()}{readerLabels.length > 0
           ? ` (${readerLabels.length})`
-          : ''}</summary
+          : ''}</DropdownMenu.Trigger
       >
-      <div
-        class="absolute top-9 right-0 z-20 w-56 rounded-lg border border-border bg-popover p-1 shadow-md"
-      >
+      <DropdownMenu.Content align="end" class="w-56">
         {#if inbox.labels.length === 0}
           <p class="px-2 py-1.5 text-xs text-muted-foreground">
             {m.email_inbox_no_labels_hint()}
@@ -529,29 +542,22 @@
         {/if}
         {#each inbox.labels as l (l.id)}
           {@const isOn = inbox.readerLabelIds.includes(l.id)}
-          <form method="POST" action="?/label" use:enhance={labelSubmit}>
-            <input type="hidden" name="messageId" value={inbox.reader.id} />
-            <input type="hidden" name="labelId" value={l.id} />
-            <input type="hidden" name="on" value={isOn ? '0' : '1'} />
-            <button
-              type="submit"
-              role="menuitemcheckbox"
-              aria-checked={isOn}
-              class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] outline-none hover:bg-muted focus-visible:bg-muted"
-              data-testid={`inbox-label-toggle-${l.id}`}
-            >
-              <span
-                class="size-2.5 shrink-0 rounded-full"
-                style:background={labelDot(l.color)}
-                aria-hidden="true"
-              ></span>
-              <span class="min-w-0 flex-1 truncate">{l.name}</span>
-              {#if isOn}<Check class="size-3.5" aria-hidden="true" />{/if}
-            </button>
-          </form>
+          <DropdownMenu.CheckboxItem
+            checked={isOn}
+            closeOnSelect
+            data-testid={`inbox-label-toggle-${l.id}`}
+            onSelect={() => toggleLabel(l.id, !isOn)}
+          >
+            <span
+              class="size-2.5 shrink-0 rounded-full"
+              style:background={labelDot(l.color)}
+              aria-hidden="true"
+            ></span>
+            <span class="min-w-0 flex-1 truncate">{l.name}</span>
+          </DropdownMenu.CheckboxItem>
         {/each}
-      </div>
-    </details>
+      </DropdownMenu.Content>
+    </DropdownMenu.Root>
     {#each readerLabels as l (l.id)}
       <span
         class="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs"
