@@ -47,4 +47,5 @@ Read these in order. Together they take about an hour and replace a week of read
 ## Design
 
 - [Design system](design-system.md): the workspace look, tokens, page frames.
+- [Laws of UX](design/laws-of-ux.md): the perception and decision laws every UI change is checked against.
 - [Brand palette](brand-palette.md) and [brand strategy](brand-strategy.md).

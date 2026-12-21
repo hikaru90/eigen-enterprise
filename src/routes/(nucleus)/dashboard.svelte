@@ -382,8 +382,20 @@
   /** One item with its actions (owner 2026-12-20): its own raised card, so the text on the left and the
    *  buttons on the right read as one thing however far apart they sit. 12px round the 32px buttons. */
   const itemRow = 'flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl bg-(--tiles-raised) py-3 pr-3 pl-4'
-  /** A list of item cards: close together, the cards themselves separate them. */
-  const cardList = 'flex min-w-0 flex-col gap-2'
+  /** A list of item cards: 12px apart, the cards themselves separate them. Empty (no tasks) it takes no room. */
+  const cardList = 'flex min-w-0 flex-col gap-3 [&:not(:has(>li))]:hidden'
+  /** Set-up steps and warnings (owner 2026-12-21, Laws of UX — docs/design/laws-of-ux.md): one grid, each card a
+   *  subgrid row, so every button starts on one edge at the widest button's width (Similarity), the text pads
+   *  16px all round and the button sits 21px from top, bottom and right — (16 + 42px of text + 16 − 32) / 2 —
+   *  so it is concentric (Common region); cards hold that 74px even with one line. Narrow tiles stack the
+   *  button under its text. */
+  const noticeList = 'grid min-w-0 grid-cols-1 gap-3 @sm:grid-cols-[minmax(0,1fr)_auto] @sm:gap-x-6'
+  const noticeRow =
+    'col-span-full flex min-w-0 flex-col items-start gap-3 rounded-2xl bg-(--tiles-raised) p-4 @sm:grid @sm:min-h-18.5 @sm:grid-cols-subgrid @sm:items-center @sm:pr-5.25'
+  const noticeText = 'flex min-w-0 flex-col gap-0.5 self-stretch rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring'
+  /** One loud button per group (Von Restorff): the first notice's is dark, the rest outline. */
+  const leadNotice = $derived(mailMissing ? 'mail' : providerMissing ? 'provider' : dashboard.backup ? 'backup' : dashboard.update ? 'update' : null)
+  const noticeVariant = (id: string) => (leadNotice === id ? 'default' : 'outline')
   const rowText = 'flex min-w-0 grow basis-56 flex-col gap-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md'
   /** A row that is itself a link: the whole line opens the item. */
   const linkRow =
@@ -498,7 +510,7 @@
 
 <!-- A row's text: the line in dark, its second line in grey. -->
 {#snippet lines(title: string, meta: string)}
-  <span class="type-body wrap-break-word">{title}</span>
+  <span class="type-label wrap-break-word">{title}</span>
   {#if meta}<span class="text-sm wrap-break-word text-(--tiles-soft)">{meta}</span>{/if}
 {/snippet}
 
@@ -783,33 +795,37 @@
     {#if needsYou === 0}
       {@render empty(m.dashboard_nothing_waiting(), 'dashboard-needs-you-empty')}
     {:else}
+      {#if leadNotice}
+        <ul class={noticeList} data-testid="dashboard-notices">
+          {#if mailMissing}
+            <!-- Set-up steps (owner 2026-12-20): an item here, not a banner over the dashboard. Email first: without a
+                 sender sign-in codes never go out, so nobody gets back in by code (passkeys still work). -->
+            <li class={noticeRow} data-testid="dashboard-mail-notice">
+              <a href={resolve('/m/email/setup')} class={noticeText}>{@render lines(m.dashboard_mail_title(), m.dashboard_mail_body())}</a>
+              <Button href={resolve('/m/email/setup')} variant={noticeVariant('mail')} class="@sm:w-full" data-testid="dashboard-mail-setup">{m.dashboard_mail_setup()}</Button>
+            </li>
+          {/if}
+          {#if providerMissing}
+            <li class={noticeRow} data-testid="dashboard-provider-notice">
+              <a href={resolve('/settings/llm')} class={noticeText}>{@render lines(m.dashboard_provider_title(), m.dashboard_provider_body())}</a>
+              <Button href={resolve('/settings/llm')} variant={noticeVariant('provider')} class="@sm:w-full" data-testid="dashboard-provider-connect">{m.dashboard_provider_connect()}</Button>
+            </li>
+          {/if}
+          {#if dashboard.backup}
+            <li class={noticeRow} data-testid="overview-backup-notice" data-kind={dashboard.backup.kind}>
+              <a href={resolve('/settings/backups')} class={noticeText}><span class="type-label wrap-break-word text-destructive">{dashboard.backup.text}</span></a>
+              <Button href={resolve('/settings/backups')} variant={noticeVariant('backup')} class="@sm:w-full">{m.dashboard_open_backups()}</Button>
+            </li>
+          {/if}
+          {#if dashboard.update}
+            <li class={noticeRow} data-testid="overview-update-notice" data-kind={dashboard.update.kind}>
+              <a href={resolve('/settings/updates')} class={noticeText}><span class="type-label wrap-break-word text-destructive">{dashboard.update.text}</span></a>
+              <Button href={resolve('/settings/updates')} variant={noticeVariant('update')} class="@sm:w-full">{m.dashboard_open_updates()}</Button>
+            </li>
+          {/if}
+        </ul>
+      {/if}
       <ul class={cardList} data-testid="dashboard-tasks">
-        {#if providerMissing}
-          <!-- Set-up steps (owner 2026-12-20): an item here, not a banner over the dashboard. -->
-          <li class={itemRow} data-testid="dashboard-provider-notice">
-            <a href={resolve('/settings/llm')} class={rowText}>{@render lines(m.dashboard_provider_title(), m.dashboard_provider_body())}</a>
-            <span class={actions}><Button href={resolve('/settings/llm')} data-testid="dashboard-provider-connect">{m.dashboard_provider_connect()}</Button></span>
-          </li>
-        {/if}
-        {#if mailMissing}
-          <!-- Sign-in codes go out by email: without a sender nobody gets back in by code (passkeys still work). -->
-          <li class={itemRow} data-testid="dashboard-mail-notice">
-            <a href={resolve('/m/email/setup')} class={rowText}>{@render lines(m.dashboard_mail_title(), m.dashboard_mail_body())}</a>
-            <span class={actions}><Button href={resolve('/m/email/setup')} data-testid="dashboard-mail-setup">{m.dashboard_mail_setup()}</Button></span>
-          </li>
-        {/if}
-        {#if dashboard.backup}
-          <li class={itemRow} data-testid="overview-backup-notice" data-kind={dashboard.backup.kind}>
-            <a href={resolve('/settings/backups')} class={rowText}><span class="type-body wrap-break-word text-destructive">{dashboard.backup.text}</span></a>
-            <span class={actions}><Button href={resolve('/settings/backups')}>{m.dashboard_open_backups()}</Button></span>
-          </li>
-        {/if}
-        {#if dashboard.update}
-          <li class={itemRow} data-testid="overview-update-notice" data-kind={dashboard.update.kind}>
-            <a href={resolve('/settings/updates')} class={rowText}><span class="type-body wrap-break-word text-destructive">{dashboard.update.text}</span></a>
-            <span class={actions}><Button href={resolve('/settings/updates')}>{m.dashboard_open_updates()}</Button></span>
-          </li>
-        {/if}
         <!-- Tasks other members gave this person (the title opens it), what happened on the ones they gave out, and their own due reminders. -->
         {#each tasks.assignedToMe as task (task.id)}
           <li class={itemRow} data-testid="dashboard-task-assigned">
