@@ -46,6 +46,16 @@ function entry(written: WrittenEntry): ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   entry({
+    version: '0.6.16',
+    date: '2026-12-22',
+    en: [
+      'Tab labels sit in the middle of their tabs again, in the app and in every module.',
+    ],
+    de: [
+      'Die Beschriftungen der Tabs stehen wieder mittig in ihren Tabs, in der App und in jedem Modul.',
+    ],
+  }),
+  entry({
     version: '0.6.15',
     date: '2026-12-21',
     en: [
