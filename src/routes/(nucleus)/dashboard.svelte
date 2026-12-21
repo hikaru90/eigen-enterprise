@@ -28,7 +28,7 @@
   import { statusLabel, triggerLabel } from '$lib/coworkers/run-format'
   import { DashboardReads, greetingAt, type DayPart } from '$lib/dashboard/dashboard-reads.svelte'
   import { moduleNoticeId, type DoneKind } from '$lib/dashboard/needs-you-done'
-  import { isSection, moveSection, placeSection, SECTION_FOCUS_PARAM, SECTION_MODULE, SECTION_WIDTHS, sectionLayout, sectionWidth, type SectionId, type SectionPrefs, type SectionWidth } from '$lib/dashboard/sections'
+  import { isSection, moveSection, placeSection, SECTION_FOCUS_PARAM, SECTION_MODULE, SECTION_WIDTHS, sectionLayout, sectionSpans, sectionWidth, type SectionId, type SectionPrefs, type SectionWidth } from '$lib/dashboard/sections'
   import { metaLine, updateLine } from '$lib/memory/assigned-task-format'
   import { dueLine } from '$lib/memory/reminder-format'
   import { m } from '$lib/paraglide/messages.js'
@@ -152,8 +152,9 @@
     changeSections({ ...prefs, order: moveSection(prefs, id, step, shownSections) })
   }
   // The grid follows the page's own width: one column, two from @2xl, four from @5xl (a quarter
-  // tile is never narrower than half a two-column row). A span follows the same queries.
-  const widthSpan: Record<SectionWidth, string> = { full: '@2xl:col-span-2 @5xl:col-span-4', half: '@2xl:col-span-2', quarter: '' }
+  // tile is never narrower than half a two-column row). Each section's span comes from the rows the
+  // shown sections make (sectionSpans, 12 tracks): a row that is not full stretches its sections, so
+  // no column is ever left empty (owner 2026-12-21: "it looks unfinished and honestly it looks broken").
   const widthName: Record<SectionWidth, () => string> = {
     full: m.dashboard_width_full,
     half: m.dashboard_width_half,
@@ -366,6 +367,8 @@
   })
 
   const shownSections = $derived(layout.filter((s) => (!s.hidden || s.id === focused) && available(s.id)).map((s) => s.id))
+  const spansOn2 = $derived(sectionSpans(shownSections, (id) => sectionWidth(prefs, id), 2))
+  const spansOn4 = $derived(sectionSpans(shownSections, (id) => sectionWidth(prefs, id), 4))
 
   /** The display shows at most two digits, like the website's. */
   const count = (n: number) => (n > 99 ? '99+' : String(n))
@@ -399,6 +402,17 @@
   }
   /** The recap's own time, after its text ("Sat 18:00"). */
   const shortWhen = (iso: string) => whenDay(iso)
+
+  /** When a call took place: its day and start to end ("Mon, 21 Dec, 14:00 – 14:45"). */
+  const tookPlace = (startedAt: string, endedAt: string | null) =>
+    endedAt ? dateTime.formatRange(new Date(startedAt), new Date(endedAt)) : dateTime.format(new Date(startedAt))
+  /** Who was in a call, by name (guests marked): the first three, then how many more. */
+  const PEOPLE_SHOWN = 3
+  const peopleLine = (people: { name: string; guest: boolean }[]) => {
+    const names = people.slice(0, PEOPLE_SHOWN).map((p) => (p.guest ? m.dashboard_calls_guest({ name: p.name }) : p.name))
+    const more = people.length - PEOPLE_SHOWN
+    return more > 0 ? `${names.join(', ')} ${m.dashboard_calls_people_more({ count: more })}` : names.join(', ')
+  }
 </script>
 
 <!-- One section's tile: title (dark) with a small count, then the tools top right — its own step,
@@ -409,7 +423,10 @@
   {@const name = sectionName[id]()}
   {@const open = sectionHref(id)}
   <section
-    class="tile @container h-full min-w-0 gap-6 p-6 {widthSpan[width]} {dragging === id ? 'opacity-50' : ''} {dragging && dropBefore === id ? 'ring-2 ring-ring' : ''} scroll-mt-4 {ringed === id ? 'ring-2 ring-ring' : ''}"
+    class="tile @container h-full min-w-0 gap-6 p-6 @2xl:col-span-(--span-2) @5xl:col-span-(--span-4) {dragging === id ? 'opacity-50' : ''} {dragging && dropBefore === id ? 'ring-2 ring-ring' : ''} scroll-mt-4 {ringed === id ? 'ring-2 ring-ring' : ''}"
+    style="--span-2: {spansOn2[id] ?? 12}; --span-4: {spansOn4[id] ?? 12}"
+    data-span-2={spansOn2[id]}
+    data-span-4={spansOn4[id]}
     data-focused={ringed === id ? 'true' : undefined}
     data-testid="dashboard-section-{id}"
     data-section-id={id}
@@ -421,7 +438,7 @@
         <Icon class="size-4 shrink-0 text-(--tiles-accent)" aria-hidden="true" strokeWidth={1.75} />
         <span class="min-w-0 wrap-break-word">{name}</span>
         {#if badge !== null && badge > 0}
-          <span class="font-display text-[13px] font-normal text-(--tiles-soft) tabular-nums" data-testid="dashboard-section-{id}-count">{count(badge)}</span>
+          <span class="text-[13px] font-normal text-(--tiles-soft) tabular-nums" data-testid="dashboard-section-{id}-count">{count(badge)}</span>
         {/if}
       </h2>
       {#if extra}{@render extra()}{/if}
@@ -566,7 +583,7 @@
     <ErrorNotice class="mt-2" testid="dashboard-sections-error" error={sectionsError} attempted="Saving your dashboard sections" />
   {/if}
 
-  <div class="mt-10 grid min-w-0 grid-cols-1 gap-5 @2xl:grid-cols-2 @5xl:grid-cols-4" data-testid="dashboard-sections">
+  <div class="mt-10 grid min-w-0 grid-cols-1 gap-5 @2xl:grid-cols-12" data-testid="dashboard-sections">
     {#each shownSections as id (id)}
       {#if id === 'needs_you'}
         {@render frame('needs_you', needsYou, needsYouBody)}
@@ -615,7 +632,18 @@
                 {@render linked(c.href, c.title, c.state === 'scheduled' ? whenDay(c.at) : m.dashboard_calls_live(), 'dashboard-call')}
               {/each}
               {#each calls.recaps as r (r.callId)}
-                {@render linked(r.href, `${m.dashboard_calls_recap()}: ${r.title}`, r.recap, 'dashboard-call-recap')}
+                <!-- A call with a recap (owner 2026-12-21): who was in it, when, and one line on what it was about — never the recap. -->
+                <li>
+                  <a href={appHref(r.href as Pathname)} class={linkRow} data-testid="dashboard-call-recap">
+                    <span class="text-[15px] wrap-break-word">{m.dashboard_calls_recap()}: {r.title}</span>
+                    <span class="text-sm wrap-break-word text-(--tiles-soft)" data-testid="dashboard-call-recap-meta"
+                      >{tookPlace(r.startedAt, r.at)}{#if r.people.length > 0}{` · ${peopleLine(r.people)}`}{/if}</span
+                    >
+                    {#if r.topic}
+                      <span class="truncate text-sm" title={r.topic} data-testid="dashboard-call-recap-topic">{r.topic}</span>
+                    {/if}
+                  </a>
+                </li>
               {/each}
             </ul>
           {/if}
@@ -636,7 +664,7 @@
                   data-next={e.key === nextKey ? '' : undefined}
                   data-testid="dashboard-today-event"
                 >
-                  <span class="pt-0.5 font-display text-[13px] text-(--tiles-soft) tabular-nums">{e.allDay ? m.dashboard_today_all_day() : when(e.at ?? e.end)}</span>
+                  <span class="pt-0.5 text-[13px] text-(--tiles-soft) tabular-nums">{e.allDay ? m.dashboard_today_all_day() : when(e.at ?? e.end)}</span>
                   <span class="self-stretch rounded-full {e.key === nextKey ? 'bg-(--tiles-accent)' : 'bg-(--tiles-track)'}" aria-hidden="true"></span>
                   <span class="flex min-w-0 flex-col gap-0.5">
                     {@render lines(e.title, e.allDay ? '' : m.dashboard_today_until({ time: when(e.end) }))}
@@ -692,7 +720,7 @@
           {#if recap.latest}
             <!-- The recap's text, its time at the end of it — no separate lines for when. -->
             <p class="text-[15px] leading-relaxed whitespace-pre-line" data-testid="dashboard-recap-text">
-              {recap.latest.text} <span class="font-display text-[13px] whitespace-nowrap text-(--tiles-soft)">{shortWhen(recap.latest.at)}</span>
+              {recap.latest.text} <span class="text-[13px] whitespace-nowrap text-(--tiles-soft)">{shortWhen(recap.latest.at)}</span>
             </p>
           {:else}
             {@render empty(!recap.enabled ? m.dashboard_recap_off() : recap.nextAt ? m.dashboard_recap_empty_next({ when: dateTime.format(new Date(recap.nextAt)) }) : m.dashboard_recap_no_zone(), 'dashboard-recap-empty')}
@@ -729,14 +757,14 @@
       {:else if id === 'brain'}
         {#snippet brainBody()}
           {#if brainLive}
-            <!-- The lightning question first (owner 2026-12-20), in the AI edge. -->
-            <LightningCard kept={kept.lightning} />
+            <!-- The lightning question first (owner 2026-12-20), straight in the section: no box of its own, the yellow mark is its AI accent (owner 2026-12-21). -->
+            <LightningCard flat kept={kept.lightning} />
           {/if}
           <!-- The company at a glance: three readings, then the leading projects. -->
           <CompanyGlance live={brainLive} kept={kept.glance} />
           {#if brainLive}
-            <!-- What the brain noticed in your thoughts (kept, owner 2026-12-20: "the patterns are fine"). -->
-            <BrainPatterns limit={2} kept={kept.patterns} />
+            <!-- What the brain noticed in your thoughts (kept, owner 2026-12-20: "the patterns are fine"), on the tile's neutral ground (2026-12-21). -->
+            <BrainPatterns limit={2} flat kept={kept.patterns} />
           {/if}
         {/snippet}
         {@render frame('brain', null, brainBody)}

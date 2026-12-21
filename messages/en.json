@@ -763,6 +763,8 @@
   "dashboard_calls_empty": "No upcoming calls and no new recaps",
   "dashboard_calls_live": "Live now",
   "dashboard_calls_recap": "Recap",
+  "dashboard_calls_people_more": "+{count} more",
+  "dashboard_calls_guest": "{name} (guest)",
   "dashboard_email_empty": "No new mail",
   "dashboard_email_unread": "{count} new",
   "dashboard_drive_empty": "No files added this week",

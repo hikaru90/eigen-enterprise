@@ -41,7 +41,8 @@
       linear-gradient(#000 0 0);
     animation: ai-edge-travel 7s linear infinite;
   }
-  /* The glow, behind everything in the box. */
+  /* The glow, behind everything in the box: small and close to the edge (owner 2026-12-21: the
+     wide glow was too much). */
   .ai-edge::after {
     content: '';
     position: absolute;
@@ -49,9 +50,12 @@
     z-index: -2;
     border-radius: inherit;
     pointer-events: none;
-    box-shadow:
-      0 0 12px 0 rgb(255 200 0 / 32%),
-      0 0 28px 2px rgb(255 200 0 / 14%);
+    box-shadow: 0 0 6px 0 rgb(255 200 0 / 24%);
+  }
+  /* The AI's mark without a box round it (the dashboard's lightning question, owner 2026-12-21):
+     the Ask field's yellow mark with a small halo of the same yellow, nothing framing the line. */
+  .ai-glow {
+    box-shadow: 0 0 6px 1px color-mix(in oklab, var(--tone-yellow) 45%, transparent);
   }
 }
 

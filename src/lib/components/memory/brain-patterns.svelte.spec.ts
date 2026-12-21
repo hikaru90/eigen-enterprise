@@ -63,4 +63,16 @@ describe('brain-patterns', () => {
     await expect.element(page.getByTestId('brain-patterns-insight')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
+
+  it('stands on a neutral ground, never the blue tint (owner 2026-12-21); flat on the dashboard: no box of its own, patterns on raised item cards', async () => {
+    const { unmount } = render(BrainPatterns, { props: { initial: ok } })
+    await expect.element(page.getByTestId('brain-patterns-insight')).toBeInTheDocument()
+    expect(page.getByTestId('brain-patterns').element().className).not.toMatch(/tint/)
+    unmount()
+    render(BrainPatterns, { props: { initial: ok, flat: true } })
+    const section = page.getByTestId('brain-patterns')
+    await expect.element(section).toHaveAttribute('data-flat', '')
+    expect(section.element().className).not.toMatch(/tint|\bbg-|\brounded-|\bp-\d/)
+    expect(page.getByTestId('brain-pattern').element().className).toMatch(/bg-\(--tiles-raised\)/)
+  })
 })

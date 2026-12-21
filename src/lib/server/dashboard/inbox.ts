@@ -75,21 +75,27 @@ async function coworkers(d: InboxDeps): Promise<Inbox['coworkers']> {
   return { work: perCoworker.flat().sort(byNewest).slice(0, NEWEST + 2) }
 }
 
-type Call = { id: string; title: string; state: string; scheduledStart: string | null; startedAt: string; endedAt: string | null }
+/** calls.list's person in a call: joinedAt is null for someone invited who never came in. */
+type CallPerson = { name: string; guest: boolean; joinedAt: string | null }
+type Call = { id: string; title: string; state: string; scheduledStart: string | null; startedAt: string; endedAt: string | null; participants: CallPerson[] }
 const LIVE = ['ringing', 'active']
 
 async function calls(d: InboxDeps): Promise<Inbox['calls']> {
   const now = d.now().getTime()
-  const { calls: list, summaries } = await d.run<{ calls: Call[]; summaries?: Record<string, string | null> }>('calls.list', { limit: 50 })
+  // topics: each kept recap's one sentence on what the call was about (calls 1.13); a recap kept before it has none.
+  const { calls: list, summaries, topics } = await d.run<{ calls: Call[]; summaries?: Record<string, string | null>; topics?: Record<string, string> }>('calls.list', { limit: 50 })
   const upcoming = list
     .filter((c) => LIVE.includes(c.state) || (c.state === 'scheduled' && c.scheduledStart !== null && new Date(c.scheduledStart).getTime() >= now - 60 * 60 * 1000))
     .map((c) => ({ callId: c.id, title: c.title, state: c.state, at: c.state === 'scheduled' ? c.scheduledStart : c.startedAt, href: `/calls/${c.id}` }))
     // Live first, then the soonest scheduled.
     .sort((a, b) => Number(LIVE.includes(b.state)) - Number(LIVE.includes(a.state)) || (a.at ?? '').localeCompare(b.at ?? ''))
+  // A recent call with a recap (owner 2026-12-21): the dashboard shows who was in it, when, and the recap's one-line
+  // topic — never the recap itself (the text stays in the tool's output for the CLI and the agent).
   const recaps = list.flatMap((c) => {
     const recap = summaries?.[c.id]
     if (!recap || !c.endedAt || new Date(c.endedAt).getTime() < now - RECENT_MS) return []
-    return [{ callId: c.id, title: c.title, recap, at: c.endedAt, href: `/calls/${c.id}` }]
+    const people = c.participants.filter((p) => p.joinedAt !== null).map((p) => ({ name: p.name, guest: p.guest }))
+    return [{ callId: c.id, title: c.title, recap, startedAt: c.startedAt, at: c.endedAt, people, topic: topics?.[c.id] ?? null, href: `/calls/${c.id}` }]
   })
   return { upcoming: upcoming.slice(0, NEWEST), recaps: recaps.sort(byNewest).slice(0, NEWEST) }
 }

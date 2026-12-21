@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dashboardSectionHref, DASHBOARD_SECTIONS, DEFAULT_SECTION_WIDTH, moveSection, parseSectionPrefs, placeContributions, placeSection, SECTION_MODULE, sectionLayout, sectionWidth } from './sections'
+import { dashboardSectionHref, DASHBOARD_SECTIONS, DEFAULT_SECTION_WIDTH, moveSection, parseSectionPrefs, placeContributions, placeSection, SECTION_MODULE, SECTION_TRACKS, sectionLayout, sectionSpans, sectionWidth, type SectionId, type SectionWidth } from './sections'
 
 describe('dashboard sections (wish 57d4249f)', () => {
   it('Company brain first, even over Needs you (owner wish), then the module sections in sidebar order', () => {
@@ -84,5 +84,55 @@ describe('published dashboard sections', () => {
     expect(() => placeContributions(['a'], [c('a', 'a')])).toThrow(/already a section/)
     expect(() => placeContributions(['a'], [c('x', 'nope')])).toThrow(/no section/)
     expect(() => placeContributions(['a'], [c('x', 'a', 'huge')])).toThrow(/not full, half or quarter/)
+  })
+
+  describe('the grid never leaves a column empty (owner 2026-12-21: "it looks unfinished and honestly it looks broken")', () => {
+    const widths = (w: Partial<Record<SectionId, SectionWidth>>) => (id: SectionId) => w[id] ?? DEFAULT_SECTION_WIDTH[id]
+    /** The rows as the grid lays them: spans added up until a row of 12 tracks is full. */
+    const rowsOf = (spans: Record<string, number>, ids: SectionId[]) => {
+      const rows: number[][] = [[]]
+      let used = 0
+      for (const id of ids) {
+        if (used + spans[id]! > SECTION_TRACKS) {
+          rows.push([])
+          used = 0
+        }
+        rows.at(-1)!.push(spans[id]!)
+        used += spans[id]!
+      }
+      return rows
+    }
+
+    it('brain full, then Needs you (half) and Calls (quarter): the second row splits 2 : 1 across the whole width', () => {
+      const ids: SectionId[] = ['brain', 'needs_you', 'calls']
+      const spans = sectionSpans(ids, widths({}), 4)
+      expect(spans).toEqual({ brain: 12, needs_you: 8, calls: 4 })
+    })
+
+    it('two, three or four sections in a row share it evenly; a lone half or quarter takes the row', () => {
+      const q = widths({ needs_you: 'quarter', messages: 'quarter', email: 'quarter', drive: 'quarter' })
+      expect(sectionSpans(['needs_you', 'messages'], q, 4)).toEqual({ needs_you: 6, messages: 6 })
+      expect(sectionSpans(['needs_you', 'messages', 'email'], q, 4)).toEqual({ needs_you: 4, messages: 4, email: 4 })
+      expect(sectionSpans(['needs_you', 'messages', 'email', 'drive'], q, 4)).toEqual({ needs_you: 3, messages: 3, email: 3, drive: 3 })
+      expect(sectionSpans(['messages'], widths({}), 4)).toEqual({ messages: 12 })
+      expect(sectionSpans(['calls'], widths({}), 4)).toEqual({ calls: 12 })
+    })
+
+    it('every row of every mix ends at the right edge, on four columns and on two', () => {
+      const all = DASHBOARD_SECTIONS.filter((id) => id !== 'recap') as SectionId[]
+      const mixes: Partial<Record<SectionId, SectionWidth>>[] = [{}, { brain: 'quarter', needs_you: 'quarter' }, { messages: 'full', calls: 'half', today: 'half' }]
+      for (const mix of mixes) {
+        for (const columns of [2, 4] as const) {
+          for (let n = 1; n <= all.length; n++) {
+            const ids = all.slice(0, n)
+            for (const row of rowsOf(sectionSpans(ids, widths(mix), columns), ids)) expect(row.reduce((a, b) => a + b, 0)).toBe(SECTION_TRACKS)
+          }
+        }
+      }
+    })
+
+    it('on two columns a half is the whole row, two quarters share one', () => {
+      expect(sectionSpans(['needs_you', 'calls', 'today'], widths({}), 2)).toEqual({ needs_you: 12, calls: 6, today: 6 })
+    })
   })
 })

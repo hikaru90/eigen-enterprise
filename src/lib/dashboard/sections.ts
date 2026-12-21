@@ -136,6 +136,48 @@ function parseWidths(value: unknown): { ok: true; widths: Partial<Record<Section
 
 export const sectionWidth = (prefs: SectionPrefs, id: SectionId): SectionWidth => prefs.widths?.[id] ?? DEFAULT_SECTION_WIDTH[id]
 
+/**
+ * The tracks the dashboard's grid is cut into: 12, so a row of one, two, three or four sections
+ * always fills it exactly (owner 2026-12-21: an empty column looks unfinished, broken).
+ */
+export const SECTION_TRACKS = 12
+
+/** A width in columns: two columns (a half is the whole row there) or four. */
+const COLUMNS_OF: Record<2 | 4, Record<SectionWidth, number>> = {
+  2: { full: 2, half: 2, quarter: 1 },
+  4: { full: 4, half: 2, quarter: 1 },
+}
+
+/**
+ * Each shown section's span in SECTION_TRACKS tracks, for a grid of `columns` columns. The
+ * sections fill rows in order by their widths; a row that is not full (two quarters, a half and a
+ * quarter, a lone half) stretches its sections in proportion, so every row ends at the right edge
+ * and no column is ever left empty. Structure only: widths and order decide, nothing else.
+ */
+export function sectionSpans(shown: readonly SectionId[], widthOf: (id: SectionId) => SectionWidth, columns: 2 | 4): Record<string, number> {
+  const rows: { id: SectionId; cols: number }[][] = []
+  let row: { id: SectionId; cols: number }[] = []
+  let used = 0
+  for (const id of shown) {
+    const cols = COLUMNS_OF[columns][widthOf(id)]
+    if (row.length > 0 && used + cols > columns) {
+      rows.push(row)
+      row = []
+      used = 0
+    }
+    row.push({ id, cols })
+    used += cols
+  }
+  if (row.length > 0) rows.push(row)
+  const spans: Record<string, number> = {}
+  for (const r of rows) {
+    // A row holds 1–4 columns, and each of 1, 2, 3, 4 divides 12: the spans are whole tracks.
+    const total = r.reduce((n, s) => n + s.cols, 0)
+    for (const s of r) spans[s.id] = (s.cols * SECTION_TRACKS) / total
+  }
+  return spans
+}
+
 /** The full order after dropping `id` right before `before` (null = at the end) — drag and drop. */
 export function placeSection(prefs: SectionPrefs, id: SectionId, before: SectionId | null): SectionId[] {
   const order = sectionLayout(prefs).map((s) => s.id)

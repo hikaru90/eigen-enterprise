@@ -252,7 +252,24 @@ describe('dashboard.svelte', () => {
         coworkers: { work: [{ runId: 'r1', coworkerId: 'w1', coworkerName: 'Rita', trigger: 'rhythm', status: 'done', at: '2026-12-02T10:00:00.000Z', href: '/messages?c=a&t=b' }] },
         calls: {
           upcoming: [{ callId: 'k1', title: 'Standup', state: 'active', at: '2026-12-03T09:00:00.000Z', href: '/calls/k1' }],
-          recaps: [{ callId: 'k2', title: 'Review', recap: 'We agreed.', at: '2026-12-02T10:00:00.000Z', href: '/calls/k2' }],
+          recaps: [
+            {
+              callId: 'k2',
+              title: 'Review',
+              recap: 'What happened: a long recap of everything that was said.',
+              startedAt: '2026-12-02T09:00:00.000Z',
+              at: '2026-12-02T10:00:00.000Z',
+              people: [
+                { name: 'Ann', guest: false },
+                { name: 'Ben', guest: false },
+                { name: 'kim@acme.io', guest: true },
+                { name: 'Dora', guest: false },
+                { name: 'Eli', guest: false },
+              ],
+              topic: 'The launch plan and its date.',
+              href: '/calls/k2',
+            },
+          ],
         },
         today: { date: '2026-12-03', events: [{ key: 'e1', title: 'Lunch', at: '2026-12-03T12:00:00.000Z', end: '2026-12-03T13:00:00.000Z', allDay: false, ownerName: 'Me', href: '/m/calendar?date=2026-12-03' }] },
         email: { unread: 2, newest: [{ messageId: 'm1', from: 'a@x.io', subject: 'Offer', at: '2026-12-03T07:00:00.000Z', href: '/m/email/inbox?box=b1&m=m1' }] },
@@ -264,11 +281,52 @@ describe('dashboard.svelte', () => {
     await expect.element(page.getByTestId('dashboard-section-messages-count')).toHaveTextContent('3')
     await expect.element(page.getByTestId('dashboard-coworker-work')).toHaveAttribute('href', '/messages?c=a&t=b')
     await expect.element(page.getByTestId('dashboard-call')).toHaveTextContent('Live now')
-    await expect.element(page.getByTestId('dashboard-call-recap')).toHaveTextContent('We agreed.')
+    // A call with a recap (owner 2026-12-21): who was in it, when, and one line on what it was about — never the recap.
+    await expect.element(page.getByTestId('dashboard-call-recap')).toHaveAttribute('href', '/calls/k2')
+    await expect.element(page.getByTestId('dashboard-call-recap-meta')).toHaveTextContent(/Ann, Ben, kim@acme\.io \(guest\) \+2 more/)
+    await expect.element(page.getByTestId('dashboard-call-recap-meta')).toHaveTextContent(/Dec/)
+    await expect.element(page.getByTestId('dashboard-call-recap-topic')).toHaveTextContent('The launch plan and its date.')
+    expect(page.getByTestId('dashboard-call-recap-topic').element().className).toMatch(/\btruncate\b/)
+    await expect.element(page.getByTestId('dashboard-call-recap')).not.toHaveTextContent(/a long recap/)
     await expect.element(page.getByTestId('dashboard-today-event')).toHaveTextContent('Lunch')
     await expect.element(page.getByTestId('dashboard-mail')).toHaveAttribute('href', '/m/email/inbox?box=b1&m=m1')
     await expect.element(page.getByTestId('dashboard-email-unread')).toHaveTextContent('2 new')
     await expect.element(page.getByTestId('dashboard-drive-file')).toHaveAttribute('href', '/drive/file/f1')
+  })
+
+  it('a recap kept before topic lines shows who and when, and no empty line', async () => {
+    renderDashboard(controller(), {
+      inbox: {
+        calls: {
+          upcoming: [],
+          recaps: [{ callId: 'k2', title: 'Review', recap: 'Old recap.', startedAt: '2026-12-02T09:00:00.000Z', at: '2026-12-02T10:00:00.000Z', people: [{ name: 'Ann', guest: false }], topic: null, href: '/calls/k2' }],
+        },
+      },
+    })
+    await expect.element(page.getByTestId('dashboard-call-recap-meta')).toHaveTextContent(/Ann/)
+    await expect.element(page.getByTestId('dashboard-call-recap-topic')).not.toBeInTheDocument()
+  })
+
+  it('never leaves a column empty: the shown sections fill every row of the 12-track grid (owner 2026-12-21)', async () => {
+    // Projects full; Needs you half + Calls quarter would leave a quarter empty: they stretch 2 : 1.
+    renderDashboard(controller(), { memoryOn: true, inbox: { calls: { upcoming: [], recaps: [] } } })
+    await expect.element(page.getByTestId('dashboard-section-calls')).toBeInTheDocument()
+    const grid = page.getByTestId('dashboard-sections').element()
+    expect(grid.className).toMatch(/@2xl:grid-cols-12/)
+    expect(grid.className).not.toMatch(/grid-cols-4\b/)
+    const spans = (id: string) => {
+      const el = page.getByTestId(`dashboard-section-${id}`).element() as HTMLElement
+      return [el.getAttribute('data-span-2'), el.getAttribute('data-span-4'), el.style.getPropertyValue('--span-4')]
+    }
+    expect(spans('brain')).toEqual(['12', '12', '12'])
+    expect(spans('needs_you')).toEqual(['12', '8', '8'])
+    expect(spans('calls')).toEqual(['12', '4', '4'])
+  })
+
+  it('one font: no mono figures anywhere on the board (owner 2026-12-21)', async () => {
+    renderDashboard(controller(), { memoryOn: true, inbox: { messages: { unread: 3, conversations: [] } } })
+    await expect.element(page.getByTestId('dashboard-section-messages-count')).toBeInTheDocument()
+    expect(page.getByTestId('dashboard-sections').element().querySelector('.font-display')).toBeNull()
   })
 
   it('the Projects section (formerly Company brain) shows while Memory is on, with no captured thoughts', async () => {
