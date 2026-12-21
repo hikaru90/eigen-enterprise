@@ -30,6 +30,24 @@ say() { printf '\n→ %s\n' "$*"; }
 die() { printf '\n✗ %s\n' "$*" >&2; exit 1; }
 
 command -v gh >/dev/null || die "gh is needed (module mains and GitHub main are read through it)"
+
+# One run at a time, across every session (owner 2026-12-21: two sessions' runs deleted each
+# other's build and their upgrades fought over the box). A second run waits for the first,
+# then builds the newest main again (so whatever was pushed meanwhile lands too).
+LOCK="$ROOT/.claude/worktrees/.box-lock"
+mkdir -p "$ROOT/.claude/worktrees"
+waited=0
+until mkdir "$LOCK" 2>/dev/null; do
+  holder=$(cat "$LOCK/pid" 2>/dev/null || true)
+  if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then
+    echo "  taking over a stale box lock (pid $holder is gone)"; rm -rf "$LOCK"; continue
+  fi
+  [ "$waited" = 0 ] && echo "→ another npm run box is running (pid ${holder:-?}); waiting for it"
+  waited=$((waited + 1)); [ "$waited" -gt 360 ] && die "the other box run still holds $LOCK after 60 minutes"
+  sleep 10
+done
+echo $$ >"$LOCK/pid"
+trap 'rm -rf "$LOCK"' EXIT
 docker inspect -f '{{.State.Running}}' "$BOX" 2>/dev/null | grep -q true || die "the $BOX container is not running (ee/e2e/box.sh up)"
 
 say "removing earlier box worktrees made by this script"
