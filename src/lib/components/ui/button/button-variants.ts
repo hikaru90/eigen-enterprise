@@ -3,7 +3,7 @@ import { type VariantProps, tv } from 'tailwind-variants'
 import { type WithElementRef } from '$lib/utils.js'
 
 export const buttonVariants = tv({
-  base: "focus-visible:ring-ring aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 rounded-full text-xs leading-none font-medium pl-[calc(var(--btn-px)_-_var(--btn-skew,0px))] pr-[calc(var(--btn-px)_+_var(--btn-skew,0px))] has-[>svg:first-child:not([data-icon=inline-end])]:[--btn-skew:3px] has-[>[data-icon=inline-end]]:[--btn-skew:-3px] focus-visible:ring-1 active:not-aria-[haspopup]:translate-y-px aria-invalid:ring-1 [&_svg:not([class*='size-'])]:size-4 group/button inline-flex flex-row shrink-0 cursor-pointer items-center justify-center whitespace-nowrap transition-all outline-hidden select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  base: "focus-visible:ring-ring aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 rounded-md text-xs leading-none font-medium pl-[calc(var(--btn-px)_-_var(--btn-skew,0px))] pr-[calc(var(--btn-px)_+_var(--btn-skew,0px))] has-[>svg:first-child:not([data-icon=inline-end])]:[--btn-skew:3px] has-[>[data-icon=inline-end]]:[--btn-skew:-3px] focus-visible:ring-1 active:not-aria-[haspopup]:translate-y-px aria-invalid:ring-1 [&_svg:not([class*='size-'])]:size-4 group/button inline-flex flex-row shrink-0 cursor-pointer items-center justify-center whitespace-nowrap transition-all outline-hidden select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   variants: {
     variant: {
       // Lit surfaces (owner 2026-12-20, layout.css): default = the ink pill, outline/secondary = the light pill.
@@ -20,6 +20,7 @@ export const buttonVariants = tv({
         'surface-rim bg-destructive/10 hover:bg-destructive/20 focus-visible:ring-destructive text-destructive',
       link: 'text-primary underline-offset-4 hover:underline',
     },
+    // Rounded, not pill (owner 2026-12-21): rounded-md (0.8 × --radius), the Input's corner.
     // Two sizes, app-wide (owner, 2026-12-20): every button is `default`; `xs` only where a
     // full-size button cannot fit (inside a list row, next to a chip, a dense toolbar). xs = 24px,
     // the WCAG 2.2 minimum target. Icon buttons follow the same two steps. No per-button height,

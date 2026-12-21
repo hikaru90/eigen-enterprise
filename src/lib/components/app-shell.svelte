@@ -746,10 +746,10 @@
         {/if}
       </Button>
       <!-- Desktop: collapse / expand the sidebar (⌘\ / Ctrl+\). The mirror of the Chat toggle on the
-           right (owner 2026-12-20): the same lit light pill, 36px like every control in the top bar. -->
+           right (owner 2026-12-20): the same lit light button (rounded-md, owner 2026-12-21), 36px like every control in the top bar. -->
       <button
         type="button"
-        class="surface-light relative hidden size-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex lg:w-auto lg:pr-4 lg:pl-3"
+        class="surface-light relative hidden size-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex lg:w-auto lg:pr-4 lg:pl-3"
         aria-label={toggleLabel}
         aria-expanded={!sidebarCollapsed}
         aria-controls="shell-sidebar"
@@ -812,7 +812,7 @@
         <!-- The chat panel's toggle, top right beside the bell (owner 2026-12-20), not next to the Ask pill. -->
         <button
           type="button"
-          class="surface-light relative flex size-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-auto lg:pr-3 lg:pl-4"
+          class="surface-light relative flex size-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-auto lg:pr-3 lg:pl-4"
           aria-label={assistant.open ? m.chat_panel_close() : m.chat_panel_open()}
           aria-expanded={assistant.open}
           aria-controls="assistant-panel"
