@@ -36,6 +36,8 @@
   import { m } from '$lib/paraglide/messages.js'
   import type { CompanyPresence, PresencePerson } from '$lib/presence/company-presence.svelte'
   import PresenceStack from '$lib/presence/presence-stack.svelte'
+  import CursorLayer from '$lib/presence/cursor-layer.svelte'
+  import type { LiveCursors } from '$lib/presence/live-cursors.svelte'
   import { DASHBOARD_AREA, type WhereReport } from '$lib/presence/where'
   import { appHref } from '$lib/shell/href'
   import { iconFor } from '$lib/shell/module-icon'
@@ -98,6 +100,7 @@
     user,
     presence,
     company = null,
+    cursors = null,
     where = null,
     navCounts = {},
     navAttention = [],
@@ -116,6 +119,8 @@
     presence: SelfPresence | null
     /** Where everyone is working (the live presence feed); null while Messages, which owns presence, is off. */
     company?: CompanyPresence | null
+    /** The others' live cursors on this page; null while Messages, which owns presence, is off. */
+    cursors?: LiveCursors | null
     /** Where this tab is (what its heartbeat reports): "Here with you" are the people at the same place. */
     where?: WhereReport | null
     /**
@@ -429,6 +434,18 @@
     else if (move === 'open-right') assistant?.openPanel()
     else if (move === 'close-right') assistant?.close()
   }
+  // My live cursor (live-cursors.svelte.ts): x a share of the content's width, y pixels down the
+  // scrolled content, so the others see it on the same thing whatever their window. Mouse and pen
+  // only: a finger has no pointer to show.
+  function onContentPointer(event: PointerEvent): void {
+    if (!cursors || event.pointerType === 'touch') return
+    const el = event.currentTarget as HTMLElement
+    const box = el.getBoundingClientRect()
+    if (box.width <= 0) return
+    const x = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width))
+    const y = Math.max(0, event.clientY - box.top + el.scrollTop)
+    cursors.move({ x, y })
+  }
   function onKeydown(event: KeyboardEvent): void {
     if (isSidebarToggleKey(event)) {
       event.preventDefault()
@@ -450,7 +467,7 @@
   {@const Icon = iconFor(item.id)}
   {@const current = currentId === item.id}
   {@const dimmed = !item.active}
-  {@const here = rail ? [] : peopleIn(item.id)}
+  {@const here = peopleIn(item.id)}
   {@const count = navCounts[item.id] ?? 0}
   {@const attention = attentionIds.has(item.id)}
   {@const pill = attention ? '!' : count > 0 ? String(Math.min(count, 99)) : null}
@@ -464,7 +481,7 @@
     aria-label={rail ? railLabel(item.name, count, attention, dimmed) : undefined}
     title={rail ? item.name : undefined}
     data-testid="shell-nav-{item.id}"
-    style={here.length > 0 ? `padding-right: ${stackRoom(here.length)}px;` : undefined}
+    style={!rail && here.length > 0 ? `padding-right: ${stackRoom(here.length)}px;` : undefined}
     class="group relative flex h-8 min-w-0 items-center rounded-full text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring
       {rail ? 'mx-auto w-8 justify-center' : `gap-2.5 pl-3 ${pill ? 'pr-2' : 'pr-3'}`}
       {current
@@ -500,18 +517,23 @@
     {/if}
   </a>
   {#if here.length > 0}
-    <!-- Beside the link, not inside it (no button in a link): who is working in this entry now. -->
+    <!-- Beside the link, not inside it (no button in a link): who is working in this entry now.
+         In the collapsed rail one small avatar (+n) sits on the icon's lower corner, the whole
+         list on hover — collapsing the sidebar never hides where people are (owner 2026-12-21). -->
     <PresenceStack
       people={here}
+      max={rail ? 1 : 3}
       title={m.nav_shell_presence_in({ name: item.name })}
-      class="absolute top-1/2 right-1.5 -translate-y-1/2"
+      class={rail
+        ? 'absolute -right-1 -bottom-1 origin-bottom-right scale-75'
+        : 'absolute top-1/2 right-1.5 -translate-y-1/2'}
       testid="shell-nav-presence-{item.id}"
     />
   {/if}
 {/snippet}
 
 {#snippet sidebar(rail: boolean)}
-  {@const onDash = rail ? [] : peopleIn(DASHBOARD_AREA)}
+  {@const onDash = peopleIn(DASHBOARD_AREA)}
   <!-- Preloaded (owner wish 2026-12-21: "pages should be preloaded"): every page the sidebar links to
        has its code fetched once the link is on screen, and its data on hover or touch (app.html's
        hover default), so a click shows the page whole instead of waiting for it. -->
@@ -530,7 +552,7 @@
         aria-label={rail ? m.nav_shell_company_dashboard({ company: companyName }) : undefined}
         data-testid="shell-company-link"
         title={m.nav_shell_dashboard()}
-        style={onDash.length > 0 ? `padding-right: ${stackRoom(onDash.length)}px;` : undefined}
+        style={!rail && onDash.length > 0 ? `padding-right: ${stackRoom(onDash.length)}px;` : undefined}
         class="group flex h-10 min-w-0 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring
           {rail ? 'mx-auto w-10 justify-center' : 'flex-1 gap-2.5 pr-3 pl-1'}
           {onDashboard ? 'bg-accent' : 'hover:bg-accent'}"
@@ -563,8 +585,11 @@
       {#if onDash.length > 0}
         <PresenceStack
           people={onDash}
+          max={rail ? 1 : 3}
           title={m.nav_shell_on_dashboard()}
-          class="absolute top-1/2 right-5 -translate-y-[calc(50%-0.125rem)]"
+          class={rail
+            ? 'absolute right-1 bottom-1.5 origin-bottom-right scale-75'
+            : 'absolute top-1/2 right-5 -translate-y-[calc(50%-0.125rem)]'}
           testid="shell-nav-presence-dashboard"
         />
       {/if}
@@ -846,7 +871,10 @@
       <div
         class="@container relative flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-none"
         data-testid="shell-content"
+        onpointermove={cursors ? onContentPointer : undefined}
+        onpointerleave={cursors ? () => cursors.move(null) : undefined}
       >
+        {#if cursors}<CursorLayer {cursors} />{/if}
         {@render notice?.()}
         {@render children()}
       </div>

@@ -588,6 +588,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/messages/messages/[id] PATCH': tool('messages.edit'),
   '/api/messages/messages/[id]/reactions POST': tool('messages.react'),
   '/api/messages/presence POST': transport(HEARTBEAT),
+  '/api/presence/cursors POST': transport('A person’s live cursor on the page they have open, shown to the others there (pointer plumbing; who is where is messages.presence).'),
   '/api/messages/presence PUT': tool('messages.set_do_not_disturb'),
   '/api/messages/presence/where PUT': tool('messages.set_share_where'),
   '/api/messages/questions/[personId] POST': tool('questions.ask'),

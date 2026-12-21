@@ -17,6 +17,7 @@
   import { registerCoreClientServices } from '$lib/module-host/core-client-services'
   import { CompanyPresence, setCompanyPresence } from '$lib/presence/company-presence.svelte'
   import { PresenceFocus, setPresenceFocus } from '$lib/presence/focus.svelte'
+  import { LiveCursors } from '$lib/presence/live-cursors.svelte'
   import { whereOf } from '$lib/presence/report'
   import { DASHBOARD_AREA } from '$lib/presence/where'
   import { m } from '$lib/paraglide/messages.js'
@@ -106,6 +107,30 @@
         })
       : null,
   )
+  // Live cursors (owner 2026-12-21): this page's room is open only while the presence feed shows
+  // someone else on the same page, the shell shows and the tab is visible — synced after a
+  // navigation, on every presence change and when the tab is shown or hidden (no effect).
+  const cursors = company
+    ? new LiveCursors({
+        open: (room) => new EventSource(`/api/presence/cursors?room=${encodeURIComponent(room)}`),
+        post: (room, point) =>
+          fetch('/api/presence/cursors', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ room, point }),
+          }),
+        now: () => Date.now(),
+        onError: (message, err) => console.error(`[cursors] ${message}`, err),
+      })
+    : null
+  const cursorRoom = (): string | null => {
+    if (!company || !withShell || document.visibilityState !== 'visible') return null
+    const path = page.url.pathname
+    return company.others.some((p) => p.where.path === path) ? path : null
+  }
+  const syncCursors = () => cursors?.sync(cursorRoom())
+  let dropCursorSync = () => {}
+
   // Module islands (their own Svelte runtime, outside these contexts) reach the same keepers as
   // client services (plan/phase-module-releases.md §13); registered in the browser only, before
   // any island hydrates (IslandHost hydrates after mount), removed on destroy.
@@ -116,6 +141,7 @@
   // shell shows — not in a full-screen call tab (lib/shell/shell-feeds.ts).
   const shellFeeds = new ShellFeeds([unread && { connect: () => unread.connect(), close: () => unread.close() }, company])
   afterNavigate(() => {
+    if (browser) syncCursors()
     presenceBeat?.moved()
     shellFeeds.sync(withShell)
     attention.refresh()
@@ -142,6 +168,10 @@
       document.addEventListener('visibilitychange', onVisible)
     }
     document.addEventListener('visibilitychange', onAttentionVisible)
+    if (cursors && company) {
+      dropCursorSync = company.changes.subscribe(syncCursors)
+      document.addEventListener('visibilitychange', syncCursors)
+    }
     if (data.liveFeeds?.calls) liveCalls.connect(() => new EventSource('/api/calls/stream'))
     shellFeeds.sync(withShell)
     if (selfPresence) {
@@ -165,7 +195,10 @@
     callPresence.close()
     presenceBeat?.stop()
     closureToasts?.stop()
+    dropCursorSync()
+    cursors?.close()
     if (typeof window === 'undefined') return
+    document.removeEventListener('visibilitychange', syncCursors)
     window.removeEventListener(COWORKER_PROFILE_EVENT, onOpenProfile)
     window.removeEventListener('online', resume)
     document.removeEventListener('visibilitychange', onVisible)
@@ -203,6 +236,7 @@
       user={data.user}
       presence={selfPresence}
       {company}
+      {cursors}
       where={myWhere}
       {navCounts}
       {navAttention}
