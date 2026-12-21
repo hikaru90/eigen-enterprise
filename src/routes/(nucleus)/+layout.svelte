@@ -17,6 +17,7 @@
   import { registerCoreClientServices } from '$lib/module-host/core-client-services'
   import { CompanyPresence, setCompanyPresence } from '$lib/presence/company-presence.svelte'
   import { PresenceFocus, setPresenceFocus } from '$lib/presence/focus.svelte'
+  import { cursorRoomFor } from '$lib/presence/cursor-room'
   import { LiveCursors } from '$lib/presence/live-cursors.svelte'
   import { whereOf } from '$lib/presence/report'
   import { DASHBOARD_AREA } from '$lib/presence/where'
@@ -123,13 +124,20 @@
         onError: (message, err) => console.error(`[cursors] ${message}`, err),
       })
     : null
-  const cursorRoom = (): string | null => {
-    if (!company || !withShell || document.visibilityState !== 'visible') return null
-    const path = page.url.pathname
-    return company.others.some((p) => !p.coworker && p.where.path === path) ? path : null
-  }
+  // Not while I am in a call in another tab: the room's connection is the one the call tab needs (cursor-room.ts).
+  const cursorRoom = (): string | null =>
+    company
+      ? cursorRoomFor({
+          shell: withShell,
+          visible: document.visibilityState === 'visible',
+          inCallElsewhere: callPresence.current !== null,
+          path: page.url.pathname,
+          others: company.others,
+        })
+      : null
   const syncCursors = () => cursors?.sync(cursorRoom())
   let dropCursorSync = () => {}
+  let dropCursorCallSync = () => {}
 
   // Module islands (their own Svelte runtime, outside these contexts) reach the same keepers as
   // client services (plan/phase-module-releases.md §13); registered in the browser only, before
@@ -170,6 +178,7 @@
     document.addEventListener('visibilitychange', onAttentionVisible)
     if (cursors && company) {
       dropCursorSync = company.changes.subscribe(syncCursors)
+      dropCursorCallSync = callPresence.changes.subscribe(syncCursors)
       document.addEventListener('visibilitychange', syncCursors)
     }
     if (data.liveFeeds?.calls) liveCalls.connect(() => new EventSource('/api/calls/stream'))
@@ -196,6 +205,7 @@
     presenceBeat?.stop()
     closureToasts?.stop()
     dropCursorSync()
+    dropCursorCallSync()
     cursors?.close()
     if (typeof window === 'undefined') return
     document.removeEventListener('visibilitychange', syncCursors)
