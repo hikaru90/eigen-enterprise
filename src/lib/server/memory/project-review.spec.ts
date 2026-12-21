@@ -30,6 +30,11 @@ vi.mock('$lib/server/memory/project-list', () => ({
   listProjectsByEntityIds: listProjectsByEntityIdsMock,
 }))
 
+// Who may tidy up is project-tidy-access's own spec; here the actor is the owner.
+vi.mock('$lib/server/memory/project-tidy-access', () => ({
+  asProjectOwner: (actorId: string, _entityId: string, fn: (ownerId: string) => unknown) => fn(actorId),
+}))
+
 vi.mock('$lib/server/memory/lifecycle', () => ({
   setThoughtLifecycleStatus: setThoughtLifecycleStatusMock,
 }))

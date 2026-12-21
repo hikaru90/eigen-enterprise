@@ -4,8 +4,10 @@ import { parseProjectTaskStatusFilter } from '$lib/memory/project-task-status-fi
 import { parseProjectViewMode } from '$lib/memory/project-view-mode'
 import { assignedTaskDeps } from '$lib/server/memory/assigned-tasks/live'
 import { projectAssignedTasks } from '$lib/server/memory/assigned-tasks/service'
+import { getUserRole } from '$lib/server/auth/user-role'
 import { resolveProjectAccess } from '$lib/server/memory/memory-visibility'
 import { loadProjectDetail } from '$lib/server/memory/project-detail'
+import { canTidyProject } from '$lib/server/memory/project-tidy-access'
 import { getUserPreferredTimezone } from '$lib/server/memory/user-timezone'
 import { listProjectDocuments } from '$lib/server/text-files/service'
 
@@ -39,12 +41,13 @@ export const load: PageServerLoad = async (event) => {
 
   const view = parseProjectViewMode(event.url.searchParams.get('view'))
   const statusFilter = parseProjectTaskStatusFilter(event.url.searchParams.get('status'))
-  const [preferredTimezone, documents, assignedTasks] = await Promise.all([
+  const [preferredTimezone, documents, assignedTasks, actorRole] = await Promise.all([
     getUserPreferredTimezone(event.locals.user.id),
     // The project's documents are Drive files (wish f3fc516e): the ones linked to its thoughts.
     listProjectDocuments(event.locals.user.id, entityId),
     // Tasks assigned between members in this project (drizzle/0258), read-only with the assignee.
     projectAssignedTasks(await assignedTaskDeps(), event.locals.user.id, entityId),
+    getUserRole(event.locals.user.id),
   ])
 
   return {
@@ -56,6 +59,13 @@ export const load: PageServerLoad = async (event) => {
     items: detail.items,
     owner: detail.owner,
     editable: detail.editable,
+    // Tidy up (the AI review): its owner, and owner/admins on a colleague's shared project (owner 2026-12-21).
+    canTidy: canTidyProject({
+      actorId: event.locals.user.id,
+      actorRole,
+      ownerId: detail.owner.id,
+      visibility: detail.project.visibility,
+    }),
     documents,
     assignedTasks,
   }

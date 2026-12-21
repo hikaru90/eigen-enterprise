@@ -499,11 +499,13 @@
 
     <div
       class="border-border bg-muted/10 flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between"
-      class:hidden={readOnly}
+      class:hidden={!data.canTidy}
       data-testid="project-review-panel"
     >
       <p class="text-muted-foreground min-w-0 flex-1 text-xs leading-snug">
-        {m.graph_timeline_project_review_hint()}
+        {readOnly
+          ? m.graph_timeline_project_review_hint_colleague({ name: data.owner.name })
+          : m.graph_timeline_project_review_hint()}
       </p>
       <Button
         type="button"

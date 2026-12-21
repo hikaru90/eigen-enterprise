@@ -276,6 +276,7 @@
   "graph_timeline_project_review": "Projekt aufräumen",
   "graph_timeline_project_review_working": "Projekt wird geprüft…",
   "graph_timeline_project_review_hint": "Prüft bestehende Aufgaben und verknüpfte Gedanken — schlägt vor, was erledigt, archiviert, neu geordnet oder terminiert werden soll und was als Nächstes dran ist. Du bestätigst, bevor etwas geändert wird.",
+  "graph_timeline_project_review_hint_colleague": "Prüft die Aufgaben und verknüpften Gedanken von {name} — schlägt vor, was erledigt, archiviert, neu geordnet oder terminiert werden soll und was als Nächstes dran ist. Die Änderungen landen in deren Projekt; du bestätigst, bevor etwas geändert wird.",
   "graph_timeline_project_review_title": "Projekt aufräumen",
   "graph_timeline_project_review_apply": "Auswahl anwenden",
   "graph_timeline_project_review_cancel": "Abbrechen",

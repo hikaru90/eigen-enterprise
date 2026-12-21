@@ -16,6 +16,10 @@ const { projectAssignedTasks } = vi.hoisted(() => ({
 }))
 vi.mock('$lib/server/memory/assigned-tasks/live', () => ({ assignedTaskDeps: async () => ({}) }))
 vi.mock('$lib/server/memory/assigned-tasks/service', () => ({ projectAssignedTasks }))
+const { getUserRole } = vi.hoisted(() => ({
+  getUserRole: vi.fn(async (): Promise<string | null> => 'member'),
+}))
+vi.mock('$lib/server/auth/user-role', () => ({ getUserRole }))
 vi.mock('$lib/server/memory/user-timezone', () => ({
   getUserPreferredTimezone: vi.fn(async () => 'UTC'),
 }))
@@ -65,7 +69,20 @@ describe('/m/memory/projects/[entityId]', () => {
       string,
       unknown
     >
-    expect(data).toMatchObject({ owner: { id: 'u2', name: 'Ana' }, editable: false })
+    expect(data).toMatchObject({ owner: { id: 'u2', name: 'Ana' }, editable: false, canTidy: false })
+  })
+
+  it('an admin may tidy up a colleague’s shared project (owner 2026-12-21)', async () => {
+    resolveProjectAccess.mockResolvedValueOnce({ systemKey: null })
+    getUserRole.mockResolvedValueOnce('admin')
+    loadProjectDetail.mockResolvedValueOnce({
+      project: { entityId: 'p1', label: 'Launch', visibility: 'company' },
+      items: [],
+      owner: { id: 'u2', name: 'Ana' },
+      editable: false,
+    })
+    const data = (await load(event('7f1c2a9e-3b4d-4c5e-8f6a-1b2c3d4e5f63'))) as Record<string, unknown>
+    expect(data).toMatchObject({ editable: false, canTidy: true })
   })
 
   it('shows the project’s documents: the Drive files linked to its thoughts', async () => {

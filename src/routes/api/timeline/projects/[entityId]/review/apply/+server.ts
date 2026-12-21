@@ -6,6 +6,7 @@ import type {
 } from '$lib/memory/project-review-types'
 import type { TemporalEventKind } from '$lib/server/db/brain.schema'
 import { applyProjectReview, type ApplyProjectReviewInput } from '$lib/server/memory/project-review'
+import { ProjectTidyRefused } from '$lib/server/memory/project-tidy-access'
 import { failed, refuse } from '$lib/server/memory/route-errors'
 
 export type { ApplyProjectReviewRequest, ApplyProjectReviewResponse }
@@ -87,6 +88,7 @@ export const POST: RequestHandler = async (event) => {
     const result = await applyProjectReview(input)
     return json(result satisfies ApplyProjectReviewResponse)
   } catch (err) {
+    if (err instanceof ProjectTidyRefused) return failed(403, err, ctx)
     const message = err instanceof Error ? err.message : String(err)
     if (/not found/i.test(message)) return failed(404, err, ctx)
     if (/unknown thought/i.test(message)) return failed(400, err, ctx)

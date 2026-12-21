@@ -19,6 +19,17 @@ import { PROJECT_SCHEDULE_TOOL_NAMES } from './manifest'
 
 export { PROJECT_SCHEDULE_TOOL_NAMES }
 
+/** A tidy-up of a colleague's project by someone who is no admin is a permission question, not a bad input. */
+async function refusedAsDenied<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run()
+  } catch (err) {
+    const { ProjectTidyRefused } = await import('$lib/server/memory/project-tidy-access')
+    if (err instanceof ProjectTidyRefused) throw new KernelError('permission_denied', err.message)
+    throw err
+  }
+}
+
 type Fn<T extends (...args: never[]) => unknown> = T
 type ProjectReviewInput = import('$lib/server/memory/project-review').ApplyProjectReviewInput
 
@@ -290,7 +301,7 @@ export function createProjectScheduleTools(opts: ProjectScheduleToolDeps = {}): 
     ),
     tool(
       'memory.apply_project_review',
-      'Apply a project review in one go: mark tasks done or archived, set task deadlines, reorder, set the project deadline, add new tasks and pick the next action. Only the project’s own tasks can be changed.',
+      'Apply a project review (tidy up) in one go: mark tasks done or archived, set task deadlines, reorder, set the project deadline, add new tasks and pick the next action. Only the project’s own tasks can be changed. Works on the person’s own projects; the company’s owner and admins can also tidy up a colleague’s shared project (the changes land in the colleague’s project).',
       reviewInput,
       async (s, userId, i) => {
         const { temporalEventKindEnum } = await import('$lib/server/db/brain.schema')
@@ -299,7 +310,7 @@ export function createProjectScheduleTools(opts: ProjectScheduleToolDeps = {}): 
             throw new KernelError('invalid_input', `new_tasks kind must be one of ${temporalEventKindEnum.join(', ')}`)
           }
         }
-        return s.applyProjectReview({
+        return refusedAsDenied(async () => s.applyProjectReview({
           userId,
           projectEntityId: i.project_entity_id,
           markDone: i.mark_done ?? [],
@@ -316,7 +327,7 @@ export function createProjectScheduleTools(opts: ProjectScheduleToolDeps = {}): 
           nextActionThoughtId: i.next_action_thought_id ?? null,
           nextActionNewTaskIndex: i.next_action_new_task_index ?? null,
           allowedThoughtIds: await s.projectTaskIds(userId, i.project_entity_id),
-        })
+        }))
       },
       fact('activity_memory_apply_project_review'),
     ),

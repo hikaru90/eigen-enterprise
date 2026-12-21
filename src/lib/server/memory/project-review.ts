@@ -12,6 +12,7 @@ import {
 import { setThoughtLifecycleStatus } from '$lib/server/memory/lifecycle'
 import { thoughtStatusFromMetadata } from '$lib/server/memory/project-eligibility'
 import { listProjectsByEntityIds } from '$lib/server/memory/project-list'
+import { asProjectOwner } from '$lib/server/memory/project-tidy-access'
 import {
   clearNextActionIfCompleted,
   designateNextAction,
@@ -136,11 +137,22 @@ function assertKnownThoughtIds(ids: string[], allowed: Set<string>, field: strin
   }
 }
 
+/**
+ * The project's tasks as its review sees them. `userId` is the person tidying up:
+ * the project's owner, or an admin on a colleague's shared project (asProjectOwner).
+ */
 export async function loadProjectTaskReviewInput(
   userId: string,
   projectEntityId: string,
 ): Promise<ProjectTaskReviewInputBundle> {
   const entityId = validateNonEmptyEntityId(projectEntityId, 'projectEntityId')
+  return asProjectOwner(userId, entityId, (ownerId) => loadOwnProjectTaskReviewInput(ownerId, entityId))
+}
+
+async function loadOwnProjectTaskReviewInput(
+  userId: string,
+  entityId: string,
+): Promise<ProjectTaskReviewInputBundle> {
   const [project] = await listProjectsByEntityIds(userId, [entityId])
   if (!project) {
     throw new Error('loadProjectTaskReviewInput: GTD project not found for user')
@@ -247,11 +259,7 @@ export async function reviewProject(input: {
   goal?: string
 }): Promise<ReviewProjectResult> {
   const entityId = validateNonEmptyEntityId(input.projectEntityId, 'projectEntityId')
-  const [project] = await listProjectsByEntityIds(input.userId, [entityId])
-  if (!project) {
-    throw new Error('reviewProject: GTD project not found for user')
-  }
-
+  // Read as the project's owner; the AI call is the person tidying up (their AI usage).
   const bundle = await loadProjectTaskReviewInput(input.userId, entityId)
   const review = await extractProjectReview({
     userId: input.userId,
@@ -273,10 +281,24 @@ export async function reviewProject(input: {
   }
 }
 
+/**
+ * Apply a reviewed tidy-up. `input.userId` is the person tidying up: the project's
+ * owner, or an admin on a colleague's shared project — then every change lands in
+ * the owner's project as the owner (asProjectOwner).
+ */
 export async function applyProjectReview(
   input: ApplyProjectReviewInput,
 ): Promise<ApplyProjectReviewResult> {
   const entityId = validateNonEmptyEntityId(input.projectEntityId, 'projectEntityId')
+  return asProjectOwner(input.userId, entityId, (ownerId) =>
+    applyOwnProjectReview({ ...input, userId: ownerId }, entityId),
+  )
+}
+
+async function applyOwnProjectReview(
+  input: ApplyProjectReviewInput,
+  entityId: string,
+): Promise<ApplyProjectReviewResult> {
   const [project] = await listProjectsByEntityIds(input.userId, [entityId])
   if (!project) {
     throw new Error('applyProjectReview: GTD project not found for user')

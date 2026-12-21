@@ -2,6 +2,7 @@ import type { RequestHandler } from './$types'
 import { json } from '@sveltejs/kit'
 import type { ReviewProjectResponse } from '$lib/memory/project-review-types'
 import { reviewProject } from '$lib/server/memory/project-review'
+import { ProjectTidyRefused } from '$lib/server/memory/project-tidy-access'
 import { failed, refuse } from '$lib/server/memory/route-errors'
 
 export type { ReviewProjectResponse }
@@ -36,6 +37,7 @@ export const POST: RequestHandler = async (event) => {
     })
     return json(result satisfies ReviewProjectResponse)
   } catch (err) {
+    if (err instanceof ProjectTidyRefused) return failed(403, err, ctx)
     const message = err instanceof Error ? err.message : String(err)
     if (/not found/i.test(message)) return failed(404, err, ctx)
     return failed(400, err, ctx)

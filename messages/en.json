@@ -276,6 +276,7 @@
   "graph_timeline_project_review": "Tidy up project",
   "graph_timeline_project_review_working": "Reviewing project…",
   "graph_timeline_project_review_hint": "Reviews your existing tasks and linked thoughts — suggests what to mark done, archive, reorder, deadline, and what to do next. You confirm before anything changes.",
+  "graph_timeline_project_review_hint_colleague": "Reviews {name}’s tasks and linked thoughts — suggests what to mark done, archive, reorder, deadline, and what to do next. The changes land in their project; you confirm before anything changes.",
   "graph_timeline_project_review_title": "Tidy up project",
   "graph_timeline_project_review_apply": "Apply selected",
   "graph_timeline_project_review_cancel": "Cancel",
