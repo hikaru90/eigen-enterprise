@@ -46,6 +46,28 @@ function entry(written: WrittenEntry): ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   entry({
+    version: '0.6.15',
+    date: '2026-12-21',
+    en: [
+      'Business ledger (Pro): an archive for business documents that keeps each kind as long as the law requires, with versions, corrections, holds and a full check that nothing was changed.',
+      'Live cursors: see where colleagues are pointing on the page you share, and AI co-workers show where they are working.',
+      'Projects: drag cards to arrange a column the way you like it (your view only, the Roadmap included), and owners and admins can tidy up a colleague\'s shared project.',
+      'One consistent look across the app and every module: slightly rounded buttons in two sizes, one tab style, one search field, and the weekday picker in Reminders matches the calendar\'s.',
+      'Moving between a module\'s pages keeps its header and tabs in place instead of rebuilding the page; Drive\'s folder list and Support\'s chat list stay put while the content scrolls.',
+      'Dashboard tiles and page titles carry the blue icons, Needs-you steps line up, the sidebar\'s count stays readable on the current row, the profile menu floats on glass, and the Make a wish glow is smaller.',
+      'A connected account whose access was withdrawn now offers to connect again instead of showing an error.',
+    ],
+    de: [
+      'Geschäftsbuch (Pro): ein Archiv für Geschäftsunterlagen, das jede Art so lange aufbewahrt, wie das Gesetz es verlangt, mit Versionen, Korrekturen, Sperren und einer vollständigen Prüfung, dass nichts verändert wurde.',
+      'Live-Cursor: Sieh, wohin Kolleginnen und Kollegen auf der gemeinsamen Seite zeigen, und KI-Mitarbeitende zeigen, wo sie gerade arbeiten.',
+      'Projekte: Karten per Ziehen in einer Spalte so anordnen, wie du es magst (nur deine Ansicht, die Roadmap eingeschlossen), und Inhaber und Admins können das geteilte Projekt einer Kollegin oder eines Kollegen aufräumen.',
+      'Ein einheitlicher Look in der ganzen App und jedem Modul: leicht abgerundete Schaltflächen in zwei Größen, ein Tab-Stil, ein Suchfeld, und die Wochentagsauswahl bei Erinnerungen passt zu der im Kalender.',
+      'Beim Wechsel zwischen den Seiten eines Moduls bleiben Kopfzeile und Tabs stehen, statt dass die Seite neu aufgebaut wird; die Ordnerliste in Drive und die Chatliste im Support bleiben stehen, während der Inhalt scrollt.',
+      'Dashboard-Kacheln und Seitentitel tragen die blauen Symbole, die Schritte unter „Wartet auf dich“ stehen bündig, die Zahl in der Seitenleiste bleibt in der aktuellen Zeile lesbar, das Profilmenü liegt auf Glas, und der Schein von „Wunsch äußern“ ist kleiner.',
+      'Ein verbundenes Konto, dessen Zugriff entzogen wurde, bietet jetzt an, es neu zu verbinden, statt einen Fehler zu zeigen.',
+    ],
+  }),
+  entry({
     version: '0.6.14',
     date: '2026-12-21',
     en: [
