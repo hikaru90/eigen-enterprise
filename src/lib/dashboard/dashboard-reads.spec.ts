@@ -23,6 +23,14 @@ describe("the dashboard's own reads", () => {
     expect(brainShown(dashboard(true, ['brain']))).toBe(false)
   })
 
+  it('the idle prefetch (models: false) reads nothing that may run a model', async () => {
+    const fetch = vi.fn(async () => reply({}))
+    const reads = new DashboardReads({ fetch: fetch as never, now: () => 0 })
+    reads.warm(dashboard(true), { greeting: true, at: { part: 'morning', day: '2026-12-21' }, models: false })
+    const urls = (fetch.mock.calls as unknown as Array<[string]>).map(([url]) => url)
+    expect(urls).toEqual(['/api/memory/company-projects'])
+  })
+
   it('warms what the dashboard will show, and only that', async () => {
     const fetch = vi.fn(async () => reply({}))
     const reads = new DashboardReads({ fetch: fetch as never, now: () => 0 })

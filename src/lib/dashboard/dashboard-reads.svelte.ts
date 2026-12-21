@@ -66,14 +66,19 @@ export class DashboardReads {
   /**
    * Starts the reads this dashboard will show, when due (never waits for them): the brain's three
    * while its tile is shown, the greeting line while the company's AI is there to write it.
+   * `models: false` (the shell's idle prefetch) leaves out every read that may run a model — the
+   * lightning deck, the patterns judge and the greeting: nobody asked for the dashboard yet, so it
+   * spends nothing on the company's AI (they load when the dashboard is opened or its link hovered).
    */
-  warm(dashboard: Dashboard, { greeting, at }: { greeting: boolean; at: GreetingAt }): void {
+  warm(dashboard: Dashboard, { greeting, at, models = true }: { greeting: boolean; at: GreetingAt; models?: boolean }): void {
     if (brainShown(dashboard)) {
       void this.glance.ensure()
-      void this.lightning.ensure()
-      void this.patterns.ensure()
+      if (models) {
+        void this.lightning.ensure()
+        void this.patterns.ensure()
+      }
     }
-    if (greeting) void this.greeting(at).ensure()
+    if (greeting && models) void this.greeting(at).ensure()
   }
 }
 
@@ -101,12 +106,13 @@ export const dashboardReads = new PersonReads()
 
 /**
  * The shell's idle prefetch (idle-prefetch.ts): the dashboard's data when due, then its own reads, so
- * clicking Dashboard shows it whole at once. The greeting line is asked for too: without AI the
- * server answers `no_ai` (no model call), and a written line is kept per part of the day.
+ * clicking Dashboard shows it whole at once — without the reads that may run a model (greeting,
+ * lightning, patterns): an idle tab never spends the company's AI (v0.6.13 gate: the greeting's
+ * model call went out from every page).
  */
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- the moment of the prefetch, never rendered
 export async function warmDashboard(owner: string, now: Date = new Date()): Promise<void> {
   await dashboardCache.ensure(owner)
   if (dashboardCache.holds(owner) && dashboardCache.value)
-    dashboardReads.of(owner).warm(dashboardCache.value, { greeting: true, at: greetingAt(now) })
+    dashboardReads.of(owner).warm(dashboardCache.value, { greeting: false, at: greetingAt(now), models: false })
 }
