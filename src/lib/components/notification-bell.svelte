@@ -102,7 +102,7 @@
 
 <Popover.Root bind:open>
   <Popover.Trigger
-    class="surface-light relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    class="surface-light relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-(--button-radius) outline-none focus-visible:ring-2 focus-visible:ring-ring"
     aria-label={count > 0 ? m.memory_bell_label_unread({ count }) : m.memory_bell_label()}
     data-testid="notification-bell"
   >

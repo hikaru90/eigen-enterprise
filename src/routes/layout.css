@@ -166,7 +166,7 @@
     /* The website's grain, in place of photography, on gradient grounds. */
     --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     /* Radii follow the board: stages and cards near-square, widgets squircle,
-       buttons rounded-md (owner 2026-12-21: rounded, not pill), chips pill, capsules stadium. --radius is the card step. */
+       buttons --button-radius (owner 2026-12-21: rounded, not pill), chips pill, capsules stadium. --radius is the card step. */
     --radius: 0.75rem;
     /* The two button heights (owner 2026-12-20/21: default and small, nothing else, the same height whatever
        the content). Buttons read them at runtime, so every module bundle follows the core's heights without
@@ -186,6 +186,9 @@
     --shell-bar-h: 3.5rem;
     --shell-gutter: 1.5rem;
     --title-row-h: 5rem;
+    /* Button corners (owner 2026-12-21: "a little more round" than rounded-md's 9.6px). xs stays short of a pill. */
+    --button-radius: 0.6875rem;
+    --button-radius-xs: 0.625rem;
     --sidebar: #f7f7f7;
     --sidebar-foreground: #000000;
     --sidebar-primary: #000000;
