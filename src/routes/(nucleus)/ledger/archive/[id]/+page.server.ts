@@ -7,7 +7,7 @@ import { personRun } from '$lib/server/org/person-run'
 import { isPlanRefusal } from '$lib/server/plan/gate'
 import type { ArchiveDocumentDetail, ArchiveHistory } from '$lib/server/archive/service'
 import { ARCHIVED_CLASSES, DOC_TYPES, type ArchiveMetadata } from '$lib/server/archive/types'
-import type { ArchiveLaw } from '$lib/ledger/archive-types'
+import { lawByClass, type LawAnswer } from '$lib/ledger/archive-types'
 
 /**
  * One archived document (Business ledger › Archive): its file, current metadata, renditions, links,
@@ -26,7 +26,7 @@ export const load: PageServerLoad = async (event) => {
     const [detail, history, law] = await Promise.all([
       personRun<ArchiveDocumentDetail>(user, 'archive.get', { id }),
       personRun<ArchiveHistory>(user, 'archive.history', { id }),
-      personRun<ArchiveLaw>(user, 'archive.law', {}),
+      personRun<LawAnswer>(user, 'archive.law', {}).then(lawByClass),
     ])
     return { manage, detail, history, law, docTypes: DOC_TYPES, classes: ARCHIVED_CLASSES }
   } catch (err) {

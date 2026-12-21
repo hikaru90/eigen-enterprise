@@ -26,6 +26,7 @@ describe('capabilitiesFor (one set, from the role)', () => {
       'brand.extract': true,
       'repos.manage': true,
       'drive.run_apps': true,
+      'ledger.manage': true,
     })
   })
 

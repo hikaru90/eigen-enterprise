@@ -8,7 +8,7 @@ import { getUserRole } from '$lib/server/auth/user-role'
 import { personRun } from '$lib/server/org/person-run'
 import { isPlanRefusal } from '$lib/server/plan/gate'
 import type { ArchiveHold, ArchiveListItem, ArchiveSettings } from '$lib/server/archive/service'
-import type { ArchiveLaw } from '$lib/ledger/archive-types'
+import { lawByClass, type LawAnswer } from '$lib/ledger/archive-types'
 import { ARCHIVED_CLASSES, DOC_TYPES, DOCUMENT_STATUSES, HOLD_REASONS, type ArchivedClass } from '$lib/server/archive/types'
 
 /**
@@ -64,10 +64,10 @@ export const load: PageServerLoad = async (event) => {
       ...(filters.cursor ? { cursor: filters.cursor } : {}),
       limit: 50,
     }),
-    personRun<ArchiveLaw>(user, 'archive.law', {}),
-    readOrRefused(() => personRun<Counts>(user, 'archive.counts', {})),
+    personRun<LawAnswer>(user, 'archive.law', {}).then(lawByClass),
+    readOrRefused(() => personRun<{ counts: Counts }>(user, 'archive.counts', {}).then((r) => r.counts)),
     manage ? personRun<LedgerStatus>(user, 'ledger.status', {}) : null,
-    manage ? personRun<ArchiveHold[]>(user, 'archive.holds', { active: true }) : null,
+    manage ? personRun<{ holds: ArchiveHold[] }>(user, 'archive.holds', { active: true }).then((r) => r.holds) : null,
     manage ? personRun<ArchiveSettings>(user, 'archive.settings', {}) : null,
     // Whether the plan includes the ledger is the owner's and admins' read; for a member the upload says so itself.
     manage ? personRun<PlanUsage>(user, 'settings.plan_get', {}) : null,
