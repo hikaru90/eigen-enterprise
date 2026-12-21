@@ -180,6 +180,8 @@ describe('official-module UI kit (ui/)', () => {
         '$lib/voice/dictation-insert',
         '$lib/voice/microphone',
         '$lib/voice/voice-message',
+        // views, filters and sorts remembered per browser (owner 2026-12-21): contribute, brand, contacts, drive, search-console.
+        '$lib/stores/remembered-view',
       ].includes(spec) ||
       spec.startsWith('./') ||
       // the SDK's own files next to the kit (eigen-sdk/official/documents, ...)
