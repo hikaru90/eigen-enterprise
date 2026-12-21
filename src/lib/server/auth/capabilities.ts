@@ -34,6 +34,8 @@ const RULES: Record<Capability, (role: MemberRole | null) => boolean> = {
   'repos.manage': isAdminRole,
   // Running a Drive folder runs uploaded code on the company's server (sandboxed): owner and admins (owner, 2026-11-20).
   'drive.run_apps': isAdminRole,
+  // The archive's holds, its retention setting and the full check (archive.hold/release/set_settings/verify): owner and admins.
+  'ledger.manage': isAdminRole,
 }
 
 export function roleCan(role: MemberRole | null, capability: Capability): boolean {
