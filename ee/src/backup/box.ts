@@ -32,6 +32,9 @@ export function productionSources(): BackupSources {
       PATHS.masterKey,
       join(PATHS.osState, 'company-data'),
       join(PATHS.osState, 'company-keys'),
+      // The GoBD archive store (plan/phase-business-ledger.md C7): always in the snapshot,
+      // whatever Drive's storage mode. Skipped by takeSnapshot until the first document exists.
+      join(PATHS.osState, 'archive'),
       PATHS.moduleRepo,
       PATHS.moduleBundles,
     ],
