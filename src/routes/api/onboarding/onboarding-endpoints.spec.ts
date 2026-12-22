@@ -100,7 +100,7 @@ describe('onboarding provider endpoints', () => {
     describe('the setup’s own key: an address and a key, no models named', () => {
       const own = (baseUrl: string) => event({ provider: 'endpoint', baseUrl, modelChat: undefined, modelEmbedding: undefined })
 
-      it('saves once the endpoint lists an EU chat and embedding model', async () => {
+      it('saves once the endpoint lists a pool chat and embedding model', async () => {
         endpointModelIdsMock.mockResolvedValue(new Set(['mistral/deepseek-v4-1-flash-1017', 'ovhcloud/Qwen3-Embedding-8B']))
         expect((await POST_PROVIDER(own('https://api.opper.ai/v3/compat'))).status).toBe(200)
         expect(saveProviderConfigMock).toHaveBeenCalledWith(expect.objectContaining({ provider: 'endpoint', modelChat: undefined, modelEmbedding: undefined }))
@@ -110,16 +110,14 @@ describe('onboarding provider endpoints', () => {
         endpointModelIdsMock.mockResolvedValue(new Set(['vendor/other']))
         const res = await POST_PROVIDER(own('https://gw.example.test/v1'))
         expect(res.status).toBe(400)
-        await expect(res.json()).resolves.toMatchObject({ error: expect.stringMatching(/lists no EU model for chat/) })
+        await expect(res.json()).resolves.toMatchObject({ error: expect.stringMatching(/lists none of the models we run on for chat/) })
         expect(saveProviderConfigMock).not.toHaveBeenCalled()
       })
 
-      it('refuses a US provider before the key is sent anywhere', async () => {
-        const res = await POST_PROVIDER(own('https://api.openai.com/v1'))
-        expect(res.status).toBe(400)
-        await expect(res.json()).resolves.toMatchObject({ error: expect.stringMatching(/US AI providers cannot be used/) })
-        expect(endpointModelIdsMock).not.toHaveBeenCalled()
-        expect(saveProviderConfigMock).not.toHaveBeenCalled()
+      it('takes a US provider like any other (owner, 2026-12-22: the company chooses)', async () => {
+        endpointModelIdsMock.mockResolvedValue(new Set(['openai/gpt-5-mini', 'qwen/qwen3-embedding-8b']))
+        expect((await POST_PROVIDER(own('https://openrouter.ai/api/v1'))).status).toBe(200)
+        expect(saveProviderConfigMock).toHaveBeenCalledWith(expect.objectContaining({ baseUrl: 'https://openrouter.ai/api/v1' }))
       })
     })
 

@@ -1139,7 +1139,7 @@ describe('llmCreateTranscription', () => {
     }).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(LlmNotConfiguredError)
     expect((err as Error).message).toMatch(
-      /Your endpoint lists no EU model for speech to text \(Opper does: mistral\/voxtral-mini-transcribe-3-0\)/,
+      /Your endpoint lists none of the models we run on for speech to text \(Opper does: mistral\/voxtral-mini-transcribe-3-0\)/,
     )
     expect(fetchMock).not.toHaveBeenCalled()
   })

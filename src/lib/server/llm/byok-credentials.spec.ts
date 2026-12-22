@@ -18,7 +18,6 @@ vi.mock('$lib/server/db', () => {
 })
 
 import { COPILOT_SIGN_IN_REMOVED, loadLlmProviderConfig } from './byok-credentials'
-import { US_PROVIDER_REFUSED } from './llm-config-guard'
 
 const row = (over: Record<string, unknown> = {}) => ({
   provider: 'endpoint',
@@ -51,16 +50,14 @@ describe('loadLlmProviderConfig', () => {
     expect(decryptMock).not.toHaveBeenCalled()
   })
 
-  it('a saved OpenRouter endpoint is refused on use, never swapped for the environment endpoint', async () => {
-    mockEnv.LLM_BASE_URL = 'https://gateway.example/v1'
-    mockEnv.LLM_API_KEY = 'env-key'
+  it('an own key works at any provider, US ones included (owner, 2026-12-22): the saved endpoint is used as it is', async () => {
     rows.provider = [row({ baseUrl: 'https://openrouter.ai/api/v1' })]
-    await expect(loadLlmProviderConfig('u1', 'endpoint')).rejects.toThrow(US_PROVIDER_REFUSED)
+    await expect(loadLlmProviderConfig('u1', 'endpoint')).resolves.toMatchObject({ baseUrl: 'https://openrouter.ai/api/v1', apiKey: 'sk-decrypted' })
   })
 
-  it('an environment endpoint on OpenRouter is refused too', async () => {
+  it('so does an environment endpoint', async () => {
     mockEnv.LLM_BASE_URL = 'https://openrouter.ai/api/v1'
     mockEnv.LLM_API_KEY = 'env-key'
-    await expect(loadLlmProviderConfig('u1', 'endpoint')).rejects.toThrow(US_PROVIDER_REFUSED)
+    await expect(loadLlmProviderConfig('u1', 'endpoint')).resolves.toMatchObject({ baseUrl: 'https://openrouter.ai/api/v1', apiKey: 'env-key' })
   })
 })

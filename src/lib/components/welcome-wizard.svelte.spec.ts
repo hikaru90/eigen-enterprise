@@ -337,14 +337,14 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
 
     it('a refused key shows why and stays; skipping ends the tour without AI', async () => {
       fetchMock.mockImplementation(async (url: string) =>
-        url === '/api/onboarding/provider' ? json(400, { error: 'US AI providers cannot be used.' }) : json(200, { ok: true }),
+        url === '/api/onboarding/provider' ? json(400, { error: 'The key was not accepted.' }) : json(200, { ok: true }),
       )
       const oncomplete = vi.fn()
       render(WelcomeWizard, { ...FAST_OPENING, providerReady: false, displayName: 'Ada', oncomplete })
       await walkLines(LINES_WITHOUT_MAIL)
       await page.getByTestId('onboarding-continue').click()
-      await connect('https://api.openai.com/v1')
-      await expect.element(page.getByText('US AI providers cannot be used.')).toBeInTheDocument()
+      await connect('https://gw.example.test/v1')
+      await expect.element(page.getByText('The key was not accepted.')).toBeInTheDocument()
       expect(welcomeCalls()).toHaveLength(0)
       await page.getByTestId('skip-onboarding').click()
       await handedOff(oncomplete, false)

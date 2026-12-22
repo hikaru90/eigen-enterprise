@@ -69,12 +69,6 @@ describe('isUserProviderReady', () => {
     await expect(isUserProviderReady('u1', 'byok')).resolves.toBe(true)
   })
 
-  it('an environment endpoint on OpenRouter is not ready: the gateway refuses it', async () => {
-    mockEnv.LLM_BASE_URL = 'https://openrouter.ai/api/v1'
-    mockEnv.LLM_API_KEY = 'user-env-key'
-    await expect(isUserProviderReady('u1', 'byok')).resolves.toBe(false)
-  })
-
   it('own key without saved creds or env, is false even when the platform AI exists', async () => {
     mockSequentialDbLimitResults([])
     Object.assign(mockEnv, PLATFORM_AI)

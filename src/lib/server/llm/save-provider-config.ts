@@ -6,7 +6,6 @@ import {
   userPreference,
   type BillingMode,
 } from '$lib/server/db/schema'
-import { assertEndpointHostAllowed } from './llm-config-guard'
 
 /** 'endpoint', or the free-form id of a provider saved outside it. */
 export type LlmProviderId = string
@@ -46,7 +45,9 @@ export async function saveProviderConfig(input: SaveProviderConfigInput): Promis
   if (!baseUrl.startsWith('http://') && !baseUrl.startsWith('https://')) {
     throw new Error('Base URL must start with http:// or https://')
   }
-  assertEndpointHostAllowed(baseUrl)
+  if (!URL.canParse(baseUrl)) {
+    throw new Error(`The base URL is not a valid URL: ${baseUrl}`)
+  }
   if (!apiKey) {
     throw new Error('API key is required.')
   }

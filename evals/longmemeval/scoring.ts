@@ -1,7 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { assertEndpointHostAllowed } from '$lib/server/llm/llm-config-guard'
 import {
   resolveLongMemEvalEvalScript,
   resolveLongMemEvalPython,
@@ -39,7 +38,7 @@ export function loadLongMemEvalDotEnv(root: string): Record<string, string> {
   return parsed
 }
 
-/** The OpenAI-compatible endpoint and key the run and its judge use; there is no default (OpenRouter is refused). */
+/** The OpenAI-compatible endpoint and key the run and its judge use; there is no default. */
 export const LONGMEMEVAL_LLM_BASE_URL_ENV = 'LONGMEMEVAL_LLM_BASE_URL'
 export const LONGMEMEVAL_LLM_API_KEY_ENV = 'LONGMEMEVAL_LLM_API_KEY'
 
@@ -53,7 +52,6 @@ export function resolveLongMemEvalLlm(root = resolveLongMemEvalRoot()): { baseUr
     return value
   }
   const baseUrl = required(LONGMEMEVAL_LLM_BASE_URL_ENV).replace(/\/$/, '')
-  assertEndpointHostAllowed(baseUrl)
   return { baseUrl, apiKey: required(LONGMEMEVAL_LLM_API_KEY_ENV) }
 }
 

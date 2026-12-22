@@ -5,7 +5,6 @@ import { getSafeErrorMessage } from '$lib/server/auth-form-errors'
 import { authDb } from '$lib/server/db/auth-db'
 import { user } from '$lib/server/db/auth.schema'
 import { endpointModelIds } from '$lib/server/llm/endpoint-models'
-import { assertEndpointHostAllowed } from '$lib/server/llm/llm-config-guard'
 import { endpointPick } from '$lib/server/llm/slots'
 import { saveProviderConfig } from '$lib/server/llm/save-provider-config'
 import { parseProviderInput } from '$lib/server/onboarding/provider-input'
@@ -14,8 +13,8 @@ import { isByokUiEnabled } from '$lib/server/settings/byok-ui'
 /**
  * Saves an own endpoint (same persistence path as Settings → AI provider → Advanced) and marks
  * first-run onboarding complete. The setup tour's own-key step posts an address and a key: the
- * endpoint must list an EU chat and embedding model before anything is saved. Scripted installs and
- * the browser tests also name the models. US providers are refused (llm-config-guard.ts).
+ * endpoint must list a pool chat and embedding model before anything is saved. Scripted installs and
+ * the browser tests also name the models. Whose endpoint it is, is the company's choice.
  */
 export const POST: RequestHandler = async (event) => {
   if (!event.locals.user) {
@@ -37,8 +36,6 @@ export const POST: RequestHandler = async (event) => {
   const userId = event.locals.user.id
   try {
     if (!parsed.config.modelChat) {
-      // Refuse a US provider before the key is sent anywhere, then ask the endpoint what it serves.
-      assertEndpointHostAllowed(parsed.config.baseUrl)
       const listed = await endpointModelIds(parsed.config)
       endpointPick('chat', listed)
       endpointPick('embedding', listed)

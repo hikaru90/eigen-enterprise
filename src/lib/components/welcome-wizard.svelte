@@ -86,8 +86,8 @@
    *   sender address on it) → credit (a hosted plan without AI credit: buy some, use
    *   the company's own AI key, or start without AI) → key (the own key: chosen there, or
    *   no AI on this server yet) → handoff into the chat, where the AI takes over.
-   * AI is eigenInference or the company's own key at an EU provider: one address and one key,
-   * no provider list, no US provider (owner, 2026-12-22).
+   * AI is eigenInference or the company's own key at any provider it chose: one address and
+   * one key, no provider list (owner, 2026-12-22).
    * Every step has a visible Continue and Back; "Skip for now" stays a muted
    * corner link — completing and skipping mean the same thing.
    */

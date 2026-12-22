@@ -91,7 +91,7 @@ export function endpointPick(slot: ModelSlot, listed: ReadonlySet<string>): stri
   const first = endpointPool(slot, listed)[0]
   if (!first) {
     throw new LlmNotConfiguredError(
-      `Your endpoint lists no EU model for ${SLOT_LABEL[slot]} (Opper does: ${recommendedModel(slot, 'opper')}). Use eigenInference or an endpoint that serves it (Settings → AI provider → Advanced).`,
+      `Your endpoint lists none of the models we run on for ${SLOT_LABEL[slot]} (Opper does: ${recommendedModel(slot, 'opper')}). Use eigenInference or an endpoint that serves it (Settings → AI provider → Advanced).`,
     )
   }
   return first.id
@@ -107,7 +107,7 @@ export function endpointRoute(slot: ModelSlot, model: string, listed: ReadonlySe
       ? 'The embedding model is fixed per install: this install cannot embed on this endpoint.'
       : others.length
         ? `An owner or admin picks another model in Settings → AI (${others.join(', ')}).`
-        : `It lists no EU model for ${SLOT_LABEL[slot]} (Opper does: ${recommendedModel(slot, 'opper')}).`
+        : `It lists none of the models we run on for ${SLOT_LABEL[slot]} (Opper does: ${recommendedModel(slot, 'opper')}).`
   throw new LlmNotConfiguredError(`Your endpoint does not list "${model}" for ${SLOT_LABEL[slot]}. ${how}`)
 }
 

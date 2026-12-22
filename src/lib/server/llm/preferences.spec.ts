@@ -17,10 +17,10 @@ describe('hasSavedByokLlmCredentials', () => {
     await expect(hasSavedByokLlmCredentials('u1')).resolves.toBe(true)
   })
 
-  it('a row the gateway refuses is no credential (the removed Copilot sign-in, OpenRouter): its owner is asked to connect a provider', async () => {
-    rows.saved = [row({ authType: 'oauth', apiKey: 'gho_x' }), row({ baseUrl: 'https://openrouter.ai/api/v1' })]
+  it('a row the gateway refuses is no credential (the removed Copilot sign-in): its owner is asked to connect a provider', async () => {
+    rows.saved = [row({ authType: 'oauth', apiKey: 'gho_x' })]
     await expect(hasSavedByokLlmCredentials('u1')).resolves.toBe(false)
-    rows.saved = [...rows.saved, row()]
+    rows.saved = [...rows.saved, row({ baseUrl: 'https://openrouter.ai/api/v1' })]
     await expect(hasSavedByokLlmCredentials('u1')).resolves.toBe(true)
   })
 })
