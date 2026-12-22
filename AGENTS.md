@@ -18,7 +18,7 @@
 - After every completed milestone (and before ending a session), update `plan/progress.md`: what shipped, commit refs, what broke, decisions taken, what's next.
 - Decisions with architecture impact get a line in `plan/progress.md` (decision log section) — no silent choices.
 
-## No dev server, no local box
+## No dev server; the local box is for looking, not developing
 
 - There is **no dev server** (owner, 2026-10-23). Do not add a `dev` script or run `vite dev`. The app only runs in its production shape: systemd + Caddy + `ee`.
 - "Shipped" means committed and pushed to GitHub (`npm run push -- origin main`); it reaches boxes with the next release.
@@ -35,7 +35,7 @@
 - **No fallbacks / no silent degradation:** no `|| 'localhost'` default envs, no bypass paths, no temporary shims. Fail loud with explicit errors.
 - **No silent removals:** removing or replacing working functionality (a workflow, an option, a page, a tool) is announced to the owner BEFORE it ships — in the session summary and `plan/progress.md`. Regressions of working flows are treated as bugs, not refactor side effects.
 - **No string heuristics for meaning:** never regex/keyword/substring logic to decide semantic anything (classification, routing, entity typing). Always a model + ontology + schema. Post-model code may only parse/validate/persist.
-- **Decision shape picks the engine (owner maxim, 2026-11-20):** an answer from a closed set (yes/no, category, band, visibility, observation vs judgment, one of N) is a **decision-model (Jev)** question; new text is the LLM's job, and the LLM then only writes, never also decides; vectors → embedding model; structure → no model. Mixed steps are split. See `plan/phase-company-brain.md` §5.
+- **Decision shape picks the engine (owner maxim, 2026-11-20):** an answer from a closed set (yes/no, category, band, visibility, observation vs judgment, one of N) is a **decision-model (Clef, formerly Jev)** question; new text is the LLM's job, and the LLM then only writes, never also decides; vectors → embedding model; structure → no model. Mixed steps are split. See `plan/phase-company-brain.md` §5.
 - **No UI-only actions — TOP PRIORITY (owner, 2026-11-23):** the `ee` CLI must reach everything the app can do, and so the agent too. Everything clickable is a kernel registry action first (so CLI + MCP + the agent get it), and every read a person can do has a read tool; the UI is a client of the registry. A UI-only action (`debt` in `src/lib/kernel/ui-parity.ts`) is a bug, not backlog: new features ship their tool in the same change, and clearing debt beats new features.
 - **Observation, not judgment:** what the brain shares about a person is what a camera could have observed ("emailed Acme 5×"), never an evaluation ("only emailed 5 people").
 - **The kit — shadcn for everything (owner, 2026-12-21):** every control, chip, heading, text, icon and avatar is a kit component at a kit size (`docs/design-system.md` › The kit): Button default|xs|icon|icon-xs, Badge, PillTabs, Heading/Text, UserAvatar sm|default|lg|xl, Item, Empty. No size/padding/text classes on them, no hand-built lookalikes, every row `flex items-center`. `node contracts/sdk/kit-rules/cli.ts src` (modules: `npm run check:kit`) must report zero.

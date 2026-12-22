@@ -57,8 +57,10 @@ You see a change in two ways while you build:
 
 After a release, the change runs on the team's own boxes first, then rolls out to everyone else.
 
-The local box (`scripts/local-server.sh`, `ee/e2e/box.sh`, `https://os.ee.localhost`) is retired. The
-scripts still exist, but the team doesn't use them; don't install or ship to it.
+The local box `https://os.ee.localhost` is where the owner looks at UI work (owner, 2026-12-21). After
+pushing UI work, run `npm run box` (`scripts/box-refresh.sh`): it builds the newest GitHub `main` plus every
+official module whose `main` is ahead of its pin, installs it, and takes signed-in screenshots. It is the
+only way to update the box; never install a hand-built or partial state there.
 
 ## Find your way around
 
@@ -66,7 +68,7 @@ scripts still exist, but the team doesn't use them; don't install or ship to it.
 | --- | --- |
 | `src/lib/kernel/` | The registry, principals, events, approvals, module activation, UI parity map |
 | `src/lib/core-modules/` | Modules compiled into the core: assistant, chat-gateway, company-modules, email, members, memory, orchestrator |
-| `src/lib/server/` | Services: `db/` (Drizzle schema), `llm/` (gateway), `decisions/` (Jev), `brain/`, `mcp/`, `auth.ts`, `boot.ts`, … |
+| `src/lib/server/` | Services: `db/` (Drizzle schema), `llm/` (gateway), `decisions/` (Clef), `brain/`, `mcp/`, `auth.ts`, `boot.ts`, … |
 | `src/routes/(nucleus)/` | The signed-in app shell: dashboard, assistant, drive, messages, calls, settings, `m/<module>/` |
 | `src/routes/api/` | HTTP endpoints, including `api/mcp` |
 | `src/cli/` | The `ee` registry CLI |

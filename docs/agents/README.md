@@ -84,7 +84,7 @@ agents break most often:
 
 - **Tool first.** Every new action and read is a registry tool in the same change as its UI. Map every
   new mutating route in `src/lib/kernel/ui-parity.ts`. Debt stays at zero.
-- **Closed-set decisions go to Jev** (`decide()` in `src/lib/server/decisions/`), never to the LLM, and
+- **Closed-set decisions go to Clef** (`decide()` in `src/lib/server/decisions/`), never to the LLM, and
   never to a regex or keyword list.
 - **No fallbacks.** No default env values, no "just in case" branches. Fail loudly.
 - **No silent removals.** If your change removes or replaces something that works, say so before it

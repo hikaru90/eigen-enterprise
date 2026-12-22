@@ -11,7 +11,7 @@ Pick the path that fits you.
 1. [What eigenEnterprise is](product/what-it-is.md): the idea, who it's for, what's in the box, and how
    the parts fit together.
 2. [Glossary](product/glossary.md): the words we use (box, kernel, tool, principal, module, brain,
-   coworker, Jev, …), each in two or three sentences.
+   coworker, Clef, …), each in two or three sentences.
 
 ## I'm a developer joining the team
 

@@ -35,7 +35,7 @@ Look at a neighbouring `tools.spec.ts` for the pattern. Tests that need Postgres
 - If it must be approval-gated, add it to the manifest's `approvalGated` (or, for core tools,
   `APPROVAL_REQUIRED_TOOLS` in `modules/index.ts`).
 - Emit events for things others may react to; add new types to the event catalog.
-- Anything classifying or choosing goes through `decide()` (Jev). Anything writing prose goes through
+- Anything classifying or choosing goes through `decide()` (Clef). Anything writing prose goes through
   the LLM gateway.
 
 ### 4. Build the UI on top
@@ -67,7 +67,7 @@ release.
 - [ ] Every new mutating route is mapped in `ui-parity.ts`; debt stays at zero.
 - [ ] Admin tools have a button in the UI (usually Settings).
 - [ ] Tests were written first and pass.
-- [ ] Closed-set decisions use Jev; prose uses the gateway; no string heuristics.
+- [ ] Closed-set decisions use Clef; prose uses the gateway; no string heuristics.
 - [ ] No fallbacks; required config fails loudly.
 - [ ] Nothing that worked before was removed without announcing it.
 - [ ] Strings in `en.json` and `de.json`.

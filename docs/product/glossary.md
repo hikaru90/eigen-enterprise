@@ -35,7 +35,7 @@ published as Apache-2.0 before it runs. Manifest: `module.yaml`.
 **Coworker.** An AI agent with its own identity, role, tool scope and rhythm (a schedule or events it
 reacts to). It always has member rights at most. Module: `coworkers`.
 
-**Decision model (Jev).** A model that answers questions with a closed set of answers (yes/no, one of N,
+**Decision model (Clef, formerly Jev).** A model that answers questions with a closed set of answers (yes/no, one of N,
 a band). Used for every classification step, so the LLM only ever writes new text. Code:
 `src/lib/server/decisions/decide.ts`, `src/lib/server/llm/llm-decide.ts`.
 

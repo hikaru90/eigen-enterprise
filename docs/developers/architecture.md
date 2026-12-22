@@ -17,7 +17,7 @@ for reading the code.
         ▼                 ▼               ▼                ▼                  ▼
    Postgres          company data    kernel_events    LLM gateway       module processes
    (+pgvector,       repo (git)      (audit, feed,    (chat, embed,     (company-built
-    AGE, RLS)                        subscriptions)    Jev decisions)    modules, eem/1)
+    AGE, RLS)                        subscriptions)    Clef decisions)   modules, eem/1)
 ```
 
 Everything runs on one server per company, under `ee` (systemd + Caddy). There is one app process (the
@@ -211,11 +211,11 @@ every call.
 
 - **Chat**: `llmChatCompletion({ userId, messages, task, … })`.
 - **Embeddings**: `llmCreateEmbeddings`, wrapped by `createThoughtEmbedding` (1536 dimensions).
-- **Decisions (Jev)**: `decide(kind, input, { requestedBy, judge })` in
+- **Decisions (Clef)**: `decide(kind, input, { requestedBy, judge })` in
   `src/lib/server/decisions/decide.ts`. Every question with a closed set of answers goes here, not to
   the LLM. Decisions are logged (`decision_log`); low-confidence ones become questions in Needs you.
 
-The rule of thumb is *the shape of the decision picks the engine*: closed answer → Jev; new text → LLM
+The rule of thumb is *the shape of the decision picks the engine*: closed answer → Clef; new text → LLM
 (which then only writes, never also decides); similarity → embeddings; pure structure → no model.
 
 ## The assistant

@@ -20,11 +20,11 @@ tool names.
 ## 2. The shape of the decision picks the engine
 
 **Rule.** A question whose answer comes from a closed set (yes/no, a category, one of N, a band,
-observation vs judgment) goes to the **decision model (Jev)**. New text is the LLM's job, and the LLM then
+observation vs judgment) goes to the **decision model (Clef, formerly Jev)**. New text is the LLM's job, and the LLM then
 only writes; it never also decides. Similarity is the embedding model's job. Pure structure needs no
 model. A step that mixes these is split.
 
-**Why.** Decisions from an LLM are expensive, hard to log and drift with the prompt. Jev answers are
+**Why.** Decisions from an LLM are expensive, hard to log and drift with the prompt. Clef answers are
 cheap, typed, logged in `decision_log`, and low-confidence ones go to a person.
 
 ## 3. No string heuristics for meaning
