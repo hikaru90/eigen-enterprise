@@ -31,10 +31,6 @@
     navLabel={m.chat_area_sections()}
     navTestId="assistant-area-nav"
     tabTestId={(id) => `assistant-nav-${id}`}
-  >
-    {#snippet info()}
-      <p>{m.chat_area_info()}</p>
-    {/snippet}
-  </PageHeader>
+  />
   {@render children()}
 </PageFrame>

@@ -4,10 +4,10 @@ import { assignedTasks } from './assigned-tasks.schema'
 
 /**
  * Handover (migration 0184, plan/handover.md): a page per person or per topic
- * with one entry per topic — day, topic, one sentence, status, link. Company-
- * level tables (no RLS), like assigned tasks: every member reads every
- * handover, only its owner writes; access is decided in the service
- * (src/lib/server/memory/handover/service.ts).
+ * with one entry per topic — day, topic, one sentence, status, link. The feature
+ * is gone (owner 2026-11-28; its tools removed 2026-12-22): nothing reads or
+ * writes these tables any more, but their rows stay and are in the company
+ * export. Company-level tables (no RLS).
  */
 
 export const handovers = pgTable(

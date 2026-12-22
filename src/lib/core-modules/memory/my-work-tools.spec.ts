@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { KernelError } from '$lib/kernel/errors'
-import { HandoverError } from '$lib/server/memory/handover/service'
 import type { ToolContext } from '$lib/kernel/types'
 import { MY_WORK_TOOL_NAMES } from './manifest'
 import { createMyWorkTools, type MyWorkResult } from './my-work-tools'
@@ -20,16 +19,6 @@ const SOURCES: Record<string, unknown> = {
       { id: 'a3', title: 'Done already', dueOn: null, status: 'done', assigner: { id: 'u2', name: 'Ana' } },
     ],
     assignedByMe: [{ id: 'b1', title: 'Not mine to do', dueOn: null, status: 'open', assigner: { id: 'u1', name: 'Me' } }],
-  },
-  'handover.list': { handovers: [{ id: 'h1', title: 'Ben leaves', owner: { id: 'u3', name: 'Ben' } }] },
-  'handover.get': {
-    id: 'h1',
-    title: 'Ben leaves',
-    owner: { id: 'u3', name: 'Ben' },
-    entries: [
-      { id: 'e1', topic: 'billing', sentence: 'Run billing monthly.', status: 'in_progress', link: null, assignee: { id: 'u1', name: 'Me' }, assignedTask: { id: 'a2', status: 'open' } },
-      { id: 'e2', topic: 'other', sentence: 'Not for me.', status: 'for_info', link: null, assignee: { id: 'u9', name: 'Zoe' }, assignedTask: null },
-    ],
   },
   'contacts.follow_ups': {
     followUps: [{ id: 'c1', name: 'Carla Weiss', nextFollowUpOn: '2026-12-03', nextStep: 'Send the deck', due: 'today', daysFromToday: 0 }],
@@ -71,17 +60,28 @@ describe('memory.my_work', () => {
       ['follow_up', 'c1', 'Carla Weiss: Send the deck', '/m/email/people/c1'],
       ['assigned', 'a1', 'Check the invoice', '/m/memory/tasks'],
       ['own', 't1', 'Write the offer', '/m/memory/tasks'],
-      ['handover', 'e1', 'billing: Run billing monthly.', '/m/memory/tasks'],
+      ['assigned', 'a2', 'Handover: billing', '/m/memory/tasks'],
     ])
     expect(out.items.find((i) => i.id === 'a1')?.from).toBe('Ana')
-    expect(out.items.find((i) => i.id === 'e1')?.from).toBe('Ben leaves')
+    expect(out.items.find((i) => i.id === 'a2')?.from).toBe('Ben')
     expect(out.unavailable).toEqual([])
   })
 
-  it('shows a handover entry once: its assigned task is the same work', async () => {
+  it('leaves out what is done, not mine or not due', async () => {
     const out = await myWork()
-    expect(out.items.some((i) => i.id === 'a2')).toBe(false)
-    expect(out.items.some((i) => i.id === 'a3' || i.id === 'b1' || i.id === 'r2' || i.id === 'e2')).toBe(false)
+    expect(out.items.some((i) => i.id === 'a3' || i.id === 'b1' || i.id === 'r2')).toBe(false)
+  })
+
+  it('still accepts the retired handover source and reads nothing for it', async () => {
+    const calls: string[] = []
+    const [tool] = createMyWorkTools({
+      run: async (_c, name) => {
+        calls.push(name)
+        throw new Error(`unexpected tool ${name}`)
+      },
+    })
+    expect(await tool.handler(ctx, { sources: ['handover'] })).toEqual({ items: [], unavailable: [] })
+    expect(calls).toEqual([])
   })
 
   it('names a source whose plugin is off instead of hiding it', async () => {
@@ -95,11 +95,11 @@ describe('memory.my_work', () => {
 
   it('names a source that refuses this person (not a member of it) instead of failing the whole list', async () => {
     const refused = () => {
-      throw new HandoverError('forbidden', 'Handovers are for the members of this company.')
+      throw new KernelError('permission_denied', 'Contacts are for the members of this company.')
     }
-    const out = await myWork(runner({ 'handover.list': refused }))
-    expect(out.unavailable).toEqual([{ source: 'handover', reason: 'Handovers are for the members of this company.' }])
-    expect(out.items.some((i) => i.source === 'handover')).toBe(false)
+    const out = await myWork(runner({ 'contacts.follow_ups': refused }))
+    expect(out.unavailable).toEqual([{ source: 'follow_up', reason: 'Contacts are for the members of this company.' }])
+    expect(out.items.some((i) => i.source === 'follow_up')).toBe(false)
     expect(out.items.length).toBeGreaterThan(0)
   })
 
@@ -121,6 +121,6 @@ describe('memory.my_work', () => {
     const out = (await tool.handler(ctx, { sources: ['handover', 'follow_up', 'reminder'] })) as MyWorkResult
     expect(calls).not.toContain('memory.list_tasks')
     expect(calls).not.toContain('tasks.list')
-    expect(out.items.map((i) => i.source)).toEqual(['reminder', 'follow_up', 'handover'])
+    expect(out.items.map((i) => i.source)).toEqual(['reminder', 'follow_up'])
   })
 })

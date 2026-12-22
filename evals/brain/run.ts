@@ -113,7 +113,7 @@ async function main(): Promise<void> {
       // Before runStart: the compile's cost is the wiki's ingest cost, not the answers'.
       const { compileEvalWiki, evalWikiArmDeps } = await import('./wiki')
       const wiki = await compileEvalWiki()
-      notes.push(`wiki compiled before the questions: ${wiki.items} intake items → ${wiki.pages} pages (${wiki.embedded} embedded), ${wiki.spentUsd.toFixed(4)} USD of page writes (Jev and embeddings are in the gateway log, not in the cost below).`)
+      notes.push(`wiki compiled before the questions: ${wiki.items} intake items → ${wiki.pages} pages (${wiki.embedded} embedded), ${wiki.spentUsd.toFixed(4)} USD of page writes (Clef and embeddings are in the gateway log, not in the cost below).`)
       wikiDeps = evalWikiArmDeps(company, COMPANY)
     }
     const runStart = await (await import('./state')).dbNow()

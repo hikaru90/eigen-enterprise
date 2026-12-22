@@ -4,7 +4,7 @@
  * Shaped like the real providers (checked live 2026-12-16): Opper's compat list (`/v3/compat/models`)
  * carries only chat and embedding models, its speech and decision models are only in its own
  * catalogue (`/v3/models`, paginated `{models, has_more, next_offset}`); under `/v1`
- * (OpenRouter-shaped) the pool's OpenRouter routes (chat and embeddings only). Kept equal to
+ * (an own gateway's) the pool's endpoint routes (chat and embeddings only). Kept equal to
  * model-pool.ts by mock-gateway-models.spec.ts.
  */
 
@@ -22,7 +22,7 @@ export const MOCK_OPPER_CATALOGUE_ONLY_IDS = ['mistral/voxtral-mini-transcribe-3
 
 export const MOCK_OPPER_MODEL_IDS = [...MOCK_OPPER_COMPAT_MODEL_IDS, ...MOCK_OPPER_CATALOGUE_ONLY_IDS]
 
-export const MOCK_OPENROUTER_MODEL_IDS = [
+export const MOCK_ENDPOINT_MODEL_IDS = [
   '~deepseek/deepseek-flash-latest',
   'openai/gpt-5-mini',
   'qwen/qwen3.8-flash',
@@ -39,6 +39,6 @@ export function mockModelList(url) {
     const models = MOCK_OPPER_MODEL_IDS.map((id) => ({ id }))
     return { models, total: models.length, offset: 0, limit: models.length, has_more: false, next_offset: null }
   }
-  if (path === '/v1/models') return { object: 'list', data: MOCK_OPENROUTER_MODEL_IDS.map((id) => ({ id, object: 'model' })) }
+  if (path === '/v1/models') return { object: 'list', data: MOCK_ENDPOINT_MODEL_IDS.map((id) => ({ id, object: 'model' })) }
   return null
 }

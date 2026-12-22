@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { recoverMock, ensureMock, drainMock, snapshotMock, emailTickMock, pluginOnMock, shareTickMock, tracesTickMock, domainsTickMock, rhythmsTickMock, calendarTickMock, calendarSyncTickMock, patternsTickMock, brainIntakeTickMock, messagesBrainTickMock, brainWikiTickMock } = vi.hoisted(() => ({
+const { recoverMock, ensureMock, drainMock, snapshotMock, emailTickMock, pluginOnMock, shareTickMock, domainsTickMock, rhythmsTickMock, calendarTickMock, calendarSyncTickMock, patternsTickMock, brainIntakeTickMock, messagesBrainTickMock, brainWikiTickMock } = vi.hoisted(() => ({
   patternsTickMock: vi.fn(async () => {}),
   brainIntakeTickMock: vi.fn(async () => {}),
   brainWikiTickMock: vi.fn(async () => {}),
@@ -10,7 +10,6 @@ const { recoverMock, ensureMock, drainMock, snapshotMock, emailTickMock, pluginO
   rhythmsTickMock: vi.fn(async () => {}),
   messagesBrainTickMock: vi.fn(async () => {}),
   shareTickMock: vi.fn(async () => {}),
-  tracesTickMock: vi.fn(async () => {}),
   recoverMock: vi.fn(),
   ensureMock: vi.fn(),
   drainMock: vi.fn(),
@@ -36,12 +35,6 @@ vi.mock('./domains-tick', () => ({
 }))
 vi.mock('./contribute-share-tick', () => ({
   tickContributeShare: shareTickMock,
-}))
-vi.mock('./traces-tick', () => ({
-  tickTraces: tracesTickMock,
-}))
-vi.mock('./connect-hub-tick', () => ({
-  tickConnectHub: vi.fn(async () => {}),
 }))
 vi.mock('./calendar-reminders-tick', () => ({
   tickCalendarReminders: calendarTickMock,
@@ -123,8 +116,6 @@ describe('tickGlobalJobQueue', () => {
     expect(drainMock).toHaveBeenCalledOnce()
     // Contribute is a system module: its sharing runs on every tick (its own switch is in Settings).
     expect(shareTickMock).toHaveBeenCalledOnce()
-    // Product signals run on every tick too (their own switch is in Settings → Company).
-    expect(tracesTickMock).toHaveBeenCalledOnce()
     // AI co-workers are core: their rhythms run on every tick, whatever plugins are off (C6).
     expect(rhythmsTickMock).toHaveBeenCalledOnce()
     // What's happening is core: its daily digest check runs on every tick (wish 75a4e570).

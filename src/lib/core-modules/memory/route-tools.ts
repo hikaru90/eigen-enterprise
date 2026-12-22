@@ -17,7 +17,7 @@ import { ROUTE_TOOL_NAMES } from './manifest'
 /**
  * memory.route_input — the one door (plan/concept-memory-one-door.md M1) as a registry action:
  * the Ask bar runs it as the signed-in person, and the CLI, MCP and the agent reach the same
- * door. Jev routes (input-route.ts); the person's choice skips Jev and labels the decision.
+ * door. Clef routes (input-route.ts); the person's choice skips Clef and labels the decision.
  */
 
 export { ROUTE_TOOL_NAMES }
@@ -34,8 +34,8 @@ export async function liveRouteDeps(): Promise<RouteDeps> {
     async decide(input) {
       const { decide } = await import('$lib/server/decisions/decide')
       const r = await decide(memoryInputRoute, input, { requestedBy: input.userId, subjectUserId: input.userId, judge: { none: true } })
-      if (r.outcome !== 'decided' || !r.jev) throw new Error(`memory.input_route: Jev gave no answer (${r.outcome}).`)
-      return { decisionId: r.decisionId, choice: r.choice, confidence: r.jev.confidence, distribution: r.jev.distribution }
+      if (r.outcome !== 'decided' || !r.clef) throw new Error(`memory.input_route: Clef gave no answer (${r.outcome}).`)
+      return { decisionId: r.decisionId, choice: r.choice, confidence: r.clef.confidence, distribution: r.clef.distribution }
     },
     async label(decisionId, choice, userId) {
       const { liveDecisionsPort } = await import('$lib/server/decisions/live')
@@ -81,7 +81,7 @@ const routeEnum = z.enum(INPUT_ROUTES)
 const routeInputSchema = z
   .object({
     text: z.string().min(1).max(INPUT_ROUTE_TEXT_MAX).describe('What the person typed or said, as they said it.'),
-    as: routeEnum.optional().describe('The person’s own choice of what it is: Jev is not asked.'),
+    as: routeEnum.optional().describe('The person’s own choice of what it is: Clef is not asked.'),
     decision_id: z.string().min(1).optional().describe('The routing decision this choice corrects (from an earlier result).'),
     replaces: z
       .object({ route: z.enum(FILED_ROUTES), id: z.string().min(1) })
@@ -99,7 +99,7 @@ export function createRouteTools(opts: RouteToolDeps = {}): ToolDescriptor[] {
       name: 'memory.route_input',
       module: 'memory',
       summary:
-        'The company brain’s one door: give it what the person said and it decides (Jev, a cheap closed-set model) whether it is a question (answer it in the chat), something to remember, a task, a document (filed in Memory straight away) or a reminder (set it with reminders.create). When unsure it files nothing and returns the choices to ask the person; with `as` the person’s choice is used and logged as the correction of `decision_id`; `replaces` removes what was filed before.',
+        'The company brain’s one door: give it what the person said and it decides (Clef, a cheap closed-set model) whether it is a question (answer it in the chat), something to remember, a task, a document (filed in Memory straight away) or a reminder (set it with reminders.create). When unsure it files nothing and returns the choices to ask the person; with `as` the person’s choice is used and logged as the correction of `decision_id`; `replaces` removes what was filed before.',
       permission: { roles: ['admin', 'member', 'agent'] },
       auditClass: 'mutate',
       activity: (_input: unknown, output: unknown) => {

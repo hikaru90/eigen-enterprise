@@ -99,24 +99,20 @@ describe('page-header: the one page frame', () => {
     await expect.element(page.getByTestId('page-info')).not.toBeInTheDocument()
   })
 
-  it('puts the explanation behind a "?" next to the title, not on the page', async () => {
+  it('shows no "?" help button, even when a module still passes info (owner 2026-12-22)', async () => {
     const info = createRawSnippet(() => ({ render: () => '<p>Domains, mailboxes and senders live under Setup.</p>' }))
-    render(PageHeader, { props: { title: 'Email', info } })
+    render(PageHeader, { props: { title: 'Email', info, infoLabel: 'About Email' } })
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Email' })).toBeVisible()
+    await expect.element(page.getByRole('button')).not.toBeInTheDocument()
     await expect.element(page.getByText('Domains, mailboxes and senders')).not.toBeInTheDocument()
-    const button = page.getByRole('button', { name: 'About Email' })
-    await expect.element(button).toBeVisible()
-    await button.click()
-    await expect
-      .element(page.getByRole('dialog', { name: 'About Email' }))
-      .toHaveTextContent('Domains, mailboxes and senders live under Setup.')
   })
 
-  it('names the info button with infoLabel when given', async () => {
-    const info = createRawSnippet(() => ({ render: () => '<p>Who can see it.</p>' }))
-    render(PageHeader, { props: { title: 'Memory', info, infoLabel: 'About Memory and who can see it' } })
-    await expect
-      .element(page.getByRole('button', { name: 'About Memory and who can see it' }))
-      .toBeVisible()
+  it('puts the lead switch in the title row, right after the title', async () => {
+    const lead = createRawSnippet(() => ({ render: () => '<button type="button">Studio</button>' }))
+    render(PageHeader, { props: { title: 'Email', lead } })
+    await expect.element(page.getByRole('button', { name: 'Studio' })).toBeVisible()
+    const row = page.getByTestId('page-header').element().firstElementChild as HTMLElement
+    expect(row.contains(page.getByTestId('page-lead').element())).toBe(true)
   })
 
   it("shows the area's part mark in its website colour next to the title", async () => {

@@ -25,8 +25,8 @@ function view(overrides: Partial<SettingsView> = {}): SettingsView {
     company: { name: 'Kindred Digital Labs', hasLogo: false },
     ai: {
       eigenInference: false,
-      modelProvider: 'openrouter',
-      providerLabel: 'openrouter',
+      modelProvider: 'endpoint',
+      providerLabel: 'gateway.example',
       slots: [{ slot: 'chat', model: '~deepseek/deepseek-flash-latest', pick: null, available: true, options: ['~deepseek/deepseek-flash-latest'] }],
       embeddingModel: null,
       activeProvider: 'endpoint',
@@ -55,11 +55,11 @@ function makePort() {
     modelFor: async (identity) => {
       modelCalls.push(identity)
       return {
-        provider: 'openrouter',
+        provider: 'endpoint',
         model: 'anthropic/claude-x',
         routingRuleId: null,
         billing: 'byok',
-        gatewayHost: 'openrouter.ai',
+        gatewayHost: 'gateway.example',
         // A careless port leaking a key must never reach the model.
         apiKey: 'sk-secret',
       } as never
@@ -107,7 +107,7 @@ describe('kernel.whoami', () => {
     expect(modelCalls).toEqual(['u-owner'])
     expect(out).toMatchObject({
       you: { principalId: 'u-owner', kind: 'human', via: 'brain', agentId: 'orchestrator' },
-      model: { provider: 'openrouter', model: 'anthropic/claude-x', billing: 'byok' },
+      model: { provider: 'endpoint', model: 'anthropic/claude-x', billing: 'byok' },
       company: { name: 'Kindred Digital Labs' },
       actingUser: { id: 'u-owner', name: 'Ada Owner', role: 'owner' },
     })

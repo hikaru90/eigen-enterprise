@@ -53,7 +53,7 @@ function makeBundleResponse(overrides: Record<string, unknown> = {}) {
 describe('extractEnrichThoughtBundle', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('returns temporal and entity graph from one LLM call — no category (Jev decides it)', async () => {
+  it('returns temporal and entity graph from one LLM call — no category (Clef decides it)', async () => {
     llmChatCompletionMock.mockResolvedValue(makeBundleResponse())
     const result = await extractEnrichThoughtBundle({
       context: makeContext(), capturedAt: new Date('2026-07-03T20:00:10.501Z'), timezone: 'Europe/Berlin',
@@ -101,7 +101,7 @@ describe('enrichThoughtBundleInternals.buildEnrichThoughtBundlePrompt', () => {
     expect(matches.length).toBe(1)
   })
 
-  it('asks cues and temporal but never the category (a closed set is Jev\'s, wish bb238b3f)', () => {
+  it('asks cues and temporal but never the category (a closed set is Clef\'s, wish bb238b3f)', () => {
     const prompt = enrichThoughtBundleInternals.buildEnrichThoughtBundlePrompt({
       context: makeContext(), capturedAt: new Date('2026-07-03T20:00:10.501Z'), timezone: 'Europe/Berlin',
       ontologyEntityKinds: [{ key: 'technology', name: 'Technology', definition: 'Software tool' }],

@@ -7,11 +7,11 @@ import { compatibleKinds, normalizeEntityKey } from './kinds'
  *
  *   member (user id / email: structure, no model) → email identifier (identifiers.ts: an address an
  *   entity is keyed by, structure) → normalised key → alias → embedding candidates
- *   (same and compatible kinds, kinds.ts; members for a person) → Jev `brain.entity_same` per candidate → a sure
+ *   (same and compatible kinds, kinds.ts; members for a person) → Clef `brain.entity_same` per candidate → a sure
  *   `same` (ENTITY_SAME_SURE) → alias + log; no sure `same` → a new entity.
  *
  * Ported from EigenMesh's entity-resolution (key → alias → ANN → judge), with the judge a declared
- * Jev kind instead of a chat verdict. Every resolution is one brain_resolution_log row.
+ * Clef kind instead of a chat verdict. Every resolution is one brain_resolution_log row.
  */
 
 export type GraphEntity = { id: string; kind: BrainEntityKind; canonicalKey: string; label: string; memberUserId: string | null }
@@ -42,13 +42,13 @@ export type ResolverStore = {
 }
 
 /**
- * One `brain.entity_same` answer. `confidence` is Jev's when the answer is Jev's, null when a person
+ * One `brain.entity_same` answer. `confidence` is Clef's when the answer is Clef's, null when a person
  * or the current judge gave it (taken as given).
  */
 export type SameAnswer = { choice: 'same' | 'different'; confidence: number | null; decisionId: string }
 
 /**
- * At or above this Jev confidence a `same` attaches the name to the candidate (alias + mention).
+ * At or above this Clef confidence a `same` attaches the name to the candidate (alias + mention).
  * Below it the candidate is passed over: an unsure `same` once glued "Bengt", "Marion", "Martin Mai"
  * onto the owner's member entity (prod 2026-12-04). A name left new costs nothing — the background
  * dedupe (dedupe.ts) merges it later when it is sure; a wrong alias poisons every later mention.
@@ -61,12 +61,12 @@ export type ResolverDeps = {
   store: ResolverStore
   /** The label's vector (gateway embedding call). */
   embed: (text: string) => Promise<number[]>
-  /** Jev brain.entity_same for one candidate. */
+  /** Clef brain.entity_same for one candidate. */
   same: (mention: { name: string; kind: BrainEntityKind; context: string }, candidate: GraphEntity, aliases: string[]) => Promise<SameAnswer>
 }
 
 export const CANDIDATE_LIMIT = 3
-/** Cosine distance under which an entity is a candidate worth asking Jev about. */
+/** Cosine distance under which an entity is a candidate worth asking Clef about. */
 export const CANDIDATE_MAX_DISTANCE = 0.35
 
 export type Mention = { name: string; kind: BrainEntityKind; email?: string; userId?: string }
@@ -136,7 +136,7 @@ export async function resolveMention(deps: ResolverDeps, mention: Mention, ctx: 
   const embedding = await deps.embed(mention.name)
   const near = await store.nearestEntities(compatibleKinds(mention.kind), embedding, CANDIDATE_LIMIT, CANDIDATE_MAX_DISTANCE)
   // A person named without an email ("Alex") may be a member ("Alex Bückner"): every member is a
-  // candidate — nearest first — and Jev decides "same?". No name comparison in code.
+  // candidate — nearest first — and Clef decides "same?". No name comparison in code.
   const members: GraphEntity[] = []
   if (mention.kind === 'person') {
     for (const m of await store.membersWithoutEntity()) await createMemberEntity(deps, m)
@@ -164,7 +164,7 @@ export async function resolveMention(deps: ResolverDeps, mention: Mention, ctx: 
  * meeting's guests — never text): a member by their address; else the entity the address keys; else,
  * when the hint carries a display name, that name is resolved as a person mention and the address keys
  * the result (source `intake`). An address without a name and without an entity links no one: null
- * (whether an unknown address is a real relationship is the CRM's Jev question, not the intake's).
+ * (whether an unknown address is a real relationship is the CRM's Clef question, not the intake's).
  */
 export async function resolveAddress(deps: ResolverDeps, hint: BrainAddressHint, ctx: { itemId: string | null; context: string }): Promise<Resolution | null> {
   const { store } = deps

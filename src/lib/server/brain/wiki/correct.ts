@@ -8,7 +8,7 @@ import * as store from './store'
  * Corrections through the assistant (plan/phase-brain-wiki.md §4.4, W5): `brain.wiki_correct`.
  * A correction becomes a source like any other — an intake item (module `brain`, kind
  * `correction`) owned by the person, shared with the whole company, naming the page it corrects in
- * a structured hint — so W3's compiler folds it in (the page is a candidate; Jev decides which claim
+ * a structured hint — so W3's compiler folds it in (the page is a candidate; Clef decides which claim
  * it supersedes, brain.wiki_contradicts) and a rebuild compiles it again: it survives recompiles.
  */
 

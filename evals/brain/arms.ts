@@ -22,13 +22,13 @@ export type Arm = { name: ArmName; retrieve(asker: MemberKey, question: string):
 export type ArmRunMode = { mode: 'static' | 'chat'; provider: 'platform' | 'mock' | null }
 
 export const GRAPH_ARM_NEEDS_MODEL =
-  'arm graph needs a real model: the company graph is compiled by gateway embeddings, LLM extraction and Jev (brain.entity_same), which the static mode does not call and the mock gateway does not answer in JSON. Run: npm run eval:brain -- --mode chat --provider platform --arm graph'
+  'arm graph needs a real model: the company graph is compiled by gateway embeddings, LLM extraction and Clef (brain.entity_same), which the static mode does not call and the mock gateway does not answer in JSON. Run: npm run eval:brain -- --mode chat --provider platform --arm graph'
 
 export const WIKI_ARM_NEEDS_MODEL =
-  'arm wiki needs the eval company’s wiki compiled first, and compiling calls real models (Jev + the LLM): run --mode chat --provider platform --arm wiki'
+  'arm wiki needs the eval company’s wiki compiled first, and compiling calls real models (Clef + the LLM): run --mode chat --provider platform --arm wiki'
 
 export const HYBRID_ARM_NEEDS_MODEL =
-  'arm hybrid fuses the wiki and the graph, both compiled by real models (Jev, the LLM, embeddings): run --mode chat --provider platform --arm hybrid'
+  'arm hybrid fuses the wiki and the graph, both compiled by real models (Clef, the LLM, embeddings): run --mode chat --provider platform --arm hybrid'
 
 /**
  * Fails loud, before anything is set up, when `name` cannot run in this mode: graph, wiki and

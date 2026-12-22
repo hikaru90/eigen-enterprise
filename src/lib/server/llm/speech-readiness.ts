@@ -1,20 +1,20 @@
 import type { SpeechReadiness } from '$lib/voice/dictation-readiness'
 import { onCompanyProvider } from './company-provider'
 import { isLlmNotConfiguredError } from './errors'
-import { loadOpenRouterSttConfig, sttCredentialSource } from './llm-client'
+import { loadSttConfig, sttCredentialSource } from './llm-client'
 
 export type { SpeechMissing, SpeechReadiness } from '$lib/voice/dictation-readiness'
 
 export type SpeechReadinessDeps = {
   onCompanyProvider: <T>(fn: () => Promise<T>) => Promise<T>
   sttCredentialSource: (userId: string) => Promise<'byok' | 'platform'>
-  loadOpenRouterSttConfig: (userId: string) => Promise<unknown>
+  loadSttConfig: (userId: string) => Promise<unknown>
 }
 
 const liveDeps: SpeechReadinessDeps = {
   onCompanyProvider: (fn) => onCompanyProvider(fn),
   sttCredentialSource,
-  loadOpenRouterSttConfig,
+  loadSttConfig,
 }
 
 /**
@@ -30,7 +30,7 @@ export async function speechToTextReadiness(
     return await deps.onCompanyProvider(async (): Promise<SpeechReadiness> => {
       const source = await deps.sttCredentialSource(userId)
       try {
-        await deps.loadOpenRouterSttConfig(userId)
+        await deps.loadSttConfig(userId)
         return { ready: true }
       } catch (err) {
         if (!isLlmNotConfiguredError(err)) throw err

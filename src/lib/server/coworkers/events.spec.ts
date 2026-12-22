@@ -54,14 +54,14 @@ vi.mock('$lib/server/llm/member-daily-cap', async (orig) => {
 
 /**
  * C7 · event reactions, routed once (plan/phase-ai-coworkers.md §8, owner 2026-11-24): the
- * subscription, ONE Jev call per message for every co-worker it could be for (billed to the
+ * subscription, ONE Clef call per message for every co-worker it could be for (billed to the
  * author), one decision row and one counted outcome per co-worker, the caps counted and visible,
  * and acting only behind the kind's status.
  *
  * On the test database (:5433) with the co-workers and Messages modules from their signed bundles
  * (events-fixtures.ts): the event router and the channel-message source are the ones the coworkers
  * bundle's start(ctx) composed (its handle's `events` and `events.router`), on the core's decision
- * log and Jev path (the mock gateway's decision endpoint), the core's cost ledger (activity_call_log)
+ * log and Clef path (the mock gateway's decision endpoint), the core's cost ledger (activity_call_log)
  * and member daily cap, the module's tables. Which messages are a co-worker's events
  * (channelMessageEvent) and the kind's prompt are the module's own, specced in
  * hikaru90/ee-mod-coworkers.
@@ -134,7 +134,7 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
   describe('CoworkerEventRouter: the assistant routes each event once', () => {
     it('nobody switched on: nothing listens, nothing is asked', async () => {
       expect(await mineListening()).toEqual([])
-      expect(h.jevRequests()).toEqual([])
+      expect(h.clefRequests()).toEqual([])
     })
 
     it('listening: only the enabled co-workers switched on for the kind', async () => {
@@ -143,14 +143,14 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
       expect(await mineListening()).toEqual([mkt.id])
     })
 
-    it('shadow: ONE Jev call for every candidate, billed to the author; one observed decision row per co-worker; nothing queued', async () => {
+    it('shadow: ONE Clef call for every candidate, billed to the author; one observed decision row per co-worker; nothing queued', async () => {
       const e = await ev()
-      h.jev.answer = (_id, n) => (n === 0 ? ['yes', 0.82] : ['no', 0.7])
+      h.clef.answer = (_id, n) => (n === 0 ? ['yes', 0.82] : ['no', 0.7])
       await subscribe(mkt, gtm)
       const out = await route(e, [mktView, gtmView])
       expect(out).toMatchObject({ outcome: 'decided', coworkers: { [mkt.id]: { outcome: 'observed', runId: null }, [gtm.id]: { outcome: 'observed', runId: null } } })
-      expect(h.jevRequests()).toHaveLength(1)
-      const call = h.jevRequests()[0]!
+      expect(h.clefRequests()).toHaveLength(1)
+      const call = h.clefRequests()[0]!
       expect(call.state).toContain('We need the launch post drafted by Friday.')
       expect(call.state).not.toContain('Marketing Manager')
       expect(Object.keys(call.questions)).toEqual(['q0', 'q1'])
@@ -161,8 +161,8 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
 
       const rows = await h.decisions(olga, [mkt.id, gtm.id])
       expect(rows).toEqual([
-        expect.objectContaining({ kind: 'coworkers.event_mine', status: 'shadow', outcome: 'observed', jevChoice: 'yes', jevConfidence: 0.82, requestedBy: bea.id, subjectUserId: mkt.id, usedChoice: null }),
-        expect.objectContaining({ kind: 'coworkers.event_mine', status: 'shadow', outcome: 'observed', jevChoice: 'no', requestedBy: bea.id, subjectUserId: gtm.id }),
+        expect.objectContaining({ kind: 'coworkers.event_mine', status: 'shadow', outcome: 'observed', clefChoice: 'yes', clefConfidence: 0.82, requestedBy: bea.id, subjectUserId: mkt.id, usedChoice: null }),
+        expect.objectContaining({ kind: 'coworkers.event_mine', status: 'shadow', outcome: 'observed', clefChoice: 'no', requestedBy: bea.id, subjectUserId: gtm.id }),
       ])
       expect(rows[0]!.input).toMatchObject({ coworkerUserId: mkt.id, eventId: e.id, excerpt: 'We need the launch post drafted by Friday.' })
       const routes = await h.routes([bea.id])
@@ -179,7 +179,7 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
 
     it('once across two processes and redeliveries: one route, one call, one row per co-worker', async () => {
       const e = await ev()
-      h.jev.answer = (_id, n) => (n === 0 ? ['yes', 0.9] : ['no', 0.9])
+      h.clef.answer = (_id, n) => (n === 0 ? ['yes', 0.9] : ['no', 0.9])
       await subscribe(mkt, gtm)
       const other = await h.secondProcess()
       try {
@@ -189,19 +189,19 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
       } finally {
         other.stop()
       }
-      expect(h.jevRequests()).toHaveLength(1)
+      expect(h.clefRequests()).toHaveLength(1)
       expect(await h.decisions(olga, [mkt.id, gtm.id])).toHaveLength(2)
       expect(await h.observations([mkt.id, gtm.id])).toHaveLength(2)
     })
 
     it('there is no hourly limit any more: every message is routed', async () => {
-      h.jev.answer = () => ['no', 0.9]
+      h.clef.answer = () => ['no', 0.9]
       const events = []
       for (let n = 0; n < 25; n++) events.push(await ev(`status note ${n}`, { settle: false }))
       await h.settle()
       await subscribe(mkt)
       for (const e of events) expect(await route(e, [mktView])).toMatchObject({ outcome: 'decided' })
-      expect(h.jevRequests()).toHaveLength(25)
+      expect(h.clefRequests()).toHaveLength(25)
       const outcomes = (await h.observations([mkt.id])).map((o) => o.outcome)
       expect(outcomes.filter((o) => o === 'observed')).toHaveLength(25)
       expect(outcomes.filter((o) => o === 'skipped_rate_limit')).toHaveLength(0)
@@ -220,8 +220,8 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
         await subscribe(mkt, gtm)
         const out = await route(e, [mktView, gtmView])
         expect(out).toMatchObject({ outcome: 'decided', coworkers: { [mkt.id]: { outcome: 'skipped_daily_cap', decisionId: null }, [gtm.id]: { outcome: 'observed' } } })
-        expect(Object.keys(h.jevRequests()[0]!.questions)).toEqual(['q0'])
-        expect(h.jevRequests()[0]!.questions.q0!.instructions).toContain('GTM Lead')
+        expect(Object.keys(h.clefRequests()[0]!.questions)).toEqual(['q0'])
+        expect(h.clefRequests()[0]!.questions.q0!.instructions).toContain('GTM Lead')
         expect((await h.decisions(olga, [mkt.id, gtm.id])).map((r) => r.subjectUserId)).toEqual([gtm.id])
         expect((await h.observations([mkt.id])).at(0)).toMatchObject({ outcome: 'skipped_daily_cap', error: 'the daily AI budget is spent (2.5 >= 2 USD today, UTC)' })
         expect((await h.routes([bea.id]))[0]).toMatchObject({ candidates: 2, questions: 1 })
@@ -239,7 +239,7 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
         await h.spend(gtm.id, 9)
         await subscribe(mkt, gtm)
         expect(await route(e, [mktView, gtmView])).toMatchObject({ outcome: 'skipped_daily_cap' })
-        expect(h.jevRequests()).toEqual([])
+        expect(h.clefRequests()).toEqual([])
         expect((await h.observations([mkt.id, gtm.id])).map((o) => o.outcome)).toEqual(['skipped_daily_cap', 'skipped_daily_cap'])
         expect(await route(e, [mktView, gtmView])).toEqual({ outcome: 'duplicate' })
       } finally {
@@ -257,7 +257,7 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
           outcome: 'skipped_author_cap',
           coworkers: { [mkt.id]: { outcome: 'skipped_author_cap' }, [gtm.id]: { outcome: 'skipped_author_cap' } },
         })
-        expect(h.jevRequests()).toEqual([])
+        expect(h.clefRequests()).toEqual([])
         expect(await h.decisions(olga, [mkt.id, gtm.id])).toHaveLength(0)
         expect((await h.routes([bea.id]))[0]).toMatchObject({ outcome: 'skipped_author_cap', error: 'the author’s daily AI budget is spent: today’s 1 USD are spent' })
         expect((await h.observations([mkt.id, gtm.id])).every((o) => o.error === 'the author’s daily AI budget is spent: today’s 1 USD are spent')).toBe(true)
@@ -267,16 +267,16 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
       }
     })
 
-    it('a Jev failure in shadow is logged on every co-worker’s decision row and counted failed', async () => {
+    it('a Clef failure in shadow is logged on every co-worker’s decision row and counted failed', async () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {})
       try {
         const e = await ev()
-        h.jev.fail = true
+        h.clef.fail = true
         await subscribe(mkt, gtm)
         expect(await route(e, [mktView, gtmView])).toMatchObject({ outcome: 'decided', coworkers: { [mkt.id]: { outcome: 'failed' }, [gtm.id]: { outcome: 'failed' } } })
         const rows = await h.decisions(olga, [mkt.id, gtm.id])
         expect(rows.map((r) => r.outcome)).toEqual(['observed', 'observed'])
-        for (const r of rows) expect(r.jevError).toContain('gateway down')
+        for (const r of rows) expect(r.clefError).toContain('gateway down')
         expect(await h.runsHere([mkt.id, gtm.id])).toHaveLength(0)
       } finally {
         error.mockRestore()
@@ -300,7 +300,7 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
     it('enforced (the promotion): each "yes" queues exactly one event run in the event’s thread; a "no" queues nothing', async () => {
       const e = await ev()
       h.switches.enforced = true
-      h.jev.answer = (_id, n) => (n === 0 ? ['yes', 0.9] : ['no', 0.9])
+      h.clef.answer = (_id, n) => (n === 0 ? ['yes', 0.9] : ['no', 0.9])
       await subscribe(mkt, gtm)
       const out = await route(e, [mktView, gtmView])
       expect(out).toMatchObject({ outcome: 'decided', coworkers: { [mkt.id]: { outcome: 'queued' }, [gtm.id]: { outcome: 'observed' } } })
@@ -332,7 +332,7 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
 
   describe('ChannelMessageSource', () => {
     it('a heard message is routed once to the co-workers it is an event for; a mention or no access leaves a co-worker out', async () => {
-      h.jev.answer = (_id, n) => (n === 0 ? ['yes', 0.9] : ['no', 0.9])
+      h.clef.answer = (_id, n) => (n === 0 ? ['yes', 0.9] : ['no', 0.9])
       await subscribe(mkt, gtm)
       const m1 = await h.post(bea, launch, 'We need the launch post drafted by Friday.')
       await h.settle()
@@ -359,7 +359,7 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
     })
 
     it('every co-worker’s frame of one message: one route, one call (one process)', async () => {
-      h.jev.answer = (_id, n) => (n === 0 ? ['yes', 0.9] : ['no', 0.9])
+      h.clef.answer = (_id, n) => (n === 0 ? ['yes', 0.9] : ['no', 0.9])
       await subscribe(mkt, gtm)
       const m = await h.post(bea, launch, 'We need the launch post drafted by Friday.')
       await h.settle()
@@ -367,14 +367,14 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
       const [event] = await h.operator`select id from mod_messages.message_events where message_id = ${m} and kind = 'message.created'`
       await (await h.hub()).dispatch(Number(event!.id))
       await h.settle()
-      expect(h.jevRequests()).toHaveLength(1)
+      expect(h.clefRequests()).toHaveLength(1)
       expect(await h.routes([bea.id])).toHaveLength(1)
     })
 
     it('nobody switched on: the message is not even looked at', async () => {
       await h.post(bea, launch, 'We need the launch post drafted by Friday.')
       await h.settle()
-      expect(h.jevRequests()).toEqual([])
+      expect(h.clefRequests()).toEqual([])
       expect(await h.routes([bea.id])).toEqual([])
       expect(await h.observations([mkt.id, gtm.id])).toEqual([])
     })

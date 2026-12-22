@@ -8,7 +8,7 @@ const item = (text: string) =>
 describe('brain.wiki_contradicts', () => {
   const batch = brainWikiContradicts.batch!
 
-  it('caps the item text in the shared state, so a long document fits one Jev request', () => {
+  it('caps the item text in the shared state, so a long document fits one Clef request', () => {
     const state = JSON.parse(batch.state({ item: item('x'.repeat(20_000)), slug: 'company', anchor: 'customers', heading: 'Customers', text: '' }))
     expect(state.text.length).toBeLessThanOrEqual(WIKI_CONTRADICTS_STATE_CHARS + 20)
     expect(state.text).toContain('…(truncated)')

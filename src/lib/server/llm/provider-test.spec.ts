@@ -84,6 +84,16 @@ describe('testLlmProviderConnection', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('refuses OpenRouter (data in the US) before any request', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await testLlmProviderConnection('u1', { ...groqConfig, baseUrl: 'https://openrouter.ai/api/v1' })
+
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining('OpenRouter cannot be used') })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('logs the provider-test call for cost tracking', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => response(true, 200, { choices: [] })))
 

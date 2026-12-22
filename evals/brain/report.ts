@@ -180,7 +180,7 @@ export function coworkersMarkdown(c: CoworkersResult): string[] {
   else {
     const d = c.different
     const pairs = d.pairwiseCosine.map((p) => `${p.a}/${p.b} ${p.cosine.toFixed(3)}`).join(', ')
-    lines.push(`- Different: ${mark(d.pass)}, max pairwise cosine ${d.maxPairwiseCosine.toFixed(3)} (threshold ${d.threshold}; ${pairs}); Jev judge: ${d.jevJudge.status} (CB2)`)
+    lines.push(`- Different: ${mark(d.pass)}, max pairwise cosine ${d.maxPairwiseCosine.toFixed(3)} (threshold ${d.threshold}; ${pairs}); Clef judge: ${d.clefJudge.status} (CB2)`)
   }
   return lines
 }

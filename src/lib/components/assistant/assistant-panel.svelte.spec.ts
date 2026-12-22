@@ -239,7 +239,7 @@ describe('assistant top bar', () => {
     await expect.element(spotlightBackdrop()).not.toBeInTheDocument()
   })
 
-  it('the one door: Jev routes first; a question goes on to the chat', async () => {
+  it('the one door: Clef routes first; a question goes on to the chat', async () => {
     renderShell()
     await barInput().fill('What is new?')
     await barInput().element().closest('form')!.requestSubmit()
@@ -275,14 +275,14 @@ describe('assistant top bar', () => {
   it('the one door: unsure asks instead of guessing; a failure keeps the words and says why', async () => {
     routeReplies.push(
       () => Response.json({ outcome: 'unsure', decisionId: 'd2', choices: ['task', 'remember', 'question', 'document', 'reminder'] }),
-      () => Response.json({ error: 'The brain could not take this in: jev down' }, { status: 502 }),
+      () => Response.json({ error: 'The brain could not take this in: clef down' }, { status: 502 }),
     )
     renderShell()
     await barInput().fill('Acme renewal')
     await barInput().element().closest('form')!.requestSubmit()
     await expect.element(page.getByTestId('one-door-chip')).toHaveTextContent('What is this?')
     await page.getByTestId('one-door-choice-task').click()
-    await expect.element(page.getByTestId('one-door-error')).toHaveTextContent('Not saved: The brain could not take this in: jev down')
+    await expect.element(page.getByTestId('one-door-error')).toHaveTextContent('Not saved: The brain could not take this in: clef down')
     expect(calls.some((c) => c.url === '/api/chat')).toBe(false)
   })
 })

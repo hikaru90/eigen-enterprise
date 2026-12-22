@@ -43,21 +43,6 @@ const CATALOG = {
   ],
 }
 
-// Model lists for the subscription sign-ins (from models.dev).
-const MODEL_LISTS: Record<string, { chatModels: CatalogModelLike[]; embeddingModels: CatalogModelLike[] }> = {
-}
-
-type CatalogModelLike = { id: string; name: string }
-
-function catalogModelsResponse(provider: string) {
-  const lists = MODEL_LISTS[provider]
-  return {
-    ok: Boolean(lists),
-    status: lists ? 200 : 404,
-    json: async () => lists ?? { error: `Unknown provider: ${provider}` },
-  } as unknown as Response
-}
-
 describe('provider-onboarding.svelte', () => {
   // vitest-browser-svelte does not auto-cleanup — stacked components poison strict locators.
   function renderWizard(props: { byokUiEnabled?: boolean }) {
@@ -73,11 +58,6 @@ describe('provider-onboarding.svelte', () => {
         if (path === '/api/onboarding/catalog') {
           return { ok: true, status: 200, json: async () => CATALOG } as unknown as Response
         }
-        if (path.startsWith('/api/onboarding/catalog/models?provider=')) {
-          return catalogModelsResponse(
-            new URL(path, 'http://x').searchParams.get('provider') ?? '',
-          )
-        }
         return { ok: false, status: 404, json: async () => ({}) } as unknown as Response
       }),
     )
@@ -88,46 +68,17 @@ describe('provider-onboarding.svelte', () => {
     while (mounted.length) mounted.pop()!()
   })
 
-  it('opens with the method question — subscription or API key', async () => {
+  it('opens on the provider list: no sign-in is offered (GitHub Copilot ran in the US)', async () => {
     renderWizard({ byokUiEnabled: true })
     await expect.element(page.getByText('Connect your AI provider.')).toBeInTheDocument()
-    await expect.element(page.getByText('Use a subscription I have')).toBeInTheDocument()
-    await expect.element(page.getByText('Use an API key')).toBeInTheDocument()
+    await expect.element(page.getByRole('button', { name: /EUrouter/ })).toBeInTheDocument()
+    await expect.element(page.getByText('Use a subscription I have')).not.toBeInTheDocument()
+    await expect.element(page.getByText(/Copilot/)).not.toBeInTheDocument()
     await expect.element(page.getByRole('textbox', { name: 'API key' })).not.toBeInTheDocument()
   })
 
-  it('never offers OpenRouter (no data to the US): the API-key card names Opper, the subscription card only Copilot', async () => {
+  it('lists catalog providers and opens the key form with EMPTY model inputs', async () => {
     renderWizard({ byokUiEnabled: true })
-    const subscription = page.getByRole('button', { name: /Use a subscription I have/ })
-    await expect.element(subscription).toHaveTextContent(/Copilot/)
-    await expect.element(subscription).not.toHaveTextContent(/OpenRouter/)
-    const apiKey = page.getByRole('button', { name: /Use an API key/ })
-    await expect.element(apiKey).toHaveTextContent(/Opper/)
-    await expect.element(apiKey).not.toHaveTextContent(/OpenRouter/)
-  })
-
-  it('lists only the tool-capable subscription sign-ins (no Claude / ChatGPT: their API shapes carry no tool calls; no OpenRouter: an API key)', async () => {
-    renderWizard({ byokUiEnabled: true })
-    await page.getByText('Use a subscription I have').click()
-    await expect.element(page.getByText('Claude Pro/Max')).not.toBeInTheDocument()
-    await expect.element(page.getByText('ChatGPT Plus/Pro')).not.toBeInTheDocument()
-    await expect.element(page.getByText('GitHub Copilot')).toBeInTheDocument()
-    await expect.element(page.getByText(/OpenRouter/)).not.toBeInTheDocument()
-    await expect.element(page.getByRole('button', { name: /Groq/ })).not.toBeInTheDocument()
-  })
-
-  it('offers no OpenRouter sign-in on the API-key path', async () => {
-    renderWizard({ byokUiEnabled: true })
-    await page.getByText('Use an API key').click()
-    await expect.element(page.getByRole('button', { name: /EUrouter/ })).toBeInTheDocument()
-    await expect
-      .element(page.getByRole('button', { name: /Sign in to OpenRouter/ }))
-      .not.toBeInTheDocument()
-  })
-
-  it('lists catalog providers on the API-key path with EMPTY model inputs', async () => {
-    renderWizard({ byokUiEnabled: true })
-    await page.getByText('Use an API key').click()
     await expect.element(page.getByRole('button', { name: /EUrouter/ })).toBeInTheDocument()
     await page.getByRole('button', { name: /Groq/ }).click()
     const baseUrl = page.getByRole('textbox', { name: 'Base URL' })
@@ -143,7 +94,6 @@ describe('provider-onboarding.svelte', () => {
 
   it('shows the embedding model field for embedding-capable providers', async () => {
     renderWizard({ byokUiEnabled: true })
-    await page.getByText('Use an API key').click()
     await page.getByRole('button', { name: /OpenAI/ }).click()
     const embedding = page.getByRole('combobox', { name: 'Embedding model' })
     await expect.element(embedding).toBeInTheDocument()
@@ -153,9 +103,6 @@ describe('provider-onboarding.svelte', () => {
   it('shows the operator hint instead of the flow when the BYOK UI is disabled', async () => {
     renderWizard({ byokUiEnabled: false })
     await expect.element(page.getByText('Connect your AI provider.')).toBeInTheDocument()
-    await expect.element(page.getByText('Use an API key')).not.toBeInTheDocument()
-    await expect
-      .element(page.getByText('Use a subscription I have'))
-      .not.toBeInTheDocument()
+    await expect.element(page.getByRole('button', { name: /EUrouter/ })).not.toBeInTheDocument()
   })
 })

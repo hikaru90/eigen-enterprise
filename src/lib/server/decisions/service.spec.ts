@@ -37,26 +37,26 @@ const enforcedKind = defineDecisionKind<In, 'yes' | 'no'>({
 
 const catalog = decisionKindCatalog([shadowKind, enforcedKind])
 
-const jev = (choice: 'yes' | 'no', confidence: number): DecideDeps['ask'] =>
+const clef = (choice: 'yes' | 'no', confidence: number): DecideDeps['ask'] =>
   vi.fn(async (): Promise<LlmDecideResult> => ({
-    model: 'jev',
+    model: 'clef',
     answers: { decision: { choice, confidence, distribution: { yes: 0.5, no: 0.5 } } },
     costUsd: 0.00001,
     durationMs: 1,
   }))
 
 describe('decisions port over the log', () => {
-  it('agreement per kind: Jev against the current judge in shadow, against the person’s answer when there is one', async () => {
+  it('agreement per kind: Clef against the current judge in shadow, against the person’s answer when there is one', async () => {
     const store = inMemoryDecisionStore()
     const port = decisionsPort(store, catalog, () => new Date('2026-11-23T10:00:00Z'))
-    // shadow: 3 compared, 2 agree; 1 Jev error (not compared)
-    await decide(shadowKind, { id: 1 }, { requestedBy: 'u1', judge: { current: async () => 'yes' } }, { ask: jev('yes', 0.9), store })
-    await decide(shadowKind, { id: 2 }, { requestedBy: 'u1', judge: { current: async () => 'no' } }, { ask: jev('no', 0.9), store })
-    await decide(shadowKind, { id: 3 }, { requestedBy: 'u1', judge: { current: async () => 'no' } }, { ask: jev('yes', 0.9), store })
+    // shadow: 3 compared, 2 agree; 1 Clef error (not compared)
+    await decide(shadowKind, { id: 1 }, { requestedBy: 'u1', judge: { current: async () => 'yes' } }, { ask: clef('yes', 0.9), store })
+    await decide(shadowKind, { id: 2 }, { requestedBy: 'u1', judge: { current: async () => 'no' } }, { ask: clef('no', 0.9), store })
+    await decide(shadowKind, { id: 3 }, { requestedBy: 'u1', judge: { current: async () => 'no' } }, { ask: clef('yes', 0.9), store })
     vi.spyOn(console, 'error').mockImplementationOnce(() => {})
     await decide(shadowKind, { id: 4 }, { requestedBy: 'u1', judge: { current: async () => 'no' } }, { ask: vi.fn(async () => Promise.reject(new Error('down'))), store })
-    // enforced: a question, answered against Jev's lean
-    const q = await decide(enforcedKind, { id: 5 }, { requestedBy: 'u1', judge: { none: true } }, { ask: jev('yes', 0.5), store })
+    // enforced: a question, answered against Clef's lean
+    const q = await decide(enforcedKind, { id: 5 }, { requestedBy: 'u1', judge: { none: true } }, { ask: clef('yes', 0.5), store })
     await port.answer('u-owner', q.decisionId, 'no')
 
     const kinds = await port.kinds()
@@ -69,6 +69,7 @@ describe('decisions port over the log', () => {
       compared: 3,
       agreed: 2,
       agreement: 2 / 3,
+      clefErrors: 1,
       jevErrors: 1,
     })
     expect(kinds.find((k) => k.id === 'demo.enforced')).toMatchObject({
@@ -92,7 +93,7 @@ describe('decisions port over the log', () => {
   it('a person’s open questions carry the kind’s labels; answering logs the human label and closes it', async () => {
     const store = inMemoryDecisionStore()
     const port = decisionsPort(store, catalog, () => new Date('2026-11-23T10:00:00Z'))
-    const q = await decide(enforcedKind, { id: 7 }, { requestedBy: 'u1', judge: { none: true } }, { ask: jev('yes', 0.4), store })
+    const q = await decide(enforcedKind, { id: 7 }, { requestedBy: 'u1', judge: { none: true } }, { ask: clef('yes', 0.4), store })
     expect(await port.questions('u-owner')).toEqual([
       {
         id: q.decisionId,
@@ -115,7 +116,7 @@ describe('decisions port over the log', () => {
   it('only the person asked answers, once, from the closed set', async () => {
     const store = inMemoryDecisionStore()
     const port = decisionsPort(store, catalog)
-    const q = await decide(enforcedKind, { id: 8 }, { requestedBy: 'u1', judge: { none: true } }, { ask: jev('yes', 0.4), store })
+    const q = await decide(enforcedKind, { id: 8 }, { requestedBy: 'u1', judge: { none: true } }, { ask: clef('yes', 0.4), store })
     await expect(port.answer('u1', q.decisionId, 'yes')).rejects.toThrow(/no decision question/)
     await expect(port.answer('u-owner', q.decisionId, 'maybe')).rejects.toThrow(/not an answer/)
     await port.answer('u-owner', q.decisionId, 'no')
@@ -125,8 +126,8 @@ describe('decisions port over the log', () => {
   it('the log: every row for a full reader, a reader’s own rows otherwise', async () => {
     const store = inMemoryDecisionStore()
     const port = decisionsPort(store, catalog)
-    await decide(shadowKind, { id: 1 }, { requestedBy: 'u1', judge: { current: async () => 'yes' } }, { ask: jev('yes', 1), store })
-    await decide(shadowKind, { id: 2 }, { requestedBy: 'u2', subjectUserId: 'u3', judge: { current: async () => 'yes' } }, { ask: jev('yes', 1), store })
+    await decide(shadowKind, { id: 1 }, { requestedBy: 'u1', judge: { current: async () => 'yes' } }, { ask: clef('yes', 1), store })
+    await decide(shadowKind, { id: 2 }, { requestedBy: 'u2', subjectUserId: 'u3', judge: { current: async () => 'yes' } }, { ask: clef('yes', 1), store })
     expect((await port.log({ limit: 50, readerId: null })).map((r) => r.input)).toEqual([{ id: 2 }, { id: 1 }])
     expect((await port.log({ limit: 50, readerId: 'u1' })).map((r) => r.input)).toEqual([{ id: 1 }])
     expect((await port.log({ limit: 50, readerId: 'u3' })).map((r) => r.input)).toEqual([{ id: 2 }])
@@ -136,16 +137,16 @@ describe('decisions port over the log', () => {
   it('the log narrows to one subject', async () => {
     const store = inMemoryDecisionStore()
     const port = decisionsPort(store, catalog)
-    await decide(shadowKind, { id: 1 }, { requestedBy: 'cw-a', subjectUserId: 'cw-a', judge: { none: true } }, { ask: jev('yes', 1), store })
-    await decide(shadowKind, { id: 2 }, { requestedBy: 'cw-b', subjectUserId: 'cw-b', judge: { none: true } }, { ask: jev('no', 1), store })
+    await decide(shadowKind, { id: 1 }, { requestedBy: 'cw-a', subjectUserId: 'cw-a', judge: { none: true } }, { ask: clef('yes', 1), store })
+    await decide(shadowKind, { id: 2 }, { requestedBy: 'cw-b', subjectUserId: 'cw-b', judge: { none: true } }, { ask: clef('no', 1), store })
     expect((await port.log({ kind: 'demo.shadowed', subjectUserId: 'cw-b', limit: 50, readerId: null })).map((r) => r.input)).toEqual([{ id: 2 }])
   })
 
   it('a person labels a shadow observation from its closed set; the label counts toward agreement and changes nothing used', async () => {
     const store = inMemoryDecisionStore()
     const port = decisionsPort(store, catalog, () => new Date('2026-11-23T10:00:00Z'))
-    const a = await decide(shadowKind, { id: 1 }, { requestedBy: 'cw-a', subjectUserId: 'cw-a', judge: { none: true } }, { ask: jev('yes', 0.8), store })
-    const b = await decide(shadowKind, { id: 2 }, { requestedBy: 'cw-a', subjectUserId: 'cw-a', judge: { none: true } }, { ask: jev('yes', 0.8), store })
+    const a = await decide(shadowKind, { id: 1 }, { requestedBy: 'cw-a', subjectUserId: 'cw-a', judge: { none: true } }, { ask: clef('yes', 0.8), store })
+    const b = await decide(shadowKind, { id: 2 }, { requestedBy: 'cw-a', subjectUserId: 'cw-a', judge: { none: true } }, { ask: clef('yes', 0.8), store })
     await expect(port.label('u-owner', a.decisionId, 'maybe')).rejects.toThrow(/not an answer/)
     await expect(port.label('u-owner', '00000000-0000-4000-8000-000000000000', 'yes')).rejects.toThrow(/no decision/)
     await expect(port.label('u-owner', a.decisionId, 'yes')).resolves.toEqual({ decisionId: a.decisionId, kind: 'demo.shadowed', choice: 'yes' })
@@ -158,7 +159,7 @@ describe('decisions port over the log', () => {
   it('a question is answered, not labelled', async () => {
     const store = inMemoryDecisionStore()
     const port = decisionsPort(store, catalog)
-    const q = await decide(enforcedKind, { id: 9 }, { requestedBy: 'u1', judge: { none: true } }, { ask: jev('yes', 0.4), store })
+    const q = await decide(enforcedKind, { id: 9 }, { requestedBy: 'u1', judge: { none: true } }, { ask: clef('yes', 0.4), store })
     await expect(port.label('u-owner', q.decisionId, 'yes')).rejects.toThrow(/decisions\.answer/)
   })
 })
@@ -186,7 +187,7 @@ describe('a question stored as a fact', () => {
 
   it('is stored with its fact and read in the asked person’s language; a row without one keeps its text', async () => {
     const store = inMemoryDecisionStore()
-    await decide(factKind, { id: 7 }, { requestedBy: 'u1', judge: { none: true } }, { ask: jev('yes', 0.4), store })
+    await decide(factKind, { id: 7 }, { requestedBy: 'u1', judge: { none: true } }, { ask: clef('yes', 0.4), store })
     expect(store.rows()[0]).toMatchObject({ question: 'Hello, 7 from en!', questionFact: { code: 'hello_world', params: { name: '7' } } })
     store.rows().push({ ...store.rows()[0]!, id: 'old', questionFact: null, question: 'Old English question' })
     const localeOf = vi.fn(async () => 'de' as const)

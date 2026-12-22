@@ -360,7 +360,7 @@ describe('temporal-event-service', () => {
 
       const result = await applyNlTemporalEventAction('u1', EVENT_ID, 'reword this')
       expect(mocks.decryptTenantValue).toHaveBeenCalled()
-      expect(mocks.editStoredThought).toHaveBeenCalledWith('u1', THOUGHT_ID, 'Updated thought text')
+      expect(mocks.editStoredThought).toHaveBeenCalledWith('u1', THOUGHT_ID, 'Updated thought text', { verbatim: true })
       expect(result.summary).toBe('Updated the note.')
     })
 

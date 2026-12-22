@@ -7,7 +7,7 @@ import { INSIGHT_MAX_LENGTH, PATTERNS_MAX_COUNT, PATTERN_MAX_THOUGHT_IDS } from 
  * The brain patterns judge (ported from eigenMesh Patterns): ONE LLM call over structured
  * summaries of the person's last weeks. It only WRITES (insight, titles, distillations) and
  * cites catalog ids; it picks no category — eigenMesh's `kind` (a closed set) was dropped here
- * (decision shape picks the engine: a closed-set answer would be a Jev question). The answer is
+ * (decision shape picks the engine: a closed-set answer would be a Clef question). The answer is
  * validated by validatePatternsPayload; nothing here re-reads strings for meaning.
  */
 

@@ -13,7 +13,7 @@ import { SEARCH_CONSOLE_DECISION_KINDS } from './locked-decision-kinds/search-co
 import { moduleManifests } from './index'
 import { brainMetaLevel } from '../src/lib/core-modules/memory/brain-report'
 import { brainEntitySame } from '$lib/server/brain/graph/decision-kinds'
-import { memoryHandoverStatus } from '../src/lib/core-modules/memory/decision-kinds'
+import { memoryThoughtEditIntent } from '$lib/server/capture/thought-edit-intent'
 import { memoryInputRoute } from '../src/lib/core-modules/memory/input-route'
 import { memoryWorthKeeping } from '../src/lib/core-modules/memory/proactive-capture'
 import { TRACE_VALUE_DEF } from './locked-decision-kinds/traces'
@@ -24,7 +24,7 @@ import { MESSAGE_AREA, SUPPORT_DECISION_KINDS } from './locked-decision-kinds/su
 import { criteriaFor } from '$lib/server/decisions/kind'
 import { supportMessageArea } from './decision-kinds'
 
-/** The text a decision kind is asked with (what Jev reads): its copy must be the bundle's own. */
+/** The text a decision kind is asked with (what Clef reads): its copy must be the bundle's own. */
 type KindText = { id: string; title: string; instructions: string; criteria: Record<string, string>; choices: readonly string[] }
 
 /**
@@ -137,10 +137,10 @@ describe('the decision kinds catalog', () => {
     expect(DECISION_KINDS.get('memory.input_route')).toBe(memoryInputRoute)
   })
 
-  it('declares Memory’s handover_status kind: three statuses, enforced, asking the owner when unsure', () => {
-    expect(DECISION_KINDS.get('memory.handover_status')).toBe(memoryHandoverStatus)
-    expect(memoryHandoverStatus.status).toBe('enforced')
-    expect(memoryHandoverStatus.choices).toEqual(['decision_needed', 'in_progress', 'for_info'])
+  it('declares Memory’s thought_edit_intent kind: what a change request does to a note, enforced', () => {
+    expect(DECISION_KINDS.get('memory.thought_edit_intent')).toBe(memoryThoughtEditIntent)
+    expect(memoryThoughtEditIntent.status).toBe('enforced')
+    expect(DECISION_KINDS.get('memory.handover_status')).toBeUndefined()
   })
 
   it('declares Drive’s folder_fit kind: fits | does_not_fit per folder, enforced, a batch kind on its own AI task', () => {

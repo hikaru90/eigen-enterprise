@@ -126,7 +126,7 @@ export async function pagesCiting(db: AppDatabase, itemId: string): Promise<Stor
 
 /**
  * Lexical recall over the index (plan §4.1 step 1): pages whose title or index line share words
- * with the item's title and opening text, best first. Candidates only — Jev decides.
+ * with the item's title and opening text, best first. Candidates only — Clef decides.
  *
  * Titles and index lines are sealed at rest (W5), so no tsvector can be stored or indexed over
  * them. At company scale (hundreds of pages) the live lines are opened here and ranked by

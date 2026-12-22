@@ -3,7 +3,7 @@ import { defineDecisionKind } from '$lib/server/decisions/kind'
 /**
  * memory.thought_category (wish bb238b3f): which of the person's thought categories a captured
  * thought is. A closed set — the person's own active ontology categories, offered per call —
- * so it is Jev's question (plan/phase-company-brain.md §5), not the LLM's.
+ * so it is Clef's question (plan/phase-company-brain.md §5), not the LLM's.
  *
  * `task` is never offered: something the person wants remembered must not turn into a to-do.
  * A task exists only when it was asked for explicitly (memory.route_input → task,
@@ -28,7 +28,7 @@ export type ThoughtCategoryInput = {
 
 type CategoryKindRow = { key: string; name: string; definition?: string | null }
 
-/** The choices Jev is offered: every active thought category but `task`, each with its definition. */
+/** The choices Clef is offered: every active thought category but `task`, each with its definition. */
 export function categoryOffer(kinds: readonly CategoryKindRow[]): Record<string, string> {
   const offer: Record<string, string> = {}
   for (const k of [...kinds].sort((a, b) => a.key.localeCompare(b.key))) {

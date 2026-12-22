@@ -6,9 +6,8 @@ import { registerUser } from './test-helpers'
 const PROVIDER_PROMPT = /^Connect your AI provider\.?$/
 
 /**
- * Phase-2a/2b: provider onboarding is two questions (method → provider), catalog-driven,
- * with sign-ins (the Copilot subscription; OpenRouter's key-creating sign-in on the API-key
- * path) and explicit model selection.
+ * Phase-2a/2b: provider onboarding is catalog-driven: pick a provider, enter its API key,
+ * pick the models explicitly.
  *
  * These tests drive the SERVER CONTRACT through the session-shared request context
  * (deterministic — no UI typing races) and assert the gate on the nucleus surface:
@@ -50,7 +49,7 @@ async function completeWelcomeViaApi(page: Page): Promise<void> {
   await page.goto('/')
 }
 
-async function saveApiKeyViaApi(page: Page, provider = 'openrouter'): Promise<void> {
+async function saveApiKeyViaApi(page: Page, provider = 'mockgroq'): Promise<void> {
   const test = await postJson(page, '/api/onboarding/test-provider', {
     provider,
     baseUrl: GATEWAY_BASE_URL,
@@ -94,45 +93,7 @@ test.describe('nucleus first-run onboarding', () => {
     await expectChatVisible(page)
   })
 
-  test('unconfigured deployment: the wizard is the first screen; Copilot sign-in connects', async ({
-    page,
-    context,
-  }) => {
-    await registerOwner(page, context)
-    await completeWelcomeViaApi(page)
-    await expectWizardVisible(page)
-
-    // Subscription method → provider → explicit model → device flow, via the server
-    // contract (the wizard UI for this flow is covered by component tests).
-    const start = await postJson(page, '/api/onboarding/copilot/start', {})
-    expect(start.status).toBe(200)
-    const { deviceCode, userCode, verificationUri } = start.body as {
-      deviceCode: string
-      userCode: string
-      verificationUri: string
-    }
-    expect(userCode).toBeTruthy()
-    expect(verificationUri).toContain('/login/device')
-
-    const poll1 = await postJson(page, '/api/onboarding/copilot/poll', {
-      deviceCode,
-      modelChat: 'mock-copilot-chat',
-    })
-    expect(poll1.body.status).toBe('pending') // not authorized yet
-
-    const poll2 = await postJson(page, '/api/onboarding/copilot/poll', {
-      deviceCode,
-      modelChat: 'mock-copilot-chat',
-    })
-    expect(poll2.status).toBe(200)
-    expect(poll2.body.status).toBe('connected') // stub authorizes on the second poll
-
-    // Connected: the wizard gate opens — chat, never the wizard.
-    await page.goto('/')
-    await expectChatVisible(page)
-  })
-
-  test('API-key path: catalog provider test + save, then chat via the gateway', async ({
+  test('unconfigured deployment: the wizard is the first screen; API key test + save, then chat via the gateway', async ({
     page,
     context,
   }) => {

@@ -19,7 +19,7 @@ async function searchConsoleScopes(): Promise<string[]> {
       },
     },
     secrets: unused,
-    // SEO binds Jev at load (suggest_subpages, keyword_plan); this spec asks nothing.
+    // SEO binds Clef at load (suggest_subpages, keyword_plan); this spec asks nothing.
     decisions: unused,
     data: unused,
   }

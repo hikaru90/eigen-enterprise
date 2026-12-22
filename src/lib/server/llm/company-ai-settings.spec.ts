@@ -36,12 +36,12 @@ function memoryStore(initial: Partial<CompanyAiSettings> = {}): CompanyAiStore &
 }
 
 const OPPER_LISTED: ReadonlySet<string> = new Set(MODEL_POOL.flatMap((m) => (m.routes.opper ? [m.routes.opper] : [])))
-const OPENROUTER_LISTED: ReadonlySet<string> = new Set(MODEL_POOL.flatMap((m) => (m.routes.openrouter ? [m.routes.openrouter] : [])))
+const CANONICAL_LISTED: ReadonlySet<string> = new Set(MODEL_POOL.flatMap((m) => (m.routes.endpoint ? [m.routes.endpoint] : [])))
 
 /** The company endpoint as Settings → AI reads it (GET /models through slots.ts companyEndpointModels). */
 const endpoint = (baseUrl: string, listed: ReadonlySet<string>): EndpointModels => async () => ({ baseUrl, listed })
 const opperKey = endpoint('https://api.opper.ai/v3/compat', OPPER_LISTED)
-const openRouterKey = endpoint('https://openrouter.ai/api/v1', OPENROUTER_LISTED)
+const gatewayKey = endpoint('https://gateway.example/v1', CANONICAL_LISTED)
 const noEndpoint: EndpointModels = async () => null
 const neverAsked: EndpointModels = async () => {
   throw new Error('eigenInference must not read the company endpoint')
@@ -99,8 +99,8 @@ describe('Settings → AI service', () => {
     const store = memoryStore()
     await onOpper(async () => {
       await setCompanySlotModel('decision', 'ovhcloud/clef-flash', 'o', store, opperKey)
-      await expect(setCompanySlotModel('decision', 'ovhcloud/clef-flash', 'o', store, openRouterKey)).rejects.toThrow(
-        '"ovhcloud/clef-flash" is not listed by your endpoint (openrouter.ai) for the decision slot. It lists no EU model for the decision slot.',
+      await expect(setCompanySlotModel('decision', 'ovhcloud/clef-flash', 'o', store, gatewayKey)).rejects.toThrow(
+        '"ovhcloud/clef-flash" is not listed by your endpoint (gateway.example) for the decision slot. It lists no EU model for the decision slot.',
       )
       await expect(setCompanySlotModel('chat', 'openai/gpt-5-mini', 'o', store, endpoint('https://x.example/v1', new Set(['mistral/deepseek-v4-1-flash-1017'])))).rejects.toThrow(
         /not listed by your endpoint \(x\.example\).*Choose one of: ~deepseek\/deepseek-flash-latest\./,
@@ -117,8 +117,8 @@ describe('Settings → AI service', () => {
   })
 
   it('on its own key the company picks from the pool models its endpoint lists, the endpoint named by its host', async () => {
-    const view = await onOpper(() => readCompanyAiView(memoryStore({ useEigenInference: false }), openRouterKey))
-    expect(view).toMatchObject({ provider: 'endpoint', providerLabel: 'openrouter.ai', endpointError: null })
+    const view = await onOpper(() => readCompanyAiView(memoryStore({ useEigenInference: false }), gatewayKey))
+    expect(view).toMatchObject({ provider: 'endpoint', providerLabel: 'gateway.example', endpointError: null })
     const slot = (name: string) => view.slots.find((s) => s.slot === name)!
     expect(slot('chat')).toMatchObject({ model: '~deepseek/deepseek-flash-latest', available: true })
     expect(slot('chat').options.map((o) => o.id)).toEqual(['~deepseek/deepseek-flash-latest', 'openai/gpt-5-mini', 'qwen/qwen3.8-flash', 'mistralai/mistral-large-4-0'])

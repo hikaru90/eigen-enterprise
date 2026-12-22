@@ -1,5 +1,6 @@
 import type { Deprecation } from './deprecations'
 import { evaluateContract, type ContractChange } from './classify'
+import type { Withdrawal } from './withdrawals'
 import { parseLock, serializeLock, type CoreApiLock } from './lock'
 import { generateSdk } from './sdk-gen'
 
@@ -21,6 +22,7 @@ export type GateFiles = {
 export type GateInput = {
   current: CoreApiLock
   deprecations: readonly Deprecation[]
+  withdrawals: readonly Withdrawal[]
   release: string
   today: string
   files: GateFiles
@@ -48,6 +50,7 @@ function classify(input: GateInput, locked: CoreApiLock) {
     locked,
     current: asWritten(input.current),
     deprecations: input.deprecations,
+    withdrawals: input.withdrawals,
     release: input.release,
     today: input.today,
   })

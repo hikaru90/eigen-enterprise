@@ -1,6 +1,6 @@
 /**
  * Interpret pass for the capture confirmation gate: the LLM writes the interpreted text and the
- * entity preview; the category is a closed-set answer, so Jev decides it from the interpreted
+ * entity preview; the category is a closed-set answer, so Clef decides it from the interpreted
  * text (memory.thought_category, resolveThoughtCategory) — never `task` (wish bb238b3f).
  */
 import { getDb } from '$lib/server/db'

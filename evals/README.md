@@ -93,7 +93,7 @@ How far the company brain is from `plan/phase-company-brain.md` §9, re-measured
 - **Seeding** (`fixture/seed.ts`) goes through the module services; direct writes only where no service can run here (users, the mail domain, received mail via the inbox store, the call + transcript via the calls stores) — listed in the file.
 - **Database**: its own, `ee_eval_brain` on the local test Postgres, dropped, recreated and bootstrapped like a box on every run (≈3 s). Refuses any non-local `DATABASE_URL`.
 - **Suites** (`suites/`): Knows 22 (cited answers), Does 13 (graded on the rows left behind), Keeps 14 leak + 6 judgment. Each item is tagged with its concept layer (act / happen / understand / initiate).
-- **Grading**: structure where structure answers (state rows, markers); a closed-set JSON judge through the gateway otherwise (`judge.ts`, moves to Jev in CB2).
+- **Grading**: structure where structure answers (state rows, markers); a closed-set JSON judge through the gateway otherwise (`judge.ts`, moves to Clef in CB2).
 
 ```bash
 npm run db:up

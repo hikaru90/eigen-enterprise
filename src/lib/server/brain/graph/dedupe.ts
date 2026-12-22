@@ -13,7 +13,7 @@ import { compareNames } from './name-match'
  *   spellings of each other (name-match.ts) — or two organisations so near by vector that one name
  *   can be a translation of the other (DEDUPE_TRANSLATION_DISTANCE). Two different names are never a pair.
  *   → identical names → merged, no model
- *   → else Jev `brain.entity_duplicate` with what the graph observed about both → sure `same` → merge
+ *   → else Clef `brain.entity_duplicate` with what the graph observed about both → sure `same` → merge
  *   (the brain.entity_merge path; decision id logged); sure `different` → remembered; not sure → left
  *   apart (status `waiting`). No one is asked (owner, 2026-12-07).
  *
@@ -115,7 +115,7 @@ export type DedupeStore = {
   liveEntities(ids: string[]): Promise<DedupeEntity[]>
 }
 
-/** What one Jev decision means for the pair. */
+/** What one Clef decision means for the pair. */
 export type PairVerdict = {
   action: 'merge' | 'different' | 'waiting'
   /** null: the names are identical, no model was asked. */
@@ -123,21 +123,21 @@ export type PairVerdict = {
   decidedBy: string | null
 }
 
-export type JevAnswer = { choice: EntityDuplicateChoice; confidence: number; decisionId: string }
+export type ClefAnswer = { choice: EntityDuplicateChoice; confidence: number; decisionId: string }
 
 export type DedupeDeps = {
   store: DedupeStore
   /** Kept between passes: only new names are compared. */
   names: NamePairs
-  /** The company owner: pays for the Jev calls. */
+  /** The company owner: pays for the Clef calls. */
   owner: () => Promise<string>
-  decide: (input: EntityDuplicateInput, payer: string) => Promise<JevAnswer>
+  decide: (input: EntityDuplicateInput, payer: string) => Promise<ClefAnswer>
   /** brain.entity_merge's path (aliases, mentions, activity, the projection), logging the decision. */
   merge: (fromId: string, intoId: string, decisionId: string | null) => Promise<void>
 }
 
 /** Only a sure answer counts; anything else leaves the pair apart. */
-export function verdictOf(r: JevAnswer): PairVerdict {
+export function verdictOf(r: ClefAnswer): PairVerdict {
   if (r.confidence < ENTITY_DUPLICATE_SURE)
     return { action: 'waiting', decisionId: r.decisionId, decidedBy: null }
   return {
@@ -250,7 +250,7 @@ export async function applyAnswer(
 /** Identical names need no model; the row says `name` decided. */
 const IDENTICAL: PairVerdict = { action: 'merge', decisionId: null, decidedBy: 'name' }
 
-async function ask(deps: DedupeDeps, c: DedupeCandidate, owner: string): Promise<JevAnswer> {
+async function ask(deps: DedupeDeps, c: DedupeCandidate, owner: string): Promise<ClefAnswer> {
   const seen = await deps.store.evidence(c.a.id, c.b.id)
   return deps.decide(
     {

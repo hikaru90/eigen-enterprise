@@ -43,9 +43,9 @@ export type DispatchCall = { agentId: string; sessionId: string; input: string; 
 export type Script = (call: DispatchCall, n: number) => string | Promise<string>
 
 /** One decision call the core sent to the gateway (the HTTP body). */
-export type JevRequest = { model: string; state: string; questions: Record<string, { type: string; instructions?: string; criteria: Record<string, string> }> }
+export type ClefRequest = { model: string; state: string; questions: Record<string, { type: string; instructions?: string; criteria: Record<string, string> }> }
 /** The decision model's answer to question `id` (n-th of the call): [choice, confidence]. */
-export type JevAnswer = (id: string, n: number) => ['yes' | 'no', number]
+export type ClefAnswer = (id: string, n: number) => ['yes' | 'no', number]
 
 /** The co-worker turns' handle (CoworkerTurnsHandle in ee-mod-coworkers), as its start() keeps it on globalThis. */
 export type TurnsHandle = {
@@ -110,10 +110,10 @@ export async function coworkersOnPostgres(opts: { mode?: ApprovalMode } = {}) {
   const tag = `${Date.now().toString(36)}${Math.random().toString(16).slice(2, 6)}`
 
   // ── The decision model on the mock gateway's decision endpoint (Opper's shape) ──────────────────────────────────────────────
-  const jev = {
-    requests: [] as JevRequest[],
+  const clef = {
+    requests: [] as ClefRequest[],
     /** Per question; default: every question "yes" at 0.9. */
-    answer: ((): JevAnswer => () => ['yes', 0.9])(),
+    answer: ((): ClefAnswer => () => ['yes', 0.9])(),
     /** The endpoint answers 500 (a gateway failure). */
     fail: false,
   }
@@ -123,13 +123,13 @@ export async function coworkersOnPostgres(opts: { mode?: ApprovalMode } = {}) {
     req.on('end', () => {
       let out: { status: number; headers?: Record<string, string>; body: unknown } = { status: 404, body: {} }
       if (req.url?.endsWith('/v1/systemone')) {
-        const body = JSON.parse(raw) as JevRequest
-        jev.requests.push(body)
-        if (jev.fail) out = { status: 500, body: { error: { message: 'gateway down', code: 500 } } }
+        const body = JSON.parse(raw) as ClefRequest
+        clef.requests.push(body)
+        if (clef.fail) out = { status: 500, body: { error: { message: 'gateway down', code: 500 } } }
         else {
           const markers = Object.keys(body.questions)
             .map((id, n) => {
-              const [choice, confidence] = jev.answer(id, n)
+              const [choice, confidence] = clef.answer(id, n)
               return `[mock-decide:${id}=${choice}@${confidence}]`
             })
             .join(' ')
@@ -154,9 +154,9 @@ export async function coworkersOnPostgres(opts: { mode?: ApprovalMode } = {}) {
     sw.source = null
     sw.ledgerDown = false
     sw.authorRefusal.clear()
-    jev.fail = false
-    jev.answer = () => ['yes', 0.9]
-    jev.requests.length = 0
+    clef.fail = false
+    clef.answer = () => ['yes', 0.9]
+    clef.requests.length = 0
     current.clear()
     calls.length = 0
     turns.script = () => 'On it.'
@@ -626,7 +626,7 @@ export async function coworkersOnPostgres(opts: { mode?: ApprovalMode } = {}) {
     },
     approvals,
     operator,
-    jev,
+    clef,
     calls,
     turns,
     loads: () => loads,
@@ -655,7 +655,7 @@ export async function coworkersOnPostgres(opts: { mode?: ApprovalMode } = {}) {
     notices,
     decisions,
     /** The decision model's calls about this test's conversations (their state names the channel). */
-    jevRequests: () => jev.requests.filter((r) => [...current].some((id) => channelNames.has(id) && r.state.includes(`#${channelNames.get(id)}`))),
+    clefRequests: () => clef.requests.filter((r) => [...current].some((id) => channelNames.has(id) && r.state.includes(`#${channelNames.get(id)}`))),
     spend,
     costRows,
     routes,

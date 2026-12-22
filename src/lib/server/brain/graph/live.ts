@@ -10,7 +10,7 @@ import { pgResolverStore } from './store'
 
 /**
  * The company graph's live wiring: every model call goes through the gateway (embeddings,
- * extraction, the reranker) or Jev (brain.entity_same, decision_log), on the company's provider,
+ * extraction, the reranker) or Clef (brain.entity_same, decision_log), on the company's provider,
  * billed to the item's owner — the company owner for a company-owned item (like brain.meta_level).
  * Text is sealed with the company key; the AAD names the owner (or `company`).
  */
@@ -38,23 +38,23 @@ export async function embedAs(payer: string, text: string, task: 'brain.company_
 }
 
 /**
- * Shadow kinds with no current judge return `observed`; the graph acts on Jev's observed choice (the
+ * Shadow kinds with no current judge return `observed`; the graph acts on Clef's observed choice (the
  * graph is itself in shadow, like brain.entity_same). No answer fails the item — not retried
  * (intake/pass.ts isTransientFailure), it waits for the item's next version or brain.intake_retry.
  */
-function jevChoice<C extends string>(r: DecisionResult<C>, kind: string): C {
+function clefChoice<C extends string>(r: DecisionResult<C>, kind: string): C {
   if (r.outcome === 'decided') return r.choice
-  if (r.outcome === 'observed' && r.jev) return r.jev.choice
-  throw new Error(`${kind}: Jev gave no answer.`)
+  if (r.outcome === 'observed' && r.clef) return r.clef.choice
+  throw new Error(`${kind}: Clef gave no answer.`)
 }
 
-/** The extraction's engines for one payer (already inside asPayer): Jev for every closed set, the gateway for the names. */
+/** The extraction's engines for one payer (already inside asPayer): Clef for every closed set, the gateway for the names. */
 export function liveGraphReader(payer: string): GraphReader {
   const opts = { requestedBy: payer, subjectUserId: null, judge: { none: true as const } }
   return {
     async worthReading(part) {
       const { decide } = await import('$lib/server/decisions/decide')
-      return jevChoice(await decide(brainGraphWorthReading, part, opts), brainGraphWorthReading.id) === 'yes'
+      return clefChoice(await decide(brainGraphWorthReading, part, opts), brainGraphWorthReading.id) === 'yes'
     },
     async names(part) {
       const { llmChatCompletion } = await import('$lib/server/llm/llm-client')
@@ -72,12 +72,12 @@ export function liveGraphReader(payer: string): GraphReader {
     async kinds(part, names) {
       const { decideMany } = await import('$lib/server/decisions/decide')
       const rs = await decideMany(brainEntityKind, names.map((name) => ({ input: { part, name } })), opts)
-      return rs.map((r) => jevChoice(r, brainEntityKind.id))
+      return rs.map((r) => clefChoice(r, brainEntityKind.id))
     },
     async relations(part, pairs) {
       const { decideMany } = await import('$lib/server/decisions/decide')
       const rs = await decideMany(brainEntityRelation, pairs.map((p) => ({ input: { part, ...p } })), opts)
-      return rs.map((r) => jevChoice(r, brainEntityRelation.id))
+      return rs.map((r) => clefChoice(r, brainEntityRelation.id))
     },
   }
 }
@@ -95,11 +95,11 @@ export function liveCompilerDeps(db: AppDatabase): CompilerDeps {
       const r = await asPayer(payer, () =>
         decide(brainEntitySame, { mention, candidate: { id: candidate.id, label: candidate.label, kind: candidate.kind, aliases } }, { requestedBy: payer, subjectUserId: null, judge: { none: true } }),
       )
-      // Shadow with no current judge returns `observed`: the compiler acts on Jev's observed choice,
+      // Shadow with no current judge returns `observed`: the compiler acts on Clef's observed choice,
       // because the company graph itself is in shadow (served to no turn until W6 decides).
-      // Jev's confidence goes along: resolve.ts attaches only on a sure `same` (ENTITY_SAME_SURE).
+      // Clef's confidence goes along: resolve.ts attaches only on a sure `same` (ENTITY_SAME_SURE).
       if (r.outcome === 'decided') return { choice: r.choice, confidence: r.source === 'jev' ? r.confidence : null, decisionId: r.decisionId }
-      if (r.outcome === 'observed' && r.jev) return { choice: r.jev.choice, confidence: r.jev.confidence, decisionId: r.decisionId }
+      if (r.outcome === 'observed' && r.clef) return { choice: r.clef.choice, confidence: r.clef.confidence, decisionId: r.decisionId }
       throw new Error(`brain.entity_same gave no decision (${r.outcome})`)
     },
     // Through the compiler's own handle: the tick runs with no request, so getDb() is not there.

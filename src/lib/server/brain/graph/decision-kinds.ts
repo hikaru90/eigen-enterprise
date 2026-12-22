@@ -5,10 +5,10 @@ import { defineDecisionKind } from '$lib/server/decisions/kind'
 /**
  * `brain.entity_same` (plan/phase-brain-wiki.md W2, step 3): is a name found in a company item the
  * same real-world thing as an existing company-graph entity that is close to it? A closed-set
- * question, so Jev's (AGENTS.md "decision shape picks the engine"). Asked once per near candidate
- * (resolve.ts); when Jev answers `different` for every candidate the name becomes a new entity —
+ * question, so Clef's (AGENTS.md "decision shape picks the engine"). Asked once per near candidate
+ * (resolve.ts); when Clef answers `different` for every candidate the name becomes a new entity —
  * so "new" is the outcome of all-different, not a third choice of one pairwise question.
- * Shadow (not yet reviewed), and still the compiler acts on Jev's observed answer: the company graph
+ * Shadow (not yet reviewed), and still the compiler acts on Clef's observed answer: the company graph
  * is itself in shadow — no production turn reads it until W6 (plan/phase-brain-wiki.md) decides.
  */
 
@@ -43,7 +43,7 @@ export const brainEntitySame = defineDecisionKind<EntitySameInput, 'same' | 'dif
   logInput: (input) => ({ candidateId: input.candidate.id, kind: input.mention.kind }),
 })
 
-// ─── extraction (owner, 2026-12-10: Jev decides, the LLM only copies names out) ──
+// ─── extraction (owner, 2026-12-10: Clef decides, the LLM only copies names out) ──
 //
 // Shadow, and still acted on (like brain.entity_same above): no production turn reads the company
 // graph yet. Every kind reads one part of the item (extract.ts GraphPart); the log keeps the item id,

@@ -1383,6 +1383,10 @@ select:not([multiple]):not([size]):not([data-slot]) {
 [data-page-head] [data-testid='module-status']:has(> [data-slot='badge-dot'].bg-success) {
   display: none;
 }
+/* No "?" next to a title (owner 2026-12-22): the same for the modules' own copies until their next build. */
+[data-page-head] [data-testid='page-info'] {
+  display: none;
+}
 /* A switched-off module's title (PageTitle muted). */
 [data-page-head] .mark[data-muted] {
   color: var(--muted-foreground);

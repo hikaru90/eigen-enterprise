@@ -26,7 +26,7 @@ const MIME_TO_FORMAT: Record<string, string> = {
 }
 
 /**
- * Maps browser/server MIME type to OpenRouter/EuRouter `input_audio.format`.
+ * Maps browser/server MIME type to the transcription audio format (opper.ts).
  */
 export function sttFormatFromMime(mime: string): string | null {
   const normalized = mime.trim().toLowerCase().split(';')[0]?.trim() ?? ''

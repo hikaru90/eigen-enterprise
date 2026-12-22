@@ -75,8 +75,9 @@ test('every area page wears the one page header', async ({ page, context }) => {
     await page.goto(path)
     await expect(header(page).getByRole('heading', { level: 1, name: title })).toBeVisible()
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
-    // The dashboard keeps its one-line subline; every area's explanation sits behind the "?" by its title.
-    await expect(header(page).getByTestId(path === '/' ? 'page-description' : 'page-info')).toBeVisible()
+    // The dashboard keeps its one-line subline; no area has a "?" by its title (owner 2026-12-22).
+    if (path === '/') await expect(header(page).getByTestId('page-description')).toBeVisible()
+    else await expect(header(page).getByTestId('page-info')).toHaveCount(0)
     if (nav) {
       // Tabs sit BELOW the title, exactly one current.
       const tabs = page.getByTestId(nav)

@@ -195,7 +195,7 @@
   const reminders = $derived(dashboard.reminders)
   // AI co-workers' finished proactive work (rhythms, assignments) for this person (C6).
   const coworkerNotices = $derived(dashboard.coworkerNotices)
-  // Decision questions asked of this person: Jev was unsure, the person answers from the closed set (CB2, decisions.answer).
+  // Decision questions asked of this person: Clef was unsure, the person answers from the closed set (CB2, decisions.answer).
   const decisionQuestions = $derived(dashboard.decisionQuestions)
   // The company's own modules: a failed one, a deploy waiting for an admin, the owner's sharing OK (U2).
   const moduleNotices = $derived(dashboard.moduleNotices)

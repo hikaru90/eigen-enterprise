@@ -3,7 +3,7 @@ import { strictToolSchema, toolInputJsonSchema } from '$lib/kernel/openapi'
 import type { ToolDescriptor } from '$lib/kernel/types'
 
 /**
- * The one door's route, handed to the one chat turn it opened (POST /api/chat `routedAs`). Jev
+ * The one door's route, handed to the one chat turn it opened (POST /api/chat `routedAs`). Clef
  * already decided the words are a reminder (memory.route_input), so the brain need not search for
  * the tool (measured: "erinnere mich an Gewerbehaftpflicht abschließen" took 7 model steps to find
  * and run one tool). For that turn only — nothing is pinned — the input is headed by the route, the

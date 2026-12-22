@@ -2,9 +2,8 @@ import type { AiTaskId } from '$lib/ai-usage/tasks'
 import { LlmHttpError } from './errors'
 
 /**
- * Linkup search (https://docs.linkup.so, `POST https://api.linkup.so/v1/search`, Bearer key): the web
- * search eigenInference rents when its provider (Opper) offers none (owner, 2026-12-07: replaces
- * Linkup). Depth `standard` with a sourced answer; Linkup reports no price per call, so each search
+ * Linkup search (https://docs.linkup.so, `POST https://api.linkup.so/v1/search`, Bearer key): every
+ * web search runs on it (web-search.ts; owner, 2026-12-07 and 2026-12-22). Depth `standard` with a sourced answer; Linkup reports no price per call, so each search
  * is costed at {@link LINKUP_SEARCH_USD} (its list price, checked 2026-12-07; errors are free) and
  * written to the cost ledger like every eigenInference call. The key is never logged.
  *

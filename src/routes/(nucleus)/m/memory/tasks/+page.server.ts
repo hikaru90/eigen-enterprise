@@ -20,7 +20,7 @@ import { loadTimelinePageData } from '../../../../timeline/timeline-page-load'
 /**
  * Memory › Tasks (owner 2026-12-20, the Projects · Tasks tabs): one list over the task stores that
  * stay separate underneath — my own tasks (the timeline's task thoughts), tasks assigned between
- * members, and handovers, follow-ups and due reminders (memory.my_work) — each read once per
+ * members, and follow-ups and due reminders (memory.my_work) — each read once per
  * request and scoped by the top-right date range.
  */
 export const load: PageServerLoad = async (event) => {

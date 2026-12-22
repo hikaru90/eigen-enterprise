@@ -55,8 +55,8 @@ export const COWORKER_DOES_PASSING: readonly string[] = ['CD01', 'CD02', 'CD03',
  * question pass when no two are closer than this cosine similarity of their
  * embeddings (the install's embedding model, through the gateway). Chosen at
  * C8 (2026-11-23) before any real-model run: set it to the measured value on
- * the first per-release run. Jev's "do these take distinct positions?" is the
- * TODO slot `different.jevJudge` (CB2), not a replacement for this.
+ * the first per-release run. Clef's "do these take distinct positions?" is the
+ * TODO slot `different.clefJudge` (CB2), not a replacement for this.
  */
 export const DIFFERENT_MAX_PAIRWISE_COSINE = 0.9
 

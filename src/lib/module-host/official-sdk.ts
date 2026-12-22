@@ -1,6 +1,5 @@
 import type postgres from 'postgres'
 import type * as Sdk from '../../../contracts/sdk/official'
-import type * as HubKit from '../../../contracts/sdk/official/hub-kit'
 import type * as BrandThemeSdk from '../../../contracts/sdk/official/brand-theme'
 import { bindOfficialHost } from '../../../contracts/sdk/official/host'
 import { bindPageHost } from '../../../contracts/sdk/official/pages'
@@ -52,8 +51,8 @@ export function bindCoreOfficialHost(): void {
 
 /** The SDK part of one module's context. `db` is the module's own connection (throws where there is none). */
 export type OfficialSdkServices = Pick<Sdk.OfficialModuleContext, 'moduleId' | 'events' | 'data' | 'people' | 'llm' | 'push'> & {
-  /** The makers' hub modules' services (contracts/sdk/official/hub.ts, read with hubServices(ctx)). */
-  hub: Sdk.HubServices & { moduleHub: HubKit.ModuleHubServices }
+  /** Background ticks, this server's origin and the relay protocol (contracts/sdk/official/hub.ts, read with hubServices(ctx)). */
+  hub: Sdk.HubServices
   /** This install and its company (contracts/sdk/official/install.ts, read with installOf(ctx)). */
   install: Sdk.InstallServices
 }
@@ -506,7 +505,7 @@ export type _SdkConformanceContacts = [
   Assert<import('$lib/server/llm/errors').LlmHttpError extends { name: string; status: number } ? true : false>,
 ]
 
-// ── wave 4a (appended): the box side of product signals, and module decision kinds ─────────────
+// ── wave 4a (appended): the company's own traces, and module decision kinds ─────────────
 // The implementations are in ./box-traces.ts (like ./hub-services.ts); context.ts puts them on ctx.
 export { officialBoxTraces, officialDecisions } from './box-traces'
 
@@ -725,8 +724,6 @@ export const MODULE_JOB_TYPES: Readonly<Record<string, readonly import('$lib/ser
   calendar: ['calendar_mail_proposal'],
   // modules/drive/memory-reindex.ts: re-index a saved Memory document off the save's response (drive step 2)
   drive: ['drive_memory_reindex'],
-  // modules/module-hub/live.ts: summarize a submitted module for its makers (hub-services.ts moduleHub.jobs)
-  'module-hub': ['module_hub_summarize'],
 }
 
 export function moduleJobType(moduleId: string, jobType: string): import('$lib/server/db/schema').UserJobType {
@@ -838,7 +835,8 @@ export const officialSdkAgentRuntime: Sdk.ModuleAgentRuntimeService = {
   models: {
     chatModels: () => chatModels(),
     notInChatPool: (model) => (isPoolModel('chat', model) ? null : new ModelNotInPoolError('chat', model).message),
-    recommendedChat: (provider) => recommendedModel('chat', provider),
+    // `openrouter`: the old name modules still pass for a company's own endpoint (never a call to OpenRouter).
+    recommendedChat: (provider) => recommendedModel('chat', provider === 'openrouter' ? 'endpoint' : provider),
   },
   modelFailures: {
     facing: (message, eigenInference) => facingErrorMessage(message, { eigenInference }),
@@ -925,7 +923,7 @@ export type _SdkConformanceCoworkersIdentity = [
   Assert<Same<Sdk.CoworkerStagedAvatar, import('$lib/server/profile/avatar').StagedAvatar>>,
   Assert<import('$lib/server/memory/assigned-tasks/service').AssignedTaskView extends Sdk.CoworkerAssignedTask ? true : false>,
   Assert<Same<import('../../../contracts/sdk/official/published/coworkers/ports').CoworkerTaskEvent, import('$lib/server/memory/assigned-tasks/service').CoworkerTaskEvent>>,
-  Assert<Same<Parameters<Sdk.CoworkerModels['recommendedChat']>[0], import('$lib/server/llm/model-pool').PoolProvider>>,
+  Assert<Same<Parameters<Sdk.CoworkerModels['recommendedChat']>[0], import('$lib/server/llm/model-pool').PoolProvider | 'openrouter'>>,
   Assert<Same<Sdk.CoworkerWeekday, import('$lib/server/memory/reminders/schedule').Weekday>>,
   Assert<Same<Sdk.CoworkerWeeklySchedule, import('$lib/server/memory/reminders/schedule').WeeklySchedule>>,
 ]

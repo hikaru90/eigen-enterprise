@@ -13,8 +13,8 @@ import { compiledVersion, removeContent, writeContent } from './store'
  * job-queue tick (./tick.ts). Per item version, idempotent:
  *
  *   deleted → remove its content (mentions + activity cascade) and its projection;
- *   otherwise → embed + extract (Jev gate, names from the gateway, Jev kinds + relations) → resolve each name (resolve.ts: members by structure,
- *   then address identifier / key / alias / Jev), the hinted members and structured addresses → write content, mentions, activity
+ *   otherwise → embed + extract (Clef gate, names from the gateway, Clef kinds + relations) → resolve each name (resolve.ts: members by structure,
+ *   then address identifier / key / alias / Clef), the hinted members and structured addresses → write content, mentions, activity
  *   (one transaction) → project to AGE.
  *
  * A version the graph already holds is not compiled again. A pass (../intake/pass.ts) claims up to
@@ -34,7 +34,7 @@ export type CompilerDeps = {
   embedContent: (payer: string, text: string) => Promise<number[]>
   /** An entity label's vector (gateway embedding). */
   embedLabel: (payer: string, label: string) => Promise<number[]>
-  /** Jev gate, the names (gateway), Jev kinds and relations (extract.ts); `id`/`source` go to the decision log. */
+  /** Clef gate, the names (gateway), Clef kinds and relations (extract.ts); `id`/`source` go to the decision log. */
   extract: (payer: string, item: GraphItemRef) => Promise<GraphExtraction>
   same: (payer: string) => ResolverDeps['same']
   seal: (item: BrainQueueItem, plaintext: string) => Promise<string>
@@ -49,7 +49,7 @@ export type CompilerDeps = {
 
 export type CompileOutcome = 'compiled' | 'removed' | 'unchanged'
 
-/** The model-call budget of one pass (embeddings, extraction, Jev): the pass starts no new item once it is spent. 12 per item, as before (120 for 10). */
+/** The model-call budget of one pass (embeddings, extraction, Clef): the pass starts no new item once it is spent. 12 per item, as before (120 for 10). */
 export const MAX_CALLS_PER_TICK = 480
 
 export function contentText(item: { title: string; text: string }): string {

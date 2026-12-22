@@ -29,13 +29,13 @@ software, and the core can't be tested against all of them. The design follows f
 
 `assistant`, `chat-gateway` (Telegram), `company-modules` (the tools for building company modules),
 `email` (also the `owlery` namespace), `members`, `memory` (also `tasks`, `reminders`, `questions`,
-`handover`, `brain`) and `orchestrator` (the agent's own hands: repo worktrees and the build log).
+`brain`) and `orchestrator` (the agent's own hands: repo worktrees and the build log).
 
 ### Official modules
 
-`brand`, `calendar`, `calls`, `connect-hub`, `contacts`, `contribute`, `contribute-hub`, `coworkers`,
-`crm`, `demo`, `domains`, `drive`, `messages`, `module-hub`, `recap`, `repos`, `search-console`,
-`support`, `trace-hub`, `traces`, `website`. The current versions are in
+`brand`, `calendar`, `calls`, `contacts`, `contribute`, `coworkers`, `crm`, `demo`, `domains`, `drive`,
+`messages`, `recap`, `repos`, `search-console`, `support`, `traces`, `website`. (The makers' hubs for
+wishes, modules and sign-in run on eigenEnterprise Cloud, never on a company's server.) The current versions are in
 [`modules.lock.json`](../../modules.lock.json):
 
 ```json
@@ -112,6 +112,7 @@ Everything a module may rely on is in `contracts/`:
 | `core-api.lock.json` | Every tool and event of the contract, with its shape |
 | `sdk/` | The SDK modules import as `eigen-sdk/*` (`official`, `official/ui`, `official/test-kernel`, …); `sdk/core-api.ts` is generated |
 | `deprecations.ts` | Each breaking change: what, since when, its replacement, and `howToMigrate` (written for an agent) |
+| `withdrawals.ts` | Whole tools the owner removed at once, without a window or a major bump: which, when approved, why |
 | `conformance/` | Checks that every locked tool, event and slot still exists with a compatible shape |
 | `host-surface.lock.json` | The core files an in-process bundle may resolve |
 
@@ -123,7 +124,9 @@ Everything a module may rely on is in `contracts/`:
 - Additions bump the minor version of `CORE_API_VERSION`. Run `npm run contract:lock` to regenerate the
   lock and the SDK.
 - A breaking change needs an entry in `deprecations.ts` with `howToMigrate`, a deprecation window
-  (the old shape keeps working meanwhile) and then a major bump.
+  (the old shape keeps working meanwhile) and then a major bump. The one exception is a whole tool the
+  owner approved removing at once, listed by its exact name in `withdrawals.ts`; never add one without
+  that approval.
 - `npm run contract:check` (part of the gate) fails on a refused change, a stale lock or a stale SDK.
 
 ## Changing an official module

@@ -1,121 +1,21 @@
-import { lifecycleStatusEnum, type LifecycleStatus } from '$lib/server/db/brain.schema'
 import { llmChatCompletion, type ChatMessage } from '$lib/server/llm/llm-client'
 import { extractChatContent } from '$lib/server/ontology/llm-json'
 
-/** @deprecated Use LifecycleStatus from brain.schema */
-export type ThoughtLifecycleStatus = LifecycleStatus
-
-const LIFECYCLE_COMPLETE_COMMANDS = [
-  'mark as completed',
-  'mark as complete',
-  'mark complete',
-  'mark as done',
-  'mark done',
-  'set as done',
-  'set to done',
-  'set to completed',
-  'set to complete',
-] as const
-
-const LIFECYCLE_OPEN_COMMANDS = ['reopen', 'mark as open', 'set to open'] as const
-
-const LIFECYCLE_ARCHIVE_COMMANDS = [
-  'archive',
-  'mark as archived',
-  'dismiss',
-  'not relevant',
-  'no longer relevant',
-  'irrelevant',
-  'outdated',
-  'out of date',
-  'not up to date',
-  'remove from active',
-  'soft delete',
-  'soft-delete',
-  'delete',
-] as const
-
-/** Strip polite / deictic filler so protocol verbs still match (e.g. "please mark this thought as done"). */
-function normalizeLifecycleProtocolText(editRequest: string): string {
-  return editRequest
-    .trim()
-    .toLowerCase()
-    .replace(/^(please|kindly|can you|could you)\s+/i, '')
-    .replace(/\b(this|that|the)\s+(thought|todo|to-do|task|item|memory|one)\b/g, '')
-    .replace(/\b(this|that|it)\b/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-function matchesLifecycleCommand(
-  normalized: string,
-  command: string,
-  opts?: { exactOnly?: boolean },
-): boolean {
-  if (opts?.exactOnly) {
-    return normalized === command
-  }
-  return (
-    normalized === command ||
-    normalized.startsWith(`${command} `) ||
-    normalized.startsWith(`${command}—`) ||
-    normalized.startsWith(`${command}-`)
-  )
-}
-
-/**
- * Recognize explicit lifecycle edit commands (MCP/UI protocol).
- * Not semantic classification of thought content — only routes known status verbs.
- * Category is irrelevant: any thought may be completed or archived.
- */
-export function parseLifecycleEditRequest(editRequest: string): LifecycleStatus | null {
-  const normalized = normalizeLifecycleProtocolText(editRequest)
-  if (!normalized) return null
-
-  for (const command of LIFECYCLE_COMPLETE_COMMANDS) {
-    if (matchesLifecycleCommand(normalized, command)) {
-      return 'completed'
-    }
-  }
-  for (const command of LIFECYCLE_OPEN_COMMANDS) {
-    if (matchesLifecycleCommand(normalized, command)) {
-      return 'open'
-    }
-  }
-  for (const command of LIFECYCLE_ARCHIVE_COMMANDS) {
-    // Bare "delete" only after filler stripping ("delete this thought" → "delete").
-    // Do not treat "delete the second sentence" as archive.
-    const exactOnly = command === 'delete'
-    if (matchesLifecycleCommand(normalized, command, { exactOnly })) {
-      return 'archived'
-    }
-  }
-  return null
-}
-
 export type AppliedThoughtEdit = {
   rawText: string
-  /** When set, merged into thought.metadata.status */
-  status?: LifecycleStatus | null
   /** Short description of what changed (for chat traceability). */
   summary: string
 }
 
-function parseAppliedEditJson(text: string, fallbackRaw: string): AppliedThoughtEdit {
+function parseAppliedEditJson(text: string): AppliedThoughtEdit {
   let trimmed = text.trim()
   const fence = trimmed.match(/^```(?:json)?\s*\n?([\s\S]*?)```\s*$/)
   if (fence) trimmed = fence[1].trim()
 
   const parsed = JSON.parse(trimmed) as Record<string, unknown>
-  const rawText = typeof parsed.rawText === 'string' ? parsed.rawText.trim() : fallbackRaw
+  const rawText = typeof parsed.rawText === 'string' ? parsed.rawText.trim() : ''
   if (!rawText) {
     throw new Error('LLM edit response missing non-empty rawText')
-  }
-  let status: LifecycleStatus | null | undefined
-  if (lifecycleStatusEnum.includes(parsed.status as LifecycleStatus)) {
-    status = parsed.status as LifecycleStatus
-  } else if (parsed.status === null) {
-    status = null
   }
 
   const summary =
@@ -123,18 +23,17 @@ function parseAppliedEditJson(text: string, fallbackRaw: string): AppliedThought
       ? parsed.summary.trim()
       : 'Thought updated.'
 
-  return { rawText, status, summary }
+  return { rawText, summary }
 }
 
 /**
- * Resolve a natural-language edit request against existing thought text.
- * Completion-only requests preserve body text and set metadata.status.
+ * Writes the thought's new text from a change request in plain words. It only writes: whether the
+ * request also completes, reopens or archives the thought is decided before, by the decision model
+ * (thought-edit-intent.ts), and a request that only does that never comes here.
  */
 export async function applyThoughtEditRequest(input: {
   userId: string
   existingRawText: string
-  existingNormalizedText: string
-  category: string
   editRequest: string
 }): Promise<AppliedThoughtEdit> {
   const editRequest = input.editRequest.trim()
@@ -144,7 +43,6 @@ export async function applyThoughtEditRequest(input: {
 
   console.info('[capture.edit.llm] request', {
     userId: input.userId,
-    category: input.category,
     editRequestChars: editRequest.length,
     existingRawLen: input.existingRawText.length,
   })
@@ -153,25 +51,19 @@ export async function applyThoughtEditRequest(input: {
     {
       role: 'system',
       content: [
-        'You apply a natural-language edit to a stored personal thought.',
+        'You apply a natural-language edit to the text of a stored personal thought.',
         'Return JSON only:',
-        `{ "rawText": "<full updated thought body>", "status": ${lifecycleStatusEnum.map((s) => `"${s}"`).join(' | ')} | null, "summary": "<one sentence: what changed>" }`,
+        '{ "rawText": "<full updated thought body>", "summary": "<one sentence: what changed>" }',
         'Rules:',
         '- rawText must be the complete updated thought, not the edit instruction alone.',
-        '- Category is metadata only. Never refuse a status change because the category is not "task" — thoughts, ideas, observations, and tasks are interchangeable for done/archive/delete.',
-        '- When marking done/complete/finished, keep the original meaning; set status to "completed" unless the user also rewrites the text.',
-        '- When archiving, dismissing, deleting, or calling something irrelevant/outdated/not up to date, set status to "archived" (soft-remove; same outcome as delete_thought).',
+        '- Change only the text. If the request also says the thought is done, open again, archived or deleted, that is handled elsewhere: never write it into the text.',
         '- Do not invent facts beyond the edit request.',
-        '- summary must name the concrete change (e.g. marked complete, fixed typo, shortened).',
+        '- summary must name the concrete change to the text (e.g. fixed typo, shortened).',
       ].join('\n'),
     },
     {
       role: 'user',
-      content: [
-        `Category (informational only — does not restrict status): ${input.category}`,
-        `Current text:\n${input.existingRawText}`,
-        `Edit request: ${editRequest}`,
-      ].join('\n\n'),
+      content: [`Current text:\n${input.existingRawText}`, `Edit request: ${editRequest}`].join('\n\n'),
     },
   ]
 
@@ -185,10 +77,9 @@ export async function applyThoughtEditRequest(input: {
 
   const content = extractChatContent(response)
   try {
-    const parsed = parseAppliedEditJson(content, input.existingRawText)
+    const parsed = parseAppliedEditJson(content)
     console.info('[capture.edit.llm] parsed', {
       userId: input.userId,
-      status: parsed.status ?? null,
       summaryChars: parsed.summary.length,
       rawTextLen: parsed.rawText.length,
       textUnchanged: parsed.rawText === input.existingRawText,

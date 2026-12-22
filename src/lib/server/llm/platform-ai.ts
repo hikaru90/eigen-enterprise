@@ -13,9 +13,8 @@
  * route): `/chat/completions`, `/embeddings`, decisions at `<base>/v1/systemone` (the Decisions body
  * unchanged), and speech beside the compat API at `<origin>/v3/audio/transcriptions` and
  * `/v3/audio/speech` (JSON in, JSON out; stt-tts in llm-client.ts). Cost: `usage.cost`, else the
- * `x-opper-cost` header (embeddings, decisions). The OpenRouter shapes in the gateway (Decisions
- * `/alpha/decisions`, the `web` plugin, session pinning, `input_audio` speech) serve only a
- * company's own endpoint (BYOK) whose model list names OpenRouter's ids (slots.ts endpointRoute).
+ * `x-opper-cost` header (embeddings, decisions). Speech and decisions on a company's
+ * own endpoint (BYOK) take the same shapes: only Opper serves those models (slots.ts endpointRoute).
  * Per-call cost is always provider-reported, shown per call in Activity.
  *
  * What each secret does since CB1:
@@ -127,14 +126,15 @@ export function readPlatformAiConfig(env: Record<string, string | undefined>): P
 }
 
 /**
- * Web search on eigenInference (owner decisions 2026-11-28, 2026-12-07): Opper offers none, so the hosting
- * rents Linkup (https://api.linkup.so/v1/search) with one platform key, fleet
- * `platformAi.searchLinkupApiKey`. Optional and independent of the four PLATFORM_LLM_*: present
- * → web.search on eigenInference runs on Linkup; absent → web.search on Opper fails loud.
+ * Web search (owner decisions 2026-11-28, 2026-12-07, 2026-12-22): always Linkup
+ * (https://api.linkup.so/v1/search) with the server's key, whichever AI provider the company runs
+ * on. On a hosted box the hosting rents it (fleet `platformAi.searchLinkupApiKey`); a self-hosted
+ * server sets its own. Optional and independent of the four PLATFORM_LLM_*: absent → web.search
+ * fails loud.
  */
 export const PLATFORM_SEARCH_LINKUP_API_KEY_ENV = 'PLATFORM_SEARCH_LINKUP_API_KEY' as const
 
-/** The platform Linkup key, or null when the hosting sent none. Never a default. */
+/** The server's Linkup key, or null when none is set. Never a default. */
 export function readPlatformSearchLinkupKey(env: Record<string, string | undefined>): string | null {
   const value = env[PLATFORM_SEARCH_LINKUP_API_KEY_ENV]?.trim() ?? ''
   return value === '' ? null : value

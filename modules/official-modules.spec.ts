@@ -17,6 +17,6 @@ describe('official modules', () => {
 
   it('modules/ holds no official module source: every official module is pinned in modules.lock.json', () => {
     expect(officialModuleIds()).toEqual([])
-    expect(lockedModuleIds()).toHaveLength(21) // 19 moved out of the core + support and crm (born in their own repos, 2026-12-14/15)
+    expect(lockedModuleIds()).toHaveLength(17) // 15 moved out of the core + support and crm (born in their own repos, 2026-12-14/15); the makers' four hubs left on 2026-12-22
   })
 })

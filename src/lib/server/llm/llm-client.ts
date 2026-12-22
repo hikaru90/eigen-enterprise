@@ -119,9 +119,6 @@ function assertAttachmentsOnUserMessages(messages: ChatMessage[]): void {
   }
 }
 
-/** Providers with no embeddings endpoint — memory features need a different provider. */
-const NO_EMBEDDING_PROVIDERS = new Set(['github_copilot'])
-
 export {
   extractGatewayReportedCostUsd,
   gatewayReportedCostUsdForLog,
@@ -279,7 +276,7 @@ function requestTimeoutMs(): number {
 
 /**
  * Speech to text has its own budget (wish 671fb8e9): a call's 30 s microphone
- * chunk on the speech-to-text model of the time (via OpenRouter) took up to ~45 s in the
+ * chunk on the speech-to-text model of the time took up to ~45 s in the
  * activity log, and one attempt ran past the 60 s chat budget
  * (LLM_REQUEST_TIMEOUT_MS) only to succeed in 41 s on the next — the
  * provider queues, it does not hang. 150 s covers a 60 s chunk (MAX_CHUNK_MS)
@@ -506,13 +503,13 @@ function chatModelOverride(requested: string): string {
 /**
  * The model a chat call sends. On eigenInference and the endpoint: the company's chat slot (a
  * pool model), unless the caller is a dedicated tool identity with an explicit model. An
- * onboarding provider outside the pool's namespace (Copilot, a models.dev provider) routes by
+ * onboarding provider outside the pool's namespace (a models.dev provider) routes by
  * its own saved model name.
  */
 async function chatRoutingConfig(target: SlotTarget, requestedOverride?: string): Promise<RoutingConfig> {
   const modelOverride = requestedOverride === undefined ? undefined : chatModelOverride(requestedOverride)
   if (target.model) {
-    // A pool model goes out under the id its provider routes it by (Opper's EU id, OpenRouter's id).
+    // A pool model goes out under the id its provider routes it by (Opper's EU id, the canonical id on an own endpoint).
     if (modelOverride) return { model: slotRoute(target, modelOverride), poolModel: modelOverride }
     return { model: slotWireModel(target), poolModel: target.model }
   }
@@ -530,11 +527,6 @@ async function chatRoutingConfig(target: SlotTarget, requestedOverride?: string)
 async function embeddingRoutingConfig(target: SlotTarget): Promise<RoutingConfig> {
   if (target.model) return { model: slotWireModel(target), poolModel: target.model }
   const config = target.config
-  if (NO_EMBEDDING_PROVIDERS.has(config.provider) && !config.modelEmbedding?.trim()) {
-    throw new LlmNotConfiguredError(
-      `${config.provider} does not provide embeddings — save an endpoint and key under Settings → AI provider → Advanced for memory features.`,
-    )
-  }
   const model = config.modelEmbedding?.trim() || env.LLM_MODEL_EMBEDDING?.trim()
   if (!model) {
     throw new LlmNotConfiguredError(
@@ -626,7 +618,7 @@ export async function llmChatCompletion(input: {
   modelOverride?: string
   /** OpenAI-compatible JSON object mode — gateway must support response_format. */
   responseFormat?: 'json_object'
-  /** A conversation's id: on OpenRouter it pins the session to one provider endpoint (warm prompt cache). */
+  /** A conversation's id: on Opper it keeps the conversation's calls on one upstream (warm prompt cache). */
   aiSessionId?: string
   /** `'memory'` when the messages carry a person's Memory: its text is never logged or analysed. */
   contentOrigin?: LlmContentOrigin
@@ -639,11 +631,6 @@ export async function llmChatCompletion(input: {
   tools?: unknown[]
   /** OpenAI `tool_choice`, passed through verbatim when tools are sent. */
   toolChoice?: unknown
-  /**
-   * OpenRouter plugins (e.g. `[{ id: 'web' }]`, web-search.ts), passed through verbatim. Only an
-   * OpenRouter-served call may send them: on any other provider the call fails loud before a request.
-   */
-  plugins?: unknown[]
 }): Promise<unknown> {
   // The company's daily AI cap per member (DC3): refused before any provider call or retry.
   await assertGatewayCallWithinMemberDailyCap(input.userId)
@@ -665,15 +652,9 @@ async function llmChatCompletionInner(input: {
   contentOrigin?: LlmContentOrigin
   tools?: unknown[]
   toolChoice?: unknown
-  plugins?: unknown[]
 }): Promise<unknown> {
   assertAttachmentsOnUserMessages(input.messages)
   const target = await resolveSlot('chat', input.userId)
-  if (input.plugins !== undefined && target.pool !== 'openrouter') {
-    throw new LlmNotConfiguredError(
-      `OpenRouter plugins were asked for, but the company's chat runs on ${target.pool ?? target.config.provider}, which has none.`,
-    )
-  }
   const config = target.config
   const activityProvider = activityProviderForLlmConfig(config.provider)
   const gatewayHost = gatewayHostFromBaseUrl(config.baseUrl)
@@ -688,11 +669,9 @@ async function llmChatCompletionInner(input: {
   ).map(toWireMessage)
   const origin = input.contentOrigin
   const aiSessionId = normalizeAiIdentifier(input.aiSessionId, `user-${input.userId}`)
-  // OpenRouter pins a session's calls to one provider endpoint, so its prompt cache stays warm
-  // across an agent's steps and turns. Only a caller's own session, never the per-user fallback.
-  const providerSessionId =
-    input.aiSessionId?.trim() && target.pool === 'openrouter' ? aiSessionId.slice(0, 256) : null
-  // Opper does the same with `prompt_cache_key` (body; also forwarded to Mistral, which serves
+  // Opper keeps a session's calls on one upstream, so its prompt cache stays warm across an
+  // agent's steps and turns (only a caller's own session, never the per-user fallback), with
+  // `prompt_cache_key` (body; also forwarded to Mistral, which serves
   // DeepSeek there and bills cached tokens at ~2 % of input) and `X-Session-Affinity` (header):
   // without them a conversation's calls spread over upstream replicas that never saw its prefix
   // (docs.opper.ai/build/gateway/prompt-caching; owner 2026-12-10: only 7–18 % was cached).
@@ -755,9 +734,7 @@ async function llmChatCompletionInner(input: {
               : {}),
             ...(input.tools !== undefined ? { tools: input.tools } : {}),
             ...(input.toolChoice !== undefined ? { tool_choice: input.toolChoice } : {}),
-            ...(providerSessionId ? { session_id: providerSessionId } : {}),
             ...(opperCacheKey ? { prompt_cache_key: opperCacheKey } : {}),
-            ...(input.plugins !== undefined ? { plugins: input.plugins } : {}),
           }),
         })
       } finally {
@@ -864,7 +841,7 @@ async function llmChatCompletionInner(input: {
 }
 
 /**
- * One streamed chat completion's input: what llmChatCompletion takes (no tools or plugins — a
+ * One streamed chat completion's input: what llmChatCompletion takes (no tools — a
  * stream is text being written), plus where the text goes as it arrives.
  */
 export type LlmChatStreamInput = {
@@ -876,7 +853,6 @@ export type LlmChatStreamInput = {
   operationLabel?: string
   modelOverride?: string
   responseFormat?: 'json_object'
-  aiSessionId?: string
   contentOrigin?: LlmContentOrigin
   /** Each piece of text as the provider sends it, with the characters received so far. */
   onDelta: (delta: string, chars: number) => void
@@ -953,9 +929,6 @@ async function llmChatCompletionStreamInner(input: LlmChatStreamInput): Promise<
   const messages = sanitizeChatMessages(input.messages) as ChatMessage[]
   const wireMessages = messages.map(toWireMessage)
   const origin = input.contentOrigin
-  const aiSessionId = normalizeAiIdentifier(input.aiSessionId, `user-${input.userId}`)
-  const providerSessionId =
-    input.aiSessionId?.trim() && target.pool === 'openrouter' ? aiSessionId.slice(0, 256) : null
   // The task's reasoning level and the thinking allowance it leaves, as in llmChatCompletion.
   const reasoning = chatReasoning(routing.poolModel ?? null, target.pool, aiTaskReasoning(task))
   const maxTokens = chatOutputBudget(
@@ -1009,7 +982,6 @@ async function llmChatCompletionStreamInner(input: LlmChatStreamInput): Promise<
           max_tokens: maxTokens,
           ...reasoning.body,
           ...(input.responseFormat === 'json_object' ? { response_format: { type: 'json_object' } } : {}),
-          ...(providerSessionId ? { session_id: providerSessionId } : {}),
         }),
       })
       headers = res.headers
@@ -1148,12 +1120,6 @@ async function llmCreateEmbeddingsInner(input: {
       )
       let res: Response
       try {
-        if (NO_EMBEDDING_PROVIDERS.has(config.provider)) {
-          // Fail loud BEFORE the request: this provider cannot embed at all.
-          throw new LlmNotConfiguredError(
-            `${config.provider} does not provide embeddings — save an endpoint and key under Settings → AI provider → Advanced for memory features.`,
-          )
-        }
         res = await fetch(url, {
           signal: embAc.signal,
           method: 'POST',
@@ -1234,9 +1200,7 @@ export type LlmTranscriptionAudio = {
   format: string
   language?: string
   /**
-   * Vocabulary/spelling context. OpenRouter's STT body has no `prompt`; it reaches OpenAI's
-   * transcription `prompt` through the provider passthrough (`provider.options.openai`), and
-   * other providers never see it.
+   * Vocabulary/spelling context. Not sent today: Opper's transcription body has no field for it.
    */
   prompt?: string
 }
@@ -1263,7 +1227,7 @@ export async function sttCredentialSource(userId: string): Promise<'byok' | 'pla
 }
 
 /** The endpoint + key a transcription uses; throws LlmNotConfiguredError when it is missing. */
-export async function loadOpenRouterSttConfig(userId: string): Promise<ResolvedLlmConfig> {
+export async function loadSttConfig(userId: string): Promise<ResolvedLlmConfig> {
   return (await resolveSlot('stt', userId)).config
 }
 
@@ -1275,17 +1239,17 @@ function slotWireModel(target: SlotTarget): string {
   return target.route
 }
 
-/** Speech on Opper has its own endpoints and JSON shapes (opper.ts); OpenRouter's are the default contract. */
-type SpeechShape = 'openrouter' | 'opper'
-
-function speechShape(target: SlotTarget): SpeechShape {
-  return target.pool === 'opper' ? 'opper' : 'openrouter'
+/** Speech has Opper's own endpoints and JSON shapes (opper.ts); the pool's speech models run nowhere else. */
+function assertSpeechOnOpper(target: SlotTarget): void {
+  if (target.pool === 'opper') return
+  throw new LlmNotConfiguredError(
+    `Speech runs on Opper's API only; this company's ${target.slot} slot resolved to ${target.pool ?? target.config.provider}. Use eigenInference or an Opper endpoint under Settings → AI provider → Advanced.`,
+  )
 }
 
 /**
- * Speech-to-text on the company's speech-to-text slot: OpenRouter `POST /audio/transcriptions`
- * (JSON `input_audio`), or on Opper `POST <origin>/v3/audio/transcriptions` (JSON data-URL
- * `audio`; opper.ts). Both answer `{ text, usage.cost }`.
+ * Speech-to-text on the company's speech-to-text slot: Opper `POST <origin>/v3/audio/transcriptions`
+ * (JSON data-URL `audio`; opper.ts), answering `{ text, usage.cost }`.
  */
 export async function llmCreateTranscription(input: {
   userId: string
@@ -1296,8 +1260,8 @@ export async function llmCreateTranscription(input: {
 }): Promise<unknown> {
   await assertGatewayCallWithinMemberDailyCap(input.userId)
   const target = await resolveSlot('stt', input.userId)
-  const run = () =>
-    llmCreateTranscriptionDedicated({ ...input, model: slotWireModel(target) }, target.config, speechShape(target))
+  assertSpeechOnOpper(target)
+  const run = () => llmCreateTranscriptionDedicated({ ...input, model: slotWireModel(target) }, target.config)
   return serialLlmRequestsEnabled() ? runLlmRequestGated(input.userId, run) : run()
 }
 
@@ -1310,26 +1274,11 @@ async function llmCreateTranscriptionDedicated(
     contentOrigin?: LlmContentOrigin
   },
   config: ResolvedLlmConfig,
-  shape: SpeechShape,
 ): Promise<unknown> {
   const activityProvider = activityProviderForLlmConfig(config.provider)
   const gatewayHost = gatewayHostFromBaseUrl(config.baseUrl)
-  const url = shape === 'opper' ? opperAudioUrl(config.baseUrl, 'transcriptions') : `${config.baseUrl}/audio/transcriptions`
-  // Opper's body has no prompt (vocabulary): like every non-OpenAI model on OpenRouter, it never gets one.
-  const body = JSON.stringify(
-    shape === 'opper'
-      ? opperTranscriptionBody(input.model, input.audio)
-      : {
-          model: input.model,
-          input_audio: {
-            data: Buffer.from(input.audio.bytes).toString('base64'),
-            format: input.audio.format,
-          },
-          ...(input.audio.language ? { language: input.audio.language } : {}),
-          ...(input.audio.prompt ? { provider: { options: { openai: { prompt: input.audio.prompt } } } } : {}),
-          temperature: 0,
-        },
-  )
+  const url = opperAudioUrl(config.baseUrl, 'transcriptions')
+  const body = JSON.stringify(opperTranscriptionBody(input.model, input.audio))
 
   const maxAttempts = 3
   const timeoutMs = sttTimeoutMs()
@@ -1424,8 +1373,7 @@ async function llmCreateTranscriptionDedicated(
 }
 
 /**
- * Text-to-speech via OpenRouter `POST /audio/speech` (OpenAI-compatible; raw mp3 back), or on
- * Opper `POST <origin>/v3/audio/speech` (JSON back, base64 mp3 + usage.cost; opper.ts).
+ * Text-to-speech on Opper: `POST <origin>/v3/audio/speech` (JSON back, base64 mp3 + usage.cost; opper.ts).
  * A model that speaks in its own voice (Voxtral, pool `ttsVoice`) is sent no voice.
  * Returns the gateway's audio bytes (mp3) — the assistant's voice is the
  * gateway's neural TTS, never the browser's speechSynthesis.
@@ -1442,24 +1390,20 @@ export async function llmCreateSpeech(input: {
   const target = await resolveSlot('tts', input.userId)
   const model = slotWireModel(target)
   const voice = ttsSendsVoice(target.model!) ? input.voice : null
-  const run = () => llmCreateSpeechDedicated({ ...input, model, voice }, target.config, speechShape(target))
+  assertSpeechOnOpper(target)
+  const run = () => llmCreateSpeechDedicated({ ...input, model, voice }, target.config)
   return serialLlmRequestsEnabled() ? runLlmRequestGated(input.userId, run) : run()
 }
 
 async function llmCreateSpeechDedicated(
   input: { userId: string; model: string; voice: string | null; text: string; task: AiTaskId },
   config: ResolvedLlmConfig,
-  shape: SpeechShape,
 ): Promise<Uint8Array> {
   const activityProvider = activityProviderForLlmConfig(config.provider)
   const gatewayHost = gatewayHostFromBaseUrl(config.baseUrl)
-  const url = shape === 'opper' ? opperAudioUrl(config.baseUrl, 'speech') : `${config.baseUrl}/audio/speech`
+  const url = opperAudioUrl(config.baseUrl, 'speech')
   const voice = input.voice === null ? {} : { voice: input.voice }
-  const body = JSON.stringify(
-    shape === 'opper'
-      ? { model: input.model, input: input.text, ...voice }
-      : { model: input.model, input: input.text, ...voice, response_format: 'mp3' },
-  )
+  const body = JSON.stringify({ model: input.model, input: input.text, ...voice })
 
   const maxAttempts = 3
   let lastError: unknown
@@ -1504,33 +1448,9 @@ async function llmCreateSpeechDedicated(
         throw new Error(`LLM TTS HTTP ${res.status}: ${message}`)
       }
 
-      if (shape === 'opper') {
-        const answer = (await res.json()) as unknown
-        const bytes = opperSpeechAudio(answer)
-        const cost = gatewayReportedCostUsdForLog(answer, res.headers)
-        await logActivityCall(db, input.userId, {
-          provider: activityProvider,
-          gatewayHost,
-          task: input.task,
-          model: input.model,
-          operation: `llm.tts.success(attempt=${attempt},model=${input.model})`,
-          attempt,
-          outcome: 'ok',
-          baseCostUsd: cost,
-          context: `tts:${input.model}${cost === 0 ? ' (usage cost missing from gateway)' : ''}`,
-          durationMs: Date.now() - attemptStart,
-        })
-        return bytes
-      }
-
-      const contentType = res.headers.get('content-type') ?? ''
-      if (contentType.includes('application/json')) {
-        // A JSON body here is a gateway shape mismatch, not audio — fail loud.
-        const text = await res.text()
-        throw new Error(`LLM TTS returned JSON instead of audio bytes: ${text.slice(0, 200)}`)
-      }
-
-      const bytes = new Uint8Array(await res.arrayBuffer())
+      const answer = (await res.json()) as unknown
+      const bytes = opperSpeechAudio(answer)
+      const cost = gatewayReportedCostUsdForLog(answer, res.headers)
       await logActivityCall(db, input.userId, {
         provider: activityProvider,
         gatewayHost,
@@ -1539,8 +1459,8 @@ async function llmCreateSpeechDedicated(
         operation: `llm.tts.success(attempt=${attempt},model=${input.model})`,
         attempt,
         outcome: 'ok',
-        baseCostUsd: 0,
-        context: `tts:${input.model} (usage cost not reported for /audio/speech)`,
+        baseCostUsd: cost,
+        context: `tts:${input.model}${cost === 0 ? ' (usage cost missing from gateway)' : ''}`,
         durationMs: Date.now() - attemptStart,
       })
       return bytes

@@ -35,7 +35,7 @@ function setup(writer: { kind: 'self' | 'assistant'; userId: string } | null = {
 
 describe('tasks.* tools', () => {
   it('the memory module owns the tasks namespace and lists every task tool', () => {
-    expect(memoryManifest.toolNamespaces).toEqual(['memory', 'tasks', 'reminders', 'questions', 'handover', 'brain'])
+    expect(memoryManifest.toolNamespaces).toEqual(['memory', 'tasks', 'reminders', 'questions', 'brain'])
     for (const name of TASK_TOOL_NAMES) expect(memoryManifest.tools).toContain(name)
   })
 

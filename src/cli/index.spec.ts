@@ -206,10 +206,6 @@ describe('runCli: happy paths through the full registry pipeline', () => {
     )
     expect(kernel.registry.isDynamicallyGated('demo.seed_company')).toBe(true)
     expect(kernel.registry.isDynamicallyGated('demo.guest_access_set')).toBe(true)
-    // The module hub too: registered (off until the owner switches it on), its tools reachable.
-    const hub = data.modules.find((m: { id: string }) => m.id === 'module-hub')
-    expect(hub).toMatchObject({ name: 'Module hub', internal: true, active: false })
-    expect(hub.tools).toEqual(expect.arrayContaining(['module_hub.list', 'module_hub.summarize']))
     // Recap (wish b91e73fa): needs no other module, self-seeded on (its manifest's `system`), its tools reachable from the CLI.
     const recap = data.modules.find((m: { id: string }) => m.id === 'recap')
     expect(recap).toMatchObject({ name: 'Recap', active: true, requires: [] })

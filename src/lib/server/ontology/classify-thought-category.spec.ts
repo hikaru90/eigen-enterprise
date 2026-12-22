@@ -9,7 +9,7 @@ vi.mock('$lib/server/ontology-db', async (importOriginal) => ({
 }))
 vi.mock('$lib/server/llm/llm-client', () => ({
   llmChatCompletion: vi.fn(() => {
-    throw new Error('the thought category is Jev’s — no LLM call')
+    throw new Error('the thought category is Clef’s — no LLM call')
   }),
 }))
 
@@ -24,7 +24,7 @@ const kinds = [
   { id: 'ek-person', key: 'person', name: 'Person', definition: 'A person', kindType: 'entity_type' as const, active: true },
 ]
 
-function jev(choice: string, confidence = 0.8): ResolveThoughtCategoryDeps & { decide: ReturnType<typeof vi.fn> } {
+function clef(choice: string, confidence = 0.8): ResolveThoughtCategoryDeps & { decide: ReturnType<typeof vi.fn> } {
   return {
     decide: vi.fn(async () => ({ decisionId: 'dec-1', choice, confidence, distribution: { [choice]: confidence, observation: 1 - confidence } })),
   }
@@ -35,7 +35,7 @@ describe('memory.thought_category (wish bb238b3f)', () => {
     loadOntologyMock.mockResolvedValue({ entityKinds: kinds, entityKindsByKey: new Map(kinds.map((k) => [k.key, k])) })
   })
 
-  it('is a Jev decision kind, enforced, its choices offered per call, logging only the length of the private text', () => {
+  it('is a Clef decision kind, enforced, its choices offered per call, logging only the length of the private text', () => {
     expect(memoryThoughtCategory.id).toBe('memory.thought_category')
     expect(memoryThoughtCategory.status).toBe('enforced')
     expect(memoryThoughtCategory.lowConfidence).toBe(0)
@@ -49,8 +49,8 @@ describe('memory.thought_category (wish bb238b3f)', () => {
     expect(offer.idea).toBe('Idea: A new idea or strategy')
   })
 
-  it('asks Jev with the person’s active categories but task, and maps its answer to the ontology kind', async () => {
-    const deps = jev('idea')
+  it('asks Clef with the person’s active categories but task, and maps its answer to the ontology kind', async () => {
+    const deps = clef('idea')
     const out = await resolveThoughtCategory({ userId: 'u1', normalized: 'New sales angle: lead with security' }, deps)
     expect(deps.decide).toHaveBeenCalledWith({
       userId: 'u1',
@@ -68,15 +68,15 @@ describe('memory.thought_category (wish bb238b3f)', () => {
   })
 
   it('fails loud when the answer is not one it offered (no fallback)', async () => {
-    await expect(resolveThoughtCategory({ userId: 'u1', normalized: 'x' }, jev('task'))).rejects.toThrow(/not one of the offered/)
+    await expect(resolveThoughtCategory({ userId: 'u1', normalized: 'x' }, clef('task'))).rejects.toThrow(/not one of the offered/)
   })
 
-  it('a Jev failure fails the capture step loud', async () => {
-    const deps = { decide: vi.fn(async () => { throw new Error('jev down') }) }
-    await expect(resolveThoughtCategory({ userId: 'u1', normalized: 'x' }, deps)).rejects.toThrow('jev down')
+  it('a Clef failure fails the capture step loud', async () => {
+    const deps = { decide: vi.fn(async () => { throw new Error('clef down') }) }
+    await expect(resolveThoughtCategory({ userId: 'u1', normalized: 'x' }, deps)).rejects.toThrow('clef down')
   })
 
-  it('leaves categorySource jev and the decision to label on the thought', () => {
+  it('leaves categorySource clef and the decision to label on the thought', () => {
     expect(
       decidedCategoryMetadata({ key: 'idea', ontologyEntityKindId: 'ek-idea', confidence: 0.8, alternatives: [], decisionId: 'dec-1', offered: ['idea', 'observation'] }),
     ).toEqual({ categorySource: 'jev', categoryConfidence: 0.8, categoryAlternatives: [], categoryDecisionId: 'dec-1', categoryOffered: ['idea', 'observation'] })

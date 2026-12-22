@@ -6,7 +6,7 @@ import { defineDecisionKind } from '$lib/server/decisions/kind'
  * decision, a commitment — lands in their Memory without them asking.
  *
  * "Is there something in this message worth remembering?" is a closed set (keep / skip), so it is
- * Jev's (plan/phase-company-brain.md §5), never a keyword rule. The kind is ENFORCED from the
+ * Clef's (plan/phase-company-brain.md §5), never a keyword rule. The kind is ENFORCED from the
  * start: there is no current judge (a new behaviour), and nothing is lost on a wrong answer —
  * the person sees every save as a toast and deletes what they did not want. Below KEEP_AT_LEAST
  * nothing is stored (not storing is the safe side), so the kind never asks anyone (threshold 0).
@@ -25,7 +25,7 @@ import { defineDecisionKind } from '$lib/server/decisions/kind'
 export type WorthKeepingInput = { userId: string; text: string }
 export type WorthKeepingChoice = 'keep' | 'skip'
 
-/** Jev's confidence in `keep` needed to store: unsure stores nothing. */
+/** Clef's confidence in `keep` needed to store: unsure stores nothing. */
 export const KEEP_AT_LEAST = 0.6
 /** How much of the message the toast shows. */
 export const MEMORY_GIST_CHARS = 120
@@ -51,11 +51,11 @@ export const memoryWorthKeeping = defineDecisionKind<WorthKeepingInput, WorthKee
   logInput: (i) => ({ textChars: i.text.length }),
 })
 
-export type WorthKeepingJev = { decisionId: string; choice: WorthKeepingChoice; confidence: number }
+export type WorthKeepingClef = { decisionId: string; choice: WorthKeepingChoice; confidence: number }
 
 export type ProactiveCaptureDeps = {
-  /** Jev through decide() (enforced): its answer, or a throw. */
-  decide(input: WorthKeepingInput): Promise<WorthKeepingJev>
+  /** Clef through decide() (enforced): its answer, or a throw. */
+  decide(input: WorthKeepingInput): Promise<WorthKeepingClef>
   /** The memory.capture_thought path, as the brain for this person. */
   capture(userId: string, text: string): Promise<{ thoughtId: string }>
 }
@@ -63,7 +63,7 @@ export type ProactiveCaptureDeps = {
 export type ProactiveSaved = { thoughtId: string; gist: string }
 
 export type ProactiveCapture = {
-  /** Called once the turn is done: stores the message when Jev said keep and the brain did not already save. */
+  /** Called once the turn is done: stores the message when Clef said keep and the brain did not already save. */
   settle(brainCaptured: boolean): Promise<ProactiveSaved | null>
 }
 
@@ -76,22 +76,22 @@ export function startProactiveCapture(deps: ProactiveCaptureDeps, input: WorthKe
   decision.catch(() => undefined)
   return {
     async settle(brainCaptured) {
-      const jev = await decision
+      const clef = await decision
       if (brainCaptured) return null
-      if (jev.choice !== 'keep' || jev.confidence < KEEP_AT_LEAST) return null
+      if (clef.choice !== 'keep' || clef.confidence < KEEP_AT_LEAST) return null
       const { thoughtId } = await deps.capture(input.userId, text)
       return { thoughtId, gist: clip(text.replace(/\s+/g, ' '), MEMORY_GIST_CHARS, '…') }
     },
   }
 }
 
-/** Live: Jev through decide(), billed to the person; the brain's capture path into their Memory. */
+/** Live: Clef through decide(), billed to the person; the brain's capture path into their Memory. */
 export const liveProactiveCaptureDeps: ProactiveCaptureDeps = {
   async decide(input) {
     const { decide } = await import('$lib/server/decisions/decide')
     const r = await decide(memoryWorthKeeping, input, { requestedBy: input.userId, subjectUserId: input.userId, judge: { none: true } })
-    if (r.outcome !== 'decided' || !r.jev) throw new Error(`memory.worth_keeping: Jev gave no answer (${r.outcome}).`)
-    return { decisionId: r.decisionId, choice: r.choice, confidence: r.jev.confidence }
+    if (r.outcome !== 'decided' || !r.clef) throw new Error(`memory.worth_keeping: Clef gave no answer (${r.outcome}).`)
+    return { decisionId: r.decisionId, choice: r.choice, confidence: r.clef.confidence }
   },
   async capture(userId, text) {
     const { assistantCaptureThought } = await import('./assistant-writes')

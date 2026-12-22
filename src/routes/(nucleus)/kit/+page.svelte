@@ -90,11 +90,9 @@
     ]}
     current="apps"
   >
-    {#snippet info()}<Text size="small">Every kit component as the app uses it.</Text>{/snippet}
     {#snippet actions()}
-      <Button variant="outline">Booking pages</Button>
-      <Button variant="outline" size="icon" aria-label="Settings"><Settings /></Button>
       <Button><Plus />New event</Button>
+      <Button variant="outline" size="icon" aria-label="Settings"><Settings /></Button>
     {/snippet}
   </PageHeader>
 

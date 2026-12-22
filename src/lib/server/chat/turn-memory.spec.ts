@@ -39,7 +39,7 @@ describe('turnMemory', () => {
 
   it('a failing proactive capture is logged loud and does not throw into the turn', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    const { memory, emitted } = setup({ settle: async () => Promise.reject(new Error('jev down')) })
+    const { memory, emitted } = setup({ settle: async () => Promise.reject(new Error('clef down')) })
     await expect(memory.settle()).resolves.toBeUndefined()
     expect(emitted).toEqual([])
     expect(log).toHaveBeenCalledWith(expect.stringContaining('proactive memory capture failed'), expect.any(Error))

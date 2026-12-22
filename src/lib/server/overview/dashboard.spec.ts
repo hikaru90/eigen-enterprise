@@ -341,10 +341,10 @@ describe('the dashboard at / (loadDashboard)', () => {
     expect((await loadDashboard('owner')).coworkerNotices).toEqual([])
   })
 
-  it('Needs you holds a decision question Jev was unsure about, for the person asked, until they answer it (CB2)', async () => {
+  it('Needs you holds a decision question Clef was unsure about, for the person asked, until they answer it (CB2)', async () => {
     kernelHolder.kernel = await kernel(['website'])
     const unsure = vi.fn(async () => ({
-      model: 'jev',
+      model: 'clef',
       answers: { decision: { choice: 'share', confidence: 0.55, distribution: { share: 0.55, keep: 0.45 } } },
       costUsd: 0.00001,
       durationMs: 1,

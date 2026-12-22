@@ -565,7 +565,7 @@
         </AlertDialog.Description>
       </AlertDialog.Header>
       <AlertDialog.Footer>
-        <AlertDialog.Cancel class="rounded-[4px]">{m.graph_dialog_cancel()}</AlertDialog.Cancel>
+        <AlertDialog.Cancel>{m.graph_dialog_cancel()}</AlertDialog.Cancel>
         <AlertDialog.Action onclick={() => void confirmDismiss()}>
           {m.graph_timeline_delete_project()}
         </AlertDialog.Action>

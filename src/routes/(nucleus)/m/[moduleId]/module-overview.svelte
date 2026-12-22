@@ -16,16 +16,12 @@
 </script>
 
 
-{#snippet moduleInfo()}
-  <p>{data.module.description}</p>
-{/snippet}
-
 <PageFrame>
   <PageHeader
     title={data.module.name}
     part={data.module.id}
     status={{ label: data.module.active ? m.modules_status_active() : m.modules_status_not_active(), on: data.module.active }}
-    info={data.module.description ? moduleInfo : undefined}
+    description={data.module.description}
   />
 
   {#if !data.module.active}

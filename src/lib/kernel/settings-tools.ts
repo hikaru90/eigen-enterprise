@@ -59,7 +59,7 @@ const settingsViewSchema = z.object({
     /** Settings → AI: "Use eigenInference" (CB1). Off = the company's own key (the providers below). */
     eigenInference: z.boolean(),
     /** Deprecated (show providerLabel): who serves the company's models ('endpoint' = the company's own endpoint). */
-    modelProvider: z.enum(['openrouter', 'opper', 'endpoint']),
+    modelProvider: z.enum(['opper', 'endpoint']),
     /** What the AI provider shows as: "eigenInference" there (it names no provider), else the provider. */
     providerLabel: z.string(),
     /**

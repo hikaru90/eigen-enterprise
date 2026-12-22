@@ -13,7 +13,7 @@ import { writeSummary, writeTodos, type MailChat } from './triage-write'
 
 /**
  * Reading arrived mail ahead, off the delivery path: the ingest queues one job per mail stored in an
- * Inbox folder; the job asks Jev what the mail asks for, and the LLM writes the to-dos or a summary.
+ * Inbox folder; the job asks Clef what the mail asks for, and the LLM writes the to-dos or a summary.
  * Spam, the mailbox's own mail and anything that arrived before this existed are never read. A failed
  * or refused model call leaves the mail as it is and the queue tries again.
  *
@@ -39,7 +39,7 @@ export type TriageDeps = {
   store: Pick<InboxStore, 'getMailbox' | 'getMessage' | 'listAddresses' | 'threadMessages'>
   drafts: Pick<DraftStore, 'forParents'>
   triage: TriageStore
-  /** Jev, as `payer`; `about` is who may see the decision in the log. */
+  /** Clef, as `payer`; `about` is who may see the decision in the log. */
   asksForAction: (payer: string, about: string | null, input: MailDecisionInput) => Promise<boolean>
   asksForReply: (payer: string, about: string | null, input: MailDecisionInput) => Promise<boolean>
   chat: MailChat

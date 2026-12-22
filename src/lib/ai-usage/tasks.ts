@@ -12,11 +12,12 @@ export const AI_PRODUCTS = {
   coworkers: { label: 'AI co-workers', description: 'The turns of the company’s AI co-workers.' },
   memory: { label: 'Memory', description: 'Capturing and enriching notes, tasks and projects.' },
   brain: { label: 'Brain', description: 'Retrieval, answers, grounding and the knowledge graph.' },
-  decisions: { label: 'Decisions', description: 'Closed-set questions answered by the decision model (Jev).' },
+  decisions: { label: 'Decisions', description: 'Closed-set questions answered by the decision model (Clef).' },
   calls: { label: 'Calls', description: 'The brain’s answers and recaps in calls.' },
   recap: { label: 'Daily recap', description: 'Each member’s short morning summary of what happened.' },
   contacts: { label: 'Contacts', description: 'Reading contacts out of text and suggesting next steps.' },
   calendar: { label: 'Calendar', description: 'Appointment proposals from mail, events from a description.' },
+  // Handover is gone (2026-12-22): kept, with its task below, for the usage rows already recorded.
   handover: { label: 'Handover', description: 'Handover sentences.' },
   repos: { label: 'Repos', description: 'Repository summaries.' },
   branding: { label: 'Branding', description: 'Brand guideline, extraction, captions and material texts.' },
@@ -135,7 +136,7 @@ export const AI_TASKS = {
   'calendar.mail_proposal': { product: 'calendar', label: 'Appointments from mail', op: 'calendar_mail_proposal', reasoning: 'none' },
   'calendar.event_parse': { product: 'calendar', label: 'Events from a description', reasoning: 'none' },
 
-
+  // No call names it any more; its recorded usage still reads (ids are never removed).
   'handover.sentence': { product: 'handover', label: 'Handover sentences', op: 'handover_sentence', reasoning: 'low' },
 
   'repos.summary': { product: 'repos', label: 'Repository summaries', op: 'repos_summary', reasoning: 'none' },
@@ -164,7 +165,6 @@ export const AI_TASKS = {
 
   'contribute.judge': { product: 'contribute', label: 'Judging wishes', op: 'contribute_judge', reasoning: 'none' },
   'contribute.scrub': { product: 'contribute', label: 'Removing private details', op: 'contribute_scrub', reasoning: 'none' },
-  'contribute.module_summary': { product: 'contribute', label: 'Module summaries', op: 'module_hub_summary', reasoning: 'none' },
 
   'email.mail_triage': { product: 'email', label: 'To-dos and summaries of arrived mail', reasoning: 'none' },
   'email.mail_spam': { product: 'email', label: 'Sorting arrived spam', reasoning: 'none' },

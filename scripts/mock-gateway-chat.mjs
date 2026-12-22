@@ -98,7 +98,7 @@ export function mockChatCompletion(body, env) {
   }
 
   // A JSON-only prompt that spells out its answer (`Answer with JSON only: {"line": "<the line>"}` — the
-  // dashboard greeting, the handover sentence): in JSON mode, answer that template with MOCK_ANSWER in
+  // dashboard greeting): in JSON mode, answer that template with MOCK_ANSWER in
   // every "<…>" slot, the way a real model would, instead of plain text the caller cannot parse.
   if (body?.response_format?.type === 'json_object') {
     const template = templateAnswer(messages)

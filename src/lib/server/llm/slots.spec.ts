@@ -25,8 +25,8 @@ const opper = (over: Partial<ResolvedLlmConfig> = {}) =>
 
 /** What an Opper key's endpoint lists (GET /models): the pool's Opper routes, every slot. */
 const OPPER_LISTED: ReadonlySet<string> = new Set(MODEL_POOL.flatMap((m) => (m.routes.opper ? [m.routes.opper] : [])))
-/** What an OpenRouter key's endpoint lists of the pool: chat and embedding ids only. */
-const OPENROUTER_LISTED: ReadonlySet<string> = new Set(MODEL_POOL.flatMap((m) => (m.routes.openrouter ? [m.routes.openrouter] : [])))
+/** What an own gateway on the canonical ids lists of the pool: chat and embedding ids only. */
+const CANONICAL_LISTED: ReadonlySet<string> = new Set(MODEL_POOL.flatMap((m) => (m.routes.endpoint ? [m.routes.endpoint] : [])))
 
 function settings(over: Partial<CompanyAiSettings> = {}): CompanyAiSettings {
   return {
@@ -55,7 +55,7 @@ const ownKey = (over: Partial<SlotDeps> = {}, company: Partial<CompanyAiSettings
   deps(over, settings({ useEigenInference: false, ...company }))
 
 describe('resolveSlot: one resolution for every model call, for the company', () => {
-  it('eigenInference on: every slot goes to the hosting endpoint on Opper, never on an OpenRouter id', async () => {
+  it('eigenInference on: every slot goes to the hosting endpoint on Opper, never on a canonical id', async () => {
     const d = deps()
     for (const slot of ['chat', 'stt', 'tts', 'decision', 'embedding'] as const) {
       const target = await resolveSlot(slot, 'member-ony', d)
@@ -109,16 +109,16 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
   it('text-embedding-3-small only in very few cases: an install already embedding with it keeps it on its own key; never a new pick, never on eigenInference', async () => {
     const small = 'openai/text-embedding-3-small'
     // pinned already, own key listing it: keeps running there
-    const pinned = ownKey({ endpointModels: async () => OPENROUTER_LISTED }, { embeddingModel: small })
+    const pinned = ownKey({ endpointModels: async () => CANONICAL_LISTED }, { embeddingModel: small })
     await expect(resolveSlot('embedding', 'u', pinned)).resolves.toMatchObject({ model: small, route: small })
     // first resolution, the saved key embeds with it: pinned (its vectors were made with it)
     const pin = vi.fn(async (m: string) => m)
-    const saved = ownKey({ byokActive: async () => config('endpoint', { modelEmbedding: small }), endpointModels: async () => OPENROUTER_LISTED, pinEmbeddingModel: pin })
+    const saved = ownKey({ byokActive: async () => config('endpoint', { modelEmbedding: small }), endpointModels: async () => CANONICAL_LISTED, pinEmbeddingModel: pin })
     await expect(resolveSlot('embedding', 'u', saved)).resolves.toMatchObject({ model: small })
     expect(pin).toHaveBeenCalledWith(small)
     // a fresh install never gets it, even on an endpoint that lists it
     const fresh = vi.fn(async (m: string) => m)
-    await expect(resolveSlot('embedding', 'u', ownKey({ endpointModels: async () => OPENROUTER_LISTED, pinEmbeddingModel: fresh }))).resolves.toMatchObject({ model: 'qwen/qwen3-embedding-8b' })
+    await expect(resolveSlot('embedding', 'u', ownKey({ endpointModels: async () => CANONICAL_LISTED, pinEmbeddingModel: fresh }))).resolves.toMatchObject({ model: 'qwen/qwen3-embedding-8b' })
     expect(fresh).toHaveBeenCalledWith('qwen/qwen3-embedding-8b')
     const onlySmall = await resolveSlot('embedding', 'u', ownKey({ endpointModels: async () => new Set([small]) })).catch((e: unknown) => e)
     expect(onlySmall).toBeInstanceOf(LlmNotConfiguredError)
@@ -138,8 +138,8 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
     expect(slotRoute(target, 'qwen/qwen3.8-flash')).toBe('alibaba:eu/qwen3.8-flash')
     expect(() => slotRoute(target, 'vendor/unvetted')).toThrow(ModelNotInPoolError)
     // The company's own key routes by the ids its endpoint lists.
-    const onOpenRouter = await resolveSlot('chat', 'u', ownKey({ endpointModels: async () => OPENROUTER_LISTED }))
-    expect(slotRoute(onOpenRouter, 'qwen/qwen3.8-flash')).toBe('qwen/qwen3.8-flash')
+    const onCanonical = await resolveSlot('chat', 'u', ownKey({ endpointModels: async () => CANONICAL_LISTED }))
+    expect(slotRoute(onCanonical, 'qwen/qwen3.8-flash')).toBe('qwen/qwen3.8-flash')
     const onOpperKey = await resolveSlot('chat', 'u', ownKey())
     expect(slotRoute(onOpperKey, 'qwen/qwen3.8-flash')).toBe('alibaba:eu/qwen3.8-flash')
     const narrow = await resolveSlot('chat', 'u', ownKey({ endpointModels: async () => new Set(['mistral/deepseek-v4-1-flash-1017']) }))
@@ -209,10 +209,10 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
     expect(endpointModels).toHaveBeenCalledWith(expect.objectContaining({ provider: 'endpoint' }))
   })
 
-  it('own key on an OpenRouter endpoint: chat and embeddings run on its ids; decisions and speech fail loud (no EU model listed)', async () => {
-    const d = ownKey({ endpointModels: async () => OPENROUTER_LISTED })
-    await expect(resolveSlot('chat', 'u', d)).resolves.toMatchObject({ model: '~deepseek/deepseek-flash-latest', pool: 'openrouter', route: '~deepseek/deepseek-flash-latest' })
-    await expect(resolveSlot('embedding', 'u', d)).resolves.toMatchObject({ model: 'qwen/qwen3-embedding-8b', pool: 'openrouter', route: 'qwen/qwen3-embedding-8b' })
+  it('own key on an endpoint with the canonical ids: chat and embeddings run on its ids; decisions and speech fail loud (no EU model listed)', async () => {
+    const d = ownKey({ endpointModels: async () => CANONICAL_LISTED })
+    await expect(resolveSlot('chat', 'u', d)).resolves.toMatchObject({ model: '~deepseek/deepseek-flash-latest', pool: 'endpoint', route: '~deepseek/deepseek-flash-latest' })
+    await expect(resolveSlot('embedding', 'u', d)).resolves.toMatchObject({ model: 'qwen/qwen3-embedding-8b', pool: 'endpoint', route: 'qwen/qwen3-embedding-8b' })
     const decision = await resolveSlot('decision', 'u', d).catch((e: unknown) => e)
     expect(decision).toBeInstanceOf(LlmNotConfiguredError)
     expect((decision as Error).message).toContain('Your endpoint lists no EU model for decisions (Opper does: ovhcloud/clef-flash)')

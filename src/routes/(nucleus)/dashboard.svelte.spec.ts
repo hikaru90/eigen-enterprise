@@ -559,7 +559,7 @@ describe('dashboard.svelte', () => {
     await expect.element(card.getByTestId('dashboard-question-answer')).toHaveAttribute('action', '/m/memory/questions?/answer')
   })
 
-  it('Needs you holds a decision question Jev was unsure about: the question, its kind, and one button per choice posting decisions.answer — CB2', async () => {
+  it('Needs you holds a decision question Clef was unsure about: the question, its kind, and one button per choice posting decisions.answer — CB2', async () => {
     renderDashboard(controller(), {}, {
       decisionQuestions: [
         {

@@ -5,9 +5,9 @@ import lock from '../../../contracts/core-api.lock.json'
 import { OPEN_VALUE_SHAPES, type OpenField } from '../../../contracts/sdk/official/trace-sets'
 
 /**
- * The closed sets of a Tier A span (plan/traces-phone-home.md §2). Every value a span carries is
- * one of these, a number, a version or a day — or an open value that the box's Jev gate
- * (value-kind.ts) classified `usage_meta`. Client-safe: no server imports beyond schema constants.
+ * The closed sets of a trace span (the company's own traces; nothing is sent anywhere). Every value a span carries is
+ * one of these, a number, a version or a day — or an open value of a
+ * known shape. Client-safe: no server imports beyond schema constants.
  */
 
 // The wire's own closed sets are in contracts/sdk/official/trace-sets.ts; the

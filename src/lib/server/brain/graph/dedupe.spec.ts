@@ -10,7 +10,7 @@ import {
   type DedupeEntity,
   type DedupePair,
   type DedupeStore,
-  type JevAnswer,
+  type ClefAnswer,
 } from './dedupe'
 import { brainEntityDuplicate, type EntityDuplicateInput } from './dedupe-kind'
 import { NamePairs, type IdPair } from './name-match'
@@ -85,7 +85,7 @@ function fakeStore(cands: DedupeCandidate[]) {
   return { store, rows, live, human, changed, forgetWith }
 }
 
-function deps(cands: DedupeCandidate[], answers: Record<string, JevAnswer>) {
+function deps(cands: DedupeCandidate[], answers: Record<string, ClefAnswer>) {
   const f = fakeStore(cands)
   const merges: Array<[string, string, string | null]> = []
   const asked: string[] = []

@@ -227,16 +227,9 @@ function shardServers(sh: Shard) {
         ...process.env,
         ...(sh.databaseUrl ? { DATABASE_URL: sh.databaseUrl } : {}),
         ORIGIN: sh.browserUrl,
-        // Deterministic wizard fixtures: catalog + OAuth provider stubs are
+        // Deterministic wizard fixtures: the provider catalog is
         // served by scripts/mock-gateway.mjs on the shard's mock gateway port.
         MODELS_DEV_CATALOG_URL: `${mockGatewayUrl}/models.dev.json`,
-        OAUTH_GITHUB_BASE_URL: `${mockGatewayUrl}/gh`,
-        OAUTH_GITHUB_API_BASE_URL: mockGatewayUrl,
-        OAUTH_ANTHROPIC_AUTHORIZE_URL: `${mockGatewayUrl}/claude/authorize`,
-        OAUTH_ANTHROPIC_TOKEN_URL: `${mockGatewayUrl}/claude/v1/oauth/token`,
-        OAUTH_ANTHROPIC_API_BASE_URL: `${mockGatewayUrl}/claude`,
-        OAUTH_OPENAI_AUTH_BASE_URL: `${mockGatewayUrl}/openai`,
-        OAUTH_OPENAI_CODEX_BASE_URL: mockGatewayUrl,
         // The brand picker serves its small test fixture (2 genres × 2 styles ×
         // 2 variants), not the renderer-built index (modules/brand/taxonomy/load-index.ts).
         BRAND_PICKER_INDEX: 'fixture',

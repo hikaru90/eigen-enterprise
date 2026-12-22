@@ -27,7 +27,7 @@ const pitchDeck: PageDraft = {
 const asTheGuardAsks = (current: () => Promise<'public_website' | 'internal_document'>) => ({ requestedBy: 'u1', judge: { current } })
 
 describe('website.page_audience in shadow (CB2), through the core’s decide()', () => {
-  const jev = (choice: 'public_website' | 'internal_document', confidence: number) =>
+  const clef = (choice: 'public_website' | 'internal_document', confidence: number) =>
     vi.fn(async () => ({
       model: 'ovhcloud/clef-flash',
       answers: { decision: { choice, confidence, distribution: { public_website: 1 - confidence, internal_document: confidence } } },
@@ -35,9 +35,9 @@ describe('website.page_audience in shadow (CB2), through the core’s decide()',
       durationMs: 300,
     }))
 
-  it('the chat judge’s verdict is used; Jev’s answer is logged next to it, never the page body', async () => {
+  it('the chat judge’s verdict is used; Clef’s answer is logged next to it, never the page body', async () => {
     const store = inMemoryDecisionStore()
-    const ask = jev('public_website', 0.8)
+    const ask = clef('public_website', 0.8)
     const result = await decide(websitePageAudience, pitchDeck as never, asTheGuardAsks(async () => 'internal_document') as never, { ask, store })
     expect(result).toMatchObject({ outcome: 'decided', choice: 'internal_document', source: 'current_judge' })
     expect(ask).toHaveBeenCalledWith(
@@ -47,7 +47,7 @@ describe('website.page_audience in shadow (CB2), through the core’s decide()',
       kind: 'website.page_audience',
       status: 'shadow',
       judgeChoice: 'internal_document',
-      jevChoice: 'public_website',
+      clefChoice: 'public_website',
       usedSource: 'current_judge',
       requestedBy: 'u1',
       input: { slug: 'pitch-deck', title: 'Seed pitch deck', kind: 'doc', visibility: 'private', bodyChars: pitchDeck.body.length },
@@ -56,20 +56,20 @@ describe('website.page_audience in shadow (CB2), through the core’s decide()',
     expect(JSON.stringify(store.rows())).not.toContain('pre-money')
   })
 
-  it('a Jev failure leaves the chat judge’s verdict in force', async () => {
+  it('a Clef failure leaves the chat judge’s verdict in force', async () => {
     const store = inMemoryDecisionStore()
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const ask = vi.fn(async () => Promise.reject(new LlmNotConfiguredError('no decision slot')))
     const result = await decide(websitePageAudience, pitchDeck as never, asTheGuardAsks(async () => 'public_website') as never, { ask, store })
     expect(result).toMatchObject({ outcome: 'decided', choice: 'public_website', source: 'current_judge' })
-    expect(store.rows()[0]).toMatchObject({ jevError: expect.stringContaining('no decision slot'), usedSource: 'current_judge' })
+    expect(store.rows()[0]).toMatchObject({ clefError: expect.stringContaining('no decision slot'), usedSource: 'current_judge' })
     error.mockRestore()
   })
 
   it('a chat judge failure stays the failure', async () => {
     const store = inMemoryDecisionStore()
     const current = async (): Promise<never> => Promise.reject(new KernelError('not_configured', 'no AI provider'))
-    await expect(decide(websitePageAudience, pitchDeck as never, asTheGuardAsks(current) as never, { ask: jev('public_website', 1), store })).rejects.toMatchObject({
+    await expect(decide(websitePageAudience, pitchDeck as never, asTheGuardAsks(current) as never, { ask: clef('public_website', 1), store })).rejects.toMatchObject({
       code: 'not_configured',
     })
   })

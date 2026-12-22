@@ -113,7 +113,7 @@ export const POST: RequestHandler = async (event) => {
         payload: redactForLog(record),
       })
     },
-    // Proactive memory (wish 128d641d): Jev asks whether what the member said is worth keeping,
+    // Proactive memory (wish 128d641d): Clef asks whether what the member said is worth keeping,
     // alongside the reply; a keep is saved into their Memory through the brain's capture path.
     proactiveMemory: (userId, text) => {
       if (userId !== person.id) throw new Error('proactive memory for a session of another person')

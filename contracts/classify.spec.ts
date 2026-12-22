@@ -1,4 +1,5 @@
 import type { Deprecation } from './deprecations'
+import type { Withdrawal } from './withdrawals'
 import type { CoreApiLock, JsonSchema, LockedTool } from './lock'
 import { describe, expect, it } from 'vitest'
 import { diffContracts, evaluateContract, type ContractChange } from './classify'
@@ -337,6 +338,7 @@ describe('evaluateContract — the gate', () => {
         locked,
         current,
         deprecations: [],
+        withdrawals: [],
         release: '0.5.40',
         today: '2026-11-24',
       }).violations,
@@ -348,6 +350,7 @@ describe('evaluateContract — the gate', () => {
       locked,
       current: removed('2.0.0'),
       deprecations: [],
+      withdrawals: [],
       release: '0.8.0',
       today: '2027-01-01',
     })
@@ -361,6 +364,7 @@ describe('evaluateContract — the gate', () => {
       locked,
       current: removed('2.0.0'),
       deprecations: [deprecation()],
+      withdrawals: [],
       release: '0.7.0',
       today: '2026-12-01',
     })
@@ -374,6 +378,7 @@ describe('evaluateContract — the gate', () => {
       deprecations: [
         deprecation({ item: 'tool:contacts.get', replacement: 'tool:contacts.fetch' }),
       ],
+      withdrawals: [],
       release: '0.7.0',
       today: '2026-12-01',
     })
@@ -385,6 +390,7 @@ describe('evaluateContract — the gate', () => {
       locked,
       current: removed('2.0.0'),
       deprecations: [deprecation()],
+      withdrawals: [],
       release: '0.6.9',
       today: '2027-06-01',
     })
@@ -395,6 +401,7 @@ describe('evaluateContract — the gate', () => {
       locked,
       current: removed('2.0.0'),
       deprecations: [deprecation()],
+      withdrawals: [],
       release: '0.9.0',
       today: '2026-11-30',
     })
@@ -406,6 +413,7 @@ describe('evaluateContract — the gate', () => {
       locked,
       current: removed('1.1.0'),
       deprecations: [deprecation()],
+      withdrawals: [],
       release: '0.7.0',
       today: '2026-12-01',
     })
@@ -418,6 +426,7 @@ describe('evaluateContract — the gate', () => {
       locked,
       current: locked,
       deprecations: [deprecation({ howToMigrate: '   ' })],
+      withdrawals: [],
       release: '0.5.40',
       today: '2026-11-24',
     })
@@ -430,10 +439,52 @@ describe('evaluateContract — the gate', () => {
       locked,
       current: locked,
       deprecations: [deprecation({ item: 'contacts.get', since: 'v1', sinceDate: '1 Nov' })],
+      withdrawals: [],
       release: '0.5.40',
       today: '2026-11-24',
     })
     expect(violations).toHaveLength(3)
+  })
+
+  describe('withdrawals: a whole tool the owner removed without a window', () => {
+    const withdrawal = (over: Partial<Withdrawal> = {}): Withdrawal => ({
+      item: 'tool:contacts.get',
+      approvedOn: '2026-12-22',
+      reason: 'nobody had it on',
+      ...over,
+    })
+    const evaluate = (current: CoreApiLock, withdrawals: Withdrawal[]) =>
+      evaluateContract({ locked, current, deprecations: [], withdrawals, release: '0.6.17', today: '2026-12-22' }).violations
+
+    it('lets exactly that tool go, with no deprecation and no major bump', () => {
+      expect(evaluate(contract([]), [withdrawal()])).toEqual([])
+    })
+
+    it('covers no other removal', () => {
+      const violations = evaluate(contract([]), [withdrawal({ item: 'tool:contacts.list' })])
+      expect(violations).toHaveLength(2)
+      expect(violations.join('\n')).toMatch(/major bump/)
+      expect(violations.join('\n')).toMatch(/tool:contacts\.get .*not a declared deprecation/)
+    })
+
+    it('never excuses a changed tool: one that is still registered is a violation, and so is its change', () => {
+      const violations = evaluate(removed('1.0.0'), [withdrawal()]).join('\n')
+      expect(violations).toMatch(/still registered/)
+      expect(violations).toMatch(/major bump/)
+      expect(violations).toMatch(/tool:contacts\.get\.output\.company .*not a declared deprecation/)
+    })
+
+    it.each(['tool:contacts.*', 'tool:contacts', 'tool:contacts.get.output.company', 'event:contacts.created', 'slot:nav'])(
+      'refuses %s: an entry names one whole tool',
+      (item) => {
+        expect(evaluate(locked, [withdrawal({ item })]).join('\n')).toMatch(/must be one whole tool/)
+      },
+    )
+
+    it('refuses an entry without the day it was approved or without a reason', () => {
+      expect(evaluate(contract([]), [withdrawal({ approvedOn: 'today' })]).join('\n')).toMatch(/approvedOn/)
+      expect(evaluate(contract([]), [withdrawal({ reason: ' ' })]).join('\n')).toMatch(/no reason/)
+    })
   })
 
   it('the coreApi version never goes backwards', () => {
@@ -441,6 +492,7 @@ describe('evaluateContract — the gate', () => {
       locked: contract([], { coreApi: '2.0.0' }),
       current: contract([], { coreApi: '1.9.0' }),
       deprecations: [],
+      withdrawals: [],
       release: '0.5.40',
       today: '2026-11-24',
     })

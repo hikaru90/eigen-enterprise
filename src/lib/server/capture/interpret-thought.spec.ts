@@ -33,7 +33,7 @@ vi.mock('$lib/server/ontology-db', async (importOriginal) => {
 })
 
 vi.mock('$lib/server/ontology/classify-thought-category', () => ({
-  // Jev decides the category (memory.thought_category); the LLM only writes the interpreted text.
+  // Clef decides the category (memory.thought_category); the LLM only writes the interpreted text.
   resolveThoughtCategory: loadProfileMock,
 }))
 
@@ -107,7 +107,7 @@ describe('interpretThoughtPreview', () => {
     ).find((m) => m.role === 'system')?.content
     expect(systemMsg).toContain('deviatesFromVerbatim')
     expect(out.interpretedText).toBe('Plan a team offsite in Lisbon next quarter.')
-    // The category is Jev's answer for the interpreted text; the LLM is never asked for one.
+    // The category is Clef's answer for the interpreted text; the LLM is never asked for one.
     expect(loadProfileMock).toHaveBeenCalledWith({ userId: 'u1', normalized: 'Plan a team offsite in Lisbon next quarter.' }, undefined)
     expect(systemMsg).not.toContain('category')
     expect(out.category.key).toBe('observation')

@@ -56,9 +56,9 @@ describe('the one door (Ask bar → memory.route_input)', () => {
   })
 
   it('a failure is shown with the words kept, never dropped', async () => {
-    const { d, asked } = door([{ status: 502, body: { error: 'The brain could not take this in: jev down' } }])
+    const { d, asked } = door([{ status: 502, body: { error: 'The brain could not take this in: clef down' } }])
     await d.submit('Acme pays net 30')
-    expect(d.state).toEqual({ kind: 'failed', text: 'Acme pays net 30', error: 'The brain could not take this in: jev down' })
+    expect(d.state).toEqual({ kind: 'failed', text: 'Acme pays net 30', error: 'The brain could not take this in: clef down' })
     expect(asked).toEqual([])
   })
 })

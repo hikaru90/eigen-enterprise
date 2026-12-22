@@ -1,13 +1,11 @@
 import type * as Sdk from '../../../contracts/sdk/official'
 import { APP_VERSION } from '$lib/app-version'
-import { provideModuleTick } from '$lib/server/job-queue/module-ticks'
 
 /**
  * `ctx.traces` (contracts/sdk/official/box-traces.ts): what the traces module needs from the core to
- * export the box's own trace rows. The rows come from the core's own tables (and ee's update
+ * show a company its own traces, on its own server; nothing sends them anywhere. The rows come from the core's own tables (and ee's update
  * journal), read here (src/lib/server/traces/source-reader.ts) on the app pool, so the module never
- * reads a core table; the vocabulary is the core's (src/lib/traces/enums.ts). The tick is the
- * `traces` module tick the dev/e2e harness also runs (api/e2e/harness/traces-tick).
+ * reads a core table; the vocabulary is the core's (src/lib/traces/enums.ts).
  */
 export function officialBoxTraces(): Sdk.BoxTraceServices {
   return {
@@ -37,12 +35,16 @@ export function officialBoxTraces(): Sdk.BoxTraceServices {
     },
     appVersion: () => APP_VERSION,
     companyOwner: async () => (await import('$lib/server/llm/company-provider')).companyOwnerId(),
-    provideTick: (tick) => provideModuleTick('traces', tick),
+    // Only the 1.x traces module had a pass to run (it sent batches to the makers): no such version may
+    // start here. The SDK's shape keeps the method.
+    provideTick: () => {
+      throw new Error('ctx.traces.provideTick is gone: traces never leave this server, so there is no pass to run (install traces 2.0.0 or later)')
+    },
   }
 }
 
 /**
- * `ctx.decisions` (contracts/sdk/official/decisions.ts): a module's Jev decision, on the kind the
+ * `ctx.decisions` (contracts/sdk/official/decisions.ts): a module's Clef decision, on the kind the
  * core's catalog declared from the module's spec (modules/decision-kinds.ts), with no current judge.
  */
 export function officialDecisions(): Sdk.ModuleDecisions {
@@ -58,7 +60,7 @@ export function officialDecisions(): Sdk.ModuleDecisions {
       const r = await decide(kind, input, { requestedBy: opts.requestedBy, judge: { none: true } })
       return r.outcome === 'decided' ? { outcome: 'decided' as const, choice: r.choice as C } : { outcome: r.outcome }
     },
-    // Appended (calendar on the SDK): about a person, with Jev's distribution; a batch in one call.
+    // Appended (calendar on the SDK): about a person, with Clef's distribution; a batch in one call.
     pick: async <I, C extends string>(spec: Sdk.DecisionKindSpecFull<I, C>, input: I, opts: Sdk.DecisionAbout) => {
       const [kind, { decide }] = await Promise.all([catalogKind(spec), import('$lib/server/decisions/decide')])
       return asPick<C>(await decide(kind, input, { requestedBy: opts.requestedBy, subjectUserId: opts.subjectUserId, judge: { none: true } }))
@@ -82,8 +84,8 @@ export function officialDecisions(): Sdk.ModuleDecisions {
       return results.map((r) => ({
         ...asPick<C>(r),
         decisionId: r.decisionId,
-        // pending carries no Jev view (a person answers); decided/observed say whether Jev answered.
-        jevAnswered: r.outcome === 'pending' ? true : r.jev !== null,
+        // pending carries no Clef view (a person answers); decided/observed say whether Clef answered.
+        jevAnswered: r.outcome === 'pending' ? true : r.clef !== null,
       }))
     },
   }

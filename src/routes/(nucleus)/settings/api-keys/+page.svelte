@@ -351,7 +351,7 @@
 
 <!-- Generate key dialog -->
 <Dialog.Root bind:open={dialogOpen}>
-  <Dialog.Content class="max-w-sm rounded-[4px]">
+  <Dialog.Content class="max-w-sm">
     {#if !generatedKey}
       <Dialog.Header>
         <Dialog.Title>{m.settings_apikeys_new_title()}</Dialog.Title>
@@ -362,7 +362,7 @@
         <Label for="key-name" class="text-xs">{m.settings_apikeys_key_name()}</Label>
         <Input
           id="key-name"
-          class="rounded-[4px] text-xs h-8"
+          class="text-xs h-8"
           placeholder={m.settings_apikeys_key_name_placeholder()}
           bind:value={keyName}
           onkeydown={(e) => {
@@ -400,14 +400,12 @@
       <Dialog.Footer>
         <Button
           variant="outline"
-          class="rounded-[4px]"
           onclick={closeDialog}
           disabled={generating}
         >
           {m.settings_apikeys_cancel()}
         </Button>
         <Button
-          class="rounded-[4px]"
           onclick={() => void generateKey()}
           disabled={generating}
         >
@@ -449,7 +447,7 @@
       </div>
 
       <Dialog.Footer>
-        <Button class="rounded-[4px]" onclick={closeDialog}>{m.settings_apikeys_done()}</Button>
+        <Button onclick={closeDialog}>{m.settings_apikeys_done()}</Button>
       </Dialog.Footer>
     {/if}
   </Dialog.Content>
@@ -457,7 +455,7 @@
 
 <!-- Delete confirmation dialog -->
 <Dialog.Root bind:open={confirmDeleteOpen}>
-  <Dialog.Content class="max-w-sm rounded-[4px]">
+  <Dialog.Content class="max-w-sm">
     <Dialog.Header>
       <Dialog.Title>{m.settings_apikeys_delete_title()}</Dialog.Title>
       <Dialog.Description>
@@ -467,7 +465,6 @@
     <Dialog.Footer>
       <Button
         variant="outline"
-        class="rounded-[4px]"
         onclick={() => {
           confirmDeleteOpen = false
           keyToDelete = null
@@ -478,7 +475,6 @@
       </Button>
       <Button
         variant="destructive"
-        class="rounded-[4px]"
         onclick={() => void deleteKey()}
         disabled={deleting}
       >

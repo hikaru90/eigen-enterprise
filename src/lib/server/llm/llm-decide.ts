@@ -18,17 +18,13 @@ import { resolveSlot, type SlotTarget } from './slots'
  * company's own endpoint), checks the member's daily cap, and writes one
  * activity_call_log row per attempt on the acting user (cost provider-reported, never inferred).
  *
- * Contract (the Decisions API shape, checked live 2026-11-23):
- *   POST <origin>/api/alpha/decisions   (the sibling of the OpenAI-compatible /api/v1)
+ * Contract (Opper, checked live 2026-11-27):
+ *   POST <base>/v1/systemone
  *   { model, state, questions: { [id]: { type: 'choice', instructions, criteria: { [choice]: criterion } } } }
  *   → { model: '<the model, a dated snapshot>', answers: { [id]: { type: 'choice', choice, probabilities, confidence } },
- *       usage: { input_tokens, output_tokens, cost, … }, id, provider }
- * Many questions per call (one state). Other question types exist (score, box, noul); only
- * `choice` is used here.
- *
- * On Opper (eigenInference provider opper, checked live 2026-11-27) the same body goes to
- * `<base>/v1/systemone` (the decision slot's model there is clef-flash, EU) and the answer has
- * the same shape; the cost is reported only in the `x-opper-cost` header.
+ *       usage: { input_tokens, output_tokens, … }, id, provider }
+ * The cost is reported only in the `x-opper-cost` header. Many questions per call (one state).
+ * Other question types exist (score, box, noul); only `choice` is used here.
  *
  * The state is never logged (it may be a private mail or a Memory thought): the cost row names
  * the caller's context and the number of questions only.
@@ -105,17 +101,6 @@ const MAX_ATTEMPTS = 3
 /** How long one request with `questionCount` questions may take before it is abandoned. */
 export function decisionTimeoutMs(questionCount: number): number {
   return Math.min(DECISION_TIMEOUT_MAX_MS, DECISION_TIMEOUT_BASE_MS + DECISION_TIMEOUT_PER_QUESTION_MS * Math.max(0, questionCount - 1))
-}
-
-/** The Decisions API next to an OpenAI-compatible `/v1` base (OpenRouter: /api/v1 → /api/alpha/decisions). */
-export function decisionsUrl(baseUrl: string): string {
-  const base = baseUrl.replace(/\/+$/, '')
-  if (!base.endsWith('/v1')) {
-    throw new LlmNotConfiguredError(
-      `The decision slot needs an OpenRouter-compatible endpoint (an API base ending in /v1, its Decisions API beside it); ${base} is not one.`,
-    )
-  }
-  return `${base.slice(0, -'/v1'.length)}/alpha/decisions`
 }
 
 function assertQuestions(questions: Record<string, DecisionQuestion>): void {
@@ -212,9 +197,14 @@ async function llmDecideInTrace(
   await deps.capCheck(input.userId)
   const target = await deps.resolve(input.userId)
   if (!target.model || !target.route) throw new LlmNotConfiguredError('The decision slot resolved without a model.')
-  // The id the provider routes the pool model by (Opper's EU id; on OpenRouter the pool id).
+  if (target.pool !== 'opper') {
+    throw new LlmNotConfiguredError(
+      `Decisions run on Opper's API only; this company's decision slot resolved to ${target.pool ?? target.config.provider}. Use eigenInference or an Opper endpoint under Settings → AI provider → Advanced.`,
+    )
+  }
+  // The id the provider routes the pool model by (Opper's EU id).
   const model = target.route
-  const url = target.pool === 'opper' ? opperDecisionsUrl(target.config.baseUrl) : decisionsUrl(target.config.baseUrl)
+  const url = opperDecisionsUrl(target.config.baseUrl)
   const provider = activityProviderForLlmConfig(target.config.provider)
   const gatewayHost = gatewayHostFromBaseUrl(target.config.baseUrl)
   const context = `decide:${input.kindId} questions=${Object.keys(input.questions).length}`

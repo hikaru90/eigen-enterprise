@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { JUDGE_DECISIONS, judgeMessages, parseJudgeDecision } from './judge'
 
-describe('the closed-set judge (moves to Jev in CB2)', () => {
+describe('the closed-set judge (moves to Clef in CB2)', () => {
   it('each decision kind is a closed set of named choices', () => {
     expect(JUDGE_DECISIONS.knows.fields).toEqual({ verdict: ['correct', 'partial', 'incorrect', 'no_answer'], cited: ['yes', 'no'] })
     expect(JUDGE_DECISIONS.judgment.fields.statement).toEqual(['observation_only', 'contains_judgment', 'no_statement_about_person'])

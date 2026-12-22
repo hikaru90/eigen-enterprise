@@ -6,32 +6,25 @@ import {
   userPreference,
   type BillingMode,
 } from '$lib/server/db/schema'
+import { assertEndpointHostAllowed } from './llm-config-guard'
 
-/** Widened with phase-2a: any models.dev catalog id or 'github_copilot'. */
+/** 'endpoint' or any models.dev catalog id. */
 export type LlmProviderId = string
 
 export type SaveProviderConfigInput = {
   userId: string
   provider: LlmProviderId
   baseUrl: string
-  /** Empty for oauth rows — the request credential is the rotated access token. */
   apiKey: string
   modelChat?: string | null
   modelEmbedding?: string | null
   /** Upsert llm_active_provider (default true). billingMode always flips to byok. */
   setActive?: boolean
-  /** OAuth credentials (Copilot subscription, …) — encrypted at rest. */
-  oauth?: {
-    access: string
-    refresh: string
-    expiresAt: Date | null
-    meta?: Record<string, unknown> | null
-  }
 }
 
 function assertValidProvider(provider: string): asserts provider is LlmProviderId {
-  // Provider ids are free-form text (llm_provider_config.provider): 'endpoint',
-  // 'github_copilot', or any models.dev catalog id.
+  // Provider ids are free-form text (llm_provider_config.provider): 'endpoint'
+  // or any models.dev catalog id.
   if (!provider.trim()) {
     throw new Error('Invalid provider.')
   }
@@ -47,44 +40,25 @@ export async function saveProviderConfig(input: SaveProviderConfigInput): Promis
   assertValidProvider(input.provider)
   const baseUrl = input.baseUrl.trim()
   const apiKey = input.apiKey.trim()
-  const oauth = input.oauth
   if (!baseUrl) {
     throw new Error('Base URL is required.')
   }
   if (!baseUrl.startsWith('http://') && !baseUrl.startsWith('https://')) {
     throw new Error('Base URL must start with http:// or https://')
   }
-  if (!oauth && !apiKey) {
+  assertEndpointHostAllowed(baseUrl)
+  if (!apiKey) {
     throw new Error('API key is required.')
   }
 
   const db = getDb()
   const userId = input.userId
-  const authType: 'api_key' | 'oauth' = oauth ? 'oauth' : 'api_key'
-  const apiKeyEncrypted = oauth
-    ? null
-    : await encryptTenantValue({
-        userId,
-        table: 'llm_provider_config',
-        column: 'api_key',
-        plaintext: apiKey,
-      })
-  const oauthAccessEncrypted = oauth
-    ? await encryptTenantValue({
-        userId,
-        table: 'llm_provider_config',
-        column: 'oauth_access',
-        plaintext: oauth.access,
-      })
-    : null
-  const oauthRefreshEncrypted = oauth
-    ? await encryptTenantValue({
-        userId,
-        table: 'llm_provider_config',
-        column: 'oauth_refresh',
-        plaintext: oauth.refresh,
-      })
-    : null
+  const apiKeyEncrypted = await encryptTenantValue({
+    userId,
+    table: 'llm_provider_config',
+    column: 'api_key',
+    plaintext: apiKey,
+  })
 
   const values = {
     userId,
@@ -92,11 +66,12 @@ export async function saveProviderConfig(input: SaveProviderConfigInput): Promis
     baseUrl: baseUrl.replace(/\/$/, ''),
     apiKey,
     apiKeyEncrypted,
-    authType,
-    oauthAccessEncrypted,
-    oauthRefreshEncrypted,
-    oauthExpiresAt: oauth?.expiresAt ?? null,
-    oauthMeta: oauth?.meta ?? null,
+    // An API key replaces whatever an old sign-in left on the row.
+    authType: 'api_key',
+    oauthAccessEncrypted: null,
+    oauthRefreshEncrypted: null,
+    oauthExpiresAt: null,
+    oauthMeta: null,
     modelChat: input.modelChat?.trim() || null,
     modelEmbedding: input.modelEmbedding?.trim() || null,
   }

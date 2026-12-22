@@ -1,7 +1,6 @@
 <script lang="ts">
   import * as Item from '$lib/components/ui/item'
   import { Badge } from '$lib/components/ui/badge'
-  import { Heading } from '$lib/components/ui/typography'
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import { sparklinePoints } from '$lib/memory/projects-board'
   import { m } from '$lib/paraglide/messages.js'
@@ -24,13 +23,18 @@
 </script>
 
 <section aria-labelledby="team-title" data-testid="projects-team">
-  <Heading level={2} id="team-title" class="sr-only">{m.projects_team_title()}</Heading>
-  <ul class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+  <!-- Phones (owner 2026-12-22, "nothing is aligned"): two equal columns on the page's own edges; a bigger team
+       scrolls sideways instead of pushing the projects down. -->
+  <ul
+    class="gap-2 sm:mx-0 sm:flex sm:flex-wrap sm:px-0 {team.rows.length > 6
+      ? '-mx-4 flex scroll-px-4 overflow-x-auto px-4'
+      : 'grid grid-cols-2'}"
+  >
     {#each team.rows as row (row.id)}
       {@const on = selected === row.id}
-      <li class="shrink-0">
+      <li class="min-w-0 shrink-0">
         <!-- A toggle chip: the kit's Item (outline, pill-shaped) around the button. -->
-        <Item.Root variant="outline" size="xs" class="rounded-full bg-card {on ? 'border-foreground' : ''}">
+        <Item.Root variant="outline" size="xs" class="flex-nowrap rounded-full bg-card {on ? 'border-foreground' : ''}">
           {#snippet child({ props })}
         <button
           {...props}
@@ -52,14 +56,14 @@
             class="[--presence-ring:var(--card)]"
             dotTestid="team-row-presence"
           />
-          <span class="flex flex-col">
-            <span class="flex items-center gap-1.5 type-body text-foreground">
-              {row.name}
+          <span class="flex min-w-0 flex-col">
+            <span class="flex min-w-0 items-center gap-1.5 type-body text-foreground">
+              <span class="truncate">{row.name}</span>
               {#if row.kind === 'coworker'}
                 <Badge variant="muted">{m.projects_team_ai()}</Badge>
               {/if}
             </span>
-            <span class="type-small whitespace-nowrap text-muted-foreground"
+            <span class="type-small truncate text-muted-foreground"
               >{m.projects_team_closed({ count: row.closed })} · 👏 {row.applauseReceived}</span
             >
           </span>
@@ -69,7 +73,7 @@
             viewBox="0 0 {W} {H}"
             role="img"
             aria-label={m.projects_team_sparkline({ days: team.days })}
-            class="text-muted-foreground"
+            class="hidden shrink-0 text-muted-foreground sm:block"
           >
             <polyline
               points={sparklinePoints(row.perDay, W, H)}

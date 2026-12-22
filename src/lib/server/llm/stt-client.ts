@@ -43,7 +43,7 @@ export function parseSttTranscript(body: unknown): string {
 }
 
 /**
- * Transcribes audio on the company's speech-to-text slot (OpenRouter or Opper, llm-client.ts).
+ * Transcribes audio on the company's speech-to-text slot (llm-client.ts).
  */
 export async function transcribeAudio(input: {
   userId: string
