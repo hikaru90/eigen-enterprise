@@ -1,0 +1,55 @@
+<script lang="ts">
+  import { Badge } from '$lib/components/ui/badge'
+  import { Button } from '$lib/components/ui/button'
+  import * as Popover from '$lib/components/ui/popover'
+  import { Heading, Text } from '$lib/components/ui/typography'
+  import { findingText, formatDay } from '$lib/invoices/labels'
+  import { LAW, type LawId } from '$lib/invoices/law'
+  import type { Finding } from '$lib/invoices/types'
+  import { m } from '$lib/paraglide/messages.js'
+
+  /** What the checks found, what must be fixed first, each with the rule it comes from in its own words. */
+  let { findings }: { findings: readonly Finding[] } = $props()
+  const GROUPS = [
+    { level: 'block', label: m.invoices_must_fix, dot: 'bad' },
+    { level: 'warn', label: m.invoices_worth_a_look, dot: 'wait' },
+    { level: 'info', label: m.invoices_good_to_know, dot: 'off' },
+  ] as const
+  const shown = $derived(GROUPS.map((g) => ({ ...g, items: findings.filter((f) => f.level === g.level) })).filter((g) => g.items.length > 0))
+</script>
+
+<section class="flex flex-col gap-4 rounded-lg border p-4" data-testid="invoice-findings">
+  <Heading level={3}>{m.invoices_section_notes()}</Heading>
+  {#each shown as g (g.level)}
+    <div class="flex flex-col gap-2">
+      <div class="flex items-center"><Badge variant="outline" dot={g.dot}>{g.label()}</Badge></div>
+      {#each g.items as f (f.code + JSON.stringify(f.params ?? {}))}
+        <div class="flex flex-col gap-1" data-testid="finding-{f.code}">
+          <Text as="p">{findingText(f)}</Text>
+          {#if f.law.length > 0}
+            <div class="flex flex-wrap items-center gap-1">
+              {#each f.law as id (id)}
+                {@const sheet = LAW[id as LawId]}
+                <Popover.Root>
+                  <Popover.Trigger>
+                    {#snippet child({ props })}<Button {...props} type="button" variant="outline" size="xs">{sheet.ref}</Button>{/snippet}
+                  </Popover.Trigger>
+                  <Popover.Content class="flex w-80 flex-col gap-3">
+                    <Heading level={3}>{sheet.ref}</Heading>
+                    <Text as="p" lang="de">„{sheet.quote}“</Text>
+                    <div class="flex items-center justify-between gap-3">
+                      <Text size="small" tone="muted">{m.invoices_law_read_on({ when: formatDay(sheet.readOn) })}</Text>
+                      <Button variant="outline" size="xs" href={sheet.url} target="_blank" rel="noopener noreferrer">{m.invoices_law_open()}</Button>
+                    </div>
+                  </Popover.Content>
+                </Popover.Root>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/each}
+    </div>
+  {:else}
+    <div class="flex items-center"><Badge variant="outline" dot="on">{m.invoices_nothing_to_fix()}</Badge></div>
+  {/each}
+</section>

@@ -2066,6 +2066,13 @@
       "when": 1795200000302,
       "tag": "0302_company_tts_voice",
       "breakpoints": true
+    },
+    {
+      "idx": 303,
+      "version": "7",
+      "when": 1795200000303,
+      "tag": "0303_invoices",
+      "breakpoints": true
     }
   ]
 }

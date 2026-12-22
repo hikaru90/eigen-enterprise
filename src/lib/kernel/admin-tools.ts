@@ -30,6 +30,7 @@ import { KERNEL_SEARCH_TOOL_NAMES } from './search-tools'
 import { KERNEL_SECURITY_TOOL_NAMES } from './security-tools'
 import { KERNEL_LEDGER_TOOL_NAMES } from './ledger-tools'
 import { KERNEL_ARCHIVE_TOOL_NAMES } from './archive-tools'
+import { KERNEL_INVOICE_TOOL_NAMES } from './invoice-tools'
 import { isDirectHuman } from './principals'
 import { KERNEL_SETTINGS_TOOL_NAMES } from './settings-tools'
 import { KERNEL_TOOL_SEARCH_TOOL_NAMES } from './tool-search'
@@ -78,7 +79,8 @@ export const kernelManifest: ModuleManifest = {
   // `security`: the read-only checks of this install, Settings → Security (security-tools.ts).
   // `search`: quick search, the ⌘K spotlight's results (search-tools.ts, wish b932e322).
   // `shell`: the sidebar's numbers and marks, what waits for the person in each part of the app (shell-tools.ts).
-  toolNamespaces: [KERNEL_MODULE_ID, 'settings', 'notifications', 'decisions', 'dashboard', 'search', 'security', 'shell', 'ledger', 'archive'],
+  // `invoices`: invoices sent and received, payments, filed marks, the yearly export (invoice-tools.ts, S1).
+  toolNamespaces: [KERNEL_MODULE_ID, 'settings', 'notifications', 'decisions', 'dashboard', 'search', 'security', 'shell', 'ledger', 'archive', 'invoices'],
   tools: [
     ...KERNEL_ADMIN_TOOL_NAMES,
     ...KERNEL_SETTINGS_TOOL_NAMES,
@@ -107,6 +109,7 @@ export const kernelManifest: ModuleManifest = {
     ...KERNEL_SECURITY_TOOL_NAMES,
     ...KERNEL_LEDGER_TOOL_NAMES,
     ...KERNEL_ARCHIVE_TOOL_NAMES,
+    ...KERNEL_INVOICE_TOOL_NAMES,
     ...KERNEL_TOOL_SEARCH_TOOL_NAMES,
   ],
   permissions: { roles: ['admin'] },

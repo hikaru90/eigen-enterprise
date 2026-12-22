@@ -4,7 +4,7 @@ import { applyVectorImport, planVectorImport, type EmbeddingIdentity, type Vecto
 import { loadOrder, type ForeignKey } from './order'
 import { IdRewriter } from './remap'
 import { resealRow, type Seal } from './reseal'
-import { InstallNotEmptyError, SETUP_TABLES } from './tables'
+import { InstallNotEmptyError, SETUP_TABLES, VERBATIM_TABLES } from './tables'
 import { readZipEntry, readZipJsonLines, type ZipEntry } from './zip-reader'
 
 /**
@@ -54,7 +54,7 @@ export type ImportPorts = {
   /** Sets a deferred key on rows written NULL; a row whose parent is not here keeps NULL (`unlinked`). */
   relink(table: string, fk: ForeignKey, primaryKey: readonly string[], rows: readonly Record<string, unknown>[]): Promise<{ linked: number; unlinked: number }>
   seal: Seal
-  /** Writes a blob into a store (drive, mail-assets, brand-social, profile, company); returns its sha256. */
+  /** Writes a blob into a store (BLOB_STORES); returns its sha256. */
   putBlob(store: string, chunks: AsyncIterable<Uint8Array>): Promise<string>
   /** Rows whose vectors were dropped (model mismatch): embedded again after the import (reembed.ts), or by their own compiler. */
   queueReembed(table: string, rows: readonly Record<string, unknown>[]): Promise<void>
@@ -230,7 +230,7 @@ export async function importCompany(input: CompanyImportInput, ports: ImportPort
       if (unknown.length) {
         throw new ImportRefusedError(`${table}.${unknown.join(`, ${table}.`)} is not a column here: the export comes from another version. Update this install to ${manifest.appVersion} or newer first.`)
       }
-      const sealed = await resealRow(table, rewriter.row(raw), ports.seal)
+      const sealed = await resealRow(table, VERBATIM_TABLES.has(table) ? raw : rewriter.row(raw), ports.seal)
       if ('skip' in sealed) {
         skip(sealed.skip)
         continue
@@ -284,7 +284,7 @@ export async function importCompany(input: CompanyImportInput, ports: ImportPort
 }
 
 /** The blob stores the export's files/blobs/<store>/ go back into (export/company/files.ts). */
-export const BLOB_STORES = ['drive', 'mail-assets', 'brand-social', 'profile', 'company'] as const
+export const BLOB_STORES = ['drive', 'mail-assets', 'brand-social', 'profile', 'company', 'archive'] as const
 
 async function importFiles(input: CompanyImportInput, ports: ImportPorts, report: CompanyImportReport): Promise<number> {
   let n = 0

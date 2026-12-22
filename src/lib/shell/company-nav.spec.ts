@@ -22,7 +22,7 @@ describe('company sub-navigation (Contribute 0e10c045: out of Settings into its 
       ['AI Co-workers', '/coworkers'],
       ['Brand', '/brand'],
       ['Company brain', '/m/memory/capture'],
-      ['Business ledger', '/ledger/archive'],
+      ['Business ledger', '/ledger'],
     ])
   })
   it('a member sees only what they can open; the entry leads to the first of those', () => {

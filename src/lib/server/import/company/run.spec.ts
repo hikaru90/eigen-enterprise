@@ -1,3 +1,4 @@
+import type { ForeignKey } from './order'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -5,7 +6,6 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { StreamingArchive } from '$lib/server/export/company/archive'
 import type { CompanyExportManifest } from '$lib/server/export/company/run'
-import type { ForeignKey } from './order'
 import { importCompany, ImportRefusedError, type ImportPorts, type TargetCatalog } from './run'
 import { InstallNotEmptyError } from './tables'
 import { readZipIndex } from './zip-reader'
@@ -16,6 +16,7 @@ afterEach(() => {
 })
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex')
+const EVENT = { ledger: 'invoices', seq: 1, actor: { id: 'old-ada', name: 'Ada' }, hash: 'h' }
 const jsonl = (rows: object[]) => rows.map((r) => JSON.stringify(r)).join('\n') + '\n'
 
 const data: Record<string, object[]> = {
@@ -32,6 +33,7 @@ const data: Record<string, object[]> = {
   ],
   github_connection: [{ id: 'g1' }],
   github_connected_repos: [{ id: 'r1', connection_id: 'g1' }],
+  ledger_events: [EVENT],
 }
 
 function manifest(over: Partial<CompanyExportManifest> = {}): CompanyExportManifest {
@@ -88,6 +90,7 @@ const target: TargetCatalog = {
     drive_folder: { columns: ['id', 'parent_id', 'name'].map((c) => col(c)), primaryKey: ['id'] },
     github_connection: { columns: [col('id'), col('sealed_credentials', { nullable: false })], primaryKey: ['id'] },
     github_connected_repos: { columns: ['id', 'connection_id'].map((c) => col(c)), primaryKey: ['id'] },
+    ledger_events: { columns: ['ledger', 'seq', 'actor', 'hash'].map((c) => col(c)), primaryKey: ['ledger', 'seq'] },
   },
   fks: [
     { name: 'folder_parent', table: 'drive_folder', columns: ['parent_id'], refTable: 'drive_folder', refColumns: ['id'], nullable: true },
@@ -146,6 +149,11 @@ describe('importCompany', () => {
     expect(written.kernel_principals).toEqual([{ id: 'cw-1', kind: 'agent' }])
     expect(written.contacts).toEqual([{ id: 'c1', name: 'Grace', created_by: 'new-ada', access: ['user:new-ada'] }])
     expect(report.keptOwn).toEqual(expect.arrayContaining([{ table: 'user', rows: 1 }, { table: 'kernel_principals', rows: 1 }]))
+  })
+
+  it('writes ledger events exactly as they were: a rewritten id would break their hash chain', async () => {
+    const { written } = await run()
+    expect(written.ledger_events).toEqual([EVENT])
   })
 
   it('seals opened texts again with this install’s key for the member, leaves generated columns out, and reuses vectors of the same model', async () => {
