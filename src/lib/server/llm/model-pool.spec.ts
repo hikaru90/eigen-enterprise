@@ -51,8 +51,8 @@ describe('the model pool', () => {
     }
   })
 
-  it('holds no model without an EU route (owner, 2026-12-16: no data in the US) except pinned-only ones; speech and decisions are Opper only', () => {
-    for (const m of MODEL_POOL.filter((m) => !m.pinnedOnly)) expect(m.routes.opper, m.id).toBeDefined()
+  it('eigenInference has an EU route for every model (owner, 2026-12-16: no data in the US) but the pinned-only ones and GPT-5 mini, which runs on own keys only (owner, 2026-12-22); speech and decisions are Opper only', () => {
+    expect(MODEL_POOL.filter((m) => !m.pinnedOnly && !m.routes.opper).map((m) => m.id)).toEqual(['openai/gpt-5-mini'])
     for (const slot of ['stt', 'tts', 'decision'] as const) expect(poolFor(slot, 'endpoint'), slot).toEqual([])
     expect(recommendedModel('chat', 'endpoint')).toBe('~deepseek/deepseek-flash-latest')
     expect(recommendedModel('embedding', 'endpoint')).toBe('qwen/qwen3-embedding-8b')

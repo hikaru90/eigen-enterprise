@@ -12,7 +12,7 @@ import { InMemoryEventSink } from '$lib/kernel/events'
 import { InMemoryActivationStore, ModuleRegistry } from '$lib/kernel/modules'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { ToolContext, ToolPrincipal } from '$lib/kernel/types'
-import { ModelNotInPoolError } from '$lib/server/llm/model-pool'
+import { assertPoolModel } from '$lib/server/llm/model-pool'
 import { DEFAULT_MOCK_TOOL, MOCK_ANSWER, mockChatCompletion } from '../../../../scripts/mock-gateway-chat.mjs'
 import { InMemoryDurableConversationIndex } from './conversation-index'
 import { getDurableHarness, resetDurableHarnessSingletonForTests, type ResumedChatTurn } from './durable-harness'
@@ -22,7 +22,7 @@ import { getDurableHarness, resetDurableHarnessSingletonForTests, type ResumedCh
  * instructions and its own model, through the real durable engine (pi-durable on a temp SQLite
  * file) and the mock gateway's chat behaviour (scripts/mock-gateway-chat.mjs, what the e2e
  * harness serves on :5199). Never a real LLM. Each gateway request must carry its own system
- * prompt, its own model and its own billing identity; a model outside the pool fails loud.
+ * prompt, its own model and its own billing identity; a model the gateway refuses fails the turn loud.
  */
 
 const BRAIN_PROMPT = 'You are the company brain.'
@@ -30,12 +30,13 @@ const BRAIN_PROMPT = 'You are the company brain.'
 type SeenRequest = { userId: string; modelOverride: string | undefined; system: string; tools: string[] }
 
 /** The gateway seam answered by the mock gateway, recording what each request carried. */
-function mockGateway() {
+function mockGateway(refuses: (model: string | undefined) => void) {
   const seen: SeenRequest[] = []
   const complete: GatewayCompleteFn = async (input) => {
     const system = input.messages.find((m) => m.role === 'system')?.content ?? ''
     const tools = (input.tools ?? []).map((t) => (t as { function: { name: string } }).function.name)
     seen.push({ userId: input.userId, modelOverride: input.modelOverride, system, tools })
+    refuses(input.modelOverride)
     // What the gateway sends upstream: the override, else the company's chat slot.
     const body = { model: input.modelOverride ?? 'company-chat-slot', messages: input.messages, tools: input.tools }
     return mockChatCompletion(body, {}).response
@@ -76,8 +77,8 @@ function coworker(id: string, principal: ToolPrincipal, prompt: (input: string) 
   }
 }
 
-async function fixture() {
-  const { complete, seen } = mockGateway()
+async function fixture(refuses: (model: string | undefined) => void = () => {}) {
+  const { complete, seen } = mockGateway(refuses)
   const index = new InMemoryDurableConversationIndex()
   const deps = {
     env: { EE_AGENT_STATE_DIR: dir },
@@ -141,7 +142,7 @@ describe('two co-workers through the durable engine and the mock gateway', () =>
       coworker('coworker-marketing', marketing, (input) => `ROLE: Marketing Manager. Trigger: ${input}`, 'mistralai/mistral-large-4-0'),
     )
     fx.runtime.registerAgent(
-      coworker('coworker-gtm', gtm, (input) => `ROLE: Go-to-Market Manager. Trigger: ${input}`, 'mistralai/mistral-large-4-0'),
+      coworker('coworker-gtm', gtm, (input) => `ROLE: Go-to-Market Manager. Trigger: ${input}`, 'qwen/qwen3.8-flash'),
     )
 
     const thread = 'coworker:%s:conv-1:root-1'
@@ -166,7 +167,7 @@ describe('two co-workers through the durable engine and the mock gateway', () =>
       expect(request.tools).toContain(DEFAULT_MOCK_TOOL.replace(/\./g, '__'))
     }
     for (const request of byUser('cw-gtm')) {
-      expect(request.modelOverride).toBe('mistralai/mistral-large-4-0')
+      expect(request.modelOverride).toBe('qwen/qwen3.8-flash')
       expect(request.system).toContain('ROLE: Go-to-Market Manager. Trigger: price the launch')
       expect(request.system).not.toContain('Marketing Manager')
     }
@@ -229,13 +230,20 @@ describe('two co-workers through the durable engine and the mock gateway', () =>
     expect(fx.seen[1]!.system).not.toContain(BRAIN_PROMPT)
   })
 
-  it('a model outside the pool fails loud before any model call or conversation', async () => {
-    const fx = await fixture()
+  // The gateway owns the check (llm-client chatModelOverride): the pool on eigenInference, any model of
+  // the provider on the company's own key (owner, 2026-12-22). The engine passes the name on unchanged.
+  it('a model the gateway refuses fails the turn loud, never answered by another model', async () => {
+    const fx = await fixture((model) => void assertPoolModel('chat', model!))
     fx.runtime.registerAgent(coworker('coworker-rogue', marketing, () => 'ROLE: Rogue.', 'vendor/unvetted-model'))
     const run = fx.runtime.dispatchAsAgent('coworker-rogue', 'coworker:cw-marketing:c:r', 'hi', undefined, {})
-    await expect(run).rejects.toBeInstanceOf(ModelNotInPoolError)
     await expect(run).rejects.toThrow(/"vendor\/unvetted-model" is not in the model pool for the chat slot/)
-    expect(fx.seen).toEqual([])
-    expect(await fx.index.listConversations()).toEqual([])
+    expect(new Set(fx.seen.map((r) => r.modelOverride))).toEqual(new Set(['vendor/unvetted-model']))
+  })
+
+  it("a model of the company's own provider reaches the gateway exactly as named", async () => {
+    const fx = await fixture()
+    fx.runtime.registerAgent(coworker('coworker-own', marketing, () => 'ROLE: Own.', 'gpt-5'))
+    await fx.runtime.dispatchAsAgent('coworker-own', 'coworker:cw-marketing:c:o', '[mock-tool:none] hi', undefined, {})
+    expect(fx.seen.map((r) => r.modelOverride)).toEqual(['gpt-5'])
   })
 })

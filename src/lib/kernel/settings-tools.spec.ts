@@ -29,6 +29,7 @@ function view(overrides: Partial<SettingsView> = {}): SettingsView {
       providerLabel: 'gateway.example',
       slots: [{ slot: 'chat', model: '~deepseek/deepseek-flash-latest', pick: null, available: true, options: ['~deepseek/deepseek-flash-latest'] }],
       embeddingModel: null,
+      ttsVoice: null,
       activeProvider: 'endpoint',
       billing: 'byok',
       providers: [
@@ -150,6 +151,7 @@ describe('settings.get', () => {
       'ai_chat_model',
       'ai_use_eigen_inference',
       'ai_slot_model',
+      'ai_tts_voice',
     ])
     expect(JSON.stringify(out)).not.toContain('sk-secret')
   })

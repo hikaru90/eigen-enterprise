@@ -1,15 +1,16 @@
 import { BYOK_ACTIVITY_PROVIDER } from '$lib/server/activity/gateway-providers'
 import { getCurrentTraceGroupId, runWithTrace } from '$lib/server/activity/trace-context'
+import type { OwnModel } from '$lib/ai/own-models'
 import type { SlotTarget } from './slots'
 import { describe, expect, it, vi } from 'vitest'
 import { mockOpperDecision } from '../../../../scripts/mock-gateway-opper.mjs'
 import { LlmHttpError, LlmNotConfiguredError, LlmTimeoutError } from './errors'
-import { DECISION_TIMEOUT_BASE_MS, DECISION_TIMEOUT_MAX_MS, DecisionOutOfSetError, decisionTimeoutMs, llmDecide, type LlmDecideDeps } from './llm-decide'
+import { DECISION_TIMEOUT_BASE_MS, DECISION_TIMEOUT_MAX_MS, DecisionOutOfSetError, decisionTimeoutMs, llmDecide, ownDecisionApi, type LlmDecideDeps } from './llm-decide'
 import { ModelNotInPoolError } from './model-pool'
 
-// The decision model only has an EU (Opper) route: the company's own endpoint lists it under
-// Opper's id, so the call takes Opper's shape (<base>/v1/systemone, cost in x-opper-cost), as
-// eigenInference does (see the Opper block below).
+// The company's own key with Opper's decision model: the call takes Opper's shape
+// (<base>/v1/systemone, cost in x-opper-cost), as eigenInference does (see the Opper block below).
+// The other shapes a company's own provider is asked in have their own block.
 const target = (over: Partial<SlotTarget> = {}): SlotTarget => ({
   slot: 'decision',
   source: 'byok',
@@ -47,6 +48,7 @@ function deps(over: Partial<LlmDecideDeps> = {}): LlmDecideDeps & { logged: unkn
       logged.push({ userId, ...entry })
     },
     now: () => Date.now(),
+    decisionApi: async () => 'opper',
     ...over,
   }
 }
@@ -101,12 +103,6 @@ describe('llmDecide', () => {
     )
     expect(seen[0]).toMatch(/^[0-9a-f-]{36}$/)
     expect(seen[1]).toBe('11111111-1111-4111-8111-111111111111')
-  })
-
-  it('a target off the Opper routes is refused before any call: no other decision endpoint exists', async () => {
-    const d = deps({ resolve: async () => target({ pool: 'endpoint' }) })
-    await expect(llmDecide({ userId: 'u', state: 's', questions, task: 'decisions.judge', kindId: 'k' }, d)).rejects.toBeInstanceOf(LlmNotConfiguredError)
-    expect(d.fetch).not.toHaveBeenCalled()
   })
 
   it('never logs the state (it may be a private mail) or the key: the cost row names the kind and the count only', async () => {
@@ -223,6 +219,59 @@ describe('llmDecide timeouts (wish 9c014cdd)', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe("llmDecide on the company's own provider (owner, 2026-12-22: any model of it decides)", () => {
+  const own = (route: string, baseUrl = 'https://gateway.example/v1') =>
+    target({ model: route, route, pool: 'endpoint', config: { ...target().config, baseUrl } })
+  const listed = (rows: OwnModel[]) => async () => rows
+  const row = (id: string, kinds: OwnModel['kinds'], chat: boolean): OwnModel => ({ id, kinds, voices: [], chat })
+
+  it('asks a listed decision model on the Decisions API, any other model as a chat model', async () => {
+    const list = listed([row('clef', ['decision'], false), row('gpt-5', ['chat'], true)])
+    expect(await ownDecisionApi(own('clef'), list)).toBe('decisions')
+    expect(await ownDecisionApi(own('gpt-5'), list)).toBe('chat')
+    expect(await ownDecisionApi(own('typed-by-hand'), list)).toBe('chat')
+  })
+
+  it("at Opper's address its decision models take Opper's shape, its chat models the chat one", async () => {
+    const opper = 'https://api.opper.ai/v3/compat'
+    const list = listed([row('ovhcloud/clef-flash', null, false), row('other/decider', null, false), row('mistral/large', null, true)])
+    expect(await ownDecisionApi(own('ovhcloud/clef-flash', opper), list)).toBe('opper')
+    expect(await ownDecisionApi(own('other/decider', opper), list)).toBe('opper')
+    expect(await ownDecisionApi(own('mistral/large', opper), list)).toBe('chat')
+  })
+
+  it('eigenInference never asks for a model list', async () => {
+    const list = vi.fn(listed([]))
+    expect(await ownDecisionApi(target({ source: 'eigeninference' }), list)).toBe('opper')
+    expect(list).not.toHaveBeenCalled()
+  })
+
+  it('a decision model gets the Decisions body at <base>/decisions', async () => {
+    const d = deps({ resolve: async () => own('clef'), decisionApi: async () => 'decisions' })
+    const out = await llmDecide({ userId: 'u', state: 's', questions, task: 'decisions.judge', kindId: 'k' }, d)
+    const [url, init] = vi.mocked(d.fetch).mock.calls[0]!
+    expect(url).toBe('https://gateway.example/v1/decisions')
+    expect(JSON.parse(String(init?.body))).toMatchObject({ model: 'clef', state: 's', questions: { mine: { type: 'choice' } } })
+    expect(out.answers.mine?.choice).toBe('yes')
+  })
+
+  it('a chat model answers through a strict schema at <base>/chat/completions; an answer outside the set still fails loud', async () => {
+    const answering = (choice: string) =>
+      vi.fn(async () =>
+        new Response(JSON.stringify({ model: 'gpt-5', choices: [{ message: { content: JSON.stringify({ mine: { choice, probabilities: { yes: 0.2, no: 0.8 } } }) } }] }), { status: 200 }),
+      ) as unknown as typeof fetch
+    const d = deps({ resolve: async () => own('gpt-5'), decisionApi: async () => 'chat', fetch: answering('no') })
+    const out = await llmDecide({ userId: 'u', state: 's', questions, task: 'decisions.judge', kindId: 'k' }, d)
+    const [url, init] = vi.mocked(d.fetch).mock.calls[0]!
+    expect(url).toBe('https://gateway.example/v1/chat/completions')
+    expect(JSON.parse(String(init?.body))).toMatchObject({ model: 'gpt-5', response_format: { type: 'json_schema', json_schema: { strict: true } } })
+    expect(out.answers.mine).toMatchObject({ choice: 'no', confidence: 0.8 })
+
+    const off = deps({ resolve: async () => own('gpt-5'), decisionApi: async () => 'chat', fetch: answering('perhaps') })
+    await expect(llmDecide({ userId: 'u', state: 's', questions, task: 'decisions.judge', kindId: 'k' }, off)).rejects.toBeInstanceOf(DecisionOutOfSetError)
   })
 })
 

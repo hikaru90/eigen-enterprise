@@ -429,11 +429,17 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
     })
 
     it('the owner can use the company’s own AI key instead: it buys nothing and AI is on', async () => {
-      fetchMock.mockResolvedValue(json(200, { ok: true }))
+      const offer = {
+        models: ['gpt-5', 'text-embedding-3-large', 'whisper-1', 'tts-1'].map((id) => ({ id, kinds: null, voices: [], chat: true })),
+        suggested: { chat: 'gpt-5', decision: 'gpt-5', embedding: 'text-embedding-3-large', stt: 'whisper-1', tts: 'tts-1' },
+        embeddingFixed: null,
+      }
+      fetchMock.mockImplementation(async (url: string) => (url === '/api/onboarding/provider/models' ? json(200, offer) : json(200, { ok: true })))
       const done = await open()
       await page.getByTestId('onboarding-credit-own-key').click()
       await page.getByRole('textbox', { name: 'Address' }).fill('https://api.opper.ai/v3/compat')
       await page.getByLabelText('API key').fill('key-1')
+      await page.getByRole('button', { name: 'Continue' }).click()
       await page.getByRole('button', { name: 'Connect' }).click()
       await handedOff(done)
       expect(bought()).toEqual([])

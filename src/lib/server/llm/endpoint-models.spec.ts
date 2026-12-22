@@ -67,7 +67,7 @@ describe('endpointModelIds (GET {baseUrl}/models, OpenAI v1)', () => {
     }
   })
 
-  it('normalizes a trailing slash and caches per base URL within the TTL, then asks again', async () => {
+  it('normalizes a trailing slash and caches per base URL and key within the TTL, then asks again', async () => {
     let t = 1_000
     const now = () => t
     const fetchFn = provider(['a/b'])
@@ -75,12 +75,14 @@ describe('endpointModelIds (GET {baseUrl}/models, OpenAI v1)', () => {
     expect(fetchFn).toHaveBeenLastCalledWith('https://gateway.example/v1/models', expect.anything())
     await endpointModelIds(GATEWAY, fetchFn, now)
     expect(fetchFn).toHaveBeenCalledTimes(1)
-    // another base URL is its own entry
-    await endpointModelIds({ baseUrl: 'https://gateway.example/v1', apiKey: KEY }, fetchFn, now)
+    // another base URL is its own entry, and so is another key (it may see other models)
+    await endpointModelIds({ baseUrl: 'https://other.example/v1', apiKey: KEY }, fetchFn, now)
     expect(fetchFn).toHaveBeenCalledTimes(2)
+    await endpointModelIds({ ...GATEWAY, apiKey: 'sk-other-key' }, fetchFn, now)
+    expect(fetchFn).toHaveBeenCalledTimes(3)
     t += ENDPOINT_MODELS_TTL_MS
     await endpointModelIds(GATEWAY, fetchFn, now)
-    expect(fetchFn).toHaveBeenCalledTimes(3)
+    expect(fetchFn).toHaveBeenCalledTimes(4)
   })
 
   it('a non-OK answer, a body without a data list, or a network error fails loud and is not cached; the key is never in the message', async () => {

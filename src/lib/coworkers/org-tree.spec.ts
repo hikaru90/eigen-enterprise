@@ -89,8 +89,9 @@ describe('modelFamily', () => {
     expect(modelFamily('newmaker/model-1')).toBe('newmaker')
     expect(modelName('mistralai/mistral-large-4-0')).toBe('mistral-large-4-0')
   })
-  it('fails loud on an id without a namespace', () => {
-    expect(() => modelFamily('gpt')).toThrow(/no provider namespace/)
+  it('names no maker for an id without a namespace (a company\'s own provider may call its models anything)', () => {
+    expect(modelFamily('gpt-5')).toBeNull()
+    expect(modelName('gpt-5')).toBe('gpt-5')
   })
   it('builds a picker option', () => {
     expect(chatModelOption({ id: 'qwen/qwen3.8-flash', note: 'cheap' })).toEqual({

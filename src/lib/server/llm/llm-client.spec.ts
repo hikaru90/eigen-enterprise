@@ -30,6 +30,8 @@ specPool.push(FIXED_TEMPERATURE)
 
 /** The company's own endpoint lists the pool's canonical ids: chat runs the pool's pick there. */
 const POOL_CHAT = recommendedModel('chat', 'endpoint')
+/** It thinks, at its default on an own endpoint: its allowance goes on top of every text budget (chatOutputBudget). */
+const POOL_THINKING = MODEL_POOL.find((m) => m.id === POOL_CHAT)!.reasoningBudget!
 
 /** The company's per-person daily AI cap (DC3): unset (null) unless a spec sets it. */
 const { capStore } = vi.hoisted(() => ({
@@ -386,13 +388,13 @@ describe('llm client retries', () => {
     )
     await expect(
       llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'x' }], maxTokens: 8192 }),
-    ).rejects.toThrow(/cut the reply short at 1639 of 8192 tokens/)
+    ).rejects.toThrow(new RegExp(`cut the reply short at 1639 of ${8192 + POOL_THINKING} tokens`))
     expect(fetch).toHaveBeenCalledTimes(3)
   })
 
   it('returns a reply that used our whole max_tokens budget as is (finish_reason length)', async () => {
     const full = {
-      usage: { prompt_tokens: 10, completion_tokens: DEFAULT_CHAT_MAX_TOKENS },
+      usage: { prompt_tokens: 10, completion_tokens: DEFAULT_CHAT_MAX_TOKENS + POOL_THINKING },
       choices: [{ finish_reason: 'length', message: { content: 'long' } }],
     }
     vi.stubGlobal('fetch', vi.fn(async () => response(true, 200, full)))
@@ -799,7 +801,9 @@ describe('llmChatCompletion model override (AI Co-workers C2: only vetted pool m
     expect(logActivityCallMock).not.toHaveBeenCalled()
   })
 
-  it('a pool model of another slot is no chat override either', async () => {
+  it('a pool model of another slot is no chat override either (eigenInference)', async () => {
+    const { isByokBilling } = await import('$lib/server/llm/preferences')
+    vi.mocked(isByokBilling).mockResolvedValue(false)
     const fetchMock = okFetch()
     await expect(
       llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }], modelOverride: 'mistral/voxtral-mini-transcribe-3-0' }),
@@ -807,15 +811,12 @@ describe('llmChatCompletion model override (AI Co-workers C2: only vetted pool m
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('the same check holds on the company’s own endpoint', async () => {
+  it('on its own key the company names any model of its provider, sent exactly as named (owner, 2026-12-22)', async () => {
     const fetchMock = okFetch()
-    await expect(
-      llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }], modelOverride: 'vendor/unvetted-model' }),
-    ).rejects.toBeInstanceOf(ModelNotInPoolError)
-    expect(fetchMock).not.toHaveBeenCalled()
-    await llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }], modelOverride: 'qwen/qwen3.8-flash' })
-    const body = JSON.parse(fetchMockInit(fetchMock, 0).body as string) as { model: string }
-    expect(body.model).toBe('qwen/qwen3.8-flash')
+    for (const model of ['vendor/unvetted-model', 'qwen/qwen3.8-flash']) {
+      await llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }], modelOverride: model })
+    }
+    expect([0, 1].map((n) => (JSON.parse(fetchMockInit(fetchMock, n).body as string) as { model: string }).model)).toEqual(['vendor/unvetted-model', 'qwen/qwen3.8-flash'])
   })
 
   it('a blank override is refused, never read as "no override"', async () => {
@@ -2139,7 +2140,7 @@ describe('llm client response parsing and options', () => {
     mockEnv.LLM_API_KEY = 'key-1'
   })
 
-  it('chat includes maxTokens when provided', async () => {
+  it('chat sends the given maxTokens, plus the allowance of a model that thinks', async () => {
     const fetchMock = vi.fn(async () =>
       response(true, 200, { usage: { prompt_tokens: 1 }, choices: [] }),
     )
@@ -2153,7 +2154,7 @@ describe('llm client response parsing and options', () => {
     const body = JSON.parse(fetchMockInit(fetchMock, 0).body as string) as {
       max_tokens?: number
     }
-    expect(body.max_tokens).toBe(256)
+    expect(body.max_tokens).toBe(256 + POOL_THINKING)
   })
 
   it('chat sends a bounded default max_tokens when omitted (avoids full-context reservation)', async () => {
@@ -2169,7 +2170,7 @@ describe('llm client response parsing and options', () => {
     const body = JSON.parse(fetchMockInit(fetchMock, 0).body as string) as {
       max_tokens?: number
     }
-    expect(body.max_tokens).toBe(DEFAULT_CHAT_MAX_TOKENS)
+    expect(body.max_tokens).toBe(DEFAULT_CHAT_MAX_TOKENS + POOL_THINKING)
     expect(DEFAULT_CHAT_MAX_TOKENS).toBeLessThan(100_000)
   })
 
