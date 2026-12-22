@@ -76,7 +76,10 @@ test('every navigation entry and settings section renders inside the one shell',
   page,
   context,
 }) => {
-  test.setTimeout(240_000)
+  // ~60 pages, each loading the dashboard feeds: 3.4–3.8 min in a green gate (v0.6.15/16), 4.2–4.5 min
+  // under load — 4 min was the walk's own length, not a hang (traces: no stalled page, slow
+  // /api/memory/company-projects on the shard database).
+  test.setTimeout(360_000)
   await page.setViewportSize({ width: 1280, height: 800 })
   await newAdmin(context, page)
 
