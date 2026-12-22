@@ -8,7 +8,8 @@
 # Current key: writes the private key to ~/.config/eigenenterprise/module-hub-signing.pem
 # (0600, never overwritten), embeds the public key (base64 DER SPKI) in ee/src/hub-key.ts
 # between the "BEGIN/END MODULE HUB PUBLIC KEY" markers, and prints how to hand the
-# private key to the hub box as its MODULE_HUB_SIGNING_KEY ee secret (base64 DER PKCS#8).
+# private key to eigenEnterprise Cloud, where the hub runs, as its MODULE_HUB_SIGNING_KEY
+# environment variable (base64 DER PKCS#8).
 #
 # Backup key (--backup): writes ~/.config/eigenenterprise/module-hub-backup-signing.pem
 # (0600, never overwritten) and embeds its public key between the "BEGIN/END MODULE HUB
@@ -59,11 +60,10 @@ if [ "$BACKUP" = 0 ]; then
   echo "✓ private key: $KEY (keep it safe; it signs every module receipt)"
   echo "✓ public key embedded in ee/src/hub-key.ts — commit it"
   echo
-  echo "Now give the hub box the private key as its MODULE_HUB_SIGNING_KEY (base64 DER PKCS#8),"
-  echo "on the hub box as root, with the value on stdin (never on the command line):"
+  echo "Now give eigenEnterprise Cloud (the hub) the private key: set MODULE_HUB_SIGNING_KEY in its"
+  echo "deployment environment to this value (base64 DER PKCS#8), then redeploy it:"
   echo
-  echo "  openssl pkey -in $KEY -outform DER | base64 | tr -d '\\n'   # here: the value"
-  echo "  ee secret set os MODULE_HUB_SIGNING_KEY                     # there: paste it on stdin"
+  echo "  openssl pkey -in $KEY -outform DER | base64 | tr -d '\\n'"
 else
   echo "✓ backup private key: $KEY"
   echo "✓ backup public key embedded in ee/src/hub-key.ts — commit it"

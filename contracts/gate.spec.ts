@@ -32,7 +32,7 @@ const committed = (lock: CoreApiLock) =>
     [LOCK_PATH]: serializeLock(lock),
     [SDK_PATH]: generateSdk(JSON.parse(serializeLock(lock))),
   })
-const base = { deprecations: [], release: '0.5.40', today: '2026-11-24' }
+const base = { deprecations: [], withdrawals: [], release: '0.5.40', today: '2026-11-24' }
 
 describe('contract:check', () => {
   it('passes when the lock and the SDK are what the working tree generates', () => {
@@ -77,6 +77,13 @@ describe('contract:lock', () => {
     expect(writeLock({ ...base, current: lockOf('x.a', 'x.b'), files }).ok).toBe(true)
     expect(checkLock({ ...base, current: lockOf('x.a', 'x.b'), files }).ok).toBe(true)
     expect(files.store.get(SDK_PATH)).toContain('"x.b"')
+  })
+
+  it('records the removal of a withdrawn tool, within the same major', () => {
+    const files = committed(lockOf('x.a', 'x.b'))
+    const withdrawals = [{ item: 'tool:x.b', approvedOn: '2026-11-24', reason: 'nobody had it on' }]
+    expect(writeLock({ ...base, withdrawals, current: lockOf('x.a'), files }).ok).toBe(true)
+    expect(checkLock({ ...base, withdrawals, current: lockOf('x.a'), files }).ok).toBe(true)
   })
 
   it('refuses to record a breaking change the gate refuses, and writes nothing', () => {

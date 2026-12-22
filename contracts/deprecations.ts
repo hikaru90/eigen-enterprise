@@ -33,8 +33,8 @@ export type Deprecation = {
 
 /**
  * Handover is gone (owner wish f3fc516e, 2026-11-28): its page, tab and Memory
- * nav entry are removed; the handover.* tools keep working until their window
- * ends, then they go with a major bump. Its tables stay (expand/contract).
+ * nav entry were removed then, the handover.* tools on 2026-12-22
+ * (contracts/withdrawals.ts). These entries stay as the migration notes. Its tables stay (expand/contract).
  */
 const HANDOVER_GONE =
   'Handover was removed from eigenEnterprise; nothing replaces it. Stop calling handover.* — ' +
@@ -160,7 +160,7 @@ const ROUTING_RULE_DEPRECATIONS: readonly Deprecation[] = [
 
 /**
  * Traces stay private (owner, 2026-12-16, hubs-to-cloud D1/P5): nothing is sent to the makers any more.
- * The trace hub's reads go with the trace-hub module (unpinned once every box is on the cutover release);
+ * The trace hub's reads went with the trace-hub module on 2026-12-22 (contracts/withdrawals.ts);
  * the box's sharing tools are replaced by the company's own trace view (ee-mod-traces 2.0).
  */
 const TRACE_HUB_GONE =

@@ -14,11 +14,6 @@
     "repo": "hikaru90/ee-mod-calls",
     "sha256": "8ee91c292633d5fea0454e86830a1f05a1203d7112f6b86b2a42335c06ce6106"
   },
-  "connect-hub": {
-    "version": "1.1.2",
-    "repo": "hikaru90/ee-mod-connect-hub",
-    "sha256": "af09ac031c5a9abf7986877cdcb27b60ea41e3e38236a882ea6bf384474d826b"
-  },
   "contacts": {
     "version": "1.5.2",
     "repo": "hikaru90/ee-mod-contacts",
@@ -28,11 +23,6 @@
     "version": "1.5.2",
     "repo": "hikaru90/ee-mod-contribute",
     "sha256": "2b73ed77046b107c6f727503d6eec97b24b04df51f501968a9d42330e6bf54c6"
-  },
-  "contribute-hub": {
-    "version": "1.1.2",
-    "repo": "hikaru90/ee-mod-contribute-hub",
-    "sha256": "06cd00bc62c8afa379642778538b820aaf98bf5580b312bd532405b3bc83fcac"
   },
   "coworkers": {
     "version": "1.5.2",
@@ -64,11 +54,6 @@
     "repo": "hikaru90/ee-mod-messages",
     "sha256": "c4eb0161912a1524fa1ec224cfee8b910d073479e6166f93544a63cdd936be30"
   },
-  "module-hub": {
-    "version": "1.1.2",
-    "repo": "hikaru90/ee-mod-module-hub",
-    "sha256": "ae899bf7be5b4d3dd9eeb05941775c77d3bb3c6a4a41a06e2dff776943c38aa9"
-  },
   "recap": {
     "version": "1.5.2",
     "repo": "hikaru90/ee-mod-recap",
@@ -88,11 +73,6 @@
     "version": "0.4.2",
     "repo": "hikaru90/ee-mod-support",
     "sha256": "4359704b9f8a8c7b22b8649712599c457578552f6a89d3329be3174f53e6e3f1"
-  },
-  "trace-hub": {
-    "version": "1.1.2",
-    "repo": "hikaru90/ee-mod-trace-hub",
-    "sha256": "5fc914cf80a3edfdea3f2382e0f1757c94a091500b97ccd035ff304d862168ae"
   },
   "traces": {
     "version": "2.1.2",

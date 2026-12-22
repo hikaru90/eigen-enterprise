@@ -384,7 +384,7 @@ export type UpgradeOutcome = {
   rolledBack: boolean
 }
 
-/** An update's end as the product signals report it (ee/src/upgrade-job.ts upgradeTraceOutcomes). */
+/** An update's end as the company's own traces show it (ee/src/upgrade-job.ts upgradeTraceOutcomes). */
 export type UpgradeTraceOutcome = { id: string; at: string; release: string; step: Exclude<UpgradeStep, 'handover'>; ok: boolean; rolledBack: boolean }
 
 /** What `ee rollback` would do now (ee/src/rollback.ts): from, to, or why not. */
@@ -503,7 +503,7 @@ export class EeClient {
     return this.call('GET', '/v1/upgrade')
   }
 
-  /** Every update end in ee's journal, for the product signals: step, ok, rolledBack, release — no reason, no source (traces T5). */
+  /** Every update end in ee's journal, for the company's own traces: step, ok, rolledBack, release — no reason, no source (traces T5). */
   upgradeOutcomes(): Promise<{ outcomes: UpgradeTraceOutcome[] }> {
     return this.call('GET', '/v1/upgrade/outcomes')
   }

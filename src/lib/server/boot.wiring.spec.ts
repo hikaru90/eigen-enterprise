@@ -964,11 +964,6 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'brand.visual_set_get',
   'brand.visual_set_list',
   'brand.visual_set_update',
-  // The makers' sign-in relay (plan/phase-connect-relay.md R1).
-  'connect_hub.status',
-  'contribute_hub.get',
-  'contribute_hub.list',
-  'contribute_hub.revoke_install',
   // Traces (ee-mod-traces 2.0, hubs-to-cloud P5): the company's own trace view, owner/admin reads.
   'traces.list',
   'traces.get',
@@ -981,20 +976,8 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'traces.settings_get',
   'traces.settings_set',
   'traces.withdraw',
-  // The makers' trace hub reads: ee-mod-trace-hub 1.0.0 is still pinned in modules.lock.json.
-  'trace_hub.get',
-  'trace_hub.list',
-  'trace_hub.release_health',
-  'trace_hub.stats',
   'demo.guest_access_get',
   'demo.guest_access_set',
-  // U2 §7: the module hub's reads and summarise are the hub box's admins' (and agent's).
-  'module_hub.file',
-  'module_hub.get',
-  'module_hub.list',
-  'module_hub.summarize',
-  'module_hub.tree',
-  'module_hub.version',
   'demo.seed_company',
   'demo.status',
   'domains.list',

@@ -446,7 +446,7 @@ describe('runUpgradeApply (the ee-upgrade.service side)', () => {
   })
 })
 
-describe('upgrade outcomes for the product signals (plan/traces-phone-home.md T5)', () => {
+describe('upgrade outcomes for the company's own traces', () => {
   it('lists every update end from the journal with step, ok, rolledBack and release — `reason` and `from` never present', async () => {
     const { upgradeTraceOutcomes } = await import('./upgrade-job.ts')
     const ev = (id: string, type: string, outcome: unknown) => ({ id, time: `2026-11-2${id}T03:00:00.000Z`, type, workload: null, message: 'm', data: { outcome } })

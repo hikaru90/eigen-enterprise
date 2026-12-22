@@ -62,7 +62,6 @@ import {
   EMAIL_MAIL_TRIAGE_JOB,
   INTERACTIONS_BACKFILL_JOB,
   JOB_QUEUE_BATCH_LIMIT,
-  MODULE_HUB_SUMMARY_JOB,
   ONBOARDING_GROUNDING_PUSH_JOB,
   OVERNIGHT_CONSOLIDATION_JOB,
   WEBHOOK_DELIVERY_JOB,
@@ -247,9 +246,8 @@ async function dispatchJob(job: ClaimedJob): Promise<void> {
       await processCompanyImportReembedJob(job)
       return
     }
-    case DRIVE_MEMORY_REINDEX_JOB:
-    case MODULE_HUB_SUMMARY_JOB: {
-      // Loaded from their bundles (Drive, the module hub); each one's start() provides its handler.
+    case DRIVE_MEMORY_REINDEX_JOB: {
+      // Drive is loaded from its bundle; its start() provides the handler.
       const { runModuleJob } = await import('./module-jobs')
       await runModuleJob(job)
       return

@@ -2052,6 +2052,13 @@
       "when": 1795200000300,
       "tag": "0300_archive_core",
       "breakpoints": true
+    },
+    {
+      "idx": 301,
+      "version": "7",
+      "when": 1795200000301,
+      "tag": "0301_hubs_gone",
+      "breakpoints": true
     }
   ]
 }

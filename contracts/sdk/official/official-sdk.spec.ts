@@ -69,9 +69,12 @@ describe('official-module SDK', () => {
     // source of truth in the core (its repo publishes the same files); it still imports nothing.
     const locked = readModulesLock().map((e: { id: string }) => e.id)
     expect(locked).toContain('recap')
+    // contribute-hub left the release (it runs on eigenEnterprise Cloud, 2026-12-22): its wire is what this
+    // server's Make a wish sends to Cloud, so the core holds it and nothing else of it.
+    expect(readdirSync(path.join(published, 'contribute-hub'))).toEqual(['wire.ts'])
     for (const id of ids) {
       const own = path.join(repo, 'modules', id, 'published')
-      if (locked.includes(id)) {
+      if (locked.includes(id) || id === 'contribute-hub') {
         expect(existsSync(path.join(repo, 'modules', id)), `${id} is locked and must have no source dir`).toBe(false)
         for (const name of readdirSync(path.join(published, id)))
           expect(readFileSync(path.join(published, id, name), 'utf8'), `${id}/${name}`).not.toMatch(/^\s*import\s/m)

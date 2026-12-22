@@ -133,8 +133,8 @@ export type ModuleImpactHook = (i: { from: string | null; to: string }) => Promi
 /** The module check after the cut-over (§3): it only reports; a failing module never rolls the core back. */
 export type ModuleCheckHook = (i: { release: string }) => Promise<ModuleImpact[]>
 /**
- * The fleet's upgrade stats (§9.4: on by default, with a switch). No phone-home channel for
- * them exists yet: on a box this is the no-op sink, and the outcome stays on the box.
+ * Told of each update's outcome. On a box this is the no-op sink: the outcome stays on the box,
+ * nothing is reported to the makers.
  */
 export type UpgradeReportSink = (o: UpgradeOutcome) => Promise<void>
 

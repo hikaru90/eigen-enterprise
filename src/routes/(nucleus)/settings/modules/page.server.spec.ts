@@ -166,7 +166,7 @@ describe('Settings → Plugins (owner and admins)', () => {
       const data = await loaded()
       // Hand-written on purpose, not derived from modules/*/release.json: the plugin/core split is a
       // different set (core modules without a release.json are in it; official ones shown in the core line,
-      // or not listed like demo and module-hub, are not plugins).
+      // or not listed like demo, are not plugins).
       expect(data.plugins.map((p) => p.id).sort()).toEqual(
         [
           'assistant',
@@ -203,10 +203,9 @@ describe('Settings → Plugins (owner and admins)', () => {
     },
   )
 
-  // The makers' former hubs and the demo seed (SWITCHABLE_INTERNAL_MODULE_IDS) are never in the core line:
-  // switched on, they are plugins with a switch so an admin can switch them off (owner 2026-12-18);
-  // switched off, they are not on the page.
-  it.each(['contribute-hub', 'module-hub', 'demo'])('%s is a plugin with a switch only while it is on', async (id) => {
+  // The demo seed (SWITCHABLE_INTERNAL_MODULE_IDS) is never in the core line: switched on, it is a plugin
+  // with a switch so an admin can switch it off; switched off, it is not on the page.
+  it.each(['demo'])('%s is a plugin with a switch only while it is on', async (id) => {
     roleMock.mockResolvedValue('owner')
     let data = await loaded()
     expect(data.core.map((c) => c.id)).not.toContain(id)

@@ -102,13 +102,6 @@ export const moduleManifests = [
   // registered from its bundle; its approval gate is its manifest's approvalGated.
   // Calendar (plan/calendar.md) and GitHub repos (plan/github-drive.md) are official modules (plan/phase-module-releases.md §10):
   // registered from their bundles, self-seeded by their manifests (`system`).
-  // The makers' hubs — the central Contribute board (plan/contribute-phone-home.md §3), the trace hub
-  // (plan/traces-phone-home.md T3) and the sign-in relay (plan/phase-connect-relay.md R1) — are official
-  // modules on the SDK (hikaru90/ee-mod-contribute-hub, -trace-hub, -connect-hub; plan/phase-module-repos.md wave 3a):
-  // registered everywhere from their bundles, never self-seeded — off until the owner switches them on,
-  // on the makers' instance only.
-  // The central module hub (plan/phase-upgrades-u2.md §7) is an official module (modules/module-hub,
-  // plan/phase-module-releases.md §10): registered everywhere from its bundle, never self-seeded.
   assistantManifest,
   // Domains (plan/domains-one-claim.md D2) is an official module (hikaru90/ee-mod-domains, plan/phase-module-releases.md §10):
   // registered from its bundle; it reads Email's mail domains through port email.mail-domains.
@@ -143,7 +136,7 @@ export const SYSTEM_MODULE_IDS = [
   // here (no import) because it is internal, and the loader's `system` seeding refuses an internal
   // module — this keeps it switched back on at every boot, as before.
   CONTRIBUTE_MODULE_ID,
-  // Product signals (plan/traces-phone-home.md): on by default, the owner's switch in Settings → Company.
+  // Traces: the company's own view of how the product ran, kept on its own server and never sent anywhere.
   // An official module since plan/phase-module-releases.md §10, loaded from its bundle; its id stays here
   // (no import) because it is internal, and the loader's `system` seeding refuses an internal module —
   // this keeps it switched back on at every boot, as before.
@@ -227,8 +220,6 @@ export const APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set([
   // an official module now, gated by its manifest's approvalGated (registerModuleTools).
   // Contribute: a proposal or vote made through the agent waits on the approval mode (internal);
   // an official module now, gated by its manifest's approvalGated (registerModuleTools).
-  // Central board: revoking an install refuses it from now on (destructive for that install).
-  'contribute_hub.revoke_install',
   // Company modules (plan/phase-upgrades-u2.md §8, D13): a deploy that widens nothing follows the mode.
   ...COMPANY_MODULES_GATED_TOOLS,
   // Demo: an official module now; its seed and guest access are gated by its manifest's approvalGated.
@@ -385,7 +376,6 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
   // member's own mail for appointments and sends the invitation. (Messages gives Calls its
   // conversations and call lines from its own official.ts.)
   providePort('email.personal-mail', personalMailPort(), EMAIL_MODULE_ID)
-  // contribute-hub.board (what every install shared, for Make a wish) comes from contribute-hub's official.ts.
   providePort('email.mail-domains', emailMailDomainsPort(), EMAIL_MODULE_ID)
 
   return {

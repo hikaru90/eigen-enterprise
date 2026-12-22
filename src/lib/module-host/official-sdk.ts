@@ -1,6 +1,5 @@
 import type postgres from 'postgres'
 import type * as Sdk from '../../../contracts/sdk/official'
-import type * as HubKit from '../../../contracts/sdk/official/hub-kit'
 import type * as BrandThemeSdk from '../../../contracts/sdk/official/brand-theme'
 import { bindOfficialHost } from '../../../contracts/sdk/official/host'
 import { bindPageHost } from '../../../contracts/sdk/official/pages'
@@ -52,8 +51,8 @@ export function bindCoreOfficialHost(): void {
 
 /** The SDK part of one module's context. `db` is the module's own connection (throws where there is none). */
 export type OfficialSdkServices = Pick<Sdk.OfficialModuleContext, 'moduleId' | 'events' | 'data' | 'people' | 'llm' | 'push'> & {
-  /** The makers' hub modules' services (contracts/sdk/official/hub.ts, read with hubServices(ctx)). */
-  hub: Sdk.HubServices & { moduleHub: HubKit.ModuleHubServices }
+  /** Background ticks, this server's origin and the relay protocol (contracts/sdk/official/hub.ts, read with hubServices(ctx)). */
+  hub: Sdk.HubServices
   /** This install and its company (contracts/sdk/official/install.ts, read with installOf(ctx)). */
   install: Sdk.InstallServices
 }
@@ -506,7 +505,7 @@ export type _SdkConformanceContacts = [
   Assert<import('$lib/server/llm/errors').LlmHttpError extends { name: string; status: number } ? true : false>,
 ]
 
-// ── wave 4a (appended): the box side of product signals, and module decision kinds ─────────────
+// ── wave 4a (appended): the company's own traces, and module decision kinds ─────────────
 // The implementations are in ./box-traces.ts (like ./hub-services.ts); context.ts puts them on ctx.
 export { officialBoxTraces, officialDecisions } from './box-traces'
 
@@ -725,8 +724,6 @@ export const MODULE_JOB_TYPES: Readonly<Record<string, readonly import('$lib/ser
   calendar: ['calendar_mail_proposal'],
   // modules/drive/memory-reindex.ts: re-index a saved Memory document off the save's response (drive step 2)
   drive: ['drive_memory_reindex'],
-  // modules/module-hub/live.ts: summarize a submitted module for its makers (hub-services.ts moduleHub.jobs)
-  'module-hub': ['module_hub_summarize'],
 }
 
 export function moduleJobType(moduleId: string, jobType: string): import('$lib/server/db/schema').UserJobType {

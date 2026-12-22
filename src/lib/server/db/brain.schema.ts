@@ -1702,7 +1702,7 @@ export const userJobTypeEnum = [
   'calendar_mail_proposal',
   /** Company export X1: build the "export everything" archive (src/lib/server/export/company/live.ts). */
   'company_export',
-  /** Module hub (U2 §7): summarise one published module version (modules/module-hub/live.ts). */
+  /** Unused: the module hub's summaries (it runs on eigenEnterprise Cloud); the database's enum keeps the value. */
   'module_hub_summarize',
   /** Drive: re-index a saved Memory document after the save answered (modules/drive/memory-reindex.ts). */
   'drive_memory_reindex',

@@ -317,7 +317,7 @@ describe('the German nav (wish d43077fa: no Denglisch)', () => {
     manifest('contacts', 'Contacts'),
     manifest('coworkers', 'Co-workers'),
     manifest('contribute', 'Make a wish'),
-    manifest('traces', 'Product signals'),
+    manifest('traces', 'Traces'),
   ]
   const on = new Map(all.map((mf) => [mf.id, true]))
 

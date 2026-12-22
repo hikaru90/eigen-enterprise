@@ -5,8 +5,8 @@ import { loadEmbed } from '$lib/module-host/embed'
 /**
  * /contribute ("Make a wish"): the board of improvements people proposed from the top bar —
  * Requested, In progress, Shipped — with their votes. The board itself is the Make a wish module's
- * embed (contribute.board, plan/phase-module-releases.md §11): this URL stays a core page because
- * /contribute/modules under it is the module hub's mount. The header (the company's name in its
+ * embed (contribute.board, plan/phase-module-releases.md §11): this URL is a core
+ * page. The header (the company's name in its
  * info) is the core's; the embed is null (nothing renders) while the module is not loaded.
  */
 export const load: PageServerLoad = async (event) => {

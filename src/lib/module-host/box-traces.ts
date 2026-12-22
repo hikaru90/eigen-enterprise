@@ -1,13 +1,11 @@
 import type * as Sdk from '../../../contracts/sdk/official'
 import { APP_VERSION } from '$lib/app-version'
-import { provideModuleTick } from '$lib/server/job-queue/module-ticks'
 
 /**
  * `ctx.traces` (contracts/sdk/official/box-traces.ts): what the traces module needs from the core to
- * export the box's own trace rows. The rows come from the core's own tables (and ee's update
+ * show a company its own traces, on its own server; nothing sends them anywhere. The rows come from the core's own tables (and ee's update
  * journal), read here (src/lib/server/traces/source-reader.ts) on the app pool, so the module never
- * reads a core table; the vocabulary is the core's (src/lib/traces/enums.ts). The tick is the
- * `traces` module tick the dev/e2e harness also runs (api/e2e/harness/traces-tick).
+ * reads a core table; the vocabulary is the core's (src/lib/traces/enums.ts).
  */
 export function officialBoxTraces(): Sdk.BoxTraceServices {
   return {
@@ -37,7 +35,11 @@ export function officialBoxTraces(): Sdk.BoxTraceServices {
     },
     appVersion: () => APP_VERSION,
     companyOwner: async () => (await import('$lib/server/llm/company-provider')).companyOwnerId(),
-    provideTick: (tick) => provideModuleTick('traces', tick),
+    // Only the 1.x traces module had a pass to run (it sent batches to the makers): no such version may
+    // start here. The SDK's shape keeps the method.
+    provideTick: () => {
+      throw new Error('ctx.traces.provideTick is gone: traces never leave this server, so there is no pass to run (install traces 2.0.0 or later)')
+    },
   }
 }
 

@@ -2,8 +2,8 @@ import type { TraceCursor, TraceSourceRow } from '../../../../contracts/sdk/offi
 import type { UpgradeTraceOutcome } from '$lib/server/ee/client'
 
 /**
- * The upgrade source of the traces exporter (plan/traces-phone-home.md T5): ee's update ends,
- * after the cursor (time, journal id), as Tier A rows. ee already leaves out `reason` and `from`.
+ * The upgrade source of the company's own traces: ee's update ends,
+ * after the cursor (time, journal id), as trace rows. ee already leaves out `reason` and `from`.
  * A server that does not run under ee (EE_STATE_DIR unset: the e2e harness, unit tests) has no
  * updates to report; under ee a failing control socket fails the read loudly.
  */

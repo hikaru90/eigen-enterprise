@@ -8,7 +8,10 @@ import type { OpenField } from '../../contracts/sdk/official/trace-sets'
  * of the module's plain spec here. decision-kinds.spec.ts checks each copy against the locked bundle.
  */
 
-/** traces (hikaru90/ee-mod-traces, decision-kinds.ts there): plan/traces-phone-home.md T1b. */
+/**
+ * traces 1.x asked this before it sent a value to the makers. Nothing is sent and nothing asks it any
+ * more; the kind stays so decisions already in the log still read, in the words they were asked with.
+ */
 export type TraceValueInput = { field: OpenField; value: string }
 export type TraceValueChoice = 'usage_meta' | 'personal_or_content'
 export const TRACE_VALUE_CHOICES = ['usage_meta', 'personal_or_content'] as const satisfies readonly TraceValueChoice[]

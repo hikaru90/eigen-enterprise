@@ -22,9 +22,8 @@ import {
  * equal to the bundle's module.yaml, and the secrets scan — every problem
  * named in a 422, as the hub does — then a receipt signed with the TEST-ONLY
  * hub key (contracts/fixtures/module-hub-test-key.ts), which no real box
- * trusts. The real hub's six checks are the module-hub module's
- * (hikaru90/ee-mod-module-hub, pinned in modules.lock.json) and are specced in
- * its repo; this double is the box's counterpart for the core's specs and e2e.
+ * trusts. The real hub runs on eigenEnterprise Cloud, where its six checks are
+ * specced; this double is the box's counterpart for the core's specs and e2e.
  */
 import {
   TEST_ONLY_MODULE_HUB_ORIGIN,
