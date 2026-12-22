@@ -5,6 +5,7 @@
   import { Button } from '$lib/components/ui/button'
   import * as Card from '$lib/components/ui/card'
   import { Label } from '$lib/components/ui/label'
+  import { Input } from '$lib/components/ui/input'
   import { docTitle } from '$lib/shell/title'
   import PublicFrame from '$lib/components/page/public-frame.svelte'
   import PasskeyStep from '$lib/components/passkey-step.svelte'
@@ -46,14 +47,13 @@
           <input type="hidden" name="token" value={data.token} />
           <div class="space-y-1">
             <Label for="email">{m.auth_your_email()}</Label>
-            <input
+            <Input
               id="email"
               type="email"
               name="email"
               required
               autocomplete="email"
               value={form?.email ?? ''}
-              class="border-input bg-card text-foreground h-9 w-full border px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
             />
             <p class="text-muted-foreground text-xs">
               {m.auth_claim_owner_hint()}

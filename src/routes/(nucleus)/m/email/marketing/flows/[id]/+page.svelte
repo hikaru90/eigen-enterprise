@@ -13,6 +13,7 @@
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
   import { m } from '$lib/paraglide/messages.js'
@@ -104,7 +105,6 @@
     if (typeof d.reason === 'string') return d.reason
     return ''
   }
-  const selectClass = 'h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm'
 </script>
 
 <svelte:head><title>{docTitle(m.email_flows_title(), m.wish_area_email())}</title></svelte:head>
@@ -158,10 +158,10 @@
     </div>
     <div class="grid min-w-56 gap-1.5">
       <Label for="flow-list">{m.email_flow_when_joins()}</Label>
-      <select id="flow-list" name="listId" bind:value={listId} disabled={!isAdmin} class={selectClass}>
+      <NativeSelect id="flow-list" name="listId" bind:value={listId} disabled={!isAdmin} containerClass="w-full">
         <option value="">{m.email_flow_choose_list()}</option>
         {#each data.lists as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
-      </select>
+      </NativeSelect>
     </div>
     {#if isAdmin}
       <div class="flex items-center gap-2">
@@ -230,28 +230,28 @@
           <div class="mt-3 grid gap-3">
             <div class="grid gap-1.5">
               <Label for="node-template">{m.email_source_template()}</Label>
-              <select
+              <NativeSelect
                 id="node-template"
-                class={selectClass}
+                containerClass="w-full"
                 value={String(selected.data.templateId ?? '')}
                 onchange={(e) => setData('templateId', e.currentTarget.value)}
                 disabled={!isAdmin}
               >
                 {#each data.templates as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
-              </select>
+              </NativeSelect>
             </div>
             <div class="grid gap-1.5">
               <Label for="node-from">{m.email_flow_sender()}</Label>
-              <select
+              <NativeSelect
                 id="node-from"
-                class={selectClass}
+                containerClass="w-full"
                 value={String(selected.data.from ?? '')}
                 onchange={(e) => setData('from', e.currentTarget.value)}
                 disabled={!isAdmin}
               >
                 <option value="">{m.email_flow_default_sender()}</option>
                 {#each data.senders as s (s)}<option value={s}>{s}</option>{/each}
-              </select>
+              </NativeSelect>
             </div>
             <div class="grid gap-1.5">
               <Label for="node-subject">{m.email_flow_subject_override()}</Label>
@@ -280,9 +280,9 @@
             </div>
             <div class="grid gap-1.5">
               <Label for="node-unit">{m.email_flow_unit()}</Label>
-              <select
+              <NativeSelect
                 id="node-unit"
-                class={selectClass}
+                containerClass="w-full"
                 value={String(selected.data.unit ?? 'days')}
                 onchange={(e) => setData('unit', e.currentTarget.value)}
                 disabled={!isAdmin}
@@ -290,7 +290,7 @@
                 <option value="minutes">{m.email_flow_unit_minutes()}</option>
                 <option value="hours">{m.email_flow_unit_hours()}</option>
                 <option value="days">{m.email_flow_unit_days()}</option>
-              </select>
+              </NativeSelect>
             </div>
           </div>
         {:else if selected.type === 'trigger'}

@@ -10,9 +10,10 @@
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
+  import { NativeSelect } from '$lib/components/ui/native-select'
+  import { Textarea } from '$lib/components/ui/textarea'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
-  import DictationField from '$lib/voice/dictation-field.svelte'
   import { templateVariables } from '../../../../../../lib/core-modules/email/platform/templates/variables'
   import { m } from '$lib/paraglide/messages.js'
 
@@ -24,7 +25,6 @@
   let format = $state<string>(initial.format)
   let body = $state(initial.body)
   let textBody = $state(initial.textBody ?? '')
-  let textBodyEl = $state<HTMLTextAreaElement | null>(null)
   let sample = $state<Record<string, string>>({ ...initial.sampleVariables })
 
   const layout = $derived(data.layouts.find((l) => l.id === layoutId) ?? null)
@@ -126,8 +126,6 @@
       `  -H "Content-Type: application/json" \\\n` +
       `  -d '${JSON.stringify({ to: 'someone@example.com', templateId: data.template.id, variables: JSON.parse(sampleJson) })}'`,
   )
-  const inputClass =
-    'rounded-md border border-input bg-transparent px-3 py-2 font-mono text-xs leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring/60'
 </script>
 
 <svelte:head><title>{docTitle(m.email_templates_title(), m.wish_area_email())}</title></svelte:head>
@@ -157,18 +155,18 @@
         </div>
         <div class="grid gap-1.5">
           <Label for="tpl-layout">{m.email_layout()}</Label>
-          <select
+          <NativeSelect
             id="tpl-layout"
             name="layoutId"
             value={layoutId}
             onchange={(e) => pickLayout(e.currentTarget.value)}
-            class="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
+            containerClass="w-full"
           >
             <option value="">{m.email_template_no_layout()}</option>
             {#each data.layouts as l (l.id)}<option value={l.id}
                 >{l.name} ({l.format.toUpperCase()})</option
               >{/each}
-          </select>
+          </NativeSelect>
         </div>
       </div>
       <div class="grid gap-1.5">
@@ -186,29 +184,31 @@
         <div class="flex items-center justify-between gap-3">
           <Label for="tpl-body">{m.email_template_body({ format: format.toUpperCase() })}</Label>
           {#if !layout}
-            <select
+            <NativeSelect
+              size="xs"
               aria-label={m.email_format()}
               value={format}
               onchange={(e) => {
                 format = e.currentTarget.value
                 edited()
               }}
-              class="h-7 rounded-md border border-input bg-transparent px-2 text-xs"
             >
               <option value="mjml">MJML</option>
               <option value="html">HTML</option>
-            </select>
+            </NativeSelect>
           {/if}
         </div>
-        <textarea
+        <Textarea
           id="tpl-body"
           name="body"
-          rows="18"
-          class={inputClass}
+          rows={18}
+          dictation={false}
+          class="field-sizing-fixed font-mono"
           bind:value={body}
           oninput={edited}
           spellcheck="false"
-          data-testid="tpl-body"></textarea>
+          data-testid="tpl-body"
+        />
         <p class="text-xs text-muted-foreground">
           {#if format === 'mjml'}
             <a
@@ -229,21 +229,17 @@
       <details class="rounded-md border border-border px-3 py-2">
         <summary class="cursor-pointer text-sm">{m.email_template_text_version()}</summary>
         <!-- the plain-text version is prose: it takes dictation (the HTML/MJML source does not) -->
-        <DictationField
-          field={textBodyEl}
-          kind="textarea"
-          testid="tpl-text-body-voice"
-          class="mt-2"
-        >
-          <textarea
-            bind:this={textBodyEl}
-            name="textBody"
-            rows="5"
-            class="w-full {inputClass} pr-10"
-            bind:value={textBody}
-            oninput={edited}
-            placeholder={m.email_template_text_placeholder()}></textarea>
-        </DictationField>
+        <Textarea
+          id="tpl-text-body"
+          name="textBody"
+          rows={5}
+          containerClass="mt-2"
+          class="field-sizing-fixed font-mono"
+          bind:value={textBody}
+          oninput={edited}
+          aria-label={m.email_template_text_version()}
+          placeholder={m.email_template_text_placeholder()}
+        />
       </details>
 
       <section

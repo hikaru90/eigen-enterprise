@@ -12,6 +12,9 @@
   import * as Dialog from '$lib/components/ui/dialog'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
+  import { Checkbox } from '$lib/components/ui/checkbox'
+  import { NativeSelect } from '$lib/components/ui/native-select'
+  import { Switch } from '$lib/components/ui/switch'
   import { m } from '$lib/paraglide/messages.js'
   import { getLocale } from '$lib/paraglide/runtime'
   import { docTitle } from '$lib/shell/title'
@@ -145,6 +148,8 @@
     })
     if (!res.ok) {
       error = m.settings_apikeys_change_failed({ status: res.status })
+      // Refused: a fresh row, so its controls show the stored scope again.
+      keys = keys.map((k) => (k.id === id ? { ...k } : k))
       return
     }
     keys = keys.map((k) => (k.id === id ? { ...k, ...patch } : k))
@@ -259,9 +264,9 @@
         <div class="space-y-2">
           {#each allKeys as key (key.id)}
             <div
-              class="flex items-center justify-between rounded-sm border border-black/10 px-3 py-2 dark:border-white/10"
+              class="flex flex-wrap items-center justify-between gap-y-2 rounded-sm border border-black/10 px-3 py-2 dark:border-white/10"
             >
-              <div class="min-w-0 flex-1">
+              <div class="min-w-40 flex-1">
                 <p class="truncate text-xs font-medium text-foreground">{key.name}</p>
                 {#if key.keyPrefix}
                   <p class="text-muted-foreground truncate text-xs font-mono">
@@ -286,41 +291,41 @@
                 </p>
               </div>
               <label class="ml-2 flex shrink-0 items-center gap-1.5 text-xs">
-                <input
-                  type="checkbox"
+                <Switch
+                  size="sm"
                   checked={key.mcp}
-                  onchange={(e) => void setScope(key.id, { mcp: e.currentTarget.checked })}
+                  onCheckedChange={(on) => void setScope(key.id, { mcp: on })}
                 />
                 MCP
               </label>
               <label class="ml-2 flex shrink-0 items-center gap-1.5 text-xs">
-                <input
-                  type="checkbox"
+                <Switch
+                  size="sm"
                   checked={key.mailSend}
-                  onchange={(e) => void setScope(key.id, { mailSend: e.currentTarget.checked })}
+                  onCheckedChange={(on) => void setScope(key.id, { mailSend: on })}
                 />
                 {m.settings_apikeys_can_send_mail()}
               </label>
               <label class="ml-2 flex shrink-0 items-center gap-1.5 text-xs" title={m.settings_apikeys_can_manage_mail_hint()}>
-                <input
-                  type="checkbox"
+                <Switch
+                  size="sm"
                   checked={key.mailManage}
-                  onchange={(e) => void setScope(key.id, { mailManage: e.currentTarget.checked })}
+                  onCheckedChange={(on) => void setScope(key.id, { mailManage: on })}
                 />
                 {m.settings_apikeys_can_manage_mail()}
               </label>
               {#if (key.mailSend || key.mailManage) && data.mailDomains.length > 0}
                 <label class="ml-2 flex shrink-0 items-center gap-1.5 text-xs">
                   <span class="sr-only">{m.settings_apikeys_mail_domain()}</span>
-                  <select
-                    class="h-7 rounded-md border border-input bg-transparent px-1.5 text-xs"
+                  <NativeSelect
+                    size="xs"
                     value={key.mailDomain ?? ''}
                     onchange={(e) => void setScope(key.id, { mailDomain: e.currentTarget.value || null })}
                     data-testid={`apikey-domain-${key.id}`}
                   >
                     <option value="">{m.settings_apikeys_any_domain()}</option>
                     {#each data.mailDomains as d (d)}<option value={d}>{m.settings_apikeys_only_domain({ domain: d })}</option>{/each}
-                  </select>
+                  </NativeSelect>
                 </label>
               {/if}
               <Button
@@ -362,7 +367,6 @@
         <Label for="key-name" class="text-xs">{m.settings_apikeys_key_name()}</Label>
         <Input
           id="key-name"
-          class="text-xs h-8"
           placeholder={m.settings_apikeys_key_name_placeholder()}
           bind:value={keyName}
           onkeydown={(e) => {
@@ -372,20 +376,20 @@
           autofocus
         />
         <label class="flex items-center gap-1.5 pt-1 text-xs">
-          <input type="checkbox" bind:checked={keyMcp} disabled={generating} />
+          <Checkbox bind:checked={keyMcp} disabled={generating} />
           {m.settings_apikeys_mcp_access()}
         </label>
         <label class="flex items-center gap-1.5 pt-1 text-xs">
-          <input type="checkbox" bind:checked={keyMailSend} disabled={generating} />
+          <Checkbox bind:checked={keyMailSend} disabled={generating} />
           {m.settings_apikeys_mail_access()}
         </label>
         {#if keyMailSend && data.mailDomains.length > 0}
           <label class="flex items-center gap-1.5 pt-1 text-xs">
             {m.settings_apikeys_mail_domain()}
-            <select class="h-7 rounded-md border border-input bg-transparent px-1.5 text-xs" bind:value={keyMailDomain} disabled={generating}>
+            <NativeSelect bind:value={keyMailDomain} disabled={generating}>
               <option value="">{m.settings_apikeys_any_domain()}</option>
               {#each data.mailDomains as d (d)}<option value={d}>{d}</option>{/each}
-            </select>
+            </NativeSelect>
           </label>
         {/if}
         {#if error}

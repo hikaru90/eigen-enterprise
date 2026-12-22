@@ -5,8 +5,10 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
   import { Button } from '$lib/components/ui/button'
+  import { Checkbox } from '$lib/components/ui/checkbox'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import { TIMEZONE_OFFSET_OPTIONS } from '$lib/i18n/timezone-offset'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
@@ -21,9 +23,6 @@
   let deletingAll = $state(false)
   /** The typed phrase must match exactly before the button arms (server checks again). */
   const allArmed = $derived(confirmation.trim() === data.deleteAllConfirmation)
-
-  const field =
-    'h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60'
 </script>
 
 <svelte:head><title>{docTitle(m.brain_link_settings(), m.brain_title())}</title></svelte:head>
@@ -48,24 +47,22 @@
     >
       <div class="grid gap-1.5 sm:max-w-xs">
         <Label for="memory-tz">{m.memory_settings_timezone()}</Label>
-        <select
+        <NativeSelect
           id="memory-tz"
           name="timezoneOffsetMinutes"
-          class={field}
+          containerClass="w-full"
           value={String(data.settings.timezoneOffsetMinutes)}
         >
           {#each TIMEZONE_OFFSET_OPTIONS as opt (opt.value)}
             <option value={String(opt.value)}>{opt.label}</option>
           {/each}
-        </select>
+        </NativeSelect>
       </div>
 
       <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
         <label class="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
+          <Checkbox
             name="eventNotificationsEnabled"
-            class="size-4 accent-primary"
             checked={data.settings.eventNotificationsEnabled}
           />
           {m.memory_settings_event_reminders()}
@@ -85,10 +82,8 @@
 
       <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
         <label class="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
+          <Checkbox
             name="dailySummaryEnabled"
-            class="size-4 accent-primary"
             checked={data.settings.dailySummaryEnabled}
           />
           {m.memory_settings_daily_summary()}
@@ -106,40 +101,32 @@
       </div>
 
       <label class="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+        <Checkbox
           name="taskEmailsEnabled"
-          class="size-4 accent-primary"
           checked={data.settings.taskEmailsEnabled}
         />
         {m.memory_settings_task_emails()}
       </label>
 
       <label class="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+        <Checkbox
           name="taskClosureToastsEnabled"
-          class="size-4 accent-primary"
           checked={data.settings.taskClosureToastsEnabled}
         />
         {m.memory_settings_task_closure_toasts()}
       </label>
 
       <label class="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+        <Checkbox
           name="callWaitingAlertsEnabled"
-          class="size-4 accent-primary"
           checked={data.settings.callWaitingAlertsEnabled}
         />
         {m.memory_settings_call_waiting_alerts()}
       </label>
 
       <label class="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+        <Checkbox
           name="newMailNotificationsEnabled"
-          class="size-4 accent-primary"
           checked={data.settings.newMailNotificationsEnabled}
         />
         {m.memory_settings_new_mail_notifications()}

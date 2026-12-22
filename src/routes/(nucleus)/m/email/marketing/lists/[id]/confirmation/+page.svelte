@@ -7,6 +7,7 @@
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
   import { m } from '$lib/paraglide/messages.js'
@@ -16,7 +17,6 @@
   const feedback = (action: string) => (form && form.action === action ? (form as { ok?: boolean; error?: string }) : null)
   const saveError = $derived(shownErrorOf(feedback('save')))
   const designError = $derived(shownErrorOf(feedback('design')))
-  const selectClass = 'h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm'
 </script>
 
 <svelte:head><title>{docTitle(m.email_list_confirmation_mail(), m.wish_area_email())}</title></svelte:head>
@@ -32,10 +32,10 @@
   <form method="POST" action="?/save" class="mt-6 grid gap-4" use:enhance={() => async ({ update }) => update({ reset: false })} data-testid="confirmation-form">
     <div class="grid gap-1.5">
       <Label for="doi-from">{m.email_flow_sender()}</Label>
-      <select id="doi-from" name="from" class={selectClass} value={l.from ?? ''} disabled={!data.email.isAdmin}>
+      <NativeSelect id="doi-from" name="from" containerClass="w-full" value={l.from ?? ''} disabled={!data.email.isAdmin}>
         <option value="">{m.email_flow_default_sender()}</option>
         {#each data.senders as s (s.address)}<option value={s.address}>{s.address}</option>{/each}
-      </select>
+      </NativeSelect>
     </div>
     <div class="grid gap-1.5">
       <Label for="doi-subject">{m.email_list_confirmation_subject()}</Label>
@@ -43,10 +43,10 @@
     </div>
     <div class="grid gap-1.5">
       <Label for="doi-template">{m.email_list_confirmation_template()}</Label>
-      <select id="doi-template" name="templateId" class={selectClass} value={l.templateId ?? ''} disabled={!data.email.isAdmin}>
+      <NativeSelect id="doi-template" name="templateId" containerClass="w-full" value={l.templateId ?? ''} disabled={!data.email.isAdmin}>
         <option value="">{m.email_list_confirmation_builtin()}</option>
         {#each data.templates as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
-      </select>
+      </NativeSelect>
       <p class="text-xs text-muted-foreground">{m.email_list_confirmation_template_hint({ placeholder: '{{ confirm_url }}' })}</p>
       {#if l.templateId}
         <a class="text-xs underline underline-offset-4" href={resolve(`/m/email/marketing/emails/${l.templateId}`)}>{m.email_list_confirmation_open_builder()}</a>

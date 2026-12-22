@@ -72,8 +72,7 @@
     --color-eigen-green: #22e876;
     --color-eigen-lime: #8fe01f;
     /* The board's palette, sampled from the reference (fixed in light and dark
-       mode and under a brand style; the brand re-skins page, text and primary
-       actions around it). Grounds: stone, charcoal, ink. One accent: coral. */
+       mode). Grounds: stone, charcoal, ink. One accent: coral. */
     --tone-ink: #000000;
     --tone-charcoal: #3b3b3b;
     --tone-stone: #d6d5cb;
@@ -1265,7 +1264,7 @@ select:not([multiple]):not([size]):not([data-slot]) {
   }
 }
 @utility surface-ink {
-  /* The theme's primary (a brand style re-skins it; Ocean dark's primary is this pill's slate). */
+  /* The theme's primary (Ocean dark's primary is this pill's slate). */
   background-color: var(--primary);
   color: var(--primary-foreground);
   --tw-shadow:

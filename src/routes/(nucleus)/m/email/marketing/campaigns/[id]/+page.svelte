@@ -6,8 +6,11 @@
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { Checkbox } from '$lib/components/ui/checkbox'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
+  import { NativeSelect } from '$lib/components/ui/native-select'
+  import * as RadioGroup from '$lib/components/ui/radio-group'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
   import { m } from '$lib/paraglide/messages.js'
@@ -154,16 +157,16 @@
       <div class="grid gap-1.5">
         <Label for="campaign-email">{m.email_campaign_field_email()}</Label>
         <div class="flex flex-wrap items-center gap-2">
-          <select
+          <NativeSelect
             id="campaign-email"
             name="templateId"
             bind:value={templateId}
             disabled={!editable}
-            class="h-9 min-w-48 flex-1 rounded-md border border-input bg-transparent px-2 text-sm"
+            containerClass="min-w-48 flex-1"
           >
             <option value="">{m.email_campaigns_choose_email()}</option>
             {#each data.templates as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
-          </select>
+          </NativeSelect>
           {#if template}
             <a
               class="text-sm underline underline-offset-4"
@@ -185,13 +188,11 @@
         <div class="flex flex-wrap gap-x-5 gap-y-2">
           {#each data.lists as l (l.id)}
             <label class="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
+              <Checkbox
                 name="listIds"
                 value={l.id}
-                class="size-4"
                 checked={listIds.includes(l.id)}
-                onchange={(e) => toggleList(l.id, e.currentTarget.checked)}
+                onCheckedChange={(on) => toggleList(l.id, on)}
               />
               <span>{l.name}</span>
               <span class="text-xs text-muted-foreground"
@@ -207,17 +208,17 @@
       <div class="grid gap-3 sm:grid-cols-2">
         <div class="grid gap-1.5">
           <Label for="campaign-from">{m.email_campaign_field_from()}</Label>
-          <select
+          <NativeSelect
             id="campaign-from"
             name="from"
             bind:value={from}
             disabled={!editable}
-            class="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
+            containerClass="w-full"
           >
             <option value="">{m.email_flow_default_sender()}</option>
             {#each data.senders as s (s)}<option value={s}>{s}</option>{/each}
             {#if from && !data.senders.includes(from)}<option value={from}>{from}</option>{/if}
-          </select>
+          </NativeSelect>
         </div>
         <div class="grid gap-1.5">
           <Label for="campaign-reply-to">{m.email_campaign_field_reply_to()}</Label>
@@ -291,14 +292,20 @@
       >
         <Heading level={3}>{m.email_campaign_send()}</Heading>
         <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-          <label class="flex items-center gap-2">
-            <input type="radio" bind:group={sendMode} value="now" class="size-4" />
-            {m.email_campaign_send_now()}
-          </label>
-          <label class="flex items-center gap-2">
-            <input type="radio" bind:group={sendMode} value="later" class="size-4" />
-            {m.email_campaign_send_at()}
-          </label>
+          <RadioGroup.Root
+            bind:value={() => sendMode, (v) => (sendMode = v as typeof sendMode)}
+            class="flex w-auto flex-wrap items-center gap-x-5 gap-y-2"
+            aria-label={m.email_campaign_send()}
+          >
+            <label class="flex items-center gap-2">
+              <RadioGroup.Item value="now" />
+              {m.email_campaign_send_now()}
+            </label>
+            <label class="flex items-center gap-2">
+              <RadioGroup.Item value="later" />
+              {m.email_campaign_send_at()}
+            </label>
+          </RadioGroup.Root>
           {#if sendMode === 'later'}
             <Input
               type="datetime-local"

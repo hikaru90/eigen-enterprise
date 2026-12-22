@@ -3,6 +3,7 @@
   import PillTabs from '$lib/components/page/pill-tabs.svelte'
   /* eslint-disable svelte/no-navigation-without-resolve -- filter links are relative query strings on this page */
   import { Button } from '$lib/components/ui/button'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import { m } from '$lib/paraglide/messages.js'
   import {
     ANALYTICS_METRICS,
@@ -93,20 +94,20 @@
     <form method="GET" class="flex items-center gap-2">
       <input type="hidden" name="days" value={days} />
       <label class="sr-only" for={`${testid}-sender`}>{m.email_analytics_sender()}</label>
-      <select
+      <NativeSelect
         id={`${testid}-sender`}
         name="sender"
-        class="h-8 rounded-md border border-input bg-background px-2 text-sm"
-        onchange={(e) => (e.currentTarget as HTMLSelectElement).form?.requestSubmit()}
+        value={sender}
+        onchange={(e) => e.currentTarget.form?.requestSubmit()}
       >
-        <option value="" selected={!sender}>{m.email_analytics_all_senders()}</option>
+        <option value="">{m.email_analytics_all_senders()}</option>
         {#each senders as s (s.sender)}
-          <option value={s.sender} selected={s.sender === sender}>{s.sender}</option>
+          <option value={s.sender}>{s.sender}</option>
         {/each}
         {#if sender && !senders.some((s) => s.sender === sender)}
-          <option value={sender} selected>{sender}</option>
+          <option value={sender}>{sender}</option>
         {/if}
-      </select>
+      </NativeSelect>
       <noscript><Button variant="link" type="submit" class="h-auto px-0 text-sm underline">{m.email_search()}</Button></noscript>
     </form>
   </div>

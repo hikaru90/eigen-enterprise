@@ -7,6 +7,8 @@
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { Checkbox } from '$lib/components/ui/checkbox'
+  import { Input } from '$lib/components/ui/input'
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
@@ -233,13 +235,13 @@
             <form method="post" action="?/connect" use:enhance={submitting} class="space-y-3">
               <label class="block text-xs">
                 {m.settings_encryption_connect_label()}
-                <input
+                <Input
                   name="code"
                   type="password"
                   required
                   autocomplete="off"
                   placeholder="eec1.…"
-                  class="mt-1 h-9 w-full border border-border bg-background px-2 font-mono text-xs"
+                  class="mt-1 font-mono"
                 />
               </label>
               <Button type="submit" disabled={busy}
@@ -275,8 +277,7 @@
                 : m.settings_encryption_recovery_copy()}</Button
             >
             <label class="flex items-start gap-2 text-xs">
-              <input
-                type="checkbox"
+              <Checkbox
                 bind:checked={kept}
                 class="mt-0.5"
                 data-testid="encryption-kept"

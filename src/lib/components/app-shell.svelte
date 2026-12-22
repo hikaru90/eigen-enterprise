@@ -53,11 +53,9 @@
   import { cancelSpeak, speak } from '$lib/speech/tts'
 
   /**
-   * Brand-wide (C3): every chrome colour is a semantic token — primary for
-   * the highlight, badge and focus, sidebar/border/foreground for the frame,
-   * overlay for the scrim — so an active visual set re-skins the whole
-   * shell. In the app's own style primary == foreground (#111), so with no
-   * active set the frame looks exactly as before.
+   * Every chrome colour is a semantic token — primary for the highlight and
+   * focus, sidebar/border/foreground for the frame, overlay for the scrim. The
+   * frame is the app's own: a company's brand style never reaches it (owner 2026-12-22).
    *
    * The signed-in app frame: a left sidebar on desktop (company = the
    * dashboard link, nav, user), a drawer on phones. The content column has
@@ -105,7 +103,6 @@
     where = null,
     navCounts = {},
     navAttention = [],
-    inkFrame = true,
     children,
   }: {
     shell: ShellData
@@ -139,7 +136,6 @@
      * page a panel inside it. With an active brand style the
      * frame keeps the brand's sidebar tokens (C3) instead.
      */
-    inkFrame?: boolean
     children: Snippet
   } = $props()
 
@@ -567,9 +563,7 @@
         {:else}
           <span
             data-testid="shell-company-badge"
-            class="flex size-(--control-h) shrink-0 items-center justify-center type-mono {inkFrame
-              ? 'ring-face text-[#111111]'
-              : 'rounded-md bg-primary text-primary-foreground'}"
+            class="flex size-(--control-h) shrink-0 items-center justify-center type-mono ring-face text-[#111111]"
             aria-hidden="true">{initial}</span
           >
         {/if}
@@ -685,9 +679,7 @@
 <!-- The app frame (.frame-night): a near-white stage in light mode, the website's night in
      dark mode. Sidebar and top bar sit on it (.frame-scope), the page is a panel inside. -->
 <div
-  class="relative flex h-dvh w-full flex-row overflow-clip text-foreground {inkFrame
-    ? 'frame-night'
-    : 'bg-sidebar'}"
+  class="relative flex h-dvh w-full flex-row overflow-clip text-foreground frame-night"
   data-testid="app-shell"
   use:sideSwipe={{ onswipe: onSideSwipe, onprogress: onSwipeProgress, oncancel: onSwipeCancel }}
 >
@@ -699,7 +691,7 @@
       ? 'w-14'
       : 'w-56'} {mounted
       ? 'transition-[width] duration-200 ease-out motion-reduce:transition-none'
-      : ''} {inkFrame ? 'frame-scope' : 'bg-sidebar'} [--presence-ring:var(--sidebar)]"
+      : ''} frame-scope [--presence-ring:var(--sidebar)]"
     data-testid="shell-sidebar"
     data-collapsed={sidebarCollapsed ? 'true' : 'false'}
   >
@@ -720,9 +712,7 @@
       ></button>
       <aside
         id="shell-drawer"
-        class="absolute inset-y-0 left-0 w-72 max-w-[85vw] rounded-r-2xl pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-foreground shadow-xl [--presence-ring:var(--sidebar)] {inkFrame
-          ? 'frame-scope bg-sidebar'
-          : 'bg-sidebar'}"
+        class="absolute inset-y-0 left-0 w-72 max-w-[85vw] rounded-r-2xl pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-foreground shadow-xl [--presence-ring:var(--sidebar)] frame-scope bg-sidebar"
         data-testid="shell-drawer"
         style={drawerSwipeStyle}
         ontransitionend={onSwipeTransitionEnd}
@@ -745,9 +735,7 @@
          sits 8px in on the right), so Menu starts where the page's mark starts and the last control ends
          where the page's actions end. Every control in it is a kit Button (32px). -->
     <header
-      class="box-content flex h-(--shell-bar-h) shrink-0 items-center gap-2 px-(--shell-gutter) pt-[env(safe-area-inset-top)] text-foreground md:pr-[calc(var(--shell-gutter)+0.5rem)] {inkFrame
-        ? 'frame-scope'
-        : ''}"
+      class="box-content flex h-(--shell-bar-h) shrink-0 items-center gap-2 px-(--shell-gutter) pt-[env(safe-area-inset-top)] text-foreground md:pr-[calc(var(--shell-gutter)+0.5rem)] frame-scope"
       data-testid="shell-topbar"
     >
       <Button

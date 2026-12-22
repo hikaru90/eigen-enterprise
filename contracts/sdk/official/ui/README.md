@@ -136,6 +136,7 @@ client; Contacts and Drive tables can follow. All from `$lib/components/records`
 | export                                              | core source             |
 | --------------------------------------------------- | ----------------------- |
 | `Card`, `Alert`, `Table`, `Tabs`, `Breadcrumb` (namespaces) | `$lib/components/ui/*` |
+| `NativeSelect` (a form's plain drop-down; children are `<option>`s) | `$lib/components/ui/native-select` |
 
 ## Floating surfaces are glass, and always a shadcn part (owner, 2026-12-21)
 

@@ -14,6 +14,7 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import * as Select from '$lib/components/ui/select'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import {
     brainKnowsIndexLabel,
     brainKnowsIndexState,
@@ -268,8 +269,7 @@
                   {#if onCategoryChange && categoryOptions.length > 0}
                     <label class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                       {m.memory_knows_change_category()}
-                      <select
-                        class="rounded-sm border border-border bg-background px-2 py-1 text-sm text-foreground"
+                      <NativeSelect
                         data-testid="brain-knows-category-select"
                         value={snippet.category}
                         disabled={changingCategoryId === snippet.id}
@@ -284,7 +284,7 @@
                         {#each categoryOptions as option (option.key)}
                           <option value={option.key}>{option.name}</option>
                         {/each}
-                      </select>
+                      </NativeSelect>
                     </label>
                   {/if}
                   {#if loadingDetailId === snippet.id || !detail}

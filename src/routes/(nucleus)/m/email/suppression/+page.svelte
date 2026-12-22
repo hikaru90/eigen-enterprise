@@ -8,6 +8,7 @@
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import { Textarea } from '$lib/components/ui/textarea'
   /* eslint-disable svelte/no-navigation-without-resolve -- paging links carry a query string on resolve('/m/email/suppression') */
   import { shownErrorOf } from '$lib/errors/agent-report'
@@ -106,10 +107,10 @@
     containerClass="w-64"
   />
   <label class="sr-only" for="suppression-reason">{m.email_suppression_reason()}</label>
-  <select id="suppression-reason" name="reason" class="h-9 rounded-md border border-input bg-transparent px-2 text-sm">
-    <option value="" selected={data.reason === ''}>{m.email_suppression_all_reasons()}</option>
-    {#each Object.keys(REASON_LABEL) as r (r)}<option value={r} selected={data.reason === r}>{REASON_LABEL[r]!()}</option>{/each}
-  </select>
+  <NativeSelect id="suppression-reason" name="reason" value={data.reason}>
+    <option value="">{m.email_suppression_all_reasons()}</option>
+    {#each Object.keys(REASON_LABEL) as r (r)}<option value={r}>{REASON_LABEL[r]!()}</option>{/each}
+  </NativeSelect>
   <Button type="submit" variant="ghost">{m.email_search()}</Button>
 </form>
 

@@ -6,6 +6,7 @@
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
 
@@ -134,14 +135,9 @@
     <form class="mt-4 grid gap-4 sm:grid-cols-2" onsubmit={submit}>
       <div class="grid gap-1.5">
         <Label for="ses-region">{m.email_region()}</Label>
-        <select
-          id="ses-region"
-          bind:value={region}
-          disabled={saving}
-          class="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-        >
+        <NativeSelect id="ses-region" bind:value={region} disabled={saving} containerClass="w-full">
           {#each SES_REGIONS as r (r.id)}<option value={r.id}>{r.label()}</option>{/each}
-        </select>
+        </NativeSelect>
       </div>
       <div class="grid gap-1.5">
         <Label for="ses-from">{m.email_ses_from()}</Label>

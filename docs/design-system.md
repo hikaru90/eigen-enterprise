@@ -96,8 +96,11 @@ An architectural diagram meets Bauhaus-inspired composition. Strict grid geometr
 ## Workspace (the app's own style — binding, owner reference board 2026-11-13)
 
 Copied from the owner's reference board, not invented. Classes live in
-`src/routes/layout.css` (`@layer components`); a brand style re-skins page, text and
-primary actions, never the board palette below.
+`src/routes/layout.css` (`@layer components`).
+
+**The app never wears the company's brand (owner, 2026-12-22).** A brand style (Brand › Style) is for
+what the company sends out: material, posts, emails, its website. The app's own pages, sign-in, icons and
+splash screen always look like eigenEnterprise; nothing in the shell reads the brand style.
 
 **Frame.** The app sits in a black frame (the board's gutters): sidebar and top bar on
 ink (`.ink-scope` re-scopes the tokens), the page is a light `#f2f2f2` panel with 12px
@@ -253,7 +256,7 @@ A new `svelte` version refuses every bundle compiled with the old one until it i
 | nothing here yet | `Empty` | icon, title, description, action |
 | a key hint | `Kbd` | — |
 | loading | `Spinner` / `Skeleton` | — |
-| a form field | `Field` + `Input`/`Select`/`Textarea`/`Switch`/`Checkbox`/`RadioGroup` | — |
+| a form field | `Field` + `Input`/`NativeSelect`/`Select`/`Textarea`/`Switch`/`Checkbox`/`RadioGroup` | never a raw `<input>`, `<select>` or `<textarea>` (kit rule `hand-built-field`); `NativeSelect` for a plain list of words, `Select` when an option has an icon or description; an editing canvas's cell or caret field carries `data-canvas-field` |
 | a big figure (stat tile, amount) | `Text size="display"` / `type-display` | 28px, never words |
 | a person chip | `Badge` with a `UserAvatar size="sm"` first | the badge tightens its inset itself |
 
@@ -337,8 +340,8 @@ Every area page inside the shell opens the same way. Use the shared components i
   small muted link above the detail's `h2`. No breadcrumbs, no underlined text-link
   sub-navs.
 - **Primary actions** use the primary token (`Button` default variant or
-  `bg-primary text-primary-foreground`), never hard-coded black/neutral, so the chosen
-  brand style re-skins them.
+  `bg-primary text-primary-foreground`), never hard-coded black/neutral, so light, dark
+  and a later change of the token reach them.
 
 ### Content width rule (polish P-3: full width is the rule)
 
@@ -391,8 +394,7 @@ The Company area (Members, Org chart, Company profile, …) keeps `PageFrame` + 
 ### Signed-out and public pages
 
 Login, signup, claim, invite and the signed-out error page use **`PublicFrame`** (or
-`PublicSurface` for error pages): the shell's tokens (the app's white default, or the
-active brand style), the shell's type, the one wordmark **`eigenEnterprise`** (`Wordmark`),
+`PublicSurface` for error pages): the shell's tokens (the app's white default), the shell's type, the one wordmark **`eigenEnterprise`** (`Wordmark`),
 an `h1`, and a one-line subtitle. Login and signup both carry "← Back to home". The public
 company site (`/s`) is for visitors: it is named after the company and its errors never
 offer "Sign in".

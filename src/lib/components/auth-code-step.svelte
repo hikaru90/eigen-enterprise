@@ -3,6 +3,7 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Label } from '$lib/components/ui/label'
+  import { Input } from '$lib/components/ui/input'
   import type { AgentReport } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
 
@@ -47,28 +48,27 @@
   {#if askName}
     <div class="space-y-1">
       <Label for="name">{m.auth_your_name()}</Label>
-      <input
+      <Input
         id="name"
         name="name"
         autocomplete="name"
-        maxlength="80"
+        maxlength={80}
         required
         data-testid="auth-code-name"
-        class="border-input bg-card text-foreground h-9 w-full border px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
       />
     </div>
   {/if}
   <div class="space-y-1">
     <Label for="code">{m.auth_code_label()}</Label>
-    <input
+    <Input
       id="code"
       name="code"
       inputmode="numeric"
       autocomplete="one-time-code"
-      maxlength="6"
+      maxlength={6}
       pattern={CODE_PATTERN}
       required
-      class="border-input bg-card text-foreground h-11 w-full border px-2.5 text-center font-mono type-section tracking-[0.5em] focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+      class="text-center font-mono tracking-[0.5em]"
     />
   </div>
   <Button type="submit" class="w-full rounded-[4px]">{m.auth_code_continue()}</Button>

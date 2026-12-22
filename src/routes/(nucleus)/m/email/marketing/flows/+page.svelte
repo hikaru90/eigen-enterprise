@@ -7,6 +7,7 @@
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
   import { m } from '$lib/paraglide/messages.js'
@@ -49,13 +50,9 @@
       </div>
       <div class="grid gap-1.5">
         <Label for="flow-list">{m.email_flows_trigger_label()}</Label>
-        <select
-          id="flow-list"
-          name="listId"
-          class="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
-        >
+        <NativeSelect id="flow-list" name="listId" containerClass="w-full">
           {#each data.lists as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
-        </select>
+        </NativeSelect>
       </div>
       <Button type="submit">{m.email_flows_create()}</Button>
       {#if createError}<ErrorNotice {...createError} class="sm:col-span-3" />{/if}

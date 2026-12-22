@@ -2,12 +2,14 @@
   import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
+  import { tick } from 'svelte'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
   import DnsRecordsTable from '$lib/components/email/dns-records-table.svelte'
   import DnsStatus from '$lib/components/email/dns-status.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { Switch } from '$lib/components/ui/switch'
   import { shownErrorOf, type ErrorReport } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
   import { m } from '$lib/paraglide/messages.js'
@@ -35,6 +37,11 @@
   const deleteError = $derived(shownErrorOf(feedback('delete')))
   const receiving = $derived(data.receiving)
   const mxList = $derived(receiving.currentMx.map((r) => `${r.priority} ${r.exchange}`).join(', '))
+  /** Both switches save at once: the form is posted when its hidden field has taken the new value. */
+  let trackingForm = $state<HTMLFormElement | null>(null)
+  let receivingForm = $state<HTMLFormElement | null>(null)
+  /** What was just switched, until the server answered (or the question was declined); then the saved state shows. */
+  let receivingWanted = $state<boolean | null>(null)
   const enhanced = (name: string) => () => {
     busy = name
     return async ({ update }: { update: () => Promise<void> }) => {
@@ -98,18 +105,18 @@
     </form>
 
     <form
+      bind:this={trackingForm}
       method="POST"
       action="?/tracking"
       use:enhance={enhanced('tracking')}
       class="rounded-lg border border-border px-4 py-3"
     >
       <label class="flex items-start gap-3 text-sm">
-        <input
-          type="checkbox"
+        <Switch
           name="tracking"
-          class="mt-1"
+          class="mt-px"
           checked={d.tracking}
-          onchange={(e) => e.currentTarget.form?.requestSubmit()}
+          onCheckedChange={() => void tick().then(() => trackingForm?.requestSubmit())}
           data-testid="domain-tracking"
         />
         <span>
@@ -123,34 +130,37 @@
 
     {#if d.sendable || receiving.on}
       <form
+        bind:this={receivingForm}
         method="POST"
         action="?/receiving"
-        use:enhance={({ formElement, cancel }) => {
-          const box = formElement.elements.namedItem('receiving') as HTMLInputElement
+        use:enhance={({ formData, cancel }) => {
           if (
-            box.checked &&
+            formData.has('receiving') &&
             !confirm(
               receiving.currentMx.length > 0
                 ? m.email_domain_receiving_move_confirm({ domain: d.name, mx: mxList })
                 : m.email_domain_receiving_confirm({ domain: d.name }),
             )
           ) {
-            box.checked = false
+            receivingWanted = null
             return cancel()
           }
-          return enhanced('receiving')()
+          const done = enhanced('receiving')()
+          return async (result) => {
+            await done(result)
+            receivingWanted = null
+          }
         }}
         class="rounded-lg border border-border px-4 py-3"
         data-testid="domain-receiving"
       >
         <label class="flex items-start gap-3 text-sm">
-          <input
-            type="checkbox"
+          <Switch
             name="receiving"
-            class="mt-1"
-            checked={receiving.on}
+            class="mt-px"
+            bind:checked={() => receivingWanted ?? receiving.on, (on) => (receivingWanted = on)}
             disabled={busy === 'receiving'}
-            onchange={(e) => e.currentTarget.form?.requestSubmit()}
+            onCheckedChange={() => void tick().then(() => receivingForm?.requestSubmit())}
             data-testid="domain-receiving-switch"
           />
           <span>

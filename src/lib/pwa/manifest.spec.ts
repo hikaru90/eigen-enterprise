@@ -7,19 +7,11 @@ import { webAppManifest } from './manifest'
 
 const staticDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../static')
 
-const brand = {
-  '--primary': '#5b2a6e',
-  '--primary-foreground': '#ffffff',
-  '--background': '#faf6ee',
-}
-const manifestFor = (name: string | null, cssVars: Record<string, string> | null) => {
-  const tokens = identityTokens(name, cssVars)
-  return webAppManifest(tokens)
-}
+const manifestFor = (name: string | null) => webAppManifest(identityTokens(name))
 
 describe('webAppManifest', () => {
   it('installs as a standalone app that opens on Messages', () => {
-    const m = manifestFor('Kindred Digital Labs', brand)
+    const m = manifestFor('Kindred Digital Labs')
     expect(m.display).toBe('standalone')
     expect(m.start_url).toBe('/messages')
     expect(m.scope).toBe('/')
@@ -27,15 +19,15 @@ describe('webAppManifest', () => {
   })
 
   it('is named after the company, with the product name until it has one', () => {
-    expect(manifestFor('Kindred Digital Labs', brand)).toMatchObject({
+    expect(manifestFor('Kindred Digital Labs')).toMatchObject({
       name: 'Kindred Digital Labs',
       short_name: 'Kindred Digital Labs',
     })
-    expect(manifestFor(null, null)).toMatchObject({ name: 'eigenEnterprise', short_name: 'eigenEnterprise' })
+    expect(manifestFor(null)).toMatchObject({ name: 'eigenEnterprise', short_name: 'eigenEnterprise' })
   })
 
-  it("wears the company's brand: its monogram icons (versioned)", () => {
-    const tokens = identityTokens('Kindred', brand)
+  it("wears the company's monogram icons (versioned)", () => {
+    const tokens = identityTokens('Kindred')
     const m = webAppManifest(tokens)
     expect(m.icons).toEqual([
       { src: `/app-icon/any-192.png?v=${tokens.version}`, sizes: '192x192', type: 'image/png', purpose: 'any' },
@@ -46,16 +38,16 @@ describe('webAppManifest', () => {
 
   // Contribute c9b710e6: the app's night starts black — the splash screen behind
   // the first paint is black, not the page's light background.
-  it('installs on a black background (splash screen), whatever the brand', () => {
-    expect(manifestFor('Kindred Digital Labs', brand)).toMatchObject({
+  it('installs on a black background (splash screen)', () => {
+    expect(manifestFor('Kindred Digital Labs')).toMatchObject({
       background_color: '#000000',
       theme_color: '#000000',
     })
-    expect(manifestFor(null, null)).toMatchObject({ background_color: '#000000' })
+    expect(manifestFor(null)).toMatchObject({ background_color: '#000000' })
   })
 
   it("uses the company's logo icons (versioned) once it has a logo, even before it has a name", () => {
-    const tokens = identityTokens(null, brand, 'a'.repeat(64))
+    const tokens = identityTokens(null, 'a'.repeat(64))
     const m = webAppManifest(tokens)
     expect(m.icons.map((i) => i.src)).toEqual([
       `/app-icon/any-192.png?v=${tokens.version}`,
@@ -65,7 +57,7 @@ describe('webAppManifest', () => {
   })
 
   it('an unnamed company gets the product icons, and every one of them exists', () => {
-    const m = manifestFor(null, null)
+    const m = manifestFor(null)
     expect(m.icons.map((i) => `${i.sizes} ${i.purpose}`)).toEqual(['192x192 any', '512x512 any', '512x512 maskable'])
     for (const icon of m.icons) expect(existsSync(path.join(staticDir, icon.src))).toBe(true)
   })

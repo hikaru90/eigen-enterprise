@@ -11,6 +11,8 @@
   import { Button } from '$lib/components/ui/button'
   import * as Card from '$lib/components/ui/card'
   import { Label } from '$lib/components/ui/label'
+  import { Checkbox } from '$lib/components/ui/checkbox'
+  import { Input } from '$lib/components/ui/input'
   import { websiteLegalUrl } from '$lib/legal/website-legal-urls'
   import AuthCodeStep from '$lib/components/auth-code-step.svelte'
   import { m } from '$lib/paraglide/messages.js'
@@ -82,14 +84,13 @@
           }}
         >
           <div class="space-y-1">
-            <label class="flex items-start gap-2 text-xs leading-snug" for="accept-terms">
-              <input
+            <label class="relative flex items-start gap-2 text-xs leading-snug" for="accept-terms">
+              <Checkbox
                 id="accept-terms"
-                type="checkbox"
                 name="acceptTerms"
                 value="on"
                 bind:checked={acceptTerms}
-                class="mt-0.5 size-3.5 shrink-0"
+                class="mt-px"
                 aria-describedby={fieldErrors.acceptTerms ? 'accept-terms-error' : undefined}
               />
               <span>
@@ -152,13 +153,12 @@
 
           <div class="space-y-1">
             <Label for="email">{m.auth_email_label()}</Label>
-            <input
+            <Input
               id="email"
               type="email"
               name="email"
               autocomplete="email"
               bind:value={email}
-              class="border-input bg-card text-foreground h-9 w-full border px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
               aria-describedby={fieldErrors.email ? 'email-error' : undefined}
             />
             {#if fieldErrors.email}

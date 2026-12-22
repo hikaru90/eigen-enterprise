@@ -2,10 +2,10 @@ import { sql } from 'drizzle-orm'
 import type { AppDatabase } from '$lib/server/db/context'
 
 /**
- * The active visual set's tokens (phase-2d M5, V9), read by the core: the root layout re-skins
- * the whole app with them (the :root / .dark override), the installed app takes its identity from
- * them and the public pages (/s/…) tint their hero. Brand (an official module on the SDK) owns
- * writing and activating sets; the core reads this one row itself, so the re-skin needs no module.
+ * The company's brand style (the active visual set's tokens), read by the core for what the company
+ * sends out: emails and the published site (`ctx.company.visualTokens`). Never for the app itself:
+ * the app's look is the kernel's own (owner 2026-12-22). Brand (an official module on the SDK) owns
+ * writing and activating sets; the core reads this one row itself.
  *
  * Where the table is: the brand module's schema mod_brand once the module host adopted it
  * (src/lib/server/module-db-adopt.ts), else (a box whose module never loaded) the company schema.
@@ -13,7 +13,7 @@ import type { AppDatabase } from '$lib/server/db/context'
  * the contract step that drops the compatibility view changes nothing here. Raw SQL: the core no
  * longer has the module's table definition.
  *
- * Null = no active set = the app keeps its own style (legit state, never a fallback); a store
+ * Null = no brand style yet (legit state, never a fallback); a store
  * failure propagates loud.
  */
 export type ActiveVisualTokens = {

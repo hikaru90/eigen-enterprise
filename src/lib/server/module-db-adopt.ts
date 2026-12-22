@@ -86,7 +86,7 @@ export const LEGACY_MODULE_TABLES: Readonly<Record<string, readonly string[]>> =
   // 0153_brand_social_posts.sql (posts, media), 0254_brand_guides.sql (guides, decisions, pictures).
   // Parents first; their foreign keys point only at each other and move with them. None references
   // "user" (the *_by columns are attributions), so brand has no member hook and no FK to contract.
-  // The core still reads brand_visual_sets (the active set re-skins the app) and brand_social_media
+  // The core still reads brand_visual_sets (emails and the site wear the brand style) and brand_social_media
   // (the export's blobs), wherever the table is (active-visual-set.ts, export/company/files.ts).
   brand: [
     'brand_guideline_sets',
@@ -182,7 +182,7 @@ export const LEGACY_MODULE_TABLES: Readonly<Record<string, readonly string[]>> =
  * module still owns and writes it. Without this the core's direct read (`mod_brand.…`) fails with
  * "permission denied for schema" on the app pool, and the brand read sits in the root layout, so
  * every page answers 500.
- *  - brand_visual_sets: the active set re-skins the app (brand-theme/active-visual-set.ts).
+ *  - brand_visual_sets: emails and the site wear the brand style, never the app (brand-theme/active-visual-set.ts).
  *  - brand_social_media: the company export's blobs (export/company/files.ts).
  */
 export const CORE_READ_TABLES: Readonly<Record<string, readonly string[]>> = {

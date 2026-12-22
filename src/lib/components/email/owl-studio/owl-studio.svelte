@@ -33,6 +33,8 @@
   import { onMount, tick, untrack } from 'svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
+  import { NativeSelect } from '$lib/components/ui/native-select'
+  import { Checkbox } from '$lib/components/ui/checkbox'
   import { Textarea } from '$lib/components/ui/textarea'
   import { m } from '$lib/paraglide/messages.js'
   import {
@@ -719,7 +721,6 @@
   }
 
   const iconButton = 'text-muted-foreground disabled:opacity-30'
-  const fieldClass = 'h-7 min-w-0 rounded-md border border-input bg-transparent px-1.5 text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring'
 </script>
 
 <div class="grid gap-4 @5xl:grid-cols-[260px_minmax(0,1fr)_320px] @5xl:items-start" data-testid="owl-studio">
@@ -843,12 +844,12 @@
               {/if}
               <div class="min-w-0 flex-1">
                 {#if renamingSectionId === section.id}
-                  <input
-                    bind:this={renameInputEl}
+                  <Input
+                    bind:ref={renameInputEl}
                     bind:value={renameDraft}
                     type="text"
                     aria-label={m.email_owl_section_name()}
-                    class="{fieldClass} w-full text-sm"
+                    dictation={false}
                     onkeydown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault()
@@ -1095,13 +1096,13 @@
                     onchange={applyStyleRows}
                   />
                 {:else if kind === 'enum'}
-                  <select bind:value={row.value} onchange={applyStyleRows} aria-label={row.prop} class="{fieldClass} flex-1">
+                  <NativeSelect bind:value={row.value} onchange={applyStyleRows} aria-label={row.prop} containerClass="flex-1">
                     {#each enumOptions(row.prop) as opt (opt)}<option value={opt}>{opt}</option>{/each}
-                  </select>
+                  </NativeSelect>
                 {:else}
-                  <input bind:value={row.value} onchange={applyStyleRows} aria-label={row.prop} class="{fieldClass} flex-1 font-mono" />
+                  <Input bind:value={row.value} onchange={applyStyleRows} aria-label={row.prop} class="flex-1 font-mono" dictation={false} />
                 {/if}
-                <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_remove_row()} onclick={() => removeStyleRow(index)}>×</Button>
+                <Button variant="ghost" size="icon-xs" class="mt-1 {iconButton}" aria-label={m.email_owl_remove_row()} onclick={() => removeStyleRow(index)}>×</Button>
               </div>
             {/each}
           </div>
@@ -1112,9 +1113,9 @@
           <p class="mb-1.5 text-xs font-medium">{m.email_owl_attributes()}</p>
           <div class="space-y-1.5">
             {#each attrRows as row, index (index)}
-              <div class="flex gap-1">
-                <input bind:value={row.name} onchange={applyAttrRows} aria-label={m.email_owl_attribute_name()} class="{fieldClass} w-20 shrink-0 font-mono" />
-                <input bind:value={row.value} onchange={applyAttrRows} aria-label={m.email_owl_attribute_value()} class="{fieldClass} flex-1 font-mono" />
+              <div class="flex items-center gap-1">
+                <Input bind:value={row.name} onchange={applyAttrRows} aria-label={m.email_owl_attribute_name()} class="w-20 shrink-0 font-mono" dictation={false} />
+                <Input bind:value={row.value} onchange={applyAttrRows} aria-label={m.email_owl_attribute_value()} class="flex-1 font-mono" dictation={false} />
                 <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_remove_row()} onclick={() => removeAttrRow(index)}>×</Button>
               </div>
             {/each}
@@ -1124,8 +1125,8 @@
 
         <div>
           <p class="mb-1.5 text-xs font-medium">{m.email_owl_html_source()}</p>
-          <textarea
-            rows="5"
+          <Textarea
+            rows={5}
             bind:value={rawHtmlDraft}
             spellcheck="false"
             aria-label={m.email_owl_html_source()}
@@ -1135,8 +1136,9 @@
                 applyRawHtml()
               }
             }}
-            class="w-full rounded-md border border-input bg-transparent px-2 py-1.5 font-mono text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          ></textarea>
+            dictation={false}
+            class="field-sizing-fixed font-mono"
+          />
           <div class="mt-1.5 flex items-center gap-2">
             <Button size="xs" onclick={applyRawHtml}>{m.email_owl_apply()}</Button>
             <span class="text-xs text-muted-foreground">{m.email_owl_apply_shortcut()}</span>
@@ -1201,11 +1203,10 @@
               />
             {:else if slot.type === 'boolean'}
               <label class="flex items-center gap-2 text-sm">
-                <input
+                <Checkbox
                   id={fieldId}
-                  type="checkbox"
                   checked={value !== false}
-                  onchange={(e) => setSlot(slot.owlId, e.currentTarget.checked ? null : false)}
+                  onCheckedChange={(on) => setSlot(slot.owlId, on ? null : false)}
                 />
                 {m.email_owl_show_block()}
               </label>

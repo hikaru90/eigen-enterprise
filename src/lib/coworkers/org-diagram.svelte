@@ -10,6 +10,7 @@
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Textarea } from '$lib/components/ui/textarea'
+  import { Checkbox } from '$lib/components/ui/checkbox'
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import { m } from '$lib/paraglide/messages.js'
   import ActionFeedback from './action-feedback.svelte'
@@ -273,11 +274,9 @@
                       <label
                         class="flex cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-2.5 py-1.5 text-sm"
                       >
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           value={o.id}
-                          checked={draftManagers.includes(o.id)}
-                          onchange={() => toggleManager(o.id)}
+                          bind:checked={() => draftManagers.includes(o.id), () => toggleManager(o.id)}
                         />
                         <span
                           >{o.kind === 'coworker'

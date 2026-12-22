@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Heading } from '$lib/components/ui/typography'
   import type { PageProps } from './$types'
+  import { tick } from 'svelte'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
@@ -8,6 +9,9 @@
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
+  import { NativeSelect } from '$lib/components/ui/native-select'
+  import * as RadioGroup from '$lib/components/ui/radio-group'
+  import { Switch } from '$lib/components/ui/switch'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
@@ -56,6 +60,25 @@
     }
   }
 
+  /** As `submitting`; the member and address picked are cleared once the mailbox is there (never the next member by accident). */
+  const assigning = () => {
+    busy = true
+    return async ({ result, update }: { result: { type: string }; update: () => Promise<void> }) => {
+      await update()
+      busy = false
+      if (result.type === 'success') memberId = localPart = ''
+    }
+  }
+
+  /** As `submitting`, for a form that shows a saved value: it keeps what was picked. */
+  const saving = () => {
+    busy = true
+    return async ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) => {
+      await update({ reset: false })
+      busy = false
+    }
+  }
+
   const submitting = () => {
     busy = true
     return async ({ update }: { update: () => Promise<void> }) => {
@@ -70,8 +93,9 @@
     return `${(bytes / 1024 / 1024).toFixed(1)} MB`
   }
 
-  const selectClass =
-    'h-9 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-50'
+  /** Each mailbox's three AI switches save at once: its form is posted when the hidden field has taken the new value. */
+  const aiForms: Record<string, HTMLFormElement> = {}
+  const saveAi = (mailboxId: string) => void tick().then(() => aiForms[mailboxId]?.requestSubmit())
 </script>
 
 <svelte:head><title>{docTitle(m.email_mailboxes_title(), m.wish_area_email())}</title></svelte:head>
@@ -83,24 +107,24 @@
 
 {#snippet aiSwitches(b: { id: string; address: string; aiTriage: boolean; aiReplies: boolean; aiSpam: boolean })}
   <form
+    bind:this={aiForms[b.id]}
     method="POST"
     action="?/ai"
     class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs"
     data-testid={`mailbox-ai-${b.address}`}
     use:enhance={() => async ({ update }) => update({ reset: false })}
-    onchange={(e) => e.currentTarget.requestSubmit()}
   >
     <input type="hidden" name="mailboxId" value={b.id} />
     <label class="flex items-center gap-2">
-      <input type="checkbox" name="triage" checked={b.aiTriage} />
+      <Switch size="sm" name="triage" checked={b.aiTriage} onCheckedChange={() => saveAi(b.id)} />
       {m.email_mailboxes_ai_triage()}
     </label>
     <label class="flex items-center gap-2">
-      <input type="checkbox" name="replies" checked={b.aiReplies} />
+      <Switch size="sm" name="replies" checked={b.aiReplies} onCheckedChange={() => saveAi(b.id)} />
       {m.email_mailboxes_ai_replies()}
     </label>
     <label class="flex items-center gap-2">
-      <input type="checkbox" name="spam" checked={b.aiSpam} />
+      <Switch size="sm" name="spam" checked={b.aiSpam} onCheckedChange={() => saveAi(b.id)} />
       {m.email_mailboxes_ai_spam()}
     </label>
   </form>
@@ -165,22 +189,22 @@
         action="?/assign"
         class="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end"
         data-testid="mailbox-assign"
-        use:enhance={submitting}
+        use:enhance={assigning}
       >
         <div class="grid gap-1.5">
           <Label for="assign-member">{m.email_mailboxes_member()}</Label>
-          <select
+          <NativeSelect
             id="assign-member"
             name="memberId"
             required
-            class={selectClass}
+            containerClass="w-full"
             disabled={busy}
-            value={memberId}
+            bind:value={memberId}
             onchange={pickMember}
           >
             <option value="" disabled>{m.email_mailboxes_pick_member()}</option>
             {#each unassigned as mem (mem.id)}<option value={mem.id}>{mem.name}</option>{/each}
-          </select>
+          </NativeSelect>
         </div>
         <div class="grid gap-1.5">
           <Label for="assign-local">{m.email_address()}</Label>
@@ -196,9 +220,9 @@
         </div>
         <div class="grid gap-1.5">
           <Label for="assign-domain">{m.email_domain()}</Label>
-          <select id="assign-domain" name="domainId" required class={selectClass} disabled={busy}>
+          <NativeSelect id="assign-domain" name="domainId" required containerClass="w-full" disabled={busy}>
             {#each data.admin.domains as d (d.id)}<option value={d.id}>@{d.name}</option>{/each}
-          </select>
+          </NativeSelect>
         </div>
         <Button type="submit" disabled={busy}>{m.email_mailboxes_assign()}</Button>
         {#if assignError}<ErrorNotice {...assignError} class="sm:col-span-4" />{/if}
@@ -218,23 +242,23 @@
       data-testid="mailbox-shared"
       use:enhance={submitting}
     >
-      <fieldset class="flex flex-wrap gap-4 text-sm sm:col-span-4">
-        <legend class="sr-only">{m.email_mailboxes_read_by()}</legend>
+      <!-- Posted by a hidden field: the radio group's own one is emptied when the form resets after a save. -->
+      <input type="hidden" name="readBy" value={readBy} />
+      <RadioGroup.Root
+        bind:value={() => readBy, (v) => (readBy = v as typeof readBy)}
+        disabled={busy}
+        aria-label={m.email_mailboxes_read_by()}
+        class="flex flex-wrap items-center gap-4 text-sm sm:col-span-4"
+      >
         <label class="flex items-center gap-2">
-          <input type="radio" name="readBy" value="person" bind:group={readBy} disabled={busy} />
+          <RadioGroup.Item value="person" />
           {m.email_mailboxes_read_by_person()}
         </label>
         <label class="flex items-center gap-2">
-          <input
-            type="radio"
-            name="readBy"
-            value="group"
-            bind:group={readBy}
-            disabled={busy || data.admin.groups.length === 0}
-          />
+          <RadioGroup.Item value="group" disabled={data.admin.groups.length === 0} />
           {m.email_mailboxes_read_by_group()}
         </label>
-      </fieldset>
+      </RadioGroup.Root>
       <div class="grid gap-1.5">
         <Label for="shared-local">{m.email_address()}</Label>
         <Input
@@ -248,24 +272,24 @@
       </div>
       <div class="grid gap-1.5">
         <Label for="shared-domain">{m.email_domain()}</Label>
-        <select id="shared-domain" name="domainId" required class={selectClass} disabled={busy}>
+        <NativeSelect id="shared-domain" name="domainId" required containerClass="w-full" disabled={busy}>
           {#each data.admin.domains as d (d.id)}<option value={d.id}>@{d.name}</option>{/each}
-        </select>
+        </NativeSelect>
       </div>
       {#if readBy === 'person'}
         <div class="grid gap-1.5">
           <Label for="shared-owner">{m.email_mailboxes_owner()}</Label>
-          <select id="shared-owner" name="ownerId" required class={selectClass} disabled={busy}>
+          <NativeSelect id="shared-owner" name="ownerId" required containerClass="w-full" disabled={busy}>
             <option value="" disabled selected>{m.email_mailboxes_pick_owner()}</option>
             {#each data.admin.members as mem (mem.id)}<option value={mem.id}>{mem.name}</option>{/each}
-          </select>
+          </NativeSelect>
         </div>
       {:else}
         <div class="grid gap-1.5">
           <Label for="shared-group">{m.email_mailboxes_read_by()}</Label>
-          <select id="shared-group" name="groupId" required class={selectClass} disabled={busy}>
+          <NativeSelect id="shared-group" name="groupId" required containerClass="w-full" disabled={busy}>
             {#each data.admin.groups as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
-          </select>
+          </NativeSelect>
         </div>
       {/if}
       <Button type="submit" disabled={busy}>{m.email_add()}</Button>
@@ -296,20 +320,19 @@
           action="?/catchAll"
           class="flex flex-wrap items-center gap-2"
           data-testid={`catch-all-${d.name}`}
-          use:enhance={submitting}
+          use:enhance={saving}
         >
           <input type="hidden" name="domainId" value={d.id} />
           <span class="w-40 truncate text-sm">@{d.name}</span>
-          <select
+          <NativeSelect
             name="mailboxId"
-            class="h-8 rounded-md border border-input bg-background px-2 text-sm"
             aria-label={m.email_mailboxes_catch_all_for({ domain: `@${d.name}` })}
             value={data.admin.catchAlls.find((c) => c.domainId === d.id)?.mailboxId ?? ''}
             disabled={busy}
           >
             <option value="">{m.email_mailboxes_catch_all_off()}</option>
             {#each data.admin.mailboxes as b (b.id)}<option value={b.id}>{b.address}</option>{/each}
-          </select>
+          </NativeSelect>
           <Button type="submit" variant="outline" disabled={busy}
             >{m.email_mailboxes_save()}</Button
           >
@@ -444,15 +467,14 @@
                     : m.email_mailboxes_new_alias_for({ address: b.address })}
                   disabled={busy}
                 />
-                <select
+                <NativeSelect
                   name="domainId"
-                  class="h-8 rounded-md border border-input bg-background px-2 text-xs"
                   aria-label={m.email_domain()}
                   disabled={busy}
                 >
                   {#each data.admin.domains as d (d.id)}<option value={d.id}>@{d.name}</option
                     >{/each}
-                </select>
+                </NativeSelect>
                 <Button type="submit" disabled={busy}
                   >{openHere === 'address' ? m.email_mailboxes_change_address() : m.email_mailboxes_add_alias()}</Button
                 >
@@ -473,10 +495,9 @@
               </p>
               <div class="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="mailboxId" value={b.id} />
-                <select
+                <NativeSelect
                   name="memberId"
                   required
-                  class="h-8 rounded-md border border-input bg-background px-2 text-xs"
                   aria-label={m.email_mailboxes_new_owner_for({ address: b.address })}
                   value={b.ownerId ?? ''}
                   disabled={busy}
@@ -484,7 +505,7 @@
                   <option value="" disabled>{m.email_mailboxes_pick_owner()}</option>
                   {#each data.admin.members as mem (mem.id)}<option value={mem.id}>{mem.name}</option
                     >{/each}
-                </select>
+                </NativeSelect>
                 <Button type="submit" disabled={busy}>{m.email_mailboxes_change_owner()}</Button>
                 <Button type="button" variant="ghost" onclick={() => (open = null)}
                   >{m.graph_cancel()}</Button

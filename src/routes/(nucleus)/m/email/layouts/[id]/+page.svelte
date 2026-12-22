@@ -9,6 +9,8 @@
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
+  import { NativeSelect } from '$lib/components/ui/native-select'
+  import { Textarea } from '$lib/components/ui/textarea'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
   import { m } from '$lib/paraglide/messages.js'
@@ -85,7 +87,7 @@
       </div>
       <div class="grid gap-1.5">
         <Label for="layout-format">{m.email_format()}</Label>
-        <select
+        <NativeSelect
           id="layout-format"
           name="format"
           value={format}
@@ -93,24 +95,26 @@
             format = e.currentTarget.value
             edited()
           }}
-          class="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
+          containerClass="w-full"
         >
           <option value="mjml">MJML</option>
           <option value="html">HTML</option>
-        </select>
+        </NativeSelect>
       </div>
     </div>
     <div class="grid gap-1.5">
       <Label for="layout-body">{m.email_source()}</Label>
-      <textarea
+      <Textarea
         id="layout-body"
         name="body"
-        rows="24"
+        rows={24}
         spellcheck="false"
-        class="rounded-md border border-input bg-transparent px-3 py-2 font-mono text-xs leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+        dictation={false}
+        class="field-sizing-fixed font-mono"
         bind:value={body}
         oninput={edited}
-        data-testid="layout-body"></textarea>
+        data-testid="layout-body"
+      />
       <p class="text-xs text-muted-foreground">
         {m.email_layout_put()} <code class="font-mono">{'{{ content }}'}</code> {m.email_layout_put_after()}
       </p>

@@ -176,6 +176,24 @@ describe('message-list.svelte', () => {
     await page.getByRole('checkbox', { name: 'Select mail: Quarterly numbers' }).click()
     expect(ontoggle).toHaveBeenCalledTimes(1)
     expect(ontoggle.mock.calls[0]![0].id).toBe('m1')
+    expect(ontoggle.mock.calls[0]![1]).toBe(false)
+  })
+
+  it('says when shift was held on a checkbox, so the page can pick a range; the next plain click does not', async () => {
+    const ontoggle = vi.fn()
+    render(MessageList, {
+      messages: [item(), item({ id: 'm2', subject: 'Invoice' })],
+      selectedId: null,
+      label: 'Mail',
+      empty: 'No mail.',
+      href: (id: string) => `#${id}`,
+      onopen: () => {},
+      selected: [],
+      ontoggle,
+    })
+    await page.getByRole('checkbox', { name: 'Select mail: Invoice' }).click({ modifiers: ['Shift'] })
+    await page.getByRole('checkbox', { name: 'Select mail: Quarterly numbers' }).click()
+    expect(ontoggle.mock.calls.map(([msg, extend]) => [msg.id, extend])).toEqual([['m2', true], ['m1', false]])
   })
 
   it('has no checkboxes without a selection handler', async () => {

@@ -5,6 +5,7 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import SectionHeader from '$lib/components/page/section-header.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { Checkbox } from '$lib/components/ui/checkbox'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
   import { shownErrorOf } from '$lib/errors/agent-report'
@@ -44,8 +45,8 @@
       <Label for="list-name">{m.email_lists_new()}</Label>
       <Input id="list-name" name="name" required placeholder={m.email_lists_name_placeholder()} />
     </div>
-    <label class="flex h-9 items-center gap-2 text-sm">
-      <input type="checkbox" name="doubleOptIn" data-testid="list-doi" /> {m.email_lists_doi_label()}
+    <label class="flex h-8 items-center gap-2 text-sm">
+      <Checkbox name="doubleOptIn" data-testid="list-doi" /> {m.email_lists_doi_label()}
     </label>
     <Button type="submit">{m.email_lists_create()}</Button>
     {#if createError}<ErrorNotice {...createError} class="w-full" />{/if}

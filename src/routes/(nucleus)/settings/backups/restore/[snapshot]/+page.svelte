@@ -4,6 +4,7 @@
   import { shownErrorOf } from '$lib/errors/agent-report'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { Input } from '$lib/components/ui/input'
   import type { PageProps } from './$types'
   import { onMount, untrack } from 'svelte'
   import { enhance } from '$app/forms'
@@ -109,8 +110,6 @@
     }
   })
 
-  const input =
-    'border-input bg-card h-9 w-full border px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring'
 </script>
 
 <svelte:head>
@@ -297,12 +296,13 @@
       >
         <div class="space-y-1">
           <label class="text-xs" for="r-code">{m.settings_restore_code_label()}</label>
-          <div class="flex gap-2">
-            <input
+          <div class="flex items-center gap-2">
+            <Input
+              dictation={false}
               id="r-code"
               name="recoveryCode"
               type={showCode ? 'text' : 'password'}
-              class="{input} font-mono"
+              class="flex-1 font-mono"
               required
               autocomplete="off"
               spellcheck="false"
@@ -323,10 +323,10 @@
             >{m.settings_restore_type_before()} <strong>{info.companyName}</strong>
             {m.settings_restore_type_after()}</label
           >
-          <input
+          <Input
+            dictation={false}
             id="r-name"
             name="confirmName"
-            class={input}
             required
             autocomplete="off"
             data-testid="restore-confirm-name"

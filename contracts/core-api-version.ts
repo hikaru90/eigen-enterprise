@@ -53,4 +53,6 @@
 // coworkerChatModels() and refuseCoworkerChatModel(model), settings.ai_models lists the provider's models; additive. A
 // module that uses them requires ^1.17.0.
 // 1.18.0: invoices (sent and received) — the kernel's invoices.* tools; the ledger names gain 'invoices'; additive.
-export const CORE_API_VERSION = '1.18.0'
+// 1.19.0: ctx.brandFonts.linkedFontFaceCss — a page that previews a brand style loads its fonts itself (the app no longer
+// wears the brand style, owner 2026-12-22) — and NativeSelect in the UI kit; additive. A module that uses them requires ^1.19.0.
+export const CORE_API_VERSION = '1.19.0'

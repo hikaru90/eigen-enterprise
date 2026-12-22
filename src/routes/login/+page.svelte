@@ -11,6 +11,7 @@
   import { Button } from '$lib/components/ui/button'
   import * as Card from '$lib/components/ui/card'
   import { Label } from '$lib/components/ui/label'
+  import { Input } from '$lib/components/ui/input'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
   import { emailCodeRequestSchema } from '$lib/validation/auth'
@@ -176,13 +177,12 @@
           >
             <div class="space-y-1">
               <Label for="email">{m.auth_email_label()}</Label>
-              <input
+              <Input
                 id="email"
                 type="email"
                 name="email"
                 autocomplete="email"
                 bind:value={email}
-                class="border-input bg-card text-foreground h-9 w-full border px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
                 aria-describedby={emailError ? 'email-error' : undefined}
               />
               {#if emailError}

@@ -4,6 +4,9 @@
   import { enhance } from '$app/forms'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { Checkbox } from '$lib/components/ui/checkbox'
+  import { Input } from '$lib/components/ui/input'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import MemberRow from '$lib/components/settings/member-row.svelte'
   import { shownErrorOf, type AgentReport } from '$lib/errors/agent-report'
   import { formerMemberLabel } from '$lib/members/former-member'
@@ -11,7 +14,6 @@
   import { docTitle } from '$lib/shell/title'
   import PlanCard from '$lib/components/settings/plan-card.svelte'
   import { formatEur } from '$lib/domains/contract'
-  import DictationField from '$lib/voice/dictation-field.svelte'
 
   /**
    * Settings → Members: who belongs to the company, their roles (explained in
@@ -78,8 +80,10 @@
       ? { error: true, text: shown.error, agent: shown.agent }
       : { error: false, text: msg.settings_members_done() }
   }
-  /** The groups' name and description fields (by id; 'new' = the create form), for dictation. */
-  const groupEls = $state<Record<string, HTMLInputElement>>({})
+  /** The owner's yes to the price of one more seat; asked again after every invite. */
+  let seatAccepted = $state(false)
+  /** Who is ticked in the "New group" form; cleared with the form once the group is there. */
+  let newGroupMembers = $state<string[]>([])
 </script>
 
 <svelte:head>
@@ -211,27 +215,26 @@
       <p class="text-xs" data-testid="plan-next-price">{msg.settings_plan_next_price({ price: formatEur(next.seatCents) })}</p>
     {/if}
     {#if !needsUpgrade || isOwner}
-    <form method="post" action="?/invite" use:enhance class="flex flex-wrap items-end gap-2">
+    <form method="post" action="?/invite" use:enhance onreset={() => (seatAccepted = false)} class="flex flex-wrap items-end gap-2">
       <div class="min-w-0 flex-1 space-y-1">
         <label class="text-xs" for="invite-email">{msg.settings_members_email()}</label>
-        <input
+        <Input
           id="invite-email"
           type="email"
           name="email"
           required
-          class="border-input bg-card h-9 w-full border px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
         />
       </div>
       <div class="space-y-1">
         <label class="text-xs" for="invite-role">{msg.settings_members_role()}</label>
-        <select id="invite-role" name="role" class="border-input bg-card h-9 border px-2 text-xs">
+        <NativeSelect id="invite-role" name="role">
           <option value="member">{msg.settings_members_role_member()}</option>
           <option value="admin">{msg.settings_members_role_admin()}</option>
-        </select>
+        </NativeSelect>
       </div>
       {#if needsUpgrade && next}
-        <label class="flex w-full items-start gap-2 text-xs">
-          <input type="checkbox" name="acceptSeatCents" value={next.seatCents} required class="mt-0.5" data-testid="plan-accept" />
+        <label class="relative flex w-full items-start gap-2 text-xs">
+          <Checkbox name="acceptSeatCents" value={String(next.seatCents)} bind:checked={seatAccepted} required data-testid="plan-accept" />
           <span>{msg.settings_plan_accept({ price: formatEur(next.seatCents) })}</span>
         </label>
       {/if}
@@ -249,13 +252,13 @@
           {msg.settings_members_invite_send_after()}
           {#if invited.emailed}{msg.settings_members_invite_emailed()}{/if}
         </p>
-        <div class="flex gap-2">
-          <input
+        <div class="flex items-center gap-2">
+          <Input
             readonly
             value={url}
             aria-label={msg.settings_members_invite_link()}
             data-testid="invite-link-url"
-            class="border-input bg-card h-9 min-w-0 flex-1 border px-2.5 font-mono text-xs"
+            class="flex-1 font-mono"
             onfocus={(e) => e.currentTarget.select()}
           />
           <Button
@@ -318,49 +321,37 @@
               {#if g.description}<p class="text-muted-foreground mt-1 text-xs">
                   {g.description}
                 </p>{/if}
-              <form method="post" action="?/updateGroup" use:enhance class="mt-3 space-y-2">
+              <!-- No form reset after saving: the fields stay on what was saved. -->
+              <form
+                method="post"
+                action="?/updateGroup"
+                use:enhance={() =>
+                  async ({ update }) => {
+                    await update({ reset: false })
+                  }}
+                class="mt-3 space-y-2"
+              >
                 <input type="hidden" name="groupId" value={g.id} />
                 <label class="block text-xs" for="group-name-{g.id}">{msg.settings_members_name()}</label>
-                <DictationField
-                  field={groupEls[`name-${g.id}`] ?? null}
-                  kind="input"
-                  testid="group-name-{g.id}-voice"
-                >
-                  <input
-                    bind:this={groupEls[`name-${g.id}`]}
-                    id="group-name-{g.id}"
-                    name="name"
-                    value={g.name}
-                    required
-                    maxlength="80"
-                    class="border-input bg-card h-8 w-full border pr-9 pl-2 text-xs"
-                  />
-                </DictationField>
+                <Input
+                  id="group-name-{g.id}"
+                  name="name"
+                  value={g.name}
+                  required
+                  maxlength={80}
+                />
                 <label class="block text-xs" for="group-desc-{g.id}">{msg.settings_members_description()}</label>
-                <DictationField
-                  field={groupEls[`desc-${g.id}`] ?? null}
-                  kind="input"
-                  testid="group-desc-{g.id}-voice"
-                >
-                  <input
-                    bind:this={groupEls[`desc-${g.id}`]}
-                    id="group-desc-{g.id}"
-                    name="description"
-                    value={g.description}
-                    maxlength="500"
-                    class="border-input bg-card h-8 w-full border pr-9 pl-2 text-xs"
-                  />
-                </DictationField>
+                <Input
+                  id="group-desc-{g.id}"
+                  name="description"
+                  value={g.description}
+                  maxlength={500}
+                />
                 <fieldset class="space-y-1">
                   <legend class="text-xs">{msg.settings_members_members()}</legend>
                   {#each data.members as m (m.id)}
                     <label class="flex items-center gap-2 text-xs">
-                      <input
-                        type="checkbox"
-                        name="memberIds"
-                        value={m.id}
-                        checked={g.memberIds.includes(m.id)}
-                      />
+                      <Checkbox name="memberIds" value={m.id} checked={g.memberIds.includes(m.id)} />
                       {m.name || m.email}
                     </label>
                   {/each}
@@ -390,6 +381,7 @@
       method="post"
       action="?/createGroup"
       use:enhance
+      onreset={() => (newGroupMembers = [])}
       class="space-y-2 border border-border p-3"
       data-testid="group-create"
     >
@@ -397,44 +389,35 @@
       <div class="flex flex-wrap gap-2">
         <div class="min-w-0 flex-1 space-y-1">
           <label class="text-xs" for="new-group-name">{msg.settings_members_name()}</label>
-          <DictationField
-            field={groupEls['name-new'] ?? null}
-            kind="input"
-            testid="new-group-name-voice"
-          >
-            <input
-              bind:this={groupEls['name-new']}
-              id="new-group-name"
-              name="name"
-              required
-              maxlength="80"
-              placeholder={msg.settings_members_group_placeholder()}
-              class="border-input bg-card h-9 w-full border pr-9 pl-2.5 text-xs"
-            />
-          </DictationField>
+          <Input
+            id="new-group-name"
+            name="name"
+            required
+            maxlength={80}
+            placeholder={msg.settings_members_group_placeholder()}
+          />
         </div>
         <div class="min-w-0 flex-[2] space-y-1">
           <label class="text-xs" for="new-group-desc">{msg.settings_members_description_optional()}</label>
-          <DictationField
-            field={groupEls['desc-new'] ?? null}
-            kind="input"
-            testid="new-group-desc-voice"
-          >
-            <input
-              bind:this={groupEls['desc-new']}
-              id="new-group-desc"
-              name="description"
-              maxlength="500"
-              class="border-input bg-card h-9 w-full border pr-9 pl-2.5 text-xs"
-            />
-          </DictationField>
+          <Input
+            id="new-group-desc"
+            name="description"
+            maxlength={500}
+          />
         </div>
       </div>
       <fieldset class="space-y-1">
         <legend class="text-xs">{msg.settings_members_members()}</legend>
         {#each data.members as m (m.id)}
           <label class="flex items-center gap-2 text-xs">
-            <input type="checkbox" name="memberIds" value={m.id} />
+            <Checkbox
+              name="memberIds"
+              value={m.id}
+              bind:checked={
+                () => newGroupMembers.includes(m.id),
+                (on) => (newGroupMembers = on ? [...newGroupMembers, m.id] : newGroupMembers.filter((id) => id !== m.id))
+              }
+            />
             {m.name || m.email}
           </label>
         {/each}

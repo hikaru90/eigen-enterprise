@@ -2,6 +2,7 @@
   import X from '@lucide/svelte/icons/x'
   import Users from '@lucide/svelte/icons/users'
   import { Button } from '$lib/components/ui/button'
+  import { Input } from '$lib/components/ui/input'
   import * as Popover from '$lib/components/ui/popover'
   import { m } from '$lib/paraglide/messages.js'
   import {
@@ -227,14 +228,15 @@
         </Button>
       </span>
     {/each}
-    <input
+    <Input
       {id}
-      bind:this={ref}
+      bind:ref
       bind:value={typing}
       type="text"
       autocomplete="off"
       placeholder={chips.length === 0 ? m.email_inbox_recipient_placeholder() : ''}
-      class="h-6 min-w-[8rem] flex-1 bg-transparent px-1 outline-none placeholder:text-muted-foreground"
+      dictation={false}
+      class="h-6 min-w-32 flex-1 border-0 px-1 focus-visible:ring-0 dark:bg-transparent"
       role="combobox"
       aria-autocomplete="list"
       aria-expanded={open}

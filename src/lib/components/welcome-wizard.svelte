@@ -17,6 +17,8 @@
   import FirstRunSecondary from '$lib/components/first-run-secondary.svelte'
   import ModelPicker from '$lib/components/settings/model-picker.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { Input } from '$lib/components/ui/input'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import { Label } from '$lib/components/ui/label'
   import type { ConnectedDomain } from '$lib/domains/connected'
   import type { BoughtDomain } from '$lib/domains/contract'
@@ -580,8 +582,8 @@
   })
 
   const greeting = $derived(savedName ? m.member_welcome_hello({ name: savedName }) : m.member_welcome_hello_unnamed())
-  const inputClass =
-    'focus:border-primary mt-1 h-10 w-full border-0 border-b border-primary/25 bg-transparent px-1 text-base text-foreground outline-none disabled:opacity-50'
+  /** The labels are muted; what is typed is not. */
+  const inputClass = 'mt-1 text-foreground'
 </script>
 
 <svelte:window onkeydown={onRootKeydown} />
@@ -609,13 +611,14 @@
             void submitName()
           }}
         >
-          <input
+          <Input
+            dictation={false}
             bind:value={nameInput}
             type="text"
             aria-label={m.welcome_name_label()}
             autocomplete="given-name"
-            maxlength="80"
-            class="focus:border-primary h-11 w-full border-0 border-b border-primary/25 bg-transparent px-1 text-center type-section outline-none disabled:opacity-50"
+            maxlength={80}
+            class="text-center"
             disabled={savingName}
           />
           <FirstRunContinue type="submit" busy={savingName}>{m.member_welcome_continue()}</FirstRunContinue>
@@ -877,17 +880,18 @@
           >
             <label class="text-xs text-muted-foreground">
               {m.welcome_sender_label()}
-              <span class="flex items-end gap-1">
-                <input
+              <span class="mt-1 flex items-center gap-1">
+                <Input
+                  dictation={false}
                   bind:value={senderLocal}
                   type="text"
                   required
                   autocomplete="off"
                   spellcheck="false"
-                  class={inputClass}
+                  class="text-foreground"
                   disabled={senderSaving}
                 />
-                <span class="pb-2 type-body text-foreground" data-testid="sender-domain"
+                <span class="type-body text-foreground" data-testid="sender-domain"
                   >@{domainName}</span
                 >
               </span>
@@ -977,15 +981,16 @@
           >
             <label class="text-xs text-muted-foreground">
               {m.welcome_mail_region()}
-              <select bind:value={mailRegion} class={inputClass} disabled={mailSaving}>
+              <NativeSelect bind:value={mailRegion} containerClass="mt-1 w-full" disabled={mailSaving}>
                 {#each sesRegions() as region (region.id)}
                   <option value={region.id}>{region.label}</option>
                 {/each}
-              </select>
+              </NativeSelect>
             </label>
             <label class="text-xs text-muted-foreground">
               {m.welcome_mail_access_key_id()}
-              <input
+              <Input
+                dictation={false}
                 bind:value={mailAccessKeyId}
                 type="text"
                 required
@@ -996,7 +1001,8 @@
             </label>
             <label class="text-xs text-muted-foreground">
               {m.welcome_mail_secret_key()}
-              <input
+              <Input
+                dictation={false}
                 bind:value={mailSecretAccessKey}
                 type="password"
                 required
@@ -1007,7 +1013,8 @@
             </label>
             <label class="text-xs text-muted-foreground">
               {m.welcome_mail_from()}
-              <input
+              <Input
+                dictation={false}
                 bind:value={mailFrom}
                 type="email"
                 required
@@ -1108,11 +1115,11 @@
         <form class="mt-8 flex flex-col gap-5 text-left" onsubmit={connectKey}>
           <label class="text-xs text-muted-foreground">
             {m.welcome_provider_base_url()}
-            <input bind:value={keyUrl} type="url" required placeholder="https://api.opper.ai/v3/compat" class={inputClass} disabled={keySaving} />
+            <Input bind:value={keyUrl} type="url" required placeholder="https://api.opper.ai/v3/compat" class={inputClass} disabled={keySaving} />
           </label>
           <label class="text-xs text-muted-foreground">
             {m.welcome_provider_api_key()}
-            <input bind:value={keySecret} type="password" required autocomplete="off" class={inputClass} disabled={keySaving} />
+            <Input bind:value={keySecret} type="password" required autocomplete="off" class={inputClass} disabled={keySaving} />
           </label>
           <FirstRunContinue type="submit" class="mt-2" busy={keySaving}>{m.welcome_provider_continue()}</FirstRunContinue>
         </form>
