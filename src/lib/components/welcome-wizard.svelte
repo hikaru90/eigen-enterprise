@@ -1088,7 +1088,6 @@
                   options={modelsForSlot(offer.models, slot).map((o) => o.id)}
                   recommended={offer.suggested[slot] ? [offer.suggested[slot]] : []}
                   value={keyModels[slot]}
-                  placeholder={m.settings_llm_model_none()}
                   disabled={keySaving || (slot === 'embedding' && offer.embeddingFixed !== null)}
                   onpick={(model) => pickKeyModel(slot, model)}
                 />
@@ -1102,7 +1101,6 @@
                   id="key-voice"
                   options={keyVoices}
                   value={keyVoice}
-                  placeholder={m.settings_llm_voice_none()}
                   disabled={keySaving}
                   onpick={(voice) => (keyVoice = voice)}
                 />

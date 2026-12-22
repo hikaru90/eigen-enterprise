@@ -337,7 +337,7 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
       await page.getByTestId('onboarding-continue').click()
       await expect.element(page.getByTestId('onboarding-key')).toBeInTheDocument()
       await connect('https://ai.example/v1')
-      await expect.element(page.getByTestId('key-model-chat')).toHaveTextContent('gpt-5')
+      await expect.element(page.getByTestId('key-model-chat')).toHaveValue('gpt-5')
       // One category is still empty: nothing can be saved yet.
       await expect.element(page.getByRole('button', { name: 'Connect' })).toBeDisabled()
       await page.getByTestId('key-model-tts').click()

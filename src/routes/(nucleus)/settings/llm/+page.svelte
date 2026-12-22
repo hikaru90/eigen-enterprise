@@ -155,7 +155,6 @@
                   options={idsFor(slot.slot)}
                   recommended={slot.options.map((o) => o.id)}
                   value={picked[slot.slot] ?? slot.model}
-                  placeholder={m.settings_llm_model_none()}
                   disabled={!data.canManageAi}
                   onpick={(model) => pick(slot.slot, model)}
                 />
@@ -193,7 +192,6 @@
                   id="slot-voice"
                   options={voices}
                   value={picked.voice ?? data.ai.ttsVoice ?? ''}
-                  placeholder={m.settings_llm_voice_none()}
                   disabled={!data.canManageAi}
                   onpick={(voice) => pick('voice', voice)}
                 />
@@ -222,7 +220,6 @@
                   id="slot-embedding"
                   options={idsFor('embedding')}
                   value={picked.embedding ?? ''}
-                  placeholder={m.settings_llm_model_none()}
                   disabled={!data.canManageAi}
                   onpick={(model) => pick('embedding', model)}
                 />

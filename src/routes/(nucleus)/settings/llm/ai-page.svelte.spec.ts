@@ -98,16 +98,16 @@ describe('Settings → AI provider', () => {
 
   it('on its own key: one picker per role, each showing the model the company runs on', async () => {
     render(AiPage, props(data({}, { useEigenInference: false })))
-    await expect.element(page.getByTestId('slot-chat')).toHaveTextContent('~deepseek/deepseek-flash-latest')
-    await expect.element(page.getByTestId('slot-stt')).toHaveTextContent('mistral/voxtral-mini-transcribe-3-0')
-    await expect.element(page.getByTestId('slot-tts')).toHaveTextContent('mistral/voxtral-mini-tts-3-0')
-    await expect.element(page.getByTestId('slot-decision')).toHaveTextContent('ovhcloud/clef-flash')
+    await expect.element(page.getByTestId('slot-chat')).toHaveValue('~deepseek/deepseek-flash-latest')
+    await expect.element(page.getByTestId('slot-stt')).toHaveValue('mistral/voxtral-mini-transcribe-3-0')
+    await expect.element(page.getByTestId('slot-tts')).toHaveValue('mistral/voxtral-mini-tts-3-0')
+    await expect.element(page.getByTestId('slot-decision')).toHaveValue('ovhcloud/clef-flash')
   })
 
   it('a role nobody chose a model for says so', async () => {
     const slots = data().ai.slots.map((slot) => (slot.slot === 'stt' ? { slot: 'stt', model: '', pick: null, options: [], available: false } : slot))
     render(AiPage, props(data({}, { useEigenInference: false, slots })))
-    await expect.element(page.getByTestId('slot-stt')).toHaveTextContent('Choose a model')
+    await expect.element(page.getByTestId('slot-stt')).toHaveValue('')
     await expect.element(page.getByTestId('slot-empty-stt')).toBeInTheDocument()
   })
 
@@ -118,7 +118,7 @@ describe('Settings → AI provider', () => {
         : slot,
     )
     render(AiPage, props(data({}, { useEigenInference: false, slots })))
-    await expect.element(page.getByTestId('slot-chat')).toHaveTextContent('qwen/qwen3.8-flash')
+    await expect.element(page.getByTestId('slot-chat')).toHaveValue('qwen/qwen3.8-flash')
     await expect.element(page.getByTestId('slot-unavailable-chat')).toHaveTextContent(/not available on api\.opper\.ai.*Pick another model/)
   })
 
@@ -130,7 +130,7 @@ describe('Settings → AI provider', () => {
     expect(document.querySelector('[data-testid="slot-embedding"]')).toBeNull()
     fixed.unmount()
     render(AiPage, props(data({}, { useEigenInference: false, embeddingModel: null })))
-    await expect.element(page.getByTestId('slot-embedding')).toHaveTextContent('Choose a model')
+    await expect.element(page.getByTestId('slot-embedding')).toHaveValue('')
   })
 
   it('the switch posts the opposite of its state', async () => {
@@ -149,7 +149,7 @@ describe('Settings → AI provider', () => {
   it('a model the list does not have can be typed', async () => {
     render(AiPage, props(data({}, { useEigenInference: false })))
     await userEvent.click(page.getByTestId('slot-chat'))
-    await userEvent.fill(page.getByPlaceholder('Search or type a name'), 'my/own')
+    await userEvent.fill(page.getByTestId('slot-chat'), 'my/own')
     await userEvent.click(page.getByTestId('slot-chat-typed'))
     await vi.waitFor(() => expect(submitted).toEqual([{ action: '?/setSlot', fields: { slot: 'chat', model: 'my/own' } }]))
   })
