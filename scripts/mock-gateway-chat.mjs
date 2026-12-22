@@ -97,6 +97,14 @@ export function mockChatCompletion(body, env) {
     return { delayMs, response: wrap({ role: 'assistant', content }, 'stop') }
   }
 
+  // A JSON-only prompt that spells out its answer (`Answer with JSON only: {"line": "<the line>"}` — the
+  // dashboard greeting, the handover sentence): in JSON mode, answer that template with MOCK_ANSWER in
+  // every "<…>" slot, the way a real model would, instead of plain text the caller cannot parse.
+  if (body?.response_format?.type === 'json_object') {
+    const template = templateAnswer(messages)
+    if (template !== null) return { delayMs, response: wrap({ role: 'assistant', content: template }, 'stop') }
+  }
+
   const toolMarker = userText.match(/\[mock-tool:([A-Za-z0-9_.-]+)\]/)
   const wanted = toolMarker ? toolMarker[1] : DEFAULT_MOCK_TOOL
   const offered = (Array.isArray(body?.tools) ? body.tools : []).map((t) => t?.function?.name)
@@ -131,4 +139,24 @@ export function mockChatCompletion(body, env) {
     }
   }
   return { delayMs, response: wrap({ role: 'assistant', content: MOCK_ANSWER }, 'stop') }
+}
+
+/** The filled answer template of a system message ending in `Answer with JSON only: {…}`, or null. */
+function templateAnswer(messages) {
+  for (const m of messages) {
+    if (m?.role !== 'system') continue
+    const found = textOf(m.content).match(/Answer with JSON only: (\{.*\})\s*$/)
+    if (!found) continue
+    let template
+    try {
+      template = JSON.parse(found[1])
+    } catch {
+      continue
+    }
+    const filled = Object.fromEntries(
+      Object.entries(template).map(([k, v]) => [k, typeof v === 'string' && /^<.*>$/.test(v) ? MOCK_ANSWER : v]),
+    )
+    return JSON.stringify(filled)
+  }
+  return null
 }

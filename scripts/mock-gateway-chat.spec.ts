@@ -251,3 +251,25 @@ describe('mockChatCompletion', () => {
     expect(explicitWire.response.choices[0].message.tool_calls[0].function.name).toBe('messages__post')
   })
 })
+
+describe('mockChatCompletion: a JSON-only prompt with an answer template', () => {
+  const ask = (system: string, json = true) =>
+    mockChatCompletion(
+      {
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: '{"part":"morning"}' },
+        ],
+        ...(json ? { response_format: { type: 'json_object' } } : {}),
+      },
+      {},
+    ).response.choices[0].message.content
+
+  it('fills the template the prompt gives (the dashboard greeting line)', () => {
+    expect(JSON.parse(ask('Write one line.\nAnswer with JSON only: {"line": "<the line>"}'))).toEqual({ line: MOCK_ANSWER })
+  })
+  it('only in JSON mode, and only with a template', () => {
+    expect(ask('Answer with JSON only: {"line": "<the line>"}', false)).toBe(MOCK_ANSWER)
+    expect(ask('Write one line.')).toBe(MOCK_ANSWER)
+  })
+})
