@@ -10,8 +10,8 @@
  * provider's id is only what goes on the wire ({@link providerRoute}).
  *
  * - `endpoint`: the canonical ids, for the chat and embedding models: a company's own endpoint (an
- *   EU gateway of its own) that lists them. Never OpenRouter (owner, 2026-12-22): its host is
- *   refused on save and on use (llm-config-guard.ts).
+ *   EU gateway of its own) that lists them. Never a US provider (owner, 2026-12-22): their
+ *   hosts are refused on save and on use (llm-config-guard.ts).
  * - `opper`: eigenInference on Opper (owner, 2026-11-27): every route is an EU route.
  *
  * No data is stored or processed in the US (owner, 2026-12-16): a model without an EU route is
@@ -96,22 +96,12 @@ export const MODEL_POOL: readonly PoolModel[] = [
     // Opper: `reasoning_effort` "none" → 0 reasoning tokens, "low" → fewer (live, 2026-12-15).
     reasoningEffortOn: ['opper'],
   },
-  {
-    id: 'openai/gpt-5-mini',
-    slot: 'chat',
-    routes: { endpoint: 'openai/gpt-5-mini', opper: 'azure/gpt-5-mini' },
-    vettedOn: '2026-11-20',
-    note: 'The hosted platform AI chat model the control plane provisions today.',
-    supportsTemperature: false,
-    maxTools: 128,
-    readsImages: true,
-    reasoningBudget: 24_576,
-  },
   // AI Co-workers (plan/phase-ai-coworkers.md §5): different model families, so co-workers in
   // different seats do not all think alike. Pinned ids (no moving `~…-latest` aliases). Vetted for
   // chat with tool calls.
   // Claude Sonnet 5.5 was removed 2026-11-26 (owner): one co-worker turn cost up to $1, 50–100×
   // a DeepSeek Flash turn. No Sonnet model is offered in any slot.
+  // GPT-5 mini (Azure) was removed 2026-12-22 (owner): every US provider is out, its EU regions too.
   // Gemini was removed 2026-12-07 (owner): nothing runs on Google. Mistral reads images and PDFs.
   {
     id: 'qwen/qwen3.8-flash',

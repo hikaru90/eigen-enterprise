@@ -9,9 +9,9 @@ import { parseProviderInput } from '$lib/server/onboarding/provider-input'
 import { isByokUiEnabled } from '$lib/server/settings/byok-ui'
 
 /**
- * Saves the wizard's provider credentials (same persistence path as Settings → LLM) and
- * marks first-run onboarding complete. Fails loud on validation/persistence errors —
- * the gateway test itself runs separately via /api/onboarding/test-provider.
+ * Saves an own endpoint (same persistence path as Settings → AI provider → Advanced) and marks
+ * first-run onboarding complete. The setup tour has no provider step (owner, 2026-12-22); scripted
+ * installs and the browser tests use this. US providers are refused (llm-config-guard.ts).
  */
 export const POST: RequestHandler = async (event) => {
   if (!event.locals.user) {
@@ -25,7 +25,7 @@ export const POST: RequestHandler = async (event) => {
   }
 
   const body = await event.request.json().catch(() => null)
-  const parsed = await parseProviderInput(body)
+  const parsed = parseProviderInput(body)
   if ('error' in parsed) {
     return json({ error: parsed.error }, { status: 400 })
   }

@@ -44,7 +44,6 @@ export type ExtendedPrivateEnv = typeof kitEnv & {
   LLM_ORCHESTRATION_CONCURRENCY?: string
   LLM_REQUEST_TIMEOUT_MS?: string
   LLM_SERIAL_REQUESTS?: string
-  MODELS_DEV_CATALOG_URL?: string
   /** The module hub's origin (plan/phase-upgrades-u2.md §5, rendered by ee); unset = "module hub not configured", nothing is published. */
   MODULE_HUB_URL?: string
   PASSKEY_ORIGIN?: string

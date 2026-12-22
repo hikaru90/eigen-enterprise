@@ -2,7 +2,7 @@ import type { PlatformAiProviderName } from './platform-ai'
 
 /**
  * Provider id as stored per-user (llm_provider_config.provider). Known ids today:
- * {@link BYOK_ENDPOINT_PROVIDER}, plus any models.dev catalog id —
+ * {@link BYOK_ENDPOINT_PROVIDER}, plus any id an endpoint was saved under —
  * the column is free-form text, so new providers never need migrations.
  */
 export type LlmProviderKind = string

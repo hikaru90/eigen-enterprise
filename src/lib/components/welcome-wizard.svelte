@@ -14,7 +14,6 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import FirstRunContinue from '$lib/components/first-run-continue.svelte'
   import FirstRunSecondary from '$lib/components/first-run-secondary.svelte'
-  import ProviderOnboarding from '$lib/components/provider-onboarding.svelte'
   import { Button } from '$lib/components/ui/button'
   import type { ConnectedDomain } from '$lib/domains/connected'
   import type { BoughtDomain } from '$lib/domains/contract'
@@ -38,12 +37,11 @@
     domainPollMs = 5000,
     bootMs = BOOT_MS,
     helloMs = HELLO_MS,
-    byokUiEnabled = true,
     displayName = null,
-    returnedFromProvider = false,
     oncomplete,
     onentered,
   }: {
+    /** The company's AI works. The tour never asks for a provider: AI is eigenInference (owner, 2026-12-22). */
     providerReady?: boolean
     /** The owner hasn't set up company email yet (sign-in codes depend on it). */
     needsMail?: boolean
@@ -68,11 +66,8 @@
     bootMs?: number
     /** How long the greeting holds before the tour goes on (tests shorten it). */
     helloMs?: number
-    byokUiEnabled?: boolean
     displayName?: string | null
-    /** Back from the provider's sign-in redirect: the tour already ran up to the mind. */
-    returnedFromProvider?: boolean
-    /** ai: the assistant can answer (a prepaid company has credit). */
+    /** ai: the assistant can answer (AI is connected, and a prepaid company has credit). */
     oncomplete?: (detail: { name: string | null; ai: boolean }) => void
     /** The setup stamp is saved and page data reloaded: the chat is up. */
     onentered?: () => void
@@ -85,14 +80,13 @@
    *   boot → hello → name (only if unknown) → lines (one per step) →
    *   domain → mail (owner only, until login-code email works: the company's
    *   domain first — bought here, one it already has, or skipped — then the
-   *   sender address on it) → credit (a hosted plan without AI credit: buy some, use
-   *   the company's own AI key, or start without AI) → mind (only if no provider, or
-   *   the owner chose their own key) → handoff into the
-   *   chat, where the AI takes over.
+   *   sender address on it) → credit (a hosted plan without AI credit: buy some,
+   *   or start without AI) → handoff into the chat, where the AI takes over.
+   * AI runs on eigenInference; the tour offers no provider to pick (owner, 2026-12-22).
    * Every step has a visible Continue and Back; "Skip for now" stays a muted
    * corner link — completing and skipping mean the same thing.
    */
-  type Act = 'boot' | 'hello' | 'name' | 'lines' | 'domain' | 'mail' | 'credit' | 'mind'
+  type Act = 'boot' | 'hello' | 'name' | 'lines' | 'domain' | 'mail' | 'credit'
 
   type Line = { text: string; quiet?: boolean }
   // Functions, not constants: every read follows the current locale.
@@ -105,7 +99,6 @@
   ]
   const loginLine = (): Line => ({ text: m.welcome_line_login() })
 
-  const mindHeading = () => m.welcome_mind_heading()
   const mailHeading = () => m.welcome_mail_heading()
   const domainHeading = () => m.welcome_domain_heading()
   const senderHeading = () => m.welcome_sender_heading()
@@ -136,8 +129,6 @@
   const askCredit = aiCredit !== null && aiCredit.leftEur <= 0
   /** The credit just bought here. */
   let boughtCredit = $state<AiCreditView | null>(null)
-  /** The owner connected the company's own AI key here (the company then runs on it, not on credit). */
-  let ownKeyConnected = $state(false)
   // svelte-ignore state_referenced_locally
   const setup = domainSetup
   const managedMail = setup?.managedMail ?? false
@@ -189,7 +180,7 @@
   const motion = $derived(reducedMotion ? 0 : 1)
   const isLastLine = $derived(lineIndex === lines.length - 1)
   /** The last line ends the tour itself when nothing is left to set up. */
-  const lastLineBegins = $derived(!askMail && !askCredit && providerReady)
+  const lastLineBegins = $derived(!askMail && !askCredit)
 
   const timers = bootTimers()
   const later = timers.later
@@ -216,14 +207,12 @@
       speak(managedMail || canBuy ? domainHeading() : m.welcome_domain_own_heading())
     else if (next === 'mail') speak(managedMail ? senderHeading() : mailHeading())
     else if (next === 'credit') speak(m.welcome_credit_heading())
-    else if (next === 'mind') speak(mindHeading())
   }
 
-  /** After the lines (and after email): AI credit where it is prepaid, then the mind if missing, else the handoff. */
+  /** After the lines (and after email): AI credit where it is prepaid, else the handoff. */
   function afterMail(): void {
     if (askCredit && act !== 'credit') return advanceTo('credit')
-    if (providerReady) void complete()
-    else advanceTo('mind')
+    void complete()
   }
 
   function nextLine(): void {
@@ -309,7 +298,7 @@
     if (completing || completed) return
     completing = true
     error = null
-    oncomplete?.({ name: savedName, ai: !askCredit || boughtCredit !== null || ownKeyConnected })
+    oncomplete?.({ name: savedName, ai: providerReady && (!askCredit || boughtCredit !== null) })
     try {
       const res = await fetch('/api/onboarding/welcome', { method: 'POST' })
       if (!res.ok) {
@@ -324,13 +313,6 @@
     } finally {
       completing = false
     }
-  }
-
-  /** The mind connected inside the embedded provider wizard. Explicit event. */
-  function onMindConnected(): void {
-    ownKeyConnected = true
-    if (isSoundEnabled()) playConnectChime()
-    void complete()
   }
 
   /** A purchase started earlier (a reload, or Settings › Domains) shows its progress instead of the choices. */
@@ -488,12 +470,6 @@
   }
 
   onMount(() => {
-    if (returnedFromProvider && providerReady && !needsMail) {
-      // Back from connecting the company's own key: AI runs on it, credit or not.
-      ownKeyConnected = true
-      void complete()
-      return
-    }
     openBootSequence()
     const stopWatchingMotion = watchReducedMotion((reduced) => (reducedMotion = reduced))
 
@@ -988,21 +964,7 @@
           </div>
           <Button variant="outline" class="mt-4 min-w-64" onclick={afterMail} disabled={completing} data-testid="onboarding-credit-later">{m.welcome_credit_later()}</Button>
           <p class="mt-3 text-xs text-balance text-muted-foreground">{m.welcome_credit_later_note()}</p>
-          {#if byokUiEnabled}
-            <div>
-              <FirstRunSecondary type="button" class="mt-6" onclick={() => advanceTo('mind')} disabled={completing} data-testid="onboarding-credit-own-key">{m.welcome_credit_own_key()}</FirstRunSecondary>
-            </div>
-          {/if}
         {/if}
-      </div>
-    {:else if act === 'mind'}
-      <div class="mx-auto w-full max-w-lg" in:fly={{ y: 10 * motion, duration: 700 * motion }}>
-        <Heading level={1} class="justify-center text-center text-balance">
-          {mindHeading()}
-        </Heading>
-        <div class="mt-8">
-          <ProviderOnboarding {byokUiEnabled} embedded onconnected={onMindConnected} />
-        </div>
       </div>
     {/if}
   </div>

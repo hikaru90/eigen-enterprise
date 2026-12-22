@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { authDbMock, getDbMock, isCompanyProviderReadyMock, isByokUiEnabledMock } = vi.hoisted(() => ({
+const { authDbMock, getDbMock, isCompanyProviderReadyMock } = vi.hoisted(() => ({
   authDbMock: {},
   getDbMock: vi.fn(),
   isCompanyProviderReadyMock: vi.fn(),
-  isByokUiEnabledMock: vi.fn(),
 }))
 
 vi.mock('$lib/server/db/auth-db', () => ({ authDb: authDbMock }))
@@ -12,7 +11,6 @@ vi.mock('$lib/server/db', () => ({ getDb: getDbMock }))
 vi.mock('$lib/server/llm/provider-ready', () => ({
   isCompanyProviderReady: isCompanyProviderReadyMock,
 }))
-vi.mock('$lib/server/settings/byok-ui', () => ({ isByokUiEnabled: isByokUiEnabledMock }))
 const { roleMock, completeWelcomeMock, setAccountNameMock, mailConfiguredMock } = vi.hoisted(() => ({
   roleMock: vi.fn(async (): Promise<'owner' | 'admin' | 'member'> => 'owner'),
   completeWelcomeMock: vi.fn(async () => {}),
@@ -116,7 +114,6 @@ describe('nucleus page server load', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    isByokUiEnabledMock.mockReturnValue(true)
     authDbMock.select = () => selectChain({ accountKind: 'production', onboardingCompleted: false })
     getDbMock.mockReturnValue(selectChain({ welcomeCompletedAt: null }))
     onboardingFactsMock.mockResolvedValue({ website: 'not_started' })
@@ -270,17 +267,6 @@ describe('nucleus page server load', () => {
     expect(await load(withFetch(event))).toMatchObject({ handoffAvailable: false })
   })
 
-  it('flags the return from the provider sign-in so the tour does not replay', async () => {
-    isCompanyProviderReadyMock.mockResolvedValue(true)
-    const back = {
-      locals: { user: { id: 'u1' } },
-      url: new URL('https://os.test/?provider=connected'),
-    }
-    expect(await load(withFetch(back as never))).toMatchObject({ returnedFromProvider: true })
-    const plain = { parent: async () => ({}), locals: { user: { id: 'u1' } }, url: new URL('https://os.test/') }
-    expect(await load(withFetch(plain as never))).toMatchObject({ returnedFromProvider: false })
-  })
-
   it('redirects unauthenticated users to login', async () => {
     await expect(load(withFetch({ parent: async () => ({}), locals: { user: null } } as never))).rejects.toMatchObject({
       status: 302,
@@ -299,7 +285,6 @@ describe('nucleus page server load', () => {
     expect(result).toMatchObject({
       needsOnboarding: true,
       showWelcome: true,
-      byokUiEnabled: true,
       displayName: null,
       needsMail: false,
     })
@@ -316,7 +301,6 @@ describe('nucleus page server load', () => {
     expect(result).toMatchObject({
       needsOnboarding: false,
       showWelcome: true,
-      byokUiEnabled: true,
       displayName: null,
       needsMail: false,
     })
@@ -334,7 +318,6 @@ describe('nucleus page server load', () => {
     expect(result).toMatchObject({
       needsOnboarding: false,
       showWelcome: false,
-      byokUiEnabled: true,
       displayName: null,
       needsMail: false,
     })
@@ -355,7 +338,6 @@ describe('nucleus page server load', () => {
       providerMissing: true,
       dashboard: expect.anything(),
       showWelcome: false,
-      byokUiEnabled: true,
       displayName: null,
       needsMail: false,
     })
@@ -373,7 +355,6 @@ describe('nucleus page server load', () => {
     expect(result).toMatchObject({
       needsOnboarding: false,
       showWelcome: true,
-      byokUiEnabled: true,
       displayName: 'Ada',
       needsMail: false,
     })
@@ -418,7 +399,6 @@ describe('nucleus page server load', () => {
     expect(result).toMatchObject({
       needsOnboarding: false,
       showWelcome: false,
-      byokUiEnabled: true,
       displayName: null,
       needsMail: false,
     })

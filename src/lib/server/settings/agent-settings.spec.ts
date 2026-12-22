@@ -54,7 +54,7 @@ vi.mock('$lib/server/llm/company-ai-settings', async (actual) => ({
     providerLabel: m.eigenInference ? 'Opper' : 'api.opper.ai',
     eigenInferenceAvailable: false,
     slots: [
-      { slot: 'chat', model: '~deepseek/deepseek-flash-latest', pick: null, available: true, options: [{ id: '~deepseek/deepseek-flash-latest', note: 'n', recommended: true }, { id: 'openai/gpt-5-mini', note: 'n', recommended: false }] },
+      { slot: 'chat', model: '~deepseek/deepseek-flash-latest', pick: null, available: true, options: [{ id: '~deepseek/deepseek-flash-latest', note: 'n', recommended: true }, { id: 'qwen/qwen3.8-flash', note: 'n', recommended: false }] },
       { slot: 'stt', model: 'mistral/voxtral-mini-transcribe-3-0', pick: null, available: true, options: [{ id: 'mistral/voxtral-mini-transcribe-3-0', note: 'n', recommended: true }] },
       { slot: 'tts', model: 'mistral/voxtral-mini-tts-3-0', pick: null, available: true, options: [{ id: 'mistral/voxtral-mini-tts-3-0', note: 'n', recommended: true }] },
       { slot: 'decision', model: 'ovhcloud/clef-flash', pick: null, available: true, options: [{ id: 'ovhcloud/clef-flash', note: 'n', recommended: true }] },
@@ -133,7 +133,7 @@ describe('agentSettingsPort.read', () => {
         modelProvider: 'endpoint',
         providerLabel: 'api.opper.ai',
         slots: [
-          { slot: 'chat', model: '~deepseek/deepseek-flash-latest', pick: null, available: true, options: ['~deepseek/deepseek-flash-latest', 'openai/gpt-5-mini'] },
+          { slot: 'chat', model: '~deepseek/deepseek-flash-latest', pick: null, available: true, options: ['~deepseek/deepseek-flash-latest', 'qwen/qwen3.8-flash'] },
           { slot: 'stt', model: 'mistral/voxtral-mini-transcribe-3-0', pick: null, available: true, options: ['mistral/voxtral-mini-transcribe-3-0'] },
           { slot: 'tts', model: 'mistral/voxtral-mini-tts-3-0', pick: null, available: true, options: ['mistral/voxtral-mini-tts-3-0'] },
           { slot: 'decision', model: 'ovhcloud/clef-flash', pick: null, available: true, options: ['ovhcloud/clef-flash'] },

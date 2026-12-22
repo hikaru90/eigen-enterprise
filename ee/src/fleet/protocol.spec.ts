@@ -146,7 +146,7 @@ describe('platformAiSearchLinkup (feature)', () => {
 })
 
 describe('AI usage (feature aiUsage)', () => {
-  const row = { day: '2026-11-27', task: 'assistant.turn', model: 'openai/gpt-5-mini', calls: 3, promptTokens: 120, completionTokens: 40, cachedTokens: 0, costUsd: 0.0012 }
+  const row = { day: '2026-11-27', task: 'assistant.turn', model: 'qwen/qwen3.8-flash', calls: 3, promptTokens: 120, completionTokens: 40, cachedTokens: 0, costUsd: 0.0012 }
 
   it('is appended after platformAiProvider', () => {
     expect(FLEET_FEATURES.indexOf('aiUsage')).toBe(FLEET_FEATURES.indexOf('platformAiProvider') + 1)

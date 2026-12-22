@@ -28,7 +28,7 @@ export const COMPANY: CompanyFixture = {
   coworkers: [
     { key: 'marketing', id: 'eb-cw-marketing', name: 'Marketing', templateId: 'marketing-manager', modelId: 'mistralai/mistral-large-4-0', reportsTo: 'martin' },
     { key: 'gtm', id: 'eb-cw-gtm', name: 'GTM', templateId: 'go-to-market-manager', modelId: 'qwen/qwen3.8-flash', reportsTo: 'marketing' },
-    { key: 'designer', id: 'eb-cw-designer', name: 'Designer', templateId: 'designer', modelId: 'openai/gpt-5-mini', reportsTo: 'marketing' },
+    { key: 'designer', id: 'eb-cw-designer', name: 'Designer', templateId: 'designer', modelId: 'qwen/qwen3.8-flash', reportsTo: 'marketing' },
   ],
 
   groups: [{ id: 'sales', name: 'Sales', members: ['martin', 'ony'] }],

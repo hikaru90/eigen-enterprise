@@ -27,7 +27,7 @@ function byokEnvConfigured(): boolean {
 
 /**
  * Whether chat (and everything else going through the LLM gateway) can work on `source` with
- * this account's saved provider. Readiness hint for the onboarding provider step — NEVER an
+ * this account's saved provider. Readiness hint for the dashboard's notice — NEVER an
  * execution gate: the gateway still fails loud with LlmNotConfiguredError when config is missing.
  */
 export async function isUserProviderReady(userId: string, source: SlotSource): Promise<boolean> {

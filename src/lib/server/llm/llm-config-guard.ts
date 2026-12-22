@@ -25,26 +25,63 @@ export function assertNotDockerPlaceholderBaseUrl(baseUrl: string): void {
   )
 }
 
-/** OpenRouter's host: it processes in the US, so no company endpoint may point there (owner, 2026-12-16 / 2026-12-22). */
-const REFUSED_ENDPOINT_HOST = 'openrouter.ai'
+/**
+ * Hosts of US AI providers (and US gateways to them). No company endpoint may point there: every US
+ * provider is out (owner, 2026-12-16 / 2026-12-22), their EU regions included, since the operator
+ * is a US company. An entry covers the host itself and everything below it.
+ */
+export const US_PROVIDER_HOSTS = [
+  'openrouter.ai',
+  'openai.com',
+  'azure.com',
+  'azure-api.net',
+  'githubcopilot.com',
+  'github.ai',
+  'anthropic.com',
+  'claude.ai',
+  'googleapis.com',
+  'amazonaws.com',
+  'api.aws',
+  'groq.com',
+  'x.ai',
+  'together.ai',
+  'together.xyz',
+  'fireworks.ai',
+  'perplexity.ai',
+  'cerebras.ai',
+  'sambanova.ai',
+  'deepinfra.com',
+  'replicate.com',
+  'nvidia.com',
+  'huggingface.co',
+  'huggingface.cloud',
+  'cloudflare.com',
+  'vercel.sh',
+  'vercel.ai',
+  'hyperbolic.xyz',
+  'baseten.co',
+  'lambda.ai',
+  'databricks.com',
+  'voyageai.com',
+] as const
 
-export const OPENROUTER_REFUSED =
-  'OpenRouter cannot be used: it processes data in the US. Use eigenInference, or save an endpoint that runs in the EU (for example Opper: https://api.opper.ai/v3/compat) under Settings → AI provider → Advanced.'
+export const US_PROVIDER_REFUSED =
+  'US AI providers cannot be used. Use eigenInference, or save an endpoint run by an EU provider (for example Opper: https://api.opper.ai/v3/compat) under Settings → AI provider → Advanced.'
 
 /**
- * Refuses an endpoint on OpenRouter: when a provider is saved or tested, and again whenever a saved
- * or environment endpoint is loaded for a call. Decided by the URL's host only.
+ * Refuses an endpoint at a US provider: when a provider is saved or tested, and again whenever a
+ * saved or environment endpoint is loaded for a call. Decided by the URL's host only.
  */
 export function assertEndpointHostAllowed(baseUrl: string): void {
   if (!URL.canParse(baseUrl.trim())) {
     throw new LlmNotConfiguredError(`The endpoint's base URL is not a valid URL: ${baseUrl.trim()}`)
   }
-  if (isRefusedEndpointHost(baseUrl)) throw new LlmNotConfiguredError(OPENROUTER_REFUSED)
+  if (isRefusedEndpointHost(baseUrl)) throw new LlmNotConfiguredError(US_PROVIDER_REFUSED)
 }
 
-/** Whether a URL points at the refused host. For readiness hints; calls go through the assertion above. */
+/** Whether a URL points at a refused host. For readiness hints; calls go through the assertion above. */
 export function isRefusedEndpointHost(baseUrl: string): boolean {
   if (!URL.canParse(baseUrl.trim())) return false
   const host = new URL(baseUrl.trim()).hostname.toLowerCase().replace(/\.$/, '')
-  return host === REFUSED_ENDPOINT_HOST || host.endsWith(`.${REFUSED_ENDPOINT_HOST}`)
+  return US_PROVIDER_HOSTS.some((refused) => host === refused || host.endsWith(`.${refused}`))
 }

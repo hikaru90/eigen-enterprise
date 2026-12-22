@@ -48,7 +48,7 @@ export type SlotTarget = {
   config: ResolvedLlmConfig
   /**
    * The pool model the call sends. null only for an onboarding provider outside the pool's
-   * namespace (a models.dev provider): its chat and embeddings route by its own
+   * namespace (saved under an id of its own): its chat and embeddings route by its own
    * saved model.
    */
   model: string | null

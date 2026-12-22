@@ -54,7 +54,7 @@ async function startMockGateway(): Promise<{ origin: string; child: ChildProcess
   for (let i = 0; i < 50; i += 1) {
     if (child.exitCode !== null) throw new Error(`the mock gateway exited (${child.exitCode})`)
     try {
-      await fetch(`${origin}/models.dev.json`)
+      await fetch(`${origin}/v1/models`)
       return { origin, child }
     } catch {
       await new Promise((r) => setTimeout(r, 100))

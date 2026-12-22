@@ -11,7 +11,6 @@
 /** Opper routes its OpenAI v1 list carries (chat + embedding). */
 export const MOCK_OPPER_COMPAT_MODEL_IDS = [
   'mistral/deepseek-v4-1-flash-1017',
-  'azure/gpt-5-mini',
   'alibaba:eu/qwen3.8-flash',
   'mistral:eu/mistral-large-4',
   'ovhcloud/Qwen3-Embedding-8B',
@@ -24,7 +23,6 @@ export const MOCK_OPPER_MODEL_IDS = [...MOCK_OPPER_COMPAT_MODEL_IDS, ...MOCK_OPP
 
 export const MOCK_ENDPOINT_MODEL_IDS = [
   '~deepseek/deepseek-flash-latest',
-  'openai/gpt-5-mini',
   'qwen/qwen3.8-flash',
   'mistralai/mistral-large-4-0',
   'qwen/qwen3-embedding-8b',

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { llmActiveProvider, llmProviderConfig, userPreference } from '$lib/server/db/schema'
-import { OPENROUTER_REFUSED } from './llm-config-guard'
+import { US_PROVIDER_REFUSED } from './llm-config-guard'
 import { companySwitch, saveProviderConfig } from './save-provider-config'
 
 const { getDbMock, encryptTenantValueMock } = vi.hoisted(() => ({
@@ -75,14 +75,15 @@ describe('saveProviderConfig', () => {
     ).rejects.toThrow('Base URL must start with http:// or https://')
   })
 
-  it('refuses OpenRouter (data in the US) under any provider id, and writes nothing', async () => {
+  it('refuses US providers under any provider id, and writes nothing', async () => {
     const { insert } = makeInsertRecorder()
     getDbMock.mockReturnValue({ insert })
     for (const [provider, baseUrl] of [
       ['endpoint', 'https://openrouter.ai/api/v1'],
       ['openrouter', 'https://eu.openrouter.ai/api/v1'],
+      ['groq', 'https://api.groq.com/openai/v1'],
     ] as const) {
-      await expect(saveProviderConfig({ userId: 'owner-1', provider, baseUrl, apiKey: 'k' })).rejects.toThrow(OPENROUTER_REFUSED)
+      await expect(saveProviderConfig({ userId: 'owner-1', provider, baseUrl, apiKey: 'k' })).rejects.toThrow(US_PROVIDER_REFUSED)
     }
     expect(insert).not.toHaveBeenCalled()
     expect(encryptTenantValueMock).not.toHaveBeenCalled()
@@ -212,7 +213,7 @@ describe('saveProviderConfig', () => {
     await saveProviderConfig({
       userId: 'member-1',
       provider: 'groq',
-      baseUrl: 'https://api.groq.com/openai/v1',
+      baseUrl: 'https://groq.example/openai/v1',
       apiKey: 'k',
       modelEmbedding: null,
     })

@@ -108,7 +108,6 @@ export default defineConfig({
       'src/lib/components/ai-usage-meter.svelte.spec.ts',
       'src/lib/components/settings/logo-cropper.svelte.spec.ts',
       'src/lib/components/capture-onboarding-overlay.svelte.spec.ts',
-      'src/lib/components/provider-onboarding.svelte.spec.ts',
       'src/lib/components/welcome-wizard.svelte.spec.ts',
       'src/lib/components/member-welcome.svelte.spec.ts',
       'src/lib/components/home-settings-menu.svelte.spec.ts',

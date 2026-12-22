@@ -1,18 +1,16 @@
 /**
  * Mock fixtures for e2e, served as a second playwright webServer.
  *
- * 1. OpenAI-compatible LLM gateway (/v1) — the onboarding wizard verifies
- *    credentials with a REAL server-side gateway call, so e2e needs a gateway that
- *    actually answers. Chat completions answer with NATIVE tool_calls then a
+ * 1. OpenAI-compatible LLM gateway (/v1) — the app makes REAL
+ *    server-side gateway calls, so e2e needs a gateway that actually answers. Chat completions answer with NATIVE tool_calls then a
  *    plain answer; prompt markers [mock-tool:<name>] / [mock-delay:<ms>] and env
  *    MOCK_GATEWAY_DELAY_MS are documented in scripts/mock-gateway-chat.mjs.
- * 2. models.dev catalog fixture (/models.dev.json) — MODELS_DEV_CATALOG_URL override.
- * 3. Embeddings (/v1/embeddings): deterministic vectors — see scripts/mock-gateway-embeddings.mjs.
- * 4. eigenInference on Opper (base `/v3/compat`): chat + embeddings under it, decisions at
+ * 2. Embeddings (/v1/embeddings): deterministic vectors — see scripts/mock-gateway-embeddings.mjs.
+ * 3. eigenInference on Opper (base `/v3/compat`): chat + embeddings under it, decisions at
  *    `/v3/compat/v1/systemone`, speech at `/v3/audio/transcriptions` + `/v3/audio/speech`,
  *    cost in `usage.cost` or `x-opper-cost` — see scripts/mock-gateway-opper.mjs. e2e saves
  *    the company's own endpoint (BYOK) on this base, so every slot runs there.
- * 5. The endpoint's model list (`/v3/compat/models`, `/v1/models`) — see scripts/mock-gateway-models.mjs.
+ * 4. The endpoint's model list (`/v3/compat/models`, `/v1/models`) — see scripts/mock-gateway-models.mjs.
  */
 import http from 'node:http'
 import { mockChatCompletion } from './mock-gateway-chat.mjs'
@@ -30,29 +28,6 @@ import {
 } from './mock-gateway-opper.mjs'
 
 const port = Number(process.env.MOCK_GATEWAY_PORT ?? 5199)
-
-const CATALOG_FIXTURE = {
-  mockgroq: {
-    id: 'mockgroq',
-    name: 'MockGroq',
-    env: ['MOCKGROQ_API_KEY'],
-    npm: '@ai-sdk/openai-compatible',
-    api: `http://127.0.0.1:${port}/v1`,
-    doc: 'https://mock.test/docs',
-    models: {
-      'mock-chat-model': {
-        id: 'mock-chat-model',
-        name: 'Mock Chat Model',
-        modalities: { input: ['text'], output: ['text'] },
-      },
-      'mock-embed-model': {
-        id: 'mock-embed-model',
-        name: 'Mock Embed Model',
-        modalities: { input: ['text'], output: ['embedding'] },
-      },
-    },
-  },
-}
 
 const server = http.createServer((req, res) => {
   const url = req.url ?? ''
@@ -77,12 +52,6 @@ const server = http.createServer((req, res) => {
       const out = handle(body)
       send(out.status, out.body, out.headers ?? {})
     })
-  }
-
-  // --- models.dev catalog fixture --------------------------------------------
-  if (req.method === 'GET' && url === '/models.dev.json') {
-    send(200, CATALOG_FIXTURE)
-    return
   }
 
   // --- OpenAI-compatible gateway (/v1) -----------------------------------------

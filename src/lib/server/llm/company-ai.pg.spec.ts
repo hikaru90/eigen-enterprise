@@ -57,8 +57,8 @@ describe.skipIf(!url)('companyAiStore (Postgres)', () => {
     await inRolledBackTx(async () => {
       const store = companyAiStore()
       await store.setUseEigenInference(false, 'owner-1')
-      await store.setPick('chat', 'openai/gpt-5-mini', 'owner-1')
-      expect(await store.read()).toMatchObject({ useEigenInference: false, picks: { chat: 'openai/gpt-5-mini' } })
+      await store.setPick('chat', 'qwen/qwen3.8-flash', 'owner-1')
+      expect(await store.read()).toMatchObject({ useEigenInference: false, picks: { chat: 'qwen/qwen3.8-flash' } })
       await store.setPick('chat', null, 'owner-1')
       expect((await store.read()).picks.chat).toBeNull()
     })

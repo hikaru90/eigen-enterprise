@@ -8,7 +8,7 @@ import {
 } from '$lib/server/db/schema'
 import { assertEndpointHostAllowed } from './llm-config-guard'
 
-/** 'endpoint' or any models.dev catalog id. */
+/** 'endpoint', or the free-form id of a provider saved outside it. */
 export type LlmProviderId = string
 
 export type SaveProviderConfigInput = {
@@ -24,7 +24,7 @@ export type SaveProviderConfigInput = {
 
 function assertValidProvider(provider: string): asserts provider is LlmProviderId {
   // Provider ids are free-form text (llm_provider_config.provider): 'endpoint'
-  // or any models.dev catalog id.
+  // or an own id.
   if (!provider.trim()) {
     throw new Error('Invalid provider.')
   }
@@ -32,7 +32,7 @@ function assertValidProvider(provider: string): asserts provider is LlmProviderI
 
 /**
  * Single persistence path for user-managed (BYOK) provider credentials. Used by both
- * Settings → LLM and the onboarding provider step — validation, tenant-encrypted key
+ * Settings → LLM and POST /api/onboarding/provider — validation, tenant-encrypted key
  * storage, active-provider selection, and the billingMode → byok flip live here exactly
  * once. Throws plain Errors with user-safe messages; callers map them to their UX.
  */

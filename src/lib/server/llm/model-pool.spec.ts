@@ -91,7 +91,6 @@ describe('the model pool', () => {
     const opper = Object.fromEntries(MODEL_POOL.filter((m) => m.routes.opper).map((m) => [m.id, m.routes.opper]))
     expect(opper).toEqual({
       '~deepseek/deepseek-flash-latest': 'mistral/deepseek-v4-1-flash-1017',
-      'openai/gpt-5-mini': 'azure/gpt-5-mini',
       'qwen/qwen3.8-flash': 'alibaba:eu/qwen3.8-flash',
       'mistralai/mistral-large-4-0': 'mistral:eu/mistral-large-4',
       'qwen/qwen3-embedding-8b': 'ovhcloud/Qwen3-Embedding-8B',
@@ -103,7 +102,7 @@ describe('the model pool', () => {
 
   it('an own endpoint routes by the canonical ids (a pool id is its endpoint route)', () => {
     for (const m of MODEL_POOL) if (m.routes.endpoint) expect(m.routes.endpoint).toBe(m.id)
-    expect(providerRoute('chat', 'openai/gpt-5-mini', 'endpoint')).toBe('openai/gpt-5-mini')
+    expect(providerRoute('chat', 'qwen/qwen3.8-flash', 'endpoint')).toBe('qwen/qwen3.8-flash')
   })
 
   it('a pool model the provider does not serve fails loud, telling the owner to pick another in Settings → AI', () => {
@@ -165,7 +164,7 @@ describe('the model pool', () => {
       expect(entry?.recommendedOn, id).toBeUndefined()
     }
     const families = new Set(poolFor('chat', 'endpoint').map((m) => m.id.replace(/^~/, '').split('/')[0]))
-    expect([...families].sort()).toEqual(['deepseek', 'mistralai', 'openai', 'qwen'])
+    expect([...families].sort()).toEqual(['deepseek', 'mistralai', 'qwen'])
   })
 
   it('holds no Google model and no Google route in any slot (owner, 2026-12-07)', () => {
@@ -182,19 +181,17 @@ describe('the model pool', () => {
     expect(recommendedModel('chat', 'endpoint')).toBe('~deepseek/deepseek-flash-latest')
   })
 
-  it('declares supportsTemperature: false and maxTools: 128 on openai/gpt-5-mini and defaults others to true / null', () => {
-    const gpt5Mini = MODEL_POOL.find((m) => m.id === 'openai/gpt-5-mini')
-    expect(gpt5Mini).toMatchObject({ supportsTemperature: false, maxTools: 128 })
+  it('every pool model takes a temperature and any number of tools; a model that does not says so in its entry', () => {
+    for (const id of ['~deepseek/deepseek-flash-latest', 'qwen/qwen3.8-flash', 'mistralai/mistral-large-4-0', 'custom/unlisted']) {
+      expect(modelSupportsTemperature(id), id).toBe(true)
+      expect(modelMaxTools(id), id).toBeNull()
+    }
+  })
 
-    expect(modelSupportsTemperature('openai/gpt-5-mini')).toBe(false)
-    expect(modelSupportsTemperature('~deepseek/deepseek-flash-latest')).toBe(true)
-    expect(modelSupportsTemperature('mistralai/mistral-large-4-0')).toBe(true)
-    expect(modelSupportsTemperature('custom/unlisted')).toBe(true)
-
-    expect(modelMaxTools('openai/gpt-5-mini')).toBe(128)
-    expect(modelMaxTools('~deepseek/deepseek-flash-latest')).toBeNull()
-    expect(modelMaxTools('mistralai/mistral-large-4-0')).toBeNull()
-    expect(modelMaxTools('custom/unlisted')).toBeNull()
+  it('holds no model of a US provider that anything new can run on (owner, 2026-12-22)', () => {
+    const ids = MODEL_POOL.filter((m) => !m.pinnedOnly).flatMap((m) => [m.id, ...Object.values(m.routes)])
+    expect(ids.filter((id) => /^~?(openai|azure|anthropic|google|vertexai|aws|bedrock|xai|x-ai|groq|cerebras|fireworks|together|meta-llama|nvidia|microsoft|amazon)[/:]/i.test(id))).toEqual([])
+    expect(isPoolModel('chat', 'openai/gpt-5-mini')).toBe(false)
   })
 
   it('Voxtral TTS speaks in its own voice: the app voice is never sent to it', () => {
@@ -245,7 +242,7 @@ describe('vision (images and PDFs, vision.ts)', () => {
 
   it('keeps a chat model that reads images; routes a text-only one to the pick', async () => {
     const { visionModel } = await import('./model-pool')
-    expect(visionModel('openai/gpt-5-mini', 'endpoint')).toBe('openai/gpt-5-mini')
+    expect(visionModel('mistralai/mistral-large-4-0', 'endpoint')).toBe('mistralai/mistral-large-4-0')
     expect(visionModel('~deepseek/deepseek-flash-latest', 'endpoint')).toBe('mistralai/mistral-large-4-0')
     expect(visionModel('~deepseek/deepseek-flash-latest', 'opper')).toBe('mistralai/mistral-large-4-0')
     expect(visionModel('qwen/qwen3.8-flash', 'opper')).toBe('mistralai/mistral-large-4-0')
@@ -295,8 +292,8 @@ describe('reasoning effort on the wire (owner, 2026-12-15: thinking is billed as
     // A company's own provider outside the pool's namespace (no pool model, no pool provider).
     expect(chatReasoning(null, null, 'none')).toEqual(asIs)
     expect(chatReasoning('mistralai/mistral-large-4-0', 'opper', 'none')).toEqual(asIs)
-    // gpt-5-mini and qwen3.8-flash: no verified effort field.
-    expect(chatReasoning('openai/gpt-5-mini', 'endpoint', 'none')).toEqual(asIs)
+    // qwen3.8-flash: no verified effort field.
+    expect(chatReasoning('qwen/qwen3.8-flash', 'endpoint', 'none')).toEqual(asIs)
     expect(chatReasoning('qwen/qwen3.8-flash', 'opper', 'low')).toEqual(asIs)
   })
 

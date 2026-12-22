@@ -2,20 +2,15 @@ import { expect, test, type Page } from './e2e-test'
 import { becomeCompanyOwner, type CompanyOwnerSwap } from './company-owner'
 import { registerUser } from './test-helpers'
 
-/** The provider prompt: the wizard's heading ('…provider.') or the dashboard's set-up notice ('…provider'). */
-const PROVIDER_PROMPT = /^Connect your AI provider\.?$/
+/** The dashboard's notice while AI is not connected (the setup tour never asks for a provider). */
+const PROVIDER_PROMPT = 'AI is not connected yet'
 
 /**
- * Phase-2a/2b: provider onboarding is catalog-driven: pick a provider, enter its API key,
- * pick the models explicitly.
+ * Connecting an own endpoint, driven through the SERVER CONTRACT with the session-shared request
+ * context (deterministic — no UI typing races): an owner without working AI gets the dashboard's
+ * notice, a connected one the assistant. The setup tour has no provider step (owner, 2026-12-22).
  *
- * These tests drive the SERVER CONTRACT through the session-shared request context
- * (deterministic — no UI typing races) and assert the gate on the nucleus surface:
- * a user without a working provider gets the wizard; a connected user gets the
- * app (dashboard + the assistant's top bar).
- * The wizard UI itself is covered by component tests.
- *
- * All external provider calls resolve against scripts/mock-gateway.mjs via env overrides.
+ * All external provider calls resolve against scripts/mock-gateway.mjs.
  */
 
 // Must match the mock gateway port playwright's webServer starts (playwright.config.ts).
@@ -26,7 +21,7 @@ async function expectChatVisible(page: Page): Promise<void> {
   await expect(page.getByText(PROVIDER_PROMPT)).not.toBeVisible()
 }
 
-async function expectWizardVisible(page: Page): Promise<void> {
+async function expectProviderNotice(page: Page): Promise<void> {
   await expect(page.getByText(PROVIDER_PROMPT)).toBeVisible({ timeout: 15_000 })
 }
 
@@ -40,7 +35,7 @@ const CHAT_MODEL = 'mock-chat-model'
 const EMBED_MODEL = 'mock-embed-model'
 
 /** Phase-1e: the welcome tour gates `/` for production users — finish it via the API
- * when the test's subject is the provider wizard, not the tour. */
+ * when the test's subject is the provider, not the tour. */
 async function completeWelcomeViaApi(page: Page): Promise<void> {
   const done = await postJson(page, '/api/onboarding/welcome', {})
   expect(done.status).toBe(200)
@@ -50,16 +45,6 @@ async function completeWelcomeViaApi(page: Page): Promise<void> {
 }
 
 async function saveApiKeyViaApi(page: Page, provider = 'mockgroq'): Promise<void> {
-  const test = await postJson(page, '/api/onboarding/test-provider', {
-    provider,
-    baseUrl: GATEWAY_BASE_URL,
-    apiKey: `e2e-key-${Date.now()}`,
-    modelChat: CHAT_MODEL,
-    modelEmbedding: EMBED_MODEL,
-  })
-  expect(test.status).toBe(200)
-  expect(test.body.ok).toBe(true)
-
   const saved = await postJson(page, '/api/onboarding/provider', {
     provider,
     baseUrl: GATEWAY_BASE_URL,
@@ -72,8 +57,8 @@ async function saveApiKeyViaApi(page: Page, provider = 'mockgroq'): Promise<void
 }
 
 test.describe('nucleus first-run onboarding', () => {
-  // The provider wizard is the owner's: the company's provider is the one every
-  // member's turns run on. Each wizard test signs up the company owner.
+  // The provider is the owner's: the company's provider is the one every
+  // member's turns run on. Each test signs up the company owner.
   let owner: CompanyOwnerSwap | null = null
   test.afterEach(async () => {
     await owner?.restore()
@@ -85,7 +70,7 @@ test.describe('nucleus first-run onboarding', () => {
     owner = await becomeCompanyOwner(email)
   }
 
-  test('harness user opens straight into the chat — never the wizard', async ({
+  test('harness user opens straight into the chat — never the notice', async ({
     page,
     context,
   }) => {
@@ -93,24 +78,13 @@ test.describe('nucleus first-run onboarding', () => {
     await expectChatVisible(page)
   })
 
-  test('unconfigured deployment: the wizard is the first screen; API key test + save, then chat via the gateway', async ({
+  test('unconfigured deployment: the dashboard says AI is not connected; key saved, then chat via the gateway', async ({
     page,
     context,
   }) => {
     await registerOwner(page, context)
     await completeWelcomeViaApi(page)
-    await expectWizardVisible(page)
-
-    // Dry-run connection test proves the credentials against the mock gateway.
-    const test = await postJson(page, '/api/onboarding/test-provider', {
-      provider: 'mockgroq',
-      baseUrl: GATEWAY_BASE_URL,
-      apiKey: `e2e-key-${Date.now()}`,
-      modelChat: CHAT_MODEL,
-      modelEmbedding: EMBED_MODEL,
-    })
-    expect(test.status).toBe(200)
-    expect(test.body.ok).toBe(true)
+    await expectProviderNotice(page)
 
     const saved = await postJson(page, '/api/onboarding/provider', {
       provider: 'mockgroq',
@@ -130,7 +104,7 @@ test.describe('nucleus first-run onboarding', () => {
     expect(body).toContain('Hello from mock gateway')
   })
 
-  test('once credentials exist the wizard never comes back', async ({ page, context }) => {
+  test('once credentials exist the notice never comes back', async ({ page, context }) => {
     await registerOwner(page, context)
     await completeWelcomeViaApi(page)
 

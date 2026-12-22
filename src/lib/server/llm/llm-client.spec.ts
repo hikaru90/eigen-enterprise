@@ -13,7 +13,20 @@ import {
   llmCreateSpeech,
   llmCreateTranscription,
 } from './llm-client'
-import { LOW_REASONING_ALLOWANCE, MODEL_POOL, ModelNotInPoolError, recommendedModel } from './model-pool'
+import { LOW_REASONING_ALLOWANCE, MODEL_POOL, ModelNotInPoolError, recommendedModel, type PoolModel } from './model-pool'
+
+/** Spec only: the traits no pool model has today (a fixed temperature, a tool cap). */
+const FIXED_TEMPERATURE: PoolModel = {
+  id: 'vendor/fixed-temperature',
+  slot: 'chat',
+  routes: { endpoint: 'vendor/fixed-temperature', opper: 'eu-host/fixed-temperature' },
+  vettedOn: '2026-12-22',
+  note: 'Spec only.',
+  supportsTemperature: false,
+  maxTools: 128,
+}
+const specPool = MODEL_POOL as PoolModel[]
+specPool.push(FIXED_TEMPERATURE)
 
 /** The company's own endpoint lists the pool's canonical ids: chat runs the pool's pick there. */
 const POOL_CHAT = recommendedModel('chat', 'endpoint')
@@ -692,7 +705,7 @@ describe('llmChatCompletion model override (AI Co-workers C2: only vetted pool m
     Object.assign(platformEnv, {
       PLATFORM_LLM_BASE_URL: 'https://api.opper.ai/v3/compat',
       PLATFORM_LLM_API_KEY: 'service-opper-key',
-      PLATFORM_LLM_MODEL_CHAT: 'openai/gpt-5-mini',
+      PLATFORM_LLM_MODEL_CHAT: 'qwen/qwen3.8-flash',
       PLATFORM_LLM_MODEL_EMBEDDING: 'qwen/qwen3-embedding-8b',
       PLATFORM_LLM_PROVIDER: 'opper',
     })
@@ -813,17 +826,17 @@ describe('llmChatCompletion model override (AI Co-workers C2: only vetted pool m
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('openai/gpt-5-mini omits temperature even when caller passes temperature: 0', async () => {
+  it('a model that takes no temperature omits it even when the caller passes temperature: 0', async () => {
     const fetchMock = okFetch()
     await llmChatCompletion({
       task: 'memory.split_capture',
       userId: 'u1',
       messages: [{ role: 'user', content: 'hi' }],
-      modelOverride: 'openai/gpt-5-mini',
+      modelOverride: 'vendor/fixed-temperature',
       temperature: 0,
     })
     const body = JSON.parse(fetchMockInit(fetchMock, 0).body as string) as Record<string, unknown>
-    expect(body.model).toBe('openai/gpt-5-mini')
+    expect(body.model).toBe('vendor/fixed-temperature')
     expect('temperature' in body).toBe(false)
     expect(body.temperature).toBeUndefined()
   })
@@ -831,7 +844,7 @@ describe('llmChatCompletion model override (AI Co-workers C2: only vetted pool m
   it("on eigenInference a stored chat pick is ignored: it runs on our pick (the company's picks are for its own key)", async () => {
     const { isByokBilling } = await import('$lib/server/llm/preferences')
     vi.mocked(isByokBilling).mockResolvedValue(false)
-    companyPicks.chat = 'openai/gpt-5-mini'
+    companyPicks.chat = 'qwen/qwen3.8-flash'
     const fetchMock = okFetch()
     await llmChatCompletion({
       task: 'memory.split_capture',
@@ -988,7 +1001,7 @@ describe('llmCreateTranscription', () => {
     Object.assign(platformEnv, {
       PLATFORM_LLM_BASE_URL: 'https://api.opper.ai/v3/compat',
       PLATFORM_LLM_API_KEY: 'service-opper-key',
-      PLATFORM_LLM_MODEL_CHAT: 'openai/gpt-5-mini',
+      PLATFORM_LLM_MODEL_CHAT: 'qwen/qwen3.8-flash',
       PLATFORM_LLM_MODEL_EMBEDDING: 'qwen/qwen3-embedding-8b',
       PLATFORM_LLM_PROVIDER: 'opper',
     })
@@ -1425,7 +1438,7 @@ describe('llm client platform AI from hosting (PLATFORM_LLM_*)', () => {
   const PLATFORM_AI = {
     PLATFORM_LLM_BASE_URL: 'https://platform-llm.example/v3/compat/',
     PLATFORM_LLM_API_KEY: 'sk-platform',
-    PLATFORM_LLM_MODEL_CHAT: 'openai/gpt-5-mini',
+    PLATFORM_LLM_MODEL_CHAT: 'qwen/qwen3.8-flash',
     PLATFORM_LLM_MODEL_EMBEDDING: 'qwen/qwen3-embedding-8b',
     // eigenInference is Opper only (owner 2026-12-16).
     PLATFORM_LLM_PROVIDER: 'opper',
@@ -1660,11 +1673,11 @@ describe('eigenInference on Opper (PLATFORM_LLM_PROVIDER=opper)', () => {
     )
   })
 
-  it('a pool model keeps its traits under its Opper id (gpt-5-mini: no temperature)', async () => {
+  it('a pool model keeps its traits under its Opper id (no temperature)', async () => {
     const fetchMock = vi.fn(async () => json({ usage: { cost: 0.001 }, choices: [] }))
     vi.stubGlobal('fetch', fetchMock)
-    await llmChatCompletion({ userId: 'u1', task: 'assistant.turn', messages: [{ role: 'user', content: 'hi' }], temperature: 0.2, modelOverride: 'openai/gpt-5-mini' })
-    expect(sent(fetchMock)).toMatchObject({ model: 'azure/gpt-5-mini' })
+    await llmChatCompletion({ userId: 'u1', task: 'assistant.turn', messages: [{ role: 'user', content: 'hi' }], temperature: 0.2, modelOverride: 'vendor/fixed-temperature' })
+    expect(sent(fetchMock)).toMatchObject({ model: 'eu-host/fixed-temperature' })
     expect(sent(fetchMock).temperature).toBeUndefined()
   })
 
@@ -2023,12 +2036,12 @@ describe('llm client endpoint routing (the endpoint runs the company slots)', ()
   })
 
   it('chat sends the model the company picked for the slot', async () => {
-    companyPicks.chat = 'openai/gpt-5-mini'
+    companyPicks.chat = 'qwen/qwen3.8-flash'
     mockSequentialDbLimitResults([{ provider: 'endpoint' }], [endpointRow()])
     const fetchMock = vi.fn(async () => response(true, 200, { choices: [] }))
     vi.stubGlobal('fetch', fetchMock)
     await llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }] })
-    expect((JSON.parse(fetchMockInit(fetchMock, 0).body as string) as { model: string }).model).toBe('openai/gpt-5-mini')
+    expect((JSON.parse(fetchMockInit(fetchMock, 0).body as string) as { model: string }).model).toBe('qwen/qwen3.8-flash')
   })
 
   it('a pick that left the pool fails loud instead of running something else', async () => {
@@ -2087,7 +2100,7 @@ describe('llm client endpoint routing (the endpoint runs the company slots)', ()
   })
 
   it('a pick the endpoint does not list fails loud and sends nothing (never swapped for another)', async () => {
-    companyPicks.chat = 'openai/gpt-5-mini'
+    companyPicks.chat = 'qwen/qwen3.8-flash'
     endpointListed.clear()
     endpointListed.add('~deepseek/deepseek-flash-latest')
     mockSequentialDbLimitResults([{ provider: 'endpoint' }], [endpointRow()])
@@ -2097,7 +2110,7 @@ describe('llm client endpoint routing (the endpoint runs the company slots)', ()
       (e: unknown) => e,
     )
     expect(err).toBeInstanceOf(LlmNotConfiguredError)
-    expect((err as Error).message).toMatch(/Your endpoint does not list "openai\/gpt-5-mini" for chat/)
+    expect((err as Error).message).toMatch(/Your endpoint does not list "qwen\/qwen3.8-flash" for chat/)
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
