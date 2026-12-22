@@ -13,7 +13,7 @@ import type { ToolContext, ToolDescriptor } from './types'
 export const KERNEL_LEDGER_TOOL_NAMES = ['ledger.status', 'ledger.verify', 'ledger.witness_now'] as const
 
 /** The ledgers there are (src/lib/server/ledger/types.ts LEDGER_NAMES). */
-export const LEDGERS = ['archive', 'journal'] as const
+export const LEDGERS = ['archive', 'journal', 'invoices'] as const
 export type Ledger = (typeof LEDGERS)[number]
 
 export type WitnessState = 'witnessed' | 'behind' | 'unwitnessed'

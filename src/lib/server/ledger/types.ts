@@ -1,4 +1,4 @@
-export const LEDGER_NAMES = ['archive', 'journal'] as const
+export const LEDGER_NAMES = ['archive', 'journal', 'invoices'] as const
 export type LedgerName = (typeof LEDGER_NAMES)[number]
 
 export const ACTOR_KINDS = ['human', 'coworker', 'agent', 'service', 'system', 'auditor'] as const

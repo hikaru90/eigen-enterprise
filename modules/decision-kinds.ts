@@ -1,4 +1,5 @@
 import { brainEntitySame, GRAPH_EXTRACTION_DECISION_KINDS } from '$lib/server/brain/graph/decision-kinds'
+import { INVOICE_DECISION_KINDS } from '../src/lib/server/invoices/decision-kinds'
 import { brainEntityDuplicate } from '$lib/server/brain/graph/dedupe-kind'
 import { WIKI_DECISION_KINDS } from '$lib/server/brain/wiki/decision-kinds'
 import { decisionKindCatalog, defineDecisionKind, type DecisionKind, type DecisionKindDef } from '$lib/server/decisions/kind'
@@ -61,4 +62,4 @@ export const SEARCH_CONSOLE_KINDS = SEARCH_CONSOLE_DECISION_KINDS.map((spec) => 
 export const SUPPORT_KINDS = SUPPORT_DECISION_KINDS.map((spec) => sdkKind(spec as unknown as DecisionKindSpecFull<unknown, string>))
 export const supportMessageArea = sdkKind(SUPPORT_MESSAGE_AREA_DEF as unknown as DecisionKindSpecFull<unknown, string>)
 
-export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, coworkerReplyDue, memoryInputRoute, memoryThoughtCategory, memoryThoughtEditIntent, tracesTraceValue, DRIVE_FOLDER_FIT, memoryWorthKeeping, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_KINDS, ...CALLS_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_KINDS, ...SEARCH_CONSOLE_KINDS, ...SUPPORT_KINDS, supportMessageArea])
+export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, coworkerReplyDue, memoryInputRoute, memoryThoughtCategory, memoryThoughtEditIntent, tracesTraceValue, DRIVE_FOLDER_FIT, memoryWorthKeeping, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_KINDS, ...CALLS_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_KINDS, ...SEARCH_CONSOLE_KINDS, ...SUPPORT_KINDS, supportMessageArea, ...INVOICE_DECISION_KINDS])

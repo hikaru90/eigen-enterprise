@@ -46,6 +46,7 @@ import { createPlanTools, KERNEL_PLAN_TOOL_NAMES, type PlanPort } from './plan-t
 import { createPatternTools, KERNEL_PATTERN_TOOL_NAMES, type PatternsPort } from './pattern-tools'
 import { createSecurityTools, KERNEL_SECURITY_TOOL_NAMES, type SecurityPort } from './security-tools'
 import { createLedgerTools, KERNEL_LEDGER_TOOL_NAMES, type LedgerPort } from './ledger-tools'
+import { createInvoiceTools, KERNEL_INVOICE_TOOL_NAMES, type InvoicesPort } from './invoice-tools'
 import { createArchiveTools, KERNEL_ARCHIVE_TOOL_NAMES, type ArchivePort } from './archive-tools'
 import { createSearchTools, KERNEL_SEARCH_TOOL_NAMES, type QuickSearchPort } from './search-tools'
 import { createDashboardTools, KERNEL_DASHBOARD_TOOL_NAMES, type DashboardPort } from './dashboard-tools'
@@ -125,6 +126,8 @@ export type RegisterAdminToolsOptions = {
   ledger?: LedgerPort
   /** Overrides the live GoBD archive port (tests inject fakes). */
   archive?: ArchivePort
+  /** Overrides the live invoices port (tests inject fakes). */
+  invoices?: InvoicesPort
   /** Overrides the gateway embedding behind kernel.tool_search (tests inject fakes). */
   toolSearchEmbedder?: ToolSearchEmbedder
 }
@@ -175,6 +178,7 @@ export async function registerAdminTools(
       ...KERNEL_SECURITY_TOOL_NAMES,
       ...KERNEL_LEDGER_TOOL_NAMES,
       ...KERNEL_ARCHIVE_TOOL_NAMES,
+      ...KERNEL_INVOICE_TOOL_NAMES,
       ...KERNEL_TOOL_SEARCH_TOOL_NAMES,
     ].every(
       (name) => kernel.registry.get(name) !== undefined,
@@ -221,6 +225,7 @@ export async function registerAdminTools(
     ...createSecurityTools({ port: options.security ?? liveSecurityPort() }),
     ...createLedgerTools({ port: options.ledger ?? liveLedgerPort() }),
     ...createArchiveTools({ port: options.archive ?? liveArchivePort() }),
+    ...createInvoiceTools({ port: options.invoices ?? liveInvoicesPort() }),
     ...createToolSearchTools({
       tools: () => kernel.registry.list(),
       isToolActive: (name) => kernel.modules.isToolActive(name),
@@ -448,6 +453,33 @@ function liveArchivePort(): ArchivePort {
     release: async (actor, holdId, reason) => (await live()).release(actor, holdId, reason),
     setSettings: async (actor, input) => (await live()).setSettings(actor, input),
     verify: async () => (await live()).verify(),
+  }
+}
+
+/** The live invoices port, loaded on first use (registering the tools touches no server module). */
+function liveInvoicesPort(): InvoicesPort {
+  const live = async () => (await import('$lib/server/invoices/live')).liveInvoicesPort
+  return {
+    member: async (userId) => (await live()).member(userId),
+    assertLedger: async () => (await live()).assertLedger(),
+    list: async (input) => (await live()).list(input),
+    summary: async () => (await live()).summary(),
+    get: async (id) => (await live()).get(id),
+    file: async (id) => (await live()).file(id),
+    settings: async () => (await live()).settings(),
+    setSettings: async (actor, input) => (await live()).setSettings(actor, input),
+    createDraft: async (actor, input) => (await live()).createDraft(actor, input),
+    updateDraft: async (actor, id, direction, input) => (await live()).updateDraft(actor, id, direction, input),
+    discard: async (actor, id, reason) => (await live()).discard(actor, id, reason),
+    finalize: async (actor, id, approved) => (await live()).finalize(actor, id, approved),
+    cancel: async (actor, id, reason) => (await live()).cancel(actor, id, reason),
+    receive: async (actor, input) => (await live()).receive(actor, input),
+    suggest: async (actor, id) => (await live()).suggest(actor, id),
+    record: async (actor, id, approved) => (await live()).record(actor, id, approved),
+    addPayment: async (actor, id, input) => (await live()).addPayment(actor, id, input),
+    reversePayment: async (actor, paymentId, reason) => (await live()).reversePayment(actor, paymentId, reason),
+    setFiled: async (actor, ids, filed) => (await live()).setFiled(actor, ids, filed),
+    export: async (actor, year) => (await live()).export(actor, year),
   }
 }
 
