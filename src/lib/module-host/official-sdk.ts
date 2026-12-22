@@ -1605,3 +1605,27 @@ export type _SdkConformanceArchive = [
   Assert<Sdk.ArchiveDocumentMetadata extends import('$lib/server/archive/types').ArchiveMetadata ? true : false>,
   Assert<import('$lib/server/archive/types').ArchiveMetadata extends Sdk.ArchiveDocumentMetadata ? true : false>,
 ]
+
+// ── business ledger (appended, coreApi 1.21.0): ctx.books ────────────────────────────────────────
+/**
+ * `ctx.books` (contracts/sdk/official/books.ts): the sealed archive and the tamper-proof ledger as a
+ * bookkeeping module uses them ($lib/server/books/service.ts names those modules), imported when first
+ * called. Every write is the person's; repeating one changes nothing.
+ */
+const liveBooks = async (): Promise<Sdk.HostBooks> => {
+  const [{ hostBooks }, { liveArchiveDeps, liveArchivePort }] = await Promise.all([import('$lib/server/books/service'), import('$lib/server/archive/live')])
+  return hostBooks({ archive: liveArchiveDeps, member: (id) => liveArchivePort.member(id) })
+}
+export const officialSdkBooks: Sdk.HostBooks = {
+  person: async (moduleId, userId) => (await liveBooks()).person(moduleId, userId),
+  append: async (moduleId, entry) => (await liveBooks()).append(moduleId, entry),
+  put: async (moduleId, actor, input) => (await liveBooks()).put(moduleId, actor, input),
+  amend: async (moduleId, actor, documentId, metadata, reason) => (await liveBooks()).amend(moduleId, actor, documentId, metadata, reason),
+  void: async (moduleId, actor, documentId, reason) => (await liveBooks()).void(moduleId, actor, documentId, reason),
+  read: async (moduleId, documentId) => (await liveBooks()).read(moduleId, documentId),
+}
+
+export type _SdkConformanceBooks = [
+  // Every ledger the SDK names is one of the core's.
+  Assert<Sdk.BooksLedger extends import('$lib/server/ledger/types').LedgerName ? true : false>,
+]

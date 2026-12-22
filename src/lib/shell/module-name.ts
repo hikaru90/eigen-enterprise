@@ -18,6 +18,7 @@ const MODULE_NAMES: Readonly<Record<string, (o: In) => string>> = {
   drive: (o) => m.module_name_drive({}, o),
   recap: (o) => m.module_name_recap({}, o),
   contacts: (o) => m.module_name_contacts({}, o),
+  'business-ledger': (o) => m.nav_company_ledger({}, o),
   brand: (o) => m.module_name_brand({}, o),
   memory: (o) => m.module_name_memory({}, o),
   members: (o) => m.module_name_members({}, o),

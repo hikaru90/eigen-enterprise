@@ -1,5 +1,5 @@
 {
-  "coreApi": "1.20.0",
+  "coreApi": "1.21.0",
   "events": [
     {
       "module": "members",
@@ -40360,6 +40360,9 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "bookkeeping": {
+                  "type": "boolean"
+                },
                 "bytes": {
                   "type": "number"
                 },
@@ -40377,6 +40380,7 @@
                 }
               },
               "required": [
+                "bookkeeping",
                 "bytes",
                 "installed",
                 "moduleId",
