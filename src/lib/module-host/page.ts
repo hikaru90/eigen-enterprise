@@ -11,6 +11,7 @@ import {
 } from '../../../contracts/official-module'
 import { refuseSwitchedOffPage } from '$lib/server/plugins/page-guard'
 import { officialModulesReady, resolveRoute } from './mount-table'
+import { uiKitUrlFor } from './ui-kit'
 
 /**
  * The page host (plan/phase-module-releases.md §9): `load` and `actions` of every page forwarder
@@ -122,6 +123,7 @@ export async function load(
       id: module.id,
       version: module.version,
       client: clientUrl(module.id, module.version, page.client),
+      uiKit: uiKitUrlFor(module.json),
       css: module.json.css.map((file) => clientUrl(module.id, module.version, file)),
       html,
       head,

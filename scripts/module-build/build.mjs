@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // The official-module build (plan/phase-module-releases.md §9; README.md here):
 //   node scripts/module-build/build.mjs <dir-or-id> [--out <dist root>]
-//   node scripts/module-build/build.mjs --all [--out <dist root>]
+//   node scripts/module-build/build.mjs --all [--out <dist root>]          (the UI kit too)
+//   node scripts/module-build/build.mjs --ui-kit [<dir-or-id>…] [--out …]  the kernel's UI kit → <dist root>/_ui-kit/
 // writes <dist root>/<id>/<version>/{module.json, server.mjs, client/, migrations/} and updates
 // <dist root>/DISTRIBUTION.json. Default dist root: modules-dist/ at the repo root.
 import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import {
   cpSync,
   existsSync,
@@ -26,8 +26,12 @@ import { build as viteBuild } from 'vite'
 import {
   MODULE_HTTP_METHODS,
   OFFICIAL_MODULE_CLIENT_DIR,
+  MODULE_CSS_LAYERS,
   OFFICIAL_MODULE_FORMAT,
   officialModuleAssetUrl,
+  UI_KIT_CORE_API,
+  UI_KIT_DIR,
+  UI_KIT_FORMAT,
   officialModuleJson,
 } from '../../contracts/official-module.ts'
 import { readOfficialRelease } from './official-modules.mjs'
@@ -43,12 +47,23 @@ import {
   isSdkSpecifier,
   isServerExternal,
   moduleDirs,
+  resolveFile,
   sdkFileOf,
   sdkRoot,
 } from './rules.mjs'
 import { lockSha, readLock } from './surface.mjs'
 import { lockedWithSource, readModulesLock } from '../modules-lock.mjs'
 import { UI_CORE_DIR } from '../sdk-vendor.mjs'
+import {
+  SVELTE_VERSION,
+  UI_KIT_SPECIFIERS,
+  asIslandFactory,
+  asUiKitFactory,
+  sha256Of,
+  uiKitEntrySource,
+  uiKitImports,
+  usedLists,
+} from './ui-kit.mjs'
 
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
 const CORE_CSS = path.join(REPO, 'src/routes/layout.css')
@@ -118,7 +133,7 @@ const clientEntrySource = (rootFile) =>
   [
     `import { hydrate as svelteHydrate, unmount } from 'svelte'`,
     `import Root from ${js(rootFile)}`,
-    `import { island, islandHost, setIslandHost } from ${js(path.join(SHIMS, 'island.svelte.ts'))}`,
+    `import { island, islandHost, setIslandHost } from 'eigen-ui-kit/island'`,
     `/** IslandClientEntry (contracts/official-module.ts). */`,
     `export function hydrate(target, props, host) {`,
     `  setIslandHost(host)`,
@@ -133,14 +148,29 @@ const clientEntrySource = (rootFile) =>
     '',
   ].join('\n')
 
+// A module with its own design tokens (release.json `design`): its dialogs, menus and popovers open in a
+// container of its own at the end of <body>, so they carry the tokens too.
+const DESIGN_IMPORT = "  import { BitsConfig } from 'bits-ui'\n  import { onDestroy } from 'svelte'"
+const designWrap = (release) =>
+  release.design ? ['<BitsConfig defaultPortalTo={portal}>', '</BitsConfig>'] : ['', '']
+const designScript = (release) => [
+  "  const portal = typeof document === 'undefined' ? undefined : document.createElement('div')",
+  '  if (portal) {',
+  "    portal.style.display = 'contents'",
+  `    portal.dataset.islandPortal = ${js(release.id)}`,
+  '    document.body.append(portal)',
+  '    onDestroy(() => portal.remove())',
+  '  }',
+]
+
 /** Generated sources: island roots, client entries, the server entry. */
-function generate(dir, routes, embeds, gen) {
+function generate(dir, routes, embeds, gen, release) {
   const officialPath = path.join(dir, 'official.ts')
   if (!existsSync(officialPath)) throw new Error(`${dir}/official.ts is missing`)
   const server = [
     `import official from ${js(officialPath)}`,
     `import { render } from 'svelte/server'`,
-    `import { withRenderProps } from ${js(path.join(SHIMS, 'server/render-props.ts'))}`,
+    `import { withRenderProps } from 'eigen-ui-kit/render-props'`,
     `const METHODS = ${js(MODULE_HTTP_METHODS)}`,
     `const renderWith = (Root) => (props) => withRenderProps(props, () => { const { coreData: _core, ...island } = props; const r = render(Root, { props: { island } }); return { html: r.body, head: r.head } })`,
     // A page's server render always shows its own route (the client learns it from the core's payload, props.route).
@@ -184,6 +214,8 @@ function generate(dir, routes, embeds, gen) {
         .filter(Boolean)
       return `    ${js(route.pattern)}: { layouts: [${chain.join(', ')}], page: ${compName(route.page.svelte, 'P')} },`
     })
+    const [open, close] = designWrap(release)
+    if (open) lines.push(DESIGN_IMPORT)
     lines.push(
       '  const ROUTES = {',
       ...table,
@@ -193,6 +225,7 @@ function generate(dir, routes, embeds, gen) {
       '<script>',
       '  let { island } = $props()',
       '  const r = $derived(ROUTES[island.route])',
+      ...(open ? designScript(release) : []),
       '</script>',
       '',
       '{#snippet chain(i)}',
@@ -211,7 +244,7 @@ function generate(dir, routes, embeds, gen) {
       // Fail loud: a payload without a known route is a core/bundle mismatch, never a blank page.
       '  {(() => { throw new Error(`module island: no page for route ${JSON.stringify(island.route)}`) })()}',
       '{:else}',
-      '  {@render chain(0)}',
+      `  ${open}{@render chain(0)}${close}`,
       '{/if}',
       '',
     )
@@ -245,15 +278,18 @@ function generate(dir, routes, embeds, gen) {
   const embedExprs = []
   for (const e of embeds) {
     const rootFile = path.join(gen, `embed-root-${e.name}.svelte`)
+    const [open, close] = designWrap(release)
     writeFileSync(
       rootFile,
       [
         '<script>',
         `  import Embed from ${js(e.svelte)}`,
+        ...(open ? [DESIGN_IMPORT] : []),
         '  let { island } = $props()',
+        ...(open ? designScript(release) : []),
         '</script>',
         '',
-        '<Embed data={island.data} form={island.form} />',
+        `${open}<Embed data={island.data} form={island.form} />${close}`,
         '',
       ].join('\n'),
     )
@@ -317,8 +353,8 @@ function libResolver() {
  * (and core/<other> is the core's own file). The build then resolves the kit exactly as for a module in
  * this checkout: host reads stay host reads (island-public-env, whose `$env/dynamic/public` only the core
  * resolves), bundled core files are the core's, bridges and redirects apply. Returns null for an SDK
- * without vendored core files (the core's contracts/sdk/). Fails loud when a vendored copy is not this
- * core's file (re-vendor from the matching core commit).
+ * without vendored core files (the core's contracts/sdk/). Fails loud when a vendored copy the
+ * bundle takes is not this core's file (re-vendor from the matching core commit).
  */
 export function vendoredCoreResolver(sdk) {
   const coreDir = path.join(sdk, UI_CORE_DIR)
@@ -326,14 +362,7 @@ export function vendoredCoreResolver(sdk) {
   if (!existsSync(manifestFile)) return null
   const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'))
   if (!Array.isArray(manifest.files)) throw new Error(`${manifestFile} lists no files`)
-  const stale = manifest.files.filter((f) => {
-    const source = path.join(REPO, f.source)
-    return !existsSync(source) || createHash('sha256').update(readFileSync(source)).digest('hex') !== f.sha256
-  })
-  if (stale.length)
-    throw new Error(
-      `${sdk}: the vendored core files differ from this core checkout (${stale.map((f) => f.source).join(', ')}): build against the core at vendor/eigen-sdk/.sdk-commit, or re-vendor (scripts/sdk-vendor.mjs)`,
-    )
+  const shaOf = new Map(manifest.files.map((f) => [f.source, f.sha256]))
   // Vite hands plugins real paths (on macOS /var is /private/var).
   const roots = [coreDir, ...(existsSync(coreDir) ? [realpathSync(coreDir)] : [])]
   const libDir = path.join('src', 'lib')
@@ -348,6 +377,12 @@ export function vendoredCoreResolver(sdk) {
       if (roots.some((r) => importer.startsWith(r + path.sep)))
         throw new Error(`${importer}: a vendored core file was loaded; the build reads the core's own (${id})`)
       const rel = path.relative(root, full)
+      // Only what the bundle really takes from the copy has to match: the UI kit comes from the kernel.
+      const source = [...shaOf.keys()].find((f) => f === rel || (f.startsWith(rel) && resolveFile(path.join(REPO, rel)) === path.join(REPO, f)))
+      if (source && sha256Of(path.join(REPO, source)) !== shaOf.get(source))
+        throw new Error(
+          `${importer}: the vendored ${source} differs from this core checkout: build against the core at vendor/eigen-sdk/.sdk-commit, or re-vendor (scripts/sdk-vendor.mjs)`,
+        )
       const target = rel.startsWith(libDir + path.sep)
         ? `$lib/${path.relative(libDir, rel).split(path.sep).join('/')}`
         : path.join(REPO, rel)
@@ -476,32 +511,61 @@ function coreCandidates() {
   return coreCandidateSet
 }
 
-/** The module's Tailwind: core theme by reference, utilities for the classes its sources use. */
-async function buildCss(files, moduleDir) {
+/**
+ * The module's sheet, in two layers (order: MODULE_CSS_LAYERS, contracts/official-module.ts):
+ *  - `modules`, above the core's utilities: the utilities the core lacks, and the module's own design tokens;
+ *  - `modules-base`, below them: the ones the core's sheet carries today. There they never override the core
+ *    (its variants win), but the module keeps its look when a later core no longer uses the class itself.
+ */
+async function buildCss(files, moduleDir, release) {
   const sources = [...files].filter(
     (f) => f.startsWith(moduleDir) || f.startsWith(path.join(SRC_LIB, 'components')),
   )
-  const input = `@reference ${js(CORE_CSS)};\n@layer utilities {\n  @tailwind utilities;\n}\n`
-  const compiler = await twCompile(input, { base: path.dirname(CORE_CSS), onDependency: () => {} })
-  const scanner = new Scanner({})
   const core = coreCandidates()
-  const candidates = scanner
-    .scanFiles(
-      sources.map((file) => ({
-        content: readFileSync(file, 'utf8'),
-        extension: path.extname(file).slice(1),
-      })),
-    )
-    .filter((candidate) => !core.has(candidate))
-  return CORE_LAYER_ORDER + twOptimize(compiler.build(candidates), { minify: true }).code
+  const candidates = new Scanner({}).scanFiles(
+    sources.map((file) => ({
+      content: readFileSync(file, 'utf8'),
+      extension: path.extname(file).slice(1),
+    })),
+  )
+  const sheet = async (layer, list) => {
+    const input = `@reference ${js(CORE_CSS)};\n@layer ${layer} {\n  @tailwind utilities;\n}\n`
+    const compiler = await twCompile(input, { base: path.dirname(CORE_CSS), onDependency: () => {} })
+    return twOptimize(compiler.build(list), { minify: true }).code
+  }
+  return [
+    MODULE_CSS_LAYERS,
+    await sheet('modules-base', candidates.filter((c) => core.has(c))),
+    await sheet('modules', candidates.filter((c) => !core.has(c))),
+    designCss(release),
+  ].join('')
+}
+
+/** The design tokens the core defines (custom properties of its stylesheets). */
+export function coreDesignTokens() {
+  const files = [CORE_CSS, ...['tiles.css', 'ai-edge.css'].map((f) => path.join(SRC_LIB, 'styles', f))]
+  return new Set(files.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/^\s*(--[a-z0-9-]+)\s*:/gm)].map((m) => m[1])))
 }
 
 /**
- * The core's cascade-layer order. Layer order is fixed where a layer is first named, and a module
- * sheet can land in <head> before the core's (an SSR'd island's <link>): without this statement it
- * would name `utilities` first and the core's later `base` (preflight) would beat every utility.
+ * release.json `design`: the module's own values for the core's design tokens, on its own pages, embeds and
+ * their popovers only. A token the core does not define fails the build (it would change nothing).
  */
-const CORE_LAYER_ORDER = '@layer properties,theme,base,components,utilities;'
+function designCss({ id, design }) {
+  if (!design) return ''
+  const known = coreDesignTokens()
+  const block = (prefix, tokens = {}) => {
+    const entries = Object.entries(tokens)
+    if (!entries.length) return ''
+    const unknown = entries.map(([t]) => t).filter((t) => !known.has(t))
+    if (unknown.length) throw new Error(`${id}: release.json design sets ${unknown.join(', ')}, which the core's design has not (src/routes/layout.css)`)
+    // An inherited colour is already computed above the island: take the module's own.
+    const own = tokens['--foreground'] ? 'color:var(--foreground);' : ''
+    const at = [`[data-island="${id}"]`, `[data-island-portal="${id}"]`].map((s) => prefix + s).join(',')
+    return `${at}{${entries.map(([t, v]) => `${t}:${v};`).join('')}${own}}`
+  }
+  return `@layer modules{${block('', design.tokens)}${block('.dark ', design.dark)}}`
+}
 
 /** Build one module into <distRoot>/<id>/<version>/. Returns { id, version, out }. */
 /**
@@ -559,14 +623,16 @@ export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dis
   rmSync(gen, { recursive: true, force: true })
   mkdirSync(gen, { recursive: true })
   try {
-    const { serverEntry, clientEntries } = generate(dir, routes, embeds, gen)
+    const { serverEntry, clientEntries } = generate(dir, routes, embeds, gen, release)
     const sdk = sdkRoot(dir)
     const vendored = vendoredCoreResolver(sdk)
+    const kit = await uiKitNames()
+    const kitUsed = { client: {}, server: {} }
     const sdkPlugins = [sdkResolver(sdk), ...(vendored ? [vendored] : [])]
     const hostUsed = new Set()
 
     await viteBuild({
-      ...baseConfig([...sdkPlugins, serverImports(lock, hostUsed), libResolver(), svelte(svelteOptions())]),
+      ...baseConfig([uiKitImports('server', kit, kitUsed.server, libSpecifier), ...sdkPlugins, serverImports(lock, hostUsed), libResolver(), svelte(svelteOptions())]),
       ssr: { noExternal: true, target: 'node' },
       build: {
         ssr: serverEntry,
@@ -583,13 +649,13 @@ export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dis
     const seen = new Set()
     const css = []
     if (Object.keys(clientEntries).length) {
-      // One self-contained build per entry (a page's or an embed's): its own Svelte runtime and
-      // its own copies of the module-kit shims, so two islands of one module on screen together
-      // (the wish button in the top bar + the board on /contribute) share no shim state.
+      // One build per entry (a page's or an embed's), a factory that takes its own instance of the
+      // kernel's UI kit (Svelte runtime, components, island shims), so two islands of one module on
+      // screen together (the wish button in the top bar + the board on /contribute) share no shim state.
       let first = true
       for (const [name, entryFile] of Object.entries(clientEntries)) {
         await viteBuild({
-          ...baseConfig([...sdkPlugins, clientImports(seen), libResolver(), svelte(svelteOptions())]),
+          ...baseConfig([uiKitImports('client', kit, kitUsed.client, libSpecifier), ...sdkPlugins, clientImports(seen), libResolver(), svelte(svelteOptions())]),
           // The files land in client/, which is where /_modules serves them: asset URLs (a worker, a
           // font) are base + their path inside outDir.
           base: officialModuleAssetUrl(release.id, release.version, `${OFFICIAL_MODULE_CLIENT_DIR}/`),
@@ -610,9 +676,10 @@ export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dis
             },
           },
         })
+        await asIslandFactory(path.join(out, 'client', `${name}.js`))
         first = false
       }
-      const cssText = await buildCss(seen, dir)
+      const cssText = await buildCss(seen, dir, release)
       writeFileSync(path.join(out, 'client', `${release.id}.css`), cssText)
       css.push(`${release.id}.css`)
     }
@@ -628,7 +695,8 @@ export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dis
       format: OFFICIAL_MODULE_FORMAT,
       id: release.id,
       version: release.version,
-      coreApi: release.coreApi,
+      coreApi: withUiKitCoreApi(release.coreApi),
+      uiKit: { svelte: SVELTE_VERSION, client: usedLists(kitUsed.client), server: usedLists(kitUsed.server) },
       // A bundle that reads the host surface is tied to its exact hash; one on the SDK only is not.
       ...(hostUsed.size ? { usesHostSurface: true, hostSurface } : { usesHostSurface: false }),
       commit: gitHead(),
@@ -645,6 +713,91 @@ export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dis
   }
   updateDistribution(distRoot, release.id, release.version, { pin })
   return { id: release.id, version: release.version, out }
+}
+
+/** A bundle takes its UI kit from the kernel, which cores before UI_KIT_CORE_API do not serve: its range starts there. */
+function withUiKitCoreApi(range) {
+  const from = range.slice(1)
+  return from.split('.')[0] === UI_KIT_CORE_API.split('.')[0] && newer(UI_KIT_CORE_API, from) ? `^${UI_KIT_CORE_API}` : range
+}
+
+/** The kit's own Vite config for one side (the core's sources, this checkout). */
+function uiKitConfig(side) {
+  const imports =
+    side === 'client' ? clientImports(new Set()) : serverImports(readLock(), new Set())
+  return baseConfig([sdkResolver(path.join(REPO, 'contracts/sdk')), imports, libResolver(), svelte(svelteOptions())])
+}
+
+let kitNames = null
+/** Every export of every kit specifier on both sides: { client: {spec: [names]}, server: {…} }. */
+export function uiKitNames() {
+  kitNames ??= (async () => {
+    const names = {}
+    for (const side of ['client', 'server']) {
+      const specs = Object.entries(UI_KIT_SPECIFIERS[side])
+      const input = Object.fromEntries(specs.map(([, target], i) => [`s${i}`, target]))
+      const { output } = await viteBuild({
+        ...uiKitConfig(side),
+        ...(side === 'server' ? { ssr: { noExternal: true, target: 'node' } } : {}),
+        build: {
+          write: false,
+          minify: false,
+          ...(side === 'server' ? { ssr: true } : {}),
+          modulePreload: false,
+          rolldownOptions: { input, preserveEntrySignatures: 'strict', output: { format: 'es', entryFileNames: '[name].js' } },
+        },
+      })
+      names[side] = {}
+      specs.forEach(([spec], i) => {
+        const chunk = output.find((o) => o.type === 'chunk' && o.isEntry && o.name === `s${i}`)
+        if (!chunk) throw new Error(`UI kit: no ${side} entry for "${spec}"`)
+        names[side][spec] = [...chunk.exports].sort()
+      })
+    }
+    return names
+  })()
+  return kitNames
+}
+
+/** Builds the kernel's UI kit into <distRoot>/_ui-kit/ (scripts/module-build/ui-kit.mjs says what it is). */
+export async function buildUiKit({ distRoot = path.join(REPO, 'modules-dist') } = {}) {
+  const out = path.join(distRoot, UI_KIT_DIR)
+  rmSync(out, { recursive: true, force: true })
+  mkdirSync(out, { recursive: true })
+  const names = await uiKitNames()
+  const gen = path.join(REPO, 'node_modules/.cache/module-build', `ui-kit-${process.pid}`)
+  mkdirSync(gen, { recursive: true })
+  try {
+    for (const side of ['client', 'server']) {
+      const entry = path.join(gen, `${side}.js`)
+      writeFileSync(entry, uiKitEntrySource(side))
+      const file = side === 'client' ? 'client.js' : 'server.mjs'
+      await viteBuild({
+        ...uiKitConfig(side),
+        ...(side === 'server' ? { ssr: { noExternal: true, target: 'node' } } : {}),
+        build: {
+          outDir: out,
+          emptyOutDir: false,
+          modulePreload: false,
+          sourcemap: false,
+          ...(side === 'server' ? { ssr: entry, minify: false } : {}),
+          rolldownOptions: {
+            ...(side === 'client' ? { input: { client: entry }, preserveEntrySignatures: 'exports-only' } : {}),
+            output: { format: 'es', entryFileNames: file, codeSplitting: false },
+          },
+        },
+      })
+    }
+  } finally {
+    rmSync(gen, { recursive: true, force: true })
+  }
+  const client = path.join(out, 'client.js')
+  await asUiKitFactory(client)
+  writeFileSync(
+    path.join(out, 'kit.json'),
+    `${JSON.stringify({ format: UI_KIT_FORMAT, svelte: SVELTE_VERSION, clientSha256: sha256Of(client), ...names })}\n`,
+  )
+  return out
 }
 
 const semverParts = (v) => v.split('.').map(Number)
@@ -675,7 +828,11 @@ async function main() {
   const outAt = args.indexOf('--out')
   const distRoot = outAt >= 0 ? path.resolve(args[outAt + 1] ?? '') : undefined
   if (outAt >= 0 && !args[outAt + 1]) throw new Error('--out needs a directory')
-  const rest = outAt >= 0 ? args.filter((_, i) => i !== outAt && i !== outAt + 1) : args
+  const named = outAt >= 0 ? args.filter((_, i) => i !== outAt && i !== outAt + 1) : args
+  const rest = named.filter((a) => a !== '--ui-kit')
+  if (named.length !== rest.length || rest.includes('--all'))
+    console.log(`built the UI kit → ${path.relative(process.cwd(), await buildUiKit({ distRoot }))}`)
+  if (!rest.length && named.length) return
   // A module pinned in modules.lock.json ships from its own repo's signed release
   // (scripts/modules-lock.mjs fetch/distribute); --all builds every other one from source.
   if (rest.includes('--all')) {

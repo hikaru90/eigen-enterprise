@@ -48,32 +48,37 @@ afterAll(() => rmSync(tmp, { recursive: true, force: true }))
 describe('module build: a module repo outside the core that imports the SDK UI barrel', () => {
   const bundle = () => path.join(out, ID, VERSION)
 
-  it('reads the vendored island-public-env from the host surface, like the core build does (never bundles $env/dynamic/public)', () => {
+  it("takes the kit from the kernel: none of it in the bundle, no host read of the kit's own", () => {
     const server = readFileSync(path.join(bundle(), 'server.mjs'), 'utf8')
-    expect(server).toContain('"$lib/module-host/island-public-env"')
-    expect(server).not.toContain('"$env/dynamic/public"')
+    expect(server).not.toContain('data-slot')
+    expect(server).not.toContain('island-public-env')
     const json = JSON.parse(readFileSync(path.join(bundle(), 'module.json'), 'utf8'))
-    expect(json.usesHostSurface).toBe(true)
-    expect(json.hostSurface).toBeTruthy()
+    expect(json.usesHostSurface).toBe(false)
+    expect(json.uiKit.server['eigen-sdk/official/ui']).toEqual(['Button', 'PageFrame'])
   })
 
-  it('fails loud when a vendored core file is not this core checkout\'s (vendored from another commit)', () => {
-    const manifestFile = path.join(mod, 'vendor/eigen-sdk/official/ui/core/manifest.json')
-    const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'))
-    manifest.files[0].sha256 = '0'.repeat(64)
-    writeFileSync(manifestFile, JSON.stringify(manifest))
-    let stderr = ''
-    try {
-      execFileSync('node', [path.join(REPO, 'scripts/module-build/build.mjs'), mod, '--out', path.join(tmp, 'stale')], { cwd: REPO, stdio: 'pipe' })
-    } catch (err) {
-      stderr = String((err as { stderr?: Buffer }).stderr)
-    }
-    expect(stderr).toMatch(/vendored core files differ from this core checkout/)
-  }, 60_000)
-
-  it('builds the island with the public env shim', () => {
+  it('builds the island on the kit alone', () => {
     const client = readdirSync(path.join(bundle(), 'client')).filter((f) => f.endsWith('.js'))
     expect(client.length).toBeGreaterThan(0)
-    for (const f of client) expect(readFileSync(path.join(bundle(), 'client', f), 'utf8')).not.toContain('$env/dynamic/public')
+    for (const f of client) {
+      const code = readFileSync(path.join(bundle(), 'client', f), 'utf8')
+      expect(code).not.toContain('$env/dynamic/public')
+      expect(code).not.toContain('data-slot')
+    }
   })
+
+  it("a vendored kit from another commit does not matter; a vendored core file the bundle carries must be this core's", () => {
+    const manifestFile = path.join(mod, 'vendor/eigen-sdk/official/ui/core/manifest.json')
+    const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'))
+    for (const f of manifest.files) f.sha256 = '0'.repeat(64)
+    writeFileSync(manifestFile, JSON.stringify(manifest))
+    const build = () =>
+      execFileSync('node', [path.join(REPO, 'scripts/module-build/build.mjs'), mod, '--out', path.join(tmp, 'stale')], { cwd: REPO, stdio: 'pipe' })
+    build()
+    write(
+      path.join(mod, `routes/m/${ID}/+page.svelte`),
+      `<script lang="ts">\n  import { cn } from '../../../vendor/eigen-sdk/official/ui/core/src/lib/utils'\n</script>\n\n<p class={cn('a')}>Hi</p>\n`,
+    )
+    expect(build).toThrow(/differs from this core checkout/)
+  }, 60_000)
 })

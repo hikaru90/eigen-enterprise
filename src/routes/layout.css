@@ -1,3 +1,5 @@
+/* The cascade's layers, named before any sheet's rules: MODULE_CSS_LAYERS (contracts/official-module.ts). */
+@layer properties, theme, base, components, modules-base, utilities, modules;
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn-svelte/tailwind.css';

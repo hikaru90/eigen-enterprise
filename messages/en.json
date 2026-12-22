@@ -4603,6 +4603,7 @@
   "pwa_install_link_copied": "Link copied",
   "pwa_install_copy_link": "Copy link",
   "pwa_banner_region": "Notifications on this device",
+  "pwa_banner_blocked_sentence": "Notifications are blocked.",
   "pwa_banner_allow_app_long": "Allow notifications for this app in your phone’s settings to get messages, reminders and tasks here.",
   "pwa_banner_allow_site_long": "Allow notifications for this site in your browser’s settings to get messages, reminders and tasks here.",
   "pwa_banner_ask_title": "Turn on notifications on this device",

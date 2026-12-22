@@ -351,6 +351,11 @@ export async function hostSpecifiersOf(dir) {
     const root = path.join(dir, tree)
     if (existsSync(root)) entries.push(...walk(root).filter((f) => /\.(ts|js|svelte)$/.test(f)))
   }
+  return hostSpecifiersFrom(entries, sdk)
+}
+
+/** Host specifiers the server side of `entries` (files) imports, transitively; `sdk` = where `eigen-sdk` resolves. */
+export async function hostSpecifiersFrom(entries, sdk) {
   const found = new Set()
   const seen = new Set()
   const queue = [...entries]

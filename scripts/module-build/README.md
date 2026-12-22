@@ -68,7 +68,8 @@ Server build (`server.mjs`):
 | node builtins, root `package.json` `dependencies`                                                                   | external (resolved from the core's node_modules)                                                                                   |
 | everything else (module files, `.svelte`, `$lib/components/**`, svelte, devDependencies)                            | bundled                                                                                                                            |
 
-Client build: everything is bundled (its own Svelte, `$lib`, components) except `$app/navigation`,
+Client build: Svelte, bits-ui, the SDK's UI kit and the island shims are reads of the kernel's UI kit
+(`ui-kit.mjs`; `--ui-kit` builds it, `--all` too); each entry is a factory, `createIsland(uiKit)`. Everything else is bundled, except `$app/navigation`,
 `$app/forms`, `$app/state`, `$app/stores`, `$app/paths`, `$app/environment`, `$env/dynamic/public`,
 which map to `src/lib/module-kit/shims/` (they talk to `window.__eigenIslandHost`). A name a shim
 does not export, or any other `$app/*` / `$env/*`, fails the build. The island's `page.data` is
@@ -103,9 +104,11 @@ Server build: `$app/state`, `$app/stores`, `$app/navigation`, `$app/forms` (and 
 and `updated` inert. `navigation`: inert (hooks register nothing, calls resolve). `forms`: `enhance`
 is a no-op action, `applyAction` does nothing, `deserialize` parses as SvelteKit's.
 
-CSS: Tailwind v4 compiled against `src/routes/layout.css` by `@reference` (the core's theme,
-variants and custom utilities; nothing of the core is re-emitted), for the class candidates found
-in every module file and `$lib/components` file the client bundle includes, inside `@layer utilities`.
+CSS: Tailwind v4 compiled against `src/routes/layout.css` by `@reference` (the core's theme, variants and
+custom utilities), for the class candidates of the module's own files. Two layers (`MODULE_CSS_LAYERS`):
+`modules`, above the core's utilities, holds what the core's sheet lacks and the module's `design` tokens;
+`modules-base`, below them, what the core has today, so the module keeps its look if a later core drops the
+class. The kit's own classes are in the core's sheet.
 
 ## Host surface
 
