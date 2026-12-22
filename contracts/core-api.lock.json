@@ -9849,28 +9849,6 @@
     {
       "approval": {
         "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "read",
-      "input": {
-        "additionalProperties": false,
-        "properties": {},
-        "type": "object"
-      },
-      "module": "connect-hub",
-      "name": "connect_hub.status",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
         "gated": true,
         "risk": "internal"
       },
@@ -11133,110 +11111,6 @@
           "admin",
           "agent",
           "member"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "read",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "install_id": {
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "type": "string"
-          },
-          "remote_id": {
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "type": "string"
-          }
-        },
-        "required": [
-          "install_id",
-          "remote_id"
-        ],
-        "type": "object"
-      },
-      "module": "contribute-hub",
-      "name": "contribute_hub.get",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "read",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "status": {
-            "default": "open",
-            "description": "\"open\" (default) = requested + in_progress; \"all\" = everything incl. shipped and declined",
-            "enum": [
-              "requested",
-              "in_progress",
-              "shipped",
-              "declined",
-              "open",
-              "all"
-            ],
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "module": "contribute-hub",
-      "name": "contribute_hub.list",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": true,
-        "risk": "destructive"
-      },
-      "auditClass": "mutate",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "install_id": {
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "type": "string"
-          }
-        },
-        "required": [
-          "install_id"
-        ],
-        "type": "object"
-      },
-      "module": "contribute-hub",
-      "name": "contribute_hub.revoke_install",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent"
         ]
       }
     },
@@ -18114,6 +17988,11 @@
                   },
                   "type": "array"
                 },
+                "clefErrors": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
                 "compared": {
                   "maximum": 9007199254740991,
                   "minimum": -9007199254740991,
@@ -18194,6 +18073,7 @@
                 "agreed",
                 "agreement",
                 "choices",
+                "clefErrors",
                 "compared",
                 "costUsd",
                 "declared",
@@ -18318,6 +18198,40 @@
               "additionalProperties": false,
               "properties": {
                 "askUserId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "clefChoice": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "clefConfidence": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "clefDistribution": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": {
+                        "type": "number"
+                      },
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "clefError": {
                   "type": [
                     "string",
                     "null"
@@ -18464,6 +18378,10 @@
               },
               "required": [
                 "askUserId",
+                "clefChoice",
+                "clefConfidence",
+                "clefDistribution",
+                "clefError",
                 "costUsd",
                 "createdAt",
                 "humanChoice",
@@ -34368,388 +34286,6 @@
       "auditClass": "mutate",
       "input": {
         "additionalProperties": false,
-        "properties": {
-          "entry_on": {
-            "description": "The day the entry speaks for; default today.",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "type": "string"
-          },
-          "handover_id": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "link": {
-            "description": "An app path (/m/…) or an http(s) address of the detail document or item.",
-            "maxLength": 2000,
-            "type": "string"
-          },
-          "sentence": {
-            "description": "One sentence: the current state, observed, no evaluation of people.",
-            "maxLength": 400,
-            "minLength": 1,
-            "type": "string"
-          },
-          "status": {
-            "description": "decision_needed, in_progress or for_info.",
-            "enum": [
-              "decision_needed",
-              "in_progress",
-              "for_info"
-            ],
-            "type": "string"
-          },
-          "topic": {
-            "maxLength": 120,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "handover_id",
-          "sentence",
-          "status",
-          "topic"
-        ],
-        "type": "object"
-      },
-      "module": "memory",
-      "name": "handover.add_entry",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent",
-          "member"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "mutate",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "assignee_id": {
-            "description": "The member id (tasks.assignees), never a contact.",
-            "minLength": 1,
-            "type": "string"
-          },
-          "entry_id": {
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "assignee_id",
-          "entry_id"
-        ],
-        "type": "object"
-      },
-      "module": "memory",
-      "name": "handover.assign_entry",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent",
-          "member"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "mutate",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "subject_id": {
-            "description": "The member the handover is for (members.list); omit for a topic handover.",
-            "minLength": 1,
-            "type": "string"
-          },
-          "title": {
-            "description": "e.g. \"Handover to Alex\" or a topic.",
-            "maxLength": 200,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "title"
-        ],
-        "type": "object"
-      },
-      "module": "memory",
-      "name": "handover.create",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent",
-          "member"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "mutate",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "handover_id": {
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "handover_id"
-        ],
-        "type": "object"
-      },
-      "module": "memory",
-      "name": "handover.delete",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent",
-          "member"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "mutate",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "handover_id": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "link": {
-            "description": "An app path (/m/…) or an http(s) address of the detail document or item.",
-            "maxLength": 2000,
-            "type": "string"
-          },
-          "source": {
-            "description": "What to draft from: the memory item, note, mail or recap text.",
-            "maxLength": 16000,
-            "minLength": 1,
-            "type": "string"
-          },
-          "status": {
-            "description": "Only when the person said it; otherwise the decision model decides.",
-            "enum": [
-              "decision_needed",
-              "in_progress",
-              "for_info"
-            ],
-            "type": "string"
-          },
-          "topic": {
-            "description": "The entry on this topic is refreshed; a new topic adds an entry.",
-            "maxLength": 120,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "handover_id",
-          "source",
-          "topic"
-        ],
-        "type": "object"
-      },
-      "module": "memory",
-      "name": "handover.draft_entry",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent",
-          "member"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "read",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "handover_id": {
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "handover_id"
-        ],
-        "type": "object"
-      },
-      "module": "memory",
-      "name": "handover.get",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent",
-          "member"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "read",
-      "input": {
-        "additionalProperties": false,
-        "properties": {},
-        "type": "object"
-      },
-      "module": "memory",
-      "name": "handover.list",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent",
-          "member"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "mutate",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "entry_id": {
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "entry_id"
-        ],
-        "type": "object"
-      },
-      "module": "memory",
-      "name": "handover.remove_entry",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent",
-          "member"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "mutate",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "entry_id": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "entry_on": {
-            "description": "Default: today (a changed entry speaks for the day it changed).",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "type": "string"
-          },
-          "link": {
-            "anyOf": [
-              {
-                "description": "An app path (/m/…) or an http(s) address of the detail document or item.",
-                "maxLength": 2000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "null or \"\" removes the link."
-          },
-          "sentence": {
-            "maxLength": 400,
-            "minLength": 1,
-            "type": "string"
-          },
-          "status": {
-            "description": "decision_needed, in_progress or for_info.",
-            "enum": [
-              "decision_needed",
-              "in_progress",
-              "for_info"
-            ],
-            "type": "string"
-          },
-          "topic": {
-            "maxLength": 120,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "entry_id"
-        ],
-        "type": "object"
-      },
-      "module": "memory",
-      "name": "handover.update_entry",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent",
-          "member"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "mutate",
-      "input": {
-        "additionalProperties": false,
         "properties": {},
         "type": "object"
       },
@@ -41677,7 +41213,7 @@
             "type": "boolean"
           },
           "sources": {
-            "description": "Optional subset of sources to read (defaults to all).",
+            "description": "Optional subset of sources to read (defaults to all). handover is accepted but reads nothing: handover pages were removed.",
             "items": {
               "enum": [
                 "own",
@@ -42306,7 +41842,7 @@
         "additionalProperties": false,
         "properties": {
           "as": {
-            "description": "The person’s own choice of what it is: Jev is not asked.",
+            "description": "The person’s own choice of what it is: Clef is not asked.",
             "enum": [
               "question",
               "remember",
@@ -43945,206 +43481,6 @@
         "roles": [
           "admin",
           "member"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "read",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "bundle_sha256": {
-            "description": "bundle sha256 (a published version)",
-            "pattern": "^[0-9a-f]{64}$",
-            "type": "string"
-          },
-          "path": {
-            "maxLength": 1024,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "bundle_sha256",
-          "path"
-        ],
-        "type": "object"
-      },
-      "module": "module-hub",
-      "name": "module_hub.file",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "read",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "install_id": {
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "type": "string"
-          },
-          "module_id": {
-            "maxLength": 24,
-            "minLength": 2,
-            "type": "string"
-          }
-        },
-        "required": [
-          "install_id",
-          "module_id"
-        ],
-        "type": "object"
-      },
-      "module": "module-hub",
-      "name": "module_hub.get",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "read",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "cursor": {
-            "description": "the cursor the previous page gave",
-            "maxLength": 12,
-            "type": "string"
-          },
-          "query": {
-            "description": "part of a module id or name",
-            "maxLength": 100,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "module": "module-hub",
-      "name": "module_hub.list",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": "internal"
-      },
-      "auditClass": "mutate",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "bundle_sha256": {
-            "description": "bundle sha256 (a published version)",
-            "pattern": "^[0-9a-f]{64}$",
-            "type": "string"
-          }
-        },
-        "required": [
-          "bundle_sha256"
-        ],
-        "type": "object"
-      },
-      "module": "module-hub",
-      "name": "module_hub.summarize",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "read",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "bundle_sha256": {
-            "description": "bundle sha256 (a published version)",
-            "pattern": "^[0-9a-f]{64}$",
-            "type": "string"
-          }
-        },
-        "required": [
-          "bundle_sha256"
-        ],
-        "type": "object"
-      },
-      "module": "module-hub",
-      "name": "module_hub.tree",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "read",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "bundle_sha256": {
-            "description": "bundle sha256 (a published version)",
-            "pattern": "^[0-9a-f]{64}$",
-            "type": "string"
-          }
-        },
-        "required": [
-          "bundle_sha256"
-        ],
-        "type": "object"
-      },
-      "module": "module-hub",
-      "name": "module_hub.version",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent"
         ]
       }
     },
@@ -58335,7 +57671,6 @@
               },
               "modelProvider": {
                 "enum": [
-                  "openrouter",
                   "opper",
                   "endpoint"
                 ],
@@ -60589,7 +59924,6 @@
               },
               "modelProvider": {
                 "enum": [
-                  "openrouter",
                   "opper",
                   "endpoint"
                 ],
@@ -63974,209 +63308,6 @@
           "admin",
           "agent",
           "member"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "read",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "install_id": {
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "type": "string"
-          },
-          "trace_id": {
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "type": "string"
-          }
-        },
-        "required": [
-          "install_id",
-          "trace_id"
-        ],
-        "type": "object"
-      },
-      "module": "trace-hub",
-      "name": "trace_hub.get",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent",
-          "owner"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "read",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "app_version": {
-            "anyOf": [
-              {
-                "maxLength": 80,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "error_code": {
-            "anyOf": [
-              {
-                "maxLength": 80,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "limit": {
-            "default": 50,
-            "maximum": 500,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "outcome": {
-            "anyOf": [
-              {
-                "enum": [
-                  "ok",
-                  "error",
-                  "stopped",
-                  "rolled_back"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          }
-        },
-        "type": "object"
-      },
-      "module": "trace-hub",
-      "name": "trace_hub.list",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent",
-          "owner"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "read",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "release": {
-            "maxLength": 80,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "release"
-        ],
-        "type": "object"
-      },
-      "module": "trace-hub",
-      "name": "trace_hub.release_health",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent",
-          "owner"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "read",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "days": {
-            "default": 30,
-            "maximum": 3650,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "group_by": {
-            "default": "tool",
-            "enum": [
-              "tool",
-              "model",
-              "log_context",
-              "app_version",
-              "day",
-              "kind",
-              "error_code"
-            ],
-            "type": "string"
-          },
-          "kind": {
-            "anyOf": [
-              {
-                "enum": [
-                  "run",
-                  "llm_call",
-                  "tool_call",
-                  "job",
-                  "upgrade",
-                  "module_run"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          }
-        },
-        "type": "object"
-      },
-      "module": "trace-hub",
-      "name": "trace_hub.stats",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent",
-          "owner"
         ]
       }
     },
