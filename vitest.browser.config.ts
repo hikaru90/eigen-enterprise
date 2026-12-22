@@ -146,6 +146,7 @@ export default defineConfig({
       'src/lib/components/add-app-dialog.svelte.spec.ts',
       // AI Co-workers (plan/phase-ai-coworkers.md C5): org chart, create from a template, members rows.
       'src/lib/coworkers/*.svelte.spec.ts',
+      'src/routes/\\(nucleus\\)/m/email/domains/\\[id\\]/domain-page.svelte.spec.ts',
       'src/lib/components/settings/member-row.svelte.spec.ts',
       'src/lib/messages/presence-dot.svelte.spec.ts',
       'src/lib/messages/presence-nav.svelte.spec.ts',

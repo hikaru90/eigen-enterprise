@@ -28,10 +28,10 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 describe('no Google Fonts request from a browser', () => {
-  it('the root layout emits self-hosted @font-face, no Google stylesheet or preconnect', () => {
+  it('the root layout wears no brand font (owner, 2026-12-22) and emits no Google stylesheet or preconnect', () => {
     const layout = readFileSync(join(ROOT, 'src/routes/+layout.svelte'), 'utf8')
     expect(layout).not.toMatch(/fonts\.(googleapis|gstatic)\.com|googleFontLinks/)
-    expect(layout).toContain('brandFontCss')
+    expect(layout).not.toMatch(/brandFontCss|activeVisualSet/)
   })
 
   it('no shipped source references fonts.googleapis.com / fonts.gstatic.com', () => {

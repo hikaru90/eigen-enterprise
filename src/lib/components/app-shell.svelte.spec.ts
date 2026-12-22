@@ -631,8 +631,9 @@ describe('app-shell.svelte', () => {
       const shell = page.getByTestId('app-shell').element()
       // Fixed to the viewport and clipping — and positioned, so absolutely
       // placed descendants (sr-only labels, menus) are clipped by it instead
-      // of stretching the document below the frame.
-      for (const c of ['relative', 'h-dvh', 'overflow-hidden']) expect(shell.classList).toContain(c)
+      // of stretching the document below the frame. `clip`, not `hidden`: focus or
+      // an anchor could still scroll a hidden box sideways on a phone (owner, 2026-12-22).
+      for (const c of ['relative', 'h-dvh', 'overflow-clip']) expect(shell.classList).toContain(c)
       const content = page.getByTestId('shell-content').element()
       for (const c of ['relative', 'min-h-0', 'flex-1', 'overflow-y-auto']) {
         expect(content.classList).toContain(c)

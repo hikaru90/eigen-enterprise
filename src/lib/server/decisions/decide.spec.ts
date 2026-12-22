@@ -287,7 +287,7 @@ describe('decideMany — one Clef call, many questions about one state', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { store, deps } = setup(vi.fn(async () => Promise.reject(new Error('gateway down'))))
     const out = await decideMany(kind, items, { requestedBy: 'author-1', judge: { none: true } }, deps)
-    expect(out.map((r) => [r.outcome, 'jev' in r ? r.clef : 'x'])).toEqual([['observed', null], ['observed', null]])
+    expect(out.map((r) => [r.outcome, 'clef' in r ? r.clef : 'x'])).toEqual([['observed', null], ['observed', null]])
     expect(store.rows().map((r) => r.clefError)).toEqual(['Error: gateway down', 'Error: gateway down'])
     expect(error).toHaveBeenCalled()
     error.mockRestore()
