@@ -1,5 +1,5 @@
 {
-  "coreApi": "1.16.0",
+  "coreApi": "1.17.0",
   "events": [
     {
       "module": "members",
@@ -56870,6 +56870,88 @@
       "auditClass": "read",
       "input": {
         "additionalProperties": false,
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "slot": {
+            "enum": [
+              "chat",
+              "decision",
+              "embedding",
+              "stt",
+              "tts"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "settings.ai_models",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "models": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "voices": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "voices"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "models",
+          "total"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
         "properties": {},
         "type": "object"
       },
@@ -57772,6 +57854,12 @@
                   "type": "object"
                 },
                 "type": "array"
+              },
+              "ttsVoice": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -57782,7 +57870,8 @@
               "modelProvider",
               "providerLabel",
               "providers",
-              "slots"
+              "slots",
+              "ttsVoice"
             ],
             "type": "object"
           },
@@ -59842,7 +59931,7 @@
       },
       "auditClass": "mutate",
       "input": {
-        "description": "Exactly one of these shapes: {setting: \"company_name\", value} | {setting: \"ai_active_provider\", value} | {setting: \"ai_chat_model\", provider, value} | {setting: \"ai_chat_routing_rule\", value} | {setting: \"ai_embedding_routing_rule\", value} | {setting: \"ai_use_eigen_inference\", value} | {setting: \"ai_slot_model\", slot, value}",
+        "description": "Exactly one of these shapes: {setting: \"company_name\", value} | {setting: \"ai_active_provider\", value} | {setting: \"ai_chat_model\", provider, value} | {setting: \"ai_chat_routing_rule\", value} | {setting: \"ai_embedding_routing_rule\", value} | {setting: \"ai_use_eigen_inference\", value} | {setting: \"ai_slot_model\", slot, value} | {setting: \"ai_tts_voice\", value}",
         "properties": {
           "provider": {
             "minLength": 1,
@@ -59856,7 +59945,8 @@
               "ai_chat_routing_rule",
               "ai_embedding_routing_rule",
               "ai_use_eigen_inference",
-              "ai_slot_model"
+              "ai_slot_model",
+              "ai_tts_voice"
             ],
             "type": "string"
           },
@@ -59865,7 +59955,8 @@
               "chat",
               "stt",
               "tts",
-              "decision"
+              "decision",
+              "embedding"
             ],
             "type": "string"
           },
@@ -59885,6 +59976,9 @@
               },
               {
                 "type": "boolean"
+              },
+              {
+                "type": "string"
               }
             ]
           }
@@ -60025,6 +60119,12 @@
                   "type": "object"
                 },
                 "type": "array"
+              },
+              "ttsVoice": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -60035,7 +60135,8 @@
               "modelProvider",
               "providerLabel",
               "providers",
-              "slots"
+              "slots",
+              "ttsVoice"
             ],
             "type": "object"
           },

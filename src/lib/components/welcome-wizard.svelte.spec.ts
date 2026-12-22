@@ -109,7 +109,7 @@ const FAST_GREETING = { ...FAST_OPENING, helloMs: 50 }
 
 const OWNER_NO_MAIL = {
   ...FAST_OPENING,
-  providerReady: false,
+  providerReady: true,
   needsMail: true,
   displayName: 'Ada',
 }
@@ -316,13 +316,64 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
     await expect.element(page.getByText(LINE_LOGIN)).not.toBeInTheDocument()
   })
 
-  it('without working AI the tour asks for no provider: Begin ends it, and nobody greets', async () => {
-    const oncomplete = vi.fn()
-    render(WelcomeWizard, { ...FAST_OPENING, providerReady: false, displayName: 'Ada', oncomplete })
-    await walkLines(LINES_WITHOUT_MAIL)
-    await expect.element(page.getByTestId('onboarding-continue')).toHaveTextContent('Begin')
-    await page.getByTestId('onboarding-continue').click()
-    await handedOff(oncomplete, false)
+  describe('the company’s own AI key', () => {
+    const connect = async (url: string) => {
+      await page.getByRole('textbox', { name: 'Address' }).fill(url)
+      await page.getByLabelText('API key').fill('key-1')
+      await page.getByRole('button', { name: 'Continue' }).click()
+    }
+    const offer = {
+      models: ['gpt-5', 'text-embedding-3-large', 'whisper-1', 'tts-1'].map((id) => ({ id, kinds: null, voices: [], chat: true })),
+      suggested: { chat: 'gpt-5', decision: 'gpt-5', embedding: 'text-embedding-3-large', stt: 'whisper-1', tts: null },
+      embeddingFixed: null,
+    }
+    const saved = () => fetchMock.mock.calls.filter(([url]) => url === '/api/onboarding/provider')
+
+    it('without working AI the tour asks for it: address and key, then a model for every category; connecting hands off with AI on', async () => {
+      fetchMock.mockImplementation(async (url: string) => (url === '/api/onboarding/provider/models' ? json(200, offer) : json(200, { ok: true })))
+      const oncomplete = vi.fn()
+      render(WelcomeWizard, { ...FAST_OPENING, providerReady: false, displayName: 'Ada', oncomplete })
+      await walkLines(LINES_WITHOUT_MAIL)
+      await page.getByTestId('onboarding-continue').click()
+      await expect.element(page.getByTestId('onboarding-key')).toBeInTheDocument()
+      await connect('https://ai.example/v1')
+      await expect.element(page.getByTestId('key-model-chat')).toHaveTextContent('gpt-5')
+      // One category is still empty: nothing can be saved yet.
+      await expect.element(page.getByRole('button', { name: 'Connect' })).toBeDisabled()
+      await page.getByTestId('key-model-tts').click()
+      await page.getByRole('option', { name: 'tts-1' }).click()
+      await page.getByRole('button', { name: 'Connect' }).click()
+      await handedOff(oncomplete)
+      expect(JSON.parse((saved()[0][1] as { body: string }).body)).toEqual({
+        baseUrl: 'https://ai.example/v1',
+        apiKey: 'key-1',
+        models: { chat: 'gpt-5', decision: 'gpt-5', embedding: 'text-embedding-3-large', stt: 'whisper-1', tts: 'tts-1' },
+        voice: 'alloy',
+      })
+    })
+
+    it('a refused key shows why and stays; skipping ends the tour without AI', async () => {
+      fetchMock.mockImplementation(async (url: string) =>
+        url === '/api/onboarding/provider/models' ? json(400, { error: 'The key was not accepted.' }) : json(200, { ok: true }),
+      )
+      const oncomplete = vi.fn()
+      render(WelcomeWizard, { ...FAST_OPENING, providerReady: false, displayName: 'Ada', oncomplete })
+      await walkLines(LINES_WITHOUT_MAIL)
+      await page.getByTestId('onboarding-continue').click()
+      await connect('https://gw.example.test/v1')
+      await expect.element(page.getByText('The key was not accepted.')).toBeInTheDocument()
+      expect(welcomeCalls()).toHaveLength(0)
+      await page.getByTestId('skip-onboarding').click()
+      await handedOff(oncomplete, false)
+    })
+
+    it('where own keys are switched off, the tour ends without the step', async () => {
+      const oncomplete = vi.fn()
+      render(WelcomeWizard, { ...FAST_OPENING, providerReady: false, byokUiEnabled: false, displayName: 'Ada', oncomplete })
+      await walkLines(LINES_WITHOUT_MAIL)
+      await page.getByTestId('onboarding-continue').click()
+      await handedOff(oncomplete, false)
+    })
   })
 
   it('with a working mind and email, Begin on the last line hands off', async () => {
@@ -377,10 +428,24 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
       await vi.waitFor(() => expect(done).toHaveBeenCalledWith({ name: 'Ada', ai: true }))
     })
 
-    it('offers no AI key of one’s own: AI is eigenInference (owner, 2026-12-22)', async () => {
-      await open()
-      await expect.element(page.getByTestId('ai-credit-pay')).toBeInTheDocument()
-      await expect.element(page.getByText('I have my own AI key')).not.toBeInTheDocument()
+    it('the owner can use the company’s own AI key instead: it buys nothing and AI is on', async () => {
+      fetchMock.mockResolvedValue(json(200, { ok: true }))
+      const done = await open()
+      await page.getByTestId('onboarding-credit-own-key').click()
+      await page.getByRole('textbox', { name: 'Address' }).fill('https://api.opper.ai/v3/compat')
+      await page.getByLabelText('API key').fill('key-1')
+      await page.getByRole('button', { name: 'Connect' }).click()
+      await handedOff(done)
+      expect(bought()).toEqual([])
+    })
+
+    it('without the own-key UI on this deployment, the own-key choice is not offered', async () => {
+      fetchMock.mockResolvedValue(json(200, { ok: true }))
+      render(WelcomeWizard, { providerReady: true, displayName: 'Ada', bootMs: 1, aiCredit: credit, byokUiEnabled: false })
+      await walkLines(LINES_WITHOUT_MAIL)
+      await page.getByTestId('onboarding-continue').click()
+      await expect.element(page.getByTestId('onboarding-credit')).toBeInTheDocument()
+      await expect.element(page.getByTestId('onboarding-credit-own-key')).not.toBeInTheDocument()
     })
 
     it('a company that has credit, or none to buy, is not asked', async () => {

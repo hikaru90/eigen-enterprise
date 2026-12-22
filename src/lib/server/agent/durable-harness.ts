@@ -25,7 +25,6 @@ import {
   type CapturedTrace,
 } from '$lib/server/activity/trace-context'
 import { EmptyReplyError, emptyReplyCause, type FinalMessageStop } from '$lib/server/llm/empty-reply'
-import { assertPoolModel } from '$lib/server/llm/model-pool'
 import { compactionExtension } from './compaction-summary'
 import { dbScopedGatewayComplete } from './db-scoped-complete'
 import {
@@ -647,10 +646,10 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
     return engineConversation(conversation, row.id, input.tools)
   }
 
-  /** The pi-ai model a conversation runs on: the gateway's chat-slot model, or a vetted pool chat model. */
+  /** The pi-ai model a conversation runs on: the gateway's chat-slot model, or a named one (the gateway checks it on every call). */
   function modelRef(choice: DurableModelChoice): { provider: string; modelId: string } {
     if (choice.kind === 'chat-slot') return { provider: GATEWAY_PROVIDER_ID, modelId: GATEWAY_MODEL_ID }
-    return { provider: GATEWAY_PROVIDER_ID, modelId: assertPoolModel('chat', choice.modelId) }
+    return { provider: GATEWAY_PROVIDER_ID, modelId: choice.modelId }
   }
 
   /**

@@ -1,3 +1,4 @@
+import { isByokUiEnabled } from '$lib/server/settings/byok-ui'
 import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { fail, redirect } from '@sveltejs/kit'
@@ -91,7 +92,7 @@ export const load: PageServerLoad = async (event) => {
   const showWelcome = ownerWelcome || memberWelcome
 
   // Without working AI the company runs, but the assistant cannot answer: a notice on the dashboard links
-  // to Settings → AI. The tour itself never asks for a provider: AI is eigenInference (owner, 2026-12-22).
+  // to Settings → AI. The tour offers the company's own key when there is none.
   const providerMissing = !isHarness && companyOnboarding && !providerReady
   const needsOnboarding = providerMissing && ownerWelcome
 
@@ -125,6 +126,8 @@ export const load: PageServerLoad = async (event) => {
       ownerWelcome && role === 'owner' && (await companySlotSource(null)) === 'eigeninference'
         ? await loadAiCredit(userId)
         : null,
+    // The company's own AI key in the tour (owner, 2026-12-16: hosted companies too).
+    byokUiEnabled: isByokUiEnabled(),
     displayName,
     needsMail,
     // The Domain act: buying is offered on managed boxes (EE_DOMAINS_*); the Email act needs no keys with eigenEnterprise Mail.

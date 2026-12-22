@@ -11,14 +11,15 @@ import { setActiveLlmProvider } from '$lib/server/llm/active-provider'
 import {
   CompanyAiInputError,
   readCompanyAiView,
+  searchCompanyModels,
   setCompanySlotModel,
+  setCompanyTtsVoice,
   setCompanyUseEigenInference,
 } from '$lib/server/llm/company-ai-settings'
 import { companyOwnerId, onCompanyProvider } from '$lib/server/llm/company-provider'
 import { facingChatModel } from '$lib/server/llm/eigen-inference-facing'
 import { isLlmNotConfiguredError } from '$lib/server/llm/errors'
 import { describeChatModel } from '$lib/server/llm/llm-client'
-import { isRefusedEndpointHost } from '$lib/server/llm/llm-config-guard'
 import { BYOK_ENDPOINT_PROVIDER } from '$lib/server/llm/types'
 import { companyIdentity } from '$lib/server/overview/sources'
 import { getProfile } from '$lib/server/profile/service'
@@ -42,7 +43,7 @@ async function requireOwner(): Promise<string> {
 /** A provider row has credentials the gateway uses (a key or an encrypted key; the removed Copilot sign-in is none) — never the values. */
 function hasCredentials(row: typeof llmProviderConfig.$inferSelect): boolean {
   return Boolean(
-    row.authType !== 'oauth' && row.baseUrl?.trim() && !isRefusedEndpointHost(row.baseUrl) && (row.apiKey?.trim() || row.apiKeyEncrypted),
+    row.authType !== 'oauth' && row.baseUrl?.trim() && (row.apiKey?.trim() || row.apiKeyEncrypted),
   )
 }
 
@@ -72,6 +73,7 @@ async function read(): Promise<SettingsView> {
           options: options.map((o) => o.id),
         })),
         embeddingModel: companyAi.useEigenInference ? null : companyAi.embeddingModel,
+        ttsVoice: companyAi.ttsVoice,
         // The same default the gateway applies when no row exists (llm-client resolveActiveProviderLlmConfig).
         activeProvider: active?.provider ?? BYOK_ENDPOINT_PROVIDER,
         // the company's source (CB1), not the owner's old per-account billing mode
@@ -173,6 +175,9 @@ async function apply(change: SettingChange, actorUserId: string): Promise<void> 
         throw err
       }
       return
+    case 'ai_tts_voice':
+      await withDbUser(actorUserId, () => setCompanyTtsVoice(change.value, actorUserId))
+      return
   }
 }
 
@@ -191,4 +196,12 @@ export const agentSettingsPort: SettingsPort = {
   },
   read,
   apply,
+  models: async (query) => {
+    try {
+      return await searchCompanyModels(query)
+    } catch (err) {
+      if (err instanceof CompanyAiInputError) throw new KernelError('invalid_input', err.message)
+      throw err
+    }
+  },
 }

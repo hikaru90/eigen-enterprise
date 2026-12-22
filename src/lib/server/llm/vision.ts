@@ -1,6 +1,6 @@
 import type { AiTaskId } from '$lib/ai-usage/tasks'
 import type { ChatAttachment, ChatMessage } from './llm-client'
-import { visionModel } from './model-pool'
+import { endpointRouteFor, isPoolModel, visionModel } from './model-pool'
 import type { SlotTarget } from './slots'
 
 /**
@@ -49,7 +49,11 @@ export async function resolveVisionModel(
 ): Promise<string | undefined> {
   const target = await deps.resolveChat(userId)
   if (!target.pool || !target.model) return undefined
-  return visionModel(target.model, target.pool)
+  if (!target.listed) return visionModel(target.model, target.pool)
+  // The company's own key: a model it chose itself reads; the pool's vision model only where its provider lists it.
+  if (!isPoolModel('chat', target.model)) return undefined
+  const pick = visionModel(target.model, target.pool)
+  return endpointRouteFor('chat', pick, target.listed) ? pick : undefined
 }
 
 const LOOK_INSTRUCTIONS = [

@@ -835,6 +835,8 @@ export const officialSdkAgentRuntime: Sdk.ModuleAgentRuntimeService = {
   models: {
     chatModels: () => chatModels(),
     notInChatPool: (model) => (isPoolModel('chat', model) ? null : new ModelNotInPoolError('chat', model).message),
+    coworkerChatModels: async () => (await import('$lib/server/llm/company-ai-settings')).coworkerChatModels(),
+    refuseCoworkerChatModel: async (model) => (await import('$lib/server/llm/company-ai-settings')).refuseCoworkerChatModel(model),
     // `openrouter`: the old name modules still pass for a company's own endpoint (never a call to OpenRouter).
     recommendedChat: (provider) => recommendedModel('chat', provider === 'openrouter' ? 'endpoint' : provider),
   },

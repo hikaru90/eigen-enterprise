@@ -1125,23 +1125,27 @@ describe('llmCreateTranscription', () => {
     expect(body).not.toHaveProperty('language')
   })
 
-  it('an own endpoint that lists no EU speech model fails loud and sends nothing', async () => {
+  it("an own provider's speech runs over OpenAI v1 with whichever model the company chose; none chosen fails loud", async () => {
     const { isByokBilling } = await import('$lib/server/llm/preferences')
     vi.mocked(isByokBilling).mockResolvedValue(true)
+    mockEnv.LLM_BASE_URL = 'https://ai.example/v1'
     endpointListed.clear()
     for (const m of MODEL_POOL) if (m.routes.endpoint) endpointListed.add(m.routes.endpoint)
-    const fetchMock = vi.fn()
+    const fetchMock = vi.fn(async () => response(true, 200, { text: 'hello' }))
     vi.stubGlobal('fetch', fetchMock)
-    const err = await llmCreateTranscription({
-      task: 'speech.stt',
-      userId: 'u1',
-      audio: { bytes: new Uint8Array([1]), format: 'webm' },
-    }).catch((e: unknown) => e)
+    const call = () => llmCreateTranscription({ task: 'speech.stt', userId: 'u1', audio: { bytes: new Uint8Array([1]), format: 'webm' } })
+    const err = await call().catch((e: unknown) => e)
     expect(err).toBeInstanceOf(LlmNotConfiguredError)
-    expect((err as Error).message).toMatch(
-      /Your endpoint lists no EU model for speech to text \(Opper does: mistral\/voxtral-mini-transcribe-3-0\)/,
-    )
+    expect((err as Error).message).toMatch(/No model is chosen for speech to text/)
     expect(fetchMock).not.toHaveBeenCalled()
+
+    companyPicks.stt = 'whisper-1'
+    await call()
+    expect(String(fetchMockUrl(fetchMock, 0))).toBe('https://ai.example/v1/audio/transcriptions')
+    const form = fetchMockInit(fetchMock, 0).body as unknown as FormData
+    expect(form.get('model')).toBe('whisper-1')
+    expect(form.get('file')).toBeInstanceOf(Blob)
+    companyPicks.stt = null
   })
 
   it('logs STT cost from usage.cost in activity (eigenInference: provider platform)', async () => {
@@ -1770,12 +1774,12 @@ describe('eigenInference on Opper (PLATFORM_LLM_PROVIDER=opper)', () => {
     expect(logActivityCallMock).toHaveBeenCalledWith(expect.anything(), 'u1', expect.objectContaining({ baseCostUsd: 0.0000123 }))
   })
 
-  it('embeddings: an install pinned to a model that left the pool fails loud on Opper and sends nothing', async () => {
+  it('embeddings: an install pinned to a model outside the pool fails loud on eigenInference and sends nothing', async () => {
     pinnedEmbedding.model = 'vendor/retired-embedding'
     vi.stubGlobal('fetch', vi.fn())
     const err = await llmCreateEmbeddings({ userId: 'u1', task: 'brain.retrieval_embedding', input: 'hello' }).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(LlmNotConfiguredError)
-    expect((err as Error).message).toMatch(/"vendor\/retired-embedding", which left the model pool/)
+    expect((err as Error).message).toMatch(/"vendor\/retired-embedding", which eigenInference does not run/)
     expect(fetch).not.toHaveBeenCalled()
   })
 
@@ -2044,12 +2048,13 @@ describe('llm client endpoint routing (the endpoint runs the company slots)', ()
     expect((JSON.parse(fetchMockInit(fetchMock, 0).body as string) as { model: string }).model).toBe('qwen/qwen3.8-flash')
   })
 
-  it('a pick that left the pool fails loud instead of running something else', async () => {
-    companyPicks.chat = 'vendor/retired-model'
+  it('runs any model the company chose, sent exactly as chosen (owner, 2026-12-22)', async () => {
+    companyPicks.chat = 'vendor/any-model'
     mockSequentialDbLimitResults([{ provider: 'endpoint' }], [endpointRow()])
-    await expect(
-      llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }] }),
-    ).rejects.toThrow(/not in the model pool for the chat slot/)
+    const fetchMock = vi.fn(async () => response(true, 200, { choices: [] }))
+    vi.stubGlobal('fetch', fetchMock)
+    await llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }] })
+    expect((JSON.parse(fetchMockInit(fetchMock, 0).body as string) as { model: string }).model).toBe('vendor/any-model')
   })
 
   it('embeddings keep the model the install embedded with so far (pinned once), when it is in the pool', async () => {
@@ -2114,11 +2119,12 @@ describe('llm client endpoint routing (the endpoint runs the company slots)', ()
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('an embedding model outside the pool fails loud on the first resolution (no silent re-embedding)', async () => {
+  it('embeds with the model the install used so far, whichever it is', async () => {
     mockSequentialDbLimitResults([{ provider: 'endpoint' }], [endpointRow({ modelEmbedding: 'vendor/embed-model' })])
-    await expect(llmCreateEmbeddings({ task: 'memory.capture_embedding', userId: 'u1', input: 'hello' })).rejects.toThrow(
-      /not in the model pool for the embedding slot/,
-    )
+    const fetchMock = vi.fn(async () => response(true, 200, { data: [] }))
+    vi.stubGlobal('fetch', fetchMock)
+    await llmCreateEmbeddings({ task: 'memory.capture_embedding', userId: 'u1', input: 'hello' })
+    expect((JSON.parse(fetchMockInit(fetchMock, 0).body as string) as { model: string }).model).toBe('vendor/embed-model')
   })
 })
 

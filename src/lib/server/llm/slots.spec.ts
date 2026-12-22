@@ -92,17 +92,16 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
     await expect(resolveSlot('embedding', 'u', pinnedQwen)).resolves.toMatchObject({ route: 'ovhcloud/Qwen3-Embedding-8B' })
   })
 
-  it('an install pinned to an embedding model that left the pool (no EU route) fails loud and calls nothing', async () => {
+  it('an install pinned to an embedding model outside the pool fails loud on eigenInference, and keeps running on its own key', async () => {
     const pin = vi.fn(async (m: string) => m)
     const endpointModels = vi.fn(async () => OPPER_LISTED)
-    for (const d of [
-      deps({ eigenInference: async () => opper(), pinEmbeddingModel: pin }, settings({ embeddingModel: 'openai/old-embedding' })),
-      ownKey({ pinEmbeddingModel: pin, endpointModels }, { embeddingModel: 'openai/old-embedding' }),
-    ]) {
-      const err = await resolveSlot('embedding', 'u', d).catch((e: unknown) => e)
-      expect(err).toBeInstanceOf(LlmNotConfiguredError)
-      expect((err as Error).message).toMatch(/"openai\/old-embedding", which left the model pool.*qwen\/qwen3-embedding-8b/)
-    }
+    const d = deps({ eigenInference: async () => opper(), pinEmbeddingModel: pin }, settings({ embeddingModel: 'openai/old-embedding' }))
+    const err = await resolveSlot('embedding', 'u', d).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(LlmNotConfiguredError)
+    expect((err as Error).message).toMatch(/"openai\/old-embedding", which eigenInference does not run.*qwen\/qwen3-embedding-8b/)
+    // on the company's own key it is the company's model and goes out as chosen
+    const own = ownKey({ pinEmbeddingModel: pin, endpointModels }, { embeddingModel: 'openai/old-embedding' })
+    await expect(resolveSlot('embedding', 'u', own)).resolves.toMatchObject({ route: 'openai/old-embedding' })
     expect(pin).not.toHaveBeenCalled()
   })
 
@@ -114,11 +113,16 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
     // first resolution, the saved key embeds with it: pinned (its vectors were made with it)
     const pin = vi.fn(async (m: string) => m)
     const saved = ownKey({ byokActive: async () => config('endpoint', { modelEmbedding: small }), endpointModels: async () => CANONICAL_LISTED, pinEmbeddingModel: pin })
-    await expect(resolveSlot('embedding', 'u', saved)).resolves.toMatchObject({ model: small })
+    const first = await resolveSlot('embedding', 'u', saved)
+    expect(first).toMatchObject({ model: small })
+    expect(pin).not.toHaveBeenCalled()
+    await first.pin!()
     expect(pin).toHaveBeenCalledWith(small)
     // a fresh install never gets it, even on an endpoint that lists it
     const fresh = vi.fn(async (m: string) => m)
-    await expect(resolveSlot('embedding', 'u', ownKey({ endpointModels: async () => CANONICAL_LISTED, pinEmbeddingModel: fresh }))).resolves.toMatchObject({ model: 'qwen/qwen3-embedding-8b' })
+    const target = await resolveSlot('embedding', 'u', ownKey({ endpointModels: async () => CANONICAL_LISTED, pinEmbeddingModel: fresh }))
+    expect(target).toMatchObject({ model: 'qwen/qwen3-embedding-8b' })
+    await target.pin!()
     expect(fresh).toHaveBeenCalledWith('qwen/qwen3-embedding-8b')
     const onlySmall = await resolveSlot('embedding', 'u', ownKey({ endpointModels: async () => new Set([small]) })).catch((e: unknown) => e)
     expect(onlySmall).toBeInstanceOf(LlmNotConfiguredError)
@@ -129,7 +133,11 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
   it('eigenInference on Opper: a provisioned embedding model is pinned only once routed (never one Opper lacks)', async () => {
     const pin = vi.fn(async (m: string) => m)
     const provisioned = deps({ eigenInference: async () => opper({ modelEmbedding: 'qwen/qwen3-embedding-8b' }), pinEmbeddingModel: pin })
-    await expect(resolveSlot('embedding', 'u', provisioned)).resolves.toMatchObject({ route: 'ovhcloud/Qwen3-Embedding-8B' })
+    const target = await resolveSlot('embedding', 'u', provisioned)
+    expect(target).toMatchObject({ route: 'ovhcloud/Qwen3-Embedding-8B' })
+    // Nothing is fixed until a vector exists.
+    expect(pin).not.toHaveBeenCalled()
+    await target.pin!()
     expect(pin).toHaveBeenCalledWith('qwen/qwen3-embedding-8b')
   })
 
@@ -209,15 +217,15 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
     expect(endpointModels).toHaveBeenCalledWith(expect.objectContaining({ provider: 'endpoint' }))
   })
 
-  it('own key on an endpoint with the canonical ids: chat and embeddings run on its ids; decisions and speech fail loud (no EU model listed)', async () => {
+  it('own key on an endpoint with the canonical ids: chat and embeddings run on its ids; decisions and speech fail loud until a model is chosen', async () => {
     const d = ownKey({ endpointModels: async () => CANONICAL_LISTED })
     await expect(resolveSlot('chat', 'u', d)).resolves.toMatchObject({ model: '~deepseek/deepseek-flash-latest', pool: 'endpoint', route: '~deepseek/deepseek-flash-latest' })
     await expect(resolveSlot('embedding', 'u', d)).resolves.toMatchObject({ model: 'qwen/qwen3-embedding-8b', pool: 'endpoint', route: 'qwen/qwen3-embedding-8b' })
     const decision = await resolveSlot('decision', 'u', d).catch((e: unknown) => e)
     expect(decision).toBeInstanceOf(LlmNotConfiguredError)
-    expect((decision as Error).message).toContain('Your endpoint lists no EU model for decisions (Opper does: ovhcloud/clef-flash)')
-    await expect(resolveSlot('stt', 'u', d)).rejects.toThrow('Your endpoint lists no EU model for speech to text (Opper does: mistral/voxtral-mini-transcribe-3-0)')
-    await expect(resolveSlot('tts', 'u', d)).rejects.toThrow('Your endpoint lists no EU model for text to speech (Opper does: mistral/voxtral-mini-tts-3-0)')
+    expect((decision as Error).message).toContain('No model is chosen for decisions.')
+    await expect(resolveSlot('stt', 'u', d)).rejects.toThrow('No model is chosen for speech to text.')
+    await expect(resolveSlot('tts', 'u', d)).rejects.toThrow('No model is chosen for text to speech.')
   })
 
   it("own key: a pick the endpoint does not list fails loud, never swapped for one it lists", async () => {
@@ -226,7 +234,7 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
       { picks: { chat: 'qwen/qwen3.8-flash', stt: null, tts: null, decision: null } },
     )
     await expect(resolveSlot('chat', 'u', d)).rejects.toThrow(
-      'Your endpoint does not list "qwen/qwen3.8-flash" for chat. An owner or admin picks another model in Settings → AI (~deepseek/deepseek-flash-latest).',
+      'Your endpoint does not list "qwen/qwen3.8-flash" for chat. An owner or admin chooses another model in Settings → AI provider.',
     )
     await expect(resolveSlot('decision', 'u', d)).resolves.toMatchObject({ model: 'ovhcloud/clef-flash' })
   })
@@ -257,9 +265,13 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
     await expect(resolveSlot('chat', 'u', d)).resolves.toMatchObject({ model: 'qwen/qwen3.8-flash', route: 'alibaba:eu/qwen3.8-flash' })
   })
 
-  it('on its own key, a stored pick outside the pool fails loud (no silent substitute)', async () => {
-    const d = ownKey({}, { picks: { chat: 'vendor/unvetted', stt: null, tts: null, decision: null } })
-    await expect(resolveSlot('chat', 'u', d)).rejects.toBeInstanceOf(ModelNotInPoolError)
+  it('on its own key every slot runs on whichever model the company chose, sent exactly as chosen (owner, 2026-12-22)', async () => {
+    const d = ownKey({}, { picks: { chat: 'gpt-5', stt: 'whisper-1', tts: 'tts-1', decision: 'gpt-5' }, embeddingModel: 'text-embedding-3-large', ttsVoice: 'alloy' })
+    await expect(resolveSlot('chat', 'u', d)).resolves.toMatchObject({ model: 'gpt-5', route: 'gpt-5' })
+    await expect(resolveSlot('stt', 'u', d)).resolves.toMatchObject({ route: 'whisper-1' })
+    await expect(resolveSlot('tts', 'u', d)).resolves.toMatchObject({ route: 'tts-1', voice: 'alloy' })
+    await expect(resolveSlot('decision', 'u', d)).resolves.toMatchObject({ route: 'gpt-5' })
+    await expect(resolveSlot('embedding', 'u', d)).resolves.toMatchObject({ route: 'text-embedding-3-large' })
   })
 
   it('embedding: an install that already embeds with a pool model keeps it (pinned once)', async () => {
@@ -267,7 +279,9 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
     const d = deps(
       { eigenInference: async () => config('platform', { modelEmbedding: 'qwen/qwen3-embedding-8b' }), pinEmbeddingModel: pin },
     )
-    await expect(resolveSlot('embedding', 'u', d)).resolves.toMatchObject({ model: 'qwen/qwen3-embedding-8b' })
+    const target = await resolveSlot('embedding', 'u', d)
+    expect(target).toMatchObject({ model: 'qwen/qwen3-embedding-8b' })
+    await target.pin!()
     expect(pin).toHaveBeenCalledWith('qwen/qwen3-embedding-8b')
   })
 

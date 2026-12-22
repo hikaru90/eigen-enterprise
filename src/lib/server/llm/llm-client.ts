@@ -22,7 +22,8 @@ import {
   modelTakesPdfAsPageImages,
   ttsSendsVoice,
 } from '$lib/server/llm/model-pool'
-import { opperAudioUrl, opperSpeechAudio, opperTranscriptionBody, opperUsageTagHeaders } from '$lib/server/llm/opper'
+import { isOpperBase, opperAudioUrl, opperSpeechAudio, opperTranscriptionBody, opperUsageTagHeaders } from '$lib/server/llm/opper'
+import { postModelRequest, transcriptionForm } from '$lib/server/llm/own-endpoint'
 import { companySlotSource, resolveSlot, slotRoute, type SlotTarget } from '$lib/server/llm/slots'
 import { isGraphScaleQuiet } from '$lib/server/observability/graph-scale-quiet'
 import { EMBEDDING_UPSTREAM_INPUTS_PER_REQUEST, embedOneByOne } from './embedding-split'
@@ -490,14 +491,16 @@ async function waitForSttRateLimit(userId: string): Promise<void> {
 
 
 /**
- * THE check on a per-call chat model (plan/phase-ai-coworkers.md §5): an override names a chat
+ * THE check on a per-call chat model on eigenInference (plan/phase-ai-coworkers.md §5; on its own key a
+ * company names any model of its provider, slots.ts slotRoute): an override names a chat
  * model of the vetted pool (model-pool.ts), whoever passes it (a co-worker's own model, the
  * brand extraction model). Anything else, a blank string included, fails loud
  * (ModelNotInPoolError) before any request: a slot never holds a model we haven't vetted, and
  * neither does a single call.
  */
-function chatModelOverride(requested: string): string {
-  return assertPoolModel('chat', requested.trim())
+function chatModelOverride(requested: string, target: SlotTarget): string {
+  const model = requested.trim()
+  return target.listed && model ? model : assertPoolModel('chat', model)
 }
 
 /**
@@ -507,7 +510,7 @@ function chatModelOverride(requested: string): string {
  * its own saved model name.
  */
 async function chatRoutingConfig(target: SlotTarget, requestedOverride?: string): Promise<RoutingConfig> {
-  const modelOverride = requestedOverride === undefined ? undefined : chatModelOverride(requestedOverride)
+  const modelOverride = requestedOverride === undefined ? undefined : chatModelOverride(requestedOverride, target)
   if (target.model) {
     // A pool model goes out under the id its provider routes it by (Opper's EU id, the canonical id on an own endpoint).
     if (modelOverride) return { model: slotRoute(target, modelOverride), poolModel: modelOverride }
@@ -712,7 +715,7 @@ async function llmChatCompletionInner(input: {
       )
       let res: Response
       try {
-        res = await fetch(url, {
+        res = await postModelRequest(url, {
           signal: ac.signal,
           method: 'POST',
           headers: {
@@ -721,7 +724,7 @@ async function llmChatCompletionInner(input: {
             ...opperUsageTagHeaders(config),
             ...(opperCacheKey ? { 'X-Session-Affinity': opperCacheKey } : {}),
           },
-          body: JSON.stringify({
+        }, {
             model: routing.model,
             messages: wireMessages,
             ...(input.temperature !== undefined && modelSupportsTemperature(routing.poolModel ?? routing.model)
@@ -735,8 +738,7 @@ async function llmChatCompletionInner(input: {
             ...(input.tools !== undefined ? { tools: input.tools } : {}),
             ...(input.toolChoice !== undefined ? { tool_choice: input.toolChoice } : {}),
             ...(opperCacheKey ? { prompt_cache_key: opperCacheKey } : {}),
-          }),
-        })
+        }, target.source === 'byok')
       } finally {
         clearTimeout(timeoutHandle)
       }
@@ -962,7 +964,7 @@ async function llmChatCompletionStreamInner(input: LlmChatStreamInput): Promise<
       logLlmChatRequest(task, attempt, messages, origin)
       await waitForLlmRateLimit(input.userId)
       arm()
-      const res = await fetch(url, {
+      const res = await postModelRequest(url, {
         signal: ac.signal,
         method: 'POST',
         headers: {
@@ -971,7 +973,7 @@ async function llmChatCompletionStreamInner(input: LlmChatStreamInput): Promise<
           Authorization: `Bearer ${config.apiKey}`,
           ...opperUsageTagHeaders(config),
         },
-        body: JSON.stringify({
+      }, {
           model: routing.model,
           messages: wireMessages,
           stream: true,
@@ -982,8 +984,7 @@ async function llmChatCompletionStreamInner(input: LlmChatStreamInput): Promise<
           max_tokens: maxTokens,
           ...reasoning.body,
           ...(input.responseFormat === 'json_object' ? { response_format: { type: 'json_object' } } : {}),
-        }),
-      })
+      }, target.source === 'byok')
       headers = res.headers
       if (!res.ok || !res.body) {
         const body = await res.text()
@@ -1120,7 +1121,7 @@ async function llmCreateEmbeddingsInner(input: {
       )
       let res: Response
       try {
-        res = await fetch(url, {
+        res = await postModelRequest(url, {
           signal: embAc.signal,
           method: 'POST',
           headers: {
@@ -1128,12 +1129,11 @@ async function llmCreateEmbeddingsInner(input: {
             Authorization: `Bearer ${config.apiKey}`,
             ...opperUsageTagHeaders(config),
           },
-          body: JSON.stringify({
-            model: routing.model,
-            dimensions: EMBEDDING_DIMENSIONS,
-            input: input.input,
-          }),
-        })
+        }, {
+          model: routing.model,
+          dimensions: EMBEDDING_DIMENSIONS,
+          input: input.input,
+        }, target.source === 'byok')
       } finally {
         clearTimeout(embTimeoutHandle)
       }
@@ -1169,7 +1169,10 @@ async function llmCreateEmbeddingsInner(input: {
       })
 
       // A gateway may ignore `dimensions` for a Matryoshka model (Qwen3: 4096 natively).
-      return fitEmbeddingResponse(routing.poolModel ?? routing.model, json, EMBEDDING_DIMENSIONS)
+      const vectors = fitEmbeddingResponse(routing.poolModel ?? routing.model, json, EMBEDDING_DIMENSIONS, target.source === 'byok')
+      // The install's first vector fixes its embedding model (slots.ts).
+      await target.pin?.()
+      return vectors
     } catch (err) {
       lastError = err
       const message = err instanceof Error ? err.message : String(err)
@@ -1239,17 +1242,15 @@ function slotWireModel(target: SlotTarget): string {
   return target.route
 }
 
-/** Speech has Opper's own endpoints and JSON shapes (opper.ts); the pool's speech models run nowhere else. */
-function assertSpeechOnOpper(target: SlotTarget): void {
-  if (target.pool === 'opper') return
-  throw new LlmNotConfiguredError(
-    `Speech runs on Opper's API only; this company's ${target.slot} slot resolved to ${target.pool ?? target.config.provider}. Use eigenInference or an Opper endpoint under Settings → AI provider → Advanced.`,
-  )
+/** Speech on Opper has endpoints and JSON shapes of its own (opper.ts); every other provider speaks OpenAI v1. */
+function speechOnOpper(target: SlotTarget): boolean {
+  return target.source === 'eigeninference' || isOpperBase(target.config.baseUrl)
 }
 
 /**
  * Speech-to-text on the company's speech-to-text slot: Opper `POST <origin>/v3/audio/transcriptions`
- * (JSON data-URL `audio`; opper.ts), answering `{ text, usage.cost }`.
+ * (JSON data-URL `audio`; opper.ts), or on the company's own provider OpenAI v1 `POST /audio/transcriptions`
+ * (the audio as a file; own-endpoint.ts). Both answer `{ text }`.
  */
 export async function llmCreateTranscription(input: {
   userId: string
@@ -1260,8 +1261,7 @@ export async function llmCreateTranscription(input: {
 }): Promise<unknown> {
   await assertGatewayCallWithinMemberDailyCap(input.userId)
   const target = await resolveSlot('stt', input.userId)
-  assertSpeechOnOpper(target)
-  const run = () => llmCreateTranscriptionDedicated({ ...input, model: slotWireModel(target) }, target.config)
+  const run = () => llmCreateTranscriptionDedicated({ ...input, model: slotWireModel(target) }, target.config, speechOnOpper(target))
   return serialLlmRequestsEnabled() ? runLlmRequestGated(input.userId, run) : run()
 }
 
@@ -1274,11 +1274,12 @@ async function llmCreateTranscriptionDedicated(
     contentOrigin?: LlmContentOrigin
   },
   config: ResolvedLlmConfig,
+  opper: boolean,
 ): Promise<unknown> {
   const activityProvider = activityProviderForLlmConfig(config.provider)
   const gatewayHost = gatewayHostFromBaseUrl(config.baseUrl)
-  const url = opperAudioUrl(config.baseUrl, 'transcriptions')
-  const body = JSON.stringify(opperTranscriptionBody(input.model, input.audio))
+  const url = opper ? opperAudioUrl(config.baseUrl, 'transcriptions') : `${config.baseUrl}/audio/transcriptions`
+  const body = opper ? JSON.stringify(opperTranscriptionBody(input.model, input.audio)) : transcriptionForm(input.model, input.audio)
 
   const maxAttempts = 3
   const timeoutMs = sttTimeoutMs()
@@ -1302,7 +1303,7 @@ async function llmCreateTranscriptionDedicated(
           signal: ac.signal,
           method: 'POST',
           headers: {
-            'Content-Type': 'application/json',
+            ...(opper ? { 'Content-Type': 'application/json' } : {}),
             Authorization: `Bearer ${config.apiKey}`,
           },
           body,
@@ -1373,7 +1374,8 @@ async function llmCreateTranscriptionDedicated(
 }
 
 /**
- * Text-to-speech on Opper: `POST <origin>/v3/audio/speech` (JSON back, base64 mp3 + usage.cost; opper.ts).
+ * Text-to-speech on Opper: `POST <origin>/v3/audio/speech` (JSON back, base64 mp3 + usage.cost; opper.ts);
+ * on the company's own provider OpenAI v1 `POST /audio/speech` (mp3 back).
  * A model that speaks in its own voice (Voxtral, pool `ttsVoice`) is sent no voice.
  * Returns the gateway's audio bytes (mp3) — the assistant's voice is the
  * gateway's neural TTS, never the browser's speechSynthesis.
@@ -1389,21 +1391,22 @@ export async function llmCreateSpeech(input: {
   await assertGatewayCallWithinMemberDailyCap(input.userId)
   const target = await resolveSlot('tts', input.userId)
   const model = slotWireModel(target)
-  const voice = ttsSendsVoice(target.model!) ? input.voice : null
-  assertSpeechOnOpper(target)
-  const run = () => llmCreateSpeechDedicated({ ...input, model, voice }, target.config)
+  // The company's own key: the voice it chose with its model. eigenInference's model speaks in its own.
+  const voice = !ttsSendsVoice(target.model!) ? null : target.source === 'byok' ? (target.voice ?? null) : input.voice
+  const run = () => llmCreateSpeechDedicated({ ...input, model, voice }, target.config, speechOnOpper(target))
   return serialLlmRequestsEnabled() ? runLlmRequestGated(input.userId, run) : run()
 }
 
 async function llmCreateSpeechDedicated(
   input: { userId: string; model: string; voice: string | null; text: string; task: AiTaskId },
   config: ResolvedLlmConfig,
+  opper: boolean,
 ): Promise<Uint8Array> {
   const activityProvider = activityProviderForLlmConfig(config.provider)
   const gatewayHost = gatewayHostFromBaseUrl(config.baseUrl)
-  const url = opperAudioUrl(config.baseUrl, 'speech')
+  const url = opper ? opperAudioUrl(config.baseUrl, 'speech') : `${config.baseUrl}/audio/speech`
   const voice = input.voice === null ? {} : { voice: input.voice }
-  const body = JSON.stringify({ model: input.model, input: input.text, ...voice })
+  const body = JSON.stringify({ model: input.model, input: input.text, ...voice, ...(opper ? {} : { response_format: 'mp3' }) })
 
   const maxAttempts = 3
   let lastError: unknown
@@ -1448,8 +1451,11 @@ async function llmCreateSpeechDedicated(
         throw new Error(`LLM TTS HTTP ${res.status}: ${message}`)
       }
 
-      const answer = (await res.json()) as unknown
-      const bytes = opperSpeechAudio(answer)
+      const answer = opper ? ((await res.json()) as unknown) : null
+      if (!opper && (res.headers.get('content-type') ?? '').includes('application/json')) {
+        throw new Error(`LLM TTS answered with JSON instead of audio: ${(await res.text()).slice(0, 200)}`)
+      }
+      const bytes = opper ? opperSpeechAudio(answer) : new Uint8Array(await res.arrayBuffer())
       const cost = gatewayReportedCostUsdForLog(answer, res.headers)
       await logActivityCall(db, input.userId, {
         provider: activityProvider,

@@ -4,7 +4,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { appDbAsyncLocal, type AppDatabase } from '$lib/server/db/context'
 import { closeAppDbPool } from '$lib/server/db'
 import { companyAiStore } from './company-ai'
-import { ModelNotInPoolError } from './model-pool'
 
 /**
  * The company AI settings row (migration 0160) against real Postgres. Needs DATABASE_URL with
@@ -64,9 +63,12 @@ describe.skipIf(!url)('companyAiStore (Postgres)', () => {
     })
   })
 
-  it('refuses a pick outside the pool before writing', async () => {
+  it("keeps the company's own choices: any model, and the voice", async () => {
     await inRolledBackTx(async () => {
-      await expect(companyAiStore().setPick('stt', 'vendor/unvetted', 'owner-1')).rejects.toBeInstanceOf(ModelNotInPoolError)
+      const store = companyAiStore()
+      await store.setPick('stt', 'whisper-1', 'owner-1')
+      await store.setTtsVoice('alloy', 'owner-1')
+      expect(await store.read()).toMatchObject({ picks: { stt: 'whisper-1' }, ttsVoice: 'alloy' })
     })
   })
 
@@ -81,15 +83,6 @@ describe.skipIf(!url)('companyAiStore (Postgres)', () => {
       await db.execute(`update company_ai set embedding_model = 'vendor/earlier-embedding'` as never)
       expect(await store.pinEmbeddingModel('qwen/qwen3-embedding-8b')).toBe('vendor/earlier-embedding')
       expect((await store.read()).embeddingModel).toBe('vendor/earlier-embedding')
-    })
-  })
-
-  it('refuses to pin an embedding model outside the pool before writing', async () => {
-    await inRolledBackTx(async () => {
-      await db.execute('update company_ai set embedding_model = null' as never)
-      const store = companyAiStore()
-      await expect(store.pinEmbeddingModel('openai/old-embedding')).rejects.toBeInstanceOf(ModelNotInPoolError)
-      expect((await store.read()).embeddingModel).toBeNull()
     })
   })
 })

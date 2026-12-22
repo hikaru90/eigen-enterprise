@@ -10,7 +10,7 @@ export type LlmProviderKind = string
 /**
  * Bring your own key (Settings → AI → Advanced): one OpenAI-compatible endpoint + key. Which
  * service sits behind the URL (Opper, EUrouter, a gateway of your own) is never
- * inferred from it, except that OpenRouter's host is refused (llm-config-guard.ts); it routes by the model pool's ids for every slot, like eigenInference.
+ * inferred from it, and any may be used; it routes by the model pool's ids for every slot, like eigenInference.
  */
 export const BYOK_ENDPOINT_PROVIDER = 'endpoint' as const
 

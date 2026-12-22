@@ -3,16 +3,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const {
   saveProviderConfigMock,
   isByokUiEnabledMock,
+  setUpOwnProviderMock,
+  ownerIdMock,
   authDbMock,
 } = vi.hoisted(() => ({
   saveProviderConfigMock: vi.fn(),
   isByokUiEnabledMock: vi.fn(),
+  setUpOwnProviderMock: vi.fn(),
+  ownerIdMock: vi.fn(),
   authDbMock: {},
 }))
 
 vi.mock('$lib/server/llm/save-provider-config', () => ({
   saveProviderConfig: saveProviderConfigMock,
 }))
+vi.mock('$lib/server/llm/company-ai-settings', () => ({ setUpOwnProvider: setUpOwnProviderMock }))
+vi.mock('$lib/server/llm/company-provider', () => ({ companyOwnerId: ownerIdMock }))
 vi.mock('$lib/server/settings/byok-ui', () => ({ isByokUiEnabled: isByokUiEnabledMock }))
 vi.mock('$lib/server/db/auth-db', () => ({ authDb: authDbMock }))
 
@@ -92,6 +98,30 @@ describe('onboarding provider endpoints', () => {
       expect(res.status).toBe(400)
       await expect(res.json()).resolves.toMatchObject({ error: expect.stringMatching(/embedding model is required/) })
       expect(saveProviderConfigMock).not.toHaveBeenCalled()
+    })
+
+    describe('the setup’s own key: an address, a key and a model for every category', () => {
+      const models = { chat: 'gpt-5', decision: 'gpt-5', embedding: 'text-embedding-3-large', stt: 'whisper-1', tts: 'tts-1' }
+      const own = (over: Record<string, unknown> = {}) => event({ baseUrl: 'https://api.openai.com/v1', models, voice: 'alloy', ...over })
+      beforeEach(() => ownerIdMock.mockResolvedValue('u1'))
+
+      it('saves any provider and any models the owner chose (owner, 2026-12-22)', async () => {
+        expect((await POST_PROVIDER(own())).status).toBe(200)
+        expect(setUpOwnProviderMock).toHaveBeenCalledWith({ baseUrl: 'https://api.openai.com/v1', apiKey: 'key-1', models, voice: 'alloy' }, 'u1')
+      })
+
+      it('refuses while a category is empty, saving nothing', async () => {
+        const res = await POST_PROVIDER(own({ models: { ...models, stt: '' } }))
+        expect(res.status).toBe(400)
+        await expect(res.json()).resolves.toMatchObject({ error: expect.stringMatching(/missing: stt/) })
+        expect(setUpOwnProviderMock).not.toHaveBeenCalled()
+      })
+
+      it('is the owner’s to do', async () => {
+        ownerIdMock.mockResolvedValue('someone-else')
+        expect((await POST_PROVIDER(own())).status).toBe(403)
+        expect(setUpOwnProviderMock).not.toHaveBeenCalled()
+      })
     })
 
     it('EUrouter is a provider like any other: a chat model, no routing rules', async () => {

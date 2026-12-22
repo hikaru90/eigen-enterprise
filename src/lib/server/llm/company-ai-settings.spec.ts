@@ -1,13 +1,18 @@
 import type { CompanyAiSettings, CompanyAiStore } from './company-ai'
-import { describe, expect, it, vi } from 'vitest'
+import type { OwnModel } from '$lib/ai/own-models'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LlmNotConfiguredError } from './errors'
 import { MODEL_POOL } from './model-pool'
 import {
   CompanyAiInputError,
   type EndpointModels,
+  offerOwnProvider,
   readCompanyAiView,
+  refuseCoworkerChatModel,
   setCompanySlotModel,
+  setCompanyTtsVoice,
   setCompanyUseEigenInference,
+  setUpOwnProvider,
 } from './company-ai-settings'
 
 const { mockEnv } = vi.hoisted(() => ({
@@ -30,6 +35,9 @@ function memoryStore(initial: Partial<CompanyAiSettings> = {}): CompanyAiStore &
     },
     setPick: async (slot, model) => {
       state.picks[slot] = model
+    },
+    setTtsVoice: async (voice) => {
+      state.ttsVoice = voice
     },
     pinEmbeddingModel: async (model) => (state.embeddingModel ??= model),
   }
@@ -100,10 +108,10 @@ describe('Settings → AI service', () => {
     await onOpper(async () => {
       await setCompanySlotModel('decision', 'ovhcloud/clef-flash', 'o', store, opperKey)
       await expect(setCompanySlotModel('decision', 'ovhcloud/clef-flash', 'o', store, gatewayKey)).rejects.toThrow(
-        '"ovhcloud/clef-flash" is not listed by your endpoint (gateway.example) for the decision slot. It lists no EU model for the decision slot.',
+        '"ovhcloud/clef-flash" is not listed by your endpoint (gateway.example) for the decision slot.',
       )
       await expect(setCompanySlotModel('chat', 'qwen/qwen3.8-flash', 'o', store, endpoint('https://x.example/v1', new Set(['mistral/deepseek-v4-1-flash-1017'])))).rejects.toThrow(
-        /not listed by your endpoint \(x\.example\).*Choose one of: ~deepseek\/deepseek-flash-latest\./,
+        /not listed by your endpoint \(x\.example\)/,
       )
     })
     expect(store.state.picks.decision).toBe('ovhcloud/clef-flash')
@@ -121,10 +129,10 @@ describe('Settings → AI service', () => {
     expect(view).toMatchObject({ provider: 'endpoint', providerLabel: 'gateway.example', endpointError: null })
     const slot = (name: string) => view.slots.find((s) => s.slot === name)!
     expect(slot('chat')).toMatchObject({ model: '~deepseek/deepseek-flash-latest', available: true })
-    expect(slot('chat').options.map((o) => o.id)).toEqual(['~deepseek/deepseek-flash-latest', 'qwen/qwen3.8-flash', 'mistralai/mistral-large-4-0'])
+    expect(slot('chat').options.map((o) => o.id)).toEqual(['~deepseek/deepseek-flash-latest', 'openai/gpt-5-mini', 'qwen/qwen3.8-flash', 'mistralai/mistral-large-4-0'])
     expect(slot('chat').options[0]).toMatchObject({ recommended: true })
-    // nothing listed for decisions: Opper's model is named and shown unavailable (its calls fail)
-    expect(slot('decision')).toMatchObject({ model: 'ovhcloud/clef-flash', options: [], available: false })
+    // none of ours listed for decisions: nobody chose a model yet
+    expect(slot('decision')).toMatchObject({ model: '', options: [], available: false })
 
     const onOpperKey = await readCompanyAiView(memoryStore({ useEigenInference: false }), opperKey)
     expect(onOpperKey.providerLabel).toBe('api.opper.ai')
@@ -179,13 +187,59 @@ describe('Settings → AI service', () => {
     expect(store.state).toMatchObject({ useEigenInference: false, picks: { chat: 'qwen/qwen3.8-flash' } })
   })
 
-  it('refuses a model outside the pool and the embedding slot, naming the choices', async () => {
+  it('takes any model of the own provider, and refuses an empty one', async () => {
+    const store = memoryStore({ useEigenInference: false })
+    await setCompanySlotModel('chat', ' gpt-5 ', 'o', store, opperKey)
+    expect(store.state.picks.chat).toBe('gpt-5')
+    const view = await readCompanyAiView(store, opperKey)
+    expect(view.slots.find((s) => s.slot === 'chat')).toMatchObject({ model: 'gpt-5', available: true })
+    await expect(setCompanySlotModel('chat', ' ', 'o', store, opperKey)).rejects.toBeInstanceOf(CompanyAiInputError)
+    await setCompanyTtsVoice(' alloy ', 'o', store)
+    expect(store.state.ttsVoice).toBe('alloy')
+  })
+
+  it('the embedding model is chosen once: a fixed one is never replaced', async () => {
+    const store = memoryStore({ useEigenInference: false, embeddingModel: 'qwen/qwen3-embedding-8b' })
+    await expect(setCompanySlotModel('embedding', 'text-embedding-3-large', 'o', store, opperKey)).rejects.toThrow(/stays that one/)
+  })
+
+  it('a co-worker runs on any model of the own provider, and on eigenInference only on the pool', async () => {
+    const own = memoryStore({ useEigenInference: false })
+    expect(await refuseCoworkerChatModel('gpt-5', gatewayKey, own)).toBeNull()
+    expect(await refuseCoworkerChatModel('gpt-5', neverAsked, memoryStore())).toMatch(/gpt-5/)
+  })
+})
+
+describe('the setup: an own provider with a model for every category (owner, 2026-12-22)', () => {
+  const provider = { baseUrl: 'https://ai.example/v1', apiKey: 'sk-1' }
+  const listed: OwnModel[] = ['gpt-5', 'text-embedding-3-large', 'whisper-1', 'tts-1'].map((id) => ({ id, kinds: null, voices: [], chat: true }))
+  const models = { chat: 'gpt-5', decision: 'gpt-5', embedding: 'text-embedding-3-large', stt: 'whisper-1', tts: 'tts-1' }
+  const answer = (status: number, body: unknown) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status })))
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('offers everything the provider lists, a known model filled in', async () => {
+    const deps = { store: memoryStore(), list: async () => [...listed, { id: 'qwen/qwen3.8-flash', kinds: null, voices: [], chat: true }], save: vi.fn() }
+    const offer = await offerOwnProvider(provider, deps)
+    expect(offer.models.map((o) => o.id)).toContain('gpt-5')
+    expect(offer.suggested).toMatchObject({ chat: 'qwen/qwen3.8-flash', stt: null })
+    expect(offer.embeddingFixed).toBeNull()
+  })
+
+  it('tries the embedding model, then saves provider, models and voice', async () => {
+    answer(200, { data: [{ embedding: new Array(1536).fill(0.1) }] })
     const store = memoryStore()
-    await expect(setCompanySlotModel('chat', 'vendor/x', 'o', store, opperKey)).rejects.toBeInstanceOf(CompanyAiInputError)
-    await expect(setCompanySlotModel('chat', 'vendor/x', 'o', store, opperKey)).rejects.toThrow(/Choose one of/)
-    await expect(setCompanySlotModel('embedding', 'qwen/qwen3-embedding-8b', 'o', store, opperKey)).rejects.toThrow(
-      /fixed per install/,
-    )
-    expect(store.state.picks.chat).toBeNull()
+    const save = vi.fn(async () => undefined)
+    await setUpOwnProvider({ ...provider, models, voice: 'alloy' }, 'owner', { store, list: async () => listed, save })
+    expect(store.state).toMatchObject({ picks: { chat: 'gpt-5', decision: 'gpt-5', stt: 'whisper-1', tts: 'tts-1' }, ttsVoice: 'alloy', embeddingModel: 'text-embedding-3-large' })
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ userId: 'owner', baseUrl: provider.baseUrl, setActive: true }))
+  })
+
+  it('saves nothing when the embedding model does not work', async () => {
+    answer(401, { error: { message: 'bad key' } })
+    const store = memoryStore()
+    const save = vi.fn(async () => undefined)
+    await expect(setUpOwnProvider({ ...provider, models, voice: null }, 'owner', { store, list: async () => listed, save })).rejects.toThrow(/did not work \(401\)/)
+    expect(save).not.toHaveBeenCalled()
+    expect(store.state).toMatchObject({ picks: { chat: null }, embeddingModel: null })
   })
 })

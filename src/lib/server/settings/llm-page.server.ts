@@ -10,6 +10,7 @@ import {
   CompanyAiInputError,
   readCompanyAiView,
   setCompanySlotModel,
+  setCompanyTtsVoice,
   setCompanyUseEigenInference,
 } from '$lib/server/llm/company-ai-settings'
 import { companyOwnerId } from '$lib/server/llm/company-provider'
@@ -137,6 +138,16 @@ export const llmSettingsActions: Actions = {
       if (error instanceof CompanyAiInputError) return fail(400, { slotMessage: error.message })
       throw error
     }
+  },
+
+  setTtsVoice: async (event) => {
+    if (!event.locals.user) return fail(401, { slotMessage: 'You must be signed in.' })
+    if (!(await isUserAdmin(event.locals.user.id))) {
+      return fail(403, { slotMessage: 'Only owners and admins choose the company’s models.' })
+    }
+    const voice = (await event.request.formData()).get('voice')?.toString() ?? ''
+    await setCompanyTtsVoice(voice, event.locals.user.id)
+    return { slotMessage: `Saved: ${voice}.` }
   },
 
   saveLlmConfig: async (event) => {
