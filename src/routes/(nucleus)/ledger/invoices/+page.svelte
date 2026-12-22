@@ -13,6 +13,7 @@
   import * as Empty from '$lib/components/ui/empty'
   import * as Field from '$lib/components/ui/field'
   import { Input } from '$lib/components/ui/input'
+  import * as Item from '$lib/components/ui/item'
   import * as Select from '$lib/components/ui/select'
   import * as Table from '$lib/components/ui/table'
   import { Heading, Text } from '$lib/components/ui/typography'
@@ -156,6 +157,27 @@
       </Empty.Header>
     </Empty.Root>
   {:else}
+    <!-- Narrow: one card per invoice, so its amounts are never scrolled out of sight. -->
+    <div class="flex flex-col gap-2 @3xl:hidden" data-testid="invoices-cards">
+      {#each data.items as i (i.id)}
+        {@const s = stateOf(i)}
+        <Item.Root variant="outline">
+          {#snippet child({ props })}
+            <a {...props} href={resolve('/(nucleus)/ledger/invoices/[id]', { id: i.id })}>
+              <Item.Content class="min-w-0">
+                <Item.Title>{i.counterparty ?? i.filename ?? m.invoices_unnamed()}</Item.Title>
+                <Item.Description>{[i.number, i.issueDate && formatDay(i.issueDate)].filter(Boolean).join(' · ') || m.invoices_no_number()}</Item.Description>
+              </Item.Content>
+              <div class="flex shrink-0 flex-col items-end gap-1">
+                <Text class="font-medium tabular-nums">{i.status === 'draft' && i.gross === '0.00' ? '—' : money(i.gross, i.currency)}</Text>
+                <Badge variant="outline" dot={s.dot}>{s.label}</Badge>
+              </div>
+            </a>
+          {/snippet}
+        </Item.Root>
+      {/each}
+    </div>
+    <div class="hidden @3xl:block">
     <Table.Root data-testid="invoices-table">
       <Table.Header>
         <Table.Row>
@@ -190,6 +212,7 @@
         {/each}
       </Table.Body>
     </Table.Root>
+    </div>
     {#if data.nextOffset !== null}
       <div class="flex items-center"><Button variant="outline" href={query({ offset: String(data.nextOffset) })}>{m.invoices_more()}</Button></div>
     {/if}

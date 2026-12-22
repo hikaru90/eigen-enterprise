@@ -197,7 +197,7 @@
           <Heading level={3}>{m.invoices_history()}</Heading>
           <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2">
             {#each invoice.history as h, n (n)}
-              <Text as="dt">{eventLabel(h.kind)}</Text>
+              <Text as="dt">{eventLabel(h.kind, h.payload)}</Text>
               <Text as="dd" size="small" tone="muted" class="text-right">{h.actor.name} · {formatMoment(h.at)}</Text>
             {/each}
           </dl>
