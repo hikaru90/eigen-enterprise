@@ -691,7 +691,7 @@
 <!-- The app frame (.frame-night): a near-white stage in light mode, the website's night in
      dark mode. Sidebar and top bar sit on it (.frame-scope), the page is a panel inside. -->
 <div
-  class="relative flex h-dvh w-full flex-row overflow-hidden text-foreground {inkFrame
+  class="relative flex h-dvh w-full flex-row overflow-clip text-foreground {inkFrame
     ? 'frame-night'
     : 'bg-sidebar'}"
   data-testid="app-shell"
@@ -843,8 +843,26 @@
       {/if}
       {#if assistant}
         <!-- The chat panel's toggle, top right beside the bell (owner 2026-12-20), not next to the Ask pill. -->
+        <!-- Phones (owner 2026-12-22: the Ask field was 12px wide on an iPhone SE): the icon alone, like Menu. -->
         <Button
           variant="outline"
+          size="icon"
+          class="md:hidden"
+          aria-label={assistant.open ? m.chat_panel_close() : m.chat_panel_open()}
+          aria-expanded={assistant.open}
+          aria-controls="assistant-panel"
+          onclick={() => assistant.toggle()}
+          data-testid="assistant-toggle-phone"
+        >
+          {#if assistant.open}
+            <PanelRightClose aria-hidden="true" strokeWidth={1.75} />
+          {:else}
+            <PanelRightOpen aria-hidden="true" strokeWidth={1.75} />
+          {/if}
+        </Button>
+        <Button
+          variant="outline"
+          class="hidden md:inline-flex"
           aria-label={assistant.open ? m.chat_panel_close() : m.chat_panel_open()}
           aria-expanded={assistant.open}
           aria-controls="assistant-panel"
@@ -868,7 +886,7 @@
     </header>
 
     <div
-      class="relative mx-2 mb-[max(0.5rem,env(safe-area-inset-bottom))] flex min-h-0 min-w-0 flex-1 flex-row overflow-hidden rounded-xl bg-background md:ml-0"
+      class="relative mx-2 mb-[max(0.5rem,env(safe-area-inset-bottom))] flex min-h-0 min-w-0 flex-1 flex-row overflow-clip rounded-xl bg-background md:ml-0"
       data-testid="shell-panel"
     >
       <!-- The page's own width is the query container: pages lay out by @-variants (@3xl:, @5xl:),

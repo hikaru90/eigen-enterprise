@@ -27,6 +27,7 @@ export const EXCLUDED: readonly { path: string; reason: string }[] = [
     reason: 'e2e harness routes, dev-mode test pages only',
   },
   { path: 'src/routes/e2e/', reason: 'Playwright specs and helpers' },
+  { path: 'src/routes/(nucleus)/kit/', reason: 'the kit gallery: made-up sample content showing every component (owner 2026-12-22)' },
   { path: '*/fixtures/', reason: 'test fixtures (contracts, module-host, e2e)' },
   { path: '*-harness.svelte', reason: 'component-test harnesses, mounted only by specs' },
   { path: '*-fixtures.ts', reason: 'spec fixtures' },

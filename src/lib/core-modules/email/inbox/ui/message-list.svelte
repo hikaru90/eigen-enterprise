@@ -71,7 +71,7 @@
           aria-current={selectedId === msg.id ? 'true' : undefined}
           data-testid={`inbox-item-${msg.id}`}
           data-unread={msg.unread}
-          class="grid min-w-0 flex-1 grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 {ontoggle ? 'pr-4 pl-3' : 'px-4'} py-2.5 md:grid-cols-[minmax(9rem,13rem)_minmax(0,1fr)_auto] md:items-center outline-none hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset {selectedId ===
+          class="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 {ontoggle ? 'pr-4 pl-3' : 'px-4'} py-2.5 md:grid-cols-[minmax(9rem,13rem)_minmax(0,1fr)_auto] md:items-center outline-none hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset {selectedId ===
           msg.id
             ? 'bg-muted'
             : ''}"
