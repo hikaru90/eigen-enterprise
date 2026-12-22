@@ -171,6 +171,8 @@ describe('Settings → Plugins (owner and admins)', () => {
         [
           'assistant',
           'brand',
+          // Business ledger: an official module since 2026-12-22, seeded on.
+          'business-ledger',
           'calendar',
           'calls',
           'contacts',

@@ -21,7 +21,7 @@ const { roleMock } = vi.hoisted(() => ({ roleMock: vi.fn(async (_id: string): Pr
 vi.mock('$lib/server/auth/user-role', async (importOriginal) => {
   const { isAdminRole } = await import('$lib/server/auth/roles')
   const { kernelRolesFor } = await importOriginal<typeof import('$lib/server/auth/user-role')>()
-  return { getUserRole: roleMock, isUserAdmin: async (id: string) => isAdminRole(await roleMock(id)), kernelRolesFor }
+  return { isAdminRole, getUserRole: roleMock, isUserAdmin: async (id: string) => isAdminRole(await roleMock(id)), kernelRolesFor }
 })
 vi.mock('$lib/server/members', () => ({
   humanActor: async (id: string) => ({ id, role: await roleMock(id) }),
@@ -80,6 +80,7 @@ import { _exportDeps, load as exportPage } from './settings/export/+page.server'
 import { _privacyDeps, load as members } from './settings/members/+page.server'
 import { load as modules } from './settings/modules/+page.server'
 import { bindTestReaderLocale } from '../../../contracts/sdk/official/test-kernel'
+import { bindPageActions, pageActions } from '../../../contracts/sdk/official/pages'
 import { _securityDeps, load as security } from './settings/security/+page.server'
 import { load as signInApps } from './settings/sign-in-apps/+page.server'
 import { _updatesDeps, load as updates } from './settings/updates/+page.server'
@@ -121,8 +122,8 @@ await (await loadOfficialDefinition('repos')).tools({
   data: { db: pastTheGuard },
 })
 const driveGithub = await bundlePage('repos', '/drive/github')
-// Website (hikaru90/ee-mod-website) and Brand (hikaru90/ee-mod-brand): their tables are past their guards.
-for (const id of ['website', 'brand']) {
+// Website, Brand and Business ledger (hikaru90/ee-mod-<id>): their tables are past their guards.
+for (const id of ['website', 'brand', 'business-ledger']) {
   await (await loadOfficialDefinition(id)).tools({
     moduleId: id,
     activations: { get: async () => true },
@@ -133,6 +134,9 @@ for (const id of ['website', 'brand']) {
 const website = await bundlePage('website', '/m/website')
 const brandExtract = await bundlePage('brand', '/brand/extract')
 const brandEditor = await bundlePage('brand', '/brand/editor/[setId]')
+// The invoices page reads through the tools as the person: that is past its guard.
+bindPageActions({ ...pageActions(), runAsPerson: async () => pastTheGuard() })
+const invoices = await bundlePage('business-ledger', '/m/business-ledger/invoices')
 
 /** The real load of every guarded page (GUARDED_PAGES), at a path below its prefix. */
 const LOADS: Record<string, { path: string; load: Load }> = {
@@ -147,6 +151,7 @@ const LOADS: Record<string, { path: string; load: Load }> = {
   '/settings/security': { path: '/settings/security', load: security as Load },
   '/settings/sign-in-apps': { path: '/settings/sign-in-apps', load: signInApps as Load },
   '/settings/updates': { path: '/settings/updates', load: updates as Load },
+  '/m/business-ledger/invoices': { path: '/m/business-ledger/invoices', load: invoices as Load },
   '/m/website': { path: '/m/website', load: website as Load },
   '/brand/extract': { path: '/brand/extract', load: brandExtract as Load },
   // A malformed set id is the editor's own 404 — past the guard.
