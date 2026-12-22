@@ -778,11 +778,43 @@
           />
         {/if}
       </Button>
+      {#snippet sidebarToggleBody(withLabel: boolean)}
+        {#if sidebarCollapsed}
+          <PanelLeftOpen aria-hidden="true" strokeWidth={1.75} />
+          <!-- The sidebar's avatars are put away with it: how many are at work stays on its toggle. -->
+          {#if atWork > 0}
+            <Badge
+              variant="outline"
+              class="pointer-events-none absolute -top-2 -right-2 bg-card"
+              data-testid={withLabel ? 'shell-sidebar-presence' : undefined}
+              aria-hidden="true">{atWork}</Badge
+            >
+          {/if}
+        {:else}
+          <PanelLeftClose aria-hidden="true" strokeWidth={1.75} />
+        {/if}
+        {#if withLabel}<span aria-hidden="true">{m.nav_shell_menu_label()}</span>{/if}
+      {/snippet}
+      <!-- Tablets (md..lg, owner 2026-12-22: the Ask field read "Ask t" on an iPad): the sidebar toggle's icon alone. -->
+      <Button
+        variant="outline"
+        size="icon"
+        class="relative hidden md:inline-flex lg:hidden"
+        aria-label={toggleLabel}
+        aria-expanded={!sidebarCollapsed}
+        aria-controls="shell-sidebar"
+        aria-keyshortcuts="Meta+Backslash Control+Backslash"
+        title={sidebarCollapsed ? m.nav_shell_expand_sidebar() : m.nav_shell_collapse_sidebar()}
+        onclick={toggleSidebar}
+        data-testid="shell-sidebar-toggle-icon"
+      >
+        {@render sidebarToggleBody(false)}
+      </Button>
       <!-- Desktop: collapse / expand the sidebar (⌘\ / Ctrl+\). The mirror of the Chat toggle on the
            right (owner 2026-12-20): a kit Button, icon then "Menu". -->
       <Button
         variant="outline"
-        class="relative hidden md:inline-flex"
+        class="relative hidden lg:inline-flex"
         aria-label={toggleLabel}
         aria-expanded={!sidebarCollapsed}
         aria-controls="shell-sidebar"
@@ -791,21 +823,7 @@
         onclick={toggleSidebar}
         data-testid="shell-sidebar-toggle"
       >
-        {#if sidebarCollapsed}
-          <PanelLeftOpen aria-hidden="true" strokeWidth={1.75} />
-          <!-- The sidebar's avatars are put away with it: how many are at work stays on its toggle. -->
-          {#if atWork > 0}
-            <Badge
-              variant="outline"
-              class="pointer-events-none absolute -top-2 -right-2 bg-card"
-              data-testid="shell-sidebar-presence"
-              aria-hidden="true">{atWork}</Badge
-            >
-          {/if}
-        {:else}
-          <PanelLeftClose aria-hidden="true" strokeWidth={1.75} />
-        {/if}
-        <span aria-hidden="true">{m.nav_shell_menu_label()}</span>
+        {@render sidebarToggleBody(true)}
       </Button>
       <div class="flex min-w-0 flex-1 justify-center">
         {#if assistant}
@@ -843,11 +861,11 @@
       {/if}
       {#if assistant}
         <!-- The chat panel's toggle, top right beside the bell (owner 2026-12-20), not next to the Ask pill. -->
-        <!-- Phones (owner 2026-12-22: the Ask field was 12px wide on an iPhone SE): the icon alone, like Menu. -->
+        <!-- Phones and tablets (owner 2026-12-22: the Ask field was 12px wide on an iPhone SE, "Ask t" on an iPad): the icon alone below lg. -->
         <Button
           variant="outline"
           size="icon"
-          class="md:hidden"
+          class="lg:hidden"
           aria-label={assistant.open ? m.chat_panel_close() : m.chat_panel_open()}
           aria-expanded={assistant.open}
           aria-controls="assistant-panel"
@@ -862,7 +880,7 @@
         </Button>
         <Button
           variant="outline"
-          class="hidden md:inline-flex"
+          class="hidden lg:inline-flex"
           aria-label={assistant.open ? m.chat_panel_close() : m.chat_panel_open()}
           aria-expanded={assistant.open}
           aria-controls="assistant-panel"
