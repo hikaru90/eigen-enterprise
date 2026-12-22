@@ -10,8 +10,8 @@ vi.mock('$app/forms', () => ({
 }))
 
 /**
- * Settings → AI provider (CB1): the "Use eigenInference" switch, the role slots as dropdowns
- * from the curated pool, the install's fixed embedding model, and the company's own keys under
+ * Settings → AI provider (CB1): the "Use eigenInference" switch, a picker per role with every
+ * model of the company's own provider, the install's fixed embedding model, and the company's own keys under
  * Advanced. Real Svelte in a real browser; form posts are caught at the submit event.
  */
 
@@ -54,6 +54,12 @@ function data(over: Record<string, unknown> = {}, ai: Record<string, unknown> = 
       provider: 'endpoint',
       providerLabel: 'api.opper.ai',
       endpointError: null,
+      ownModels: [
+        { id: '~deepseek/deepseek-flash-latest', kinds: ['chat'], voices: [], chat: true },
+        { id: 'vendor/any-model', kinds: ['chat'], voices: [], chat: true },
+        { id: 'vendor/speaks', kinds: ['tts'], voices: ['anna', 'ben'], chat: false },
+      ],
+      ttsVoice: null,
       eigenInferenceAvailable: true,
       embeddingModel: 'qwen/qwen3-embedding-8b',
       slots: [
@@ -90,35 +96,41 @@ describe('Settings → AI provider', () => {
     expect(document.querySelector('[data-testid="embedding-slot"]')).toBeNull()
   })
 
-  it('on its own key: one dropdown per role slot, each set to the model the company runs on', async () => {
+  it('on its own key: one picker per role, each showing the model the company runs on', async () => {
     render(AiPage, props(data({}, { useEigenInference: false })))
-    await expect.element(page.getByLabelText('Chat', { exact: true })).toHaveValue('~deepseek/deepseek-flash-latest')
-    await expect.element(page.getByLabelText('Speech to text')).toHaveValue('mistral/voxtral-mini-transcribe-3-0')
-    await expect.element(page.getByLabelText('Text to speech')).toHaveValue('mistral/voxtral-mini-tts-3-0')
-    await expect.element(page.getByLabelText('Decisions')).toHaveValue('ovhcloud/clef-flash')
-    await expect.element(page.getByRole('option', { name: '~deepseek/deepseek-flash-latest (recommended)' })).toBeInTheDocument()
+    await expect.element(page.getByTestId('slot-chat')).toHaveTextContent('~deepseek/deepseek-flash-latest')
+    await expect.element(page.getByTestId('slot-stt')).toHaveTextContent('mistral/voxtral-mini-transcribe-3-0')
+    await expect.element(page.getByTestId('slot-tts')).toHaveTextContent('mistral/voxtral-mini-tts-3-0')
+    await expect.element(page.getByTestId('slot-decision')).toHaveTextContent('ovhcloud/clef-flash')
   })
 
-  it("on its own key a stored pick the endpoint doesn't list is shown as not available, never as another model", async () => {
+  it('a role nobody chose a model for says so', async () => {
+    const slots = data().ai.slots.map((slot) => (slot.slot === 'stt' ? { slot: 'stt', model: '', pick: null, options: [], available: false } : slot))
+    render(AiPage, props(data({}, { useEigenInference: false, slots })))
+    await expect.element(page.getByTestId('slot-stt')).toHaveTextContent('Choose a model')
+    await expect.element(page.getByTestId('slot-empty-stt')).toBeInTheDocument()
+  })
+
+  it("a known model the endpoint doesn't list is shown as not available, never as another model", async () => {
     const slots = data().ai.slots.map((slot) =>
       slot.slot === 'chat'
         ? { slot: 'chat', model: 'qwen/qwen3.8-flash', pick: 'qwen/qwen3.8-flash', options: [option('~deepseek/deepseek-flash-latest', true)], available: false }
         : slot,
     )
     render(AiPage, props(data({}, { useEigenInference: false, slots })))
-    await expect.element(page.getByLabelText('Chat', { exact: true })).toHaveValue('qwen/qwen3.8-flash')
-    await expect.element(page.getByRole('option', { name: 'qwen/qwen3.8-flash (not available)' })).toBeDisabled()
+    await expect.element(page.getByTestId('slot-chat')).toHaveTextContent('qwen/qwen3.8-flash')
     await expect.element(page.getByTestId('slot-unavailable-chat')).toHaveTextContent(/not available on api\.opper\.ai.*Pick another model/)
-    await userEvent.selectOptions(page.getByLabelText('Chat', { exact: true }), '~deepseek/deepseek-flash-latest')
-    expect(submitted).toEqual([{ action: '?/setSlot', fields: { slot: 'chat', model: '~deepseek/deepseek-flash-latest' } }])
   })
 
-  it('embedding is not a dropdown: the install’s model is shown as fixed', async () => {
-    render(AiPage, props(data({}, { useEigenInference: false })))
+  it('the fixed embedding model is shown, not offered; while none is fixed it can be chosen', async () => {
+    const fixed = render(AiPage, props(data({}, { useEigenInference: false })))
     const embedding = page.getByTestId('embedding-slot')
     await expect.element(embedding).toHaveTextContent('qwen/qwen3-embedding-8b')
     await expect.element(embedding).toHaveTextContent('Fixed for this install')
-    expect(document.querySelectorAll('[data-testid="embedding-slot"] select')).toHaveLength(0)
+    expect(document.querySelector('[data-testid="slot-embedding"]')).toBeNull()
+    fixed.unmount()
+    render(AiPage, props(data({}, { useEigenInference: false, embeddingModel: null })))
+    await expect.element(page.getByTestId('slot-embedding')).toHaveTextContent('Choose a model')
   })
 
   it('the switch posts the opposite of its state', async () => {
@@ -127,10 +139,19 @@ describe('Settings → AI provider', () => {
     expect(submitted).toEqual([{ action: '?/setEigenInference', fields: { on: 'false' } }])
   })
 
-  it('picking a model in a dropdown saves that slot right away', async () => {
+  it('picking any model of the provider saves that role right away', async () => {
     render(AiPage, props(data({}, { useEigenInference: false })))
-    await userEvent.selectOptions(page.getByLabelText('Chat', { exact: true }), 'qwen/qwen3.8-flash')
-    expect(submitted).toEqual([{ action: '?/setSlot', fields: { slot: 'chat', model: 'qwen/qwen3.8-flash' } }])
+    await userEvent.click(page.getByTestId('slot-chat'))
+    await userEvent.click(page.getByText('vendor/any-model'))
+    await vi.waitFor(() => expect(submitted).toEqual([{ action: '?/setSlot', fields: { slot: 'chat', model: 'vendor/any-model' } }]))
+  })
+
+  it('a model the list does not have can be typed', async () => {
+    render(AiPage, props(data({}, { useEigenInference: false })))
+    await userEvent.click(page.getByTestId('slot-chat'))
+    await userEvent.fill(page.getByPlaceholder('Search or type a name'), 'my/own')
+    await userEvent.click(page.getByTestId('slot-chat-typed'))
+    await vi.waitFor(() => expect(submitted).toEqual([{ action: '?/setSlot', fields: { slot: 'chat', model: 'my/own' } }]))
   })
 
   it('says so when eigenInference is on but this server has no eigenInference yet', async () => {
@@ -210,7 +231,7 @@ describe('Settings → AI provider', () => {
   it('a member sees the choices but cannot change them, and no keys', async () => {
     render(AiPage, props(data({ isAdmin: false, canManageAi: false, isOwner: false }, { useEigenInference: false })))
     await expect.element(page.getByRole('switch', { name: 'Use eigenInference' })).toBeDisabled()
-    await expect.element(page.getByLabelText('Chat', { exact: true })).toBeDisabled()
+    await expect.element(page.getByTestId('slot-chat')).toBeDisabled()
     await expect.element(page.getByTestId('advanced-owner-only')).toBeVisible()
     expect(document.querySelector('[data-testid="llm-endpoint"]')).toBeNull()
   })

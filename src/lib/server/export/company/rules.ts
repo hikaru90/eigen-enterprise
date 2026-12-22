@@ -414,7 +414,7 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   recap_company_settings: full,
   recap_deliveries: priv(always),
 
-  // --- Business ledger (0299, 0300, 0302): the hash-chained events, the archived documents (their
+  // --- Business ledger (0299, 0300, 0303): the hash-chained events, the archived documents (their
   // bytes travel as files/blobs/archive/, files.ts) and the invoices. Kept by law, the company's in full.
   ledger_events: full,
   ledger_heads: full,

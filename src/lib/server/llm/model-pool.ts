@@ -1,12 +1,12 @@
 /**
- * The curated model pool (plan/phase-company-brain.md §6, CB1): every model eigenEnterprise
- * may call, by role slot. A slot never holds a model that is not listed here — Settings → AI
- * only offers these, the gateway refuses anything else, and the pool grows only by a commit
- * that names the date the model was vetted.
+ * The curated model pool (plan/phase-company-brain.md §6, CB1): every model eigenInference may call,
+ * by role slot; the gateway refuses anything else there, and the pool grows only by a commit that
+ * names the date the model was vetted. On its own key a company fills every slot with any model of its
+ * provider (owner, 2026-12-22); there the pool only says which ones we know work and their traits.
  *
  * A pool id is the model's canonical name (`vendor/model`). Each
  * entry declares which providers serve it and under which id ({@link PoolModel.routes}), and
- * each provider recommends exactly one model per slot. A company's stored pick is a pool id; the
+ * each provider recommends exactly one model per slot. A stored pick of a pool model is its pool id; the
  * provider's id is only what goes on the wire ({@link providerRoute}).
  *
  * - `endpoint`: the canonical ids, for the chat and embedding models: a company's own endpoint (a

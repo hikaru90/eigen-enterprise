@@ -741,6 +741,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/settings/llm ?/setEigenInference': tool('settings.update'),
   '/(nucleus)/settings/llm ?/setMemberAiCap': tool('settings.member_ai_cap_set'),
   '/(nucleus)/settings/llm ?/setSlot': tool('settings.update'),
+  '/(nucleus)/settings/llm ?/setTtsVoice': tool('settings.update'),
   '/(nucleus)/settings/modules/company ?/acceptSharing': tool('modules.accept_sharing'),
   '/(nucleus)/settings/modules/company ?/deploy': tool('modules.deploy'),
   '/(nucleus)/settings/modules/company ?/remove': tool('modules.remove'),
@@ -807,6 +808,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   // ─── Onboarding ───────────────────────────────────────────────────────────
   '/api/onboarding/mail POST': human(PROVIDER_SECRET),
   '/api/onboarding/provider POST': human(PROVIDER_SECRET),
+  '/api/onboarding/provider/models POST': human(PROVIDER_SECRET),
   '/api/onboarding/welcome POST': noEffect(VIEW_STATE),
   '/api/onboarding/member-welcome POST': noEffect(MEMBER_FIRST_RUN),
 

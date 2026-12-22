@@ -16,7 +16,7 @@ import { exportYear } from './export'
 import * as s from './service'
 
 /**
- * The invoice service on the test database (migration 0302). The tables refuse deletes, so each case
+ * The invoice service on the test database (migration 0303). The tables refuse deletes, so each case
  * starts empty by truncating as superuser with the triggers off. Shares the ledger and archive tables
  * with archive/service.pg.spec.ts and ledger.pg.spec.ts: must not run in parallel with them.
  */

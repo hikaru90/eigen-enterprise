@@ -34,7 +34,7 @@ const FORBIDDEN = [
   /DELETE\s+FROM\s+"?archive_(documents|holds|counters)"?\b/i,
   /TRUNCATE\s+(TABLE\s+)?"?archive_\w+"?/i,
   /\.delete\(\s*archive(Blobs|MetadataVersions|Renditions|Links|Documents|Holds|Counters)\b/,
-  // Invoices (migration 0302): a payment is taken back by a reversing entry; numbers and invoices are never truncated.
+  // Invoices (migration 0303): a payment is taken back by a reversing entry; numbers and invoices are never truncated.
   /UPDATE\s+"?invoice_payments"?\b/i,
   /DELETE\s+FROM\s+"?invoice_(payments|counters)"?\b/i,
   /TRUNCATE\s+(TABLE\s+)?"?invoice(s|_payments|_counters)"?\b/i,

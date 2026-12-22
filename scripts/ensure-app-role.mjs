@@ -55,7 +55,7 @@ try {
     )
     await sql.unsafe(`REVOKE DELETE, TRUNCATE ON public.archive_documents, public.archive_holds, public.archive_counters FROM eigen_app`)
   }
-  // Invoices (migration 0302): payments are append-only, number counters are never deleted.
+  // Invoices (migration 0303): payments are append-only, number counters are never deleted.
   const [{ invoices }] = await sql`SELECT to_regclass('public.invoice_payments') IS NOT NULL AS invoices`
   if (invoices) {
     await sql.unsafe(`REVOKE UPDATE, DELETE, TRUNCATE ON public.invoice_payments FROM eigen_app`)

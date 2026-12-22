@@ -1,4 +1,5 @@
-import { BYOK_ENDPOINT_PROVIDER } from '$lib/server/llm/types'
+import { OWN_MODEL_SLOTS } from '$lib/ai/own-models'
+import type { OwnModels, OwnProvider } from '$lib/server/llm/company-ai-settings'
 import type { ResolvedLlmConfig } from '$lib/server/llm/types'
 
 export type ProviderInput = {
@@ -9,7 +10,23 @@ export type ProviderInput = {
   modelEmbedding: string | null
 }
 
-/** The credential shape: an own endpoint needs an address and a key; another provider id also its chat and embedding models. */
+/** The setup's own key: an address and a key, and (to save it) a model for every category. */
+export function parseOwnProviderInput(body: unknown): { endpoint: OwnProvider; models: OwnModels | null; voice: string | null } | { error: string } {
+  const raw = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>
+  const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+  const baseUrl = text(raw.baseUrl).replace(/\/+$/, '')
+  if (!/^https?:\/\//.test(baseUrl) || !URL.canParse(baseUrl)) return { error: 'The address must be a full URL, starting with https://' }
+  if (!text(raw.apiKey)) return { error: 'API key is required.' }
+  const endpoint = { baseUrl, apiKey: text(raw.apiKey) }
+  if (raw.models === undefined) return { endpoint, models: null, voice: null }
+  const given = (typeof raw.models === 'object' && raw.models !== null ? raw.models : {}) as Record<string, unknown>
+  const models = Object.fromEntries(OWN_MODEL_SLOTS.map((slot) => [slot, text(given[slot])])) as OwnModels
+  const missing = OWN_MODEL_SLOTS.filter((slot) => !models[slot])
+  if (missing.length) return { error: `Choose a model for every category (missing: ${missing.join(', ')}).` }
+  return { endpoint, models, voice: text(raw.voice) || null }
+}
+
+/** A scripted install's credential: a provider with its chat and embedding models. */
 export function parseProviderInput(body: unknown): { config: ResolvedLlmConfig } | { error: string } {
   if (typeof body !== 'object' || body === null) {
     return { error: 'Invalid request body.' }
@@ -32,11 +49,6 @@ export function parseProviderInput(body: unknown): { config: ResolvedLlmConfig }
   }
   if (!apiKey) {
     return { error: 'API key is required.' }
-  }
-
-  // An own endpoint without models: the pool picks from what it lists (the route checks that it does).
-  if (provider === BYOK_ENDPOINT_PROVIDER && !modelChat && !modelEmbedding) {
-    return { config: { provider, baseUrl: baseUrl.replace(/\/+$/, ''), apiKey, modelChat: null, modelEmbedding: null } }
   }
 
   if (!modelChat) {

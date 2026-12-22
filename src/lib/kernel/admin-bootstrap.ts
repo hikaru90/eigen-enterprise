@@ -285,6 +285,7 @@ function liveSettingsPort(): SettingsPort {
     person: async (id) => (await live()).person(id),
     read: async () => (await live()).read(),
     apply: async (change, actor) => (await live()).apply(change, actor),
+    models: async (query) => (await live()).models(query),
   }
 }
 

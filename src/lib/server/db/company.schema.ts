@@ -28,8 +28,8 @@ export const companyProfile = pgTable('company_profile', {
 
 /**
  * eigenInference and the model slots (migration 0160, plan/phase-company-brain.md §6): one row
- * ('company'). `useEigenInference` is the Settings → AI switch; the four choosable slots hold a
- * model from the pool (`src/lib/server/llm/model-pool.ts`), null = the pool's pick. The
+ * ('company'). `useEigenInference` is the Settings → AI switch; the four choosable slots hold the
+ * model the company chose on its own key, null = the pool's pick (`src/lib/server/llm/model-pool.ts`). The
  * embedding model is fixed per install: set once on first resolution, never through Settings.
  * Company-level table (no RLS).
  */
@@ -40,6 +40,8 @@ export const companyAi = pgTable('company_ai', {
   sttModel: text('stt_model'),
   ttsModel: text('tts_model'),
   decisionModel: text('decision_model'),
+  /** The voice of the text-to-speech model on the company's own key (migration 0302); null = none chosen. */
+  ttsVoice: text('tts_voice'),
   embeddingModel: text('embedding_model'),
   /** Per-person daily AI cap in USD for role `member` (migration 0167, DC3); null = no cap. */
   memberDailyCapUsd: numeric('member_daily_cap_usd', { precision: 12, scale: 4 }),

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tick } from 'svelte'
+  import { modelsForSlot } from '$lib/ai/own-models'
   import { Heading } from '$lib/components/ui/typography'
   import type { ActionData, PageData } from './$types'
   import { enhance } from '$app/forms'
@@ -8,6 +10,7 @@
   import AiMonthlyLimit from '$lib/components/settings/ai-monthly-limit.svelte'
   import AiReplyBudget from '$lib/components/settings/ai-reply-budget.svelte'
   import MemberAiCap from '$lib/components/settings/member-ai-cap.svelte'
+  import ModelPicker from '$lib/components/settings/model-picker.svelte'
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import SpeechStatus from '$lib/components/settings/speech-status.svelte'
   import { Button } from '$lib/components/ui/button'
@@ -32,10 +35,29 @@
     data.ai.useEigenInference && !data.ai.eigenInferenceAvailable,
   )
 
-  /** A dropdown saves as soon as a model is picked: the change submits its own form. */
-  function submitOnChange(event: Event & { currentTarget: HTMLSelectElement }) {
-    event.currentTarget.form?.requestSubmit()
+  /** What was just picked, shown while its form saves. */
+  let picked = $state<Record<string, string>>({})
+
+  /** A pick saves at once: it submits its own form. */
+  async function pick(field: string, value: string) {
+    picked[field] = value
+    await tick()
+    const form = document.getElementById(`form-${field}`)
+    if (form instanceof HTMLFormElement) form.requestSubmit()
   }
+
+  const saveSlot = (field: string) => () => async ({ update }: { update: () => Promise<void> }) => {
+    await update()
+    delete picked[field]
+  }
+
+  const idsFor = (slot: Parameters<typeof modelsForSlot>[1]) => modelsForSlot(data.ai.ownModels, slot).map((o) => o.id)
+  const ttsModel = $derived(data.ai.slots.find((s) => s.slot === 'tts')?.model ?? '')
+  /** The voices of the chosen speech model; null = it speaks in its own. */
+  const voices = $derived.by(() => {
+    const listed = data.ai.ownModels.find((o) => o.id === ttsModel)
+    return listed ? listed.voices : []
+  })
 </script>
 
 <svelte:head>
@@ -115,35 +137,31 @@
           {@const current = slot.options.find((o) => o.id === slot.model)}
           <li class="px-4 py-3">
             <form
+              id="form-{slot.slot}"
               method="post"
               action="?/setSlot"
-              use:enhance
-              class="grid gap-1.5 sm:grid-cols-[12rem_1fr] sm:items-center"
+              use:enhance={saveSlot(slot.slot)}
+              class="grid gap-1.5 sm:grid-cols-[12rem_minmax(0,1fr)] sm:items-center"
             >
               <input type="hidden" name="slot" value={slot.slot} />
+              <input type="hidden" name="model" value={picked[slot.slot] ?? slot.model} />
               <div>
                 <Label for="slot-{slot.slot}">{meta?.label() ?? slot.slot}</Label>
                 <p class="text-xs text-muted-foreground">{meta?.hint()}</p>
               </div>
-              <div class="space-y-1">
-                <select
+              <div class="min-w-0 space-y-1">
+                <ModelPicker
                   id="slot-{slot.slot}"
-                  name="model"
-                  value={slot.model}
+                  options={idsFor(slot.slot)}
+                  recommended={slot.options.map((o) => o.id)}
+                  value={picked[slot.slot] ?? slot.model}
+                  placeholder={m.settings_llm_model_none()}
                   disabled={!data.canManageAi}
-                  onchange={submitOnChange}
-                  class="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:ring-2 -ring disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {#if !slot.available}
-                    <option value={slot.model} disabled>{m.settings_llm_not_available({ model: slot.model })}</option>
-                  {/if}
-                  {#each slot.options as option (option.id)}
-                    <option value={option.id}
-                      >{option.recommended ? m.settings_llm_recommended({ model: option.id }) : option.id}</option
-                    >
-                  {/each}
-                </select>
-                {#if !slot.available}
+                  onpick={(model) => pick(slot.slot, model)}
+                />
+                {#if !slot.model && !data.ai.endpointError}
+                  <p class="text-xs text-destructive" data-testid="slot-empty-{slot.slot}">{m.settings_llm_model_missing()}</p>
+                {:else if slot.model && !slot.available}
                   <ErrorNotice
                     testid="slot-unavailable-{slot.slot}"
                     error={data.canManageAi
@@ -157,19 +175,61 @@
               </div>
             </form>
           </li>
+          {#if slot.slot === 'tts' && slot.model && voices}
+            <li class="px-4 py-3">
+              <form
+                id="form-voice"
+                method="post"
+                action="?/setTtsVoice"
+                use:enhance={saveSlot('voice')}
+                class="grid gap-1.5 sm:grid-cols-[12rem_minmax(0,1fr)] sm:items-center"
+              >
+                <input type="hidden" name="voice" value={picked.voice ?? data.ai.ttsVoice ?? ''} />
+                <div>
+                  <Label for="slot-voice">{m.settings_llm_voice()}</Label>
+                  <p class="text-xs text-muted-foreground">{m.settings_llm_voice_hint()}</p>
+                </div>
+                <ModelPicker
+                  id="slot-voice"
+                  options={voices}
+                  value={picked.voice ?? data.ai.ttsVoice ?? ''}
+                  placeholder={m.settings_llm_voice_none()}
+                  disabled={!data.canManageAi}
+                  onpick={(voice) => pick('voice', voice)}
+                />
+              </form>
+            </li>
+          {/if}
         {/each}
         <li
-          class="grid gap-1.5 px-4 py-3 sm:grid-cols-[12rem_1fr] sm:items-center"
+          class="grid gap-1.5 px-4 py-3 sm:grid-cols-[12rem_minmax(0,1fr)] sm:items-center"
           data-testid="embedding-slot"
         >
           <div>
             <p class="type-label">{m.settings_llm_search()}</p>
             <p class="text-xs text-muted-foreground">{m.settings_llm_search_hint()}</p>
           </div>
-          <div class="space-y-1">
-            <p class="font-mono text-sm">{data.ai.embeddingModel ?? m.settings_llm_set_on_first_use()}</p>
+          <div class="min-w-0 space-y-1">
+            {#if data.ai.embeddingModel}
+              <p class="font-mono text-sm break-all">{data.ai.embeddingModel}</p>
+            {:else if data.ai.slots.length === 0}
+              <p class="text-sm">{m.settings_llm_set_on_first_use()}</p>
+            {:else}
+              <form id="form-embedding" method="post" action="?/setSlot" use:enhance={saveSlot('embedding')}>
+                <input type="hidden" name="slot" value="embedding" />
+                <input type="hidden" name="model" value={picked.embedding ?? ''} />
+                <ModelPicker
+                  id="slot-embedding"
+                  options={idsFor('embedding')}
+                  value={picked.embedding ?? ''}
+                  placeholder={m.settings_llm_model_none()}
+                  disabled={!data.canManageAi}
+                  onpick={(model) => pick('embedding', model)}
+                />
+              </form>
+            {/if}
             <p class="text-xs text-muted-foreground">
-              {m.settings_llm_embedding_fixed()}
+              {data.ai.embeddingModel ? m.settings_llm_embedding_fixed() : m.settings_llm_embedding_once()}
             </p>
           </div>
         </li>

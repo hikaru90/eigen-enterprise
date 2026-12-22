@@ -11,7 +11,9 @@ import { setActiveLlmProvider } from '$lib/server/llm/active-provider'
 import {
   CompanyAiInputError,
   readCompanyAiView,
+  searchCompanyModels,
   setCompanySlotModel,
+  setCompanyTtsVoice,
   setCompanyUseEigenInference,
 } from '$lib/server/llm/company-ai-settings'
 import { companyOwnerId, onCompanyProvider } from '$lib/server/llm/company-provider'
@@ -71,6 +73,7 @@ async function read(): Promise<SettingsView> {
           options: options.map((o) => o.id),
         })),
         embeddingModel: companyAi.useEigenInference ? null : companyAi.embeddingModel,
+        ttsVoice: companyAi.ttsVoice,
         // The same default the gateway applies when no row exists (llm-client resolveActiveProviderLlmConfig).
         activeProvider: active?.provider ?? BYOK_ENDPOINT_PROVIDER,
         // the company's source (CB1), not the owner's old per-account billing mode
@@ -172,6 +175,9 @@ async function apply(change: SettingChange, actorUserId: string): Promise<void> 
         throw err
       }
       return
+    case 'ai_tts_voice':
+      await withDbUser(actorUserId, () => setCompanyTtsVoice(change.value, actorUserId))
+      return
   }
 }
 
@@ -190,4 +196,12 @@ export const agentSettingsPort: SettingsPort = {
   },
   read,
   apply,
+  models: async (query) => {
+    try {
+      return await searchCompanyModels(query)
+    } catch (err) {
+      if (err instanceof CompanyAiInputError) throw new KernelError('invalid_input', err.message)
+      throw err
+    }
+  },
 }

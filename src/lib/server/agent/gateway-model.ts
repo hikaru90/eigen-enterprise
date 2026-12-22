@@ -690,5 +690,9 @@ export function createGatewayModelCatalog(deps: GatewayModelDeps): Models {
       api: createGatewayProviderApi(deps),
     }),
   )
+  // On its own key a company runs any chat model of its provider; the gateway decides per call what may run.
+  const known = models.getModel.bind(models)
+  models.getModel = ((provider: string, id: string) =>
+    known(provider, id) ?? (provider === GATEWAY_PROVIDER_ID ? gatewayModelDescriptor(id) : undefined)) as typeof models.getModel
   return models
 }

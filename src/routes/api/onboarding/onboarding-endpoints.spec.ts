@@ -3,19 +3,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const {
   saveProviderConfigMock,
   isByokUiEnabledMock,
-  endpointModelIdsMock,
+  setUpOwnProviderMock,
+  ownerIdMock,
   authDbMock,
 } = vi.hoisted(() => ({
   saveProviderConfigMock: vi.fn(),
   isByokUiEnabledMock: vi.fn(),
-  endpointModelIdsMock: vi.fn(),
+  setUpOwnProviderMock: vi.fn(),
+  ownerIdMock: vi.fn(),
   authDbMock: {},
 }))
 
 vi.mock('$lib/server/llm/save-provider-config', () => ({
   saveProviderConfig: saveProviderConfigMock,
 }))
-vi.mock('$lib/server/llm/endpoint-models', () => ({ endpointModelIds: endpointModelIdsMock }))
+vi.mock('$lib/server/llm/company-ai-settings', () => ({ setUpOwnProvider: setUpOwnProviderMock }))
+vi.mock('$lib/server/llm/company-provider', () => ({ companyOwnerId: ownerIdMock }))
 vi.mock('$lib/server/settings/byok-ui', () => ({ isByokUiEnabled: isByokUiEnabledMock }))
 vi.mock('$lib/server/db/auth-db', () => ({ authDb: authDbMock }))
 
@@ -97,27 +100,27 @@ describe('onboarding provider endpoints', () => {
       expect(saveProviderConfigMock).not.toHaveBeenCalled()
     })
 
-    describe('the setup’s own key: an address and a key, no models named', () => {
-      const own = (baseUrl: string) => event({ provider: 'endpoint', baseUrl, modelChat: undefined, modelEmbedding: undefined })
+    describe('the setup’s own key: an address, a key and a model for every category', () => {
+      const models = { chat: 'gpt-5', decision: 'gpt-5', embedding: 'text-embedding-3-large', stt: 'whisper-1', tts: 'tts-1' }
+      const own = (over: Record<string, unknown> = {}) => event({ baseUrl: 'https://api.openai.com/v1', models, voice: 'alloy', ...over })
+      beforeEach(() => ownerIdMock.mockResolvedValue('u1'))
 
-      it('saves once the endpoint lists a pool chat and embedding model', async () => {
-        endpointModelIdsMock.mockResolvedValue(new Set(['mistral/deepseek-v4-1-flash-1017', 'ovhcloud/Qwen3-Embedding-8B']))
-        expect((await POST_PROVIDER(own('https://api.opper.ai/v3/compat'))).status).toBe(200)
-        expect(saveProviderConfigMock).toHaveBeenCalledWith(expect.objectContaining({ provider: 'endpoint', modelChat: undefined, modelEmbedding: undefined }))
+      it('saves any provider and any models the owner chose (owner, 2026-12-22)', async () => {
+        expect((await POST_PROVIDER(own())).status).toBe(200)
+        expect(setUpOwnProviderMock).toHaveBeenCalledWith({ baseUrl: 'https://api.openai.com/v1', apiKey: 'key-1', models, voice: 'alloy' }, 'u1')
       })
 
-      it('refuses an endpoint without them, saving nothing', async () => {
-        endpointModelIdsMock.mockResolvedValue(new Set(['vendor/other']))
-        const res = await POST_PROVIDER(own('https://gw.example.test/v1'))
+      it('refuses while a category is empty, saving nothing', async () => {
+        const res = await POST_PROVIDER(own({ models: { ...models, stt: '' } }))
         expect(res.status).toBe(400)
-        await expect(res.json()).resolves.toMatchObject({ error: expect.stringMatching(/lists none of the models we run on for chat/) })
-        expect(saveProviderConfigMock).not.toHaveBeenCalled()
+        await expect(res.json()).resolves.toMatchObject({ error: expect.stringMatching(/missing: stt/) })
+        expect(setUpOwnProviderMock).not.toHaveBeenCalled()
       })
 
-      it('takes a US provider like any other (owner, 2026-12-22: the company chooses)', async () => {
-        endpointModelIdsMock.mockResolvedValue(new Set(['openai/gpt-5-mini', 'qwen/qwen3-embedding-8b']))
-        expect((await POST_PROVIDER(own('https://openrouter.ai/api/v1'))).status).toBe(200)
-        expect(saveProviderConfigMock).toHaveBeenCalledWith(expect.objectContaining({ baseUrl: 'https://openrouter.ai/api/v1' }))
+      it('is the owner’s to do', async () => {
+        ownerIdMock.mockResolvedValue('someone-else')
+        expect((await POST_PROVIDER(own())).status).toBe(403)
+        expect(setUpOwnProviderMock).not.toHaveBeenCalled()
       })
     })
 

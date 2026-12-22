@@ -3,7 +3,7 @@ import { bigint, boolean, check, date, index, integer, jsonb, pgTable, text, tim
 import { archiveDocuments } from './archive.schema'
 
 /**
- * Invoices sent and received (migration 0302). Triggers: a final invoice's content never changes
+ * Invoices sent and received (migration 0303). Triggers: a final invoice's content never changes
  * and is never deleted, payments are append-only, numbers count up by one. Only
  * src/lib/server/invoices writes here; every write appends an `invoices` ledger event in the same
  * transaction. Actors are snapshots, no FK to user.

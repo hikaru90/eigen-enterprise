@@ -63,7 +63,7 @@
       >
         <span class="min-w-0">
           <span class="block font-medium text-foreground">{FEATURE_LABEL[s.feature]()}</span>
-          <span class="block truncate font-mono text-xs text-muted-foreground">{s.model}</span>
+          <span class="block truncate font-mono text-xs text-muted-foreground">{s.model || m.settings_llm_model_none()}</span>
         </span>
         {#if 'error' in s}
           <ErrorNotice

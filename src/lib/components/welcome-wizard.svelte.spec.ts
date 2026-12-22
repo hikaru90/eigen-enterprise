@@ -320,24 +320,41 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
     const connect = async (url: string) => {
       await page.getByRole('textbox', { name: 'Address' }).fill(url)
       await page.getByLabelText('API key').fill('key-1')
-      await page.getByRole('button', { name: 'Connect' }).click()
+      await page.getByRole('button', { name: 'Continue' }).click()
+    }
+    const offer = {
+      models: ['gpt-5', 'text-embedding-3-large', 'whisper-1', 'tts-1'].map((id) => ({ id, kinds: null, voices: [], chat: true })),
+      suggested: { chat: 'gpt-5', decision: 'gpt-5', embedding: 'text-embedding-3-large', stt: 'whisper-1', tts: null },
+      embeddingFixed: null,
     }
     const saved = () => fetchMock.mock.calls.filter(([url]) => url === '/api/onboarding/provider')
 
-    it('without working AI the tour asks for it: address and key, no provider list; connecting hands off with AI on', async () => {
+    it('without working AI the tour asks for it: address and key, then a model for every category; connecting hands off with AI on', async () => {
+      fetchMock.mockImplementation(async (url: string) => (url === '/api/onboarding/provider/models' ? json(200, offer) : json(200, { ok: true })))
       const oncomplete = vi.fn()
       render(WelcomeWizard, { ...FAST_OPENING, providerReady: false, displayName: 'Ada', oncomplete })
       await walkLines(LINES_WITHOUT_MAIL)
       await page.getByTestId('onboarding-continue').click()
       await expect.element(page.getByTestId('onboarding-key')).toBeInTheDocument()
-      await connect('https://api.opper.ai/v3/compat')
+      await connect('https://ai.example/v1')
+      await expect.element(page.getByTestId('key-model-chat')).toHaveTextContent('gpt-5')
+      // One category is still empty: nothing can be saved yet.
+      await expect.element(page.getByRole('button', { name: 'Connect' })).toBeDisabled()
+      await page.getByTestId('key-model-tts').click()
+      await page.getByRole('option', { name: 'tts-1' }).click()
+      await page.getByRole('button', { name: 'Connect' }).click()
       await handedOff(oncomplete)
-      expect(JSON.parse((saved()[0][1] as { body: string }).body)).toEqual({ provider: 'endpoint', baseUrl: 'https://api.opper.ai/v3/compat', apiKey: 'key-1' })
+      expect(JSON.parse((saved()[0][1] as { body: string }).body)).toEqual({
+        baseUrl: 'https://ai.example/v1',
+        apiKey: 'key-1',
+        models: { chat: 'gpt-5', decision: 'gpt-5', embedding: 'text-embedding-3-large', stt: 'whisper-1', tts: 'tts-1' },
+        voice: 'alloy',
+      })
     })
 
     it('a refused key shows why and stays; skipping ends the tour without AI', async () => {
       fetchMock.mockImplementation(async (url: string) =>
-        url === '/api/onboarding/provider' ? json(400, { error: 'The key was not accepted.' }) : json(200, { ok: true }),
+        url === '/api/onboarding/provider/models' ? json(400, { error: 'The key was not accepted.' }) : json(200, { ok: true }),
       )
       const oncomplete = vi.fn()
       render(WelcomeWizard, { ...FAST_OPENING, providerReady: false, displayName: 'Ada', oncomplete })
