@@ -240,7 +240,7 @@ describe('runCli: happy paths through the full registry pipeline', () => {
     const brand = data.modules.find((m: { id: string }) => m.id === 'brand')
     expect(brand).toMatchObject({ name: 'Brand', active: true })
     expect(brand.tools).toEqual(
-      expect.arrayContaining(['brand.set_list', 'brand.visual_set_activate', 'brand.picker_choose']),
+      expect.arrayContaining(['brand.set_list', 'brand.visual_set_activate', 'brand.style_adapt', 'brand.style_use']),
     )
     expect(kernel.registry.isDynamicallyGated('brand.visual_set_activate')).toBe(true)
     expect(kernel.registry.isDynamicallyGated('brand.set_activate')).toBe(true)

@@ -950,12 +950,6 @@ export type CoreApiTools = {
     }
     output: unknown
   }
-  "brand.picker_choose": {
-    input: {
-      "nodeId": string
-    }
-    output: unknown
-  }
   "brand.selection_matches": {
     input: {
       "limit"?: number
@@ -1124,6 +1118,16 @@ export type CoreApiTools = {
       "status"?: "draft" | "ready" | "posted"
       "subreddit"?: string | null
       "title": string
+    }
+    output: unknown
+  }
+  "brand.style_adapt": {
+    input: Record<string, unknown>
+    output: unknown
+  }
+  "brand.style_use": {
+    input: {
+      "setId": string
     }
     output: unknown
   }
@@ -5813,6 +5817,522 @@ export type CoreApiTools = {
       }>
     }
     output: unknown
+  }
+  "invoices.cancel": {
+    input: {
+      "id": string
+      "reason": string
+    }
+    output: {
+      "newId": string
+      "number": string | null
+    }
+  }
+  "invoices.discard": {
+    input: {
+      "id": string
+      "reason": string
+    }
+    output: {
+      "discarded": true
+    }
+  }
+  "invoices.draft_create": {
+    input: {
+      "contactId"?: string | null
+      "customer": {
+        "city"?: string
+        "country"?: string
+        "email"?: string
+        "name": string
+        "postcode"?: string
+        "reference"?: string
+        "street"?: string
+        "taxNumber"?: string
+        "vatId"?: string
+      }
+      "dueDate"?: string | null
+      "exemptionNote"?: string
+      "intro"?: string
+      "issueDate": string
+      "language"?: "de" | "en"
+      "lines": Array<{
+        "description": string
+        "quantity": string
+        "unit"?: "HUR" | "DAY" | "MON" | "C62" | "LS" | "KMT" | "KGM"
+        "unitPrice": string
+        "vatRate": string
+      }>
+      "note"?: string
+      "serviceFrom": string
+      "serviceTo": string
+      "treatment": "standard" | "small_business" | "reverse_charge" | "intra_eu_supply" | "export" | "exempt"
+    }
+    output: {
+      "id": string
+    }
+  }
+  "invoices.draft_update": {
+    input: {
+      "id": string
+      "invoice": {
+        "contactId"?: string | null
+        "customer": {
+          "city"?: string
+          "country"?: string
+          "email"?: string
+          "name": string
+          "postcode"?: string
+          "reference"?: string
+          "street"?: string
+          "taxNumber"?: string
+          "vatId"?: string
+        }
+        "dueDate"?: string | null
+        "exemptionNote"?: string
+        "intro"?: string
+        "issueDate": string
+        "language"?: "de" | "en"
+        "lines": Array<{
+          "description": string
+          "quantity": string
+          "unit"?: "HUR" | "DAY" | "MON" | "C62" | "LS" | "KMT" | "KGM"
+          "unitPrice": string
+          "vatRate": string
+        }>
+        "note"?: string
+        "serviceFrom": string
+        "serviceTo": string
+        "treatment": "standard" | "small_business" | "reverse_charge" | "intra_eu_supply" | "export" | "exempt"
+      }
+    }
+    output: {
+      "id": string
+    }
+  }
+  "invoices.export": {
+    input: {
+      "year": number
+    }
+    output: {
+      "base64": string
+      "filename": string
+      "invoices": number
+      "mime": string
+      "openDrafts": number
+      "size": number
+    }
+  }
+  "invoices.file": {
+    input: {
+      "id": string
+    }
+    output: {
+      "base64": string
+      "filename": string
+      "mime": string
+      "size": number
+    }
+  }
+  "invoices.finalize": {
+    input: {
+      "customer": string
+      "gross": string
+      "id": string
+      "treatment": "standard" | "small_business" | "reverse_charge" | "intra_eu_supply" | "export" | "exempt"
+    }
+    output: {
+      "archiveDocumentId": string | null
+      "number": string
+    }
+  }
+  "invoices.get": {
+    input: {
+      "id": string
+    }
+    output: {
+      "archiveDocumentId": string | null
+      "byRate": Array<{
+        "gross": string
+        "net": string
+        "rate": string
+        "tax": string
+      }>
+      "cancelledById": string | null
+      "cancelsId": string | null
+      "category": ("goods" | "external_services" | "software" | "telecom" | "office" | "equipment" | "rent" | "travel" | "entertainment" | "vehicle" | "advertising" | "insurance" | "bank_fees" | "advice" | "training" | "shipping" | "taxes_dues" | "other") | null
+      "counterparty": string | null
+      "createdAt": string
+      "currency": string
+      "direction": "out" | "in"
+      "dueDate": string | null
+      "filedAt": string | null
+      "filename": string | null
+      "finalizedAt": string | null
+      "finalizedBy": ({
+        "id": string
+        "name": string
+      }) | null
+      "findings": Array<{
+        "code": string
+        "law": Array<string>
+        "level": "block" | "warn" | "info"
+        "params"?: Record<string, string>
+      }>
+      "gross": string
+      "history": Array<{
+        "actor": {
+          "id": string
+          "name": string
+        }
+        "at": string
+        "kind": string
+        "payload": unknown
+      }>
+      "id": string
+      "in": ({
+        "amounts": Array<{
+          "gross": string
+          "net": string
+          "rate": string
+          "tax": string
+        }>
+        "category": ("goods" | "external_services" | "software" | "telecom" | "office" | "equipment" | "rent" | "travel" | "entertainment" | "vehicle" | "advertising" | "insurance" | "bank_fees" | "advice" | "training" | "shipping" | "taxes_dues" | "other") | null
+        "contactId": string | null
+        "currency": string
+        "dueDate": string | null
+        "issueDate": string | null
+        "note"?: string
+        "number": string | null
+        "serviceFrom": string | null
+        "serviceTo": string | null
+        "supplier": ({
+          "city": string
+          "country": string
+          "email"?: string
+          "name": string
+          "postcode": string
+          "reference"?: string
+          "street": string
+          "taxNumber"?: string
+          "vatId"?: string
+        }) | null
+        "treatment": ("domestic_vat" | "small_business" | "reverse_charge" | "eu_acquisition" | "exempt" | "no_vat") | null
+      }) | null
+      "issueDate": string | null
+      "kind": "invoice" | "cancellation"
+      "net": string
+      "number": string | null
+      "open": string
+      "out": ({
+        "contactId": string | null
+        "customer": {
+          "city": string
+          "country": string
+          "email"?: string
+          "name": string
+          "postcode": string
+          "reference"?: string
+          "street": string
+          "taxNumber"?: string
+          "vatId"?: string
+        }
+        "dueDate": string | null
+        "exemptionNote"?: string
+        "intro"?: string
+        "issueDate": string
+        "language": "de" | "en"
+        "lines": Array<{
+          "description": string
+          "quantity": string
+          "unit": "HUR" | "DAY" | "MON" | "C62" | "LS" | "KMT" | "KGM"
+          "unitPrice": string
+          "vatRate": string
+        }>
+        "note"?: string
+        "serviceFrom": string
+        "serviceTo": string
+        "treatment": "standard" | "small_business" | "reverse_charge" | "intra_eu_supply" | "export" | "exempt"
+      }) | null
+      "overdue": boolean
+      "paid": string
+      "paymentState": "open" | "partly_paid" | "paid" | "overpaid"
+      "payments": Array<{
+        "account": "bank" | "card" | "cash" | "paypal" | "private" | "offset"
+        "amount": string
+        "createdAt": string
+        "createdBy": {
+          "id": string
+          "name": string
+        }
+        "id": string
+        "note": string | null
+        "paidOn": string
+        "reversed": boolean
+        "reversesId": string | null
+      }>
+      "readFrom": ("e_invoice" | "pdf_text" | "person") | null
+      "seller": ({
+        "bankName"?: string
+        "bic"?: string
+        "city": string
+        "contactName"?: string
+        "country": string
+        "email"?: string
+        "iban"?: string
+        "name": string
+        "phone"?: string
+        "postcode": string
+        "registerInfo"?: string
+        "street": string
+        "taxNumber"?: string
+        "vatId"?: string
+      }) | null
+      "status": "draft" | "final" | "cancelled"
+      "suggestions": Record<string, {
+          "alternatives": Array<{
+            "choice": string
+            "probability": number
+          }>
+          "choice": string
+          "confidence": number | null
+          "decisionId": string
+        }>
+      "tax": string
+    }
+  }
+  "invoices.law": {
+    input: Record<string, never>
+    output: {
+      "sheets": Array<{
+        "id": string
+        "quote": string
+        "readOn": string
+        "ref": string
+        "url": string
+      }>
+    }
+  }
+  "invoices.list": {
+    input: {
+      "direction"?: "out" | "in"
+      "filed"?: boolean
+      "limit"?: number
+      "offset"?: number
+      "open"?: boolean
+      "q"?: string
+      "status"?: "draft" | "final" | "cancelled"
+      "year"?: number
+    }
+    output: {
+      "items": Array<{
+        "archiveDocumentId": string | null
+        "category": ("goods" | "external_services" | "software" | "telecom" | "office" | "equipment" | "rent" | "travel" | "entertainment" | "vehicle" | "advertising" | "insurance" | "bank_fees" | "advice" | "training" | "shipping" | "taxes_dues" | "other") | null
+        "counterparty": string | null
+        "createdAt": string
+        "currency": string
+        "direction": "out" | "in"
+        "dueDate": string | null
+        "filedAt": string | null
+        "filename": string | null
+        "gross": string
+        "id": string
+        "issueDate": string | null
+        "kind": "invoice" | "cancellation"
+        "net": string
+        "number": string | null
+        "open": string
+        "overdue": boolean
+        "paid": string
+        "paymentState": "open" | "partly_paid" | "paid" | "overpaid"
+        "status": "draft" | "final" | "cancelled"
+        "tax": string
+      }>
+      "nextOffset": number | null
+      "summary": {
+        "drafts": number
+        "openIn": string
+        "openOut": string
+        "overdueIn": number
+        "overdueOut": number
+        "toReview": number
+      }
+    }
+  }
+  "invoices.payment_add": {
+    input: {
+      "account": "bank" | "card" | "cash" | "paypal" | "private" | "offset"
+      "amount": string
+      "id": string
+      "note"?: string
+      "paidOn": string
+    }
+    output: {
+      "open": string
+      "paymentId": string
+      "paymentState": "open" | "partly_paid" | "paid" | "overpaid"
+    }
+  }
+  "invoices.payment_reverse": {
+    input: {
+      "paymentId": string
+      "reason": string
+    }
+    output: {
+      "invoiceId": string
+    }
+  }
+  "invoices.receive": {
+    input: {
+      "base64": string
+      "filename": string
+    }
+    output: {
+      "existing": boolean
+      "id": string
+    }
+  }
+  "invoices.record": {
+    input: {
+      "category": "goods" | "external_services" | "software" | "telecom" | "office" | "equipment" | "rent" | "travel" | "entertainment" | "vehicle" | "advertising" | "insurance" | "bank_fees" | "advice" | "training" | "shipping" | "taxes_dues" | "other"
+      "gross": string
+      "id": string
+      "supplier": string
+      "treatment": "domestic_vat" | "small_business" | "reverse_charge" | "eu_acquisition" | "exempt" | "no_vat"
+    }
+    output: {
+      "id": string
+    }
+  }
+  "invoices.record_update": {
+    input: {
+      "id": string
+      "invoice": {
+        "amounts": Array<{
+          "gross": string
+          "net": string
+          "rate": string
+          "tax": string
+        }>
+        "category": ("goods" | "external_services" | "software" | "telecom" | "office" | "equipment" | "rent" | "travel" | "entertainment" | "vehicle" | "advertising" | "insurance" | "bank_fees" | "advice" | "training" | "shipping" | "taxes_dues" | "other") | null
+        "contactId"?: string | null
+        "currency"?: string
+        "dueDate"?: string | null
+        "issueDate": string | null
+        "note"?: string
+        "number": string | null
+        "serviceFrom"?: string | null
+        "serviceTo"?: string | null
+        "supplier": ({
+          "city"?: string
+          "country"?: string
+          "email"?: string
+          "name": string
+          "postcode"?: string
+          "reference"?: string
+          "street"?: string
+          "taxNumber"?: string
+          "vatId"?: string
+        }) | null
+        "treatment": ("domestic_vat" | "small_business" | "reverse_charge" | "eu_acquisition" | "exempt" | "no_vat") | null
+      }
+    }
+    output: {
+      "id": string
+    }
+  }
+  "invoices.set_filed": {
+    input: {
+      "filed": boolean
+      "ids": Array<string>
+    }
+    output: {
+      "changed": number
+    }
+  }
+  "invoices.settings_get": {
+    input: Record<string, never>
+    output: {
+      "numberPrefix": string
+      "paymentDays": number
+      "seller": ({
+        "bankName"?: string
+        "bic"?: string
+        "city": string
+        "contactName"?: string
+        "country": string
+        "email"?: string
+        "iban"?: string
+        "name": string
+        "phone"?: string
+        "postcode": string
+        "registerInfo"?: string
+        "street": string
+        "taxNumber"?: string
+        "vatId"?: string
+      }) | null
+      "smallBusiness": boolean
+    }
+  }
+  "invoices.settings_set": {
+    input: {
+      "numberPrefix": string
+      "paymentDays": number
+      "seller": ({
+        "bankName"?: string
+        "bic"?: string
+        "city"?: string
+        "contactName"?: string
+        "country"?: string
+        "email"?: string
+        "iban"?: string
+        "name": string
+        "phone"?: string
+        "postcode"?: string
+        "registerInfo"?: string
+        "street"?: string
+        "taxNumber"?: string
+        "vatId"?: string
+      }) | null
+      "smallBusiness": boolean
+    }
+    output: {
+      "numberPrefix": string
+      "paymentDays": number
+      "seller": ({
+        "bankName"?: string
+        "bic"?: string
+        "city": string
+        "contactName"?: string
+        "country": string
+        "email"?: string
+        "iban"?: string
+        "name": string
+        "phone"?: string
+        "postcode": string
+        "registerInfo"?: string
+        "street": string
+        "taxNumber"?: string
+        "vatId"?: string
+      }) | null
+      "smallBusiness": boolean
+    }
+  }
+  "invoices.suggest": {
+    input: {
+      "id": string
+    }
+    output: {
+      "suggestions": Record<string, {
+          "alternatives": Array<{
+            "choice": string
+            "probability": number
+          }>
+          "choice": string
+          "confidence": number | null
+          "decisionId": string
+        }>
+    }
   }
   "kernel.approvals_decide": {
     input: {
@@ -11394,7 +11914,6 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "brand.lexicon_add",
   "brand.material_export",
   "brand.material_text_suggest",
-  "brand.picker_choose",
   "brand.selection_matches",
   "brand.set_activate",
   "brand.set_create",
@@ -11412,6 +11931,8 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "brand.social_post_list",
   "brand.social_post_update",
   "brand.social_post_upload",
+  "brand.style_adapt",
+  "brand.style_use",
   "brand.token_add",
   "brand.visual_set_activate",
   "brand.visual_set_create",
@@ -11842,6 +12363,25 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "interactions.list",
   "interactions.set_my_participation",
   "interactions.summary",
+  "invoices.cancel",
+  "invoices.discard",
+  "invoices.draft_create",
+  "invoices.draft_update",
+  "invoices.export",
+  "invoices.file",
+  "invoices.finalize",
+  "invoices.get",
+  "invoices.law",
+  "invoices.list",
+  "invoices.payment_add",
+  "invoices.payment_reverse",
+  "invoices.receive",
+  "invoices.record",
+  "invoices.record_update",
+  "invoices.set_filed",
+  "invoices.settings_get",
+  "invoices.settings_set",
+  "invoices.suggest",
   "kernel.approvals_decide",
   "kernel.approvals_list",
   "kernel.backup_run",

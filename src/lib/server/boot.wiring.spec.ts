@@ -349,7 +349,6 @@ describe('bootApp — the pinned direct tools (progressive disclosure)', () => {
 const NO_BRAIN_REACH = [
   'agent.disable',
   'agent.enable',
-  'brand.picker_choose',
   'github.auto_deploy',
   'website.app_auto_deploy',
 ] as const
@@ -891,6 +890,26 @@ const MEMBER_LOSES_VIA_BRAIN = [
   // The interaction ledger's backfill is an admin's (Settings → Account shows it to owner and admins).
   'interactions.backfill',
   'interactions.backfill_status',
+  // The Business ledger's invoices: the owner and admins only; every tool looks up the person too.
+  'invoices.cancel',
+  'invoices.discard',
+  'invoices.draft_create',
+  'invoices.draft_update',
+  'invoices.export',
+  'invoices.file',
+  'invoices.finalize',
+  'invoices.get',
+  'invoices.law',
+  'invoices.list',
+  'invoices.payment_add',
+  'invoices.payment_reverse',
+  'invoices.receive',
+  'invoices.record',
+  'invoices.record_update',
+  'invoices.set_filed',
+  'invoices.settings_get',
+  'invoices.settings_set',
+  'invoices.suggest',
   'calendar.set_work_days',
   // Wish 94e80c70: noise suppression for every call is the admins' switch.
   'calls.settings_set',
@@ -950,6 +969,8 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'brand.set_get',
   'brand.set_list',
   'brand.set_update',
+  'brand.style_adapt',
+  'brand.style_use',
   'brand.token_add',
   'brand.visual_set_activate',
   'brand.visual_set_create',

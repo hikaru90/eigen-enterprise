@@ -28,6 +28,8 @@ const HUBS_MOVED =
   'They were never switched on for a company, and drizzle/0295 switched them off on every install.'
 const HANDOVER_GONE =
   'Handover was removed for people on 2026-11-28 (owner); its tools were what was left of it. Nothing replaces them.'
+const STYLE_GALLERY_GONE =
+  'The style gallery left Brand (owner, 2026-12-22): a style is extracted or adapted; brand.style_adapt and brand.style_use do what choosing did.'
 
 const withdrawn = (reason: string, approvedOn: string, names: readonly string[]): Withdrawal[] =>
   names.map((name) => ({ item: `tool:${name}`, approvedOn, reason }))
@@ -60,4 +62,5 @@ export const WITHDRAWALS: readonly Withdrawal[] = [
     'handover.remove_entry',
     'handover.update_entry',
   ]),
+  ...withdrawn(STYLE_GALLERY_GONE, '2026-12-22', ['brand.picker_choose']),
 ]

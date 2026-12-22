@@ -46,6 +46,32 @@ function entry(written: WrittenEntry): ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   entry({
+    version: '0.6.17',
+    date: '2026-12-22',
+    en: [
+      'Business ledger is its own entry in the sidebar and now does invoices (Pro, owner and admins): write them with gap-free numbers and the e-invoice built in, read received ones, note payments and export the year. The archive moved in with it.',
+      'Every field in the app and in every module has one look: a soft raised card, the app\'s own drop-down menu, and a date picker where you can also describe a date in your own words, typed or spoken.',
+      'Brand › Style shows the style in use, with Adapt and Get a new one. It dresses your material, posts and emails and no longer changes the look of the app; the style gallery and the design system page are gone.',
+      'The app fits phones and tablets better: dialogs keep a margin with Save at the bottom, the top bar shows icons where room is short, pages no longer slide sideways, and Calendar keeps its view and filters behind one Filter button.',
+      'Your own AI key works with any provider and any model: pick one for chat, decisions, search, listening and speaking, or type its name. Our own AI service no longer uses a provider from the US.',
+      'Blocked notifications are mentioned in the bell instead of a bar on every page, and the "?" next to page titles is gone.',
+      'Module pages load faster and always match the app\'s look.',
+      'Removed: signing in with GitHub Copilot as the AI provider.',
+      'Fixed: Support\'s chat list fills the height again, editing a brand style draft works again, and the CRM sees again which contact fields changed since the last sync.',
+    ],
+    de: [
+      'Das Geschäftsbuch ist ein eigener Eintrag in der Seitenleiste und kann jetzt Rechnungen (Pro, Inhaber und Admins): mit lückenlosen Nummern und eingebauter E-Rechnung schreiben, erhaltene einlesen, Zahlungen vermerken und das Jahr exportieren. Das Archiv ist mit umgezogen.',
+      'Jedes Feld in der App und in jedem Modul sieht gleich aus: eine sanft erhabene Karte, das eigene Auswahlmenü der App und eine Datumsauswahl, in der du ein Datum auch in eigenen Worten beschreiben kannst, getippt oder gesprochen.',
+      'Marke › Stil zeigt den verwendeten Stil, mit Anpassen und Neuen holen. Er kleidet dein Material, deine Beiträge und E-Mails und ändert das Aussehen der App nicht mehr; die Stilgalerie und die Seite zum Designsystem gibt es nicht mehr.',
+      'Die App passt besser auf Handys und Tablets: Dialoge behalten einen Rand und haben Speichern unten, die obere Leiste zeigt Symbole, wo wenig Platz ist, Seiten verrutschen nicht mehr seitlich, und der Kalender hat Ansicht und Filter hinter einer Filter-Schaltfläche.',
+      'Dein eigener KI-Schlüssel funktioniert mit jedem Anbieter und jedem Modell: Wähle je eines für Chat, Entscheidungen, Suche, Zuhören und Sprechen, oder tippe den Namen ein. Unser eigener KI-Dienst nutzt keinen Anbieter aus den USA mehr.',
+      'Auf blockierte Benachrichtigungen weist die Glocke hin statt einer Leiste auf jeder Seite, und das „?“ neben den Seitentiteln ist weg.',
+      'Modulseiten laden schneller und passen immer zum Aussehen der App.',
+      'Entfernt: die Anmeldung mit GitHub Copilot als KI-Anbieter.',
+      'Behoben: Die Chatliste im Support füllt wieder die Höhe, das Bearbeiten eines Marken-Stil-Entwurfs funktioniert wieder, und das CRM erkennt wieder, welche Kontaktfelder sich seit dem letzten Abgleich geändert haben.',
+    ],
+  }),
+  entry({
     version: '0.6.16',
     date: '2026-12-22',
     en: [

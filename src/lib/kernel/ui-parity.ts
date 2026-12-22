@@ -517,7 +517,6 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/brand/guide/suggest POST': tool('brand.guide_suggest'),
   '/api/brand/material/export POST': tool('brand.material_export'),
   '/api/brand/material/texts POST': tool('brand.material_text_suggest'),
-  '/api/brand/picker/choose POST': tool('brand.picker_choose'),
   '/api/brand/selection/matches POST': tool('brand.selection_matches'),
   '/api/brand/social/posts POST': tool('brand.social_post_upload'),
   '/api/brand/social/posts/[id] DELETE': tool('brand.social_post_delete'),
@@ -527,8 +526,10 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/brand/social/posts/[id]/media PUT': tool('brand.social_media_reorder'),
   '/api/brand/social/posts/[id]/media/[mediaId] DELETE': tool('brand.social_media_remove'),
   '/api/brand/social/posts/[id]/media/[mediaId] PUT': tool('brand.social_media_replace'),
+  '/api/brand/style/adapt POST': tool('brand.style_adapt'),
   '/api/brand/visual-sets POST': tool('brand.visual_set_create'),
   '/api/brand/visual-sets/[id] POST': tool('brand.visual_set_get'),
+  '/api/brand/visual-sets/[id]/use POST': tool('brand.style_use'),
   '/api/brand/visual-sets/[id]/update POST': tool('brand.visual_set_update'),
 
   // ─── Drive ────────────────────────────────────────────────────────────────

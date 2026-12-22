@@ -312,7 +312,7 @@ describe('merged module manifests', () => {
     for (const name of APPROVAL_REQUIRED_TOOLS) expect(k.registry.get(name), name).toBeDefined()
   })
 
-  it('system modules are website, email, members, memory, brand, messages, drive, contribute, traces, calls, contacts, repos, calendar, recap, assistant, domains, coworkers and company-modules, and boot activates them', async () => {
+  it('system modules are website, email, members, memory, brand, messages, drive, contribute, traces, calls, contacts, repos, calendar, recap, assistant, domains, coworkers, business-ledger and company-modules, and boot activates them', async () => {
     // Contacts, GitHub repos, Calendar, Recap, Brand, Website, Drive and Messages are official modules (plan/phase-module-releases.md §10): their manifests say `system`.
     expect([...SYSTEM_MODULE_IDS]).toEqual([
       'email',
@@ -354,6 +354,8 @@ describe('merged module manifests', () => {
         'assistant',
         'domains',
         'coworkers',
+        // Its pages and tools answer the owner and admins only (Pro).
+        'business-ledger',
         'company-modules',
       ].sort(),
     )

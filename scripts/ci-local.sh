@@ -22,6 +22,8 @@ step check -- npm run -s check
 # The processes that run from the repo (contract, unit specs, npm run ee) register a module pinned in
 # modules.lock.json from its verified bundle (src/lib/module-host/source.ts): fetched first, never cached.
 scripts/gate-step.sh ci modules:locked -- node scripts/modules-lock.mjs fetch --out .modules-locked
+# Their pages read the kernel's UI kit: built from this tree, never cached (about 5 s).
+scripts/gate-step.sh ci ui-kit -- node scripts/module-build/build.mjs --ui-kit
 step contract:check -- npm run -s contract:check
 # The official modules' host surface (plan/phase-module-releases.md §9): the lock and the generated core file match module code.
 step surface:check -- node scripts/module-build/surface.mjs --check

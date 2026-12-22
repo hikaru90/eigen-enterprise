@@ -5,7 +5,7 @@ import type { ModuleManifest } from '$lib/kernel/modules'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { registerModuleTools } from '$lib/kernel/wiring'
 import { MODULES_DIR, officialModuleIds } from '../../../scripts/module-build/official-modules.mjs'
-import { HOST_SURFACE_GLOBAL } from '../../../contracts/official-module'
+import { HOST_SURFACE_GLOBAL, UI_KIT_GLOBAL, type OfficialModuleJson } from '../../../contracts/official-module'
 import { lockedBundleDir, readModulesLock } from '../../../scripts/modules-lock-file.mjs'
 import { officialModuleContext, type OfficialToolContext } from './context'
 import { seedSystemModule } from './kernel-glue'
@@ -13,6 +13,7 @@ import type { ModuleDatabases } from '$lib/server/module-db'
 import { applyModuleMigrations, readModuleMigrations } from './migrations'
 import { officialSdkServices } from './official-sdk'
 import { providePort } from './ports'
+import { checkUiKit, importServerUiKit } from './ui-kit'
 
 /**
  * Official modules from their SOURCE (`modules/<id>/official.ts`, every `modules/<id>` with a
@@ -25,7 +26,8 @@ import { providePort } from './ports'
  * A module that left for its own repo (modules.lock.json, plan/phase-module-repos.md §3) has no
  * source here: these processes take its verified bundle instead (`server.mjs` of
  * `node scripts/modules-lock.mjs fetch --out .modules-locked`), the same definition the loader
- * imports at boot. Not fetched = a loud error naming the command, never a module silently missing.
+ * imports at boot, on this core's UI kit (`node scripts/module-build/build.mjs --ui-kit`). Not fetched or
+ * not built = a loud error naming the command, never a module silently missing.
  */
 type OfficialSource = {
   default: {
@@ -76,11 +78,16 @@ async function loadSource(id: string): Promise<OfficialSource['default']> {
   if (entry) {
     const dir = lockedBundleDir(entry)
     // A bundle built against the host surface (module.json usesHostSurface, checked by
-    // modules-lock.mjs fetch) reads it while it evaluates: set it as the loader does.
-    const moduleJson = JSON.parse(readFileSync(join(dir, 'module.json'), 'utf8')) as { usesHostSurface?: boolean }
-    if (moduleJson.usesHostSurface !== false) {
+    // modules-lock.mjs fetch) reads it while it evaluates, and so does the UI kit: set it as the loader does.
+    const moduleJson = JSON.parse(readFileSync(join(dir, 'module.json'), 'utf8')) as OfficialModuleJson
+    if (moduleJson.usesHostSurface !== false || moduleJson.uiKit) {
       const { HOST_SURFACE } = await import('./surface.generated')
       ;(globalThis as Record<symbol, unknown>)[HOST_SURFACE_GLOBAL] = HOST_SURFACE
+    }
+    // The UI kit is the kernel's (built by `build.mjs --ui-kit`); the bundle reads it the same way.
+    if (moduleJson.uiKit) {
+      checkUiKit(moduleJson)
+      ;(globalThis as Record<symbol, unknown>)[UI_KIT_GLOBAL] = await importServerUiKit('source')
     }
     url = pathToFileURL(join(dir, 'server.mjs')).href
   } else url = pathToFileURL(join(MODULES_DIR, id, 'official.ts')).href

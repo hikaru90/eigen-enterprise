@@ -4,7 +4,7 @@ import { WITHDRAWALS } from './withdrawals'
 
 describe('withdrawals (tools the owner removed without a deprecation window)', () => {
   // Hand-written on purpose: a new exception to the contract rules shows up in this diff.
-  it('are exactly the makers’ hubs and Handover, approved on 2026-12-22', () => {
+  it('are exactly the makers’ hubs, Handover and the style gallery, approved on 2026-12-22', () => {
     expect(WITHDRAWALS.map((w) => w.item)).toEqual([
       'tool:connect_hub.status',
       'tool:contribute_hub.get',
@@ -29,6 +29,7 @@ describe('withdrawals (tools the owner removed without a deprecation window)', (
       'tool:handover.list',
       'tool:handover.remove_entry',
       'tool:handover.update_entry',
+      'tool:brand.picker_choose',
     ])
     expect(new Set(WITHDRAWALS.map((w) => w.approvedOn))).toEqual(new Set(['2026-12-22']))
   })
