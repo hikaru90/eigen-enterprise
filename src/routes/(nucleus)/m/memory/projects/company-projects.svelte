@@ -18,6 +18,7 @@
   import { resolve } from '$app/paths'
   import PillTabs from '$lib/components/page/pill-tabs.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import { prefersReducedMotion } from '$lib/gestures/panel-slide'
   import {
@@ -522,10 +523,13 @@
       onselect={(id) => onwho(id)}
     >
       {#snippet trailing()}
-        <select
-          class="relative max-w-[9rem] flex-1 rounded-full px-2 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring {personValue
-            ? 'surface-light font-medium'
-            : 'bg-transparent text-muted-foreground'}"
+        <!-- A segment of the switch: the chosen one's white pill when a person is picked. -->
+        <NativeSelect
+          size="xs"
+          containerClass="max-w-36 flex-1"
+          class="rounded-full border-0 {personValue
+            ? 'surface-rim bg-card font-medium dark:bg-card'
+            : 'text-muted-foreground dark:bg-transparent'}"
           aria-label={m.projects_filter_person()}
           value={personValue}
           onchange={(e) => onwho(e.currentTarget.value || null)}
@@ -534,7 +538,7 @@
           {#each people.filter((p) => p.id !== viewerId) as p (p.id)}
             <option value={p.id}>{p.name}</option>
           {/each}
-        </select>
+        </NativeSelect>
       {/snippet}
     </PillTabs>
     <!-- Board / List (/ Timeline): the one sliding segmented control, icon + word. -->

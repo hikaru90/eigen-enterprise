@@ -28,6 +28,7 @@
 <script lang="ts">
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import { m } from '$lib/paraglide/messages.js'
   import { rememberMicrophoneLabel } from '$lib/voice/microphone'
   import { onDestroy, onMount } from 'svelte'
@@ -147,8 +148,6 @@
     },
   ] as const
 
-  const selectClass =
-    'border-border bg-background text-foreground h-8 w-full min-w-0 truncate rounded-sm border px-1.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
   const noteClass = 'text-muted-foreground text-xs leading-relaxed'
 </script>
 
@@ -186,9 +185,9 @@
             {m.ui_audio_speaker_unsupported()}
           </p>
         {:else}
-          <select
+          <NativeSelect
             id="audio-device-{row.kind}"
-            class={selectClass}
+            containerClass="w-full"
             value={remembered[row.kind] ?? DEFAULT}
             onchange={(e) => choose(row.kind, e.currentTarget.value)}
             data-testid="audio-device-{row.kind}"
@@ -200,7 +199,7 @@
             {#each lists[row.kind] as d (d.id)}
               <option value={d.id}>{d.label}</option>
             {/each}
-          </select>
+          </NativeSelect>
           {#if missing[row.kind]}
             <p class={noteClass} data-testid="audio-device-missing" data-kind={row.kind}>
               {row.missingNote()}

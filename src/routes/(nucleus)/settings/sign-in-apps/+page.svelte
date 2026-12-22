@@ -4,6 +4,7 @@
   import { enhance } from '$app/forms'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { Input } from '$lib/components/ui/input'
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import type { AgentReport } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
@@ -51,8 +52,6 @@
     { heading: m.settings_sign_in_apps_scopes(), rows: p.scopes.map((s) => ({ value: s.scope, note: s.usedBy })) },
   ]
 
-  const input =
-    'border-input bg-card h-9 w-full border px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring'
   const link = 'underline underline-offset-2 hover:text-foreground'
 </script>
 
@@ -168,20 +167,20 @@
       <input type="hidden" name="provider" value={p.provider} />
       <div class="space-y-1">
         <label class="text-xs" for={`sia-${p.provider}-id`}>{m.settings_sign_in_apps_client_id()}</label>
-        <input id={`sia-${p.provider}-id`} name="clientId" class={input} required autocomplete="off" value={p.clientId ?? ''} />
+        <Input dictation={false} id={`sia-${p.provider}-id`} name="clientId" required autocomplete="off" value={p.clientId ?? ''} />
       </div>
       <div class="space-y-1">
         <label class="text-xs" for={`sia-${p.provider}-secret`}>{m.settings_sign_in_apps_client_secret()}</label>
-        <input id={`sia-${p.provider}-secret`} name="clientSecret" type="password" class={input} required autocomplete="off" />
+        <Input dictation={false} id={`sia-${p.provider}-secret`} name="clientSecret" type="password" required autocomplete="off" />
         <p class="text-xs text-muted-foreground">{m.settings_sign_in_apps_secret_help()}</p>
       </div>
       {#if p.provider === 'microsoft'}
         <div class="space-y-1">
           <label class="text-xs" for={`sia-${p.provider}-tenant`}>{m.settings_sign_in_apps_tenant()}</label>
-          <input
+          <Input
+            dictation={false}
             id={`sia-${p.provider}-tenant`}
             name="tenant"
-            class={input}
             required
             autocomplete="off"
             placeholder="common"

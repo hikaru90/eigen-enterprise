@@ -2,6 +2,7 @@
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
   import { Button } from '$lib/components/ui/button'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import AiMark from '$lib/coworkers/ai-mark.svelte'
   import { m } from '$lib/paraglide/messages.js'
@@ -48,10 +49,10 @@
       <form method="post" action="?/setRole" use:enhance class="flex items-center gap-2">
         <input type="hidden" name="userId" value={m_.id} />
         <label class="sr-only" for="role-{m_.id}">{m.settings_member_row_role_for({ email: m_.email })}</label>
-        <select id="role-{m_.id}" name="role" class="h-8 border border-input bg-card px-2 text-xs" value={m_.role} data-testid="member-role-select">
+        <NativeSelect id="role-{m_.id}" name="role" value={m_.role} data-testid="member-role-select">
           <option value="admin">{m.settings_member_row_admin()}</option>
           <option value="member">{m.settings_member_row_member()}</option>
-        </select>
+        </NativeSelect>
         <Button variant="outline" size="xs" type="submit">{m.settings_member_row_save()}</Button>
       </form>
       {#if m_.id !== meId}

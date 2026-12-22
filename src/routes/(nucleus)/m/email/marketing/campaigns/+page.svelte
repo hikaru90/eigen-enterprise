@@ -6,7 +6,9 @@
   import SectionHeader from '$lib/components/page/section-header.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
+  import { Checkbox } from '$lib/components/ui/checkbox'
   import { Label } from '$lib/components/ui/label'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
   import { m } from '$lib/paraglide/messages.js'
@@ -50,14 +52,14 @@
         </div>
         <div class="grid gap-1.5">
           <Label for="campaign-email">{m.email_campaign_field_email()}</Label>
-          <select
+          <NativeSelect
             id="campaign-email"
             name="templateId"
-            class="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
+            containerClass="w-full"
           >
             <option value="">{m.email_campaigns_choose_email()}</option>
             {#each data.templates as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
-          </select>
+          </NativeSelect>
         </div>
       </div>
       <fieldset class="grid gap-1.5">
@@ -65,7 +67,7 @@
         <div class="flex flex-wrap gap-x-5 gap-y-2">
           {#each data.lists as l (l.id)}
             <label class="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="listIds" value={l.id} class="size-4" />
+              <Checkbox name="listIds" value={l.id} />
               <span>{l.name}</span>
               <span class="text-xs text-muted-foreground"
                 >{m.email_campaigns_row_audience({ count: l.subscribed })}</span

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Checkbox } from '$lib/components/ui/checkbox'
   import { m } from '$lib/paraglide/messages.js'
 
   /**
@@ -39,13 +40,11 @@
       <div class="mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-2 @3xl:grid-cols-3">
         {#each g.events as e (e.type)}
           <label class="flex items-center gap-2 text-sm" for={`${idPrefix}-${e.type}`}>
-            <input
+            <Checkbox
               id={`${idPrefix}-${e.type}`}
-              type="checkbox"
               name="eventTypes"
               value={e.type}
               checked={selected.includes(e.type)}
-              class="size-4 rounded-sm border-input accent-foreground"
             />
             <code class="type-body">{e.type}</code>
           </label>
@@ -62,13 +61,11 @@
     <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1">
       {#each domains as d (d)}
         <label class="flex items-center gap-2 text-sm" for={`${idPrefix}-domain-${d}`}>
-          <input
+          <Checkbox
             id={`${idPrefix}-domain-${d}`}
-            type="checkbox"
             name="domains"
             value={d}
             checked={selectedDomains.includes(d)}
-            class="size-4 rounded-sm border-input accent-foreground"
           />
           {d}
         </label>

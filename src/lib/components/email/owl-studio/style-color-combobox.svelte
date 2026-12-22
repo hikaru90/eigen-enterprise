@@ -34,7 +34,7 @@
       type="color"
       value={pickerValue}
       oninput={(e) => pick(e.currentTarget.value)}
-      class="h-7 w-9 shrink-0 cursor-pointer rounded-md border border-input bg-transparent"
+      class="h-8 w-9 shrink-0 cursor-pointer rounded-md border border-input bg-transparent"
       aria-label={m.email_owl_pick_color()}
     />
     <SearchCombobox

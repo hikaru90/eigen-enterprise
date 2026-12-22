@@ -87,3 +87,43 @@ describe('Email › Setup › Mailboxes: one owner and catch-all', () => {
   })
 })
 
+describe('Email › Setup › Mailboxes: what the forms post', () => {
+  /** The next submit of this form, as the server would get it (the page itself never leaves). */
+  const nextPost = (form: HTMLFormElement) =>
+    new Promise<Record<string, string>>((done) =>
+      form.addEventListener(
+        'submit',
+        (e) => {
+          e.preventDefault()
+          done(Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v)])))
+        },
+        { once: true },
+      ),
+    )
+
+  it('saves an AI switch the moment it is flipped, with the new state of all three', async () => {
+    const mine = { ...box, aiTriage: true, aiReplies: false, aiSpam: true }
+    render(MailboxesPage, { data: { ...data, admin: { ...data.admin, mailboxes: [mine] } }, form: null } as never)
+    const form = page.getByTestId(`mailbox-ai-${box.address}`)
+    const [triage, replies] = form.getByRole('switch').all()
+    await expect.element(triage!).toBeChecked()
+    const on = nextPost(form.element() as HTMLFormElement)
+    await replies!.click()
+    expect(await on).toEqual({ mailboxId: box.id, triage: 'on', replies: 'on', spam: 'on' })
+    const off = nextPost(form.element() as HTMLFormElement)
+    await triage!.click()
+    expect(await off).toEqual({ mailboxId: box.id, replies: 'on', spam: 'on' })
+  })
+
+  it('posts who reads a shared address, also after the form was reset by a save', async () => {
+    const groups = [{ id: 'g-1', name: 'Support' }]
+    render(MailboxesPage, { data: { ...withOwner, admin: { ...withOwner.admin, groups } }, form: null } as never)
+    const form = page.getByTestId('mailbox-shared').element() as HTMLFormElement
+    await page.getByLabelText('A group').click()
+    expect(new FormData(form).get('readBy')).toBe('group')
+    expect(new FormData(form).get('groupId')).toBe('g-1')
+    form.reset()
+    await expect.element(page.getByLabelText('A group')).toBeChecked()
+    expect(new FormData(form).get('readBy')).toBe('group')
+  })
+})

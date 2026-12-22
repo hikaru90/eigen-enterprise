@@ -6,6 +6,8 @@
   import { invalidateAll } from '$app/navigation'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { Checkbox } from '$lib/components/ui/checkbox'
+  import { Input } from '$lib/components/ui/input'
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import type { AgentReport } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
@@ -54,8 +56,6 @@
     }
   }
 
-  const input =
-    'border-input bg-card h-9 w-full border px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring'
 </script>
 
 <svelte:head>
@@ -91,41 +91,41 @@
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div class="space-y-1">
         <label class="text-xs" for="ds-bucket">{m.drive_storage_bucket()}</label>
-        <input id="ds-bucket" name="bucket" class={input} required bind:value={bucket} />
+        <Input dictation={false} id="ds-bucket" name="bucket" required bind:value={bucket} />
       </div>
       <div class="space-y-1">
         <label class="text-xs" for="ds-region">{m.drive_storage_region()}</label>
-        <input id="ds-region" name="region" class={input} required placeholder="eu-central-1" bind:value={region} />
+        <Input dictation={false} id="ds-region" name="region" required placeholder="eu-central-1" bind:value={region} />
       </div>
       <div class="space-y-1 sm:col-span-2">
         <label class="text-xs" for="ds-endpoint">{m.drive_storage_endpoint()}</label>
-        <input
+        <Input
+          dictation={false}
           id="ds-endpoint"
           name="endpoint"
-          class={input}
           placeholder="https://fsn1.your-objectstorage.com"
           bind:value={endpoint}
         />
       </div>
       <div class="space-y-1">
         <label class="text-xs" for="ds-prefix">{m.drive_storage_prefix()}</label>
-        <input id="ds-prefix" name="prefix" class={input} bind:value={prefix} />
+        <Input dictation={false} id="ds-prefix" name="prefix" bind:value={prefix} />
       </div>
-      <label class="flex items-center gap-2 self-end pb-2 text-xs">
-        <input type="checkbox" name="path_style" bind:checked={pathStyle} />
+      <label class="flex h-8 items-center gap-2 self-end text-xs">
+        <Checkbox name="path_style" bind:checked={pathStyle} />
         {m.drive_storage_path_style()}
       </label>
       <div class="space-y-1">
         <label class="text-xs" for="ds-access">{m.drive_storage_access_key_id()}</label>
-        <input id="ds-access" name="access_key_id" class={input} required autocomplete="off" bind:value={accessKeyId} />
+        <Input dictation={false} id="ds-access" name="access_key_id" required autocomplete="off" bind:value={accessKeyId} />
       </div>
       <div class="space-y-1">
         <label class="text-xs" for="ds-secret">{m.drive_storage_secret()}</label>
-        <input
+        <Input
+          dictation={false}
           id="ds-secret"
           name="secret_access_key"
           type="password"
-          class={input}
           required={!s3}
           autocomplete="off"
           placeholder={s3 ? m.drive_storage_secret_saved() : ''}

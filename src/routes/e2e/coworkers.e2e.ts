@@ -141,7 +141,7 @@ test('owner creates an AI co-worker and meets it in the org chart, its profile, 
     await shot(page, '01-coworkers-empty-form')
 
     const form = page.getByTestId('coworkers-create-dialog').getByTestId('coworker-create-form')
-    await form.locator('[data-testid="coworker-template"][value="marketing-manager"]').check()
+    await form.getByRole('radio', { name: /Marketing Manager/ }).check()
     // The template fills the card; each field stays editable.
     await expect(form.getByTestId('new-coworker-title')).toHaveValue('Marketing Manager')
     await expect(form.getByTestId('new-coworker-lens')).not.toHaveValue('')

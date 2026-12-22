@@ -3,6 +3,7 @@
   import type { LabelView, MessageListItem } from '../view'
   import Paperclip from '@lucide/svelte/icons/paperclip'
   import Star from '@lucide/svelte/icons/star'
+  import { Checkbox } from '$lib/components/ui/checkbox'
   import { m } from '$lib/paraglide/messages.js'
   import { labelDot, personLabel, shortWhen } from './display'
 
@@ -34,12 +35,19 @@
     onopen: (item: MessageListItem, event: MouseEvent) => void
     /** The selected mail ids (the selection bar's). */
     selected?: string[]
-    /** Turns a row's checkbox on or off; no checkboxes without it. */
-    ontoggle?: (item: MessageListItem, event: MouseEvent) => void
+    /** Turns a row's checkbox on or off (`extend`: shift was held); no checkboxes without it. */
+    ontoggle?: (item: MessageListItem, extend: boolean) => void
     now?: Date
   } = $props()
 
   const labelById = $derived(new Map(labels.map((l) => [l.id, l])))
+
+  /** Shift on the click that is about to turn a checkbox (its change comes without the event). */
+  let shiftHeld = false
+  function toggled(item: MessageListItem) {
+    ontoggle?.(item, shiftHeld)
+    shiftHeld = false
+  }
 
   function click(item: MessageListItem, event: MouseEvent) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -56,12 +64,11 @@
       <li class="flex items-stretch {isSelected ? 'bg-muted/60' : ''}" data-selected={isSelected}>
         {#if ontoggle}
           <label class="flex shrink-0 cursor-pointer items-center pl-3" data-testid={`inbox-select-${msg.id}`}>
-            <input
-              type="checkbox"
-              class="size-4 accent-primary"
+            <Checkbox
               checked={isSelected}
               aria-label={m.email_inbox_select_mail({ subject: msg.subject || m.email_inbox_no_subject() })}
-              onclick={(e) => ontoggle(msg, e)}
+              onclick={(e) => (shiftHeld = e.shiftKey)}
+              onCheckedChange={() => toggled(msg)}
             />
           </label>
         {/if}

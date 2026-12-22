@@ -7,8 +7,9 @@
   import { dueLine, nextLine, rhythmLine } from '$lib/memory/reminder-format'
   import { m } from '$lib/paraglide/messages.js'
   import type { ReminderView } from '$lib/server/memory/reminders/service'
-  import DictationField from '$lib/voice/dictation-field.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { Input } from '$lib/components/ui/input'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import WeekdayPicker from './weekday-picker.svelte'
 
   /**
@@ -46,15 +47,15 @@
       if (result.type === 'success') editing = null
     }
 
-  const field =
-    'h-8 min-w-0 rounded-full border border-input bg-background px-3.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
-  /** A free-text field with the dictation mic docked inside it. */
-  const textField = `${field} w-full pr-9`
-  /** The new form's fields, and the open edit form's (one at a time), for dictation. */
-  let newTitleEl = $state<HTMLInputElement | null>(null)
-  let newNoteEl = $state<HTMLInputElement | null>(null)
-  let editTitleEl = $state<HTMLInputElement | null>(null)
-  let editNoteEl = $state<HTMLInputElement | null>(null)
+  /** The new form empties once the reminder is in, and proposes nine o'clock again. */
+  const DEFAULT_TIME = '09:00'
+  let newTime = $state(DEFAULT_TIME)
+  const createSubmit: SubmitFunction =
+    () =>
+    async ({ result, update }) => {
+      await update()
+      if (result.type === 'success') newTime = DEFAULT_TIME
+    }
 </script>
 {#snippet message(id: string)}
   {#if formError?.reminderId === id}
@@ -70,7 +71,7 @@
   <form
     method="POST"
     action="?/create"
-    use:enhance
+    use:enhance={createSubmit}
     class="flex min-w-0 flex-col gap-3 rounded-2xl bg-card p-4"
     data-testid="reminder-new"
   >
@@ -81,38 +82,30 @@
       </p>
     </div>
     <label class="sr-only" for="reminder-title">{m.reminders_field_title()}</label>
-    <DictationField field={newTitleEl} kind="input" testid="reminder-title-voice">
-      <input
-        bind:this={newTitleEl}
-        id="reminder-title"
-        name="title"
-        required
-        maxlength="200"
-        placeholder={m.reminders_title_placeholder()}
-        class={textField}
-      />
-    </DictationField>
+    <Input
+      id="reminder-title"
+      name="title"
+      required
+      maxlength={200}
+      placeholder={m.reminders_title_placeholder()}
+    />
     <label class="sr-only" for="reminder-note">{m.reminders_field_note()}</label>
-    <DictationField field={newNoteEl} kind="input" testid="reminder-note-voice">
-      <input
-        bind:this={newNoteEl}
-        id="reminder-note"
-        name="note"
-        maxlength="2000"
-        placeholder={m.reminders_note_placeholder()}
-        class={textField}
-      />
-    </DictationField>
+    <Input
+      id="reminder-note"
+      name="note"
+      maxlength={2000}
+      placeholder={m.reminders_note_placeholder()}
+    />
     <div class="flex min-w-0 flex-wrap items-center gap-3">
       <WeekdayPicker selected={[]} prefix="new" />
       <label class="sr-only" for="reminder-time">{m.reminders_field_time()}</label>
-      <input
+      <Input
         id="reminder-time"
         name="time"
         type="time"
         required
-        value="09:00"
-        class="{field} w-28"
+        bind:value={newTime}
+        class="w-28"
       />
       <Button type="submit" data-testid="reminder-create">{m.reminders_add()}</Button>
     </div>
@@ -142,39 +135,31 @@
             >
               <input type="hidden" name="reminder_id" value={r.id} />
               <label class="sr-only" for="title-{r.id}">{m.reminders_field_title()}</label>
-              <DictationField field={editTitleEl} kind="input" testid="title-{r.id}-voice">
-                <input
-                  bind:this={editTitleEl}
-                  id="title-{r.id}"
-                  name="title"
-                  required
-                  maxlength="200"
-                  value={r.title}
-                  class={textField}
-                />
-              </DictationField>
+              <Input
+                id="title-{r.id}"
+                name="title"
+                required
+                maxlength={200}
+                value={r.title}
+              />
               <label class="sr-only" for="note-{r.id}">{m.reminders_field_note()}</label>
-              <DictationField field={editNoteEl} kind="input" testid="note-{r.id}-voice">
-                <input
-                  bind:this={editNoteEl}
-                  id="note-{r.id}"
-                  name="note"
-                  maxlength="2000"
-                  value={r.note}
-                  placeholder={m.reminders_note_placeholder()}
-                  class={textField}
-                />
-              </DictationField>
+              <Input
+                id="note-{r.id}"
+                name="note"
+                maxlength={2000}
+                value={r.note}
+                placeholder={m.reminders_note_placeholder()}
+              />
               <div class="flex min-w-0 flex-wrap items-center gap-3">
                 <WeekdayPicker selected={r.weekdays} prefix={`edit-${r.id}`} />
                 <label class="sr-only" for="time-{r.id}">{m.reminders_field_time()}</label>
-                <input
+                <Input
                   id="time-{r.id}"
                   name="time"
                   type="time"
                   required
                   value={r.time}
-                  class="{field} w-28"
+                  class="w-28"
                 />
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
@@ -244,11 +229,11 @@
                   >
                     <input type="hidden" name="reminder_id" value={r.id} />
                     <label class="sr-only" for="snooze-{r.id}">{m.reminders_snooze_for()}</label>
-                    <select id="snooze-{r.id}" name="minutes" class="{field} pr-2">
+                    <NativeSelect id="snooze-{r.id}" name="minutes">
                       {#each snoozeOptions as o (o.minutes)}<option value={o.minutes}
                           >{o.label}</option
                         >{/each}
-                    </select>
+                    </NativeSelect>
                     <Button type="submit" variant="secondary" data-testid="reminder-snooze">{m.reminders_snooze()}</Button>
                   </form>
                   <form method="POST" action="?/complete" use:enhance>

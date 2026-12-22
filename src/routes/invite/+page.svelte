@@ -5,6 +5,7 @@
   import { Button } from '$lib/components/ui/button'
   import * as Card from '$lib/components/ui/card'
   import { Label } from '$lib/components/ui/label'
+  import { Input } from '$lib/components/ui/input'
   import { docTitle } from '$lib/shell/title'
   import PublicFrame from '$lib/components/page/public-frame.svelte'
   import PasskeyStep from '$lib/components/passkey-step.svelte'
@@ -72,14 +73,13 @@
           <p class="text-xs">{m.auth_invite_your_account()} <strong>{data.email}</strong></p>
           <div class="space-y-1">
             <Label for="invite-name">{m.auth_your_name()}</Label>
-            <input
+            <Input
               id="invite-name"
               name="name"
               autocomplete="name"
               required
-              maxlength="80"
+              maxlength={80}
               value={form?.name ?? ''}
-              class="border-input bg-card text-foreground h-9 w-full border px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
             />
           </div>
           <Button type="submit" class="w-full rounded-[4px]" data-testid="invite-join">{m.auth_join()}</Button>

@@ -10,6 +10,7 @@
   import { Badge } from '$lib/components/ui/badge'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import { Textarea } from '$lib/components/ui/textarea'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
@@ -61,8 +62,6 @@
 
   const itemsIn = (status: Status) => data.items.filter((item) => item.status === status)
   const shippedOn = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : '')
-  const selectClass =
-    'h-8 rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60'
 </script>
 
 <svelte:head>
@@ -142,9 +141,9 @@
         aria-label={m.memory_roadmap_field_details()}
       />
       <div class="flex flex-wrap items-center gap-2">
-        <select name="kind" aria-label={m.memory_roadmap_field_kind()} class={selectClass}>
+        <NativeSelect name="kind" aria-label={m.memory_roadmap_field_kind()}>
           {#each kinds as k (k)}<option value={k}>{kindLabel(k)}</option>{/each}
-        </select>
+        </NativeSelect>
         <div class="ml-auto flex gap-2">
           <Button type="button" variant="ghost" onclick={() => (adding = false)}
             >{m.memory_roadmap_cancel()}</Button
@@ -195,9 +194,9 @@
                   aria-label={m.memory_roadmap_field_details()}
                 />
                 <div class="flex flex-wrap items-center gap-2">
-                  <select name="kind" aria-label={m.memory_roadmap_field_kind()} class={selectClass} value={item.kind}>
+                  <NativeSelect name="kind" aria-label={m.memory_roadmap_field_kind()} value={item.kind}>
                     {#each kinds as k (k)}<option value={k}>{kindLabel(k)}</option>{/each}
-                  </select>
+                  </NativeSelect>
                   <div class="ml-auto flex gap-1">
                     <Button type="button" variant="ghost" onclick={() => (editing = null)}
                       >{m.memory_roadmap_cancel()}</Button

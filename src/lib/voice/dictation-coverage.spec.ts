@@ -17,31 +17,7 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const repo = path.resolve(here, '../../..')
 
 /** Components with raw free-text fields and no dictation, each with why. */
-const NO_DICTATION: Record<string, string> = {
-  'src/routes/(nucleus)/settings/drive-storage/+page.svelte': 'bucket name, region, endpoint URL and access keys: credentials and identifiers, never spoken',
-  'src/lib/components/event-form/agenda-field.svelte': 'agenda rows (shared by the call and calendar forms): a short point title and its minutes, edited row by row; the call notes (shared Textarea) take dictation',
-  'src/lib/components/email/owl-studio/owl-studio.svelte': 'CSS property values, HTML attribute names/values, raw HTML and a layer rename in the visual builder: code and short labels; the email copy is edited in the canvas',
-  'src/routes/(nucleus)/m/email/marketing/design/+page.svelte': 'a saved section’s raw HTML: code (its name and description are shared Inputs with dictation)',
-  // The records UI (CRM C2): cell editors and pickers take short typed values; long text goes in the module's notes (shared Textarea).
-  'src/lib/components/records/editors/option-picker.svelte': 'a search box that filters options, members or records to pick (search-as-filter)',
-  'src/lib/components/records/editors/value-editor.svelte': 'one field value edited in place: a name, number, date, address or url (structured values, not prose)',
-  'src/lib/components/records/filter-operand.svelte': 'a filter value: a short term, number or date to match records by',
-  'src/lib/components/records/records-toolbar.svelte': 'a saved view name and the field search in the columns picker (short labels and search-as-filter)',
-  'src/lib/components/email/owl-studio/search-combobox.svelte': 'a search box that filters a picker list (search-as-filter)',
-  'src/routes/(nucleus)/settings/sign-in-apps/+page.svelte': 'OAuth client IDs and a tenant ID: credentials and identifiers, never spoken',
-  'src/lib/core-modules/email/inbox/ui/recipient-input.svelte': 'recipient chips: email addresses picked from suggestions (search-as-filter)',
-  'src/lib/components/assistant/growing-field.svelte': 'the bare text field of the assistant: the bar and the chat view that use it render the mic next to it',
-  'src/lib/components/assistant/run-title-editor.svelte': 'inline rename that saves on blur: tapping a mic would end the edit',
-  'src/lib/components/auth-code-step.svelte': 'one-time sign-in code',
-  'src/lib/components/domains/domain-buy.svelte': 'domain names and the registrant’s legal contact record (addresses, phone)',
-  'src/lib/components/domains/domain-connect.svelte': 'a domain name',
-  'src/lib/components/welcome-wizard.svelte': 'first-run identity and mail keys, before AI credit (and so speech-to-text) is there',
-  'src/routes/(nucleus)/m/email/layouts/[id]/+page.svelte': 'MJML/HTML layout source code',
-  'src/routes/(nucleus)/m/email/marketing/lists/[id]/+page.svelte': 'CSV import of addresses',
-  'src/routes/(nucleus)/settings/backups/+page.svelte': 'storage endpoint, region, bucket, keys and the recovery code',
-  'src/routes/(nucleus)/settings/backups/restore/[snapshot]/+page.svelte': 'a restore target name typed to confirm',
-  'src/routes/invite/+page.svelte': 'accepting an invite happens before sign-in: no member to transcribe for',
-}
+const NO_DICTATION: Record<string, string> = {}
 
 /** The dictation stack itself and the primitives (covered by dictation-field.svelte.spec.ts). */
 const OWN = new Set([
@@ -126,7 +102,10 @@ describe('dictation coverage of raw free-text fields', () => {
     expect(freeTextFields('<textarea bind:value></textarea><input type="email" /><input bind:value={x} /><input type="checkbox" />')).toHaveLength(2)
     expect(freeTextFields('<script>const t = "<textarea>"</script><input type={kind} />')).toHaveLength(1)
     expect(freeTextFields('<textarea readonly>key</textarea>')).toHaveLength(0)
-    expect(withFields.length).toBeGreaterThan(10)
+    // Every field is a kit component now (kit rule hand-built-field), so the app itself has none left: the scan proves
+    // itself on the kit's own Textarea and on the number of components it reads.
+    expect(freeTextFields(readFileSync(path.join(repo, 'src/lib/components/ui/textarea/textarea.svelte'), 'utf-8')).length).toBeGreaterThan(0)
+    expect(files.length).toBeGreaterThan(100)
   })
 
   it('every component with a raw free-text field renders dictation or says why not', () => {

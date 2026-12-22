@@ -14,6 +14,7 @@
   import SectionHeader from '$lib/components/page/section-header.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
   import { m } from '$lib/paraglide/messages.js'
@@ -242,23 +243,22 @@
                 use:enhance={() => {
                   busy = 'test'
                   return async ({ update }) => {
-                    await update()
+                    await update({ reset: false })
                     busy = null
                   }
                 }}
               >
                 {#if data.senders.length > 1}
                   <label class="sr-only" for="test-from">{m.email_from()}</label>
-                  <select
+                  <NativeSelect
                     id="test-from"
                     name="from"
-                    class="h-8 rounded-md border border-input bg-transparent px-2 type-body"
+                    value={(data.senders.find((s) => s.isDefault) ?? data.senders[0])?.address}
                   >
                     {#each data.senders as s (s.address)}<option
-                        value={s.address}
-                        selected={s.isDefault}>{s.address}</option
+                        value={s.address}>{s.address}</option
                       >{/each}
-                  </select>
+                  </NativeSelect>
                 {/if}
                 <Button
                   type="submit"

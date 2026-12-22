@@ -9,8 +9,10 @@
   import CopyButton from '$lib/components/email/copy-button.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { Checkbox } from '$lib/components/ui/checkbox'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
+  import { Textarea } from '$lib/components/ui/textarea'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
   import { m } from '$lib/paraglide/messages.js'
@@ -20,6 +22,8 @@
   const base = $derived(resolve(`/m/email/marketing/lists/${data.list.id}`))
   /** Contacts ticked for removal (the page's own view state). */
   let picked = $state<string[]>([])
+  /** Add a contact: "already confirmed" (cleared with the form once the contact is in). */
+  let alreadyConfirmed = $state(false)
   const feedback = (action: string) =>
     form && form.action === action
       ? (form as {
@@ -101,7 +105,7 @@
         <div class="flex flex-wrap items-center gap-3 sm:col-span-3">
           {#if l.doubleOptIn}
             <label class="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="emailConfirmed" data-testid="contact-confirmed" /> {m.email_list_already_confirmed()}
+              <Checkbox name="emailConfirmed" bind:checked={alreadyConfirmed} data-testid="contact-confirmed" /> {m.email_list_already_confirmed()}
             </label>
           {/if}
           <Button type="submit" class="ml-auto">{m.email_add()}</Button>
@@ -169,11 +173,10 @@
           <li class="px-4 py-2.5 sm:px-5" data-testid={`contact-${c.email}`}>
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
               {#if data.email.isAdmin}
-                <input
-                  type="checkbox"
+                <Checkbox
                   aria-label={m.email_list_pick({ email: c.email })}
                   checked={picked.includes(c.id)}
-                  onchange={(e) => toggle(c.id, e.currentTarget.checked)}
+                  onCheckedChange={(on) => toggle(c.id, on)}
                 />
               {/if}
               <span class="min-w-0 flex-1">
@@ -244,7 +247,7 @@
 
   {#if data.email.isAdmin}
     <aside class="flex flex-col gap-6">
-      <form method="POST" action="?/settings" class="grid gap-3 rounded-lg border border-border px-4 py-3" use:enhance>
+      <form method="POST" action="?/settings" class="grid gap-3 rounded-lg border border-border px-4 py-3" use:enhance={() => async ({ update }) => update({ reset: false })}>
         <Heading level={3}>{m.email_list_settings()}</Heading>
         <div class="grid grid-cols-[4rem_1fr] gap-2">
           <div class="grid gap-1.5">
@@ -266,10 +269,10 @@
           <p class="text-xs text-muted-foreground">{m.email_list_fields_hint({ placeholder: '{{ name }}' })}</p>
         </div>
         <label class="flex items-start gap-2 text-sm">
-          <input type="checkbox" name="doubleOptIn" class="mt-1" checked={l.doubleOptIn} /> {m.email_list_doi_setting()}
+          <Checkbox name="doubleOptIn" class="mt-0.5" checked={l.doubleOptIn} /> {m.email_list_doi_setting()}
         </label>
         <label class="flex items-start gap-2 text-sm">
-          <input type="checkbox" name="publicSignup" class="mt-1" checked={l.publicSignup} /> {m.email_list_public_signup()}
+          <Checkbox name="publicSignup" class="mt-0.5" checked={l.publicSignup} /> {m.email_list_public_signup()}
         </label>
         {#if l.publicSignup}
           <p class="flex items-center gap-1 text-xs text-muted-foreground">
@@ -284,7 +287,7 @@
       <form method="POST" action="?/import" class="grid gap-2 rounded-lg border border-border px-4 py-3" use:enhance>
         <Heading level={3}>{m.email_import()}</Heading>
         <p class="text-xs text-muted-foreground">{m.email_list_import_hint_fields()}</p>
-        <textarea name="csv" rows="5" class="rounded-md border border-input bg-transparent px-3 py-2 font-mono text-xs" placeholder={m.email_list_import_placeholder()}></textarea>
+        <Textarea name="csv" rows={5} class="field-sizing-fixed font-mono" dictation={false} aria-label={m.email_import()} placeholder={m.email_list_import_placeholder()} />
         <Button type="submit" variant="outline">{m.email_import()}</Button>
         {#if feedback('import')?.ok}
           <p class="text-sm" role="status">

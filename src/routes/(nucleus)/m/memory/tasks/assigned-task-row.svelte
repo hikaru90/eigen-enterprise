@@ -3,13 +3,13 @@
   import { onMount } from 'svelte'
   import { enhance } from '$app/forms'
   import { Button } from '$lib/components/ui/button'
+  import { Input } from '$lib/components/ui/input'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import type { ShownError } from '$lib/errors/agent-report'
   import { metaLine, updateLine } from '$lib/memory/assigned-task-format'
   import { m } from '$lib/paraglide/messages.js'
   import type { AssignedTaskView } from '$lib/server/memory/assigned-tasks/service'
-  import DictationField from '$lib/voice/dictation-field.svelte'
 
   /**
    * Memory › Tasks: one task assigned between members, as a row of the grouped list — a company-level
@@ -30,7 +30,6 @@
 
   let opened = $state(false)
   let row = $state<HTMLLIElement | null>(null)
-  let commentEl = $state<HTMLInputElement | null>(null)
 
   const done = $derived(task.status === 'done')
   const failed = $derived(formError?.taskId === task.id ? formError : null)
@@ -135,17 +134,14 @@
       <form method="POST" action="{action}?/comment" use:enhance class="flex min-w-0 items-center gap-1.5">
         <input type="hidden" name="task_id" value={task.id} />
         <label class="sr-only" for="comment-{task.id}">{m.memory_assigned_comment_on({ title: task.title })}</label>
-        <DictationField field={commentEl} kind="input" testid="comment-{task.id}-voice" class="flex-1">
-          <input
-            bind:this={commentEl}
-            id="comment-{task.id}"
-            name="body"
-            required
-            maxlength="4000"
-            placeholder={m.memory_assigned_comment_placeholder()}
-            class="h-8 w-full min-w-0 rounded-full border border-input bg-background pr-9 pl-3.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </DictationField>
+        <Input
+          id="comment-{task.id}"
+          name="body"
+          required
+          maxlength={4000}
+          placeholder={m.memory_assigned_comment_placeholder()}
+          containerClass="flex-1"
+        />
         <button type="submit" class="{pill} bg-muted text-foreground hover:bg-muted/70">{m.memory_assigned_comment()}</button>
       </form>
       {#if failed}

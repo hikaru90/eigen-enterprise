@@ -18,6 +18,7 @@
   import LogoCropper from '$lib/components/settings/logo-cropper.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import { UI_LOCALE_OPTIONS } from '$lib/i18n/ui-locale'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
@@ -362,17 +363,16 @@
       <p class="text-xs text-foreground/60">{m.company_language_help()}</p>
     </div>
     <div class="flex items-center gap-2">
-      <select
+      <NativeSelect
         name="locale"
         aria-label={m.company_language_title()}
-        class="border border-border bg-background px-2 py-1 text-xs"
         data-testid="company-language-select"
         value={data.companyLanguage ?? 'en'}
       >
         {#each UI_LOCALE_OPTIONS as option (option.value)}
           <option value={option.value}>{option.label}</option>
         {/each}
-      </select>
+      </NativeSelect>
       <Button type="submit" data-testid="company-language-save">{m.company_language_save()}</Button>
     </div>
     {#if languageResult?.error}

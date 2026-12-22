@@ -14,6 +14,7 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import { Textarea } from '$lib/components/ui/textarea'
   import type { AgentReport } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
@@ -442,17 +443,17 @@
     <div class={fieldClass}>
       <label for="compose-from" class={labelClass}>{m.email_inbox_compose_from()}</label>
       {#if draft.mode === 'new' && draft.fromChoices.length > 1}
-        <select
+        <NativeSelect
           id="compose-from"
           name="mailboxId"
           bind:value={from}
-          class="h-8 min-w-0 rounded-md border border-input bg-background px-2.5 text-sm"
+          containerClass="w-full"
           data-testid="compose-from"
         >
           {#each draft.fromChoices as c (c.id)}
             <option value={c.id}>{fromLabel(c)}</option>
           {/each}
-        </select>
+        </NativeSelect>
       {:else}
         <input type="hidden" name="mailboxId" value={from} />
         <output id="compose-from" class="truncate text-sm" data-testid="compose-from"

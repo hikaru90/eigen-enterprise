@@ -8,6 +8,7 @@
   import { shownErrorOf } from '$lib/errors/agent-report'
   import SectionHeader from '$lib/components/page/section-header.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import { docTitle } from '$lib/shell/title'
   import { nextSort, sortRows, type SortState } from '$lib/table/sort'
   import SortableHead from '$lib/table/sortable-head.svelte'
@@ -70,16 +71,12 @@
     containerClass="w-64"
   />
   <label class="sr-only" for="logs-status">{m.contribute_status_label()}</label>
-  <select
-    id="logs-status"
-    name="status"
-    class="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
-  >
-    <option value="" selected={data.filter.status === ''}>{m.email_logs_all_statuses()}</option>
-    {#each MESSAGE_STATUSES as s (s)}<option value={s} selected={data.filter.status === s}
+  <NativeSelect id="logs-status" name="status" value={data.filter.status}>
+    <option value="">{m.email_logs_all_statuses()}</option>
+    {#each MESSAGE_STATUSES as s (s)}<option value={s}
         >{statusLabel(s)}</option
       >{/each}
-  </select>
+  </NativeSelect>
   <Button type="submit" variant="outline">{m.email_logs_filter()}</Button>
   {#if data.filter.q || data.filter.status}<a
       class="type-body text-muted-foreground hover:text-foreground"

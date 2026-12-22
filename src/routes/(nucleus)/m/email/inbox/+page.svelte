@@ -19,8 +19,10 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import ModuleEmbed from '$lib/components/module-embed.svelte'
   import { Button, buttonVariants } from '$lib/components/ui/button'
+  import { Checkbox } from '$lib/components/ui/checkbox'
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu'
   import { Input } from '$lib/components/ui/input'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
   import { ResumableStream } from '$lib/messages/resumable-stream'
   import { m } from '$lib/paraglide/messages.js'
@@ -270,13 +272,13 @@
         : 'some',
   )
 
-  function toggle(item: MessageListItem, event: MouseEvent) {
+  function toggle(item: MessageListItem, extend: boolean) {
     const on = !selectedIds.includes(item.id)
     const ids = inbox?.messages.map((msg) => msg.id) ?? []
     const from = anchorId ? ids.indexOf(anchorId) : -1
     const to = ids.indexOf(item.id)
     const range =
-      event.shiftKey && from !== -1 && to !== -1
+      extend && from !== -1 && to !== -1
         ? ids.slice(Math.min(from, to), Math.max(from, to) + 1)
         : [item.id]
     selectedIds = on
@@ -330,7 +332,7 @@
   function backOnEscape(event: KeyboardEvent) {
     if (event.key !== 'Escape' || event.defaultPrevented || !inbox?.reader || inbox.compose) return
     const t = event.target as HTMLElement | null
-    if (t?.closest('input, textarea, select, [contenteditable="true"], dialog, [role="dialog"], [role="menu"], [role="listbox"]')) return
+    if (t?.closest('input, textarea, select, [role="checkbox"], [contenteditable="true"], dialog, [role="dialog"], [role="menu"], [role="listbox"]')) return
     event.preventDefault()
     void goto(listHref)
   }
@@ -512,7 +514,6 @@
     }
   })
 
-  const selectClass = 'h-8 rounded-md border border-input bg-background px-2.5 text-sm'
 </script>
 
 <svelte:window onkeydown={backOnEscape} />
@@ -614,9 +615,9 @@
         />
         <span class="text-sm text-muted-foreground">@</span>
         <label class="sr-only" for="inbox-mine-domain">{m.email_inbox_start_domain()}</label>
-        <select id="inbox-mine-domain" name="domainId" class={selectClass}>
+        <NativeSelect id="inbox-mine-domain" name="domainId">
           {#each data.start.domains as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
-        </select>
+        </NativeSelect>
         <Button type="submit" disabled={creating}
           >{creating ? m.email_inbox_start_creating() : m.email_inbox_start_create()}</Button
         >
@@ -687,10 +688,10 @@
               class="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase"
               >{m.email_inbox_mailbox()}</label
             >
-            <select
+            <NativeSelect
               id="inbox-box"
               name="box"
-              class={selectClass}
+              containerClass="w-full"
               value={inbox.box.id}
               onchange={pickMailbox}
             >
@@ -699,7 +700,7 @@
                   >{b.kind === 'shared' ? m.email_inbox_box_shared({ address: b.address }) : b.address}</option
                 >
               {/each}
-            </select>
+            </NativeSelect>
             <noscript><Button type="submit" variant="outline">{m.dashboard_open()}</Button></noscript>
           </form>
         {:else}
@@ -728,31 +729,30 @@
       {#snippet header()}
         <div class="flex flex-wrap items-center gap-2 lg:hidden">
           {#if inbox.boxes.length > 1}
-            <form method="GET" action={base}>
+            <form method="GET" action={base} class="flex min-w-0">
               <label class="sr-only" for="inbox-box-narrow">{m.email_inbox_mailbox()}</label>
-              <select
+              <NativeSelect
                 id="inbox-box-narrow"
                 name="box"
-                class={selectClass}
                 value={inbox.box.id}
                 onchange={pickMailbox}
               >
                 {#each inbox.boxes as b (b.id)}<option value={b.id}
                     >{b.kind === 'shared' ? m.email_inbox_box_shared({ address: b.address }) : b.address}</option
                   >{/each}
-              </select>
+              </NativeSelect>
             </form>
           {/if}
           <label class="sr-only" for="inbox-place">{m.email_inbox_place_picker()}</label>
-          <select
+          <NativeSelect
             id="inbox-place"
-            class={selectClass}
+            value={places.find((p) => p.here)?.href}
             onchange={pickPlace}
             data-testid="inbox-place-picker"
           >
-            {#each places as p (p.href)}<option value={p.href} selected={p.here}>{p.label}</option
+            {#each places as p (p.href)}<option value={p.href}>{p.label}</option
               >{/each}
-          </select>
+          </NativeSelect>
           <Button href={newMailHref} class="ml-auto"
             ><PenLine aria-hidden="true" />{m.email_inbox_new_mail()}</Button
           >
@@ -806,14 +806,12 @@
               class="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2"
             >
               {#if inbox.messages.length > 0}
-                <input
-                  type="checkbox"
-                  class="size-4 shrink-0 accent-primary"
+                <Checkbox
                   checked={pageSelection === 'all'}
                   indeterminate={pageSelection === 'some'}
                   aria-label={m.email_inbox_select_page()}
                   data-testid="inbox-select-page"
-                  onclick={toggleAll}
+                  onCheckedChange={toggleAll}
                 />
               {/if}
               {#if selectedItems.length > 0}

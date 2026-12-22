@@ -7,6 +7,9 @@
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { Checkbox } from '$lib/components/ui/checkbox'
+  import { Input } from '$lib/components/ui/input'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import type { AgentReport } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
@@ -144,8 +147,6 @@
     copied = true
   }
 
-  const input =
-    'border-input bg-card h-9 w-full border px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring'
 </script>
 
 <svelte:head>
@@ -183,13 +184,13 @@
           {m.settings_backups_code_after()}
         </p>
       {/if}
-      <div class="flex gap-2">
-        <input
+      <div class="flex items-center gap-2">
+        <Input
           readonly
           value={recoveryCode}
           aria-label={m.settings_backups_code_label()}
           data-testid="backups-recovery-code-value"
-          class="border-input bg-card h-9 min-w-0 flex-1 border px-2.5 font-mono text-xs tracking-wide"
+          class="flex-1 font-mono tracking-wide"
           onfocus={(e) => e.currentTarget.select()}
         />
         <Button variant="outline" type="button" onclick={() => copyCode(recoveryCode)}
@@ -197,8 +198,7 @@
         >
       </div>
       <label class="flex items-center gap-2 text-xs">
-        <input
-          type="checkbox"
+        <Checkbox
           bind:checked={codeStored}
           data-testid="backups-recovery-code-stored"
         />
@@ -477,10 +477,10 @@
       >
         <div class="space-y-1">
           <label class="text-xs" for="b-endpoint">{m.settings_backups_endpoint()}</label>
-          <input
+          <Input
+            dictation={false}
             id="b-endpoint"
             name="endpoint"
-            class={input}
             required
             placeholder="https://fsn1.your-objectstorage.com"
             bind:value={endpoint}
@@ -489,10 +489,10 @@
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div class="space-y-1">
             <label class="text-xs" for="b-region">{m.settings_backups_region()}</label>
-            <input
+            <Input
+              dictation={false}
               id="b-region"
               name="region"
-              class={input}
               required
               placeholder="eu-central-1"
               bind:value={region}
@@ -500,36 +500,36 @@
           </div>
           <div class="space-y-1">
             <label class="text-xs" for="b-bucket">{m.settings_backups_bucket()}</label>
-            <input id="b-bucket" name="bucket" class={input} required bind:value={bucket} />
+            <Input dictation={false} id="b-bucket" name="bucket" required bind:value={bucket} />
           </div>
           <div class="space-y-1">
             <label class="text-xs" for="b-prefix">{m.settings_backups_prefix()}</label>
-            <input
+            <Input
+              dictation={false}
               id="b-prefix"
               name="prefix"
-              class={input}
               placeholder={m.settings_backups_prefix_placeholder()}
               bind:value={prefix}
             />
           </div>
           <div class="space-y-1">
             <label class="text-xs" for="b-addressing">{m.settings_backups_addressing()}</label>
-            <select
+            <NativeSelect
               id="b-addressing"
               name="addressing"
-              class="border-input bg-card h-9 w-full border px-2 text-xs"
+              containerClass="w-full"
               bind:value={addressing}
             >
               <option value="path">{m.settings_backups_addressing_path()}</option>
               <option value="virtual">{m.settings_backups_addressing_virtual()}</option>
-            </select>
+            </NativeSelect>
           </div>
           <div class="space-y-1">
             <label class="text-xs" for="b-access">{m.settings_backups_access_key()}</label>
-            <input
+            <Input
+              dictation={false}
               id="b-access"
               name="accessKeyId"
-              class={input}
               required
               autocomplete="off"
               bind:value={accessKeyId}
@@ -537,11 +537,11 @@
           </div>
           <div class="space-y-1">
             <label class="text-xs" for="b-secret">{m.settings_backups_secret_key()}</label>
-            <input
+            <Input
+              dictation={false}
               id="b-secret"
               name="secretAccessKey"
               type="password"
-              class={input}
               required={!status.configured}
               autocomplete="off"
               placeholder={status.configured ? m.settings_backups_unchanged() : ''}
@@ -552,26 +552,26 @@
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div class="space-y-1">
             <label class="text-xs" for="b-hour">{m.settings_backups_hour()}</label>
-            <select
+            <NativeSelect
               id="b-hour"
               name="hour"
-              class="border-input bg-card h-9 w-full border px-2 text-xs"
+              containerClass="w-full"
               bind:value={hour}
             >
               {#each Array.from({ length: 24 }, (_, h) => h) as h (h)}
                 <option value={h}>{pad(h)}:xx UTC</option>
               {/each}
-            </select>
+            </NativeSelect>
           </div>
           <div class="space-y-1">
             <label class="text-xs" for="b-retention">{m.settings_backups_retention()}</label>
-            <input
+            <Input
+              dictation={false}
               id="b-retention"
               name="retentionDays"
               type="number"
               min="1"
               max="3650"
-              class={input}
               required
               bind:value={retentionDays}
             />

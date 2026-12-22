@@ -6,7 +6,9 @@
   import AiStreamFeed from '$lib/components/ai/ai-stream-feed.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { Checkbox } from '$lib/components/ui/checkbox'
   import { Input } from '$lib/components/ui/input'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import { Textarea } from '$lib/components/ui/textarea'
   import { applyAiStreamEvent, createAiFeedReducer, readAiStream, type AiFeedLine, type AiStreamEvent } from '$lib/ai/stream-feed'
   import { shownErrorOf } from '$lib/errors/agent-report'
@@ -267,7 +269,7 @@
             {#each Object.entries(p.tokens) as [t, v] (t)}
               <li>
                 <label class="flex items-center gap-2 text-sm">
-                  <input type="checkbox" name="token" value={t} checked disabled={!isAdmin} />
+                  <Checkbox name="token" value={t} checked disabled={!isAdmin} />
                   <span class="w-36 font-mono text-xs">{t}</span>
                   {#if COLOR.has(t)}<span class="size-4 rounded-sm border border-border" style:background-color={v} aria-hidden="true"></span>{/if}
                   <span class="font-mono text-xs">{v}</span>
@@ -278,7 +280,7 @@
           </ul>
         {/if}
         <label class="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="notes" checked disabled={!isAdmin} />
+          <Checkbox name="notes" checked disabled={!isAdmin} />
           {m.email_design_proposal_take_notes()}
         </label>
         <details class="rounded-md border border-border px-3 py-2">
@@ -317,11 +319,11 @@
     <p class="max-w-3xl text-sm text-muted-foreground">{m.email_design_assets_intro()}</p>
     {#if isAdmin}
       <div class="flex max-w-3xl flex-wrap items-center gap-2">
-        <select bind:value={uploadKind} class="h-8 rounded-md border border-input bg-background px-2 text-sm" aria-label={m.email_asset_kind()}>
+        <NativeSelect bind:value={uploadKind} aria-label={m.email_asset_kind()}>
           <option value="image">{m.email_asset_kind_image()}</option>
           <option value="logo">{m.email_asset_kind_logo()}</option>
           <option value="font">{m.email_asset_kind_font()}</option>
-        </select>
+        </NativeSelect>
         <div
           role="button"
           tabindex="0"
@@ -388,7 +390,7 @@
               </form>
               <form method="POST" action="?/deleteAsset" use:enhance={enhanced('deleteAsset')} class="flex items-center gap-2">
                 <input type="hidden" name="id" value={a.id} />
-                <label class="flex items-center gap-1 text-xs text-muted-foreground"><input type="checkbox" name="force" />{m.email_asset_force()}</label>
+                <label class="flex items-center gap-2 text-xs text-muted-foreground"><Checkbox name="force" />{m.email_asset_force()}</label>
                 <Button
                   type="submit"
                   size="xs"
@@ -447,15 +449,16 @@
                 </p>
                 <details open={htmlDrafts[s.id] !== undefined}>
                   <summary class="cursor-pointer text-xs">{m.email_owl_html_source()}</summary>
-                  <textarea
+                  <Textarea
                     name="html"
-                    rows="8"
+                    rows={8}
                     spellcheck="false"
                     disabled={!isAdmin}
                     value={htmlDrafts[s.id] ?? s.html}
                     oninput={(e) => (htmlDrafts = { ...htmlDrafts, [s.id]: e.currentTarget.value })}
-                    class="mt-1 w-full rounded-md border border-input bg-transparent px-2 py-1.5 font-mono text-xs"
-                  ></textarea>
+                    dictation={false}
+                    class="mt-1 field-sizing-fixed font-mono"
+                  />
                 </details>
                 {#if isAdmin}
                   <div class="flex flex-wrap gap-2">

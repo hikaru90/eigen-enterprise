@@ -13,6 +13,7 @@
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
@@ -126,13 +127,13 @@
                 <p class="text-xs text-muted-foreground">{meta?.hint()}</p>
               </div>
               <div class="space-y-1">
-                <select
+                <NativeSelect
                   id="slot-{slot.slot}"
                   name="model"
                   value={slot.model}
                   disabled={!data.canManageAi}
                   onchange={submitOnChange}
-                  class="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:ring-2 -ring disabled:cursor-not-allowed disabled:opacity-60"
+                  containerClass="w-full"
                 >
                   {#if !slot.available}
                     <option value={slot.model} disabled>{m.settings_llm_not_available({ model: slot.model })}</option>
@@ -142,7 +143,7 @@
                       >{option.recommended ? m.settings_llm_recommended({ model: option.id }) : option.id}</option
                     >
                   {/each}
-                </select>
+                </NativeSelect>
                 {#if !slot.available}
                   <ErrorNotice
                     testid="slot-unavailable-{slot.slot}"

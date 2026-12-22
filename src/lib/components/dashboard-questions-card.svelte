@@ -5,6 +5,7 @@
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { Input } from '$lib/components/ui/input'
   import { m } from '$lib/paraglide/messages.js'
   import DictationField from '$lib/voice/dictation-field.svelte'
   import type { TeamQuestionView } from '$lib/server/memory/team-questions/service'
@@ -66,14 +67,15 @@
               <input type="hidden" name="question_id" value={q.id} />
               <label class="sr-only" for="dash-answer-{q.id}">{m.dashboard_questions_your_answer()}</label>
               <DictationField field={answerEls[q.id] ?? null} kind="input" testid="dashboard-question-voice" class="min-w-0 flex-1">
-                <input
-                  bind:this={answerEls[q.id]}
+                <Input
+                  bind:ref={() => answerEls[q.id] ?? null, (el) => (answerEls[q.id] = el)}
+                  dictation={false}
                   id="dash-answer-{q.id}"
                   name="text"
                   required
-                  maxlength="4000"
+                  maxlength={4000}
                   placeholder={m.dashboard_questions_your_answer()}
-                  class="h-8 w-full min-w-0 rounded-full border bg-background py-0 pr-9 pl-3 text-sm"
+                  class="pr-9"
                 />
               </DictationField>
               <Button type="submit" class="shrink-0">{m.dashboard_questions_answer()}</Button>

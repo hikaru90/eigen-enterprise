@@ -5,6 +5,7 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
+  import { Input } from '$lib/components/ui/input'
 
   /**
    * Inline rename for one conversation (Contribute 495e40bb). The caller draws
@@ -105,18 +106,19 @@
 
 {#if editing}
   <div class="flex min-w-0 flex-1 flex-col gap-1">
-    <input
+    <Input
       type="text"
+      dictation={false}
       bind:value={draft}
       maxlength={RUN_TITLE_MAX}
       aria-label={m.chat_rename_input()}
       aria-invalid={problem ? 'true' : undefined}
       disabled={saving}
-      class="w-full min-w-0 rounded-md border border-input bg-background px-2 py-1 text-sm font-medium outline-none focus-visible:ring-2 -ring {inputClass}"
+      class={inputClass}
       data-testid="run-title-input"
       {onkeydown}
       onblur={() => void save()}
-      use:focusAndSelect
+      {@attach focusAndSelect}
     />
     {#if problem}
       <ErrorNotice

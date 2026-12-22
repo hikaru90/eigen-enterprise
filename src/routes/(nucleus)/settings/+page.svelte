@@ -18,6 +18,7 @@
   import SettingsRows from '$lib/components/settings/settings-rows.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import { UI_LOCALE_OPTIONS } from '$lib/i18n/ui-locale'
   import { m } from '$lib/paraglide/messages.js'
   import { getLocale, setLocale } from '$lib/paraglide/runtime'
@@ -123,10 +124,9 @@
               if (next && next !== getLocale()) setLocale(next)
             }}
         >
-          <select
+          <NativeSelect
             name="locale"
             aria-label={m.my_language_title()}
-            class="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
             data-testid="settings-language-select"
             value={data.language.locale ?? 'company'}
             onchange={(e) => e.currentTarget.form?.requestSubmit()}
@@ -141,7 +141,7 @@
             {#each UI_LOCALE_OPTIONS as option (option.value)}
               <option value={option.value}>{option.label}</option>
             {/each}
-          </select>
+          </NativeSelect>
         </form>
       {/snippet}
       {#if form && 'languageError' in form && form.languageError}

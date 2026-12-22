@@ -7,6 +7,7 @@
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
   import { m } from '$lib/paraglide/messages.js'
@@ -37,14 +38,10 @@
     </div>
     <div class="grid gap-1.5">
       <Label for="template-layout">{m.email_layout()}</Label>
-      <select
-        id="template-layout"
-        name="layoutId"
-        class="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
-      >
+      <NativeSelect id="template-layout" name="layoutId" containerClass="w-full">
         {#each data.layouts as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
         <option value="">{m.email_no_layout()}</option>
-      </select>
+      </NativeSelect>
     </div>
     <Button type="submit">{m.email_templates_create()}</Button>
     {#if data.layouts.length === 0}

@@ -52,7 +52,16 @@ describe('Settings → Members: the plan', () => {
     await expect.element(page.getByTestId('plan-seo')).toHaveTextContent('from the 3rd person')
     await expect.element(page.getByTestId('plan-billing')).toBeInTheDocument()
     await expect.element(page.getByTestId('plan-accept')).toBeRequired()
-    await expect.element(page.getByTestId('plan-accept')).toHaveAttribute('value', '3000')
+    // The kit's checkbox posts through its form input: nothing until ticked, then the price said yes to.
+    const form = page.getByTestId('members-invite').element().querySelector('form')!
+    expect(new FormData(form).get('acceptSeatCents')).toBeNull()
+    expect(form.checkValidity()).toBe(false)
+    await page.getByTestId('plan-accept').click()
+    expect(new FormData(form).get('acceptSeatCents')).toBe('3000')
+    // The form is cleared after an invite: the next one asks for the yes again.
+    form.reset()
+    await expect.element(page.getByTestId('plan-accept')).not.toBeChecked()
+    expect(new FormData(form).get('acceptSeatCents')).toBeNull()
   })
   it('full: an admin is sent to the owner and gets no form', async () => {
     render(MembersPage, withPlan('admin', plan()))
@@ -87,5 +96,38 @@ describe('Settings → Members: privacy mode (read-only)', () => {
   it('on with nobody shown: says only co-workers stay', async () => {
     render(MembersPage, withPrivacy({ on: true, shownPeople: [] }))
     await expect.element(page.getByTestId('members-privacy-shown')).toHaveTextContent('Shown: nobody')
+  })
+})
+
+describe('Settings → Members: who is in a group', () => {
+  const people = [
+    { id: 'a', name: 'Ada', email: 'ada@k.test', role: 'member', kind: 'human', image: null },
+    { id: 'b', name: 'Ben', email: 'ben@k.test', role: 'member', kind: 'human', image: null },
+  ]
+  const withGroups = () =>
+    ({ data: { members: people, invites: [], groups: [{ id: 'g', name: 'Sales', description: '', memberIds: ['b'] }], openJoin: false, privacy: { on: false, shownPeople: [] }, me: { id: 'me', role: 'owner' }, companyName: 'Kindred' }, form: null, params: {} }) as never
+
+  it('a new group posts the ticked people, and the ticks go when the form is cleared', async () => {
+    render(MembersPage, withGroups())
+    const create = page.getByTestId('group-create')
+    const form = create.element() as HTMLFormElement
+    await create.getByRole('checkbox', { name: 'Ada' }).click()
+    await create.getByRole('checkbox', { name: 'Ben' }).click()
+    expect(new FormData(form).getAll('memberIds')).toEqual(['a', 'b'])
+    form.reset()
+    await expect.element(create.getByRole('checkbox', { name: 'Ada' })).not.toBeChecked()
+    await expect.element(create.getByRole('checkbox', { name: 'Ben' })).not.toBeChecked()
+    expect(new FormData(form).getAll('memberIds')).toEqual([])
+  })
+
+  it('an existing group shows and posts who is in it', async () => {
+    render(MembersPage, withGroups())
+    await page.getByTestId('group-name').click()
+    const row = page.getByTestId('group-row')
+    await expect.element(row.getByRole('checkbox', { name: 'Ben' })).toBeChecked()
+    await expect.element(row.getByRole('checkbox', { name: 'Ada' })).not.toBeChecked()
+    await row.getByText('Ada', { exact: true }).click()
+    const form = row.element().querySelector<HTMLFormElement>('form[action="?/updateGroup"]')!
+    expect(new FormData(form).getAll('memberIds')).toEqual(['a', 'b'])
   })
 })

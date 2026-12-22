@@ -3,9 +3,9 @@
   import X from '@lucide/svelte/icons/x'
   import { Button } from '$lib/components/ui/button'
   import * as Popover from '$lib/components/ui/popover'
+  import { Input } from '$lib/components/ui/input'
   import { parseNLDateRange, formatDateParam, formatDateRange } from '$lib/utils/date-utils'
   import { m } from '$lib/paraglide/messages.js'
-  import DictationField from '$lib/voice/dictation-field.svelte'
 
   let {
     from,
@@ -16,7 +16,6 @@
 
   let open = $state(false)
   let query = $state('')
-  let queryEl = $state<HTMLInputElement | null>(null)
   let parseError = $state('')
 
   const rangeLabel = $derived(formatDateRange(from, to))
@@ -54,20 +53,17 @@
   </Popover.Trigger>
   <Popover.Content align="end" class="w-64 p-3">
     <div class="flex flex-col gap-2">
-      <div class="relative">
-        <DictationField field={queryEl} kind="input" testid="date-range-voice">
-          <input
-            bind:this={queryEl}
-            type="text"
-            bind:value={query}
-            placeholder={m.ui_date_range_placeholder()}
-            aria-label={m.ui_date_range_input_label()}
-            class="w-full rounded border border-border bg-background py-1.5 pr-9 pl-2 text-xs outline-none focus:border-blue-500"
-            onkeydown={(e) => {
-              if (e.key === 'Enter') handleSubmit()
-            }}
-          />
-        </DictationField>
+      <div>
+        <Input
+          data-testid="date-range"
+          type="text"
+          bind:value={query}
+          placeholder={m.ui_date_range_placeholder()}
+          aria-label={m.ui_date_range_input_label()}
+          onkeydown={(e) => {
+            if (e.key === 'Enter') handleSubmit()
+          }}
+        />
         {#if parseError}
           <p class="mt-1 text-xs text-red-500 dark:text-destructive">{parseError}</p>
         {/if}

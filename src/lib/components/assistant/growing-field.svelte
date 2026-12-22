@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { HTMLTextareaAttributes } from 'svelte/elements'
+  import { Textarea } from '$lib/components/ui/textarea'
 
   /**
    * The assistant's message field: one line at rest, growing with the text up to `maxLines`,
@@ -18,26 +19,23 @@
     ref?: HTMLTextAreaElement
     /** 1 keeps it a single, clipped line (the top bar at rest). */
     maxLines?: number
-    /** Type size, padding and the outline (the pill around it shows the focus); applied to the field and its hidden copy alike. */
+    /** Type size and padding, on the wrapper: the field and its hidden copy inherit the type, so both wrap alike. */
     class?: string
     hidden?: boolean
   } = $props()
 </script>
 
 <div
-  class="grow-wrap"
+  class="grow-wrap {className}"
   class:grow-hidden={hidden}
   class:grow-single={maxLines === 1}
   style="--max-lines: {maxLines}"
 >
   <!-- The zero-width space gives a trailing empty line its height. -->
-  <div class="grow-copy {className}" aria-hidden="true">{value + '​'}</div>
-  <textarea
-    bind:this={ref}
-    bind:value
-    rows="1"
-    class="border-0 bg-transparent text-foreground placeholder:text-muted-foreground {className}"
-    {...rest}></textarea>
+  <div class="grow-copy" aria-hidden="true">{value + '​'}</div>
+  <!-- The two share one grid cell, so the copy's height is the field's; the frame, padding and focus
+       ring are the pill's around it (see the styles). The mic sits in the composer's own row. -->
+  <Textarea bind:ref={() => ref ?? null, (el) => (ref = el ?? undefined)} bind:value rows={1} dictation={false} {...rest} />
 </div>
 
 <style>
@@ -51,14 +49,14 @@
   .grow-hidden {
     display: none;
   }
-  .grow-wrap > * {
+  .grow-wrap > :global(*) {
     grid-area: 1 / 1;
     box-sizing: border-box;
     min-width: 0;
     width: 100%;
     margin: 0;
     max-height: calc(var(--max-lines) * 1.5rem);
-    font-family: inherit;
+    font: inherit;
     line-height: 1.5rem;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -68,15 +66,21 @@
     overflow: hidden;
     pointer-events: none;
   }
-  textarea {
+  /* The kit's field without its frame: the pill around it is the field one sees. */
+  .grow-wrap > :global(textarea) {
+    field-sizing: fixed;
     height: 100%;
     min-height: 1.5rem;
-    padding-block: 0;
+    padding: 0;
     border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
     resize: none;
     overflow-y: auto;
   }
-  .grow-single > * {
+  .grow-single > :global(*),
+  .grow-wrap.grow-single > :global(textarea) {
     overflow: hidden;
     white-space: pre;
   }

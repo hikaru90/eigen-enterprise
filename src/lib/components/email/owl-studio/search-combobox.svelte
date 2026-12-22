@@ -13,6 +13,7 @@
   import Check from '@lucide/svelte/icons/check'
   import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down'
   import { Button } from '$lib/components/ui/button'
+  import { Input } from '$lib/components/ui/input'
   import * as Popover from '$lib/components/ui/popover'
   import { cn } from '$lib/utils'
   import { m } from '$lib/paraglide/messages.js'
@@ -111,8 +112,8 @@
 
 <div class={cn('relative min-w-0', className)}>
   <div bind:this={anchor} class="relative flex min-w-0 items-center">
-    <input
-      bind:this={inputEl}
+    <Input
+      bind:ref={inputEl}
       type="text"
       role="combobox"
       aria-label={label}
@@ -131,17 +132,15 @@
       onkeydown={onKeydown}
       onblur={onBlur}
       {placeholder}
-      class={cn(
-        'h-7 w-full rounded-md border border-input bg-transparent ps-2 pe-7 text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring',
-        mono && 'font-mono',
-      )}
+      dictation={false}
+      class={cn('pr-8', mono && 'font-mono')}
     />
     <Button
       variant="ghost"
       size="xs"
       tabindex={-1}
       aria-label={m.email_owl_combobox_toggle()}
-      class="absolute inset-y-0 end-0 text-muted-foreground hover:bg-transparent"
+      class="absolute inset-y-0 end-0.5 my-auto text-muted-foreground hover:bg-transparent"
       onmousedown={(e) => e.preventDefault()}
       onclick={() => (open ? closePanel() : (inputEl?.focus(), openPanel()))}
     >

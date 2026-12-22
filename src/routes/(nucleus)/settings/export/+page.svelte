@@ -7,6 +7,7 @@
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import type { CompanyExportView } from '$lib/kernel/export-tools'
@@ -226,14 +227,14 @@
             {#each imp.people as p (p.id)}
               <li class="flex flex-wrap items-center justify-between gap-3">
                 <span class="text-xs">{p.name} <span class="text-foreground/60">&lt;{p.email}&gt;</span></span>
-                <select name={`person:${p.id}`} class="h-8 border border-border bg-background px-2 text-xs" value={p.memberId ?? p.suggestedMemberId ?? ''}>
+                <NativeSelect name={`person:${p.id}`} value={p.memberId ?? p.suggestedMemberId ?? ''}>
                   <option value="">{m.settings_import_choose_member()}</option>
                   {#each imp.members as mem (mem.id)}
                     <option value={mem.id}>
                       {mem.name} &lt;{mem.email}&gt;{#if mem.id === p.suggestedMemberId && !p.memberId}&nbsp;{m.settings_import_suggested()}{/if}
                     </option>
                   {/each}
-                </select>
+                </NativeSelect>
               </li>
             {/each}
           </ul>

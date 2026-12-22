@@ -52,6 +52,10 @@ describe('kit rules', () => {
 <textarea rows="2"></textarea>
 <select name="shows"><option>A</option></select>`
     expect(kitHits('x.svelte', raw).map((h) => `${h.line} ${h.rule}`)).toEqual([1, 2, 3, 4].map((n) => `${n} hand-built-field`))
+    // However deep the code in an attribute nests, and whatever a condition may hide.
+    const deep = `<input oninput={(e) => { if (a) { b = { c: { d: \`\${e} > 1\` } } } }} class="w-full" />
+<textarea class="{open ? 'flex' : 'hidden'} w-full"></textarea>`
+    expect(kitHits('x.svelte', deep).map((h) => `${h.line} ${h.rule}`)).toEqual(['1 hand-built-field', '2 hand-built-field'])
     const ok = `<Input bind:value={a} /><NativeSelect name="shows"></NativeSelect><Checkbox bind:checked={b} />
 <input type="hidden" name="id" value="1" /><input type="file" /><input type="color" /><input type="range" />
 <input type="radio" class="peer sr-only" /><textarea data-canvas-field class="absolute"></textarea>`
