@@ -4,7 +4,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { lockedBundleDir, readModulesLock } from '../modules-lock-file.mjs'
 import { hostSpecifiersOf, isHostSpecifier, isServerExternal, moduleDirs } from './rules.mjs'
-import { committedSpecifiers, generateSurface, surfaceContains } from './surface.mjs'
+import { committedSpecifiers, generateSurface, surfaceContains, uiKitHostSpecifiers } from './surface.mjs'
 
 const REPO = path.resolve(import.meta.dirname, '../..')
 
@@ -52,6 +52,7 @@ describe('host surface generator', () => {
     // A specifier stays in the lock while a pinned bundle was built against it (surface.mjs committedSpecifiers).
     const fromSources = new Set<string>()
     for (const dir of moduleDirs()) for (const s of await hostSpecifiersOf(dir)) fromSources.add(s)
+    for (const s of await uiKitHostSpecifiers()) fromSources.add(s)
     const bundles = readModulesLock().map((e: { id: string; version: string }) =>
       readFileSync(path.join(lockedBundleDir(e), 'server.mjs'), 'utf8'),
     )

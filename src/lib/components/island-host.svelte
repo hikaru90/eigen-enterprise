@@ -62,6 +62,10 @@
 </script>
 
 <svelte:head>
+  {#if island.uiKit}
+    <link rel="modulepreload" href={island.uiKit} />
+    <link rel="modulepreload" href={island.client} />
+  {/if}
   {#each island.css as href (href)}
     <link rel="stylesheet" {href} />
   {/each}

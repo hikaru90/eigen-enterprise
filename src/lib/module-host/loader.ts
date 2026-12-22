@@ -10,6 +10,7 @@ import { satisfiesCoreApi } from '../../../contracts/module-manifest'
 import {
   bundleHostSurface,
   HOST_SURFACE_GLOBAL,
+  UI_KIT_GLOBAL,
   OFFICIAL_MODULE_JSON,
   OFFICIAL_MODULE_SERVER,
   officialModuleJson,
@@ -37,6 +38,7 @@ import {
   setModuleSubscriptions,
   type OfficialEventHandler,
 } from './subscriptions'
+import { checkUiKit, importServerUiKit } from './ui-kit'
 import { HOST_SURFACE, HOST_SURFACE_COMPATIBLE, HOST_SURFACE_SHA256 } from './surface.generated'
 
 /**
@@ -45,7 +47,7 @@ import { HOST_SURFACE, HOST_SURFACE_COMPATIBLE, HOST_SURFACE_SHA256 } from './su
  *
  * loadVersion(dir):
  *   1. read + check module.json (format, coreApi against this core, the host surface hash unless the
- *      bundle is on the SDK only);
+ *      bundle is on the SDK only; the UI kit it takes from this core, ui-kit.ts);
  *   2. provision its own schema + login role (mod_<id>, src/lib/server/module-db.ts) with the
  *      app's owner connection and run its pending migrations AS that role, into that schema;
  *   3. import server.mjs natively, check its manifest and its event subscriptions (every type in
@@ -110,7 +112,7 @@ const nativeImport = (url: string): Promise<{ default?: unknown }> => import(/* 
 const SURFACE_INSTANCES = Symbol.for('eigen.host-surface-instances')
 type SurfaceInstances = { next: number; tokens: WeakMap<HostSurface, string> }
 
-function bundleUrlForThisSurface(serverUrl: string): string {
+function surfaceToken(): string {
   const g = globalThis as unknown as Record<symbol, SurfaceInstances | HostSurface | undefined>
   const reg = (g[SURFACE_INSTANCES] ??= { next: 1, tokens: new WeakMap() }) as SurfaceInstances
   let token = reg.tokens.get(HOST_SURFACE)
@@ -120,7 +122,15 @@ function bundleUrlForThisSurface(serverUrl: string): string {
   }
   // The bundle reads the surface while it evaluates: the one of the core that imports it.
   g[HOST_SURFACE_GLOBAL] = HOST_SURFACE
-  return `${serverUrl}?surface=${token}`
+  return token
+}
+
+/** Imports a bundle's server.mjs with this core's host surface and, when it takes it, UI kit in place. */
+async function importBundle(json: OfficialModuleJson, serverUrl: string, uiKitRoot?: string) {
+  const token = surfaceToken()
+  if (json.uiKit)
+    (globalThis as Record<symbol, unknown>)[UI_KIT_GLOBAL] = await importServerUiKit(token, uiKitRoot)
+  return nativeImport(`${serverUrl}?surface=${token}`)
 }
 
 /** What the loader needs of the modules' databases (src/lib/server/module-db.ts). */
@@ -130,6 +140,8 @@ export function createModuleLoader(deps: {
   kernel: OfficialToolContext
   /** The modules' schemas and roles (provisioned with the app's owner connection). */
   databases: ModuleDatabaseAccess
+  /** The dist root whose `_ui-kit/` the modules run on; default the app's own modules-dist/. */
+  uiKitRoot?: string
   log?: (line: string) => void
 }): ModuleLoader {
   const { kernel, databases } = deps
@@ -182,6 +194,7 @@ export function createModuleLoader(deps: {
       throw new Error(
         `module ${json.id} ${json.version} was built against host surface ${surface.slice(0, 12)}…, but this core offers ${HOST_SURFACE_SHA256.slice(0, 12)}…; rebuild the module against this core. It was not loaded`,
       )
+    checkUiKit(json, deps.uiKitRoot)
     // ── 2. its schema, its role, its migrations ──────────────────────────────────────
     const db = await databases.provision(json.id)
     const migrations = await readModuleMigrations(dir, json.migrations)
@@ -200,7 +213,7 @@ export function createModuleLoader(deps: {
     const serverUrl = pathToFileURL(join(dir, OFFICIAL_MODULE_SERVER)).href
     let imported: { default?: unknown }
     try {
-      imported = await nativeImport(bundleUrlForThisSurface(serverUrl))
+      imported = await importBundle(json, serverUrl, deps.uiKitRoot)
     } catch (err) {
       throw new Error(
         `module ${json.id} ${json.version}: ${OFFICIAL_MODULE_SERVER} could not be imported: ${(err as Error).message}`,

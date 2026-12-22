@@ -46,4 +46,7 @@
 // 1.15.0: the GoBD archive (plan/phase-business-ledger.md A1) — ctx.archive (`archiveOf(ctx)`: put, get, find, link; no
 // delete or update verb, a module reads back only what it archived; put is Pro-gated, contracts/sdk/official/archive.ts)
 // and the kernel's archive.* tools; additive. A module that archives requires ^1.15.0.
-export const CORE_API_VERSION = '1.15.0'
+// 1.16.0: the kernel serves the UI kit (scripts/module-build/ui-kit.mjs) — a module bundle no longer carries Svelte, bits-ui and
+// the SDK's UI components but reads the running core's, so a design change ships with the core alone; release.json gains
+// `design` (a module's own values for the design tokens). The module build puts ^1.16.0 into module.json itself; additive.
+export const CORE_API_VERSION = '1.16.0'

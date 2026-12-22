@@ -5,7 +5,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
-import { officialModuleMount, officialModulePublic } from '../../contracts/official-module.ts'
+import { officialModuleDesign, officialModuleMount, officialModulePublic } from '../../contracts/official-module.ts'
 
 const REPO = path.resolve(import.meta.dirname, '../..')
 export const MODULES_DIR = path.join(REPO, 'modules')
@@ -23,6 +23,8 @@ export const officialRelease = z
     ports: z.array(z.string()).optional(),
     /** plan/phase-support.md §7: public visitor surface; `static` files live at `client/<name>` in the repo. */
     public: officialModulePublic.optional(),
+    /** The module's own values for the kernel's design tokens (docs/design-system.md). */
+    design: officialModuleDesign.optional(),
   })
   .strict()
 

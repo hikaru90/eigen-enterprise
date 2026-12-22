@@ -204,6 +204,27 @@ class. Sizes live in one place: the tokens on `:root` in `src/routes/layout.css`
 contracts/sdk/kit-rules/cli.ts <dir>` (a module repo: `npm run check:kit`) lists every break of these rules;
 the gate requires zero.
 
+### The kit comes from the kernel (owner 2026-12-22)
+
+The design of every module page is the running core's. The core build compiles the kit once
+(`scripts/module-build/ui-kit.mjs` → `modules-dist/_ui-kit/`) and a module's bundle carries none of it: it
+reads the kernel's. So a change to a kit component, a size or a colour ships with the core release and is on
+every module at once. **Never release a module to give it a kit change.**
+
+A module that has to look different, least first:
+
+1. **Its own token values**: `release.json` `"design": { "tokens": { "--button-radius": "4px" }, "dark": { … } }`.
+   `tokens` hold in both modes, `dark` over them in dark mode. They reach the module's own pages, embeds and
+   the dialogs and menus those open, never the shell or another module. Any token of `src/routes/layout.css`
+   (and `tiles.css`, `ai-edge.css`); one the core does not define fails the module's build.
+2. **Its own component** instead of the kit's, in its own source. It then misses later kit changes, so only
+   for what the kit cannot do.
+
+What the kit must keep: an export or a prop a released module uses. The loader refuses a module whose exports are
+gone, and `modules-lock.mjs distribute` stops the release before that. Props are not checked: add, don't rename.
+A new `svelte` version refuses every bundle compiled with the old one until it is listed in
+`UI_KIT_SVELTE_COMPATIBLE` (`contracts/official-module.ts`), after the modules were seen working on it.
+
 ### Sizes (the tokens)
 
 | Token | Value | Used by |

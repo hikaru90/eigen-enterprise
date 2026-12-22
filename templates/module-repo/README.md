@@ -73,7 +73,15 @@ The tag is the release, and its version is `release.json`'s `version`.
 Repo secret: `EE_RELEASE_SIGNING_KEY` (the release key, never logged). The core repo is public, so the
 build checks it out without a token.
 
+## Design
+
+The look comes from the kernel: Buttons, dialogs, colours and sizes are the running core's, so a design change
+needs no release of this module. To differ, set design tokens for this module's pages in `release.json`
+(`"design": { "tokens": { "--button-radius": "4px" }, "dark": {} }`), or use a component of your own.
+
 ## Re-vendor the SDK
+
+Only for new SDK types or functions, never for a design change.
 
 From an eigen-enterprise checkout at the core version you target:
 

@@ -13,9 +13,11 @@ import {
   REPO,
   SURFACE_TS_PATH,
   exportNamesOf,
+  hostSpecifiersFrom,
   hostSpecifiersOf,
   moduleDirs,
 } from './rules.mjs'
+import { UI_KIT_SPECIFIERS } from './ui-kit.mjs'
 
 /**
  * The specifiers the committed lock lists. The official modules pinned in modules.lock.json were built
@@ -58,10 +60,17 @@ export function surfaceContains(next, prev) {
   return true
 }
 
-/** The lock (and the generated TS) as they should be: the committed specifiers plus what module sources and fixtures read, with the core's current export names. */
+/** The kernel's UI kit is built like module code: what its components read of the core is on the surface too. */
+export function uiKitHostSpecifiers() {
+  const files = Object.values(UI_KIT_SPECIFIERS.server).filter((f) => path.isAbsolute(f))
+  return hostSpecifiersFrom(files, path.join(REPO, 'contracts/sdk'))
+}
+
+/** The lock (and the generated TS) as they should be: the committed specifiers plus what module sources, fixtures and the UI kit read, with the core's current export names. */
 export async function generateSurface() {
   const specs = new Set(committedSpecifiers())
   for (const dir of moduleDirs()) for (const s of await hostSpecifiersOf(dir)) specs.add(s)
+  for (const s of await uiKitHostSpecifiers()) specs.add(s)
   const specifiers = {}
   for (const spec of [...specs].sort()) specifiers[spec] = await exportNamesOf(spec)
   // Prettier-formatted, so `npm run format` never changes the bytes the sha covers.

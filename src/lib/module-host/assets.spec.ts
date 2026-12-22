@@ -48,7 +48,7 @@ describe('module assets', () => {
     const res = await get('hello/1.0.0/client/app.css')
     const text = await res.text()
     expect(text).toBe(`${MODULE_CSS_LAYER_ORDER}\n@layer modules {\np{}\n}\n`)
-    expect(MODULE_CSS_LAYER_ORDER).toBe('@layer properties,theme,base,components,utilities,modules;')
+    expect(MODULE_CSS_LAYER_ORDER).toBe('@layer properties,theme,base,components,modules-base,utilities,modules;')
     expect(res.headers.get('content-length')).toBe(String(Buffer.byteLength(text)))
   })
 

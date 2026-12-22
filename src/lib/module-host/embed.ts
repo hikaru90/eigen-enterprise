@@ -8,6 +8,7 @@ import {
   type ModuleEmbedEntry,
 } from '../../../contracts/official-module'
 import { getLoadedModule, officialModulesReady, type LoadedModule } from './mount-table'
+import { uiKitUrlFor } from './ui-kit'
 import { moduleEvent } from './page'
 import { boundModuleActivations } from './ports'
 
@@ -89,6 +90,7 @@ export async function loadEmbed(
     id: module.id,
     version: module.version,
     client: clientUrl(module.id, module.version, embed.client),
+    uiKit: uiKitUrlFor(module.json),
     css: module.json.css.map((file) => clientUrl(module.id, module.version, file)),
     html,
     head,

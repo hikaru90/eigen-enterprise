@@ -19,6 +19,7 @@ import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { UI_KIT_DIR, uiKitDescription, uiKitProblem } from '../contracts/official-module.ts'
 import { trustedManifest } from '../ee/src/release-key.ts'
 import { LOCK_FILE, readModulesLock, validateLock } from './modules-lock-file.mjs'
 
@@ -146,13 +147,24 @@ export function fetchLocked({ out, lock = readModulesLock(), download = ghDownlo
   return lock
 }
 
-/** distribute: copies fetched bundles into the dist root and pins each id's version in DISTRIBUTION.json. */
+/** The kernel's UI kit under a dist root (build.mjs --all writes it there); throws when it is missing. */
+function readUiKit(dist) {
+  const file = path.join(dist, UI_KIT_DIR, 'kit.json')
+  if (!existsSync(file)) throw new Error(`${file} is missing: run node scripts/module-build/build.mjs --all first`)
+  return uiKitDescription.parse(JSON.parse(readFileSync(file, 'utf8')))
+}
+
+/** distribute: copies fetched bundles into the dist root and pins each id's version in DISTRIBUTION.json.
+ * A bundle that takes something this core's UI kit no longer has stops the release: the loader would refuse it. */
 export function distributeLocked({ from, dist, lock = readModulesLock() }) {
   const file = path.join(dist, 'DISTRIBUTION.json')
   const distribution = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { modules: {} }
   for (const entry of lock) {
     const src = path.join(from, entry.id, entry.version)
     if (!existsSync(path.join(src, 'module.json'))) throw new Error(`${src}/module.json is missing: run modules-lock.mjs fetch first`)
+    const { uiKit } = JSON.parse(readFileSync(path.join(src, 'module.json'), 'utf8'))
+    const problem = uiKit ? uiKitProblem(uiKit, readUiKit(dist)) : null
+    if (problem) throw new Error(`${entry.id}@${entry.version} ${problem}: release a new version from ${entry.repo} and update modules.lock.json`)
     if (distribution.modules[entry.id] && existsSync(path.join(dist, entry.id)))
       throw new Error(`${entry.id} was also built from source into ${dist}; a locked module must not be under modules/`)
     cpSync(src, path.join(dist, entry.id, entry.version), { recursive: true })
