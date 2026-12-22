@@ -16,7 +16,6 @@
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
-  import { NativeSelect } from '$lib/components/ui/native-select'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
