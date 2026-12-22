@@ -10,8 +10,8 @@ import { foundingCompanyName } from '$lib/server/overview/sources'
  * The context a transcription is given (Contribute be1ad246: names were misheard): the
  * company's name, the people the speaker is likely to name (members, and the contacts this
  * person may see), and the language this person uses the app in. It goes to the model as its
- * spelling/vocabulary prompt (OpenAI's transcription `prompt`, passed through OpenRouter's
- * provider options): it biases how names are written, it never forces a language — a member
+ * spelling/vocabulary prompt (not sent today: Opper's transcription body has no field for
+ * it): it biases how names are written, it never forces a language — a member
  * may dictate in another language than the UI's, and the model still hears that.
  *
  * Never logged; never stored.

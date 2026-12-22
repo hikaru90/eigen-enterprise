@@ -4,7 +4,7 @@ import { isLlmDailyCapError } from '$lib/server/llm/errors'
 import { synthesizeSpeech } from '$lib/server/llm/tts-client'
 
 /**
- * The assistant's voice: gateway TTS (OpenRouter, `tts-client.ts`) for signed-in users. The browser
+ * The assistant's voice: gateway TTS (`tts-client.ts`) for signed-in users. The browser
  * speechSynthesis robot voice is gone — a failing gateway means silence on
  * the client, and the provider's exact error here.
  */

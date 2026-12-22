@@ -29,8 +29,8 @@ function event(overrides?: Record<string, unknown>) {
     locals: { user: { id: 'u1', email: 'a@b.c' } },
     request: {
       json: async () => ({
-        provider: 'openrouter',
-        baseUrl: 'https://openrouter.example/api/v1',
+        provider: 'groq',
+        baseUrl: 'https://groq.example/openai/v1',
         apiKey: 'key-1',
         modelChat: 'openai/gpt-4o-mini',
         modelEmbedding: 'qwen/qwen3-embedding-8b',
@@ -101,8 +101,8 @@ describe('onboarding provider endpoints', () => {
       expect(saveProviderConfigMock).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: 'u1',
-          provider: 'openrouter',
-          baseUrl: 'https://openrouter.example/api/v1',
+          provider: 'groq',
+          baseUrl: 'https://groq.example/openai/v1',
           setActive: true,
         }),
       )
@@ -123,7 +123,7 @@ describe('onboarding provider endpoints', () => {
 
     it('maps validation failures to 400 with the service message', async () => {
       saveProviderConfigMock.mockRejectedValue(new Error('Base URL must start with http:// or https://'))
-      const res = await POST_PROVIDER(event({ baseUrl: 'openrouter.example' }))
+      const res = await POST_PROVIDER(event({ baseUrl: 'groq.example' }))
       expect(res.status).toBe(400)
       await expect(res.json()).resolves.toMatchObject({
         error: 'Base URL must start with http:// or https://',

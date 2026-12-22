@@ -48,13 +48,13 @@ export type SlotTarget = {
   config: ResolvedLlmConfig
   /**
    * The pool model the call sends. null only for an onboarding provider outside the pool's
-   * namespace (GitHub Copilot, a models.dev provider): its chat and embeddings route by its own
+   * namespace (a models.dev provider): its chat and embeddings route by its own
    * saved model.
    */
   model: string | null
   /** Who routes by the pool here (null exactly when model is null). */
   pool: PoolProvider | null
-  /** The id the request sends for `model`: the pool provider's route (Opper's EU id, OpenRouter's id). */
+  /** The id the request sends for `model`: the pool provider's route (Opper's EU id, or the canonical id on an own endpoint). */
   route: string | null
   /** The company's own endpoint only: the model ids it lists (`GET /models`), which per-call models route by. */
   listed?: ReadonlySet<string>

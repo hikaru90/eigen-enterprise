@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { assertEndpointHostAllowed } from '$lib/server/llm/llm-config-guard'
 import {
   resolveLongMemEvalEvalScript,
   resolveLongMemEvalPython,
@@ -13,7 +14,6 @@ export type ScoringPreflight = {
   root: string
   evalScript: string
   python: string
-  openrouterKey: string
 }
 
 export function loadLongMemEvalDotEnv(root: string): Record<string, string> {
@@ -39,22 +39,34 @@ export function loadLongMemEvalDotEnv(root: string): Record<string, string> {
   return parsed
 }
 
+/** The OpenAI-compatible endpoint and key the run and its judge use; there is no default (OpenRouter is refused). */
+export const LONGMEMEVAL_LLM_BASE_URL_ENV = 'LONGMEMEVAL_LLM_BASE_URL'
+export const LONGMEMEVAL_LLM_API_KEY_ENV = 'LONGMEMEVAL_LLM_API_KEY'
+
+export function resolveLongMemEvalLlm(root = resolveLongMemEvalRoot()): { baseUrl: string; apiKey: string } {
+  const longmemevalEnv = loadLongMemEvalDotEnv(root)
+  const required = (name: string): string => {
+    const value = process.env[name]?.trim() || longmemevalEnv[name]?.trim()
+    if (!value) {
+      throw new Error(`${name} is required for LongMemEval. Set it in longmemeval/.env, eigen/.env, or export it before running.`)
+    }
+    return value
+  }
+  const baseUrl = required(LONGMEMEVAL_LLM_BASE_URL_ENV).replace(/\/$/, '')
+  assertEndpointHostAllowed(baseUrl)
+  return { baseUrl, apiKey: required(LONGMEMEVAL_LLM_API_KEY_ENV) }
+}
+
+/** The judge's environment. evaluate_qa.py (the longmemeval repo) reads its endpoint from OPENROUTER_*: only the names are OpenRouter's. */
 export function buildJudgeEnv(root = resolveLongMemEvalRoot()): NodeJS.ProcessEnv {
   const longmemevalEnv = loadLongMemEvalDotEnv(root)
-  const openrouterKey =
-    process.env.OPENROUTER_API_KEY?.trim() ||
-    longmemevalEnv.OPENROUTER_API_KEY?.trim() ||
-    ''
-  const openrouterBase =
-    process.env.OPENROUTER_BASE_URL?.trim() ||
-    longmemevalEnv.OPENROUTER_BASE_URL?.trim() ||
-    'https://openrouter.ai/api/v1'
+  const { baseUrl, apiKey } = resolveLongMemEvalLlm(root)
 
   return {
     ...process.env,
     ...longmemevalEnv,
-    OPENROUTER_API_KEY: openrouterKey,
-    OPENROUTER_BASE_URL: openrouterBase,
+    OPENROUTER_API_KEY: apiKey,
+    OPENROUTER_BASE_URL: baseUrl,
   }
 }
 
@@ -63,7 +75,7 @@ function probeJudgePython(python: string, root: string, env: NodeJS.ProcessEnv):
     python,
     [
       '-c',
-      'from openai import OpenAI; OpenAI(api_key="probe", base_url="https://openrouter.ai/api/v1")',
+      'from openai import OpenAI; OpenAI(api_key="probe", base_url="http://127.0.0.1:9/v1")',
     ],
     {
       env,
@@ -116,7 +128,6 @@ export function preflightLongMemEvalScoring(root = resolveLongMemEvalRoot()): Sc
     root,
     evalScript,
     python,
-    openrouterKey: judgeEnv.OPENROUTER_API_KEY?.trim() ?? '',
   }
 }
 
@@ -126,11 +137,6 @@ export function assertScoringReady(preflight: ScoringPreflight, evalMetricModel:
   ) {
     throw new Error(
       `Unsupported --eval-model "${evalMetricModel}". Use one of: ${SUPPORTED_JUDGE_MODELS.join(', ')}`,
-    )
-  }
-  if (!preflight.openrouterKey) {
-    throw new Error(
-      'OPENROUTER_API_KEY is required for LongMemEval scoring. Set it in longmemeval/.env, eigen .env (OPENROUTER_API_KEY), or export it before running.',
     )
   }
 }

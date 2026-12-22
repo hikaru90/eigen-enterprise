@@ -588,7 +588,7 @@ export const activityCallLog = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     provider: text('provider').notNull(),
-    /** Hostname of the billable LLM gateway base URL (e.g. openrouter.ai); null for legacy rows. */
+    /** Hostname of the billable LLM gateway base URL (e.g. api.opper.ai); null for legacy rows. */
     gatewayHost: text('gateway_host'),
     operation: text('operation').notNull(),
     /** What the call was for (AiTaskId, $lib/ai-usage/tasks); null for non-model rows and unmatched rows before 0190. */
@@ -609,9 +609,9 @@ export const activityCallLog = pgTable(
     /** Tokens the gateway reported for a model call; null for non-LLM rows and rows before 0187. */
     promptTokens: integer('prompt_tokens'),
     completionTokens: integer('completion_tokens'),
-    /** Prompt tokens served from the provider's prompt cache (OpenRouter prompt_tokens_details.cached_tokens). */
+    /** Prompt tokens served from the provider's prompt cache (prompt_tokens_details.cached_tokens). */
     cachedTokens: integer('cached_tokens'),
-    /** Prompt tokens written to the provider's prompt cache (OpenRouter prompt_tokens_details.cache_write_tokens). */
+    /** Prompt tokens written to the provider's prompt cache (prompt_tokens_details.cache_write_tokens). */
     cacheWriteTokens: integer('cache_write_tokens'),
     /** Which attempt of a model call the row is (1-based); null for non-model rows and rows before 0200. */
     attempt: integer('attempt'),
@@ -1076,8 +1076,9 @@ export const entityResolutionLog = pgTable(
 
 /**
  * Per-user, per-provider LLM credentials. Bring your own key is the 'endpoint' row (a base URL +
- * key, routed by the model pool's ids); onboarding's catalog providers and 'github_copilot' get
- * their own rows. 'openrouter' / 'eurouter' rows predate the endpoint (0241) and are not read.
+ * key, routed by the model pool's ids); onboarding's catalog providers get their
+ * own rows. 'openrouter' / 'eurouter' rows predate the endpoint (0241) and are not read; a
+ * 'github_copilot' row (its sign-in was removed 2026-12-22) fails loud when it is the active one.
  *
  * Composite PK: (user_id, provider).
  */
@@ -1087,17 +1088,17 @@ export const llmProviderConfig = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
-    provider: text('provider').notNull(), // 'endpoint' | catalog ids (models.dev) | 'github_copilot'
+    provider: text('provider').notNull(), // 'endpoint' | catalog ids (models.dev)
     baseUrl: text('base_url').notNull(),
     apiKey: text('api_key').notNull(),
     apiKeyEncrypted: text('api_key_encrypted'),
-    /** 'api_key' (default) | 'oauth' — oauth rows carry encrypted token pairs instead of raw keys. */
+    /** 'api_key'. 'oauth' rows are left from the removed GitHub Copilot sign-in and refused; the oauth_* columns are no longer written. */
     authType: text('auth_type').notNull().default('api_key'),
     /** OAuth access token (short-lived), tenant-encrypted. */
     oauthAccessEncrypted: text('oauth_access_encrypted'),
-    /** OAuth refresh / long-lived token (GitHub token for Copilot), tenant-encrypted. */
+    /** OAuth refresh / long-lived token (old rows only), tenant-encrypted. */
     oauthRefreshEncrypted: text('oauth_refresh_encrypted'),
-    /** When the access token expires (Copilot rotates ~30 min). */
+    /** When the access token expires (old rows only). */
     oauthExpiresAt: timestamp('oauth_expires_at', { withTimezone: true }),
     /** Provider-specific oauth metadata (available model ids, enterprise domain). */
     oauthMeta: jsonb('oauth_meta'),

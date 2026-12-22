@@ -2,6 +2,7 @@ import { activityProviderForLlmConfig } from '$lib/server/activity/gateway-provi
 import { logActivityCall } from '$lib/server/activity/log-call'
 import { getDb } from '$lib/server/db'
 import { gatewayHostFromBaseUrl, gatewayReportedCostUsdForLog } from '$lib/server/llm/llm-client'
+import { assertEndpointHostAllowed } from '$lib/server/llm/llm-config-guard'
 import type { ResolvedLlmConfig } from '$lib/server/llm/types'
 
 export type ProviderTestResult =
@@ -37,6 +38,7 @@ export async function testLlmProviderConnection(
   const startedAt = Date.now()
 
   try {
+    assertEndpointHostAllowed(config.baseUrl)
     const model = modelForTest(config)
     const res = await fetch(`${config.baseUrl}/chat/completions`, {
       signal: AbortSignal.timeout(PROVIDER_TEST_TIMEOUT_MS),

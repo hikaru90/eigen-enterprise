@@ -117,7 +117,7 @@ export const load: PageServerLoad = async (event) => {
     // at once and reads GET /api/dashboard in the background (dashboard-cache.svelte.ts, +page.ts).
     dashboard: showWelcome || event.isDataRequest ? null : await dashboardFor(event, event.locals.user, _dashboardDeps.run),
     greetingName: greetingName(event.locals.user, displayName),
-    // Back from the provider's sign-in redirect (OpenRouter callback): don't replay the tour.
+    // Back from the provider's connection step: don't replay the tour.
     returnedFromProvider: event.url.searchParams.get('provider') === 'connected',
     // The agent's onboarding hand-off only applies while the website is still to do.
     handoffAvailable: ownerWelcome && (await onboardingFactsFor(userId))?.website === 'not_started',

@@ -2,38 +2,25 @@ import { insertEvalUserRow } from '$lib/eval/store'
 import { llmActiveProvider, llmProviderConfig, userPreference } from '$lib/server/db/schema'
 import { assertByokConfigured } from '$lib/server/llm/preferences'
 import { withEvalDb } from '../harness/eval-context'
-import { resolveLongMemEvalRoot } from './paths'
-import { buildJudgeEnv } from './scoring'
+import { resolveLongMemEvalLlm } from './scoring'
 
 export const LONGMEMEVAL_OPERATOR_USER_ID = 'longmemeval-runner'
+
+/** Not the pool's `endpoint`: the benchmark runs the two models named here, whatever the pool holds. */
+const LONGMEMEVAL_PROVIDER = 'longmemeval'
 
 const DEFAULT_CHAT_MODEL = 'openai/gpt-4o-mini'
 const DEFAULT_EMBEDDING_MODEL = 'qwen/qwen3-embedding-8b'
 
-function resolveOpenRouterConfig(): { apiKey: string; baseUrl: string } {
-  const env = buildJudgeEnv(resolveLongMemEvalRoot())
-  const apiKey = env.OPENROUTER_API_KEY?.trim() ?? ''
-  const baseUrl =
-    env.OPENROUTER_BASE_URL?.trim()?.replace(/\/$/, '') || 'https://openrouter.ai/api/v1'
-  if (!apiKey) {
-    throw new Error(
-      'OPENROUTER_API_KEY is required for LongMemEval × Eigen. Set it in longmemeval/.env, eigen/.env, or export it before running.',
-    )
-  }
-  return { apiKey, baseUrl }
-}
-
 /**
- * Ensure the LongMemEval operator exists and bills all LLM work via OpenRouter BYOK
+ * Ensure the LongMemEval operator exists and runs all LLM work on its own endpoint + key
  * (never Eigen platform credits).
  */
 export async function ensureLongMemEvalOperatorReady(): Promise<void> {
-  const { apiKey, baseUrl } = resolveOpenRouterConfig()
+  const { apiKey, baseUrl } = resolveLongMemEvalLlm()
   const modelChat = process.env.LLM_MODEL_CHAT?.trim() || DEFAULT_CHAT_MODEL
   const modelEmbedding = process.env.LLM_MODEL_EMBEDDING?.trim() || DEFAULT_EMBEDDING_MODEL
 
-  process.env.OPENROUTER_API_KEY = apiKey
-  process.env.OPENROUTER_BASE_URL = baseUrl
   if (!process.env.LLM_MODEL_CHAT?.trim()) {
     process.env.LLM_MODEL_CHAT = modelChat
   }
@@ -48,7 +35,7 @@ export async function ensureLongMemEvalOperatorReady(): Promise<void> {
       .insert(llmProviderConfig)
       .values({
         userId: LONGMEMEVAL_OPERATOR_USER_ID,
-        provider: 'openrouter',
+        provider: LONGMEMEVAL_PROVIDER,
         baseUrl,
         apiKey,
         modelChat,
@@ -68,10 +55,10 @@ export async function ensureLongMemEvalOperatorReady(): Promise<void> {
 
     await db
       .insert(llmActiveProvider)
-      .values({ userId: LONGMEMEVAL_OPERATOR_USER_ID, provider: 'openrouter' })
+      .values({ userId: LONGMEMEVAL_OPERATOR_USER_ID, provider: LONGMEMEVAL_PROVIDER })
       .onConflictDoUpdate({
         target: llmActiveProvider.userId,
-        set: { provider: 'openrouter', updatedAt: new Date() },
+        set: { provider: LONGMEMEVAL_PROVIDER, updatedAt: new Date() },
       })
 
     await db
@@ -88,6 +75,6 @@ export async function ensureLongMemEvalOperatorReady(): Promise<void> {
   )
 
   console.info(
-    `[longmemeval] operator BYOK ready (OpenRouter, chat=${modelChat}, embed=${modelEmbedding})`,
+    `[longmemeval] operator BYOK ready (${new URL(baseUrl).host}, chat=${modelChat}, embed=${modelEmbedding})`,
   )
 }

@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import { getDb } from '$lib/server/db'
 import { llmActiveProvider } from '$lib/server/db/schema'
 import { env } from '$lib/server/env/private-env'
+import { isRefusedEndpointHost } from '$lib/server/llm/llm-config-guard'
 import { readPlatformAiConfig } from '$lib/server/llm/platform-ai'
 import { hasSavedByokLlmCredentials } from '$lib/server/llm/preferences'
 import type { SlotSource } from '$lib/server/llm/slots'
@@ -21,7 +22,7 @@ function eigenInferenceConfigured(): boolean {
 
 /** Own key: DB credentials first, then the self-hosted environment endpoint (LLM_BASE_URL + LLM_API_KEY). */
 function byokEnvConfigured(): boolean {
-  return hasEnv(env.LLM_BASE_URL, env.LLM_API_KEY)
+  return hasEnv(env.LLM_BASE_URL, env.LLM_API_KEY) && !isRefusedEndpointHost(env.LLM_BASE_URL ?? '')
 }
 
 /**

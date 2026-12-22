@@ -4,7 +4,7 @@ import type { SlotTarget } from './slots'
 import { describe, expect, it, vi } from 'vitest'
 import { mockOpperDecision } from '../../../../scripts/mock-gateway-opper.mjs'
 import { LlmHttpError, LlmNotConfiguredError, LlmTimeoutError } from './errors'
-import { DECISION_TIMEOUT_BASE_MS, DECISION_TIMEOUT_MAX_MS, DecisionOutOfSetError, decisionTimeoutMs, decisionsUrl, llmDecide, type LlmDecideDeps } from './llm-decide'
+import { DECISION_TIMEOUT_BASE_MS, DECISION_TIMEOUT_MAX_MS, DecisionOutOfSetError, decisionTimeoutMs, llmDecide, type LlmDecideDeps } from './llm-decide'
 import { ModelNotInPoolError } from './model-pool'
 
 // The decision model only has an EU (Opper) route: the company's own endpoint lists it under
@@ -55,17 +55,6 @@ const questions = {
   mine: { instructions: 'Is this mail mine to act on?', criteria: { yes: 'It asks for finance work.', no: 'It does not.' } },
 }
 
-describe('decisionsUrl', () => {
-  it('is the Decisions API next to an OpenAI-compatible /v1 (/api/alpha/decisions)', () => {
-    expect(decisionsUrl('https://openrouter.ai/api/v1')).toBe('https://openrouter.ai/api/alpha/decisions')
-    expect(decisionsUrl('http://127.0.0.1:5199/v1/')).toBe('http://127.0.0.1:5199/alpha/decisions')
-  })
-
-  it('fails loud on an endpoint that does not end in /v1 (no guessed path)', () => {
-    expect(() => decisionsUrl('https://example.com/openai')).toThrow(LlmNotConfiguredError)
-  })
-})
-
 describe('llmDecide', () => {
   it('asks several questions in one call, returns each answer, and logs one cost row on the acting user', async () => {
     const d = deps()
@@ -112,6 +101,12 @@ describe('llmDecide', () => {
     )
     expect(seen[0]).toMatch(/^[0-9a-f-]{36}$/)
     expect(seen[1]).toBe('11111111-1111-4111-8111-111111111111')
+  })
+
+  it('a target off the Opper routes is refused before any call: no other decision endpoint exists', async () => {
+    const d = deps({ resolve: async () => target({ pool: 'endpoint' }) })
+    await expect(llmDecide({ userId: 'u', state: 's', questions, task: 'decisions.judge', kindId: 'k' }, d)).rejects.toBeInstanceOf(LlmNotConfiguredError)
+    expect(d.fetch).not.toHaveBeenCalled()
   })
 
   it('never logs the state (it may be a private mail) or the key: the cost row names the kind and the count only', async () => {

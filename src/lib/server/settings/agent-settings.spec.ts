@@ -91,7 +91,7 @@ beforeEach(() => {
 describe('on eigenInference no model or provider is named (wish 60bd7be2)', () => {
   it('settings.get: no provider, no slots, no embedding model', async () => {
     m.eigenInference = true
-    m.selectQueue.push([{ provider: 'openrouter' }], [])
+    m.selectQueue.push([{ provider: 'endpoint' }], [])
     const view = await agentSettingsPort.read()
     expect(view.ai).toMatchObject({ eigenInference: true, modelProvider: 'opper', providerLabel: 'eigenInference', slots: [], embeddingModel: null, billing: 'platform' })
     expect(JSON.stringify(view)).not.toMatch(/deepseek|qwen|voxtral|clef|Opper/)
@@ -111,8 +111,8 @@ describe('agentSettingsPort.read', () => {
       [
         {
           provider: 'endpoint',
-          baseUrl: 'https://openrouter.ai/api/v1',
-          apiKey: 'sk-or-SECRET',
+          baseUrl: 'https://api.opper.ai/v3/compat',
+          apiKey: 'sk-SECRET',
           apiKeyEncrypted: 'enc-SECRET',
           authType: 'api_key',
           oauthAccessEncrypted: null,
@@ -156,6 +156,19 @@ describe('agentSettingsPort.read', () => {
       },
     })
     expect(JSON.stringify(view)).not.toContain('SECRET')
+  })
+
+  it('a row the gateway refuses is not configured: the removed Copilot sign-in, an OpenRouter endpoint', async () => {
+    const row = { apiKey: 'k', apiKeyEncrypted: null, oauthAccessEncrypted: null, oauthRefreshEncrypted: null, modelChat: null, modelEmbedding: null }
+    m.selectQueue.push(
+      [{ provider: 'github_copilot' }],
+      [
+        { ...row, provider: 'github_copilot', baseUrl: 'https://copilot.example', authType: 'oauth', oauthAccessEncrypted: 'enc' },
+        { ...row, provider: 'endpoint', baseUrl: 'https://openrouter.ai/api/v1', authType: 'api_key' },
+      ],
+    )
+    const view = await agentSettingsPort.read()
+    expect(view.ai.providers.map((p) => [p.provider, p.configured])).toEqual([['github_copilot', false], ['endpoint', false]])
   })
 
   it('no owner yet: fails loud, reads nothing', async () => {

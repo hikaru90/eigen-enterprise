@@ -1,7 +1,7 @@
 /**
  * Voice output for the company OS: the assistant speaks what it says (the Her
- * layer) through the LLM gateway's neural TTS — POST /api/tts (qwen tts via
- * OpenRouter, the same BYOK config that pays for chat and STT). The browser's
+ * layer) through the LLM gateway's neural TTS — POST /api/tts (the company's
+ * text-to-speech slot, the same config that pays for chat and STT). The browser's
  * speechSynthesis robot voice is GONE and is never a fallback: a failing or
  * missing gateway means silence (console-warned), the same honest state as an
  * unsupported browser was before.

@@ -6,13 +6,13 @@ function deps(over: Partial<SpeechReadinessDeps> = {}): SpeechReadinessDeps {
   return {
     onCompanyProvider: async (fn) => fn(),
     sttCredentialSource: async () => 'byok',
-    loadOpenRouterSttConfig: async () => ({}) as never,
+    loadSttConfig: async () => ({}) as never,
     ...over,
   }
 }
 
 describe('speechToTextReadiness', () => {
-  it('is ready when the OpenRouter credentials dictation uses resolve', async () => {
+  it('is ready when the credentials dictation uses resolve', async () => {
     await expect(speechToTextReadiness('u1', deps())).resolves.toEqual({ ready: true })
   })
 
@@ -22,13 +22,13 @@ describe('speechToTextReadiness', () => {
     expect(onCompanyProvider).toHaveBeenCalledTimes(1)
   })
 
-  it('names the owner’s missing OpenRouter key when the company brings its own keys', async () => {
+  it('names the owner’s missing endpoint key when the company brings its own keys', async () => {
     const r = await speechToTextReadiness(
       'u1',
       deps({
         sttCredentialSource: async () => 'byok',
-        loadOpenRouterSttConfig: async () => {
-          throw new LlmNotConfiguredError('no openrouter row')
+        loadSttConfig: async () => {
+          throw new LlmNotConfiguredError('no endpoint row')
         },
       }),
     )
@@ -40,8 +40,8 @@ describe('speechToTextReadiness', () => {
       'u1',
       deps({
         sttCredentialSource: async () => 'platform',
-        loadOpenRouterSttConfig: async () => {
-          throw new LlmNotConfiguredError('SERVICE_API_KEY_OPENROUTER')
+        loadSttConfig: async () => {
+          throw new LlmNotConfiguredError('PLATFORM_LLM_API_KEY')
         },
       }),
     )
@@ -65,7 +65,7 @@ describe('speechToTextReadiness', () => {
       speechToTextReadiness(
         'u1',
         deps({
-          loadOpenRouterSttConfig: async () => {
+          loadSttConfig: async () => {
             throw new Error('database down')
           },
         }),

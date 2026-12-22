@@ -4,13 +4,14 @@
  * only offers these, the gateway refuses anything else, and the pool grows only by a commit
  * that names the date the model was vetted.
  *
- * A pool id is the model's canonical name (OpenRouter's namespace, where the pool started). Each
+ * A pool id is the model's canonical name (`vendor/model`). Each
  * entry declares which providers serve it and under which id ({@link PoolModel.routes}), and
  * each provider recommends exactly one model per slot. A company's stored pick is a pool id; the
  * provider's id is only what goes on the wire ({@link providerRoute}).
  *
- * - `openrouter`: OpenRouter's ids for the chat and embedding models (a company's own key on an
- *   OpenRouter-compatible endpoint).
+ * - `endpoint`: the canonical ids, for the chat and embedding models: a company's own endpoint (an
+ *   EU gateway of its own) that lists them. Never OpenRouter (owner, 2026-12-22): its host is
+ *   refused on save and on use (llm-config-guard.ts).
  * - `opper`: eigenInference on Opper (owner, 2026-11-27): every route is an EU route.
  *
  * No data is stored or processed in the US (owner, 2026-12-16): a model without an EU route is
@@ -23,10 +24,10 @@
 import type { AiReasoningLevel } from '$lib/ai-usage/tasks'
 
 /** The providers that route by the pool (the namespaces a pool entry can name a route in). */
-export const POOL_PROVIDERS = ['openrouter', 'opper'] as const
+export const POOL_PROVIDERS = ['endpoint', 'opper'] as const
 export type PoolProvider = (typeof POOL_PROVIDERS)[number]
 
-const PROVIDER_LABEL: Record<PoolProvider, string> = { openrouter: 'OpenRouter', opper: 'Opper' }
+const PROVIDER_LABEL: Record<PoolProvider, string> = { endpoint: 'your own endpoint', opper: 'Opper' }
 
 /** chat = the LLM that writes; stt/tts = speech; decision = the decision model (closed-set answers, CB2); embedding = vectors. */
 export const MODEL_SLOTS = ['chat', 'stt', 'tts', 'decision', 'embedding'] as const
@@ -87,20 +88,18 @@ export const MODEL_POOL: readonly PoolModel[] = [
   {
     id: '~deepseek/deepseek-flash-latest',
     slot: 'chat',
-    routes: { openrouter: '~deepseek/deepseek-flash-latest', opper: 'mistral/deepseek-v4-1-flash-1017' },
+    routes: { endpoint: '~deepseek/deepseek-flash-latest', opper: 'mistral/deepseek-v4-1-flash-1017' },
     vettedOn: '2026-11-20',
     note: "DeepSeek's newest Flash: the chat model os.cerberusblue.com runs on (owner's pick); cheap, tool calls work. On Opper: DeepSeek V4.1 Flash served by Mistral (EU).",
-    recommendedOn: ['openrouter', 'opper'],
+    recommendedOn: ['endpoint', 'opper'],
     reasoningBudget: 24_576,
     // Opper: `reasoning_effort` "none" → 0 reasoning tokens, "low" → fewer (live, 2026-12-15).
-    // OpenRouter: `reasoning.effort`; its /api/v1/models entry lists supported_efforts
-    // max/high/low/none, mandatory false (checked 2026-12-15).
-    reasoningEffortOn: ['openrouter', 'opper'],
+    reasoningEffortOn: ['opper'],
   },
   {
     id: 'openai/gpt-5-mini',
     slot: 'chat',
-    routes: { openrouter: 'openai/gpt-5-mini', opper: 'azure/gpt-5-mini' },
+    routes: { endpoint: 'openai/gpt-5-mini', opper: 'azure/gpt-5-mini' },
     vettedOn: '2026-11-20',
     note: 'The hosted platform AI chat model the control plane provisions today.',
     supportsTemperature: false,
@@ -109,15 +108,15 @@ export const MODEL_POOL: readonly PoolModel[] = [
     reasoningBudget: 24_576,
   },
   // AI Co-workers (plan/phase-ai-coworkers.md §5): different model families, so co-workers in
-  // different seats do not all think alike. Pinned ids (no moving `~…-latest` aliases). Vetted on
-  // OpenRouter's model list: chat, `tools` in supported_parameters, live tool-capable endpoints.
+  // different seats do not all think alike. Pinned ids (no moving `~…-latest` aliases). Vetted for
+  // chat with tool calls.
   // Claude Sonnet 5.5 was removed 2026-11-26 (owner): one co-worker turn cost up to $1, 50–100×
   // a DeepSeek Flash turn. No Sonnet model is offered in any slot.
   // Gemini was removed 2026-12-07 (owner): nothing runs on Google. Mistral reads images and PDFs.
   {
     id: 'qwen/qwen3.8-flash',
     slot: 'chat',
-    routes: { openrouter: 'qwen/qwen3.8-flash', opper: 'alibaba:eu/qwen3.8-flash' },
+    routes: { endpoint: 'qwen/qwen3.8-flash', opper: 'alibaba:eu/qwen3.8-flash' },
     vettedOn: '2026-11-23',
     note: 'Qwen family for co-workers: the cheap seat (about $0.15 / $0.47 per million tokens), tool calls on Alibaba endpoints.',
     reasoningBudget: 24_576,
@@ -125,12 +124,12 @@ export const MODEL_POOL: readonly PoolModel[] = [
   {
     id: 'mistralai/mistral-large-4-0',
     slot: 'chat',
-    routes: { openrouter: 'mistralai/mistral-large-4-0', opper: 'mistral:eu/mistral-large-4' },
+    routes: { endpoint: 'mistralai/mistral-large-4-0', opper: 'mistral:eu/mistral-large-4' },
     vettedOn: '2026-11-23',
     note: 'Mistral family for co-workers: a European model, tool calls on Mistral endpoints; reads images and PDFs.',
     readsImages: true,
     pdfAsPageImages: true,
-    visionPickOn: ['openrouter', 'opper'],
+    visionPickOn: ['endpoint', 'opper'],
   },
   // eigenInference on Opper (owner, 2026-11-27): speech on Mistral Voxtral and decisions on
   // clef-flash, all on EU routes; vetted live against Opper's API on that date.
@@ -162,17 +161,17 @@ export const MODEL_POOL: readonly PoolModel[] = [
   {
     id: 'qwen/qwen3-embedding-8b',
     slot: 'embedding',
-    routes: { openrouter: 'qwen/qwen3-embedding-8b', opper: 'ovhcloud/Qwen3-Embedding-8B' },
+    routes: { endpoint: 'qwen/qwen3-embedding-8b', opper: 'ovhcloud/Qwen3-Embedding-8B' },
     vettedOn: '2026-11-17',
     note: 'Hosted companies embed with it (owner); Matryoshka, shortened to 1536 dimensions. On Opper: OVHcloud (FR), 1536 dimensions, the same model (vetted 2026-11-27).',
-    recommendedOn: ['openrouter', 'opper'],
+    recommendedOn: ['endpoint', 'opper'],
   },
   {
     // US only (Opper lists it in the US, checked 2026-12-17): no Opper route, so eigenInference never
     // calls it; only an install whose vectors were made with it keeps it, on its own key.
     id: 'openai/text-embedding-3-small',
     slot: 'embedding',
-    routes: { openrouter: 'openai/text-embedding-3-small' },
+    routes: { endpoint: 'openai/text-embedding-3-small' },
     vettedOn: '2026-11-20',
     note: '1536 dimensions natively; only for installs whose vectors were made with it (own key). Never picked for a new install.',
     pinnedOnly: true,
@@ -275,7 +274,7 @@ export function endpointPool(slot: ModelSlot, listed: ReadonlySet<string>): Pool
  * recommendation (pinned by model-pool.spec.ts), so co-workers and the agent pick from one list.
  */
 export function chatModels(): Array<{ id: string; note: string; recommended: boolean }> {
-  return poolFor('chat', 'openrouter').map((m) => ({ id: m.id, note: m.note, recommended: Boolean(m.recommendedOn?.includes('openrouter')) }))
+  return poolFor('chat', 'endpoint').map((m) => ({ id: m.id, note: m.note, recommended: Boolean(m.recommendedOn?.includes('endpoint')) }))
 }
 
 export function isPoolModel(slot: ModelSlot, model: string): boolean {
@@ -357,10 +356,8 @@ export function chatOutputBudget(modelId: string, textTokens: number, applied: A
  * Wire fields per provider:
  * - Opper: top-level `reasoning_effort: "none" | "low"` (OpenAI-style; verified live on
  *   mistral/deepseek-v4-1-flash-1017, 2026-12-15 — `thinking` and `reasoning.enabled` did nothing).
- * - OpenRouter: `reasoning: { effort: "none" | "low" }` — "none" "disables reasoning entirely"
- *   (https://openrouter.ai/docs/guides/best-practices/reasoning-tokens, "Reasoning Effort Level";
- *   a model whose /api/v1/models entry says `reasoning.mandatory: true` rejects "none", so such
- *   a model is never listed in reasoningEffortOn for OpenRouter).
+ * - A company's own endpoint: none. There is no field every gateway takes, so the model thinks at
+ *   its default and no entry lists `endpoint` in reasoningEffortOn.
  */
 export function chatReasoning(
   poolModel: string | null,
@@ -374,8 +371,8 @@ export function chatReasoning(
   switch (provider) {
     case 'opper':
       return { applied: level, body: { reasoning_effort: level } }
-    case 'openrouter':
-      return { applied: level, body: { reasoning: { effort: level } } }
+    case 'endpoint':
+      throw new Error(`The pool lists a reasoning effort for ${poolModel} on a company's own endpoint, which has no known field for it.`)
     default: {
       const unknown: never = provider
       throw new Error(`No reasoning effort field is known for the pool provider "${String(unknown)}".`)

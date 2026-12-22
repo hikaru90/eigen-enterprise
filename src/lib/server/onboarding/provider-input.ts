@@ -12,8 +12,7 @@ export type ProviderInput = {
 /**
  * Guided-onboarding credential shape. Strictness comes from the catalog entry:
  * embedding-capable providers need an embedding
- * model (memory depends on embeddings); providers without embeddings (Copilot) don't.
- * GitHub Copilot never goes through this path — it uses the sign-in flow endpoints.
+ * model (memory depends on embeddings); providers without embeddings don't.
  */
 export async function parseProviderInput(
   body: unknown,
@@ -30,9 +29,6 @@ export async function parseProviderInput(
 
   if (!provider) {
     return { error: 'Pick a provider to continue.' }
-  }
-  if (provider === 'github_copilot') {
-    return { error: 'GitHub Copilot connects through the sign-in flow.' }
   }
   if (!baseUrl) {
     return { error: 'Base URL is required.' }
