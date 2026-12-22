@@ -312,7 +312,7 @@ describe('the UI kit comes from the kernel', () => {
     )
     writeFileSync(
       path.join(src, 'routes/m/kitted/+page.svelte'),
-      "<script lang=\"ts\">\n  import { Badge } from 'eigen-sdk/official/ui'\n</script>\n\n<Badge>New</Badge>\n",
+      "<script lang=\"ts\">\n  import { Badge } from 'eigen-sdk/official/ui'\n</script>\n\n<svelte:head><title>Kitted</title></svelte:head>\n<svelte:window onkeydown={() => {}} />\n<Badge>New</Badge>\n",
     )
     execFileSync('node', [path.join(REPO, 'scripts/module-build/build.mjs'), src, '--out', dist], { cwd: REPO, stdio: 'pipe' })
   }
@@ -336,6 +336,13 @@ describe('the UI kit comes from the kernel', () => {
       'eigen-sdk/official/ui': { ...ui, Badge: (r: { push: (html: string) => void }) => r.push('<b>tomorrow</b>') },
     }
     expect(await page(tomorrow, 'tomorrow')).toContain('<b>tomorrow</b>')
+  })
+
+  it('takes window and document from the page: Svelte fills its own only at the first mount, after the bundle was read', () => {
+    const client = readFileSync(path.join(out, 'client/pages.js'), 'utf8')
+    expect(client).toContain('globalThis.window')
+    expect(client).toContain('globalThis.document')
+    expect(client).not.toMatch(/\(\s*[`"'](window|document)[`"']\s*\)/)
   })
 
   it('records what it takes, and is refused only by a kit that lacks it or runs an unlisted Svelte', () => {

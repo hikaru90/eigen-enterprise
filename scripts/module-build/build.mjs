@@ -59,6 +59,7 @@ import {
   UI_KIT_SPECIFIERS,
   asIslandFactory,
   asUiKitFactory,
+  checkLiveBindings,
   sha256Of,
   uiKitEntrySource,
   uiKitImports,
@@ -732,6 +733,7 @@ let kitNames = null
 /** Every export of every kit specifier on both sides: { client: {spec: [names]}, server: {…} }. */
 export function uiKitNames() {
   kitNames ??= (async () => {
+    checkLiveBindings()
     const names = {}
     for (const side of ['client', 'server']) {
       const specs = Object.entries(UI_KIT_SPECIFIERS[side])

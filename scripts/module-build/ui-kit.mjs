@@ -74,8 +74,33 @@ export const UI_KIT_SPECIFIERS = {
   },
 }
 
-/** A binding that changes after import cannot be read once at load; no compiled component uses these. */
-const LIVE_BINDINGS = { 'svelte/internal/client': ['active_effect'] }
+/**
+ * Exports Svelte assigns after import, so a bundle cannot read them once at load: the expression to use
+ * instead, or null for one no compiled component uses (the module build then fails on it).
+ * `window` / `document` are filled by the first mount, with the page's own.
+ */
+const LIVE_BINDINGS = {
+  'svelte/internal/client': { window: 'globalThis.window', document: 'globalThis.document', active_effect: null },
+}
+
+/** Throws when Svelte's client entry exports a reassigned binding LIVE_BINDINGS does not know (a new Svelte). */
+export function checkLiveBindings() {
+  const root = path.join(REPO, 'node_modules/svelte/src/internal/client')
+  const index = path.join(root, 'index.js')
+  const known = LIVE_BINDINGS['svelte/internal/client']
+  const code = readFileSync(index, 'utf8')
+  for (const [, list, from] of code.matchAll(/export\s*\{([^}]*)\}\s*from\s*'([^']+)'/g)) {
+    // Constants of the shared helpers (`var is_array = Array.isArray`) are declared so for speed only.
+    if (from.includes('shared/utils')) continue
+    const source = readFileSync(path.resolve(root, from), 'utf8')
+    for (const item of list.split(',').map((s) => s.trim()).filter(Boolean)) {
+      const [name, as = name] = item.split(/\s+as\s+/)
+      const live = new RegExp(`^export (?:let|var) ${name.replaceAll('$', '\\$')}\\b`, 'm').test(source)
+      if (live && !Object.hasOwn(known, as))
+        throw new Error(`UI kit: Svelte ${SVELTE_VERSION} reassigns "${as}" (${from}) after import; add it to LIVE_BINDINGS (scripts/module-build/ui-kit.mjs)`)
+    }
+  }
+}
 
 /**
  * Module builds: every kit specifier becomes a read of the kernel's kit. `names` = kit.json's lists;
@@ -96,7 +121,8 @@ export function uiKitImports(side, names, used, libSpecifier) {
     load(id) {
       if (!id.startsWith(KIT_PREFIX)) return null
       const spec = specOf(id)
-      const list = specs[spec].filter((n) => !LIVE_BINDINGS[spec]?.includes(n))
+      const live = LIVE_BINDINGS[spec] ?? {}
+      const list = specs[spec].filter((n) => live[n] !== null)
       const kit = side === 'client' ? KIT_ARG : `globalThis[Symbol.for(${js(Symbol.keyFor(UI_KIT_GLOBAL))})]`
       return [
         `function read(name) {`,
@@ -106,7 +132,7 @@ export function uiKitImports(side, names, used, libSpecifier) {
         `  if (!ns || !(name in ns)) throw new Error(${js(`official module: the kernel's UI kit has no ${spec} › `)} + name)`,
         `  return ns[name]`,
         `}`,
-        ...list.map((name, i) => `const e${i} = /*#__PURE__*/ read(${js(name)})`),
+        ...list.map((name, i) => `const e${i} = ${live[name] ?? `/*#__PURE__*/ read(${js(name)})`}`),
         list.length
           ? `export { ${list.map((name, i) => `e${i} as ${name === 'default' ? 'default' : js(name)}`).join(', ')} }`
           : 'export {}',
