@@ -568,7 +568,7 @@
       >
         {#if !managedMail && !canBuy}
           <!-- A self-hosted box: its own domain, verified through its own Amazon SES (the next act). -->
-          <Heading level={1} class="text-balance">
+          <Heading level={1} class="justify-center text-center text-balance">
             {m.welcome_domain_own_heading()}
           </Heading>
           <p class="text-muted-foreground mt-4 text-sm text-balance">
@@ -586,7 +586,7 @@
             {m.welcome_domain_have_access()}
           </FirstRunContinue>
         {:else if bought}
-          <Heading level={1} class="text-balance">
+          <Heading level={1} class="justify-center text-center text-balance">
             {domainHeading()}
           </Heading>
           <div class="mt-8">
@@ -623,14 +623,14 @@
             </FirstRunContinue>
           {/if}
         {:else if domainChoice === 'buy'}
-          <Heading level={1} class="text-balance">
+          <Heading level={1} class="justify-center text-center text-balance">
             {m.welcome_domain_find_name()}
           </Heading>
           <div class="mt-8">
             <DomainBuy registrant={setup?.registrant ?? EMPTY_REGISTRANT} onbought={onBought} />
           </div>
         {:else if domainChoice === 'have'}
-          <Heading level={1} class="text-balance">{m.welcome_domain_yours()}</Heading>
+          <Heading level={1} class="justify-center text-center text-balance">{m.welcome_domain_yours()}</Heading>
           <p class="text-muted-foreground mt-4 text-sm text-balance">
             {m.welcome_domain_enter_hint()}
           </p>
@@ -648,7 +648,7 @@
             </FirstRunContinue>
           {/if}
         {:else}
-          <Heading level={1} class="text-balance">
+          <Heading level={1} class="justify-center text-center text-balance">
             {domainHeading()}
           </Heading>
           <p class="text-muted-foreground mt-4 text-sm text-balance">
@@ -725,7 +725,7 @@
         in:fly={{ y: 10 * motion, duration: 700 * motion }}
         data-testid="onboarding-mail-no-domain"
       >
-        <Heading level={1} class="text-balance">
+        <Heading level={1} class="justify-center text-center text-balance">
           {managedMail ? senderHeading() : mailHeading()}
         </Heading>
         <p class="text-muted-foreground mt-4 text-sm text-balance">
