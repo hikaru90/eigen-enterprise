@@ -1,5 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm'
-import { blocks, checkIn, checkOut } from '$lib/invoices/checks'
+import { blocks, checkIn, checkOut, differs } from '$lib/invoices/checks'
 import { fromCents, toCents, totalsOf } from '$lib/invoices/money'
 import {
   inDraftSchema,
@@ -266,9 +266,6 @@ async function duplicateOf(db: AppDatabase, id: string, d: InDraft): Promise<str
   return r?.number ?? null
 }
 
-/** Below this Clef was not sure enough for a different pick by the person to be worth a remark. */
-const SURE = 0.8
-
 async function findingsOf(deps: InvoiceDeps, db: AppDatabase, r: Row, settings: InvoiceSettings): Promise<Finding[]> {
   if (r.status !== 'draft') return []
   const today = todayOf(deps)
@@ -283,10 +280,7 @@ async function findingsOf(deps: InvoiceDeps, db: AppDatabase, r: Row, settings: 
         })
   if (r.suggestions_failed) found.push({ code: 'suggestions_unavailable', level: 'info', law: [] })
   const picked: Record<string, string | null> = r.direction === 'out' ? { treatment: (r.content as OutDraft).treatment } : { treatment: (r.content as InDraft).treatment, category: (r.content as InDraft).category }
-  for (const [field, value] of Object.entries(picked)) {
-    const s = r.suggestions[field]
-    if (value && s && s.choice !== value && (s.confidence ?? 0) >= SURE) found.push({ code: `${field}_differs`, level: 'warn', law: [], params: { suggested: s.choice } })
-  }
+  found.push(...differs(picked, r.suggestions))
   return found
 }
 

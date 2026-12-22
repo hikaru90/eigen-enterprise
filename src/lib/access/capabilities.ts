@@ -38,7 +38,7 @@ export const CAPABILITIES = [
   /** Drive: Run / Stop / Restart a web app folder on this server (plan/phase-drive-app-preview.md). */
   'drive.run_apps',
   /**
-   * Business ledger → Archive: legal holds, the financial-institution setting and the full check.
+   * Business ledger → Invoices (the whole section), and in the Archive: legal holds, the financial-institution setting and the full check.
    * Every member opens /ledger (no guard): they file documents and read what they may see there.
    */
   'ledger.manage',
@@ -74,6 +74,8 @@ export const GUARDED_PAGES: readonly { prefix: string; capability: Capability }[
   { prefix: '/settings/updates', capability: 'updates.manage' },
   { prefix: '/settings/security', capability: 'security.manage' },
   { prefix: '/settings/modules', capability: 'modules.manage' },
+  // The company's invoices: owner and admins. The archive next to it stays open to every member.
+  { prefix: '/ledger/invoices', capability: 'ledger.manage' },
   { prefix: '/m/website', capability: 'website.manage' },
   // Company brain › Overview (owner, 2026-12-04): counts across every audience are the admins'.
   { prefix: '/m/memory/overview', capability: 'company.manage' },

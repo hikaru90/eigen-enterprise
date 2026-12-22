@@ -1,7 +1,7 @@
 import type { LawId } from './law'
 import { LAW_VALUES } from './law'
 import { toCents, toScaled, totalsOf, vatOf } from './money'
-import type { Finding, InDraft, InvoiceSettings, OutDraft, Party, Seller } from './types'
+import type { Finding, InDraft, InvoiceSettings, OutDraft, Party, Seller, Suggestions } from './types'
 
 /**
  * The checks on an invoice before a person finishes or records it: plain code over the fields, never
@@ -145,3 +145,14 @@ export function checkIn(d: InDraft, ctx: InContext): Finding[] {
 }
 
 export const blocks = (findings: readonly Finding[]) => findings.some((f) => f.level === 'block')
+
+/** Below this Clef was not sure enough for a different pick by the person to be worth a remark. */
+const SURE = 0.8
+
+/** Where a person's pick and a confident proposal differ: worth a second look, never a block. */
+export function differs(picked: Record<string, string | null>, suggestions: Suggestions): Finding[] {
+  return Object.entries(picked).flatMap(([field, value]) => {
+    const s = suggestions[field]
+    return value && s && s.choice !== value && (s.confidence ?? 0) >= SURE ? [{ code: `${field}_differs`, level: 'warn' as const, law: [], params: { suggested: s.choice } }] : []
+  })
+}
