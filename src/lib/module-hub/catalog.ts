@@ -4,10 +4,9 @@ import { DEPRECATIONS } from '../../../contracts/deprecations'
 import { CORE_API_LOCK } from './core-api-lock'
 
 /**
- * The running core's catalog for the module hub's `uses` check (modules/module-hub/checks.ts):
- * contracts/core-api.lock.json, CORE_API_VERSION and DEPRECATIONS, so a hub box always checks against
- * its own core. The host gives it to the module (moduleHubServices(ctx).catalog(),
- * src/lib/module-host/hub-services.ts); the core's specs and the mock hub use it directly. Pure.
+ * What this core offers a module (contracts/core-api.lock.json, CORE_API_VERSION and DEPRECATIONS), in
+ * the shape the module hub's `uses` check reads. The hub runs on eigenEnterprise Cloud; the core's
+ * specs and the mock hub check modules against this. Pure.
  */
 export function moduleHubCatalog(): ModuleHubCatalog {
   return {

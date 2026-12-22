@@ -4,11 +4,9 @@ import { resolveClientSettings, type OAuthProviderId } from '$lib/server/oauth/p
 import { hostOAuthRelay } from './hub-services'
 
 /**
- * The host's OAuth protocol as the sign-in relay (connect-hub, hikaru90/ee-mod-connect-hub, pinned in
- * modules.lock.json) gets it through `ctx.hub.oauthRelay`: the makers' client, PKCE, the authorization
+ * The host's OAuth protocol as a sign-in relay (the makers' runs on eigenEnterprise Cloud) gets it through `ctx.hub.oauthRelay`: the makers' client, PKCE, the authorization
  * URL, the code exchange with secret + verifier, the account address, the refresh pass-through and the
- * OAuth error mapping, against fake provider answers. The relay's own logic (states, handoffs, the
- * allowlist) is specced in its repo (connect-routes.spec.ts) over the SDK test kernel.
+ * OAuth error mapping, against fake provider answers.
  */
 
 const env = {

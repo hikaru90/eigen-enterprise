@@ -5,7 +5,6 @@ import { startBrainPass } from '$lib/server/brain/lane'
 import { tickBrainWiki } from '$lib/server/brain/wiki/tick'
 import { pluginOn } from '$lib/server/plugins/background'
 import { tickCalendarReminders } from './calendar-reminders-tick'
-import { tickConnectHub } from './connect-hub-tick'
 import { tickContributeShare } from './contribute-share-tick'
 import { tickManagedDomains } from './domains-tick'
 import { drainUserJobQueue } from './drain'
@@ -15,7 +14,6 @@ import { moduleTick } from './module-ticks'
 import { tickPatterns } from './patterns-tick'
 import { recoverStaleRunningJobs } from './recover-stale-running'
 import { loadJobQueueSnapshot } from './snapshot'
-import { tickTraces } from './traces-tick'
 
 export type TickGlobalJobQueueResult = {
   enqueued: number
@@ -58,10 +56,6 @@ async function runTickBody(): Promise<TickGlobalJobQueueResult> {
   await moduleTick('drive')?.()
   // Contribute is a system module (always on); sharing has its own owner switch in Settings → Company.
   await tickContributeShare()
-  // Product signals (plan/traces-phone-home.md): on by default; the owner's switch in Settings → Company.
-  await tickTraces()
-  // The makers' sign-in relay (plan/phase-connect-relay.md R1): expired sign-ins and handoffs go.
-  await tickConnectHub()
   // AI co-workers are core: their rhythms' due slots run on every tick (plan/phase-ai-coworkers.md C6). An
   // official module, so it provides the rhythms' pass as its module tick from start() (it logs its own failures).
   await moduleTick('coworkers')?.()

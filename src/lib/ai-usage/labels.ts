@@ -116,7 +116,6 @@ const TASKS: Readonly<Record<AiTaskId, (o: In) => string>> = {
   'drive.revision_summary': (o) => m.ai_usage_task_drive_revision_summary({}, o),
   'contribute.judge': (o) => m.ai_usage_task_contribute_judge({}, o),
   'contribute.scrub': (o) => m.ai_usage_task_contribute_scrub({}, o),
-  'contribute.module_summary': (o) => m.ai_usage_task_contribute_module_summary({}, o),
   'email.mail_triage': (o) => m.ai_usage_task_email_mail_triage({}, o),
   'email.mail_spam': (o) => m.ai_usage_task_email_mail_spam({}, o),
   'email.mail_reply': (o) => m.ai_usage_task_email_mail_reply({}, o),

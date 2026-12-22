@@ -207,20 +207,20 @@ describe('kernel.module_activate / kernel.module_deactivate handlers', () => {
     expect(await activations.get('memory')).toBe(false)
   })
 
-  it('switches off a makers\' former hub although it is internal, after the hubs that need it', async () => {
+  it('switches off the demo seed although it is internal, after what needs it', async () => {
     const activations = new InMemoryActivationStore()
-    for (const id of ['contribute-hub', 'trace-hub']) await activations.set(id, true)
+    for (const id of ['demo', 'calls']) await activations.set(id, true)
     const modules = makeModules(activations, [
-      { ...makeManifest('contribute-hub'), name: 'Make a wish hub', internal: true },
-      { ...makeManifest('trace-hub'), name: 'Product signals hub', internal: true, requires: ['contribute-hub'] },
+      { ...makeManifest('demo'), name: 'Demo company', internal: true },
+      { ...makeManifest('calls'), name: 'Calls', requires: ['demo'] },
     ])
     const tools = createAdminTools({ tool: () => undefined, modules, activations, approvals: makeRichApprovalStore([]).store })
     const deactivate = toolByName(tools, 'kernel.module_deactivate')
 
-    await expect(deactivate.handler(makeCtx(), { module_id: 'contribute-hub' })).rejects.toMatchObject({ code: 'module_required' })
-    expect(await deactivate.handler(makeCtx(), { module_id: 'trace-hub' })).toMatchObject({ module_id: 'trace-hub', active: false })
-    expect(await deactivate.handler(makeCtx(), { module_id: 'contribute-hub' })).toMatchObject({ module_id: 'contribute-hub', active: false })
-    expect(await activations.get('contribute-hub')).toBe(false)
+    await expect(deactivate.handler(makeCtx(), { module_id: 'demo' })).rejects.toMatchObject({ code: 'module_required' })
+    expect(await deactivate.handler(makeCtx(), { module_id: 'calls' })).toMatchObject({ module_id: 'calls', active: false })
+    expect(await deactivate.handler(makeCtx(), { module_id: 'demo' })).toMatchObject({ module_id: 'demo', active: false })
+    expect(await activations.get('demo')).toBe(false)
   })
 
   /** Messages and Calls (Calls needs Messages) plus the internal Members core, all on. */

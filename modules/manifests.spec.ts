@@ -121,31 +121,19 @@ describe('merged module manifests', () => {
     }
   })
 
-  it('the orchestrator, members, coworkers, contribute, traces, contribute-hub, trace-hub, connect-hub, module-hub, domains, demo and company-modules modules are internal (no owner-facing card); the others are not', async () => {
+  it('the orchestrator, members, coworkers, contribute, traces, domains, demo and company-modules modules are internal (no owner-facing card); the others are not', async () => {
     const { kernel: k } = await bootedKernel()
-    // Official modules (demo, module-hub; loaded from their bundles) register after the static cut, so compare as a set.
+    // Official modules (demo …; loaded from their bundles) register after the static cut, so compare as a set.
     expect(k.modules.list().filter((m) => m.internal === true).map((m) => m.id).sort()).toEqual([
       'orchestrator',
       'members',
       'coworkers',
       'contribute',
       'traces',
-      'contribute-hub',
-      'trace-hub',
-      'connect-hub',
-      'module-hub',
       'domains',
       'demo',
       'company-modules',
     ].sort())
-  })
-
-  it('the module hub is never self-seeded: it stays off until the owner switches it on, like the contribute hub', async () => {
-    const { kernel: k, activations } = await bootedKernel()
-    expect(k.modules.get('module-hub')).toBeTruthy()
-    await ensureSystemModulesActive(k)
-    expect(SYSTEM_MODULE_IDS as readonly string[]).not.toContain('module-hub')
-    expect(await activations.get('module-hub')).toBe(false)
   })
 
   it('the demo module is never self-seeded: off on every company (its tools fail closed) until the owner switches it on', async () => {
@@ -190,22 +178,11 @@ describe('merged module manifests', () => {
     }
   })
 
-  it('the contribute hub is never self-seeded: it stays off (its tools fail closed) until the owner switches it on', async () => {
-    const { kernel: k, activations } = await bootedKernel()
-    await ensureSystemModulesActive(k)
-    await ensureSystemModulesActive(k)
-    expect(SYSTEM_MODULE_IDS as readonly string[]).not.toContain('contribute-hub')
-    expect(await activations.get('contribute-hub')).toBe(false)
-    expect(await k.modules.isToolActive('contribute_hub.list')).toBe(false)
-    const agent: ToolContext = {
-      principal: { id: 'agent', kind: 'agent', roles: ['agent'] },
-      requestId: 'r-hub',
-    }
-    await expect(k.registry.execute('contribute_hub.list', {}, agent)).rejects.toMatchObject({
-      code: 'module_inactive',
-    })
-    await activations.set('contribute-hub', true)
-    expect(await k.modules.isToolActive('contribute_hub.get')).toBe(true)
+  it("the makers' hubs are not in the release: they run on eigenEnterprise Cloud (owner, 2026-12-22)", async () => {
+    const { kernel: k } = await bootedKernel()
+    for (const id of ['connect-hub', 'contribute-hub', 'module-hub', 'trace-hub']) expect(k.modules.get(id)).toBeFalsy()
+    const hubTools = /^(connect|contribute|module|trace)_hub\./
+    expect(k.registry.list().filter((t) => hubTools.test(t.name))).toEqual([])
   })
 
   it('no retired module id remains a module', () => {
@@ -356,7 +333,7 @@ describe('merged module manifests', () => {
       .map((m) => m.id)
     // Hand-written on purpose, not derived from modules/*/release.json: the system (seeded-on) set is a
     // different set — it includes core modules without a release.json (email, members, memory, assistant,
-    // company-modules) and leaves out official modules that start off (demo, module-hub, search-console).
+    // company-modules) and leaves out official modules that start off (demo, search-console).
     expect([...SYSTEM_MODULE_IDS, ...system].sort()).toEqual(
       [
         'website',

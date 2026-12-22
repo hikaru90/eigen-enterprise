@@ -165,7 +165,6 @@ export const AI_TASKS = {
 
   'contribute.judge': { product: 'contribute', label: 'Judging wishes', op: 'contribute_judge', reasoning: 'none' },
   'contribute.scrub': { product: 'contribute', label: 'Removing private details', op: 'contribute_scrub', reasoning: 'none' },
-  'contribute.module_summary': { product: 'contribute', label: 'Module summaries', op: 'module_hub_summary', reasoning: 'none' },
 
   'email.mail_triage': { product: 'email', label: 'To-dos and summaries of arrived mail', reasoning: 'none' },
   'email.mail_spam': { product: 'email', label: 'Sorting arrived spam', reasoning: 'none' },

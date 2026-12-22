@@ -122,7 +122,7 @@ export type OfficialModuleContext = OfficialToolContext &
     mail: Sdk.ModuleMail
     /** A person's zone, else the company's anchor zone (contracts/sdk/official/time.ts). */
     time: Sdk.ModuleTime
-    /** The box side of product signals (contracts/sdk/official/box-traces.ts; official-sdk.ts officialBoxTraces). */
+    /** The company's own trace rows (contracts/sdk/official/box-traces.ts; official-sdk.ts officialBoxTraces). */
     traces: Sdk.BoxTraceServices
     /** A module's Jev decisions (contracts/sdk/official/decisions.ts; official-sdk.ts officialDecisions). */
     decisions: Sdk.ModuleDecisions

@@ -528,7 +528,7 @@ export function controlHandler(ee: Ee): (req: IncomingMessage, res: ServerRespon
         const m = await moduleRoute(ee.modules, route, url.searchParams, () => body(req))
         if (m) return send(res, m.status, m.data)
       }
-      // The product signals' upgrade outcomes (plan/traces-phone-home.md T5): no reason, no source.
+      // The upgrade outcomes the company's own traces show: no reason, no source.
       if (route === 'GET /v1/upgrade/outcomes') return send(res, 200, { outcomes: upgradeTraceOutcomes(ee.journal.events) })
       if (url.pathname.startsWith('/v1/upgrade')) {
         const u = await upgradeRoute(ee.upgrades, route, () => body(req))

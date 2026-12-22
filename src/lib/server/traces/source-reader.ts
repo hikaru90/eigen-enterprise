@@ -3,7 +3,7 @@ import type { TraceCursor, TraceSourceName, TraceSourceRow, TraceSourceRows } fr
 import type { AppDatabase } from '$lib/server/db/context'
 
 /**
- * The box's own trace rows for the traces module's exporter (plan/traces-phone-home.md §3): the
+ * The box's own trace rows for the traces module's view of them (they never leave the server): the
  * core reads its own tables (activity_call_log, kernel_events, coworker_run, user_job_queue) and
  * ee's update journal, and hands the module only the columns a span may use — the module never
  * reads a core table (contracts/sdk/official/box-traces.ts, ctx.traces.read). Moved here from

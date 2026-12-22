@@ -53,9 +53,9 @@ export const outcomeSchema = z
   .strict()
 
 /**
- * An update's end as the product signals report it (plan/traces-phone-home.md T5): the step, ok,
+ * An update's end as the company's own traces show it (they never leave the server): the step, ok,
  * rolledBack and the release — never `reason` (free text with hosts and paths) or `from` (a
- * source location). The app's exporter reads these from GET /v1/upgrade/outcomes.
+ * source location). The app reads these from GET /v1/upgrade/outcomes.
  */
 export type UpgradeTraceOutcome = { id: string; at: string; release: string; step: (typeof OUTCOME_STEPS)[number]; ok: boolean; rolledBack: boolean }
 

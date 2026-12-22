@@ -466,18 +466,18 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   hub_module_versions: full,
   hub_module_runs: full,
 
-  // --- Product signals (traces phone-home, 0201/0202) --------------------------
-  // What this box sent and how: the owner reads every batch in Settings → Company.
+  // --- Traces (0201/0202) ------------------------------------------------------
+  // What this box sent until sharing was removed (2026-12-16); nothing is sent any more.
   trace_batch: full,
   trace_export_cursor: full,
   trace_share_settings: full,
   trace_value_verdict: full,
-  // The hub's copy of every install's usage statistics (only on the hub install).
+  // The former trace hub's tables: emptied by 0301, kept until a contract migration drops them.
   hub_trace_batches: full,
   hub_trace_spans: full,
   hub_trace_daily: full,
 
-  // --- Sign-in relay (connect-hub, 0267; only on the makers' instance) ----------
+  // --- Sign-in relay (connect-hub, 0267; it runs on Cloud now) ----------
   // Minutes-long sealed rows of sign-ins in flight; never company data, never exported.
   connect_hub_state: excluded('sign-in relay: sign-ins in flight (ten minutes, sealed PKCE verifier)'),
   connect_hub_handoff: excluded('sign-in relay: sealed tokens waiting for their install (two minutes, single use)'),

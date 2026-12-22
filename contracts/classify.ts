@@ -8,6 +8,7 @@ import {
   windowEnded,
   type Deprecation,
 } from './deprecations'
+import type { Withdrawal } from './withdrawals'
 
 /**
  * Structural classification of a core-api diff (plan/phase-upgrades.md R4, §5).
@@ -470,6 +471,22 @@ export function deprecationViolations(d: Deprecation): string[] {
   return out
 }
 
+/** One whole tool by its exact name: no field below it, no pattern. */
+const WITHDRAWN_TOOL = /^tool:[a-z][a-z0-9_-]*\.[a-z][a-zA-Z0-9_-]*$/
+
+/** The violations of one withdrawal entry (empty when it is well-formed). */
+export function withdrawalViolations(w: Withdrawal): string[] {
+  const out: string[] = []
+  const label = `withdrawal "${w.item}"`
+  if (!WITHDRAWN_TOOL.test(w.item))
+    out.push(`${label}: item must be one whole tool, tool:<name> (contracts/withdrawals.ts)`)
+  if (!isIsoDate(w.approvedOn))
+    out.push(`${label}: approvedOn "${w.approvedOn}" is not the YYYY-MM-DD day the owner approved it`)
+  if (typeof w.reason !== 'string' || w.reason.trim() === '')
+    out.push(`${label} has no reason: say why the tool may go without a deprecation window`)
+  return out
+}
+
 export type ContractEvaluation = {
   changes: ContractChange[]
   violations: string[]
@@ -479,6 +496,8 @@ export type EvaluateContractInput = {
   locked: CoreApiLock
   current: CoreApiLock
   deprecations: readonly Deprecation[]
+  /** Tools the owner removed without a window (contracts/withdrawals.ts). */
+  withdrawals: readonly Withdrawal[]
   /** The release being built (package.json version). */
   release: string
   /** Today, YYYY-MM-DD. */
@@ -488,11 +507,12 @@ export type EvaluateContractInput = {
 /**
  * The gate over a classified diff: every breaking change needs a well-formed
  * deprecation covering it whose window has ended, and any breaking change
- * needs a major bump of coreApi. Staleness of the lock file is checked by the
+ * needs a major bump of coreApi. The one exception is a whole tool the owner withdrew by name
+ * (contracts/withdrawals.ts): its removal needs neither. Staleness of the lock file is checked by the
  * caller (a compatible diff is fine, but the lock must be regenerated).
  */
 export function evaluateContract(input: EvaluateContractInput): ContractEvaluation {
-  const { locked, current, deprecations, release, today } = input
+  const { locked, current, deprecations, withdrawals, release, today } = input
   const changes = diffContracts(locked, current)
   const violations: string[] = []
 
@@ -501,6 +521,18 @@ export function evaluateContract(input: EvaluateContractInput): ContractEvaluati
     const problems = deprecationViolations(d)
     violations.push(...problems)
     if (problems.length === 0) valid.push(d)
+  }
+
+  const registered = new Set(current.tools.map((t) => `tool:${t.name}`))
+  const withdrawn = new Set<string>()
+  for (const w of withdrawals) {
+    const problems = withdrawalViolations(w)
+    if (problems.length === 0 && registered.has(w.item))
+      problems.push(
+        `withdrawal "${w.item}": the tool is still registered; remove it, or take the entry out of contracts/withdrawals.ts`,
+      )
+    violations.push(...problems)
+    if (problems.length === 0) withdrawn.add(w.item)
   }
 
   if (!isSemver(current.coreApi)) {
@@ -513,7 +545,7 @@ export function evaluateContract(input: EvaluateContractInput): ContractEvaluati
     violations.push(`coreApi went backwards: ${locked.coreApi} → ${current.coreApi}`)
   }
 
-  const breaking = changes.filter((c) => c.kind === 'breaking')
+  const breaking = changes.filter((c) => c.kind === 'breaking' && !withdrawn.has(c.item))
   const [lockedMajor] = parseSemver(locked.coreApi)
   if (breaking.length > 0 && parseSemver(current.coreApi)[0] <= lockedMajor) {
     violations.push(

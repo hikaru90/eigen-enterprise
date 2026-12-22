@@ -90,7 +90,6 @@ const MCP = 'The MCP endpoint: the registry’s own transport.'
 const CHAT = 'The agent channel itself (chat with the assistant / the Company Brain).'
 const WEBHOOK = 'A provider webhook (signature-verified), not a person’s action.'
 const CRON = 'An operator/cron trigger behind the admin key, not a UI action.'
-const HUB = 'The central board’s machine endpoint, called by other installs (signed per request).'
 const E2E = 'Dev/e2e harness only (refused outside the harness).'
 const PUBLIC = 'A public visitor or mail recipient (no account): a link or form outside the app.'
 const API_KEY_ENDPOINT = 'An API-key endpoint for deployed apps and external callers (no session).'
@@ -639,23 +638,6 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/contribute/[id]/share DELETE': human(CONSENT_HUB),
   '/api/contribute/[id]/vote POST': tool('contribute.vote'),
   '/api/contribute/check POST': noEffect(AI_DRAFT),
-  '/api/hub/contributions/[remoteId] DELETE': transport(HUB),
-  '/api/hub/contributions/[remoteId] PUT': transport(HUB),
-  '/api/hub/installs/[installId] DELETE': transport(HUB),
-  '/api/hub/register POST': transport(HUB),
-  // The pinned trace-hub 1.0.0 bundle still declares its intake routes; the core no longer forwards
-  // /api/hub/traces (traces stay private, hubs/w3), so they are unreachable until trace-hub leaves the lock.
-  '/api/hub/traces DELETE': transport(HUB),
-  '/api/hub/traces POST': transport(HUB),
-  '/api/hub/traces/[batchId] DELETE': transport(HUB),
-  // The sign-in relay (plan/phase-connect-relay.md §3): installs start, redeem and refresh, signed.
-  '/api/hub/connect/start POST': transport(HUB),
-  '/api/hub/connect/redeem POST': transport(HUB),
-  '/api/hub/connect/refresh POST': transport(HUB),
-  // The module hub (plan/phase-upgrades-u2.md §6.2): other installs publish and report runs, signed.
-  '/api/hub/modules/publish POST': transport(HUB),
-  '/api/hub/modules/[moduleId]/run PUT': transport(HUB),
-  '/(nucleus)/contribute/modules ?/summarize': tool('module_hub.summarize'),
 
   // ─── Assistant ────────────────────────────────────────────────────────────
   '/api/chat POST': transport(CHAT),
@@ -830,7 +812,6 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/e2e/graph-scale/spend/init POST': transport(E2E),
   '/api/e2e/graph-scale/spend/step POST': transport(E2E),
   '/api/e2e/harness/contribute-share POST': transport(E2E),
-  '/api/e2e/harness/traces-tick POST': transport(E2E),
   '/api/e2e/harness/ensure-credentials POST': transport(E2E),
   '/api/e2e/harness/inbox POST': transport(E2E),
   '/api/e2e/harness/mail DELETE': transport(E2E),
