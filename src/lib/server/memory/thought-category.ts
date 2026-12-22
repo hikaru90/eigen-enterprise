@@ -12,7 +12,7 @@ import { reconcileThoughtKeys } from '$lib/server/memory/shared-memory-keys'
  * wrongly (Contribute 28d871f5). The person's choice is stored like a category chosen at
  * capture (queue-capture.ts): metadata.categorySource 'person', so a later enrichment keeps it.
  * The choice is one of the person's active thought categories (their ontology) — structure,
- * no model. When Jev decided the category (memory.thought_category), the person's re-filing is
+ * no model. When Clef decided the category (memory.thought_category), the person's re-filing is
  * the label of that decision (agreement in decisions.kinds) — if the choice was one it offered.
  */
 

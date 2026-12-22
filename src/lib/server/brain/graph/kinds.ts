@@ -30,8 +30,8 @@ export type BrainResolutionMethod = (typeof BRAIN_RESOLUTION_METHODS)[number]
 
 /**
  * Kinds one real thing can be extracted as (a company name read as its product, a product read as a
- * project). Resolution asks Jev (brain.entity_same) about near candidates of these kinds too; the
- * table is structure, the "same?" stays Jev's. Person and role never mix with anything.
+ * project). Resolution asks Clef (brain.entity_same) about near candidates of these kinds too; the
+ * table is structure, the "same?" stays Clef's. Person and role never mix with anything.
  */
 const COMPATIBLE_KIND_GROUPS: ReadonlyArray<readonly BrainEntityKind[]> = [['product', 'organisation', 'project']]
 
@@ -51,7 +51,7 @@ export function isBrainActivityVerb(value: string): value is BrainActivityVerb {
 
 /**
  * The lookup key of a name: NFKC, lower case, punctuation to spaces, whitespace collapsed.
- * Structure only — two spellings that differ by more than this are Jev's question (brain.entity_same).
+ * Structure only — two spellings that differ by more than this are Clef's question (brain.entity_same).
  */
 export function normalizeEntityKey(name: string): string {
   const key = name

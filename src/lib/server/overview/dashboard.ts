@@ -42,7 +42,7 @@ export type Dashboard = {
   reminders: ReminderView[]
   /** AI co-workers' finished or stopped rhythm and assignment runs this person answers for or asked for, until acknowledged (C6). */
   coworkerNotices: CoworkerNotice[]
-  /** Decision questions asked of this person: Jev was unsure, the person answers from the closed set (CB2, decisions.questions). */
+  /** Decision questions asked of this person: Clef was unsure, the person answers from the closed set (CB2, decisions.questions). */
   decisionQuestions: DecisionQuestionView[]
   /** The company's own modules: a failed one (owner + admins), a deploy waiting for an admin's click, the owner's one-time sharing OK (U2). */
   moduleNotices: ModuleNotice[]

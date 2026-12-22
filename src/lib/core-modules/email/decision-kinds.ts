@@ -4,7 +4,7 @@ import { defineDecisionKind } from '$lib/server/decisions/kind'
 
 /**
  * What an arrived mail asks of its reader (wish: "E-Mails voranalysiert"): two closed questions for
- * Jev. ENFORCED from the start: there is no current judge, and the answers only decide what is shown
+ * Clef. ENFORCED from the start: there is no current judge, and the answers only decide what is shown
  * on the mail (to-dos or a summary) and whether a reply is prepared as a draft. Nothing is sent, and
  * nothing becomes a task, without a person. The log keeps the mail's id, never its content.
  */

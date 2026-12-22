@@ -39,17 +39,19 @@ export const decisionKindViewSchema = z.object({
   choices: z.array(z.string()),
   lowConfidence: z.number().nullable(),
   total: z.number().int(),
-  /** Rows where Jev and the current judge both answered, and how many matched. */
+  /** Rows where Clef and the current judge both answered, and how many matched. */
   judgeCompared: z.number().int(),
   judgeAgreed: z.number().int(),
-  /** Rows a person labelled after Jev answered, and how many matched. */
+  /** Rows a person labelled after Clef answered, and how many matched. */
   humanCompared: z.number().int(),
   humanAgreed: z.number().int(),
-  /** Jev against the person's label where there is one, else the current judge's answer. */
+  /** Clef against the person's label where there is one, else the current judge's answer. */
   compared: z.number().int(),
   agreed: z.number().int(),
   /** agreed / compared; null while nothing was compared. */
   agreement: z.number().nullable(),
+  clefErrors: z.number().int(),
+  /** The old name of `clefErrors` (the model was called Jev until 2026-12-18), same value. */
   jevErrors: z.number().int(),
   openQuestions: z.number().int(),
   costUsd: z.number(),
@@ -62,6 +64,11 @@ export const decisionLogEntrySchema = z.object({
   status: statusSchema,
   outcome: z.enum(['decided', 'pending', 'observed', 'failed']),
   input: z.record(z.string(), z.unknown()),
+  clefChoice: z.string().nullable(),
+  clefConfidence: z.number().nullable(),
+  clefDistribution: z.record(z.string(), z.number()).nullable(),
+  clefError: z.string().nullable(),
+  /** The old names of the four fields above (the model was called Jev until 2026-12-18), same values. */
   jevChoice: z.string().nullable(),
   jevConfidence: z.number().nullable(),
   jevDistribution: z.record(z.string(), z.number()).nullable(),
@@ -70,6 +77,7 @@ export const decisionLogEntrySchema = z.object({
   costUsd: z.number().nullable(),
   judgeChoice: z.string().nullable(),
   usedChoice: z.string().nullable(),
+  /** `jev` is the decision model (Clef): the value the log has always stored. */
   usedSource: z.enum(['jev', 'current_judge', 'human']).nullable(),
   subjectUserId: z.string().nullable(),
   requestedBy: z.string(),
@@ -143,7 +151,7 @@ export function createDecisionTools(deps: { port: DecisionsPort }): ToolDescript
       name: 'decisions.kinds',
       module: KERNEL_DECISIONS_MODULE_ID,
       summary:
-        'The decision kinds (closed-set questions Jev answers, plan CB2): per kind its status (shadow: Jev runs next to the current judge and the judge’s answer is used; enforced: Jev’s answer is used), choices, low-confidence threshold and, from the decision log, how often Jev matched the current judge and people’s answers (agreement), errors, open questions and cost. A status changes only in code, after this was reviewed.',
+        'The decision kinds (closed-set questions Clef answers, plan CB2): per kind its status (shadow: Clef runs next to the current judge and the judge’s answer is used; enforced: Clef’s answer is used), choices, low-confidence threshold and, from the decision log, how often Clef matched the current judge and people’s answers (agreement), errors, open questions and cost. A status changes only in code, after this was reviewed.',
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       outputSchema: z.object({ kinds: z.array(decisionKindViewSchema) }),
@@ -154,7 +162,7 @@ export function createDecisionTools(deps: { port: DecisionsPort }): ToolDescript
       name: 'decisions.log',
       module: KERNEL_DECISIONS_MODULE_ID,
       summary:
-        'Recent decisions from the decision log, newest first ({kind?: a kind id, subject_user_id?: only those about this person or AI co-worker, limit?: 1–200, default 50}): what Jev chose with its confidence, the current judge’s answer, what was used, and a person’s answer to a question. Owner and admins read every row; anyone else the rows about them, made for them or asked of them.',
+        'Recent decisions from the decision log, newest first ({kind?: a kind id, subject_user_id?: only those about this person or AI co-worker, limit?: 1–200, default 50}): what Clef chose with its confidence, the current judge’s answer, what was used, and a person’s answer to a question. Owner and admins read every row; anyone else the rows about them, made for them or asked of them.',
       auditClass: 'read',
       inputSchema: logInput,
       outputSchema: z.object({ decisions: z.array(decisionLogEntrySchema) }),
@@ -175,7 +183,7 @@ export function createDecisionTools(deps: { port: DecisionsPort }): ToolDescript
       name: 'decisions.questions',
       module: KERNEL_DECISIONS_MODULE_ID,
       summary:
-        'Your open decision questions ("Needs you"): where Jev was unsure, a person answers from the closed set instead of a guess. Each with its id, the question, and the choices with their labels. Answer with decisions.answer.',
+        'Your open decision questions ("Needs you"): where Clef was unsure, a person answers from the closed set instead of a guess. Each with its id, the question, and the choices with their labels. Answer with decisions.answer.',
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       outputSchema: z.object({ questions: z.array(decisionQuestionSchema) }),
@@ -186,7 +194,7 @@ export function createDecisionTools(deps: { port: DecisionsPort }): ToolDescript
       name: 'decisions.answer',
       module: KERNEL_DECISIONS_MODULE_ID,
       summary:
-        'Answer one of your open decision questions: {decision_id: from decisions.questions, choice: one of its choices}. Your answer is used for that decision and logged as the human label Jev is measured against. Only the person asked answers.',
+        'Answer one of your open decision questions: {decision_id: from decisions.questions, choice: one of its choices}. Your answer is used for that decision and logged as the human label Clef is measured against. Only the person asked answers.',
       auditClass: 'mutate',
       activity: (_input: unknown, output?: { kind: string; choice: string }) =>
         output ? fact('activity_decisions_answer', { kind: output.kind, choice: output.choice }) : fact('activity_decisions_answer_unknown'),
@@ -202,7 +210,7 @@ export function createDecisionTools(deps: { port: DecisionsPort }): ToolDescript
       name: 'decisions.label',
       module: KERNEL_DECISIONS_MODULE_ID,
       summary:
-        'Label a decision that asked no one — e.g. a shadow decision of whether an event was an AI co-worker’s (kind coworkers.event_mine) — with the right choice from its closed set: {decision_id: from decisions.log, choice}. Your label is what Jev’s agreement is measured against before a kind is enforced; it never changes what was done. A later label replaces yours. Owner and admins, as themselves.',
+        'Label a decision that asked no one — e.g. a shadow decision of whether an event was an AI co-worker’s (kind coworkers.event_mine) — with the right choice from its closed set: {decision_id: from decisions.log, choice}. Your label is what Clef’s agreement is measured against before a kind is enforced; it never changes what was done. A later label replaces yours. Owner and admins, as themselves.',
       auditClass: 'mutate',
       activity: (_input: unknown, output?: { kind: string; choice: string }) =>
         output ? fact('activity_decisions_label', { kind: output.kind, choice: output.choice }) : fact('activity_decisions_label_unknown'),

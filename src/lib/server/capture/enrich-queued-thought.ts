@@ -81,10 +81,10 @@ async function decryptQueuedRow(
 async function prefetchEnrichExtractions(input: {
   context: EnrichmentContext
   capturedAt: Date
-  /** False when the person chose the category: Jev is not asked. */
+  /** False when the person chose the category: Clef is not asked. */
   decideCategory: boolean
 }): Promise<{
-  /** Jev's category (memory.thought_category), or null when the person chose it. */
+  /** Clef's category (memory.thought_category), or null when the person chose it. */
   category: ResolvedThoughtOntologyKind | null
   embedding: number[]
   entityGraph: { mentions: ExtractedEntityMention[]; triples: ExtractedEntityTriple[] }
@@ -236,7 +236,7 @@ async function enrichQueuedThoughtUnsealed(
       await onProgress?.({ parallel: false, phase: 'embedding' })
 
       // The person picked the category when they captured it (e.g. Tasks › Add a
-      // task): it stays, and Jev is not asked.
+      // task): it stays, and Clef is not asked.
       const metadata = await loadThoughtMetadata(userId, thoughtId)
       const personChoseCategory = metadata.categorySource === 'person'
       const prefetched = await time('prefetch_enrich_llm', () =>

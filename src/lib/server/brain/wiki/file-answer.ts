@@ -11,7 +11,7 @@ import * as store from './store'
  * 1. structure — every citation must be a live wiki page or a live intake item whose audience is
  *    the whole company; otherwise the filing is refused before any model runs. A cited page stands
  *    for the sources its sections cite;
- * 2. Jev — `brain.wiki_file_worthy`: is this durable company knowledge? (shadow, acted on);
+ * 2. Clef — `brain.wiki_file_worthy`: is this durable company knowledge? (shadow, acted on);
  * 3. LLM — one write (gateway task `brain.wiki_file`) of a `topic` page citing only those sources,
  *    validated like the compiler's writes; slug `topic/<title>` (an existing topic page of that
  *    slug is updated: sections by anchor);
@@ -59,7 +59,7 @@ export async function fileAnswer(input: WikiFileInput, deps: WikiFileDeps): Prom
   const sources = await store.citableItems(db, [...new Set([...itemIds, ...viaPages])])
   if (sources.size === 0) throw new WikiFileRefused('The cited pages rest on no live company source.')
 
-  // 2. Jev
+  // 2. Clef
   if (!(await deps.worthy({ question: input.question, answer: input.answer, sources: [...sources.values()].map((s) => ({ title: s.title })) }))) {
     return { filed: false, reason: 'not_durable' }
   }

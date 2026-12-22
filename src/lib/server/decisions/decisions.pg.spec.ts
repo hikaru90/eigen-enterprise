@@ -133,11 +133,11 @@ describe.skipIf(!url)('decision log (Postgres) + llmDecide against the mock deci
       expect(observed).toMatchObject({ outcome: 'observed', act: false })
 
       const stored = await liveDecisionStore.get(agreed.decisionId)
-      expect(stored).toMatchObject({ kind: kindId, status: 'shadow', jevChoice: 'yes', judgeChoice: 'yes', input: { length: 1 }, requestedBy: anna })
+      expect(stored).toMatchObject({ kind: kindId, status: 'shadow', clefChoice: 'yes', judgeChoice: 'yes', input: { length: 1 }, requestedBy: anna })
       expect(stored!.costUsd).toBeCloseTo(0.000014)
 
       const counts = (await liveDecisionStore.kindCounts()).find((c) => c.kind === kindId)!
-      expect(counts).toMatchObject({ total: 3, judgeCompared: 2, judgeAgreed: 1, compared: 2, agreed: 1, jevErrors: 0, openQuestions: 0 })
+      expect(counts).toMatchObject({ total: 3, judgeCompared: 2, judgeAgreed: 1, compared: 2, agreed: 1, clefErrors: 0, openQuestions: 0 })
       // The SQL and the in-memory rules agree.
       const all = await liveDecisionStore.recent({ kind: kindId, readerId: null, limit: 10 })
       expect(countRows(kindId, all)).toEqual({ ...counts, costUsd: expect.closeTo(counts.costUsd, 8) })

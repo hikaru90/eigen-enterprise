@@ -20,7 +20,7 @@ const emptyCounts = (kind: string): KindCounts => ({
   humanAgreed: 0,
   compared: 0,
   agreed: 0,
-  jevErrors: 0,
+  clefErrors: 0,
   openQuestions: 0,
   costUsd: 0,
 })
@@ -39,6 +39,7 @@ export function kindViews(catalog: DecisionKindCatalog, counts: readonly KindCou
       choices: k ? [...k.choices] : [],
       lowConfidence: k?.lowConfidence ?? null,
       ...rest,
+      jevErrors: c.clefErrors,
       agreement: c.compared > 0 ? c.agreed / c.compared : null,
     }
   }
@@ -54,10 +55,14 @@ export function logEntry(r: DecisionRecord): DecisionLogEntry {
     status: r.status,
     outcome: r.outcome,
     input: r.input,
-    jevChoice: r.jevChoice,
-    jevConfidence: r.jevConfidence,
-    jevDistribution: r.jevDistribution,
-    jevError: r.jevError,
+    clefChoice: r.clefChoice,
+    clefConfidence: r.clefConfidence,
+    clefDistribution: r.clefDistribution,
+    clefError: r.clefError,
+    jevChoice: r.clefChoice,
+    jevConfidence: r.clefConfidence,
+    jevDistribution: r.clefDistribution,
+    jevError: r.clefError,
     model: r.model,
     costUsd: r.costUsd,
     judgeChoice: r.judgeChoice,
@@ -133,7 +138,7 @@ export async function answerQuestion(
 }
 
 /**
- * A person labels a decision that asked no one (a shadow observation, or one Jev or the current
+ * A person labels a decision that asked no one (a shadow observation, or one Clef or the current
  * judge decided) with a choice from its kind's closed set: the human answer agreement is
  * measured against (decisions.kinds). It never changes what was acted on.
  */

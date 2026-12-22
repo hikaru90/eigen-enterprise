@@ -212,7 +212,7 @@ describe.skipIf(!url)('company wiki query path (Postgres)', () => {
     })
   })
 
-  it('a non-durable answer is not filed (Jev said no; no model write)', async () => {
+  it('a non-durable answer is not filed (Clef said no; no model write)', async () => {
     await inRolledBackTx(async (tx) => {
       await seed(tx)
       const d = fileDeps(tx, false)

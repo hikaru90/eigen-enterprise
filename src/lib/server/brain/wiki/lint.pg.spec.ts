@@ -8,9 +8,9 @@ import type { BrainItem, BrainQueueItem } from '$lib/server/brain/intake/types'
 import type { AppDatabase } from '$lib/server/db/context'
 import * as schema from '$lib/server/db/schema'
 import { teamQuestions } from '$lib/server/db/team-questions.schema'
-import { compileItem, syncPeoplePages, type WikiCompileDeps, type WikiJev, type WikiWriteRequest } from './compile'
+import { compileItem, syncPeoplePages, type WikiCompileDeps, type WikiClef, type WikiWriteRequest } from './compile'
 import { correctWiki } from './correct'
-import { lintWiki, type WikiLintDeps, type WikiLintJev } from './lint'
+import { lintWiki, type WikiLintDeps, type WikiLintClef } from './lint'
 import { parsePage, renderPage } from './markdown'
 import { wikiHistory, wikiLog, wikiRead } from './read'
 import { hintEntityResolver } from './resolver'
@@ -18,7 +18,7 @@ import { livePages, rebuildWiki, revertPage, writePage } from './store'
 
 /**
  * The wiki's nightly lint, corrections and revert on the test database (plan/phase-brain-wiki.md
- * W5), Jev and the model write faked at their seams. Every case runs in a rolled-back transaction.
+ * W5), Clef and the model write faked at their seams. Every case runs in a rolled-back transaction.
  */
 
 const url = process.env.DATABASE_URL?.trim()
@@ -84,8 +84,8 @@ describe.skipIf(!url)('company wiki lint + corrections (Postgres)', () => {
   }
 
   /** Lint fakes: no contradictions, nothing deserves a page — unless a case says otherwise. */
-  function lintFakes(over: Partial<WikiLintJev> = {}) {
-    const jev: WikiLintJev = {
+  function lintFakes(over: Partial<WikiLintClef> = {}) {
+    const clef: WikiLintClef = {
       deservesPage: vi.fn(async (inputs) => inputs.map(() => false)),
       contradicts: vi.fn(async (_it, claims) => claims.map(() => 'consistent' as const)),
       ...over,
@@ -110,10 +110,10 @@ describe.skipIf(!url)('company wiki lint + corrections (Postgres)', () => {
         },
       }
     })
-    return { jev, write }
+    return { clef, write }
   }
 
-  const lintDeps = (tx: AppDatabase, f: ReturnType<typeof lintFakes>, night = '2026-12-03'): WikiLintDeps => ({ db: tx, jev: f.jev, write: f.write, night })
+  const lintDeps = (tx: AppDatabase, f: ReturnType<typeof lintFakes>, night = '2026-12-03'): WikiLintDeps => ({ db: tx, clef: f.clef, write: f.write, night })
 
   async function assertEverySectionCitesALiveItem(tx: AppDatabase) {
     for (const p of (await livePages(tx)).filter((x) => x.kind !== 'person' && x.kind !== 'role')) {
@@ -159,7 +159,7 @@ describe.skipIf(!url)('company wiki lint + corrections (Postgres)', () => {
     })
   })
 
-  it('records an orphan; a slug linked from two pages with no page gets one (Jev: deserves); a renamed person slug is repointed', async () => {
+  it('records an orphan; a slug linked from two pages with no page gets one (Clef: deserves); a renamed person slug is repointed', async () => {
     await inRolledBackTx(async (tx) => {
       await reportToBrain([{ op: 'upsert', item: item('a') }, { op: 'upsert', item: item('b') }, { op: 'upsert', item: item('lonely') }], tx)
       const [a, b, lonely] = [await idOf(tx, 'a'), await idOf(tx, 'b'), await idOf(tx, 'lonely')]
@@ -195,7 +195,7 @@ describe.skipIf(!url)('company wiki lint + corrections (Postgres)', () => {
       const f = lintFakes()
       const r = await lintWiki(lintDeps(tx, f))
       expect(r.brokenLinks).toEqual(['stakeholder/ghost'])
-      expect(f.jev.deservesPage).not.toHaveBeenCalled()
+      expect(f.clef.deservesPage).not.toHaveBeenCalled()
       expect((await wikiRead(tx, ['company']))[0]!.body).not.toContain('[[stakeholder/ghost]]')
     })
   })
@@ -255,7 +255,7 @@ describe.skipIf(!url)('company wiki lint + corrections (Postgres)', () => {
   // ── corrections ──
 
   function compileFakes() {
-    const jev: WikiJev = {
+    const clef: WikiClef = {
       touches: vi.fn(async (it: BrainQueueItem, pages) => pages.map((p) => p.slug === (it.entityHints?.wikiSlug ?? 'stakeholder/acme'))),
       newPage: vi.fn(async (it: BrainQueueItem) => (it.sourceKind === 'correction' ? 'none' : 'stakeholder')),
       sourcePage: vi.fn(async () => false),
@@ -268,11 +268,11 @@ describe.skipIf(!url)('company wiki lint + corrections (Postgres)', () => {
       const superseded = req.contradictions.some((c) => c.anchor === 'price' && c.verdict === 'supersedes')
       return { costUsd: null, output: { index_line: 'Acme, a customer.', sections: [{ anchor: 'price', heading: 'Price', text: superseded ? `${it.text.split('\n')[0]} (*superseded*: ${s.text})` : s.text, cites: [...s.cites, it.id] }] } }
     })
-    return { jev, write }
+    return { clef, write }
   }
 
   async function compileQueued(tx: AppDatabase, f: ReturnType<typeof compileFakes>) {
-    const deps: WikiCompileDeps = { db: tx, resolver: hintEntityResolver, jev: f.jev, write: f.write }
+    const deps: WikiCompileDeps = { db: tx, resolver: hintEntityResolver, clef: f.clef, write: f.write }
     const mine = (q: BrainQueueItem) => q.sourceId.endsWith(tag) || q.ownerUserId === anna
     for (const q of (await nextItemsFor('wiki', 500, tx)).filter(mine)) {
       await compileItem(q, deps)

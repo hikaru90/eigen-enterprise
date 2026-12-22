@@ -2,7 +2,7 @@ import type { ChatRoute } from '$lib/chat/chat-routes'
 import { m } from '$lib/paraglide/messages.js'
 /**
  * The one door in the Ask bar (plan/concept-memory-one-door.md M1): what the person types or
- * says goes to memory.route_input (POST /api/assistant/route) first. Jev decides; only a
+ * says goes to memory.route_input (POST /api/assistant/route) first. Clef decides; only a
  * question (or a reminder, whose time the assistant writes) opens the chat. Anything filed
  * shows a chip — "Saved as task · change" — and change refiles it with the person's choice
  * (logged as the correction). Unsure → the chip asks. A failure keeps the words and says why.

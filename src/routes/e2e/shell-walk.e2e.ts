@@ -21,9 +21,9 @@ const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 51
 
 let _sql: postgres.Sql | null = null
 const sql = () => (_sql ??= postgres(DATABASE_URL!, { prepare: false }))
-// The Ask bar routes through Jev on the company's provider — the owner's (company-owner.ts).
-// The walk's admin becomes the owner so Jev answers from the mock gateway, not from the real
-// key of whatever owner the shared test DB has (real Jev found "Hello" unsure: 0.46).
+// The Ask bar routes through Clef on the company's provider — the owner's (company-owner.ts).
+// The walk's admin becomes the owner so Clef answers from the mock gateway, not from the real
+// key of whatever owner the shared test DB has (real Clef found "Hello" unsure: 0.46).
 let owner: CompanyOwnerSwap | null = null
 test.afterEach(async () => {
   await owner?.restore()

@@ -16,7 +16,7 @@ import {
 
 const item = (text = 'body', title = 'T') => ({ id: 'i1', source: 'messages.message', title, text })
 
-/** A reader whose Jev answers come from tables; counts every call. */
+/** A reader whose Clef answers come from tables; counts every call. */
 function reader(o: {
   worth?: boolean
   names?: (part: GraphPart) => { name: string; email?: string }[]
@@ -58,15 +58,15 @@ describe('parseNames (strict)', () => {
   })
 })
 
-describe('extractCompanyGraph: Jev decides, the LLM only copies names', () => {
-  it('asks no LLM when Jev says the text names nothing worth tracking', async () => {
+describe('extractCompanyGraph: Clef decides, the LLM only copies names', () => {
+  it('asks no LLM when Clef says the text names nothing worth tracking', async () => {
     const r = reader({ worth: false })
     expect(await extractCompanyGraph(item('thanks, sounds good 👍'), r)).toEqual({ entities: [], relations: [] })
     expect(r.worthReading).toHaveBeenCalledOnce()
     expect(r.names).not.toHaveBeenCalled()
   })
 
-  it('kinds and relations come from Jev; `none` drops a name or a pair', async () => {
+  it('kinds and relations come from Clef; `none` drops a name or a pair', async () => {
     const r = reader({
       names: () => [{ name: 'Ana', email: 'ana@x.io' }, { name: 'Orion' }, { name: 'Anlage 1' }],
       kinds: { Ana: 'person', Orion: 'project', 'Anlage 1': 'none' },
@@ -90,7 +90,7 @@ describe('extractCompanyGraph: Jev decides, the LLM only copies names', () => {
     expect((r.relations.mock.calls[0] as unknown as [GraphPart, unknown[]])[1]).toHaveLength(MAX_RELATION_ENTITIES * (MAX_RELATION_ENTITIES - 1))
   })
 
-  it('throws when Jev answers a different number than asked', async () => {
+  it('throws when Clef answers a different number than asked', async () => {
     const r = { ...reader({ names: () => [{ name: 'Ana' }] }), kinds: async () => [] as EntityKindChoice[] }
     await expect(extractCompanyGraph(item(), r)).rejects.toThrow(/brain.entity_kind/)
   })

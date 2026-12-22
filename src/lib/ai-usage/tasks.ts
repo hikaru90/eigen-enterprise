@@ -12,7 +12,7 @@ export const AI_PRODUCTS = {
   coworkers: { label: 'AI co-workers', description: 'The turns of the company’s AI co-workers.' },
   memory: { label: 'Memory', description: 'Capturing and enriching notes, tasks and projects.' },
   brain: { label: 'Brain', description: 'Retrieval, answers, grounding and the knowledge graph.' },
-  decisions: { label: 'Decisions', description: 'Closed-set questions answered by the decision model (Jev).' },
+  decisions: { label: 'Decisions', description: 'Closed-set questions answered by the decision model (Clef).' },
   calls: { label: 'Calls', description: 'The brain’s answers and recaps in calls.' },
   recap: { label: 'Daily recap', description: 'Each member’s short morning summary of what happened.' },
   contacts: { label: 'Contacts', description: 'Reading contacts out of text and suggesting next steps.' },

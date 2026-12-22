@@ -24,7 +24,7 @@ import { MESSAGE_AREA, SUPPORT_DECISION_KINDS } from './locked-decision-kinds/su
 import { criteriaFor } from '$lib/server/decisions/kind'
 import { supportMessageArea } from './decision-kinds'
 
-/** The text a decision kind is asked with (what Jev reads): its copy must be the bundle's own. */
+/** The text a decision kind is asked with (what Clef reads): its copy must be the bundle's own. */
 type KindText = { id: string; title: string; instructions: string; criteria: Record<string, string>; choices: readonly string[] }
 
 /**

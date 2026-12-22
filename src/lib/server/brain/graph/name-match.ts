@@ -5,13 +5,13 @@
  *              (ü = ue = u), a web address's https:// and www., or a title before a person's full name
  *              → one entry, no model needed
  *   possible   one name can be a spelling of the other: a typo, a short form, an initial, an
- *              abbreviation, the same name with words added → Jev decides (brain.entity_duplicate)
+ *              abbreviation, the same name with words added → Clef decides (brain.entity_duplicate)
  *   none       two different names → never a pair; no model and no person ever sees it
  *
  * Owner, 2026-12-08: pairs used to come from the vectors of bare names, and those put unrelated names
  * side by side (half of all pairs of people were "near"). This compares spelling only. What a name
  * means ("The World Bank" = "Weltbank") is not decided here: dedupe.ts lets very near organisation
- * vectors through to Jev as well. Only an entry's own name counts, never its known names: one wrong
+ * vectors through to Clef as well. Only an entry's own name counts, never its known names: one wrong
  * alias would pair it with everything that alias resembles.
  */
 

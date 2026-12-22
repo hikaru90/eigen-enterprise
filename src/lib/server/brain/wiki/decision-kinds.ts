@@ -7,7 +7,7 @@ import { WIKI_NEW_PAGE_KINDS, type WikiNewPageKind, type WikiPageKind } from './
  * the engine): which pages an item changes, whether it needs a new page and of which kind, whether
  * it deserves its own `source` page, and whether it contradicts a claim. The LLM then only writes.
  *
- * Status `shadow`, and still the compiler ACTS on Jev's answer (the `observed` choice): the wiki is
+ * Status `shadow`, and still the compiler ACTS on Clef's answer (the `observed` choice): the wiki is
  * served to no one until W4 (query path) and W6 (benchmark) decide, so shadow here means "no
  * person and no answer depends on it yet", and the decision log is what gets reviewed before the
  * kinds become `enforced`. There is no other judge to fall back to; no answer fails the item,
@@ -29,9 +29,9 @@ const itemState = (item: BrainQueueItem, max = WIKI_STATE_CHARS) =>
   })
 
 /**
- * `brain.wiki_contradicts` sends up to MAX_QUESTIONS_PER_REQUEST sections per Jev request, each
+ * `brain.wiki_contradicts` sends up to MAX_QUESTIONS_PER_REQUEST sections per Clef request, each
  * with its whole text, next to the item. Uncapped, a long document plus 8 long sections (the
- * company overview's grew with every *Disputed.* paragraph) outgrew the request's timeout and Jev
+ * company overview's grew with every *Disputed.* paragraph) outgrew the request's timeout and Clef
  * gave no answer (2026-12-10). Both are capped by size, never by content: the item at
  * WIKI_CONTRADICTS_STATE_CHARS, each section at WIKI_CONTRADICTS_SECTION_CHARS.
  */
@@ -40,7 +40,7 @@ export const WIKI_CONTRADICTS_SECTION_CHARS = 1_500
 
 const itemLog = (item: BrainQueueItem) => ({ item: item.id, source: `${item.sourceModule}/${item.sourceKind}/${item.sourceId}`, version: item.version })
 
-/** A page as Jev sees it when asked about it. */
+/** A page as Clef sees it when asked about it. */
 export type WikiPageCard = { slug: string; kind: WikiPageKind; title: string; indexLine: string; headings: string[] }
 
 export type WikiTouchesInput = { item: BrainQueueItem; page: WikiPageCard }

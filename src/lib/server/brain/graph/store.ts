@@ -287,7 +287,7 @@ export type MergeResult = {
  * Merges `fromId` into `intoId` (brain.entity_merge): aliases, identifiers (domains, addresses),
  * mentions and activity move over, `from` keeps its row with merged_into set (so its key and aliases
  * still resolve; its identifiers now sit on `into`, so they always key a live entity). Two members
- * never merge. The background dedupe (dedupe.ts) passes the Jev decision that merged them, so the
+ * never merge. The background dedupe (dedupe.ts) passes the Clef decision that merged them, so the
  * resolution log says why.
  */
 export async function mergeEntities(

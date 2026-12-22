@@ -78,7 +78,7 @@ const live: Required<BrainWikiToolDeps> = {
     const [{ wikiSearch }, live] = await Promise.all([import('$lib/server/brain/wiki/search'), import('$lib/server/brain/wiki/live')])
     return wikiSearch(await memberDb(), query, k, { embedQuery: (q) => live.liveEmbedQuery(userId, q) })
   },
-  // The structure check, Jev and the write run on the admin pool (the wiki is written past RLS).
+  // The structure check, Clef and the write run on the admin pool (the wiki is written past RLS).
   fileAnswer: async (input) => {
     const [{ fileAnswer }, live] = await Promise.all([import('$lib/server/brain/wiki/file-answer'), import('$lib/server/brain/wiki/live')])
     return fileAnswer(input, await live.liveFileDeps())

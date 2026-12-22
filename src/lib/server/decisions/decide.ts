@@ -7,21 +7,21 @@ import { liveDecisionStore, type DecisionStore, type NewDecision } from './store
 /**
  * decide(): one decision of a declared kind (plan/phase-company-brain.md §5, CB2).
  *
- * - **shadow, with a current judge:** Jev and the current judge run side by side; both answers
- *   are logged and the caller gets the **current judge's** answer. A Jev failure is logged and
+ * - **shadow, with a current judge:** Clef and the current judge run side by side; both answers
+ *   are logged and the caller gets the **current judge's** answer. A Clef failure is logged and
  *   changes nothing for the caller; a judge failure fails the call (that is today's behaviour).
- * - **shadow, no current judge** (new behaviour, e.g. a co-worker reacting to an event): Jev's
+ * - **shadow, no current judge** (new behaviour, e.g. a co-worker reacting to an event): Clef's
  *   answer is logged and the result is `observed` with `act: false` — there is no choice to act
  *   on. The caller must say so with `judge: { none: true }`; there is no implicit default.
- * - **enforced:** Jev's answer is used and the current judge does not run. Below the kind's
+ * - **enforced:** Clef's answer is used and the current judge does not run. Below the kind's
  *   `lowConfidence` a "Needs you" question goes to the person `ask.who` names and the result is
  *   `pending` instead of a guess. The caller re-asks later (the same input finds its question):
  *   still open → the same `pending`; answered → the person's choice (`source: 'human'`), with no
- *   new Jev call. Any Jev failure fails the call (no fallback), logged as `failed`.
+ *   new Clef call. Any Clef failure fails the call (no fallback), logged as `failed`.
  *
- * Every decision is one decision_log row; the Jev call's cost is on `requestedBy` (llmDecide).
+ * Every decision is one decision_log row; the Clef call's cost is on `requestedBy` (llmDecide).
  *
- * decideMany(): many inputs of one kind about ONE state in ONE Jev call (the kind declares
+ * decideMany(): many inputs of one kind about ONE state in ONE Clef call (the kind declares
  * `batch`: the shared state and each input's own question context) — e.g. one channel message
  * and one question per co-worker it may be for. Each input still gets its own decision_log row
  * and its own result, with exactly decide()'s semantics per status; the call's cost is split
@@ -35,14 +35,14 @@ export type Judge<C extends string> =
   | { none: true }
 
 export type DecideOptions<C extends string> = {
-  /** The principal the decision is made for: the Jev call's cost and the daily cap are on this id. */
+  /** The principal the decision is made for: the Clef call's cost and the daily cap are on this id. */
   requestedBy: string
   /** The person the decision is about, if any (who may read it in the log). */
   subjectUserId?: string | null
   judge: Judge<C>
 }
 
-export type JevView<C extends string> = { choice: C; confidence: number; distribution: Record<string, number> }
+export type ClefView<C extends string> = { choice: C; confidence: number; distribution: Record<string, number> }
 
 type Base = { kind: string; status: DecisionStatus; decisionId: string }
 
@@ -50,19 +50,19 @@ export type DecisionResult<C extends string> =
   | (Base & {
       outcome: 'decided'
       choice: C
-      /** Jev's confidence when its answer is used; null for the current judge's or a person's answer. */
+      /** Clef's confidence when its answer is used; null for the current judge's or a person's answer. */
       confidence: number | null
       distribution: Record<string, number> | null
       source: 'jev' | 'current_judge' | 'human'
-      jev: JevView<C> | null
+      clef: ClefView<C> | null
     })
   | (Base & { outcome: 'pending'; pending: true; questionId: string })
   | (Base & {
       outcome: 'observed'
       act: false
-      jev: JevView<C> | null
-      /** Why Jev gave no answer (the decision log's jevError, e.g. a timeout); set only when jev is null. */
-      jevError?: string
+      clef: ClefView<C> | null
+      /** Why Clef gave no answer (the decision log's clefError, e.g. a timeout); set only when clef is null. */
+      clefError?: string
     })
 
 export type DecideDeps = {
@@ -95,11 +95,11 @@ function assertInSet<C extends string>(
   }
 }
 
-type JevOutcome<C extends string> =
-  | { ok: true; jev: JevView<C>; model: string; costUsd: number; durationMs: number }
+type ClefOutcome<C extends string> =
+  | { ok: true; clef: ClefView<C>; model: string; costUsd: number; durationMs: number }
   | { ok: false; error: unknown }
 
-async function askJev<I, C extends string>(kind: DecisionKind<I, C>, input: I, requestedBy: string, deps: DecideDeps): Promise<JevOutcome<C>> {
+async function askClef<I, C extends string>(kind: DecisionKind<I, C>, input: I, requestedBy: string, deps: DecideDeps): Promise<ClefOutcome<C>> {
   try {
     const criteria = criteriaFor(kind, input)
     const result = await deps.ask({
@@ -111,8 +111,8 @@ async function askJev<I, C extends string>(kind: DecisionKind<I, C>, input: I, r
     })
     const answer = result.answers[QUESTION_ID]!
     // llmDecide already refuses an out-of-set answer; this narrows the type.
-    assertInSet(kind, answer.choice, 'Jev', Object.keys(criteria))
-    return { ok: true, jev: { choice: answer.choice, confidence: answer.confidence, distribution: answer.distribution }, model: result.model, costUsd: result.costUsd, durationMs: result.durationMs }
+    assertInSet(kind, answer.choice, 'Clef', Object.keys(criteria))
+    return { ok: true, clef: { choice: answer.choice, confidence: answer.confidence, distribution: answer.distribution }, model: result.model, costUsd: result.costUsd, durationMs: result.durationMs }
   } catch (error) {
     return { ok: false, error }
   }
@@ -121,35 +121,35 @@ async function askJev<I, C extends string>(kind: DecisionKind<I, C>, input: I, r
 const questionId = (n: number) => `q${n}`
 
 /**
- * Most questions sent in one Jev request (wish 9c014cdd): a larger batch is split into
+ * Most questions sent in one Clef request (wish 9c014cdd): a larger batch is split into
  * chunks of this size, asked in parallel, so no single request grows past its timeout.
  */
 export const MAX_QUESTIONS_PER_REQUEST = 8
 
 /** Many inputs of a batch kind in chunks of MAX_QUESTIONS_PER_REQUEST, in parallel; outcomes in input order. */
-async function askJevMany<I, C extends string>(
+async function askClefMany<I, C extends string>(
   kind: DecisionKind<I, C>,
   batch: NonNullable<DecisionKind<I, C>['batch']>,
   state: string,
   inputs: readonly I[],
   requestedBy: string,
   deps: DecideDeps,
-): Promise<JevOutcome<C>[]> {
+): Promise<ClefOutcome<C>[]> {
   const chunks: I[][] = []
   for (let i = 0; i < inputs.length; i += MAX_QUESTIONS_PER_REQUEST) chunks.push(inputs.slice(i, i + MAX_QUESTIONS_PER_REQUEST))
-  const outcomes = await Promise.all(chunks.map((chunk) => askJevChunk(kind, batch, state, chunk, requestedBy, deps)))
+  const outcomes = await Promise.all(chunks.map((chunk) => askClefChunk(kind, batch, state, chunk, requestedBy, deps)))
   return outcomes.flat()
 }
 
-/** One Jev call for a chunk of inputs: one outcome per input (they fail together). */
-async function askJevChunk<I, C extends string>(
+/** One Clef call for a chunk of inputs: one outcome per input (they fail together). */
+async function askClefChunk<I, C extends string>(
   kind: DecisionKind<I, C>,
   batch: NonNullable<DecisionKind<I, C>['batch']>,
   state: string,
   inputs: readonly I[],
   requestedBy: string,
   deps: DecideDeps,
-): Promise<JevOutcome<C>[]> {
+): Promise<ClefOutcome<C>[]> {
   try {
     const result = await deps.ask({
       userId: requestedBy,
@@ -163,11 +163,11 @@ async function askJevChunk<I, C extends string>(
     const share = result.costUsd / inputs.length
     return inputs.map((_input, n) => {
       const answer = result.answers[questionId(n)]
-      if (!answer) throw new Error(`Jev gave no answer to ${questionId(n)} of ${kind.id}.`)
-      assertInSet(kind, answer.choice, 'Jev')
+      if (!answer) throw new Error(`Clef gave no answer to ${questionId(n)} of ${kind.id}.`)
+      assertInSet(kind, answer.choice, 'Clef')
       return {
         ok: true as const,
-        jev: { choice: answer.choice, confidence: answer.confidence, distribution: answer.distribution },
+        clef: { choice: answer.choice, confidence: answer.confidence, distribution: answer.distribution },
         model: result.model,
         costUsd: share,
         durationMs: result.durationMs,
@@ -182,7 +182,7 @@ const message = (err: unknown) => (err instanceof Error ? `${err.name}: ${err.me
 
 type Who = { requestedBy: string; subjectUserId: string | null }
 
-function newRow<I, C extends string>(kind: DecisionKind<I, C>, input: I, digest: string, who: Who, jev: JevOutcome<C>): NewDecision {
+function newRow<I, C extends string>(kind: DecisionKind<I, C>, input: I, digest: string, who: Who, clef: ClefOutcome<C>): NewDecision {
   return {
     kind: kind.id,
     module: kind.module,
@@ -194,13 +194,13 @@ function newRow<I, C extends string>(kind: DecisionKind<I, C>, input: I, digest:
       ...(redactForLog(kind.logInput(input)) as Record<string, unknown>),
       ...(kind.offer ? { offered: Object.keys(criteriaFor(kind, input)) } : {}),
     },
-    jevChoice: jev.ok ? jev.jev.choice : null,
-    jevConfidence: jev.ok ? jev.jev.confidence : null,
-    jevDistribution: jev.ok ? jev.jev.distribution : null,
-    jevError: jev.ok ? null : message(jev.error),
-    model: jev.ok ? jev.model : null,
-    costUsd: jev.ok ? jev.costUsd : null,
-    durationMs: jev.ok ? jev.durationMs : null,
+    clefChoice: clef.ok ? clef.clef.choice : null,
+    clefConfidence: clef.ok ? clef.clef.confidence : null,
+    clefDistribution: clef.ok ? clef.clef.distribution : null,
+    clefError: clef.ok ? null : message(clef.error),
+    model: clef.ok ? clef.model : null,
+    costUsd: clef.ok ? clef.costUsd : null,
+    durationMs: clef.ok ? clef.durationMs : null,
     judgeChoice: null,
     usedChoice: null,
     usedSource: null,
@@ -219,51 +219,51 @@ async function earlierQuestion<I, C extends string>(kind: DecisionKind<I, C>, di
   const base = { kind: kind.id, status: kind.status }
   if (asked.humanChoice === null) return { ...base, outcome: 'pending', pending: true, questionId: asked.id, decisionId: asked.id }
   assertInSet(kind, asked.humanChoice, 'The person')
-  return { ...base, outcome: 'decided', choice: asked.humanChoice, confidence: null, distribution: null, source: 'human', jev: null, decisionId: asked.id }
+  return { ...base, outcome: 'decided', choice: asked.humanChoice, confidence: null, distribution: null, source: 'human', clef: null, decisionId: asked.id }
 }
 
-/** Logs one decision from Jev's outcome (beside the current judge's answer in shadow) and returns its result. */
+/** Logs one decision from Clef's outcome (beside the current judge's answer in shadow) and returns its result. */
 async function settle<I, C extends string>(
   kind: DecisionKind<I, C>,
   input: I,
   digest: string,
   who: Who,
-  jev: JevOutcome<C>,
+  clef: ClefOutcome<C>,
   judged: { none: true } | { choice: C },
   deps: DecideDeps,
 ): Promise<DecisionResult<C>> {
   const base = { kind: kind.id, status: kind.status }
-  const row = newRow(kind, input, digest, who, jev)
+  const row = newRow(kind, input, digest, who, clef)
 
   if (kind.status === 'shadow') {
     if ('none' in judged) {
-      if (!jev.ok) console.error(`[decisions] ${kind.id} (shadow): Jev gave no answer`, message(jev.error))
+      if (!clef.ok) console.error(`[decisions] ${kind.id} (shadow): Clef gave no answer`, message(clef.error))
       const decisionId = await deps.store.insert({ ...row, outcome: 'observed' })
-      return jev.ok
-        ? { ...base, outcome: 'observed', act: false, jev: jev.jev, decisionId }
-        : { ...base, outcome: 'observed', act: false, jev: null, jevError: message(jev.error), decisionId }
+      return clef.ok
+        ? { ...base, outcome: 'observed', act: false, clef: clef.clef, decisionId }
+        : { ...base, outcome: 'observed', act: false, clef: null, clefError: message(clef.error), decisionId }
     }
     assertInSet(kind, judged.choice, 'The current judge')
-    if (!jev.ok) console.error(`[decisions] ${kind.id} (shadow): Jev gave no answer; the current judge's stands`, message(jev.error))
+    if (!clef.ok) console.error(`[decisions] ${kind.id} (shadow): Clef gave no answer; the current judge's stands`, message(clef.error))
     const decisionId = await deps.store.insert({ ...row, judgeChoice: judged.choice, usedChoice: judged.choice, usedSource: 'current_judge' })
-    return { ...base, outcome: 'decided', choice: judged.choice, confidence: null, distribution: null, source: 'current_judge', jev: jev.ok ? jev.jev : null, decisionId }
+    return { ...base, outcome: 'decided', choice: judged.choice, confidence: null, distribution: null, source: 'current_judge', clef: clef.ok ? clef.clef : null, decisionId }
   }
 
-  if (!jev.ok) {
+  if (!clef.ok) {
     await deps.store.insert({ ...row, outcome: 'failed' })
-    throw jev.error
+    throw clef.error
   }
-  if (jev.jev.confidence < kind.lowConfidence) {
+  if (clef.clef.confidence < kind.lowConfidence) {
     const askUserId = kind.ask!.who(input)
     if (!askUserId) {
-      await deps.store.insert({ ...row, outcome: 'failed', jevError: 'no one to ask' })
-      throw new Error(`${kind.id}: Jev is unsure (${jev.jev.confidence}) and there is no one to ask.`)
+      await deps.store.insert({ ...row, outcome: 'failed', clefError: 'no one to ask' })
+      throw new Error(`${kind.id}: Clef is unsure (${clef.clef.confidence}) and there is no one to ask.`)
     }
     const decisionId = await deps.store.insert({ ...row, outcome: 'pending', askUserId, question: kind.ask!.question(input), questionFact: kind.ask!.questionFact?.(input) ?? null })
     return { ...base, outcome: 'pending', pending: true, questionId: decisionId, decisionId }
   }
-  const decisionId = await deps.store.insert({ ...row, usedChoice: jev.jev.choice, usedSource: 'jev' })
-  return { ...base, outcome: 'decided', choice: jev.jev.choice, confidence: jev.jev.confidence, distribution: jev.jev.distribution, source: 'jev', jev: jev.jev, decisionId }
+  const decisionId = await deps.store.insert({ ...row, usedChoice: clef.clef.choice, usedSource: 'jev' })
+  return { ...base, outcome: 'decided', choice: clef.clef.choice, confidence: clef.clef.confidence, distribution: clef.clef.distribution, source: 'jev', clef: clef.clef, decisionId }
 }
 
 export async function decide<I, C extends string>(
@@ -278,11 +278,11 @@ export async function decide<I, C extends string>(
   const who: Who = { requestedBy: opts.requestedBy, subjectUserId: opts.subjectUserId ?? null }
 
   if (kind.status === 'shadow' && 'current' in opts.judge) {
-    const [judged, jev] = await Promise.all([opts.judge.current(), askJev(kind, input, opts.requestedBy, deps)])
-    return settle(kind, input, digest, who, jev, { choice: judged }, deps)
+    const [judged, clef] = await Promise.all([opts.judge.current(), askClef(kind, input, opts.requestedBy, deps)])
+    return settle(kind, input, digest, who, clef, { choice: judged }, deps)
   }
   // Shadow with no current judge, or enforced (the current judge does not run).
-  return settle(kind, input, digest, who, await askJev(kind, input, opts.requestedBy, deps), { none: true }, deps)
+  return settle(kind, input, digest, who, await askClef(kind, input, opts.requestedBy, deps), { none: true }, deps)
 }
 
 export type DecideManyItem<I> = {
@@ -299,9 +299,9 @@ export type DecideManyOptions<I, C extends string> = {
 }
 
 /**
- * Many inputs of a batch kind about one state, in one Jev call: one result per item, in order,
+ * Many inputs of a batch kind about one state, in one Clef call: one result per item, in order,
  * each logged as its own decision exactly as decide() would. An enforced item with an earlier
- * question is answered from it and left out of the call. An enforced Jev failure logs every
+ * question is answered from it and left out of the call. An enforced Clef failure logs every
  * asked item as failed and fails the call; any other per-item failure (no one to ask) fails the
  * call loud after every item's row was written.
  */
@@ -325,7 +325,7 @@ export async function decideMany<I, C extends string>(
   const judge = kind.status === 'shadow' && 'current' in opts.judge ? opts.judge.current : null
   const [judged, asked] = await Promise.all([
     judge ? Promise.all(open.map((n) => judge(items[n]!.input))) : Promise.resolve(null),
-    askJevMany(kind, batch, state, open.map((n) => items[n]!.input), opts.requestedBy, deps),
+    askClefMany(kind, batch, state, open.map((n) => items[n]!.input), opts.requestedBy, deps),
   ])
 
   let failure: unknown = null

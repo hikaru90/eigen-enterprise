@@ -5,7 +5,7 @@ import { listSources } from './fixture/audience'
 
 /**
  * The eval company's wiki (plan/phase-brain-wiki.md W4, arm B): reported, compiled and embedded
- * with the real pipeline before the questions run. Real model calls (Jev + the LLM + embeddings),
+ * with the real pipeline before the questions run. Real model calls (Clef + the LLM + embeddings),
  * so only --mode chat --provider platform reaches here (arms.ts assertArmRunnable). App modules
  * are imported lazily: the harness has pointed the env at the eval database by then.
  */

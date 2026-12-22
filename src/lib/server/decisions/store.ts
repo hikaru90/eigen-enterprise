@@ -21,10 +21,10 @@ export type NewDecision = {
   outcome: DecisionOutcome
   inputDigest: string
   input: Record<string, unknown>
-  jevChoice: string | null
-  jevConfidence: number | null
-  jevDistribution: Record<string, number> | null
-  jevError: string | null
+  clefChoice: string | null
+  clefConfidence: number | null
+  clefDistribution: Record<string, number> | null
+  clefError: string | null
   model: string | null
   costUsd: number | null
   durationMs: number | null
@@ -51,16 +51,16 @@ export type DecisionRecord = NewDecision & {
 export type KindCounts = {
   kind: string
   total: number
-  /** Rows where Jev and the current judge both answered (shadow). */
+  /** Rows where Clef and the current judge both answered (shadow). */
   judgeCompared: number
   judgeAgreed: number
-  /** Rows where Jev answered and a person labelled. */
+  /** Rows where Clef answered and a person labelled. */
   humanCompared: number
   humanAgreed: number
   /** Rows with a label or a judge answer, compared with the human label when there is one, else the judge. */
   compared: number
   agreed: number
-  jevErrors: number
+  clefErrors: number
   openQuestions: number
   costUsd: number
 }
@@ -73,7 +73,7 @@ export type DecisionStore = {
   /** A person's answer to an open question; false when it is not open (answered already, or none). */
   label(id: string, choice: string, by: string, at: Date): Promise<boolean>
   /**
-   * A person's label on a decision that asked no one (observed, or decided by Jev or the current
+   * A person's label on a decision that asked no one (observed, or decided by Clef or the current
    * judge): the human answer agreement is measured against. It never changes what was used.
    * A later label replaces an earlier one. False when there is no such row.
    */
@@ -91,17 +91,17 @@ export type DecisionStore = {
 /** Counts of one kind's rows (the in-memory store and the SQL agree on these rules; see the Postgres spec). */
 export function countRows(kind: string, rows: readonly DecisionRecord[]): KindCounts {
   const reference = (r: DecisionRecord) => r.humanChoice ?? r.judgeChoice
-  const withJev = rows.filter((r) => r.jevChoice !== null)
+  const withClef = rows.filter((r) => r.clefChoice !== null)
   return {
     kind,
     total: rows.length,
-    judgeCompared: withJev.filter((r) => r.judgeChoice !== null).length,
-    judgeAgreed: withJev.filter((r) => r.judgeChoice === r.jevChoice).length,
-    humanCompared: withJev.filter((r) => r.humanChoice !== null).length,
-    humanAgreed: withJev.filter((r) => r.humanChoice === r.jevChoice).length,
-    compared: withJev.filter((r) => reference(r) !== null).length,
-    agreed: withJev.filter((r) => reference(r) === r.jevChoice).length,
-    jevErrors: rows.filter((r) => r.jevError !== null).length,
+    judgeCompared: withClef.filter((r) => r.judgeChoice !== null).length,
+    judgeAgreed: withClef.filter((r) => r.judgeChoice === r.clefChoice).length,
+    humanCompared: withClef.filter((r) => r.humanChoice !== null).length,
+    humanAgreed: withClef.filter((r) => r.humanChoice === r.clefChoice).length,
+    compared: withClef.filter((r) => reference(r) !== null).length,
+    agreed: withClef.filter((r) => reference(r) === r.clefChoice).length,
+    clefErrors: rows.filter((r) => r.clefError !== null).length,
     openQuestions: rows.filter((r) => r.outcome === 'pending' && r.humanChoice === null).length,
     costUsd: rows.reduce((sum, r) => sum + (r.costUsd ?? 0), 0),
   }
@@ -230,13 +230,13 @@ export const liveDecisionStore: DecisionStore = {
       .select({
         kind: t.kind,
         total: n(sql`count(*)`),
-        judgeCompared: n(sql`count(*) filter (where ${t.jevChoice} is not null and ${t.judgeChoice} is not null)`),
-        judgeAgreed: n(sql`count(*) filter (where ${t.jevChoice} = ${t.judgeChoice})`),
-        humanCompared: n(sql`count(*) filter (where ${t.jevChoice} is not null and ${t.humanChoice} is not null)`),
-        humanAgreed: n(sql`count(*) filter (where ${t.jevChoice} = ${t.humanChoice})`),
-        compared: n(sql`count(*) filter (where ${t.jevChoice} is not null and ${reference} is not null)`),
-        agreed: n(sql`count(*) filter (where ${t.jevChoice} = ${reference})`),
-        jevErrors: n(sql`count(*) filter (where ${t.jevError} is not null)`),
+        judgeCompared: n(sql`count(*) filter (where ${t.clefChoice} is not null and ${t.judgeChoice} is not null)`),
+        judgeAgreed: n(sql`count(*) filter (where ${t.clefChoice} = ${t.judgeChoice})`),
+        humanCompared: n(sql`count(*) filter (where ${t.clefChoice} is not null and ${t.humanChoice} is not null)`),
+        humanAgreed: n(sql`count(*) filter (where ${t.clefChoice} = ${t.humanChoice})`),
+        compared: n(sql`count(*) filter (where ${t.clefChoice} is not null and ${reference} is not null)`),
+        agreed: n(sql`count(*) filter (where ${t.clefChoice} = ${reference})`),
+        clefErrors: n(sql`count(*) filter (where ${t.clefError} is not null)`),
         openQuestions: n(sql`count(*) filter (where ${t.outcome} = 'pending' and ${t.humanChoice} is null)`),
         costUsd: sql<string>`coalesce(sum(${t.costUsd}), 0)`,
       })

@@ -6,7 +6,7 @@ import { pgDedupeStore } from './dedupe-store'
 import { NamePairs } from './name-match'
 
 /**
- * The dedupe's live wiring: Jev through decide() (the gateway, the company's provider, the owner's
+ * The dedupe's live wiring: Clef through decide() (the gateway, the company's provider, the owner's
  * daily AI cap — llmDecide refuses past it and the pass fails loud), billed to the company owner. Merges run brain.entity_merge's path (mergeLive).
  */
 

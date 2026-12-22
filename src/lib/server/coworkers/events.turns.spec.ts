@@ -26,12 +26,12 @@ vi.mock('../../../../modules/decision-kinds', async (orig) => {
 
 /**
  * C7 end to end on the test database (:5433): Messages and the co-worker turns from their signed
- * bundles (events-fixtures.ts), the core's decision log and Jev path (the mock gateway's decision
+ * bundles (events-fixtures.ts), the core's decision log and Clef path (the mock gateway's decision
  * endpoint on a real HTTP port), the core's agent-runtime host (scripted). A person's message in a
  * channel Marketing is a member of, not mentioning it, is heard on Messages' live hub (one frame
- * per co-worker) and is routed once: one Jev call, one coworkers.event_mine decision per co-worker
+ * per co-worker) and is routed once: one Clef call, one coworkers.event_mine decision per co-worker
  * switched on, billed to the author. In shadow (as shipped) nothing else happens. With the kind
- * enforced in the core's catalog (the promotion), Jev's "yes" queues one 'event' run that answers
+ * enforced in the core's catalog (the promotion), Clef's "yes" queues one 'event' run that answers
  * in the message's thread as the co-worker.
  *
  * Moved from the in-memory Messages and turns (the module's internals, now in hikaru90/ee-mod-coworkers):
@@ -81,11 +81,11 @@ describe.skipIf(!url)('event reactions through the messages hub (C7)', { timeout
     const message = await h.post(bea, launch, 'We need the launch post drafted by Friday.')
     await h.settle()
 
-    expect(h.jevRequests()).toHaveLength(1)
-    expect(Object.keys(h.jevRequests()[0]!.questions)).toHaveLength(1)
+    expect(h.clefRequests()).toHaveLength(1)
+    expect(Object.keys(h.clefRequests()[0]!.questions)).toHaveLength(1)
     const rows = await h.decisions(olga, [mkt.id, gtm.id])
     expect(rows).toEqual([
-      expect.objectContaining({ kind: 'coworkers.event_mine', status: 'shadow', outcome: 'observed', jevChoice: 'yes', subjectUserId: mkt.id, requestedBy: bea.id }),
+      expect.objectContaining({ kind: 'coworkers.event_mine', status: 'shadow', outcome: 'observed', clefChoice: 'yes', subjectUserId: mkt.id, requestedBy: bea.id }),
     ])
     expect(rows[0]!.input).toMatchObject({ eventId: message, conversationId: launch, channel: h.channelName(launch) })
     // GTM is a member too but not switched on: it decides nothing.
@@ -100,8 +100,8 @@ describe.skipIf(!url)('event reactions through the messages hub (C7)', { timeout
     const launch = await h.channel(olga, 'launch', { private: true, members: [bea.id, mkt.id, gtm.id] })
     const message = await h.post(bea, launch, 'What should the launch price be?')
     await h.settle()
-    expect(h.jevRequests()).toHaveLength(1)
-    expect(Object.keys(h.jevRequests()[0]!.questions)).toHaveLength(2)
+    expect(h.clefRequests()).toHaveLength(1)
+    expect(Object.keys(h.clefRequests()[0]!.questions)).toHaveLength(2)
     expect((await h.decisions(olga, [mkt.id, gtm.id])).map((r) => r.subjectUserId).sort()).toEqual([gtm.id, mkt.id].sort())
     expect(await h.routes([bea.id])).toEqual([expect.objectContaining({ eventId: message, outcome: 'decided', candidates: 2, questions: 2, authorUserId: bea.id })])
     expect(await h.runsHere([mkt.id, gtm.id])).toEqual([])
@@ -136,12 +136,12 @@ describe.skipIf(!url)('event reactions through the messages hub (C7)', { timeout
     const launch = await h.channel(olga, 'launch', { private: true, members: [bea.id, mkt.id, gtm.id] })
     await h.post(bea, launch, 'We need the launch post drafted by Friday.')
     await h.settle()
-    expect(h.jevRequests()).toEqual([])
+    expect(h.clefRequests()).toEqual([])
     expect(await h.decisions(olga, [mkt.id, gtm.id])).toEqual([])
     expect(await h.routes([bea.id])).toEqual([])
   })
 
-  it('enforced (the promotion): Jev’s "yes" queues one event run that answers in the thread as the co-worker', async () => {
+  it('enforced (the promotion): Clef’s "yes" queues one event run that answers in the thread as the co-worker', async () => {
     h.switches.enforced = true
     await subscribe(mkt)
     const launch = await h.channel(olga, 'launch', { private: true, members: [bea.id, mkt.id, gtm.id] })
@@ -168,7 +168,7 @@ describe.skipIf(!url)('event reactions through the messages hub (C7)', { timeout
 
   it('enforced: a "no" queues nothing', async () => {
     h.switches.enforced = true
-    h.jev.answer = () => ['no', 0.9]
+    h.clef.answer = () => ['no', 0.9]
     await subscribe(mkt)
     const launch = await h.channel(olga, 'launch', { private: true, members: [bea.id, mkt.id] })
     await h.post(bea, launch, 'Thanks all, great week!')

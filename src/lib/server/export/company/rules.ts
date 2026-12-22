@@ -158,7 +158,7 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   llm_provider_config: fullWith('api_key', 'api_key_encrypted', 'oauth_access_encrypted', 'oauth_refresh_encrypted'),
   llm_active_provider: full,
   activity_call_log: priv(always),
-  // CB2 (0175): Jev's decisions next to the current judge's and people's answers. The owner
+  // CB2 (0175): Clef's decisions next to the current judge's and people's answers. The owner
   // reads every row in the app (decisions.log); the input is the kind's own log view, already
   // without content it chose not to keep and without secrets — so in full.
   decision_log: full,

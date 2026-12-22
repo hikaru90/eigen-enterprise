@@ -4,12 +4,12 @@ import { defineDecisionKind } from '$lib/server/decisions/kind'
 /**
  * `brain.entity_duplicate` (round 6 X8, the background dedupe — ./dedupe.ts): are two entities the
  * company graph already holds one real-world person or organisation? A closed-set question, so
- * Jev's (AGENTS.md "decision shape picks the engine"). Only pairs whose names are spellings (or, for
+ * Clef's (AGENTS.md "decision shape picks the engine"). Only pairs whose names are spellings (or, for
  * organisations, translations) of each other get here; identical names are merged without it (dedupe.ts).
  *
  * ENFORCED, and it asks no one (owner, 2026-12-07: the decision model should figure it out by
  * itself): `same` at or above ENTITY_DUPLICATE_SURE merges, everything else stays apart (dedupe.ts).
- * The kind has no low-confidence question; the log keeps Jev's answer, brain_dedupe_pair what was done.
+ * The kind has no low-confidence question; the log keeps Clef's answer, brain_dedupe_pair what was done.
  *
  * Similar names are often two people ("Christian Schult", "Christian Schulz"), so the question says
  * that being shown together means nothing, and carries what the graph observed about both.
@@ -37,7 +37,7 @@ export type EntityDuplicateInput = {
 
 export type EntityDuplicateChoice = 'same' | 'different'
 
-/** At or above this Jev confidence the answer counts; below it the pair is left apart. */
+/** At or above this Clef confidence the answer counts; below it the pair is left apart. */
 export const ENTITY_DUPLICATE_SURE = 0.9
 
 const KIND_WORD: Partial<Record<BrainEntityKind, string>> = {

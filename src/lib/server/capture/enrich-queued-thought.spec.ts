@@ -211,7 +211,7 @@ describe('enrichQueuedThought', () => {
 
     await enrichQueuedThought('u1', 't1')
 
-    // Jev decides the category (memory.thought_category), never the bundle LLM (wish bb238b3f).
+    // Clef decides the category (memory.thought_category), never the bundle LLM (wish bb238b3f).
     expect(resolveThoughtCategoryMock).toHaveBeenCalledWith({ userId: 'u1', normalized: 'raw input' })
     expect(db.updateSet).toHaveBeenCalledWith(
       expect.objectContaining({ category: 'idea', ontologyEntityKindId: 'ek-idea' }),

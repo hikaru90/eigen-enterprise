@@ -124,7 +124,7 @@ export type OfficialModuleContext = OfficialToolContext &
     time: Sdk.ModuleTime
     /** The company's own trace rows (contracts/sdk/official/box-traces.ts; official-sdk.ts officialBoxTraces). */
     traces: Sdk.BoxTraceServices
-    /** A module's Jev decisions (contracts/sdk/official/decisions.ts; official-sdk.ts officialDecisions). */
+    /** A module's Clef decisions (contracts/sdk/official/decisions.ts; official-sdk.ts officialDecisions). */
     decisions: Sdk.ModuleDecisions
     // ── wave 5 groundwork (messages/calls on the SDK) ──
     /** Presence: the process's tracker, "Share where I am", the where parser (contracts/sdk/official/presence.ts). */

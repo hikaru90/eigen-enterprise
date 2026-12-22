@@ -39,7 +39,7 @@ export async function tickBrainIntake(): Promise<void> {
 
 /**
  * One shadow decision on the company's provider, billed to the item's owner (the company owner for
- * a company-owned item), logged in decision_log. Shadow with no current judge: Jev's choice is
+ * a company-owned item), logged in decision_log. Shadow with no current judge: Clef's choice is
  * observed and recorded, nothing acts on it.
  */
 export async function liveDecideMetaLevel(item: BrainQueueItem): Promise<BrainMetaLevel | null> {
@@ -57,6 +57,6 @@ export async function liveDecideMetaLevel(item: BrainQueueItem): Promise<BrainMe
     ),
   )
   if (r.outcome === 'decided') return r.choice
-  if (r.outcome === 'observed') return r.jev?.choice ?? null
+  if (r.outcome === 'observed') return r.clef?.choice ?? null
   return null
 }

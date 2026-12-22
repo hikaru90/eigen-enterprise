@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { KernelError } from '$lib/kernel/errors'
-import { INPUT_ROUTES, memoryInputRoute, ROUTE_ASK_BELOW, routeInput, type RouteDeps, type RouteJev } from './input-route'
+import { INPUT_ROUTES, memoryInputRoute, ROUTE_ASK_BELOW, routeInput, type RouteDeps, type RouteClef } from './input-route'
 
-function setup(jev: RouteJev | Error) {
+function setup(clef: RouteClef | Error) {
   const filed: Array<{ route: string; userId: string; text: string; via: string }> = []
   const unfiled: Array<{ route: string; id: string }> = []
   const labels: Array<{ decisionId: string; choice: string; userId: string }> = []
@@ -10,8 +10,8 @@ function setup(jev: RouteJev | Error) {
   const deps: RouteDeps = {
     async decide(input) {
       decided.push(input.text)
-      if (jev instanceof Error) throw jev
-      return jev
+      if (clef instanceof Error) throw clef
+      return clef
     },
     async label(decisionId, choice, userId) {
       labels.push({ decisionId, choice, userId })
@@ -27,7 +27,7 @@ function setup(jev: RouteJev | Error) {
   return { deps, filed, unfiled, labels, decided }
 }
 
-const sure = (choice: (typeof INPUT_ROUTES)[number], confidence = 0.9): RouteJev => ({
+const sure = (choice: (typeof INPUT_ROUTES)[number], confidence = 0.9): RouteClef => ({
   decisionId: 'd-1',
   choice,
   confidence,
@@ -36,7 +36,7 @@ const sure = (choice: (typeof INPUT_ROUTES)[number], confidence = 0.9): RouteJev
 const me = { kind: 'self' as const, userId: 'ony' }
 
 describe('memory.input_route (the one door, M1)', () => {
-  it('is a closed set Jev decides, enforced, logging only the length of the private text', () => {
+  it('is a closed set Clef decides, enforced, logging only the length of the private text', () => {
     expect(memoryInputRoute.choices).toEqual(['question', 'remember', 'task', 'document', 'reminder'])
     expect(memoryInputRoute.status).toBe('enforced')
     expect(memoryInputRoute.logInput({ userId: 'ony', text: 'Call Acme on Friday' })).toEqual({ textChars: 19 })
@@ -81,7 +81,7 @@ describe('memory.input_route (the one door, M1)', () => {
     expect(filed).toEqual([])
   })
 
-  it('the person’s choice skips Jev and is logged as the label of the decision it corrects', async () => {
+  it('the person’s choice skips Clef and is logged as the label of the decision it corrects', async () => {
     const { deps, filed, labels, decided } = setup(sure('task'))
     const r = await routeInput(deps, me, { text: 'Acme renewal', as: 'remember', decision_id: 'd-2' })
     expect(decided).toEqual([])
@@ -98,9 +98,9 @@ describe('memory.input_route (the one door, M1)', () => {
     expect(unfiled).toEqual([{ route: 'task', id: 'task-9' }])
   })
 
-  it('a Jev failure fails loud — nothing is filed, no fallback to the chat model', async () => {
-    const { deps, filed } = setup(new Error('jev down'))
-    await expect(routeInput(deps, me, { text: 'x' })).rejects.toThrow('jev down')
+  it('a Clef failure fails loud — nothing is filed, no fallback to the chat model', async () => {
+    const { deps, filed } = setup(new Error('clef down'))
+    await expect(routeInput(deps, me, { text: 'x' })).rejects.toThrow('clef down')
     expect(filed).toEqual([])
   })
 

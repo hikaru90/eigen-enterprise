@@ -21,7 +21,7 @@ import { COMPANY_PAGE_SLUG, WIKI_CODE_BUILT_KINDS, WIKI_NEW_PAGE_KINDS, type Wik
  * - index drift: a page whose stored source count is not what its sections cite, or whose index
  *   line is empty, is written again (the count is recomputed on write).
  *
- * Jev (closed sets, shadow and acted on — see decision-kinds.ts):
+ * Clef (closed sets, shadow and acted on — see decision-kinds.ts):
  * - `brain.wiki_deserves_page` for a missing slug linked from ≥ 2 pages (and of a kind the brain may
  *   open) → the LLM writes it from the linking sections' sources;
  * - `brain.wiki_contradicts` (W3's kind, reused): for linked pages, is a section superseded or
@@ -41,7 +41,7 @@ export const WIKI_LINT_SPEND_CAP_USD = 1
 /** Most (source, section) pairs one night asks `brain.wiki_contradicts` about. */
 export const WIKI_LINT_MAX_CLAIMS = 60
 
-export type WikiLintJev = {
+export type WikiLintClef = {
   deservesPage(inputs: WikiDeservesPageInput[]): Promise<boolean[]>
   contradicts(item: BrainQueueItem, claims: { slug: string; anchor: string; heading: string; text: string }[]): Promise<WikiContradiction[]>
 }
@@ -49,7 +49,7 @@ export type WikiLintJev = {
 export type WikiLintDeps = {
   /** The admin pool (or a test transaction). */
   db: AppDatabase
-  jev: WikiLintJev
+  clef: WikiLintClef
   write(req: WikiWriteRequest): Promise<WikiWriteResult>
   /** The night this lint runs for (YYYY-MM-DD, company time): marks what was done once. */
   night: string
@@ -178,7 +178,7 @@ export async function lintWiki(deps: WikiLintDeps): Promise<WikiLintReport> {
     }
   }
 
-  // ── Jev: missing pages (deserves a page?) ──
+  // ── Clef: missing pages (deserves a page?) ──
   const eligible = [...broken.entries()].filter(([target, from]) => {
     const kind = target.split('/')[0] as WikiNewPageKind
     return target.includes('/') && WIKI_NEW_PAGE_KINDS.includes(kind) && new Set(from.map((f) => f.page.slug)).size >= 2
@@ -192,12 +192,12 @@ export async function lintWiki(deps: WikiLintDeps): Promise<WikiLintReport> {
         return { slug: f.page.slug, heading: s.heading, text: s.text }
       }),
     }))
-    const answers = await deps.jev.deservesPage(inputs)
+    const answers = await deps.clef.deservesPage(inputs)
     if (answers.length !== inputs.length) throw new Error('brain.wiki_deserves_page answered a different number of subjects than asked.')
     eligible.forEach(([slug], n) => answers[n] && deserving.add(slug))
   }
 
-  // ── Jev: contradictions / stale claims across linked pages (brain.wiki_contradicts) ──
+  // ── Clef: contradictions / stale claims across linked pages (brain.wiki_contradicts) ──
   const pairs: { source: string; page: store.StoredPage; s: WikiSection }[] = []
   const linked = new Map<string, Set<string>>()
   for (const [to, from] of inbound) for (const f of from) {
@@ -226,7 +226,7 @@ export async function lintWiki(deps: WikiLintDeps): Promise<WikiLintReport> {
   for (const [source, claims] of bySource) {
     const item = live.get(source)!
     const asItem: BrainQueueItem = { ...item, audience: { kind: 'company' }, deleted: false }
-    const verdicts = await deps.jev.contradicts(asItem, claims.map((c) => ({ slug: c.page.slug, anchor: c.s.anchor, heading: c.s.heading, text: c.s.text })))
+    const verdicts = await deps.clef.contradicts(asItem, claims.map((c) => ({ slug: c.page.slug, anchor: c.s.anchor, heading: c.s.heading, text: c.s.text })))
     if (verdicts.length !== claims.length) throw new Error('brain.wiki_contradicts answered a different number of claims than asked.')
     claims.forEach((c, n) => {
       const v = verdicts[n]!

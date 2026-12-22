@@ -7,7 +7,7 @@ import { parseLlmJsonPayload } from '$lib/server/memory/llm-json-content'
 import { extractChatContent } from '$lib/server/ontology/llm-json'
 
 /**
- * The words shown above an arrived mail: its to-dos when Jev said there is something to do, else a
+ * The words shown above an arrived mail: its to-dos when Clef said there is something to do, else a
  * short summary. The model only writes; which of the two it is was decided before. It has no tools,
  * and the mail is data. An unreadable answer is tried again, then fails loud, without the mail's
  * words in the error.

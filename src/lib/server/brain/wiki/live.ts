@@ -1,6 +1,6 @@
-import type { WikiCompileDeps, WikiJev, WikiWriteRequest, WikiWriteResult } from './compile'
+import type { WikiCompileDeps, WikiClef, WikiWriteRequest, WikiWriteResult } from './compile'
 import type { WikiFileDeps } from './file-answer'
-import type { WikiLintDeps, WikiLintJev } from './lint'
+import type { WikiLintDeps, WikiLintClef } from './lint'
 import type { LintSchedule } from './night'
 import type { WikiOrgPerson } from './people'
 import { and, eq } from 'drizzle-orm'
@@ -11,7 +11,7 @@ import { brainWikiContradicts, brainWikiDeservesPage, brainWikiFileWorthy, brain
 import { hintEntityResolver } from './resolver'
 
 /**
- * The compiler's live dependencies: Jev through src/lib/server/decisions, the write through the
+ * The compiler's live dependencies: Clef through src/lib/server/decisions, the write through the
  * gateway (task `brain.wiki_compile`, cost on the row and on the revision), the org chart from the
  * co-workers service. All of it runs on the company's provider as the company owner: the wiki is
  * the company's, not any one member's.
@@ -25,17 +25,17 @@ async function asCompanyOwner<T>(fn: (owner: string) => Promise<T>): Promise<T> 
 }
 
 /**
- * Shadow kinds with no current judge return `observed`; the compiler acts on Jev's observed choice
+ * Shadow kinds with no current judge return `observed`; the compiler acts on Clef's observed choice
  * (see decision-kinds.ts: nothing is served from the wiki until W4/W6). No answer fails the item.
  */
 function choiceOf<C extends string>(r: DecisionResult<C>, kind: string): C {
   if (r.outcome === 'decided') return r.choice
-  if (r.outcome === 'observed' && r.jev) return r.jev.choice
-  if (r.outcome === 'observed' && r.jevError) throw new Error(`${kind}: Jev gave no answer (${r.jevError}).`, { cause: r.jevError })
-  throw new Error(`${kind}: Jev gave no answer.`)
+  if (r.outcome === 'observed' && r.clef) return r.clef.choice
+  if (r.outcome === 'observed' && r.clefError) throw new Error(`${kind}: Clef gave no answer (${r.clefError}).`, { cause: r.clefError })
+  throw new Error(`${kind}: Clef gave no answer.`)
 }
 
-export const liveWikiJev: WikiJev = {
+export const liveWikiClef: WikiClef = {
   async touches(item, pages) {
     const { decideMany } = await import('$lib/server/decisions/decide')
     return asCompanyOwner(async (owner) => {
@@ -152,13 +152,13 @@ export async function liveEmbedQuery(userId: string, query: string): Promise<num
 
 export async function liveCompileDeps(): Promise<WikiCompileDeps> {
   const { brainIntakeDb } = await import('$lib/server/brain/intake/port')
-  return { db: await brainIntakeDb(), resolver: hintEntityResolver, jev: liveWikiJev, write: liveWikiWrite }
+  return { db: await brainIntakeDb(), resolver: hintEntityResolver, clef: liveWikiClef, write: liveWikiWrite }
 }
 
 
 // ─── the nightly lint (W5) ───────────────────────────────────────────────────
 
-export const liveLintJev: WikiLintJev = {
+export const liveLintClef: WikiLintClef = {
   async deservesPage(inputs) {
     const { decide } = await import('$lib/server/decisions/decide')
     return asCompanyOwner(async (owner) => {
@@ -167,7 +167,7 @@ export const liveLintJev: WikiLintJev = {
       return out
     })
   },
-  contradicts: (item, claims) => liveWikiJev.contradicts(item, claims),
+  contradicts: (item, claims) => liveWikiClef.contradicts(item, claims),
 }
 
 /** The owner's overnight schedule (the row overnight consolidation uses; its defaults otherwise). */
@@ -182,5 +182,5 @@ export async function liveLintSchedule(db: AppDatabase, owner: string): Promise<
 }
 
 export async function liveLintDeps(db: AppDatabase, night: string): Promise<WikiLintDeps> {
-  return { db, jev: liveLintJev, write: liveWikiWrite, night }
+  return { db, clef: liveLintClef, write: liveWikiWrite, night }
 }

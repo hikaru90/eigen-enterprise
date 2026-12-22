@@ -9,7 +9,7 @@ import { brainWikiCitation, brainWikiPage, brainWikiRevision } from '$lib/server
 import type { AppDatabase } from '$lib/server/db/context'
 import * as schema from '$lib/server/db/schema'
 import { appDbRole } from '$lib/server/db/tenant-session'
-import { compileItem, syncPeoplePages, type WikiCompileDeps, type WikiJev, type WikiWriteRequest } from './compile'
+import { compileItem, syncPeoplePages, type WikiCompileDeps, type WikiClef, type WikiWriteRequest } from './compile'
 import { parsePage, renderPage } from './markdown'
 import { buildPeoplePages, type WikiOrgPerson } from './people'
 import { wikiHistory, wikiIndex, wikiLog, wikiRead } from './read'
@@ -18,7 +18,7 @@ import { liveAliases, livePages, rebuildWiki, sealPlainWiki, writePage } from '.
 import { MERGE_DUPLICATES_MARK, mergeDuplicatesOnce } from './tick'
 
 /**
- * The wiki compiler on the test database (plan/phase-brain-wiki.md W3), with Jev and the model
+ * The wiki compiler on the test database (plan/phase-brain-wiki.md W3), with Clef and the model
  * write faked at the compiler's seam (deterministic per fixture item). Every case runs in a
  * transaction that is rolled back. Needs DATABASE_URL with migrations applied.
  */
@@ -81,7 +81,7 @@ describe.skipIf(!url)('company wiki compiler (Postgres)', () => {
     item('acme', { title: 'Acme partnership', text: 'Acme Corp is our first enterprise customer; they buy 40 seats.' }),
     item('pricing', { title: 'Pricing decision', text: 'We decided to charge 30 EUR per seat from January.' }),
   ]
-  /** What Jev answers per fixture item (by title): the kind of new page, and whether it gets a source page. */
+  /** What Clef answers per fixture item (by title): the kind of new page, and whether it gets a source page. */
   const plan: Record<string, { newPage: 'project' | 'stakeholder' | 'outcome' | 'none'; source: boolean }> = {
     'Website relaunch': { newPage: 'project', source: false },
     'Acme partnership': { newPage: 'stakeholder', source: true },
@@ -89,7 +89,7 @@ describe.skipIf(!url)('company wiki compiler (Postgres)', () => {
   }
 
   function fakes() {
-    const jev: WikiJev = {
+    const clef: WikiClef = {
       // The overview always; a page already citing or bound to the item's project.
       touches: vi.fn(async (it: BrainQueueItem, pages) => pages.map((p) => p.slug === 'company' || (it.title === 'Website relaunch' && p.kind === 'project'))),
       newPage: vi.fn(async (it: BrainQueueItem) => plan[it.title]?.newPage ?? 'none'),
@@ -118,10 +118,10 @@ describe.skipIf(!url)('company wiki compiler (Postgres)', () => {
       }
       return { costUsd: 0.002, output: { index_line: `${req.page.slug} now covers ${it.title}.`, sections: [{ anchor, heading: it.title, text: it.text, cites: [it.id] }] } }
     })
-    return { jev, write }
+    return { clef, write }
   }
 
-  const deps = (tx: AppDatabase, f: ReturnType<typeof fakes>): WikiCompileDeps => ({ db: tx, resolver: hintEntityResolver, jev: f.jev, write: f.write })
+  const deps = (tx: AppDatabase, f: ReturnType<typeof fakes>): WikiCompileDeps => ({ db: tx, resolver: hintEntityResolver, clef: f.clef, write: f.write })
 
   async function queued(tx: AppDatabase): Promise<BrainQueueItem[]> {
     return (await nextItemsFor('wiki', 500, tx)).filter((q) => q.sourceId.endsWith(tag))
@@ -179,7 +179,7 @@ describe.skipIf(!url)('company wiki compiler (Postgres)', () => {
     })
   })
 
-  it('an item whose audience is not the whole company never touches a page: a no-op, no Jev, no model', async () => {
+  it('an item whose audience is not the whole company never touches a page: a no-op, no Clef, no model', async () => {
     await inRolledBackTx(async (tx) => {
       await reportToBrain(
         [
@@ -190,7 +190,7 @@ describe.skipIf(!url)('company wiki compiler (Postgres)', () => {
       )
       const f = fakes()
       for (const q of await queued(tx)) expect(await compileItem(q, deps(tx, f))).toEqual({ pages: [], removed: [], costUsd: 0, skipped: 'not-company' })
-      expect(f.jev.touches).not.toHaveBeenCalled()
+      expect(f.clef.touches).not.toHaveBeenCalled()
       expect(f.write).not.toHaveBeenCalled()
       expect((await wikiIndex(tx)).pages).toBe(0)
     })
@@ -237,7 +237,7 @@ describe.skipIf(!url)('company wiki compiler (Postgres)', () => {
         const s = page.sections[0]!
         return { costUsd: null, output: { index_line: 'merged', sections: [{ ...s, text: `${s.text} ${req.item!.text}`, cites: [...s.cites, req.item!.id] }] } }
       })
-      f.jev.touches = vi.fn(async (_it, pages) => pages.map((p) => p.slug === 'company'))
+      f.clef.touches = vi.fn(async (_it, pages) => pages.map((p) => p.slug === 'company'))
       await compileAll(tx, f)
       const [before] = await wikiRead(tx, ['company'])
       expect(parsePage(before!.body).sections[0]!.cites).toHaveLength(2)

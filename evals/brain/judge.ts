@@ -2,13 +2,13 @@ import type { ChatMessage } from '$lib/server/llm/llm-client'
 
 /**
  * The eval's judge: closed-set decisions only (AGENTS.md "decision shape
- * picks the engine"). The decision-model call (Jev, `llmDecide`) arrives in
+ * picks the engine"). The decision-model call (Clef, `llmDecide`) arrives in
  * CB2; until then each decision is a JSON-schema closed-set question through
  * the existing gateway (src/lib/server/llm/), cost tracked like any call.
- * MOVE TO JEV IN CB2: replace `decide()` with the gateway's `llmDecide`, keep
+ * MOVE TO CLEF IN CB2: replace `decide()` with the gateway's `llmDecide`, keep
  * JUDGE_DECISIONS as the decision kinds' closed sets.
  */
-export const JUDGE_ENGINE = 'gateway chat model, JSON closed set (to move to Jev in CB2)'
+export const JUDGE_ENGINE = 'gateway chat model, JSON closed set (to move to Clef in CB2)'
 
 type Decision = { purpose: string; criteria: string[]; fields: Record<string, readonly string[]> }
 

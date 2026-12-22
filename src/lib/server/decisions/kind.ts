@@ -4,12 +4,12 @@ import { DECISION_STATUSES, type DecisionStatus } from '$lib/server/db/decisions
 
 /**
  * Decision kinds (plan/phase-company-brain.md §5, CB2): every closed-set question the app asks
- * Jev is a declared kind — its closed set of choices with the criterion for each, its status
+ * Clef is a declared kind — its closed set of choices with the criterion for each, its status
  * and its low-confidence threshold. A module declares its kinds next to its code
  * (`defineDecisionKind`) and lists them in the catalog (modules/decision-kinds.ts).
  *
- * Status is code: `shadow` (Jev runs next to the current judge, every decision logged, the
- * current judge's answer is used) or `enforced` (Jev's answer is used). It changes only by a
+ * Status is code: `shadow` (Clef runs next to the current judge, every decision logged, the
+ * current judge's answer is used) or `enforced` (Clef's answer is used). It changes only by a
  * commit, after the decision log was reviewed (decisions.kinds shows the agreement), never at
  * runtime — the kind is frozen.
  */
@@ -23,7 +23,7 @@ export type DecisionKindDef<I, C extends string> = {
   module: string
   /** What the kind decides, in a few words (decisions.kinds, Needs you). */
   title: string
-  /** The question Jev is asked about the state. */
+  /** The question Clef is asked about the state. */
   instructions: string
   /** The closed set. At least two. Empty for a kind whose set is offered per call (`offer`). */
   choices: readonly C[]
@@ -32,14 +32,14 @@ export type DecisionKindDef<I, C extends string> = {
   /**
    * A closed set that differs per call (e.g. the person's own ontology categories): the choices
    * offered for this input, each with its criterion — at least two, none empty, validated on
-   * every call. Jev answers from exactly these; the decision log keeps the offered keys, and a
+   * every call. Clef answers from exactly these; the decision log keeps the offered keys, and a
    * label must be one of them. A kind with `offer` declares `choices: []` and `criteria: {}`,
    * and cannot ask a person (lowConfidence 0): it is corrected by a label.
    */
   offer?: (input: I) => Record<C, string>
   status: DecisionStatus
   /**
-   * The AI-usage task its Jev calls are counted under (src/lib/ai-usage/tasks.ts). Absent: the
+   * The AI-usage task its Clef calls are counted under (src/lib/ai-usage/tasks.ts). Absent: the
    * shared `decisions.judge` (Decisions); a kind that is a product's own feature names its task.
    */
   task?: AiTaskId
@@ -48,10 +48,10 @@ export type DecisionKindDef<I, C extends string> = {
    * asks). Above 0 the kind must say whom to ask.
    */
   lowConfidence: number
-  /** What Jev reads: the text the question is about. Sent to the model, never logged. */
+  /** What Clef reads: the text the question is about. Sent to the model, never logged. */
   state: (input: I) => string
   /**
-   * For decideMany: many inputs about one state in ONE Jev call (one message, one question per
+   * For decideMany: many inputs about one state in ONE Clef call (one message, one question per
    * co-worker it may be for). `state` is what every question of the call reads and must be the
    * same for every input of a call; `question` is the input's own part (a role card), added to
    * its question's instructions. Without it the kind is decided one input at a time (decide).

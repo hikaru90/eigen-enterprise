@@ -44,7 +44,7 @@ export function officialBoxTraces(): Sdk.BoxTraceServices {
 }
 
 /**
- * `ctx.decisions` (contracts/sdk/official/decisions.ts): a module's Jev decision, on the kind the
+ * `ctx.decisions` (contracts/sdk/official/decisions.ts): a module's Clef decision, on the kind the
  * core's catalog declared from the module's spec (modules/decision-kinds.ts), with no current judge.
  */
 export function officialDecisions(): Sdk.ModuleDecisions {
@@ -60,7 +60,7 @@ export function officialDecisions(): Sdk.ModuleDecisions {
       const r = await decide(kind, input, { requestedBy: opts.requestedBy, judge: { none: true } })
       return r.outcome === 'decided' ? { outcome: 'decided' as const, choice: r.choice as C } : { outcome: r.outcome }
     },
-    // Appended (calendar on the SDK): about a person, with Jev's distribution; a batch in one call.
+    // Appended (calendar on the SDK): about a person, with Clef's distribution; a batch in one call.
     pick: async <I, C extends string>(spec: Sdk.DecisionKindSpecFull<I, C>, input: I, opts: Sdk.DecisionAbout) => {
       const [kind, { decide }] = await Promise.all([catalogKind(spec), import('$lib/server/decisions/decide')])
       return asPick<C>(await decide(kind, input, { requestedBy: opts.requestedBy, subjectUserId: opts.subjectUserId, judge: { none: true } }))
@@ -84,8 +84,8 @@ export function officialDecisions(): Sdk.ModuleDecisions {
       return results.map((r) => ({
         ...asPick<C>(r),
         decisionId: r.decisionId,
-        // pending carries no Jev view (a person answers); decided/observed say whether Jev answered.
-        jevAnswered: r.outcome === 'pending' ? true : r.jev !== null,
+        // pending carries no Clef view (a person answers); decided/observed say whether Clef answered.
+        jevAnswered: r.outcome === 'pending' ? true : r.clef !== null,
       }))
     },
   }

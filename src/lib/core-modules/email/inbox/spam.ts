@@ -7,7 +7,7 @@ import { mailboxPayer } from './payer'
 
 /**
  * Spam sorting (owner, 2026-12-15): every mail stored in an Inbox is asked about once, as a job off
- * the delivery path. The decision model (Jev) answers one closed question, spam or wanted, and the
+ * the delivery path. The decision model (Clef) answers one closed question, spam or wanted, and the
  * only thing an answer can do is move that one mail from Inbox to Spam, where a person sees it and
  * can say "Not spam". A prompt injection in a mail can at worst change that answer for its own mail.
  *
@@ -38,7 +38,7 @@ export async function queueSpamSort(d: { enqueue: Enqueue; companyOwner: () => P
   return { payer }
 }
 
-/** Jev's answer: one of the closed set, with its confidence. */
+/** Clef's answer: one of the closed set, with its confidence. */
 export type SpamAnswer = { choice: 'spam' | 'wanted'; confidence: number }
 
 export type SpamDeps = {

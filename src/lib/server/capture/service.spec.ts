@@ -384,7 +384,7 @@ describe('editStoredThought', () => {
     expect(reenrichThoughtMock).toHaveBeenCalledWith('u1', 't1', 'Call Acme on Friday', expect.anything())
   })
 
-  it('keeps a category the person chose on a text edit: Jev is not asked (wish bb238b3f)', async () => {
+  it('keeps a category the person chose on a text edit: Clef is not asked (wish bb238b3f)', async () => {
     const existing = { id: 't1', userId: 'u1', rawText: 'hello', metadata: { categorySource: 'person' }, category: 'task', ontologyEntityKindId: 'ek-task', normalizedText: 'hello', lexicalText: 'hello' }
     const set = vi.fn((_values: Record<string, unknown>) => ({ where: vi.fn(() => ({ returning: vi.fn(async () => [{ ...existing, rawText: 'Call Acme', normalizedText: 'Call Acme' }]) })) }))
     const db = {
@@ -399,7 +399,7 @@ describe('editStoredThought', () => {
     expect(set.mock.calls[0]![0]).toMatchObject({ category: 'task', ontologyEntityKindId: 'ek-task' })
   })
 
-  it('a text edit re-decides the category with Jev and records the decision (categorySource jev)', async () => {
+  it('a text edit re-decides the category with Clef and records the decision (categorySource clef)', async () => {
     const existing = { id: 't1', userId: 'u1', rawText: 'hello', metadata: {}, category: 'observation', normalizedText: 'hello', lexicalText: 'hello' }
     const set = vi.fn((_values: Record<string, unknown>) => ({ where: vi.fn(() => ({ returning: vi.fn(async () => [existing]) })) }))
     const db = {

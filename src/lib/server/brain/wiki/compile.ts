@@ -13,7 +13,7 @@ import { COMPANY_PAGE_SLUG, WIKI_CODE_BUILT_KINDS, type WikiEntityResolver, type
  *
  * 1. structure — candidate pages: pages bound to the item's entity keys (WikiEntityResolver), pages
  *    already citing it, the index lines lexical recall finds, and the company overview;
- * 2. Jev — `brain.wiki_touches` (per candidate, one batch), `brain.wiki_new_page` (closed set of
+ * 2. Clef — `brain.wiki_touches` (per candidate, one batch), `brain.wiki_new_page` (closed set of
  *    kinds or none), `brain.wiki_source_page` (yes/no), `brain.wiki_contradicts` (per section of each
  *    touched page, one batch);
  * 3. LLM — ONE write per page (gateway task `brain.wiki_compile`): the affected sections and the
@@ -27,7 +27,7 @@ import { COMPANY_PAGE_SLUG, WIKI_CODE_BUILT_KINDS, type WikiEntityResolver, type
  * live sources, a section left without one is removed, and a page left without sections is removed.
  */
 
-export type WikiJev = {
+export type WikiClef = {
   touches(item: BrainQueueItem, pages: WikiPageCard[]): Promise<boolean[]>
   newPage(item: BrainQueueItem, nearby: { slug: string; indexLine: string }[]): Promise<WikiNewPageChoice>
   sourcePage(item: BrainQueueItem): Promise<boolean>
@@ -52,7 +52,7 @@ export type WikiWriteRequest = {
   /** forget: the sections to rewrite without the forgotten source; removed: sections already dropped. */
   rewrite: string[]
   removed: string[]
-  /** ingest: sections a newer source contradicts, as Jev decided. */
+  /** ingest: sections a newer source contradicts, as Clef decided. */
   contradictions: { anchor: string; verdict: Exclude<WikiContradiction, 'consistent'> }[]
   /** Pages a `[[link]]` may point to. */
   slugs: string[]
@@ -68,7 +68,7 @@ export type WikiCompileDeps = {
   /** The admin pool (or a test transaction): the compiler writes past RLS. */
   db: AppDatabase
   resolver: WikiEntityResolver
-  jev: WikiJev
+  clef: WikiClef
   write(req: WikiWriteRequest): Promise<WikiWriteResult>
 }
 
@@ -115,17 +115,17 @@ async function ingestItem(item: BrainQueueItem, deps: WikiCompileDeps): Promise<
       ? { slug, kind: p.kind, title: p.title, indexLine: p.indexLine, headings: parsePage(p.body).sections.map((s) => s.heading) }
       : { slug, kind: 'company', title: 'Company overview', indexLine: 'Not written yet: what the company does, its customers, products and projects.', headings: [] },
   )
-  const touched = await deps.jev.touches(item, cards)
+  const touched = await deps.clef.touches(item, cards)
   if (touched.length !== cards.length) throw new Error('brain.wiki_touches answered a different number of pages than asked.')
-  const newKind = await deps.jev.newPage(item, cards.map((c) => ({ slug: c.slug, indexLine: c.indexLine })))
-  const wantsSource = await deps.jev.sourcePage(item)
+  const newKind = await deps.clef.newPage(item, cards.map((c) => ({ slug: c.slug, indexLine: c.indexLine })))
+  const wantsSource = await deps.clef.sourcePage(item)
 
   const touchedPages = cards.filter((_c, n) => touched[n])
   const claims = touchedPages.flatMap((c) => {
     const p = seen.get(c.slug)
     return p ? parsePage(p.body).sections.map((s) => ({ slug: c.slug, anchor: s.anchor, heading: s.heading, text: s.text })) : []
   })
-  const verdicts = claims.length ? await deps.jev.contradicts(item, claims) : []
+  const verdicts = claims.length ? await deps.clef.contradicts(item, claims) : []
   if (verdicts.length !== claims.length) throw new Error('brain.wiki_contradicts answered a different number of claims than asked.')
 
   const slugs = await store.liveSlugs(db)
@@ -135,7 +135,7 @@ async function ingestItem(item: BrainQueueItem, deps: WikiCompileDeps): Promise<
   // New pages first, so the touched pages may link them ("a page created in the same run").
   const fresh: { kind: WikiPageKind; entityKey: string | null; slug?: string }[] = []
   if (newKind !== 'none') {
-    // Jev decided a page of this kind is needed; which page is structure. A page bound to the
+    // Clef decided a page of this kind is needed; which page is structure. A page bound to the
     // item's entity is reused (above: it is a candidate via byKey). Without an entity, the page is
     // bound to the item itself (`<kind>:item:<itemId>`), so the next version of the same item
     // updates that page instead of opening `-2`, `-3` — as does a page of this kind that already
@@ -242,7 +242,7 @@ async function ingestItem(item: BrainQueueItem, deps: WikiCompileDeps): Promise<
 
 /**
  * A correction (W5, `brain.wiki_correct`) names the page it corrects (entityHints.wikiSlug, a
- * structured field the tool sets): that page is always a candidate — Jev still decides whether the
+ * structured field the tool sets): that page is always a candidate — Clef still decides whether the
  * correction changes it (`brain.wiki_touches`) and which claim it supersedes (`brain.wiki_contradicts`).
  * A page renamed since resolves through its alias.
  */

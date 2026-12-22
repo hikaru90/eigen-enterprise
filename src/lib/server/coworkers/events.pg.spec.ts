@@ -26,7 +26,7 @@ vi.mock('$lib/server/llm/slots', async (orig) => {
 const url = process.env.DATABASE_URL?.trim()
 
 // Every test waits on Messages' NOTIFY and the started turns, while other spec processes share the database: a minute each.
-describe.skipIf(!url)('co-worker event reactions (Postgres) + Jev on the mock decision endpoint', { timeout: 60_000 }, () => {
+describe.skipIf(!url)('co-worker event reactions (Postgres) + Clef on the mock decision endpoint', { timeout: 60_000 }, () => {
   let h: CoworkersHarness
 
   beforeAll(async () => {
@@ -77,7 +77,7 @@ describe.skipIf(!url)('co-worker event reactions (Postgres) + Jev on the mock de
     const { admin, cw, cw2, view, gtm, event } = await setup()
     const body = 'Draft the launch post.'
     const e = await event(body)
-    h.jev.answer = (_id, n) => (n === 0 ? ['yes', 0.81] : ['no', 0.7])
+    h.clef.answer = (_id, n) => (n === 0 ? ['yes', 0.81] : ['no', 0.7])
     const other = await h.secondProcess()
     try {
       const a = h.handle().events!.router
@@ -104,10 +104,10 @@ describe.skipIf(!url)('co-worker event reactions (Postgres) + Jev on the mock de
       )
 
       const [logged] = await h.decisions(admin, [cw.id])
-      expect(logged).toMatchObject({ status: 'shadow', outcome: 'observed', jevChoice: 'yes', jevConfidence: 0.81, requestedBy: admin.id, usedChoice: null })
+      expect(logged).toMatchObject({ status: 'shadow', outcome: 'observed', clefChoice: 'yes', clefConfidence: 0.81, requestedBy: admin.id, usedChoice: null })
       expect(logged!.input).toMatchObject({ coworkerUserId: cw.id, eventId: e.id, channel: h.channelName(launchOf(e)) })
       const [otherRow] = await h.decisions(admin, [cw2.id])
-      expect(otherRow).toMatchObject({ jevChoice: 'no', requestedBy: admin.id })
+      expect(otherRow).toMatchObject({ clefChoice: 'no', requestedBy: admin.id })
 
       // One call, on the author; nothing on the co-workers.
       expect(await h.costRows([admin.id, cw.id, cw2.id])).toEqual([{ userId: admin.id, n: 1 }])
@@ -115,7 +115,7 @@ describe.skipIf(!url)('co-worker event reactions (Postgres) + Jev on the mock de
       await h.run(admin, 'decisions.label', { decision_id: logged!.id, choice: 'no' })
       const [labelled] = await h.decisions(admin, [cw.id])
       expect(labelled).toMatchObject({ humanChoice: 'no', labelledBy: admin.id, usedChoice: null })
-      expect((await h.decisions(admin, [cw.id])).map((r) => [r.jevChoice, r.humanChoice])).toEqual([['yes', 'no']])
+      expect((await h.decisions(admin, [cw.id])).map((r) => [r.clefChoice, r.humanChoice])).toEqual([['yes', 'no']])
     } finally {
       other.stop()
     }

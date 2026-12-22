@@ -27,8 +27,8 @@ export type DifferentResult = {
   maxPairwiseCosine: number
   threshold: number
   pass: boolean
-  /** TODO(CB2): "do these take distinct positions?" is a closed-set question for Jev; not wired until CB2 exists. */
-  jevJudge: { status: 'todo'; question: string }
+  /** TODO(CB2): "do these take distinct positions?" is a closed-set question for Clef; not wired until CB2 exists. */
+  clefJudge: { status: 'todo'; question: string }
 }
 export type Skipped = { skipped: string }
 
@@ -333,6 +333,6 @@ async function runDifferent(company: EvalCompany, f: CompanyFixture, embedAs: st
     maxPairwiseCosine,
     threshold: DIFFERENT_MAX_PAIRWISE_COSINE,
     pass: maxPairwiseCosine <= DIFFERENT_MAX_PAIRWISE_COSINE,
-    jevJudge: { status: 'todo', question: 'Do these three answers take distinct positions? (closed set: yes | no) — Jev, once CB2 lands' },
+    clefJudge: { status: 'todo', question: 'Do these three answers take distinct positions? (closed set: yes | no) — Clef, once CB2 lands' },
   }
 }

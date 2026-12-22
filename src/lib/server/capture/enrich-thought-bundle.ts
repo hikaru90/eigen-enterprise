@@ -11,7 +11,7 @@ import {
 /**
  * Single LLM call for tier-2 enrich prefetch: search cues, temporal, and entity graph.
  *
- * The thought's category is NOT asked here: it is a closed-set answer, so Jev decides it
+ * The thought's category is NOT asked here: it is a closed-set answer, so Clef decides it
  * (memory.thought_category, resolveThoughtCategory) — wish bb238b3f.
  */
 import { llmChatCompletion, type ChatMessage } from '$lib/server/llm/llm-client'

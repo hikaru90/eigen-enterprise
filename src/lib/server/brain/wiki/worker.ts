@@ -15,7 +15,7 @@ import { brainErrorMessage } from '../error-message'
  *
  * Spend cap per company per tick: once the model writes of this pass cost `spendCapUsd` or more,
  * the pass stops and the rest waits for the next tick (a company is one install, so per tick =
- * per company). The cap counts the gateway's reported cost of the wiki's own writes; the Jev calls
+ * per company). The cap counts the gateway's reported cost of the wiki's own writes; the Clef calls
  * count against the company's daily AI cap like every decision. The first failure marks its item
  * failed and ends the pass (the intake retries it later), so a broken provider costs one item per
  * tick, not the whole queue.

@@ -231,7 +231,7 @@ export const inboxDraftAttachments = pgTable(
 )
 
 /**
- * An arrived mail, read ahead (migration 0251): Jev's answers (null = the mailbox's switch was off),
+ * An arrived mail, read ahead (migration 0251): Clef's answers (null = the mailbox's switch was off),
  * the summary when there is nothing to do, and whether a reply is still to be prepared.
  * Consumed only by modules/email/inbox/triage-store.ts.
  */

@@ -6,18 +6,18 @@ import { isBrainActivityVerb, isBrainEntityKind, normalizeEntityKey, type BrainA
  * decision shape (AGENTS.md; owner, 2026-12-10: "use decision models where you can and as little LLM
  * as possible"). Per part of the item:
  *
- * 1. Jev — `brain.graph_worth_reading` (yes/no): does the text name anything the graph tracks? Most
+ * 1. Clef — `brain.graph_worth_reading` (yes/no): does the text name anything the graph tracks? Most
  *    chat messages do not, and then no LLM reads them.
  * 2. LLM — lists the names exactly as written (and an email only when written). It writes; it decides
  *    nothing: no kinds, no relations.
- * 3. Jev — `brain.entity_kind` per name (the closed set of kinds, or `none`: a file label, a
+ * 3. Clef — `brain.entity_kind` per name (the closed set of kinds, or `none`: a file label, a
  *    placeholder, a generic word), one batch.
- * 4. Jev — `brain.entity_relation` per ordered pair of the part's first MAX_RELATION_ENTITIES
+ * 4. Clef — `brain.entity_relation` per ordered pair of the part's first MAX_RELATION_ENTITIES
  *    entities (the closed set of verbs, or `none`), one batch.
  *
  * Post-model code only parses and validates: invalid JSON, a missing array or an off-catalog answer
  * throws; zero names is a valid result (EigenMesh contracts 9afd0b1c, 61e406ab). Which existing
- * entity a name is, is never decided here — that is resolution (resolve.ts: structure, then Jev).
+ * entity a name is, is never decided here — that is resolution (resolve.ts: structure, then Clef).
  */
 
 export type ExtractedEntity = { name: string; kind: BrainEntityKind; email?: string }
@@ -35,7 +35,7 @@ export type GraphPart = { item: GraphItemRef; text: string; index: number; of: n
 export type EntityKindChoice = BrainEntityKind | 'none'
 export type RelationChoice = BrainActivityVerb | 'none'
 
-/** The four steps' engines (live.ts: Jev through decisions, the names through the gateway). */
+/** The four steps' engines (live.ts: Clef through decisions, the names through the gateway). */
 export type GraphReader = {
   worthReading(part: GraphPart): Promise<boolean>
   names(part: GraphPart): Promise<ExtractedName[]>
@@ -61,7 +61,7 @@ export const EXTRACT_TEXT_CHARS = EXTRACT_PART_CHARS * EXTRACT_MAX_PARTS
 export const EXTRACT_MAX_TOKENS = 8192
 /** Names kept per part (the LLM is told the same). */
 export const MAX_NAMES = 16
-/** Relations are asked about ordered pairs of this many entities per part (at most 56 questions, 7 Jev calls). */
+/** Relations are asked about ordered pairs of this many entities per part (at most 56 questions, 7 Clef calls). */
 export const MAX_RELATION_ENTITIES = 8
 
 function stripFences(text: string): string {

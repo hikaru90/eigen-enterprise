@@ -46,7 +46,7 @@
    * focus back — the person reads, edits and presses Enter. Nothing is asked by itself.
    *
    * The one door (plan/concept-memory-one-door.md M1): Enter goes to memory.route_input first —
-   * Jev decides; only a question or a reminder opens the panel. The chip under the pill says
+   * Clef decides; only a question or a reminder opens the panel. The chip under the pill says
    * what was filed and lets the person change it.
    *
    * Quick search (wish b932e322): as the person types, the spotlight lists the features,
@@ -161,7 +161,7 @@
     search.clear()
     close(false)
     inputEl?.blur()
-    // The one door: Jev routes first; only a question (or a reminder) opens the chat.
+    // The one door: Clef routes first; only a question (or a reminder) opens the chat.
     void assistant.door.submit(text)
   }
 

@@ -53,7 +53,7 @@ export class AssistantController {
   readonly chat: AssistantChat
   /** Files waiting in the panel composer (they survive closing the panel, like the draft). */
   readonly attachments: ComposerAttachments
-  /** The Ask bar's one door: Jev routes the words first (one-door.svelte.ts). */
+  /** The Ask bar's one door: Clef routes the words first (one-door.svelte.ts). */
   readonly door: OneDoor
   readonly fetch: typeof globalThis.fetch
 

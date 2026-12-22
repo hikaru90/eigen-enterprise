@@ -397,7 +397,7 @@ async function editStoredThoughtUnsealed(
     )
     await emitProgress(onProgress, 'ontology')
     // A category the person chose stays (Tasks › Add a task, set_thought_category); otherwise
-    // Jev decides it anew from the edited text — never `task` (wish bb238b3f).
+    // Clef decides it anew from the edited text — never `task` (wish bb238b3f).
     const personChoseCategory = priorMeta.categorySource === 'person'
     const decided = personChoseCategory
       ? null

@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { reportToBrain } from '$lib/server/brain/intake/port'
 import type { AppDatabase } from '$lib/server/db/context'
 import * as schema from '$lib/server/db/schema'
-import { runDedupePass, type DedupeDeps, type JevAnswer } from './dedupe'
+import { runDedupePass, type DedupeDeps, type ClefAnswer } from './dedupe'
 import { pgDedupeStore } from './dedupe-store'
 import { NamePairs } from './name-match'
 import { mergeEntities, writeContent } from './store'
@@ -20,7 +20,7 @@ import { TEST_DIMS } from './testing'
  * the pair log, and a full pass with the real store and the real merge (mergeEntities, as
  * mergeLive runs it). Runs on the superuser handle like production's brain admin pool
  * (brainIntakeDb: brain_dedupe_pair has RLS forced and no member policy). Every case runs in a
- * rolled-back transaction; Jev is a deterministic double keyed by label.
+ * rolled-back transaction; Clef is a deterministic double keyed by label.
  */
 
 const url = process.env.DATABASE_URL?.trim()
@@ -367,7 +367,7 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
         'Sam Lee|Samuel Lee': { choice: 'same', confidence: 0.4 },
       }
       const decisionIds = new Map<string, string>()
-      const decide = async (input: EntityDuplicateInput, payer: string): Promise<JevAnswer> => {
+      const decide = async (input: EntityDuplicateInput, payer: string): Promise<ClefAnswer> => {
         if (!mine.has(input.a.id) || !mine.has(input.b.id))
           throw new Error(`A pair outside this run was asked: ${input.a.label} / ${input.b.label}`)
         expect(payer).toBe(anna)

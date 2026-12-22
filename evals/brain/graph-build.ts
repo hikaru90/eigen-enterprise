@@ -6,7 +6,7 @@ import { RECALL_K } from './arms'
 /**
  * The graph arm's company graph (W2) for the eval company: what the modules share is reported to
  * the intake (brain.intake_backfill, as the owner — the seed's own writes already reported most of
- * it), then the compiler is drained on the real wiring (gateway + Jev, the run's provider). A
+ * it), then the compiler is drained on the real wiring (gateway + Clef, the run's provider). A
  * compile failure fails the arm loud with the item's error — never a partial graph silently.
  */
 

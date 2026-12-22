@@ -5,7 +5,7 @@ import { defineDecisionKind } from '$lib/server/decisions/kind'
 
 /**
  * The one door, M1 (plan/concept-memory-one-door.md §2.1; Contribute 11f05e24 part 2): what
- * someone types or says into the Ask bar is routed by Jev, not by the chat model. "Is this a
+ * someone types or says into the Ask bar is routed by Clef, not by the chat model. "Is this a
  * question, something to remember, a task, a document or a reminder?" is a closed set, so it is
  * a decision kind (plan/phase-company-brain.md §5). The LLM only writes where text is needed —
  * the chat reply to a question, a reminder's time — and the capture pipeline's enrichment.
@@ -20,7 +20,7 @@ import { defineDecisionKind } from '$lib/server/decisions/kind'
  * but inline — the Ask bar's chip shows the choices (ROUTE_ASK_BELOW) — not as a Needs-you
  * question, so the kind's own threshold is 0. A person's choice ("change", or a pick when
  * unsure) is the label of the decision it corrects (decisions log, agreement in decisions.kinds).
- * Any Jev failure fails loud: nothing is filed, and the bar says so.
+ * Any Clef failure fails loud: nothing is filed, and the bar says so.
  */
 
 export const INPUT_ROUTES = ['question', 'remember', 'task', 'document', 'reminder'] as const
@@ -60,11 +60,11 @@ export const memoryInputRoute = defineDecisionKind<InputRouteInput, InputRoute>(
   logInput: (i) => ({ textChars: i.text.length }),
 })
 
-export type RouteJev = { decisionId: string; choice: InputRoute; confidence: number; distribution: Record<string, number> }
+export type RouteClef = { decisionId: string; choice: InputRoute; confidence: number; distribution: Record<string, number> }
 
 export type RouteDeps = {
-  /** Jev through decide() (enforced): its answer, or a throw. */
-  decide(input: InputRouteInput): Promise<RouteJev>
+  /** Clef through decide() (enforced): its answer, or a throw. */
+  decide(input: InputRouteInput): Promise<RouteClef>
   /** The person's choice as the label of the decision it corrects. */
   label(decisionId: string, choice: InputRoute, userId: string): Promise<void>
   file(route: FiledRoute, userId: string, text: string, via: MemoryWriter['kind']): Promise<{ id: string; url: string }>
@@ -74,7 +74,7 @@ export type RouteDeps = {
 
 export type RouteRequest = {
   text: string
-  /** The person's choice: Jev is not asked. */
+  /** The person's choice: Clef is not asked. */
   as?: InputRoute
   /** The decision the person's choice corrects (logged as its label). */
   decision_id?: string
@@ -90,7 +90,7 @@ export type RouteResult =
 
 const isFiled = (r: InputRoute): r is FiledRoute => (FILED_ROUTES as readonly string[]).includes(r)
 
-/** The choices, most likely first (by Jev's distribution), then the rest in the kind's order. */
+/** The choices, most likely first (by Clef's distribution), then the rest in the kind's order. */
 function ranked(distribution: Record<string, number>): InputRoute[] {
   const p = (r: InputRoute) => distribution[r] ?? 0
   return [...INPUT_ROUTES].sort((a, b) => p(b) - p(a) || INPUT_ROUTES.indexOf(a) - INPUT_ROUTES.indexOf(b))
@@ -111,11 +111,11 @@ export async function routeInput(deps: RouteDeps, writer: MemoryWriter, req: Rou
     source = 'person'
     if (decisionId) await deps.label(decisionId, route, writer.userId)
   } else {
-    const jev = await deps.decide({ userId: writer.userId, text })
-    if (jev.confidence < ROUTE_ASK_BELOW) return { outcome: 'unsure', decisionId: jev.decisionId, choices: ranked(jev.distribution) }
-    route = jev.choice
-    decisionId = jev.decisionId
-    confidence = jev.confidence
+    const clef = await deps.decide({ userId: writer.userId, text })
+    if (clef.confidence < ROUTE_ASK_BELOW) return { outcome: 'unsure', decisionId: clef.decisionId, choices: ranked(clef.distribution) }
+    route = clef.choice
+    decisionId = clef.decisionId
+    confidence = clef.confidence
     source = 'jev'
   }
 
