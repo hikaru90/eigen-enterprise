@@ -12,6 +12,7 @@ import { InMemoryEventSink } from '$lib/kernel/events'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
 import type { SettingsPort } from '$lib/kernel/settings-tools'
 import { registerModuleTools } from '$lib/kernel/wiring'
+import { readModulesNext } from '../../../scripts/modules-lock-file.mjs'
 import { lockedModuleIds, loadOfficialDefinition, registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { buildKernel } from '../../../modules/index'
 import { MUTATING_METHODS, scanRoutes } from './route-scan'
@@ -83,6 +84,8 @@ async function lockedEntryPoints(): Promise<string[]> {
   return keys
 }
 
+/** A module named here but not released yet (modules.next.json) has no bundle to scan: its own repo's build is where its actions and tools are. */
+const unreleased = (key: string) => Object.keys(readModulesNext()).some((id) => key.startsWith(`/(nucleus)/m/${id}/`))
 const scanned = [...scanRoutes(SRC), ...(await lockedEntryPoints())]
 const mapped = Object.keys(UI_PARITY)
 
@@ -103,7 +106,7 @@ describe('registry-first: every mutating entry point is mapped (src/lib/kernel/u
   it('names no entry point that no longer exists', () => {
     const live = new Set(scanned)
     expect(
-      mapped.filter((key) => !live.has(key)),
+      mapped.filter((key) => !live.has(key) && !unreleased(key)),
       'Remove these keys from ui-parity.ts (and lower DEBT_CEILING for debt ones)',
     ).toEqual([])
   })
@@ -111,7 +114,7 @@ describe('registry-first: every mutating entry point is mapped (src/lib/kernel/u
   it('maps tools only to tools the registry really has (all modules registered)', async () => {
     const { tools } = await productionRegistry()
     const missing = Object.entries(UI_PARITY)
-      .filter(([, entry]) => 'tool' in entry && !tools.has(entry.tool))
+      .filter(([key, entry]) => 'tool' in entry && !tools.has(entry.tool) && !unreleased(key))
       .map(([key, entry]) => `${key} → ${'tool' in entry ? entry.tool : ''}`)
     expect(missing).toEqual([])
   })

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { lockedBundleDir, readModulesLock } from '../scripts/modules-lock-file.mjs'
-import { KERNEL_INVOICE_TOOL_NAMES } from '$lib/kernel/invoice-tools'
+import { readModulesNext } from '../scripts/modules-lock-file.mjs'
 import { officialManifestsFromSource } from '$lib/module-host/source'
 import { brainWikiContradicts, brainWikiDeservesPage, brainWikiFileWorthy, brainWikiGap, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from '$lib/server/brain/wiki/decision-kinds'
 import { DECISION_STATUSES } from '$lib/server/db/decisions.schema'
@@ -241,9 +241,9 @@ describe('the decision kinds catalog', () => {
     expect(new Set(kinds.map((k) => k.id)).size).toBe(kinds.length)
     // Official modules (traces …) load from their bundles; their manifests come from source here.
     const manifests = [...moduleManifests, ...(await officialManifestsFromSource())]
-    // The invoices are the kernel's own (invoice-tools.ts), next to the archive.
-    const kernelNamespaces = KERNEL_INVOICE_TOOL_NAMES.map((n) => n.split('.')[0])
-    const moduleIds = new Set([...manifests.flatMap((m) => [m.id, ...(m.toolNamespaces ?? [])]), ...kernelNamespaces])
+    // business-ledger has no pinned release yet (modules.next.json), so no manifest to read: its kinds are `invoices.*`.
+    const next = Object.hasOwn(readModulesNext(), 'business-ledger') ? ['invoices'] : []
+    const moduleIds = new Set([...manifests.flatMap((m) => [m.id, ...(m.toolNamespaces ?? [])]), ...next])
     for (const kind of kinds) {
       expect(DECISION_STATUSES).toContain(kind.status)
       expect(moduleIds.has(kind.module), `${kind.id}: module ${kind.module}`).toBe(true)

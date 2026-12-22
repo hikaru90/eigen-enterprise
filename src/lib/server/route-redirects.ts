@@ -32,6 +32,8 @@ export const ROUTE_REDIRECTS: readonly RouteRedirect[] = [
   // Settings → Co-workers left the Company menu (32b03bf4).
   moved('/settings/coworkers', '/coworkers'),
   moved('/m/repos', '/drive/github'),
+  // The business ledger is a module with its own sidebar entry (owner 2026-12-22), no Company section any more.
+  moved('/ledger', '/m/business-ledger'),
   moved('/m/contacts', '/m/email/people'),
   // Email regrouped by kind of mail (Contribute d7080d17, 2026-11-16).
   { kind: 'exact', path: '/m/email/domains', status: 308, to: () => '/m/email/setup#domains' },

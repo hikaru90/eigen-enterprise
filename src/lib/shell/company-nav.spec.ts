@@ -22,11 +22,10 @@ describe('company sub-navigation (Contribute 0e10c045: out of Settings into its 
       ['AI Co-workers', '/coworkers'],
       ['Brand', '/brand'],
       ['Company brain', '/m/memory/capture'],
-      ['Business ledger', '/ledger'],
     ])
   })
   it('a member sees only what they can open; the entry leads to the first of those', () => {
-    expect(companySections(member).map((s) => s.id)).toEqual(['org', 'coworkers', 'brand', 'brain', 'ledger'])
+    expect(companySections(member).map((s) => s.id)).toEqual(['org', 'coworkers', 'brand', 'brain'])
     expect(companyHome(member)).toBe('/settings/org')
     expect(companyHome(owner)).toBe('/settings/company')
     for (const set of [owner, member]) {

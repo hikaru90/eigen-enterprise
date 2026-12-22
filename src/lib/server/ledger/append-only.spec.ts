@@ -15,7 +15,6 @@ const EXCLUDED = new Set([
   'src/lib/server/ledger/append-only.spec.ts',
   'src/lib/server/ledger/ledger.pg.spec.ts',
   'src/lib/server/archive/service.pg.spec.ts',
-  'src/lib/server/invoices/service.pg.spec.ts',
 ])
 const SKIP_DIRS = new Set(['node_modules', '.svelte-kit', 'build', 'dist', 'drizzle'])
 const EXTENSIONS = /\.(ts|js|mjs|cjs|svelte|sql)$/
@@ -34,11 +33,6 @@ const FORBIDDEN = [
   /DELETE\s+FROM\s+"?archive_(documents|holds|counters)"?\b/i,
   /TRUNCATE\s+(TABLE\s+)?"?archive_\w+"?/i,
   /\.delete\(\s*archive(Blobs|MetadataVersions|Renditions|Links|Documents|Holds|Counters)\b/,
-  // Invoices (migration 0303): a payment is taken back by a reversing entry; numbers and invoices are never truncated.
-  /UPDATE\s+"?invoice_payments"?\b/i,
-  /DELETE\s+FROM\s+"?invoice_(payments|counters)"?\b/i,
-  /TRUNCATE\s+(TABLE\s+)?"?invoice(s|_payments|_counters)"?\b/i,
-  /\.(update|delete)\(\s*invoicePayments\b/,
 ]
 
 function* files(dir: string): Generator<string> {

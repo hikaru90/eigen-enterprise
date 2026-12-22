@@ -89,7 +89,8 @@ export type PluginEvents = {
  * A removed plugin's own tables (plan/phase-module-tables.md T3): kept when it was removed, deleted
  * only here (or with kernel.module_data_delete), for good.
  */
-export type RemovedModuleData = { moduleId: string; tables: number; bytes: number }
+export /** `kept`: the company's books, which the law asks to keep: never deleted here. */
+type RemovedModuleData = { moduleId: string; tables: number; bytes: number; kept: boolean }
 
 export type PluginsData = {
   plugins: PluginRow[]
@@ -111,7 +112,7 @@ export const load: PageServerLoad = async ({ locals }): Promise<PluginsData> => 
     personCtx(user),
   )) as ListedModule[]
   const stored = (await kernel.registry.execute('kernel.module_data_list', {}, personCtx(user))) as {
-    modules: { moduleId: string; tables: number; bytes: number; installed: boolean }[]
+    modules: { moduleId: string; tables: number; bytes: number; installed: boolean; bookkeeping: boolean }[]
   }
   const subscriptions = (await kernel.registry.execute('kernel.module_subscriptions', {}, personCtx(user))) as {
     modules: ModuleSubscriptionStatus[]
@@ -161,7 +162,7 @@ export const load: PageServerLoad = async ({ locals }): Promise<PluginsData> => 
       .map((m) => ({ id: m.id, name: m.name })),
     removedData: stored.modules
       .filter((d) => !d.installed)
-      .map((d) => ({ moduleId: d.moduleId, tables: d.tables, bytes: d.bytes })),
+      .map((d) => ({ moduleId: d.moduleId, tables: d.tables, bytes: d.bytes, kept: d.bookkeeping })),
   }
 }
 

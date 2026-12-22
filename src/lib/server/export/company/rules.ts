@@ -414,8 +414,8 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   recap_company_settings: full,
   recap_deliveries: priv(always),
 
-  // --- Business ledger (0299, 0300, 0303): the hash-chained events, the archived documents (their
-  // bytes travel as files/blobs/archive/, files.ts) and the invoices. Kept by law, the company's in full.
+  // --- Business ledger (0299, 0300): the hash-chained events, the archived documents (their
+  // bytes travel as files/blobs/archive/, files.ts). Kept by law, the company's in full.
   ledger_events: full,
   ledger_heads: full,
   archive_blobs: full,
@@ -426,10 +426,6 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   archive_links: full,
   archive_holds: full,
   archive_settings: full,
-  invoice_settings: full,
-  invoice_counters: full,
-  invoices: full,
-  invoice_payments: full,
 
   // --- Mail reputation (0189): sending health the owner reads in the app -----
   mail_reputation_checks: full,

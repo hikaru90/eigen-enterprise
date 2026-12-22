@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { CAPABILITIES, type Capabilities } from '$lib/access/capabilities'
+import { readModulesNext } from '../../../scripts/modules-lock-file.mjs'
 import { loadOfficialDefinition, lockedModuleIds, officialManifestsFromSource, officialSourceIds } from '$lib/module-host/source'
 import { buildShellNav, IN_SHELL, NESTED_IN, NOT_IN_SIDEBAR } from '$lib/shell/nav'
 import { chatGatewayManifest } from '../core-modules/chat-gateway/manifest'
@@ -72,6 +73,8 @@ const plugins = [
   ...(await officialManifestsFromSource()),
   chatGatewayManifest(async () => ({ allowlistCount: 0, sessionsCount: 0 })).manifest,
 ].filter((m) => m.internal !== true)
+/** Named by the core, not released yet (modules.next.json): no bundle to read its routes or manifest from. */
+const next = Object.keys(readModulesNext())
 const owner = Object.fromEntries(CAPABILITIES.map((c) => [c, true])) as Capabilities
 
 describe('plugin route map', () => {
@@ -93,11 +96,12 @@ describe('plugin route map', () => {
         (p) => want.length <= p.length && want.every((seg, i) => p[i] === null || p[i] === seg),
       )
     }
-    expect(allRoutePrefixes().filter((p) => !leadsSomewhere(p))).toEqual([])
+    const unreleased = next.flatMap((id) => [PLUGIN_ROUTES[id].page, ...PLUGIN_ROUTES[id].api])
+    expect(allRoutePrefixes().filter((p) => !leadsSomewhere(p) && !unreleased.includes(p))).toEqual([])
   })
 
   it('has an entry for every plugin (every module with a sidebar entry), and none for a module that is not one', () => {
-    expect(Object.keys(PLUGIN_ROUTES).sort()).toEqual(plugins.map((m) => m.id).sort())
+    expect(Object.keys(PLUGIN_ROUTES).sort()).toEqual([...plugins.map((m) => m.id), ...next].sort())
   })
 
   it('every sidebar entry leads to a page of its own plugin, except core entries (coworkers, company, settings)', () => {

@@ -57,6 +57,20 @@ export function readModulesLock(file = LOCK_FILE) {
   return validateLock(parsed)
 }
 
+/**
+ * Official modules the core already names (shell, decision kinds) that have no signed release yet: id →
+ * repo. `npm run box` builds their main; scripts/release.sh refuses while one is left.
+ * @returns {Record<string, string>}
+ */
+export function readModulesNext() {
+  const next = JSON.parse(readFileSync(path.join(REPO, 'modules.next.json'), 'utf8'))
+  const locked = new Set(readModulesLock().map((e) => e.id))
+  for (const [id, repo] of Object.entries(next)) {
+    if (!ID.test(id) || typeof repo !== 'string' || !repo.endsWith(`/ee-mod-${id}`)) throw new Error(`modules.next.json "${id}": must be <owner>/ee-mod-${id}`)
+    if (locked.has(id)) throw new Error(`modules.next.json "${id}": is pinned in modules.lock.json, take it out here`)
+  }
+  return next
+}
 
 /**
  * Where the processes that run from the repository (specs, the core-api contract, `npm run ee`) find the

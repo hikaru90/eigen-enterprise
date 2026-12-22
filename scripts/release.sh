@@ -46,6 +46,11 @@ OUT="$ROOT/dist/release"
 NAME="eigenenterprise-${VERSION}-${SHA}-linux-${NODE_ARCH}"
 mkdir -p "$OUT"
 
+# A module the core already names but that has no signed release yet (modules.next.json) would be missing
+# from this release: release it, pin it in modules.lock.json and take it out of modules.next.json first.
+NEXT=$(node -p "Object.keys(require('$ROOT/modules.next.json')).join(', ')")
+[ -z "$NEXT" ] || { echo "modules.next.json: $NEXT has no signed release yet; release and pin it first" >&2; exit 1; }
+
 echo "→ bundling ee"
 (cd "$ROOT/ee" && npm ci --silent && npm run -s bundle)
 cp "$ROOT/ee/dist/ee.mjs" "$OUT/ee.mjs"
