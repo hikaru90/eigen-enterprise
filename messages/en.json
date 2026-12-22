@@ -5848,6 +5848,7 @@
   "invoices_event_finalized": "Finished",
   "invoices_event_received": "Received",
   "invoices_event_read": "Fields read",
+  "invoices_event_suggested_failed": "Proposals failed",
   "invoices_event_suggested": "Proposals made",
   "invoices_event_recorded": "Recorded",
   "invoices_event_paid": "Payment entered",

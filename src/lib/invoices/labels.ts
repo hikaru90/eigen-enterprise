@@ -39,7 +39,8 @@ const EVENT: Record<string, Words> = {
   suggested: m.invoices_event_suggested, recorded: m.invoices_event_recorded, paid: m.invoices_event_paid, payment_reversed: m.invoices_event_payment_reversed,
   filed: m.invoices_event_filed, unfiled: m.invoices_event_unfiled, cancelled: m.invoices_event_cancelled,
 }
-export const eventLabel = (kind: string) => EVENT[kind]?.() ?? kind
+export const eventLabel = (kind: string, payload?: unknown) =>
+  kind === 'suggested' && (payload as { failed?: boolean } | null)?.failed ? m.invoices_event_suggested_failed() : (EVENT[kind]?.() ?? kind)
 
 const PROBLEM: Record<string, Words> = {
   profile_not_an_e_invoice: m.invp_profile_not_an_e_invoice, profile_missing: m.invp_unknown_profile, profile_unknown: m.invp_unknown_profile, totals_mismatch: m.invp_totals_mismatch,

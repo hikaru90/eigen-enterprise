@@ -5848,6 +5848,7 @@
   "invoices_event_finalized": "Fertiggestellt",
   "invoices_event_received": "Eingegangen",
   "invoices_event_read": "Angaben ausgelesen",
+  "invoices_event_suggested_failed": "Vorschläge fehlgeschlagen",
   "invoices_event_suggested": "Vorschläge gemacht",
   "invoices_event_recorded": "Gebucht",
   "invoices_event_paid": "Zahlung eingetragen",
