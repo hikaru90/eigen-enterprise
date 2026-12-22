@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Archive, Bell, CalendarDays, ChevronDown, Inbox, Mail, Palette, Plus, Search, Settings, Trash2, Users } from '@lucide/svelte'
+  import { docTitle } from '$lib/shell/title'
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
   import * as Alert from '$lib/components/ui/alert'
   import { Badge } from '$lib/components/ui/badge'
@@ -66,7 +67,7 @@
 </script>
 
 <svelte:head>
-  <title>Kit · eigenEnterprise</title>
+  <title>{docTitle('Kit')}</title>
 </svelte:head>
 
 {#snippet section(title: string, note: string, body: import('svelte').Snippet)}
