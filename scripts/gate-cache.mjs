@@ -31,6 +31,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -84,7 +85,14 @@ export function worktreeTree({ excludePlan }) {
   try {
     // Start from the real index so `git add -A` can reuse its stat cache (only changed files are hashed).
     const real = git(['rev-parse', '--path-format=absolute', '--git-path', 'index'])
-    if (existsSync(real)) copyFileSync(real, index)
+    if (existsSync(real)) {
+      copyFileSync(real, index)
+      // Keep the real index's mtime: git trusts an entry's stat only while the file is older than
+      // the index ("racily clean" otherwise). A fresh copy is newer than every file, so a same-size
+      // edit within the entry's second (x→y in plan/progress.md) went unseen and a step was skipped.
+      const { atime, mtime } = statSync(real)
+      utimesSync(index, atime, mtime)
+    }
     const env = { ...cleanEnv(), GIT_INDEX_FILE: index }
     git(['add', '-A', '--', '.'], { cwd: root, env })
     if (excludePlan)
