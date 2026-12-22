@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { lockedBundleDir, readModulesLock } from '../scripts/modules-lock-file.mjs'
+import { KERNEL_DATE_TOOL_NAMES } from '$lib/kernel/date-tools'
 import { KERNEL_INVOICE_TOOL_NAMES } from '$lib/kernel/invoice-tools'
 import { officialManifestsFromSource } from '$lib/module-host/source'
 import { brainWikiContradicts, brainWikiDeservesPage, brainWikiFileWorthy, brainWikiGap, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from '$lib/server/brain/wiki/decision-kinds'
@@ -241,8 +242,8 @@ describe('the decision kinds catalog', () => {
     expect(new Set(kinds.map((k) => k.id)).size).toBe(kinds.length)
     // Official modules (traces …) load from their bundles; their manifests come from source here.
     const manifests = [...moduleManifests, ...(await officialManifestsFromSource())]
-    // The invoices are the kernel's own (invoice-tools.ts), next to the archive.
-    const kernelNamespaces = KERNEL_INVOICE_TOOL_NAMES.map((n) => n.split('.')[0])
+    // The kernel's own: the invoices (invoice-tools.ts, next to the archive) and the described dates (date-tools.ts).
+    const kernelNamespaces = [...KERNEL_INVOICE_TOOL_NAMES, ...KERNEL_DATE_TOOL_NAMES].map((n) => n.split('.')[0])
     const moduleIds = new Set([...manifests.flatMap((m) => [m.id, ...(m.toolNamespaces ?? [])]), ...kernelNamespaces])
     for (const kind of kinds) {
       expect(DECISION_STATUSES).toContain(kind.status)

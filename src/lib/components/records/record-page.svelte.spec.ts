@@ -57,6 +57,18 @@ describe('RecordPage', () => {
     expect(onEdit).toHaveBeenCalledWith('d1', 'next', 'Countersign')
   })
 
+  it('saves a date chosen in the calendar, and closes', async () => {
+    const { onEdit } = setup()
+    await byCss('[data-testid="record-field"][data-attribute="close"]').getByRole('button').first().click()
+    await expect.element(page.getByTestId('records-editor-input')).toBeInTheDocument()
+    ;(document.querySelector('[data-slot=date-field-open]') as HTMLButtonElement).click()
+    await expect.element(page.getByTestId('records-editor-input-calendar')).toBeVisible()
+    await userEvent.click(document.querySelectorAll('[data-bits-day]:not([data-outside-month])')[9]!)
+    expect(onEdit).toHaveBeenCalledOnce()
+    expect(onEdit).toHaveBeenCalledWith('d1', 'close', expect.stringMatching(/^\d{4}-\d{2}-10$/))
+    await expect.element(page.getByTestId('records-edit-popover')).not.toBeInTheDocument()
+  })
+
   it('never offers to edit a read-only or AI field', async () => {
     setup()
     const summary = byCss('[data-testid="record-field"][data-attribute="summary"]')

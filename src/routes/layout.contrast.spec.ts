@@ -306,6 +306,14 @@ describe('global type, focus and motion', () => {
     expect(m![1]).toMatch(/scroll-behavior:\s*auto !important/)
   })
 
+  /** A field's edge is soft on purpose (owner 2026-12-22); a person who asks their system for contrast gets the 3:1 line. */
+  it('gives fields the clear --input line when the system asks for more contrast', () => {
+    const m = css.match(/@media \(prefers-contrast: more\)\s*\{([\s\S]*?)\n {2}\}/)
+    expect(m, 'more-contrast block').not.toBeNull()
+    expect(m![1]).toMatch(/--field-line:\s*var\(--input\)/)
+    expect(m![1]).toMatch(/--field-line-box:\s*var\(--input\)/)
+  })
+
   it('citation chips stay at the 13px floor', () => {
     for (const m of css.matchAll(/\.chat-citation(?:--block)?\s*\{([^}]*)\}/g)) {
       const size = m[1].match(/font-size:\s*([^;]+);/)

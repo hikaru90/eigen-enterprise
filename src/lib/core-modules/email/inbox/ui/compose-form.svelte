@@ -596,7 +596,7 @@
         type="file"
         multiple
         onchange={pickFiles}
-        class="text-sm file:mr-3 file:rounded-md file:border file:border-input file:bg-background file:px-2.5 file:py-1 file:text-sm"
+        class="text-sm file:mr-3 file:rounded-(--button-radius-xs) file:border-0 file:bg-secondary file:text-secondary-foreground file:px-2.5 file:py-1 file:text-sm"
         data-testid="compose-attachments"
       />
     </div>

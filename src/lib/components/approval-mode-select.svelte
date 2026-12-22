@@ -53,7 +53,7 @@
         role="combobox"
         aria-label={m.ui_approval_mode_label()}
         data-testid="approval-mode"
-        class="surface-light h-7 gap-1 rounded-full border-0 bg-[#f4f4f4] pr-2 pl-3 text-xs font-medium dark:bg-[#2f3b47]"
+        class="h-7 gap-1 pr-2 pl-3 text-xs font-medium"
       >
         {labelOf(current)}
       </Select.Trigger>

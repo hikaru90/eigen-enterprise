@@ -1,5 +1,5 @@
 {
-  "coreApi": "1.20.0",
+  "coreApi": "1.21.0",
   "events": [
     {
       "module": "members",
@@ -17892,6 +17892,69 @@
       "permission": {
         "roles": [
           "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "description": "one date in the person’s own words, any language, e.g. \"next Friday\", \"in six weeks\", \"3 March 1985\"",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "IANA zone the words are meant in, e.g. Europe/Berlin",
+            "type": "string"
+          },
+          "with_time": {
+            "description": "also read a time of day, to the nearest quarter of an hour",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text",
+          "time_zone"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "dates.parse",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "day",
+          "time"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
           "member"
         ]
       }

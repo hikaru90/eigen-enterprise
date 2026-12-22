@@ -5938,5 +5938,19 @@
   "invp_unknown_profile": "sie nennt ihren Standard nicht",
   "invp_partly_prepaid": "ein Teil davon ist schon bezahlt",
   "invp_credit_note": "es ist eine Gutschrift, ihre Beträge zählen als Minus",
-  "invp_shortened": "einige Texte oder Beträge wurden gekürzt"
+  "invp_shortened": "einige Texte oder Beträge wurden gekürzt",
+  "date_field_pick": "Datum wählen",
+  "date_field_words_label": "Datum beschreiben",
+  "date_field_words_placeholder": "z. B. nächsten Freitag",
+  "date_field_words_time_placeholder": "z. B. morgen um 15 Uhr",
+  "date_field_set": "Setzen",
+  "date_field_reading": "Liest…",
+  "date_field_not_found": "Darin steckt kein Datum. Versuch „in zwei Wochen“ oder „3. März“.",
+  "date_field_failed": "Das Datum konnte gerade nicht gelesen werden. Wähl es im Kalender.",
+  "date_field_outside": "{date} ist hier nicht wählbar.",
+  "date_field_time": "Uhrzeit",
+  "date_field_done": "Fertig",
+  "date_field_today": "Heute",
+  "date_field_clear": "Leeren",
+  "ai_usage_task_decisions_date_words": "Datum aus einer Beschreibung"
 }

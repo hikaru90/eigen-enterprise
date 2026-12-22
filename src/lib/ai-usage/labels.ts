@@ -89,6 +89,7 @@ const TASKS: Readonly<Record<AiTaskId, (o: In) => string>> = {
   'brain.wiki_file': (o) => m.ai_usage_task_brain_wiki_file({}, o),
   'brain.wiki_embedding': (o) => m.ai_usage_task_brain_wiki_embedding({}, o),
   'decisions.judge': (o) => m.ai_usage_task_decisions_judge({}, o),
+  'decisions.date_words': (o) => m.ai_usage_task_decisions_date_words({}, o),
   'calls.brain_answer': (o) => m.ai_usage_task_calls_brain_answer({}, o),
   'calls.brain_recap': (o) => m.ai_usage_task_calls_brain_recap({}, o),
   'calls.transcript_summary': (o) => m.ai_usage_task_calls_transcript_summary({}, o),

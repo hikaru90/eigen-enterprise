@@ -5938,5 +5938,19 @@
   "invp_unknown_profile": "it does not say which standard it follows",
   "invp_partly_prepaid": "part of it is already paid",
   "invp_credit_note": "it is a credit note, so its amounts count as minus",
-  "invp_shortened": "some texts or amounts were shortened"
+  "invp_shortened": "some texts or amounts were shortened",
+  "date_field_pick": "Pick a date",
+  "date_field_words_label": "Describe the date",
+  "date_field_words_placeholder": "e.g. next Friday",
+  "date_field_words_time_placeholder": "e.g. tomorrow at 3 pm",
+  "date_field_set": "Set",
+  "date_field_reading": "Reading…",
+  "date_field_not_found": "No date found in that. Try “in two weeks” or “3 March”.",
+  "date_field_failed": "The date could not be read right now. Pick it in the calendar.",
+  "date_field_outside": "{date} can’t be chosen here.",
+  "date_field_time": "Time",
+  "date_field_done": "Done",
+  "date_field_today": "Today",
+  "date_field_clear": "Clear",
+  "ai_usage_task_decisions_date_words": "Dates from a description"
 }

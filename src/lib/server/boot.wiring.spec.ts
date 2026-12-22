@@ -400,6 +400,8 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'shell.attention',
   // Wish b932e322: quick search (the ⌘K spotlight) for every member.
   'search.quick',
+  // Owner 2026-12-22: the date field's plain-language box.
+  'dates.parse',
   'org.chart',
   'org.set_position',
   // W2: the company graph's reads, as the member (access keys before ranking).

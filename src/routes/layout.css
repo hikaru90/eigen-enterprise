@@ -61,6 +61,14 @@
     --border: rgb(0 0 0 / 8%);
     --input: rgb(0 0 0 / 47%);
     /* Slate navy from the reference board: calm, AA on every light surface. */
+    /* A form field (components/ui/field-surface.ts, owner 2026-12-22): the buttons' light plus a hairline all
+       round, so its top edge shows on a white card too. A checkbox / radio is small: its line is a step clearer. */
+    --field-light:
+      inset 0 1.5px 1px rgb(255 255 255 / 100%), inset 0 0 2px 1px rgb(255 255 255 / 45%),
+      0 0.5px 0 0.5px rgb(0 0 0 / 12%), 0 2px 4px rgb(0 0 0 / 8%);
+    --field-line: rgb(0 0 0 / 8%);
+    --field-line-box: rgb(0 0 0 / 24%);
+    --field-hover: #eeeeee;
     --ring: #2f3a52;
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
@@ -253,6 +261,25 @@
   button:disabled,
   [role='button'][aria-disabled='true'] {
     cursor: not-allowed;
+  }
+
+  /* Composed on the element, so a scope's own light / line counts (dark, .marketing-light-theme, .ink-scope). */
+  input,
+  textarea,
+  select,
+  [data-slot] {
+    --field-shadow: 0 0 0 1px var(--field-line), var(--field-light);
+    --field-shadow-box: 0 0 0 1px var(--field-line-box), var(--field-light);
+  }
+  /* The system asks for more contrast: fields get the clear 3:1 line. */
+  @media (prefers-contrast: more) {
+    input,
+    textarea,
+    select,
+    [data-slot] {
+      --field-line: var(--input);
+      --field-line-box: var(--input);
+    }
   }
 
   input,
@@ -747,6 +774,12 @@
   --success: oklch(0.75 0.09 152);
   --border: rgb(255 255 255 / 9%);
   --input: rgb(255 255 255 / 37%);
+  --field-light:
+    inset 0 1px 1px rgb(255 255 255 / 12%), inset 0 0 2px 1px rgb(255 255 255 / 3%),
+    0 0.5px 0 0.5px rgb(0 0 0 / 30%), 0 2px 4px rgb(0 0 0 / 20%);
+  --field-line: rgb(255 255 255 / 9%);
+  --field-line-box: rgb(255 255 255 / 24%);
+  --field-hover: #293f52;
   --ring: #70b9ee;
   --chart-1: oklch(0.8 0 0);
   --chart-2: oklch(0.68 0 0);
@@ -929,6 +962,12 @@
     --success: oklch(0.5 0.14 150);
     --border: rgb(0 0 0 / 8%);
     --input: rgb(0 0 0 / 47%);
+    --field-light:
+      inset 0 1.5px 1px rgb(255 255 255 / 100%), inset 0 0 2px 1px rgb(255 255 255 / 45%),
+      0 0.5px 0 0.5px rgb(0 0 0 / 12%), 0 2px 4px rgb(0 0 0 / 8%);
+    --field-line: rgb(0 0 0 / 8%);
+    --field-line-box: rgb(0 0 0 / 24%);
+    --field-hover: #eeeeee;
     --ring: #2f3a52;
     /* The app shell's sidebar sits inside this light wrapper: its tokens must
        be light too, or the system dark theme paints a dark sidebar under
@@ -1018,6 +1057,12 @@
     --success: oklch(0.75 0.16 150);
     --border: rgb(255 255 255 / 10%);
     --input: rgb(255 255 255 / 40%);
+    --field-light:
+      inset 0 1px 1px rgb(255 255 255 / 12%), inset 0 0 2px 1px rgb(255 255 255 / 3%),
+      0 0.5px 0 0.5px rgb(0 0 0 / 30%), 0 2px 4px rgb(0 0 0 / 20%);
+    --field-line: rgb(255 255 255 / 9%);
+    --field-line-box: rgb(255 255 255 / 24%);
+    --field-hover: #1f1f1f;
     --ring: #a9b4cc;
     --sidebar: #000000;
     --sidebar-foreground: #f2f2f2;

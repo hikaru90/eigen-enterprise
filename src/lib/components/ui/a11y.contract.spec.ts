@@ -24,6 +24,12 @@ function sources(dir: string): { file: string; text: string }[] {
 
 const all = sources(uiDir)
 
+/** A primitive's classes, with the shared field look it wears (field-surface.ts) read in. */
+function styleOf(file: string): string | undefined {
+  const text = all.find((s) => s.file === file)?.text
+  return text?.includes('fieldStates,') ? text + all.find((s) => s.file === 'field-surface.ts')!.text : text
+}
+
 function offenders(pattern: RegExp): string[] {
   return all.flatMap(({ file, text }) =>
     text
@@ -80,9 +86,10 @@ describe('ui primitives: accessibility contract', () => {
       'switch/switch.svelte',
       'radio-group/radio-group-item.svelte',
       'select/select-trigger.svelte',
+      'native-select/native-select.svelte',
       'tabs/tabs-trigger.svelte',
     ]) {
-      const text = all.find((s) => s.file === file)?.text
+      const text = styleOf(file)
       expect(text, file).toBeDefined()
       expect(text, file).toMatch(/focus-visible:ring-(1|2)\b/)
       expect(text, file).toMatch(/focus-visible:ring-ring\b/)

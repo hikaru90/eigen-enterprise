@@ -26,6 +26,7 @@ import { KERNEL_DASHBOARD_TOOL_NAMES } from './dashboard-tools'
 import { KERNEL_GREETING_TOOL_NAMES } from './greeting-tools'
 import { KERNEL_SHELL_TOOL_NAMES } from './shell-tools'
 import { KERNEL_PATTERN_TOOL_NAMES } from './pattern-tools'
+import { KERNEL_DATE_TOOL_NAMES } from './date-tools'
 import { KERNEL_SEARCH_TOOL_NAMES } from './search-tools'
 import { KERNEL_SECURITY_TOOL_NAMES } from './security-tools'
 import { KERNEL_LEDGER_TOOL_NAMES } from './ledger-tools'
@@ -78,9 +79,10 @@ export const kernelManifest: ModuleManifest = {
   // `archive`: the GoBD archive: list, read, archive, amend, void, link, holds, settings, verify (archive-tools.ts, A1).
   // `security`: the read-only checks of this install, Settings → Security (security-tools.ts).
   // `search`: quick search, the ⌘K spotlight's results (search-tools.ts, wish b932e322).
+  // `dates`: a date in plain language → the date (date-tools.ts), the date field's yellow box.
   // `shell`: the sidebar's numbers and marks, what waits for the person in each part of the app (shell-tools.ts).
   // `invoices`: invoices sent and received, payments, filed marks, the yearly export (invoice-tools.ts, S1).
-  toolNamespaces: [KERNEL_MODULE_ID, 'settings', 'notifications', 'decisions', 'dashboard', 'search', 'security', 'shell', 'ledger', 'archive', 'invoices'],
+  toolNamespaces: [KERNEL_MODULE_ID, 'settings', 'notifications', 'decisions', 'dashboard', 'search', 'dates', 'security', 'shell', 'ledger', 'archive', 'invoices'],
   tools: [
     ...KERNEL_ADMIN_TOOL_NAMES,
     ...KERNEL_SETTINGS_TOOL_NAMES,
@@ -103,6 +105,7 @@ export const kernelManifest: ModuleManifest = {
     ...KERNEL_DECISION_TOOL_NAMES,
     ...KERNEL_PATTERN_TOOL_NAMES,
     ...KERNEL_SEARCH_TOOL_NAMES,
+    ...KERNEL_DATE_TOOL_NAMES,
     ...KERNEL_DASHBOARD_TOOL_NAMES,
     ...KERNEL_GREETING_TOOL_NAMES,
     ...KERNEL_SHELL_TOOL_NAMES,

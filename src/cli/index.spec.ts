@@ -335,6 +335,7 @@ describe('runCli: happy paths through the full registry pipeline', () => {
           'dashboard.patterns',
           'dashboard.patterns_refresh',
           'search.quick',
+          'dates.parse',
           'dashboard.inbox',
           'dashboard.sections',
           'dashboard.set_sections',

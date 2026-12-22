@@ -456,6 +456,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/thoughts/[thoughtId] PATCH': tool('memory.set_thought_status'),
   '/api/thoughts/[thoughtId]/text-files POST': tool('memory.link_text_file'),
   '/api/thoughts/[thoughtId]/text-files/[fileId] DELETE': tool('memory.unlink_text_file'),
+  '/api/dates/parse POST': tool('dates.parse'),
   '/api/timeline/parse-date-range POST': noEffect(
     'A helper: parses a typed date range for the timeline filter.',
   ),

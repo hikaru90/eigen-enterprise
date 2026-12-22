@@ -70,9 +70,11 @@ const SERVER_ONLY = (p) => p.split('/').includes('server') || /\.server\.[a-z]+$
  * Command (+ input-group), Toggle Group, Field, Button Group and Badge take the kit to 234 files / ~616 KB.
  * Raised 2026-12-21 (owner: shadcn for everything — The kit): Heading/Text, Avatar, Item, Empty, Kbd and
  * Spinner take it to 291 files / ~659 KB; 340 leaves room for the kit's next parts (Sheet, Tooltip use).
+ * Raised 2026-12-22 (owner: the date picker is shadcn's Calendar, in every date field): Calendar and the date
+ * field add 21 small files, 359 files / ~735 KB.
  */
-export const MAX_FILES = 340
-export const MAX_BYTES = 760_000
+export const MAX_FILES = 400
+export const MAX_BYTES = 800_000
 const PARAGLIDE = '$lib/paraglide/'
 /**
  * SvelteKit's generated route types. A module repo has no route manifest, so a type-only import of it

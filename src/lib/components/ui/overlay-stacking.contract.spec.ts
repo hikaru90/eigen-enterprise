@@ -45,6 +45,15 @@ describe('overlay stacking contract', () => {
     expect(content).toContain('z-[60]')
   })
 
+  it.each(['popover/popover-content', 'select/select-content', 'dropdown-menu/dropdown-menu-content', 'dropdown-menu/dropdown-menu-sub-content'])(
+    'opens %s over a dialog (z-[70])',
+    (file) => {
+      const classes = readUi(`${file}.svelte`)
+      expect(classes).toContain('z-[70]')
+      expect(classes).not.toContain('z-50')
+    },
+  )
+
   it('stacks AlertDialog above drawer at z-[60] (confirm-over-drawer)', () => {
     const overlay = defaultClassLiteral(readUi('alert-dialog/alert-dialog-overlay.svelte'))
     const content = defaultClassLiteral(readUi('alert-dialog/alert-dialog-content.svelte'))

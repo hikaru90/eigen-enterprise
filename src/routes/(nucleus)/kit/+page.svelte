@@ -16,6 +16,7 @@
   import * as Item from '$lib/components/ui/item'
   import { Kbd } from '$lib/components/ui/kbd'
   import { Label } from '$lib/components/ui/label'
+  import { NativeSelect } from '$lib/components/ui/native-select'
   import * as Popover from '$lib/components/ui/popover'
   import * as RadioGroup from '$lib/components/ui/radio-group'
   import { SearchField } from '$lib/components/ui/search-field'
@@ -348,13 +349,33 @@
             </Select.Content>
           </Select.Root>
         </div>
+        <div class="flex min-w-0 flex-col gap-2">
+          <Label for="kit-native">NativeSelect</Label>
+          <NativeSelect id="kit-native" containerClass="w-full" value="website">
+            <optgroup label="Apps">
+              <option value="console">Console</option>
+              <option value="website">Website</option>
+            </optgroup>
+            <optgroup label="Not ready">
+              <option value="shop" disabled>Shop</option>
+            </optgroup>
+          </NativeSelect>
+        </div>
+        <div class="flex min-w-0 flex-col gap-2">
+          <Label for="kit-date">Date</Label>
+          <Input id="kit-date" type="date" value="2026-12-22" />
+        </div>
+        <div class="flex min-w-0 flex-col gap-2">
+          <Label for="kit-when">Date and time</Label>
+          <Input id="kit-when" type="datetime-local" value="2026-12-22T15:30" />
+        </div>
         <div class="flex min-w-0 flex-col gap-2 @2xl:col-span-2">
           <Label for="kit-note">Textarea</Label>
           <Textarea id="kit-note" placeholder="Write a note…" />
         </div>
       </div>
     {/snippet}
-    {@render section('Input · Textarea · Field · SearchField · Select', 'Forms (Input 52, Label 43, Textarea 17, SearchField 11 imports).', inputs)}
+    {@render section('Input · Textarea · Field · SearchField · Select · Date', 'Forms (Input 52, Label 43, Textarea 17, SearchField 11 imports).', inputs)}
 
     {#snippet choices()}
       <div class="flex min-w-0 flex-col gap-3">

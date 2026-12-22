@@ -202,7 +202,8 @@
 <div class="relative min-w-0 flex-1">
   <div
     bind:this={anchor}
-    class="flex min-h-8 w-full min-w-0 flex-wrap items-center gap-1 rounded-md border border-input bg-transparent px-1.5 py-1 text-sm focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring"
+    data-slot="recipients"
+    class="flex min-h-8 w-full min-w-0 flex-wrap items-center gap-1 rounded-(--button-radius) border-0 bg-card px-1.5 py-1 text-sm shadow-(--field-shadow) focus-within:ring-2 focus-within:ring-ring"
     data-testid="{testid}-chips"
   >
     {#each chips as chip, i (chip)}

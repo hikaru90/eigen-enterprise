@@ -48,6 +48,7 @@ import { createSecurityTools, KERNEL_SECURITY_TOOL_NAMES, type SecurityPort } fr
 import { createLedgerTools, KERNEL_LEDGER_TOOL_NAMES, type LedgerPort } from './ledger-tools'
 import { createInvoiceTools, KERNEL_INVOICE_TOOL_NAMES, type InvoicesPort } from './invoice-tools'
 import { createArchiveTools, KERNEL_ARCHIVE_TOOL_NAMES, type ArchivePort } from './archive-tools'
+import { createDateTools, KERNEL_DATE_TOOL_NAMES, type ParseDatePort } from './date-tools'
 import { createSearchTools, KERNEL_SEARCH_TOOL_NAMES, type QuickSearchPort } from './search-tools'
 import { createDashboardTools, KERNEL_DASHBOARD_TOOL_NAMES, type DashboardPort } from './dashboard-tools'
 import { createGreetingTools, KERNEL_GREETING_TOOL_NAMES, type GreetingPort } from './greeting-tools'
@@ -114,6 +115,8 @@ export type RegisterAdminToolsOptions = {
   patterns?: PatternsPort
   /** Overrides the live quick-search sources (tests inject fakes). */
   search?: QuickSearchPort
+  /** Reading a date in plain language (dates.parse); specs pass a fake. */
+  dates?: ParseDatePort
   /** Overrides the live dashboard port (tests inject fakes). */
   dashboard?: DashboardPort
   /** Overrides the live dashboard-greeting port (tests inject fakes). */
@@ -172,6 +175,7 @@ export async function registerAdminTools(
       ...KERNEL_DECISION_TOOL_NAMES,
       ...KERNEL_PATTERN_TOOL_NAMES,
       ...KERNEL_SEARCH_TOOL_NAMES,
+      ...KERNEL_DATE_TOOL_NAMES,
       ...KERNEL_DASHBOARD_TOOL_NAMES,
       ...KERNEL_GREETING_TOOL_NAMES,
       ...KERNEL_SHELL_TOOL_NAMES,
@@ -219,6 +223,7 @@ export async function registerAdminTools(
     ...createDecisionTools({ port: options.decisions ?? liveDecisionsPort() }),
     ...createPatternTools({ port: options.patterns ?? livePatternsPort() }),
     ...createSearchTools({ port: options.search ?? liveSearchPort() }),
+    ...createDateTools({ port: options.dates ?? liveDatesPort() }),
     ...createDashboardTools({ port: options.dashboard ?? liveDashboardPort() }),
     ...createGreetingTools({ port: options.greeting ?? liveGreetingPort() }),
     ...createShellTools({ port: options.shellAttention ?? liveShellAttentionPort() }),
@@ -676,6 +681,13 @@ async function listApprovalsFromDb(
     ...(row.decidedAt === null ? {} : { decidedAt: row.decidedAt.toISOString() }),
     ...(row.consumedAt ? { consumedAt: row.consumedAt.toISOString() } : {}),
   }))
+}
+
+/** Reading a date in plain language (dates.parse), loaded on first use. */
+function liveDatesPort(): ParseDatePort {
+  return {
+    parse: async (ctx, input) => (await import('$lib/server/dates/parse')).parseDateWords({ userId: ctx.principal.id, ...input }),
+  }
 }
 
 /** The live quick-search sources (the ⌘K spotlight), loaded on first use. */

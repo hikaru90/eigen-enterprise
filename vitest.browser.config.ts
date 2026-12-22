@@ -157,6 +157,8 @@ export default defineConfig({
       'src/lib/components/page/page-header.svelte.spec.ts',
       'src/lib/components/page/company-header.svelte.spec.ts',
       'src/lib/components/ui/info-popover.svelte.spec.ts',
+      'src/lib/components/ui/native-select/native-select.svelte.spec.ts',
+      'src/lib/components/ui/date-field/date-field.svelte.spec.ts',
       'src/lib/components/page/status-pill.svelte.spec.ts',
       'src/lib/components/page/pill-tabs.svelte.spec.ts',
       'src/lib/components/ui/info-popover.svelte.spec.ts',

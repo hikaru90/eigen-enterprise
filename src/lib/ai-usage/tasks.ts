@@ -123,6 +123,7 @@ export const AI_TASKS = {
   'brain.wiki_embedding': { product: 'brain', label: 'Company wiki search embeddings', reasoning: 'none' },
 
   'decisions.judge': { product: 'decisions', label: 'Decision model calls', reasoning: 'none' },
+  'decisions.date_words': { product: 'decisions', label: 'Dates from a description', reasoning: 'none' },
 
   'calls.brain_answer': { product: 'calls', label: 'Answers in calls', op: 'call_brain_answer', reasoning: 'low' },
   'calls.brain_recap': { product: 'calls', label: 'Call recaps', op: 'call_brain_recap', reasoning: 'low' },

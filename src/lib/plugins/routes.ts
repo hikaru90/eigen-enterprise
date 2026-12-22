@@ -146,6 +146,8 @@ export const CORE_ROUTES: readonly string[] = [
   '/ledger',
   // What changed in each release (kernel.whats_new over src/lib/changelog.ts): the core's, for everyone.
   '/whats-new',
+  // The kit gallery: every component of the core's UI kit.
+  '/kit',
   // The generic module page; each plugin's /m/<id> belongs to that plugin.
   '/m',
   // An official module's embed actions (plan/phase-module-releases.md §11): the embed host checks
@@ -198,6 +200,8 @@ export const CORE_ROUTES: readonly string[] = [
   '/api/profile',
   '/api/push',
   '/api/scheduled-tasks',
+  // The date field's plain-language box (dates.parse): part of the kit.
+  '/api/dates',
   // Quick search, the ⌘K spotlight's results (search.quick, wish b932e322): part of the shell.
   '/api/search',
   '/api/session',

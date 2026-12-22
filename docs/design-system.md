@@ -257,12 +257,19 @@ A new `svelte` version refuses every bundle compiled with the old one until it i
 | a key hint | `Kbd` | — |
 | loading | `Spinner` / `Skeleton` | — |
 | a form field | `Field` + `Input`/`NativeSelect`/`Select`/`Textarea`/`Switch`/`Checkbox`/`RadioGroup` | never a raw `<input>`, `<select>` or `<textarea>` (kit rule `hand-built-field`); `NativeSelect` for a plain list of words, `Select` when an option has an icon or description; an editing canvas's cell or caret field carries `data-canvas-field` |
+| a drop-down | `NativeSelect` | a real `<select>` (name, value, `onchange`, `required`) that opens the app's own glass menu, never the browser's; `size="xs"` only in a tight row |
+| a date (and time) | `Input type="date"` / `type="datetime-local"` | shadcn's date picker: Popover + `Calendar`, with the yellow AI box on top to describe the date in words (`dates.parse`; signed-in app only). Same value, name, `min`/`max` and events as the browser's input; an inline editor saves in `onpick`. A time alone is typed |
 | a big figure (stat tile, amount) | `Text size="display"` / `type-display` | 28px, never words |
 | a person chip | `Badge` with a `UserAvatar size="sm"` first | the badge tightens its inset itself |
 
 The type scale (`Heading`/`Text`, or the `type-*` utilities inside a kit part): **display** 28px medium (a big figure — a stat tile's number, an amount — never words) · **title** 22px medium ·
 **section** 15px medium · **label** 14px medium · **body** 14px · **small** 12px · **mono** 12px. No
 `text-[…px]`, `text-base/lg/xl…`, `leading-*` or `tracking-*` nudges outside the kit.
+
+**The field look** (owner 2026-12-22, `ui/field-surface.ts`): every field is a card fill with the buttons' light and
+corners and a soft hairline (`--field-shadow`, tokens in `layout.css`) — no dark outline, none hand-drawn. The hairline
+is lighter than the 3:1 of WCAG 1.4.11 on purpose; a person whose system asks for more contrast
+(`prefers-contrast: more`) gets the 3:1 `--input` line. Menus, pickers and popovers sit at `z-[70]`, over dialogs (60).
 
 ### Alignment: flexbox, always
 
