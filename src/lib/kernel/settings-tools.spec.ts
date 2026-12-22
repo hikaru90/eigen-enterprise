@@ -70,6 +70,11 @@ function makePort() {
       applied.push({ change, actor })
       if (change.setting === 'company_name') current = view({ company: { name: change.value, hasLogo: false } })
     },
+    models: async (query) =>
+      [
+        { id: 'gpt-5', kinds: null, voices: [], chat: true },
+        { id: 'tts-1', kinds: ['tts' as const], voices: ['alloy'], chat: false },
+      ].filter((o) => o.id.includes(query)),
   }
   return { port, applied, modelCalls }
 }
@@ -88,7 +93,7 @@ function makeRegistry(mode: 'ask' | 'reasonable' | 'allow_all' = 'allow_all') {
 }
 
 describe('settings tools surface', () => {
-  it('is exactly kernel.whoami, settings.get, settings.update', () => {
+  it('is exactly kernel.whoami, settings.get, settings.ai_models, settings.update', () => {
     const { port } = makePort()
     const tools = createSettingsTools({ port, approvalMode: new InMemoryApprovalModeStore('ask') })
     expect(tools.map((t) => t.name)).toEqual([...KERNEL_SETTINGS_TOOL_NAMES])
@@ -119,6 +124,14 @@ describe('kernel.whoami', () => {
     const out = (await registry.execute('kernel.whoami', {}, bareAgent)) as Record<string, unknown>
     expect(modelCalls).toEqual(['orchestrator'])
     expect(out.actingUser).toBeNull()
+  })
+})
+
+describe('settings.ai_models', () => {
+  it("lists the own provider's models for one category", async () => {
+    const { registry } = makeRegistry()
+    await expect(registry.execute('settings.ai_models', { slot: 'chat' }, agent)).resolves.toEqual({ total: 1, models: [{ id: 'gpt-5', voices: [] }] })
+    await expect(registry.execute('settings.ai_models', { slot: 'tts', query: 'tts' }, agent)).resolves.toEqual({ total: 1, models: [{ id: 'tts-1', voices: ['alloy'] }] })
   })
 })
 

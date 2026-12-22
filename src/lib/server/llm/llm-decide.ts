@@ -8,7 +8,10 @@ import { LlmHttpError, LlmNotConfiguredError, LlmTimeoutError } from './errors'
 import { gatewayReportedCostUsdForLog } from './gateway-cost'
 import { gatewayHostFromBaseUrl } from './llm-client'
 import { assertGatewayCallWithinMemberDailyCap } from './member-daily-cap'
-import { opperDecisionsUrl } from './opper'
+import { endpointModels } from './endpoint-models'
+import { isPoolModel } from './model-pool'
+import { isOpperBase, opperDecisionsUrl } from './opper'
+import { chatDecisionAnswer, chatDecisionBody } from './own-endpoint'
 import { resolveSlot, type SlotTarget } from './slots'
 
 /**
@@ -25,6 +28,10 @@ import { resolveSlot, type SlotTarget } from './slots'
  *       usage: { input_tokens, output_tokens, … }, id, provider }
  * The cost is reported only in the `x-opper-cost` header. Many questions per call (one state).
  * Other question types exist (score, box, noul); only `choice` is used here.
+ *
+ * On the company's own key the decision model is the company's choice (owner, 2026-12-22): a decision
+ * model on the provider's Decisions API (`<base>/decisions`, the same body and answer), or any chat
+ * model, asked through a strict JSON schema (own-endpoint.ts).
  *
  * The state is never logged (it may be a private mail or a Memory thought): the cost row names
  * the caller's context and the number of questions only.
@@ -82,6 +89,20 @@ export type LlmDecideDeps = {
     entry: { provider: string; gatewayHost: string; operation: string; task: AiTaskId; model: string; baseCostUsd: number; context: string; errorMessage?: string; durationMs: number; attempt: number; outcome: 'ok' | 'error' },
   ) => Promise<void>
   now: () => number
+  /** How the slot's model is asked; eigenInference always on Opper's Decisions API. */
+  decisionApi?: (target: SlotTarget) => Promise<DecisionApi>
+}
+
+export type DecisionApi = 'opper' | 'decisions' | 'chat'
+
+/** What the company's provider serves the chosen model on, from its own model list. */
+export async function ownDecisionApi(target: SlotTarget, list: typeof endpointModels = endpointModels): Promise<DecisionApi> {
+  if (target.source === 'eigeninference') return 'opper'
+  const row = (await list(target.config)).find((m) => m.id === target.route)
+  if (isOpperBase(target.config.baseUrl)) {
+    return isPoolModel('decision', target.model ?? '') || row?.chat === false ? 'opper' : 'chat'
+  }
+  return row?.kinds?.includes('decision') ? 'decisions' : 'chat'
 }
 
 export const liveLlmDecideDeps: LlmDecideDeps = {
@@ -90,6 +111,7 @@ export const liveLlmDecideDeps: LlmDecideDeps = {
   fetch: (...args) => fetch(...args),
   logCall: (userId, entry) => logActivityCall(getDb(), userId, entry),
   now: () => Date.now(),
+  decisionApi: (target) => ownDecisionApi(target),
 }
 
 /** A decision request's time: a base plus an allowance per question, capped (wish 9c014cdd). */
@@ -197,18 +219,15 @@ async function llmDecideInTrace(
   await deps.capCheck(input.userId)
   const target = await deps.resolve(input.userId)
   if (!target.model || !target.route) throw new LlmNotConfiguredError('The decision slot resolved without a model.')
-  if (target.pool !== 'opper') {
-    throw new LlmNotConfiguredError(
-      `Decisions run on Opper's API only; this company's decision slot resolved to ${target.pool ?? target.config.provider}. Use eigenInference or an Opper endpoint under Settings → AI provider → Advanced.`,
-    )
-  }
-  // The id the provider routes the pool model by (Opper's EU id).
+  // The id the provider routes the model by.
   const model = target.route
-  const url = opperDecisionsUrl(target.config.baseUrl)
+  const api = await (deps.decisionApi ?? ownDecisionApi)(target)
+  const base = target.config.baseUrl.replace(/\/+$/, '')
+  const url = api === 'opper' ? opperDecisionsUrl(base) : api === 'decisions' ? `${base}/decisions` : `${base}/chat/completions`
   const provider = activityProviderForLlmConfig(target.config.provider)
   const gatewayHost = gatewayHostFromBaseUrl(target.config.baseUrl)
   const context = `decide:${input.kindId} questions=${Object.keys(input.questions).length}`
-  const body = JSON.stringify({
+  const body = JSON.stringify(api === 'chat' ? chatDecisionBody(model, input.state, input.questions) : {
     model,
     state: input.state,
     questions: Object.fromEntries(
@@ -255,7 +274,7 @@ async function llmDecideInTrace(
       } catch {
         throw new DecisionResponseError(`The decision response is not JSON (HTTP ${res.status}).`)
       }
-      const parsed = parseResponse(json, input.questions)
+      const parsed = parseResponse(api === 'chat' ? chatDecisionAnswer(json, model) : json, input.questions)
       const costUsd = gatewayReportedCostUsdForLog(json, res.headers)
       const durationMs = deps.now() - started
       await deps.logCall(input.userId, {

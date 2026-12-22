@@ -13,6 +13,11 @@ import { LlmNotConfiguredError } from './errors'
 
 const COMPAT = '/compat'
 
+/** Whether a base URL is Opper's API (its path, never its host): speech and decisions there have shapes of their own. */
+export function isOpperBase(baseUrl: string): boolean {
+  return baseUrl.replace(/\/+$/, '').endsWith(`/v3${COMPAT}`)
+}
+
 function compatBase(baseUrl: string): string {
   const base = baseUrl.replace(/\/+$/, '')
   if (!base.endsWith(COMPAT)) {

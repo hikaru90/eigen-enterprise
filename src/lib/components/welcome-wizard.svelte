@@ -4,6 +4,7 @@
   import { onMount } from 'svelte'
   import { fly } from 'svelte/transition'
   import { invalidateAll } from '$app/navigation'
+  import { modelsForSlot, OWN_MODEL_SLOTS, type OwnModel } from '$lib/ai/own-models'
   import type { AiCreditView } from '$lib/ai-usage/credit'
   import AiCreditBuy from '$lib/components/ai-credit/ai-credit-buy.svelte'
   import BootOpening from '$lib/components/boot-opening.svelte'
@@ -14,7 +15,9 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import FirstRunContinue from '$lib/components/first-run-continue.svelte'
   import FirstRunSecondary from '$lib/components/first-run-secondary.svelte'
+  import ModelPicker from '$lib/components/settings/model-picker.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { Label } from '$lib/components/ui/label'
   import type { ConnectedDomain } from '$lib/domains/connected'
   import type { BoughtDomain } from '$lib/domains/contract'
   import { EMPTY_REGISTRANT, type RegistrantDefaults } from '$lib/domains/registrant-defaults'
@@ -91,6 +94,14 @@
    * Every step has a visible Continue and Back; "Skip for now" stays a muted
    * corner link — completing and skipping mean the same thing.
    */
+  type OwnSlot = (typeof OWN_MODEL_SLOTS)[number]
+  const SLOT_TEXT: Record<OwnSlot, { label: () => string; hint: () => string }> = {
+    chat: { label: () => m.settings_llm_slot_chat(), hint: () => m.settings_llm_slot_chat_hint() },
+    decision: { label: () => m.settings_llm_slot_decision(), hint: () => m.settings_llm_slot_decision_hint() },
+    embedding: { label: () => m.settings_llm_search(), hint: () => m.welcome_provider_search_hint() },
+    stt: { label: () => m.settings_llm_slot_stt(), hint: () => m.settings_llm_slot_stt_hint() },
+    tts: { label: () => m.settings_llm_slot_tts(), hint: () => m.settings_llm_slot_tts_hint() },
+  }
   type Act = 'boot' | 'hello' | 'name' | 'lines' | 'domain' | 'mail' | 'credit' | 'key'
 
   type Line = { text: string; quiet?: boolean }
@@ -141,6 +152,15 @@
   let keySecret = $state('')
   let keySaving = $state(false)
   let keyError = $state<string | null>(null)
+  /** What the provider offers, read with its key; then a model is chosen for every category. */
+  let keyOffer = $state<{ models: OwnModel[]; suggested: Record<OwnSlot, string | null>; embeddingFixed: string | null } | null>(null)
+  let keyModels = $state<Record<OwnSlot, string>>({ chat: '', decision: '', embedding: '', stt: '', tts: '' })
+  let keyVoice = $state('')
+  const keyVoices = $derived.by(() => {
+    const listed = keyOffer?.models.find((o) => o.id === keyModels.tts)
+    return listed ? listed.voices : []
+  })
+  const keyModelsFilled = $derived(OWN_MODEL_SLOTS.every((slot) => keyModels[slot] !== ''))
   // svelte-ignore state_referenced_locally
   const askKey = !providerReady && byokUiEnabled
   // svelte-ignore state_referenced_locally
@@ -476,20 +496,54 @@
     }
   }
 
-  /** Checks the company's own endpoint and key, saves them and ends the tour. */
+  async function postProvider<T>(path: string, input: Record<string, unknown>): Promise<T> {
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+    })
+    const body = (await res.json().catch(() => null)) as (T & { error?: string }) | null
+    if (!res.ok || !body) throw new Error(body?.error ?? m.welcome_provider_request_failed({ status: res.status }))
+    return body
+  }
+
+  /** The own key, first half: reads what the provider offers; the models we know well are filled in. */
   async function connectKey(e: SubmitEvent): Promise<void> {
     e.preventDefault()
     if (keySaving) return
     keySaving = true
     keyError = null
     try {
-      const res = await fetch('/api/onboarding/provider', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ provider: 'endpoint', baseUrl: keyUrl, apiKey: keySecret }),
-      })
-      const body = (await res.json().catch(() => null)) as { error?: string } | null
-      if (!res.ok) throw new Error(body?.error ?? m.welcome_provider_request_failed({ status: res.status }))
+      const offer = await postProvider<NonNullable<typeof keyOffer>>('/api/onboarding/provider/models', { baseUrl: keyUrl, apiKey: keySecret })
+      keyOffer = offer
+      for (const slot of OWN_MODEL_SLOTS) keyModels[slot] = offer.suggested[slot] ?? ''
+      if (offer.embeddingFixed) keyModels.embedding = offer.embeddingFixed
+      pickVoice()
+    } catch (err) {
+      keyError = err instanceof Error ? err.message : String(err)
+    } finally {
+      keySaving = false
+    }
+  }
+
+  /** A voice that fits the chosen speech model: its first listed one, or the usual name where the list has none. */
+  function pickVoice(): void {
+    keyVoice = keyVoices === null || !keyModels.tts ? '' : (keyVoices[0] ?? 'alloy')
+  }
+
+  function pickKeyModel(slot: OwnSlot, model: string): void {
+    keyModels[slot] = model
+    if (slot === 'tts') pickVoice()
+  }
+
+  /** The own key, second half: tries it, saves it with a model for every category and ends the tour. */
+  async function saveKeyModels(e: SubmitEvent): Promise<void> {
+    e.preventDefault()
+    if (keySaving || !keyModelsFilled) return
+    keySaving = true
+    keyError = null
+    try {
+      await postProvider('/api/onboarding/provider', { baseUrl: keyUrl, apiKey: keySecret, models: keyModels, voice: keyVoice })
       ownKeyConnected = true
       if (isSoundEnabled()) playConnectChime()
       void complete()
@@ -1013,8 +1067,44 @@
       </div>
     {:else if act === 'key'}
       <div class="mx-auto w-full max-w-md text-center" in:fly={{ y: 10 * motion, duration: 700 * motion }} data-testid="onboarding-key">
-        <Heading level={1} class="justify-center text-center text-balance">{keyHeading()}</Heading>
-        <p class="mt-4 text-sm text-balance text-muted-foreground">{m.welcome_provider_intro()}</p>
+        <Heading level={1} class="justify-center text-center text-balance">{keyOffer ? m.welcome_provider_models_title() : keyHeading()}</Heading>
+        <p class="mt-4 text-sm text-balance text-muted-foreground">{keyOffer ? m.welcome_provider_models_intro() : m.welcome_provider_intro()}</p>
+        {#if keyOffer}
+          {@const offer = keyOffer}
+          <form class="mt-8 flex flex-col gap-5 text-left" onsubmit={saveKeyModels} data-testid="onboarding-key-models">
+            {#each OWN_MODEL_SLOTS as slot (slot)}
+              <div class="flex flex-col gap-1.5">
+                <Label for="key-model-{slot}">{SLOT_TEXT[slot].label()}</Label>
+                <p class="text-xs text-muted-foreground">{SLOT_TEXT[slot].hint()}</p>
+                <ModelPicker
+                  id="key-model-{slot}"
+                  options={modelsForSlot(offer.models, slot).map((o) => o.id)}
+                  recommended={offer.suggested[slot] ? [offer.suggested[slot]] : []}
+                  value={keyModels[slot]}
+                  placeholder={m.settings_llm_model_none()}
+                  disabled={keySaving || (slot === 'embedding' && offer.embeddingFixed !== null)}
+                  onpick={(model) => pickKeyModel(slot, model)}
+                />
+              </div>
+            {/each}
+            {#if keyModels.tts && keyVoices}
+              <div class="flex flex-col gap-1.5">
+                <Label for="key-voice">{m.settings_llm_voice()}</Label>
+                <p class="text-xs text-muted-foreground">{m.settings_llm_voice_hint()}</p>
+                <ModelPicker
+                  id="key-voice"
+                  options={keyVoices}
+                  value={keyVoice}
+                  placeholder={m.settings_llm_voice_none()}
+                  disabled={keySaving}
+                  onpick={(voice) => (keyVoice = voice)}
+                />
+              </div>
+            {/if}
+            <FirstRunContinue type="submit" class="mt-2" busy={keySaving || completing} disabled={!keyModelsFilled}>{m.welcome_provider_connect()}</FirstRunContinue>
+          </form>
+          <FirstRunSecondary type="button" class="mt-4" onclick={() => ((keyOffer = null), (keyError = null))} disabled={keySaving || completing}>{m.welcome_provider_change_key()}</FirstRunSecondary>
+        {:else}
         <form class="mt-8 flex flex-col gap-5 text-left" onsubmit={connectKey}>
           <label class="text-xs text-muted-foreground">
             {m.welcome_provider_base_url()}
@@ -1024,9 +1114,10 @@
             {m.welcome_provider_api_key()}
             <input bind:value={keySecret} type="password" required autocomplete="off" class={inputClass} disabled={keySaving} />
           </label>
-          <FirstRunContinue type="submit" class="mt-2" busy={keySaving || completing}>{m.welcome_provider_connect()}</FirstRunContinue>
+          <FirstRunContinue type="submit" class="mt-2" busy={keySaving}>{m.welcome_provider_continue()}</FirstRunContinue>
         </form>
         <p class="mt-3 text-xs text-balance text-muted-foreground">{m.welcome_provider_verified_hint()}</p>
+        {/if}
         {#if keyError}
           <ErrorNotice
             class="mt-4 items-center text-center leading-relaxed"

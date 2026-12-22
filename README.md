@@ -61,7 +61,7 @@ picture: the mail, the files, the calls, the projects and who did what.
 - **Missing a feature? Have it built.** Your assistant writes a module against the versioned module SDK and
   deploys it on your server.
 - **Your models.** All model calls go through one gateway with cost tracking. Use the hosted inference, or
-  bring your own key for an OpenAI-compatible endpoint.
+  bring your own key for any OpenAI-compatible provider and choose its models.
 
 ## For agents
 

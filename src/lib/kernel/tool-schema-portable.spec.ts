@@ -59,6 +59,7 @@ async function productionTools() {
     person: notInAListing,
     read: notInAListing,
     apply: notInAListing,
+    models: notInAListing,
   }
   await registerAdminTools(kernel, { settings })
   kernel.modules.register(agentAdminManifest)

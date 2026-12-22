@@ -1,10 +1,11 @@
 import { resolveHarnessBillingUserId } from '$lib/server/auth/harness-billing'
+import type { OwnModel } from '$lib/ai/own-models'
 import { env } from '$lib/server/env/private-env'
 import { resolveActiveProviderLlmConfig } from './byok-credentials'
 import { companyAiStore, type CompanyAiSettings } from './company-ai'
 import { companyOwnerId } from './company-provider'
 import { LlmNotConfiguredError } from './errors'
-import { endpointModelIds } from './endpoint-models'
+import { endpointModelIds, endpointModels } from './endpoint-models'
 import {
   endpointPool,
   endpointRouteFor,
@@ -31,7 +32,8 @@ import { BYOK_ENDPOINT_PROVIDER, type LlmProviderKind, type ResolvedLlmConfig } 
  * - **eigenInference off (bring your own key):** the endpoint + key saved on the owner's account,
  *   for every slot (chat, embeddings, speech, voice, decisions).
  *
- * The model is the slot's pick from the pool (`model-pool.ts`), or the recommendation of the
+ * On its own key the company fills every slot with any model its provider serves (owner, 2026-12-22):
+ * a pick outside the pool goes out exactly as chosen. Otherwise the model is the slot's pick from the pool (`model-pool.ts`), or the recommendation of the
  * provider that serves the pool here ({@link SlotTarget.pool}): eigenInference's provider (Opper),
  * or on the company's own endpoint whichever route id of the model the endpoint lists
  * (`GET /models`, endpoint-models.ts; keys are interchangeable, every endpoint speaks OpenAI v1).
@@ -58,6 +60,10 @@ export type SlotTarget = {
   route: string | null
   /** The company's own endpoint only: the model ids it lists (`GET /models`), which per-call models route by. */
   listed?: ReadonlySet<string>
+  /** Text to speech on the company's own key: the voice it chose. */
+  voice?: string | null
+  /** Embeddings while the install has no fixed model yet: fixes this one, called once it made a vector. */
+  pin?: () => Promise<void>
 }
 
 /** Providers that route by the pool's model ids. */
@@ -86,35 +92,36 @@ const SLOT_LABEL: Record<ModelSlot, string> = {
   embedding: 'embeddings',
 }
 
-/** The company endpoint's pick for a slot: the first pool model it lists, else LlmNotConfiguredError. */
+/** The company endpoint's model for a slot nobody chose one for: the first pool model it lists, else LlmNotConfiguredError. */
 export function endpointPick(slot: ModelSlot, listed: ReadonlySet<string>): string {
   const first = endpointPool(slot, listed)[0]
   if (!first) {
     throw new LlmNotConfiguredError(
-      `Your endpoint lists none of the models we run on for ${SLOT_LABEL[slot]} (Opper does: ${recommendedModel(slot, 'opper')}). Use eigenInference or an endpoint that serves it (Settings → AI provider → Advanced).`,
+      `No model is chosen for ${SLOT_LABEL[slot]}. An owner or admin chooses one of your provider's models in Settings → AI provider.`,
     )
   }
   return first.id
 }
 
-/** The namespace and id a pool model runs under on the company endpoint, or LlmNotConfiguredError when it lists none. */
+/**
+ * The namespace and id a model runs under on the company endpoint. A model outside the pool is the
+ * company's own choice and goes out as chosen; a pool model needs one of its ids listed, else LlmNotConfiguredError.
+ */
 export function endpointRoute(slot: ModelSlot, model: string, listed: ReadonlySet<string>): { provider: PoolProvider; route: string } {
+  if (!isPoolModel(slot, model)) return { provider: 'endpoint', route: model }
   const hit = endpointRouteFor(slot, model, listed)
   if (hit) return hit
-  const others = endpointPool(slot, listed).map((m) => m.id)
   const how =
     slot === 'embedding'
       ? 'The embedding model is fixed per install: this install cannot embed on this endpoint.'
-      : others.length
-        ? `An owner or admin picks another model in Settings → AI (${others.join(', ')}).`
-        : `It lists none of the models we run on for ${SLOT_LABEL[slot]} (Opper does: ${recommendedModel(slot, 'opper')}).`
+      : 'An owner or admin chooses another model in Settings → AI provider.'
   throw new LlmNotConfiguredError(`Your endpoint does not list "${model}" for ${SLOT_LABEL[slot]}. ${how}`)
 }
 
 /**
  * The id to send for a per-call chat model (a co-worker's own model) on this target's provider.
- * Outside the pool → ModelNotInPoolError; not served there → ModelNotServedError (eigenInference)
- * or LlmNotConfiguredError (the company endpoint does not list it).
+ * On the company's own key any model of its provider; on eigenInference a pool model it serves, else
+ * ModelNotInPoolError / ModelNotServedError.
  */
 export function slotRoute(target: SlotTarget, model: string): string {
   if (target.listed) return endpointRoute(target.slot, model, target.listed).route
@@ -135,6 +142,8 @@ export type SlotDeps = {
   harnessUsesOwnKey: (accountId: string) => Promise<boolean>
   /** The model ids the company's own endpoint lists (`GET {baseUrl}/models`, cached; endpoint-models.ts). */
   endpointModels: (config: ResolvedLlmConfig) => Promise<ReadonlySet<string>>
+  /** The same list with what it says about each model (Settings → AI). */
+  endpointModelList?: (config: ResolvedLlmConfig) => Promise<OwnModel[]>
 }
 
 export const liveSlotDeps: SlotDeps = {
@@ -146,6 +155,7 @@ export const liveSlotDeps: SlotDeps = {
   harnessAccount: (callerId) => (callerId ? resolveHarnessBillingUserId(callerId) : undefined),
   harnessUsesOwnKey: (accountId) => isByokBilling(accountId),
   endpointModels: (config) => endpointModelIds(config),
+  endpointModelList: (config) => endpointModels(config),
 }
 
 /** Where the company's calls go right now: eigenInference or its own key (the Settings → AI switch). */
@@ -177,43 +187,52 @@ async function slotConfig(
 }
 
 /**
- * The pinned embedding model, pinning it on the first resolution (what the install embeds with
- * today, else the provider's pick). `served` throws when the provider does not serve a model.
+ * The install's embedding model: the pinned one, else what it embeds with today or the provider's
+ * pick, which the first vector made with it pins (`pin`; a failed call pins nothing, so a company
+ * without a working AI yet can still choose, owner 2026-12-22).
+ * `served` throws when the provider does not serve a model.
  */
 async function embeddingModel(
   settings: CompanyAiSettings,
   config: ResolvedLlmConfig,
+  own: boolean,
   served: (model: string) => void,
   pick: () => string,
   deps: SlotDeps,
-): Promise<string> {
+): Promise<{ model: string; pin?: () => Promise<void> }> {
   if (settings.embeddingModel) {
-    if (!isPoolModel('embedding', settings.embeddingModel)) {
-      // An install pinned to a model that left the pool. Its vectors can only move to the pool's model by embedding every row again;
+    if (!own && !isPoolModel('embedding', settings.embeddingModel)) {
+      // Pinned on the company's own key to a model eigenInference does not run. Its vectors can only move to the pool's model by embedding every row again;
       // re-pinning alone would compare new vectors with the old model's. Never called again here.
       throw new LlmNotConfiguredError(
-        `This install's vectors were made with "${settings.embeddingModel}", which left the model pool. Its vectors must be embedded again with ${recommendedModel('embedding', 'opper')} before embeddings work; this release cannot do that yet.`,
+        `This install's vectors were made with "${settings.embeddingModel}", which eigenInference does not run. Its vectors must be embedded again with ${recommendedModel('embedding', 'opper')} before embeddings work; this release cannot do that yet. Until then the company stays on its own key.`,
       )
     }
-    return settings.embeddingModel
+    return { model: settings.embeddingModel }
   }
   // First resolution on this install: keep whatever its vectors were made with until now
   // (the hosting's provisioned model, the key's saved model, the server's env), so no
-  // existing vector changes meaning. A model outside the pool fails loud here, once.
+  // existing vector changes meaning.
   // A model this provider does not serve is never pinned (ModelNotServedError): the install's
   // vectors would be made with a model it cannot call.
   // A pinnedOnly model (text-embedding-3-small) is pinned here only when the install's saved key
   // or env already embeds with it; pick() never returns one.
   const current = config.modelEmbedding?.trim() || env.LLM_MODEL_EMBEDDING?.trim() || pick()
   served(current)
-  return deps.pinEmbeddingModel(current)
+  const pin = async () => {
+    const pinned = await deps.pinEmbeddingModel(current)
+    if (pinned !== current) {
+      throw new LlmNotConfiguredError(`The embedding model was just fixed to "${pinned}"; a vector made with "${current}" cannot be stored next to it.`)
+    }
+  }
+  return { model: current, pin }
 }
 
 /**
  * The (endpoint, key, model) a call for `slot` uses, for the company. `callerId` is the person
  * or principal the call is attributed to; it only matters for benchmark/eval harness tenants,
  * which run on their operator's account. Throws LlmNotConfiguredError when the company's
- * source has no credential, ModelNotInPoolError when a stored model left the pool.
+ * source has no credential or a slot has no model.
  */
 // eigenInference runs on the models we choose for it (the pool's picks for its provider); the
 // company's own picks (Settings → AI, shown only on its own key) apply only to its own key.
@@ -237,32 +256,39 @@ export async function resolveSlot(
 
   if (config.provider === BYOK_ENDPOINT_PROVIDER) {
     const listed = await deps.endpointModels(config)
-    const model =
+    const { model, pin } =
       slot === 'embedding'
-        ? await embeddingModel(settings, config, (m) => void endpointRoute('embedding', m, listed), () => endpointPick('embedding', listed), deps)
-        : (settings.picks[slot] ?? endpointPick(slot, listed))
+        ? await embeddingModel(settings, config, true, (m) => void endpointRoute('embedding', m, listed), () => endpointPick('embedding', listed), deps)
+        : { model: settings.picks[slot] ?? endpointPick(slot, listed), pin: undefined }
     const { provider, route } = endpointRoute(slot, model, listed)
-    return { slot, source, config, model, pool: provider, route, listed }
+    return { slot, source, config, model, pool: provider, route, listed, ...(pin ? { pin } : {}), ...(slot === 'tts' ? { voice: settings.ttsVoice ?? null } : {}) }
   }
 
   // eigenInference: our picks for its provider (the company's own picks are for its own key).
   const pool = eigenInferencePool(config)
-  const model =
+  const { model, pin } =
     slot === 'embedding'
-      ? await embeddingModel(settings, config, (m) => void providerRoute('embedding', m, pool), () => recommendedModel('embedding', pool), deps)
-      : recommendedModel(slot, pool)
-  return { slot, source, config, model, pool, route: providerRoute(slot, model, pool) }
+      ? await embeddingModel(settings, config, false, (m) => void providerRoute('embedding', m, pool), () => recommendedModel('embedding', pool), deps)
+      : { model: recommendedModel(slot, pool), pin: undefined }
+  return { slot, source, config, model, pool, route: providerRoute(slot, model, pool), ...(pin ? { pin } : {}) }
 }
 
 /**
- * The company's own endpoint and the model ids it lists (Settings → AI offers only those pool models),
+ * The company's own endpoint and the model ids it lists (Settings → AI offers them),
  * or null when its own key is not an endpoint (none saved, or an onboarding provider outside the
  * pool, which routes by its own model names). Fails loud when the list cannot be read.
  */
 export async function companyEndpointModels(
   callerId: string | null,
   deps: SlotDeps = liveSlotDeps,
-): Promise<{ baseUrl: string; listed: ReadonlySet<string> } | null> {
+): Promise<{ baseUrl: string; listed: ReadonlySet<string>; models?: OwnModel[] } | null> {
+  const config = await companyEndpoint(callerId, deps)
+  if (!config) return null
+  return { baseUrl: config.baseUrl, listed: await deps.endpointModels(config), models: await deps.endpointModelList?.(config) }
+}
+
+/** The company's own endpoint with its key, or null when it has none. */
+export async function companyEndpoint(callerId: string | null, deps: SlotDeps = liveSlotDeps): Promise<ResolvedLlmConfig | null> {
   let config: ResolvedLlmConfig
   try {
     config = await deps.byokActive(await byokAccount(callerId, deps))
@@ -270,6 +296,5 @@ export async function companyEndpointModels(
     if (err instanceof LlmNotConfiguredError) return null
     throw err
   }
-  if (config.provider !== BYOK_ENDPOINT_PROVIDER) return null
-  return { baseUrl: config.baseUrl, listed: await deps.endpointModels(config) }
+  return config.provider === BYOK_ENDPOINT_PROVIDER ? config : null
 }

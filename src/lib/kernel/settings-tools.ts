@@ -1,3 +1,4 @@
+import { modelsForSlot, OWN_MODEL_SLOTS, type OwnModel } from '$lib/ai/own-models'
 import { fact, type StoredFact } from '$lib/i18n/stored-fact'
 import type { ApprovalModeStore } from './approvals'
 import type { ToolContext, ToolDescriptor } from './types'
@@ -16,7 +17,7 @@ import { isViaBrain } from './principals'
  * stripped before it reaches the model. Credentials are never in the schemas.
  */
 
-export const KERNEL_SETTINGS_TOOL_NAMES = ['kernel.whoami', 'settings.get', 'settings.update'] as const
+export const KERNEL_SETTINGS_TOOL_NAMES = ['kernel.whoami', 'settings.get', 'settings.ai_models', 'settings.update'] as const
 
 export const KERNEL_SETTINGS_MODULE_ID = 'kernel'
 
@@ -63,9 +64,9 @@ const settingsViewSchema = z.object({
     /** What the AI provider shows as: "eigenInference" there (it names no provider), else the provider. */
     providerLabel: z.string(),
     /**
-     * Empty on eigenInference (it picks the models and names none). On the own key: the model each choosable slot runs on (a pool model; pick null = the provider's pick), the
-     * models the provider serves for it (options, recommended first), and whether the slot's
-     * model is one of them (available false: its calls fail until another is picked).
+     * Empty on eigenInference (it picks the models and names none). On the own key: the model each choosable slot runs on (any model of the provider; empty = none
+     * chosen yet), the models we know well that it serves (options, recommended first; settings.ai_models has them
+     * all), and whether the slot can run (available false: its calls fail until another is picked).
      */
     slots: z.array(
       z.object({
@@ -78,6 +79,8 @@ const settingsViewSchema = z.object({
     ),
     /** The install's embedding model, fixed per install (null until the first embedding pins it). */
     embeddingModel: z.string().nullable(),
+    /** The voice of the text-to-speech model on the own key; null = none chosen. */
+    ttsVoice: z.string().nullable(),
     activeProvider: z.string(),
     billing: z.enum(['byok', 'platform']),
     providers: z.array(providerSchema),
@@ -100,7 +103,8 @@ export const settingChangeSchema = z.discriminatedUnion('setting', [
   z.object({ setting: z.literal('ai_chat_routing_rule'), value: z.string().min(1) }),
   z.object({ setting: z.literal('ai_embedding_routing_rule'), value: z.string().min(1) }),
   z.object({ setting: z.literal('ai_use_eigen_inference'), value: z.boolean() }),
-  z.object({ setting: z.literal('ai_slot_model'), slot: z.enum(AI_SLOTS), value: z.string().min(1) }),
+  z.object({ setting: z.literal('ai_slot_model'), slot: z.enum([...AI_SLOTS, 'embedding']), value: z.string().min(1) }),
+  z.object({ setting: z.literal('ai_tts_voice'), value: z.string() }),
 ])
 export type SettingChange = z.infer<typeof settingChangeSchema>
 
@@ -124,7 +128,12 @@ const UPDATABLE: ReadonlyArray<{ setting: SettingChange['setting']; description:
   {
     setting: 'ai_slot_model',
     description:
-      "The model a role slot runs on: {slot: chat | stt | tts | decision, value: one of the slot's options in settings.get (the curated pool models the company's provider serves)}. Embedding is fixed per install.",
+      "The model a role slot runs on: {slot: chat | stt | tts | decision, value: any model of the company's own provider, by its id (settings.ai_models lists them)}. Only on the company's own key. slot embedding: only while none is fixed yet; it can never be changed afterwards.",
+  },
+  {
+    setting: 'ai_tts_voice',
+    description:
+      'The voice of the text-to-speech model on the company’s own key: a voice name its provider knows (settings.ai_models lists them); empty = none is sent.',
   },
 ]
 
@@ -142,6 +151,13 @@ const ELSEWHERE: ReadonlyArray<{ area: string; how: string }> = [
   },
   { area: 'Company logo, sharing proposals with the makers', how: 'Settings → Company' },
 ]
+
+const aiModelsInputSchema = z.object({ slot: z.enum(OWN_MODEL_SLOTS), query: z.string().optional() }).strict()
+const aiModelsOutputSchema = z.object({
+  total: z.number().int(),
+  /** voices: a speech model's voices; empty = the list names none, null = it takes none. */
+  models: z.array(z.object({ id: z.string(), voices: z.array(z.string()).nullable() })),
+})
 
 const getOutputSchema = settingsViewSchema.extend({
   approvals: z.object({ mode: z.enum(APPROVAL_MODES) }),
@@ -170,6 +186,8 @@ export type SettingsPort = {
   read(): Promise<SettingsView>
   /** Applies one allowlisted change as `actorUserId`; fails loud when it cannot. */
   apply(change: SettingChange, actorUserId: string): Promise<void>
+  /** The models of the company's own AI provider whose id contains `query`. */
+  models(query: string): Promise<OwnModel[]>
 }
 
 export type SettingsToolDeps = {
@@ -204,6 +222,8 @@ function changeSentence(change: SettingChange): StoredFact {
       return change.value ? fact('activity_settings_update_eigen_inference_on') : fact('activity_settings_update_eigen_inference_off')
     case 'ai_slot_model':
       return fact('activity_settings_update_ai_slot_model', { slot: change.slot, model: change.value })
+    case 'ai_tts_voice':
+      return fact('activity_settings_update_ai_tts_voice', { voice: change.value })
   }
 }
 
@@ -260,10 +280,25 @@ export function createSettingsTools(deps: SettingsToolDeps): ToolDescriptor[] {
       handler: async () => readAll(),
     },
     {
+      name: 'settings.ai_models',
+      module: KERNEL_SETTINGS_MODULE_ID,
+      summary:
+        'List the models of the company’s own AI provider for one category (slot: chat, decision, embedding, stt, tts), to choose one with settings.update {setting: "ai_slot_model"}. query narrows by a part of the model id; at most 100 are returned, total says how many match. Not on eigenInference: it picks the models.',
+      auditClass: 'read',
+      inputSchema: aiModelsInputSchema,
+      outputSchema: aiModelsOutputSchema,
+      permission: { roles: ['admin', 'agent'] },
+      handler: async (_ctx, input) => {
+        const { slot, query } = aiModelsInputSchema.parse(input)
+        const models = modelsForSlot(await deps.port.models(query ?? ''), slot)
+        return { total: models.length, models: models.slice(0, 100).map(({ id, voices }) => ({ id, voices })) }
+      },
+    },
+    {
       name: 'settings.update',
       module: KERNEL_SETTINGS_MODULE_ID,
       summary:
-        'Change one company setting from the allowlist (company_name, ai_active_provider, ai_chat_model, ai_use_eigen_inference, ai_slot_model). Every change waits for the owner’s approval, in every approval mode; the approval covers exactly this one change. Returns the settings after the change.',
+        'Change one company setting from the allowlist (company_name, ai_active_provider, ai_chat_model, ai_use_eigen_inference, ai_slot_model, ai_tts_voice). Every change waits for the owner’s approval, in every approval mode; the approval covers exactly this one change. Returns the settings after the change.',
       auditClass: 'mutate',
       activity: (input: SettingChange) => changeSentence(input),
       approvalRisk: 'internal',

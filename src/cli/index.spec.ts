@@ -277,6 +277,7 @@ describe('runCli: happy paths through the full registry pipeline', () => {
           'kernel.approvals_decide',
           'kernel.whoami',
           'settings.get',
+          'settings.ai_models',
           'settings.update',
           'notifications.devices',
           'notifications.test',

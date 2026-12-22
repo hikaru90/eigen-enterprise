@@ -1217,6 +1217,7 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'security.status',
   'security.undo_accept',
   'settings.get',
+  'settings.ai_models',
   'settings.ai_credit_get',
   'settings.ai_monthly_limit_get',
   'settings.ai_monthly_limit_set',
