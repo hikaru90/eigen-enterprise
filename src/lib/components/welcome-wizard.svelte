@@ -946,7 +946,7 @@
       </div>
     {:else if act === 'credit'}
       <div class="mx-auto w-full max-w-md text-center" in:fly={{ y: 10 * motion, duration: 700 * motion }} data-testid="onboarding-credit">
-        <Heading level={1} class="text-balance">{boughtCredit ? m.welcome_credit_ready() : m.welcome_credit_heading()}</Heading>
+        <Heading level={1} class="justify-center text-center text-balance">{boughtCredit ? m.welcome_credit_ready() : m.welcome_credit_heading()}</Heading>
         {#if boughtCredit}
           <p class="mt-4 text-sm text-balance text-muted-foreground" role="status">{m.ai_credit_thanks()}</p>
           <FirstRunContinue type="button" onclick={afterMail} data-testid="onboarding-continue" class="mt-8" busy={completing}>{m.member_welcome_continue()}</FirstRunContinue>
