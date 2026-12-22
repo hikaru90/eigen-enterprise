@@ -82,7 +82,7 @@
   <PageHeader
     title="Calendar"
     part="calendar"
-    status={{ label: 'Active', on: true }}
+    status={{ label: 'Off', on: false }}
     tabs={[
       { id: 'apps', label: 'Apps', href: '/kit' },
       { id: 'site', label: 'Site', href: '/kit#site' },

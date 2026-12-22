@@ -73,14 +73,13 @@ test('installable Messages: manifest, service worker, notifications banner, offl
 
   // The banner follows the browser's real permission (headless Chromium may
   // report "denied" even when granted); the mapping itself is unit-tested.
-  // Blocked: a bar pinned at the top of the page that stays until allowed again.
+  // Blocked: no bar on the page; the bell says so until allowed again (owner 2026-12-22).
   const permission = await page.evaluate(() => Notification.permission)
   if (permission === 'denied') {
-    await expect(page.getByTestId('push-banner')).toHaveAttribute('data-state', 'denied')
-    await expect(page.getByTestId('push-banner-dismiss')).toHaveCount(0)
-    await page.reload()
-    await expect(page.getByTestId('messages-live')).toHaveAttribute('data-state', 'live')
-    await expect(page.getByTestId('push-banner')).toHaveAttribute('data-state', 'denied')
+    await expect(page.getByTestId('push-banner')).toHaveCount(0)
+    await page.getByTestId('notification-bell').click()
+    await expect(page.getByTestId('notification-bell-blocked')).toBeVisible()
+    await page.keyboard.press('Escape')
   } else {
     await expect(page.getByTestId('push-banner')).toHaveAttribute('data-state', 'ask')
     await page.getByTestId('push-banner-dismiss').click()

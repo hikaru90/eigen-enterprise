@@ -51,7 +51,6 @@ async function expectMemoryTab(page: Page, tab: string, title: RegExp): Promise<
   )
   await expect(page.getByTestId(`memory-tab-${tab}`)).toHaveAttribute('aria-current', 'page')
   await expect(page.getByTestId('memory-nav').locator('[aria-current="page"]')).toHaveCount(1)
-  await expect(page.getByTestId('module-status')).toHaveText(/Active/)
   await expect(page).toHaveTitle(title)
 }
 
@@ -76,7 +75,6 @@ test('Memory is one module page: nav → Projects → sub-pages → what the bra
     await expect(page.getByTestId('company-projects')).toBeVisible()
     await expect(page.getByTestId('projects-kanban')).toBeVisible()
     await expect(page.getByTestId('projects-todos')).toHaveCount(0)
-    await expect(page.getByTestId('module-status')).toHaveText('Active')
     // On the page itself (the sidebar's 'Not active' group lists the switched-off parts, owner 2026-12-20).
     await expect(page.getByTestId('shell-content').getByText('Not active')).toHaveCount(0)
     await expect(page.getByTestId('memory-tab-description')).toHaveText(

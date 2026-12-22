@@ -4603,7 +4603,6 @@
   "pwa_install_link_copied": "Link kopiert",
   "pwa_install_copy_link": "Link kopieren",
   "pwa_banner_region": "Benachrichtigungen auf diesem Gerät",
-  "pwa_banner_blocked_sentence": "Benachrichtigungen sind blockiert.",
   "pwa_banner_allow_app_long": "Erlaube Benachrichtigungen für diese App in den Einstellungen deines Telefons, um Nachrichten, Erinnerungen und Aufgaben hier zu bekommen.",
   "pwa_banner_allow_site_long": "Erlaube Benachrichtigungen für diese Seite in den Einstellungen deines Browsers, um Nachrichten, Erinnerungen und Aufgaben hier zu bekommen.",
   "pwa_banner_ask_title": "Benachrichtigungen auf diesem Gerät einschalten",

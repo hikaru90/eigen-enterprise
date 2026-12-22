@@ -9,6 +9,12 @@
   import { Button } from '$lib/components/ui/button'
   import * as Popover from '$lib/components/ui/popover'
   import { m } from '$lib/paraglide/messages.js'
+  import {
+    pushPromptDismissKey,
+    pushPromptState,
+    readPushEnvironment,
+    type PushEnvironment,
+  } from '$lib/pwa/push-prompt'
   import { appHref } from '$lib/shell/href'
 
   /**
@@ -20,7 +26,15 @@
    * new question shows up without checking Memory › Questions. While the tab is
    * in view it also reloads every REFRESH_MS: a question asked of me while I sit
    * on one page (Messages) reaches the bell without navigating.
+   *
+   * While this device blocks notifications, the bell says so in its first row
+   * (owner 2026-12-22; was a bar on every page). Only the browser knows it, so the
+   * row and its "seen" (localStorage, per device) live here, not in the inbox. It
+   * counts as unread until seen, stays listed until notifications are allowed again
+   * (re-read on focus), and a later block counts anew.
    */
+  let { readEnv = readPushEnvironment }: { readEnv?: () => Promise<PushEnvironment> } = $props()
+
   const REFRESH_MS = 30_000
   type Item = {
     key: string
@@ -73,19 +87,56 @@
     }
   }
 
+  let blocked = $state(false)
+  let blockedSeen = $state(false)
+  let standalone = $state(false)
+
+  async function readBlocked() {
+    try {
+      const env = await readEnv()
+      standalone = env.standalone
+      blocked = pushPromptState(env) === 'denied'
+      const key = pushPromptDismissKey('denied', standalone)
+      if (!blocked) localStorage.removeItem(key)
+      blockedSeen = localStorage.getItem(key) === '1'
+    } catch (err) {
+      console.error('[pwa] could not read the notification state', err)
+    }
+  }
+
+  function seeBlocked() {
+    if (!blocked) return
+    blockedSeen = true
+    try {
+      localStorage.setItem(pushPromptDismissKey('denied', standalone), '1')
+    } catch (err) {
+      console.error('[pwa] could not remember the seen notice', err)
+    }
+  }
+
+  function onFocus() {
+    void readBlocked()
+  }
+
   function onVisible() {
-    if (document.visibilityState === 'visible') void load()
+    if (document.visibilityState !== 'visible') return
+    void load()
+    void readBlocked()
   }
 
   onMount(() => {
     void load()
+    void readBlocked()
     document.addEventListener('visibilitychange', onVisible)
+    // Allowing notifications happens in the browser's or phone's settings, outside the page.
+    window.addEventListener('focus', onFocus)
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') void load()
     }, REFRESH_MS)
     return () => {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onFocus)
     }
   })
   afterNavigate(() => void load())
@@ -95,7 +146,8 @@
     inbox ? [...inbox.items, ...inbox.mentions, ...inbox.reminders, ...inbox.releases, ...inbox.serverAlerts, ...inbox.securityAlerts].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)) : [],
   )
   const unreadKeys = $derived(entries.filter((i) => i.unread).map((i) => i.key))
-  const count = $derived(inbox?.unread ?? 0)
+  const blockedUnread = $derived(blocked && !blockedSeen)
+  const count = $derived((inbox?.unread ?? 0) + (blockedUnread ? 1 : 0))
   const when = (at: string) =>
     new Date(at).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
 </script>
@@ -123,16 +175,42 @@
   >
     <div class="flex items-center justify-between gap-2 border-b px-4 py-3">
       <Heading level={3} as="h2">{m.memory_bell_title()}</Heading>
-      {#if unreadKeys.length > 0}
+      {#if unreadKeys.length > 0 || blockedUnread}
         <Button
           variant="ghost"
           size="xs"
           class="text-muted-foreground"
           data-testid="notification-bell-mark-all"
-          onclick={() => void markRead(unreadKeys)}>{m.memory_bell_mark_all()}</Button
+          onclick={() => {
+            seeBlocked()
+            void markRead(unreadKeys)
+          }}>{m.memory_bell_mark_all()}</Button
         >
       {/if}
     </div>
+    {#if blocked}
+      <a
+        href={resolve('/settings')}
+        class="flex gap-3 border-b px-4 py-2.5 hover:bg-accent"
+        data-testid="notification-bell-blocked"
+        data-unread={blockedUnread}
+        onclick={() => {
+          open = false
+          seeBlocked()
+        }}
+      >
+        <span
+          class="mt-1.5 size-2 shrink-0 rounded-full {blockedUnread ? 'bg-destructive' : 'bg-transparent'}"
+          aria-hidden="true"
+        ></span>
+        <span class="min-w-0 flex-1">
+          <span class="block text-sm {blockedUnread ? 'font-medium' : ''}">{m.pwa_banner_blocked_title()}</span>
+          <span class="block text-sm text-muted-foreground">
+            {standalone ? m.pwa_banner_allow_app_long() : m.pwa_banner_allow_site_long()}
+          </span>
+        </span>
+      </a>
+    {/if}
     {#if error}
       <div class="p-3">
         <ErrorNotice
@@ -141,11 +219,11 @@
           {attempted}
         />
       </div>
-    {:else if inbox && entries.length === 0}
+    {:else if inbox && entries.length === 0 && !blocked}
       <p class="px-4 py-6 text-center text-sm text-muted-foreground">
         {m.memory_bell_empty()}
       </p>
-    {:else if inbox}
+    {:else if inbox && entries.length > 0}
       <ul class="max-h-[60vh] overflow-y-auto py-1" data-testid="notification-bell-list">
         {#each entries as item (item.key)}
           <li>

@@ -106,7 +106,6 @@
     navCounts = {},
     navAttention = [],
     inkFrame = true,
-    notice,
     children,
   }: {
     shell: ShellData
@@ -141,11 +140,6 @@
      * frame keeps the brand's sidebar tokens (C3) instead.
      */
     inkFrame?: boolean
-    /**
-     * Pinned at the top of the page panel, above the page (the scroll
-     * container's first child, sticky): e.g. "Notifications are blocked".
-     */
-    notice?: Snippet
     children: Snippet
   } = $props()
 
@@ -918,7 +912,6 @@
         onpointerleave={cursors ? () => cursors.move(null) : undefined}
       >
         {#if cursors}<CursorLayer {cursors} />{/if}
-        {@render notice?.()}
         {@render children()}
       </div>
       {#if assistant}<AssistantPanel {assistant} />{/if}

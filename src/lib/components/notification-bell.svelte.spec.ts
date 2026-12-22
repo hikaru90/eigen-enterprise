@@ -6,7 +6,18 @@ const { fetchMock } = vi.hoisted(() => ({ fetchMock: vi.fn() }))
 vi.mock('$app/navigation', () => ({ afterNavigate: () => {}, goto: vi.fn() }))
 vi.mock('$app/paths', () => ({ base: '', resolve: (p: string) => p }))
 
+import type { PushEnvironment } from '$lib/pwa/push-prompt'
 import NotificationBell from './notification-bell.svelte'
+
+const env = (permission: NotificationPermission): PushEnvironment => ({
+  serviceWorker: true,
+  pushManager: true,
+  notification: true,
+  permission,
+  subscribed: false,
+  standalone: false,
+})
+const readEnv = async () => env('default')
 
 const item = (key: string, unread: boolean) => ({
   key,
@@ -22,13 +33,14 @@ const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body }
 describe('notification-bell.svelte', () => {
   beforeEach(() => {
     fetchMock.mockReset()
+    localStorage.clear()
     vi.stubGlobal('fetch', fetchMock)
     return () => vi.unstubAllGlobals()
   })
 
   it('shows the unread count on the bell and lists what needs me', async () => {
     fetchMock.mockResolvedValue(ok({ items: [item('question:a', true), item('question:b', false)], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], unread: 1 }))
-    render(NotificationBell)
+    render(NotificationBell, { readEnv })
     await expect.element(page.getByTestId('notification-bell-count')).toHaveTextContent('1')
     await page.getByTestId('notification-bell').click()
     await expect.element(page.getByText('Question question:a')).toBeVisible()
@@ -38,7 +50,7 @@ describe('notification-bell.svelte', () => {
   it('lists mentions with the rest, newest first, and counts them', async () => {
     const mention = { ...item('mention:m1', true), kind: 'mention', title: 'Kim mentioned you in #general', detail: 'hey @bea', href: '/messages?c=c1', at: '2026-11-28T10:00:00.000Z' }
     fetchMock.mockResolvedValue(ok({ items: [item('question:a', true)], mentions: [mention], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], unread: 2 }))
-    render(NotificationBell)
+    render(NotificationBell, { readEnv })
     await expect.element(page.getByTestId('notification-bell-count')).toHaveTextContent('2')
     await page.getByTestId('notification-bell').click()
     const rows = page.getByTestId('notification-bell-item')
@@ -56,7 +68,7 @@ describe('notification-bell.svelte', () => {
     const reminder = { ...item('reminder:r1:x', true), kind: 'reminder', title: 'Reminder: pay rent', detail: 'pay rent', href: '/m/memory/reminders', at: '2026-11-29T10:00:00.000Z' }
     const release = { ...item('release:1.2.0', true), kind: 'release', title: 'A new release is ready', detail: '1.2.0', href: '/settings/updates', at: '2026-11-28T10:00:00.000Z' }
     fetchMock.mockResolvedValue(ok({ items: [item('question:a', true)], mentions: [], reminders: [reminder], releases: [release], serverAlerts: [], securityAlerts: [], unread: 3 }))
-    render(NotificationBell)
+    render(NotificationBell, { readEnv })
     await expect.element(page.getByTestId('notification-bell-count')).toHaveTextContent('3')
     await page.getByTestId('notification-bell').click()
     const rows = page.getByTestId('notification-bell-item')
@@ -70,7 +82,7 @@ describe('notification-bell.svelte', () => {
   it('marks all read through the API and the count goes away', async () => {
     fetchMock.mockResolvedValueOnce(ok({ items: [item('question:a', true)], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], unread: 1 }))
     fetchMock.mockResolvedValueOnce(ok({ items: [item('question:a', false)], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], unread: 0 }))
-    render(NotificationBell)
+    render(NotificationBell, { readEnv })
     await page.getByTestId('notification-bell').click()
     await page.getByTestId('notification-bell-mark-all').click()
     expect(fetchMock).toHaveBeenLastCalledWith(
@@ -82,25 +94,56 @@ describe('notification-bell.svelte', () => {
 
   it('says when nothing needs me, and says a failed load', async () => {
     fetchMock.mockResolvedValueOnce(ok({ items: [], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], unread: 0 }))
-    render(NotificationBell)
+    render(NotificationBell, { readEnv })
     await page.getByTestId('notification-bell').click()
     await expect.element(page.getByText('Nothing needs you right now.')).toBeVisible()
   })
 
   it('a failed load is said, not hidden', async () => {
     fetchMock.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({ message: 'db down' }) })
-    render(NotificationBell)
+    render(NotificationBell, { readEnv })
     await page.getByTestId('notification-bell').click()
     await expect.element(page.getByText(/db down/)).toBeVisible()
   })
 
   it('a failed mark names the marking, not the loading', async () => {
     fetchMock.mockResolvedValueOnce(ok({ items: [item('question:a', true)], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], unread: 1 }))
-    render(NotificationBell)
+    render(NotificationBell, { readEnv })
     await page.getByTestId('notification-bell').click()
     fetchMock.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({ message: 'db down' }) })
     await page.getByTestId('notification-bell-mark-all').click()
     await expect.element(page.getByText(/db down/)).toBeVisible()
     await expect.element(page.getByText(/Loading your notifications/)).not.toBeInTheDocument()
+  })
+
+  const empty = { items: [], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], unread: 0 }
+
+  it('blocked notifications: a counted row that says how to allow them, until seen', async () => {
+    fetchMock.mockResolvedValue(ok(empty))
+    render(NotificationBell, { readEnv: async () => env('denied') })
+    await expect.element(page.getByTestId('notification-bell-count')).toHaveTextContent('1')
+    await page.getByTestId('notification-bell').click()
+    const row = page.getByTestId('notification-bell-blocked')
+    await expect.element(row).toHaveTextContent('Notifications are blocked')
+    await expect.element(row).toHaveTextContent('browser’s settings')
+    await expect.element(page.getByText('Nothing needs you right now.')).not.toBeInTheDocument()
+    await page.getByTestId('notification-bell-mark-all').click()
+    await expect.element(page.getByTestId('notification-bell-count')).not.toBeInTheDocument()
+    await expect.element(row).toHaveAttribute('data-unread', 'false')
+  })
+
+  it('blocked notifications: the row goes once they are allowed, and a later block counts anew', async () => {
+    fetchMock.mockResolvedValue(ok(empty))
+    localStorage.setItem('eigenenterprise:push-banner-dismissed:denied', '1')
+    let permission: NotificationPermission = 'denied'
+    render(NotificationBell, { readEnv: async () => env(permission) })
+    await page.getByTestId('notification-bell').click()
+    await expect.element(page.getByTestId('notification-bell-blocked')).toHaveAttribute('data-unread', 'false')
+    permission = 'default'
+    window.dispatchEvent(new Event('focus'))
+    await expect.element(page.getByTestId('notification-bell-blocked')).not.toBeInTheDocument()
+    permission = 'denied'
+    window.dispatchEvent(new Event('focus'))
+    await expect.element(page.getByTestId('notification-bell-count')).toHaveTextContent('1')
   })
 })

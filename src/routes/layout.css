@@ -1376,6 +1376,11 @@ select:not([multiple]):not([size]):not([data-slot]) {
   box-shadow: none;
   color: var(--tiles-accent);
 }
+/* No "Active" badge next to a title (owner 2026-12-22): only "off" is worth a word. PageTitle no longer renders
+   it; this covers the modules' own PageTitle copies (vendored SDK) until their next build. */
+[data-page-head] [data-testid='module-status']:has(> [data-slot='badge-dot'].bg-success) {
+  display: none;
+}
 /* A switched-off module's title (PageTitle muted). */
 [data-page-head] .mark[data-muted] {
   color: var(--muted-foreground);

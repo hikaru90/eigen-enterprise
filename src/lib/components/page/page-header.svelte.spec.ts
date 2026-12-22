@@ -34,7 +34,7 @@ describe('page-header: the one page frame', () => {
     style = null
   })
 
-  it('renders the title as h1, the description, a dotted status pill and tabs below', async () => {
+  it('renders the title as h1, the description and tabs below, and no badge for a part that is on', async () => {
     render(PageHeader, {
       props: {
         title: 'Assistant',
@@ -50,7 +50,7 @@ describe('page-header: the one page frame', () => {
     await expect
       .element(page.getByTestId('page-description'))
       .toHaveTextContent('What the assistant did.')
-    await expect.element(page.getByTestId('module-status')).toHaveTextContent('Active')
+    await expect.element(page.getByTestId('module-status')).not.toBeInTheDocument()
     await expect
       .element(page.getByTestId('assistant-nav-activity'))
       .toHaveAttribute('aria-current', 'page')
@@ -60,6 +60,11 @@ describe('page-header: the one page frame', () => {
     await expect
       .element(page.getByTestId('assistant-nav-activity'))
       .toHaveAttribute('href', '/assistant/activity')
+  })
+
+  it('says when the part is off', async () => {
+    render(PageHeader, { props: { title: 'Email', status: { label: 'Not active', on: false } } })
+    await expect.element(page.getByTestId('module-status')).toHaveTextContent('Not active')
   })
 
   it('puts the mark and the title in the one title slot: an 80px row (24px above the 32px mark, as on its left), the mark first, centred', async () => {

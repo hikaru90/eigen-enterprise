@@ -166,7 +166,7 @@ live in `src/lib/styles/tiles.css` (imported by `layout.css`), tokens are `--til
 light and Ocean dark. AA held by `src/lib/styles/tiles.contrast.spec.ts`. Use it wherever a page
 shows several readings side by side: dashboard sections, module overviews, a call's side panel.
 
-**Palette (sampled).** Ground stone `#e7e5e1`, tile paper `#f8f6f4`, track `#eae7e4`, ink
+**Palette (sampled).** Ground: the page's own `--background` (owner 2026-12-22: one ground under every page; was stone `#e7e5e1`), tile paper `#f8f6f4`, track `#eae7e4`, ink
 `#141316`, secondary `#6b6865` (the video's `#85827f`, darkened for AA). One accent: cobalt
 `#2b33ff` — the label dots, the current bar, the next event's rule, the dial's lit ticks, the
 pill, the switch. Night tile `#131217` with cobalt light top right. Peach `#ffb489` and sleeve
@@ -178,7 +178,7 @@ Geist Mono (`.tile-mono`).
 
 | Class | What |
 | --- | --- |
-| `.tiles` (`.tiles-bare`) | the board: stone ground, 1–4 columns by its own width |
+| `.tiles` (`.tiles-bare`) | the board: page ground, 1–4 columns by its own width |
 | `.tile`, `.tile-wide`, `.tile-tall`, `.tile-night` | a tile (24px, squircle where supported, white top edge + soft shadow); 2 columns; 2 rows; the dark one |
 | `.tile-head`, `.tile-label`, `.tile-meta` | "• Lisbon ……… H 26° · L 17°" |
 | `.tile-figure`, `.tile-figure-xl`, `.tile-title`, `.tile-sub`, `.tile-mono` | type steps |
@@ -283,7 +283,7 @@ Every area page inside the shell opens the same way. Use the shared components i
   - **Standalone** (Calls, Calendar, Website, Projects, Contribute, What's new, the
     Company area, …): `PageFrame` (24px side inset, no padding above the header) +
     `PageHeader`, whose first row is that 80px row — mark (32px) + `h1` (22px medium),
-    the "?" and the status pill after it, the actions right-aligned in the same row. The
+    the "?" after it (a status pill only while the part is off, never "Active" — owner 2026-12-22), the actions right-aligned in the same row. The
     description, the `lead` switch and the tabs follow below it.
   - **With a second sidebar** (Drive's rail; Messages' conversation list in its module):
     the sidebar's top row is the same row — `PageTitle` with `class="px-6"` — with a 1px
@@ -300,7 +300,7 @@ Every area page inside the shell opens the same way. Use the shared components i
 - **`PageHeader`** — `h1` title (the area name: Website, Email, Brand, Assistant,
   Memory, Drive; Settings has its own layout, below; the dashboard at `/` greets by name
   instead, in the same row), an optional one-line plain-language description, an optional
-  status pill, optional actions on the right of the title row, and optional sub-nav
+  status pill (shown only when off), optional actions on the right of the title row, and optional sub-nav
   **tabs below** the header (`tabs` from `src/lib/shell/area-nav.ts`,
   `memory-surface-nav.ts`). One `h1` per page.
 - **`StatusPill`** — the one status style: a bordered pill chip with a dot (`bg-success` when

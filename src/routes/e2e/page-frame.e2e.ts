@@ -125,13 +125,11 @@ test('every area page wears the one page header', async ({ page, context }) => {
     expect(Math.abs(box.width - pane.width), path).toBeLessThan(2)
   }
 
-  // Status pills: one style with a dot, on modules.
+  // A page you can open is on: no "Active" badge at its title, in the core or a module (owner 2026-12-22).
   for (const path of ['/m/website', '/m/email', '/m/memory']) {
     await page.goto(path)
-    await expect(page.getByTestId('module-status')).toHaveText(/Active/)
-    await expect(page.getByTestId('module-status').locator('span[aria-hidden="true"]')).toHaveCount(
-      1,
-    )
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByTestId('module-status').filter({ visible: true })).toHaveCount(0)
   }
 
   // Website: tabs, no breadcrumb, the primary Add uses the primary token.

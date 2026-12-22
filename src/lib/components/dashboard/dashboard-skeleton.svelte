@@ -5,7 +5,7 @@
 
   /**
    * The dashboard while its first read for this tab runs (lib/dashboard/dashboard-cache.svelte.ts):
-   * the page's shape — the greeting, then paper tiles on the stone ground (docs/design-system.md › Tiles) — so nothing
+   * the page's shape — the greeting, then paper tiles on the page ground (docs/design-system.md › Tiles) — so nothing
    * jumps when the data lands. Later visits show the kept dashboard instead.
    */
 </script>

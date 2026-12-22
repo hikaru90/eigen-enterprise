@@ -2,7 +2,7 @@
  * Tiles — the "paper & cobalt" widget board (docs/design-system.md › Tiles).
  *
  * Extracted from a reference video (godly.design post 620, 2026-12-20): warm
- * paper tiles on a stone ground, one cobalt accent, light oversized numerals,
+ * paper tiles on the page ground, one cobalt accent, light oversized numerals,
  * mono for times and axes, one dark "night" tile with a cobalt glow.
  *
  * Use it anywhere a page shows several small, self-contained readings
@@ -24,7 +24,8 @@
 @layer base {
   :root {
     /* Grounds */
-    --tiles-ground: #e7e5e1;
+    /* The page's own ground (owner 2026-12-22: one ground under every page; was stone #e7e5e1). */
+    --tiles-ground: var(--background);
     --tiles-surface: #f8f6f4;
     --tiles-raised: #f1eeeb;
     --tiles-track: #eae7e4;
@@ -65,7 +66,7 @@
   /* Ocean dark: tiles take the app's slate ladder; the accent steps lighter so
      marks keep 3:1 on the card, white pill text keeps 4.5:1 on its fill. */
   .dark {
-    --tiles-ground: #1d2833;
+    --tiles-ground: var(--background);
     --tiles-surface: #242f3b;
     --tiles-raised: #2b3742;
     --tiles-track: #2b3742;
