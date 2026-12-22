@@ -94,6 +94,13 @@ export const SEEDED_TABLES: ReadonlySet<string> = new Set([
   'trace_batch',
 ])
 
+/**
+ * Written exactly as exported, people's ids included: every ledger event is hashed over its actor and
+ * payload, so a rewritten id would break the chain that proves nothing was changed. The actor's name is
+ * in the event itself.
+ */
+export const VERBATIM_TABLES: ReadonlySet<string> = new Set(['ledger_events', 'ledger_heads'])
+
 /** The tables whose rows make an install "not empty" (in `tables` order). Pure. */
 export function contentTables(tables: readonly string[]): string[] {
   return tables.filter((t) => !SETUP_TABLES.has(t) && !SEEDED_TABLES.has(t))

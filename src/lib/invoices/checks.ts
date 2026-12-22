@@ -1,7 +1,7 @@
 import type { LawId } from './law'
+import type { Finding, InDraft, InvoiceSettings, OutDraft, Party, Seller, Suggestions } from './types'
 import { LAW_VALUES } from './law'
 import { toCents, toScaled, totalsOf, vatOf } from './money'
-import type { Finding, InDraft, InvoiceSettings, OutDraft, Party, Seller, Suggestions } from './types'
 
 /**
  * The checks on an invoice before a person finishes or records it: plain code over the fields, never

@@ -1,9 +1,9 @@
+import type { Actions, PageServerLoad } from './$types'
 import { redirect } from '@sveltejs/kit'
 import type { InvoiceSettings, OutDraft } from '$lib/invoices/types'
 import { invoiceManager, postedInvoice, refusal } from '$lib/server/invoices/page'
 import { germanDay } from '$lib/server/invoices/service'
 import { personRun } from '$lib/server/org/person-run'
-import type { Actions, PageServerLoad } from './$types'
 
 export const load: PageServerLoad = async ({ locals }) => {
   const user = await invoiceManager(locals)

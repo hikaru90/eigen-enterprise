@@ -1,7 +1,7 @@
+import type { InDraft, InvoiceSettings, OutDraft } from './types'
 import { describe, expect, it } from 'vitest'
 import { blocks, checkIn, checkOut, vatIdFormOk } from './checks'
 import { fromCents, totalsOf } from './money'
-import type { InDraft, InvoiceSettings, OutDraft } from './types'
 
 const TODAY = '2026-12-22'
 const address = { street: 'Weg 1', postcode: '10115', city: 'Berlin', country: 'DE' }

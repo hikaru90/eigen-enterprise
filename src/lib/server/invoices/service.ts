@@ -31,7 +31,7 @@ import { InvoiceError } from './types'
 /**
  * Invoices sent and received. Kernel-only. Every write runs in one transaction that also appends an
  * `invoices` ledger event (subjectId = invoice id); the database refuses to change a final invoice
- * or a payment (migration 0303).
+ * or a payment (migration 0302).
  *
  * An invoice we send is a draft until a person finishes it: then it gets the year's next number, its
  * PDF with the XML inside goes to the archive, and nothing about it changes again. An invoice we

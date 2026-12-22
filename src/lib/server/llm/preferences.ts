@@ -2,7 +2,6 @@ import { eq } from 'drizzle-orm'
 import { decryptTenantValue } from '$lib/server/crypto/tenant-encryption'
 import { withDbUser } from '$lib/server/db'
 import { llmProviderConfig, userPreference, type BillingMode } from '$lib/server/db/schema'
-import { isRefusedEndpointHost } from '$lib/server/llm/llm-config-guard'
 
 export async function isByokBilling(userId: string): Promise<boolean> {
   return withDbUser(userId, async (db) => {
@@ -19,7 +18,7 @@ export async function isByokBilling(userId: string): Promise<boolean> {
 /**
  * True when the user has at least one stored provider credential row the gateway would use (the
  * endpoint, or an onboarding provider). A row it refuses (byok-credentials.ts: the removed Copilot
- * sign-in, an OpenRouter endpoint) is no credential, so its owner is asked to connect a provider.
+ * sign-in) is no credential, so its owner is asked to connect a provider.
  */
 export async function hasSavedByokLlmCredentials(userId: string): Promise<boolean> {
   return withDbUser(userId, async (db) => {
@@ -33,7 +32,7 @@ export async function hasSavedByokLlmCredentials(userId: string): Promise<boolea
       .from(llmProviderConfig)
       .where(eq(llmProviderConfig.userId, userId))
 
-    const rows = saved.filter((r) => r.authType !== 'oauth' && !isRefusedEndpointHost(r.baseUrl ?? ''))
+    const rows = saved.filter((r) => r.authType !== 'oauth')
     const keys = await Promise.all(
       rows.map((r) => {
         return r.apiKeyEncrypted

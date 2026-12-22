@@ -18,7 +18,6 @@ import { companyOwnerId, onCompanyProvider } from '$lib/server/llm/company-provi
 import { facingChatModel } from '$lib/server/llm/eigen-inference-facing'
 import { isLlmNotConfiguredError } from '$lib/server/llm/errors'
 import { describeChatModel } from '$lib/server/llm/llm-client'
-import { isRefusedEndpointHost } from '$lib/server/llm/llm-config-guard'
 import { BYOK_ENDPOINT_PROVIDER } from '$lib/server/llm/types'
 import { companyIdentity } from '$lib/server/overview/sources'
 import { getProfile } from '$lib/server/profile/service'
@@ -42,7 +41,7 @@ async function requireOwner(): Promise<string> {
 /** A provider row has credentials the gateway uses (a key or an encrypted key; the removed Copilot sign-in is none) — never the values. */
 function hasCredentials(row: typeof llmProviderConfig.$inferSelect): boolean {
   return Boolean(
-    row.authType !== 'oauth' && row.baseUrl?.trim() && !isRefusedEndpointHost(row.baseUrl) && (row.apiKey?.trim() || row.apiKeyEncrypted),
+    row.authType !== 'oauth' && row.baseUrl?.trim() && (row.apiKey?.trim() || row.apiKeyEncrypted),
   )
 }
 

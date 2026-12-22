@@ -24,7 +24,8 @@
   let { detail, today, outcome, more }: { detail: InvoiceDetail; today: string; outcome: Outcome | null; more?: Snippet } = $props()
 
   const NOBODY: Party = { name: '', street: '', postcode: '', city: '', country: 'DE' }
-  // svelte-ignore state_referenced_locally -- the editor owns its copy
+  // the editor owns its copy
+  // svelte-ignore state_referenced_locally
   const first = $state.snapshot(detail.in!) as InDraft
   let draft = $state<InDraft & { supplier: Party }>({ ...first, supplier: first.supplier ?? { ...NOBODY } })
   let busy = $state<string | null>(null)
@@ -36,6 +37,7 @@
   let savedAs = $state(JSON.stringify(first))
   const dirty = $derived(json !== savedAs)
   const gross = $derived(fromCents(draft.amounts.reduce((s, a) => s + (a.gross ? toCents(a.gross) : 0n), 0n)))
+  const grossText = $derived(/^[A-Z]{3}$/.test(draft.currency) ? money(gross, draft.currency) : gross)
   /** What only the server knows (another invoice with this number, the e-invoice's own problems) comes with the page. */
   const findings = $derived([
     ...checkIn(
@@ -52,6 +54,13 @@
   ])
   const treatments = IN_TREATMENTS.map((t) => ({ value: t, label: IN_TREATMENT[t].label(), hint: IN_TREATMENT[t].hint() }))
   const categories = CATEGORIES.map((c) => ({ value: c, label: CATEGORY[c]() }))
+
+  const DAYS = [
+    { key: 'issueDate', label: m.invoices_field_issue_date() },
+    { key: 'dueDate', label: m.invoices_field_due() },
+    { key: 'serviceFrom', label: m.invoices_field_service_from() },
+    { key: 'serviceTo', label: m.invoices_field_service_to() },
+  ] as const
 
   /** Rate and total typed: net and VAT follow, unless the person already put them in. */
   function complement(a: InDraft['amounts'][number]) {
@@ -142,7 +151,7 @@
         <Field.Label for="currency">{m.invoices_field_currency()}</Field.Label>
         <Input id="currency" value={draft.currency} maxlength={3} oninput={(e) => (draft.currency = e.currentTarget.value.toUpperCase())} autocomplete="off" />
       </Field.Field>
-      {#each [['issueDate', m.invoices_field_issue_date()], ['dueDate', m.invoices_field_due()], ['serviceFrom', m.invoices_field_service_from()], ['serviceTo', m.invoices_field_service_to()]] as const as [key, label] (key)}
+      {#each DAYS as { key, label } (key)}
         <Field.Field>
           <Field.Label for={key}>{label}</Field.Label>
           <Input id={key} type="date" value={draft[key] ?? ''} oninput={(e) => (draft[key] = e.currentTarget.value || null)} />
@@ -187,7 +196,7 @@
       <Text as="dt" tone="muted">{m.invoices_field_treatment()}</Text>
       <Text as="dd" class="text-right">{draft.treatment ? IN_TREATMENT[draft.treatment].label() : ''}</Text>
       <Text as="dt" tone="muted">{m.invoices_total_gross()}</Text>
-      <Text as="dd" class="text-right font-medium tabular-nums">{/^[A-Z]{3}$/.test(draft.currency) ? money(gross, draft.currency) : gross}</Text>
+      <Text as="dd" class="text-right font-medium tabular-nums">{grossText}</Text>
     </dl>
     <Text as="p" size="small" tone="muted">{m.invoices_finish_you_decide()}</Text>
     <form method="POST" action="?/record" use:enhance={submit('record')}>

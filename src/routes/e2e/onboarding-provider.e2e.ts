@@ -2,13 +2,13 @@ import { expect, test, type Page } from './e2e-test'
 import { becomeCompanyOwner, type CompanyOwnerSwap } from './company-owner'
 import { registerUser } from './test-helpers'
 
-/** The dashboard's notice while AI is not connected (the setup tour never asks for a provider). */
+/** The dashboard's notice while AI is not connected. */
 const PROVIDER_PROMPT = 'AI is not connected yet'
 
 /**
  * Connecting an own endpoint, driven through the SERVER CONTRACT with the session-shared request
  * context (deterministic — no UI typing races): an owner without working AI gets the dashboard's
- * notice, a connected one the assistant. The setup tour has no provider step (owner, 2026-12-22).
+ * notice, a connected one the assistant. 
  *
  * All external provider calls resolve against scripts/mock-gateway.mjs.
  */

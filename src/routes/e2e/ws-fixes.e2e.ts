@@ -3,7 +3,7 @@ import postgres from 'postgres'
 import { becomeCompanyOwner, type CompanyOwnerSwap } from './company-owner'
 import { completeProfileStepInUi, completeProfileViaApi, profileNames, registerUser, waitForHydration } from './test-helpers'
 
-/** The dashboard's notice while AI is not connected (the setup tour never asks for a provider). */
+/** The dashboard's notice while AI is not connected. */
 const PROVIDER_PROMPT = 'AI is not connected yet'
 
 /**

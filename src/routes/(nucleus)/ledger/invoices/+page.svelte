@@ -1,9 +1,10 @@
 <script lang="ts">
+  import type { PageProps } from './$types'
+  import ReceiptText from '@lucide/svelte/icons/receipt-text'
+  import Settings from '@lucide/svelte/icons/settings'
   import { tick } from 'svelte'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
-  import ReceiptText from '@lucide/svelte/icons/receipt-text'
-  import Settings from '@lucide/svelte/icons/settings'
   import { outcomeText, type Outcome } from '$lib/components/invoices/outcome'
   import PillTabs from '$lib/components/page/pill-tabs.svelte'
   import { Badge } from '$lib/components/ui/badge'
@@ -18,7 +19,6 @@
   import { formatDay, money, stateOf } from '$lib/invoices/labels'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
-  import type { PageProps } from './$types'
 
   let { data, form }: PageProps = $props()
   const outcome = $derived((form ?? null) as Outcome | null)
@@ -32,7 +32,8 @@
   let fileInput = $state<HTMLInputElement | null>(null)
   let receiving = $state(false)
   let exportOpen = $state(false)
-  // svelte-ignore state_referenced_locally -- the last full year is what is usually handed on
+  // the last full year is what is usually handed on
+  // svelte-ignore state_referenced_locally
   let exportYear = $state(String(data.years[1]))
 
   const states = $derived([
@@ -91,6 +92,7 @@
     </div>
   </div>
   {#if !data.ledgerIncluded}<Text as="p" tone="muted">{m.invoices_plan_refusal()}</Text>{/if}
+  {#if data.exportEmpty}<Text as="p" tone="muted">{m.invoices_export_empty({ year: data.exportEmpty })}</Text>{/if}
   {#if outcomeText(outcome)}<Text as="p" tone="destructive" data-testid="invoices-error">{outcomeText(outcome)}</Text>{/if}
 
   <dl class="grid grid-cols-2 gap-4 @3xl:grid-cols-4" data-testid="invoices-summary">

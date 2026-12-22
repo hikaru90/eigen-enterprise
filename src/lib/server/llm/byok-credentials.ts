@@ -4,7 +4,7 @@ import { withDbUser } from '$lib/server/db'
 import { llmActiveProvider, llmProviderConfig } from '$lib/server/db/schema'
 import { env } from '$lib/server/env/private-env'
 import { LlmNotConfiguredError } from '$lib/server/llm/errors'
-import { assertEndpointHostAllowed, assertNotDockerPlaceholderBaseUrl } from '$lib/server/llm/llm-config-guard'
+import { assertNotDockerPlaceholderBaseUrl } from '$lib/server/llm/llm-config-guard'
 import { BYOK_ENDPOINT_PROVIDER, type LlmProviderKind, type ResolvedLlmConfig } from '$lib/server/llm/types'
 
 /**
@@ -55,7 +55,6 @@ export async function loadLlmProviderConfig(
 
   if (row?.baseUrl && row.apiKey) {
     const savedBaseUrl = row.baseUrl.replace(/\/$/, '')
-    assertEndpointHostAllowed(savedBaseUrl)
     return {
       provider,
       baseUrl: savedBaseUrl,
@@ -85,7 +84,6 @@ export async function loadLlmProviderConfig(
   }
   const normalizedBaseUrl = baseUrl.replace(/\/$/, '')
   assertNotDockerPlaceholderBaseUrl(normalizedBaseUrl)
-  assertEndpointHostAllowed(normalizedBaseUrl)
   return {
     provider: BYOK_ENDPOINT_PROVIDER,
     baseUrl: normalizedBaseUrl,

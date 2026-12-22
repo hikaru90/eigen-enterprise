@@ -3,7 +3,7 @@ import postgres from 'postgres'
 import { becomeCompanyOwner, type CompanyOwnerSwap } from './company-owner'
 import { completeProfileStepInUi, gotoHydrated, loginUser, registerUser, signOut } from './test-helpers'
 
-/** The dashboard's notice while AI is not connected (the setup tour never asks for a provider). */
+/** The dashboard's notice while AI is not connected. */
 const PROVIDER_PROMPT = 'AI is not connected yet'
 
 /**
@@ -17,7 +17,7 @@ const PROVIDER_PROMPT = 'AI is not connected yet'
  * profile step before it (P-5), which replaced the boot's own name ask.
  *
  * Runs against the unconfigured deployment (test.eigenlabs.dev → no platform provider),
- * so AI is connected through the API before the tour (the tour asks for no provider,
+ * so AI is connected through the API before the tour (else its last step asks for the own key,
  * owner 2026-12-22). All external provider
  * calls resolve against scripts/mock-gateway.mjs via env overrides.
  */

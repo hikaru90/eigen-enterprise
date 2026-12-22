@@ -1,11 +1,11 @@
-import { fail, redirect } from '@sveltejs/kit'
-import type { InvoiceSummaryView } from '$lib/kernel/invoice-tools'
-import type { InvoiceListItem, InvoiceSettings } from '$lib/invoices/types'
-import type { PlanUsage } from '$lib/plan/plan'
-import { fileKind, germanDay } from '$lib/server/invoices/service'
-import { invoiceManager, refusal } from '$lib/server/invoices/page'
-import { personRun } from '$lib/server/org/person-run'
 import type { Actions, PageServerLoad } from './$types'
+import { fail, redirect } from '@sveltejs/kit'
+import type { InvoiceListItem, InvoiceSettings } from '$lib/invoices/types'
+import type { InvoiceSummaryView } from '$lib/kernel/invoice-tools'
+import type { PlanUsage } from '$lib/plan/plan'
+import { invoiceManager, refusal } from '$lib/server/invoices/page'
+import { fileKind, germanDay } from '$lib/server/invoices/service'
+import { personRun } from '$lib/server/org/person-run'
 
 /**
  * Business ledger › Invoices: received and sent, what is open and what waits for a check. Every read
@@ -35,7 +35,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     personRun<PlanUsage>(user, 'settings.plan_get', {}),
   ])
   const thisYear = Number(germanDay(new Date()).slice(0, 4))
-  return { direction, filters: { state, year, q }, ...list, years: [0, 1, 2, 3, 4].map((n) => thisYear - n), setUp: settings.seller !== null, ledgerIncluded: plan.ledger }
+  const empty = sp.get('empty')
+  return { exportEmpty: /^\d{4}$/.test(empty ?? '') ? empty : null, direction, filters: { state, year, q }, ...list, years: [0, 1, 2, 3, 4].map((n) => thisYear - n), setUp: settings.seller !== null, ledgerIncluded: plan.ledger }
 }
 
 export const actions: Actions = {

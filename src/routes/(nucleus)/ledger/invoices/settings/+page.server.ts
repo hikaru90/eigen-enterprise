@@ -1,7 +1,7 @@
+import type { Actions, PageServerLoad } from './$types'
 import type { InvoiceSettings, Seller } from '$lib/invoices/types'
 import { formText, invoiceManager, refusal } from '$lib/server/invoices/page'
 import { personRun } from '$lib/server/org/person-run'
-import type { Actions, PageServerLoad } from './$types'
 
 export const load: PageServerLoad = async ({ locals }) => ({ settings: await personRun<InvoiceSettings>(await invoiceManager(locals), 'invoices.settings_get', {}) })
 

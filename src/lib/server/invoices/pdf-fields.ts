@@ -1,7 +1,7 @@
-import { divRound, fromCents, toCents, vatOf } from '$lib/invoices/money'
-import { LAW_VALUES } from '$lib/invoices/law'
-import type { InDraft } from '$lib/invoices/types'
 import type { PdfField } from './decision-kinds'
+import { LAW_VALUES } from '$lib/invoices/law'
+import { divRound, fromCents, toCents, vatOf } from '$lib/invoices/money'
+import type { InDraft } from '$lib/invoices/types'
 
 /**
  * What in a PDF's text could be an amount, a date or an invoice number, by its form alone. Which one

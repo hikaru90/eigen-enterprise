@@ -1,7 +1,7 @@
+import type { Category, Finding, InTreatment, InvoiceListItem, OutTreatment, PaymentAccount, UNITS } from './types'
 import { formatDay } from '$lib/ledger/archive-labels'
 import { m } from '$lib/paraglide/messages.js'
 import { getLocale } from '$lib/paraglide/runtime'
-import type { Category, Finding, InTreatment, InvoiceListItem, OutTreatment, PaymentAccount, UNITS } from './types'
 
 /** Invoices in the reader's words. Lookups by closed sets only. */
 type Words = () => string

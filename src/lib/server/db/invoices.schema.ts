@@ -1,9 +1,9 @@
 import { sql } from 'drizzle-orm'
-import { type AnyPgColumn, bigint, boolean, check, date, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, check, date, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { archiveDocuments } from './archive.schema'
 
 /**
- * Invoices sent and received (migration 0303). Triggers: a final invoice's content never changes
+ * Invoices sent and received (migration 0302). Triggers: a final invoice's content never changes
  * and is never deleted, payments are append-only, numbers count up by one. Only
  * src/lib/server/invoices writes here; every write appends an `invoices` ledger event in the same
  * transaction. Actors are snapshots, no FK to user.
@@ -56,8 +56,8 @@ export const invoices = pgTable(
     readProblems: jsonb('read_problems').$type<string[]>().notNull().default([]),
     filename: text('filename'),
     archiveDocumentId: uuid('archive_document_id').references(() => archiveDocuments.id),
-    cancelsId: uuid('cancels_id').references((): AnyPgColumn => invoices.id),
-    cancelledById: uuid('cancelled_by_id').references((): AnyPgColumn => invoices.id),
+    cancelsId: uuid('cancels_id'),
+    cancelledById: uuid('cancelled_by_id'),
     cancelReason: text('cancel_reason'),
     finalizedAt: timestamp('finalized_at', { withTimezone: true }),
     finalizedBy: jsonb('finalized_by').$type<Actor>(),
@@ -95,7 +95,7 @@ export const invoicePayments = pgTable(
     amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
     account: text('account').notNull(),
     note: text('note'),
-    reversesId: uuid('reverses_id').references((): AnyPgColumn => invoicePayments.id),
+    reversesId: uuid('reverses_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     createdBy: jsonb('created_by').$type<Actor>().notNull(),
   },

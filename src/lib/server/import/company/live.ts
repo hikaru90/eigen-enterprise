@@ -1,19 +1,21 @@
+import type { ForeignKey } from './order'
 import type postgres from 'postgres'
 import { createWriteStream } from 'node:fs'
 import { mkdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { pipeline } from 'node:stream/promises'
 import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import { and, desc, eq } from 'drizzle-orm'
 import { KernelError } from '$lib/kernel/errors'
 import type { CompanyImportView, ImportPort } from '$lib/kernel/import-tools'
+import { liveArchiveStore } from '$lib/server/archive/store'
 import { getUserRole } from '$lib/server/auth/user-role'
 import { companyDb } from '$lib/server/db'
 import type { AppDatabase } from '$lib/server/db/context'
 import { companyImport, type CompanyImportPerson, type CompanyImportProgress } from '$lib/server/db/kernel.schema'
 import type { UserJobQueue } from '$lib/server/db/schema'
 import { areaBlobStoreVia, driveBlobStoreVia } from '$lib/server/drive-files/live-storage'
-import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, type BlobStore } from '$lib/server/drive-files/storage'
+import { diskBlobStore, driveBlobKey, resolveDriveStorageDir } from '$lib/server/drive-files/storage'
 import { env } from '$lib/server/env/private-env'
 import { readCatalog, SYSTEM_SCHEMAS } from '$lib/server/export/company/catalog'
 import { planCompanyExport } from '$lib/server/export/company/plan'
@@ -24,10 +26,9 @@ import { enqueueUserJob } from '$lib/server/job-queue/enqueue'
 import { companyAiStore } from '$lib/server/llm/company-ai'
 import { EMBEDDING_DIMENSIONS } from '$lib/server/llm/embedding'
 import { adoptedTableNames } from '$lib/server/module-db-adopt'
-import type { ForeignKey } from './order'
 import { assignmentsComplete, checkAssignments, exportedPeople, preselect, type Member } from './people'
-import { checkManifest, importCompany, ImportRefusedError, type ImportPorts, type InsertResult, type TargetCatalog } from './run'
 import { isReembedTable, parseReembedPayload, planReembedJobs, reembedRows, SELF_REEMBEDDING_TABLES, type ReembedPorts, type ReembedRow, type ReembedTable } from './reembed'
+import { checkManifest, importCompany, ImportRefusedError, type ImportPorts, type InsertResult, type TargetCatalog } from './run'
 import { contentTables, InstallNotEmptyError } from './tables'
 import { readZipIndex, readZipJsonLines, readZipText } from './zip-reader'
 
@@ -330,12 +331,13 @@ async function liveImportPorts(sql: postgres.Sql, id: string, target: TargetCata
   const uniques = await readUniqueKeys(sql)
   const root = resolveDriveStorageDir(env)
   const key = driveBlobKey(env)
-  const stores: Record<string, BlobStore> = {
+  const stores: Record<string, { put(bytes: Uint8Array): Promise<{ sha256: string }> }> = {
     drive: driveBlobStoreVia(sql, env),
     'mail-assets': areaBlobStoreVia(sql, 'mail-assets', env),
     'brand-social': diskBlobStore(join(root, 'brand-social'), key),
     profile: diskBlobStore(join(root, 'profile'), key),
     company: diskBlobStore(join(root, 'company'), key),
+    archive: { put: (bytes) => liveArchiveStore(env).put(bytes) },
   }
   // Brain items whose content lost its vectors: their graph pass runs again once everything is in.
   const recompile = new Set<string>()

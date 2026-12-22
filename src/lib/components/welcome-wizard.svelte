@@ -37,12 +37,15 @@
     domainPollMs = 5000,
     bootMs = BOOT_MS,
     helloMs = HELLO_MS,
+    byokUiEnabled = true,
     displayName = null,
     oncomplete,
     onentered,
   }: {
-    /** The company's AI works. The tour never asks for a provider: AI is eigenInference (owner, 2026-12-22). */
+    /** The company's AI works. When it does not, the tour asks for the company's own key. */
     providerReady?: boolean
+    /** The company may bring its own AI key here (hosted too, owner 2026-12-16). */
+    byokUiEnabled?: boolean
     /** The owner hasn't set up company email yet (sign-in codes depend on it). */
     needsMail?: boolean
     /**
@@ -80,13 +83,15 @@
    *   boot → hello → name (only if unknown) → lines (one per step) →
    *   domain → mail (owner only, until login-code email works: the company's
    *   domain first — bought here, one it already has, or skipped — then the
-   *   sender address on it) → credit (a hosted plan without AI credit: buy some,
-   *   or start without AI) → handoff into the chat, where the AI takes over.
-   * AI runs on eigenInference; the tour offers no provider to pick (owner, 2026-12-22).
+   *   sender address on it) → credit (a hosted plan without AI credit: buy some, use
+   *   the company's own AI key, or start without AI) → key (the own key: chosen there, or
+   *   no AI on this server yet) → handoff into the chat, where the AI takes over.
+   * AI is eigenInference or the company's own key at any provider it chose: one address and
+   * one key, no provider list (owner, 2026-12-22).
    * Every step has a visible Continue and Back; "Skip for now" stays a muted
    * corner link — completing and skipping mean the same thing.
    */
-  type Act = 'boot' | 'hello' | 'name' | 'lines' | 'domain' | 'mail' | 'credit'
+  type Act = 'boot' | 'hello' | 'name' | 'lines' | 'domain' | 'mail' | 'credit' | 'key'
 
   type Line = { text: string; quiet?: boolean }
   // Functions, not constants: every read follows the current locale.
@@ -99,6 +104,7 @@
   ]
   const loginLine = (): Line => ({ text: m.welcome_line_login() })
 
+  const keyHeading = () => m.welcome_provider_title()
   const mailHeading = () => m.welcome_mail_heading()
   const domainHeading = () => m.welcome_domain_heading()
   const senderHeading = () => m.welcome_sender_heading()
@@ -129,6 +135,14 @@
   const askCredit = aiCredit !== null && aiCredit.leftEur <= 0
   /** The credit just bought here. */
   let boughtCredit = $state<AiCreditView | null>(null)
+  /** The company's own AI key, connected here (it then runs on it, not on credit). */
+  let ownKeyConnected = $state(false)
+  let keyUrl = $state('')
+  let keySecret = $state('')
+  let keySaving = $state(false)
+  let keyError = $state<string | null>(null)
+  // svelte-ignore state_referenced_locally
+  const askKey = !providerReady && byokUiEnabled
   // svelte-ignore state_referenced_locally
   const setup = domainSetup
   const managedMail = setup?.managedMail ?? false
@@ -180,7 +194,7 @@
   const motion = $derived(reducedMotion ? 0 : 1)
   const isLastLine = $derived(lineIndex === lines.length - 1)
   /** The last line ends the tour itself when nothing is left to set up. */
-  const lastLineBegins = $derived(!askMail && !askCredit)
+  const lastLineBegins = $derived(!askMail && !askCredit && !askKey)
 
   const timers = bootTimers()
   const later = timers.later
@@ -205,14 +219,16 @@
     else if (next === 'lines') speak(lines[0].text)
     else if (next === 'domain')
       speak(managedMail || canBuy ? domainHeading() : m.welcome_domain_own_heading())
+    else if (next === 'key') speak(keyHeading())
     else if (next === 'mail') speak(managedMail ? senderHeading() : mailHeading())
     else if (next === 'credit') speak(m.welcome_credit_heading())
   }
 
-  /** After the lines (and after email): AI credit where it is prepaid, else the handoff. */
+  /** After the lines (and after email): AI credit where it is prepaid, the own key where there is no AI, else the handoff. */
   function afterMail(): void {
     if (askCredit && act !== 'credit') return advanceTo('credit')
-    void complete()
+    if (askKey && !ownKeyConnected) advanceTo('key')
+    else void complete()
   }
 
   function nextLine(): void {
@@ -298,7 +314,7 @@
     if (completing || completed) return
     completing = true
     error = null
-    oncomplete?.({ name: savedName, ai: providerReady && (!askCredit || boughtCredit !== null) })
+    oncomplete?.({ name: savedName, ai: ownKeyConnected || (providerReady && (!askCredit || boughtCredit !== null)) })
     try {
       const res = await fetch('/api/onboarding/welcome', { method: 'POST' })
       if (!res.ok) {
@@ -457,6 +473,30 @@
       mailError = err instanceof Error ? err.message : String(err)
     } finally {
       mailSaving = false
+    }
+  }
+
+  /** Checks the company's own endpoint and key, saves them and ends the tour. */
+  async function connectKey(e: SubmitEvent): Promise<void> {
+    e.preventDefault()
+    if (keySaving) return
+    keySaving = true
+    keyError = null
+    try {
+      const res = await fetch('/api/onboarding/provider', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ provider: 'endpoint', baseUrl: keyUrl, apiKey: keySecret }),
+      })
+      const body = (await res.json().catch(() => null)) as { error?: string } | null
+      if (!res.ok) throw new Error(body?.error ?? m.welcome_provider_request_failed({ status: res.status }))
+      ownKeyConnected = true
+      if (isSoundEnabled()) playConnectChime()
+      void complete()
+    } catch (err) {
+      keyError = err instanceof Error ? err.message : String(err)
+    } finally {
+      keySaving = false
     }
   }
 
@@ -964,6 +1004,35 @@
           </div>
           <Button variant="outline" class="mt-4 min-w-64" onclick={afterMail} disabled={completing} data-testid="onboarding-credit-later">{m.welcome_credit_later()}</Button>
           <p class="mt-3 text-xs text-balance text-muted-foreground">{m.welcome_credit_later_note()}</p>
+          {#if byokUiEnabled}
+            <div>
+              <FirstRunSecondary type="button" class="mt-6" onclick={() => advanceTo('key')} disabled={completing} data-testid="onboarding-credit-own-key">{m.welcome_credit_own_key()}</FirstRunSecondary>
+            </div>
+          {/if}
+        {/if}
+      </div>
+    {:else if act === 'key'}
+      <div class="mx-auto w-full max-w-md text-center" in:fly={{ y: 10 * motion, duration: 700 * motion }} data-testid="onboarding-key">
+        <Heading level={1} class="justify-center text-center text-balance">{keyHeading()}</Heading>
+        <p class="mt-4 text-sm text-balance text-muted-foreground">{m.welcome_provider_intro()}</p>
+        <form class="mt-8 flex flex-col gap-5 text-left" onsubmit={connectKey}>
+          <label class="text-xs text-muted-foreground">
+            {m.welcome_provider_base_url()}
+            <input bind:value={keyUrl} type="url" required placeholder="https://api.opper.ai/v3/compat" class={inputClass} disabled={keySaving} />
+          </label>
+          <label class="text-xs text-muted-foreground">
+            {m.welcome_provider_api_key()}
+            <input bind:value={keySecret} type="password" required autocomplete="off" class={inputClass} disabled={keySaving} />
+          </label>
+          <FirstRunContinue type="submit" class="mt-2" busy={keySaving || completing}>{m.welcome_provider_connect()}</FirstRunContinue>
+        </form>
+        <p class="mt-3 text-xs text-balance text-muted-foreground">{m.welcome_provider_verified_hint()}</p>
+        {#if keyError}
+          <ErrorNotice
+            class="mt-4 items-center text-center leading-relaxed"
+            error={keyError}
+            attempted="Connecting the company's own AI key in the welcome tour (POST /api/onboarding/provider)"
+          />
         {/if}
       </div>
     {/if}

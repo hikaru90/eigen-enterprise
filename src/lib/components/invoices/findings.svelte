@@ -39,7 +39,7 @@
                     <Text as="p" lang="de">„{sheet.quote}“</Text>
                     <div class="flex items-center justify-between gap-3">
                       <Text size="small" tone="muted">{m.invoices_law_read_on({ when: formatDay(sheet.readOn) })}</Text>
-                      <Button variant="outline" size="xs" href={sheet.url} target="_blank" rel="noreferrer">{m.invoices_law_open()}</Button>
+                      <Button variant="outline" size="xs" href={sheet.url} target="_blank" rel="noopener noreferrer">{m.invoices_law_open()}</Button>
                     </div>
                   </Popover.Content>
                 </Popover.Root>

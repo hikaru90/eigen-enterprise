@@ -117,9 +117,10 @@ describe('the model pool', () => {
     expect(() => providerRoute('chat', 'vendor/unvetted', 'opper')).toThrow(ModelNotInPoolError)
   })
 
-  it('serves every chat model on every provider with one recommendation (co-workers pick from one list)', () => {
+  it('serves every chat model on an own endpoint, and all but GPT-5 mini on eigenInference (own key only, owner 2026-12-22)', () => {
     for (const m of MODEL_POOL.filter((x) => x.slot === 'chat')) {
-      for (const provider of POOL_PROVIDERS) expect(isServedOn('chat', m.id, provider), `${m.id} on ${provider}`).toBe(true)
+      expect(isServedOn('chat', m.id, 'endpoint'), m.id).toBe(true)
+      expect(isServedOn('chat', m.id, 'opper'), m.id).toBe(m.id !== 'openai/gpt-5-mini')
     }
     expect(chatModels().map((m) => m.id)).toEqual(poolFor('chat', 'endpoint').map((m) => m.id))
     expect(chatModels()[0]).toMatchObject({ id: '~deepseek/deepseek-flash-latest', recommended: true })
@@ -164,7 +165,7 @@ describe('the model pool', () => {
       expect(entry?.recommendedOn, id).toBeUndefined()
     }
     const families = new Set(poolFor('chat', 'endpoint').map((m) => m.id.replace(/^~/, '').split('/')[0]))
-    expect([...families].sort()).toEqual(['deepseek', 'mistralai', 'qwen'])
+    expect([...families].sort()).toEqual(['deepseek', 'mistralai', 'openai', 'qwen'])
   })
 
   it('holds no Google model and no Google route in any slot (owner, 2026-12-07)', () => {
@@ -181,17 +182,22 @@ describe('the model pool', () => {
     expect(recommendedModel('chat', 'endpoint')).toBe('~deepseek/deepseek-flash-latest')
   })
 
-  it('every pool model takes a temperature and any number of tools; a model that does not says so in its entry', () => {
+  it('GPT-5 mini takes no temperature and at most 128 tools; the others take both', () => {
     for (const id of ['~deepseek/deepseek-flash-latest', 'qwen/qwen3.8-flash', 'mistralai/mistral-large-4-0', 'custom/unlisted']) {
       expect(modelSupportsTemperature(id), id).toBe(true)
       expect(modelMaxTools(id), id).toBeNull()
     }
+    expect(modelSupportsTemperature('openai/gpt-5-mini')).toBe(false)
+    expect(modelMaxTools('openai/gpt-5-mini')).toBe(128)
   })
 
-  it('holds no model of a US provider that anything new can run on (owner, 2026-12-22)', () => {
-    const ids = MODEL_POOL.filter((m) => !m.pinnedOnly).flatMap((m) => [m.id, ...Object.values(m.routes)])
+  it('eigenInference runs no model of a US provider (owner, 2026-12-22)', () => {
+    const ids = MODEL_POOL.flatMap((m) => (m.routes.opper ? [m.id, m.routes.opper] : []))
     expect(ids.filter((id) => /^~?(openai|azure|anthropic|google|vertexai|aws|bedrock|xai|x-ai|groq|cerebras|fireworks|together|meta-llama|nvidia|microsoft|amazon)[/:]/i.test(id))).toEqual([])
-    expect(isPoolModel('chat', 'openai/gpt-5-mini')).toBe(false)
+    expect(() => providerRoute('chat', 'openai/gpt-5-mini', 'opper')).toThrow(ModelNotServedError)
+    // A company's own key keeps it, on an own Opper key too.
+    expect(endpointRouteFor('chat', 'openai/gpt-5-mini', new Set(['openai/gpt-5-mini']))).toEqual({ provider: 'endpoint', route: 'openai/gpt-5-mini' })
+    expect(endpointRouteFor('chat', 'openai/gpt-5-mini', new Set(['azure/gpt-5-mini']))).toEqual({ provider: 'opper', route: 'azure/gpt-5-mini' })
   })
 
   it('Voxtral TTS speaks in its own voice: the app voice is never sent to it', () => {
@@ -243,6 +249,7 @@ describe('vision (images and PDFs, vision.ts)', () => {
   it('keeps a chat model that reads images; routes a text-only one to the pick', async () => {
     const { visionModel } = await import('./model-pool')
     expect(visionModel('mistralai/mistral-large-4-0', 'endpoint')).toBe('mistralai/mistral-large-4-0')
+    expect(visionModel('openai/gpt-5-mini', 'endpoint')).toBe('openai/gpt-5-mini')
     expect(visionModel('~deepseek/deepseek-flash-latest', 'endpoint')).toBe('mistralai/mistral-large-4-0')
     expect(visionModel('~deepseek/deepseek-flash-latest', 'opper')).toBe('mistralai/mistral-large-4-0')
     expect(visionModel('qwen/qwen3.8-flash', 'opper')).toBe('mistralai/mistral-large-4-0')

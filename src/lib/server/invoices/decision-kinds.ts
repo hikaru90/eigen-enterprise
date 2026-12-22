@@ -1,5 +1,5 @@
-import { defineDecisionKind } from '$lib/server/decisions/kind'
 import { CATEGORIES, IN_TREATMENTS, OUT_TREATMENTS, type Category, type InTreatment, type OutTreatment } from '$lib/invoices/types'
+import { defineDecisionKind } from '$lib/server/decisions/kind'
 
 /**
  * What Clef proposes on invoices. All of these are proposals shown to a person, who picks or

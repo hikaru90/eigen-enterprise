@@ -209,15 +209,15 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
     expect(endpointModels).toHaveBeenCalledWith(expect.objectContaining({ provider: 'endpoint' }))
   })
 
-  it('own key on an endpoint with the canonical ids: chat and embeddings run on its ids; decisions and speech fail loud (no EU model listed)', async () => {
+  it('own key on an endpoint with the canonical ids: chat and embeddings run on its ids; decisions and speech fail loud (none of our models listed)', async () => {
     const d = ownKey({ endpointModels: async () => CANONICAL_LISTED })
     await expect(resolveSlot('chat', 'u', d)).resolves.toMatchObject({ model: '~deepseek/deepseek-flash-latest', pool: 'endpoint', route: '~deepseek/deepseek-flash-latest' })
     await expect(resolveSlot('embedding', 'u', d)).resolves.toMatchObject({ model: 'qwen/qwen3-embedding-8b', pool: 'endpoint', route: 'qwen/qwen3-embedding-8b' })
     const decision = await resolveSlot('decision', 'u', d).catch((e: unknown) => e)
     expect(decision).toBeInstanceOf(LlmNotConfiguredError)
-    expect((decision as Error).message).toContain('Your endpoint lists no EU model for decisions (Opper does: ovhcloud/clef-flash)')
-    await expect(resolveSlot('stt', 'u', d)).rejects.toThrow('Your endpoint lists no EU model for speech to text (Opper does: mistral/voxtral-mini-transcribe-3-0)')
-    await expect(resolveSlot('tts', 'u', d)).rejects.toThrow('Your endpoint lists no EU model for text to speech (Opper does: mistral/voxtral-mini-tts-3-0)')
+    expect((decision as Error).message).toContain('Your endpoint lists none of the models we run on for decisions (Opper does: ovhcloud/clef-flash)')
+    await expect(resolveSlot('stt', 'u', d)).rejects.toThrow('Your endpoint lists none of the models we run on for speech to text (Opper does: mistral/voxtral-mini-transcribe-3-0)')
+    await expect(resolveSlot('tts', 'u', d)).rejects.toThrow('Your endpoint lists none of the models we run on for text to speech (Opper does: mistral/voxtral-mini-tts-3-0)')
   })
 
   it("own key: a pick the endpoint does not list fails loud, never swapped for one it lists", async () => {

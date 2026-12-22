@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { resolve } from '$app/paths'
+  import type { PageProps } from './$types'
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
+  import { resolve } from '$app/paths'
   import OutEditor from '$lib/components/invoices/out-editor.svelte'
   import type { Outcome } from '$lib/components/invoices/outcome'
   import { Button } from '$lib/components/ui/button'
   import { Heading, Text } from '$lib/components/ui/typography'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
-  import type { PageProps } from './$types'
 
   let { data, form }: PageProps = $props()
 </script>

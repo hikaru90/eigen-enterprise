@@ -158,7 +158,7 @@ describe('agentSettingsPort.read', () => {
     expect(JSON.stringify(view)).not.toContain('SECRET')
   })
 
-  it('a row the gateway refuses is not configured: the removed Copilot sign-in, an OpenRouter endpoint', async () => {
+  it('a row the gateway refuses is not configured (the removed Copilot sign-in); an own key at any provider is', async () => {
     const row = { apiKey: 'k', apiKeyEncrypted: null, oauthAccessEncrypted: null, oauthRefreshEncrypted: null, modelChat: null, modelEmbedding: null }
     m.selectQueue.push(
       [{ provider: 'github_copilot' }],
@@ -168,7 +168,7 @@ describe('agentSettingsPort.read', () => {
       ],
     )
     const view = await agentSettingsPort.read()
-    expect(view.ai.providers.map((p) => [p.provider, p.configured])).toEqual([['github_copilot', false], ['endpoint', false]])
+    expect(view.ai.providers.map((p) => [p.provider, p.configured])).toEqual([['github_copilot', false], ['endpoint', true]])
   })
 
   it('no owner yet: fails loud, reads nothing', async () => {

@@ -9,13 +9,14 @@
  * each provider recommends exactly one model per slot. A company's stored pick is a pool id; the
  * provider's id is only what goes on the wire ({@link providerRoute}).
  *
- * - `endpoint`: the canonical ids, for the chat and embedding models: a company's own endpoint (an
- *   EU gateway of its own) that lists them. Never a US provider (owner, 2026-12-22): their
- *   hosts are refused on save and on use (llm-config-guard.ts).
+ * - `endpoint`: the canonical ids, for the chat and embedding models: a company's own endpoint (a
+ *   gateway or any provider it chose, US ones included: its key, its choice; owner, 2026-12-22)
+ *   that lists them.
  * - `opper`: eigenInference on Opper (owner, 2026-11-27): every route is an EU route.
  *
- * No data is stored or processed in the US (owner, 2026-12-16): a model without an EU route is
- * not in the pool at all. Speech, voice and decisions therefore only have Opper routes.
+ * eigenInference stores and processes nothing in the US (owner, 2026-12-16): a model without an EU
+ * route has no `opper` route and runs on a company's own key only. Speech, voice and decisions only
+ * have Opper routes.
  *
  * The company's own endpoint routes by whichever of a model's route ids the endpoint lists
  * (`GET /models`, endpoint-models.ts; {@link endpointRouteFor}).
@@ -46,6 +47,11 @@ export type PoolModel = {
   note: string
   /** The id each provider that serves the model routes it by; a provider not named does not serve it. */
   routes: Partial<Record<PoolProvider, string>>
+  /**
+   * Opper's id for a model eigenInference does not run: only a company's own Opper key reaches it
+   * ({@link endpointRouteFor}). Never set beside an `opper` route.
+   */
+  ownKeyOpperRoute?: string
   /**
    * Kept only for installs already pinned to it (their vectors were made with it): never a pick,
    * never offered, never a first pin (owner 2026-12-17: text-embedding-3-small only in very few cases).
@@ -96,12 +102,24 @@ export const MODEL_POOL: readonly PoolModel[] = [
     // Opper: `reasoning_effort` "none" → 0 reasoning tokens, "low" → fewer (live, 2026-12-15).
     reasoningEffortOn: ['opper'],
   },
+  {
+    // Own key only: on eigenInference it ran on Microsoft Azure, which is out (owner, 2026-12-22).
+    id: 'openai/gpt-5-mini',
+    slot: 'chat',
+    routes: { endpoint: 'openai/gpt-5-mini' },
+    ownKeyOpperRoute: 'azure/gpt-5-mini',
+    vettedOn: '2026-11-20',
+    note: "OpenAI's small GPT-5, on a company's own AI key; reads images and PDFs.",
+    supportsTemperature: false,
+    maxTools: 128,
+    readsImages: true,
+    reasoningBudget: 24_576,
+  },
   // AI Co-workers (plan/phase-ai-coworkers.md §5): different model families, so co-workers in
   // different seats do not all think alike. Pinned ids (no moving `~…-latest` aliases). Vetted for
   // chat with tool calls.
   // Claude Sonnet 5.5 was removed 2026-11-26 (owner): one co-worker turn cost up to $1, 50–100×
   // a DeepSeek Flash turn. No Sonnet model is offered in any slot.
-  // GPT-5 mini (Azure) was removed 2026-12-22 (owner): every US provider is out, its EU regions too.
   // Gemini was removed 2026-12-07 (owner): nothing runs on Google. Mistral reads images and PDFs.
   {
     id: 'qwen/qwen3.8-flash',
@@ -246,6 +264,8 @@ export function endpointRouteFor(
     const route = entry.routes[provider]
     if (route !== undefined && listed.has(route)) return { provider, route }
   }
+  const own = entry.ownKeyOpperRoute
+  if (own !== undefined && listed.has(own)) return { provider: 'opper', route: own }
   return null
 }
 
@@ -260,8 +280,8 @@ export function endpointPool(slot: ModelSlot, listed: ReadonlySet<string>): Pool
 }
 
 /**
- * The chat models, recommendation first. Every provider serves every chat model with the same
- * recommendation (pinned by model-pool.spec.ts), so co-workers and the agent pick from one list.
+ * The chat models a company on its own key picks from, recommendation first. eigenInference has the
+ * same recommendation and offers no pick (its co-workers always run on it).
  */
 export function chatModels(): Array<{ id: string; note: string; recommended: boolean }> {
   return poolFor('chat', 'endpoint').map((m) => ({ id: m.id, note: m.note, recommended: Boolean(m.recommendedOn?.includes('endpoint')) }))

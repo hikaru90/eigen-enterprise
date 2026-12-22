@@ -3,6 +3,8 @@
 -- cancellation plus a new invoice. Payments are entries of their own, taken back by a reversing
 -- entry, never edited. Actors are jsonb snapshots, no FK to user. Every write also appends an
 -- `invoices` ledger event in the same transaction (src/lib/server/invoices/service.ts).
+-- Links within a table (cancels, cancelled by, reverses) carry no foreign key: a company import sets
+-- such keys with an UPDATE after the rows, which these tables refuse. The service writes both sides.
 CREATE TABLE IF NOT EXISTS "invoice_settings" (
 	"id" integer PRIMARY KEY DEFAULT 1 NOT NULL,
 	"seller" jsonb,
@@ -39,8 +41,8 @@ CREATE TABLE IF NOT EXISTS "invoices" (
 	"read_problems" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"filename" text,
 	"archive_document_id" uuid REFERENCES "archive_documents"("id"),
-	"cancels_id" uuid REFERENCES "invoices"("id"),
-	"cancelled_by_id" uuid REFERENCES "invoices"("id"),
+	"cancels_id" uuid,
+	"cancelled_by_id" uuid,
 	"cancel_reason" text,
 	"finalized_at" timestamptz,
 	"finalized_by" jsonb,
@@ -71,7 +73,7 @@ CREATE TABLE IF NOT EXISTS "invoice_payments" (
 	"amount_cents" bigint NOT NULL,
 	"account" text NOT NULL,
 	"note" text,
-	"reverses_id" uuid REFERENCES "invoice_payments"("id"),
+	"reverses_id" uuid,
 	"created_at" timestamptz DEFAULT now() NOT NULL,
 	"created_by" jsonb NOT NULL,
 	CONSTRAINT "invoice_payments_reverses_unique" UNIQUE ("reverses_id"),

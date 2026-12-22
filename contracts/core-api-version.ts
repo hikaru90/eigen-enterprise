@@ -49,4 +49,5 @@
 // 1.16.0: the kernel serves the UI kit (scripts/module-build/ui-kit.mjs) — a module bundle no longer carries Svelte, bits-ui and
 // the SDK's UI components but reads the running core's, so a design change ships with the core alone; release.json gains
 // `design` (a module's own values for the design tokens). The module build puts ^1.16.0 into module.json itself; additive.
-export const CORE_API_VERSION = '1.16.0'
+// 1.17.0: invoices (sent and received) — the kernel's invoices.* tools; the ledger names gain 'invoices'; additive.
+export const CORE_API_VERSION = '1.17.0'

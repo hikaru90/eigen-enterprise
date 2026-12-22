@@ -1,3 +1,4 @@
+import type { ToolContext, ToolDescriptor } from './types'
 import { z } from 'zod'
 import { fact } from '$lib/i18n/stored-fact'
 import { LAW } from '$lib/invoices/law'
@@ -29,7 +30,6 @@ import type { ActorSnapshot } from '$lib/server/archive/types'
 import { EInvoiceError } from '$lib/server/invoices/einvoice/errors'
 import { InvoiceError, type InvoiceErrorCode } from '$lib/server/invoices/types'
 import { KernelError, type KernelErrorCode } from './errors'
-import type { ToolContext, ToolDescriptor } from './types'
 
 /**
  * Invoices sent and received as registry tools: the Invoices pages, the `ee` CLI and the agent use

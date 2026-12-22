@@ -1,7 +1,8 @@
 <script lang="ts">
+  import type { PageProps } from './$types'
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
-  import ArrowLeft from '@lucide/svelte/icons/arrow-left'
   import ChoiceSelect from '$lib/components/invoices/choice-select.svelte'
   import DecimalInput from '$lib/components/invoices/decimal-input.svelte'
   import InEditor from '$lib/components/invoices/in-editor.svelte'
@@ -20,7 +21,6 @@
   import { formatMoment } from '$lib/ledger/archive-labels'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
-  import type { PageProps } from './$types'
 
   /**
    * One invoice. A draft is edited (sent) or checked next to its file (received); a finished or

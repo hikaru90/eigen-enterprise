@@ -23,6 +23,7 @@ export const MOCK_OPPER_MODEL_IDS = [...MOCK_OPPER_COMPAT_MODEL_IDS, ...MOCK_OPP
 
 export const MOCK_ENDPOINT_MODEL_IDS = [
   '~deepseek/deepseek-flash-latest',
+  'openai/gpt-5-mini',
   'qwen/qwen3.8-flash',
   'mistralai/mistral-large-4-0',
   'qwen/qwen3-embedding-8b',

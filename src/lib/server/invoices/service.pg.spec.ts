@@ -2,19 +2,21 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { drizzle } from 'drizzle-orm/postgres-js'
+import { strFromU8, unzipSync } from 'fflate'
 import postgres from 'postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { InDraft, OutDraft } from '$lib/invoices/types'
-import { archiveBlobKey, diskArchiveStore } from '$lib/server/archive/store'
 import { archiveGet } from '$lib/server/archive/service'
+import { archiveBlobKey, diskArchiveStore } from '$lib/server/archive/store'
 import type { AppDatabase } from '$lib/server/db/context'
 import * as schema from '$lib/server/db/schema'
-import { verifyLedger } from '$lib/server/ledger/verify'
 import type { ActorSnapshot } from '$lib/server/ledger/types'
+import { verifyLedger } from '$lib/server/ledger/verify'
+import { exportYear } from './export'
 import * as s from './service'
 
 /**
- * The invoice service on the test database (migration 0303). The tables refuse deletes, so each case
+ * The invoice service on the test database (migration 0302). The tables refuse deletes, so each case
  * starts empty by truncating as superuser with the triggers off. Shares the ledger and archive tables
  * with archive/service.pg.spec.ts and ledger.pg.spec.ts: must not run in parallel with them.
  */
@@ -188,5 +190,29 @@ describe.skipIf(!url)('invoice service (Postgres)', () => {
     expect(await s.setFiled(deps, actor, [id], true)).toEqual({ changed: 0 })
     expect((await s.listInvoices(deps, { filed: true, limit: 50 })).items).toHaveLength(1)
     expect((await s.listInvoices(deps, { q: 'kunde', limit: 1 })).nextOffset).toBe(1)
+  })
+
+  it('exports a year: every document unchanged, one row per invoice, rate and payment', async () => {
+    const out = await issued()
+    await s.addPayment(deps, actor, out.id, { paidOn: '2026-12-20', amount: '190.00', account: 'bank' })
+    const { id } = await received()
+    const name = '=Host; "GmbH"'
+    await s.updateDraft(deps, actor, id, 'in', { ...RECORD, supplier: { ...RECORD.supplier!, name } })
+    await s.recordInvoice(deps, actor, id, { ...YES_IN, supplier: name })
+    await s.createOutDraft(deps, actor, DRAFT)
+    const zip = await exportYear(deps, actor, 2026)
+    expect(zip).toMatchObject({ filename: 'rechnungen-2026.zip', invoices: 2, openDrafts: 1 })
+    const files = unzipSync(zip.bytes)
+    const names = Object.keys(files)
+    expect(names.filter((n) => n.startsWith('Ausgangsrechnungen/'))).toHaveLength(1)
+    const incoming = names.find((n) => n.startsWith('Eingangsrechnungen/'))!
+    expect(strFromU8(files[incoming])).toBe('%PDF-1.4 one')
+    const rows = (n: string) => strFromU8(files[n]).replace('\uFEFF', '').trim().split('\r\n')
+    expect(rows('rechnungen.csv')).toHaveLength(3)
+    // A name a spreadsheet would run as a formula stays text.
+    expect(rows('rechnungen.csv').join('\n')).toContain('"\'=Host; ""GmbH"""')
+    expect(rows('steuersaetze.csv')).toHaveLength(3)
+    expect(rows('zahlungen.csv')[1]).toContain('2026-12-20;190,00;EUR;bank')
+    await expect(exportYear(deps, actor, 1999)).rejects.toMatchObject({ code: 'not_found' })
   })
 })

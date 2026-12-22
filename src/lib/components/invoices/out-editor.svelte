@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { enhance } from '$app/forms'
+  import type { Snippet } from 'svelte'
   import Plus from '@lucide/svelte/icons/plus'
   import Trash2 from '@lucide/svelte/icons/trash-2'
-  import type { Snippet } from 'svelte'
+  import { enhance } from '$app/forms'
   import { Button } from '$lib/components/ui/button'
   import * as Dialog from '$lib/components/ui/dialog'
   import * as Field from '$lib/components/ui/field'
@@ -36,7 +36,9 @@
     more,
   }: { initial: OutDraft; settings: InvoiceSettings; today: string; suggestions?: Suggestions; saved?: boolean; outcome: Outcome | null; previewHref?: string; more?: Snippet } = $props()
 
-  // svelte-ignore state_referenced_locally -- the editor owns its copy; saving does not reset what is being typed
+  // the editor owns its copy; saving does not reset what is being typed
+
+  // svelte-ignore state_referenced_locally
   let draft = $state<OutDraft>($state.snapshot(initial) as OutDraft)
   // svelte-ignore state_referenced_locally
   let savedAs = $state(saved ? JSON.stringify(initial) : '')
@@ -207,7 +209,7 @@
         </Button>
       </form>
       {#if previewHref}
-        <Button variant="outline" class="w-full" href={dirty ? undefined : previewHref} disabled={dirty} target="_blank">{m.invoices_preview()}</Button>
+        <Button variant="outline" class="w-full" href={dirty ? undefined : previewHref} disabled={dirty} target="_blank" rel="noopener noreferrer">{m.invoices_preview()}</Button>
       {/if}
       {@render more?.()}
     </div>

@@ -1,6 +1,7 @@
 import type { ExportFile } from './run'
 import type postgres from 'postgres'
 import { join } from 'node:path'
+import { liveArchiveStore } from '$lib/server/archive/store'
 import { areaBlobStoreVia, driveBlobStoreVia } from '$lib/server/drive-files/live-storage'
 import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, type BlobStore } from '$lib/server/drive-files/storage'
 import { env } from '$lib/server/env/private-env'
@@ -15,7 +16,7 @@ export { safeSegment }
  *   folder tree, with its current bytes;
  * - `files/blobs/<store>/<sha256>`: every other stored blob the tables point
  *   at by sha256 (older revisions, trashed files, brand social media, profile
- *   pictures, the company logo, marketing mail's images and fonts), so `data/` can be put back together exactly.
+ *   pictures, the company logo, marketing mail's images and fonts, archived documents), so `data/` can be put back together exactly.
  * A DM's attachments are a DM's (rules.ts): they are not in it. A blob a table
  * points at but the disk doesn't have stops the export — never a silent gap.
  *
@@ -122,5 +123,19 @@ export async function* companyExportFiles(sql: postgres.Sql): AsyncIterable<Expo
   for (const { sha256 } of await sql.unsafe<{ sha256: string }[]>(`SELECT DISTINCT sha256 FROM mail_assets ORDER BY 1`)) {
     const open = await present(mailAssets, sha256, `mail-assets blob ${sha256}`)
     yield { path: `blobs/mail-assets/${sha256}`, open }
+  }
+
+  // Archived documents (invoices, receipts, …): their own store, sealed with its own key.
+  const archived = await sql.unsafe<{ sha256: string }[]>(`SELECT sha256 FROM archive_blobs ORDER BY 1`)
+  if (archived.length === 0) return
+  const archive = liveArchiveStore(env)
+  for (const { sha256 } of archived) {
+    if (!(await archive.has(sha256))) throw new Error(`company export: archived document ${sha256} is missing on disk`)
+    yield {
+      path: `blobs/archive/${sha256}`,
+      open: async function* () {
+        yield await archive.get(sha256)
+      },
+    }
   }
 }

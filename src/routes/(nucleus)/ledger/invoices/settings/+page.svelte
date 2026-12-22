@@ -1,7 +1,8 @@
 <script lang="ts">
+  import type { PageProps } from './$types'
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
-  import ArrowLeft from '@lucide/svelte/icons/arrow-left'
   import ChoiceSelect from '$lib/components/invoices/choice-select.svelte'
   import { outcomeText, type Outcome } from '$lib/components/invoices/outcome'
   import { Button } from '$lib/components/ui/button'
@@ -13,13 +14,12 @@
   import { countries } from '$lib/invoices/labels'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
-  import type { PageProps } from './$types'
 
   let { data, form }: PageProps = $props()
   const outcome = $derived((form ?? null) as Outcome | null)
-  // svelte-ignore state_referenced_locally -- the form owns what is typed until it is saved
-  const seller = data.settings.seller
+  // the form owns what is typed until it is saved
   // svelte-ignore state_referenced_locally
+  const seller = data.settings.seller
   let country = $state<string | null>(seller?.country ?? 'DE')
   // svelte-ignore state_referenced_locally
   let small = $state(data.settings.smallBusiness)

@@ -100,7 +100,7 @@ describe('Settings → AI service', () => {
     await onOpper(async () => {
       await setCompanySlotModel('decision', 'ovhcloud/clef-flash', 'o', store, opperKey)
       await expect(setCompanySlotModel('decision', 'ovhcloud/clef-flash', 'o', store, gatewayKey)).rejects.toThrow(
-        '"ovhcloud/clef-flash" is not listed by your endpoint (gateway.example) for the decision slot. It lists no EU model for the decision slot.',
+        '"ovhcloud/clef-flash" is not listed by your endpoint (gateway.example) for the decision slot. It lists none of the models we run on for the decision slot.',
       )
       await expect(setCompanySlotModel('chat', 'qwen/qwen3.8-flash', 'o', store, endpoint('https://x.example/v1', new Set(['mistral/deepseek-v4-1-flash-1017'])))).rejects.toThrow(
         /not listed by your endpoint \(x\.example\).*Choose one of: ~deepseek\/deepseek-flash-latest\./,
@@ -121,7 +121,7 @@ describe('Settings → AI service', () => {
     expect(view).toMatchObject({ provider: 'endpoint', providerLabel: 'gateway.example', endpointError: null })
     const slot = (name: string) => view.slots.find((s) => s.slot === name)!
     expect(slot('chat')).toMatchObject({ model: '~deepseek/deepseek-flash-latest', available: true })
-    expect(slot('chat').options.map((o) => o.id)).toEqual(['~deepseek/deepseek-flash-latest', 'qwen/qwen3.8-flash', 'mistralai/mistral-large-4-0'])
+    expect(slot('chat').options.map((o) => o.id)).toEqual(['~deepseek/deepseek-flash-latest', 'openai/gpt-5-mini', 'qwen/qwen3.8-flash', 'mistralai/mistral-large-4-0'])
     expect(slot('chat').options[0]).toMatchObject({ recommended: true })
     // nothing listed for decisions: Opper's model is named and shown unavailable (its calls fail)
     expect(slot('decision')).toMatchObject({ model: 'ovhcloud/clef-flash', options: [], available: false })

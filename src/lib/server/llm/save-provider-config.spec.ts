@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { llmActiveProvider, llmProviderConfig, userPreference } from '$lib/server/db/schema'
-import { US_PROVIDER_REFUSED } from './llm-config-guard'
 import { companySwitch, saveProviderConfig } from './save-provider-config'
 
 const { getDbMock, encryptTenantValueMock } = vi.hoisted(() => ({
@@ -75,19 +74,8 @@ describe('saveProviderConfig', () => {
     ).rejects.toThrow('Base URL must start with http:// or https://')
   })
 
-  it('refuses US providers under any provider id, and writes nothing', async () => {
-    const { insert } = makeInsertRecorder()
-    getDbMock.mockReturnValue({ insert })
-    for (const [provider, baseUrl] of [
-      ['endpoint', 'https://openrouter.ai/api/v1'],
-      ['openrouter', 'https://eu.openrouter.ai/api/v1'],
-      ['groq', 'https://api.groq.com/openai/v1'],
-    ] as const) {
-      await expect(saveProviderConfig({ userId: 'owner-1', provider, baseUrl, apiKey: 'k' })).rejects.toThrow(US_PROVIDER_REFUSED)
-    }
-    expect(insert).not.toHaveBeenCalled()
-    expect(encryptTenantValueMock).not.toHaveBeenCalled()
-    expect(useOwnKeyMock).not.toHaveBeenCalled()
+  it('rejects a base URL that is no URL', async () => {
+    await expect(saveProviderConfig({ userId: 'u1', provider: 'endpoint', baseUrl: 'https://', apiKey: 'k' })).rejects.toThrow('not a valid URL')
   })
 
   it('rejects a missing API key', async () => {

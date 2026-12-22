@@ -171,7 +171,7 @@ export async function setCompanySlotModel(
     throw new CompanyAiInputError('Save your endpoint and key under Settings → AI provider → Advanced first: the models offered are the ones it lists.')
   }
   const listed = endpointPool(slot, endpoint.listed).map((m) => m.id)
-  const choose = listed.length ? `Choose one of: ${listed.join(', ')}.` : `It lists no EU model for the ${slot} slot.`
+  const choose = listed.length ? `Choose one of: ${listed.join(', ')}.` : `It lists none of the models we run on for the ${slot} slot.`
   if (!isPoolModel(slot, model)) {
     throw new CompanyAiInputError(`"${model}" is not in the model pool for the ${slot} slot. ${choose}`)
   }
