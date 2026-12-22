@@ -245,3 +245,15 @@ describe('plugin route map', () => {
     })
   })
 })
+
+describe('module APIs', () => {
+  it('every published api prefix lies on a core route that serves it (else its endpoints answer 404)', () => {
+    const served = (prefix: string) => {
+      const want = prefix.split('/').filter(Boolean)
+      return api.some((dir) => urlSegments(dir).length >= want.length && want.every((s, i) => [s, null].includes(urlSegments(dir)[i] ?? null)))
+    }
+    expect(served('/api/no-such-module')).toBe(false)
+    const missing = Object.values(PLUGIN_ROUTES).flatMap((r) => r.api).filter((prefix) => !served(prefix))
+    expect(missing).toEqual([])
+  })
+})
