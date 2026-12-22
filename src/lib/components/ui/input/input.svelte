@@ -58,6 +58,8 @@
         readonly: restProps.readonly,
       }),
   )
+  /** The same attributes, without the file / text union the date field does not know. */
+  const dateProps = $derived(restProps as Record<string, unknown>)
   const voiceTestid = $derived(`${restProps['data-testid'] ?? restProps.id ?? 'field'}-voice`)
 </script>
 
@@ -72,7 +74,7 @@
     {...restProps}
   />
 {:else if type === 'date' || type === 'datetime-local'}
-  <DateField bind:ref bind:value {type} class={cn(className, containerClass)} data-slot={dataSlot} {onpick} {...restProps} />
+  <DateField bind:ref bind:value type={type === 'date' ? 'date' : 'datetime-local'} class={cn(className, containerClass)} data-slot={dataSlot} {onpick} {...dateProps} />
 {:else if dictates}
   <DictationField field={ref} kind="input" disabled={!!restProps.disabled} testid={voiceTestid} class={containerClass}>
     <input

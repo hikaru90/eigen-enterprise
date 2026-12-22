@@ -2,7 +2,6 @@
   import CalendarIcon from '@lucide/svelte/icons/calendar'
   import SparklesIcon from '@lucide/svelte/icons/sparkles'
   import { getLocalTimeZone, parseDate, today as todayIn, type DateValue } from '@internationalized/date'
-  import type { HTMLInputAttributes } from 'svelte/elements'
   import { page } from '$app/state'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
@@ -30,12 +29,22 @@
     'data-slot': dataSlot = 'input',
     onpick,
     ...restProps
-  }: Omit<HTMLInputAttributes, 'type' | 'files'> & {
+  }: {
+    value?: unknown
     ref?: HTMLInputElement | null
     type?: 'date' | 'datetime-local'
     'data-slot'?: string
     /** The person changed the date in the calendar and the calendar closed: an inline editor saves here. */
     onpick?: () => void
+    class?: string
+    id?: string | null
+    min?: string | number | null
+    max?: string | number | null
+    disabled?: boolean | null
+    readonly?: boolean | null
+    required?: boolean | null
+    /** Every other attribute goes to the form control as it is. */
+    [attribute: string]: unknown
   } = $props()
 
   let wrapper = $state<HTMLElement | null>(null)
@@ -134,7 +143,7 @@
       })
       const body: unknown = await response.json()
       if (!response.ok) {
-        error = shownErrorOf(body) ?? { error: m.date_field_failed() }
+        error = shownErrorOf(body) ?? { error: m.date_field_failed(), agent: null }
         return
       }
       const found = body as { day: string | null; time: string | null }
@@ -145,13 +154,13 @@
       const date = parseDate(found.day)
       placeholder = date
       if ((min && date.compare(min) < 0) || (max && date.compare(max) > 0)) {
-        error = { error: m.date_field_outside({ date: new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' }).format(date.toDate(getLocalTimeZone())) }) }
+        error = { error: m.date_field_outside({ date: new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' }).format(date.toDate(getLocalTimeZone())) }), agent: null }
         return
       }
       put(found.day, found.time ?? time)
       close()
     } catch (err) {
-      error = { error: err instanceof Error ? err.message : String(err) }
+      error = { error: err instanceof Error ? err.message : String(err), agent: null }
     } finally {
       reading = false
     }
@@ -166,7 +175,7 @@
     fieldSurface,
     'group/date relative flex h-(--control-h) w-full min-w-36 items-center gap-2 px-3 text-base md:text-sm hover:bg-(--field-hover) has-[input[aria-invalid=true]]:ring-2 has-[input[aria-invalid=true]]:ring-destructive has-[input:disabled]:opacity-50',
     open && 'ring-2 ring-ring',
-    className as string,
+    className,
   )}
   onkeydown={onfieldkeydown}
 >
