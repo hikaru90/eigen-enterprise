@@ -327,6 +327,8 @@ export * as ToggleGroup from '$lib/components/ui/toggle-group'
 export * as Field from '$lib/components/ui/field'
 export * as ButtonGroup from '$lib/components/ui/button-group'
 export { Badge } from '$lib/components/ui/badge'
+/** The combo box for an AI model: searches the provider's list and takes any typed name (`name` posts it in a form). */
+export { default as ModelPicker } from '$lib/components/settings/model-picker.svelte'
 export type { GuestSuggestion } from '$lib/components/event-form/email-guest'
 // ── appended (remembered view settings, owner 2026-12-21) ───────────────────────────────────────
 /** A board's view, filter or sort kept per browser across visits (localStorage). */

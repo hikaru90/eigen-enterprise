@@ -6,8 +6,8 @@
   import { m } from '$lib/paraglide/messages.js'
 
   /**
-   * One of the company's own provider's models (or voices): search its list, or type a name the list
-   * does not have. A provider may list well over a thousand, so only the first matches are drawn.
+   * The combo box for a model (or voice) of the company's own provider: search its list, or type any
+   * name the list does not have; that choice stays in sight under the matches. In a form, `name` posts it. A provider may list well over a thousand, so only the first matches are drawn.
    */
   let {
     id,
@@ -16,6 +16,8 @@
     value,
     placeholder,
     disabled = false,
+    name,
+    required = false,
     onpick,
   }: {
     id: string
@@ -25,6 +27,8 @@
     value: string
     placeholder: string
     disabled?: boolean
+    name?: string
+    required?: boolean
     onpick: (value: string) => void
   } = $props()
 
@@ -43,6 +47,11 @@
   }
 </script>
 
+<div class="relative">
+{#if name}
+  <!-- What the form posts; behind the button, so the browser's "fill this in" points at it. -->
+  <input class="pointer-events-none absolute inset-0 -z-10 opacity-0" tabindex="-1" aria-hidden="true" {name} {value} {required} />
+{/if}
 <Popover.Root bind:open>
   <Popover.Trigger {disabled}>
     {#snippet child({ props })}
@@ -64,16 +73,19 @@
               >
             </Command.Item>
           {/each}
-          {#if typed && !ordered.includes(typed)}
-            <Command.Item value="typed:{typed}" onSelect={() => pick(typed)} data-testid="{id}-typed">
-              <span class="min-w-0 truncate">{m.settings_llm_model_use({ model: typed })}</span>
-            </Command.Item>
-          {/if}
         </Command.Group>
         {#if matches.length > SHOWN}
           <p class="px-3 pb-2 text-xs text-muted-foreground">{m.settings_llm_model_more({ count: matches.length - SHOWN })}</p>
+        {/if}
+        {#if typed && !ordered.includes(typed)}
+          <Command.Group class="sticky bottom-0 border-t border-border bg-popover">
+            <Command.Item value="typed:{typed}" onSelect={() => pick(typed)} data-testid="{id}-typed">
+              <span class="min-w-0 truncate">{m.settings_llm_model_use({ model: typed })}</span>
+            </Command.Item>
+          </Command.Group>
         {/if}
       </Command.List>
     </Command.Root>
   </Popover.Content>
 </Popover.Root>
+</div>

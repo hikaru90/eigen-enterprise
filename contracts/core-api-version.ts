@@ -55,4 +55,6 @@
 // 1.18.0: invoices (sent and received) — the kernel's invoices.* tools; the ledger names gain 'invoices'; additive.
 // 1.19.0: ctx.brandFonts.linkedFontFaceCss — a page that previews a brand style loads its fonts itself (the app no longer
 // wears the brand style, owner 2026-12-22) — and NativeSelect in the UI kit; additive. A module that uses them requires ^1.19.0.
-export const CORE_API_VERSION = '1.19.0'
+// 1.20.0: ModelPicker in the UI kit (the model combo box: search or type any name); additive. A module that uses it
+// requires ^1.20.0.
+export const CORE_API_VERSION = '1.20.0'
