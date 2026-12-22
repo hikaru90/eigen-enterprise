@@ -93,7 +93,7 @@
     </Combobox.Input>
     <ChevronDown class="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
   </div>
-  <Select.Content class="z-[70] max-h-72 w-(--bits-select-anchor-width)" preventScroll={false} data-testid="{id}-list">
+  <Select.Content class="z-[70] max-h-72 w-(--bits-combobox-anchor-width)" preventScroll={false} data-testid="{id}-list">
     {#each matches.slice(0, SHOWN) as option (option)}
       <Select.Item value={option} label={option}>
         <span class="min-w-0 truncate" title={option}
