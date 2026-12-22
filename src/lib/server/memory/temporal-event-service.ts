@@ -360,7 +360,8 @@ export async function applyNlTemporalEventAction(
   })
 
   if (applied.thoughtTextPatch) {
-    await editStoredThought(userId, row.thoughtId, applied.thoughtTextPatch)
+    // The patch is the full new text, already written: stored as it is, not read as a request.
+    await editStoredThought(userId, row.thoughtId, applied.thoughtTextPatch, { verbatim: true })
     const item = await loadListItem(userId, eventId)
     if (item) {
       return { ok: true, item, summary: applied.summary }

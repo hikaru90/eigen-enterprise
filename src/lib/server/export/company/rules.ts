@@ -387,7 +387,7 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   // Task closures (0257): counts are company-wide; the title is content only where the closure is shared.
   task_closure: priv('NOT t.shared'),
   task_applause: full,
-  // Handover pages every member reads (0184): company records, full.
+  // Handover pages (0184; the feature is gone, its rows stay): company records, full.
   handovers: full,
   handover_entries: full,
 

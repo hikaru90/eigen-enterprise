@@ -29,7 +29,7 @@ software, and the core can't be tested against all of them. The design follows f
 
 `assistant`, `chat-gateway` (Telegram), `company-modules` (the tools for building company modules),
 `email` (also the `owlery` namespace), `members`, `memory` (also `tasks`, `reminders`, `questions`,
-`handover`, `brain`) and `orchestrator` (the agent's own hands: repo worktrees and the build log).
+`brain`) and `orchestrator` (the agent's own hands: repo worktrees and the build log).
 
 ### Official modules
 

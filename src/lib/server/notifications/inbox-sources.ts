@@ -9,7 +9,6 @@ import type { Locale } from '$lib/paraglide/runtime'
  * The inbox's sources (see inbox.ts), mapped structurally: which source an item
  * comes from decides its kind; the words are fixed per kind and status.
  * Due reminders are a source (Contribute a9c7441f: the in-app side of a reminder's alarm).
- * Handover entries are not a source (the feature is being removed).
  */
 
 type Person = { id: string; name: string }

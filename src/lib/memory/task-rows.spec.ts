@@ -68,12 +68,11 @@ describe('Tasks: rows from the other stores', () => {
     ])
   })
 
-  it('keeps only handovers, follow-ups and reminders from my work (own and assigned have their own rows)', () => {
+  it('keeps only follow-ups and reminders from my work (own and assigned have their own rows)', () => {
     const rows = externalTaskRows(
       [
         item({ source: 'own', id: 'o' }),
         item({ source: 'assigned', id: 'x' }),
-        item({ source: 'handover', id: 'h' }),
         item({ source: 'follow_up', id: 'f', when: '2026-12-19' }),
         item({ source: 'reminder', id: 'r', when: '2026-12-20T08:00:00.000Z' }),
       ],
@@ -81,7 +80,6 @@ describe('Tasks: rows from the other stores', () => {
       tz,
     )
     expect(rows.map((r) => [r.key, r.segment])).toEqual([
-      ['handover:h', 'todo'],
       ['follow_up:f', 'overdue'],
       ['reminder:r', 'overdue'],
     ])
@@ -110,7 +108,7 @@ describe('Tasks: groups', () => {
         now,
         tz,
       ),
-      ...externalTaskRows([item({ source: 'handover', id: 'h' })], now, tz),
+      ...externalTaskRows([item({ source: 'reminder', id: 'h' })], now, tz),
     ]
     const groups = groupTaskRows(
       [own('o1', 'road'), own('o2', null), own('o3', null, false), own('o4', 'web')],

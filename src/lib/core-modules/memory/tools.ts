@@ -17,7 +17,6 @@ import { createBrainIntakeTools, type BrainIntakeToolDeps } from './brain-intake
 import { createBrainMomentTools, type BrainMomentToolDeps } from './brain-moment-tools'
 import { createBrainOverviewTools } from './brain-overview-tools'
 import { createBrainWikiTools, type BrainWikiToolDeps } from './brain-wiki-tools'
-import { createHandoverTools, type HandoverToolDeps } from './handover-tools'
 import { createIntakeTools, type IntakeToolDeps } from './intake-tools'
 import { MEMORY_TOOL_NAMES } from './manifest'
 import { createMyWorkTools, type MyWorkToolDeps } from './my-work-tools'
@@ -68,8 +67,6 @@ export type MemoryToolDeps = {
   route?: RouteToolDeps
   /** Projects, scheduled tasks, timeline items (project-schedule-tools.ts); they share writerOf unless given their own. */
   projectSchedule?: ProjectScheduleToolDeps
-  /** The handover.* tools (handover-tools.ts); they share writerOf unless given their own. */
-  handover?: HandoverToolDeps
   /** memory.my_work — everything assigned to me (my-work-tools.ts). */
   myWork?: MyWorkToolDeps
   /** memory.team_overview + memory.company_projects (team-tools.ts). */
@@ -338,7 +335,6 @@ export function createMemoryTools(opts: MemoryToolDeps = {}): ToolDescriptor[] {
     ...createReminderTools({ writerOf: opts.writerOf, ...opts.reminders }),
     ...createQuestionTools({ writerOf: opts.writerOf, ...opts.questions }),
     ...createProjectScheduleTools({ writerOf: opts.writerOf, ...opts.projectSchedule }),
-    ...createHandoverTools({ writerOf: opts.writerOf, ...opts.handover }),
     ...createMyWorkTools(opts.myWork),
     ...createTeamTools(opts.team),
     ...createBrainIntakeTools(opts.brainIntake),
