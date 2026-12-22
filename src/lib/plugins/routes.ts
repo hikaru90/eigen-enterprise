@@ -142,8 +142,8 @@ export const CORE_ROUTES: readonly string[] = [
   '/contribute',
   '/coworkers',
   '/settings',
-  // The business ledger (plan/phase-business-ledger.md): the core's GoBD archive, Pro only.
-  '/ledger',
+  // The kit gallery (owner 2026-12-22): every component in the variants the app uses.
+  '/kit',
   // What changed in each release (kernel.whats_new over src/lib/changelog.ts): the core's, for everyone.
   '/whats-new',
   // The kit gallery: every component of the core's UI kit.

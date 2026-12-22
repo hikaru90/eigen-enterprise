@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { builtinModules } from 'node:module'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { readModulesLock } from '../../../scripts/modules-lock-file.mjs'
+import { readModulesLock, readModulesNext } from '../../../scripts/modules-lock-file.mjs'
 import { specifiers } from '../../../scripts/sdk-vendor.mjs'
 import { defineMessages } from './i18n'
 import { PUBLISHED_DASHBOARD_SECTIONS } from './published'
@@ -72,9 +72,11 @@ describe('official-module SDK', () => {
     // contribute-hub left the release (it runs on eigenEnterprise Cloud, 2026-12-22): its wire is what this
     // server's Make a wish sends to Cloud, so the core holds it and nothing else of it.
     expect(readdirSync(path.join(published, 'contribute-hub'))).toEqual(['wire.ts'])
+    // Not released yet (modules.next.json): held like a locked one, unless a box build put its source here.
+    const next = Object.keys(readModulesNext())
     for (const id of ids) {
       const own = path.join(repo, 'modules', id, 'published')
-      if (locked.includes(id) || id === 'contribute-hub') {
+      if (locked.includes(id) || next.includes(id) || id === 'contribute-hub') {
         expect(existsSync(path.join(repo, 'modules', id)), `${id} is locked and must have no source dir`).toBe(false)
         for (const name of readdirSync(path.join(published, id)))
           expect(readFileSync(path.join(published, id, name), 'utf8'), `${id}/${name}`).not.toMatch(/^\s*import\s/m)

@@ -1,5 +1,20 @@
-import { CATEGORIES, IN_TREATMENTS, OUT_TREATMENTS, type Category, type InTreatment, type OutTreatment } from '$lib/invoices/types'
-import { defineDecisionKind } from '$lib/server/decisions/kind'
+// COPY of server/decision-kinds.ts in hikaru90/ee-mod-business-ledger; only the import path differs, and the
+// closed sets (its invoices/types.ts) stand here as they do there. The core's catalog needs the module's
+// kinds at load, before any bundle is imported; modules/decision-kinds.spec.ts checks this copy against the
+// locked bundle's text. Change it only together with a new pin of the module.
+import type { DecisionKindSpecFull, DecisionKindSpecOffered } from '../../contracts/sdk/official'
+
+const CATEGORIES = [
+  'goods', 'external_services', 'software', 'telecom', 'office', 'equipment', 'rent', 'travel', 'entertainment', 'vehicle',
+  'advertising', 'insurance', 'bank_fees', 'advice', 'training', 'shipping', 'taxes_dues', 'other',
+] as const
+
+const IN_TREATMENTS = ['domestic_vat', 'small_business', 'reverse_charge', 'eu_acquisition', 'exempt', 'no_vat'] as const
+
+const OUT_TREATMENTS = ['standard', 'small_business', 'reverse_charge', 'intra_eu_supply', 'export', 'exempt'] as const
+type Category = (typeof CATEGORIES)[number]
+type InTreatment = (typeof IN_TREATMENTS)[number]
+type OutTreatment = (typeof OUT_TREATMENTS)[number]
 
 /**
  * What Clef proposes on invoices. All of these are proposals shown to a person, who picks or
@@ -14,7 +29,7 @@ export type InInvoiceState = { supplier: string; supplierCountry: string; vatSho
 const inState = (i: InInvoiceState) =>
   [`Supplier: ${i.supplier || 'unknown'}`, `Supplier country: ${i.supplierCountry || 'unknown'}`, `VAT shown on the invoice: ${i.vatShown}`, '', 'The invoice:', i.text].join('\n')
 
-export const invoiceCategory = defineDecisionKind<InInvoiceState, Category>({
+export const invoiceCategory: DecisionKindSpecFull<InInvoiceState, Category> = {
   id: 'invoices.category',
   module: 'invoices',
   title: 'What a received invoice was for',
@@ -44,9 +59,9 @@ export const invoiceCategory = defineDecisionKind<InInvoiceState, Category>({
   lowConfidence: 0,
   state: inState,
   logInput: (i) => ({ supplierCountry: i.supplierCountry, vatShown: i.vatShown }),
-})
+}
 
-export const invoiceInTreatment = defineDecisionKind<InInvoiceState, InTreatment>({
+export const invoiceInTreatment: DecisionKindSpecFull<InInvoiceState, InTreatment> = {
   id: 'invoices.in_treatment',
   module: 'invoices',
   title: 'How VAT applies to a received invoice',
@@ -64,12 +79,12 @@ export const invoiceInTreatment = defineDecisionKind<InInvoiceState, InTreatment
   lowConfidence: 0,
   state: inState,
   logInput: (i) => ({ supplierCountry: i.supplierCountry, vatShown: i.vatShown }),
-})
+}
 
 export type OutInvoiceState = { customerCountry: string; customerHasVatId: boolean; lines: string[] }
 
 /** Asked only for a company that charges VAT; a small business's treatment follows from its setting (code). */
-export const invoiceOutTreatment = defineDecisionKind<OutInvoiceState, OutTreatment>({
+export const invoiceOutTreatment: DecisionKindSpecFull<OutInvoiceState, OutTreatment> = {
   id: 'invoices.out_treatment',
   module: 'invoices',
   title: 'How VAT applies to an invoice we send',
@@ -87,14 +102,14 @@ export const invoiceOutTreatment = defineDecisionKind<OutInvoiceState, OutTreatm
   lowConfidence: 0,
   state: (i) => [`Customer country: ${i.customerCountry}`, `Customer has a VAT id: ${i.customerHasVatId ? 'yes' : 'no'}`, 'Sold:', ...i.lines.map((l) => `- ${l}`)].join('\n'),
   logInput: (i) => ({ customerCountry: i.customerCountry, customerHasVatId: i.customerHasVatId, lines: i.lines.length }),
-})
+}
 
 /** The fields read from a PDF's text: code lists what could be one (by its form), Clef picks which it is. */
 export const PDF_FIELDS = ['supplier', 'number', 'issue_date', 'due_date', 'gross', 'tax'] as const
 export type PdfField = (typeof PDF_FIELDS)[number]
 export type FieldChoiceInput = { field: PdfField; question: string; text: string; candidates: Record<string, string> }
 
-export const invoiceField = defineDecisionKind<FieldChoiceInput, string>({
+export const invoiceField: DecisionKindSpecOffered<FieldChoiceInput> = {
   id: 'invoices.document_field',
   module: 'invoices',
   title: 'Which text on a received invoice is a field',
@@ -106,6 +121,6 @@ export const invoiceField = defineDecisionKind<FieldChoiceInput, string>({
   lowConfidence: 0,
   state: (i) => `Question: ${i.question}\n\nThe invoice:\n${i.text}`,
   logInput: (i) => ({ field: i.field, candidates: Object.keys(i.candidates).length }),
-})
+}
 
 export const INVOICE_DECISION_KINDS = [invoiceCategory, invoiceInTreatment, invoiceOutTreatment, invoiceField] as const

@@ -48,8 +48,8 @@ class ListableApprovals extends InMemoryApprovalStore {
 const stored = {
   removed: [] as string[],
   views: [
-    { moduleId: 'x-tracker', schema: 'mod_x_tracker', tables: 2, bytes: 16384, installed: false },
-    { moduleId: 'contacts', schema: 'mod_contacts', tables: 1, bytes: 8192, installed: true },
+    { moduleId: 'x-tracker', schema: 'mod_x_tracker', tables: 2, bytes: 16384, installed: false, bookkeeping: false },
+    { moduleId: 'contacts', schema: 'mod_contacts', tables: 1, bytes: 8192, installed: true, bookkeeping: false },
   ],
 }
 const moduleData = {
@@ -372,7 +372,7 @@ describe('Settings → Plugins: data of removed plugins (plan/phase-module-table
 
   it('lists only removed plugins that still have stored tables', async () => {
     const data = (await load(ev() as never)) as unknown as { removedData: unknown[] }
-    expect(data.removedData).toEqual([{ moduleId: 'x-tracker', tables: 2, bytes: 16384 }])
+    expect(data.removedData).toEqual([{ moduleId: 'x-tracker', tables: 2, bytes: 16384, kept: false }])
   })
 
   it('deletes them through kernel.module_data_delete when confirmed with the id, and says why when not', async () => {

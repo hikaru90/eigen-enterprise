@@ -70,6 +70,7 @@ import {
   // support channels (coreApi 1.11.0)
   officialSdkAiReadiness,
   officialSdkArchive,
+  officialSdkBooks,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -214,6 +215,9 @@ export type OfficialModuleContext = OfficialToolContext &
     // Appended (GoBD archive, coreApi 1.15.0):
     /** The archive: put, get, find, link; no delete or update (contracts/sdk/official/archive.ts; official-sdk.ts officialSdkArchive). */
     archive: Sdk.HostArchive
+    // Appended (business ledger, coreApi 1.21.0):
+    /** The archive and the tamper-proof ledger for the module that keeps the books (contracts/sdk/official/books.ts; official-sdk.ts officialSdkBooks). */
+    books: Sdk.HostBooks
   }
 
 /**
@@ -298,5 +302,7 @@ export function officialModuleContext(
     aiReadiness: officialSdkAiReadiness,
     // GoBD archive (coreApi 1.15.0): put, get, find, link — no delete or update
     archive: officialSdkArchive(kernel),
+    // business ledger (coreApi 1.21.0): the archive and the tamper-proof ledger, as the person
+    books: officialSdkBooks,
   }
 }

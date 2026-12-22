@@ -148,3 +148,8 @@ then re-vendor the SDK into the module (`node scripts/sdk-vendor.mjs <module dir
 Start from `templates/module-repo/` (every placeholder is `__ID__`), or move existing code out of the
 core with `scripts/module-extract.sh <id>`, which keeps its git history. New modules are born in their
 own repo, as `crm` and `support` were.
+
+Until its first signed release, a module the core already names stands in `modules.next.json`
+(`"<id>": "hikaru90/ee-mod-<id>"`). `npm run box` then builds it from the repo's `main` for the local
+box, and a release refuses to start: release the module, add its pin to `modules.lock.json` and take
+the line out of `modules.next.json` first. The file is normally `{}`.

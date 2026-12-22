@@ -68,6 +68,7 @@ vi.mock('../../lib/core-modules/email/platform/service', () => ({
   emailPlatform: () => ({ listDomains: async () => [], owlery: { mode: async () => null } }),
 }))
 import { bindCorePageActions, bindCorePageHost, officialSdkHosting, officialSdkRegistrar } from '$lib/module-host/official-sdk'
+import { readModulesNext } from '../../../scripts/modules-lock-file.mjs'
 import { loadOfficialDefinition } from '$lib/module-host/source'
 import { domainsBundleTools } from '$lib/server/domains/domains-bundle-fixture'
 import { load as brainOverview } from './m/memory/overview/+page.server'
@@ -154,6 +155,9 @@ const LOADS: Record<string, { path: string; load: Load }> = {
   '/m/memory/overview': { path: '/m/memory/overview', load: brainOverview as Load },
 }
 
+/** The guarded pages this checkout can run: a module not released yet (modules.next.json) has no bundle to load. */
+const CHECKED_PAGES = GUARDED_PAGES.filter((p) => !Object.keys(readModulesNext()).some((id) => p.prefix.startsWith(`/m/${id}`)))
+
 /** What a load does to this person: opens (a page or its own 404) or refuses (403 / sends away). */
 async function outcome(load: Load, path: string): Promise<'opens' | 'refuses'> {
   const event = {
@@ -210,11 +214,11 @@ describe('role-aware UI: the capability set and the route guards agree', () => {
   })
 
   it('every guarded page has its real load checked here', () => {
-    expect(Object.keys(LOADS).sort()).toEqual(GUARDED_PAGES.map((p) => p.prefix).sort())
+    expect(Object.keys(LOADS).sort()).toEqual(CHECKED_PAGES.map((p) => p.prefix).sort())
   })
 
   for (const role of MEMBER_ROLES) {
-    for (const page of GUARDED_PAGES) {
+    for (const page of CHECKED_PAGES) {
       it(`${page.prefix}: a ${role} is refused exactly when the set says no`, async () => {
         roleMock.mockResolvedValue(role)
         const { path, load } = LOADS[page.prefix]
@@ -239,7 +243,7 @@ describe('role-aware UI: a member is never offered a page that refuses them', ()
   it('the settings tabs hold only sections they can open', () => {
     const tabs = settingsSections(member)
     expect(tabs.map((t) => t.id)).toEqual(['account', 'llm', 'ai-usage', 'passkeys', 'api-keys'])
-    expect(companySections(member).map((t) => t.id)).toEqual(['org', 'coworkers', 'brand', 'brain', 'ledger'])
+    expect(companySections(member).map((t) => t.id)).toEqual(['org', 'coworkers', 'brand', 'brain'])
     for (const tab of [...tabs, ...companySections(member)]) expect(pageCapability(tab.href) === null || member[pageCapability(tab.href)!]).toBe(true)
   })
 

@@ -80,7 +80,10 @@ export function liveModuleDataPort(isRegistered: (kernelId: string) => boolean):
   return {
     async list() {
       const [schemas, ids] = await Promise.all([(await liveModuleDatabases()).list(), installed()])
-      return schemas.map((s) => ({ ...s, installed: ids.has(s.moduleId) || isRegistered(s.moduleId) }))
+      const [{ companyDb }, { keepsBooks }] = await Promise.all([import('$lib/server/db'), import('$lib/server/books/service')])
+      return Promise.all(
+        schemas.map(async (s) => ({ ...s, installed: ids.has(s.moduleId) || isRegistered(s.moduleId), bookkeeping: await keepsBooks(companyDb(), s.moduleId) })),
+      )
     },
     remove: async (kernelId) => (await liveModuleDatabases()).drop(kernelId),
   }

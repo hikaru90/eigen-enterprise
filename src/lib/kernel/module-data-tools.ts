@@ -22,6 +22,8 @@ export type ModuleDataView = {
   bytes: number
   /** Still installed: its data is in use and cannot be deleted here. */
   installed: boolean
+  /** It holds the company's books, which must be kept (§ 147 AO): never deleted here. */
+  bookkeeping: boolean
 }
 
 export type ModuleDataPort = {
@@ -36,6 +38,7 @@ const viewSchema = z.object({
   tables: z.number(),
   bytes: z.number(),
   installed: z.boolean(),
+  bookkeeping: z.boolean(),
 })
 const moduleId = z.string().min(2).max(40).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/)
 const deleteInput = z
@@ -59,7 +62,7 @@ export function createModuleDataTools(deps: { port: ModuleDataPort }): ToolDescr
       name: 'kernel.module_data_list',
       module: 'kernel',
       summary:
-        'Every module’s own tables in the company database (its schema mod_<id>): how many tables, how big, and whether the module is still installed. A removed module’s data stays until an admin deletes it (kernel.module_data_delete). Admins only.',
+        'Every module’s own tables in the company database (its schema mod_<id>): how many tables, how big, and whether the module is still installed. A removed module’s data stays until an admin deletes it (kernel.module_data_delete); `bookkeeping`: it holds the company’s books and is never deleted. Admins only.',
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       outputSchema: z.object({ modules: z.array(viewSchema) }),
@@ -73,7 +76,7 @@ export function createModuleDataTools(deps: { port: ModuleDataPort }): ToolDescr
       name: 'kernel.module_data_delete',
       module: 'kernel',
       summary:
-        'Delete a REMOVED module’s own tables for good: its schema mod_<id> with every row, its database login and its migration records. Refused while the module is installed (remove it first). Confirm by giving the module id twice (module_id and confirm). Cannot be undone; a backup taken before still holds it. Admins only.',
+        'Delete a REMOVED module’s own tables for good: its schema mod_<id> with every row, its database login and its migration records. Refused while the module is installed (remove it first), and for a module that holds the company’s books. Confirm by giving the module id twice (module_id and confirm). Cannot be undone; a backup taken before still holds it. Admins only.',
       auditClass: 'mutate',
       approvalRisk: 'destructive',
       activity: (input) => {
@@ -103,6 +106,12 @@ export function createModuleDataTools(deps: { port: ModuleDataPort }): ToolDescr
           throw new KernelError(
             'invalid_input',
             `Module ${module_id} is still installed, so its data is in use; remove the module first. Nothing was deleted.`,
+          )
+        }
+        if (found.bookkeeping) {
+          throw new KernelError(
+            'invalid_input',
+            `Module ${module_id} holds the company’s books, which must be kept (§ 147 AO); nothing was deleted. Install it again to read them.`,
           )
         }
         return { moduleId: module_id, ...(await port.remove(module_id)) }

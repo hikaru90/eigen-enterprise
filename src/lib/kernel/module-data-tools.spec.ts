@@ -22,8 +22,8 @@ function fake(views: ModuleDataView[]) {
   return { removed, run, tools }
 }
 
-const gone: ModuleDataView = { moduleId: 'x-tracker', schema: 'mod_x_tracker', tables: 2, bytes: 16384, installed: false }
-const live: ModuleDataView = { moduleId: 'contacts', schema: 'mod_contacts', tables: 1, bytes: 8192, installed: true }
+const gone: ModuleDataView = { moduleId: 'x-tracker', schema: 'mod_x_tracker', tables: 2, bytes: 16384, installed: false, bookkeeping: false }
+const live: ModuleDataView = { moduleId: 'contacts', schema: 'mod_contacts', tables: 1, bytes: 8192, installed: true, bookkeeping: false }
 
 describe('kernel.module_data_*', () => {
   it('lists every module schema with whether its module is installed', async () => {
@@ -45,6 +45,15 @@ describe('kernel.module_data_*', () => {
       migrations: 2,
     })
     expect(removed).toEqual(['x-tracker'])
+  })
+
+  it('never deletes a removed module’s data while it holds the company’s books', async () => {
+    const { run, removed } = fake([{ ...gone, moduleId: 'business-ledger', schema: 'mod_business_ledger', bookkeeping: true }])
+    await expect(run('kernel.module_data_delete', { module_id: 'business-ledger', confirm: 'business-ledger' })).rejects.toMatchObject({
+      code: 'invalid_input',
+      message: expect.stringMatching(/must be kept/),
+    })
+    expect(removed).toEqual([])
   })
 
   it('refuses an installed module, a module without tables, and anyone but an admin', async () => {

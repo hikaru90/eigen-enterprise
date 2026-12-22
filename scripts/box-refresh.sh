@@ -78,6 +78,15 @@ while IFS=' ' read -r id repo ver; do
     echo "  $id: main is $n commit(s) past v$ver"
   fi
 done < <(node -e 'for (const [id, v] of Object.entries(require("./modules.lock.json"))) console.log(id, v.repo, v.version)')
+# Official modules with no signed release yet (modules.next.json): their main, always.
+while IFS=' ' read -r id repo; do
+  [ -n "$id" ] || continue
+  rm -rf "modules/$id" && mkdir -p "modules/$id"
+  gh api "repos/$repo/tarball/main" | tar -xzf - -C "modules/$id" --strip-components=1 || die "could not fetch $repo main"
+  ahead_ids+=("$id")
+  echo "  $id: not released yet, building its main"
+done < <(node -e 'for (const [id, repo] of Object.entries(require("./modules.next.json"))) console.log(id, repo)')
+echo '{}' >modules.next.json
 if [ ${#ahead_ids[@]} -gt 0 ]; then
   node -e 'const fs=require("fs");const l=require("./modules.lock.json");for(const id of process.argv.slice(1)) delete l[id];fs.writeFileSync("modules.lock.json",JSON.stringify(l,null,2)+"\n")' "${ahead_ids[@]}"
   git add -A

@@ -57,6 +57,9 @@
 // wears the brand style, owner 2026-12-22) — and NativeSelect in the UI kit; additive. A module that uses them requires ^1.19.0.
 // 1.20.0: ModelPicker in the UI kit (the model combo box: search or type any name); additive. A module that uses it
 // requires ^1.20.0.
-// 1.21.0: dates.parse (a date in plain language → the date); the UI kit's Input of type date / datetime-local is the app's
+// 1.21.0: the Business ledger module (owner 2026-12-22: its own module, not part of Company) — ctx.books (`booksOf(ctx)`: person,
+// append, put, amend, void, read; only for the modules src/lib/server/books/service.ts names), a pick's `decisionId`, the shell icon `book-open-text`
+// and kernel.module_data_list's `bookkeeping`; additive. The module requires ^1.21.0.
+// 1.22.0: dates.parse (a date in plain language → the date); the UI kit's Input of type date / datetime-local is the app's
 // date picker and NativeSelect opens the app's own menu — same props, so no module changes; additive.
-export const CORE_API_VERSION = '1.21.0'
+export const CORE_API_VERSION = '1.22.0'

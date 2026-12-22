@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Heading } from '$lib/components/ui/typography'
+  import { Heading, Text } from '$lib/components/ui/typography'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { PageProps } from './$types'
   import type { PluginRef, PluginRow } from './+page.server'
@@ -254,7 +254,9 @@
                   {m.settings_modules_removed_data_size({ tables: stored.tables, size: size(stored.bytes) })}
                 </p>
               </div>
-              {#if deletingData !== stored.moduleId}
+              {#if stored.kept}
+                <Text size="small" tone="muted">{m.settings_modules_removed_data_kept()}</Text>
+              {:else if deletingData !== stored.moduleId}
                 <Button
                   type="button"
                   variant="outline"
