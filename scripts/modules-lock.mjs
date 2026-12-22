@@ -19,7 +19,6 @@ import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { UI_KIT_DIR, uiKitDescription, uiKitProblem } from '../contracts/official-module.ts'
 import { trustedManifest } from '../ee/src/release-key.ts'
 import { LOCK_FILE, readModulesLock, validateLock } from './modules-lock-file.mjs'
 
@@ -148,22 +147,24 @@ export function fetchLocked({ out, lock = readModulesLock(), download = ghDownlo
 }
 
 /** The kernel's UI kit under a dist root (build.mjs --all writes it there); throws when it is missing. */
-function readUiKit(dist) {
+function readUiKit(dist, { UI_KIT_DIR, uiKitDescription }) {
   const file = path.join(dist, UI_KIT_DIR, 'kit.json')
   if (!existsSync(file)) throw new Error(`${file} is missing: run node scripts/module-build/build.mjs --all first`)
   return uiKitDescription.parse(JSON.parse(readFileSync(file, 'utf8')))
 }
 
 /** distribute: copies fetched bundles into the dist root and pins each id's version in DISTRIBUTION.json.
- * A bundle that takes something this core's UI kit no longer has stops the release: the loader would refuse it. */
-export function distributeLocked({ from, dist, lock = readModulesLock() }) {
+ * A bundle that takes something this core's UI kit no longer has stops the release: the loader would refuse it. The contract is imported here, not at the
+ * top: it needs zod, and release.sh runs validate + fetch on a checkout without node_modules. */
+export async function distributeLocked({ from, dist, lock = readModulesLock() }) {
+  const contract = await import('../contracts/official-module.ts')
   const file = path.join(dist, 'DISTRIBUTION.json')
   const distribution = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { modules: {} }
   for (const entry of lock) {
     const src = path.join(from, entry.id, entry.version)
     if (!existsSync(path.join(src, 'module.json'))) throw new Error(`${src}/module.json is missing: run modules-lock.mjs fetch first`)
     const { uiKit } = JSON.parse(readFileSync(path.join(src, 'module.json'), 'utf8'))
-    const problem = uiKit ? uiKitProblem(uiKit, readUiKit(dist)) : null
+    const problem = uiKit ? contract.uiKitProblem(uiKit, readUiKit(dist, contract)) : null
     if (problem) throw new Error(`${entry.id}@${entry.version} ${problem}: release a new version from ${entry.repo} and update modules.lock.json`)
     if (distribution.modules[entry.id] && existsSync(path.join(dist, entry.id)))
       throw new Error(`${entry.id} was also built from source into ${dist}; a locked module must not be under modules/`)
@@ -186,7 +187,7 @@ function flag(args, name) {
   return path.resolve(args[i + 1])
 }
 
-function main() {
+async function main() {
   const [cmd, ...args] = process.argv.slice(2)
   if (cmd === 'validate') {
     const lock = readModulesLock()
@@ -194,7 +195,7 @@ function main() {
     if (both.length) throw new Error(`modules.lock.json pins ${both.join(', ')}, which still have modules/<id>/release.json: remove one`)
     console.log(`✓ modules.lock.json: ${lock.length} module(s) pinned`)
   } else if (cmd === 'fetch') fetchLocked({ out: flag(args, '--out') })
-  else if (cmd === 'distribute') distributeLocked({ from: flag(args, '--from'), dist: flag(args, '--dist') })
+  else if (cmd === 'distribute') await distributeLocked({ from: flag(args, '--from'), dist: flag(args, '--dist') })
   else {
     console.error('usage: modules-lock.mjs validate | fetch --out <dir> | distribute --from <dir> --dist <dist root>')
     process.exit(2)
@@ -203,7 +204,7 @@ function main() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   try {
-    main()
+    await main()
   } catch (err) {
     console.error(`✗ ${err instanceof Error ? err.message : err}`)
     process.exit(1)

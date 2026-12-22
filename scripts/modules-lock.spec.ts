@@ -1,5 +1,6 @@
+import { execFileSync } from 'node:child_process'
 import { generateKeyPairSync, sign, createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -152,27 +153,41 @@ describe('distributeLocked', () => {
   })
   afterEach(() => rmSync(tmp, { recursive: true, force: true }))
 
-  it('copies fetched bundles and pins their versions beside source-built ones', () => {
+  it('copies fetched bundles and pins their versions beside source-built ones', async () => {
     const from = path.join(tmp, 'fetched')
     const dist = path.join(tmp, 'dist')
     mkdirSync(path.join(from, 'recap/1.2.0'), { recursive: true })
     writeFileSync(path.join(from, 'recap/1.2.0/module.json'), '{}')
     mkdirSync(dist)
     writeFileSync(path.join(dist, 'DISTRIBUTION.json'), JSON.stringify({ modules: { website: '2.0.0' } }))
-    distributeLocked({ from, dist, lock: [{ id: 'recap', ...good.recap }] })
+    await distributeLocked({ from, dist, lock: [{ id: 'recap', ...good.recap }] })
     expect(existsSync(path.join(dist, 'recap/1.2.0/module.json'))).toBe(true)
     expect(JSON.parse(readFileSync(path.join(dist, 'DISTRIBUTION.json'), 'utf8'))).toEqual({ modules: { recap: '1.2.0', website: '2.0.0' } })
   })
 
-  it('fails loudly when a locked module was not fetched', () => {
-    expect(() => distributeLocked({ from: path.join(tmp, 'none'), dist: path.join(tmp, 'dist'), lock: [{ id: 'recap', ...good.recap }] })).toThrow(/run modules-lock.mjs fetch first/)
+  it('fails loudly when a locked module was not fetched', async () => {
+    await expect(distributeLocked({ from: path.join(tmp, 'none'), dist: path.join(tmp, 'dist'), lock: [{ id: 'recap', ...good.recap }] })).rejects.toThrow(/run modules-lock.mjs fetch first/)
   })
 
-  it('leaves the distribution untouched for an empty lock', () => {
+  it('leaves the distribution untouched for an empty lock', async () => {
     const dist = path.join(tmp, 'dist')
     mkdirSync(dist)
     writeFileSync(path.join(dist, 'DISTRIBUTION.json'), JSON.stringify({ modules: { website: '2.0.0' } }))
-    distributeLocked({ from: path.join(tmp, 'none'), dist, lock: [] })
+    await distributeLocked({ from: path.join(tmp, 'none'), dist, lock: [] })
     expect(JSON.parse(readFileSync(path.join(dist, 'DISTRIBUTION.json'), 'utf8'))).toEqual({ modules: { website: '2.0.0' } })
+  })
+})
+
+describe('the command line', () => {
+  it('runs without node_modules: release.sh validates and fetches before any npm ci', () => {
+    const bare = mkdtempSync(path.join(tmpdir(), 'modules-lock-bare-'))
+    try {
+      const repo = path.resolve(import.meta.dirname, '..')
+      for (const file of ['scripts/modules-lock.mjs', 'scripts/modules-lock-file.mjs', 'ee/src/release-key.ts', 'contracts/official-module.ts', 'modules.lock.json', 'package.json'])
+        cpSync(path.join(repo, file), path.join(bare, file), { recursive: true })
+      expect(execFileSync(process.execPath, ['scripts/modules-lock.mjs', 'validate'], { cwd: bare, encoding: 'utf8' })).toMatch(/module\(s\) pinned/)
+    } finally {
+      rmSync(bare, { recursive: true, force: true })
+    }
   })
 })
