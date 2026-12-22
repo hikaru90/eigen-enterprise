@@ -77,11 +77,11 @@
     <PageTitle
       title={data.drive.name}
       part="drive"
-      class="px-4 @2xl:border-b @2xl:border-border @2xl:px-6"
+      class="px-4 sm:max-@2xl:px-6 @2xl:border-b @2xl:border-border @2xl:px-6"
     />
     <nav
       aria-label={m.drive_nav_sections()}
-      class="flex scroll-px-4 gap-1 overflow-x-auto px-4 @2xl:mt-3 @2xl:flex-col @2xl:overflow-visible @2xl:px-3"
+      class="flex scroll-px-4 gap-1 overflow-x-auto px-4 sm:max-@2xl:scroll-px-6 sm:max-@2xl:px-6 @2xl:mt-3 @2xl:flex-col @2xl:overflow-visible @2xl:px-3"
       data-testid="drive-nav"
     >
       {#each sections as section (section.id)}

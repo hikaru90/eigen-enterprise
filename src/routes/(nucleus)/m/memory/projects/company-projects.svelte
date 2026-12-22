@@ -499,12 +499,12 @@
 
 <section aria-labelledby="company-projects-title" data-testid="company-projects">
   <!-- Phones: the heading with Add project at the row's end, then the two switches, each the full width of the cards
-       under them; from sm everything is one row, Add project last. -->
+       under them (an iPad: side by side); from lg everything is one row, Add project last. -->
   <div class="mb-3 flex flex-wrap items-center gap-2">
     <Heading level={2} id="company-projects-title" class="mr-auto text-foreground">
       {m.projects_company_title()}
     </Heading>
-    <Button class="sm:order-last" onclick={() => (createOpen = true)} data-testid="projects-create">
+    <Button class="lg:order-last" onclick={() => (createOpen = true)} data-testid="projects-create">
       <PlusIcon data-icon="inline-start" />{m.graph_timeline_create_project()}
     </Button>
     <PillTabs
