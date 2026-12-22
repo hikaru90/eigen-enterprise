@@ -3,16 +3,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const {
   saveProviderConfigMock,
   isByokUiEnabledMock,
+  endpointModelIdsMock,
   authDbMock,
 } = vi.hoisted(() => ({
   saveProviderConfigMock: vi.fn(),
   isByokUiEnabledMock: vi.fn(),
+  endpointModelIdsMock: vi.fn(),
   authDbMock: {},
 }))
 
 vi.mock('$lib/server/llm/save-provider-config', () => ({
   saveProviderConfig: saveProviderConfigMock,
 }))
+vi.mock('$lib/server/llm/endpoint-models', () => ({ endpointModelIds: endpointModelIdsMock }))
 vi.mock('$lib/server/settings/byok-ui', () => ({ isByokUiEnabled: isByokUiEnabledMock }))
 vi.mock('$lib/server/db/auth-db', () => ({ authDb: authDbMock }))
 
@@ -92,6 +95,32 @@ describe('onboarding provider endpoints', () => {
       expect(res.status).toBe(400)
       await expect(res.json()).resolves.toMatchObject({ error: expect.stringMatching(/embedding model is required/) })
       expect(saveProviderConfigMock).not.toHaveBeenCalled()
+    })
+
+    describe('the setup’s own key: an address and a key, no models named', () => {
+      const own = (baseUrl: string) => event({ provider: 'endpoint', baseUrl, modelChat: undefined, modelEmbedding: undefined })
+
+      it('saves once the endpoint lists an EU chat and embedding model', async () => {
+        endpointModelIdsMock.mockResolvedValue(new Set(['mistral/deepseek-v4-1-flash-1017', 'ovhcloud/Qwen3-Embedding-8B']))
+        expect((await POST_PROVIDER(own('https://api.opper.ai/v3/compat'))).status).toBe(200)
+        expect(saveProviderConfigMock).toHaveBeenCalledWith(expect.objectContaining({ provider: 'endpoint', modelChat: undefined, modelEmbedding: undefined }))
+      })
+
+      it('refuses an endpoint without them, saving nothing', async () => {
+        endpointModelIdsMock.mockResolvedValue(new Set(['vendor/other']))
+        const res = await POST_PROVIDER(own('https://gw.example.test/v1'))
+        expect(res.status).toBe(400)
+        await expect(res.json()).resolves.toMatchObject({ error: expect.stringMatching(/lists no EU model for chat/) })
+        expect(saveProviderConfigMock).not.toHaveBeenCalled()
+      })
+
+      it('refuses a US provider before the key is sent anywhere', async () => {
+        const res = await POST_PROVIDER(own('https://api.openai.com/v1'))
+        expect(res.status).toBe(400)
+        await expect(res.json()).resolves.toMatchObject({ error: expect.stringMatching(/US AI providers cannot be used/) })
+        expect(endpointModelIdsMock).not.toHaveBeenCalled()
+        expect(saveProviderConfigMock).not.toHaveBeenCalled()
+      })
     })
 
     it('EUrouter is a provider like any other: a chat model, no routing rules', async () => {

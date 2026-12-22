@@ -90,14 +90,15 @@
     />
   </FirstRunFrame>
 {:else if data.showWelcome}
-  <!-- The welcome tour runs without the app shell. It asks for no AI provider (eigenInference);
-       when AI is not connected the dashboard says so. -->
+  <!-- The welcome tour runs without the app shell. Its AI step is credit or the company's own key;
+       when it ends without AI the dashboard says so. -->
   <FirstRunFrame>
     <WelcomeWizard
       providerReady={!data.providerMissing}
       needsMail={data.needsMail}
       domainSetup={data.domainSetup}
       aiCredit={data.aiCredit}
+      byokUiEnabled={data.byokUiEnabled}
       displayName={data.displayName}
       oncomplete={handleOnboardingComplete}
     />

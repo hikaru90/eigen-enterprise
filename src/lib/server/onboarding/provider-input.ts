@@ -1,3 +1,4 @@
+import { BYOK_ENDPOINT_PROVIDER } from '$lib/server/llm/types'
 import type { ResolvedLlmConfig } from '$lib/server/llm/types'
 
 export type ProviderInput = {
@@ -8,7 +9,7 @@ export type ProviderInput = {
   modelEmbedding: string | null
 }
 
-/** An own endpoint's credential shape: a chat model and an embedding model (memory depends on it) are required. */
+/** The credential shape: an own endpoint needs an address and a key; another provider id also its chat and embedding models. */
 export function parseProviderInput(body: unknown): { config: ResolvedLlmConfig } | { error: string } {
   if (typeof body !== 'object' || body === null) {
     return { error: 'Invalid request body.' }
@@ -31,6 +32,11 @@ export function parseProviderInput(body: unknown): { config: ResolvedLlmConfig }
   }
   if (!apiKey) {
     return { error: 'API key is required.' }
+  }
+
+  // An own endpoint without models: the pool picks from what it lists (the route checks that it does).
+  if (provider === BYOK_ENDPOINT_PROVIDER && !modelChat && !modelEmbedding) {
+    return { config: { provider, baseUrl: baseUrl.replace(/\/+$/, ''), apiKey, modelChat: null, modelEmbedding: null } }
   }
 
   if (!modelChat) {

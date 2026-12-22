@@ -2,7 +2,7 @@ import { expect, test, type Page } from './e2e-test'
 import postgres from 'postgres'
 import { registerUser } from './test-helpers'
 
-/** The dashboard's notice while AI is not connected (the setup tour never asks for a provider). */
+/** The dashboard's notice while AI is not connected. */
 const PROVIDER_PROMPT = 'AI is not connected yet'
 
 /**
