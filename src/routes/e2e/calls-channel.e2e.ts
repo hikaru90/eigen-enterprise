@@ -41,7 +41,7 @@ test('three-person channel call: two accept, everyone sees two remote videos, al
       .getByTestId('channel-invite')
       .locator('label')
       .filter({ hasText: m.email })
-      .locator('input')
+      .getByRole('checkbox')
       .check()
   await ann.page.getByTestId('channel-create').click()
   await expect(ann.page.getByTestId('messages-title')).toContainText(channel)

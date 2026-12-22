@@ -1,3 +1,4 @@
+import { modelFamily } from '../../lib/coworkers/model-family'
 import { expect, test, type Page } from './e2e-test'
 import postgres from 'postgres'
 import { becomeCompanyOwner, type CompanyOwnerSwap } from './company-owner'
@@ -152,12 +153,16 @@ test('owner creates an AI co-worker and meets it in the org chart, its profile, 
 
     // A model from the pool other than the template's: the note under it follows the pick.
     const model = form.getByTestId('new-coworker-model')
-    const options = await model.locator('option:not([disabled])').evaluateAll((os) => os.map((o) => ({ value: (o as HTMLOptionElement).value, text: o.textContent ?? '' })))
-    expect(options.length, 'the pool offers chat models').toBeGreaterThan(1)
     const current = await model.inputValue()
-    const pick = options.find((o) => o.value !== current)!
-    await model.selectOption(pick.value)
-    familyShown = pick.text.split(' · ')[0]!.trim()
+    await model.click()
+    const offered = page.getByTestId('new-coworker-model-list').getByRole('option')
+    await expect(offered.nth(1), 'the pool offers chat models').toBeVisible()
+    const names = await offered.evaluateAll((os) => os.map((o) => o.querySelector('[title]')!.getAttribute('title')!))
+    const pick = names.find((n) => n !== current && modelFamily(n) !== null)
+    expect(pick, `a model of a known maker among ${names.join(', ')}`).toBeTruthy()
+    await offered.nth(names.indexOf(pick!)).click()
+    await expect(model).toHaveValue(pick!)
+    familyShown = modelFamily(pick!)!
     await expect(form.getByTestId('new-coworker-model-note')).not.toHaveText('')
 
     // Reports to: a multi-select fieldset of people; tick the owner, only the owner.

@@ -141,6 +141,8 @@ test('invite link → passkey (no email) → group → remove ends the session',
   // ── A creates the group "Sales" with B ──
   await owner.goto('/settings/members')
   await expect(owner.getByTestId('member-row').filter({ hasText: bEmail })).toBeVisible()
+  // The kit's checkbox is a button: a click before the page hydrated does nothing.
+  await waitForHydration(owner)
   const create = owner.getByTestId('group-create')
   await create.locator('#new-group-name').fill('Sales')
   await create.locator('#new-group-desc').fill('Everyone who sells')
