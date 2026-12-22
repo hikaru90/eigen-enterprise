@@ -11,6 +11,7 @@ describe('island mount', () => {
       target: () => ({}) as HTMLElement,
       hydratedOn: () => ({ dataset: {} }) as unknown as HTMLElement,
       current: () => ({
+        id: 'm',
         client: '/_modules/m/1.0.0/client/embed-x.js',
         html: '',
         props: { data: {}, form: null } as never,
@@ -35,7 +36,7 @@ describe('island mount', () => {
     const mount = createIslandMount({
       target: () => target,
       hydratedOn: () => marker,
-      current: () => ({ client, html: '<p>server</p>', props: { data: {}, form: null } as never }),
+      current: () => ({ id: 'm', client, html: '<p>server</p>', props: { data: {}, form: null } as never }),
     })
     expect(marker.dataset.hydrated).toBeUndefined()
     await mount.sync()
@@ -54,6 +55,23 @@ describe('island mount', () => {
   })
 })
 
+describe('data-island', () => {
+  it('names the module whose html is shown, also after another module took its place (its page rules hang on it)', async () => {
+    const marker = { dataset: { island: 'crm' } as Record<string, string> } as unknown as HTMLElement
+    let id = 'crm'
+    const mount = createIslandMount({
+      target: () => ({ innerHTML: '' }) as HTMLElement,
+      hydratedOn: () => marker,
+      current: () => ({ id, client: `/_modules/${id}/1.0.0/client/page.js`, html: '', props: { data: {}, form: null } as never }),
+    })
+    await mount.sync()
+    expect(marker.dataset.island).toBe('crm')
+    id = 'support'
+    await mount.sync()
+    expect(marker.dataset.island).toBe('support')
+  })
+})
+
 describe('syncAllIslands (a host-page refresh reaches every live island)', () => {
   it('updates every live mount with its current payload, once each; a destroyed one is skipped', async () => {
     const pageData = { v: 1 }
@@ -64,6 +82,7 @@ describe('syncAllIslands (a host-page refresh reaches every live island)', () =>
         target: () => ({}) as HTMLElement,
         hydratedOn: () => ({ dataset: {} }) as unknown as HTMLElement,
         current: () => ({
+          id: 'm',
           client: '/_modules/m/1.0.0/client/embed-x.js',
           html: '',
           props: { data: { v: pageData.v }, form: null } as never,
@@ -100,6 +119,7 @@ describe('syncIslandsOnHistory (Back/Forward reaches every live island)', () => 
       target: () => ({}) as HTMLElement,
       hydratedOn: () => ({ dataset: {} }) as unknown as HTMLElement,
       current: () => ({
+        id: 'm',
         client: '/_modules/m/1.0.0/client/page.js',
         html: '',
         props: { data: {}, form: null } as never,
