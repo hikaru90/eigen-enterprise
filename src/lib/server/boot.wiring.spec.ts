@@ -645,16 +645,6 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'email.reply_suggestion_dismiss',
   'email.reply_suggestion_use',
   'email.signature_generate',
-  // Handover pages (plan/handover.md): every member reads them, the owner writes.
-  'handover.add_entry',
-  'handover.assign_entry',
-  'handover.create',
-  'handover.delete',
-  'handover.draft_entry',
-  'handover.get',
-  'handover.list',
-  'handover.remove_entry',
-  'handover.update_entry',
   // The interaction ledger (plan/phase-crm.md §3.1): a member's own switch and the reads every member has.
   'interactions.get_my_participation',
   'interactions.list',

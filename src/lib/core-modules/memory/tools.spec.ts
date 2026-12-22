@@ -18,7 +18,7 @@ vi.mock('$lib/server/mcp/tools', () => ({
 }))
 
 import type { ToolContext } from '$lib/kernel/types'
-import { BRAIN_GRAPH_TOOL_NAMES, BRAIN_INTAKE_TOOL_NAMES, BRAIN_OVERVIEW_TOOL_NAMES, BRAIN_WIKI_TOOL_NAMES, BRAIN_MOMENT_TOOL_NAMES, HANDOVER_TOOL_NAMES, INTAKE_TOOL_NAMES, ROUTE_TOOL_NAMES, MEMORY_TOOL_NAMES, memoryManifest, OWN_TASK_TOOL_NAMES, PROJECT_SCHEDULE_TOOL_NAMES, MY_WORK_TOOL_NAMES, TEAM_TOOL_NAMES, QUESTION_TOOL_NAMES, REMINDER_TOOL_NAMES, TASK_TOOL_NAMES, THOUGHT_TOOL_NAMES } from './manifest'
+import { BRAIN_GRAPH_TOOL_NAMES, BRAIN_INTAKE_TOOL_NAMES, BRAIN_OVERVIEW_TOOL_NAMES, BRAIN_WIKI_TOOL_NAMES, BRAIN_MOMENT_TOOL_NAMES, INTAKE_TOOL_NAMES, ROUTE_TOOL_NAMES, MEMORY_TOOL_NAMES, memoryManifest, OWN_TASK_TOOL_NAMES, PROJECT_SCHEDULE_TOOL_NAMES, MY_WORK_TOOL_NAMES, TEAM_TOOL_NAMES, QUESTION_TOOL_NAMES, REMINDER_TOOL_NAMES, TASK_TOOL_NAMES, THOUGHT_TOOL_NAMES } from './manifest'
 import { createMemoryTools } from './tools'
 
 const ctx: ToolContext = {
@@ -29,12 +29,13 @@ const ctx: ToolContext = {
 describe('memoryManifest', () => {
   it('owns the namespaced memory tool names', () => {
     expect(memoryManifest.id).toBe('memory')
-    expect(memoryManifest.tools).toEqual([...MEMORY_TOOL_NAMES, ...THOUGHT_TOOL_NAMES, ...INTAKE_TOOL_NAMES, ...ROUTE_TOOL_NAMES, ...BRAIN_MOMENT_TOOL_NAMES, ...OWN_TASK_TOOL_NAMES, ...TASK_TOOL_NAMES, ...REMINDER_TOOL_NAMES, ...QUESTION_TOOL_NAMES, ...PROJECT_SCHEDULE_TOOL_NAMES, ...HANDOVER_TOOL_NAMES, ...MY_WORK_TOOL_NAMES, ...TEAM_TOOL_NAMES, ...BRAIN_INTAKE_TOOL_NAMES, ...BRAIN_GRAPH_TOOL_NAMES, ...BRAIN_WIKI_TOOL_NAMES, ...BRAIN_OVERVIEW_TOOL_NAMES])
+    expect(memoryManifest.tools).toEqual([...MEMORY_TOOL_NAMES, ...THOUGHT_TOOL_NAMES, ...INTAKE_TOOL_NAMES, ...ROUTE_TOOL_NAMES, ...BRAIN_MOMENT_TOOL_NAMES, ...OWN_TASK_TOOL_NAMES, ...TASK_TOOL_NAMES, ...REMINDER_TOOL_NAMES, ...QUESTION_TOOL_NAMES, ...PROJECT_SCHEDULE_TOOL_NAMES, ...MY_WORK_TOOL_NAMES, ...TEAM_TOOL_NAMES, ...BRAIN_INTAKE_TOOL_NAMES, ...BRAIN_GRAPH_TOOL_NAMES, ...BRAIN_WIKI_TOOL_NAMES, ...BRAIN_OVERVIEW_TOOL_NAMES])
     expect([...MEMORY_TOOL_NAMES, ...OWN_TASK_TOOL_NAMES].every((name) => name.startsWith('memory.'))).toBe(true)
     expect(TASK_TOOL_NAMES.every((name) => name.startsWith('tasks.'))).toBe(true)
     expect(REMINDER_TOOL_NAMES.every((name) => name.startsWith('reminders.'))).toBe(true)
     expect(QUESTION_TOOL_NAMES.every((name) => name.startsWith('questions.'))).toBe(true)
-    expect(HANDOVER_TOOL_NAMES.every((name) => name.startsWith('handover.'))).toBe(true)
+    // Handover is gone (owner 2026-11-28, removed 2026-12-22): Memory owns no such namespace any more.
+    expect(memoryManifest.toolNamespaces).not.toContain('handover')
   })
 })
 

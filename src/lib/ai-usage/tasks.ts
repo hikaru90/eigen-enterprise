@@ -17,6 +17,7 @@ export const AI_PRODUCTS = {
   recap: { label: 'Daily recap', description: 'Each member’s short morning summary of what happened.' },
   contacts: { label: 'Contacts', description: 'Reading contacts out of text and suggesting next steps.' },
   calendar: { label: 'Calendar', description: 'Appointment proposals from mail, events from a description.' },
+  // Handover is gone (2026-12-22): kept, with its task below, for the usage rows already recorded.
   handover: { label: 'Handover', description: 'Handover sentences.' },
   repos: { label: 'Repos', description: 'Repository summaries.' },
   branding: { label: 'Branding', description: 'Brand guideline, extraction, captions and material texts.' },
@@ -135,7 +136,7 @@ export const AI_TASKS = {
   'calendar.mail_proposal': { product: 'calendar', label: 'Appointments from mail', op: 'calendar_mail_proposal', reasoning: 'none' },
   'calendar.event_parse': { product: 'calendar', label: 'Events from a description', reasoning: 'none' },
 
-
+  // No call names it any more; its recorded usage still reads (ids are never removed).
   'handover.sentence': { product: 'handover', label: 'Handover sentences', op: 'handover_sentence', reasoning: 'low' },
 
   'repos.summary': { product: 'repos', label: 'Repository summaries', op: 'repos_summary', reasoning: 'none' },

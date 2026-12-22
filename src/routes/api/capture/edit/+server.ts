@@ -1,5 +1,6 @@
 import type { RequestHandler } from './$types'
 import { error, json } from '@sveltejs/kit'
+import { KernelError } from '$lib/kernel/errors'
 import { runWithTrace } from '$lib/server/activity/trace-context'
 import { editStoredThought } from '$lib/server/capture/service'
 import type { CaptureProgressEvent } from '$lib/server/capture/service'
@@ -50,6 +51,8 @@ export const POST: RequestHandler = async (event) => {
       if (err && typeof err === 'object' && 'status' in err && typeof err.status === 'number') {
         throw err
       }
+      // An unclear request changed nothing: the person reads why and says it plainly.
+      if (err instanceof KernelError && err.code === 'invalid_input') error(400, err.message)
       const message = err instanceof Error ? err.message : 'Failed to update thought'
       console.error('[capture.edit.api] failed', {
         userId: user.id,

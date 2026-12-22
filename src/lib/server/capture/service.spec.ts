@@ -36,6 +36,7 @@ const {
   reenrichThoughtMock,
   scheduleEnrichThoughtMock,
   applyThoughtEditRequestMock,
+  resolveThoughtEditPlanMock,
   loadThoughtCaptureResultMock,
 } = vi.hoisted(() => ({
   getDbMock: vi.fn(),
@@ -50,6 +51,7 @@ const {
   reenrichThoughtMock: vi.fn(),
   scheduleEnrichThoughtMock: vi.fn(),
   applyThoughtEditRequestMock: vi.fn(),
+  resolveThoughtEditPlanMock: vi.fn(),
   loadThoughtCaptureResultMock: vi.fn(),
   queueCaptureMock: vi.fn(),
   enrichQueuedThoughtMock: vi.fn(),
@@ -116,6 +118,11 @@ vi.mock('$lib/server/capture/apply-thought-edit', async (importOriginal) => {
     applyThoughtEditRequest: applyThoughtEditRequestMock,
   }
 })
+
+// What a request does is the decision model's answer (thought-edit-intent.spec.ts).
+vi.mock('$lib/server/capture/thought-edit-intent', () => ({
+  resolveThoughtEditPlan: resolveThoughtEditPlanMock,
+}))
 
 vi.mock('$lib/server/memory/entity-graph-hints', () => ({
   loadIngestKnownEntityHints: vi.fn(async () => []),
@@ -286,11 +293,11 @@ describe('editStoredThought', () => {
     }))
     applyThoughtEditRequestMock.mockImplementation(
       async (input: { existingRawText: string; editRequest: string }) => ({
-        rawText: input.editRequest.includes('complete') ? input.existingRawText : input.editRequest,
-        status: input.editRequest.includes('complete') ? ('completed' as const) : null,
-        summary: input.editRequest.includes('complete') ? 'Marked complete' : 'Text updated',
+        rawText: input.editRequest,
+        summary: 'Text updated',
       }),
     )
+    resolveThoughtEditPlanMock.mockResolvedValue({ changesText: true, status: null })
   })
 
   it('returns not_found when thought does not exist', async () => {
@@ -372,6 +379,7 @@ describe('editStoredThought', () => {
     const result = await editStoredThought('u1', 't1', 'Call Acme on Friday', { verbatim: true })
     expect(result.ok).toBe(true)
     expect(applyThoughtEditRequestMock).not.toHaveBeenCalled()
+    expect(resolveThoughtEditPlanMock).not.toHaveBeenCalled()
     expect(resolveThoughtCategoryMock).toHaveBeenCalledWith({ userId: 'u1', normalized: 'Call Acme on Friday' })
     expect(reenrichThoughtMock).toHaveBeenCalledWith('u1', 't1', 'Call Acme on Friday', expect.anything())
   })
@@ -439,11 +447,7 @@ describe('editStoredThought', () => {
       id: 't1',
       metadata: updated.metadata,
     })
-    applyThoughtEditRequestMock.mockResolvedValue({
-      rawText: 'Buy milk',
-      status: 'completed',
-      summary: 'Marked complete',
-    })
+    resolveThoughtEditPlanMock.mockResolvedValue({ changesText: false, status: 'completed' })
 
     const result = await editStoredThought('u1', 't1', 'mark as completed')
     expect(result.ok).toBe(true)
@@ -470,11 +474,7 @@ describe('editStoredThought', () => {
       id: 't1',
       metadata: updated.metadata,
     })
-    applyThoughtEditRequestMock.mockResolvedValue({
-      rawText: 'Buy milk',
-      status: 'completed',
-      summary: 'Marked complete',
-    })
+    resolveThoughtEditPlanMock.mockResolvedValue({ changesText: false, status: 'completed' })
 
     const result = await editStoredThought('u1', 't1', 'mark as completed')
     expect(result.ok).toBe(true)
@@ -501,11 +501,7 @@ describe('editStoredThought', () => {
       id: 't1',
       metadata: updated.metadata,
     })
-    applyThoughtEditRequestMock.mockResolvedValue({
-      rawText: 'Buy milk',
-      status: 'completed',
-      summary: 'Marked complete',
-    })
+    resolveThoughtEditPlanMock.mockResolvedValue({ changesText: false, status: 'completed' })
 
     const result = await editStoredThought('u1', 't1', 'mark as completed')
     expect(result.ok).toBe(true)
@@ -540,16 +536,24 @@ describe('editStoredThought', () => {
       normalizedText: 'Buy milk',
       metadata: updated.metadata,
     })
-    applyThoughtEditRequestMock.mockResolvedValue({
-      rawText: 'Buy milk',
-      status: 'completed',
-      summary: 'Marked complete',
-    })
+    resolveThoughtEditPlanMock.mockResolvedValue({ changesText: true, status: 'completed' })
+    applyThoughtEditRequestMock.mockResolvedValue({ rawText: 'Buy milk', summary: 'Shortened' })
 
     const result = await editStoredThought('u1', 't1', 'please shorten and mark done')
     expect(result.ok).toBe(true)
     expect(createThoughtEmbeddingMock).not.toHaveBeenCalled()
     expect(reenrichThoughtMock).not.toHaveBeenCalled()
+  })
+
+  it('changes nothing when it is unclear what the request does', async () => {
+    const existing = { id: 't1', userId: 'u1', rawText: 'Buy milk', metadata: { status: 'open' }, category: 'task', normalizedText: 'Buy milk', lexicalText: 'buy milk' }
+    const db = makeLifecycleEditDb(existing)
+    getDbMock.mockReturnValue(db)
+    resolveThoughtEditPlanMock.mockRejectedValue(new Error('nothing was changed'))
+
+    await expect(editStoredThought('u1', 't1', 'hm, milk')).rejects.toThrow('nothing was changed')
+    expect(applyThoughtEditRequestMock).not.toHaveBeenCalled()
+    expect(db.update).not.toHaveBeenCalled()
   })
 
   it('reports fast-path ingest phases for edits when onProgress is provided', async () => {

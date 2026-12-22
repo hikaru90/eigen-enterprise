@@ -4,7 +4,7 @@ import type { AssignedTaskView } from '$lib/server/memory/assigned-tasks/service
 /**
  * Memory › Tasks (owner 2026-12-20): one list over the task stores that stay separate underneath —
  * the person's own task thoughts (the timeline's rows), tasks assigned between members
- * (assigned_tasks) and work from other places (handovers, follow-ups, reminders; memory.my_work).
+ * (assigned_tasks) and work from other places (follow-ups, reminders; memory.my_work).
  * This is the structure only: which segment (To do / Overdue / Done) a row is in, from its status and
  * due day, and which group (a project, the Inbox, dates from notes, other places) it sits under.
  */
@@ -21,7 +21,7 @@ export type ExternalTaskRow = RowBase & { kind: 'external'; item: MyWorkItem }
 export type TaskExtraRow = AssignedTaskRow | ExternalTaskRow
 
 /** The other places memory.my_work reads that are not a task store of their own here. */
-export const ELSEWHERE_SOURCES = ['handover', 'follow_up', 'reminder'] as const
+export const ELSEWHERE_SOURCES = ['follow_up', 'reminder'] as const
 
 function dayKeyIn(at: Date, timeZone: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at)
@@ -51,7 +51,7 @@ export function assignedTaskRows(tasks: AssignedTaskView[], now: Date, timeZone:
   }))
 }
 
-/** Handovers, follow-ups and due reminders (memory.my_work lists only open ones). */
+/** Follow-ups and due reminders (memory.my_work lists only open ones). */
 export function externalTaskRows(items: MyWorkItem[], now: Date, timeZone: string): ExternalTaskRow[] {
   return items
     .filter((item) => (ELSEWHERE_SOURCES as readonly string[]).includes(item.source))

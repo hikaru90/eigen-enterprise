@@ -3,6 +3,7 @@ export type EditPhase =
   | 'load_existing'
   | 'decrypt_existing'
   | 'decrypt_updated'
+  | 'edit_intent'
   | 'llm_apply_edit'
   | 'encrypt_metadata'
   | 'persist_metadata'

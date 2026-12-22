@@ -95,7 +95,7 @@ describe('Memory › Tasks: everything assigned to me (wish b3333130; its own ta
     )
     expect(execute).toHaveBeenCalledWith(
       'memory.my_work',
-      { sources: ['handover', 'follow_up', 'reminder'], from: null, to: null, includeUndated: true },
+      { sources: ['follow_up', 'reminder'], from: null, to: null, includeUndated: true },
       expect.objectContaining({ principal: { id: 'ony', kind: 'human', roles: ['member'] } }),
     )
     expect(data.myWork.items).toEqual(items)
@@ -120,7 +120,7 @@ describe('Memory › Tasks: everything assigned to me (wish b3333130; its own ta
     expect(execute).not.toHaveBeenCalledWith('memory.company_projects', expect.anything(), expect.anything())
     expect(execute).toHaveBeenCalledWith(
       'memory.my_work',
-      { sources: ['handover', 'follow_up', 'reminder'], from, to, includeUndated: false },
+      { sources: ['follow_up', 'reminder'], from, to, includeUndated: false },
       expect.anything(),
     )
   })

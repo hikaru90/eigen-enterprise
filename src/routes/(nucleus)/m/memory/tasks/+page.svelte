@@ -27,7 +27,7 @@
    * Memory › Tasks (owner 2026-12-20: a tab of its own next to Projects). One list, grouped by
    * project (then Inbox, dates from notes, other places), over the stores that stay separate
    * underneath: my task thoughts (add, tick, reschedule, file into a project, delete — the timeline's
-   * own actions), tasks assigned between members (tick, comment, Got it) and handovers, follow-ups
+   * own actions), tasks assigned between members (tick, comment, Got it) and follow-ups
    * and due reminders (linked to their own pages). To do / Overdue / Done count all of them.
    * "I assigned" shows the tasks I gave someone. One top-right datepicker scopes everything.
    */
@@ -73,7 +73,6 @@
   const SOURCE: Record<MyWorkSource, () => string> = {
     own: () => m.my_work_source_own(),
     assigned: () => m.my_work_source_assigned(),
-    handover: () => m.my_work_source_handover(),
     follow_up: () => m.my_work_source_follow_up(),
     reminder: () => m.my_work_source_reminder(),
   }

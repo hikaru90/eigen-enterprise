@@ -1,9 +1,6 @@
 import { and, desc, eq, gte, lte, lt, or, sql } from 'drizzle-orm'
 import type { CaptureIngestPhase } from '$lib/capture/ingest-phases'
-import {
-  applyThoughtEditRequest,
-  parseLifecycleEditRequest,
-} from '$lib/server/capture/apply-thought-edit'
+import { applyThoughtEditRequest } from '$lib/server/capture/apply-thought-edit'
 import { getDb } from '$lib/server/db'
 import { thought } from '$lib/server/db/schema'
 import { upsertThoughtNode } from '$lib/server/graph/age'
@@ -25,6 +22,7 @@ import { reenrichThought } from '$lib/server/capture/enrich'
 import { enrichQueuedThought } from '$lib/server/capture/enrich-queued-thought'
 import { logIngestPhaseTiming, type IngestPhaseTimer } from '$lib/server/capture/phase-timing'
 import { queueCapture } from '$lib/server/capture/queue-capture'
+import { resolveThoughtEditPlan } from '$lib/server/capture/thought-edit-intent'
 import { decryptTenantValue, encryptTenantValue } from '$lib/server/crypto/tenant-encryption'
 import type { CaptureSource, MemoryAuthor } from '$lib/server/db/schema'
 import { resolveAuthorSqlCondition } from '$lib/server/memory/authorship'
@@ -230,9 +228,16 @@ async function editStoredThoughtUnsealed(
       decryptThoughtRow(userId, existing),
     )
 
-    const lifecycleStatus = options?.verbatim ? null : parseLifecycleEditRequest(editRequest)
-    if (lifecycleStatus) {
-      console.info('[capture.edit] lifecycle fast path', { ...logCtx, lifecycleStatus })
+    // The decision model says what the request does (memory.thought_edit_intent); the LLM below
+    // only writes text. A verbatim text is the new body: there is nothing to decide.
+    const plan = options?.verbatim
+      ? { changesText: true, status: null }
+      : await timer.time('edit_intent', async () =>
+          resolveThoughtEditPlan({ userId, currentText: decryptedExisting.rawText, editRequest }),
+        )
+    if (!plan.changesText && plan.status) {
+      const lifecycleStatus = plan.status
+      console.info('[capture.edit] status only', { ...logCtx, lifecycleStatus })
       const lifecycleResult = await timer.time('lifecycle_status', async () =>
         setThoughtLifecycleStatus(userId, thoughtId, lifecycleStatus),
       )
@@ -261,13 +266,11 @@ async function editStoredThoughtUnsealed(
     }
 
     const applied = options?.verbatim
-      ? { rawText: editRequest.trim(), status: null, summary: 'Text edited' }
+      ? { rawText: editRequest.trim(), summary: 'Text edited' }
       : await timer.time('llm_apply_edit', async () =>
       applyThoughtEditRequest({
         userId,
         existingRawText: decryptedExisting.rawText,
-        existingNormalizedText: decryptedExisting.normalizedText,
-        category: decryptedExisting.category,
         editRequest,
       }),
     )
@@ -278,7 +281,7 @@ async function editStoredThoughtUnsealed(
     const normalizedUnchanged =
       normalizeThoughtText(editedRaw).normalized === decryptedExisting.normalizedText
     const priorStatus = typeof priorMeta.status === 'string' ? priorMeta.status : 'open'
-    const nextStatus = applied.status ?? priorStatus
+    const nextStatus = plan.status ?? priorStatus
     const statusOnlyChange = nextStatus !== priorStatus && normalizedUnchanged
     const textChanged = rawTextChanged && !statusOnlyChange
 

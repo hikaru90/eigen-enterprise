@@ -2,6 +2,7 @@ import { brainEntitySame, GRAPH_EXTRACTION_DECISION_KINDS } from '$lib/server/br
 import { brainEntityDuplicate } from '$lib/server/brain/graph/dedupe-kind'
 import { WIKI_DECISION_KINDS } from '$lib/server/brain/wiki/decision-kinds'
 import { decisionKindCatalog, defineDecisionKind, type DecisionKind, type DecisionKindDef } from '$lib/server/decisions/kind'
+import { memoryThoughtEditIntent } from '$lib/server/capture/thought-edit-intent'
 import { memoryThoughtCategory } from '$lib/server/ontology/thought-category-kind'
 import type { DecisionKindSpecFull } from '../contracts/sdk/official'
 import { BRAND_DECISION_KINDS } from './locked-decision-kinds/brand'
@@ -14,7 +15,6 @@ import { SEARCH_CONSOLE_DECISION_KINDS } from './locked-decision-kinds/search-co
 import { MESSAGE_AREA as SUPPORT_MESSAGE_AREA_DEF, SUPPORT_DECISION_KINDS } from './locked-decision-kinds/support'
 import { EMAIL_DECISION_KINDS } from '../src/lib/core-modules/email/decision-kinds'
 import { brainMetaLevel } from '../src/lib/core-modules/memory/brain-report'
-import { memoryHandoverStatus } from '../src/lib/core-modules/memory/decision-kinds'
 import { memoryInputRoute } from '../src/lib/core-modules/memory/input-route'
 import { memoryWorthKeeping } from '../src/lib/core-modules/memory/proactive-capture'
 import { TRACE_VALUE_DEF } from './locked-decision-kinds/traces'
@@ -61,4 +61,4 @@ export const SEARCH_CONSOLE_KINDS = SEARCH_CONSOLE_DECISION_KINDS.map((spec) => 
 export const SUPPORT_KINDS = SUPPORT_DECISION_KINDS.map((spec) => sdkKind(spec as unknown as DecisionKindSpecFull<unknown, string>))
 export const supportMessageArea = sdkKind(SUPPORT_MESSAGE_AREA_DEF as unknown as DecisionKindSpecFull<unknown, string>)
 
-export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, coworkerReplyDue, memoryHandoverStatus, memoryInputRoute, memoryThoughtCategory, tracesTraceValue, DRIVE_FOLDER_FIT, memoryWorthKeeping, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_KINDS, ...CALLS_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_KINDS, ...SEARCH_CONSOLE_KINDS, ...SUPPORT_KINDS, supportMessageArea])
+export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, coworkerReplyDue, memoryInputRoute, memoryThoughtCategory, memoryThoughtEditIntent, tracesTraceValue, DRIVE_FOLDER_FIT, memoryWorthKeeping, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_KINDS, ...CALLS_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_KINDS, ...SEARCH_CONSOLE_KINDS, ...SUPPORT_KINDS, supportMessageArea])
