@@ -208,7 +208,7 @@
   <Popover.Content
     customAnchor={wrapper}
     align="start"
-    class="w-80 gap-3 p-3"
+    class="max-h-(--bits-popover-content-available-height) w-80 gap-3 overflow-y-auto p-3"
     data-testid="{testid}-calendar"
     onInteractOutside={(e) => {
       // The press on the field itself (its own click closes), or in a month / year menu opened from here.

@@ -145,6 +145,14 @@ describe('the date field', () => {
     })
   })
 
+  it('is never taller than the room it has: a long message scrolls inside', async () => {
+    mount()
+    press()
+    await expect.element(calendar).toBeVisible()
+    expect(calendar.element().className).toContain('max-h-(--bits-popover-content-available-height)')
+    expect(calendar.element().className).toContain('overflow-y-auto')
+  })
+
   it('with a time: the day keeps the time, the time keeps the day, Done closes', async () => {
     const calls = mount({ type: 'datetime-local', value: '2026-12-22T15:30' })
     press()

@@ -362,6 +362,10 @@
           </NativeSelect>
         </div>
         <div class="flex min-w-0 flex-col gap-2">
+          <Label for="kit-zone">Combobox trigger</Label>
+          <Button id="kit-zone" role="combobox" aria-expanded="false" class="w-full justify-between font-normal">Europe/Berlin<ChevronDown class="opacity-50" /></Button>
+        </div>
+        <div class="flex min-w-0 flex-col gap-2">
           <Label for="kit-date">Date</Label>
           <Input id="kit-date" type="date" value="2026-12-22" />
         </div>
