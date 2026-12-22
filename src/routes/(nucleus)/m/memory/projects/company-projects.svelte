@@ -266,7 +266,10 @@
 </script>
 
 {#snippet mark(p: CompanyProject)}
-  <span class="size-2.5 shrink-0 rounded-[3px] {markClass(p)}" aria-hidden="true"></span>
+  <!-- In a 16px slot, as wide as the status icons under it and the tray's icon above it: one icon line, one text line. -->
+  <span class="flex size-4 shrink-0 items-center justify-center" aria-hidden="true"
+    ><span class="size-2.5 rounded-[3px] {markClass(p)}"></span></span
+  >
 {/snippet}
 
 {#snippet countBadge(n: number)}
@@ -295,9 +298,11 @@
 <!-- The footer's left side: where the project stands, in the reference's "status · time" slot. -->
 {#snippet standing(p: CompanyProject, wide: boolean)}
   {@const pct = progressPct(p.tasks)}
-  <span class="flex min-w-0 items-center gap-2" data-testid="kanban-card-state">
+  <span class="flex min-w-0 items-center gap-2.5" data-testid="kanban-card-state">
     {#if p.gtdGroup === 'done'}
-      <span class="size-2 shrink-0 rounded-full bg-[var(--tone-green)]" aria-hidden="true"></span>
+      <span class="flex size-4 shrink-0 items-center justify-center" aria-hidden="true"
+        ><span class="size-2 rounded-full bg-[var(--tone-green)]"></span></span
+      >
       <span class="truncate">{p.completedAt ? m.projects_done_on({ date: day(p.completedAt) }) : m.projects_column_done()}</span>
     {:else if p.gtdGroup === 'stalled'}
       <CircleAlertIcon class="size-4 shrink-0 text-[var(--tone-coral)]" aria-hidden="true" />
@@ -479,7 +484,7 @@
         {/if}
       </span>
       <span
-        class="mt-1.5 block text-sm leading-relaxed text-muted-foreground {wide ? 'truncate' : 'line-clamp-2'}"
+        class="mt-1.5 block pl-6.5 text-sm leading-relaxed text-muted-foreground {wide ? 'truncate' : 'line-clamp-2'}"
       >
         {p.owner.name} · {p.nextAction ? p.nextAction.title : m.projects_no_next()}
       </span>
@@ -493,11 +498,18 @@
 {/snippet}
 
 <section aria-labelledby="company-projects-title" data-testid="company-projects">
+  <!-- Phones: the heading with Add project at the row's end, then the two switches, each the full width of the cards
+       under them; from sm everything is one row, Add project last. -->
   <div class="mb-3 flex flex-wrap items-center gap-2">
     <Heading level={2} id="company-projects-title" class="mr-auto text-foreground">
       {m.projects_company_title()}
     </Heading>
+    <Button class="sm:order-last" onclick={() => (createOpen = true)} data-testid="projects-create">
+      <PlusIcon data-icon="inline-start" />{m.graph_timeline_create_project()}
+    </Button>
     <PillTabs
+      fill
+      class="sm:w-fit"
       role="group"
       label={m.projects_filter_label()}
       current={who}
@@ -509,7 +521,7 @@
     >
       {#snippet trailing()}
         <select
-          class="relative max-w-[9rem] rounded-full px-2 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring {personValue
+          class="relative max-w-[9rem] flex-1 rounded-full px-2 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring {personValue
             ? 'surface-light font-medium'
             : 'bg-transparent text-muted-foreground'}"
           aria-label={m.projects_filter_person()}
@@ -525,6 +537,8 @@
     </PillTabs>
     <!-- Board / List (/ Timeline): the one sliding segmented control, icon + word. -->
     <PillTabs
+      fill
+      class="sm:w-fit"
       role="group"
       label={m.projects_view_label()}
       current={view}
@@ -532,9 +546,6 @@
       tabTestId={(id) => `projects-view-${id}`}
       onselect={(id) => onview(id)}
     />
-    <Button onclick={() => (createOpen = true)} data-testid="projects-create">
-      <PlusIcon data-icon="inline-start" />{m.graph_timeline_create_project()}
-    </Button>
   </div>
 
   {#if failure}
@@ -551,7 +562,7 @@
         {@const GroupIcon = GROUP_ICON[g.group]}
         <div class="rounded-2xl bg-muted/60 p-1.5" role="list" aria-label={GROUP_LABEL[g.group]()}>
           <Heading level={3}
-            class="gap-2.5 px-3 pt-2 pb-2.5 tracking-[0.12em] text-muted-foreground uppercase"
+            class="gap-2.5 px-[17px] pt-2 pb-2.5 tracking-[0.12em] text-muted-foreground uppercase"
           >
             <GroupIcon
               class="size-4 {g.group === 'stalled' ? 'text-[var(--tone-coral)]' : ''}"
@@ -599,11 +610,11 @@
             }}
           >
             <Heading level={3}
-              class="grid grid-cols-[1.75rem_minmax(0,1fr)_1.75rem] px-2 pt-1.5 pb-1 tracking-[0.12em] text-muted-foreground uppercase"
+              class="gap-2.5 px-[17px] pt-1.5 pb-1 tracking-[0.12em] text-muted-foreground uppercase"
             >
-              <ColumnIcon class="size-4" aria-hidden="true" />
-              <span class="truncate text-center">{COLUMN_LABEL[col]()}</span>
-              <span class="justify-self-end">{@render countBadge(columns[col].length)}</span>
+              <ColumnIcon class="size-4 shrink-0" aria-hidden="true" />
+              <span class="min-w-0 flex-1 truncate @2xl:text-center">{COLUMN_LABEL[col]()}</span>
+              <span class="shrink-0">{@render countBadge(columns[col].length)}</span>
             </Heading>
             {#each columns[col] as p, index (p.id)}
               <div
@@ -632,7 +643,7 @@
                 {@render card(p, false)}
               </div>
             {:else}
-              <p class="px-3 pt-4 pb-6 text-center text-sm text-muted-foreground">{m.projects_column_empty()}</p>
+              <p class="pt-1 pr-[17px] pb-3 pl-[43px] text-sm @2xl:px-3 @2xl:pt-4 @2xl:pb-6 @2xl:text-center text-muted-foreground">{m.projects_column_empty()}</p>
             {/each}
           </div>
         {/each}

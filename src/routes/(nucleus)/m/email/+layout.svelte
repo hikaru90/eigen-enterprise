@@ -5,8 +5,6 @@
   import type { Snippet } from 'svelte'
   import type { AreaTab } from '$lib/shell/area-nav'
   import { page } from '$app/state'
-  import MailKindsInfo from '$lib/components/email/mail-kinds-info.svelte'
-  import { MAIL_KINDS, mailKindOfTab } from '$lib/components/email/mail-kinds'
   import PageFrame from '$lib/components/page/page-frame.svelte'
   import PageHeader from '$lib/components/page/page-header.svelte'
   import { m } from '$lib/paraglide/messages.js'
@@ -22,9 +20,9 @@
   } from './tabs'
 
   /**
-   * The Email area: one header with status, the three kinds of mail first (personal, transactional, marketing —
-   * Contribute d7080d17), each tab saying in one line what it holds, the rules behind one info button; Contacts;
-   * setup sections behind the Setup tab.
+   * The Email area: one header, Mailbox | Studio in the title row (owner 2026-12-22), the mode's tabs right under it —
+   * the three kinds of mail first (personal, transactional, marketing — Contribute d7080d17), Contacts, setup sections
+   * behind the Setup tab.
    */
   let { data, children }: { data: LayoutData; children: Snippet } = $props()
   const allTabs = $derived(emailTabs(data.email))
@@ -35,7 +33,6 @@
   const studioTabs = $derived(emailModeTabs(data.email, 'studio'))
   const tabs = $derived(emailModeTabs(data.email, mode))
   const modeHrefs = $derived<{ mailbox: Pathname; studio: Pathname }>({ mailbox: '/m/email/inbox', studio: studioTabs[0]?.href ?? '/m/email/inbox' })
-  const kind = $derived(mailKindOfTab(current))
   /** The second row of sections under Marketing mail or Setup, with its test id prefix. */
   const sections = $derived<{ tabs: readonly AreaTab[]; label: string; id: string } | null>(
     current === 'setup'
@@ -56,13 +53,6 @@
     label: data.email.active ? m.graph_timeline_project_status_active() : m.email_inbox_area_not_active(),
     on: data.email.active,
   })
-  const description = $derived(
-    kind
-      ? MAIL_KINDS[kind].line
-      : current === 'people'
-        ? m.email_inbox_area_people_line()
-        : m.email_inbox_area_setup_line(),
-  )
 </script>
 
 {#snippet modeSwitch()}
@@ -80,14 +70,7 @@
     navTestId="email-nav"
     tabTestId={(id) => `email-tab-${id}`}
     lead={studioTabs.length > 0 ? modeSwitch : undefined}
-  >
-    {#snippet actions()}
-      <MailKindsInfo current={kind} />
-    {/snippet}
-    {#snippet info()}
-      <p>{description}</p>
-    {/snippet}
-  </PageHeader>
+  />
   {#if sections}
     <PillTabs
       class="mt-4 mb-6"

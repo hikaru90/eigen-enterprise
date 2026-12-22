@@ -14,7 +14,6 @@
     memorySection,
   } from '$lib/memory/memory-surface-nav'
   import { m } from '$lib/paraglide/messages.js'
-  import MemoryPrivacyNote from './memory-privacy-note.svelte'
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props()
 
@@ -94,15 +93,10 @@
           label: data.memory.active ? m.memory_status_active() : m.memory_status_inactive(),
           on: data.memory.active,
         }}
-      >
-        {#snippet info()}
-          <p>{m.memory_info()}</p>
-          <MemoryPrivacyNote />
-        {/snippet}
-      </CompanyHeader>
+      />
       {#if brainTabs.length > 0}
         <PillTabs
-          class="mt-5"
+          class="sm:mt-5"
           tabs={brainTabs}
           current={header.current}
           label={m.brain_nav_pages()}
@@ -123,12 +117,7 @@
         navLabel={header.navLabel}
         navTestId="memory-nav"
         tabTestId={(id) => `memory-tab-${id}`}
-      >
-        {#snippet info()}
-          <p>{m.memory_info()}</p>
-          <MemoryPrivacyNote />
-        {/snippet}
-      </PageHeader>
+      />
     {/if}
     {#if currentDescription}
       <p

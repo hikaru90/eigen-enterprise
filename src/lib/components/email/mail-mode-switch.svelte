@@ -9,7 +9,7 @@
    * The Email area's "Mailbox | Studio" switch (wish round 12-10): the one sliding segmented control (PillTabs),
    * as links. A click remembers the mode in
    * a cookie — a UI convenience only, so /m/email opens it next time. It is the area's first choice, so it sits
-   * left under the title as the larger pill track (PageHeader `lead`); the mode's tabs sit quieter below it.
+   * in the title row beside "Email" (PageHeader `lead`, owner 2026-12-22); the mode's tabs sit below it.
    */
   type Mode = 'mailbox' | 'studio'
   let {

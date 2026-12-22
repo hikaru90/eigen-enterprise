@@ -304,8 +304,12 @@ Every area page inside the shell opens the same way. Use the shared components i
   - **Standalone** (Calls, Calendar, Website, Projects, Contribute, What's new, the
     Company area, …): `PageFrame` (24px side inset, no padding above the header) +
     `PageHeader`, whose first row is that 80px row — mark (32px) + `h1` (22px medium),
-    the "?" after it (a status pill only while the part is off, never "Active" — owner 2026-12-22), the actions right-aligned in the same row. The
-    description, the `lead` switch and the tabs follow below it.
+    no "?" help button (owner 2026-12-22), a status pill only while the part is off, never "Active", then the `lead`
+    switch (Email's Mailbox | Studio), the actions right-aligned in the same row. The description and the tabs follow
+    below it.
+  - **Dialogs** (owner 2026-12-22): Dialog and AlertDialog are one panel (`dialogSurfaceClass`: colour, corners, text),
+    16px of page on every side of a phone, and the footer ends in the intended action — last in the row, at the
+    bottom of the column on a phone. Popovers, menus and selects keep 16px from the screen's edge.
   - **With a second sidebar** (Drive's rail; Messages' conversation list in its module):
     the sidebar's top row is the same row — `PageTitle` with `class="px-6"` — with a 1px
     hairline under it (an icon action such as "New message" at its right end). The

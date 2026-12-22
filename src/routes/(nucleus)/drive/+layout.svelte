@@ -12,16 +12,13 @@
   import UsersIcon from '@lucide/svelte/icons/users'
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
-  import DrivePrivacyNote from '$lib/components/drive/drive-privacy-note.svelte'
   import PageTitle from '$lib/components/page/page-title.svelte'
   import { driveSection, GITHUB_SOURCE, sourceSection, type DriveSection } from '../../../../contracts/sdk/official/published/drive/sections'
-  import { ownerModuleBlurb } from '$lib/shell/module-copy'
   import { m } from '$lib/paraglide/messages.js'
 
   /**
    * The Drive area as an app (P-3): full width and height, no centred frame.
-   * A left rail — its first 80px row is the one title slot (`PageTitle`: the mark, the one `h1`, its "?" (what Drive
-   * is, who can see it), status) over a hairline — then My drive · Shared with me · Messages
+   * A left rail — its first 80px row is the one title slot (`PageTitle`: the mark, the one `h1`) over a hairline — then My drive · Shared with me · Messages
    * · one section per read-only source root (e.g. GitHub, listed from the
    * roots that exist; "Connect GitHub" while there is no GitHub folder and the
    * person may connect one) · Archived · Trash, the storage note — and the browser
@@ -80,18 +77,11 @@
     <PageTitle
       title={data.drive.name}
       part="drive"
-      infoLabel={m.drive_nav_about({ name: data.drive.name })}
-      infoTestId="drive-info"
       class="px-4 @2xl:border-b @2xl:border-border @2xl:px-6"
-    >
-      {#snippet info()}
-        <p>{ownerModuleBlurb('drive', '')}</p>
-        <DrivePrivacyNote />
-      {/snippet}
-    </PageTitle>
+    />
     <nav
       aria-label={m.drive_nav_sections()}
-      class="flex gap-1 overflow-x-auto px-1 @2xl:mt-3 @2xl:flex-col @2xl:overflow-visible @2xl:px-3"
+      class="flex scroll-px-4 gap-1 overflow-x-auto px-4 @2xl:mt-3 @2xl:flex-col @2xl:overflow-visible @2xl:px-3"
       data-testid="drive-nav"
     >
       {#each sections as section (section.id)}

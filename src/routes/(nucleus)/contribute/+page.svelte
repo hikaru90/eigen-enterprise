@@ -21,11 +21,7 @@
   <PageHeader
     title={m.wish_name()}
     part="contribute"
-  >
-    {#snippet info()}
-      <p>{m.wish_page_info({ company: data.companyName ?? m.wish_page_your_company() })}</p>
-    {/snippet}
-  </PageHeader>
+  />
   <div class="mt-6">
     <ModuleEmbed embed={data.board} />
   </div>

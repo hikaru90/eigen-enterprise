@@ -94,17 +94,21 @@
 
 <svelte:head><title>{docTitle(m.memory_tab_projects(), m.projects_title())}</title></svelte:head>
 
-<div class="flex w-full min-w-0 flex-col gap-5 px-4 pt-4 pb-16 sm:px-6">
+<div class="flex w-full min-w-0 flex-col gap-4 px-4 pt-4 pb-16 sm:gap-5 sm:px-6">
   <div class="flex items-center justify-between gap-3">
-    <Heading level={2} class="text-foreground">{m.projects_title()}</Heading>
-    <TimelineDateRangeDial
-      from={data.dateRange.from}
-      to={data.dateRange.to}
-      includeUndated={data.dateRange.includeUndated}
-      label={data.dateRange.label}
-      timeZone={data.preferredTimezone}
-      onChange={(next) => void setDateRange(next)}
-    />
+    <!-- Names what follows (the team chips); the area's title already says "Projects". -->
+    <Heading level={2} id="team-title" class="text-foreground">{m.projects_team_title()}</Heading>
+    <!-- The dial has no visible box: its words, not its padding, end at the page's right edge. -->
+    <div class="-mr-3">
+      <TimelineDateRangeDial
+        from={data.dateRange.from}
+        to={data.dateRange.to}
+        includeUndated={data.dateRange.includeUndated}
+        label={data.dateRange.label}
+        timeZone={data.preferredTimezone}
+        onChange={(next) => void setDateRange(next)}
+      />
+    </div>
   </div>
 
   <TeamStrip team={data.team} selected={data.who} onselect={(id) => void setParam('who', id)} />
