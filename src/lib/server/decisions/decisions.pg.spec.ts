@@ -55,6 +55,8 @@ describe.skipIf(!url)('decision log (Postgres) + llmDecide against the mock deci
 
   const gateway = (): LlmDecideDeps => ({
     ...liveLlmDecideDeps,
+    // The mock server speaks Opper's Decisions API, at an address that is not Opper's.
+    decisionApi: async () => 'opper',
     resolve: async () => ({
       slot: 'decision',
       source: 'byok',
