@@ -227,9 +227,6 @@ function shardServers(sh: Shard) {
         ...process.env,
         ...(sh.databaseUrl ? { DATABASE_URL: sh.databaseUrl } : {}),
         ORIGIN: sh.browserUrl,
-        // Deterministic wizard fixtures: the provider catalog is
-        // served by scripts/mock-gateway.mjs on the shard's mock gateway port.
-        MODELS_DEV_CATALOG_URL: `${mockGatewayUrl}/models.dev.json`,
         // The brand picker serves its small test fixture (2 genres × 2 styles ×
         // 2 variants), not the renderer-built index (modules/brand/taxonomy/load-index.ts).
         BRAND_PICKER_INDEX: 'fixture',

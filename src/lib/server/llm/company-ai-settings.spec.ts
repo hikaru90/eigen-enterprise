@@ -55,7 +55,7 @@ describe('Settings → AI service', () => {
     expect(view.slots.map((s) => s.slot)).toEqual(['chat', 'stt', 'tts', 'decision'])
     // eigenInference is Opper only (owner 2026-12-16): never OpenRouter, even before the hosting connects it.
     expect(view.slots.find((s) => s.slot === 'decision')).toMatchObject({ model: 'ovhcloud/clef-flash', pick: null })
-    expect(view.slots.find((s) => s.slot === 'chat')!.options.map((o) => o.id)).toContain('openai/gpt-5-mini')
+    expect(view.slots.find((s) => s.slot === 'chat')!.options.map((o) => o.id)).toContain('qwen/qwen3.8-flash')
     expect(view.embeddingModel).toBe('qwen/qwen3-embedding-8b')
     expect(view.provider).toBe('opper')
     expect(view.slots.every((s) => s.available)).toBe(true)
@@ -85,11 +85,11 @@ describe('Settings → AI service', () => {
     expect(slot('stt').options.map((o) => o.id)).toEqual(['mistral/voxtral-mini-transcribe-3-0'])
     expect(slot('tts').options.map((o) => o.id)).toEqual(['mistral/voxtral-mini-tts-3-0'])
     expect(slot('decision')).toMatchObject({ model: 'ovhcloud/clef-flash', options: [{ id: 'ovhcloud/clef-flash', recommended: true }] })
-    expect(slot('chat').options.map((o) => o.id)).toContain('openai/gpt-5-mini')
+    expect(slot('chat').options.map((o) => o.id)).toContain('qwen/qwen3.8-flash')
   })
 
   it('on eigenInference the stored picks are not shown: the slots run on our choice', async () => {
-    const store = memoryStore({ picks: { chat: 'openai/gpt-5-mini', stt: 'mistral/voxtral-mini-transcribe-3-0', tts: null, decision: null } })
+    const store = memoryStore({ picks: { chat: 'qwen/qwen3.8-flash', stt: 'mistral/voxtral-mini-transcribe-3-0', tts: null, decision: null } })
     const view = await onOpper(() => readCompanyAiView(store, neverAsked))
     expect(view.slots.find((s) => s.slot === 'stt')).toMatchObject({ model: 'mistral/voxtral-mini-transcribe-3-0', available: true })
     expect(view.slots.find((s) => s.slot === 'chat')).toMatchObject({ model: '~deepseek/deepseek-flash-latest' })
@@ -102,7 +102,7 @@ describe('Settings → AI service', () => {
       await expect(setCompanySlotModel('decision', 'ovhcloud/clef-flash', 'o', store, gatewayKey)).rejects.toThrow(
         '"ovhcloud/clef-flash" is not listed by your endpoint (gateway.example) for the decision slot. It lists no EU model for the decision slot.',
       )
-      await expect(setCompanySlotModel('chat', 'openai/gpt-5-mini', 'o', store, endpoint('https://x.example/v1', new Set(['mistral/deepseek-v4-1-flash-1017'])))).rejects.toThrow(
+      await expect(setCompanySlotModel('chat', 'qwen/qwen3.8-flash', 'o', store, endpoint('https://x.example/v1', new Set(['mistral/deepseek-v4-1-flash-1017'])))).rejects.toThrow(
         /not listed by your endpoint \(x\.example\).*Choose one of: ~deepseek\/deepseek-flash-latest\./,
       )
     })
@@ -112,7 +112,7 @@ describe('Settings → AI service', () => {
 
   it('a pick needs a saved endpoint first (the options are what it lists)', async () => {
     const store = memoryStore({ useEigenInference: false })
-    await expect(setCompanySlotModel('chat', 'openai/gpt-5-mini', 'o', store, noEndpoint)).rejects.toThrow(/Save your endpoint and key/)
+    await expect(setCompanySlotModel('chat', 'qwen/qwen3.8-flash', 'o', store, noEndpoint)).rejects.toThrow(/Save your endpoint and key/)
     expect(store.state.picks.chat).toBeNull()
   })
 
@@ -121,7 +121,7 @@ describe('Settings → AI service', () => {
     expect(view).toMatchObject({ provider: 'endpoint', providerLabel: 'gateway.example', endpointError: null })
     const slot = (name: string) => view.slots.find((s) => s.slot === name)!
     expect(slot('chat')).toMatchObject({ model: '~deepseek/deepseek-flash-latest', available: true })
-    expect(slot('chat').options.map((o) => o.id)).toEqual(['~deepseek/deepseek-flash-latest', 'openai/gpt-5-mini', 'qwen/qwen3.8-flash', 'mistralai/mistral-large-4-0'])
+    expect(slot('chat').options.map((o) => o.id)).toEqual(['~deepseek/deepseek-flash-latest', 'qwen/qwen3.8-flash', 'mistralai/mistral-large-4-0'])
     expect(slot('chat').options[0]).toMatchObject({ recommended: true })
     // nothing listed for decisions: Opper's model is named and shown unavailable (its calls fail)
     expect(slot('decision')).toMatchObject({ model: 'ovhcloud/clef-flash', options: [], available: false })
@@ -132,9 +132,9 @@ describe('Settings → AI service', () => {
   })
 
   it("on its own key a pick the endpoint does not list shows unavailable", async () => {
-    const store = memoryStore({ useEigenInference: false, picks: { chat: 'openai/gpt-5-mini', stt: null, tts: null, decision: null } })
+    const store = memoryStore({ useEigenInference: false, picks: { chat: 'qwen/qwen3.8-flash', stt: null, tts: null, decision: null } })
     const view = await readCompanyAiView(store, endpoint('https://x.example/v1', new Set(['mistral/deepseek-v4-1-flash-1017'])))
-    expect(view.slots.find((s) => s.slot === 'chat')).toMatchObject({ model: 'openai/gpt-5-mini', pick: 'openai/gpt-5-mini', available: false })
+    expect(view.slots.find((s) => s.slot === 'chat')).toMatchObject({ model: 'qwen/qwen3.8-flash', pick: 'qwen/qwen3.8-flash', available: false })
   })
 
   it('on its own key with no endpoint saved there is nothing to choose yet', async () => {
@@ -161,7 +161,7 @@ describe('Settings → AI service', () => {
     Object.assign(mockEnv, {
       PLATFORM_LLM_BASE_URL: 'https://ai.example.test/api/v1',
       PLATFORM_LLM_API_KEY: 'sk',
-      PLATFORM_LLM_MODEL_CHAT: 'openai/gpt-5-mini',
+      PLATFORM_LLM_MODEL_CHAT: 'qwen/qwen3.8-flash',
       PLATFORM_LLM_MODEL_EMBEDDING: 'qwen/qwen3-embedding-8b',
       PLATFORM_LLM_PROVIDER: 'opper',
     })
@@ -175,8 +175,8 @@ describe('Settings → AI service', () => {
   it('sets the switch and a slot to a pool model', async () => {
     const store = memoryStore()
     await setCompanyUseEigenInference(false, 'owner-1', store)
-    await setCompanySlotModel('chat', 'openai/gpt-5-mini', 'owner-1', store, opperKey)
-    expect(store.state).toMatchObject({ useEigenInference: false, picks: { chat: 'openai/gpt-5-mini' } })
+    await setCompanySlotModel('chat', 'qwen/qwen3.8-flash', 'owner-1', store, opperKey)
+    expect(store.state).toMatchObject({ useEigenInference: false, picks: { chat: 'qwen/qwen3.8-flash' } })
   })
 
   it('refuses a model outside the pool and the embedding slot, naming the choices', async () => {

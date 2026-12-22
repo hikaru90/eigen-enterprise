@@ -793,7 +793,6 @@ export const UI_PARITY: Record<string, UiParity> = {
   // ─── Onboarding ───────────────────────────────────────────────────────────
   '/api/onboarding/mail POST': human(PROVIDER_SECRET),
   '/api/onboarding/provider POST': human(PROVIDER_SECRET),
-  '/api/onboarding/test-provider POST': human(PROVIDER_SECRET),
   '/api/onboarding/welcome POST': noEffect(VIEW_STATE),
   '/api/onboarding/member-welcome POST': noEffect(MEMBER_FIRST_RUN),
 

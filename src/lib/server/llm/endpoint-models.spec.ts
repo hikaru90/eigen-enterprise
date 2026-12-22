@@ -33,9 +33,9 @@ beforeEach(() => resetEndpointModelsCache())
 
 describe('endpointModelIds (GET {baseUrl}/models, OpenAI v1)', () => {
   it('lists the ids the endpoint serves, asking with the key as a bearer token', async () => {
-    const fetchFn = provider(['qwen/qwen3-embedding-8b', 'openai/gpt-5-mini', '', 42])
+    const fetchFn = provider(['qwen/qwen3-embedding-8b', 'qwen/qwen3.8-flash', '', 42])
     const ids = await endpointModelIds(GATEWAY, fetchFn)
-    expect([...ids]).toEqual(['qwen/qwen3-embedding-8b', 'openai/gpt-5-mini'])
+    expect([...ids]).toEqual(['qwen/qwen3-embedding-8b', 'qwen/qwen3.8-flash'])
     expect(fetchFn).toHaveBeenCalledTimes(1)
     expect(fetchFn).toHaveBeenCalledWith(
       'https://gateway.example/v1/models',

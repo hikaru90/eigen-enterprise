@@ -1088,7 +1088,7 @@ export const llmProviderConfig = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
-    provider: text('provider').notNull(), // 'endpoint' | catalog ids (models.dev)
+    provider: text('provider').notNull(), // 'endpoint' | an own id
     baseUrl: text('base_url').notNull(),
     apiKey: text('api_key').notNull(),
     apiKeyEncrypted: text('api_key_encrypted'),

@@ -78,7 +78,7 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
   })
 
   it('eigenInference ignores the company\'s stored picks: we choose its models (picks are for its own key)', async () => {
-    const picks = { chat: 'openai/gpt-5-mini', stt: 'mistral/voxtral-mini-transcribe-3-0', tts: null, decision: 'ovhcloud/clef-flash' }
+    const picks = { chat: 'qwen/qwen3.8-flash', stt: 'mistral/voxtral-mini-transcribe-3-0', tts: null, decision: 'ovhcloud/clef-flash' }
     const d = deps({ eigenInference: async () => opper() }, settings({ picks }))
     await expect(resolveSlot('chat', 'u', d)).resolves.toMatchObject({ model: '~deepseek/deepseek-flash-latest', route: 'mistral/deepseek-v4-1-flash-1017' })
     await expect(resolveSlot('stt', 'u', d)).resolves.toMatchObject({ model: 'mistral/voxtral-mini-transcribe-3-0' })
@@ -223,10 +223,10 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
   it("own key: a pick the endpoint does not list fails loud, never swapped for one it lists", async () => {
     const d = ownKey(
       { endpointModels: async () => new Set(['mistral/deepseek-v4-1-flash-1017', 'ovhcloud/clef-flash']) },
-      { picks: { chat: 'openai/gpt-5-mini', stt: null, tts: null, decision: null } },
+      { picks: { chat: 'qwen/qwen3.8-flash', stt: null, tts: null, decision: null } },
     )
     await expect(resolveSlot('chat', 'u', d)).rejects.toThrow(
-      'Your endpoint does not list "openai/gpt-5-mini" for chat. An owner or admin picks another model in Settings → AI (~deepseek/deepseek-flash-latest).',
+      'Your endpoint does not list "qwen/qwen3.8-flash" for chat. An owner or admin picks another model in Settings → AI (~deepseek/deepseek-flash-latest).',
     )
     await expect(resolveSlot('decision', 'u', d)).resolves.toMatchObject({ model: 'ovhcloud/clef-flash' })
   })
@@ -253,8 +253,8 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
   })
 
   it('on its own key, a pick that is in the pool is used', async () => {
-    const d = ownKey({}, { picks: { chat: 'openai/gpt-5-mini', stt: null, tts: null, decision: null } })
-    await expect(resolveSlot('chat', 'u', d)).resolves.toMatchObject({ model: 'openai/gpt-5-mini', route: 'azure/gpt-5-mini' })
+    const d = ownKey({}, { picks: { chat: 'qwen/qwen3.8-flash', stt: null, tts: null, decision: null } })
+    await expect(resolveSlot('chat', 'u', d)).resolves.toMatchObject({ model: 'qwen/qwen3.8-flash', route: 'alibaba:eu/qwen3.8-flash' })
   })
 
   it('on its own key, a stored pick outside the pool fails loud (no silent substitute)', async () => {

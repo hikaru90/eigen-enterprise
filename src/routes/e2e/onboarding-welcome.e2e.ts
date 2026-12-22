@@ -3,13 +3,13 @@ import postgres from 'postgres'
 import { becomeCompanyOwner, type CompanyOwnerSwap } from './company-owner'
 import { completeProfileStepInUi, gotoHydrated, loginUser, registerUser, signOut } from './test-helpers'
 
-/** The provider prompt: the wizard's heading ('…provider.') or the dashboard's set-up notice ('…provider'). */
-const PROVIDER_PROMPT = /^Connect your AI provider\.?$/
+/** The dashboard's notice while AI is not connected (the setup tour never asks for a provider). */
+const PROVIDER_PROMPT = 'AI is not connected yet'
 
 /**
  * Phase-2e: the boot sequence is the FIRST screen on `/` for every production
  * user who has not completed it — a cinematic first run (orb, greeting, name,
- * what this is), the provider connect as the only hard gate, and a handoff
+ * what this is), company email, and a handoff
  * into the app: the dashboard, with the assistant panel opened on its own and
  * the agent's first words streaming into it (polish P-1/P-2). Skippable;
  * completion persists server-side per user; the saved name personalizes every
@@ -17,7 +17,8 @@ const PROVIDER_PROMPT = /^Connect your AI provider\.?$/
  * profile step before it (P-5), which replaced the boot's own name ask.
  *
  * Runs against the unconfigured deployment (test.eigenlabs.dev → no platform provider),
- * so the mind step shows the real provider gate. All external provider
+ * so AI is connected through the API before the tour (the tour asks for no provider,
+ * owner 2026-12-22). All external provider
  * calls resolve against scripts/mock-gateway.mjs via env overrides.
  */
 
@@ -35,24 +36,20 @@ const EMBED_MODEL = 'mock-embed-model'
  *    takes its honest silence path — the audio bytes themselves are pinned by
  *    unit specs, not the browser).
  */
-/** The mind gate's heading (welcome-wizard.svelte MIND_HEADING). */
-const MIND_HEADING = 'Now, it needs a mind to think with.'
-
 /**
  * The boot's remaining identity lines (the modular-system lines): Continue
- * until the owner's email step, the mind gate or the last line's Begin shows.
+ * until the owner's email step or the last line's Begin shows.
  */
 async function continueThroughLines(page: Page): Promise<void> {
   const mail = page.getByTestId('onboarding-mail-domain')
-  const mind = page.getByText(MIND_HEADING)
   const begin = page.getByRole('button', { name: 'Begin' })
   const next = page.getByTestId('onboarding-continue')
   for (let i = 0; i < 10; i++) {
-    await expect(mail.or(mind).or(begin).or(next).first()).toBeVisible({ timeout: 15_000 })
-    if ((await mail.isVisible()) || (await mind.isVisible()) || (await begin.isVisible())) return
+    await expect(mail.or(begin).or(next).first()).toBeVisible({ timeout: 15_000 })
+    if ((await mail.isVisible()) || (await begin.isVisible())) return
     await next.click()
   }
-  throw new Error('the boot never reached the email step, the mind gate or Begin')
+  throw new Error('the boot never reached the email step or Begin')
 }
 
 /**
@@ -207,10 +204,10 @@ async function walkBoot(page: Page, name: string | null): Promise<void> {
 }
 
 test.describe('welcome boot sequence', () => {
-  // The welcome + provider wizard is the company owner's (companyOnboardingFor), and the
-  // provider it connects is the one every turn runs on: each journey signs up the owner.
+  // The welcome tour is the company owner's (companyOnboardingFor), and the
+  // owner's provider is the one every turn runs on: each journey signs up the owner.
   // As the owner, the boot also asks for company email first (needsMail): the journeys
-  // that reach the mind gate walk that step on the fake transport, from a clean slate.
+  // that finish the tour walk that step on the fake transport, from a clean slate.
   let owner: CompanyOwnerSwap | null = null
   test.beforeEach(async ({ page }) => {
     await resetCompanyMail(page)
@@ -234,7 +231,7 @@ test.describe('welcome boot sequence', () => {
     return registered
   }
 
-  test('boots, learns the name, connects the mind, and hands off into the chat', async ({
+  test('boots, learns the name, sets up email, and hands off into the chat', async ({
     page,
     context,
   }) => {
@@ -246,6 +243,9 @@ test.describe('welcome boot sequence', () => {
     // The profile step comes first (P-5): first name, last name, picture — then the boot.
     await completeProfileStepInUi(page, { firstName: 'Ada', lastName: 'Lovelace' })
     await expect(page).toHaveURL(/\/(\?|$)/)
+    // AI is there before the tour, as on a hosted company.
+    await saveApiKeyViaApi(page)
+    await gotoHydrated(page, '/')
 
     // Boot → greeting, by name. No name ask: the profile step already has it. No capability list, no step counter, no module jargon — ever.
     await expectWizard(page)
@@ -256,22 +256,9 @@ test.describe('welcome boot sequence', () => {
 
     await walkBoot(page, 'Ada')
 
-    // The owner's email step, then the mind: the one hard gate (no platform provider
-    // in this deployment).
+    // The owner's email step is the last one: its Continue ends the tour. No provider step.
     await continueThroughLines(page)
     await connectMailInBoot(page)
-    await expect(page.getByText(MIND_HEADING)).toBeVisible({ timeout: 20_000 })
-
-    // Connect through the server contract (the provider wizard UI is covered by
-    // its own component tests + onboarding-provider e2e).
-    await saveApiKeyViaApi(page)
-    await page.goto('/')
-
-    // The mind gate is gone — the boot finishes in a Begin, straight into the chat.
-    await walkBoot(page, null) // name known: no ask
-    await continueThroughLines(page)
-    await expect(page.getByRole('button', { name: 'Begin' })).toBeVisible({ timeout: 20_000 })
-    await page.getByRole('button', { name: 'Begin' }).click()
 
     // Assisted onboarding: the orchestrator AGENT speaks first (its turn comes
     // from the onboarding context, here the mock gateway's text) — no scripted
@@ -303,7 +290,7 @@ test.describe('welcome boot sequence', () => {
     ).toHaveCount(1)
   })
 
-  test('skipping persists across sign-out/sign-in; the provider gate still holds', async ({
+  test('skipping persists across sign-out/sign-in; the dashboard says AI is not connected', async ({
     page,
     context,
   }) => {
@@ -312,8 +299,7 @@ test.describe('welcome boot sequence', () => {
     await expectWizard(page)
     await page.getByTestId('skip-onboarding').click()
 
-    // Skipped, but no provider yet: the hard gate takes over — no provider, no
-    // product. The boot sequence never comes back on top of it.
+    // Skipped, but no AI yet: the dashboard says so. The boot sequence never comes back on top of it.
     await expect(page.getByText(PROVIDER_PROMPT)).toBeVisible({ timeout: 15_000 })
     await expect(page.getByTestId('welcome-wizard')).not.toBeVisible()
 

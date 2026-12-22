@@ -10,6 +10,20 @@ import {
   gatewayModelDescriptor,
   toOpenAiMessages,
 } from './gateway-model'
+import { MODEL_POOL, type PoolModel } from '$lib/server/llm/model-pool'
+
+/** Spec only: the traits no pool model has today (a fixed temperature, a tool cap). */
+const FIXED_TEMPERATURE: PoolModel = {
+  id: 'vendor/fixed-temperature',
+  slot: 'chat',
+  routes: { endpoint: 'vendor/fixed-temperature', opper: 'eu-host/fixed-temperature' },
+  vettedOn: '2026-12-22',
+  note: 'Spec only.',
+  supportsTemperature: false,
+  maxTools: 128,
+}
+const specPool = MODEL_POOL as PoolModel[]
+specPool.push(FIXED_TEMPERATURE)
 
 const model = gatewayModelDescriptor()
 const TRACE = { groupId: '22222222-2222-4222-8222-222222222222', counter: { tokens: 0 } }
@@ -97,7 +111,7 @@ describe('the gateway provider stream', () => {
       },
     })
 
-    const gpt5Model = gatewayModelDescriptor('openai/gpt-5-mini')
+    const fixedModel = gatewayModelDescriptor('vendor/fixed-temperature')
     const context = {
       messages: [
         {
@@ -110,7 +124,7 @@ describe('the gateway provider stream', () => {
       ],
     } as unknown as TranscriptContext
 
-    const events = api.stream(gpt5Model, context, { sessionId: 's1' } as never)
+    const events = api.stream(fixedModel, context, { sessionId: 's1' } as never)
     const message = await events.result()
 
     expect(seenTools).toEqual(['ee', 'messages__post'])
@@ -180,7 +194,7 @@ describe('the gateway provider stream', () => {
     expect(seen).toEqual({ toolChoice: undefined, last: 'user' })
   })
 
-  it('caps tools at 128 for openai/gpt-5-mini with ee first and priority namespaces preserved, while DeepSeek receives all tools', async () => {
+  it('caps tools at 128 for vendor/fixed-temperature with ee first and priority namespaces preserved, while DeepSeek receives all tools', async () => {
     const priorityNames = [
       'messages.post',
       'drive.list_files',
@@ -218,7 +232,7 @@ describe('the gateway provider stream', () => {
       complete: async (input) => {
         const names = (input.tools ?? []).map((t) => (t as { function: { name: string } }).function.name)
         const sys = input.messages.find((m) => m.role === 'system')?.content ?? ''
-        if (input.modelOverride === 'openai/gpt-5-mini') {
+        if (input.modelOverride === 'vendor/fixed-temperature') {
           gptTools = names
           gptSystem = sys
         } else {
@@ -232,7 +246,7 @@ describe('the gateway provider stream', () => {
       },
     })
 
-    const gptEvents = api.stream(gatewayModelDescriptor('openai/gpt-5-mini'), context, { sessionId: 's1' } as never)
+    const gptEvents = api.stream(gatewayModelDescriptor('vendor/fixed-temperature'), context, { sessionId: 's1' } as never)
     await gptEvents.result()
 
     expect(gptTools).toHaveLength(128)

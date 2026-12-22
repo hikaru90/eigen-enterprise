@@ -25,14 +25,13 @@ This rule was mandated by the owner on 2026-09-07 after the v1 welcome wizard sh
 - **Options must be options.** If you list capabilities, they must be selectable/toggleable — a non-interactive list is neither marketing nor UI, it is noise.
 - **Modules are invisible at first run.** What is activated behind the scenes is decided by talking WITH the user afterwards (in the agent chat), never shown as a static feature tour.
 - **The agent chat is the only user interface.** No buttons that deep-link into module UIs ("capture a thought", "open my memory", "design my brand") — module UIs appear in settings only after a module is activated, never as onboarding destinations.
-- **Meaningful choices only.** Real choices = things that change what happens (choose a provider, enter a key, pick OpenRouter for EU/open-source routing, pick a model). Fake choices = "what do you want to do first?" when all paths lead to the same chat.
+- **Meaningful choices only.** Real choices = things that change what happens (buy AI credit, enter a domain, pick a model). Fake choices = "what do you want to do first?" when all paths lead to the same chat.
 - **Silence is fine.** When something is already done (e.g. provider already connected), skip silently — do not spend a screen confirming it.
 - **Fail loud, never vague.** When we DO show something, it carries exactly the information the user needs at that moment (which AI, which model, what it costs, what to do next).
 
 ## Where this bites hardest
 
 - Onboarding / welcome wizard (`src/lib/components/welcome-wizard.svelte`)
-- Provider onboarding (`src/lib/components/provider-onboarding.svelte`)
 - Empty states, success states, settings pages, agent chat copy
 - Any "capability tour" or feature-list temptation
 

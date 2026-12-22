@@ -26,7 +26,7 @@ const turn = (who: keyof Omit<ScriptCast, 'asker'>, from: keyof ScriptCast, over
 describe('the scripted gateway', () => {
   it('reads a request the way a script needs it: model, every system message, the latest user message, the tools', () => {
     const req = scriptedRequestOf({
-      model: 'openai/gpt-5-mini',
+      model: 'qwen/qwen3.8-flash',
       messages: [
         { role: 'system', content: 'A' },
         { role: 'user', content: 'first' },
@@ -36,7 +36,7 @@ describe('the scripted gateway', () => {
       ],
       tools: [{ type: 'function', function: { name: 'memory.capture_thought' } }],
     })
-    expect(req).toEqual({ model: 'openai/gpt-5-mini', system: 'A\n\nB', input: 'second', lastRole: 'tool', tools: ['memory.capture_thought'] })
+    expect(req).toEqual({ model: 'qwen/qwen3.8-flash', system: 'A\n\nB', input: 'second', lastRole: 'tool', tools: ['memory.capture_thought'] })
   })
 
   it('answers with native tool_calls or content, always reporting the call’s cost', () => {

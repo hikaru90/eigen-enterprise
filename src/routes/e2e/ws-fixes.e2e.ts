@@ -3,8 +3,8 @@ import postgres from 'postgres'
 import { becomeCompanyOwner, type CompanyOwnerSwap } from './company-owner'
 import { completeProfileStepInUi, completeProfileViaApi, profileNames, registerUser, waitForHydration } from './test-helpers'
 
-/** The provider prompt: the wizard's heading ('…provider.') or the dashboard's set-up notice ('…provider'). */
-const PROVIDER_PROMPT = /^Connect your AI provider\.?$/
+/** The dashboard's notice while AI is not connected (the setup tour never asks for a provider). */
+const PROVIDER_PROMPT = 'AI is not connected yet'
 
 /**
  * The workspace fixes from the multi-member proof run (plan/phase-workspace.md),

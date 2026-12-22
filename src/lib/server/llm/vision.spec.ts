@@ -33,7 +33,7 @@ describe('vision', () => {
 
   it('a text-only chat model hands images to the vision pick; a seeing one keeps them', async () => {
     expect(await resolveVisionModel('u1', deps(target('~deepseek/deepseek-flash-latest', 'opper')))).toBe('mistralai/mistral-large-4-0')
-    expect(await resolveVisionModel('u1', deps(target('openai/gpt-5-mini', 'endpoint')))).toBe('openai/gpt-5-mini')
+    expect(await resolveVisionModel('u1', deps(target('mistralai/mistral-large-4-0', 'endpoint')))).toBe('mistralai/mistral-large-4-0')
     expect(await resolveVisionModel('u1', deps(target(null, null)))).toBeUndefined()
   })
 

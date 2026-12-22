@@ -2059,6 +2059,13 @@
       "when": 1795200000301,
       "tag": "0301_hubs_gone",
       "breakpoints": true
+    },
+    {
+      "idx": 302,
+      "version": "7",
+      "when": 1795200000302,
+      "tag": "0302_no_us_chat_model",
+      "breakpoints": true
     }
   ]
 }

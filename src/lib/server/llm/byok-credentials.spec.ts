@@ -18,7 +18,7 @@ vi.mock('$lib/server/db', () => {
 })
 
 import { COPILOT_SIGN_IN_REMOVED, loadLlmProviderConfig } from './byok-credentials'
-import { OPENROUTER_REFUSED } from './llm-config-guard'
+import { US_PROVIDER_REFUSED } from './llm-config-guard'
 
 const row = (over: Record<string, unknown> = {}) => ({
   provider: 'endpoint',
@@ -55,12 +55,12 @@ describe('loadLlmProviderConfig', () => {
     mockEnv.LLM_BASE_URL = 'https://gateway.example/v1'
     mockEnv.LLM_API_KEY = 'env-key'
     rows.provider = [row({ baseUrl: 'https://openrouter.ai/api/v1' })]
-    await expect(loadLlmProviderConfig('u1', 'endpoint')).rejects.toThrow(OPENROUTER_REFUSED)
+    await expect(loadLlmProviderConfig('u1', 'endpoint')).rejects.toThrow(US_PROVIDER_REFUSED)
   })
 
   it('an environment endpoint on OpenRouter is refused too', async () => {
     mockEnv.LLM_BASE_URL = 'https://openrouter.ai/api/v1'
     mockEnv.LLM_API_KEY = 'env-key'
-    await expect(loadLlmProviderConfig('u1', 'endpoint')).rejects.toThrow(OPENROUTER_REFUSED)
+    await expect(loadLlmProviderConfig('u1', 'endpoint')).rejects.toThrow(US_PROVIDER_REFUSED)
   })
 })

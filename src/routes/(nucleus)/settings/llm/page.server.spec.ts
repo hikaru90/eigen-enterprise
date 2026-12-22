@@ -215,7 +215,7 @@ describe('settings/llm actions: the switch and the slots (owners and admins only
   it('a member cannot switch eigenInference or pick a model', async () => {
     isUserAdminMock.mockResolvedValue(false)
     await expect(actions.setEigenInference!(post({ on: 'true' }))).resolves.toMatchObject({ status: 403 })
-    await expect(actions.setSlot!(post({ slot: 'chat', model: 'openai/gpt-5-mini' }))).resolves.toMatchObject({ status: 403 })
+    await expect(actions.setSlot!(post({ slot: 'chat', model: 'qwen/qwen3.8-flash' }))).resolves.toMatchObject({ status: 403 })
     expect(setSwitchMock).not.toHaveBeenCalled()
     expect(setSlotMock).not.toHaveBeenCalled()
   })
@@ -224,8 +224,8 @@ describe('settings/llm actions: the switch and the slots (owners and admins only
     isUserAdminMock.mockResolvedValue(true)
     await actions.setEigenInference!(post({ on: 'false' }))
     expect(setSwitchMock).toHaveBeenCalledWith(false, 'u1')
-    await actions.setSlot!(post({ slot: 'chat', model: 'openai/gpt-5-mini' }))
-    expect(setSlotMock).toHaveBeenCalledWith('chat', 'openai/gpt-5-mini', 'u1')
+    await actions.setSlot!(post({ slot: 'chat', model: 'qwen/qwen3.8-flash' }))
+    expect(setSlotMock).toHaveBeenCalledWith('chat', 'qwen/qwen3.8-flash', 'u1')
   })
 
   it('a model outside the pool is a 400 with the reason, nothing saved', async () => {

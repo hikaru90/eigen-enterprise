@@ -20,11 +20,6 @@ vi.mock('$app/paths', () => ({
 
 import WelcomeWizard from './welcome-wizard.svelte'
 
-vi.mock('./provider-onboarding.svelte', async () => {
-  const { default: ProviderOnboardingStub } = await import('./provider-onboarding.stub.svelte')
-  return { default: ProviderOnboardingStub }
-})
-
 const LINE_OS = 'This is the operating system for your company.'
 const LINE_TALK =
   'You talk. It builds — your website, your work — and it remembers everything. Nothing happens without your approval.'
@@ -35,7 +30,6 @@ const LINE_FABRIC =
 const LINE_BUILD = "Let's start by building out your company."
 const LINE_LOGIN =
   "First, we need a way to log you in securely — so let's set up email for your login codes."
-const MIND_HEADING = 'Now, it needs a mind to think with.'
 
 const ALL_LINES = [LINE_OS, LINE_TALK, LINE_MODULAR, LINE_FABRIC, LINE_BUILD, LINE_LOGIN]
 const LINES_WITHOUT_MAIL = ALL_LINES.slice(0, 5)
@@ -46,6 +40,18 @@ function json(status: number, body: unknown) {
 
 function mailCalls() {
   return fetchMock.mock.calls.filter(([url]) => url === '/api/onboarding/mail')
+}
+
+function welcomeCalls() {
+  return fetchMock.mock.calls.filter(([url]) => url === '/api/onboarding/welcome')
+}
+
+/** The tour is over: its completion is saved (and `oncomplete` told, where a spec passes one). */
+async function handedOff(oncomplete?: ReturnType<typeof vi.fn>, ai = true): Promise<void> {
+  await vi.waitFor(() => {
+    expect(welcomeCalls()).toHaveLength(1)
+    if (oncomplete) expect(oncomplete).toHaveBeenCalledWith({ name: 'Ada', ai })
+  })
 }
 
 /** Clicks Continue and waits for the next line. */
@@ -105,7 +111,6 @@ const OWNER_NO_MAIL = {
   ...FAST_OPENING,
   providerReady: false,
   needsMail: true,
-  byokUiEnabled: true,
   displayName: 'Ada',
 }
 
@@ -127,7 +132,6 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
     render(WelcomeWizard, {
       ...FAST_OPENING,
       providerReady: true,
-      byokUiEnabled: true,
       displayName: null,
     })
 
@@ -143,7 +147,6 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
     render(WelcomeWizard, {
       ...FAST_GREETING,
       providerReady: true,
-      byokUiEnabled: true,
       displayName: null,
     })
 
@@ -164,7 +167,6 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
     render(WelcomeWizard, {
       ...FAST_OPENING,
       providerReady: true,
-      byokUiEnabled: true,
       displayName: 'Ada',
     })
 
@@ -211,11 +213,10 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
     await expect.element(page.getByTestId('onboarding-mail-domain')).toBeInTheDocument()
   })
 
-  it('an owner without email is guided to Amazon SES after the lines, before the mind', async () => {
+  it('an owner without email is guided to Amazon SES after the lines', async () => {
     render(WelcomeWizard, OWNER_NO_MAIL)
     await openMailAct()
 
-    await expect.element(page.getByTestId('provider-onboarding')).not.toBeInTheDocument()
     await expect
       .element(page.getByRole('link', { name: /Amazon SES console/ }))
       .toHaveAttribute('href', 'https://console.aws.amazon.com/ses/')
@@ -232,7 +233,7 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
     await expect.element(page.getByText(LINE_LOGIN)).toBeInTheDocument()
   })
 
-  it('a sent test email confirms, then Continue leads to the mind', async () => {
+  it('a sent test email confirms, then Continue ends the tour', async () => {
     fetchMock.mockImplementation((url: string) =>
       Promise.resolve(
         url === '/api/onboarding/mail'
@@ -254,8 +255,7 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
       emailFrom: 'hello@acme.test',
     })
     await page.getByTestId('onboarding-continue').click()
-    await expect.element(page.getByText(MIND_HEADING)).toBeInTheDocument()
-    await expect.element(page.getByTestId('provider-onboarding')).toBeInTheDocument()
+    await handedOff()
   })
 
   it('an unverified sender asks the user to click Amazon’s link, then Try again re-submits', async () => {
@@ -303,7 +303,7 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
       .element(page.getByText('Amazon did not accept that access key.'))
       .toBeInTheDocument()
     await expect.element(page.getByTestId('onboarding-mail')).toBeInTheDocument()
-    await expect.element(page.getByText(MIND_HEADING)).not.toBeInTheDocument()
+    expect(welcomeCalls()).toHaveLength(0)
   })
 
   it('with email already working, the login line and email step are skipped', async () => {
@@ -311,71 +311,18 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
     await walkLines(LINES_WITHOUT_MAIL)
     await page.getByTestId('onboarding-continue').click()
 
-    await expect.element(page.getByText(MIND_HEADING)).toBeInTheDocument()
+    await handedOff()
     await expect.element(page.getByTestId('onboarding-mail')).not.toBeInTheDocument()
     await expect.element(page.getByText(LINE_LOGIN)).not.toBeInTheDocument()
   })
 
-  it('without a mind, the gate is connecting one — or a muted skip', async () => {
+  it('without working AI the tour asks for no provider: Begin ends it, and nobody greets', async () => {
     const oncomplete = vi.fn()
-    render(WelcomeWizard, {
-      ...FAST_OPENING,
-      providerReady: false,
-      byokUiEnabled: true,
-      displayName: 'Ada',
-      oncomplete,
-    })
+    render(WelcomeWizard, { ...FAST_OPENING, providerReady: false, displayName: 'Ada', oncomplete })
     await walkLines(LINES_WITHOUT_MAIL)
+    await expect.element(page.getByTestId('onboarding-continue')).toHaveTextContent('Begin')
     await page.getByTestId('onboarding-continue').click()
-    await expect.element(page.getByTestId('provider-onboarding')).toBeInTheDocument()
-    await expect.element(page.getByTestId('onboarding-back')).toBeInTheDocument()
-
-    await page.getByTestId('skip-onboarding').click()
-    await vi.waitFor(() => {
-      expect(oncomplete).toHaveBeenCalledWith({ name: 'Ada', ai: true })
-      expect(fetchMock).toHaveBeenCalledWith(
-        '/api/onboarding/welcome',
-        expect.objectContaining({ method: 'POST' }),
-      )
-    })
-  })
-
-  it('the mind connecting hands off to the chat — the tour completes', async () => {
-    const oncomplete = vi.fn()
-    render(WelcomeWizard, {
-      ...FAST_OPENING,
-      providerReady: false,
-      byokUiEnabled: true,
-      displayName: 'Ada',
-      oncomplete,
-    })
-    await walkLines(LINES_WITHOUT_MAIL)
-    await page.getByTestId('onboarding-continue').click()
-    await page.getByTestId('simulate-connected').click()
-
-    await vi.waitFor(() => {
-      expect(oncomplete).toHaveBeenCalledWith({ name: 'Ada', ai: true })
-      expect(fetchMock).toHaveBeenCalledWith(
-        '/api/onboarding/welcome',
-        expect.objectContaining({ method: 'POST' }),
-      )
-    })
-    const foundingCalls = fetchMock.mock.calls.filter(([url]) => url === '/api/onboarding/founding')
-    expect(foundingCalls).toEqual([])
-  })
-
-  it('back from the provider sign-in redirect, the tour does not replay — it hands off', async () => {
-    const oncomplete = vi.fn()
-    render(WelcomeWizard, {
-      ...FAST_OPENING,
-      providerReady: true,
-      byokUiEnabled: true,
-      displayName: 'Ada',
-      returnedFromProvider: true,
-      oncomplete,
-    })
-    await vi.waitFor(() => expect(oncomplete).toHaveBeenCalledWith({ name: 'Ada', ai: true }))
-    await expect.element(page.getByText('Hello, Ada.')).not.toBeInTheDocument()
+    await handedOff(oncomplete, false)
   })
 
   it('with a working mind and email, Begin on the last line hands off', async () => {
@@ -383,7 +330,6 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
     render(WelcomeWizard, {
       ...FAST_OPENING,
       providerReady: true,
-      byokUiEnabled: true,
       displayName: 'Ada',
       oncomplete,
     })
@@ -431,21 +377,10 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
       await vi.waitFor(() => expect(done).toHaveBeenCalledWith({ name: 'Ada', ai: true }))
     })
 
-    it('the owner can bring the company’s own AI key instead: it opens the key setup and buys nothing', async () => {
-      fetchMock.mockResolvedValue(json(200, { ok: true }))
+    it('offers no AI key of one’s own: AI is eigenInference (owner, 2026-12-22)', async () => {
       await open()
-      await page.getByTestId('onboarding-credit-own-key').click()
-      await expect.element(page.getByText('Now, it needs a mind to think with.')).toBeInTheDocument()
-      expect(bought()).toEqual([])
-    })
-
-    it('without the own-key UI on this deployment, the own-key choice is not offered', async () => {
-      fetchMock.mockResolvedValue(json(200, { ok: true }))
-      render(WelcomeWizard, { providerReady: true, displayName: 'Ada', bootMs: 1, aiCredit: credit, byokUiEnabled: false })
-      await walkLines(LINES_WITHOUT_MAIL)
-      await page.getByTestId('onboarding-continue').click()
-      await expect.element(page.getByTestId('onboarding-credit')).toBeInTheDocument()
-      await expect.element(page.getByTestId('onboarding-credit-own-key')).not.toBeInTheDocument()
+      await expect.element(page.getByTestId('ai-credit-pay')).toBeInTheDocument()
+      await expect.element(page.getByText('I have my own AI key')).not.toBeInTheDocument()
     })
 
     it('a company that has credit, or none to buy, is not asked', async () => {
@@ -463,7 +398,6 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
     render(WelcomeWizard, {
       ...FAST_OPENING,
       providerReady: true,
-      byokUiEnabled: true,
       displayName: null,
       oncomplete,
     })
@@ -488,7 +422,6 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
     render(WelcomeWizard, {
       ...FAST_GREETING,
       providerReady: true,
-      byokUiEnabled: true,
       displayName: null,
     })
 
@@ -709,7 +642,7 @@ describe('welcome-wizard.svelte — the Domain act, then the Email act', () => {
       address: 'hello@acme.eu',
     })
     await page.getByTestId('onboarding-continue').click()
-    await expect.element(page.getByText(MIND_HEADING)).toBeInTheDocument()
+    await handedOff()
   })
 
   it('a purchase already on its way (a reload, Settings › Domains) shows its progress instead of the choices', async () => {
@@ -834,7 +767,7 @@ describe('welcome-wizard.svelte — the Domain act, then the Email act', () => {
     await expect.element(page.getByTestId('onboarding-domain-buy')).toBeInTheDocument()
     await page.getByTestId('onboarding-domain-skip').click()
     await page.getByTestId('onboarding-continue').click()
-    await expect.element(page.getByText(MIND_HEADING)).toBeInTheDocument()
+    await handedOff()
     expect(callsTo('/api/onboarding/sender')).toHaveLength(0)
   })
 

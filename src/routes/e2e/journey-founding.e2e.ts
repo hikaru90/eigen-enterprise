@@ -2,8 +2,8 @@ import { expect, test, type Page } from './e2e-test'
 import postgres from 'postgres'
 import { registerUser } from './test-helpers'
 
-/** The provider prompt: the wizard's heading ('…provider.') or the dashboard's set-up notice ('…provider'). */
-const PROVIDER_PROMPT = /^Connect your AI provider\.?$/
+/** The dashboard's notice while AI is not connected (the setup tour never asks for a provider). */
+const PROVIDER_PROMPT = 'AI is not connected yet'
 
 /**
  * The website-founding journey, live: the 2026-10-14 owner bug report, driven
@@ -52,23 +52,19 @@ const CHAT_MODEL = 'mock-chat-model'
 const EMBED_MODEL = 'mock-embed-model'
 
 /** kernel_journeys admits ONE active row per kind, company-wide — clear the slot. */
-/** The mind gate's heading (welcome-wizard.svelte MIND_HEADING). */
-const MIND_HEADING = 'Now, it needs a mind to think with.'
-
 /**
  * The boot's remaining identity lines (the modular-system lines): Continue
- * until the mind gate shows or the last line turns into Begin.
+ * until the last line turns into Begin.
  */
 async function continueThroughLines(page: Page): Promise<void> {
-  const mind = page.getByText(MIND_HEADING)
   const begin = page.getByRole('button', { name: 'Begin' })
   const next = page.getByTestId('onboarding-continue')
   for (let i = 0; i < 10; i++) {
-    await expect(mind.or(begin).or(next).first()).toBeVisible({ timeout: 15_000 })
-    if ((await mind.isVisible()) || (await begin.isVisible())) return
+    await expect(begin.or(next).first()).toBeVisible({ timeout: 15_000 })
+    if (await begin.isVisible()) return
     await next.click()
   }
-  throw new Error('the boot never reached the mind gate or Begin')
+  throw new Error('the boot never reached Begin')
 }
 
 async function resetJourneyState(): Promise<void> {
@@ -111,24 +107,13 @@ async function saveApiKeyViaApi(page: Page): Promise<void> {
   expect(saved.status()).toBe(200)
 }
 
-/** The founder gave their name in the profile step (P-5): the boot greets them by it and never asks. */
-async function walkBootToMindGate(page: Page, name: string): Promise<void> {
-  await expectWizard(page)
-  await expect(page.getByText(`Hello, ${name}.`)).toBeVisible()
-  await expect(page.getByRole('textbox', { name: 'Your name' })).toHaveCount(0)
-  const identityLine = page.getByText('This is the operating system for your company.')
-  await expect(identityLine).toBeVisible({ timeout: 15_000 })
-  await identityLine.click()
-  await expect(page.getByText(/You talk\. It builds/)).toBeVisible({ timeout: 15_000 })
-  await continueThroughLines(page)
-  await expect(page.getByText(MIND_HEADING)).toBeVisible({ timeout: 20_000 })
-}
-
+/** The founder gave their name in the profile step (P-5): the boot greets them by it and never asks. AI is connected before the tour, as on a hosted company. */
 async function finishBootWithProvider(page: Page, name: string): Promise<void> {
-  await walkBootToMindGate(page, name)
   await saveApiKeyViaApi(page)
   await page.goto('/')
   await expectWizard(page)
+  await expect(page.getByText(`Hello, ${name}.`)).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Your name' })).toHaveCount(0)
   const identityLine = page.getByText('This is the operating system for your company.')
   await expect(identityLine).toBeVisible({ timeout: 15_000 })
   await identityLine.click()
@@ -166,7 +151,7 @@ test.describe('website-founding journey (live)', () => {
     await resetJourneyState()
     await registerUser(context, page, { emailDomain: 'test.eigenlabs.dev' })
 
-    // Skip the tour; the provider gate is next — connect, land in the chat.
+    // Skip the tour; the dashboard says AI is not connected — connect, land in the chat.
     await expectWizard(page)
     await page.getByTestId('skip-onboarding').click()
     await expect(page.getByText(PROVIDER_PROMPT)).toBeVisible({ timeout: 15_000 })

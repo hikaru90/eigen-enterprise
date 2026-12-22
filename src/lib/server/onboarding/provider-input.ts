@@ -1,4 +1,3 @@
-import { getProviderCatalog } from '$lib/server/llm/catalog'
 import type { ResolvedLlmConfig } from '$lib/server/llm/types'
 
 export type ProviderInput = {
@@ -9,14 +8,8 @@ export type ProviderInput = {
   modelEmbedding: string | null
 }
 
-/**
- * Guided-onboarding credential shape. Strictness comes from the catalog entry:
- * embedding-capable providers need an embedding
- * model (memory depends on embeddings); providers without embeddings don't.
- */
-export async function parseProviderInput(
-  body: unknown,
-): Promise<{ config: ResolvedLlmConfig } | { error: string }> {
+/** An own endpoint's credential shape: a chat model and an embedding model (memory depends on it) are required. */
+export function parseProviderInput(body: unknown): { config: ResolvedLlmConfig } | { error: string } {
   if (typeof body !== 'object' || body === null) {
     return { error: 'Invalid request body.' }
   }
@@ -40,19 +33,10 @@ export async function parseProviderInput(
     return { error: 'API key is required.' }
   }
 
-  let supportsEmbeddings = true
-  try {
-    const { providers } = await getProviderCatalog()
-    const entry = providers.find((p) => p.id === provider)
-    supportsEmbeddings = entry ? entry.embeddingModels.length > 0 : true
-  } catch {
-    // Catalog unreachable: keep the permissive default and let the connection test speak.
-  }
-
   if (!modelChat) {
     return { error: 'A chat model is required.' }
   }
-  if (supportsEmbeddings && !modelEmbedding) {
+  if (!modelEmbedding) {
     return { error: 'An embedding model is required — memory features depend on it.' }
   }
 
@@ -62,7 +46,7 @@ export async function parseProviderInput(
       baseUrl: baseUrl.replace(/\/$/, ''),
       apiKey,
       modelChat,
-      modelEmbedding: modelEmbedding || null,
+      modelEmbedding,
     },
   }
 }

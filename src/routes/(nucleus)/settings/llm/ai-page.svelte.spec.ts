@@ -61,7 +61,7 @@ function data(over: Record<string, unknown> = {}, ai: Record<string, unknown> = 
           slot: 'chat',
           model: '~deepseek/deepseek-flash-latest',
           pick: null,
-          options: [option('~deepseek/deepseek-flash-latest', true), option('openai/gpt-5-mini')],
+          options: [option('~deepseek/deepseek-flash-latest', true), option('qwen/qwen3.8-flash')],
           available: true,
         },
         { slot: 'stt', model: 'mistral/voxtral-mini-transcribe-3-0', pick: null, options: [option('mistral/voxtral-mini-transcribe-3-0', true)], available: true },
@@ -102,12 +102,12 @@ describe('Settings → AI provider', () => {
   it("on its own key a stored pick the endpoint doesn't list is shown as not available, never as another model", async () => {
     const slots = data().ai.slots.map((slot) =>
       slot.slot === 'chat'
-        ? { slot: 'chat', model: 'openai/gpt-5-mini', pick: 'openai/gpt-5-mini', options: [option('~deepseek/deepseek-flash-latest', true)], available: false }
+        ? { slot: 'chat', model: 'qwen/qwen3.8-flash', pick: 'qwen/qwen3.8-flash', options: [option('~deepseek/deepseek-flash-latest', true)], available: false }
         : slot,
     )
     render(AiPage, props(data({}, { useEigenInference: false, slots })))
-    await expect.element(page.getByLabelText('Chat', { exact: true })).toHaveValue('openai/gpt-5-mini')
-    await expect.element(page.getByRole('option', { name: 'openai/gpt-5-mini (not available)' })).toBeDisabled()
+    await expect.element(page.getByLabelText('Chat', { exact: true })).toHaveValue('qwen/qwen3.8-flash')
+    await expect.element(page.getByRole('option', { name: 'qwen/qwen3.8-flash (not available)' })).toBeDisabled()
     await expect.element(page.getByTestId('slot-unavailable-chat')).toHaveTextContent(/not available on api\.opper\.ai.*Pick another model/)
     await userEvent.selectOptions(page.getByLabelText('Chat', { exact: true }), '~deepseek/deepseek-flash-latest')
     expect(submitted).toEqual([{ action: '?/setSlot', fields: { slot: 'chat', model: '~deepseek/deepseek-flash-latest' } }])
@@ -129,8 +129,8 @@ describe('Settings → AI provider', () => {
 
   it('picking a model in a dropdown saves that slot right away', async () => {
     render(AiPage, props(data({}, { useEigenInference: false })))
-    await userEvent.selectOptions(page.getByLabelText('Chat', { exact: true }), 'openai/gpt-5-mini')
-    expect(submitted).toEqual([{ action: '?/setSlot', fields: { slot: 'chat', model: 'openai/gpt-5-mini' } }])
+    await userEvent.selectOptions(page.getByLabelText('Chat', { exact: true }), 'qwen/qwen3.8-flash')
+    expect(submitted).toEqual([{ action: '?/setSlot', fields: { slot: 'chat', model: 'qwen/qwen3.8-flash' } }])
   })
 
   it('says so when eigenInference is on but this server has no eigenInference yet', async () => {
@@ -216,7 +216,7 @@ describe('Settings → AI provider', () => {
   })
 
   it('shows what the server said after a save', async () => {
-    render(AiPage, props(data({}, { useEigenInference: false }), { slotMessage: 'Saved: openai/gpt-5-mini.' }))
-    await expect.element(page.getByText('Saved: openai/gpt-5-mini.')).toBeInTheDocument()
+    render(AiPage, props(data({}, { useEigenInference: false }), { slotMessage: 'Saved: qwen/qwen3.8-flash.' }))
+    await expect.element(page.getByText('Saved: qwen/qwen3.8-flash.')).toBeInTheDocument()
   })
 })

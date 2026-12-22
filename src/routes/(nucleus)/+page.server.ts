@@ -34,7 +34,6 @@ import { companySlotSource } from '$lib/server/llm/slots'
 import { loadAiCredit } from '$lib/server/settings/ai-monthly-limit-page'
 import { dashboardFor } from '$lib/server/overview/dashboard-for'
 import { foundingCompanyName } from '$lib/server/overview/sources'
-import { isByokUiEnabled } from '$lib/server/settings/byok-ui'
 
 export const load: PageServerLoad = async (event) => {
   // Layout loads finish inside the request before this load may redirect (round 6 X3b).
@@ -91,11 +90,8 @@ export const load: PageServerLoad = async (event) => {
   // Either first run is full-screen: the shell stays hidden until it is done (shellVisible).
   const showWelcome = ownerWelcome || memberWelcome
 
-  // First-run gate: without a working provider there is no product — the page IS the
-  // setup wizard. Harness accounts bypass (they exist for automated verification).
-  // The full-screen gate holds only inside the first-run tour (the wizard's provider
-  // step). Once the tour is done, `/` is always the company dashboard; a missing
-  // provider becomes a notice there that links to the connect step.
+  // Without working AI the company runs, but the assistant cannot answer: a notice on the dashboard links
+  // to Settings → AI. The tour itself never asks for a provider: AI is eigenInference (owner, 2026-12-22).
   const providerMissing = !isHarness && companyOnboarding && !providerReady
   const needsOnboarding = providerMissing && ownerWelcome
 
@@ -117,8 +113,6 @@ export const load: PageServerLoad = async (event) => {
     // at once and reads GET /api/dashboard in the background (dashboard-cache.svelte.ts, +page.ts).
     dashboard: showWelcome || event.isDataRequest ? null : await dashboardFor(event, event.locals.user, _dashboardDeps.run),
     greetingName: greetingName(event.locals.user, displayName),
-    // Back from the provider's connection step: don't replay the tour.
-    returnedFromProvider: event.url.searchParams.get('provider') === 'connected',
     // The agent's onboarding hand-off only applies while the website is still to do.
     handoffAvailable: ownerWelcome && (await onboardingFactsFor(userId))?.website === 'not_started',
     // The member first-run's acts (member-welcome.svelte): the name, the company, who invited them, the team.
@@ -131,7 +125,6 @@ export const load: PageServerLoad = async (event) => {
       ownerWelcome && role === 'owner' && (await companySlotSource(null)) === 'eigeninference'
         ? await loadAiCredit(userId)
         : null,
-    byokUiEnabled: isByokUiEnabled(),
     displayName,
     needsMail,
     // The Domain act: buying is offered on managed boxes (EE_DOMAINS_*); the Email act needs no keys with eigenEnterprise Mail.

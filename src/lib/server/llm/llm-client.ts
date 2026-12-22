@@ -503,7 +503,7 @@ function chatModelOverride(requested: string): string {
 /**
  * The model a chat call sends. On eigenInference and the endpoint: the company's chat slot (a
  * pool model), unless the caller is a dedicated tool identity with an explicit model. An
- * onboarding provider outside the pool's namespace (a models.dev provider) routes by
+ * onboarding provider outside the pool's namespace (saved under an id of its own) routes by
  * its own saved model name.
  */
 async function chatRoutingConfig(target: SlotTarget, requestedOverride?: string): Promise<RoutingConfig> {

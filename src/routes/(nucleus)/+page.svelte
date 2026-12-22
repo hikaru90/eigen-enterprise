@@ -20,7 +20,7 @@
   import Dashboard from './dashboard.svelte'
 
   /**
-   * `/`: the full-screen first run (welcome boot sequence, provider gate) until
+   * `/`: the full-screen first run (welcome boot sequence) until
    * it is done, then the company's dashboard (polish P-2). The chat moved into
    * the shell's assistant panel (P-1).
    */
@@ -51,7 +51,7 @@
    * opened panel. Explicit event from the wizard; no prop-watching.
    */
   function handleOnboardingComplete({ ai }: { ai: boolean }): void {
-    // Without AI credit there is nobody to greet; the dashboard and the chat say how to switch AI on.
+    // Without working AI there is nobody to greet; the dashboard and the chat say how to switch AI on.
     if (!ai) return
     // Website already under way (e.g. opened earlier): the assistant simply continues it.
     if (!data.handoffAvailable) return
@@ -90,17 +90,15 @@
     />
   </FirstRunFrame>
 {:else if data.showWelcome}
-  <!-- The welcome wizard (its provider step is the hard gate) runs without the app shell.
-       First open: the boot sequence leads; the provider step inside it stays a hard gate. -->
+  <!-- The welcome tour runs without the app shell. It asks for no AI provider (eigenInference);
+       when AI is not connected the dashboard says so. -->
   <FirstRunFrame>
     <WelcomeWizard
-      providerReady={!data.needsOnboarding}
+      providerReady={!data.providerMissing}
       needsMail={data.needsMail}
       domainSetup={data.domainSetup}
       aiCredit={data.aiCredit}
-      byokUiEnabled={data.byokUiEnabled}
       displayName={data.displayName}
-      returnedFromProvider={data.returnedFromProvider}
       oncomplete={handleOnboardingComplete}
     />
   </FirstRunFrame>
