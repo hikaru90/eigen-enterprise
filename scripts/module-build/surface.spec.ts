@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { lockedBundleDir, readModulesLock } from '../modules-lock-file.mjs'
@@ -27,6 +28,25 @@ describe('host surface generator', () => {
     expect(surfaceContains({ ...prev, specifiers: {} }, prev)).toBe(false)
     expect(surfaceContains({ ...prev, clientBridges: ['b'] }, prev)).toBe(false)
     expect(surfaceContains({ ...prev, format: 2 }, prev)).toBe(false)
+  })
+
+  it('reads only what a module ships: a spec next to a route adds nothing and may import anything', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'surface-spec-'))
+    try {
+      mkdirSync(path.join(dir, 'routes/x'), { recursive: true })
+      mkdirSync(path.join(dir, 'vendor/eigen-sdk'), { recursive: true })
+      writeFileSync(path.join(dir, 'vendor/eigen-sdk/.sdk-version'), '{}')
+      writeFileSync(path.join(dir, 'official.ts'), 'export {}\n')
+      writeFileSync(path.join(dir, 'sample.json'), '{\n  "a": 1\n}\n')
+      writeFileSync(path.join(dir, 'routes/x/+page.server.ts'), "import { a } from '$lib/shipped'\nexport const load = () => a\n")
+      writeFileSync(
+        path.join(dir, 'routes/x/page.svelte.spec.ts'),
+        "import sample from '../../sample.json'\nimport { b } from '$lib/only-in-a-spec'\nconsole.log(sample, b)\n",
+      )
+      expect(await hostSpecifiersOf(dir)).toEqual(['$lib/shipped'])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('names every earlier surface it still offers in the generated TS', async () => {

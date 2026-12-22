@@ -3737,6 +3737,7 @@
       "invoices_proposal_asking",
       "invoices_proposal_use",
       "invoices_read_e_invoice",
+      "invoices_read_no_ai",
       "invoices_read_none",
       "invoices_read_pdf_text",
       "invoices_reason",

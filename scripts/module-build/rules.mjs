@@ -343,13 +343,16 @@ export function moduleDirs({ withFixtures = true } = {}) {
   return dirs
 }
 
+/** A module's tests live next to its routes and never ship: what they import says nothing about the host surface. */
+const SPEC_FILE = /\.(spec|test|e2e)\.(ts|js)$/
+
 /** Host specifiers a module's server side imports (official.ts + routes/ + embeds/ + what they import, transitively). */
 export async function hostSpecifiersOf(dir) {
   const sdk = sdkRoot(dir)
   const entries = [path.join(dir, 'official.ts')]
   for (const tree of ['routes', 'embeds']) {
     const root = path.join(dir, tree)
-    if (existsSync(root)) entries.push(...walk(root).filter((f) => /\.(ts|js|svelte)$/.test(f)))
+    if (existsSync(root)) entries.push(...walk(root).filter((f) => /\.(ts|js|svelte)$/.test(f) && !SPEC_FILE.test(f)))
   }
   return hostSpecifiersFrom(entries, sdk)
 }
