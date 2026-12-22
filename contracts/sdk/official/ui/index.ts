@@ -352,3 +352,5 @@ export * as Alert from '$lib/components/ui/alert'
 export * as Table from '$lib/components/ui/table'
 export * as Tabs from '$lib/components/ui/tabs'
 export * as Breadcrumb from '$lib/components/ui/breadcrumb'
+/** The browser's own <select> in the kit's look: a form's plain drop-down (Select for rich options). */
+export { NativeSelect } from '$lib/components/ui/native-select'

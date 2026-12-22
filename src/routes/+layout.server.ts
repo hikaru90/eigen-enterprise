@@ -5,9 +5,6 @@ import { eq } from 'drizzle-orm'
 import { cookieMaxAge, cookieName } from '$lib/paraglide/runtime'
 import { hasCompanyIcons, identityTokens } from '$lib/pwa/identity'
 import { getUserRole, isAdminRole } from '$lib/server/auth/user-role'
-import { findActiveVisualTokens } from '$lib/server/brand-theme/active-visual-set'
-import { brandFontCache, brandFontFaceCss } from '$lib/server/brand-theme/font-cache'
-import { brandFontFamilies } from '$lib/brand-theme/font-stack'
 import { getDb } from '$lib/server/db'
 import { userPreference } from '$lib/server/db/schema'
 import { listAuthorLayersForUser } from '$lib/server/memory/authorship'
@@ -77,14 +74,11 @@ export const load: LayoutServerLoad = async ({ locals, cookies, route, url }) =>
     }
   }
 
-  // Phase-2d M5 (V9): the active visual set's tokens ride every response so
-  // the root layout can emit the global :root override. Null = no active set
-  // = the app keeps its own style (legit state, never a fallback); every
-  // other store failure propagates loud.
+  // The app's look is the kernel's own: a company's brand style (Brand › Style) is for its material,
+  // posts and emails and never reaches the app itself (owner 2026-12-22).
   // Wish 95027aca: the person's own light/dark/system choice kept with the
   // account (members.set_my_appearance); null = never chosen, the device keeps its own.
-  const [activeVisualSet, company, appearance] = await Promise.all([
-    findActiveVisualTokens(),
+  const [company, appearance] = await Promise.all([
     companyIdentity(),
     locals.user ? dbAppearance.get(locals.user.id) : Promise.resolve(null),
   ])
@@ -93,11 +87,7 @@ export const load: LayoutServerLoad = async ({ locals, cookies, route, url }) =>
   // The installed app's identity (src/lib/pwa/identity.ts): the head links the
   // company's icons — its logo, else its monogram (null = the product's) — and
   // names the home-screen app.
-  const identity = identityTokens(
-    company.name,
-    activeVisualSet?.cssVars ?? null,
-    company.logo?.sha256 ?? null,
-  )
+  const identity = identityTokens(company.name, company.logo?.sha256 ?? null)
 
   return {
     user: locals.user ?? null,
@@ -106,16 +96,6 @@ export const load: LayoutServerLoad = async ({ locals, cookies, route, url }) =>
     preferredUiLocale,
     preferredLanguage,
     authorLayers,
-    activeVisualSet: activeVisualSet
-      ? { cssVars: activeVisualSet.cssVars, darkCssVars: activeVisualSet.darkCssVars }
-      : null,
-    // The set's fonts as @font-face rules over the box's own copies (never Google).
-    brandFontCss: activeVisualSet
-      ? await brandFontFaceCss(
-          brandFontCache(),
-          brandFontFamilies(activeVisualSet.cssVars, activeVisualSet.darkCssVars),
-        )
-      : '',
     appearance,
     app: { name: identity.name, iconVersion: hasCompanyIcons(identity) ? identity.version : null },
   }

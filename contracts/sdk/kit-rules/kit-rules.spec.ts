@@ -46,6 +46,18 @@ describe('kit rules', () => {
     expect(hits[0].message).toContain('PillTabs')
   })
 
+  it('catches hand-built fields, and lets kit fields, unseen inputs, colour wells, sliders and canvas fields through', () => {
+    const raw = `<input bind:value={a} class="border px-2" />
+<input type="checkbox" bind:checked={b} />
+<textarea rows="2"></textarea>
+<select name="shows"><option>A</option></select>`
+    expect(kitHits('x.svelte', raw).map((h) => `${h.line} ${h.rule}`)).toEqual([1, 2, 3, 4].map((n) => `${n} hand-built-field`))
+    const ok = `<Input bind:value={a} /><NativeSelect name="shows"></NativeSelect><Checkbox bind:checked={b} />
+<input type="hidden" name="id" value="1" /><input type="file" /><input type="color" /><input type="range" />
+<input type="radio" class="peer sr-only" /><textarea data-canvas-field class="absolute"></textarea>`
+    expect(kitHits('x.svelte', ok)).toEqual([])
+  })
+
   it('lets PillTabs, avatars/dots/meters, a canvas strip (data-canvas-tabs) and the kit parts (ui/) through', () => {
     const use = `<PillTabs role="tablist" label="Views" tabs={tabs} current="a" />
 <span class="flex size-5 items-center justify-center rounded-full bg-muted"></span>

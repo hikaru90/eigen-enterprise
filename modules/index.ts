@@ -89,7 +89,7 @@ export const moduleManifests = [
   // registered from its bundle, self-seeded and approval-gated by its manifest.
   // Brand is an official module (hikaru90/ee-mod-brand, plan/phase-module-releases.md §10): registered from
   // its bundle, self-seeded by its manifest (`system`); the core reads the active visual set itself
-  // ($lib/server/brand-theme) to re-skin the app.
+  // ($lib/server/brand-theme) for emails and the site, never for the app's own look.
   orchestratorManifest,
   membersManifest,
   // AI co-workers and the org chart (plan/phase-ai-coworkers.md) are an official module (modules/coworkers,

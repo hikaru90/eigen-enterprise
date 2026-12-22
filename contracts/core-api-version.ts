@@ -48,5 +48,7 @@
 // and the kernel's archive.* tools; additive. A module that archives requires ^1.15.0.
 // 1.16.0: the kernel serves the UI kit (scripts/module-build/ui-kit.mjs) — a module bundle no longer carries Svelte, bits-ui and
 // the SDK's UI components but reads the running core's, so a design change ships with the core alone; release.json gains
-// `design` (a module's own values for the design tokens). The module build puts ^1.16.0 into module.json itself; additive.
+// `design` (a module's own values for the design tokens). The module build puts ^1.16.0 into module.json itself.
+// Also ctx.brandFonts.linkedFontFaceCss (a page that previews a brand style loads its fonts itself: the app no longer wears
+// the brand style, owner 2026-12-22); additive.
 export const CORE_API_VERSION = '1.16.0'

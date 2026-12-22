@@ -14,8 +14,6 @@
   import { fullReloadHref, watchStaleChunks } from '$lib/app-update/detect'
   import { appUpdate, checkUpdated } from '$lib/app-update/state.svelte'
   import favicon from '$lib/assets/favicon.png'
-  import { activeVisualSetStyleTag, brandShellVars } from '$lib/brand-theme/emitter'
-  import { withFontFallbacks } from '$lib/brand-theme/font-stack'
   import { startCaptureQueueRunner } from '$lib/capture/queue'
   import AppUpdatedBanner from '$lib/components/app-updated-banner.svelte'
 
@@ -159,30 +157,6 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   {/if}
   {#if app}<meta name="apple-mobile-web-app-title" content={app.name} />{/if}
-  {#if page.data.activeVisualSet}
-    <!-- C3: the set's fonts (display / sans / mono) are self-hosted by the box
-         (/fonts/brand/…, never Google Fonts); a family not downloaded yet has no
-         rule and the emitted stacks' generic fallbacks carry the page. -->
-    {#if page.data.brandFontCss}
-      <!-- eslint-disable-next-line svelte/no-at-html-tags -- emitter output (font-face.ts) over validated face manifests -->
-      {@html `<style data-brand-fonts>${page.data.brandFontCss}</style>`}
-    {/if}
-    <!-- Phase-2d M5 (V9): the active visual set's tokens apply globally to
-         every surface (app shell + public). Cascade guarantee: this <style>
-         is UNLAYERED, so it beats the app's @layer base :root declarations at
-         equal specificity regardless of order; the app's unlayered `.dark`
-         block loses on document order — SvelteKit renders the manifest's
-         bundled CSS before the root layout's head content, so this override
-         follows it. Exactly one style element, emitter-generated (owner-approved
-         tokens, never user input). -->
-    <!-- eslint-disable-next-line svelte/no-at-html-tags -- emitter output over owner-approved active visual set tokens -->
-    {@html activeVisualSetStyleTag(
-      brandShellVars(withFontFallbacks(page.data.activeVisualSet.cssVars)),
-      page.data.activeVisualSet.darkCssVars
-        ? brandShellVars(withFontFallbacks(page.data.activeVisualSet.darkCssVars))
-        : null,
-    )}
-  {/if}
 </svelte:head>
 
 <div class="bg-background min-h-dvh">

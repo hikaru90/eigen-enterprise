@@ -21,7 +21,6 @@ describe('area sub-navigation (one page frame)', () => {
     [WEBSITE_TABS, '/m/website/settings', 'settings'],
     [BRAND_TABS, '/brand', 'guideline'],
     [BRAND_TABS, '/brand/style', 'style'],
-    [BRAND_TABS, '/brand/system', 'style'],
     [BRAND_TABS, '/brand/material', 'material'],
     [BRAND_TABS, '/brand/social', 'social'],
     [BRAND_TABS, '/brand/extract', 'extract'],

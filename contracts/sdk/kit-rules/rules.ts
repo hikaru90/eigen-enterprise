@@ -7,6 +7,7 @@
 export type KitHit = { file: string; line: number; rule: KitRule; message: string; snippet: string }
 export type KitRule =
   | 'hand-built-control'
+  | 'hand-built-field'
   | 'kit-override'
   | 'raw-heading'
   | 'off-scale-text'
@@ -19,6 +20,8 @@ export type KitRule =
 export const KIT_RULES: Record<KitRule, string> = {
   'hand-built-control':
     'a hand-styled <button>/<a>: use Button (an action), Item (a row), Badge (a chip), PillTabs (a switch), DropdownMenu/Command items (a menu entry)',
+  'hand-built-field':
+    'a raw <input>/<textarea>/<select>: use Input, Textarea, NativeSelect (or Select), Checkbox, Switch, RadioGroup, SearchField; an editing canvas\'s own cell or caret field says so with `data-canvas-field`',
   'kit-override':
     'a size, padding, height or text class on a kit component: pick its `size`/`variant` (Button default|xs|icon|icon-xs, Avatar sm|default|lg|xl), never a class',
   'raw-heading': 'a raw <h1>–<h6>: use Heading (level 1 page, 2 section, 3 card/panel/dialog) — PageTitle/SectionHeader render 1 and 2',
@@ -50,6 +53,10 @@ const TRACK_PAD = /^(?:[a-z0-9-]+:)*p-(0\.5|1)$/
  * between views (a spreadsheet's sheet tabs under the grid) is a kit part too: it lives in the app's
  * lib/components/ui/ — the one exemption every kit rule shares; there is no per-line ignore.
  */
+/** Inputs that are no visible field, or that the kit has no part for (a colour well, a slider). */
+const NO_FIELD = /^(hidden|file|color|range|submit|image)$/
+/** Out of sight: the native input behind a styled label or a drop zone. */
+const UNSEEN = /^(sr-only|hidden|opacity-0)$/
 const KIT_PARTS = /(^|\/)lib\/components\/ui\//
 const TAB_HOME = /(^|\/)lib\/components\/page\/pill-tabs\.svelte$/
 
@@ -114,6 +121,10 @@ export function kitHits(file: string, src: string): KitHit[] {
       const onCanvas = cls.includes('absolute') && /\sstyle=/.test(tag)
       if (!onCanvas && cls.some((c) => BOX.test(c)) && cls.some((c) => ROUND.test(c)) && cls.some((c) => LOOK.test(c) || /hover:bg-/.test(c)))
         hit(m.index, 'hand-built-control', tag)
+    }
+    if (/^(input|textarea|select)$/.test(name) && !/\sdata-canvas-field[\s=/>]/.test(tag) && !cls.some((c) => UNSEEN.test(c))) {
+      const type = /\stype="([^"]*)"/.exec(tag)?.[1] ?? 'text'
+      if (name !== 'input' || !NO_FIELD.test(type)) hit(m.index, 'hand-built-field', tag)
     }
     // A tab bar drawn by hand: a plain element that says it is a tablist, or the PillTabs track look
     // (rounded-full + bg-muted + p-0.5/p-1 together; an avatar, dot or meter has no track padding).

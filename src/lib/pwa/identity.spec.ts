@@ -1,80 +1,56 @@
 import { describe, expect, it } from 'vitest'
 import { hasCompanyIcons, identityColors, identityTokens, parseIconVariant } from './identity'
 
-const brand = {
-  '--primary': 'oklch(0.536 0.14 250)',
-  '--primary-foreground': 'oklch(0.985 0.014 250)',
-  '--background': 'oklch(0.962 0.012 250)',
-}
-
 describe('identityTokens', () => {
-  it("is the company's monogram on the active brand's colors", () => {
-    const t = identityTokens('kindred Digital Labs', brand)
+  it("is the company's monogram in the app's own colors: a brand style never reaches the app", () => {
+    const t = identityTokens('kindred Digital Labs')
     expect(t).toMatchObject({
       name: 'kindred Digital Labs',
       initial: 'K',
-      primary: brand['--primary'],
-      primaryForeground: brand['--primary-foreground'],
-      background: brand['--background'],
-    })
-    expect(t.version).toMatch(/^[0-9a-z]+$/)
-  })
-
-  it("uses the app's own colors without an active brand (the shell's own badge colors)", () => {
-    expect(identityTokens('Acme', null)).toMatchObject({
-      initial: 'A',
       primary: '#000000',
       primaryForeground: '#ffffff',
       background: '#ffffff',
     })
+    expect(t.version).toMatch(/^[0-9a-z]+$/)
   })
 
   it('is the product until the company has a name', () => {
-    expect(identityTokens(null, brand)).toMatchObject({ name: 'eigenEnterprise', initial: null })
+    expect(identityTokens(null)).toMatchObject({ name: 'eigenEnterprise', initial: null })
   })
 
   it('takes the first character, not half of one', () => {
-    expect(identityTokens('Ölwerk', null).initial).toBe('Ö')
-    expect(identityTokens('𝔸lpha', null).initial).toBe('𝔸')
+    expect(identityTokens('Ölwerk').initial).toBe('Ö')
+    expect(identityTokens('𝔸lpha').initial).toBe('𝔸')
   })
 
   it('carries the company logo (by its sha256) when there is one, and a new logo gives a new version', () => {
     const sha = 'a'.repeat(64)
-    expect(identityTokens('Acme', brand).logo).toBeNull()
-    expect(identityTokens('Acme', brand, sha).logo).toBe(sha)
-    expect(identityTokens('Acme', brand, sha).version).not.toBe(identityTokens('Acme', brand).version)
-    expect(identityTokens('Acme', brand, sha).version).not.toBe(identityTokens('Acme', brand, 'b'.repeat(64)).version)
+    expect(identityTokens('Acme').logo).toBeNull()
+    expect(identityTokens('Acme', sha).logo).toBe(sha)
+    expect(identityTokens('Acme', sha).version).not.toBe(identityTokens('Acme').version)
+    expect(identityTokens('Acme', sha).version).not.toBe(identityTokens('Acme', 'b'.repeat(64)).version)
   })
 
   it('has its own icons once it has a logo or a name; the product icons before', () => {
-    expect(hasCompanyIcons(identityTokens(null, null))).toBe(false)
-    expect(hasCompanyIcons(identityTokens('Acme', null))).toBe(true)
-    expect(hasCompanyIcons(identityTokens(null, null, 'a'.repeat(64)))).toBe(true)
+    expect(hasCompanyIcons(identityTokens(null))).toBe(false)
+    expect(hasCompanyIcons(identityTokens('Acme'))).toBe(true)
+    expect(hasCompanyIcons(identityTokens(null, 'a'.repeat(64)))).toBe(true)
   })
 
-  it('a new name or new brand colors give a new version (installed icons refresh), the same ones do not', () => {
-    const v = identityTokens('Acme', brand).version
-    expect(identityTokens('Acme', brand).version).toBe(v)
-    expect(identityTokens('Acme Inc', brand).version).not.toBe(v)
-    expect(identityTokens('Acme', { ...brand, '--primary': 'oklch(0.5 0.2 30)' }).version).not.toBe(v)
+  it('a new name gives a new version (installed icons refresh), the same one does not', () => {
+    const v = identityTokens('Acme').version
+    expect(identityTokens('Acme').version).toBe(v)
+    expect(identityTokens('Acme Inc').version).not.toBe(v)
   })
 })
 
 describe('identityColors', () => {
-  it('turns the brand tokens into hex for icons and the manifest', () => {
-    expect(identityColors(identityTokens('Acme', null))).toEqual({
-      tile: '#000000',
-      glyph: '#ffffff',
-      background: '#ffffff',
-    })
-    const c = identityColors(identityTokens('Acme', brand))
-    for (const v of Object.values(c)) expect(v).toMatch(/^#[0-9a-f]{6}$/)
+  it("turns the app's colors into hex for icons and the manifest", () => {
+    expect(identityColors(identityTokens('Acme'))).toEqual({ tile: '#000000', glyph: '#ffffff', background: '#ffffff' })
   })
 
-  it('fails loudly on a brand token that is not a color', () => {
-    expect(() => identityColors(identityTokens('Acme', { ...brand, '--primary': 'var(--x)' }))).toThrow(
-      /--primary .*not a color/,
-    )
+  it('fails loudly on a color that is not one', () => {
+    expect(() => identityColors({ ...identityTokens('Acme'), primary: 'var(--x)' })).toThrow(/--primary .*not a color/)
   })
 })
 

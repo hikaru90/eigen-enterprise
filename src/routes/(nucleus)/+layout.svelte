@@ -220,10 +220,6 @@
   // so does a call's own tab (callTab).
   const pageFlags = $derived(page.data as { showWelcome?: boolean; needsOnboarding?: boolean; callTab?: boolean })
   const withShell = $derived(shellVisible({ shell: data.shell, ...pageFlags }))
-  // B4: with an active visual set the nucleus consumes the brand tokens (the
-  // root :root/.dark override). The light pin + bg-white only apply to the
-  // app's own default style — otherwise they would shadow every brand token.
-  const brandActive = $derived(Boolean(page.data.activeVisualSet))
 </script>
 
 <svelte:head>
@@ -234,7 +230,7 @@
   The nucleus: the signed-in company surface. The root layout still wraps
   this group but hides its header for `/(nucleus)` route ids.
   It follows the person's theme (light / dark / system, wish b8ee8878): the
-  :root and .dark tokens apply as-is; an active visual set re-skins them.
+  :root and .dark tokens apply as-is (a brand style never re-skins the app, owner 2026-12-22).
 -->
 <div class="flex min-h-dvh flex-col bg-background text-foreground">
   <!-- A page change waiting for its data shows a bar across the top (after 200 ms). -->
@@ -250,7 +246,6 @@
       where={myWhere}
       {navCounts}
       {navAttention}
-      inkFrame={!brandActive}
     >
       {@render children()}
     </AppShell>

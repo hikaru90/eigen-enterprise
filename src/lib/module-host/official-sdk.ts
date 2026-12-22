@@ -969,6 +969,10 @@ export const officialSdkBrandFonts: BrandThemeSdk.ModuleBrandFonts = {
     const { brandFontCache, inlineBrandFontFaceCss } = await import('$lib/server/brand-theme/font-cache')
     return inlineBrandFontFaceCss(brandFontCache(), families)
   },
+  linkedFontFaceCss: async (families) => {
+    const { brandFontCache, brandFontFaceCss } = await import('$lib/server/brand-theme/font-cache')
+    return brandFontFaceCss(brandFontCache(), families)
+  },
 }
 
 export type _SdkConformanceBrand = [

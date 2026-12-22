@@ -4,13 +4,12 @@ import { PRODUCT_NAME } from './manifest'
 /**
  * The installed app's identity, per instance: the company's name and its
  * icon — the company logo (Settings → Company) when there is one, else its
- * monogram (initial on the brand's primary color — the same badge the shell's
- * sidebar shows) — so two companies installed on one phone are two clearly
- * different apps. Without a logo or a name it is the product (static icons);
- * without an active visual set it uses the app's own colors (layout.css :root).
+ * monogram (its initial in the app's own colors) — so two companies installed on one phone are two clearly
+ * different apps. Without a logo or a name it is the product (static icons).
+ * The colors are always the app's own (layout.css :root), never a brand style's.
  */
 
-/** The app's own tokens (src/routes/layout.css :root) when no brand is active. */
+/** The app's own tokens (src/routes/layout.css :root) */
 const APP_TOKENS = { primary: '#000000', primaryForeground: '#ffffff', background: '#ffffff' }
 
 export type IdentityTokens = {
@@ -22,7 +21,7 @@ export type IdentityTokens = {
   primary: string
   primaryForeground: string
   background: string
-  /** Changes whenever the name or colors change, so installed icons refresh. */
+  /** Changes whenever the name, logo or colors change, so installed icons refresh. */
   version: string
 }
 
@@ -47,12 +46,9 @@ function shortHash(s: string): string {
 
 export function identityTokens(
   companyName: string | null,
-  cssVars: Record<string, string> | null,
   logoSha256: string | null = null,
 ): IdentityTokens {
-  const primary = cssVars?.['--primary'] ?? APP_TOKENS.primary
-  const primaryForeground = cssVars?.['--primary-foreground'] ?? APP_TOKENS.primaryForeground
-  const background = cssVars?.['--background'] ?? APP_TOKENS.background
+  const { primary, primaryForeground, background } = APP_TOKENS
   const name = companyName ?? PRODUCT_NAME
   const first = companyName ? Array.from(companyName.trim())[0] : undefined
   const initial = first ? first.toLocaleUpperCase() : null
@@ -74,7 +70,7 @@ export function hasCompanyIcons(t: IdentityTokens): boolean {
 
 function hex(token: string, value: string): string {
   const color = parse(value)
-  if (!color) throw new Error(`brand token ${token} is not a color: "${value}"`)
+  if (!color) throw new Error(`token ${token} is not a color: "${value}"`)
   return formatHex(color)
 }
 

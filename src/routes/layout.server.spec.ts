@@ -1,10 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { load } from './+layout.server'
 
-const { getDbMock, findActiveVisualSetMock } = vi.hoisted(() => ({
-  getDbMock: vi.fn(),
-  findActiveVisualSetMock: vi.fn(),
-}))
+const { getDbMock } = vi.hoisted(() => ({ getDbMock: vi.fn() }))
 
 vi.mock('$lib/server/db', () => ({ getDb: getDbMock }))
 vi.mock('$lib/server/auth/user-role', () => ({
@@ -25,18 +22,6 @@ const { isHarnessUserMock, isActiveDemoGuestUserMock } = vi.hoisted(() => ({
 vi.mock('$lib/server/auth/harness-account', () => ({ isHarnessUser: isHarnessUserMock }))
 vi.mock('$lib/server/demo/guest-access-db', () => ({
   isActiveDemoGuestUser: isActiveDemoGuestUserMock,
-}))
-vi.mock('$lib/server/brand-theme/active-visual-set', () => ({
-  findActiveVisualTokens: findActiveVisualSetMock,
-}))
-const brandFontFaceCssMock = vi.hoisted(() =>
-  vi.fn(async (_cache: unknown, families: string[]) =>
-    families.map((f) => `@font-face{font-family:"${f}";src:url("/fonts/brand/x/0123456789abcdef.woff2")}`).join('\n'),
-  ),
-)
-vi.mock('$lib/server/brand-theme/font-cache', () => ({
-  brandFontCache: () => ({}),
-  brandFontFaceCss: brandFontFaceCssMock,
 }))
 type Identity = { name: string | null; logo: { sha256: string } | null }
 const { companyIdentityMock } = vi.hoisted(() => ({
@@ -60,7 +45,6 @@ function makeCookies() {
 
 describe('layout server load', () => {
   it('returns user or null', async () => {
-    findActiveVisualSetMock.mockResolvedValue(null)
     getDbMock.mockReturnValue({
       select: vi.fn().mockReturnValue({
         from: vi.fn().mockReturnValue({
@@ -93,8 +77,6 @@ describe('layout server load', () => {
       preferredUiLocale: 'en',
       preferredLanguage: 'de',
       authorLayers: [{ key: 'user', label: 'You', kind: 'user' }],
-      activeVisualSet: null,
-      brandFontCss: '',
       app: { name: 'eigenEnterprise', iconVersion: null },
     })
 
@@ -119,14 +101,11 @@ describe('layout server load', () => {
       preferredUiLocale: null,
       preferredLanguage: 'en',
       authorLayers: [],
-      activeVisualSet: null,
-      brandFontCss: '',
       app: { name: 'eigenEnterprise', iconVersion: null },
     })
   })
 
   it('the shared demo guest seat speaks the visitor’s language (their cookie), never the seat’s stored preference', async () => {
-    findActiveVisualSetMock.mockResolvedValue(null)
     isActiveDemoGuestUserMock.mockResolvedValue(true)
     getDbMock.mockReturnValue({
       select: vi.fn().mockReturnValue({
@@ -152,7 +131,6 @@ describe('layout server load', () => {
   })
 
   it('a demo visitor who brings no language sees the demo company’s language, not English', async () => {
-    findActiveVisualSetMock.mockResolvedValue(null)
     isActiveDemoGuestUserMock.mockResolvedValue(true)
     companyLanguageMock.mockResolvedValue('de')
     getDbMock.mockReturnValue({
@@ -181,38 +159,14 @@ describe('layout server load', () => {
     }
   })
 
-  it('exposes the active visual set tokens when one is active (phase-2d M5/V9)', async () => {
-    findActiveVisualSetMock.mockResolvedValue({
-      id: '6a000000-0000-4000-8000-00000000000a',
-      cssVars: { '--background': '#e8ede5', '--font-sans': '"Inter"' },
-      darkCssVars: { '--background': '#0b0f0c' },
-    })
-    getDbMock.mockReturnValue({
-      selectDistinct: vi.fn().mockReturnValue({
-        from: vi.fn().mockResolvedValue([]),
-      }),
-    })
-
-    const result = (await load({ locals: { user: undefined }, cookies: makeCookies() } as never)) as {
-      activeVisualSet: { cssVars: Record<string, string>; darkCssVars: Record<string, string> } | null
-    }
-    expect(result.activeVisualSet).toEqual({
-      cssVars: { '--background': '#e8ede5', '--font-sans': '"Inter"' },
-      darkCssVars: { '--background': '#0b0f0c' },
-    })
-    // The set's font comes from the box itself as @font-face, never a Google stylesheet.
-    expect(brandFontFaceCssMock).toHaveBeenLastCalledWith(expect.anything(), ['Inter'])
-    const css = (result as unknown as { brandFontCss: string }).brandFontCss
-    expect(css).toContain('url("/fonts/brand/')
-    expect(css).not.toMatch(/googleapis|gstatic/)
+  it("never carries a brand style: the app's look is the kernel's own (owner 2026-12-22)", async () => {
+    getDbMock.mockReturnValue({ selectDistinct: vi.fn().mockReturnValue({ from: vi.fn().mockResolvedValue([]) }) })
+    const result = await load({ locals: { user: undefined }, cookies: makeCookies() } as never)
+    expect(result).not.toHaveProperty('activeVisualSet')
+    expect(result).not.toHaveProperty('brandFontCss')
   })
 
-  it("carries the app's identity for the head (home-screen name, branded icons)", async () => {
-    findActiveVisualSetMock.mockResolvedValue({
-      id: '6a000000-0000-4000-8000-00000000000a',
-      cssVars: { '--primary': '#5b2a6e', '--primary-foreground': '#ffffff', '--background': '#faf6ee' },
-      darkCssVars: null,
-    })
+  it("carries the app's identity for the head (home-screen name, company icons)", async () => {
     companyIdentityMock.mockResolvedValueOnce({ name: 'Kindred', logo: null })
     getDbMock.mockReturnValue({ selectDistinct: vi.fn().mockReturnValue({ from: vi.fn().mockResolvedValue([]) }) })
 
@@ -224,7 +178,6 @@ describe('layout server load', () => {
   })
 
   it('links the logo icons (a new version per logo) once the company has a logo, even without a name', async () => {
-    findActiveVisualSetMock.mockResolvedValue(null)
     getDbMock.mockReturnValue({ selectDistinct: vi.fn().mockReturnValue({ from: vi.fn().mockResolvedValue([]) }) })
     type Result = { app: { name: string; iconVersion: string | null } }
     const loadWith = async (identity: Identity) => {
@@ -237,32 +190,18 @@ describe('layout server load', () => {
     expect(b.iconVersion).not.toBe(a.iconVersion)
   })
 
-  it('propagates brand store failures loud — only "none active" resolves null', async () => {
-    findActiveVisualSetMock.mockRejectedValue(new Error('db connection failed'))
-    getDbMock.mockReturnValue({
-      selectDistinct: vi.fn().mockReturnValue({
-        from: vi.fn().mockResolvedValue([]),
-      }),
-    })
-
-    await expect(load({ locals: { user: undefined }, cookies: makeCookies() } as never)).rejects.toThrow(
-      /db connection failed/,
-    )
-  })
-
   it('P-5 profile gate: a person without a complete profile is redirected from a shell page to the profile step', async () => {
-    findActiveVisualSetMock.mockClear()
+    companyIdentityMock.mockClear()
     const user = { id: 'u9', firstName: 'Ada', lastName: 'Lovelace', avatarSha256: null }
     const url = new URL('http://localhost/messages?c=abc')
     await expect(
       load({ locals: { user }, cookies: makeCookies(), route: { id: '/(nucleus)/messages' }, url } as never),
     ).rejects.toMatchObject({ status: 303, location: '/welcome/profile?next=%2Fmessages%3Fc%3Dabc' })
     expect(isHarnessUserMock).toHaveBeenCalledWith('u9')
-    expect(findActiveVisualSetMock).not.toHaveBeenCalled() // the gate runs before anything else loads
+    expect(companyIdentityMock).not.toHaveBeenCalled() // the gate runs before anything else loads
   })
 
   it('P-5 profile gate: the invite (passkey step) and the profile step itself are never gated', async () => {
-    findActiveVisualSetMock.mockResolvedValue(null)
     getDbMock.mockReturnValue({
       select: vi.fn().mockReturnValue({
         from: vi.fn().mockReturnValue({
