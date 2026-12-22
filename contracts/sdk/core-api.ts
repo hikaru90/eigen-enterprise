@@ -6119,6 +6119,7 @@ export type CoreApiTools = {
         "direction": "out" | "in"
         "dueDate": string | null
         "filedAt": string | null
+        "filename": string | null
         "gross": string
         "id": string
         "issueDate": string | null

@@ -166,6 +166,7 @@ export type InvoiceListItem = {
   status: InvoiceStatus
   number: string | null
   counterparty: string | null
+  filename: string | null
   issueDate: string | null
   dueDate: string | null
   currency: string
@@ -193,7 +194,6 @@ export type InvoiceDetail = InvoiceListItem & {
   findings: Finding[]
   /** In: where the fields came from. e_invoice = the file's own structured data. */
   readFrom: 'e_invoice' | 'pdf_text' | 'person' | null
-  filename: string | null
   cancelsId: string | null
   cancelledById: string | null
   finalizedAt: string | null

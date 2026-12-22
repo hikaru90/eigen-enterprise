@@ -37,7 +37,7 @@
   const outcome = $derived((form ?? null) as Outcome | null)
   const errorOf = (action: string) => (outcome?.action === action ? outcomeText(outcome) : null)
   const editorOutcome = $derived(outcome && ['save', 'finish', 'saveRecord', 'record', 'suggest'].includes(outcome.action ?? '') ? outcome : null)
-  const title = $derived(invoice.number ?? invoice.counterparty ?? m.invoices_no_number())
+  const title = $derived(invoice.number ?? invoice.counterparty ?? (isIn ? invoice.filename : null) ?? m.invoices_no_number())
 
   let dialog = $state<'pay' | 'unpay' | 'cancel' | 'discard' | null>(null)
   let busy = $state(false)

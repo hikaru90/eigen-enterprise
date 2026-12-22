@@ -87,11 +87,10 @@
 
 <div class="@container flex min-w-0 flex-col gap-6" data-testid="invoice-review">
   <Text as="p" tone="muted">
-    {detail.readFrom === 'e_invoice' ? m.invoices_read_e_invoice() : detail.readFrom === 'pdf_text' ? m.invoices_read_pdf_text() : m.invoices_read_none()}
+    {detail.readFrom === 'e_invoice' ? m.invoices_read_e_invoice() : detail.findings.some((f) => f.code === 'suggestions_unavailable') ? m.invoices_read_no_ai() : detail.readFrom === 'pdf_text' ? m.invoices_read_pdf_text() : m.invoices_read_none()}
   </Text>
 
   <section class="flex flex-col gap-4 rounded-lg border p-4">
-    <Heading level={3}>{m.invoices_section_category()}</Heading>
     <Field.Field>
       <Field.Label for="category">{m.invoices_section_category()}</Field.Label>
       <ChoiceSelect id="category" bind:value={draft.category} options={categories} testid="invoice-category" />

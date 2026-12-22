@@ -24,10 +24,10 @@
     <div class="flex flex-col gap-2">
       <div class="flex items-center"><Badge variant="outline" dot={g.dot}>{g.label()}</Badge></div>
       {#each g.items as f (f.code + JSON.stringify(f.params ?? {}))}
-        <div class="flex flex-col gap-1" data-testid="finding-{f.code}">
-          <Text as="p">{findingText(f)}</Text>
+        <div class="flex items-center justify-between gap-3" data-testid="finding-{f.code}">
+          <Text as="p" class="min-w-0">{findingText(f)}</Text>
           {#if f.law.length > 0}
-            <div class="flex flex-wrap items-center gap-1">
+            <div class="flex shrink-0 flex-col items-stretch gap-1">
               {#each f.law as id (id)}
                 {@const sheet = LAW[id as LawId]}
                 <Popover.Root>

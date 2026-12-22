@@ -67,7 +67,7 @@
       <Heading level={2}>{m.invoices_title()}</Heading>
       <Text as="p" tone="muted">{m.invoices_intro()}</Text>
     </div>
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2 [&>a:last-child]:order-first @3xl:[&>a:last-child]:order-none">
       <Button variant="ghost" href={`${base}/settings`} data-testid="invoices-settings"><Settings />{m.invoices_settings()}</Button>
       <Button variant="outline" onclick={() => (exportOpen = true)} data-testid="invoices-export">{m.invoices_export()}</Button>
       <form
@@ -124,7 +124,7 @@
       testId="invoices-tabs"
     />
     {#key data.direction}
-      <form method="GET" bind:this={filterForm} class="flex min-w-0 flex-1 flex-wrap items-center gap-2" data-testid="invoices-filters">
+      <form method="GET" bind:this={filterForm} class="flex min-w-0 basis-full flex-wrap items-center gap-2 @3xl:flex-1 @3xl:basis-0" data-testid="invoices-filters">
         <input type="hidden" name="tab" value={data.direction} />
         <Select.Root type="single" name="state" value={data.filters.state ?? ALL} onValueChange={() => void applyFilters()}>
           <Select.Trigger aria-label={m.invoices_filter_state()}>{states.find((s) => s.value === (data.filters.state ?? ALL))?.label}</Select.Trigger>
@@ -173,7 +173,7 @@
           {@const s = stateOf(i)}
           <Table.Row data-testid="invoice-row">
             <Table.Cell>
-              <a class="font-medium underline-offset-4 hover:underline" href={resolve('/(nucleus)/ledger/invoices/[id]', { id: i.id })}>{i.counterparty ?? m.invoices_unnamed()}</a>
+              <a class="font-medium underline-offset-4 hover:underline" href={resolve('/(nucleus)/ledger/invoices/[id]', { id: i.id })}>{i.counterparty ?? i.filename ?? m.invoices_unnamed()}</a>
             </Table.Cell>
             <Table.Cell>{i.number ?? '—'}</Table.Cell>
             <Table.Cell>{formatDay(i.issueDate)}</Table.Cell>
@@ -184,7 +184,7 @@
                 {#if i.kind === 'cancellation'}<Badge variant="muted">{m.invoices_cancellation()}</Badge>{/if}
               </div>
             </Table.Cell>
-            <Table.Cell class="text-right tabular-nums">{money(i.gross, i.currency)}</Table.Cell>
+            <Table.Cell class="text-right tabular-nums">{i.status === 'draft' && i.gross === '0.00' ? '—' : money(i.gross, i.currency)}</Table.Cell>
             <Table.Cell class="text-right tabular-nums">{i.status === 'draft' || i.open === '0.00' ? '—' : money(i.open, i.currency)}</Table.Cell>
           </Table.Row>
         {/each}

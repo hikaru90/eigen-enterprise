@@ -36427,6 +36427,12 @@
                     "null"
                   ]
                 },
+                "filename": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "gross": {
                   "type": "string"
                 },
@@ -36494,6 +36500,7 @@
                 "direction",
                 "dueDate",
                 "filedAt",
+                "filename",
                 "gross",
                 "id",
                 "issueDate",
