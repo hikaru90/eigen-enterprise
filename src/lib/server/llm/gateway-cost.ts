@@ -2,9 +2,9 @@ export type TokenUsage = {
   prompt_tokens?: number
   completion_tokens?: number
   total_tokens?: number
-  /** OpenRouter: prompt tokens read from (cached_tokens) and written to (cache_write_tokens) the provider's prompt cache. */
+  /** Prompt tokens read from (cached_tokens) and written to (cache_write_tokens) the provider's prompt cache. */
   prompt_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number }
-  /** The completion's reasoning tokens (OpenAI-style usage; OpenRouter and Opper report it). Part of completion_tokens. */
+  /** The completion's reasoning tokens (OpenAI-style usage; Opper reports it). Part of completion_tokens. */
   completion_tokens_details?: { reasoning_tokens?: number }
 }
 

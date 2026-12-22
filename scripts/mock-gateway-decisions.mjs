@@ -1,7 +1,6 @@
 /**
- * The decision model's endpoint on the mock gateway (scripts/mock-gateway.mjs):
- * OpenRouter's Decisions API (`POST /api/alpha/decisions`, served here at
- * `/alpha/decisions` next to the mock's `/v1`), kept pure so it is unit-tested
+ * The decision model's answers on the mock gateway: the logic behind its Opper endpoint
+ * (scripts/mock-gateway-opper.mjs, `POST <base>/v1/systemone`), kept pure so it is unit-tested
  * (mock-gateway-decisions.spec.ts). Lets specs, e2e and `evals/brain` run the decision model's
  * decisions offline (plan/phase-company-brain.md CB2).
  *

@@ -15,8 +15,8 @@ import {
 } from './llm-client'
 import { LOW_REASONING_ALLOWANCE, MODEL_POOL, ModelNotInPoolError, recommendedModel } from './model-pool'
 
-/** The company's own endpoint routes by OpenRouter's pool ids: chat runs the pool's pick there. */
-const POOL_CHAT = recommendedModel('chat', 'openrouter')
+/** The company's own endpoint lists the pool's canonical ids: chat runs the pool's pick there. */
+const POOL_CHAT = recommendedModel('chat', 'endpoint')
 
 /** The company's per-person daily AI cap (DC3): unset (null) unless a spec sets it. */
 const { capStore } = vi.hoisted(() => ({
@@ -116,7 +116,7 @@ vi.mock('$lib/server/llm/company-ai', () => ({
 }))
 /**
  * The company endpoint's model list (`GET {base}/models`, endpoint-models.ts). By default it lists
- * every route of the pool, so a model routes under its first namespace (OpenRouter's ids for chat
+ * every route of the pool, so a model routes under its first namespace (the canonical ids for chat
  * and embeddings, Opper's for speech, voice and decisions); a test narrows it to what it needs.
  */
 const { endpointListed } = vi.hoisted(() => ({ endpointListed: new Set<string>() }))
@@ -211,7 +211,7 @@ describe('llm client retries', () => {
     )
   })
 
-  it('never sends session_id to a provider outside the OpenRouter namespace', async () => {
+  it('sends neither a session id nor a reasoning effort to an onboarding provider outside the pool', async () => {
     mockSequentialDbLimitResults(
       [{ provider: 'groq' }],
       [
@@ -737,23 +737,10 @@ describe('llmChatCompletion model override (AI Co-workers C2: only vetted pool m
     )
   })
 
-  it("the company's own key sends the session as OpenRouter session_id so the prompt cache stays on one endpoint", async () => {
+  it("a conversation's id never goes to the company's own endpoint (only Opper has fields for it)", async () => {
     const fetchMock = okFetch()
     await llmChatCompletion({ task: 'memory.split_capture', userId: 'coworker-1', messages: [{ role: 'user', content: 'hi' }], aiSessionId: 'conv-42' })
-    await llmChatCompletion({ task: 'memory.split_capture', userId: 'coworker-1', messages: [{ role: 'user', content: 'hi' }] })
-    const withSession = JSON.parse(fetchMockInit(fetchMock, 0).body as string) as Record<string, unknown>
-    const without = JSON.parse(fetchMockInit(fetchMock, 1).body as string) as Record<string, unknown>
-    expect(withSession.session_id).toBe('conv-42')
-    // No caller session: no pinning on a made-up key.
-    expect(without).not.toHaveProperty('session_id')
-  })
-
-  it('eigenInference (Opper) never sends an OpenRouter session_id', async () => {
-    const { isByokBilling } = await import('$lib/server/llm/preferences')
-    vi.mocked(isByokBilling).mockResolvedValue(false)
-    const fetchMock = okFetch()
-    await llmChatCompletion({ task: 'memory.split_capture', userId: 'coworker-1', messages: [{ role: 'user', content: 'hi' }], aiSessionId: 'conv-42' })
-    expect(JSON.parse(fetchMockInit(fetchMock, 0).body as string)).not.toHaveProperty('session_id')
+    expect(JSON.stringify(fetchMockInit(fetchMock, 0))).not.toContain('conv-42')
   })
 
   it('logs prompt, completion, cache-read and cache-write tokens the gateway reported', async () => {
@@ -1129,7 +1116,7 @@ describe('llmCreateTranscription', () => {
     const { isByokBilling } = await import('$lib/server/llm/preferences')
     vi.mocked(isByokBilling).mockResolvedValue(true)
     endpointListed.clear()
-    for (const m of MODEL_POOL) if (m.routes.openrouter) endpointListed.add(m.routes.openrouter)
+    for (const m of MODEL_POOL) if (m.routes.endpoint) endpointListed.add(m.routes.endpoint)
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
     const err = await llmCreateTranscription({
@@ -1495,7 +1482,7 @@ describe('llm client platform AI from hosting (PLATFORM_LLM_*)', () => {
     )
   })
 
-  it("the company's own key (OpenRouter namespace) gets the task's reasoning level as reasoning.effort (openrouter.ai/docs reasoning tokens)", async () => {
+  it("the company's own endpoint gets no reasoning field, so a thinking model keeps its whole allowance", async () => {
     const { isByokBilling } = await import('$lib/server/llm/preferences')
     vi.mocked(isByokBilling).mockResolvedValue(true)
     mockEnv.LLM_BASE_URL = 'https://byok-gw.example/v1'
@@ -1504,24 +1491,13 @@ describe('llm client platform AI from hosting (PLATFORM_LLM_*)', () => {
     vi.stubGlobal('fetch', fetchMock)
     await llmChatCompletion({ task: 'brain.relation_extraction', userId: 'u1', messages: [{ role: 'user', content: 'hi' }], maxTokens: 1000 })
     await llmChatCompletion({ task: 'coworkers.turn', userId: 'u1', messages: [{ role: 'user', content: 'hi' }], maxTokens: 1000 })
-    const first = JSON.parse(String(fetchMockInit(fetchMock, 0)?.body)) as Record<string, unknown>
-    const second = JSON.parse(String(fetchMockInit(fetchMock, 1)?.body)) as Record<string, unknown>
-    expect(first).toMatchObject({ model: '~deepseek/deepseek-flash-latest', reasoning: { effort: 'none' }, max_tokens: 1000 })
-    expect(second).toMatchObject({ reasoning: { effort: 'low' }, max_tokens: 1000 + LOW_REASONING_ALLOWANCE })
-    expect(first).not.toHaveProperty('reasoning_effort')
-  })
-
-  it('gpt-5-mini on the own OpenRouter key gets no effort (its reasoning is mandatory there; "none" is refused)', async () => {
-    const { isByokBilling } = await import('$lib/server/llm/preferences')
-    vi.mocked(isByokBilling).mockResolvedValue(true)
-    mockEnv.LLM_BASE_URL = 'https://byok-gw.example/v1'
-    mockEnv.LLM_API_KEY = 'byok-key'
-    const fetchMock = vi.fn(async () => response(true, 200, { usage: { prompt_tokens: 1, cost: 0.001 }, choices: [] }))
-    vi.stubGlobal('fetch', fetchMock)
-    await llmChatCompletion({ task: 'brain.relation_extraction', userId: 'u1', messages: [{ role: 'user', content: 'hi' }], modelOverride: 'openai/gpt-5-mini' })
-    const body = JSON.parse(String(fetchMockInit(fetchMock, 0)?.body)) as Record<string, unknown>
-    expect(body).not.toHaveProperty('reasoning')
-    expect(body).not.toHaveProperty('reasoning_effort')
+    const allowance = MODEL_POOL.find((m) => m.id === POOL_CHAT)!.reasoningBudget!
+    for (const i of [0, 1]) {
+      const body = JSON.parse(String(fetchMockInit(fetchMock, i)?.body)) as Record<string, unknown>
+      expect(body).toMatchObject({ model: POOL_CHAT, max_tokens: 1000 + allowance })
+      expect(body).not.toHaveProperty('reasoning')
+      expect(body).not.toHaveProperty('reasoning_effort')
+    }
   })
 
   it('the platform AI is the platform path even when the active-provider row says openrouter', async () => {
@@ -1668,7 +1644,7 @@ describe('eigenInference on Opper (PLATFORM_LLM_PROVIDER=opper)', () => {
     mockEnv.LLM_MODEL_EMBEDDING = 'qwen/qwen3-embedding-8b'
   })
 
-  it("chat sends Opper's EU id for the slot's pool model, no OpenRouter session_id, cost from usage.cost", async () => {
+  it("chat sends Opper's EU id for the slot's pool model, no session_id, cost from usage.cost", async () => {
     const fetchMock = vi.fn(async () => json({ usage: { prompt_tokens: 3, cost: 0.0002 }, choices: [] }))
     vi.stubGlobal('fetch', fetchMock)
     await llmChatCompletion({ userId: 'u1', task: 'assistant.turn', messages: [{ role: 'user', content: 'hi' }], aiSessionId: 'conv-1' })
@@ -2032,7 +2008,7 @@ describe('llm client endpoint routing (the endpoint runs the company slots)', ()
   })
 
   it("chat sends the company's chat slot, not the credential's saved free-text model", async () => {
-    mockSequentialDbLimitResults([{ provider: 'endpoint' }], [endpointRow({ modelChat: 'openrouter/chat-model' })])
+    mockSequentialDbLimitResults([{ provider: 'endpoint' }], [endpointRow({ modelChat: 'vendor/chat-model' })])
     const fetchMock = vi.fn(async () => response(true, 200, { usage: { prompt_tokens: 1 }, choices: [] }))
     vi.stubGlobal('fetch', fetchMock)
     await llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }] })
@@ -2126,7 +2102,7 @@ describe('llm client endpoint routing (the endpoint runs the company slots)', ()
   })
 
   it('an embedding model outside the pool fails loud on the first resolution (no silent re-embedding)', async () => {
-    mockSequentialDbLimitResults([{ provider: 'endpoint' }], [endpointRow({ modelEmbedding: 'openrouter/embed-model' })])
+    mockSequentialDbLimitResults([{ provider: 'endpoint' }], [endpointRow({ modelEmbedding: 'vendor/embed-model' })])
     await expect(llmCreateEmbeddings({ task: 'memory.capture_embedding', userId: 'u1', input: 'hello' })).rejects.toThrow(
       /not in the model pool for the embedding slot/,
     )

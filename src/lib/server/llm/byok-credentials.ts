@@ -1,19 +1,24 @@
 import { and, eq } from 'drizzle-orm'
-import { decryptTenantValue, encryptTenantValue } from '$lib/server/crypto/tenant-encryption'
-import { getDb, withDbUser } from '$lib/server/db'
+import { decryptTenantValue } from '$lib/server/crypto/tenant-encryption'
+import { withDbUser } from '$lib/server/db'
 import { llmActiveProvider, llmProviderConfig } from '$lib/server/db/schema'
 import { env } from '$lib/server/env/private-env'
 import { LlmNotConfiguredError } from '$lib/server/llm/errors'
-import { assertNotDockerPlaceholderBaseUrl } from '$lib/server/llm/llm-config-guard'
-import { copilotChatBaseUrl, fetchCopilotAccessToken } from '$lib/server/llm/oauth/github-copilot'
+import { assertEndpointHostAllowed, assertNotDockerPlaceholderBaseUrl } from '$lib/server/llm/llm-config-guard'
 import { BYOK_ENDPOINT_PROVIDER, type LlmProviderKind, type ResolvedLlmConfig } from '$lib/server/llm/types'
 
 /**
  * Bring-your-own-key credentials (Settings → AI → Advanced): the provider rows saved on an
- * account (the company's are on the owner's account, see `company-provider.ts`), decrypted,
- * OAuth tokens rotated. Moved out of llm-client.ts unchanged for CB1, so the slot resolver
+ * account (the company's are on the owner's account, see `company-provider.ts`), decrypted.
+ * Moved out of llm-client.ts unchanged for CB1, so the slot resolver
  * (`slots.ts`) and the gateway share one loader.
  */
+
+/** The provider id the removed GitHub Copilot sign-in saved. */
+const GITHUB_COPILOT_PROVIDER = 'github_copilot'
+
+export const COPILOT_SIGN_IN_REMOVED =
+  'The GitHub Copilot sign-in was removed: it processed data in the US. The owner turns on "Use eigenInference", or saves an endpoint and key under Settings → AI provider → Advanced.'
 
 /**
  * Loads credentials for a specific LLM provider. DB rows take priority over environment variables.
@@ -30,103 +35,9 @@ export async function loadLlmProviderConfig(
       .limit(1)
     if (!loaded?.baseUrl) return null
 
-    const authType = (loaded.authType ?? 'api_key') as 'api_key' | 'oauth'
-    if (authType === 'oauth') {
-      const access = loaded.oauthAccessEncrypted
-        ? await decryptTenantValue({
-            userId,
-            table: 'llm_provider_config',
-            column: 'oauth_access',
-            ciphertext: loaded.oauthAccessEncrypted,
-          })
-        : ''
-      const refresh = loaded.oauthRefreshEncrypted
-        ? await decryptTenantValue({
-            userId,
-            table: 'llm_provider_config',
-            column: 'oauth_refresh',
-            ciphertext: loaded.oauthRefreshEncrypted,
-          })
-        : ''
-      const expiresAtMs = loaded.oauthExpiresAt?.getTime() ?? Number.MAX_SAFE_INTEGER
-
-      // Rotating OAuth: re-exchange the long-lived token when expired and persist the
-      // rotated access token. Non-expiring OAuth (OpenRouter key) passes through.
-      if ((!access || Date.now() >= expiresAtMs) && refresh) {
-        let rotated: {
-          access: string
-          refresh: string
-          expiresAtMs: number
-          meta?: Record<string, unknown> | null
-        }
-        if (provider === 'github_copilot') {
-          const session = await fetchCopilotAccessToken(refresh)
-          rotated = {
-            access: session.access,
-            refresh: session.refresh,
-            expiresAtMs: session.expiresAtMs,
-            meta: { availableModelIds: session.availableModelIds },
-          }
-        } else {
-          rotated = { access, refresh, expiresAtMs: Number.MAX_SAFE_INTEGER, meta: null }
-        }
-        const oauthAccessEncrypted = await encryptTenantValue({
-          userId,
-          table: 'llm_provider_config',
-          column: 'oauth_access',
-          plaintext: rotated.access,
-        })
-        const oauthRefreshEncrypted =
-          rotated.refresh === refresh
-            ? (loaded.oauthRefreshEncrypted ?? null)
-            : await encryptTenantValue({
-                userId,
-                table: 'llm_provider_config',
-                column: 'oauth_refresh',
-                plaintext: rotated.refresh,
-              })
-        await getDb()
-          .update(llmProviderConfig)
-          .set({
-            oauthAccessEncrypted,
-            oauthRefreshEncrypted,
-            oauthExpiresAt: new Date(rotated.expiresAtMs),
-            oauthMeta: rotated.meta ?? loaded.oauthMeta ?? null,
-            updatedAt: new Date(),
-          })
-          .where(
-            and(eq(llmProviderConfig.userId, userId), eq(llmProviderConfig.provider, provider)),
-          )
-        const baseUrl =
-          provider === 'github_copilot'
-            ? copilotChatBaseUrl(rotated.access)
-            : (loaded.baseUrl?.replace(/\/$/, '') ?? '')
-        return {
-          provider,
-          baseUrl,
-          apiKey: rotated.access,
-          modelChat: loaded.modelChat,
-          modelEmbedding: loaded.modelEmbedding,
-        }
-      }
-
-      if (!access) {
-        throw new LlmNotConfiguredError(
-          `${provider} credential needs to be renewed — connect it again under Settings → LLM.`,
-        )
-      }
-
-      const baseUrl =
-        provider === 'github_copilot'
-          ? copilotChatBaseUrl(access)
-          : loaded.baseUrl.replace(/\/$/, '')
-      return {
-        provider,
-        baseUrl,
-        apiKey: access,
-        modelChat: loaded.modelChat,
-        modelEmbedding: loaded.modelEmbedding,
-      }
+    // The only sign-in there ever was: GitHub Copilot's (removed 2026-12-22, it ran in the US).
+    if (loaded.authType === 'oauth' || provider === GITHUB_COPILOT_PROVIDER) {
+      throw new LlmNotConfiguredError(COPILOT_SIGN_IN_REMOVED)
     }
 
     const apiKey = loaded.apiKeyEncrypted
@@ -143,9 +54,11 @@ export async function loadLlmProviderConfig(
   })
 
   if (row?.baseUrl && row.apiKey) {
+    const savedBaseUrl = row.baseUrl.replace(/\/$/, '')
+    assertEndpointHostAllowed(savedBaseUrl)
     return {
       provider,
-      baseUrl: row.baseUrl.replace(/\/$/, ''),
+      baseUrl: savedBaseUrl,
       apiKey: row.apiKey,
       modelChat: row.modelChat?.trim() || null,
       modelEmbedding: row.modelEmbedding?.trim() || null,
@@ -172,6 +85,7 @@ export async function loadLlmProviderConfig(
   }
   const normalizedBaseUrl = baseUrl.replace(/\/$/, '')
   assertNotDockerPlaceholderBaseUrl(normalizedBaseUrl)
+  assertEndpointHostAllowed(normalizedBaseUrl)
   return {
     provider: BYOK_ENDPOINT_PROVIDER,
     baseUrl: normalizedBaseUrl,

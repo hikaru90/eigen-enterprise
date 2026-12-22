@@ -27,7 +27,7 @@
    * - API keys authenticate only /api/mcp and /api/mail/send; MCP needs the
    *   key's "MCP access"; its delete_thought archives, delete_project dismisses.
    * - Capture, enrichment and search go through the gateway to the server's AI
-   *   provider; speech-to-text always goes to OpenRouter (llm-client.ts). Memory's
+   *   provider; speech-to-text goes the same way (llm-client.ts). Memory's
    *   calls say `contentOrigin: 'memory'` (memory-content-origin.spec.ts): the
    *   gateway logs and keeps their model, size, cost and timing — in server logs,
    *   the AI usage log (activity_call_log) — never their text; the server sends PostHog

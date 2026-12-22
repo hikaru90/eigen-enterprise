@@ -4,7 +4,7 @@ import { LlmNotConfiguredError } from './errors'
 
 const KEY = 'sk-very-secret-key'
 const OPPER = { baseUrl: 'https://api.opper.ai/v3/compat', apiKey: KEY }
-const OPENROUTER = { baseUrl: 'https://openrouter.ai/api/v1', apiKey: KEY }
+const GATEWAY = { baseUrl: 'https://gateway.example/v1', apiKey: KEY }
 
 function json(body: unknown) {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
@@ -34,11 +34,11 @@ beforeEach(() => resetEndpointModelsCache())
 describe('endpointModelIds (GET {baseUrl}/models, OpenAI v1)', () => {
   it('lists the ids the endpoint serves, asking with the key as a bearer token', async () => {
     const fetchFn = provider(['qwen/qwen3-embedding-8b', 'openai/gpt-5-mini', '', 42])
-    const ids = await endpointModelIds(OPENROUTER, fetchFn)
+    const ids = await endpointModelIds(GATEWAY, fetchFn)
     expect([...ids]).toEqual(['qwen/qwen3-embedding-8b', 'openai/gpt-5-mini'])
     expect(fetchFn).toHaveBeenCalledTimes(1)
     expect(fetchFn).toHaveBeenCalledWith(
-      'https://openrouter.ai/api/v1/models',
+      'https://gateway.example/v1/models',
       expect.objectContaining({ headers: expect.objectContaining({ authorization: `Bearer ${KEY}` }) }),
     )
   })
@@ -71,21 +71,21 @@ describe('endpointModelIds (GET {baseUrl}/models, OpenAI v1)', () => {
     let t = 1_000
     const now = () => t
     const fetchFn = provider(['a/b'])
-    await endpointModelIds({ ...OPENROUTER, baseUrl: 'https://openrouter.ai/api/v1/' }, fetchFn, now)
-    expect(fetchFn).toHaveBeenLastCalledWith('https://openrouter.ai/api/v1/models', expect.anything())
-    await endpointModelIds(OPENROUTER, fetchFn, now)
+    await endpointModelIds({ ...GATEWAY, baseUrl: 'https://gateway.example/v1/' }, fetchFn, now)
+    expect(fetchFn).toHaveBeenLastCalledWith('https://gateway.example/v1/models', expect.anything())
+    await endpointModelIds(GATEWAY, fetchFn, now)
     expect(fetchFn).toHaveBeenCalledTimes(1)
     // another base URL is its own entry
     await endpointModelIds({ baseUrl: 'https://gateway.example/v1', apiKey: KEY }, fetchFn, now)
     expect(fetchFn).toHaveBeenCalledTimes(2)
     t += ENDPOINT_MODELS_TTL_MS
-    await endpointModelIds(OPENROUTER, fetchFn, now)
+    await endpointModelIds(GATEWAY, fetchFn, now)
     expect(fetchFn).toHaveBeenCalledTimes(3)
   })
 
   it('a non-OK answer, a body without a data list, or a network error fails loud and is not cached; the key is never in the message', async () => {
     const failures: Array<[() => Promise<Response>, RegExp]> = [
-      [async () => new Response('nope', { status: 401 }), /answered 401 to https:\/\/openrouter\.ai\/api\/v1\/models/],
+      [async () => new Response('nope', { status: 401 }), /answered 401 to https:\/\/gateway\.example\/v1\/models/],
       [async () => new Response(JSON.stringify({ models: [] }), { status: 200 }), /no "data" list/],
       [async () => new Response('not json', { status: 200 }), /no "data" list/],
       [
@@ -97,12 +97,12 @@ describe('endpointModelIds (GET {baseUrl}/models, OpenAI v1)', () => {
     ]
     for (const [answer, message] of failures) {
       const fetchFn = vi.fn(answer)
-      const err = await endpointModelIds(OPENROUTER, fetchFn).catch((e: unknown) => e)
+      const err = await endpointModelIds(GATEWAY, fetchFn).catch((e: unknown) => e)
       expect(err).toBeInstanceOf(LlmNotConfiguredError)
       expect((err as Error).message).toMatch(message)
       expect((err as Error).message).not.toContain(KEY)
       // not cached: the next call asks again
-      await endpointModelIds(OPENROUTER, fetchFn).catch(() => undefined)
+      await endpointModelIds(GATEWAY, fetchFn).catch(() => undefined)
       expect(fetchFn).toHaveBeenCalledTimes(2)
     }
   })

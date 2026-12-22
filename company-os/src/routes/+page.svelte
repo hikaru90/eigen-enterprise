@@ -4,7 +4,7 @@
 	type UiMessage = { role: 'agent' | 'founder'; text: string; kind: 'text' | 'question' | 'choices' };
 
 	const PRESETS = [
-		{ name: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', modelHint: 'e.g. anthropic/claude-sonnet-4.5' },
+		{ name: 'Opper', baseUrl: 'https://api.opper.ai/v3/compat', modelHint: 'e.g. mistral/deepseek-v4-1-flash-1017' },
 		{ name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', modelHint: 'e.g. gpt-4.1-mini' },
 		{ name: 'Custom (OpenAI-compatible)', baseUrl: '', modelHint: 'any OpenAI-compatible base URL' }
 	];

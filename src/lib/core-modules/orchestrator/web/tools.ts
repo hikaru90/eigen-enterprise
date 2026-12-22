@@ -12,8 +12,8 @@ import { ORCHESTRATOR_MODULE_ID } from '../manifest'
 /**
  * The AI's browser (wish 133f8e82: "let the AI co-workers open links … no browser, no web
  * search"): web.fetch opens one public URL and returns its readable text (an image or PDF is
- * looked at by a vision model through the gateway), web.search searches the web through the
- * gateway (OpenRouter's web search). Both are reads, for people, co-workers (role member) and
+ * looked at by a vision model through the gateway), web.search searches the web with
+ * Linkup (llm/web-search.ts). Both are reads, for people, co-workers (role member) and
  * agents; every model call they make goes through the gateway onto the cost ledger.
  */
 
@@ -111,7 +111,7 @@ export function createWebTools(opts: { ports?: () => Promise<WebToolPorts> } = {
       name: 'web.search',
       module: ORCHESTRATOR_MODULE_ID,
       summary:
-        'Search the web (query; max_results 1–10, default 5): a short answer from the results and the sources it cites (title, url, snippet). Open a source with web.fetch. Runs on OpenRouter web search; on another provider it says what to switch on.',
+        'Search the web (query; max_results 1–10, default 5): a short answer from the results and the sources it cites (title, url, snippet). Open a source with web.fetch. Runs on Linkup; without a Linkup key on the server it says so.',
       auditClass: 'read',
       inputSchema: searchInput,
       permission: { roles },

@@ -5,7 +5,7 @@ import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { appDbAsyncLocal, type AppDatabase } from '$lib/server/db/context'
 import { liveLlmDecideDeps, llmDecide, type LlmDecideDeps } from '$lib/server/llm/llm-decide'
-import { mockDecision } from '../../../../scripts/mock-gateway-decisions.mjs'
+import { OPPER_COMPAT_PREFIX, OPPER_DECISIONS_PATH, mockOpperDecision } from '../../../../scripts/mock-gateway-opper.mjs'
 import { decide } from './decide'
 import { decisionKindCatalog, defineDecisionKind } from './kind'
 import { decisionsPort } from './service'
@@ -39,13 +39,13 @@ describe.skipIf(!url)('decision log (Postgres) + llmDecide against the mock deci
       let raw = ''
       req.on('data', (c) => (raw += c))
       req.on('end', () => {
-        const { status, body } = req.url === '/alpha/decisions' ? mockDecision(JSON.parse(raw)) : { status: 404, body: {} }
-        res.writeHead(status, { 'content-type': 'application/json' })
+        const { status, headers, body } = req.url === OPPER_DECISIONS_PATH ? mockOpperDecision(JSON.parse(raw)) : { status: 404, headers: {}, body: {} }
+        res.writeHead(status, { 'content-type': 'application/json', ...headers })
         res.end(JSON.stringify(body))
       })
     })
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}${OPPER_COMPAT_PREFIX}`
   })
 
   afterAll(async () => {
@@ -59,7 +59,7 @@ describe.skipIf(!url)('decision log (Postgres) + llmDecide against the mock deci
       slot: 'decision',
       source: 'byok',
       model: 'ovhcloud/clef-flash',
-      pool: 'openrouter',
+      pool: 'opper',
       route: 'ovhcloud/clef-flash',
       config: { provider: 'endpoint', baseUrl: base, apiKey: 'mock', ruleChat: null, ruleEmbedding: null, modelChat: null, modelEmbedding: null },
     }),

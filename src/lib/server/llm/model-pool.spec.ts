@@ -30,10 +30,10 @@ describe('the model pool', () => {
   })
 
   it('recommends exactly one model per slot per provider wherever it serves the slot, and only a model it serves', () => {
-    expect(POOL_PROVIDERS).toEqual(['openrouter', 'opper'])
+    expect(POOL_PROVIDERS).toEqual(['endpoint', 'opper'])
     const served: Record<(typeof POOL_PROVIDERS)[number], readonly string[]> = {
       opper: ['chat', 'stt', 'tts', 'decision', 'embedding'],
-      openrouter: ['chat', 'embedding'],
+      endpoint: ['chat', 'embedding'],
     }
     for (const provider of POOL_PROVIDERS) {
       for (const slot of MODEL_SLOTS) {
@@ -53,25 +53,25 @@ describe('the model pool', () => {
 
   it('holds no model without an EU route (owner, 2026-12-16: no data in the US) except pinned-only ones; speech and decisions are Opper only', () => {
     for (const m of MODEL_POOL.filter((m) => !m.pinnedOnly)) expect(m.routes.opper, m.id).toBeDefined()
-    for (const slot of ['stt', 'tts', 'decision'] as const) expect(poolFor(slot, 'openrouter'), slot).toEqual([])
-    expect(recommendedModel('chat', 'openrouter')).toBe('~deepseek/deepseek-flash-latest')
-    expect(recommendedModel('embedding', 'openrouter')).toBe('qwen/qwen3-embedding-8b')
+    for (const slot of ['stt', 'tts', 'decision'] as const) expect(poolFor(slot, 'endpoint'), slot).toEqual([])
+    expect(recommendedModel('chat', 'endpoint')).toBe('~deepseek/deepseek-flash-latest')
+    expect(recommendedModel('embedding', 'endpoint')).toBe('qwen/qwen3-embedding-8b')
     expect(MODEL_POOL.filter((m) => m.slot === 'embedding').map((m) => m.id)).toEqual(['qwen/qwen3-embedding-8b', 'openai/text-embedding-3-small'])
   })
 
   it('text-embedding-3-small only in very few cases (owner, 2026-12-17): kept for installs pinned to it, never offered or picked, never on eigenInference', () => {
     const small = MODEL_POOL.find((m) => m.id === 'openai/text-embedding-3-small')
-    expect(small).toMatchObject({ slot: 'embedding', pinnedOnly: true, routes: { openrouter: 'openai/text-embedding-3-small' } })
+    expect(small).toMatchObject({ slot: 'embedding', pinnedOnly: true, routes: { endpoint: 'openai/text-embedding-3-small' } })
     expect(small?.routes.opper).toBeUndefined()
     expect(small?.recommendedOn).toBeUndefined()
     expect(MODEL_POOL.filter((m) => m.pinnedOnly).map((m) => m.id)).toEqual(['openai/text-embedding-3-small'])
     expect(isPoolModel('embedding', 'openai/text-embedding-3-small')).toBe(true)
-    for (const p of ['opper', 'openrouter'] as const) expect(poolFor('embedding', p).map((m) => m.id)).toEqual(['qwen/qwen3-embedding-8b'])
+    for (const p of ['opper', 'endpoint'] as const) expect(poolFor('embedding', p).map((m) => m.id)).toEqual(['qwen/qwen3-embedding-8b'])
     expect(() => providerRoute('embedding', 'openai/text-embedding-3-small', 'opper')).toThrow(ModelNotServedError)
     // an endpoint listing only it offers nothing to pick; an install already pinned to it still routes there
     const onlySmall = new Set(['openai/text-embedding-3-small'])
     expect(endpointPool('embedding', onlySmall)).toEqual([])
-    expect(endpointRouteFor('embedding', 'openai/text-embedding-3-small', onlySmall)).toEqual({ provider: 'openrouter', route: 'openai/text-embedding-3-small' })
+    expect(endpointRouteFor('embedding', 'openai/text-embedding-3-small', onlySmall)).toEqual({ provider: 'endpoint', route: 'openai/text-embedding-3-small' })
   })
 
   it('carries the owner-decided models on Opper (2026-11-27): Voxtral speech, clef-flash decisions, all EU', () => {
@@ -83,7 +83,7 @@ describe('the model pool', () => {
     for (const id of ['mistral/voxtral-mini-transcribe-3-0', 'mistral/voxtral-mini-tts-3-0', 'ovhcloud/clef-flash']) {
       const entry = MODEL_POOL.find((m) => m.id === id)
       expect(entry, id).toMatchObject({ vettedOn: '2026-11-27', routes: { opper: id } })
-      expect(entry!.routes.openrouter, id).toBeUndefined()
+      expect(entry!.routes.endpoint, id).toBeUndefined()
     }
   })
 
@@ -101,17 +101,17 @@ describe('the model pool', () => {
     })
   })
 
-  it('keeps OpenRouter on the ids it always routed by (a pool id is its OpenRouter id)', () => {
-    for (const m of MODEL_POOL) if (m.routes.openrouter) expect(m.routes.openrouter).toBe(m.id)
-    expect(providerRoute('chat', 'openai/gpt-5-mini', 'openrouter')).toBe('openai/gpt-5-mini')
+  it('an own endpoint routes by the canonical ids (a pool id is its endpoint route)', () => {
+    for (const m of MODEL_POOL) if (m.routes.endpoint) expect(m.routes.endpoint).toBe(m.id)
+    expect(providerRoute('chat', 'openai/gpt-5-mini', 'endpoint')).toBe('openai/gpt-5-mini')
   })
 
   it('a pool model the provider does not serve fails loud, telling the owner to pick another in Settings → AI', () => {
     expect(providerRoute('stt', 'mistral/voxtral-mini-transcribe-3-0', 'opper')).toBe('mistral/voxtral-mini-transcribe-3-0')
-    expect(() => providerRoute('stt', 'mistral/voxtral-mini-transcribe-3-0', 'openrouter')).toThrow(ModelNotServedError)
-    expect(() => providerRoute('tts', 'mistral/voxtral-mini-tts-3-0', 'openrouter')).toThrow(ModelNotServedError)
-    expect(() => providerRoute('decision', 'ovhcloud/clef-flash', 'openrouter')).toThrow(
-      /"ovhcloud\/clef-flash" is not available on OpenRouter for the decision slot.*Settings → AI/,
+    expect(() => providerRoute('stt', 'mistral/voxtral-mini-transcribe-3-0', 'endpoint')).toThrow(ModelNotServedError)
+    expect(() => providerRoute('tts', 'mistral/voxtral-mini-tts-3-0', 'endpoint')).toThrow(ModelNotServedError)
+    expect(() => providerRoute('decision', 'ovhcloud/clef-flash', 'endpoint')).toThrow(
+      /"ovhcloud\/clef-flash" is not available on your own endpoint for the decision slot.*Settings → AI/,
     )
     expect(() => providerRoute('embedding', 'qwen/qwen3-embedding-8b', 'opper')).not.toThrow()
     // outside the pool is still its own error
@@ -122,7 +122,7 @@ describe('the model pool', () => {
     for (const m of MODEL_POOL.filter((x) => x.slot === 'chat')) {
       for (const provider of POOL_PROVIDERS) expect(isServedOn('chat', m.id, provider), `${m.id} on ${provider}`).toBe(true)
     }
-    expect(chatModels().map((m) => m.id)).toEqual(poolFor('chat', 'openrouter').map((m) => m.id))
+    expect(chatModels().map((m) => m.id)).toEqual(poolFor('chat', 'endpoint').map((m) => m.id))
     expect(chatModels()[0]).toMatchObject({ id: '~deepseek/deepseek-flash-latest', recommended: true })
   })
 
@@ -145,10 +145,10 @@ describe('the model pool', () => {
   })
 
   it('lists a slot for a provider: only what it serves, its recommendation first', () => {
-    const chat = poolFor('chat', 'openrouter')
-    expect(chat[0]!.recommendedOn).toContain('openrouter')
+    const chat = poolFor('chat', 'endpoint')
+    expect(chat[0]!.recommendedOn).toContain('endpoint')
     expect(chat.every((m) => m.slot === 'chat')).toBe(true)
-    expect(poolFor('stt', 'openrouter').map((m) => m.id)).toEqual([])
+    expect(poolFor('stt', 'endpoint').map((m) => m.id)).toEqual([])
     expect(poolFor('stt', 'opper').map((m) => m.id)).toEqual(['mistral/voxtral-mini-transcribe-3-0'])
     expect(poolFor('decision', 'opper').map((m) => m.id)).toEqual(['ovhcloud/clef-flash'])
     expect(poolFor('embedding', 'opper').map((m) => m.id)).toEqual(['qwen/qwen3-embedding-8b'])
@@ -164,7 +164,7 @@ describe('the model pool', () => {
       expect(entry, id).toMatchObject({ slot: 'chat', vettedOn: '2026-11-23' })
       expect(entry?.recommendedOn, id).toBeUndefined()
     }
-    const families = new Set(poolFor('chat', 'openrouter').map((m) => m.id.replace(/^~/, '').split('/')[0]))
+    const families = new Set(poolFor('chat', 'endpoint').map((m) => m.id.replace(/^~/, '').split('/')[0]))
     expect([...families].sort()).toEqual(['deepseek', 'mistralai', 'openai', 'qwen'])
   })
 
@@ -179,7 +179,7 @@ describe('the model pool', () => {
   })
 
   it('keeps the chat recommendation where it was: the widened pool adds choices, not a new default', () => {
-    expect(recommendedModel('chat', 'openrouter')).toBe('~deepseek/deepseek-flash-latest')
+    expect(recommendedModel('chat', 'endpoint')).toBe('~deepseek/deepseek-flash-latest')
   })
 
   it('declares supportsTemperature: false and maxTools: 128 on openai/gpt-5-mini and defaults others to true / null', () => {
@@ -205,27 +205,27 @@ describe('the model pool', () => {
 
 describe("the company's own endpoint (GET /models decides the route)", () => {
   const opperIds = new Set(MODEL_POOL.flatMap((m) => (m.routes.opper ? [m.routes.opper] : [])))
-  const openRouterIds = new Set(MODEL_POOL.flatMap((m) => (m.routes.openrouter ? [m.routes.openrouter] : [])))
+  const canonicalIds = new Set(MODEL_POOL.flatMap((m) => (m.routes.endpoint ? [m.routes.endpoint] : [])))
 
   it('routes a pool model by the route id the endpoint lists, in that namespace', () => {
     expect(endpointRouteFor('embedding', 'qwen/qwen3-embedding-8b', opperIds)).toEqual({ provider: 'opper', route: 'ovhcloud/Qwen3-Embedding-8B' })
-    expect(endpointRouteFor('embedding', 'qwen/qwen3-embedding-8b', openRouterIds)).toEqual({ provider: 'openrouter', route: 'qwen/qwen3-embedding-8b' })
+    expect(endpointRouteFor('embedding', 'qwen/qwen3-embedding-8b', canonicalIds)).toEqual({ provider: 'endpoint', route: 'qwen/qwen3-embedding-8b' })
     expect(endpointRouteFor('decision', 'ovhcloud/clef-flash', opperIds)).toEqual({ provider: 'opper', route: 'ovhcloud/clef-flash' })
   })
 
   it('takes the first namespace (POOL_PROVIDERS order) when the endpoint lists both route ids', () => {
-    const both = new Set([...opperIds, ...openRouterIds])
-    expect(endpointRouteFor('chat', '~deepseek/deepseek-flash-latest', both)).toEqual({ provider: 'openrouter', route: '~deepseek/deepseek-flash-latest' })
+    const both = new Set([...opperIds, ...canonicalIds])
+    expect(endpointRouteFor('chat', '~deepseek/deepseek-flash-latest', both)).toEqual({ provider: 'endpoint', route: '~deepseek/deepseek-flash-latest' })
   })
 
   it('matches exact ids only: null when none of the routes is listed, never a near name', () => {
-    expect(endpointRouteFor('decision', 'ovhcloud/clef-flash', openRouterIds)).toBeNull()
+    expect(endpointRouteFor('decision', 'ovhcloud/clef-flash', canonicalIds)).toBeNull()
     expect(endpointRouteFor('embedding', 'qwen/qwen3-embedding-8b', new Set(['ovhcloud/qwen3-embedding-8b', 'qwen/qwen3-embedding-8b:free']))).toBeNull()
     expect(() => endpointRouteFor('chat', 'vendor/unvetted', opperIds)).toThrow(ModelNotInPoolError)
   })
 
   it('lists the pool models an endpoint lists for a slot, a recommended model first', () => {
-    expect(endpointPool('decision', openRouterIds)).toEqual([])
+    expect(endpointPool('decision', canonicalIds)).toEqual([])
     expect(endpointPool('stt', opperIds).map((m) => m.id)).toEqual(['mistral/voxtral-mini-transcribe-3-0'])
     const chat = endpointPool('chat', new Set(['mistral:eu/mistral-large-4', 'mistral/deepseek-v4-1-flash-1017']))
     expect(chat.map((m) => m.id)).toEqual(['~deepseek/deepseek-flash-latest', 'mistralai/mistral-large-4-0'])
@@ -245,8 +245,8 @@ describe('vision (images and PDFs, vision.ts)', () => {
 
   it('keeps a chat model that reads images; routes a text-only one to the pick', async () => {
     const { visionModel } = await import('./model-pool')
-    expect(visionModel('openai/gpt-5-mini', 'openrouter')).toBe('openai/gpt-5-mini')
-    expect(visionModel('~deepseek/deepseek-flash-latest', 'openrouter')).toBe('mistralai/mistral-large-4-0')
+    expect(visionModel('openai/gpt-5-mini', 'endpoint')).toBe('openai/gpt-5-mini')
+    expect(visionModel('~deepseek/deepseek-flash-latest', 'endpoint')).toBe('mistralai/mistral-large-4-0')
     expect(visionModel('~deepseek/deepseek-flash-latest', 'opper')).toBe('mistralai/mistral-large-4-0')
     expect(visionModel('qwen/qwen3.8-flash', 'opper')).toBe('mistralai/mistral-large-4-0')
   })
@@ -281,9 +281,9 @@ describe('reasoning effort on the wire (owner, 2026-12-15: thinking is billed as
     expect(chatReasoning(deepseek, 'opper', 'low')).toEqual({ applied: 'low', body: { reasoning_effort: 'low' } })
   })
 
-  it('OpenRouter takes reasoning.effort', () => {
-    expect(chatReasoning(deepseek, 'openrouter', 'none')).toEqual({ applied: 'none', body: { reasoning: { effort: 'none' } } })
-    expect(chatReasoning(deepseek, 'openrouter', 'low')).toEqual({ applied: 'low', body: { reasoning: { effort: 'low' } } })
+  it("a company's own endpoint gets no effort field: there is none every gateway takes", () => {
+    for (const effort of ['none', 'low'] as const) expect(chatReasoning(deepseek, 'endpoint', effort)).toEqual({ applied: 'model-default', body: {} })
+    for (const m of MODEL_POOL) expect(m.reasoningEffortOn ?? [], m.id).not.toContain('endpoint')
   })
 
   it('model-default sends nothing, and the model keeps its whole allowance', () => {
@@ -295,8 +295,8 @@ describe('reasoning effort on the wire (owner, 2026-12-15: thinking is billed as
     // A company's own provider outside the pool's namespace (no pool model, no pool provider).
     expect(chatReasoning(null, null, 'none')).toEqual(asIs)
     expect(chatReasoning('mistralai/mistral-large-4-0', 'opper', 'none')).toEqual(asIs)
-    // gpt-5-mini: reasoning is mandatory on OpenRouter (no "none"); qwen3.8-flash takes no effort.
-    expect(chatReasoning('openai/gpt-5-mini', 'openrouter', 'none')).toEqual(asIs)
+    // gpt-5-mini and qwen3.8-flash: no verified effort field.
+    expect(chatReasoning('openai/gpt-5-mini', 'endpoint', 'none')).toEqual(asIs)
     expect(chatReasoning('qwen/qwen3.8-flash', 'opper', 'low')).toEqual(asIs)
   })
 

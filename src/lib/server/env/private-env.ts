@@ -49,24 +49,17 @@ export type ExtendedPrivateEnv = typeof kitEnv & {
   MODULE_HUB_URL?: string
   /** On the hub box only: the module receipt key, base64 DER PKCS#8 Ed25519 (an ee secret; §6.3). */
   MODULE_HUB_SIGNING_KEY?: string
-  OAUTH_ANTHROPIC_API_BASE_URL?: string
-  OAUTH_ANTHROPIC_AUTHORIZE_URL?: string
-  OAUTH_ANTHROPIC_TOKEN_URL?: string
-  OAUTH_GITHUB_API_BASE_URL?: string
-  OAUTH_GITHUB_BASE_URL?: string
-  OAUTH_OPENAI_AUTH_BASE_URL?: string
-  OAUTH_OPENAI_CODEX_BASE_URL?: string
   PASSKEY_ORIGIN?: string
   /** The platform AI from hosting (ee sets all four from the fleet's platformAi; llm/platform-ai.ts). */
   PLATFORM_LLM_BASE_URL?: string
   PLATFORM_LLM_API_KEY?: string
   PLATFORM_LLM_MODEL_CHAT?: string
   PLATFORM_LLM_MODEL_EMBEDDING?: string
-  /** Who serves it: openrouter | opper; absent = openrouter (fleet protocol v1). */
+  /** Who serves it: opper only; required with the four above (llm/platform-ai.ts). */
   PLATFORM_LLM_PROVIDER?: string
   /** The box's usage tag at the provider (fleet platformAi.usageTag); optional (llm/platform-ai.ts). */
   PLATFORM_LLM_USAGE_TAG?: string
-  /** The hosting's Linkup key for web.search on eigenInference (fleet platformAi.searchLinkupApiKey); absent = none. */
+  /** The server's Linkup key for web.search (hosted: fleet platformAi.searchLinkupApiKey); absent = no web search. */
   PLATFORM_SEARCH_LINKUP_API_KEY?: string
   /** How the hosting invoices eigenInference (fleet desired.aiUsage); all three or none (ai-usage/billing-env.ts). */
   EE_AI_BILLING_MARKUP?: string

@@ -3,7 +3,7 @@ import { fetchMockInit, fetchMockUrl } from '$lib/test/vitest-mock-call'
 
 /**
  * Acceptance case for CB1 (Ony, Contribute 19cf0d97, os.cerberusblue.com 2026-11-20):
- * a self-hosted box with no AI env at all; the company runs on the owner's own OpenRouter key
+ * a self-hosted box with no AI env at all; the company runs on the owner's own key
  * (billing mode byok on the owner, chat model saved, no embedding model). A member (admin
  * Ony, billing mode left at the default) captures a thought; the enrich worker's first gateway
  * call is the thought's embedding (`enrich-queued-thought.ts` → `createThoughtEmbedding`), made
@@ -24,7 +24,7 @@ const { mockEnv, ownerRows, pinned, decryptMock } = vi.hoisted(() => ({
       {
         userId: 'owner-olga',
         provider: 'endpoint',
-        baseUrl: 'https://openrouter.ai/api/v1',
+        baseUrl: 'https://gateway.example/v1',
         apiKey: '',
         apiKeyEncrypted: 'sealed',
         authType: 'api_key',
@@ -34,7 +34,7 @@ const { mockEnv, ownerRows, pinned, decryptMock } = vi.hoisted(() => ({
     ],
   },
   pinned: { model: null as string | null },
-  decryptMock: vi.fn(async () => 'sk-or-owner'),
+  decryptMock: vi.fn(async () => 'sk-owner'),
 }))
 
 vi.mock('$lib/server/env/private-env', () => ({ env: mockEnv }))
@@ -101,7 +101,7 @@ vi.mock('$lib/server/crypto/tenant-encryption', () => ({
   encryptTenantValue: vi.fn(),
 }))
 vi.mock('$lib/server/activity/log-call', () => ({ logActivityCall: vi.fn() }))
-// The owner's OpenRouter key lists OpenRouter's ids (GET /models, endpoint-models.ts): the embedding model's among them.
+// The owner's endpoint lists the pool's canonical ids (GET /models, endpoint-models.ts): the embedding model's among them.
 vi.mock('$lib/server/llm/endpoint-models', () => ({
   endpointModelIds: async () => new Set(['~deepseek/deepseek-flash-latest', 'qwen/qwen3-embedding-8b']),
   resetEndpointModelsCache: () => {},
@@ -120,7 +120,7 @@ describe("a member's Memory ingest runs on the company's AI, not on the member's
     decryptMock.mockClear()
   })
 
-  it("embeds Ony's thought with the owner's OpenRouter key and the install's pinned embedding model", async () => {
+  it("embeds Ony's thought with the owner's key and the install's pinned embedding model", async () => {
     const fetchMock = vi.fn(async () => embeddingResponse())
     vi.stubGlobal('fetch', fetchMock)
 
@@ -128,9 +128,9 @@ describe("a member's Memory ingest runs on the company's AI, not on the member's
 
     expect(vector).toHaveLength(1536)
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(fetchMockUrl(fetchMock)).toBe('https://openrouter.ai/api/v1/embeddings')
+    expect(fetchMockUrl(fetchMock)).toBe('https://gateway.example/v1/embeddings')
     const init = fetchMockInit(fetchMock)
-    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer sk-or-owner')
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer sk-owner')
     const body = JSON.parse(String(init.body)) as { model: string }
     // the install had no embedding model anywhere: the pool's pick is pinned for good
     expect(body.model).toBe('qwen/qwen3-embedding-8b')

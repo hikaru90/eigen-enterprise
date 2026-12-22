@@ -235,7 +235,7 @@
               type="url"
               name="baseUrl"
               value={data.endpoint.baseUrl}
-              placeholder="https://openrouter.ai/api/v1"
+              placeholder="https://api.opper.ai/v3/compat"
               class="font-mono"
               required
             />

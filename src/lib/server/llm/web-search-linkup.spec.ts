@@ -1,20 +1,10 @@
-import type { SlotTarget } from './slots'
 import type { AddressInfo } from 'node:net'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { LlmNotConfiguredError } from './errors'
 import { LINKUP_SEARCH_USD, LINKUP_MODEL, LINKUP_SEARCH_URL, type LinkupLogEntry } from './linkup'
 import { readPlatformSearchLinkupKey } from './platform-ai'
 import { llmWebSearch, type WebSearchDeps } from './web-search'
-
-const opper: SlotTarget = {
-  slot: 'chat',
-  source: 'eigeninference',
-  config: { provider: 'platform', baseUrl: 'https://api.opper.ai/v3/compat', apiKey: 'sk-OPPER', ruleChat: null, ruleEmbedding: null, modelChat: null, modelEmbedding: null },
-  model: '~deepseek/deepseek-flash-latest',
-  pool: 'opper',
-  route: null,
-}
 
 let server: Server | undefined
 afterEach(() => new Promise<void>((r) => (server ? server.close(() => r()) : r())))
@@ -31,17 +21,15 @@ async function fakeLinkup(status: number, body: string): Promise<{ url: string; 
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/search`, seen }
 }
 
-function deps(url: string, key: string | null, logs: Array<[string, LinkupLogEntry]>, complete = vi.fn()): WebSearchDeps {
+function deps(url: string, key: string | null, logs: Array<[string, LinkupLogEntry]>): WebSearchDeps {
   return {
-    resolveChat: async () => opper,
-    complete,
     linkupKey: () => key,
     capCheck: async () => {},
     linkup: { url, fetch: (...a) => fetch(...a), now: () => 1000, logCall: async (u, e) => void logs.push([u, e]) },
   }
 }
 
-describe('web.search on eigenInference (Opper) via Linkup', () => {
+describe('web.search runs on Linkup with the server key, whatever AI the company runs on', () => {
   it('goes to the Linkup search endpoint', () => {
     expect(LINKUP_SEARCH_URL).toBe('https://api.linkup.so/v1/search')
   })
@@ -59,8 +47,7 @@ describe('web.search on eigenInference (Opper) via Linkup', () => {
       }),
     )
     const logs: Array<[string, LinkupLogEntry]> = []
-    const complete = vi.fn()
-    const out = await llmWebSearch({ userId: 'u1', query: ' kindred ', maxResults: 50 }, deps(linkup.url, 'lk-SECRET', logs, complete))
+    const out = await llmWebSearch({ userId: 'u1', query: ' kindred ', maxResults: 50 }, deps(linkup.url, 'lk-SECRET', logs))
     expect(out).toEqual({
       answer: 'Kindred builds websites.',
       results: [
@@ -68,7 +55,6 @@ describe('web.search on eigenInference (Opper) via Linkup', () => {
         { url: 'https://kindred.example/blog', title: 'Blog', snippet: 'News.' },
       ],
     })
-    expect(complete).not.toHaveBeenCalled()
     expect(linkup.seen).toEqual([{ auth: 'Bearer lk-SECRET', body: { q: 'kindred', depth: 'standard', outputType: 'sourcedAnswer', maxResults: 10 } }])
     expect(logs).toHaveLength(1)
     const [user, row] = logs[0]!
@@ -104,7 +90,7 @@ describe('web.search on eigenInference (Opper) via Linkup', () => {
     expect(logs).toHaveLength(0)
   })
 
-  it('checks the member daily cap before searching', async () => {
+  it('checks the spending caps before searching', async () => {
     const linkup = await fakeLinkup(200, '{"answer":"","sources":[]}')
     const d = deps(linkup.url, 'k', [])
     d.capCheck = async () => {

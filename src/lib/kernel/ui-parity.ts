@@ -809,8 +809,6 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/push/unsubscribe POST': transport(PUSH),
 
   // ─── Onboarding ───────────────────────────────────────────────────────────
-  '/api/onboarding/copilot/poll POST': human(PROVIDER_SECRET),
-  '/api/onboarding/copilot/start POST': human(PROVIDER_SECRET),
   '/api/onboarding/mail POST': human(PROVIDER_SECRET),
   '/api/onboarding/provider POST': human(PROVIDER_SECRET),
   '/api/onboarding/test-provider POST': human(PROVIDER_SECRET),

@@ -838,7 +838,8 @@ export const officialSdkAgentRuntime: Sdk.ModuleAgentRuntimeService = {
   models: {
     chatModels: () => chatModels(),
     notInChatPool: (model) => (isPoolModel('chat', model) ? null : new ModelNotInPoolError('chat', model).message),
-    recommendedChat: (provider) => recommendedModel('chat', provider),
+    // `openrouter`: the old name modules still pass for a company's own endpoint (never a call to OpenRouter).
+    recommendedChat: (provider) => recommendedModel('chat', provider === 'openrouter' ? 'endpoint' : provider),
   },
   modelFailures: {
     facing: (message, eigenInference) => facingErrorMessage(message, { eigenInference }),
@@ -925,7 +926,7 @@ export type _SdkConformanceCoworkersIdentity = [
   Assert<Same<Sdk.CoworkerStagedAvatar, import('$lib/server/profile/avatar').StagedAvatar>>,
   Assert<import('$lib/server/memory/assigned-tasks/service').AssignedTaskView extends Sdk.CoworkerAssignedTask ? true : false>,
   Assert<Same<import('../../../contracts/sdk/official/published/coworkers/ports').CoworkerTaskEvent, import('$lib/server/memory/assigned-tasks/service').CoworkerTaskEvent>>,
-  Assert<Same<Parameters<Sdk.CoworkerModels['recommendedChat']>[0], import('$lib/server/llm/model-pool').PoolProvider>>,
+  Assert<Same<Parameters<Sdk.CoworkerModels['recommendedChat']>[0], import('$lib/server/llm/model-pool').PoolProvider | 'openrouter'>>,
   Assert<Same<Sdk.CoworkerWeekday, import('$lib/server/memory/reminders/schedule').Weekday>>,
   Assert<Same<Sdk.CoworkerWeeklySchedule, import('$lib/server/memory/reminders/schedule').WeeklySchedule>>,
 ]

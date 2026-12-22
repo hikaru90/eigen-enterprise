@@ -3,7 +3,7 @@ import { MOCK_DECISION_COST_USD, mockDecision } from './mock-gateway-decisions.m
 
 const question = (criteria: Record<string, string>) => ({ type: 'choice', instructions: 'Which?', criteria })
 
-describe('mockDecision (OpenRouter Decisions API shape)', () => {
+describe('mockDecision', () => {
   it('answers every question with its first choice, certain, with the provider-reported cost', () => {
     const out = mockDecision({
       model: 'ovhcloud/clef-flash',

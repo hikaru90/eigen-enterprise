@@ -410,7 +410,7 @@ export function assistantMessageFromGatewayResponse(
   if (!choice) throw new Error('gateway response has no choices[0]')
   const message = (choice.message ?? {}) as {
     content?: unknown
-    /** The model's reasoning: DeepSeek's field, and OpenRouter-style providers' `reasoning`. */
+    /** The model's reasoning: DeepSeek's field, and other providers' `reasoning`. */
     reasoning_content?: unknown
     reasoning?: unknown
     tool_calls?: RawToolCall[]

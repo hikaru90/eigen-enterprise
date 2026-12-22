@@ -4,8 +4,7 @@ import { LlmNotConfiguredError } from './errors'
  * The model ids the company's own endpoint serves (bring your own key, Settings → AI provider →
  * Advanced). Keys are interchangeable: every endpoint speaks OpenAI v1, so its model names come
  * from the endpoint itself — `GET {baseUrl}/models` (Opper's compat base
- * https://api.opper.ai/v3/compat, OpenRouter's https://openrouter.ai/api/v1, any gateway of your
- * own). A pool model runs there under whichever of its route ids the list names (exact ids,
+ * https://api.opper.ai/v3/compat, any gateway of your own). A pool model runs there under whichever of its route ids the list names (exact ids,
  * model-pool.ts {@link endpointRouteFor}). One exception, Opper: its v1 list omits speech and
  * decision models, so an Opper compat base also reads its catalogue ({@link opperCatalogueIds}).
  *
