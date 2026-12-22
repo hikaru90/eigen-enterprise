@@ -12,7 +12,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "prepare": "node scripts/npm-prepare.mjs",
-    "check": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --incremental",
+    "check": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "ci:local": "scripts/ci-local.sh",
     "gate:times": "node scripts/gate-times.mjs",
     "contract:lock": "vite-node --config vitest.config.ts --options.transformMode.ssr='.*' scripts/core-api-lock.ts -- --write",

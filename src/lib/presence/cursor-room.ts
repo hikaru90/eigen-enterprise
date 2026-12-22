@@ -16,7 +16,7 @@ export type CursorRoomInput = {
   visible: boolean
   inCallElsewhere: boolean
   path: string
-  others: ReadonlyArray<{ coworker: boolean; where: { path: string } }>
+  others: ReadonlyArray<{ coworker: boolean; where: { path: string | null } }>
 }
 
 export function cursorRoomFor(i: CursorRoomInput): string | null {
