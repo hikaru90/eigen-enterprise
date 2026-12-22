@@ -77,18 +77,6 @@ export default defineConfig({
     e2eDeps(),
     // The e2e build records its import graph (stream I2).
     ...(e2eBuild ? [buildGraph()] : []),
-    // The served harness (e2e): Node closes an idle keep-alive connection after 5 s, and a
-    // Playwright request sent on it at that moment dies with ECONNRESET (a POST is never
-    // retried — email-platform, email-inbox-compose). Keep idle connections for the run.
-    {
-      name: 'ee-harness-keep-alive',
-      configureServer(server) {
-        const http = server.httpServer
-        if (!http || !('keepAliveTimeout' in http)) return
-        http.keepAliveTimeout = 10 * 60_000
-        http.headersTimeout = 10 * 60_000 + 1_000
-      },
-    },
   ],
   test: {
     expect: { requireAssertions: true },
