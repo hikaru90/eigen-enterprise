@@ -33,7 +33,8 @@ beforeAll(async () => {
     events: CORE_EVENTS,
     uiSlots: CORE_UI_SLOTS,
   })
-})
+  // Composing loads all official modules cold: seconds of work on a busy machine, not a hang.
+}, 60_000)
 
 describe('core-api conformance: the version', () => {
   it(`the core implements core-api ${lock.coreApi.split('.')[0]}.x (same major, not older)`, () => {

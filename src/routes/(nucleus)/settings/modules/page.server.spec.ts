@@ -1,5 +1,5 @@
 import type { WiredKernel } from '../../../../../modules/index'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAdminTools } from '$lib/kernel/admin-bootstrap'
 import {
   InMemoryApprovalModeStore,
@@ -130,6 +130,12 @@ const toolRuns = (name: string) =>
   eventSink.events.filter(
     (e) => e.type === 'tool.executed' && (e.payload as { tool?: string }).tool === name,
   )
+
+// The first load of all official modules is cold (about 10 s on a busy machine) and cached after that:
+// it gets its own budget, so the tests' own limits stay as they are.
+beforeAll(async () => {
+  await freshKernel()
+}, 60_000)
 
 describe('Settings → Plugins (owner and admins)', () => {
   beforeEach(async () => {
