@@ -108,3 +108,20 @@ describe('chat compaction (wish e4b3ffab)', () => {
     await expect.element(page.getByTestId('assistant-compact-failed')).toBeInTheDocument()
   })
 })
+
+describe('the backdrop behind the chat (owner 2026-12-23)', () => {
+  it('over the page on a phone: a tap on it closes the chat', async () => {
+    await page.viewport(390, 780)
+    await openChat()
+    const backdrop = page.getByTestId('assistant-panel-backdrop')
+    await expect.element(backdrop).toBeInTheDocument()
+    // Dispatched: component specs load no CSS, so the backdrop has no box to point at.
+    ;(backdrop.element() as HTMLElement).click()
+    await expect.element(page.getByTestId('assistant-panel')).not.toBeInTheDocument()
+  })
+
+  it('not on desktop, where the chat is docked beside the page', async () => {
+    await openChat()
+    await expect.element(page.getByTestId('assistant-panel-backdrop')).not.toBeInTheDocument()
+  })
+})

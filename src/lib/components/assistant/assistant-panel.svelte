@@ -6,7 +6,9 @@
   import AiUsagePill from '$lib/components/ai-usage-pill.svelte'
   import PillTabs from '$lib/components/page/pill-tabs.svelte'
   import { Button } from '$lib/components/ui/button'
-  import { panelSlide } from '$lib/gestures/panel-slide'
+  import { cubicOut } from 'svelte/easing'
+  import type { TransitionConfig } from 'svelte/transition'
+  import { motionDuration, panelSlide } from '$lib/gestures/panel-slide'
   import { m } from '$lib/paraglide/messages.js'
   import ArtifactPanel from './artifact-panel.svelte'
   import AssistantActivity from './assistant-activity.svelte'
@@ -41,6 +43,18 @@
   let maxWidth = $state(
     typeof window === 'undefined' ? PANEL_MIN_WIDTH : panelMaxWidth(window.innerWidth),
   )
+
+  /** The page goes out of focus with the sheet's slide; the class holds the end state (layout.css focus-scrim). */
+  function scrimBlur(_node: Element): TransitionConfig {
+    return {
+      duration: motionDuration(260),
+      easing: cubicOut,
+      css: (t) => {
+        const blur = `blur(${(18 * t).toFixed(2)}px) saturate(1.05)`
+        return `opacity: ${t.toFixed(3)}; -webkit-backdrop-filter: ${blur}; backdrop-filter: ${blur};`
+      },
+    }
+  }
 
   function isDesktop(): boolean {
     return desktop
@@ -113,6 +127,19 @@
 {#if assistant.open}
   <!-- The artifact the assistant is making, beside the chat (it docks to the panel's left). -->
   <ArtifactPanel panel={assistant.chat.artifact} />
+  {#if !desktop}
+    <!-- Over the page (a phone, a narrow window) the chat gets the dialogs' blurred backdrop (owner
+         2026-12-23); a tap on it closes the chat. Docked on desktop the page beside it stays usable. -->
+    <button
+      type="button"
+      tabindex="-1"
+      aria-label={m.chat_panel_close()}
+      class="focus-scrim fixed inset-0 z-[49] cursor-default"
+      transition:scrimBlur
+      onclick={() => assistant.close()}
+      data-testid="assistant-panel-backdrop"
+    ></button>
+  {/if}
   <aside
     id="assistant-panel"
     aria-label={m.chat_panel_label()}
