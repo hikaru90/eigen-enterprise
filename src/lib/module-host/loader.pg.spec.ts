@@ -424,6 +424,26 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
     expect(getLoadedModule('relfix')?.version).toBe('0.2.0')
   })
 
+  it('host: a core that ships a newer version than the installed one wins at boot, and there is no rollback past it', async () => {
+    const root = distRoot()
+    await sql`INSERT INTO kernel_official_modules (id, version, previous_version) VALUES ('relfix', '0.1.0', '0.0.9')`
+    writeFileSync(join(root, 'DISTRIBUTION.json'), JSON.stringify({ modules: { relfix: '0.2.0' } }))
+    const host = createOfficialModuleHost({ kernel: kernel(), sql, databases: dbs(), root, ...quiet })
+    expect(await host.loadAll()).toEqual({ loaded: ['relfix'], failed: [] })
+    expect(getLoadedModule('relfix')?.version).toBe('0.2.0')
+    await expect(host.rollback('relfix', null)).rejects.toThrow(/runs 0\.2\.0, which came with eigenEnterprise/)
+    expect(getLoadedModule('relfix')?.version).toBe('0.2.0')
+  })
+
+  it('host: a version someone went back from does not return with a restart', async () => {
+    const root = distRoot()
+    writeFileSync(join(root, 'DISTRIBUTION.json'), JSON.stringify({ modules: { relfix: '0.2.0' } }))
+    await sql`INSERT INTO kernel_official_modules (id, version, previous_version) VALUES ('relfix', '0.1.0', '0.2.0')`
+    const host = createOfficialModuleHost({ kernel: kernel(), sql, databases: dbs(), root, ...quiet })
+    await host.loadAll()
+    expect(getLoadedModule('relfix')?.version).toBe('0.1.0')
+  })
+
   it('host: an install and a rollback fired together run in order; the rollback sees what the install recorded', async () => {
     const root = distRoot()
     const k = kernel()

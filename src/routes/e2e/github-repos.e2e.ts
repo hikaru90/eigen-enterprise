@@ -8,7 +8,7 @@ import { completeProfileViaApi, gotoHydrated, profileNames, registerUser } from 
  * §1, §6, §8 M4), against the mock GitHub (scripts/mock-github.ts; the
  * harness reads it through GITHUB_TOKEN_API_BASE_URL / GITHUB_CODELOAD_BASE_URL):
  *
- *  admin → Settings → Plugins: GitHub repos on → Drive → GitHub repos: paste
+ *  admin → Settings → Modules: GitHub repos on → Drive → GitHub repos: paste
  *  the fine-grained token, tick kindred/shop, Sync now → Drive: GitHub /
  *  kindred / shop / main / src / index.ts opens as text, assets/logo.png as
  *  an image, Overview.md says "5 files" → copy mode "docs only" (confirmed) →
@@ -103,7 +103,7 @@ test('GitHub repos: every file of the default branch in Drive, then docs only', 
   const page = await context.newPage()
   await newAdmin(context, page)
 
-  // The GitHub repos plugin on (Settings → Plugins, the registry's kernel.module_activate).
+  // The GitHub repos plugin on (Settings → Modules, the registry's kernel.module_activate).
   await gotoHydrated(page, '/settings/modules')
   const plugin = page.getByTestId('plugin-repos')
   await expect(plugin).toBeVisible()

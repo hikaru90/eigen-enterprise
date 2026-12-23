@@ -19,7 +19,7 @@ export const ASSISTANT_TOOL_NAMES = [
  * agent — the shell's top bar ("Ask the company brain…", ⌘K) and panel, the
  * conversation pages (/assistant, /assistant/[id]) and their APIs
  * (/api/chat, /api/assistant/**). An official plugin: seeded on once,
- * Settings → Plugins switches it off; switched off, the shell has no top bar
+ * Settings → Modules switches it off; switched off, the shell has no top bar
  * field and no panel and its pages and APIs are off (the plugin gate).
  *
  * Not in it — the core, which other plugins use (decision log, round 5):

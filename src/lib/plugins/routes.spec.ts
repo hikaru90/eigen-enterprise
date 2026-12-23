@@ -173,7 +173,7 @@ describe('plugin route map', () => {
     }
   })
 
-  it('keeps Settings (with Settings → Plugins) core: a switched-off plugin can always be switched back on', () => {
+  it('keeps Settings (with Settings → Modules) core: a switched-off plugin can always be switched back on', () => {
     expect(routeOwner('/settings/modules')).toEqual({ owner: 'core' })
     expect(routeOwner('/settings')).toEqual({ owner: 'core' })
   })

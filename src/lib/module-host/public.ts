@@ -27,7 +27,7 @@ export type PublicRequest = {
   request: Request
   url: URL
   clientIp: string | null
-  /** Is the module switched on (Settings › Plugins)? A switched-off module's public surface is a 404. */
+  /** Is the module switched on (Settings › Modules)? A switched-off module's public surface is a 404. */
   isActive: (moduleId: string) => Promise<boolean>
 }
 

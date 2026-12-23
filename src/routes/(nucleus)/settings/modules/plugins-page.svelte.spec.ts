@@ -1,7 +1,21 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
 import PluginsPage from './+page.svelte'
+
+/** A submit runs the page's own enhance callback with this result, as SvelteKit does after the action answered. */
+const answer = vi.hoisted(() => ({ result: null as unknown, sent: [] as Record<string, string>[] }))
+vi.mock('$app/forms', () => ({
+  enhance: (form: HTMLFormElement, submit: () => (r: { result: unknown; update: () => Promise<void> }) => Promise<void>) => {
+    const onsubmit = (e: SubmitEvent) => {
+      e.preventDefault()
+      answer.sent.push({ action: form.getAttribute('action')!, ...(Object.fromEntries(new FormData(form)) as Record<string, string>) })
+      void submit()({ result: answer.result, update: async () => {} })
+    }
+    form.addEventListener('submit', onsubmit)
+    return { destroy: () => form.removeEventListener('submit', onsubmit) }
+  },
+}))
 
 type Ref = { id: string; name: string; active: boolean }
 const row = (id: string, name: string, over: Record<string, unknown> = {}) => ({
@@ -15,6 +29,7 @@ const row = (id: string, name: string, over: Record<string, unknown> = {}) => ({
   requires: [] as Ref[],
   requiredBy: [] as Ref[],
   unavailable: false,
+  release: null as { version: string; back: string | null } | null,
   events: null,
   ...over,
 })
@@ -25,13 +40,13 @@ const PLUGINS = [
   row('drive', 'Drive', { active: false, tools: [] }),
 ]
 const CORE = [
-  { id: 'kernel', name: 'Kernel' },
-  { id: 'members', name: 'Members' },
+  { id: 'kernel', name: 'Kernel', release: null },
+  { id: 'members', name: 'Members', release: null },
 ]
 
 const props = (form: unknown = null, plugins = PLUGINS) => ({ data: { plugins, core: CORE, removedData: [] }, form, params: {} }) as never
 
-describe('Settings → Plugins page', () => {
+describe('Settings → Modules page', () => {
   it('lists every plugin as official, on or off, with what it needs and what needs it', async () => {
     render(PluginsPage, props())
     const messages = page.getByTestId('plugin-messages')
@@ -125,5 +140,84 @@ describe('Settings → Plugins page', () => {
     render(PluginsPage, props(null, [...PLUGINS, row('crm', 'CRM', { origin: 'company' })]))
     await expect.element(page.getByTestId('plugins-company').getByTestId('plugin-crm')).toBeInTheDocument()
     await expect.element(page.getByTestId('plugin-crm').getByTestId('plugin-origin')).toHaveTextContent('Company')
+  })
+
+  it('your own modules come first: where they are managed, and how to make one while the assistant is on', async () => {
+    const { rerender } = render(PluginsPage, props(null, [...PLUGINS, row('assistant', 'Your company brain')]))
+    const own = page.getByTestId('own-modules')
+    await expect.element(own.getByRole('link', { name: 'Manage your own modules' })).toHaveAttribute('href', '/settings/modules/company')
+    await expect.element(own.getByRole('link', { name: 'Make a module' })).toHaveAttribute('href', expect.stringMatching(/^\/settings\/modules\?prefill=Build/))
+    await rerender(props())
+    await expect.element(own.getByRole('link', { name: 'Make a module' })).not.toBeInTheDocument()
+  })
+
+  it('shows the version that runs and the one to go back to; nothing to install until a check found it', async () => {
+    render(PluginsPage, props(null, [...PLUGINS, row('support', 'Support', { release: { version: '0.6.2', back: '0.6.1' } })]))
+    const support = page.getByTestId('plugin-support')
+    await expect.element(support.getByTestId('plugin-version')).toHaveTextContent('0.6.2')
+    await expect.element(support.getByRole('button', { name: 'Go back to 0.6.1' })).toHaveAttribute('type', 'submit')
+    await expect.element(page.getByTestId('plugin-update-support')).not.toBeInTheDocument()
+    await expect.element(page.getByTestId('plugins-check')).toHaveTextContent('Check for new versions')
+  })
+
+  it('a version that could not be installed says why on its module', async () => {
+    render(
+      PluginsPage,
+      props({ action: 'install', moduleId: 'messages', error: 'messages 2.0.0 needs a newer eigenEnterprise.' }),
+    )
+    await expect.element(page.getByTestId('plugin-messages').getByRole('alert')).toHaveTextContent('needs a newer eigenEnterprise')
+  })
+
+  const CORE_TRACES = [...CORE, { id: 'traces', name: 'Traces', release: { version: '2.0.0', back: null } }]
+  const versioned = () =>
+    ({
+      data: {
+        plugins: [
+          row('support', 'Support', { release: { version: '0.6.1', back: null } }),
+          row('brand', 'Brand', { release: { version: '1.8.0', back: null } }),
+        ],
+        core: CORE_TRACES,
+        removedData: [],
+      },
+      form: null,
+      params: {},
+    }) as never
+
+  it('a check offers the newer version on its module, always-on ones included, and the click installs exactly that', async () => {
+    answer.sent = []
+    answer.result = {
+      type: 'success',
+      data: {
+        action: 'checkVersions',
+        ok: true,
+        newer: { support: '0.6.2', traces: '2.1.0' },
+        failed: { brand: { error: 'could not list the releases', agent: { attempted: 'x', nextSteps: [] } } },
+      },
+    }
+    render(PluginsPage, versioned())
+    await expect.element(page.getByTestId('plugins-core-versions')).not.toBeInTheDocument()
+    await page.getByTestId('plugins-check').click()
+    await expect.element(page.getByTestId('plugin-traces')).toHaveTextContent('Update to 2.1.0')
+    await expect.element(page.getByTestId('plugin-brand').getByRole('alert')).toHaveTextContent('could not list the releases')
+    await expect.element(page.getByTestId('plugins-none-newer')).not.toBeInTheDocument()
+    await page.getByRole('button', { name: 'Update to 0.6.2' }).click()
+    expect(answer.sent).toEqual([{ action: '?/checkVersions' }, { action: '?/install', module_id: 'support', version: '0.6.2' }])
+  })
+
+  it('once the newer version runs, its update is no longer offered; the older one is', async () => {
+    answer.result = { type: 'success', data: { newer: { support: '0.6.2' }, failed: {} } }
+    const { rerender } = render(PluginsPage, versioned())
+    await page.getByTestId('plugins-check').click()
+    await expect.element(page.getByTestId('plugin-update-support')).toBeInTheDocument()
+    await rerender(props(null, [row('support', 'Support', { release: { version: '0.6.2', back: '0.6.1' } })]))
+    await expect.element(page.getByTestId('plugin-update-support')).not.toBeInTheDocument()
+    await expect.element(page.getByTestId('plugin-back-support')).toHaveTextContent('Go back to 0.6.1')
+  })
+
+  it('says so when nothing is newer', async () => {
+    answer.result = { type: 'success', data: { newer: {}, failed: {} } }
+    render(PluginsPage, versioned())
+    await page.getByTestId('plugins-check').click()
+    await expect.element(page.getByTestId('plugins-none-newer')).toHaveTextContent('Every module is on its newest version.')
   })
 })

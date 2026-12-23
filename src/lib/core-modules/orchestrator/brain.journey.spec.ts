@@ -523,7 +523,7 @@ describe('journey lifecycle (website founding, fake-engine end to end)', () => {
       spec: WEBSITE_FOUNDING_JOURNEY,
     })
     const inputs: string[] = []
-    const replies = [`Thanks.\n${marker('company_name')}`, `Noted.\n${marker('positioning')}`, 'The website is switched off; an admin can switch it on in Settings → Plugins.']
+    const replies = [`Thanks.\n${marker('company_name')}`, `Noted.\n${marker('positioning')}`, 'The website is switched off; an admin can switch it on in Settings → Modules.']
     runtime.registerEngine('durable', {
       run: async (_s, input) => {
         inputs.push(input)

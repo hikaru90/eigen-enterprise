@@ -248,11 +248,11 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     date: '2026-12-18',
     en: [
       'Needs you on the overview: approve or reject a request right there, also one that came from outside a chat.',
-      'The former makers\' hubs (wishes, product signals, modules, connect) now run on eigenEnterprise Cloud. This update switches them off on your server; their data stays. While one is still on, Settings → Plugins shows it with a normal switch.',
+      'The former makers\' hubs (wishes, product signals, modules, connect) now run on eigenEnterprise Cloud. This update switches them off on your server; their data stays. While one is still on, Settings → Modules shows it with a normal switch.',
     ],
     de: [
       'Wartet auf dich in der Übersicht: Genehmige oder lehne eine Anfrage direkt dort ab, auch eine, die nicht aus einem Chat kam.',
-      'Die früheren Sammelstellen der Macher (Wünsche, Produktsignale, Module, Verbinden) laufen jetzt in eigenEnterprise Cloud. Dieses Update schaltet sie auf deinem Server aus; ihre Daten bleiben. Solange eine noch an ist, zeigt Einstellungen → Plugins sie mit einem normalen Schalter.',
+      'Die früheren Sammelstellen der Macher (Wünsche, Produktsignale, Module, Verbinden) laufen jetzt in eigenEnterprise Cloud. Dieses Update schaltet sie auf deinem Server aus; ihre Daten bleiben. Solange eine noch an ist, zeigt Einstellungen → Module sie mit einem normalen Schalter.',
     ],
   }),
   entry({

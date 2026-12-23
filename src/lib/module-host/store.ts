@@ -21,7 +21,8 @@ import {
  * imports (zod, …) resolve from the core exactly as they do under modules-dist/.
  *
  * Record: kernel_official_modules (id, version, previous_version, installed_at, installed_by).
- * Boot loads the recorded version of a module when a row exists, else the DISTRIBUTION one.
+ * Boot loads the recorded version of a module when a row exists, else the DISTRIBUTION one; a core
+ * that ships a version newer than anything recorded wins over the record (bootVersion).
  */
 
 export const OFFICIAL_MODULES_DIST = 'modules-dist'
@@ -85,7 +86,7 @@ export async function availableVersions(root: string, id: string): Promise<strin
     .sort(compareSemver)
 }
 
-function compareSemver(a: string, b: string): number {
+export function compareSemver(a: string, b: string): number {
   const pa = a.split('.').map(Number)
   const pb = b.split('.').map(Number)
   for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] - pb[i]
@@ -98,6 +99,23 @@ export type OfficialModuleRecord = {
   previousVersion: string | null
   installedAt: Date
   installedBy: string | null
+}
+
+/**
+ * The version of a module boot runs. A version installed or rolled back to by hand stays, until the
+ * core ships one newer than both that version and the one it was swapped with: else a module once
+ * updated by hand would never get the versions later eigenEnterprise releases bring, and a version
+ * someone went back from would return with the next restart. The record itself is left as it is, so an
+ * older core (a rollback of eigenEnterprise) runs the version it recorded again.
+ */
+export function bootVersion(
+  record: Pick<OfficialModuleRecord, 'version' | 'previousVersion'> | null,
+  shipped: string | null,
+): string | null {
+  if (!record) return shipped
+  if (shipped === null) return record.version
+  const known = [record.version, record.previousVersion].filter((v): v is string => v !== null)
+  return known.every((v) => compareSemver(shipped, v) > 0) ? shipped : record.version
 }
 
 // installed_at is a Date on a plain pool, but text on the app's pool: drizzle's postgres-js driver

@@ -10,8 +10,8 @@ import ModuleOffPage from './module-off-page.svelte'
 /**
  * A switched-off module opens inside the shell (owner, 2026-12-20): the title slot with the
  * grey mark and "Not active", one card saying it is off, what it does and that nothing is lost;
- * owner/admins switch it on here (Settings › Plugins' own ?/activate action, the registry's
- * kernel.module_activate) or open Settings › Plugins at its row; members are told an admin can.
+ * owner/admins switch it on here (Settings › Modules' own ?/activate action, the registry's
+ * kernel.module_activate) or open Settings › Modules at its row; members are told an admin can.
  */
 describe('module-off-page.svelte', () => {
   it('for the owner/admin: the title slot, the card, Switch on (the registry action) and the way to its row in Settings', async () => {

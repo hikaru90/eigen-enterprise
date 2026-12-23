@@ -299,7 +299,7 @@ describe('kernel.module_activate / kernel.module_deactivate handlers', () => {
       await expect(activate.handler(makeCtx({ kind, roles: ['admin', 'agent'] }), { module_id: 'calls' })).rejects.toMatchObject({
         name: 'KernelError',
         code: 'module_switched_off',
-        message: 'Calls was switched off by a person. Only the owner or an admin can switch it back on, in Settings → Plugins.',
+        message: 'Calls was switched off by a person. Only the owner or an admin can switch it back on, in Settings → Modules.',
         details: { module: 'calls' },
       })
       expect(await activations.get('calls')).toBe(false)

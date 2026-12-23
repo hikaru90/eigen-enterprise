@@ -6,7 +6,7 @@ import type { ModuleSubscriptionStatus } from './subscriptions'
 /**
  * The official modules' event subscriptions as a read tool (plan/phase-crm.md C0; subscriptions.ts):
  * per module the event types it listens to, whether it is on, how far behind it is and what fails.
- * Owner or admin (Settings → Plugins' capability, modules.manage); the CLI, MCP and the agent read
+ * Owner or admin (Settings → Modules' capability, modules.manage); the CLI, MCP and the agent read
  * what the plugins page shows.
  */
 
@@ -63,7 +63,7 @@ export function createModuleSubscriptionTools(deps: { port: ModuleSubscriptionPo
         if (!(await port.canManage(ctx.principal.id)))
           throw new KernelError(
             'permission_denied',
-            'Only the owner or an admin can see the plugins’ event subscriptions.',
+            'Only the owner or an admin can see the modules’ event subscriptions.',
           )
         return { modules: await port.status() }
       },

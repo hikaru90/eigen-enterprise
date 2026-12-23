@@ -48,7 +48,7 @@ export function toolErrorResult(tool: string, err: unknown): ToolErrorResult {
           input: { module_id: moduleId },
         }
       } else if (err.details?.switchedOff === true) {
-        result.message = `${err.message} A person switched it off on purpose. Do not switch it back on yourself: tell the person it is switched off and that the owner or an admin can switch it on in Settings → Plugins.`
+        result.message = `${err.message} A person switched it off on purpose. Do not switch it back on yourself: tell the person it is switched off and that the owner or an admin can switch it on in Settings → Modules.`
       }
     }
     return result

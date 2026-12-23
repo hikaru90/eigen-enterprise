@@ -34,6 +34,7 @@ import { isContractMigration, readModuleMigrations } from './migrations'
 import { getLoadedModule, listLoadedModules } from './mount-table'
 import {
   availableVersions,
+  bootVersion,
   bundleDir,
   defaultDistRoot,
   officialModuleStore,
@@ -45,7 +46,7 @@ import { extractModuleTarball, verifyModuleRelease, type ReleaseKeys } from './v
 
 /**
  * The official modules of the running app (plan/phase-module-releases.md §9): boot loads each
- * module's recorded version (else its DISTRIBUTION version); install and rollback swap a version
+ * module's recorded version (else its DISTRIBUTION version, also when that is newer: bootVersion); install and rollback swap a version
  * in while the app runs and record it. One instance per process (startOfficialModules).
  *
  * A version is found under the core's modules-dist/ (the defaults this core shipped) or under the
@@ -296,6 +297,10 @@ export function createOfficialModuleHost(deps: {
           )
         if (!current)
           throw new Error(`module ${id} is not loaded, so there is nothing to roll back`)
+        if (current.version !== rec.version)
+          throw new Error(
+            `module ${id} runs ${current.version}, which came with eigenEnterprise after ${rec.version} was installed; there is no version to roll back to. Install the one you want with kernel.module_release_install`,
+          )
         const target = rec.previousVersion
         const targetDir = requireBundle(id, target)
         const targetJson = await readModuleJson(targetDir)
@@ -320,7 +325,12 @@ export function createOfficialModuleHost(deps: {
         if (dist === null) log(`[modules] no official modules: ${root} does not exist`)
         const records = await store.list()
         const want = new Map<string, string>(Object.entries(dist ?? {}))
-        for (const r of records) want.set(r.id, r.version)
+        for (const r of records) {
+          const version = bootVersion(r, dist?.[r.id] ?? null)!
+          if (version !== r.version)
+            log(`[modules] ${r.id}: this release ships ${version}, newer than the installed ${r.version}`)
+          want.set(r.id, version)
+        }
         const loaded: string[] = []
         const failed: { id: string; error: string }[] = []
         for (const [id, version] of [...want].sort(([a], [b]) => a.localeCompare(b))) {

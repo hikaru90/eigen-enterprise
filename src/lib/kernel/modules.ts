@@ -308,7 +308,7 @@ export async function moduleInactiveError(
 ): Promise<KernelError> {
   const switchedOff = await moduleSwitchedOff(store, moduleId)
   const message = switchedOff
-    ? `module ${moduleId} is switched off; cannot execute ${tool}. Only the owner or an admin can switch it back on, in Settings → Plugins.`
+    ? `module ${moduleId} is switched off; cannot execute ${tool}. Only the owner or an admin can switch it back on, in Settings → Modules.`
     : `module ${moduleId} is not active; cannot execute ${tool}`
   return new KernelError('module_inactive', message, { module: moduleId, tool, switchedOff })
 }

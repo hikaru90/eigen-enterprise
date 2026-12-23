@@ -47,7 +47,7 @@ const KERNEL_STEPS: Record<KernelErrorCode, string[]> = {
     'The tool belongs to a module that is not active. `ee module list`; activate it only if the owner wants it on.',
   ],
   module_switched_off: [
-    'A person switched this plugin off. Only an owner or admin switches it back on (Settings → Plugins); never re-enable it yourself.',
+    'A person switched this module off. Only an owner or admin switches it back on (Settings → Modules); never re-enable it yourself.',
   ],
   module_required: ['Another active module needs this one; deactivate the dependant first.'],
   core_module: ['Core modules cannot be switched off; the call should not have been offered.'],

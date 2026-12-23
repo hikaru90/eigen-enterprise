@@ -46,7 +46,7 @@ describe('pluginGate — on/off per prefix', () => {
     expect(await pluginGate(req(path), deps({ drive: true }).d)).toEqual({ kind: 'pass' })
   })
 
-  it('core routes pass without reading the activation set (Settings → Plugins stays reachable)', async () => {
+  it('core routes pass without reading the activation set (Settings → Modules stays reachable)', async () => {
     const { d, counts } = deps({})
     for (const path of ['/', '/settings/modules', '/assistant', '/api/chat', '/api/capture/transcribe', '/login']) {
       expect(await pluginGate(req(path), d)).toEqual({ kind: 'pass' })
@@ -71,7 +71,7 @@ describe('pluginGate — pages of a switched-off plugin', () => {
     })
   })
 
-  it('an owner/admin gets the switched-off page with the way to Settings → Plugins', async () => {
+  it('an owner/admin gets the switched-off page with the way to Settings → Modules', async () => {
     expect(await pluginGate(req('/drive', { userId: 'admin-1' }), deps({ drive: false }, { admins: ['admin-1'] }).d)).toEqual({
       kind: 'page',
       off: { id: 'drive', name: 'Drive', canManage: true },
@@ -130,7 +130,7 @@ describe('pluginGate — APIs of a switched-off plugin', () => {
     expect(await body(decision.response)).toEqual({
       status: 409,
       json: {
-        error: `${name} is switched off. The owner or an admin can switch it on in Settings → Plugins.`,
+        error: `${name} is switched off. The owner or an admin can switch it on in Settings → Modules.`,
         code: 'plugin_inactive',
         plugin,
       },

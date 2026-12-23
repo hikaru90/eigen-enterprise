@@ -28,7 +28,7 @@ export type PluginGateDeps = {
   activations: () => Promise<Map<string, boolean>>
   /** The registered plugin's name; undefined = not registered (its routes answer as they do). */
   pluginName: (id: string) => Promise<string | undefined>
-  /** Whether this person may switch plugins (Settings → Plugins). */
+  /** Whether this person may switch plugins (Settings → Modules). */
   canManage: (userId: string) => Promise<boolean>
   log: (line: string) => void
 }
@@ -54,7 +54,7 @@ export const PLUGIN_INACTIVE = 'plugin_inactive'
 export function pluginInactiveResponse(id: string, name: string): Response {
   return json(
     {
-      error: `${name} is switched off. The owner or an admin can switch it on in Settings → Plugins.`,
+      error: `${name} is switched off. The owner or an admin can switch it on in Settings → Modules.`,
       code: PLUGIN_INACTIVE,
       plugin: id,
     },

@@ -131,7 +131,7 @@ export const PLUGIN_ROUTES: Record<string, PluginRoutes> = pluginRoutes()
 
 /**
  * Routes no plugin owns: the core (kernel, the agent engine, members,
- * settings, onboarding, auth). Settings → Plugins is here, so a switched-off plugin can
+ * settings, onboarding, auth). Settings → Modules is here, so a switched-off plugin can
  * always be switched back on. `/` matches only itself.
  */
 export const CORE_ROUTES: readonly string[] = [
@@ -218,7 +218,7 @@ export const CORE_ROUTES: readonly string[] = [
 export type PluginOff = {
   id: string
   name: string
-  /** Owner or admin: may switch it on (Settings → Plugins). */
+  /** Owner or admin: may switch it on (Settings → Modules). */
   canManage: boolean
 }
 

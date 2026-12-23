@@ -390,7 +390,7 @@ describe('KernelRegistry.execute module activation gating', () => {
     await expect(registry.execute('memory.echo', { value: 'x' }, makeCtx())).rejects.toMatchObject({
       code: 'module_inactive',
       message:
-        'module memory is switched off; cannot execute memory.echo. Only the owner or an admin can switch it back on, in Settings → Plugins.',
+        'module memory is switched off; cannot execute memory.echo. Only the owner or an admin can switch it back on, in Settings → Modules.',
       details: { module: 'memory', tool: 'memory.echo', switchedOff: true },
     })
   })

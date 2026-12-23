@@ -139,7 +139,7 @@ const UPDATABLE: ReadonlyArray<{ setting: SettingChange['setting']; description:
 
 /** Settings areas the agent does not change through settings.update, and where they live. */
 const ELSEWHERE: ReadonlyArray<{ area: string; how: string }> = [
-  { area: 'Plugins (modules)', how: 'kernel.module_list / kernel.module_activate / kernel.module_deactivate' },
+  { area: 'Modules', how: 'kernel.module_list / kernel.module_activate / kernel.module_deactivate' },
   { area: 'Members and groups', how: 'the members.* tools (invite, set_role, groups)' },
   {
     area: 'Approval mode',

@@ -139,7 +139,7 @@ export function isCoreModule(manifest: ModuleManifest): boolean {
 /**
  * Internal modules that are off everywhere except where someone switched them on: the demo company
  * seed. It is not a company's core: an admin switches it off like a plugin (kernel.module_deactivate,
- * Settings → Plugins).
+ * Settings → Modules).
  */
 export const SWITCHABLE_INTERNAL_MODULE_IDS: ReadonlySet<string> = new Set(['demo'])
 
@@ -212,7 +212,7 @@ export function createAdminTools(deps: AdminToolDeps): ToolDescriptor[] {
         if (!isDirectHuman(ctx.principal) && (await moduleSwitchedOff(deps.activations, manifest.id))) {
           throw new KernelError(
             'module_switched_off',
-            `${manifest.name} was switched off by a person. Only the owner or an admin can switch it back on, in Settings → Plugins.`,
+            `${manifest.name} was switched off by a person. Only the owner or an admin can switch it back on, in Settings → Modules.`,
             { module: manifest.id },
           )
         }

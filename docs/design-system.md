@@ -368,8 +368,8 @@ Every area page inside the shell opens the same way. Use the shared components i
 - **A switched-off module** opens inside the shell at its own URL (owner, 2026-12-20): the
   title slot with the module's mark in grey and a "Not active" pill, then one card (the
   mark, "{Name} is switched off", what it does, that nothing is lost). Owner/admins get
-  "Switch on {Name}" (`kernel.module_activate`, Settings › Plugins' own action) and "Open
-  Settings › Plugins" (its row highlighted); members read that an admin can switch it on.
+  "Switch on {Name}" (`kernel.module_activate`, Settings › Modules' own action) and "Open
+  Settings › Modules" (its row highlighted); members read that an admin can switch it on.
   Nothing of the module loads (`$lib/server/plugins/page-guard`).
 - The **assistant** is not a page: the shell's top bar ("Ask the company brain… ⌘K") opens
   it as a resizable panel on the right of every signed-in page. The brain and the chat are one

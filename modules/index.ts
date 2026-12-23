@@ -112,7 +112,7 @@ export const moduleManifests = [
 /**
  * The modules every company starts with, self-seeded active once
  * (ensureSystemModulesActive). The plugins among them (a sidebar entry) can be
- * switched off in Settings → Plugins; the internal ones are the core.
+ * switched off in Settings → Modules; the internal ones are the core.
  * Brand joined in C3: the style the owner picks is the whole app's look, so the
  * picker must never sit behind an activation step (its consequential acts stay
  * gated per tool: brand.visual_set_activate / brand.set_activate need approval,

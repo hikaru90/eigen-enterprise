@@ -12,11 +12,15 @@ import { errorReport, refusalReport } from '$lib/server/errors/report'
 import { ownerRun } from '$lib/server/website/owner-run'
 import { ownerModuleBlurb } from '$lib/shell/module-copy'
 import type { ModuleSubscriptionStatus } from '$lib/module-host/subscriptions'
+import type { ModuleReleaseStatus } from '$lib/module-host/boot'
+import { compareVersions } from '$lib/changelog'
+import type { ErrorReport } from '$lib/errors/agent-report'
 
 /**
- * Settings → Plugins (owner, 2026-11-12: "everything is a plugin"): every
- * plugin the kernel knows — each module with a sidebar entry — on or off, who
- * needs whom, and a switch. The core (the kernel and the internal modules)
+ * Settings → Modules (called Plugins until 2026-12-24; ids and test ids still say
+ * plugin): every module with a sidebar entry — on or off, who needs whom, a
+ * switch, the version that runs, and a newer or the previous version of one
+ * module installed on its own. The core (the kernel and the internal modules)
  * is one line: it cannot be switched off. Owner and admins only.
  *
  * Every read and switch goes through the kernel registry (kernel.module_list
@@ -27,7 +31,7 @@ import type { ModuleSubscriptionStatus } from '$lib/module-host/subscriptions'
  * kernel refuses (the core, a plugin another needs) is shown in its words.
  */
 
-const REASON = 'Only the owner or an admin can switch plugins on and off.'
+const REASON = 'Only the owner or an admin can manage modules.'
 
 /** What kernel.module_list answers per module. */
 type ListedModule = {
@@ -72,9 +76,14 @@ export type PluginRow = {
    * already on): it cannot be switched on here (wish ab07738a).
    */
   unavailable: boolean
+  /** The release that runs; null for a module without releases of its own (part of the core, or the company's). */
+  release: ModuleRelease | null
   /** Its event subscriptions (kernel.module_subscriptions); null when it listens to none. */
   events: PluginEvents | null
 }
+
+/** What runs of an official module, and the older version "Go back" returns to (null = none). */
+export type ModuleRelease = { version: string; back: string | null }
 
 /** One line of a plugin's event delivery: what it listens to, how far behind it is, what fails. */
 export type PluginEvents = {
@@ -94,8 +103,22 @@ type RemovedModuleData = { moduleId: string; tables: number; bytes: number; kept
 
 export type PluginsData = {
   plugins: PluginRow[]
-  core: { id: string; name: string }[]
+  core: { id: string; name: string; release: ModuleRelease | null }[]
   removedData: RemovedModuleData[]
+}
+
+/** kernel.module_release_status, reduced to what the page shows. */
+function releasesOf(status: ModuleReleaseStatus): Map<string, ModuleRelease> {
+  const out = new Map<string, ModuleRelease>()
+  for (const { id, loaded, recorded } of status.modules) {
+    if (!loaded) continue
+    const previous = recorded?.version === loaded.version ? recorded.previousVersion : null
+    out.set(id, {
+      version: loaded.version,
+      back: previous !== null && compareVersions(previous, loaded.version) < 0 ? previous : null,
+    })
+  }
+  return out
 }
 
 function personCtx(user: { id: string }): ToolContext {
@@ -117,6 +140,9 @@ export const load: PageServerLoad = async ({ locals }): Promise<PluginsData> => 
   const subscriptions = (await kernel.registry.execute('kernel.module_subscriptions', {}, personCtx(user))) as {
     modules: ModuleSubscriptionStatus[]
   }
+  const releases = releasesOf(
+    (await kernel.registry.execute('kernel.module_release_status', {}, personCtx(user))) as ModuleReleaseStatus,
+  )
   const eventsOf = new Map(
     subscriptions.modules.map((s): [string, PluginEvents] => [
       s.id,
@@ -153,13 +179,14 @@ export const load: PageServerLoad = async ({ locals }): Promise<PluginsData> => 
         requires: m.requires.map(ref),
         requiredBy: m.requiredBy.map(ref),
         unavailable: m.requires.some((id) => !byId.has(id)),
+        release: releases.get(m.id) ?? null,
         events: eventsOf.get(m.id) ?? null,
       })),
     // The makers' former hubs and the demo company seed are internal but switched on only where someone
     // switched them on: on, they are plugins above; off, they are not part of this company's core.
     core: listed
       .filter((m) => m.core && !SWITCHABLE_INTERNAL_MODULE_IDS.has(m.id))
-      .map((m) => ({ id: m.id, name: m.name })),
+      .map((m) => ({ id: m.id, name: m.name, release: releases.get(m.id) ?? null })),
     removedData: stored.modules
       .filter((d) => !d.installed)
       .map((d) => ({ moduleId: d.moduleId, tables: d.tables, bytes: d.bytes, kept: d.bookkeeping })),
@@ -181,9 +208,9 @@ async function flip(action: SwitchAction, { locals, request }: Parameters<Action
       action,
       moduleId: null,
       ...refusalReport(m.settings_modules_choose_plugin(), {
-        attempted: `Switching a plugin ${action === 'activate' ? 'on' : 'off'} (Settings → Plugins)`,
+        attempted: `Switching a module ${action === 'activate' ? 'on' : 'off'} (Settings → Modules)`,
         nextSteps: [
-          'The form sent no module_id: a bug in the Settings → Plugins form (src/routes/(nucleus)/settings/modules/+page.svelte).',
+          'The form sent no module_id: a bug in the Settings → Modules form (src/routes/(nucleus)/settings/modules/+page.svelte).',
         ],
       }),
     })
@@ -197,7 +224,7 @@ async function flip(action: SwitchAction, { locals, request }: Parameters<Action
         action,
         moduleId,
         ...errorReport(err, {
-          attempted: `Switching the plugin ${moduleId} ${action === 'activate' ? 'on' : 'off'} (Settings → Plugins)`,
+          attempted: `Switching the module ${moduleId} ${action === 'activate' ? 'on' : 'off'} (Settings → Modules)`,
           tool: TOOLS[action],
           input: { module_id: moduleId },
           plain: (e) => (e as Error).message,
@@ -224,7 +251,7 @@ async function deleteData({ locals, request }: Parameters<Actions[string]>[0]) {
         action: 'deleteData' as const,
         moduleId,
         ...errorReport(err, {
-          attempted: `Deleting the stored data of the removed plugin ${moduleId} (Settings → Plugins)`,
+          attempted: `Deleting the stored data of the removed module ${moduleId} (Settings → Modules)`,
           tool: 'kernel.module_data_delete',
           input,
           plain: (e) => (e as Error).message,
@@ -235,7 +262,72 @@ async function deleteData({ locals, request }: Parameters<Actions[string]>[0]) {
   }
 }
 
+/**
+ * The newest released version of every official module that runs, where it is newer than what runs.
+ * Asked only on the person's click: each module is one request to where it releases. A module that
+ * could not be asked is named with its reason; the others still answer.
+ */
+async function checkVersions({ locals }: Parameters<Actions[string]>[0]) {
+  const { user } = await requireCapability(locals, 'modules.manage', REASON)
+  const kernel = await appKernel()
+  const releases = releasesOf(
+    (await kernel.registry.execute('kernel.module_release_status', {}, personCtx(user))) as ModuleReleaseStatus,
+  )
+  const newer: Record<string, string> = {}
+  const failed: Record<string, ErrorReport> = {}
+  await Promise.all(
+    [...releases].map(async ([id, release]) => {
+      try {
+        const { released } = (await kernel.registry.execute(
+          'kernel.module_release_available',
+          { id },
+          personCtx(user),
+        )) as { released: string[] }
+        const newest = released.at(-1)
+        if (newest !== undefined && compareVersions(newest, release.version) > 0) newer[id] = newest
+      } catch (err) {
+        failed[id] = errorReport(err, {
+          attempted: `Looking for a newer version of the module ${id} (Settings → Modules)`,
+          tool: 'kernel.module_release_available',
+          input: { id },
+          plain: (e) => (e as Error).message,
+        })
+      }
+    }),
+  )
+  return { action: 'checkVersions' as const, ok: true as const, newer, failed }
+}
+
+/** Installs a version of one module, or goes back to the one before: the click is the person's approval. */
+async function changeVersion(action: 'install' | 'goBack', { locals, request }: Parameters<Actions[string]>[0]) {
+  const { user } = await requireCapability(locals, 'modules.manage', REASON)
+  const body = await request.formData()
+  const moduleId = (body.get('module_id') ?? '').toString()
+  const tool = action === 'install' ? 'kernel.module_release_install' : 'kernel.module_release_rollback'
+  const input = action === 'install' ? { id: moduleId, version: (body.get('version') ?? '').toString() } : { id: moduleId }
+  try {
+    const { version } = await ownerRun<{ version: string }>(user, tool, input)
+    return { action, moduleId, ok: true as const, version }
+  } catch (err) {
+    // A release that could not be downloaded, verified or loaded is the module's own refusal (a plain
+    // Error in its words): the version that ran before still runs, and the page says why on the module.
+    return fail(err instanceof KernelError ? err.toProblemJson().status : 502, {
+      action,
+      moduleId,
+      ...errorReport(err, {
+        attempted: `${action === 'install' ? 'Installing another version of' : 'Going back to the previous version of'} the module ${moduleId} (Settings → Modules)`,
+        tool,
+        input,
+        plain: (e) => (e as Error).message,
+      }),
+    })
+  }
+}
+
 export const actions: Actions = {
+  checkVersions,
+  install: (event) => changeVersion('install', event),
+  goBack: (event) => changeVersion('goBack', event),
   activate: (event) => flip('activate', event),
   deactivate: (event) => flip('deactivate', event),
   deleteData,

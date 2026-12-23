@@ -750,6 +750,9 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/settings/modules/company ?/remove': tool('modules.remove'),
   '/(nucleus)/settings/modules ?/activate': tool('kernel.module_activate'),
   '/(nucleus)/settings/modules ?/deactivate': tool('kernel.module_deactivate'),
+  '/(nucleus)/settings/modules ?/checkVersions': tool('kernel.module_release_available'),
+  '/(nucleus)/settings/modules ?/install': tool('kernel.module_release_install'),
+  '/(nucleus)/settings/modules ?/goBack': tool('kernel.module_release_rollback'),
   '/(nucleus)/settings/modules ?/deleteData': tool('kernel.module_data_delete'),
   // The Business ledger module's archive pages: each action is a client of its archive.* tool (the archive is the core's).
   '/(nucleus)/m/business-ledger/archive ?/put': tool('archive.put'),

@@ -10,7 +10,7 @@
   import { docTitle } from '$lib/shell/title'
 
   /**
-   * Settings → Plugins → Company modules (plan/phase-upgrades-u2.md §8): a
+   * Settings → Modules → Company modules (plan/phase-upgrades-u2.md §8): a
    * client of the modules.* tools. Where each module stands and the kernel's
    * own sentence on why; the owner's one-time sharing OK; the deploy that
    * waits for an admin's click; removal (code and data stay).

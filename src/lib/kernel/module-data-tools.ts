@@ -7,7 +7,7 @@ import { KernelError } from './errors'
  * A module's own tables (plan/phase-module-tables.md T3): removing a module keeps its Postgres
  * schema mod_<id>; deleting that data is a separate, explicit action. Admins only. The delete is
  * confirmed by naming the module twice (module_id and confirm), refused while the module is
- * installed, and gated like every destructive tool. Settings → Plugins is a client of these tools;
+ * installed, and gated like every destructive tool. Settings → Modules is a client of these tools;
  * the CLI and the agent get the same.
  */
 

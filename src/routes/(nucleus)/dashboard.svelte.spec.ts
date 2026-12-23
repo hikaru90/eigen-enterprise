@@ -206,7 +206,7 @@ describe('dashboard.svelte', () => {
       .toHaveTextContent('Your company brain is switched off')
   })
 
-  // Wish 57d4249f: no demo tiles, no module cards with on/off switches (Settings → Plugins, admins only).
+  // Wish 57d4249f: no demo tiles, no module cards with on/off switches (Settings → Modules, admins only).
   it('holds no demo tiles and no module switches: no ask tile, no apps tile, no module cards', async () => {
     renderDashboard(controller(), { inbox: { messages: { unread: 0, conversations: [] } } })
     await expect.element(page.getByTestId('dashboard-section-messages')).toBeInTheDocument()

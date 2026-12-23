@@ -34,7 +34,7 @@ describe('toolErrorResult for module_inactive', () => {
     expect(result.message).toContain('switched off')
     expect(result.message).toContain('Do not switch it back on yourself')
     expect(result.message).toContain('the owner or an admin')
-    expect(result.message).toContain('Settings → Plugins')
+    expect(result.message).toContain('Settings → Modules')
   })
 
   it('offers no fix when the error does not say which (fail closed: never re-enable on a guess)', () => {

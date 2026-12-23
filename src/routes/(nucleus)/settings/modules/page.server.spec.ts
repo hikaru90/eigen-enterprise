@@ -79,6 +79,31 @@ const subscriptions = {
   ],
 }
 
+/** kernel.module_release_* over a fake: Support has a newer release, Brand cannot be asked, Traces is always on. */
+const loadedRelease = (id: string, version: string, previousVersion: string | null = null) => ({
+  id,
+  loaded: { version, mounts: [] },
+  recorded: previousVersion === null ? null : { version, previousVersion, installedAt: '2026-12-24T10:00:00.000Z', installedBy: null },
+  distribution: version,
+  available: [version],
+})
+const releases = {
+  running: [] as ReturnType<typeof loadedRelease>[],
+  installed: [] as [string, string, string][],
+  canManage: async () => true,
+  status: async () => ({ modules: releases.running }),
+  available: async (id: string) => {
+    if (id === 'brand') throw new Error('could not list the releases of github.com/hikaru90/ee-mod-brand')
+    return { id, source: 'github.com/o/r', released: id === 'support' ? ['0.6.1', '0.6.2'] : ['2.0.0'], local: [] }
+  },
+  install: async (id: string, version: string, by: string) => {
+    if (version === '9.9.9') throw new Error('support 9.9.9 is not released at github.com/hikaru90/ee-mod-support')
+    releases.installed.push([id, version, by])
+    return { id, version, previousVersion: '0.6.1' }
+  },
+  rollback: async (id: string) => ({ id, version: '0.6.0', previousVersion: '0.6.1' }),
+}
+
 let eventSink: InMemoryEventSink
 let activations: InMemoryActivationStore
 let approvals: ListableApprovals
@@ -96,7 +121,7 @@ async function freshKernel(): Promise<WiredKernel> {
     vcsCommitter: null,
   })
   stored.removed = []
-  await registerAdminTools(kernel, { approvals, moduleData, moduleSubscriptions: subscriptions })
+  await registerAdminTools(kernel, { approvals, moduleData, moduleSubscriptions: subscriptions, moduleReleases: releases })
   await ensureSystemModulesActive(kernel)
   // The official modules (Contacts …), as the loader loads their bundles at boot.
   await registerOfficialModulesFromSource(kernel)
@@ -137,7 +162,7 @@ beforeAll(async () => {
   await freshKernel()
 }, 60_000)
 
-describe('Settings → Plugins (owner and admins)', () => {
+describe('Settings → Modules (owner and admins)', () => {
   beforeEach(async () => {
     roleMock.mockResolvedValue('owner')
     holder.kernel = await freshKernel()
@@ -367,12 +392,12 @@ describe('Settings → Plugins (owner and admins)', () => {
     })
     expect(await actions.activate!(ev({}))).toMatchObject({
       status: 400,
-      data: { action: 'activate', moduleId: null, error: 'Choose a plugin.' },
+      data: { action: 'activate', moduleId: null, error: 'Choose a module.' },
     })
   })
 })
 
-describe('Settings → Plugins: data of removed plugins (plan/phase-module-tables.md T3)', () => {
+describe('Settings → Modules: data of removed plugins (plan/phase-module-tables.md T3)', () => {
   beforeEach(async () => {
     holder.kernel = await freshKernel()
     roleMock.mockResolvedValue('owner')
@@ -405,7 +430,7 @@ describe('Settings → Plugins: data of removed plugins (plan/phase-module-table
   })
 })
 
-describe('Settings → Plugins: event subscriptions (plan/phase-crm.md C0)', () => {
+describe('Settings → Modules: event subscriptions (plan/phase-crm.md C0)', () => {
   beforeEach(async () => {
     holder.kernel = await freshKernel()
     roleMock.mockResolvedValue('owner')
@@ -421,5 +446,62 @@ describe('Settings → Plugins: event subscriptions (plan/phase-crm.md C0)', () 
       dropped: 1,
     })
     expect(data.plugins.find((p) => p.id === 'calendar')!.events).toBeNull()
+  })
+})
+
+describe('Settings → Modules: versions of one module', () => {
+  beforeEach(async () => {
+    roleMock.mockResolvedValue('owner')
+    releases.running = [loadedRelease('support', '0.6.1', '0.6.0'), loadedRelease('brand', '1.8.0', '1.9.0'), loadedRelease('traces', '2.0.0')]
+    releases.installed = []
+    holder.kernel = await freshKernel()
+  })
+
+  type WithRelease = { id: string; release: { version: string; back: string | null } | null }
+
+  it('shows the version that runs, and only an older one to go back to', async () => {
+    const data = (await loaded()) as unknown as { plugins: WithRelease[]; core: WithRelease[] }
+    const of = (rows: WithRelease[], id: string) => rows.find((r) => r.id === id)!.release
+    expect(of(data.plugins, 'support')).toEqual({ version: '0.6.1', back: '0.6.0' })
+    // Gone back from 1.9.0: that one is an update to look for, not a way back.
+    expect(of(data.plugins, 'brand')).toEqual({ version: '1.8.0', back: null })
+    expect(of(data.plugins, 'email')).toBeNull()
+    expect(of(data.core, 'traces')).toEqual({ version: '2.0.0', back: null })
+  })
+
+  it('a check names what is newer, and a module it could not ask with its reason', async () => {
+    const found = (await actions.checkVersions!(ev())) as { newer: unknown; failed: Record<string, { error: string }> }
+    expect(found.newer).toEqual({ support: '0.6.2' })
+    expect(Object.keys(found.failed)).toEqual(['brand'])
+    expect(found.failed.brand!.error).toMatch(/could not list the releases/)
+  })
+
+  it('installs through the kernel registry: the click is the approval, recorded as the person', async () => {
+    await expect(actions.install!(ev({ module_id: 'support', version: '0.6.2' }))).resolves.toEqual({
+      action: 'install',
+      moduleId: 'support',
+      ok: true,
+      version: '0.6.2',
+    })
+    expect(releases.installed).toEqual([['support', '0.6.2', 'human:u-owner']])
+    expect(await approvals.list('approved')).toMatchObject([
+      { toolName: 'kernel.module_release_install', principalId: 'u-owner', decidedBy: 'u-owner' },
+    ])
+  })
+
+  it('goes back through the kernel registry', async () => {
+    await expect(actions.goBack!(ev({ module_id: 'support' }))).resolves.toMatchObject({ ok: true, version: '0.6.0' })
+  })
+
+  it('a version that cannot be installed is refused on the module, in its words', async () => {
+    const result = await actions.install!(ev({ module_id: 'support', version: '9.9.9' }))
+    expect(result).toMatchObject({ data: { action: 'install', moduleId: 'support', error: expect.stringMatching(/9\.9\.9 is not released/) } })
+  })
+
+  it('a member can neither check nor install', async () => {
+    roleMock.mockResolvedValue('member')
+    await expect(actions.checkVersions!(ev())).rejects.toMatchObject({ status: 403 })
+    await expect(actions.install!(ev({ module_id: 'support', version: '0.6.2' }))).rejects.toMatchObject({ status: 403 })
+    expect(releases.installed).toEqual([])
   })
 })

@@ -46,7 +46,7 @@
    * Email, Drive, Company brain — each shown only while its module is on, each with a clear
    * empty line (Today shows nothing on a free day). The sections come from dashboard.inbox;
    * each person hides/shows and reorders them (dashboard.set_sections, saved per person).
-   * Switching modules on or off is not here: that is Settings → Plugins, admins only.
+   * Switching modules on or off is not here: that is Settings → Modules, admins only.
    */
   let {
     dashboard,

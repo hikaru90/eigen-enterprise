@@ -107,9 +107,9 @@ describe('orchestrator persona prompt', () => {
   })
 
   it('never re-enables a plugin a person switched off: only never-activated ones (owner, 2026-11-12)', () => {
-    expect(ORCHESTRATOR_PERSONA_PROMPT).toMatch(/never switch back on a plugin a person switched off/i)
+    expect(ORCHESTRATOR_PERSONA_PROMPT).toMatch(/never switch back on a module a person switched off/i)
     expect(ORCHESTRATOR_PERSONA_PROMPT).toContain('"switchedOff":true')
-    expect(ORCHESTRATOR_PERSONA_PROMPT).toContain('Settings → Plugins')
+    expect(ORCHESTRATOR_PERSONA_PROMPT).toContain('Settings → Modules')
   })
 
   it('the brain acting for an admin reaches the module admin tools (through ee, nothing pinned); acting for a member it does not (CB3)', async () => {

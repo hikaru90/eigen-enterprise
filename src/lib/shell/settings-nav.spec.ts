@@ -30,7 +30,7 @@ describe('settings sub-navigation', () => {
       'AI usage',
       'Passkeys & sessions',
       'API keys',
-      'Plugins',
+      'Modules',
       'Security',
       'Updates',
       'Drive storage',

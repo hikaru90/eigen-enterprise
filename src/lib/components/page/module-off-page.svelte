@@ -23,10 +23,10 @@
    * its name, "Not active" — then one card: the mark, that it is switched off, what it does
    * (its owner-facing blurb), and that nothing is lost.
    *
-   * Owner and admins switch it on right here — the same registry action Settings › Plugins
+   * Owner and admins switch it on right here — the same registry action Settings › Modules
    * sends (`kernel.module_activate` through its `?/activate` form action) — and the page loads
    * again as the module, with its sidebar entry and feeds (a switch takes effect on a full
-   * load). Settings › Plugins opens with the module's row highlighted. Members read that an
+   * load). Settings › Modules opens with the module's row highlighted. Members read that an
    * admin can switch it on. Nothing of the module itself loads here (the plugin gate and
    * $lib/server/plugins/page-guard).
    */

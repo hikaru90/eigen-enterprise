@@ -95,7 +95,7 @@ export const NESTED_IN: Readonly<Record<string, string>> = { repos: 'drive', con
  * Plugins that are part of the shell itself, not a sidebar entry: the
  * Assistant is the top bar and panel on every page (switched off, the shell
  * has neither — ShellData.assistant). Its pages are its own (the plugin
- * route map); Settings → Plugins switches it.
+ * route map); Settings → Modules switches it.
  */
 export const IN_SHELL = ['assistant'] as const
 

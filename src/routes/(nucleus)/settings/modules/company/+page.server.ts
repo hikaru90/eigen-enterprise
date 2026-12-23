@@ -11,12 +11,12 @@ import { errorReport, refusalReport } from '$lib/server/errors/report'
 import { ownerRun } from '$lib/server/website/owner-run'
 
 /**
- * Settings → Plugins → Company modules (plan/phase-upgrades-u2.md §8): the
+ * Settings → Modules → Company modules (plan/phase-upgrades-u2.md §8): the
  * company's own modules, where each stands and why, the owner's one-time
  * sharing OK, a deploy that waits for an admin's own click, and removal.
  * A client of the modules.* registry tools, as the signed-in person — the
  * path the CLI, MCP and the assistant use. Switching one on or off is on
- * Settings → Plugins (kernel.module_activate / module_deactivate).
+ * Settings → Modules (kernel.module_activate / module_deactivate).
  */
 
 const REASON = 'Only the owner or an admin manages the company modules.'
