@@ -9,6 +9,7 @@ import {
   emailMarketingTabs,
   emailModeOfTab,
   emailModeTabs,
+  emailStudioGroups,
   emailTabs,
 } from './tabs'
 
@@ -23,6 +24,17 @@ describe('Mailbox, Email Studio and Email settings (owner 2026-12-23)', () => {
     ])
     expect(emailModeTabs({ isAdmin: false }, 'studio').map((t) => t.id)).toEqual(['marketing', 'people', 'setup'])
     expect(emailModeTabs({ isAdmin: false }, 'settings')).toEqual(EMAIL_SETTINGS_TABS)
+  })
+  it('the Studio sidebar holds every Studio section once, under an id of its own', () => {
+    const ids = (isAdmin: boolean) => emailStudioGroups({ isAdmin }).flatMap((g) => g.tabs.map((t) => t.id))
+    expect(ids(true)).toEqual([
+      ...EMAIL_MARKETING_TABS.map((t) => t.id),
+      'transactional',
+      'people',
+      ...EMAIL_SETUP_TABS.map((t) => t.id),
+    ])
+    expect(new Set(ids(true)).size).toBe(ids(true).length)
+    for (const id of ['sent', 'overview', 'transactional']) expect(ids(false)).not.toContain(id)
   })
   it('every tab belongs to exactly one mode — nothing disappeared', () => {
     for (const t of EMAIL_TABS) expect(emailModeOfTab(t.id)).not.toBeNull()

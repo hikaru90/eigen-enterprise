@@ -2429,6 +2429,8 @@
   "email_studio_open": "Open Email Studio",
   "email_studio_back": "Back to mailbox",
   "email_settings_title": "Email settings",
+  "email_studio_sections": "Email Studio sections",
+  "email_studio_search": "Search the Studio",
   "email_studio_tab_marketing": "Marketing",
   "email_studio_tab_transactional": "Transactional",
   "email_mode_nav": "Mailbox or Studio",

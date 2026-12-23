@@ -385,7 +385,7 @@ Settings is laid out like a settings app, not like an area:
 
 - **Its own sidebar, inside the page.** The shell sidebar stays the main nav (Settings
   highlighted). Under the breadcrumb, the settings page has a second column on the left,
-  `SettingsSidebar` (`src/lib/components/settings/`): a search box narrowing the sections by
+  `SectionSidebar` (`src/lib/components/page/`; the Email Studio's too, both folded into `SectionMenu` on a narrow pane): a search box narrowing the sections by
   name, and the sections this person may open in three groups — **You**, **Company**,
   **Server** (`groupedSettingsSections` in `settings-nav.ts`). It stays in view while the
   section scrolls; on a narrow pane (below `@3xl`) it sits above the section and its links

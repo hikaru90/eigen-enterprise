@@ -2429,6 +2429,8 @@
   "email_studio_open": "E-Mail-Studio öffnen",
   "email_studio_back": "Zum Postfach",
   "email_settings_title": "E-Mail-Einstellungen",
+  "email_studio_sections": "Bereiche des E-Mail-Studios",
+  "email_studio_search": "Studio durchsuchen",
   "email_studio_tab_marketing": "Marketing",
   "email_studio_tab_transactional": "Transaktional",
   "email_mode_nav": "Postfach oder Studio",

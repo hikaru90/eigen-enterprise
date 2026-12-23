@@ -122,6 +122,18 @@ export function emailModeTabs(viewer: { isAdmin: boolean }, mode: EmailMode): re
   return emailTabs(viewer).filter((t) => MODE_OF_TAB[t.id] === mode)
 }
 
+/**
+ * The Email Studio's sidebar (owner 2026-12-23: the second sidebar Settings has, instead of tabs): marketing mail,
+ * then transactional mail and Contacts without a heading of their own, then how sending is set up.
+ */
+export function emailStudioGroups(viewer: { isAdmin: boolean }): { id: string; label: string | null; tabs: readonly AreaTab[] }[] {
+  return [
+    { id: 'marketing', label: m.email_studio_tab_marketing(), tabs: emailMarketingTabs(viewer) },
+    { id: 'mail', label: null, tabs: emailTabs(viewer).filter((t) => t.id === 'transactional' || t.id === 'people') },
+    { id: 'setup', label: m.email_tab_setup(), tabs: EMAIL_SETUP_TABS },
+  ]
+}
+
 /** The cookie remembering whether a person last went to the mailbox or the Studio — a UI convenience only: /m/email opens it. */
 export const EMAIL_MODE_COOKIE = 'ee_email_mode'
 

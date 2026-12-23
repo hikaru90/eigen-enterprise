@@ -1,38 +1,39 @@
 <script lang="ts">
-  import PillTabs from '$lib/components/page/pill-tabs.svelte'
   import type { LayoutData } from './$types'
   import type { Snippet } from 'svelte'
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
   import Send from '@lucide/svelte/icons/send'
   import Settings from '@lucide/svelte/icons/settings'
-  import type { AreaTab } from '$lib/shell/area-nav'
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
   import PageFrame from '$lib/components/page/page-frame.svelte'
   import PageHeader from '$lib/components/page/page-header.svelte'
+  import PageTitle from '$lib/components/page/page-title.svelte'
+  import SectionMenu from '$lib/components/page/section-menu.svelte'
+  import SectionSidebar, { type SectionGroup } from '$lib/components/page/section-sidebar.svelte'
+  import { STUDIO_ICONS } from '$lib/components/email/studio-icons'
   import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
   import { currentAreaTab } from '$lib/shell/area-nav'
   import {
     EMAIL_MODE_COOKIE,
-    EMAIL_SETUP_TABS,
-    emailMarketingTabs,
     emailModeOfTab,
     emailModeTabs,
+    emailStudioGroups,
     emailTabs,
     type EmailMode,
   } from './tabs'
 
   /**
    * The Email area is three places with their own title (owner 2026-12-23): the mailbox ("Email", no tabs: its folder
-   * rail is the menu), the Email Studio (its tabs under the title) and the Email settings. Buttons at the title row's
+   * rail is the menu), the Email Studio (the second sidebar Settings has, folded into a drop-down on a narrow pane) and the Email settings. Buttons at the title row's
    * right end go between them.
    */
   let { data, children }: { data: LayoutData; children: Snippet } = $props()
   const allTabs = $derived(emailTabs(data.email))
   const current = $derived(currentAreaTab(allTabs, page.url.pathname))
   const mode = $derived(emailModeOfTab(current) ?? 'mailbox')
-  const tabs = $derived(mode === 'mailbox' ? undefined : emailModeTabs(data.email, mode))
+  const tabs = $derived(mode === 'settings' ? emailModeTabs(data.email, mode) : undefined)
   const studioHref = $derived(emailModeTabs(data.email, 'studio')[0].href)
   const TITLES: Record<EmailMode, () => string> = {
     mailbox: m.wish_area_email,
@@ -43,21 +44,29 @@
   const remember = (place: 'mailbox' | 'studio') => () => {
     document.cookie = `${EMAIL_MODE_COOKIE}=${place}; path=/; max-age=31536000; samesite=lax`
   }
-  /** The second row of sections under Marketing mail or Setup, with its test id prefix. */
-  const sections = $derived<{ tabs: readonly AreaTab[]; label: string; id: string } | null>(
-    current === 'setup'
-      ? { tabs: EMAIL_SETUP_TABS, label: m.email_inbox_area_setup_sections(), id: 'setup' }
-      : current === 'marketing'
-        ? {
-            tabs: emailMarketingTabs(data.email),
-            label: m.email_inbox_area_marketing_sections(),
-            id: 'marketing',
-          }
-        : null,
+  /** The Studio's sections, grouped, for its sidebar. */
+  const groups = $derived<SectionGroup[]>(
+    emailStudioGroups(data.email).map((g) => ({
+      id: g.id,
+      label: g.label,
+      items: g.tabs.map((t) => ({ id: t.id, label: t.label, href: t.href, icon: STUDIO_ICONS[t.id] })),
+    })),
   )
-  const sectionCurrent = $derived(
-    sections ? currentAreaTab(sections.tabs, page.url.pathname) : null,
+  const section = $derived(
+    currentAreaTab(
+      emailStudioGroups(data.email).flatMap((g) => g.tabs),
+      page.url.pathname,
+    ),
   )
+  const nav = $derived({
+    groups,
+    current: section,
+    label: m.email_studio_sections(),
+    searchPlaceholder: m.email_studio_search(),
+    testId: 'email-studio',
+  })
+  /** The visual builder has its own three columns: there the sidebar stays folded, so they keep the full width. */
+  const folded = $derived(page.route.id === '/(nucleus)/m/email/marketing/emails/[id]')
   // The module pill is the activation, like every module page; the SES connection lives under Setup › Account.
   const status = $derived({
     label: data.email.active ? m.graph_timeline_project_status_active() : m.email_inbox_area_not_active(),
@@ -88,27 +97,48 @@
   {/if}
 {/snippet}
 
-<PageFrame testid="email-area">
-  <PageHeader
-    title={TITLES[mode]()}
-    part={mode === 'studio' ? 'email-studio' : 'email'}
-    {status}
-    {tabs}
-    {current}
-    navLabel={m.email_inbox_area_nav()}
-    navTestId="email-nav"
-    tabTestId={(id) => `email-tab-${id}`}
-    {actions}
-  />
-  {#if sections}
-    <PillTabs
-      class="mt-4 mb-6"
-      tabs={sections.tabs.map((tab) => ({ id: tab.id, label: tab.label, href: tab.href }))}
-      current={sectionCurrent}
-      label={sections.label}
-      testId={`email-${sections.id}-nav`}
-      tabTestId={(id) => `email-${sections.id}-tab-${id}`}
+{#if mode === 'studio'}
+  <div class="flex w-full min-w-0 flex-1 flex-col" data-page-frame data-testid="email-area">
+    <PageTitle
+      title={TITLES[mode]()}
+      part="email-studio"
+      {status}
+      {actions}
+      class="border-b border-border px-4 sm:px-6"
+      testid="page-header"
     />
-  {/if}
-  {@render children()}
-</PageFrame>
+    <div class="flex min-w-0 flex-1 flex-col {folded ? '' : '@3xl:flex-row'}">
+      <div class="shrink-0 px-4 pt-4 sm:px-6 {folded ? '@3xl:max-w-72' : '@3xl:hidden'}">
+        <SectionMenu {...nav} />
+      </div>
+      {#if !folded}
+        <aside class="hidden w-60 shrink-0 border-r border-border px-3 pt-4 pb-8 @3xl:block">
+          <div class="sticky top-4">
+            <SectionSidebar {...nav} />
+          </div>
+        </aside>
+      {/if}
+      <!-- Its own container: the pages' @-breakpoints measure the room beside the sidebar, not the whole pane. -->
+      <div class="min-w-0 flex-1 overflow-x-clip px-4 pt-6 pb-16 sm:px-6">
+        <div class="@container min-w-0">
+          {@render children()}
+        </div>
+      </div>
+    </div>
+  </div>
+{:else}
+  <PageFrame testid="email-area">
+    <PageHeader
+      title={TITLES[mode]()}
+      part="email"
+      {status}
+      {tabs}
+      {current}
+      navLabel={m.email_inbox_area_nav()}
+      navTestId="email-nav"
+      tabTestId={(id) => `email-tab-${id}`}
+      {actions}
+    />
+    {@render children()}
+  </PageFrame>
+{/if}

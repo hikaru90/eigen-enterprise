@@ -1,30 +1,31 @@
 <script lang="ts">
   import ChevronDown from '@lucide/svelte/icons/chevron-down'
-  import type { Capabilities } from '$lib/access/capabilities'
   import { Button } from '$lib/components/ui/button'
   import * as Popover from '$lib/components/ui/popover'
-  import { m } from '$lib/paraglide/messages.js'
-  import type { SettingsSection } from '$lib/shell/settings-nav'
-  import SettingsSidebar, { SETTINGS_ICONS } from './settings-sidebar.svelte'
+  import SectionSidebar, { type SectionGroup } from './section-sidebar.svelte'
 
   /**
-   * The settings sidebar folded into a drop-down for a narrow pane (owner, 2026-12-23: on a phone
-   * the wrapped links filled the screen before the section began). The button names the open
-   * section; the drop-down holds the same sidebar, search included, and closes on a pick.
+   * The second sidebar folded into a drop-down for a narrow pane (owner, 2026-12-23: on a phone the wrapped links
+   * filled the screen before the section began). The button names the open section; the drop-down holds the same
+   * sidebar, search included, and closes on a pick.
    */
   let {
-    capabilities,
-    hosted = false,
+    groups,
     current,
+    label,
+    searchPlaceholder,
+    testId,
   }: {
-    capabilities: Capabilities
-    hosted?: boolean
-    current: SettingsSection
+    groups: readonly SectionGroup[]
+    current: string | null
+    label: string
+    searchPlaceholder: string
+    testId: string
   } = $props()
 
   let open = $state(false)
   let content = $state<HTMLElement | null>(null)
-  const Icon = $derived(SETTINGS_ICONS[current.id])
+  const section = $derived(groups.flatMap((g) => g.items).find((s) => s.id === current) ?? null)
 </script>
 
 <Popover.Root bind:open>
@@ -34,11 +35,14 @@
         {...props}
         variant="outline"
         class="w-full min-w-0 justify-start"
-        aria-label="{m.settings_sections()}: {current.name}"
-        data-testid="settings-menu"
+        aria-label={section ? `${label}: ${section.label}` : label}
+        data-testid="{testId}-menu"
       >
-        <Icon aria-hidden="true" strokeWidth={1.75} />
-        <span class="min-w-0 truncate">{current.name}</span>
+        {#if section}
+          {@const Icon = section.icon}
+          <Icon aria-hidden="true" strokeWidth={1.75} />
+        {/if}
+        <span class="min-w-0 truncate">{section?.label ?? label}</span>
         <ChevronDown class="ml-auto text-muted-foreground" aria-hidden="true" />
       </Button>
     {/snippet}
@@ -53,8 +57,8 @@
       e.preventDefault()
       content?.focus()
     }}
-    data-testid="settings-menu-content"
+    data-testid="{testId}-menu-content"
   >
-    <SettingsSidebar {capabilities} {hosted} current={current.id} onpick={() => (open = false)} />
+    <SectionSidebar {groups} {current} {label} {searchPlaceholder} {testId} onpick={() => (open = false)} />
   </Popover.Content>
 </Popover.Root>

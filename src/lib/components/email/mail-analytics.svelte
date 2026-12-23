@@ -112,7 +112,7 @@
     </form>
   </div>
 
-  <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+  <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 @3xl:grid-cols-6">
     {#each ANALYTICS_METRICS as k (k)}
       {@const r = rate(k)}
       <Item.Root variant={metric === k ? 'muted' : 'outline'} class={metric === k ? 'surface-light' : ''}>

@@ -4,17 +4,24 @@
   import CompanyHeader from '$lib/components/page/company-header.svelte'
   import PageFrame from '$lib/components/page/page-frame.svelte'
   import * as Breadcrumb from '$lib/components/ui/breadcrumb'
-  import SettingsMenu from '$lib/components/settings/settings-menu.svelte'
-  import SettingsSidebar from '$lib/components/settings/settings-sidebar.svelte'
+  import SectionMenu from '$lib/components/page/section-menu.svelte'
+  import SectionSidebar, { type SectionGroup } from '$lib/components/page/section-sidebar.svelte'
+  import { SETTINGS_ICONS } from '$lib/components/settings/settings-icons'
   import { m } from '$lib/paraglide/messages.js'
   import { currentCompanySection } from '$lib/shell/company-nav'
-  import { currentSettingsSection, SETTINGS_SECTIONS, type SettingsGroup } from '$lib/shell/settings-nav'
+  import {
+    currentSettingsSection,
+    groupedSettingsSections,
+    SETTINGS_SECTIONS,
+    settingsSections,
+    type SettingsGroup,
+  } from '$lib/shell/settings-nav'
 
   /**
    * Settings inside the shell (owner, 2026-12-20): the shell's sidebar stays
    * the main nav; under a breadcrumb the page has its own settings sidebar on
-   * the left (SettingsSidebar, only the sections this person may open — on a
-   * narrow pane folded into a drop-down above the section, SettingsMenu) and the section in one wide centred column.
+   * the left (SectionSidebar, only the sections this person may open — on a
+   * narrow pane folded into a drop-down above the section, SectionMenu) and the section in one wide centred column.
    * Each section page opens with its own SettingsHeader (the page's h1).
    * The Company area (Contribute 0e10c045) keeps its pages here but has its
    * own header and tabs — the sidebar's Company entry (CompanyHeader, also
@@ -32,6 +39,17 @@
     company: () => m.settings_group_company(),
     server: () => m.settings_group_server(),
   }
+  const groups = $derived<SectionGroup[]>(
+    data.shell
+      ? groupedSettingsSections(
+          settingsSections(data.shell.capabilities, { hosted: data.shell.hosted ?? false }),
+        ).map((g) => ({
+          id: g.group,
+          label: GROUP_LABEL[g.group](),
+          items: g.sections.map((s) => ({ id: s.id, label: s.name, href: s.href, icon: SETTINGS_ICONS[s.id] })),
+        }))
+      : [],
+  )
 </script>
 
 {#if companyCurrent}
@@ -62,14 +80,22 @@
     <div class="flex min-w-0 flex-1 flex-col @3xl:flex-row">
       {#if data.shell}
         <div class="shrink-0 px-4 pt-4 sm:px-6 @3xl:hidden">
-          <SettingsMenu capabilities={data.shell.capabilities} hosted={data.shell.hosted ?? false} current={section} />
+          <SectionMenu
+            {groups}
+            current={section.id}
+            label={m.settings_sections()}
+            searchPlaceholder={m.settings_search_placeholder()}
+            testId="settings"
+          />
         </div>
         <aside class="hidden w-60 shrink-0 border-r border-border px-3 pt-4 pb-8 @3xl:block">
           <div class="sticky top-17">
-            <SettingsSidebar
-              capabilities={data.shell.capabilities}
-              hosted={data.shell.hosted ?? false}
+            <SectionSidebar
+              {groups}
               current={section.id}
+              label={m.settings_sections()}
+              searchPlaceholder={m.settings_search_placeholder()}
+              testId="settings"
             />
           </div>
         </aside>
