@@ -11036,6 +11036,12 @@ export type CoreApiTools = {
       "people": Record<string, string>
     }
   }
+  "support.drive_folders": {
+    input: {
+      "folderId"?: string | null
+    }
+    output: unknown
+  }
   "support.duty_get": {
     input: Record<string, never>
     output: unknown
@@ -12666,6 +12672,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "support.close",
   "support.conversation_get",
   "support.conversations_list",
+  "support.drive_folders",
   "support.duty_get",
   "support.duty_override",
   "support.duty_set",

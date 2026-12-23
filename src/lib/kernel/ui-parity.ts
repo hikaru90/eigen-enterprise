@@ -131,6 +131,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/support ?/handBack': tool('support.hand_back'),
   '/(nucleus)/m/support ?/close': tool('support.close'),
   '/(nucleus)/m/support ?/fileAnswer': tool('support.file_answer'),
+  '/(nucleus)/m/support/settings ?/folders': tool('support.drive_folders'),
   '/(nucleus)/m/support/settings ?/duty': tool('support.duty_set'),
   '/(nucleus)/m/support/settings ?/overrideAdd': tool('support.duty_override'),
   '/(nucleus)/m/support/settings ?/overrideRemove': tool('support.duty_override'),

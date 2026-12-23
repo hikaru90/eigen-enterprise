@@ -288,8 +288,9 @@ test('every navigation entry and settings section renders inside the one shell',
   await page.getByTestId('assistant-bar-input').click()
   const sheet = page.getByTestId('assistant-panel')
   await expect(sheet).toBeVisible()
+  // It slides in from the right: measure it where it comes to rest.
+  await expect.poll(async () => (await sheet.boundingBox())!.x).toBe(0)
   const box = (await sheet.boundingBox())!
-  expect(box.x).toBe(0)
   expect(box.width).toBeGreaterThanOrEqual(389)
   await expect(page.getByTestId('assistant-composer-input')).toBeFocused()
   await page.screenshot({ path: `${SHOTS}/phone-assistant.png` })

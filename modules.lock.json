@@ -10,9 +10,9 @@
     "sha256": "5344219af90745deb95963471d0be8e773cc39572a624ac766c0ff74a56137e2"
   },
   "calendar": {
-    "version": "1.13.0",
+    "version": "1.14.0",
     "repo": "hikaru90/ee-mod-calendar",
-    "sha256": "9f69ac9f69a568c778babea110fe309efe98dc81ee6b43af0d27b90299355954"
+    "sha256": "284ad209c2a29e2824bbbd9fc1f94df43c61acd69d131811ad10483b6fa1dd63"
   },
   "calls": {
     "version": "1.15.0",
@@ -75,9 +75,9 @@
     "sha256": "54adac5fd5794354ba3ba71c8ea564ca79efede5f0443f0d791efa596d7522cb"
   },
   "support": {
-    "version": "0.5.0",
+    "version": "0.6.0",
     "repo": "hikaru90/ee-mod-support",
-    "sha256": "22a9f2131eda2186f455bcb35ad6b046816a699ae407e4d5350c7106f6f94186"
+    "sha256": "0bfe5efe5ad38193f018a0266d3f2d932cb3618996795a63f8d888748185326c"
   },
   "traces": {
     "version": "2.2.0",

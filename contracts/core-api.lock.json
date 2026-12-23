@@ -64424,6 +64424,41 @@
       "auditClass": "read",
       "input": {
         "additionalProperties": false,
+        "properties": {
+          "folderId": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "type": "object"
+      },
+      "module": "support",
+      "name": "support.drive_folders",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
         "properties": {},
         "type": "object"
       },
@@ -65262,7 +65297,7 @@
                 "type": "null"
               }
             ],
-            "description": "The Calendar booking page the bot hands out: one of the company owner’s (support.booking_pages); null for none."
+            "description": "Deprecated: booking pages are separate from Support; always null, and any other value is refused."
           },
           "costCapCents": {
             "description": "AI cost cap per conversation, in cents.",
@@ -65283,7 +65318,7 @@
             ]
           },
           "pickupMinutes": {
-            "description": "Minutes the person on duty has before the default person is told.",
+            "description": "Minutes without an answer before the default person is told, and again before they get an email.",
             "maximum": 240,
             "minimum": 1,
             "type": "integer"
@@ -65334,7 +65369,7 @@
                 "type": "null"
               }
             ],
-            "description": "The Calendar booking page the bot hands out: one of the company owner’s (support.booking_pages); null for none."
+            "description": "Deprecated: booking pages are separate from Support; always null, and any other value is refused."
           },
           "costCapCents": {
             "description": "AI cost cap per conversation, in cents.",
@@ -65355,7 +65390,7 @@
             ]
           },
           "pickupMinutes": {
-            "description": "Minutes the person on duty has before the default person is told.",
+            "description": "Minutes without an answer before the default person is told, and again before they get an email.",
             "maximum": 240,
             "minimum": 1,
             "type": "integer"
