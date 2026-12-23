@@ -1139,6 +1139,19 @@ describe('fleet: release plan', () => {
     expect(sent(f, 3)).not.toHaveProperty('lastUpgrade')
   })
 
+  it('a refused report is sent again without it: the control plane may have gone back to an older version', async () => {
+    const f = fakeHost({ managed: true })
+    f.host.lastUpgrade.mockReturnValue(lastUpgrade)
+    const agent = new FleetAgent(f.host)
+    f.setAnswer(desired({ releasePlan: null }))
+    await agent.poll()
+    f.setAnswer(() => new Response('bad report', { status: 400 }))
+    await agent.poll()
+    await agent.poll()
+    expect(sent(f, 1).lastUpgrade).toEqual(lastUpgrade)
+    expect(sent(f, 2)).not.toHaveProperty('lastUpgrade')
+  })
+
   it('says null when no update was recorded', async () => {
     const f = fakeHost({ managed: true })
     const agent = new FleetAgent(f.host)

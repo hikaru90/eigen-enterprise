@@ -281,7 +281,11 @@ export class FleetAgent {
       const headers = signFleetRequest({ boxId: managed.boxId, privateKey, method: 'POST', path: FLEET_PATHS.poll, body, now: this.host.now().getTime() })
       const url = `${managed.controlPlane}${FLEET_PATHS.poll}`
       const res = await this.host.fetch(url, { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body })
-      if (!res.ok) throw new Error(`${url} answered ${res.status}: ${await failText(res)}`)
+      if (!res.ok) {
+        // A refused report may be one an older control plane can't read (it was rolled back): the next one goes out without the new field.
+        this.releasePlanSpoken = false
+        throw new Error(`${url} answered ${res.status}: ${await failText(res)}`)
+      }
       const { desired, ignoredFields } = parseDesired(await res.json())
       this.ignoredFields = ignoredFields
       const errors = await this.apply(desired)

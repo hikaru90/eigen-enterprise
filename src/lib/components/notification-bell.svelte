@@ -260,7 +260,8 @@
                     {/if}
                   </span>
                 {:else}
-                  <span class="block truncate text-sm text-muted-foreground">{item.detail}</span>
+                  <!-- A release says when it installs and that nobody has to do anything: never cut off. -->
+                  <span class={['block text-sm text-muted-foreground', item.kind !== 'release' && 'truncate']}>{item.detail}</span>
                 {/if}
                 <span class="block text-xs text-muted-foreground">{when(item.at)}</span>
               </span>

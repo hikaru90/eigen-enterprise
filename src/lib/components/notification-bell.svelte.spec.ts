@@ -77,6 +77,9 @@ describe('notification-bell.svelte', () => {
     await expect.element(rows.nth(1)).toHaveAttribute('data-kind', 'release')
     await expect.element(rows.nth(1)).toHaveAttribute('href', '/settings/updates')
     await expect.element(rows.nth(2)).toHaveAttribute('data-kind', 'question')
+    // What a release asks of people is read in full; other details stay on one line.
+    expect(rows.nth(1).getByText('1.2.0', { exact: true }).element().className).not.toContain('truncate')
+    expect(rows.nth(2).getByText('Question question:a').element().className).toContain('truncate')
   })
 
   it('marks all read through the API and the count goes away', async () => {
