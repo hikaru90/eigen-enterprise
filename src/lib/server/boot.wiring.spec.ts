@@ -1270,6 +1270,7 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'substrate.status',
   // Support's settings (duty, rules, sites, look, knowledge): admins only.
   'support.booking_pages',
+  'support.drive_folders',
   'support.duty_set',
   'support.knowledge_sources_set',
   'support.reply_senders',
