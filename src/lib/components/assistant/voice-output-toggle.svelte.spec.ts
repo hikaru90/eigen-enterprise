@@ -5,7 +5,7 @@ import { setVoiceEnabled, speak } from '$lib/speech/tts'
 import VoiceOutputToggle from './voice-output-toggle.svelte'
 
 /**
- * The speaker in the assistant's composer (Contribute b34ce781): the same `ee-voice` switch as
+ * Reading aloud in the chat's options (Contribute b34ce781): the same `ee-voice` switch as
  * the settings menu; off stops the current reading at once.
  */
 
@@ -103,23 +103,19 @@ describe('voice-output-toggle.svelte', () => {
     setVoiceEnabled(false)
     await expect.element(toggle()).toHaveAttribute('aria-checked', 'false')
   })
-  it('opens speed and volume from a small popover beside the switch (owner proposal 74cbc486)', async () => {
+  it('shows speed and volume under the switch (owner proposal 74cbc486)', async () => {
     render(VoiceOutputToggle)
-    const open = page.getByRole('button', { name: 'Voice speed and volume' })
-    await expect.element(open).toBeInTheDocument()
-    await open.click()
     await expect.element(page.getByRole('slider', { name: 'Speed' })).toHaveValue('1.15')
     await expect.element(page.getByRole('slider', { name: 'Volume' })).toHaveValue('100')
   })
 
-  it('a change in the popover applies to the reply being read right now', async () => {
+  it('a change of speed or volume applies to the reply being read right now', async () => {
     render(VoiceOutputToggle)
     speak('A long answer that is being read aloud.')
     await vi.waitFor(() => expect(played).toHaveLength(1))
     const audio = played[0] as { playbackRate: number; volume: number; preservesPitch: boolean }
     expect(audio.playbackRate).toBe(1.15)
     expect(audio.preservesPitch).toBe(true)
-    await page.getByRole('button', { name: 'Voice speed and volume' }).click()
     await expect.element(page.getByTestId('voice-speed')).toBeInTheDocument()
     for (const [testid, value] of [
       ['voice-speed', '1.8'],

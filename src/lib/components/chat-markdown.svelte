@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state'
+  import { cn } from '$lib/utils.js'
   import { renderMarkdownToHtml } from '$lib/chat/render-markdown'
 
   type Tone = 'default' | 'user' | 'muted'
@@ -18,7 +19,7 @@
 
 {#if html}
   <div
-    class="chat-markdown chat-markdown--{tone} min-w-0 max-w-full wrap-break-word text-sm leading-relaxed {className}"
+    class={cn(`chat-markdown chat-markdown--${tone} min-w-0 max-w-full wrap-break-word text-sm leading-relaxed`, className)}
   >
     <!-- eslint-disable-next-line svelte/no-at-html-tags -- HTML from renderMarkdownToHtml (sanitized) -->
     {@html html}
@@ -39,6 +40,15 @@
   .chat-markdown :global(ol) {
     margin: 0.35em 0;
     padding-left: 1.25rem;
+  }
+  .chat-markdown :global(ul) {
+    list-style: disc;
+  }
+  .chat-markdown :global(ol) {
+    list-style: decimal;
+  }
+  .chat-markdown :global(li)::marker {
+    color: var(--muted-foreground);
   }
   .chat-markdown :global(li + li) {
     margin-top: 0.15em;
@@ -78,12 +88,8 @@
     font-weight: 600;
     line-height: 1.3;
   }
-  /* What the person's bubble is tinted with: light on its black in light mode,
-     off-white on its raised grey in dark. */
+  /* What the person's bubble (a soft tint of the text colour) tints its own parts with. */
   .chat-markdown--user {
-    --bubble-ink: var(--background);
-  }
-  :global(.dark) .chat-markdown--user {
     --bubble-ink: var(--foreground);
   }
   .chat-markdown--user :global(a) {

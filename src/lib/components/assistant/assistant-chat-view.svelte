@@ -4,13 +4,12 @@
   import ArrowDown from '@lucide/svelte/icons/arrow-down'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
-  import FoldVertical from '@lucide/svelte/icons/fold-vertical'
   import KeyRound from '@lucide/svelte/icons/key-round'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
-  import Paperclip from '@lucide/svelte/icons/paperclip'
   import Pencil from '@lucide/svelte/icons/pencil'
   import Play from '@lucide/svelte/icons/play'
   import Brain from '@lucide/svelte/icons/brain'
+  import Plus from '@lucide/svelte/icons/plus'
   import Square from '@lucide/svelte/icons/square'
   import { onMount, tick } from 'svelte'
   import { goto } from '$app/navigation'
@@ -20,7 +19,6 @@
   import { appHref } from '$lib/shell/href'
   import { replyCostAmount, replyCostLine, replyCostOpen, type ReplyCost } from '$lib/ai-usage/usage'
   import { putApprovalMode } from '$lib/chat/approvals-client'
-  import AiUsagePill from '$lib/components/ai-usage-pill.svelte'
   import ApprovalCard from '$lib/components/approval-card.svelte'
   import ApprovalModeSelect from '$lib/components/approval-mode-select.svelte'
   import ChatMarkdown from '$lib/components/chat-markdown.svelte'
@@ -35,22 +33,23 @@
   import AssistantToolGroup from './assistant-tool-group.svelte'
   import AttachmentChip from './attachment-chip.svelte'
   import { ASSISTANT_ATTACHMENT_ACCEPT, assistantAttachmentLimitsText } from './attachments'
+  import ComposerOptions from './composer-options.svelte'
   import GrowingField from './growing-field.svelte'
   import { replyCostPartLabel } from './nucleus-chat'
   import OneDoorChip from './one-door-chip.svelte'
   import SpotlightResults from './spotlight-results.svelte'
   import { SpotlightSearch } from './spotlight-search.svelte'
   import { transcriptGroups } from './transcript-groups'
-  import VoiceOutputToggle from './voice-output-toggle.svelte'
 
   /**
    * The Chat tab: the current conversation with the company's agent —
    * transcript (markdown, the model's reasoning collapsed above a reply, its tool steps folded into one quiet line (wish 9a507e8b), approval cards, and a quiet cost
-   * line under each reply) and the composer:
-   * attach · message · microphone · send/stop, the microphone directly left of send
-   * (Contribute: improve voice input), and "Read replies aloud" labelled under it.
+   * line under each reply) and the composer (owner 2026-12-23): one card, the message on top over
+   * the full width, one row of round controls under it — attach · approvals · chat options, then
+   * microphone · send/stop, the microphone directly left of send (Contribute: improve voice input).
+   * What is set once and rarely touched (reading aloud, compact, today's spend) is in the options.
    * The mic is the one dictation control (`$lib/voice/voice-dictation.svelte`, as in
-   * Contribute): while it records its bar takes the composer row; Done puts the words in at
+   * Contribute): while it records its bar takes the control row; Done puts the words in at
    * the cursor for the person to read and send. It never sends by itself.
    * Enter sends and Shift+Enter breaks the line; on touch Enter breaks the line and the
    * button sends. The field grows with the text.
@@ -119,8 +118,15 @@
   }
 
   /** The transcript mounts once a conversation has entries (often after loading): measure it then. */
-  function trackEnd(el: HTMLElement): void {
-    requestAnimationFrame(() => measureEnd(el))
+  function trackEnd(el: HTMLElement): () => void {
+    // Again whenever its size changes (the panel slides open, the window or the composer resizes):
+    // someone at the end stays at the end.
+    const sizes = new ResizeObserver(() => {
+      if (atEnd) el.scrollTo({ top: el.scrollHeight, behavior: 'instant' })
+      measureEnd(el)
+    })
+    sizes.observe(el)
+    return () => sizes.disconnect()
   }
 
   onMount(() => {
@@ -277,7 +283,7 @@
       bind:this={transcriptEl}
       {@attach trackEnd}
       onscroll={(e) => measureEnd(e.currentTarget)}
-      class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-[max(1rem,calc((100%-48rem)/2))] pt-4 pb-4"
+      class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-[max(1rem,calc((100%-48rem)/2))] py-2"
       role="log"
       aria-label={m.chat_transcript_label()}
       data-testid="nucleus-transcript"
@@ -288,10 +294,10 @@
         {:else}
         {@const entry = group.entry}
         {#if entry.role === 'user'}
-          <div class="group/message flex w-full flex-col items-end py-1.5">
+          <div class="group/message flex w-full flex-col items-end py-3">
             <div
               class={[
-                'flex max-w-[85%] min-w-0 flex-col gap-1.5 rounded-2xl rounded-br-md bg-primary px-4 py-2.5 wrap-break-word text-primary-foreground dark:bg-secondary dark:text-secondary-foreground',
+                'flex max-w-[85%] min-w-0 flex-col gap-1.5 rounded-lg bg-foreground/[0.05] px-3.5 py-2 wrap-break-word text-foreground',
                 (assistant.editing?.key === entry.key || entry.steering) && 'opacity-50',
               ]}
             >
@@ -309,7 +315,7 @@
                 </ul>
               {/if}
               {#if entry.content}
-                <ChatMarkdown content={entry.content} tone="user" />
+                <ChatMarkdown content={entry.content} tone="user" class="leading-5" />
               {/if}
             </div>
             {#if entry.steering}
@@ -340,12 +346,12 @@
             </div>
           {:else if entry.stopped}
             <!-- The person's own Stop (wish c08b7460): a status, not an error to report. -->
-            <p class="py-1.5 text-sm text-muted-foreground" role="status" data-testid="assistant-stopped">
+            <p class="py-3 text-sm text-muted-foreground" role="status" data-testid="assistant-stopped">
               {entry.content}
             </p>
           {:else if entry.failed}
             <ErrorNotice
-              class="py-1.5 leading-relaxed wrap-break-word"
+              class="py-3 leading-5 wrap-break-word"
               error={entry.content}
               attempted="Answering a message in the assistant chat"
             >
@@ -359,8 +365,8 @@
               {/if}
             </ErrorNotice>
           {:else}
-            <div class="min-w-0 py-2 wrap-break-word" data-testid="assistant-reply">
-              <ChatMarkdown content={entry.content} />
+            <div class="min-w-0 py-3 wrap-break-word" data-testid="assistant-reply">
+              <ChatMarkdown content={entry.content} class="leading-5" />
               {#if entry.usage && entry.usage.modelCalls > 0}
                 {@const cost = entry.usage}
                 {#if cost.parts && cost.parts.length > 0}
@@ -445,7 +451,7 @@
 
       {#if chat.busy}
         <div
-          class="mt-1 inline-flex max-w-full items-center gap-2 rounded-full bg-muted px-3 py-1 type-body text-muted-foreground"
+          class="flex max-w-full items-center gap-2 py-3 type-body text-muted-foreground"
           data-testid="assistant-busy"
         >
           <LoaderCircle class="size-4 shrink-0 animate-spin" strokeWidth={1.75} />
@@ -467,60 +473,59 @@
     </div>
   {/if}
 
-  <footer class="shrink-0 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-    {#if assistant.editing}
-      <div
-        class="mb-1.5 flex flex-col gap-0.5 rounded-2xl bg-muted px-3 py-2 text-xs text-muted-foreground"
-        data-testid="assistant-editing"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <span class="flex items-center gap-1.5">
-            <Pencil class="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            {m.chat_editing_line()}
-          </span>
-          <Button
-            variant="ghost"
-            size="xs"
-            class="text-foreground hover:bg-background"
-            aria-label={m.chat_cancel_editing()}
-            onclick={() => assistant.cancelEdit()}>{m.chat_cancel()}</Button
-          >
-        </div>
-        {#if assistant.editing.missingFiles.length > 0}
-          {@const files = assistant.editing.missingFiles}
-          <p>
-            {files.length === 1
-              ? m.chat_reattach_one({ files: files.join(', ') })
-              : m.chat_reattach_many({ files: files.join(', ') })}
-          </p>
-        {/if}
-      </div>
-    {/if}
-    {#if attachments.items.length > 0}
-      <ul class="mb-1.5 flex flex-wrap gap-1.5 px-0.5" aria-label={m.chat_files_to_send()}>
-        {#each attachments.items as item (item.key)}
-          <AttachmentChip
-            name={item.name}
-            kind={item.status === 'ready' ? item.attachment.kind : null}
-            sizeBytes={item.sizeBytes}
-            reading={item.status === 'reading'}
-            onremove={() => attachments.remove(item.key)}
-            testid="assistant-composer-attachment"
-          />
-        {/each}
-      </ul>
-    {/if}
+  <footer class="mx-auto w-full max-w-[50rem] shrink-0 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
     {#if assistant.doorInPanel}
       <div class="mb-1.5"><OneDoorChip door={assistant.door} /></div>
     {/if}
     {#if finding}
       <SpotlightResults {search} listId={resultsId} anchor={boxEl} side="top" onopen={openResult} />
     {/if}
+    <!-- One card (owner 2026-12-23): files and an edit on top, the message over the full width, then one row
+         of round controls. Its corner is concentric with them (inset + half a control). The controls are round
+         here and a step taller on a touch screen, through the kit's own tokens. -->
     <div
       bind:this={boxEl}
       data-testid="nucleus-chatbox"
-      class="flex flex-row items-end gap-1 rounded-3xl border border-border bg-card p-1.5 shadow-xs transition-colors focus-within:border-foreground/35"
+      class="composer flex flex-col gap-2 border border-border bg-card p-2.5 transition-[border-color] focus-within:border-foreground/25"
     >
+      {#if assistant.editing}
+        <div class="flex flex-col gap-0.5 pl-2 type-small text-muted-foreground" data-testid="assistant-editing">
+          <div class="flex items-center justify-between gap-2">
+            <span class="flex min-w-0 items-center gap-1.5">
+              <Pencil class="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              {m.chat_editing_line()}
+            </span>
+            <Button
+              variant="ghost"
+              size="xs"
+              aria-label={m.chat_cancel_editing()}
+              onclick={() => assistant.cancelEdit()}>{m.chat_cancel()}</Button
+            >
+          </div>
+          {#if assistant.editing.missingFiles.length > 0}
+            {@const files = assistant.editing.missingFiles}
+            <p>
+              {files.length === 1
+                ? m.chat_reattach_one({ files: files.join(', ') })
+                : m.chat_reattach_many({ files: files.join(', ') })}
+            </p>
+          {/if}
+        </div>
+      {/if}
+      {#if attachments.items.length > 0}
+        <ul class="flex flex-wrap gap-1.5" aria-label={m.chat_files_to_send()}>
+          {#each attachments.items as item (item.key)}
+            <AttachmentChip
+              name={item.name}
+              kind={item.status === 'ready' ? item.attachment.kind : null}
+              sizeBytes={item.sizeBytes}
+              reading={item.status === 'reading'}
+              onremove={() => attachments.remove(item.key)}
+              testid="assistant-composer-attachment"
+            />
+          {/each}
+        </ul>
+      {/if}
       <input
         bind:this={fileInputEl}
         type="file"
@@ -532,66 +537,81 @@
         data-testid="assistant-attach-input"
         onchange={handleFilesChosen}
       />
-      <Button
-        variant="ghost"
-        size="icon"
-        class={['shrink-0 text-muted-foreground disabled:cursor-not-allowed', voiceActive && 'hidden']}
-        aria-label={m.chat_attach_files()}
-        title={m.chat_attach_files_title({ limits: assistantAttachmentLimitsText() })}
-        data-testid="assistant-attach"
-        onclick={() => fileInputEl?.click()}
-      >
-        <Paperclip class="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-      </Button>
-      <GrowingField
-        bind:ref={inputEl}
-        bind:value={assistant.draft}
-        enterkeyhint={touch ? 'enter' : 'send'}
-        onkeydown={handleKeydown}
-        onpaste={handlePaste}
-        placeholder={chat.isNew ? m.chat_bar_placeholder() : m.chat_reply_placeholder()}
-        oninput={() => {
-          if (chat.isNew) search.input(assistant.draft)
-        }}
-        aria-controls={finding ? resultsId : undefined}
-        aria-activedescendant={finding && search.selected >= 0 ? `${resultsId}-${search.selected}` : undefined}
-        aria-label={m.chat_message_label()}
-        data-testid="assistant-composer-input"
-        class="px-1.5 text-sm outline-none"
-        hidden={voiceActive}
-        onfocus={() => {
-          cursorPlaced = true
-          focused = true
-        }}
-        onblur={() => (focused = false)}
-      />
-      <div
-        class={['flex items-center', voiceActive && 'min-w-0 flex-1']}
-        data-testid="assistant-mic"
-      >
-        <VoiceDictation
-          bind:active={voiceActive}
-          testid="assistant-voice"
-          ontranscript={handleVoiceTranscript}
-          onclose={() => void focusField()}
+      <div class="flex px-2 pt-1">
+        <GrowingField
+          bind:ref={inputEl}
+          bind:value={assistant.draft}
+          enterkeyhint={touch ? 'enter' : 'send'}
+          onkeydown={handleKeydown}
+          onpaste={handlePaste}
+          placeholder={chat.isNew ? m.chat_bar_placeholder() : m.chat_reply_placeholder()}
+          oninput={() => {
+            if (chat.isNew) search.input(assistant.draft)
+          }}
+          aria-controls={finding ? resultsId : undefined}
+          aria-activedescendant={finding && search.selected >= 0 ? `${resultsId}-${search.selected}` : undefined}
+          aria-label={m.chat_message_label()}
+          data-testid="assistant-composer-input"
+          class="type-body outline-none"
+          onfocus={() => {
+            cursorPlaced = true
+            focused = true
+          }}
+          onblur={() => (focused = false)}
         />
       </div>
-      <Button
-        type="button"
-        onclick={chat.busy && !steerable ? stopClicked : send}
-        disabled={chat.busy ? chat.background && !steerable : !canSend}
-        aria-label={steerable ? m.chat_steer() : chat.busy ? m.chat_stop() : m.chat_send()}
-        title={steerable ? m.chat_steer() : chat.background ? m.chat_background_title() : undefined}
-        data-testid="assistant-send"
-        size="icon"
-        class={['shrink-0', voiceActive && 'hidden']}
-      >
-        {#if chat.busy && !steerable}
-          <Square class="fill-current" strokeWidth={1.75} />
-        {:else}
-          <ArrowUp strokeWidth={2} />
+      <div class="flex flex-row flex-wrap items-center gap-1.5">
+        {#if !voiceActive}
+          <Button
+            variant="secondary"
+            size="icon"
+            class="shrink-0"
+            aria-label={m.chat_attach_files()}
+            title={m.chat_attach_files_title({ limits: assistantAttachmentLimitsText() })}
+            data-testid="assistant-attach"
+            onclick={() => fileInputEl?.click()}
+          >
+            <Plus strokeWidth={1.75} aria-hidden="true" />
+          </Button>
+          {#if chat.isAdmin && chat.approvalMode}
+            <ApprovalModeSelect
+              mode={chat.approvalMode.status === 'ok' ? chat.approvalMode.mode : null}
+              save={(mode) => putApprovalMode(assistant.fetch, mode)}
+            />
+          {/if}
+          <ComposerOptions {chat} />
         {/if}
-      </Button>
+        <div
+          class={['flex items-center', voiceActive ? 'min-w-0 flex-1' : 'ml-auto']}
+          data-testid="assistant-mic"
+        >
+          <VoiceDictation
+            bind:active={voiceActive}
+            micVariant="secondary"
+            testid="assistant-voice"
+            ontranscript={handleVoiceTranscript}
+            onclose={() => void focusField()}
+          />
+        </div>
+        <!-- Quiet until there is something to send (or to stop): then the one dark control in the row. -->
+        <Button
+          type="button"
+          variant={chat.busy || canSend ? 'default' : 'secondary'}
+          onclick={chat.busy && !steerable ? stopClicked : send}
+          disabled={chat.busy ? chat.background && !steerable : !canSend}
+          aria-label={steerable ? m.chat_steer() : chat.busy ? m.chat_stop() : m.chat_send()}
+          title={steerable ? m.chat_steer() : chat.background ? m.chat_background_title() : undefined}
+          data-testid="assistant-send"
+          size="icon"
+          class={['shrink-0', voiceActive && 'hidden']}
+        >
+          {#if chat.busy && !steerable}
+            <Square class="fill-current" strokeWidth={1.75} />
+          {:else}
+            <ArrowUp strokeWidth={2} />
+          {/if}
+        </Button>
+      </div>
     </div>
     {#each attachments.errors as message, i (i)}
       <ErrorNotice
@@ -601,55 +621,18 @@
         attempted="Attaching a file to an assistant message"
       />
     {/each}
-    <!-- One row, justify-between (owner 2026-12-20): reading aloud on the left; the approval mode,
-         compact and today's spend on the right. The row itself never wraps (a whole group dropping to a
-         lone second line read as a broken layout, owner 2026-12-21): when room runs out, the voice label
-         takes a second line and the right-hand controls wrap among themselves, still right-aligned. -->
-    <div class="mt-2 flex flex-row items-center justify-between gap-2 px-1">
-      <VoiceOutputToggle />
-      <span class="ml-auto flex min-w-0 flex-row flex-wrap items-center justify-end gap-1.5">
-      {#if chat.isAdmin && chat.approvalMode}
-        <ApprovalModeSelect
-          mode={chat.approvalMode.status === 'ok' ? chat.approvalMode.mode : null}
-          save={(mode) => putApprovalMode(assistant.fetch, mode)}
-        />
-      {/if}
-      {#if chat.sessionId && chat.entries.length > 0}
-        <Button
-          variant="ghost"
-          size="xs"
-          class="text-muted-foreground"
-          title={m.assistant_compact_hint()}
-          disabled={chat.busy || chat.compacting}
-          onclick={() => void chat.compact()}
-          data-testid="assistant-compact"
-        >
-          {#if chat.compacting}
-            <LoaderCircle class="size-3 animate-spin" aria-hidden="true" />
-            {m.assistant_compacting()}
-          {:else}
-            <FoldVertical class="size-3" aria-hidden="true" strokeWidth={1.75} />
-            {m.assistant_compact()}
-          {/if}
-        </Button>
-      {/if}
-      {#if chat.usage}
-        <!-- In a narrow panel the header has no room: the meter sits here instead. -->
-        <AiUsagePill usage={chat.usage} testid="assistant-usage-footer" class="@sm:hidden" align="end" side="top" />
-      {:else if chat.usageFailed}
-        <p class="text-xs text-muted-foreground" data-testid="assistant-usage-failed">
-          {m.chat_usage_failed()}
-        </p>
-      {/if}
-      </span>
-    </div>
+    {#if chat.usageFailed && !chat.usage}
+      <p class="mt-1.5 px-1 type-small text-muted-foreground" data-testid="assistant-usage-failed">
+        {m.chat_usage_failed()}
+      </p>
+    {/if}
     {#if chat.compactResult === 'nothing_to_compact'}
-      <p class="mt-1 px-1 text-xs text-muted-foreground" data-testid="assistant-compact-nothing">
+      <p class="mt-1.5 px-1 type-small text-muted-foreground" data-testid="assistant-compact-nothing">
         {m.assistant_compact_nothing()}
       </p>
     {:else if chat.compactResult === 'failed'}
       <ErrorNotice
-        class="mt-1 px-1 text-xs"
+        class="mt-1.5 px-1 text-xs"
         testid="assistant-compact-failed"
         error={m.assistant_compact_failed()}
         attempted="Compacting the assistant conversation"
@@ -657,3 +640,23 @@
     {/if}
   </footer>
 </div>
+
+<style>
+  .composer {
+    --button-radius: 9999px;
+    border-radius: calc(var(--button-h) / 2 + 0.625rem);
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 4%),
+      0 8px 24px -12px rgb(0 0 0 / 12%);
+  }
+  /* A finger needs more than the kit's 32px, and iOS zooms the page into any field under 16px. */
+  @media (pointer: coarse) {
+    .composer {
+      --control-h: 2.25rem;
+      --button-h: 2.25rem;
+    }
+    .composer :global(.grow-wrap) {
+      font-size: 1rem;
+    }
+  }
+</style>
