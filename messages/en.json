@@ -1669,6 +1669,7 @@
   "chat_voice_off_title": "Replies are not read aloud. Click to have them read aloud.",
   "chat_voice_on": "Read replies aloud: On",
   "chat_voice_off": "Read replies aloud: Off",
+  "chat_voice_playback": "Voice speed and volume",
   "chat_options": "Chat options",
   "chat_options_usage": "AI use",
   "chat_close": "Close",

@@ -40,9 +40,9 @@ describe('approval card decision (client)', () => {
 describe('approval mode (client)', () => {
   it('offers the three modes in plain words', () => {
     expect(APPROVAL_MODE_OPTIONS).toEqual([
-      { value: 'ask', label: 'Manual approval' },
-      { value: 'reasonable', label: 'Automatic when reasonable' },
-      { value: 'allow_all', label: 'Automatic approval' },
+      { value: 'ask', label: 'Manual approval', short: 'Manual' },
+      { value: 'reasonable', label: 'Automatic when reasonable', short: 'Mixed' },
+      { value: 'allow_all', label: 'Automatic approval', short: 'Auto' },
     ])
   })
 

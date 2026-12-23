@@ -997,12 +997,14 @@ describe('assistant panel', () => {
       input.dispatchEvent(new Event('change', { bubbles: true }))
     }
 
-    it('reads attach, message, microphone, send — the mic directly left of send', async () => {
+    it('reads message, attach, options, microphone, send — the mic directly left of send', async () => {
       await openPanel()
       const box = chatbox().element()
       const order = [
-        'assistant-attach',
+        // One card (owner 2026-12-23): the message on top, the row of controls under it.
         'assistant-composer-input',
+        'assistant-attach',
+        'assistant-options',
         'assistant-mic',
         'assistant-send',
       ].map((id) => box.querySelector(`[data-testid="${id}"]`))
@@ -1012,7 +1014,7 @@ describe('assistant panel', () => {
           order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING,
         ).toBeTruthy()
       }
-      expect(order[2]!.nextElementSibling).toBe(order[3])
+      expect(order[3]!.nextElementSibling).toBe(order[4])
       await expect
         .element(page.getByRole('button', { name: 'Attach files' }))
         .toBeInTheDocument()
@@ -1021,6 +1023,8 @@ describe('assistant panel', () => {
     it('the speaker says what it is: a labelled "Read replies aloud" switch with its state', async () => {
       await openPanel()
       // Owner 2026-12-20: a real switch — its label says what it does, the switch holds the state.
+      // Since 2026-12-23 it sits in the composer's options.
+      await page.getByTestId('assistant-options').click()
       const toggle = page.getByRole('switch', { name: 'Read replies aloud', exact: true })
       await expect.element(toggle).toBeVisible()
       await expect.element(toggle).toBeChecked()
