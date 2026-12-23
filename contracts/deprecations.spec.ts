@@ -48,7 +48,7 @@ describe('deprecation window (R4: 2 minor releases and 30 days, whichever is lat
   })
 
   it('deprecates the support site secret tools and the conversations\' identity (Support 0.2.1; the secret is gone, 2026-12-17)', () => {
-    const support = DEPRECATIONS.filter((d) => d.item.startsWith('tool:support.'))
+    const support = DEPRECATIONS.filter((d) => d.item.startsWith('tool:support.') && d.since === '0.6.6')
     expect(support.map((d) => [d.item, d.replacement])).toEqual([
       ['tool:support.site_secret_reveal', null],
       ['tool:support.site_secret_rotate', null],
@@ -56,6 +56,16 @@ describe('deprecation window (R4: 2 minor releases and 30 days, whichever is lat
       ['tool:support.conversations_list.output.conversations.[].identity', 'tool:support.conversations_list.output.conversations.[].visitorIdentity'],
     ])
     for (const d of support) expect(d).toMatchObject({ since: '0.6.6', sinceDate: '2026-12-18' })
+  })
+
+  it('deprecates the booking pages in Support (owner 2026-12-23: they are separate)', () => {
+    const booking = DEPRECATIONS.filter((d) => d.since === '0.6.18')
+    expect(booking.map((d) => [d.item, d.replacement])).toEqual([
+      ['tool:support.booking_pages', 'tool:calendar.booking_pages'],
+      ['tool:support.rules_set.input.bookingPageId', null],
+      ['tool:support.rules_set.output.bookingPageId', null],
+    ])
+    for (const d of booking) expect(d).toMatchObject({ sinceDate: '2026-12-23', howToMigrate: expect.stringContaining('calendar.booking_pages') })
   })
 
   it('deprecates exactly the handover.* tools (wish f3fc516e: Handover goes), with nothing replacing them', () => {

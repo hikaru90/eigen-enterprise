@@ -229,7 +229,28 @@ const SUPPORT_SECRET_DEPRECATIONS: readonly Deprecation[] = [
   },
 ]
 
-export const DEPRECATIONS: readonly Deprecation[] = [...HANDOVER_DEPRECATIONS, ...LABEL_DEPRECATIONS, ...ROUTING_RULE_DEPRECATIONS, ...TRACES_PRIVATE_DEPRECATIONS, ...SUPPORT_SECRET_DEPRECATIONS]
+/**
+ * Booking pages are separate from Support (owner, 2026-12-23): the bot hands out no link and Support has no
+ * booking-page rule. Until the window ends the tool stays registered and refuses, and rules_set's
+ * `bookingPageId` is always null and refuses any other value.
+ */
+const SUPPORT_BOOKING_GONE =
+  'Booking pages are separate from Support; nothing in Support replaces this. Stop calling support.booking_pages (it always refuses) ' +
+  'and leave bookingPageId out of support.rules_set {pickupMinutes: 5}. To list booking pages call calendar.booking_pages {}.'
+
+const SUPPORT_BOOKING_DEPRECATIONS: readonly Deprecation[] = [
+  ['tool:support.booking_pages', 'tool:calendar.booking_pages'],
+  ['tool:support.rules_set.input.bookingPageId', null],
+  ['tool:support.rules_set.output.bookingPageId', null],
+].map(([item, replacement]) => ({
+  item: item as string,
+  since: '0.6.18',
+  sinceDate: '2026-12-23',
+  replacement,
+  howToMigrate: SUPPORT_BOOKING_GONE,
+}))
+
+export const DEPRECATIONS: readonly Deprecation[] = [...HANDOVER_DEPRECATIONS, ...LABEL_DEPRECATIONS, ...ROUTING_RULE_DEPRECATIONS, ...TRACES_PRIVATE_DEPRECATIONS, ...SUPPORT_SECRET_DEPRECATIONS, ...SUPPORT_BOOKING_DEPRECATIONS]
 
 
 /** Minimum number of minor releases a deprecated item keeps working. */
