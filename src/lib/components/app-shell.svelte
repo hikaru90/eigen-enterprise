@@ -3,6 +3,7 @@
   import type { Snippet } from 'svelte'
   import ChevronDown from '@lucide/svelte/icons/chevron-down'
   import CircleAlert from '@lucide/svelte/icons/circle-alert'
+  import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark'
   import Menu from '@lucide/svelte/icons/menu'
   import PanelLeftClose from '@lucide/svelte/icons/panel-left-close'
   import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open'
@@ -103,6 +104,7 @@
     where = null,
     navCounts = {},
     navAttention = [],
+    onHelp = null,
     children,
   }: {
     shell: ShellData
@@ -130,6 +132,8 @@
      * problem): the same pill with "!" in it. It wins over a count on the same entry.
      */
     navAttention?: readonly string[]
+    /** Opens "Help from eigenEnterprise": a row in the phone's menu (desktop has the bubble); null = no help chat here. */
+    onHelp?: (() => void) | null
     /**
      * The app's own style: the frame follows the theme (.frame-night /
      * .frame-scope — near-white in light mode, the board's ink in dark mode), the
@@ -648,6 +652,29 @@
         </Button>
       {/if}
     </nav>
+    {#if onHelp && !rail}
+      <!-- Phones only (owner 2026-12-23): the floating help bubble lay on the assistant's send button. -->
+      <div class="shrink-0 px-3 pt-1 md:hidden">
+        <button
+          type="button"
+          class="group flex h-(--control-h) w-full min-w-0 items-center gap-2 rounded-full pr-3 pl-1 text-left type-body text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+          onclick={() => {
+            closeDrawer()
+            onHelp()
+          }}
+          data-testid="shell-help"
+        >
+          <span class="flex size-(--control-h) shrink-0 items-center justify-center" aria-hidden="true">
+            <CircleQuestionMark
+              class="size-(--icon) text-muted-foreground group-hover:text-foreground"
+              aria-hidden="true"
+              strokeWidth={1.75}
+            />
+          </span>
+          <span class="min-w-0 truncate">{m.nav_shell_help()}</span>
+        </button>
+      </div>
+    {/if}
     <!-- Settings, pinned at the foot outside the scrolling list: its cog is the only cog. -->
     {#if groups.pinned.length > 0}
       <ul class="flex shrink-0 flex-col gap-0.5 pt-1 pb-1 {rail ? 'px-2' : 'px-3'}" data-testid="shell-nav-pinned">

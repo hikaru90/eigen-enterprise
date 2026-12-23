@@ -339,6 +339,32 @@ describe('app-shell.svelte', () => {
     await expect.element(page.getByTestId('shell-drawer')).not.toBeInTheDocument()
   })
 
+  it('the phone menu opens Help from eigenEnterprise and closes itself (the bubble is not drawn there)', async () => {
+    const onHelp = vi.fn()
+    render(AppShell, {
+      shell: { companyName: 'Kindred Digital Labs', companyLogo: null, capabilities, nav, assistant: true, wish },
+      pathname: '/m/website',
+      user: { name: 'Alex', email: 'alex@k.test' },
+      presence: null,
+      onHelp,
+      children,
+    })
+    await page.getByTestId('shell-menu-toggle').click({ force: true })
+    const help = page.getByTestId('shell-drawer').getByRole('button', { name: 'Help from eigenEnterprise' })
+    await expect.element(help).toBeInTheDocument()
+    // No CSS here (vitest.browser.config.ts): the drawer's foot lies outside the viewport.
+    ;(help.element() as HTMLElement).click()
+    expect(onHelp).toHaveBeenCalledOnce()
+    await expect.element(page.getByTestId('shell-drawer')).not.toBeInTheDocument()
+  })
+
+  it('has no Help row without a help chat', async () => {
+    renderShell()
+    await page.getByTestId('shell-menu-toggle').click({ force: true })
+    await expect.element(page.getByTestId('shell-drawer')).toBeInTheDocument()
+    expect(page.getByTestId('shell-help').elements()).toHaveLength(0)
+  })
+
   describe('scrolling sideways pulls in the sides (owner, 2026-11-23)', () => {
     /** A one-finger flick across the element, as touch events. */
     const flick = async (testid: string, from: number, to: number) => {
