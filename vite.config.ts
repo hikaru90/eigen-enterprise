@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { searchForWorkspaceRoot } from 'vite'
 import { defineConfig } from 'vitest/config'
 import { E2E_HARNESS_SENTINEL, e2eBuildMode } from './scripts/build-mode.mjs'
+import { e2eKeepAlive } from './scripts/e2e-keep-alive.mjs'
 import { officePrebundle } from './scripts/office-prebundle.mjs'
 import buildGraph from './scripts/test-cache/build-graph.mjs'
 import { e2eDeps } from './scripts/test-cache/vite-e2e-deps.mjs'
@@ -75,6 +76,7 @@ export default defineConfig({
     paraglideVitePlugin({ project: './project.inlang', outdir: './src/lib/paraglide' }),
     // Test cache: on only in a recording e2e harness (EE_E2E_DEPS=1).
     e2eDeps(),
+    e2eKeepAlive(),
     // The e2e build records its import graph (stream I2).
     ...(e2eBuild ? [buildGraph()] : []),
   ],
