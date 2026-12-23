@@ -59,6 +59,7 @@ import {
   KERNEL_TOOL_SEARCH_TOOL_NAMES,
   type ToolSearchEmbedder,
   type ToolVectorIndex,
+  type ToolVectorStore,
 } from './tool-search'
 import { registerModuleTools } from './wiring'
 
@@ -237,11 +238,12 @@ export async function registerAdminTools(
 
 /**
  * The process's one tool vector index (kernel.tool_search): every kernel this process
- * composes shares the cache, so the tool vectors are made once per process and text.
+ * composes shares the cache; the vectors are kept in the database (tool_vector), so a restart
+ * reads them back and only new or changed tool texts are embedded.
  */
 let liveIndex: ToolVectorIndex | null = null
 function liveToolVectorIndex(): ToolVectorIndex {
-  liveIndex ??= createToolVectorIndex(liveToolSearchEmbedder())
+  liveIndex ??= createToolVectorIndex(liveToolSearchEmbedder(), { store: liveToolVectorStorePort() })
   return liveIndex
 }
 
@@ -264,6 +266,15 @@ function liveToolSearchEmbedder(): ToolSearchEmbedder {
       })
       return extractEmbeddings(body)
     },
+  }
+}
+
+/** The live tool vector store, loaded on first use (like the embedder). */
+function liveToolVectorStorePort(): ToolVectorStore {
+  const live = async () => (await import('$lib/server/tool-vectors/store')).liveToolVectorStore
+  return {
+    load: async (keys) => (await live()).load(keys),
+    save: async (vectors) => (await live()).save(vectors),
   }
 }
 

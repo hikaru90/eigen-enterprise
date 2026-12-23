@@ -830,3 +830,7 @@ DROP POLICY IF EXISTS brain_wiki_alias_member_read ON brain_wiki_alias;
 CREATE POLICY brain_wiki_alias_member_read ON brain_wiki_alias FOR SELECT USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
 ALTER TABLE brain_wiki_lint_mark ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brain_wiki_lint_mark FORCE ROW LEVEL SECURITY;
+
+-- The tool search's vectors (drizzle/0303_tool_vector.sql; keep identical): the admin connection only.
+ALTER TABLE tool_vector ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tool_vector FORCE ROW LEVEL SECURITY;

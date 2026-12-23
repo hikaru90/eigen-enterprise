@@ -59,6 +59,13 @@ export type ToolSearchEmbedder = {
   embed(payerId: string, texts: string[]): Promise<number[][]>
 }
 
+/** Where the tool vectors outlive the process (injected; live: src/lib/server/tool-vectors/store.ts). */
+export type ToolVectorStore = {
+  /** The stored vectors of `keys`; a key without one is left out. */
+  load(keys: string[]): Promise<Map<string, Float32Array>>
+  save(vectors: ReadonlyMap<string, Float32Array>): Promise<void>
+}
+
 export type ToolVectorIndex = {
   /** `tools` ranked by similarity to `query`, best first, at most `limit`. Throws when embedding fails. */
   rank(tools: readonly ToolDescriptor[], query: string, limit: number, payerId: string): Promise<ToolDescriptor[]>
@@ -90,11 +97,13 @@ function cosine(a: Float32Array, b: Float32Array): number {
 /**
  * The process-wide tool vector cache + ranking. Concurrent searches share one computation per
  * tool text (in-flight batches are reused); a failed batch is forgotten, so the next search
- * tries again — and fails loud again if the gateway still cannot embed.
+ * tries again — and fails loud again if the gateway still cannot embed. With a `store`, texts
+ * this process has not seen are read from it first and only the ones it lacks are embedded (and
+ * kept there), so a restart costs a read and an update only its changed tools.
  */
 export function createToolVectorIndex(
   embedder: ToolSearchEmbedder,
-  options: { batchSize?: number; maxEntries?: number } = {},
+  options: { batchSize?: number; maxEntries?: number; store?: ToolVectorStore } = {},
 ): ToolVectorIndex {
   // The gateway's embedding model refuses more than EMBEDDING_MAX_INPUTS_PER_CALL texts per call
   // (HTTP 400 "given batch size overflow maximal one" at 128; the wiki's 32 is the proven size).
@@ -115,29 +124,56 @@ export function createToolVectorIndex(
     }
   }
 
-  const schedule = (payerId: string, batch: Array<{ key: string; text: string }>) => {
-    const done = embedder.embed(payerId, batch.map((b) => b.text)).then((out) => {
-      if (out.length !== batch.length) {
-        throw new Error(`tool search: the embedding model returned ${out.length} vectors for ${batch.length} tools`)
-      }
-      return out.map((v) => Float32Array.from(v))
-    })
-    batch.forEach((b, j) => {
+  type Missing = { key: string; text: string }
+
+  /** One gateway call: the batch's vectors by key, kept in the store. */
+  const embedBatch = async (payerId: string, batch: Missing[]): Promise<Map<string, Float32Array>> => {
+    const out = await embedder.embed(payerId, batch.map((b) => b.text))
+    if (out.length !== batch.length) {
+      throw new Error(`tool search: the embedding model returned ${out.length} vectors for ${batch.length} tools`)
+    }
+    const made = new Map(batch.map((b, j) => [b.key, Float32Array.from(out[j]!)]))
+    // Not awaited: the answer is in hand. A vector that could not be kept is made again after a restart.
+    options.store?.save(made).catch((err: unknown) => console.error('[tool search] could not keep the tool vectors', err))
+    return made
+  }
+
+  /** Which vectors answer each key: the stored ones, and one gateway call per batch of the rest. */
+  const resolveMissing = async (payerId: string, missing: Missing[]) => {
+    const stored = options.store ? await options.store.load(missing.map((m) => m.key)) : new Map<string, Float32Array>()
+    const sources = new Map<string, Promise<Map<string, Float32Array>>>()
+    const known = Promise.resolve(stored)
+    for (const key of stored.keys()) sources.set(key, known)
+    const rest = missing.filter((m) => !stored.has(m.key))
+    for (let i = 0; i < rest.length; i += batchSize) {
+      const batch = rest.slice(i, i + batchSize)
+      const made = embedBatch(payerId, batch)
+      for (const b of batch) sources.set(b.key, made)
+    }
+    return sources
+  }
+
+  const schedule = (payerId: string, missing: Missing[]) => {
+    const sources = resolveMissing(payerId, missing)
+    for (const { key } of missing) {
       inflight.set(
-        b.key,
-        done.then(
-          (out) => {
-            inflight.delete(b.key)
-            remember(b.key, out[j]!)
-            return out[j]!
-          },
-          (err: unknown) => {
-            inflight.delete(b.key)
-            throw err
-          },
-        ),
+        key,
+        sources
+          .then((of) => of.get(key)!)
+          .then(
+            (vectorsByKey) => {
+              const vector = vectorsByKey.get(key)!
+              inflight.delete(key)
+              remember(key, vector)
+              return vector
+            },
+            (err: unknown) => {
+              inflight.delete(key)
+              throw err
+            },
+          ),
       )
-    })
+    }
   }
 
   return {
@@ -145,7 +181,7 @@ export function createToolVectorIndex(
       if (tools.length === 0) return []
       const model = await embedder.model(payerId)
       const keys = tools.map((tool) => vectorKey(model, toolSearchText(tool)))
-      const missing: Array<{ key: string; text: string }> = []
+      const missing: Missing[] = []
       const queued = new Set<string>()
       tools.forEach((tool, i) => {
         const key = keys[i]!
@@ -153,7 +189,7 @@ export function createToolVectorIndex(
         queued.add(key)
         missing.push({ key, text: toolSearchText(tool) })
       })
-      for (let i = 0; i < missing.length; i += batchSize) schedule(payerId, missing.slice(i, i + batchSize))
+      if (missing.length > 0) schedule(payerId, missing)
       // Taken now, synchronously: a vector evicted later in this call is still in hand.
       const toolVectors = Promise.all(keys.map((key) => vectors.get(key) ?? inflight.get(key)!))
       const queryVector = embedder.embed(payerId, [query]).then((out) => {

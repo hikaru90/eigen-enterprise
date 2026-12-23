@@ -1,5 +1,5 @@
 import type { ToolContext, ToolDescriptor } from './types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { EMBEDDING_MAX_INPUTS_PER_CALL } from '../ai/embedding-batch'
 import {
@@ -9,6 +9,7 @@ import {
   TOOL_SEARCH_TOOL_NAME,
   toolSearchText,
   type ToolSearchEmbedder,
+  type ToolVectorStore,
 } from './tool-search'
 
 /**
@@ -186,6 +187,53 @@ describe('the tool vector index', () => {
   it('a wrong vector count from the model fails loud', async () => {
     const embedder: ToolSearchEmbedder = { model: async () => 'emb-1', embed: async () => [] }
     await expect(createToolVectorIndex(embedder).rank([reminders], QUERY, 1, 'p-1')).rejects.toThrow(/returned 0 vectors/)
+  })
+
+  /** A store that outlives the index, as the database outlives the process. */
+  function fakeStore() {
+    const rows = new Map<string, Float32Array>()
+    const store: ToolVectorStore = {
+      load: async (keys) => new Map(keys.flatMap((k) => (rows.has(k) ? [[k, rows.get(k)!] as const] : []))),
+      save: async (vectors) => vectors.forEach((v, k) => rows.set(k, v)),
+    }
+    return { rows, store }
+  }
+
+  it('after a restart reads the kept vectors and embeds only tools whose text is new', async () => {
+    const { store } = fakeStore()
+    const { embedder, calls } = fakeEmbedder(VECTORS)
+    await createToolVectorIndex(embedder, { store }).rank([reminders, tasks], QUERY, 2, 'p-1')
+    calls.length = 0
+    const restarted = createToolVectorIndex(embedder, { store })
+    const ranked = await restarted.rank([drive, tasks, reminders], QUERY, 3, 'p-1')
+    expect(ranked.map((t) => t.name)).toEqual(['reminders.create', 'memory.create_task', 'drive.list'])
+    expect(calls.flatMap((c) => c.texts).sort()).toEqual([QUERY, toolSearchText(drive)].sort())
+  })
+
+  it('a store that cannot be read fails the search loud; the next search tries again', async () => {
+    const { store } = fakeStore()
+    let down = true
+    const flaky: ToolVectorStore = {
+      ...store,
+      load: async (keys) => {
+        if (down) throw new Error('database down')
+        return store.load(keys)
+      },
+    }
+    const index = createToolVectorIndex(fakeEmbedder(VECTORS).embedder, { store: flaky })
+    await expect(index.rank([reminders], QUERY, 1, 'p-1')).rejects.toThrow(/database down/)
+    down = false
+    expect(await index.rank([reminders], QUERY, 1, 'p-1')).toEqual([reminders])
+  })
+
+  it('a vector that could not be kept is logged; the search still answers', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { store } = fakeStore()
+    const full: ToolVectorStore = { ...store, save: async () => Promise.reject(new Error('disk full')) }
+    const index = createToolVectorIndex(fakeEmbedder(VECTORS).embedder, { store: full })
+    expect(await index.rank([reminders], QUERY, 1, 'p-1')).toEqual([reminders])
+    await vi.waitFor(() => expect(logged).toHaveBeenCalledWith(expect.stringContaining('tool vectors'), expect.any(Error)))
+    logged.mockRestore()
   })
 
   it('nothing in reach: no gateway call at all', async () => {

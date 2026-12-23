@@ -252,6 +252,7 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   consolidation_run: excluded('background run log'),
   user_job_queue: excluded('background work queue (in-flight jobs)'),
   contact_next_up: excluded('derived: a member’s daily AI suggestions, made again each day'),
+  tool_vector: excluded('the tool search’s vectors, derived from the tools’ descriptions; made again on the next search'),
   eval_run: excluded('test harness data'),
   eval_entry: excluded('test harness data'),
   eval_event: excluded('test harness data'),

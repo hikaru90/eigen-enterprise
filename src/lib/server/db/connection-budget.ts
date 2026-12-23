@@ -22,7 +22,7 @@ export const CORE_LISTEN_CONNECTIONS = 1
 /**
  * Superuser connections outside the pools: the cached ones (brain intake 2, consolidation ledger 2,
  * the AI monthly limit 1, the plan 1) and up to 4 short-lived `createAdminSql` pools in flight
- * (job queue, notifications, health snapshots each open one, use it, end it).
+ * (job queue, notifications, health snapshots, the tool vectors each open one, use it, end it).
  */
 export const ADMIN_CONNECTIONS = 10
 /** Kept free for ops: backups, pg_cron/pg_net, migrations, a person's psql. */
