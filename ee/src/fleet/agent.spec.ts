@@ -5,7 +5,7 @@ import { settingsSchema, type DesiredState } from '../company-repo.ts'
 import { addDomain, OS_HOME_PATH, OS_PUBLIC_SURFACE } from '../domains.ts'
 import { EE_VERSION } from '../version.ts'
 import { AI_BILLING_SECRETS, AI_USAGE_MAX_ROWS, BOX_KEY, FLEET_BACKUP_MARK, FLEET_SCOPE, FleetAgent, FleetError, IMPLEMENTED_FEATURES, LEGACY_PLATFORM_AI_SECRETS, LOCAL_TOKEN, PLATFORM_AI_USAGE_TAG, PLATFORM_SEARCH_LINKUP_API_KEY, RETIRED_SEARCH_SECRET, UPGRADE_UNIT, type FleetHost } from './agent.ts'
-import { escrowRequestV1, FLEET_FEATURES, FLEET_PATHS, newBoxKey, reportV1, verifyFleetRequest, type AiUsageDayV1, type DomainClaimV1 } from './protocol.ts'
+import { escrowRequestV1, FLEET_FEATURES, FLEET_PATHS, newBoxKey, reportV1, verifyFleetRequest, type AiUsageDayV1, type DomainClaimV1, type LastUpgradeV1, type ReleasePlanV1 } from './protocol.ts'
 
 const BOX = '0b9a7c3e-1f2d-4c5b-8a6e-9d8c7b6a5f4e'
 const CP = 'https://hosting.example.com'
@@ -37,6 +37,7 @@ function fakeHost(opts: { managed?: boolean } = {}) {
   const logs: Array<{ type: string; message: string }> = []
   let answer: (url: string) => Response = () => Response.json({ protocol: 1, pollSeconds: 60 })
   let claims: DomainClaimV1[] | null = null
+  let releasePlan: ReleasePlanV1 | null = null
   let hosted: HostedAddressRecord = { hostedAddress: null, fleetSiteHost: null }
   const host = {
     read: async () => structuredClone(state),
@@ -93,6 +94,10 @@ function fakeHost(opts: { managed?: boolean } = {}) {
     saveClaims: vi.fn(async (c: DomainClaimV1[] | null) => {
       claims = c === null ? null : structuredClone(c)
     }),
+    saveReleasePlan: vi.fn(async (p: ReleasePlanV1 | null) => {
+      releasePlan = p
+    }),
+    lastUpgrade: vi.fn((): LastUpgradeV1 | null => null),
     readHostedAddress: vi.fn(async () => structuredClone(hosted)),
     saveHostedAddress: vi.fn(async (r: HostedAddressRecord) => {
       hosted = structuredClone(r)
@@ -107,6 +112,7 @@ function fakeHost(opts: { managed?: boolean } = {}) {
     logs,
     state: () => state,
     claims: () => claims,
+    releasePlan: () => releasePlan,
     hosted: () => hosted,
     setState: (mutate: (s: Omit<DesiredState, 'rev'>) => Omit<DesiredState, 'rev'>) => (state = mutate(structuredClone(state))),
     setAnswer: (a: (url: string) => Response) => (answer = a),
@@ -1091,5 +1097,54 @@ describe('fleet: desired state (level-triggered)', () => {
     expect(f.host.backups.start).toHaveBeenCalledTimes(1)
     const report = JSON.parse(String(f.calls.at(-1)!.init.body))
     expect(report.backup).toEqual({ lastOkAt: '2026-11-15T03:00:00Z', lastError: 'bucket gone' })
+  })
+})
+
+describe('fleet: release plan', () => {
+  const plan = { release: 'eigenenterprise-0.6.19-aaaaaaaaaaaa', version: '0.6.19', installsAt: '2026-11-16T13:00:00.000Z' }
+  const lastUpgrade = { release: 'eigenenterprise-0.6.18-bbbbbbbbbbbb', step: 'done', ok: true, rolledBack: false, at: '2026-11-15T12:00:00.000Z' }
+  const sent = (f: ReturnType<typeof fakeHost>, i: number) => JSON.parse(String(f.calls[i]!.init.body))
+
+  it('stores what each answer says; null clears it; an answer without the field leaves it alone', async () => {
+    const f = fakeHost({ managed: true })
+    const agent = new FleetAgent(f.host)
+    f.setAnswer(desired({ releasePlan: plan }))
+    await agent.poll()
+    expect(sent(f, 0).features).toContain('releasePlan')
+    expect(f.releasePlan()).toEqual(plan)
+    f.setAnswer(desired())
+    await agent.poll()
+    expect(f.releasePlan()).toEqual(plan)
+    f.setAnswer(desired({ releasePlan: null }))
+    await agent.poll()
+    expect(f.releasePlan()).toBeNull()
+    expect(f.host.startUpgrade).not.toHaveBeenCalled()
+  })
+
+  it('reports how the last update ended only once the control plane answered with releasePlan (null counts)', async () => {
+    const f = fakeHost({ managed: true })
+    f.host.lastUpgrade.mockReturnValue(lastUpgrade)
+    const agent = new FleetAgent(f.host)
+    f.setAnswer(desired())
+    await agent.poll()
+    f.setAnswer(desired({ releasePlan: null }))
+    await agent.poll()
+    f.setAnswer(desired())
+    await agent.poll()
+    await agent.poll()
+    expect(sent(f, 0)).not.toHaveProperty('lastUpgrade')
+    expect(sent(f, 1)).not.toHaveProperty('lastUpgrade')
+    expect(sent(f, 2).lastUpgrade).toEqual(lastUpgrade)
+    // An answer without the field again: an older control plane, which must not get it.
+    expect(sent(f, 3)).not.toHaveProperty('lastUpgrade')
+  })
+
+  it('says null when no update was recorded', async () => {
+    const f = fakeHost({ managed: true })
+    const agent = new FleetAgent(f.host)
+    f.setAnswer(desired({ releasePlan: null }))
+    await agent.poll()
+    await agent.poll()
+    expect(sent(f, 1).lastUpgrade).toBeNull()
   })
 })

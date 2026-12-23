@@ -2073,6 +2073,13 @@
       "when": 1795200000303,
       "tag": "0303_tool_vector",
       "breakpoints": true
+    },
+    {
+      "idx": 304,
+      "version": "7",
+      "when": 1795200000304,
+      "tag": "0304_hosted_release_notices",
+      "breakpoints": true
     }
   ]
 }

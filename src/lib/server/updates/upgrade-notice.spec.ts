@@ -1,19 +1,20 @@
 import { describe, expect, it, vi } from 'vitest'
 import { CHANGELOG } from '$lib/changelog'
-import { noticeUpgrade, upgradeInboxItem, WHATS_NEW_HREF, type UpgradeNoticeDeps } from './upgrade-notice'
+import { noticeUpgrade, noticeUpgradeAtBoot, UPGRADE_NOTICE_TRIES, upgradeInboxItem, WHATS_NEW_HREF, type UpgradeNoticeDeps } from './upgrade-notice'
 
 const KNOWN = CHANGELOG[0]!
 
-function fake(o: { appVersion?: string; lastSeen?: string | null; hasPeople?: boolean; push?: UpgradeNoticeDeps['push'] } = {}) {
-  const claimed = new Map<string, { previous: string | null; announced: boolean }>()
+function fake(o: { appVersion?: string; lastSeen?: string | null; hasPeople?: boolean; push?: UpgradeNoticeDeps['push']; installsReleases?: UpgradeNoticeDeps['installsReleases'] } = {}) {
+  const claimed = new Map<string, { previous: string | null; announced: boolean; installedRelease: boolean }>()
   const push = vi.fn(o.push ?? (async () => ({ sent: 1 })))
   const deps: UpgradeNoticeDeps = {
     appVersion: o.appVersion ?? KNOWN.version,
     lastSeen: async () => (o.lastSeen === undefined ? '0.0.1' : o.lastSeen),
     hasPeople: async () => o.hasPeople ?? true,
-    claim: async (version, previous, announced) => {
+    installsReleases: o.installsReleases ?? (async () => true),
+    claim: async ({ version, ...row }) => {
       if (claimed.has(version)) return false
-      claimed.set(version, { previous, announced })
+      claimed.set(version, row)
       return true
     },
     recipients: async () => ['owner-1', 'admin-1'],
@@ -51,7 +52,41 @@ describe('noticeUpgrade (owner 2026-12-17): the company learns its box was upgra
     const f = fake({ lastSeen: null, hasPeople: false })
     expect(await noticeUpgrade(f.deps)).toBeNull()
     expect(f.push).not.toHaveBeenCalled()
-    expect(f.claimed.get(KNOWN.version)).toEqual({ previous: null, announced: false })
+    expect(f.claimed.get(KNOWN.version)).toEqual({ previous: null, announced: false, installedRelease: true })
+  })
+
+  it('a server that installs builds from a folder: the version is out, never "was updated to", with the same changes', async () => {
+    const f = fake({ installsReleases: async () => false })
+    await noticeUpgrade(f.deps)
+    const payload = f.push.mock.calls[0]![1]
+    expect(payload.title).toBe(`eigenEnterprise version ${KNOWN.version} released`)
+    expect(payload.body).toContain(KNOWN.changes[0])
+    expect(f.claimed.get(KNOWN.version)).toMatchObject({ announced: true, installedRelease: false })
+  })
+
+  it('ee unreachable at boot, then back: nothing is claimed until it answered, then told once', async () => {
+    let asked = 0
+    const f = fake({
+      installsReleases: async () => {
+        if (++asked < 3) throw new Error('ee is not reachable')
+        return false
+      },
+    })
+    const failed = vi.fn()
+    const wait = vi.fn(async () => expect(f.claimed.size).toBe(0))
+    expect(await noticeUpgradeAtBoot(f.deps, { wait, failed })).toMatchObject({ version: KNOWN.version, notified: 2 })
+    expect(wait).toHaveBeenCalledTimes(2)
+    expect(failed.mock.calls.map((c) => c[1])).toEqual([1, 2])
+    expect(f.claimed.get(KNOWN.version)).toMatchObject({ installedRelease: false })
+  })
+
+  it('ee never answers: a bounded number of tries, each one reported, nothing claimed or pushed', async () => {
+    const f = fake({ installsReleases: async () => { throw new Error('ee is not reachable') } })
+    const failed = vi.fn()
+    expect(await noticeUpgradeAtBoot(f.deps, { wait: async () => {}, failed })).toBeNull()
+    expect(failed).toHaveBeenCalledTimes(UPGRADE_NOTICE_TRIES)
+    expect(f.claimed.size).toBe(0)
+    expect(f.push).not.toHaveBeenCalled()
   })
 
   it('announces the first boot after this feature on an install with people', async () => {
@@ -66,7 +101,7 @@ describe('noticeUpgrade (owner 2026-12-17): the company learns its box was upgra
 })
 
 describe('upgradeInboxItem: everyone sees the upgrade in the bell for 14 days', () => {
-  const notice = { version: KNOWN.version, previousVersion: null, noticedAt: '2026-12-17T10:00:00.000Z' }
+  const notice = { version: KNOWN.version, previousVersion: null, noticedAt: '2026-12-17T10:00:00.000Z', installedRelease: true }
 
   it('lists the changes, one per line, linking What\'s new', () => {
     expect(upgradeInboxItem(notice, new Date('2026-12-18T10:00:00Z'))).toEqual({
@@ -76,6 +111,14 @@ describe('upgradeInboxItem: everyone sees the upgrade in the bell for 14 days', 
       detail: KNOWN.changes.join('\n'),
       href: WHATS_NEW_HREF,
       at: notice.noticedAt,
+    })
+  })
+
+  it('builds from a folder: the version is out, the changes are listed all the same', () => {
+    expect(upgradeInboxItem({ ...notice, installedRelease: false }, new Date('2026-12-18T10:00:00Z'))).toMatchObject({
+      title: `eigenEnterprise version ${KNOWN.version} released`,
+      detail: KNOWN.changes.join('\n'),
+      href: WHATS_NEW_HREF,
     })
   })
 

@@ -59,7 +59,7 @@ if (!building) {
   startNotificationDispatchTicker()
   // Backups (plan/phase-backups.md): mirror ee's runs into kernel_events, alert the owner on a failed/missing night.
   startBackupHealthTicker()
-  // A new platform release: one push to the owner and admins, linking Settings → Updates (wish 9641ea7f).
+  // A new platform release: one push to the owner and admins, linking Settings → Updates (wish 9641ea7f); hosted: the planned update.
   startReleaseNoticeTicker()
   // This release just replaced an older one: a push to the owner and admins, a bell item with what changed for everyone (owner 2026-12-17).
   startUpgradeNotice()

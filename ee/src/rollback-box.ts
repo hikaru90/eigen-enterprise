@@ -5,7 +5,8 @@ import { PATHS } from './paths.ts'
 import { RELEASE_PUBLIC_KEY_PEM } from './release-key.ts'
 import { loadMeta } from './release-meta.ts'
 import type { System } from './system.ts'
-import { outcomeSchema, type UpgradeServiceDeps } from './upgrade-job.ts'
+import type { LastUpgradeV1 } from './fleet/protocol.ts'
+import { outcomeSchema, upgradeTraceOutcomes, type UpgradeServiceDeps } from './upgrade-job.ts'
 import { installedOsRelease, type Arch, type UpgradeOutcome } from './upgrade.ts'
 
 /**
@@ -67,4 +68,10 @@ export function lastUpgradeOutcome(journal: Journal): UpgradeOutcome | null {
     if (parsed.success) return parsed.data
   }
   return null
+}
+
+/** The same end for the fleet report: when, the release, the step and the flags; never `reason` or `from` (hosts, paths). */
+export function lastUpgradeEnd(journal: Journal): LastUpgradeV1 | null {
+  const o = upgradeTraceOutcomes(journal.events).at(-1)
+  return o ? { release: o.release, step: o.step, ok: o.ok, rolledBack: o.rolledBack, at: o.at } : null
 }

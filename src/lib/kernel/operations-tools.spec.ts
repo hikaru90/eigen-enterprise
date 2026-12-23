@@ -43,7 +43,8 @@ function setup() {
       calls.push(['releaseStatus'])
       return {
         installed: { release: 'eigenenterprise-0.5.35-0123456789ab', tarball: 'eigenenterprise-0.5.35-0123456789ab-linux-x64.tar.gz', version: '0.5.35' },
-        managed: false,
+        managed: true,
+        plan: { release: 'eigenenterprise-0.5.36-a12f40909743', version: '0.5.36', installsAt: '2026-12-23T15:00:00.000Z' },
         latest: { release: 'eigenenterprise-0.5.36-a12f40909743', version: '0.5.36', state: 'newer', notes: 'Fixes.' },
         latestError: null,
         job: null,
@@ -168,6 +169,14 @@ describe('company operations tools', () => {
     const err = await registry.execute('kernel.release_rollback', { to: '0.5.34' }, owner).catch((e) => e)
     expect(err).toMatchObject({ code: 'invalid_input' })
     expect(calls).toEqual([])
+  })
+
+  it('release_status gives the planned update of a hosted server: which version and when', async () => {
+    const { registry } = setup()
+    expect(await registry.execute('kernel.release_status', {}, admin)).toMatchObject({
+      managed: true,
+      plan: { release: 'eigenenterprise-0.5.36-a12f40909743', version: '0.5.36', installsAt: '2026-12-23T15:00:00.000Z' },
+    })
   })
 
   it('release_status says how the last update ended and what a rollback would do', async () => {

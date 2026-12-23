@@ -22,6 +22,8 @@ import {
   type DomainClaimV1,
   type FleetFeature,
   type HostedAddressV1,
+  type LastUpgradeV1,
+  type ReleasePlanV1,
   type ReportV1,
 } from './protocol.ts'
 
@@ -150,6 +152,10 @@ export type FleetHost = {
   log(type: string, message: string): Promise<void>
   /** Store the company's domain claims as the control plane sent them (fleet/claims.ts); null clears them. */
   saveClaims(claims: DomainClaimV1[] | null): Promise<void>
+  /** Store the planned update as the control plane sent it (fleet/release-plan.ts); null clears it. */
+  saveReleasePlan(plan: ReleasePlanV1 | null): Promise<void>
+  /** How the newest update on this box ended (ee's journal), without its reason; null when none is recorded. */
+  lastUpgrade(): LastUpgradeV1 | null
   /** The stored hosted address + the public host the fleet added (fleet/hosted-address.ts); throws on a broken file. */
   readHostedAddress(): Promise<HostedAddressRecord>
   saveHostedAddress(record: HostedAddressRecord): Promise<void>
@@ -187,6 +193,12 @@ export class FleetAgent {
    * every one after the first answer carries it again.
    */
   private aiUsageFrom: string | null = null
+  /**
+   * Feature `releasePlan`: whether the last answer carried the field, so the control plane knows `lastUpgrade` (an
+   * older one parses reports strictly). Memory only, like aiUsageFrom: the first report after an ee restart goes
+   * out without it.
+   */
+  private releasePlanSpoken = false
   /** The last release target an upgrade was started for, and when (a failed one is retried slowly). */
   private lastUpgrade: { release: string; at: number } | null = null
 
@@ -311,6 +323,7 @@ export class FleetAgent {
       backup: b.health.state === 'unconfigured' ? null : { lastOkAt: lastOk ? (lastOk.endedAt ?? lastOk.startedAt) : null, lastError: backupError?.slice(0, 2000) ?? null },
       ...(mailDomains ? { mail: { domains: mailDomains } } : {}),
       ...(aiUsage !== undefined ? { aiUsage } : {}),
+      ...(this.releasePlanSpoken ? { lastUpgrade: this.host.lastUpgrade() } : {}),
       ignoredFields: this.ignoredFields,
     })
   }
@@ -348,6 +361,8 @@ export class FleetAgent {
     if (d.domains !== undefined) await step('domains', () => this.applyDomains(d.domains!))
     // Absent = a control plane that doesn't send claims: nothing to show, so nothing kept.
     await step('claims', () => this.host.saveClaims(d.claims ?? null))
+    this.releasePlanSpoken = d.releasePlan !== undefined
+    if (d.releasePlan !== undefined) await step('releasePlan', () => this.host.saveReleasePlan(d.releasePlan!))
     if (d.supportPass !== undefined) await step('supportPass', () => this.applySupportPass(d.supportPass!))
     if (d.hostedAddress !== undefined) await step('hostedAddress', () => this.applyHostedAddress(d.hostedAddress!))
     if (d.backup !== undefined) await step('backup', () => this.applyBackup(d.backup!))

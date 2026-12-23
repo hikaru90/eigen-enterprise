@@ -643,6 +643,7 @@ describe('control API: updates (Settings → Updates)', () => {
       data: {
         installed: { tarball: 'eigenenterprise-0.5.16-14424746613a-linux-arm64.tar.gz', version: '0.5.16' },
         managed: false,
+        plan: null,
         source: { kind: 'github', repo: 'hikaru90/eigen-enterprise' },
         job: null,
         lastOutcome: null,
@@ -800,6 +801,28 @@ describe('control API: domain claims on a managed box (plan/domains-one-claim.md
     sys.files.set(PATHS.fleetHostedAddress, JSON.stringify({ version: 1, hostedAddress: { mailDomain: 'a.b', siteHost: 'www.a.b' }, fleetSiteHost: null }))
     vi.spyOn(ee.repo, 'read').mockResolvedValue(state(false) as never)
     expect(((await call('GET', '/v1/status')).data as { hostedAddress: unknown }).hostedAddress).toBeNull()
+  })
+
+  it('GET /v1/upgrade: the planned update the control plane sent, null again once it withdrew it', async () => {
+    const { sys, ee, call } = await start()
+    vi.spyOn(ee.repo, 'read').mockResolvedValue(state(true) as never)
+    vi.spyOn(ee.repo, 'readWorkload').mockResolvedValue({ name: 'os', source: { kind: 'release', tarball: '/var/lib/ee/releases/eigenenterprise-0.6.18-14424746613a-linux-arm64.tar.gz' } } as never)
+    const plan = { release: 'eigenenterprise-0.6.19-aaaaaaaaaaaa', version: '0.6.19', installsAt: '2026-12-23T15:00:00.000Z' }
+    await fleetHost(ee).saveReleasePlan(plan)
+    expect(JSON.parse(sys.files.get(PATHS.fleetReleasePlan)!)).toEqual({ version: 1, plan })
+    expect((await call('GET', '/v1/upgrade')).data).toMatchObject({ managed: true, plan })
+    await fleetHost(ee).saveReleasePlan(null)
+    expect(sys.files.has(PATHS.fleetReleasePlan)).toBe(false)
+    expect((await call('GET', '/v1/upgrade')).data).toMatchObject({ managed: true, plan: null })
+  })
+
+  it("the fleet's last update is the newest end in the journal, with its time and without its reason", async () => {
+    const { ee } = await start()
+    expect(fleetHost(ee).lastUpgrade()).toBeNull()
+    const outcome = { release: 'eigenenterprise-0.6.19-aaaaaaaaaaaa', from: null, step: 'watching', ok: false, reason: 'https://user:pw@db.internal said no', rolledBack: true }
+    const event = (time: string, o: object) => ({ id: time, time, type: 'upgrade.failed', workload: 'os', message: 'm', data: { outcome: o } })
+    ee.journal.events.push(event('2026-12-22T10:00:00.000Z', { ...outcome, rolledBack: false }), event('2026-12-23T10:00:00.000Z', outcome))
+    expect(fleetHost(ee).lastUpgrade()).toEqual({ release: outcome.release, step: 'watching', ok: false, rolledBack: true, at: '2026-12-23T10:00:00.000Z' })
   })
 
   it('GET /v1/status: a box that is not managed reports claims: null', async () => {

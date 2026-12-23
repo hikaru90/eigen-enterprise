@@ -48,7 +48,7 @@ export const POLL_SECONDS = { min: 15, max: 3600, default: 60 } as const
  * must leave every other field at its neutral value for that box. New features
  * are added here (append only), never repurposed.
  */
-export const FLEET_FEATURES = ['release', 'suspended', 'backup', 'platformAi', 'backupRequestedAt', 'escrowBackupKey', 'mail', 'domains', 'claims', 'hostedAddress', 'platformAiProvider', 'aiUsage', 'platformAiSearch', 'platformAiSearchLinkup', 'plan', 'supportPass'] as const
+export const FLEET_FEATURES = ['release', 'suspended', 'backup', 'platformAi', 'backupRequestedAt', 'escrowBackupKey', 'mail', 'domains', 'claims', 'hostedAddress', 'platformAiProvider', 'aiUsage', 'platformAiSearch', 'platformAiSearchLinkup', 'plan', 'supportPass', 'releasePlan'] as const
 export type FleetFeature = (typeof FLEET_FEATURES)[number]
 
 /**
@@ -110,6 +110,20 @@ export const aiUsageDayV1 = z
   .strict()
 export type AiUsageDayV1 = z.infer<typeof aiUsageDayV1>
 
+/** The end of one update: `release` is the release name (eigenenterprise-<version>-<sha>). */
+export const lastUpgradeV1 = z
+  .object({
+    release: z.string().min(1).max(200),
+    /** The step it ended in (ee/src/upgrade-job.ts), 'done' when it went through. */
+    step: z.string().min(1).max(40),
+    ok: z.boolean(),
+    rolledBack: z.boolean(),
+    /** When it ended. */
+    at: isoTime,
+  })
+  .strict()
+export type LastUpgradeV1 = z.infer<typeof lastUpgradeV1>
+
 export const reportV1 = z
   .object({
     protocol: z.literal(FLEET_PROTOCOL),
@@ -146,6 +160,12 @@ export const reportV1 = z
      * Absent = this box doesn't report usage; null = os can't say right now.
      */
     aiUsage: z.array(aiUsageDayV1).max(5000).nullable().optional(),
+    /**
+     * Feature `releasePlan`: how the newest update on this box ended (step and flags only, never the reason text:
+     * it can hold hosts and paths). Only sent once the control plane has answered with `releasePlan` (an older
+     * control plane parses reports strictly and would refuse the whole poll). null = none recorded.
+     */
+    lastUpgrade: lastUpgradeV1.nullable().optional(),
     /** Desired-state fields the box received but doesn't implement (so the control plane can see drift). */
     ignoredFields: z.array(z.string().max(64)).max(50).default([]),
   })
@@ -333,6 +353,20 @@ export const supportPassV1 = z
   .strict()
 export type SupportPassV1 = z.infer<typeof supportPassV1>
 
+/**
+ * Feature `releasePlan`: a release that is cleared for this box and when it installs by itself, for the
+ * people to read. Only announced once it is really scheduled; null = nothing is planned (also right after
+ * a rollout was stopped: the box then stops announcing it). It never installs anything: `release` does.
+ */
+export const releasePlanV1 = z
+  .object({
+    release: z.string().min(1).max(200),
+    version: z.string().regex(/^\d+\.\d+\.\d+$/),
+    installsAt: isoTime,
+  })
+  .strict()
+export type ReleasePlanV1 = z.infer<typeof releasePlanV1>
+
 /** Known fields, each optional so a box can tell "not sent" from "sent as null". */
 const desiredKnown = {
   protocol: z.literal(FLEET_PROTOCOL),
@@ -368,6 +402,8 @@ const desiredKnown = {
   plan: planV1.nullable().optional(),
   /** Feature `supportPass`: the help bubble's pass; null = none (self-hosted never gets one). */
   supportPass: supportPassV1.nullable().optional(),
+  /** Feature `releasePlan`: the planned update the company reads about; null = none planned. */
+  releasePlan: releasePlanV1.nullable().optional(),
 }
 
 export const desiredV1 = z.object(desiredKnown).strip()

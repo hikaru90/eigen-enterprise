@@ -13,8 +13,8 @@
  * message_mentions, 0205) come as their own list `mentions` (kind mention):
  * the tool's `items` keep their kinds, so the contract only grows. Both count
  * in `unread` and mark read the same way. Due reminders (`reminders`, kind
- * reminder) and a new platform release for the owner/admins (`releases`, kind
- * release) are their own lists for the same reason. The person's daily recap (kind recap, wish
+ * reminder) and a new platform release (`releases`, kind release: for the owner and admins one
+ * to install, for everyone on a hosted server the planned update) are their own lists for the same reason. The person's daily recap (kind recap, wish
  * b91e73fa) and calendar invitations received by mail (kind calendar_invite) are in `items`: the
  * bell lists every item the same way. A hung slot ee's watchdog restarted (kind server, owner only)
  * is its own list `serverAlerts` (substrate/watchdog-notice.ts), and so is a critical security

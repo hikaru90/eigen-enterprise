@@ -52,7 +52,7 @@ export const liveOperationsPort: OperationsPort = {
       : null
     const lastOutcome = info.lastOutcome
     // As Settings → Updates: nothing to look up while an update runs, or on a box its hosting provider updates.
-    if (info.managed || info.job?.status === 'running') return { installed, managed: info.managed, latest: null, latestError: null, job, lastOutcome, rollback: null }
+    if (info.managed || info.job?.status === 'running') return { installed, managed: info.managed, plan: info.plan, latest: null, latestError: null, job, lastOutcome, rollback: null }
     const plan = await client.rollbackPlan()
     const rollback = { to: plan.to ? releaseName(plan.to) : null, refused: plan.refused }
     try {
@@ -60,6 +60,7 @@ export const liveOperationsPort: OperationsPort = {
       return {
         installed,
         managed: false,
+        plan: info.plan,
         latest: { release: latest.name, version: latest.version, state: latest.state, notes: latest.notes },
         latestError: null,
         job,
@@ -68,7 +69,7 @@ export const liveOperationsPort: OperationsPort = {
       }
     } catch (err) {
       if (err instanceof SubstrateError || err instanceof SubstrateUnavailableError)
-        return { installed, managed: false, latest: null, latestError: err.message, job, lastOutcome, rollback }
+        return { installed, managed: false, plan: info.plan, latest: null, latestError: err.message, job, lastOutcome, rollback }
       throw err
     }
   },

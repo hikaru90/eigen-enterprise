@@ -40,6 +40,7 @@ import { RestoreService, type RestoreDeps } from './backup/restore.ts'
 import { FleetAgent, FleetError } from './fleet/agent.ts'
 import { fleetHost } from './fleet/host.ts'
 import { readClaims } from './fleet/claims.ts'
+import { readReleasePlan } from './fleet/release-plan.ts'
 import { readHostedAddress } from './fleet/hosted-address.ts'
 import { UPGRADE_UNIT as FLEET_UPGRADE_UNIT } from './fleet/agent.ts'
 import { fetchReleaseText, hostArch, installedOsRelease } from './upgrade.ts'
@@ -179,6 +180,7 @@ export class Ee {
       },
       // U3: the upgrade report and `ee rollback` (rollback-box.ts).
       lastOutcome: async () => lastUpgradeOutcome(this.journal),
+      releasePlan: () => readReleasePlan(sys, PATHS.fleetReleasePlan),
       rollback: boxRollbackDeps(
         {
           sys,

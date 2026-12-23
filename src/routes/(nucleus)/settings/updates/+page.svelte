@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Heading } from '$lib/components/ui/typography'
+  import { Heading, Text } from '$lib/components/ui/typography'
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import ErrorNotice from '$lib/components/error-notice.svelte'
@@ -11,6 +11,7 @@
   import type { UpgradeJob, UpgradeStep } from '$lib/server/ee/client'
   import { docTitle } from '$lib/shell/title'
   import { m } from '$lib/paraglide/messages.js'
+  import { installsByItself, planIsDue, planIsStale } from '$lib/updates/install-time'
 
   let { data, form }: PageProps = $props()
 
@@ -37,6 +38,15 @@
       (latest.state === 'newer' || latest.state === 'rebuild') &&
       job?.status !== 'running' &&
       !(job?.status === 'succeeded' && job.release === latest.name),
+  )
+
+  /** The time the planned update is told against; it moves on while the page is open. */
+  let now = $state(new Date())
+  /** Only the browser knows the reader's time zone: the clock time keeps its place until it is there. */
+  let inBrowser = $state(false)
+  /** The hosting's planned update, on the bell's terms: ahead of what runs (the load), not long past. */
+  const plan = $derived(
+    info.onBox && info.plan && !planIsStale(info.plan.installsAt, now) ? info.plan : null,
   )
 
   const STEPS: Array<{ label: string; steps: UpgradeStep[] }> = [
@@ -100,8 +110,12 @@
   }
 
   onMount(() => {
+    inBrowser = true
+    now = new Date()
+    const clock = setInterval(() => (now = new Date()), 30_000)
     if (job?.status === 'running') void poll()
     return () => {
+      clearInterval(clock)
       stopped = true
     }
   })
@@ -255,6 +269,21 @@
     </section>
   {/if}
 
+  {#if plan}
+    <section class="mt-6 space-y-1 rounded-lg border border-border p-4" data-testid="updates-plan">
+      <Heading level={3}>{m.release_notice_title({ version: plan.version })}</Heading>
+      <Text as="p">{installsByItself(plan.installsAt, now)}</Text>
+      {#if !planIsDue(plan.installsAt, now)}
+        <div class={inBrowser ? '' : 'invisible'}>
+          <Text as="p" size="small" tone="muted" data-testid="updates-plan-when">
+            {m.settings_updates_plan_when({
+              when: new Date(plan.installsAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
+            })}
+          </Text>
+        </div>
+      {/if}
+    </section>
+  {/if}
   {#if info.managed}
     <p
       class="mt-6 rounded-lg border border-border px-4 py-3 text-sm text-foreground/70"

@@ -16,6 +16,7 @@ const info = (over: Record<string, unknown> = {}) => ({
     version: '0.5.16',
   },
   managed: false,
+  plan: null,
   source: { kind: 'github', repo: 'hikaru90/eigen-enterprise' },
   job: null,
   ...over,
@@ -89,6 +90,15 @@ describe('Settings → Updates (load)', () => {
       updates: { onBox: true, managed: true, latest: null },
     })
     expect(calls).toHaveLength(1)
+  })
+
+  it('a managed box with a planned update: the page gets it, but not once this server runs it', async () => {
+    const plan = { release: NEW, version: '0.5.17', installsAt: '2026-12-23T15:00:00.000Z' }
+    ee({ 'GET /v1/upgrade': { status: 200, data: info({ managed: true, plan }) } })
+    expect(await load(ev())).toMatchObject({ updates: { managed: true, plan, latest: null } })
+    const installed = { tarball: `${NEW}-linux-arm64.tar.gz`, version: '0.5.17' }
+    ee({ 'GET /v1/upgrade': { status: 200, data: info({ managed: true, plan, installed }) } })
+    expect(await load(ev())).toMatchObject({ updates: { managed: true, plan: null } })
   })
 
   it('an update in progress does not look again (the page shows the update)', async () => {

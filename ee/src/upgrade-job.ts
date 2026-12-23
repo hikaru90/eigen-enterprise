@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
+import type { ReleasePlanV1 } from './fleet/protocol.ts'
 import { sha256Hex } from './release-key.ts'
 import { compareVersions, newestFrom, pinnedFrom, releaseVersion, type ReleaseSource } from './release-source.ts'
 import { planRollback, type RollbackDeps, type RollbackPlan } from './rollback.ts'
@@ -13,7 +14,7 @@ import { latestName, releaseOf, signedManifest, type Arch, type UpgradeDeps, typ
  * `ee-upgrade.service` (`ee upgrade-apply --job <id>`) that outlives ee.service
  * and the os workload restarting under it:
  *
- *   GET  /v1/upgrade         what runs now, the release source, managed?, the last update → no network
+ *   GET  /v1/upgrade         what runs now, the release source, managed?, the planned update, the last update → no network
  *   GET  /v1/upgrade/latest  the newest release: LATEST, the signed SHA256SUMS, its signed NOTES.md
  *   POST /v1/upgrade         { release, author } → 202 { job }   (the release the person approved)
  *   GET  /v1/upgrade/rollback   what `ee rollback` would do now: { from, to, refused }
@@ -150,6 +151,8 @@ export type UpgradeServiceDeps = Files & {
   otherBusy(): Promise<string | null>
   /** The newest upgrade end in ee's journal (either path: this job, or `ee upgrade` on the CLI). */
   lastOutcome(): Promise<UpgradeOutcome | null>
+  /** Managed boxes: the planned update the control plane announced (fleet/release-plan.ts), or null. */
+  releasePlan(): Promise<ReleasePlanV1 | null>
   /** `ee rollback` (rollback.ts): what is on disk, and the hands to switch os back. */
   rollback: RollbackDeps & {
     /** Why no rollback may run now (a restore), or null. A running update may still roll itself back. */
@@ -187,12 +190,15 @@ export class UpgradeService {
   async info(): Promise<{
     installed: { tarball: string; version: string } | null
     managed: boolean
+    /** The update that installs by itself, and when; null = none planned, always null on a box that is not managed. */
+    plan: ReleasePlanV1 | null
     source: ReleaseSource | null
     job: UpgradeJob | null
     lastOutcome: UpgradeOutcome | null
   }> {
     const [{ managed, releaseSource }, tarball, recorded] = [await this.d.settings(), await this.d.installed(), await this.job()]
     const lastOutcome = await this.d.lastOutcome()
+    const plan = managed ? await this.d.releasePlan() : null
     // A finished job is the last update only while this server still runs a release it touched. Once
     // the server runs another one (a later `ee upgrade` on the CLI, which records no job here), the
     // job is history: os.cerberusblue.com showed the failed 0.5.80 job of 2026-12-11 while 0.5.83 ran.
@@ -200,7 +206,7 @@ export class UpgradeService {
     const touched = (j: UpgradeJob, t: string) =>
       [j.release, j.installedBefore, j.installedAfter].some((r) => r !== null && named(r) === named(t))
     const job = recorded && recorded.status !== 'running' && tarball && !touched(recorded, tarball) ? null : recorded
-    return { installed: tarball ? { tarball, version: releaseVersion(tarball) } : null, managed, source: releaseSource, job, lastOutcome }
+    return { installed: tarball ? { tarball, version: releaseVersion(tarball) } : null, managed, plan, source: releaseSource, job, lastOutcome }
   }
 
   /** What `ee rollback` would do now (a read: nothing changes). */

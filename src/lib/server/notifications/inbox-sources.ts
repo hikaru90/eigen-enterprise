@@ -117,7 +117,7 @@ export async function liveInboxSources(userId: string): Promise<InboxSourceItem[
     chat.mentionsOf(userId),
     getDoneKeys(userId),
   ])
-  // A new platform release for the people who may install it (wish 9641ea7f).
+  // A new platform release: for the people who may install it (wish 9641ea7f), or for everyone when the hosting installs it.
   const { releaseInboxSource, upgradeInboxSource } = await import('$lib/server/updates/live')
   // The person's daily recap (wish b91e73fa): the recap is an official module, its item comes through its `recap.inbox` port.
   const { recapInboxFor } = await import('./recap-source')

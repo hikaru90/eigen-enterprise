@@ -2,6 +2,7 @@ import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
 import { fail } from '@sveltejs/kit'
 import { requireCapability } from '$lib/server/auth/require-capability'
+import { compareVersions } from '$lib/changelog'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
 import type { ErrorReport } from '$lib/errors/agent-report'
 import {
@@ -23,7 +24,8 @@ import {
  * page calls ee directly. The agent and the CLI reach the same through
  * kernel.release_status (this load) and kernel.release_install (?/update,
  * owner only, behind the owner's approval).
- * A managed box is updated by its hosting provider: the page only shows it.
+ * A managed box is updated by its hosting provider: the page only shows it, with the
+ * planned update while that is ahead of what runs.
  */
 
 export type LatestCheck = { ok: true; release: LatestRelease } | ({ ok: false } & ErrorReport)
@@ -56,6 +58,8 @@ export const load: PageServerLoad = async ({ locals }): Promise<{ updates: Updat
       return { updates: { onBox: false, reason: err.message } }
     throw err
   }
+  if (info.plan && info.installed && compareVersions(info.plan.version, info.installed.version) <= 0)
+    info = { ...info, plan: null }
   // Nothing to look up while an update runs, or on a box its hosting provider updates.
   if (info.managed || info.job?.status === 'running')
     return { updates: { onBox: true, ...info, latest: null } }

@@ -42,6 +42,8 @@ export type ReleaseStatus = {
   installed: { release: string | null; tarball: string; version: string } | null
   /** Updated by its hosting provider: nothing to install from here. */
   managed: boolean
+  /** On a hosted server: the release that installs by itself, and when; null = none planned. Always null on a self-hosted one. */
+  plan: { release: string; version: string; installsAt: string } | null
   /** null while an update runs, on a managed box, or when the lookup failed (latestError). */
   latest: { release: string; version: string; state: 'newer' | 'rebuild' | 'installed' | 'older'; notes: string | null } | null
   latestError: string | null
@@ -122,6 +124,7 @@ const rollbackInput = z
 const releaseStatusOutput = z.object({
   installed: z.object({ release: z.string().nullable(), tarball: z.string(), version: z.string() }).nullable(),
   managed: z.boolean(),
+  plan: z.object({ release: z.string(), version: z.string(), installsAt: z.string() }).nullable(),
   latest: z
     .object({
       release: z.string(),
@@ -284,7 +287,7 @@ export function createOperationsTools(deps: { port: OperationsPort }): ToolDescr
       name: 'kernel.release_status',
       module: 'kernel',
       summary:
-        'Read Settings → Updates: the eigenEnterprise release this server runs, the newest signed release (latest.release is the exact name kernel.release_install takes; state newer or rebuild means it can be installed), the last update with its step and error, how the newest update ended (lastOutcome: ok, the step, why, rolled back), and what kernel.release_rollback would put back (rollback.to, or rollback.refused). Owner or admin.',
+        'Read Settings → Updates: the eigenEnterprise release this server runs, the newest signed release (latest.release is the exact name kernel.release_install takes; state newer or rebuild means it can be installed), on a server its hosting provider updates the planned update (managed; plan: the version and installsAt, when it installs by itself; null when none is planned), the last update with its step and error, how the newest update ended (lastOutcome: ok, the step, why, rolled back), and what kernel.release_rollback would put back (rollback.to, or rollback.refused). Owner or admin.',
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       outputSchema: releaseStatusOutput,

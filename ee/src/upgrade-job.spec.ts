@@ -1,6 +1,7 @@
 import type { ReleaseSource } from './release-source.ts'
 import { generateKeyPairSync, sign } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
+import type { ReleasePlanV1 } from './fleet/protocol.ts'
 import { sha256Hex } from './release-key.ts'
 import { legacyMeta } from './release-meta.ts'
 import { runUpgradeApply, upgradeRoute, UpgradeService, type UpgradeJob, type UpgradeServiceDeps } from './upgrade-job.ts'
@@ -26,6 +27,7 @@ function fake(
   o: {
     source?: ReleaseSource | null
     managed?: boolean
+    plan?: ReleasePlanV1
     installed?: string | null
     pinned?: Record<string, string>
     newest?: string
@@ -74,6 +76,7 @@ function fake(
     unitActive: async () => state.unitActive,
     otherBusy: async () => o.busy ?? null,
     lastOutcome: async () => null,
+    releasePlan: async () => o.plan ?? null,
     rollback: {
       arch: 'arm64',
       installed: async () => state.installed,
@@ -215,6 +218,7 @@ describe('UpgradeService (Settings → Updates: the app asks ee, ee upgrades)', 
     expect(await f.svc.info()).toEqual({
       installed: { tarball: RUNNING, version: '0.5.16' },
       managed: false,
+      plan: null,
       source: { kind: 'github', repo: 'hikaru90/eigen-enterprise' },
       job: null,
       lastOutcome: null,
@@ -461,5 +465,18 @@ describe("upgrade outcomes for the company's own traces", () => {
       { id: '2', at: '2026-11-22T03:00:00.000Z', release: NEW, step: 'watching', ok: false, rolledBack: true },
     ])
     expect(JSON.stringify(out)).not.toMatch(/jane|acme|reason|from/)
+  })
+})
+
+describe('GET /v1/upgrade: the planned update (feature releasePlan)', () => {
+  const plan = { release: NEW, version: '0.5.17', installsAt: '2026-11-18T13:00:00.000Z' }
+
+  it('a managed box says what installs by itself and when, or null', async () => {
+    expect((await fake({ managed: true, plan }).svc.info()).plan).toEqual(plan)
+    expect((await fake({ managed: true }).svc.info()).plan).toBeNull()
+  })
+
+  it('a box that is not managed has no plan, whatever is left on disk', async () => {
+    expect((await fake({ managed: false, plan }).svc.info()).plan).toBeNull()
   })
 })

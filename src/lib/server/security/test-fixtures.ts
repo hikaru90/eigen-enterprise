@@ -68,6 +68,7 @@ export const fineSources = (over: Partial<SecuritySources> = {}): SecuritySource
     latest: { release: 'eigenenterprise-0.5.67-0123456789ab', version: '0.5.67', state: 'installed', notes: null },
     latestError: null,
     job: null,
+    plan: null,
     lastOutcome: null,
     rollback: null,
   }),

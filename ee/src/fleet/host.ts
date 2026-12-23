@@ -6,11 +6,13 @@ import { BACKUP_SCOPE } from '../backup/service.ts'
 import { saveJournal } from '../journal.ts'
 import { PATHS } from '../paths.ts'
 import { emit, OS_INTERNAL_PORT } from '../reconcile.ts'
+import { lastUpgradeEnd } from '../rollback-box.ts'
 import { mustRun } from '../system.ts'
 import { FLEET_AUTHOR, UPGRADE_UNIT, type FleetHost } from './agent.ts'
 import { aiUsageRowsFromOs } from './ai-usage.ts'
 import { writeClaims } from './claims.ts'
 import { readHostedAddress, writeHostedAddress } from './hosted-address.ts'
+import { writeReleasePlan } from './release-plan.ts'
 
 /** GET on os's loopback port with the fleet bearer token; rejects on a connection error or timeout. */
 /** os's answer as JSON; anything but a 200 with JSON throws, naming the status (never the body: it may echo secrets). */
@@ -135,6 +137,10 @@ export function fleetHost(ee: Ee): FleetHost {
     saveClaims: async (claims) => {
       await writeClaims(sys, PATHS.fleetClaims, claims)
     },
+    saveReleasePlan: async (plan) => {
+      await writeReleasePlan(sys, PATHS.fleetReleasePlan, plan)
+    },
+    lastUpgrade: () => lastUpgradeEnd(ee.journal),
     readHostedAddress: () => readHostedAddress(sys, PATHS.fleetHostedAddress),
     saveHostedAddress: async (record) => {
       await writeHostedAddress(sys, PATHS.fleetHostedAddress, record)

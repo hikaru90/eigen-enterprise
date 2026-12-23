@@ -299,7 +299,6 @@ describe('support pass (feature supportPass)', () => {
 
   it('is appended after plan', () => {
     expect(FLEET_FEATURES.indexOf('supportPass')).toBe(FLEET_FEATURES.indexOf('plan') + 1)
-    expect(FLEET_FEATURES.at(-1)).toBe('supportPass')
   })
 
   it('desired.supportPass is strict, nullable and optional', () => {
@@ -319,5 +318,31 @@ describe('support pass (feature supportPass)', () => {
       { ...ok, siteId: 'site-1' },
     ])
       expect(() => desiredV1.parse({ protocol: 1, pollSeconds: 60, supportPass: bad })).toThrow()
+  })
+})
+
+describe('release plan (feature releasePlan)', () => {
+  const plan = { release: 'eigenenterprise-0.6.19-aaaaaaaaaaaa', version: '0.6.19', installsAt: '2026-12-23T15:00:00.000Z' }
+  const report = { protocol: 1, eeVersion: '1.0.0', features: [], release: null, health: { os: 'healthy', reconcileError: null }, seats: null, hosts: [], disk: null, backup: null }
+  const lastUpgrade = { release: plan.release, step: 'done', ok: true, rolledBack: false, at: '2026-12-23T16:00:00.000Z' }
+
+  it('is appended after supportPass', () => {
+    expect(FLEET_FEATURES.indexOf('releasePlan')).toBe(FLEET_FEATURES.indexOf('supportPass') + 1)
+    expect(FLEET_FEATURES.at(-1)).toBe('releasePlan')
+  })
+
+  it('desired.releasePlan is strict, nullable and optional; a version is x.y.z and the time an ISO time', () => {
+    const parse = (releasePlan: unknown) => desiredV1.parse({ protocol: 1, pollSeconds: 60, releasePlan }).releasePlan
+    expect(parse(plan)).toEqual(plan)
+    expect(parse(null)).toBeNull()
+    expect(desiredV1.parse({ protocol: 1, pollSeconds: 60 }).releasePlan).toBeUndefined()
+    for (const bad of [{ ...plan, extra: 1 }, { ...plan, version: '0.6' }, { ...plan, installsAt: 'soon' }]) expect(() => parse(bad)).toThrow()
+  })
+
+  it('report.lastUpgrade is optional and nullable, and refuses a reason', () => {
+    expect(reportV1.parse(report).lastUpgrade).toBeUndefined()
+    expect(reportV1.parse({ ...report, lastUpgrade: null }).lastUpgrade).toBeNull()
+    expect(reportV1.parse({ ...report, lastUpgrade }).lastUpgrade).toEqual(lastUpgrade)
+    expect(() => reportV1.parse({ ...report, lastUpgrade: { ...lastUpgrade, reason: 'x' } })).toThrow()
   })
 })

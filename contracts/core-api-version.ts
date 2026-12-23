@@ -62,4 +62,5 @@
 // and kernel.module_data_list's `bookkeeping`; additive. The module requires ^1.21.0.
 // 1.22.0: dates.parse (a date in plain language → the date); the UI kit's Input of type date / datetime-local is the app's
 // date picker and NativeSelect opens the app's own menu — same props, so no module changes; additive.
-export const CORE_API_VERSION = '1.22.0'
+// 1.23.0: kernel.release_status gains `plan` (the update a hosted server installs by itself, and when); additive.
+export const CORE_API_VERSION = '1.23.0'

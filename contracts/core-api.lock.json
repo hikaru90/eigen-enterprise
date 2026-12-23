@@ -1,5 +1,5 @@
 {
-  "coreApi": "1.22.0",
+  "coreApi": "1.23.0",
   "events": [
     {
       "module": "members",
@@ -41259,6 +41259,33 @@
           "managed": {
             "type": "boolean"
           },
+          "plan": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "installsAt": {
+                    "type": "string"
+                  },
+                  "release": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "installsAt",
+                  "release",
+                  "version"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "rollback": {
             "anyOf": [
               {
@@ -41296,6 +41323,7 @@
           "latest",
           "latestError",
           "managed",
+          "plan",
           "rollback"
         ],
         "type": "object"

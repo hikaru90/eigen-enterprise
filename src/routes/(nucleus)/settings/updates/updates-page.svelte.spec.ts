@@ -14,6 +14,7 @@ const base = (over: Record<string, unknown> = {}) => ({
   onBox: true,
   installed: { tarball: OLD_TARBALL, version: '0.5.16' },
   managed: false,
+  plan: null,
   source: { kind: 'github', repo: 'hikaru90/eigen-enterprise' },
   job: null,
   latest: latest(),
@@ -67,6 +68,29 @@ describe('Settings → Updates page', () => {
     render(UpdatesPage, props(base({ managed: true, latest: null })))
     await expect.element(page.getByTestId('updates-managed')).toHaveTextContent('hosting provider')
     await expect.element(page.getByTestId('updates-start')).not.toBeInTheDocument()
+  })
+
+  const plan = (minutes: number) => ({ release: NEW, version: '0.5.17', installsAt: new Date(Date.now() + minutes * 60_000).toISOString() })
+
+  it('a managed box with a planned update: which version, roughly when and the local time, nothing to do', async () => {
+    const p = plan(60)
+    render(UpdatesPage, props(base({ managed: true, latest: null, plan: p })))
+    const box = page.getByTestId('updates-plan')
+    await expect.element(box).toHaveTextContent('eigenEnterprise version 0.5.17 released')
+    await expect.element(box).toHaveTextContent("It installs by itself in about an hour. You don't have to do anything.")
+    await expect.element(page.getByTestId('updates-plan-when')).toBeVisible()
+    await expect.element(page.getByTestId('updates-plan-when')).toHaveTextContent(new Date(p.installsAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))
+    await expect.element(page.getByTestId('updates-managed')).toHaveTextContent('hosting provider')
+    await expect.element(page.getByTestId('updates-start')).not.toBeInTheDocument()
+  })
+
+  it('a plan that is due names no time; one long past is not shown', async () => {
+    const { rerender } = render(UpdatesPage, props(base({ managed: true, latest: null, plan: plan(-10) })))
+    await expect.element(page.getByTestId('updates-plan')).toHaveTextContent('It is being installed now.')
+    await expect.element(page.getByTestId('updates-plan-when')).not.toBeInTheDocument()
+    await rerender(props(base({ managed: true, latest: null, plan: plan(-125) })))
+    await expect.element(page.getByTestId('updates-plan')).not.toBeInTheDocument()
+    await expect.element(page.getByTestId('updates-managed')).toBeVisible()
   })
 
   it("ee's refusal is shown next to the button", async () => {

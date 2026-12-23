@@ -413,9 +413,14 @@ export type UpgradeJob = {
   outcome: UpgradeOutcome | null
 }
 
+/** The update the hosting installs on this server by itself (ee/src/fleet/protocol.ts releasePlan). */
+export type ReleasePlan = { release: string; version: string; installsAt: string }
+
 export type UpgradeInfo = {
   installed: { tarball: string; version: string } | null
   managed: boolean
+  /** The planned update of a hosted server; null = none planned, always null on a self-hosted one. */
+  plan: ReleasePlan | null
   source: ReleaseSource | null
   job: UpgradeJob | null
   /** The newest update end in ee's journal, from Settings → Updates or from `ee upgrade` on the server. */
