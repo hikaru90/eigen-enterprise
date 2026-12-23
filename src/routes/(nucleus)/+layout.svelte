@@ -23,6 +23,7 @@
   import { DASHBOARD_AREA } from '$lib/presence/where'
   import { m } from '$lib/paraglide/messages.js'
   import NotificationsBanner from '$lib/pwa/notifications-banner.svelte'
+  import { helpChat } from '$lib/support/help-chat.svelte'
   import SupportBubble from '$lib/support/support-bubble.svelte'
   import { shellVisible } from '$lib/shell/nav'
   import NavProgress from '$lib/shell/nav-progress.svelte'
@@ -246,6 +247,7 @@
       where={myWhere}
       {navCounts}
       {navAttention}
+      onHelp={data.support && helpChat.available ? () => helpChat.open() : null}
     >
       {@render children()}
     </AppShell>

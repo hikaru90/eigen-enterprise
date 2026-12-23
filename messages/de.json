@@ -961,6 +961,7 @@
   "nav_shell_company_dashboard": "{company} — Dashboard",
   "nav_shell_dashboard": "Dashboard",
   "nav_shell_on_dashboard": "Auf dem Dashboard",
+  "nav_shell_help": "Hilfe von eigenEnterprise",
   "nav_shell_main": "Hauptmenü",
   "nav_shell_presence_error": "Wo alle gerade arbeiten, lässt sich nicht anzeigen. Zeig mir warum",
   "nav_shell_presence_attempted": "Anzeigen, wo alle gerade arbeiten (Präsenz-Feed)",

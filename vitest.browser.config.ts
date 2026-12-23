@@ -90,6 +90,7 @@ export default defineConfig({
     // (in-spec vi.mock) before joining this job.
     include: [
       'src/lib/components/smoke.svelte.spec.ts',
+      'src/lib/support/support-bubble.svelte.spec.ts',
       'src/lib/components/dashboard/brain-slot.svelte.spec.ts',
       'src/lib/components/recap/recap-settings.svelte.spec.ts',
       'src/lib/components/memory/lightning-card.svelte.spec.ts',
