@@ -46,7 +46,7 @@ test.describe('email inbox', () => {
     // ── Inbox first: both mails, unread.
     await page.goto('/m/email/inbox')
     await waitForHydration(page)
-    await expect(page.getByTestId('email-tab-inbox')).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByTestId('email-nav')).toHaveCount(0)
     await expect(page.getByTestId('inbox-address')).toHaveText(seeded.address)
     await expect(page.getByTestId('inbox')).toHaveAttribute('data-live', 'live')
     const plainItem = page.getByTestId(`inbox-item-${plain.id}`)

@@ -37,6 +37,8 @@ export type Mark = 'blue' | 'ice' | 'green' | 'violet' | 'peach' | 'yellow' | 'g
 const MARKS: Record<string, Mark> = {
   website: 'blue',
   email: 'ice',
+  // The Email Studio is its own place, so it doesn't wear the mailbox's mark.
+  'email-studio': 'yellow',
   messages: 'ink',
   calls: 'green',
   calendar: 'green',

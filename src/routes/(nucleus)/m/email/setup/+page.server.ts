@@ -144,7 +144,7 @@ export const load: PageServerLoad = async ({ locals }) => {
       isDefault: s.isDefault,
     })),
     counts,
-    // Email › Setup › Reputation in one line (plan/mail-reputation.md).
+    // Email settings › Reputation in one line (plan/mail-reputation.md).
     reputation: {
       band: reputation.band,
       sendingHeld: reputation.sendingHeld,

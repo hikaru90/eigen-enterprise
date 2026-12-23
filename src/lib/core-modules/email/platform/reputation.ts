@@ -380,7 +380,7 @@ function heldSliceMessage(dimension: SliceDimension, value: string, reason: stri
       : dimension === 'sender'
         ? `Mail from ${value} is on hold`
         : `${originName(value, 'en')} is on hold`
-  return `${who}: ${reason} Clean the list it goes to, then an admin resumes sending under Email › Setup › Reputation.`
+  return `${who}: ${reason} Clean the list it goes to, then an admin resumes sending under Email settings › Reputation.`
 }
 
 /**
@@ -392,7 +392,7 @@ export function reputationRefusal(state: ReputationState, send: SendSlice): stri
   if (state.sendingHeld) {
     const why = state.reasons[0] ?? 'Your sender reputation is below Amazon’s criteria.'
     if (state.band === 'paused') return why
-    return `Sending is on hold to protect your sender reputation: ${why} Clean the list it went to, then an admin resumes sending under Email › Setup › Reputation.`
+    return `Sending is on hold to protect your sender reputation: ${why} Clean the list it went to, then an admin resumes sending under Email settings › Reputation.`
   }
   // Most specific first: the flow, campaign or API key, then the sender, then the kind of mail.
   for (const dimension of ['ref', 'sender', 'origin'] as const) {

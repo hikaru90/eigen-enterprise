@@ -13,7 +13,7 @@ import { emailPlatform } from '../../../../../lib/core-modules/email/platform/se
 import { act, field, requireAdmin, requireMember } from '../access.server'
 
 /**
- * Email › Setup › Reputation (plan/mail-reputation.md): the sender reputation against Amazon SES's
+ * Email settings › Reputation (plan/mail-reputation.md): the sender reputation against Amazon SES's
  * criteria, what is flagged, whether sending is held, the check history and the resumes. The page is
  * a client of email.reputation_get / _check / _resume.
  */

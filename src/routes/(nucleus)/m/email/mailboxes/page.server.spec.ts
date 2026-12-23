@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixture } from '../../../../../lib/core-modules/email/inbox/test-fixtures'
 
-/** Setup › Mailboxes over the real inbox service on the in-memory store. */
+/** Email settings › Mailboxes over the real inbox service on the in-memory store. */
 
 let f = fixture()
 let me = { userId: 'olga', email: 'olga@home.example', isAdmin: true }
@@ -37,7 +37,7 @@ const form = (fields: Record<string, string>) => {
 }
 const run = () => load({ locals: {} } as never) as Promise<Record<string, unknown>>
 
-describe('Email › Setup › Mailboxes', () => {
+describe('Email settings › Mailboxes', () => {
   beforeEach(() => {
     f = fixture()
     me = { userId: 'olga', email: 'olga@home.example', isAdmin: true }

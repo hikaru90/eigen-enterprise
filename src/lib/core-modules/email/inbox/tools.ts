@@ -47,7 +47,7 @@ import { needsAction, preparedReplies, todoToTask, triageOf } from './todos'
 import { COMPOSE_MODES, FOLDERS, LABEL_COLORS, LIST_FILTERS, LIST_SORTS, MOVE_TARGETS } from './types'
 
 /**
- * The inbox as kernel tools (parity with Email › Inbox and Setup › Mailboxes):
+ * The inbox as kernel tools (parity with Email › Inbox and Email settings › Mailboxes):
  * every handler calls the same service function the page's form action calls,
  * as the calling principal — the inbox service's access rule decides (a
  * mailbox or mail the caller doesn't read is "not found"; administration is
@@ -419,7 +419,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
     ),
     read(
       'email.mailbox_admin',
-      'Mailbox › Mailboxes (owner/admin): every mailbox with holder (owner or group) and counts (no mail content), members with their mailbox, groups, the verified domains to create addresses on, and each domain’s catch-all.',
+      'Email settings › Mailboxes (owner/admin): every mailbox with holder (owner or group) and counts (no mail content), members with their mailbox, groups, the verified domains to create addresses on, and each domain’s catch-all.',
       empty,
       async (ctx) => mailboxAdmin(await inbox(), actor(ctx)),
       ADMIN_ROLES,

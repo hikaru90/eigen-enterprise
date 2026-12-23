@@ -315,7 +315,7 @@ Every area page inside the shell opens the same way. Use the shared components i
     Company area, …): `PageFrame` (24px side inset, no padding above the header) +
     `PageHeader`, whose first row is that 80px row — mark (32px) + `h1` (22px medium),
     no "?" help button (owner 2026-12-22), a status pill only while the part is off, never "Active", then the `lead`
-    switch (Email's Mailbox | Studio), the actions right-aligned in the same row. The description and the tabs follow
+    switch, the actions right-aligned in the same row. The description and the tabs follow
     below it.
   - **Dialogs** (owner 2026-12-22): Dialog and AlertDialog are one panel (`dialogSurfaceClass`: colour, corners, text),
     16px of page on every side of a phone, and the footer ends in the intended action — last in the row, at the

@@ -56,7 +56,7 @@ const held = {
   criteria,
 }
 
-describe('Email › Setup › Reputation', () => {
+describe('Email settings › Reputation', () => {
   it('shows a hold with its reason, the flagged flow, the history, and lets an admin resume with what was fixed', async () => {
     render(ReputationPage, { data: { ...held, email: { active: true, isAdmin: true } }, form: null } as never)
     await expect.element(page.getByTestId('reputation-state')).toHaveAttribute('data-band', 'held')

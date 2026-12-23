@@ -153,10 +153,10 @@ test('every area page wears the one page header', async ({ page, context }) => {
   // Transactional mail (owner and admins); the developer recipe is the API section under Setup.
   await page.goto('/m/email')
   await expect(page).toHaveURL(/\/m\/email\/inbox$/)
-  await expect(page.getByTestId('email-tab-inbox')).toHaveAttribute('aria-current', 'page')
-  // Mailbox | Studio (wish round 12-10): the inbox shows the Mailbox tabs; company sending is behind Studio.
-  await expect(page.getByTestId('email-tab-setup')).not.toBeVisible()
-  await page.getByTestId('email-mode-studio').click()
+  // Owner 2026-12-23: the mailbox has no tabs; company sending is the Email Studio, one button away.
+  await expect(page.getByTestId('email-nav')).toHaveCount(0)
+  await page.getByTestId('email-open-studio').click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Email Studio' })).toBeVisible()
   await expect(page.getByTestId('email-tab-setup')).toBeVisible()
   await page.getByTestId('email-tab-transactional').click()
   await expect(page.getByTestId('email-pending-header').or(page.getByTestId('email-not-connected'))).toBeVisible()

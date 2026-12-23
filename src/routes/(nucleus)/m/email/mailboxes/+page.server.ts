@@ -34,7 +34,7 @@ async function synced<T extends Record<string, unknown>>(
 }
 
 /**
- * Email › Setup › Mailboxes (plan/email-inbox.md S1): the owner and admins
+ * Email settings › Mailboxes (plan/email-inbox.md S1): the owner and admins
  * assign receiving addresses — a personal one per member, shared ones owned by
  * one member or read by a group, aliases, each domain's catch-all — and see counts and sizes, never mail content. A member sees
  * the addresses they read.

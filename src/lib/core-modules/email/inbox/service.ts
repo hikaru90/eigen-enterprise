@@ -403,7 +403,7 @@ export async function setMailboxAi(
   return viewOf(deps, { ...mailbox, aiTriage, aiReplies, aiSpam })
 }
 
-/** Setup › Mailboxes: addresses, holders and counts — no mail content. */
+/** Email settings › Mailboxes: addresses, holders and counts — no mail content. */
 export async function mailboxAdmin(deps: InboxDeps, actorId: string): Promise<MailboxAdminView> {
   await assertAdmin(deps, actorId)
   const [mailboxes, addresses, stats, members, groups, domains, catchAlls] = await Promise.all([

@@ -209,7 +209,7 @@ export const mailReputationLedger = pgTable(
   (t) => [index('mail_reputation_ledger_kind_at_idx').on(t.kind, t.occurredAt), index('mail_reputation_ledger_message_idx').on(t.sesMessageId)],
 )
 
-/** Every reputation check (hourly, and "Check now"): the history on Email › Setup › Reputation (R7). */
+/** Every reputation check (hourly, and "Check now"): the history on Email settings › Reputation (R7). */
 export const mailReputationChecks = pgTable(
   'mail_reputation_checks',
   {

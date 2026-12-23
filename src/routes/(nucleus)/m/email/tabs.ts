@@ -4,9 +4,8 @@ import type { AreaTab } from '$lib/shell/area-nav'
 // Labels are read in the current locale each time (Paraglide getters), not frozen at import.
 
 /**
- * The setup sections: SES account (with its domains), senders, mailboxes (receiving addresses), templates, layouts,
- * logs (with the queue that sends), suppression, reputation, the API, webhooks. Mailboxes (the receiving addresses, hello@ and personal ones) moved to the
- * Mailbox mode on 2026-12-10 (wish round 12-10, "Postfach | Studio"); its URL stays /m/email/mailboxes. Domains were their own tab until 2026-11-14 (owner: "shouldn't that be inside of account?"):
+ * The setup sections: SES account (with its domains), senders, templates, layouts, logs (with the queue that sends),
+ * suppression, the API, webhooks. Mailboxes and Reputation are Email settings (EMAIL_SETTINGS_TABS, owner 2026-12-23). Domains were their own tab until 2026-11-14 (owner: "shouldn't that be inside of account?"):
  * they are listed and added under Account now; a domain's DNS page stays at /m/email/domains/<id>. Flows moved to
  * Marketing mail on 2026-11-16 (Contribute d7080d17). Templates and layouts stay here: both transactional and
  * marketing mail use them.
@@ -18,12 +17,20 @@ export const EMAIL_SETUP_TABS: readonly AreaTab[] = [
   { id: 'layouts', get label() { return m.email_layouts_title() }, href: '/m/email/layouts' },
   { id: 'logs', get label() { return m.email_logs_title() }, href: '/m/email/logs' },
   { id: 'suppression', get label() { return m.email_suppression_title() }, href: '/m/email/suppression' },
-  // Sender reputation against Amazon SES's criteria, flagged slices, holds (plan/mail-reputation.md, 2026-11-27).
-  { id: 'reputation', get label() { return m.email_reputation_title() }, href: '/m/email/reputation' },
   { id: 'api', get label() { return m.email_api_doc_title() }, href: '/m/email/api' },
   // Outbound webhooks (Owlery's Webhooks, 2026-12-10): beside the API — both are how the company's own systems
   // talk to its mail (the API sends and reads numbers; webhooks hear what happened).
   { id: 'webhooks', get label() { return m.email_webhooks_title() }, href: '/m/email/webhooks', match: ['/m/email/webhooks'] },
+]
+
+/**
+ * Email settings, behind the settings button at the top right of both the mailbox and the Studio (owner 2026-12-23):
+ * what applies to both. Mailboxes (receiving addresses, who reads them, their AI and spam switches) and the sender
+ * reputation against Amazon SES's criteria (plan/mail-reputation.md). No URL moved.
+ */
+export const EMAIL_SETTINGS_TABS: readonly AreaTab[] = [
+  { id: 'mailboxes', get label() { return m.email_mailboxes_title() }, href: '/m/email/mailboxes' },
+  { id: 'reputation', get label() { return m.email_reputation_title() }, href: '/m/email/reputation' },
 ]
 
 /**
@@ -50,33 +57,29 @@ export const EMAIL_MARKETING_TABS: readonly AreaTab[] = [
 ]
 
 /**
- * The Email area's sections, grouped by the three kinds of mail — they differ in law and in practice
- * (Contribute d7080d17, owner 2026-11-16: "those are the 3 pillars of mailings"):
- * - Personal mail: person-to-person, the inbox (was "Inbox"; /m/email lands here, plan/email-inbox.md S6).
- * - Transactional mail: the automatic mail the company sends because of something the recipient did
- *   (was "Company mail" at /m/email/company; owner and admins only).
- * - Marketing mail: lists, the flows on them and what they sent (was the "Lists" tab and Setup › Flows).
- * Then Contacts (the people you know; tab id `people`, route /m/email/people, here since 2026-11-13) and
- * everything about how mail is set up behind one Setup tab. Kept beside the routes: the shell's area-nav
- * lists only the shell-owned areas.
+ * The Email area's sections. Three kinds of mail differ in law and in practice (Contribute d7080d17, owner
+ * 2026-11-16: "those are the 3 pillars of mailings"): personal mail (the inbox), marketing mail (lists, campaigns,
+ * flows) and transactional mail (sent because of something the recipient did; owner and admins only). Then Contacts
+ * (the people you know; tab id `people`), how sending is set up, and the Email settings. Kept beside the routes: the
+ * shell's area-nav lists only the shell-owned areas.
  */
 export const EMAIL_TABS: readonly AreaTab[] = [
   { id: 'inbox', get label() { return m.email_kind_personal_label() }, href: '/m/email/inbox', match: ['/m/email/inbox'] },
-  { id: 'transactional', get label() { return m.email_kind_transactional_label() }, href: '/m/email/transactional' },
   {
     id: 'marketing',
     get label() { return m.email_kind_marketing_label() },
     href: '/m/email/marketing/emails',
     match: ['/m/email/marketing'],
   },
+  { id: 'transactional', get label() { return m.email_kind_transactional_label() }, href: '/m/email/transactional' },
   { id: 'people', get label() { return m.email_contacts() }, href: '/m/email/people' },
-  { id: 'mailboxes', get label() { return m.email_mailboxes_title() }, href: '/m/email/mailboxes' },
   {
     id: 'setup',
     get label() { return m.email_tab_setup() },
     href: '/m/email/setup',
     match: EMAIL_SETUP_TABS.flatMap((t) => [t.href, ...(t.match ?? [])]),
   },
+  ...EMAIL_SETTINGS_TABS,
 ]
 
 /** The tabs this person sees: Transactional mail only for the owner and admins (its page refuses everyone else). */
@@ -90,23 +93,23 @@ export function emailMarketingTabs(viewer: { isAdmin: boolean }): readonly AreaT
 }
 
 /**
- * The two modes of the Email area (wish round 12-10, owner: "a toggle between personal mail and mail studio"):
- * - mailbox ("Postfach"): a person's own mail — the inbox (personal and owned shared addresses), Contacts, Mailboxes.
- * - studio: everything the company sends — transactional mail and its log, marketing mail (Owlery's builder,
- *   campaigns, design, lists, flows, sent, overview) and how sending is set up (account, domains, senders,
- *   templates, layouts, logs, suppression, reputation, API, webhooks).
- * No URL moved; the mode is read from the tab the path belongs to.
+ * The places of the Email area (owner 2026-12-23: mailbox and Studio are different things, so no toggle between them):
+ * - mailbox: a person's own mail. No tabs; its folder rail is the menu.
+ * - studio: everything the company sends (marketing, transactional), Contacts, and how sending is set up. A button at
+ *   the top right goes there and back.
+ * - settings: Email settings, behind the settings button in both.
+ * No URL moved; the place is read from the tab the path belongs to.
  */
-export type EmailMode = 'mailbox' | 'studio'
-export const EMAIL_MODES: readonly EmailMode[] = ['mailbox', 'studio']
+export type EmailMode = 'mailbox' | 'studio' | 'settings'
 
 const MODE_OF_TAB: Record<string, EmailMode> = {
   inbox: 'mailbox',
-  people: 'mailbox',
-  mailboxes: 'mailbox',
-  transactional: 'studio',
   marketing: 'studio',
+  transactional: 'studio',
+  people: 'studio',
   setup: 'studio',
+  mailboxes: 'settings',
+  reputation: 'settings',
 }
 
 /** The mode a tab of the Email area belongs to (null for no tab). */
@@ -119,7 +122,7 @@ export function emailModeTabs(viewer: { isAdmin: boolean }, mode: EmailMode): re
   return emailTabs(viewer).filter((t) => MODE_OF_TAB[t.id] === mode)
 }
 
-/** The cookie remembering a person's last mode — a UI convenience only: /m/email opens it. */
+/** The cookie remembering whether a person last went to the mailbox or the Studio — a UI convenience only: /m/email opens it. */
 export const EMAIL_MODE_COOKIE = 'ee_email_mode'
 
 /** Where /m/email opens: Studio only when the person last chose it and may see Studio pages; else the Mailbox. */

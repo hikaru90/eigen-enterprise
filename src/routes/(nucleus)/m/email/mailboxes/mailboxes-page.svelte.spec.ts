@@ -25,7 +25,7 @@ const data = {
   admin: { mailboxes: [box], members: [], groups: [], domains: [{ id: 'd-1', name: 'acme.test' }], catchAlls: [] },
 }
 
-describe('Email › Setup › Mailboxes rows', () => {
+describe('Email settings › Mailboxes rows', () => {
   it('says what an alias is, and opens change-address and delete forms that explain what happens', async () => {
     render(MailboxesPage, { data, form: null } as never)
     await expect.element(page.getByText('Also receives mail sent to')).toBeVisible()
@@ -69,7 +69,7 @@ const withOwner = {
   },
 }
 
-describe('Email › Setup › Mailboxes: one owner and catch-all', () => {
+describe('Email settings › Mailboxes: one owner and catch-all', () => {
   it('creates a shared address for one person even without groups, and names the owner on the row', async () => {
     render(MailboxesPage, { data: withOwner, form: null } as never)
     await expect.element(page.getByLabelText('One person')).toBeChecked()
@@ -87,7 +87,7 @@ describe('Email › Setup › Mailboxes: one owner and catch-all', () => {
   })
 })
 
-describe('Email › Setup › Mailboxes: what the forms post', () => {
+describe('Email settings › Mailboxes: what the forms post', () => {
   /** The next submit of this form, as the server would get it (the page itself never leaves). */
   const nextPost = (form: HTMLFormElement) =>
     new Promise<Record<string, string>>((done) =>
