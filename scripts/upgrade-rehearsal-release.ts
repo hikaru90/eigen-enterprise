@@ -133,15 +133,20 @@ async function registerOfficialModules(kernel: Kernel): Promise<string[]> {
       readModulesLock: () => Array<{ id: string; version: string }>
       lockedBundleDir: (entry: { id: string; version: string }) => string
     }>('scripts/modules-lock-file.mjs')
+    const kit = existsSync(resolve('src/lib/module-host/ui-kit.ts'))
+      ? await releaseFile<typeof import('$lib/module-host/ui-kit')>('src/lib/module-host/ui-kit.ts')
+      : null
     for (const entry of lockFile.readModulesLock()) {
       if (kernel.modules.get(entry.id)) continue
       const dir = lockFile.lockedBundleDir(entry)
-      const moduleJson = JSON.parse(readFileSync(join(dir, 'module.json'), 'utf8')) as { migrations?: string[]; usesHostSurface?: boolean }
-      if (moduleJson.usesHostSurface !== false) {
+      const moduleJson = JSON.parse(readFileSync(join(dir, 'module.json'), 'utf8')) as { migrations?: string[]; usesHostSurface?: boolean; uiKit?: unknown }
+      if (moduleJson.usesHostSurface !== false || moduleJson.uiKit) {
         // A bundle built against the host surface reads it while it evaluates, as the loader sets it.
         const surface = await releaseFile<{ HOST_SURFACE: unknown }>('src/lib/module-host/surface.generated.ts')
         ;(globalThis as Record<symbol, unknown>)[Symbol.for('eigen.host-surface/1')] = surface.HOST_SURFACE
       }
+      // From v0.6.17 it also reads the core's UI kit then (built into the checkout by the rehearsal).
+      if (kit && moduleJson.uiKit) (globalThis as Record<symbol, unknown>)[Symbol.for('eigen.ui-kit/1')] ??= await kit.importServerUiKit('rehearsal')
       await register(entry.id, dir, moduleJson.migrations ?? [], pathToFileURL(join(dir, 'server.mjs')).href)
     }
   }
