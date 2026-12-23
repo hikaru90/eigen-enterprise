@@ -842,39 +842,23 @@
         />
       {/if}
       {#if assistant}
-        <!-- The chat panel's toggle, top right beside the bell (owner 2026-12-20), not next to the Ask pill. -->
-        <!-- Phones and tablets (owner 2026-12-22: the Ask field was 12px wide on an iPhone SE, "Ask t" on an iPad): the icon alone below lg. -->
+        <!-- Shows or hides the conversation beside the page (owner 2026-12-23: the brain and the chat are
+             one thing, so it carries no "Chat" name). Phones have none: the Ask field opens the chat. -->
         <Button
           variant="outline"
           size="icon"
-          class="lg:hidden"
+          class="hidden md:inline-flex"
           aria-label={assistant.open ? m.chat_panel_close() : m.chat_panel_open()}
-          aria-expanded={assistant.open}
-          aria-controls="assistant-panel"
-          onclick={() => assistant.toggle()}
-          data-testid="assistant-toggle-phone"
-        >
-          {#if assistant.open}
-            <PanelRightClose aria-hidden="true" strokeWidth={1.75} />
-          {:else}
-            <PanelRightOpen aria-hidden="true" strokeWidth={1.75} />
-          {/if}
-        </Button>
-        <Button
-          variant="outline"
-          class="hidden lg:inline-flex"
-          aria-label={assistant.open ? m.chat_panel_close() : m.chat_panel_open()}
+          title={assistant.open ? m.chat_panel_close() : m.chat_panel_open()}
           aria-expanded={assistant.open}
           aria-controls="assistant-panel"
           onclick={() => assistant.toggle()}
           data-testid="assistant-toggle"
         >
-          <!-- "Chat", then the icon — the mirror of the menu toggle. -->
-          <span aria-hidden="true">{m.chat_tab_chat()}</span>
           {#if assistant.open}
-            <PanelRightClose data-icon="inline-end" aria-hidden="true" strokeWidth={1.75} />
+            <PanelRightClose aria-hidden="true" strokeWidth={1.75} />
           {:else}
-            <PanelRightOpen data-icon="inline-end" aria-hidden="true" strokeWidth={1.75} />
+            <PanelRightOpen aria-hidden="true" strokeWidth={1.75} />
           {/if}
         </Button>
       {/if}

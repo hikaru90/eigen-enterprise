@@ -41,6 +41,15 @@ export class SpotlightSearch {
     this.selected = next < -1 ? n - 1 : next >= n ? -1 : next
   }
 
+  /** ↑/↓ in the field pick a result; false leaves the key to the field (no results, several lines). */
+  arrow(event: KeyboardEvent, text: string): boolean {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return false
+    if (this.results.length === 0 || text.includes('\n')) return false
+    event.preventDefault()
+    this.move(event.key === 'ArrowDown' ? 1 : -1)
+    return true
+  }
+
   clear(): void {
     this.#cancel()
     this.results = []

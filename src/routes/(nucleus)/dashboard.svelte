@@ -932,7 +932,7 @@
                 <Button variant="outline" onclick={() => decideApproval(approval.id, 'denied')} disabled={decidingApproval !== null} data-testid="overview-approval-deny">{m.ui_approval_deny()}</Button>
               {/if}
               {#if assistant}
-                <Button variant={canManagePlugins ? 'outline' : 'default'} onclick={() => assistant.openPanel('chat')} data-testid="overview-approval-review">{m.dashboard_approval_review()}</Button>
+                <Button variant={canManagePlugins ? 'outline' : 'default'} onclick={() => assistant.openApproval(approval.id)} data-testid="overview-approval-review">{m.dashboard_approval_review()}</Button>
               {/if}
               {@render doneButton('approval', approval.id)}
             </span>

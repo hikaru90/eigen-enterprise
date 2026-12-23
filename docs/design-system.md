@@ -372,7 +372,11 @@ Every area page inside the shell opens the same way. Use the shared components i
   Settings › Plugins" (its row highlighted); members read that an admin can switch it on.
   Nothing of the module loads (`$lib/server/plugins/page-guard`).
 - The **assistant** is not a page: the shell's top bar ("Ask the company brain… ⌘K") opens
-  it as a resizable panel on the right of every signed-in page. Its linkable pages
+  it as a resizable panel on the right of every signed-in page. The brain and the chat are one
+  thing (owner, 2026-12-23): asking — in the top bar or in an empty chat — starts a new
+  conversation, a reply inside one continues it, older ones are in History. The button beside the
+  bell only shows or hides the conversation; phones have none: a tap on the field opens the
+  conversation full screen. Its linkable pages
   (`/assistant`, `/assistant/[id]`, `/assistant/activity`) use the frame like any area.
 
 ### Settings (owner, 2026-12-20 — the one exception to the page frame)

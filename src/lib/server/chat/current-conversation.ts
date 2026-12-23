@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { PersistedChatMessage } from '$lib/chat/normalize-messages'
 import type { getDb } from '$lib/server/db'
 import { chatMessage, chatSession } from '$lib/server/db/brain.schema'
@@ -68,6 +68,23 @@ export async function loadConversationOfSession(
       metadata: r.metadata,
     })),
   }
+}
+
+/** The person's own chat session whose approval card carries this request; null: raised elsewhere. */
+export async function sessionOfApproval(
+  db: ReturnType<typeof getDb>,
+  userId: string,
+  approvalId: string,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ sessionId: chatMessage.sessionId })
+    .from(chatMessage)
+    .where(
+      and(eq(chatMessage.userId, userId), sql`${chatMessage.metadata}->>'approvalId' = ${approvalId}`),
+    )
+    .orderBy(desc(chatMessage.createdAt))
+    .limit(1)
+  return row?.sessionId ?? null
 }
 
 /**

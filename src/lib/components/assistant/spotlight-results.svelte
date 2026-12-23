@@ -21,12 +21,15 @@
     search,
     listId,
     anchor,
+    side = 'bottom',
     onopen,
   }: {
     search: SpotlightSearch
     listId: string
     /** The element the list floats under (the spotlight's form); it sets the list's width. */
     anchor: HTMLElement | null
+    /** Above the field in the panel, whose composer sits at the bottom. */
+    side?: 'top' | 'bottom'
     onopen: (entry: QuickSearchEntry) => void
   } = $props()
 
@@ -46,7 +49,7 @@
        move focus off the field (that would close the spotlight). -->
   <Popover.Content
     customAnchor={anchor}
-    side="bottom"
+    {side}
     align="start"
     sideOffset={8}
     trapFocus={false}

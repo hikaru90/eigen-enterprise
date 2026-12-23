@@ -11,6 +11,7 @@ const { roleMock, providerReadyMock, loadConversationMock, loadApprovalStatusesM
     loadApprovalStatusesMock: vi.fn(async () => ({})),
   }),
 )
+const sessionOfApprovalMock = vi.hoisted(() => vi.fn(async (): Promise<string | null> => 's-old'))
 const { sessionOfMock, loadSessionMock, accessMock } = vi.hoisted(() => ({
   sessionOfMock: vi.fn(async (): Promise<unknown> => ({ ok: true, sessionId: 's-old' })),
   loadSessionMock: vi.fn(async () => ({ sessionId: 's-old', messages: [] as unknown[] })),
@@ -32,6 +33,7 @@ vi.mock('$lib/server/chat/current-conversation', () => ({
   loadConversationOfSession: loadSessionMock,
   loadApprovalStatuses: loadApprovalStatusesMock,
   loadPendingApprovalsByTool: async () => ({}),
+  sessionOfApproval: sessionOfApprovalMock,
 }))
 
 import { GET } from './+server'
@@ -50,6 +52,20 @@ async function call(
   const res = (await GET({ locals: { user }, fetch, url } as never)) as Response
   return { status: res.status, body: (await res.json()) as Record<string, unknown>, fetch }
 }
+
+describe('GET /api/assistant/conversation?approval=', () => {
+  it('opens the conversation that raised the approval', async () => {
+    const res = await call({ id: 'u1' }, undefined, '?approval=ap-1')
+    expect(sessionOfApprovalMock).toHaveBeenCalledWith(expect.anything(), 'u1', 'ap-1')
+    expect(res.body.sessionId).toBe('s-old')
+  })
+
+  it('opens the current one when no chat of this person raised it', async () => {
+    sessionOfApprovalMock.mockResolvedValueOnce(null)
+    loadConversationMock.mockResolvedValueOnce({ sessionId: 's-now', messages: [] })
+    expect((await call({ id: 'u1' }, undefined, '?approval=ap-2')).body.sessionId).toBe('s-now')
+  })
+})
 
 describe('GET /api/assistant/conversation', () => {
   beforeEach(() => {

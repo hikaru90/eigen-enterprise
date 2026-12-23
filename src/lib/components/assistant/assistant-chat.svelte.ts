@@ -115,6 +115,11 @@ export class AssistantChat {
   /** The past chat opened from History (its run id); null: the current conversation. */
   run = $state<number | null>(null)
   /**
+   * A new conversation was started here: loading reads the setup (provider, approval mode) but
+   * never the turns or session of the conversation before it.
+   */
+  fresh = $state(false)
+  /**
    * A turn of this conversation runs on the server, but not in this page's
    * stream (the person left the chat while it worked, wish 7cab338c): the
    * chat shows it working and reads the transcript again until it ends.
@@ -169,6 +174,16 @@ export class AssistantChat {
   constructor(deps: AssistantChatDeps) {
     this.#deps = deps
     this.artifact = new ArtifactPanel(deps.fetch)
+  }
+
+  /** Nothing said yet: the next message starts a conversation (asking the brain = a new chat). */
+  get isNew(): boolean {
+    return (
+      this.entries.length === 0 &&
+      this.sessionId === null &&
+      !this.busy &&
+      (this.fresh || this.load === 'ready')
+    )
   }
 
   #changed(): void {
@@ -308,9 +323,18 @@ export class AssistantChat {
    */
   openRun(runId: number): Promise<void> {
     this.reset()
+    this.fresh = false
     this.run = runId
     this.load = 'idle'
     return this.#startLoad(`/api/assistant/conversation?run=${runId}`)
+  }
+
+  /** Open the conversation that raised an approval (the dashboard's Review). */
+  openApproval(approvalId: string): Promise<void> {
+    this.reset()
+    this.fresh = false
+    this.load = 'idle'
+    return this.#startLoad(`/api/assistant/conversation?approval=${encodeURIComponent(approvalId)}`)
   }
 
   #startLoad(url: string, replace = false): Promise<void> {
@@ -343,15 +367,15 @@ export class AssistantChat {
       // (a poll replaces the transcript: nothing streams live meanwhile).
       const live = replace ? [] : this.entries
       this.entries = []
-      for (const turn of body.turns) this.#append(turn)
+      if (!this.fresh) for (const turn of body.turns) this.#append(turn)
       for (const entry of live) this.entries.push(entry)
       // A session started meanwhile (live turn) wins over the stored one.
-      this.sessionId = this.sessionId ?? body.sessionId
+      if (!this.fresh) this.sessionId = this.sessionId ?? body.sessionId
       this.providerReady = body.providerReady
       this.isAdmin = body.isAdmin
       this.approvalMode = body.approvalMode
       this.load = 'ready'
-      this.#followBackground(body.running)
+      this.#followBackground(!this.fresh && body.running)
       this.followOpenReplyCosts()
       this.#changed()
       if (!this.background) void this.refreshUsage()
@@ -494,6 +518,7 @@ export class AssistantChat {
     this.#endBackground()
     this.stopReplyCostRefresh()
     this.run = null
+    this.fresh = true
     this.entries = []
     this.#sentFiles.clear()
     this.sessionId = null

@@ -173,7 +173,9 @@ const barInput = () => page.getByTestId('assistant-bar-input')
 const panel = () => page.getByTestId('assistant-panel')
 const spotlightBackdrop = () => page.getByTestId('assistant-spotlight-backdrop')
 
-beforeEach(() => {
+beforeEach(async () => {
+  // The desktop shell; the phone's one field has its own tests below.
+  await page.viewport(1400, 900)
   calls = []
   conversationReads = []
   chatReplies = []
@@ -223,18 +225,18 @@ describe('assistant top bar', () => {
     }
   })
 
-  it('submitting opens the panel and streams the answer into the current conversation', async () => {
+  it('submitting opens the panel and streams the answer into a new conversation', async () => {
     renderShell()
     await barInput().fill('What is new?')
     await barInput().element().closest('form')!.requestSubmit()
     await expect.element(panel()).toBeInTheDocument()
-    await expect.element(page.getByText('Welcome back — your website next?')).toBeInTheDocument()
     await expect.element(page.getByText('You said: What is new?')).toBeInTheDocument()
-    // The bar empties; the turn continued the stored session.
+    // Asking the brain is a new chat (owner 2026-12-23): the last one is neither shown nor continued.
+    expect(page.getByText('Welcome back — your website next?').elements()).toHaveLength(0)
     await expect.element(barInput()).toHaveValue('')
     const chat = calls.find((c) => c.url === '/api/chat')
     // The top bar routes it first (one door, 282d10af): a question goes to the chat with its route.
-    expect(chat?.body).toEqual({ message: 'What is new?', sessionId: 's-1', routedAs: 'question' })
+    expect(chat?.body).toEqual({ message: 'What is new?', routedAs: 'question' })
     // Asking closes the spotlight; the answer is in the panel.
     await expect.element(spotlightBackdrop()).not.toBeInTheDocument()
   })
@@ -600,18 +602,17 @@ describe('assistant panel', () => {
     }
   })
 
-  // Contribute 5dd81a8a: on a phone the panel is a sheet pinned to the right
-  // edge — not full width — so the page stays visible behind it on the left.
-  it('on mobile is a right-anchored sheet, not full width', async () => {
+  // Owner 2026-12-23: on a phone the chat is the whole screen (it was a sheet with the page peeking
+  // out, Contribute 5dd81a8a); a link in it closes it to show the page.
+  it('on mobile fills the screen', async () => {
     await page.viewport(414, 896)
     try {
       await openPanel()
       const el = panel().element() as HTMLElement
       const style = getComputedStyle(el)
-      // Pinned to the right edge, inset from the left (the page peeks out).
+      expect(style.position).toBe('fixed')
       expect(style.right).toBe('0px')
-      expect(style.left).not.toBe('0px')
-      expect(el.getBoundingClientRect().width).toBeLessThan(414)
+      expect(el.getBoundingClientRect().width).toBe(414)
     } finally {
       await page.viewport(1400, 900)
     }
@@ -629,8 +630,69 @@ describe('assistant panel', () => {
     await page.getByRole('button', { name: 'Send' }).click()
     await expect.element(page.getByText('You said: Fresh start')).toBeInTheDocument()
     const chat = calls.filter((c) => c.url === '/api/chat').at(-1)
-    // No session id: the server starts a new conversation.
-    expect(chat?.body).toEqual({ message: 'Fresh start' })
+    // No session id: the server starts a new conversation. The first words go through the one
+    // door, exactly as from the top bar.
+    expect(chat?.body).toEqual({ message: 'Fresh start', routedAs: 'question' })
+  })
+
+  it('an empty chat files a task like the top bar does; a reply inside a conversation is never filed', async () => {
+    routeReplies.push(() =>
+      Response.json({ outcome: 'filed', route: 'task', id: 't1', url: '/m/memory/tasks', decisionId: 'd1', confidence: 0.9, source: 'jev' }),
+    )
+    await openPanel()
+    await page.getByTestId('assistant-composer-input').fill('Yes, do that')
+    await page.getByTestId('assistant-send').click()
+    await expect.element(page.getByText('You said: Yes, do that')).toBeInTheDocument()
+    expect(calls.some((c) => c.url === '/api/assistant/route')).toBe(false)
+    expect(calls.find((c) => c.url === '/api/chat')?.body).toEqual({ message: 'Yes, do that', sessionId: 's-1' })
+
+    await page.getByTestId('assistant-new-conversation').click()
+    await page.getByTestId('assistant-composer-input').fill('Send Acme the deck')
+    await page.getByTestId('assistant-send').click()
+    await expect.element(panel().getByTestId('one-door-chip')).toHaveTextContent('Saved as task')
+    expect(page.getByTestId('one-door-chip').elements()).toHaveLength(1)
+    expect(calls.filter((c) => c.url === '/api/chat')).toHaveLength(1)
+  })
+
+  it('a new chat offers my last conversation, one click away', async () => {
+    await openPanel()
+    await expect.element(page.getByText('Welcome back — your website next?')).toBeInTheDocument()
+    await page.getByTestId('assistant-new-conversation').click()
+    const last = page.getByTestId('assistant-continue-last-open')
+    // The newest one that is a chat of mine (run 7 is not).
+    await expect.element(last).toHaveTextContent('Plan the autumn menu')
+    await last.click()
+    await expect.element(page.getByText('Pumpkin bread first.')).toBeInTheDocument()
+  })
+
+  it('files attached in the top bar go with the question into a new conversation', async () => {
+    renderShell()
+    await barInput().click()
+    const input = page.getByTestId('assistant-bar-attach-input').element() as HTMLInputElement
+    await userEvent.upload(input, new File(['Buy flour'], 'notes.md', { type: 'text/markdown' }))
+    await expect.element(page.getByTestId('assistant-bar-attachment')).toHaveTextContent('notes.md')
+    await barInput().fill('Summarise this')
+    barInput().element().closest('form')!.requestSubmit()
+    await expect.element(page.getByText('You said: Summarise this')).toBeInTheDocument()
+    const body = calls.find((c) => c.url === '/api/chat')?.body as Record<string, unknown>
+    expect(body).toMatchObject({ message: 'Summarise this', attachments: [{ name: 'notes.md' }] })
+    expect(body).not.toHaveProperty('sessionId')
+  })
+
+  it('on a phone a tap on the brain field opens a new full-screen chat with the field ready', async () => {
+    await page.viewport(414, 896)
+    try {
+      renderShell()
+      await expect.element(barInput()).toHaveAttribute('placeholder', 'Ask the brain…')
+      await barInput().click()
+      await expect.element(panel()).toBeInTheDocument()
+      await expect.element(page.getByTestId('assistant-composer-input')).toHaveFocus()
+      await expect.element(spotlightBackdrop()).not.toBeInTheDocument()
+      await expect.element(page.getByText('What do you need?')).toBeInTheDocument()
+      expect(page.getByText('Welcome back — your website next?').elements()).toHaveLength(0)
+    } finally {
+      await page.viewport(1400, 900)
+    }
   })
 
   it('opens an artifact the assistant made beside the chat, sandboxed, and reloads it when it changes', async () => {

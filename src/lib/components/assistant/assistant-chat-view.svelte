@@ -10,10 +10,14 @@
   import Paperclip from '@lucide/svelte/icons/paperclip'
   import Pencil from '@lucide/svelte/icons/pencil'
   import Play from '@lucide/svelte/icons/play'
-  import Sparkles from '@lucide/svelte/icons/sparkles'
+  import Brain from '@lucide/svelte/icons/brain'
   import Square from '@lucide/svelte/icons/square'
   import { onMount, tick } from 'svelte'
+  import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
+  import type { Pathname } from '$app/types'
+  import type { QuickSearchEntry } from '$lib/kernel/search-tools'
+  import { appHref } from '$lib/shell/href'
   import { replyCostAmount, replyCostLine, replyCostOpen, type ReplyCost } from '$lib/ai-usage/usage'
   import { putApprovalMode } from '$lib/chat/approvals-client'
   import AiUsagePill from '$lib/components/ai-usage-pill.svelte'
@@ -27,11 +31,15 @@
   import { m } from '$lib/paraglide/messages.js'
   import { dictateInto } from '$lib/voice/dictation-insert'
   import VoiceDictation from '$lib/voice/voice-dictation.svelte'
+  import AssistantContinueLast from './assistant-continue-last.svelte'
   import AssistantToolGroup from './assistant-tool-group.svelte'
   import AttachmentChip from './attachment-chip.svelte'
   import { ASSISTANT_ATTACHMENT_ACCEPT, assistantAttachmentLimitsText } from './attachments'
   import GrowingField from './growing-field.svelte'
   import { replyCostPartLabel } from './nucleus-chat'
+  import OneDoorChip from './one-door-chip.svelte'
+  import SpotlightResults from './spotlight-results.svelte'
+  import { SpotlightSearch } from './spotlight-search.svelte'
   import { transcriptGroups } from './transcript-groups'
   import VoiceOutputToggle from './voice-output-toggle.svelte'
 
@@ -46,6 +54,8 @@
    * the cursor for the person to read and send. It never sends by itself.
    * Enter sends and Shift+Enter breaks the line; on touch Enter breaks the line and the
    * button sends. The field grows with the text.
+   * In an empty chat it is the same field as the top bar's (owner 2026-12-23): it finds pages and
+   * people as you type, and Enter goes through the one door. Inside a conversation it replies.
    */
   let { assistant }: { assistant: AssistantController } = $props()
 
@@ -54,12 +64,20 @@
   const attachments = $derived(assistant.attachments)
   let fileInputEl = $state<HTMLInputElement | undefined>(undefined)
   const canSend = $derived(
-    !attachments.reading && (assistant.draft.trim().length > 0 || attachments.ready.length > 0),
+    !attachments.reading &&
+      !(chat.isNew && assistant.door.busy) &&
+      (assistant.draft.trim().length > 0 || attachments.ready.length > 0),
   )
+  const search = new SpotlightSearch()
+  const resultsId = 'assistant-composer-results'
+  let boxEl = $state<HTMLDivElement | null>(null)
+  let focused = $state(false)
   let inputEl = $state<HTMLTextAreaElement | undefined>(undefined)
   let transcriptEl = $state<HTMLDivElement | undefined>(undefined)
   /** The voice bar holds the composer row (recording, transcribing or saying why it can't). */
   let voiceActive = $state(false)
+  /** An empty chat's field also finds pages and people while it has the focus. */
+  const finding = $derived(chat.isNew && focused && !voiceActive)
   /** The person put the cursor in the message (dictation goes there, else after the text). */
   let cursorPlaced = false
   /** A touch keyboard (known in the browser only): its Enter is a new line. */
@@ -140,8 +158,16 @@
     if (!canSend || (chat.busy && assistant.editing)) return
     if (voiceActive) return
     const text = assistant.draft.trim()
+    search.clear()
     assistant.draft = ''
     assistant.submitComposer(text, attachments.take())
+  }
+
+  function openResult(entry: QuickSearchEntry): void {
+    assistant.draft = ''
+    search.clear()
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- appHref() is resolve() for a pathname held in data ($lib/shell/href)
+    void goto(appHref(entry.href as Pathname))
   }
 
   function handleFilesChosen(e: Event): void {
@@ -161,7 +187,11 @@
   }
 
   function handleKeydown(e: KeyboardEvent): void {
-    if (isSendKey(e) && !typesOnTouch()) {
+    if (finding && search.arrow(e, assistant.draft)) return
+    if (finding && search.picked && isSendKey(e)) {
+      e.preventDefault()
+      openResult(search.picked)
+    } else if (isSendKey(e) && !typesOnTouch()) {
       e.preventDefault()
       send()
     } else if (e.key === 'Escape' && assistant.editing) {
@@ -224,10 +254,10 @@
         <LoaderCircle class="size-4 animate-spin text-muted-foreground" aria-label={m.chat_loading()} />
       {:else}
         <span
-          class="mb-2 flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground"
+          class="mark mark-yellow mb-2 size-10 rounded-full"
           aria-hidden="true"
         >
-          <Sparkles class="size-4" strokeWidth={1.75} />
+          <Brain class="size-5" strokeWidth={2} />
         </span>
         <p class="type-section text-foreground">{m.chat_empty_title()}</p>
         <p class="type-small text-muted-foreground">
@@ -235,6 +265,9 @@
         </p>
       {/if}
     </div>
+    {#if chat.isNew}
+      {#key chat.generation}<AssistantContinueLast {assistant} />{/key}
+    {/if}
   {:else}
     <div class="relative flex min-h-0 min-w-0 flex-1 flex-col">
     <div
@@ -474,7 +507,14 @@
         {/each}
       </ul>
     {/if}
+    {#if assistant.doorInPanel}
+      <div class="mb-1.5"><OneDoorChip door={assistant.door} /></div>
+    {/if}
+    {#if finding}
+      <SpotlightResults {search} listId={resultsId} anchor={boxEl} side="top" onopen={openResult} />
+    {/if}
     <div
+      bind:this={boxEl}
       data-testid="nucleus-chatbox"
       class="flex flex-row items-end gap-1 rounded-3xl border border-border bg-card p-1.5 shadow-xs transition-colors focus-within:border-foreground/35"
     >
@@ -506,12 +546,21 @@
         enterkeyhint={touch ? 'enter' : 'send'}
         onkeydown={handleKeydown}
         onpaste={handlePaste}
-        placeholder={m.chat_empty_title()}
+        placeholder={chat.isNew ? m.chat_bar_placeholder() : m.chat_reply_placeholder()}
+        oninput={() => {
+          if (chat.isNew) search.input(assistant.draft)
+        }}
+        aria-controls={finding ? resultsId : undefined}
+        aria-activedescendant={finding && search.selected >= 0 ? `${resultsId}-${search.selected}` : undefined}
         aria-label={m.chat_message_label()}
         data-testid="assistant-composer-input"
         class="px-1.5 text-sm outline-none"
         hidden={voiceActive}
-        onfocus={() => (cursorPlaced = true)}
+        onfocus={() => {
+          cursorPlaced = true
+          focused = true
+        }}
+        onblur={() => (focused = false)}
       />
       <div
         class={['flex items-center', voiceActive && 'min-w-0 flex-1']}

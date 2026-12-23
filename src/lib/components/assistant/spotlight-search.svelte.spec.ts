@@ -101,7 +101,8 @@ function renderShell() {
 const barInput = () => page.getByTestId('assistant-bar-input')
 const results = () => page.getByTestId('spotlight-results')
 
-beforeEach(() => {
+beforeEach(async () => {
+  await page.viewport(1400, 900)
   calls = []
   gotoMock.mockClear()
   localStorage.clear()

@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { AssistantController } from './assistant-controller.svelte'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
+  import Paperclip from '@lucide/svelte/icons/paperclip'
+  import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Kbd } from '$lib/components/ui/kbd'
   import { onMount, tick } from 'svelte'
@@ -14,10 +16,13 @@
   import ShimmerLabel from './shimmer-label.svelte'
   import { dictateInto } from '$lib/voice/dictation-insert'
   import VoiceDictation from '$lib/voice/voice-dictation.svelte'
+  import AttachmentChip from './attachment-chip.svelte'
+  import { ASSISTANT_ATTACHMENT_ACCEPT, assistantAttachmentLimitsText } from './attachments'
   import { busyStep, type BrainActivity, type BrainActivityKind } from './brain-activity'
   import GrowingField from './growing-field.svelte'
   import MemoryBrain from './memory-brain.svelte'
   import MemoryToast from './memory-toast.svelte'
+  import { pastedImageFiles } from './pasted-images'
   import OneDoorChip from './one-door-chip.svelte'
   import SpotlightResults from './spotlight-results.svelte'
   import { SpotlightSearch } from './spotlight-search.svelte'
@@ -36,6 +41,10 @@
    * focusBar() and the draft stay exactly as they were. Becoming active it
    * eases in (a short fade and settle, the page dims with it; wish 16732ac7),
    * and not at all for people who ask for reduced motion.
+   *
+   * Asking here always starts a new conversation (owner 2026-12-23); continuing one is a reply in
+   * the panel. On phones there is no spotlight: a tap on the field opens the full-screen chat with
+   * the keyboard up (or the conversation the brain is still working on), so no Chat button.
    *
    * The shortcut is ⌘K on Apple devices and Ctrl+K elsewhere (German: Strg+K);
    * the hint names the key of the platform the browser reports.
@@ -67,6 +76,16 @@
   let active = $state(false)
   /** A touch keyboard (known in the browser only): its Enter is a new line. */
   let touch = $state(false)
+  /** A phone: the field is the door into the full-screen chat (known in the browser only). */
+  let phone = $state(false)
+  const PHONE = '(max-width: 47.99rem)'
+  let fileInputEl = $state<HTMLInputElement | undefined>(undefined)
+  /** The system's file dialog is open: the focus it takes must not close the spotlight. */
+  let picking = false
+  const files = $derived(assistant.barAttachments)
+  const canAsk = $derived(
+    !files.reading && !assistant.door.busy && (value.trim().length > 0 || files.ready.length > 0),
+  )
   /** The voice bar holds the row (recording, transcribing or saying why it can't). */
   let voiceActive = $state(false)
   /** The person put the cursor in the field (dictation goes there, else after the text). */
@@ -104,9 +123,14 @@
 
   onMount(() => {
     touch = typesOnTouch()
+    const phoneQuery = window.matchMedia(PHONE)
+    const onPhoneChange = () => (phone = phoneQuery.matches)
+    onPhoneChange()
+    phoneQuery.addEventListener('change', onPhoneChange)
     isMac = isApplePlatform(navigator as Navigator & { userAgentData?: { platform?: string } })
     assistant.barInput = inputEl ?? null
     return () => {
+      phoneQuery.removeEventListener('change', onPhoneChange)
       if (assistant.barInput === inputEl) assistant.barInput = null
     }
   })
@@ -120,20 +144,53 @@
     // The brain mark is a link to the Company brain (wish b3333130): focusing it on the way to a
     // click must not open the spotlight, whose layout jump would swallow the click.
     if (event.target instanceof HTMLAnchorElement) return
+    if (phone) {
+      if (event.target === inputEl) void enterChat()
+      return
+    }
     const from = event.relatedTarget
     returnTo = from instanceof HTMLElement && !inside(from) ? from : null
     active = true
   }
 
+  /** Phones: the words move into the chat's field, and so does the focus (the keyboard stays up). */
+  async function enterChat(): Promise<void> {
+    const text = value
+    value = ''
+    assistant.enterFromBar(text)
+    await tick()
+    assistant.composerInput?.focus({ preventScroll: true })
+  }
+
+  function pickFiles(): void {
+    if (!fileInputEl) throw new Error('assistant bar: no file input to open')
+    picking = true
+    fileInputEl.click()
+  }
+
+  function picked(chosen: File[]): void {
+    picking = false
+    if (chosen.length > 0) void files.add(chosen)
+    inputEl?.focus()
+  }
+
+  function onPaste(event: ClipboardEvent): void {
+    const images = pastedImageFiles(event.clipboardData)
+    if (images.length === 0) return
+    event.preventDefault()
+    void files.add(images)
+  }
+
   /** Focus left by other means (another window, the composer after asking): just close. */
   function onFocusOut(event: FocusEvent): void {
-    if (inside(event.relatedTarget)) return
+    if (picking || inside(event.relatedTarget)) return
     close(false)
   }
 
   function close(restoreFocus: boolean): void {
     if (!active) return
     active = false
+    picking = false
     const target = returnTo
     returnTo = null
     if (!restoreFocus) return
@@ -143,6 +200,8 @@
 
   /** The voice bar gave the row back: once the field is shown again it takes focus (a hidden one cannot). */
   async function focusField(): Promise<void> {
+    // On a phone the transcript already took the words (and focus) into the chat.
+    if (phone) return
     await tick()
     inputEl?.focus({ preventScroll: true })
   }
@@ -156,13 +215,13 @@
   function submit(event: SubmitEvent): void {
     event.preventDefault()
     const text = value.trim()
-    if (voiceActive || !text || assistant.door.busy) return
+    if (voiceActive || !canAsk) return
     value = ''
     search.clear()
     close(false)
     inputEl?.blur()
-    // The one door: Clef routes first; only a question (or a reminder) opens the chat.
-    void assistant.door.submit(text)
+    // The one door: Clef routes first; only a question (or a reminder) opens a new conversation.
+    assistant.submitBar(text)
   }
 
   function openResult(entry: QuickSearchEntry): void {
@@ -176,12 +235,7 @@
 
   /** ↑/↓ pick a search result; Enter on a picked one opens it instead of asking. */
   function onInputKeydown(event: KeyboardEvent): void {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      if (search.results.length === 0 || value.includes('\n')) return
-      event.preventDefault()
-      search.move(event.key === 'ArrowDown' ? 1 : -1)
-      return
-    }
+    if (search.arrow(event, value)) return
     if (!isSendKey(event)) return
     if (search.picked) {
       event.preventDefault()
@@ -242,7 +296,7 @@
   <!-- The slot keeps the pill's room in the top bar while the field floats. -->
   <div class="relative flex h-10 min-w-0 flex-1">
     <div class="absolute top-full left-0 z-[54] mt-1 max-w-full">
-      <OneDoorChip door={assistant.door} />
+      {#if !assistant.doorInPanel}<OneDoorChip door={assistant.door} />{/if}
       <MemoryToast saved={assistant.chat.memorySaved} />
     </div>
     <div
@@ -263,12 +317,57 @@
         class={[
           'ask-pill relative flex min-w-0 flex-1 transition-colors',
           active
-            ? 'spotlight-surface items-end gap-3 rounded-[2rem] p-2.5'
+            ? 'spotlight-surface flex-wrap items-end gap-3 rounded-[2rem] p-2.5'
             : 'h-full items-center gap-2.5 rounded-full pr-2 pl-1',
         ]}
         onsubmit={submit}
         role="search"
       >
+        {#if active && (files.items.length > 0 || files.errors.length > 0)}
+          <div class="flex basis-full flex-col gap-1.5 px-1.5 pt-1" data-testid="assistant-bar-files">
+            {#if files.items.length > 0}
+              <ul class="flex flex-wrap gap-1.5" aria-label={m.chat_files_to_send()}>
+                {#each files.items as item (item.key)}
+                  <AttachmentChip
+                    name={item.name}
+                    kind={item.status === 'ready' ? item.attachment.kind : null}
+                    sizeBytes={item.sizeBytes}
+                    reading={item.status === 'reading'}
+                    onremove={() => {
+                      files.remove(item.key)
+                      inputEl?.focus()
+                    }}
+                    testid="assistant-bar-attachment"
+                  />
+                {/each}
+              </ul>
+            {/if}
+            {#each files.errors as message, i (i)}
+              <ErrorNotice
+                class="text-xs"
+                testid="assistant-bar-attachment-error"
+                error={message}
+                attempted="Attaching a file to a question for the company brain"
+              />
+            {/each}
+          </div>
+        {/if}
+        <input
+          bind:this={fileInputEl}
+          type="file"
+          multiple
+          accept={ASSISTANT_ATTACHMENT_ACCEPT}
+          class="hidden"
+          tabindex="-1"
+          aria-hidden="true"
+          data-testid="assistant-bar-attach-input"
+          onchange={(event) => {
+            const chosen = [...(event.currentTarget.files ?? [])]
+            event.currentTarget.value = ''
+            picked(chosen)
+          }}
+          oncancel={() => picked([])}
+        />
         <MemoryBrain saved={assistant.chat.memorySaved} {active} />
         {#if stepLine}
           <!-- Over the empty field at rest: what the brain is doing (the field keeps its place). -->
@@ -285,13 +384,14 @@
           maxLines={active ? 8 : 1}
           enterkeyhint={touch ? 'enter' : 'send'}
           autocomplete="off"
-          placeholder={stepLine ? '' : m.chat_bar_placeholder()}
+          placeholder={stepLine ? '' : phone ? m.chat_bar_placeholder_short() : m.chat_bar_placeholder()}
           aria-label={m.chat_bar_ask_label()}
           aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
           data-testid="assistant-bar-input"
           onfocus={() => (cursorPlaced = true)}
           oninput={() => search.input(value)}
           onkeydown={onInputKeydown}
+          onpaste={onPaste}
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={active && search.results.length > 0}
@@ -302,6 +402,22 @@
           class="outline-hidden {active ? 'type-section' : 'type-body'}"
           hidden={voiceActive}
         />
+        {#if active && !voiceActive}
+          <span class="flex h-12 shrink-0 items-center">
+            <Button
+              variant="ghost"
+              size="icon"
+              class="text-muted-foreground"
+              aria-label={m.chat_attach_files()}
+              title={m.chat_attach_files_title({ limits: assistantAttachmentLimitsText() })}
+              onmousedown={(event: MouseEvent) => event.preventDefault()}
+              onclick={pickFiles}
+              data-testid="assistant-bar-attach"
+            >
+              <Paperclip aria-hidden="true" strokeWidth={1.75} />
+            </Button>
+          </span>
+        {/if}
         <!-- At rest a press must not move focus first: that floats the spotlight away from
              under the pointer and the tap is lost. The tap records; the bar's Done button
              takes focus and opens the spotlight around it. -->
@@ -336,7 +452,7 @@
             size="icon"
             class="shrink-0"
             aria-label={m.chat_bar_ask()}
-            disabled={!value.trim() || assistant.door.busy}
+            disabled={!canAsk}
             data-testid="assistant-spotlight-submit"
           >
             <ArrowUp aria-hidden="true" strokeWidth={2} />

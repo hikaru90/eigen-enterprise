@@ -270,16 +270,16 @@ test('every navigation entry and settings section renders inside the one shell',
   await page.getByTestId('shell-drawer').getByTestId('shell-nav-memory').click()
   await expect(page).toHaveURL(/\/m\/memory\/projects$/)
   await page.screenshot({ path: `${SHOTS}/phone-memory.png` })
-  // Phone: the top bar keeps the assistant; asking opens it as a right-anchored
-  // sheet (Contribute 5dd81a8a) — most of the screen, the page peeking on the left.
-  await page.getByTestId('assistant-bar-input').fill('Hello')
-  await page.getByTestId('assistant-bar-input').press('Enter')
+  // Phone (owner 2026-12-23): no Chat button; a tap on the brain field opens the full-screen
+  // chat with its field ready.
+  await expect(page.getByTestId('assistant-toggle')).toBeHidden()
+  await page.getByTestId('assistant-bar-input').click()
   const sheet = page.getByTestId('assistant-panel')
   await expect(sheet).toBeVisible()
   const box = (await sheet.boundingBox())!
-  expect(box.width).toBeGreaterThanOrEqual(340)
-  expect(box.width).toBeLessThanOrEqual(389)
-  expect(box.x + box.width).toBeGreaterThanOrEqual(389)
+  expect(box.x).toBe(0)
+  expect(box.width).toBeGreaterThanOrEqual(389)
+  await expect(page.getByTestId('assistant-composer-input')).toBeFocused()
   await page.screenshot({ path: `${SHOTS}/phone-assistant.png` })
   await page.getByTestId('assistant-close').click()
   await expect(sheet).toHaveCount(0)

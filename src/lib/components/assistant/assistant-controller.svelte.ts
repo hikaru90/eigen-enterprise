@@ -38,6 +38,9 @@ export type AssistantDeps = AssistantChatDeps & {
 /**
  * The one assistant (polish P-1): the shell's top bar ("Ask the company brain…",
  * ⌘K) and the panel on the right of every signed-in page share this state.
+ * One model (owner 2026-12-23): there is only the brain, and a chat is a conversation with it.
+ * Asking — in the top bar or in an empty chat — starts a new conversation through the one door;
+ * a reply inside a conversation always continues that conversation.
  * Explicit methods only — the bar, the panel and pages (dashboard, run list)
  * call them from their own event handlers.
  */
@@ -53,7 +56,11 @@ export class AssistantController {
   readonly chat: AssistantChat
   /** Files waiting in the panel composer (they survive closing the panel, like the draft). */
   readonly attachments: ComposerAttachments
-  /** The Ask bar's one door: Clef routes the words first (one-door.svelte.ts). */
+  /** Files waiting in the top bar's field, apart from a reply being written in the panel. */
+  readonly barAttachments: ComposerAttachments
+  /** Which field the one door took its words from: its chip shows there. */
+  doorFrom = $state<'bar' | 'composer'>('bar')
+  /** The one door: Clef routes the words first (one-door.svelte.ts). */
   readonly door: OneDoor
   readonly fetch: typeof globalThis.fetch
 
@@ -62,13 +69,16 @@ export class AssistantController {
   composerInput: HTMLTextAreaElement | null = null
 
   #deps: AssistantDeps
+  /** The draft was written for the assistant (?prefill=): it goes to the chat, never filed. */
+  #prefilled = false
 
   constructor(deps: AssistantDeps) {
     this.#deps = deps
     this.fetch = deps.fetch
     this.chat = new AssistantChat(deps)
     this.attachments = new ComposerAttachments(deps.fetch)
-    this.door = new OneDoor({ fetch: deps.fetch, ask: (text, route) => this.ask(text, [], route) })
+    this.barAttachments = new ComposerAttachments(deps.fetch)
+    this.door = new OneDoor({ fetch: deps.fetch, ask: (text, route) => this.askNew(text, [], route) })
     const remembered = readPanelWidth(deps.storage)
     if (remembered !== null) this.width = clampPanelWidth(remembered, deps.viewportWidth())
   }
@@ -121,9 +131,53 @@ export class AssistantController {
     this.#remember()
   }
 
+  /** The door's chip belongs in the panel: its words came from the composer, and that is in view. */
+  get doorInPanel(): boolean {
+    return this.doorFrom === 'composer' && this.open && this.tab === 'chat'
+  }
+
   /**
-   * Submit from the top bar or the panel composer: the panel opens on the chat. `routedAs`: the
-   * route the one door took (the chat turn carries it).
+   * The top bar's Enter. Words alone go through the one door (file, remind or ask); with files
+   * they are a question about those files, so they go to a new conversation.
+   */
+  submitBar(text: string): void {
+    const files = this.barAttachments.take()
+    if (files.length > 0) {
+      this.askNew(text, files)
+      return
+    }
+    this.doorFrom = 'bar'
+    void this.door.submit(text)
+  }
+
+  /** Phones: tapping the top bar's field opens the full-screen chat, with what was dictated there. */
+  enterFromBar(text: string): void {
+    this.cancelEdit()
+    // Still working: back to that conversation. Otherwise a new one (the last is one tap away).
+    if (!this.chat.busy && !this.chat.isNew) this.chat.reset()
+    const words = text.trim()
+    if (words) this.draft = this.draft.trim() ? `${this.draft.trimEnd()} ${words}` : words
+    this.openPanel('chat')
+  }
+
+  /** The dashboard's Review: the conversation that raised the approval. */
+  openApproval(approvalId: string): void {
+    this.cancelEdit()
+    void this.chat.openApproval(approvalId)
+    this.openPanel('chat')
+  }
+
+  /** Ask in a new conversation. What was being written in the open one stays in the composer. */
+  askNew(text: string, attachments: AssistantAttachment[] = [], routedAs?: ChatRoute): void {
+    if (!text.trim() && attachments.length === 0) return
+    this.cancelEdit()
+    if (!this.chat.isNew) this.chat.reset()
+    this.ask(text, attachments, routedAs)
+  }
+
+  /**
+   * Send into the open conversation; the panel opens on it. `routedAs`: the route the one door
+   * took (the chat turn carries it).
    */
   ask(text: string, attachments: AssistantAttachment[] = [], routedAs?: ChatRoute): void {
     if (!text.trim() && attachments.length === 0) return
@@ -137,7 +191,14 @@ export class AssistantController {
   submitComposer(text: string, attachments: AssistantAttachment[] = []): void {
     const edit = this.editing
     if (!edit) {
-      this.ask(text, attachments)
+      const direct = this.#prefilled || attachments.length > 0 || !this.chat.isNew
+      this.#prefilled = false
+      if (direct) {
+        this.ask(text, attachments)
+        return
+      }
+      this.doorFrom = 'composer'
+      void this.door.submit(text)
       return
     }
     if (!text.trim() && attachments.length === 0) return
@@ -193,6 +254,7 @@ export class AssistantController {
   /** History: one of the person's own past chats opens as the chat, ready to continue (wish b1790492). */
   openConversation(runId: number): void {
     this.editing = null
+    this.#prefilled = false
     this.draft = ''
     this.attachments.clear()
     void this.chat.openRun(runId)
@@ -202,6 +264,7 @@ export class AssistantController {
   /** A fresh chat session; the composer is ready for its first message. */
   newConversation(): void {
     this.editing = null
+    this.#prefilled = false
     this.chat.reset()
     this.draft = ''
     this.attachments.clear()
@@ -211,9 +274,9 @@ export class AssistantController {
 
   /** A deep-linked draft (?prefill=): it waits in the composer for the member to send. */
   prefill(text: string): void {
+    this.newConversation()
     this.draft = text
-    this.openPanel('chat')
-    queueMicrotask(() => this.composerInput?.focus())
+    this.#prefilled = true
   }
 
   /** While dragging: follow the pointer within the bounds. */

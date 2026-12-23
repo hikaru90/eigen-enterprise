@@ -6,6 +6,8 @@
   import AiUsagePill from '$lib/components/ai-usage-pill.svelte'
   import PillTabs from '$lib/components/page/pill-tabs.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { onMount } from 'svelte'
+  import { afterNavigate } from '$app/navigation'
   import { panelSlide } from '$lib/gestures/panel-slide'
   import { m } from '$lib/paraglide/messages.js'
   import ArtifactPanel from './artifact-panel.svelte'
@@ -17,7 +19,7 @@
   /**
    * The assistant panel (polish P-1): docked on the right of the page on
    * desktop — resizable by dragging its left edge (or with the arrow keys on
-   * the edge), collapsible — and a full-screen sheet on phones. It lives in
+   * the edge), collapsible — and full screen on phones. It lives in
    * the shell, so the conversation survives client-side navigation.
    */
   let { assistant }: { assistant: AssistantController } = $props()
@@ -37,10 +39,39 @@
   // hold before the stylesheet lands and in the component-test harness, which
   // deliberately runs without Tailwind. Desktop docking stays in the classes.
   let desktop = $state(typeof window !== 'undefined' && window.matchMedia(DESKTOP).matches)
-  const MOBILE_SHEET_STYLE = 'position: fixed; top: 0; bottom: 0; right: 0; width: min(26rem, 88vw); '
+  /** What the on-screen keyboard leaves of a phone's screen: the composer sits right above it. */
+  let visible = $state<{ top: number; height: number } | null>(null)
+  const mobileSheetStyle = $derived(
+    `position: fixed; right: 0; width: 100%; ${visible ? `top: ${visible.top}px; height: ${visible.height}px` : 'top: 0; bottom: 0'}; `,
+  )
   let maxWidth = $state(
     typeof window === 'undefined' ? PANEL_MIN_WIDTH : panelMaxWidth(window.innerWidth),
   )
+
+  function measureVisible(): void {
+    const view = window.visualViewport
+    // Pinch-zoomed, the visible part says nothing about the keyboard.
+    if (!view || view.scale > 1.01) return
+    visible = { top: view.offsetTop, height: view.height }
+  }
+
+  onMount(() => {
+    measureVisible()
+    const view = window.visualViewport
+    view?.addEventListener('resize', measureVisible)
+    view?.addEventListener('scroll', measureVisible)
+    return () => {
+      view?.removeEventListener('resize', measureVisible)
+      view?.removeEventListener('scroll', measureVisible)
+    }
+  })
+
+  // On a phone the chat covers the page, so a link in a reply (or a page found from the field)
+  // closes it to show where it led. A ?prefill= link opens the chat itself.
+  afterNavigate(({ type, to }) => {
+    if (type === 'enter' || isDesktop() || to?.url.searchParams.has('prefill')) return
+    assistant.close()
+  })
 
   function isDesktop(): boolean {
     return desktop
@@ -118,7 +149,7 @@
     aria-label={m.chat_panel_label()}
     data-testid="assistant-panel"
     data-dragging={dragging ? 'true' : undefined}
-    style="--assistant-panel-w: {assistant.width}px{isDesktop() ? '' : `; ${MOBILE_SHEET_STYLE}`}"
+    style="--assistant-panel-w: {assistant.width}px{isDesktop() ? '' : `; ${mobileSheetStyle}`}"
     transition:panelSlide={{
       side: 'right',
       width: assistant.width,
@@ -126,7 +157,7 @@
       mode: isDesktop() ? 'dock' : 'fly',
       disabled: dragging,
     }}
-    class="@container fixed inset-y-0 right-0 z-50 flex min-h-0 w-[min(26rem,88vw)] flex-col bg-background md:relative md:inset-auto md:z-auto md:w-[var(--assistant-panel-w)] md:shrink-0 md:border-l md:border-border"
+    class="@container fixed inset-y-0 right-0 z-50 flex min-h-0 w-full flex-col bg-background md:relative md:inset-auto md:z-auto md:w-[var(--assistant-panel-w)] md:shrink-0 md:border-l md:border-border"
   >
     <!-- The resize edge (desktop only): a focusable window splitter (WAI-ARIA), so the
          keyboard can resize too. -->
@@ -154,7 +185,7 @@
     </div>
 
     <header
-      class="flex h-12 min-w-0 shrink-0 flex-row items-center gap-1 border-b border-border px-2 pt-[env(safe-area-inset-top)]"
+      class="box-content flex h-12 min-w-0 shrink-0 flex-row items-center gap-1 border-b border-border px-2 pt-[env(safe-area-inset-top)]"
     >
       <!-- The kit's one tab style (owner 2026-12-21); it moves with the arrow keys itself. -->
       <PillTabs
