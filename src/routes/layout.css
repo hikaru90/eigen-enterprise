@@ -186,7 +186,7 @@
        Every control (Button, Input, Select, PillTabs track, toolbar) is --control-h or, in a tight row,
        --control-h-xs. Icons are --icon (16), --icon-xs (12, inside xs controls and badges) or --icon-lg
        (20, marks only). The shell grid: the top bar and the sidebar's company row are --shell-bar-h tall;
-       every inset (page, top bar, sidebar) is --shell-gutter, so left edges line up across the screen. */
+       every inset (page, top bar from md up, sidebar) is --shell-gutter, so left edges line up across the screen. */
     --control-h: 2rem;
     --control-h-xs: 1.5rem;
     --icon: 1rem;

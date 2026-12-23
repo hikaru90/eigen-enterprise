@@ -236,7 +236,7 @@ A new `svelte` version refuses every bundle compiled with the old one until it i
 | `--control-h-xs` | 24px | Button `xs`/`icon-xs` (only in a tight row: list row, next to a chip, dense toolbar), Badge, PillTabs items |
 | `--icon` / `--icon-xs` / `--icon-lg` | 16 / 12 / 20px | icons: kit parts size their own; a standalone icon is `size-4`, `size-3` (inside xs) or `size-5` (marks only) |
 | `--shell-bar-h` | 56px | the top bar and the sidebar's company row (one centre line) |
-| `--shell-gutter` | 24px | every inset: page content from the pane edge, the top bar's sides, the sidebar's first row below the bar |
+| `--shell-gutter` | 24px | every inset: page content from the pane edge, the top bar's sides (on phones 8px, the pane's own edges), the sidebar's first row below the bar |
 | `--title-row-h` | 80px | the page's title row (PageTitle) |
 
 ### Which component

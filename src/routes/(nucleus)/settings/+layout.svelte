@@ -4,6 +4,7 @@
   import CompanyHeader from '$lib/components/page/company-header.svelte'
   import PageFrame from '$lib/components/page/page-frame.svelte'
   import * as Breadcrumb from '$lib/components/ui/breadcrumb'
+  import SettingsMenu from '$lib/components/settings/settings-menu.svelte'
   import SettingsSidebar from '$lib/components/settings/settings-sidebar.svelte'
   import { m } from '$lib/paraglide/messages.js'
   import { currentCompanySection } from '$lib/shell/company-nav'
@@ -12,8 +13,8 @@
   /**
    * Settings inside the shell (owner, 2026-12-20): the shell's sidebar stays
    * the main nav; under a breadcrumb the page has its own settings sidebar on
-   * the left (SettingsSidebar, only the sections this person may open — above
-   * the section on a narrow pane) and the section in one wide centred column.
+   * the left (SettingsSidebar, only the sections this person may open — on a
+   * narrow pane folded into a drop-down above the section, SettingsMenu) and the section in one wide centred column.
    * Each section page opens with its own SettingsHeader (the page's h1).
    * The Company area (Contribute 0e10c045) keeps its pages here but has its
    * own header and tabs — the sidebar's Company entry (CompanyHeader, also
@@ -60,10 +61,11 @@
     </Breadcrumb.Root>
     <div class="flex min-w-0 flex-1 flex-col @3xl:flex-row">
       {#if data.shell}
-        <aside
-          class="shrink-0 border-b border-border px-4 pt-4 pb-3 sm:px-6 @3xl:w-60 @3xl:border-r @3xl:border-b-0 @3xl:px-3 @3xl:pb-8"
-        >
-          <div class="@3xl:sticky @3xl:top-17">
+        <div class="shrink-0 px-4 pt-4 sm:px-6 @3xl:hidden">
+          <SettingsMenu capabilities={data.shell.capabilities} hosted={data.shell.hosted ?? false} current={section} />
+        </div>
+        <aside class="hidden w-60 shrink-0 border-r border-border px-3 pt-4 pb-8 @3xl:block">
+          <div class="sticky top-17">
             <SettingsSidebar
               capabilities={data.shell.capabilities}
               hosted={data.shell.hosted ?? false}

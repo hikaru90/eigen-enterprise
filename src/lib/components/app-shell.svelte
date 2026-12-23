@@ -733,9 +733,10 @@
     <!-- The assistant's top bar, on every signed-in page (on phones with the menu). The shell grid
          (owner 2026-12-21): its side insets are the page's (--shell-gutter from the pane's edge; the pane
          sits 8px in on the right), so Menu starts where the page's mark starts and the last control ends
-         where the page's actions end. Every control in it is a kit Button (32px). -->
+         where the page's actions end. On phones the bar's sides are the pane's own edges (8px, owner
+         2026-12-23), so the Ask field gets the room. Every control in it is a kit Button (32px). -->
     <header
-      class="box-content flex h-(--shell-bar-h) shrink-0 items-center gap-2 px-(--shell-gutter) pt-[env(safe-area-inset-top)] text-foreground md:pr-[calc(var(--shell-gutter)+0.5rem)] frame-scope"
+      class="box-content flex h-(--shell-bar-h) shrink-0 items-center gap-2 px-2 pt-[env(safe-area-inset-top)] text-foreground md:pl-(--shell-gutter) md:pr-[calc(var(--shell-gutter)+0.5rem)] frame-scope"
       data-testid="shell-topbar"
     >
       <Button

@@ -263,6 +263,18 @@ test('every navigation entry and settings section renders inside the one shell',
   await page.goto('/settings/api-keys')
   // A tap before hydration opens nothing.
   await page.waitForFunction(() => document.body.dataset.eigenHydrated === 'true')
+  // The top bar's sides are the pane's own edges (owner 2026-12-23).
+  const pane = (await page.getByTestId('shell-panel').boundingBox())!
+  expect((await page.getByTestId('shell-menu-toggle').boundingBox())!.x).toBe(pane.x)
+  // The settings sidebar folds into a drop-down that names the open section and closes on a pick.
+  await expect(page.getByTestId('settings-frame').getByTestId('settings-sidebar')).toBeHidden()
+  const settingsMenu = page.getByTestId('settings-menu')
+  await expect(settingsMenu).toHaveText('API keys')
+  await settingsMenu.click()
+  await page.getByTestId('settings-menu-content').getByTestId('settings-nav-passkeys').click()
+  await expect(page).toHaveURL(/\/settings\/passkeys$/)
+  await expect(page.getByTestId('settings-menu-content')).toHaveCount(0)
+  await expect(settingsMenu).toHaveText('Passkeys & sessions')
   await page.getByTestId('shell-menu-toggle').click()
   await expect(page.getByTestId('shell-drawer').getByTestId('shell-company-link')).toBeVisible()
   await expect(page.getByTestId('shell-drawer').getByTestId('shell-nav-memory')).toBeVisible()
