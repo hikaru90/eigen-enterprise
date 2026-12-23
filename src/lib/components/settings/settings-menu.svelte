@@ -43,11 +43,12 @@
       </Button>
     {/snippet}
   </Popover.Trigger>
-  <!-- Focus goes to the panel, not the search field: a phone's keyboard would cover the list. -->
+  <!-- A long list over the profile picture: more fill than the plain glass, so every row stays readable.
+       Focus goes to the panel, not the search field: a phone's keyboard would cover the list. -->
   <Popover.Content
     bind:ref={content}
     align="start"
-    class="max-h-(--bits-popover-content-available-height) w-(--bits-popover-anchor-width) max-w-none overflow-y-auto overscroll-contain"
+    class="bg-popover/85 max-h-(--bits-popover-content-available-height) w-(--bits-popover-anchor-width) max-w-none overflow-y-auto overscroll-contain"
     onOpenAutoFocus={(e) => {
       e.preventDefault()
       content?.focus()
