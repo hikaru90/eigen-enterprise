@@ -447,16 +447,18 @@
           <span class="hidden h-12 shrink-0 items-center sm:flex">
             <Kbd data-testid="assistant-spotlight-hint" aria-hidden="true">Esc</Kbd>
           </span>
-          <Button
-            type="submit"
-            size="icon"
-            class="shrink-0"
-            aria-label={m.chat_bar_ask()}
-            disabled={!canAsk}
-            data-testid="assistant-spotlight-submit"
-          >
-            <ArrowUp aria-hidden="true" strokeWidth={2} />
-          </Button>
+          <span class="flex h-12 shrink-0 items-center">
+            <Button
+              type="submit"
+              size="icon"
+              class="shrink-0"
+              aria-label={m.chat_bar_ask()}
+              disabled={!canAsk}
+              data-testid="assistant-spotlight-submit"
+            >
+              <ArrowUp aria-hidden="true" strokeWidth={2} />
+            </Button>
+          </span>
         {:else}
           <Kbd class="hidden shrink-0 sm:inline-flex" data-testid="assistant-bar-shortcut" aria-hidden="true"
             >{modKeyLabel(isMac, m.shortcut_ctrl_key())} K</Kbd

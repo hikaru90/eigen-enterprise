@@ -266,7 +266,10 @@
       {/if}
     </div>
     {#if chat.isNew}
-      {#key chat.generation}<AssistantContinueLast {assistant} />{/key}
+      <!-- The results float over this row (glass): it steps back meanwhile, its room stays. -->
+      <div class={['shrink-0', finding && search.results.length > 0 && 'invisible']}>
+        {#key chat.generation}<AssistantContinueLast {assistant} />{/key}
+      </div>
     {/if}
   {:else}
     <div class="relative flex min-h-0 min-w-0 flex-1 flex-col">

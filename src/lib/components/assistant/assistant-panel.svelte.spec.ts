@@ -669,7 +669,10 @@ describe('assistant panel', () => {
     renderShell()
     await barInput().click()
     const input = page.getByTestId('assistant-bar-attach-input').element() as HTMLInputElement
-    await userEvent.upload(input, new File(['Buy flour'], 'notes.md', { type: 'text/markdown' }))
+    const transfer = new DataTransfer()
+    transfer.items.add(new File(['Buy flour'], 'notes.md', { type: 'text/markdown' }))
+    input.files = transfer.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
     await expect.element(page.getByTestId('assistant-bar-attachment')).toHaveTextContent('notes.md')
     await barInput().fill('Summarise this')
     barInput().element().closest('form')!.requestSubmit()
