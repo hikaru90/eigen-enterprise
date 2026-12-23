@@ -2407,6 +2407,34 @@ describe('llm client timeout and rate limit defaults', () => {
       vi.useRealTimers()
     }
   })
+
+  it('a batch of embeddings takes one slot of the rate limit, not one per text', async () => {
+    vi.resetModules()
+    vi.useFakeTimers()
+    try {
+      mockEnv.LLM_MIN_REQUEST_INTERVAL_MS = ''
+      mockEnv.LLM_REQUEST_TIMEOUT_MS = ''
+      mockEnv.LLM_MODEL_EMBEDDING = 'qwen/qwen3-embedding-8b'
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => response(true, 200, { usage: { total_tokens: 1 }, data: [{ embedding: [0.1], index: 0 }] })),
+      )
+      const { llmCreateEmbeddings: embed } = await import('./llm-client')
+      const texts = Array.from({ length: 20 }, (_, i) => `tool ${i}`)
+      const first = embed({ task: 'assistant.tool_search_embedding', userId: 'u-batch', input: texts })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(fetch).toHaveBeenCalledTimes(20)
+      // The next call still keeps its distance from the batch.
+      const second = embed({ task: 'assistant.tool_search_embedding', userId: 'u-batch', input: 'query' })
+      await vi.advanceTimersByTimeAsync(900)
+      expect(fetch).toHaveBeenCalledTimes(20)
+      await vi.advanceTimersByTimeAsync(100)
+      expect(fetch).toHaveBeenCalledTimes(21)
+      await Promise.all([first, second])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('llm client tool-calling passthrough', () => {

@@ -1082,13 +1082,24 @@ export async function llmCreateEmbeddings(input: {
   contentOrigin?: LlmContentOrigin
 }): Promise<unknown> {
   // The embedding model takes one input per request (embedding-split.ts): a batch goes as single-text requests.
+  // The batch takes ONE slot of the person's rate limit, as the one call it is: with a slot per text the first
+  // tool search after a restart (every tool's text) held the person's whole queue, chat included, for 14 minutes.
   if (Array.isArray(input.input) && input.input.length > EMBEDDING_UPSTREAM_INPUTS_PER_REQUEST) {
-    return embedOneByOne(input.input, (text) => llmCreateEmbeddings({ ...input, input: [text] }))
+    await waitForLlmRateLimit(input.userId)
+    return embedOneByOne(input.input, (text) => createEmbeddingRequest({ ...input, input: [text] }, true))
   }
+  return createEmbeddingRequest(input, false)
+}
+
+/** One embedding request. `slotTaken`: its batch already waited for the rate limit (a retry waits again). */
+async function createEmbeddingRequest(
+  input: Parameters<typeof llmCreateEmbeddings>[0],
+  slotTaken: boolean,
+): Promise<unknown> {
   await assertGatewayCallWithinMemberDailyCap(input.userId)
   return serialLlmRequestsEnabled()
-    ? runLlmRequestGated(input.userId, () => llmCreateEmbeddingsInner(input))
-    : llmCreateEmbeddingsInner(input)
+    ? runLlmRequestGated(input.userId, () => llmCreateEmbeddingsInner(input, slotTaken))
+    : llmCreateEmbeddingsInner(input, slotTaken)
 }
 
 async function llmCreateEmbeddingsInner(input: {
@@ -1096,7 +1107,7 @@ async function llmCreateEmbeddingsInner(input: {
   input: string | string[]
   task: AiTaskId
   contentOrigin?: LlmContentOrigin
-}): Promise<unknown> {
+}, slotTaken: boolean): Promise<unknown> {
   const target = await resolveSlot('embedding', input.userId)
   const config = target.config
   const activityProvider = activityProviderForLlmConfig(config.provider)
@@ -1112,7 +1123,7 @@ async function llmCreateEmbeddingsInner(input: {
     const db = getDb()
     try {
       logLlmEmbeddingRequest(attempt, input.input, input.contentOrigin)
-      await waitForLlmRateLimit(input.userId)
+      if (!slotTaken || attempt > 1) await waitForLlmRateLimit(input.userId)
       const embAc = new AbortController()
       const embTimeoutMs = requestTimeoutMs()
       const embTimeoutHandle = setTimeout(
