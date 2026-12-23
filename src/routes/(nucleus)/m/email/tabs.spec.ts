@@ -40,8 +40,8 @@ describe('Email area tabs (the three kinds of mail first, setup behind one tab)'
   it('names the three kinds of mail — personal, marketing, transactional — then Contacts, Setup and the settings', () => {
     expect(EMAIL_TABS.map((t) => t.label)).toEqual([
       'Personal mail',
-      'Marketing mail',
-      'Transactional mail',
+      'Marketing',
+      'Transactional',
       'Contacts',
       'Setup',
       'Mailboxes',
@@ -75,7 +75,7 @@ describe('Email area tabs (the three kinds of mail first, setup behind one tab)'
     ])
     expect(EMAIL_TABS.find((t) => t.id === 'marketing')).toEqual({
       id: 'marketing',
-      label: 'Marketing mail',
+      label: 'Marketing',
       href: '/m/email/marketing/emails',
       match: ['/m/email/marketing'],
     })
@@ -109,7 +109,7 @@ describe('Email area tabs (the three kinds of mail first, setup behind one tab)'
     })
     expect(EMAIL_TABS[2]).toEqual({
       id: 'transactional',
-      label: 'Transactional mail',
+      label: 'Transactional',
       href: '/m/email/transactional',
     })
     expect(emailTabs({ isAdmin: true }).map((t) => t.id)).toEqual([

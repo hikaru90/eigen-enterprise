@@ -67,11 +67,11 @@ export const EMAIL_TABS: readonly AreaTab[] = [
   { id: 'inbox', get label() { return m.email_kind_personal_label() }, href: '/m/email/inbox', match: ['/m/email/inbox'] },
   {
     id: 'marketing',
-    get label() { return m.email_kind_marketing_label() },
+    get label() { return m.email_studio_tab_marketing() },
     href: '/m/email/marketing/emails',
     match: ['/m/email/marketing'],
   },
-  { id: 'transactional', get label() { return m.email_kind_transactional_label() }, href: '/m/email/transactional' },
+  { id: 'transactional', get label() { return m.email_studio_tab_transactional() }, href: '/m/email/transactional' },
   { id: 'people', get label() { return m.email_contacts() }, href: '/m/email/people' },
   {
     id: 'setup',
