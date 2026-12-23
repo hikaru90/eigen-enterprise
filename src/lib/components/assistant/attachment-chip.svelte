@@ -26,7 +26,7 @@
     /** null while the file is still being read. */
     kind?: AssistantAttachmentKind | null
     reading?: boolean
-    /** 'user': on the member's own message bubble (primary in light, a raised grey in dark). */
+    /** 'user': on the member's own message bubble (a soft grey). */
     tone?: 'plain' | 'user'
     onremove?: () => void
     testid: string
@@ -35,9 +35,10 @@
 
 <li
   class={[
-    'inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-sm border py-1 pr-1.5 pl-2 type-small',
+    'inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border py-1 pl-2.5 type-small',
+    onremove ? 'pr-1' : 'pr-2.5',
     tone === 'user'
-      ? 'border-primary-foreground/30 bg-primary-foreground/10 text-primary-foreground dark:border-border dark:bg-foreground/[0.06] dark:text-foreground'
+      ? 'border-border bg-foreground/[0.06] text-foreground'
       : 'border-border bg-muted/50 text-foreground',
   ]}
   data-testid={testid}

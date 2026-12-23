@@ -154,7 +154,7 @@
     </div>
 
     <header
-      class="flex h-12 min-w-0 shrink-0 flex-row items-center gap-1 border-b border-border px-2 pt-[env(safe-area-inset-top)]"
+      class="flex h-12 min-w-0 shrink-0 flex-row items-center border-b border-border px-1 pt-[env(safe-area-inset-top)] @xs:gap-1 @xs:px-2"
     >
       <!-- The kit's one tab style (owner 2026-12-21); it moves with the arrow keys itself. -->
       <PillTabs

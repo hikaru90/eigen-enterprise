@@ -53,6 +53,12 @@ async function openChat() {
   await expect.element(page.getByTestId('assistant-panel')).toBeInTheDocument()
 }
 
+/** Compact sits in the chat's options (owner 2026-12-23). */
+async function compact() {
+  await page.getByTestId('assistant-options').click()
+  await page.getByTestId('assistant-compact').click()
+}
+
 beforeEach(async () => {
   await page.viewport(1400, 900)
   compactCalls = []
@@ -86,7 +92,7 @@ describe('chat compaction (wish e4b3ffab)', () => {
     ]
     await openChat()
     await expect.element(page.getByTestId('assistant-compaction-marker')).not.toBeInTheDocument()
-    await page.getByTestId('assistant-compact').click()
+    await compact()
     await expect.element(page.getByTestId('assistant-compaction-marker')).toBeInTheDocument()
     expect(compactCalls).toEqual([{ sessionId: SESSION }])
     await expect.element(page.getByText('Plan the autumn menu')).toBeInTheDocument()
@@ -95,10 +101,10 @@ describe('chat compaction (wish e4b3ffab)', () => {
   it('says so when there is nothing to compact yet, and when it failed', async () => {
     compactReply = () => Response.json({ outcome: 'nothing_to_compact' })
     await openChat()
-    await page.getByTestId('assistant-compact').click()
+    await compact()
     await expect.element(page.getByTestId('assistant-compact-nothing')).toBeInTheDocument()
     compactReply = () => Response.json({ error: 'no' }, { status: 500 })
-    await page.getByTestId('assistant-compact').click()
+    await compact()
     await expect.element(page.getByTestId('assistant-compact-failed')).toBeInTheDocument()
   })
 })

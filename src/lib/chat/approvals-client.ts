@@ -10,12 +10,15 @@ import { m } from '$lib/paraglide/messages.js'
 export type ApprovalDecision = 'approved' | 'denied'
 export type ApprovalMode = 'ask' | 'reasonable' | 'allow_all'
 
-/** The modes in display order; each label reads the reader's language at use. */
-export const APPROVAL_MODE_OPTIONS: ReadonlyArray<{ readonly value: ApprovalMode; readonly label: string }> = [
+/** The modes in display order; each label reads the reader's language at use. `short` is for a control without room for the label. */
+export const APPROVAL_MODE_OPTIONS: ReadonlyArray<{ readonly value: ApprovalMode; readonly label: string; readonly short: string }> = [
   {
     value: 'ask',
     get label() {
       return m.approval_mode_ask()
+    },
+    get short() {
+      return m.approval_mode_ask_short()
     },
   },
   {
@@ -23,11 +26,17 @@ export const APPROVAL_MODE_OPTIONS: ReadonlyArray<{ readonly value: ApprovalMode
     get label() {
       return m.approval_mode_reasonable()
     },
+    get short() {
+      return m.approval_mode_reasonable_short()
+    },
   },
   {
     value: 'allow_all',
     get label() {
       return m.approval_mode_allow_all()
+    },
+    get short() {
+      return m.approval_mode_allow_all_short()
     },
   },
 ]
