@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { recoverMock, ensureMock, drainMock, snapshotMock, emailTickMock, pluginOnMock, shareTickMock, domainsTickMock, rhythmsTickMock, calendarTickMock, calendarSyncTickMock, patternsTickMock, brainIntakeTickMock, messagesBrainTickMock, brainWikiTickMock } = vi.hoisted(() => ({
+const { recoverMock, ensureMock, drainMock, snapshotMock, emailTickMock, pluginOnMock, shareTickMock, domainsTickMock, rhythmsTickMock, calendarTickMock, calendarSyncTickMock, patternsTickMock, brainIntakeTickMock, messagesBrainTickMock, brainWikiTickMock, otherTicksMock } = vi.hoisted(() => ({
+  otherTicksMock: vi.fn(async () => {}),
   patternsTickMock: vi.fn(async () => {}),
   brainIntakeTickMock: vi.fn(async () => {}),
   brainWikiTickMock: vi.fn(async () => {}),
@@ -43,6 +44,9 @@ vi.mock('./calendar-reminders-tick', () => ({
 vi.mock('./module-ticks', () => ({
   moduleTick: (id: string) =>
     id === 'coworkers' ? rhythmsTickMock : id === 'messages' ? messagesBrainTickMock : id === 'calendar' ? calendarSyncTickMock : null,
+}))
+vi.mock('./other-module-ticks', () => ({
+  startOtherModuleTicks: otherTicksMock,
 }))
 vi.mock('./patterns-tick', () => ({
   tickPatterns: patternsTickMock,
@@ -124,6 +128,8 @@ describe('tickGlobalJobQueue', () => {
     expect(brainIntakeTickMock).toHaveBeenCalledOnce()
     // Messages' brain reconcile (its module tick) runs on every tick; it throttles itself.
     expect(messagesBrainTickMock).toHaveBeenCalledOnce()
+    // Every module without a line of its own (Support, CRM, …) gets its tick too.
+    expect(otherTicksMock).toHaveBeenCalledOnce()
     // The company wiki's compiler (W3) runs on every tick, after the intake.
     expect(brainWikiTickMock).toHaveBeenCalledOnce()
     expect(pluginOnMock).not.toHaveBeenCalledWith('coworkers', expect.anything())

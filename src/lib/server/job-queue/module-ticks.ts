@@ -22,3 +22,8 @@ export function provideModuleTick(moduleId: string, tick: ModuleTick): () => voi
 export function moduleTick(moduleId: string): ModuleTick | null {
   return ticks.get(moduleId) ?? null
 }
+
+/** Every module that provides a tick now (loaded and started). */
+export function moduleTickIds(): string[] {
+  return [...ticks.keys()]
+}

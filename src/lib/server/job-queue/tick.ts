@@ -11,6 +11,7 @@ import { drainUserJobQueue } from './drain'
 import { tickEmailPlatform } from './email-tick'
 import { ensureOvernightJobsEnqueued } from './ensure-overnight'
 import { moduleTick } from './module-ticks'
+import { startOtherModuleTicks } from './other-module-ticks'
 import { tickPatterns } from './patterns-tick'
 import { recoverStaleRunningJobs } from './recover-stale-running'
 import { loadJobQueueSnapshot } from './snapshot'
@@ -64,6 +65,9 @@ async function runTickBody(): Promise<TickGlobalJobQueueResult> {
   // Messages reconciles its messages into the company brain's intake (modules/messages/brain-report.ts),
   // provided as its module tick from start(); it throttles itself to once a minute and logs its own failures.
   await moduleTick('messages')?.()
+  // Every other module that provides a tick (Support, CRM, Business ledger, …), while it is switched on,
+  // each on its own lane.
+  await startOtherModuleTicks()
   // The company brain (plan/phase-brain-wiki.md): the intake (W1: project reconcile, brain.meta_level
   // in shadow, the graph compiler) then the wiki (W3: people pages, the ingest compiler under its
   // spend cap). On its own lane (../brain/lane.ts): a pass takes minutes of model calls and must
