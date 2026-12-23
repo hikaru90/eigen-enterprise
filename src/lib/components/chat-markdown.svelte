@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state'
+  import { cn } from '$lib/utils.js'
   import { renderMarkdownToHtml } from '$lib/chat/render-markdown'
 
   type Tone = 'default' | 'user' | 'muted'
@@ -18,7 +19,7 @@
 
 {#if html}
   <div
-    class="chat-markdown chat-markdown--{tone} min-w-0 max-w-full wrap-break-word text-sm leading-relaxed {className}"
+    class={cn(`chat-markdown chat-markdown--${tone} min-w-0 max-w-full wrap-break-word text-sm leading-relaxed`, className)}
   >
     <!-- eslint-disable-next-line svelte/no-at-html-tags -- HTML from renderMarkdownToHtml (sanitized) -->
     {@html html}

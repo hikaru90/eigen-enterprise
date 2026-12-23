@@ -261,7 +261,7 @@
           <div class="group/message flex w-full flex-col items-end py-1.5">
             <div
               class={[
-                'flex max-w-[85%] min-w-0 flex-col gap-1.5 rounded-3xl bg-foreground/[0.05] px-4 py-2.5 wrap-break-word text-foreground',
+                'flex max-w-[85%] min-w-0 flex-col gap-1.5 rounded-lg bg-foreground/[0.05] px-3.5 py-2 wrap-break-word text-foreground',
                 (assistant.editing?.key === entry.key || entry.steering) && 'opacity-50',
               ]}
             >
@@ -279,7 +279,7 @@
                 </ul>
               {/if}
               {#if entry.content}
-                <ChatMarkdown content={entry.content} tone="user" />
+                <ChatMarkdown content={entry.content} tone="user" class="leading-5" />
               {/if}
             </div>
             {#if entry.steering}
@@ -315,7 +315,7 @@
             </p>
           {:else if entry.failed}
             <ErrorNotice
-              class="py-1.5 leading-relaxed wrap-break-word"
+              class="py-1.5 leading-5 wrap-break-word"
               error={entry.content}
               attempted="Answering a message in the assistant chat"
             >
@@ -330,7 +330,7 @@
             </ErrorNotice>
           {:else}
             <div class="min-w-0 py-2 wrap-break-word" data-testid="assistant-reply">
-              <ChatMarkdown content={entry.content} />
+              <ChatMarkdown content={entry.content} class="leading-5" />
               {#if entry.usage && entry.usage.modelCalls > 0}
                 {@const cost = entry.usage}
                 {#if cost.parts && cost.parts.length > 0}
