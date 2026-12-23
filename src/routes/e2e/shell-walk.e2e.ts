@@ -291,6 +291,18 @@ test('every navigation entry and settings section renders inside the one shell',
   // It slides in from the right: measure it where it comes to rest.
   await expect.poll(async () => (await sheet.boundingBox())!.x).toBe(0)
   const box = (await sheet.boundingBox())!
+  // With today's AI use loaded, the header still fits: the close button is whole at every phone width.
+  await expect(page.getByTestId('assistant-usage')).toBeAttached()
+  for (const width of [360, 384, 390, 412, 430]) {
+    await page.setViewportSize({ width, height: 844 })
+    await expect
+      .poll(async () => {
+        const close = (await page.getByTestId('assistant-close').boundingBox())!
+        return close.x + close.width <= width
+      }, { message: `the close button is cut off at ${width}px` })
+      .toBe(true)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
   expect(box.width).toBeGreaterThanOrEqual(389)
   await expect(page.getByTestId('assistant-composer-input')).toBeFocused()
   await page.screenshot({ path: `${SHOTS}/phone-assistant.png` })

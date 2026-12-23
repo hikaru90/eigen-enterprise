@@ -285,7 +285,10 @@ test.describe('email platform', () => {
       await page.mouse.move(b!.x + b!.width / 2, b!.y + b!.height / 2, { steps: 12 })
       await page.mouse.up()
     }
+    // The mouse only reaches what is in the window: the whole canvas, not just its lower half.
+    await page.getByTestId('flow-canvas').evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await join('flow-node-trigger', 'flow-node-send')
+    await expect(page.locator('.svelte-flow__edge[data-id^="e-trigger-sendEmail"]')).toHaveCount(1)
     await join('flow-node-send', 'flow-node-wait')
     await expect(page.locator('.svelte-flow__edge')).toHaveCount(2)
     await page.getByTestId('flow-save').click()
@@ -307,10 +310,8 @@ test.describe('email platform', () => {
 
     // The background pass runs the flow: the mail goes out with one-click unsubscribe headers.
     await harness(page, { tick: true })
-    // The server's own pass (every few seconds) may have claimed the job first: then it sends the mail.
-    const welcome = async () => (await captured(page, reader)).find((m) => m.subject === 'Welcome, Ada!')
-    await expect.poll(welcome).toBeTruthy()
-    const flowMail = await welcome()
+    const flowMail = (await captured(page, reader)).find((m) => m.subject === 'Welcome, Ada!')
+    expect(flowMail).toBeTruthy()
     const headers = (flowMail as unknown as { headers: { name: string; value: string }[] }).headers
     const oneClick = headers.find((h) => h.name === 'List-Unsubscribe')!.value.slice(1, -1)
     expect(headers).toContainEqual({ name: 'List-Unsubscribe-Post', value: 'List-Unsubscribe=One-Click' })

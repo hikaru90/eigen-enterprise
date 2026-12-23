@@ -225,8 +225,9 @@
         class="mr-auto shrink-0"
       />
       {#if assistant.chat.usage}
-        <!-- The person's AI use today (settings.my_ai_usage); the chat tab shows it when the panel is narrow. -->
-        <AiUsagePill usage={assistant.chat.usage} testid="assistant-usage" class="hidden @sm:inline-flex" />
+        <!-- The person's AI use today (settings.my_ai_usage); in a narrower panel it is only in the
+             message field's options. Below 28rem it would push the close button off the edge (measured, German too). -->
+        <AiUsagePill usage={assistant.chat.usage} testid="assistant-usage" class="hidden @md:inline-flex" />
       {/if}
       <Button
         variant="ghost"
@@ -238,8 +239,8 @@
         <SquarePen class="size-4" aria-hidden="true" strokeWidth={1.75} />
         <!-- The panel's own width decides (owner 2026-12-20: nothing may be cut off): the label only
              when the header has room for it next to the tabs, the usage pill and the close button. -->
-        <span class="hidden @lg:inline">{m.chat_new_conversation()}</span>
-        <span class="sr-only @lg:hidden">{m.chat_new_conversation()}</span>
+        <span class="hidden @xl:inline">{m.chat_new_conversation()}</span>
+        <span class="sr-only @xl:hidden">{m.chat_new_conversation()}</span>
       </Button>
       <Button
         variant="ghost"
