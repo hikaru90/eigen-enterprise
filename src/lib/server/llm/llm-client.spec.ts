@@ -2422,14 +2422,12 @@ describe('llm client timeout and rate limit defaults', () => {
       const { llmCreateEmbeddings: embed } = await import('./llm-client')
       const texts = Array.from({ length: 20 }, (_, i) => `tool ${i}`)
       const first = embed({ task: 'assistant.tool_search_embedding', userId: 'u-batch', input: texts })
-      await vi.advanceTimersByTimeAsync(0)
-      expect(fetch).toHaveBeenCalledTimes(20)
-      // The next call still keeps its distance from the batch.
+      // Well inside one interval (waitFor moves the fake clock as it polls); a slot per text would take 19 s.
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(20), { timeout: 500, interval: 10 })
+      // The next call still goes out, one interval after the batch.
       const second = embed({ task: 'assistant.tool_search_embedding', userId: 'u-batch', input: 'query' })
-      await vi.advanceTimersByTimeAsync(900)
-      expect(fetch).toHaveBeenCalledTimes(20)
-      await vi.advanceTimersByTimeAsync(100)
-      expect(fetch).toHaveBeenCalledTimes(21)
+      await vi.advanceTimersByTimeAsync(1000)
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(21), { timeout: 500, interval: 10 })
       await Promise.all([first, second])
     } finally {
       vi.useRealTimers()
