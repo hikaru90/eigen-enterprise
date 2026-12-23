@@ -118,8 +118,9 @@
           </div>
         </aside>
       {/if}
-      <!-- Its own container: the pages' @-breakpoints measure the room beside the sidebar, not the whole pane. -->
-      <div class="min-w-0 flex-1 overflow-x-clip px-4 pt-6 pb-16 sm:px-6">
+      <!-- Its own container: the pages' @-breakpoints measure the room beside the sidebar, not the whole pane.
+           No top padding: every page's first block brings its own margin. -->
+      <div class="min-w-0 flex-1 overflow-x-clip px-4 pb-16 sm:px-6">
         <div class="@container min-w-0">
           {@render children()}
         </div>

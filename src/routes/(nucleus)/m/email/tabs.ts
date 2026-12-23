@@ -40,7 +40,7 @@ export const EMAIL_SETTINGS_TABS: readonly AreaTab[] = [
  * tab at /m/email/contacts), the flows that mail them (was Setup › Flows at /m/email/flows) and what was sent.
  */
 export const EMAIL_MARKETING_TABS: readonly AreaTab[] = [
-  { id: 'emails', get label() { return m.email_owl_emails_title() }, href: '/m/email/marketing/emails' },
+  { id: 'emails', get label() { return m.email_owl_emails_title() }, href: '/m/email/marketing/emails', match: ['/m/email/marketing/emails'] },
   { id: 'campaigns', get label() { return m.email_campaigns_title() }, href: '/m/email/marketing/campaigns' },
   // Owlery's design system (2026-12-10): the email design on top of the Brand, the asset library, saved sections.
   { id: 'design', get label() { return m.email_design_title() }, href: '/m/email/marketing/design' },
