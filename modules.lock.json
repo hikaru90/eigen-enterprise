@@ -75,9 +75,9 @@
     "sha256": "54adac5fd5794354ba3ba71c8ea564ca79efede5f0443f0d791efa596d7522cb"
   },
   "support": {
-    "version": "0.6.0",
+    "version": "0.6.1",
     "repo": "hikaru90/ee-mod-support",
-    "sha256": "0bfe5efe5ad38193f018a0266d3f2d932cb3618996795a63f8d888748185326c"
+    "sha256": "9a32aa997b3d33dfda7a728ec254f029082c185c7801056efc42945f11e59dff"
   },
   "traces": {
     "version": "2.2.0",

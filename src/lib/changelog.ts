@@ -46,6 +46,20 @@ function entry(written: WrittenEntry): ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   entry({
+    version: '0.6.20',
+    date: '2026-12-23',
+    en: [
+      'The support chat answers a hello or a thank-you. Before, a short "hi" could be taken for spam, and the chat then answered "This chat is not available right now" for a day.',
+      'A support chat on your website now closes only after a second spam message; the first one gets a note on what the chat is for. Customers writing from inside eigenEnterprise are never shut out.',
+      'The speech bubble for help from eigenEnterprise is a little bigger.',
+    ],
+    de: [
+      'Der Support-Chat antwortet auf ein Hallo oder ein Danke. Bisher konnte ein kurzes „hi“ als Spam gelten, und der Chat antwortete dann einen Tag lang nur noch „Dieser Chat ist gerade nicht verfügbar“.',
+      'Ein Support-Chat auf eurer Website schließt sich jetzt erst nach der zweiten Spam-Nachricht; bei der ersten sagt er, wofür er da ist. Kunden, die aus eigenEnterprise heraus schreiben, werden nie ausgesperrt.',
+      'Die Sprechblase für Hilfe von eigenEnterprise ist etwas größer.',
+    ],
+  }),
+  entry({
     version: '0.6.19',
     date: '2026-12-23',
     en: [
