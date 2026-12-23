@@ -282,9 +282,17 @@ const { steps, cleanup } = planRehearsal({
         cwd: releaseDir,
         timeoutMs: 5 * MINUTE,
       })
-      // Since v0.6.17 a pinned bundle reads the core's UI kit: the release's own, built from its tree.
-      if (existsSync(join(releaseDir, 'scripts/module-build/ui-kit.mjs')))
+      // Since v0.6.17 a pinned bundle reads the core's UI kit: the release's own, built from its tree. The
+      // kit makes modules-dist/ exist, so it must name the default modules too, as release.sh ships it.
+      if (existsSync(join(releaseDir, 'scripts/module-build/ui-kit.mjs'))) {
         run(`${tag} ui-kit`, process.execPath, ['scripts/module-build/build.mjs', '--ui-kit'], { cwd: releaseDir, timeoutMs: 5 * MINUTE })
+        run(
+          `${tag} modules:distribute`,
+          process.execPath,
+          ['scripts/modules-lock.mjs', 'distribute', '--from', '.modules-locked', '--dist', 'modules-dist'],
+          { cwd: releaseDir, timeoutMs: 5 * MINUTE },
+        )
+      }
       locked = `, its locked modules fetched${locked}`
     }
     return `${releaseDir}, ${deps}${locked}`

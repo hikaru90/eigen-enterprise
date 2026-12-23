@@ -222,9 +222,9 @@ function errorText(err: unknown): string {
 
 async function smoke(outPath: string): Promise<void> {
   // The app's own composition root (what the running server boots): its kernel, wired stores and all.
-  const { kernel } = await bootApp()
-  // Outside ee the app's module host loads no bundles: the official modules from source
-  // (already-registered ones are skipped), so their reads are smoked like the served app's.
+  // Its loader stays off: it would register the bundles in modules-dist/ at the same time as the line below.
+  const { kernel } = await bootApp({ officialModules: { start: false } })
+  // The official modules with their real databases, so their reads are smoked like the served app's.
   await registerOfficialModules(kernel)
   const owner = await ownerContext()
   const outputs: SmokeOutputs = {}
