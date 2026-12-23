@@ -307,8 +307,10 @@ test.describe('email platform', () => {
 
     // The background pass runs the flow: the mail goes out with one-click unsubscribe headers.
     await harness(page, { tick: true })
-    const flowMail = (await captured(page, reader)).find((m) => m.subject === 'Welcome, Ada!')
-    expect(flowMail).toBeTruthy()
+    // The server's own pass (every few seconds) may have claimed the job first: then it sends the mail.
+    const welcome = async () => (await captured(page, reader)).find((m) => m.subject === 'Welcome, Ada!')
+    await expect.poll(welcome).toBeTruthy()
+    const flowMail = await welcome()
     const headers = (flowMail as unknown as { headers: { name: string; value: string }[] }).headers
     const oneClick = headers.find((h) => h.name === 'List-Unsubscribe')!.value.slice(1, -1)
     expect(headers).toContainEqual({ name: 'List-Unsubscribe-Post', value: 'List-Unsubscribe=One-Click' })
