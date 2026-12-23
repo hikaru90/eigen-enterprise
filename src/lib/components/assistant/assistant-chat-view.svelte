@@ -247,7 +247,7 @@
       bind:this={transcriptEl}
       {@attach trackEnd}
       onscroll={(e) => measureEnd(e.currentTarget)}
-      class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-[max(1rem,calc((100%-48rem)/2))] pt-4 pb-4"
+      class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-[max(1rem,calc((100%-48rem)/2))] py-2"
       role="log"
       aria-label={m.chat_transcript_label()}
       data-testid="nucleus-transcript"
@@ -258,7 +258,7 @@
         {:else}
         {@const entry = group.entry}
         {#if entry.role === 'user'}
-          <div class="group/message flex w-full flex-col items-end py-1.5">
+          <div class="group/message flex w-full flex-col items-end py-3">
             <div
               class={[
                 'flex max-w-[85%] min-w-0 flex-col gap-1.5 rounded-lg bg-foreground/[0.05] px-3.5 py-2 wrap-break-word text-foreground',
@@ -310,12 +310,12 @@
             </div>
           {:else if entry.stopped}
             <!-- The person's own Stop (wish c08b7460): a status, not an error to report. -->
-            <p class="py-1.5 text-sm text-muted-foreground" role="status" data-testid="assistant-stopped">
+            <p class="py-3 text-sm text-muted-foreground" role="status" data-testid="assistant-stopped">
               {entry.content}
             </p>
           {:else if entry.failed}
             <ErrorNotice
-              class="py-1.5 leading-5 wrap-break-word"
+              class="py-3 leading-5 wrap-break-word"
               error={entry.content}
               attempted="Answering a message in the assistant chat"
             >
@@ -329,7 +329,7 @@
               {/if}
             </ErrorNotice>
           {:else}
-            <div class="min-w-0 py-2 wrap-break-word" data-testid="assistant-reply">
+            <div class="min-w-0 py-3 wrap-break-word" data-testid="assistant-reply">
               <ChatMarkdown content={entry.content} class="leading-5" />
               {#if entry.usage && entry.usage.modelCalls > 0}
                 {@const cost = entry.usage}
@@ -415,7 +415,7 @@
 
       {#if chat.busy}
         <div
-          class="flex max-w-full items-center gap-2 py-2 type-body text-muted-foreground"
+          class="flex max-w-full items-center gap-2 py-3 type-body text-muted-foreground"
           data-testid="assistant-busy"
         >
           <LoaderCircle class="size-4 shrink-0 animate-spin" strokeWidth={1.75} />
