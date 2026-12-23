@@ -46,6 +46,20 @@ function entry(written: WrittenEntry): ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   entry({
+    version: '0.6.19',
+    date: '2026-12-23',
+    en: [
+      'If eigenEnterprise hosts your company, the bell and Settings → Updates now tell you when a new version is coming and roughly when. It installs by itself, you don\'t have to do anything.',
+      'If you run your own server, you now get a notice when a new version is out. You install it in Settings → Updates, as before.',
+      'Notices about new versions are shown in full in the bell instead of being cut off.',
+    ],
+    de: [
+      'Wenn eigenEnterprise eure Firma hostet, sagen dir die Glocke und Einstellungen → Updates jetzt, wann ungefähr eine neue Version kommt. Sie installiert sich von selbst, du musst nichts tun.',
+      'Wenn ihr einen eigenen Server betreibt, bekommt ihr jetzt Bescheid, sobald eine neue Version da ist. Installiert wird sie wie bisher unter Einstellungen → Updates.',
+      'Hinweise auf neue Versionen stehen vollständig in der Glocke und werden nicht mehr abgeschnitten.',
+    ],
+  }),
+  entry({
     version: '0.6.18',
     date: '2026-12-23',
     en: [
