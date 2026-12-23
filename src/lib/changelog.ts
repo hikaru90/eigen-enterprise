@@ -46,6 +46,34 @@ function entry(written: WrittenEntry): ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   entry({
+    version: '0.6.18',
+    date: '2026-12-23',
+    en: [
+      'The brain and the chat are one: ask in the top bar or in an empty chat and a new conversation starts, reply and it goes on. Both fields also file notes, tasks and reminders, find pages and people, and take files. On phones a tap on the brain field opens the whole chat; the separate Chat button is gone.',
+      'The chat has a new message field: your text on top, one row of buttons under it. Reading replies aloud, Compact and today\'s AI use sit behind the options button. Messages are easier to tell apart, and on a phone or in a narrow window the page behind the chat is blurred.',
+      'Email is tidier: it opens straight into your mail, without tabs. The Email Studio is a place of its own (button at the top right) with a sidebar like Settings; Contacts moved there, and Mailboxes and Reputation are in the email settings. For admins the Studio opens on Marketing.',
+      'Support answers chats from your knowledge again, and a guide takes you through adding the chat to your website. Pick the knowledge folder by browsing Drive.',
+      'Support tells you in the app when a chat needs you, and emails you if nobody answers.',
+      'The support chat has a new look: the bubble turns into the chat, which now looks like the app\'s own, and you can drag it anywhere. On phones, help from eigenEnterprise is a row in the menu.',
+      'Calendar\'s day and week scroll with the page, with the day names pinned at the top. They now start at midnight instead of 07:00.',
+      'On phones, Settings has a drop-down that names the open section, and the top bar uses the full width.',
+      'Removed: Support no longer offers booking links in a chat. Booking pages in Calendar stay as they are.',
+      'Fixed: the chat no longer hangs for minutes after an update or restart, CRM and Business ledger do their background work again, and Review on the dashboard opens the right conversation.',
+    ],
+    de: [
+      'Firmengehirn und Chat sind eins: Eine Frage in der oberen Leiste oder in einem leeren Chat beginnt eine neue Unterhaltung, eine Antwort führt sie fort. Beide Felder legen auch Notizen, Aufgaben und Erinnerungen ab, finden Seiten und Personen und nehmen Dateien an. Auf dem Handy öffnet ein Tipp auf das Feld den ganzen Chat; der eigene Chat-Knopf entfällt.',
+      'Der Chat hat ein neues Eingabefeld: oben dein Text, darunter eine Reihe Knöpfe. Antworten vorlesen, Verdichten und die heutige KI-Nutzung stecken hinter dem Optionen-Knopf. Nachrichten lassen sich besser auseinanderhalten, und auf dem Handy oder in einem schmalen Fenster ist die Seite hinter dem Chat unscharf.',
+      'E-Mail ist aufgeräumter: Es öffnet direkt deine Post, ohne Reiter. Das Email Studio ist ein eigener Ort (Knopf oben rechts) mit einer Seitenleiste wie in den Einstellungen; die Kontakte sind dorthin umgezogen, Postfächer und Reputation stehen in den E-Mail-Einstellungen. Für Admins öffnet das Studio mit Marketing.',
+      'Support beantwortet Chats wieder aus eurem Wissen, und eine Anleitung führt durch das Einbauen des Chats auf eurer Website. Den Wissensordner wählst du beim Blättern in Drive aus.',
+      'Support sagt dir in der App Bescheid, wenn ein Chat dich braucht, und schreibt dir eine E-Mail, wenn niemand antwortet.',
+      'Der Support-Chat sieht neu aus: Die Sprechblase wird zum Chat, der jetzt wie der Chat der App aussieht, und lässt sich überallhin ziehen. Auf dem Handy ist die Hilfe von eigenEnterprise eine Zeile im Menü.',
+      'Tag und Woche im Kalender scrollen mit der Seite, die Wochentage bleiben oben stehen. Sie beginnen jetzt um Mitternacht statt um 07:00 Uhr.',
+      'Auf dem Handy haben die Einstellungen eine Auswahlliste, die den offenen Bereich nennt, und die obere Leiste nutzt die ganze Breite.',
+      'Entfernt: Support bietet im Chat keine Buchungslinks mehr an. Die Buchungsseiten im Kalender bleiben, wie sie sind.',
+      'Behoben: Der Chat hängt nach einem Update oder Neustart nicht mehr minutenlang, CRM und Geschäftsbuch erledigen ihre Hintergrundarbeit wieder, und Ansehen auf der Startseite öffnet die richtige Unterhaltung.',
+    ],
+  }),
+  entry({
     version: '0.6.17',
     date: '2026-12-22',
     en: [
