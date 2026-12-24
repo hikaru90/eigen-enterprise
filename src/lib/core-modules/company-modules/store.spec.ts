@@ -10,6 +10,7 @@ import type { FakeModuleWorkload } from '$lib/kernel/module-host/testing/fake-wo
 import { AGENT, MEMBER, OWNER, testHostKernel, until, type TestHostKernel } from '$lib/kernel/module-host/testing/kernel'
 import type { ToolPrincipal } from '$lib/kernel/types'
 import { installSigner } from '$lib/server/module-hub/publish-port'
+import { redactForLog } from '$lib/server/observability/redact-for-log'
 import { CORE_API_VERSION } from '../../../../contracts/core-api-version'
 import { generateInstallKey } from '../../../../contracts/fixtures/install-key'
 import { COMMIT_A, COMMIT_B, helloFiles, withFile } from '../../../../contracts/fixtures/module-hub-bundles'
@@ -395,16 +396,18 @@ describe('modules.secret_set', () => {
 
   it('hands a declared key to ee, for an admin at their keyboard only, and shows the value nowhere', async () => {
     await offer(hello('1.0.0', asksMore), COMMIT_A)
-    await expect(run('modules.secret_set', { id: 'hello', name: 'API_KEY', value: VALUE })).rejects.toMatchObject({ code: 'unknown_module' })
+    await expect(run('modules.secret_set', { id: 'hello', name: 'API_KEY', secret: VALUE })).rejects.toMatchObject({ code: 'unknown_module' })
     await click('modules.store_install', { id: 'hello', version: '1.0.0' })
     await running('1.0.0')
-    expect(await run('modules.secret_set', { id: 'hello', name: 'API_KEY', value: VALUE })).toEqual({ id: 'hello', name: 'API_KEY', set: true })
+    expect(await run('modules.secret_set', { id: 'hello', name: 'API_KEY', secret: VALUE })).toEqual({ id: 'hello', name: 'API_KEY', set: true })
     expect((k.workload as FakeModuleWorkload).secrets.get('hello')).toEqual({ API_KEY: VALUE })
-    await expect(run('modules.secret_set', { id: 'hello', name: 'API_KEY', value: VALUE }, AGENT)).rejects.toMatchObject({ code: 'human_decision_required' })
+    await expect(run('modules.secret_set', { id: 'hello', name: 'API_KEY', secret: VALUE }, AGENT)).rejects.toMatchObject({ code: 'human_decision_required' })
     // Name and value swapped: the refusal repeats neither.
-    const swapped = (await run('modules.secret_set', { id: 'hello', name: VALUE, value: 'API_KEY' }).catch((e: unknown) => e)) as Error & { details: unknown }
+    const swapped = (await run('modules.secret_set', { id: 'hello', name: VALUE, secret: 'API_KEY' }).catch((e: unknown) => e)) as Error & { details: unknown }
     expect(swapped).toMatchObject({ code: 'module_use_undeclared' })
     expect(swapped.message + JSON.stringify(swapped.details)).not.toContain(VALUE)
+    // Whatever copies a call (an approval record, a log line) hides the value by the field's name.
+    expect(JSON.stringify(redactForLog({ id: 'hello', name: 'API_KEY', secret: VALUE }))).not.toContain(VALUE)
     expect(JSON.stringify([k.eventSink.events, await k.approvals.listPending(), await k.store.list(), (k.workload as FakeModuleWorkload).calls])).not.toContain(VALUE)
   })
 })

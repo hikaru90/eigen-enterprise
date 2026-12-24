@@ -68,6 +68,14 @@ describe('grantsOf (what the store shows before a yes)', () => {
       { kind: 'secret', value: 'STRIPE_API_KEY', added: true },
       { kind: 'background', value: '', added: true },
     ])
+    // A tool it already has, opened to more people; a tool that is new is listed under what it brings.
+    const open = structuredClone(m)
+    const tool = open.provides.tools[0]!
+    m.provides.tools[0]!.roles = ['admin']
+    tool.roles = ['admin', 'member']
+    open.provides.tools.push({ ...structuredClone(tool), name: `${tool.name}_more` })
+    expect(grantsOf(m, open).filter((g) => g.kind === 'audience')).toEqual([{ kind: 'audience', value: tool.name, added: true }])
+    expect(grantsOf(null, open).filter((g) => g.kind === 'audience')).toEqual([])
     // An update that drops something does not list it: it is no longer asked for.
     expect(grantsOf(wider, m)).toEqual(own.map((g) => ({ ...g, added: false })))
   })

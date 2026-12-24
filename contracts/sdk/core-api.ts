@@ -8009,6 +8009,13 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "modules.import": {
+    input: {
+      "archive_b64": string
+      "filename": string
+    }
+    output: unknown
+  }
   "modules.list": {
     input: Record<string, unknown>
     output: unknown
@@ -8047,6 +8054,14 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "modules.secret_set": {
+    input: {
+      "id": string
+      "name": string
+      "secret": string
+    }
+    output: unknown
+  }
   "modules.source": {
     input: {
       "commit"?: string
@@ -8056,6 +8071,37 @@ export type CoreApiTools = {
     output: unknown
   }
   "modules.status": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "modules.store_add": {
+    input: {
+      "commit": string
+      "id": string
+      "publisher": string
+    }
+    output: unknown
+  }
+  "modules.store_get": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "modules.store_install": {
+    input: {
+      "id": string
+      "version": string
+    }
+    output: unknown
+  }
+  "modules.store_list": {
+    input: Record<string, unknown>
+    output: unknown
+  }
+  "modules.store_withdraw": {
     input: {
       "id": string
     }
@@ -12541,14 +12587,21 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "modules.delete_file",
   "modules.deploy",
   "modules.get",
+  "modules.import",
   "modules.list",
   "modules.logs",
   "modules.network",
   "modules.publish",
   "modules.remove",
   "modules.scaffold",
+  "modules.secret_set",
   "modules.source",
   "modules.status",
+  "modules.store_add",
+  "modules.store_get",
+  "modules.store_install",
+  "modules.store_list",
+  "modules.store_withdraw",
   "modules.test",
   "modules.write_file",
   "notifications.devices",

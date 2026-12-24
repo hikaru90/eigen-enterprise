@@ -22,6 +22,9 @@ const APPROVAL_ACTION_COPY: Readonly<Record<string, (o: In) => string>> = {
   'kernel.module_deactivate': (o) => m.approval_action_kernel_module_deactivate({}, o),
   'kernel.module_release_install': (o) => m.approval_action_kernel_module_release_install({}, o),
   'kernel.module_release_rollback': (o) => m.approval_action_kernel_module_release_rollback({}, o),
+  'modules.store_install': (o) => m.approval_action_modules_store_install({}, o),
+  'modules.store_add': (o) => m.approval_action_modules_store_add({}, o),
+  'modules.store_withdraw': (o) => m.approval_action_modules_store_withdraw({}, o),
   'website.github_connect_repo': (o) => m.approval_action_website_github_connect_repo({}, o),
   'website.github_disconnect_repo': (o) => m.approval_action_website_github_disconnect_repo({}, o),
 }

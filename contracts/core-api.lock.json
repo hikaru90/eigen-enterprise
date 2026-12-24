@@ -46860,6 +46860,44 @@
       "approval": {
         "always": false,
         "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "properties": {
+          "archive_b64": {
+            "description": "The .zip or .tar.gz as base64 (at most 8 MB packed, 20 MB and 5000 files unpacked).",
+            "maxLength": 11184812,
+            "minLength": 1,
+            "type": "string"
+          },
+          "filename": {
+            "description": "The file's name, e.g. \"invoices.zip\".",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\p{Cc}]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "archive_b64",
+          "filename"
+        ],
+        "type": "object"
+      },
+      "module": "company-modules",
+      "name": "modules.import",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
         "risk": null
       },
       "auditClass": "read",
@@ -47061,6 +47099,50 @@
       "approval": {
         "always": false,
         "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "properties": {
+          "id": {
+            "description": "The module id (lowercase words joined by \"-\").",
+            "maxLength": 24,
+            "minLength": 2,
+            "type": "string"
+          },
+          "name": {
+            "description": "A name from the module manifest, permissions.secrets.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "secret": {
+            "description": "The value. It is stored and never shown again.",
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "secret"
+        ],
+        "type": "object"
+      },
+      "module": "company-modules",
+      "name": "modules.secret_set",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
         "risk": null
       },
       "auditClass": "read",
@@ -47128,6 +47210,167 @@
         "roles": [
           "admin",
           "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": true,
+        "gated": false,
+        "risk": "public"
+      },
+      "auditClass": "external",
+      "input": {
+        "properties": {
+          "commit": {
+            "description": "A full 40-hex commit of the module repo.",
+            "pattern": "^[0-9a-f]{40}$",
+            "type": "string"
+          },
+          "id": {
+            "description": "The module id (lowercase words joined by \"-\").",
+            "maxLength": 24,
+            "minLength": 2,
+            "type": "string"
+          },
+          "publisher": {
+            "description": "The name the store shows as its publisher, as the person typed it (never filled in for them).",
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "commit",
+          "id",
+          "publisher"
+        ],
+        "type": "object"
+      },
+      "module": "company-modules",
+      "name": "modules.store_add",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "properties": {
+          "id": {
+            "description": "The module id (lowercase words joined by \"-\").",
+            "maxLength": 24,
+            "minLength": 2,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "module": "company-modules",
+      "name": "modules.store_get",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": true,
+        "gated": false,
+        "risk": "external"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "properties": {
+          "id": {
+            "description": "The module id (lowercase words joined by \"-\").",
+            "maxLength": 24,
+            "minLength": 2,
+            "type": "string"
+          },
+          "version": {
+            "description": "The exact version modules.store_get showed.",
+            "pattern": "^\\d+\\.\\d+\\.\\d+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "type": "object"
+      },
+      "module": "company-modules",
+      "name": "modules.store_install",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "properties": {},
+        "type": "object"
+      },
+      "module": "company-modules",
+      "name": "modules.store_list",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": true,
+        "gated": false,
+        "risk": "public"
+      },
+      "auditClass": "external",
+      "input": {
+        "properties": {
+          "id": {
+            "description": "The module id (lowercase words joined by \"-\").",
+            "maxLength": 24,
+            "minLength": 2,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "module": "company-modules",
+      "name": "modules.store_withdraw",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
         ]
       }
     },

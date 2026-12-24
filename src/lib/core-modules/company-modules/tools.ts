@@ -47,7 +47,8 @@ const storeAddInput = z.object({
 const secretInput = z.object({
   id,
   name: z.string().min(1).max(64).describe('A name from the module manifest, permissions.secrets.'),
-  value: z.string().min(1).max(16 * 1024).describe('The value. It is stored and never shown again.'),
+  // Named `secret` so every log, approval record and error hides it (redactForLog goes by the field's name).
+  secret: z.string().min(1).max(16 * 1024).describe('The value. It is stored and never shown again.'),
 })
 
 const READ = ['admin', 'member', 'agent']
@@ -348,7 +349,7 @@ export function createCompanyModulesTools(service: () => Promise<CompanyModules>
       permission: { roles: ['admin'] },
       handler: async (ctx, input) => {
         const p = secretInput.parse(input)
-        return (await service()).setSecret(ctx.principal, p.id, p.name, p.value)
+        return (await service()).setSecret(ctx.principal, p.id, p.name, p.secret)
       },
     },
   ]

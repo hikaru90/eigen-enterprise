@@ -35,6 +35,8 @@ export function wideningOf(before: ModuleManifestV1 | null, after: ModuleManifes
 export function grantsOf(before: ModuleManifestV1 | null, after: ModuleManifestV1): StoreGrant[] {
   const widens = before === null ? null : new Set(wideningOf(before, after))
   const added = (line: string) => widens === null || widens.has(line)
+  /** A tool the installed version has too, now for people it was not for. */
+  const opened = (tool: string, role: string) => before!.provides.tools.some((t) => t.name === tool) && widens!.has(`provides.tools.${tool}.roles: ${role}`)
   const list = (kind: StoreGrant['kind'], line: string, values: readonly string[]): StoreGrant[] =>
     values.map((value) => ({ kind, value, added: added(`${line}: ${value}`) }))
   return [
@@ -44,5 +46,6 @@ export function grantsOf(before: ModuleManifestV1 | null, after: ModuleManifestV
     ...list('secret', 'permissions.secrets', after.permissions.secrets),
     ...list('capability', 'permissions.capabilities', after.permissions.capabilities),
     ...(after.permissions.background ? [{ kind: 'background' as const, value: '', added: added('permissions.background') }] : []),
+    ...(widens === null ? [] : after.provides.tools.filter((t) => t.roles.some((r) => opened(t.name, r))).map((t) => ({ kind: 'audience' as const, value: t.name, added: true }))),
   ]
 }

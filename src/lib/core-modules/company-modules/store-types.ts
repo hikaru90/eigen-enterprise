@@ -11,7 +11,7 @@ import type { StoreSubmission } from '../../module-hub/store-wire'
  *   modules.import          {archive_b64, filename}                        → ImportedModule
  *   modules.store_add       {id, commit, publisher}                        → {submission}
  *   modules.store_withdraw  {id}                                           → {id, withdrawn: true}
- *   modules.secret_set      {id, name, value}   a key the module declares  → {id, name, set: true}
+ *   modules.secret_set      {id, name, secret}  a key the module declares  → {id, name, set: true}
  */
 
 export type StoreEntry = {
@@ -31,9 +31,12 @@ export type StoreEntry = {
 
 export type StoreListing = { modules: StoreEntry[]; submissions: StoreSubmission[] }
 
-/** One thing the module may do once installed; `kind` picks the page's own sentence, `value` is the name in it. */
+/**
+ * One thing the module may do once installed; `kind` picks the page's own sentence, `value` is the name in it.
+ * `audience`: an update opens one of its tools (`value`) to more people; never on a first install.
+ */
 export type StoreGrant = {
-  kind: 'tool' | 'event' | 'network' | 'secret' | 'capability' | 'background'
+  kind: 'tool' | 'event' | 'network' | 'secret' | 'capability' | 'background' | 'audience'
   value: string
   /** An update grants it newly (always true for a first install). */
   added: boolean
