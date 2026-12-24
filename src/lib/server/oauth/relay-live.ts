@@ -3,6 +3,7 @@ import { hubRegisterV1, signHubRequest } from '$lib/contribute/contract'
 import { getPort } from '$lib/module-host/ports'
 import type { ContributeInstallIdentity, ContributeInstallKey } from '$lib/ports/contribute'
 import { env } from '$lib/server/env/private-env'
+import { installKeyOf } from '$lib/server/install-key'
 import { createRelayClient, type RelayClient, type RelayIdentity } from './relay'
 
 /**
@@ -16,7 +17,7 @@ import { createRelayClient, type RelayClient, type RelayIdentity } from './relay
 
 export const RELAY_TIMEOUT_MS = 15_000
 
-const defaultKey = async (): Promise<ContributeInstallKey> => (await getPort<ContributeInstallIdentity>('contribute.install-identity')).installKey()
+const defaultKey = async (): Promise<ContributeInstallKey> => installKeyOf(await getPort<ContributeInstallIdentity>('contribute.install-identity'))
 
 export function relayOrigin(raw: string): string {
   let u: URL

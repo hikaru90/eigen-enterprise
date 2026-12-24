@@ -5,6 +5,7 @@ import { hubRegisterV1, signHubRequest } from '$lib/contribute/contract'
 import { getPort } from '$lib/module-host/ports'
 import type { ContributeInstallIdentity, ContributeInstallKey } from '$lib/ports/contribute'
 import { env } from '$lib/server/env/private-env'
+import { installKeyOf } from '$lib/server/install-key'
 import { CORE_API_VERSION } from '../../../../contracts/core-api-version'
 import { createHubPublishPort, fetchModuleHubTransport } from '../../core-modules/company-modules/publish/client'
 import { createModuleStoreHub, type ModuleStoreHub } from '../../core-modules/company-modules/store-hub'
@@ -33,7 +34,7 @@ async function identity(): Promise<HubSigner> {
   if (!master?.trim()) throw new Error('TENANT_MASTER_KEY is required to keep the install key the module hub knows this install by')
   // Contribute (an official module) holds the install key: its port, looked up now (§11).
   const contribute = await getPort<ContributeInstallIdentity>('contribute.install-identity')
-  return installSigner(await contribute.installKey())
+  return installSigner(await installKeyOf(contribute))
 }
 
 const deps: HubPublishClientDeps = {

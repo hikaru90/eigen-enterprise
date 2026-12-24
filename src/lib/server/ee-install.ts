@@ -1,4 +1,5 @@
 import type { ContributeInstallIdentity } from '$lib/ports/contribute'
+import { installKeyOf } from './install-key'
 
 /**
  * GET /.well-known/ee-install → `{ v: 1, install_id }`: which hub install this box is. eigenEnterprise
@@ -13,6 +14,6 @@ export type InstallIdAnswer = { status: 200; body: { v: 1; install_id: string } 
 export async function eeInstallAnswer(identity: () => Promise<ContributeInstallIdentity | null>): Promise<InstallIdAnswer> {
   const port = await identity()
   if (!port) return { status: 404, body: { error: 'this install has no hub identity (Contribute is not installed or is switched off)' } }
-  const { installId } = await port.installKey()
+  const { installId } = await installKeyOf(port)
   return { status: 200, body: { v: 1, install_id: installId } }
 }
