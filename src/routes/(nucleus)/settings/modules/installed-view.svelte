@@ -204,7 +204,13 @@
           <Heading level={3} as="h4" class="min-w-0 wrap-break-word">{own?.name ?? plugin?.name}</Heading>
           {#if plugin}
             <Badge variant="outline" data-testid="plugin-origin"
-              >{plugin.origin === 'official' ? m.settings_modules_official() : m.settings_modules_company()}</Badge
+              >{plugin.origin === 'official'
+                ? m.settings_modules_official()
+                : own
+                  ? own.origin === 'store'
+                    ? m.settings_modules_from_store()
+                    : m.settings_modules_yours()
+                  : m.settings_modules_company()}</Badge
             >
           {/if}
           {#if own}

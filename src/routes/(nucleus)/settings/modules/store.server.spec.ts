@@ -141,7 +141,7 @@ describe('Settings → Modules: what the two views read', () => {
 describe('Settings → Modules: what each click runs', () => {
   it('a member can do none of it, and nothing runs', async () => {
     roleMock.mockResolvedValue('member')
-    const fields = { id: 'tracker', version: '1.2.0', commit: COMMIT, name: 'DHL_KEY', value: 'x', publisher: 'Acme' }
+    const fields = { id: 'tracker', version: '1.2.0', commit: COMMIT, name: 'DHL_KEY', secret: 'x', publisher: 'Acme' }
     for (const name of ['acceptSharing', 'deploy', 'remove', 'secretSet', 'importFile', 'storeAdd', 'storeDetail', 'storeInstall', 'storeWithdraw']) {
       await expect(actions[name]!(ev(fields)), name).rejects.toMatchObject({ status: 403 })
     }
@@ -187,8 +187,8 @@ describe('Settings → Modules: what each click runs', () => {
     tools['modules.secret_set'] = () => {
       throw new KernelError('invalid_input', 'Tracker asks for no key of that name')
     }
-    const refused = await actions.secretSet!(ev({ id: 'tracker', name: 'DHL_KEY', value: 'hunter2' }))
-    expect(clicks()).toEqual([{ tool: 'modules.secret_set', input: { id: 'tracker', name: 'DHL_KEY', value: 'hunter2' } }])
+    const refused = await actions.secretSet!(ev({ id: 'tracker', name: 'DHL_KEY', secret: 'hunter2' }))
+    expect(clicks()).toEqual([{ tool: 'modules.secret_set', input: { id: 'tracker', name: 'DHL_KEY', secret: 'hunter2' } }])
     expect(refused).toMatchObject({ data: { moduleId: 'x-tracker', error: 'Tracker asks for no key of that name' } })
     expect(JSON.stringify(refused)).not.toContain('hunter2')
   })

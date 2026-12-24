@@ -4,7 +4,6 @@
   import type { OwnModules, StoreView } from './modules-data.server'
   import { applyAction, enhance } from '$app/forms'
   import { invalidateAll } from '$app/navigation'
-  import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import SettingsRow from '$lib/components/settings/settings-row.svelte'
   import SettingsRows from '$lib/components/settings/settings-rows.svelte'
@@ -21,7 +20,7 @@
 
   /**
    * Settings → Modules › Store: what this company sent to the store and where each stands, then one list of
-   * every module there is, the official ones (already on this server) included, with exactly one button each.
+   * every module there is, the official ones (already on this server) included, with one button where there is something to do.
    * The store is asked while the page is already there; out of reach, it says so and the rest still works.
    */
   let {
@@ -97,15 +96,8 @@
       .map((s) => ({ ...s, live: modules.find((e) => e.mine && e.id === s.module_id) ?? null }))
   })
 
-  /** Made here: on this server, and not what the store lists under the same id from someone else. */
-  const built = $derived(
-    own.ok
-      ? own.modules.filter(
-          (mod) =>
-            !(view?.ok && view.modules.some((e) => e.id === mod.id && !e.mine && e.action !== 'blocked')),
-        )
-      : [],
-  )
+  /** Made here (built by the assistant or from a file), never one that came from the store. */
+  const built = $derived(own.ok ? own.modules.filter((mod) => mod.origin === 'own') : [])
 
   let withdrawing = $state.raw<{ id: string; name: string } | null>(null)
   let withdrawOpen = $state(false)
@@ -231,7 +223,12 @@
       <SettingsRows testid="store-list">
         {#each shown as row (row.installedId)}
           <SettingsRow testid={`store-module-${row.installedId}`}>
-            {#snippet title()}<span class="min-w-0 wrap-break-word">{row.name}</span>{/snippet}
+            {#snippet title()}
+              <span class="min-w-0 wrap-break-word">{row.name}</span>
+              {#if row.action === 'installed'}
+                <Badge variant="outline" dot="on" data-testid="store-installed">{m.settings_modules_store_installed()}</Badge>
+              {/if}
+            {/snippet}
             {#snippet help()}
               {#if row.description}<p class="wrap-break-word">{row.description}</p>{/if}
               <p class="wrap-break-word">
@@ -245,14 +242,7 @@
             {/snippet}
             {#snippet control()}
               <!-- One width, so the buttons of every row share both edges. -->
-              {#if row.action === 'installed'}
-                <Button
-                  href="{resolve('/settings/modules')}#plugin-{row.installedId}"
-                  variant="ghost"
-                  class="w-32"
-                  aria-label={m.settings_modules_store_installed_label({ name: row.name })}>{m.settings_modules_store_installed()}</Button
-                >
-              {:else if row.action !== 'blocked' && row.entry}
+              {#if (row.action === 'install' || row.action === 'update') && row.entry}
                 {@const entry = row.entry}
                 <Button
                   type="button"

@@ -67,6 +67,8 @@
         return m.settings_modules_grants_secret({ name: value })
       case 'capability':
         return m.settings_modules_grants_capability({ name: value })
+      case 'audience':
+        return m.settings_modules_grants_audience({ name: value.replaceAll('_', ' ') })
       case 'background':
         return m.settings_modules_grants_background()
     }

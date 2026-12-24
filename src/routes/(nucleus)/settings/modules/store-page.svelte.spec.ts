@@ -73,6 +73,7 @@ const own = (id: string, name: string, over: Partial<OwnModule> = {}): OwnModule
   state: 'running',
   sentence: null,
   owner: 'u1',
+  origin: 'own',
   commit: 'c'.repeat(40),
   pendingDeploy: null,
   network: [],
@@ -131,7 +132,7 @@ describe('Settings → Modules › Store', () => {
     await expect.element(tabs.getByRole('link', { name: 'Store' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('lists store and official modules together, each with who made it, its version and one button', async () => {
+  it('lists store and official modules together, each with who made it, its version and what can be done', async () => {
     showStore([TRACKER, WEATHER, NOTES, CLASH])
     const tracker = page.getByTestId('store-module-x-tracker')
     await expect.element(tracker).toHaveTextContent('Finds where a delivery is.')
@@ -139,9 +140,12 @@ describe('Settings → Modules › Store', () => {
     await expect.element(tracker.getByRole('button', { name: 'Install Parcel tracker' })).toBeInTheDocument()
     await expect.element(page.getByTestId('store-module-x-weather')).toHaveTextContent('Version 2.0.0, 1.0.0 is installed here')
     await expect.element(page.getByRole('button', { name: 'Update Weather' })).toBeInTheDocument()
-    await expect.element(page.getByRole('link', { name: 'Shift notes is installed: show it' })).toHaveAttribute('href', '/settings/modules#plugin-x-notes')
+    const notes = page.getByTestId('store-module-x-notes')
+    await expect.element(notes.getByTestId('store-installed')).toHaveTextContent('Installed')
+    await expect.element(notes.getByRole('button')).not.toBeInTheDocument()
+    await expect.element(tracker.getByTestId('store-installed')).not.toBeInTheDocument()
     await expect.element(page.getByTestId('store-module-email')).toHaveTextContent('By eigenEnterprise · Version 3.1.0')
-    await expect.element(page.getByRole('link', { name: 'Email is installed: show it' })).toHaveAttribute('href', '/settings/modules#plugin-email')
+    await expect.element(page.getByTestId('store-module-email').getByTestId('store-installed')).toBeInTheDocument()
     const clash = page.getByTestId('store-module-x-clash')
     await expect.element(clash).toHaveTextContent('another module on this server already uses the same short name (clash)')
     await expect.element(clash.getByRole('button')).not.toBeInTheDocument()
@@ -226,6 +230,7 @@ describe('installing from the store', () => {
           grants: [
             { kind: 'tool', value: 'email.send_mail', added: false },
             { kind: 'network', value: 'api.weather.com:8443', added: true },
+            { kind: 'audience', value: 'forecast_today', added: true },
           ],
         }),
       ),
@@ -236,7 +241,8 @@ describe('installing from the store', () => {
     await expect.element(dialog).toHaveTextContent('Update Weather to 2.0.0?')
     const grants = dialog.getByTestId('store-grant')
     await expect.element(grants.nth(0)).toHaveTextContent('Reach api.weather.com:8443 on the internet New')
-    await expect.element(grants.nth(1)).not.toHaveTextContent('New')
+    await expect.element(grants.nth(1)).toHaveTextContent('Let more people use this part of it: forecast today New')
+    await expect.element(grants.nth(2)).not.toHaveTextContent('New')
   })
 
   it('a module this server cannot run says why and has nothing to click', async () => {
@@ -309,7 +315,7 @@ describe('adding a module to the store', () => {
   })
 
   it('a module built here can be chosen; one installed from the store cannot', async () => {
-    showStore([NOTES], { own: { ok: true, sharing: SHARING, modules: [own('stock', 'Stock list'), own('notes', 'Shift notes')] } })
+    showStore([NOTES], { own: { ok: true, sharing: SHARING, modules: [own('stock', 'Stock list'), own('notes', 'Shift notes', { origin: 'store' })] } })
     await page.getByTestId('store-add').click()
     await expect.element(page.getByTestId('add-module-pick-notes')).not.toBeInTheDocument()
     await page.getByTestId('add-module-pick-stock').click()
@@ -405,7 +411,7 @@ describe('Settings → Modules › Installed: the added modules', () => {
     await expect.element(field).toHaveAttribute('type', 'password')
     await field.fill('hunter2')
     await page.getByRole('button', { name: 'Save key' }).click()
-    expect(wire.sent).toEqual([{ action: 'secretSet', id: 'stock', name: 'DHL_KEY', value: 'hunter2' }])
+    expect(wire.sent).toEqual([{ action: 'secretSet', id: 'stock', name: 'DHL_KEY', secret: 'hunter2' }])
   })
 
   it('removing asks first and says that code and data stay', async () => {

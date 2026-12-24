@@ -83,7 +83,7 @@
       <Field>
         <FieldLabel for="{keyId}-{name}">{m.settings_modules_key_label({ name })}</FieldLabel>
         <div class="flex items-center gap-2">
-          <Input id="{keyId}-{name}" name="value" type="password" autocomplete="off" required class="min-w-0 flex-1" />
+          <Input id="{keyId}-{name}" name="secret" type="password" autocomplete="off" required class="min-w-0 flex-1" />
           <Button type="submit" variant="outline" disabled={pending}>{m.settings_modules_key_save()}</Button>
         </div>
         <FieldDescription>{m.settings_modules_key_help()}</FieldDescription>

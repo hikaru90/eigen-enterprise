@@ -356,7 +356,7 @@ const OWN: Record<OwnAction, { tool: string; fields: readonly string[]; attempte
   },
   deploy: { tool: 'modules.deploy', fields: ['id', 'commit'], attempted: 'Starting a version of an added module (Settings → Modules)' },
   remove: { tool: 'modules.remove', fields: ['id'], attempted: 'Removing an added module (Settings → Modules)' },
-  secretSet: { tool: 'modules.secret_set', fields: ['id', 'name', 'value'], attempted: 'Saving a key of a module (Settings → Modules)' },
+  secretSet: { tool: 'modules.secret_set', fields: ['id', 'name', 'secret'], attempted: 'Saving a key of a module (Settings → Modules)' },
   storeAdd: {
     tool: 'modules.store_add',
     fields: ['id', 'publisher'],
@@ -403,7 +403,7 @@ async function runOwn<T>(
       ...refusalReport(
         missing === 'publisher'
           ? m.settings_modules_add_publisher_missing()
-          : missing === 'value'
+          : missing === 'secret'
             ? m.settings_modules_key_missing()
             : m.settings_modules_choose_plugin(),
         { attempted, nextSteps: [`The form sent no ${missing} (src/routes/(nucleus)/settings/modules).`] },
@@ -414,7 +414,7 @@ async function runOwn<T>(
     const result = await ownerRun<T>(user, tool, await prepare(user, input))
     return { action, moduleId, ok: true as const, result }
   } catch (err) {
-    const { value: _never, ...reported } = input
+    const { secret: _never, ...reported } = input
     return fail(err instanceof KernelError ? err.toProblemJson().status : 502, {
       action,
       moduleId,
