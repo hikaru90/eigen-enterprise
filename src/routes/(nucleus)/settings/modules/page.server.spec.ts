@@ -133,6 +133,7 @@ const ev = (form: Record<string, string> = {}, user: { id: string } | null = { i
   for (const [k, v] of Object.entries(form)) body.set(k, v)
   return {
     locals: { user },
+    url: new URL('http://x/settings/modules'),
     request: new Request('http://x/settings/modules', { method: 'POST', body }),
   } as never
 }
@@ -467,6 +468,12 @@ describe('Settings → Modules: versions of one module', () => {
     expect(of(data.plugins, 'brand')).toEqual({ version: '1.8.0', back: null })
     expect(of(data.plugins, 'email')).toBeNull()
     expect(of(data.core, 'traces')).toEqual({ version: '2.0.0', back: null })
+  })
+
+  it('a server that cannot run added modules says so in its own words; the rest of the page is there', async () => {
+    const data = (await loaded()) as unknown as { view: string; store: unknown; own: { ok: boolean; unsupported: boolean; error: string }; plugins: unknown[] }
+    expect(data).toMatchObject({ view: 'installed', store: null, own: { ok: false, unsupported: true, error: expect.stringMatching(/EE_STATE_DIR/) } })
+    expect(data.plugins.length).toBeGreaterThan(5)
   })
 
   it('a check names what is newer, and a module it could not ask with its reason', async () => {

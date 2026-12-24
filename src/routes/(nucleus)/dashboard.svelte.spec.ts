@@ -606,10 +606,10 @@ describe('dashboard.svelte', () => {
     })
     const rows = page.getByTestId('dashboard-module-notice')
     await expect.element(rows.nth(0)).toHaveTextContent(/Invoices is switched off because it stopped answering\. Its data is kept\./)
-    await expect.element(rows.nth(0).getByTestId('dashboard-module-open')).toHaveAttribute('href', '/settings/modules/company')
+    await expect.element(rows.nth(0).getByTestId('dashboard-module-open')).toHaveAttribute('href', '/settings/modules#plugin-x-invoices')
     await expect.element(rows.nth(1)).toHaveAttribute('data-kind', 'module_sharing')
     const form = rows.nth(1).element().querySelector('form')!
-    expect(form.getAttribute('action')).toBe('/settings/modules/company?/acceptSharing')
+    expect(form.getAttribute('action')).toBe('/settings/modules?/acceptSharing')
     // 1 approval + 2 module notices waiting.
     await expect.element(page.getByText('3 waiting on you')).toBeInTheDocument()
   })

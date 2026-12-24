@@ -903,7 +903,8 @@
         {/each}
         {#each moduleNotices as notice (notice.kind === 'module_sharing' ? 'sharing' : `${notice.kind}:${notice.moduleId}`)}
           <li class={itemRow} data-testid="dashboard-module-notice" data-kind={notice.kind}>
-            <a href={resolve('/settings/modules/company')} class={rowText} data-testid="dashboard-module-open"
+            <!-- A company module's id in the kernel is x-<id>; its row on the page is plugin-<that id>. -->
+            <a href={notice.kind === 'module_sharing' ? resolve('/settings/modules') : `${resolve('/settings/modules')}#plugin-x-${notice.moduleId}`} class={rowText} data-testid="dashboard-module-open"
               >{@render lines(
                 notice.kind === 'module_deploy_needs_admin'
                   ? m.dashboard_module_deploy_waiting({ name: notice.name, commit: notice.commit.slice(0, 12) })
@@ -913,7 +914,7 @@
             >
             <span class={actions}>
               {#if notice.kind === 'module_sharing'}
-                <form method="POST" action="{resolve('/settings/modules/company')}?/acceptSharing" use:enhance class="flex">
+                <form method="POST" action="{resolve('/settings/modules')}?/acceptSharing" use:enhance class="flex">
                   <Button type="submit" data-testid="dashboard-module-sharing-ok">{m.dashboard_module_sharing_ok()}</Button>
                 </form>
               {:else}
