@@ -46,6 +46,16 @@ function entry(written: WrittenEntry): ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   entry({
+    version: '0.6.22',
+    date: '2026-12-24',
+    en: [
+      'Opening the module store for the first time no longer breaks the connection to eigenEnterprise. On some servers the store then stayed closed, and wishes were no longer sent.',
+    ],
+    de: [
+      'Das erste Öffnen des Modul-Stores unterbricht nicht mehr die Verbindung zu eigenEnterprise. Auf manchen Servern blieb der Store danach geschlossen, und Wünsche wurden nicht mehr gesendet.',
+    ],
+  }),
+  entry({
     version: '0.6.21',
     date: '2026-12-24',
     en: [
