@@ -46,6 +46,22 @@ function entry(written: WrittenEntry): ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   entry({
+    version: '0.6.21',
+    date: '2026-12-24',
+    en: [
+      'Settings → Modules now has a store: look through the modules other companies have added and install one with a click. Before it installs, you see what the module may do.',
+      'You can add your own module to the store, as a file or one that is already on your server. The makers of eigenEnterprise check every version before others see it, and the code becomes public.',
+      'What was called plugins is now called modules, and a new version of a single module can be installed right on that page.',
+      'The separate page for your own modules is gone. Everything it did is now under Installed, on the card of each module.',
+    ],
+    de: [
+      'Unter Einstellungen → Module gibt es jetzt einen Store: Seht euch an, welche Module andere Firmen hinzugefügt haben, und installiert eines mit einem Klick. Vor dem Installieren seht ihr, was das Modul darf.',
+      'Ihr könnt euer eigenes Modul in den Store stellen, als Datei oder eines, das schon auf eurem Server ist. Die Macher von eigenEnterprise prüfen jede Version, bevor andere sie sehen, und der Code wird öffentlich.',
+      'Was bisher Plugins hieß, heißt jetzt Module, und eine neue Version eines einzelnen Moduls lässt sich direkt auf dieser Seite installieren.',
+      'Die eigene Seite für eure selbst gebauten Module gibt es nicht mehr. Alles davon steht jetzt unter Installiert, auf der Karte des jeweiligen Moduls.',
+    ],
+  }),
+  entry({
     version: '0.6.20',
     date: '2026-12-23',
     en: [
