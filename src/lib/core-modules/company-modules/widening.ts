@@ -1,4 +1,5 @@
 import type { ModuleManifestV1 } from '../../../../contracts/module-manifest'
+import type { StoreGrant } from './store-types'
 
 /**
  * D13 (plan/phase-upgrades-u2.md §8): a first deploy, or one that widens what
@@ -25,4 +26,23 @@ export function wideningOf(before: ModuleManifestV1 | null, after: ModuleManifes
     for (const r of roles) out.push(`provides.tools.${tool.name}.roles: ${r}`)
   }
   return out
+}
+
+/**
+ * Everything a module may do on this server, for the store's page (plan/phase-module-store.md S6);
+ * `added` marks what `after` grants that `before` (the version installed here) did not.
+ */
+export function grantsOf(before: ModuleManifestV1 | null, after: ModuleManifestV1): StoreGrant[] {
+  const widens = before === null ? null : new Set(wideningOf(before, after))
+  const added = (line: string) => widens === null || widens.has(line)
+  const list = (kind: StoreGrant['kind'], line: string, values: readonly string[]): StoreGrant[] =>
+    values.map((value) => ({ kind, value, added: added(`${line}: ${value}`) }))
+  return [
+    ...list('tool', 'uses.tools', after.uses.tools),
+    ...list('event', 'uses.events', after.uses.events),
+    ...list('network', 'permissions.network', after.permissions.network),
+    ...list('secret', 'permissions.secrets', after.permissions.secrets),
+    ...list('capability', 'permissions.capabilities', after.permissions.capabilities),
+    ...(after.permissions.background ? [{ kind: 'background' as const, value: '', added: added('permissions.background') }] : []),
+  ]
 }

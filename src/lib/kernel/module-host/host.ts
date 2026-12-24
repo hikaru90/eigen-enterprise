@@ -294,6 +294,24 @@ export class ModuleHost implements CompanyModuleSwitch {
     return this.deployVersion(version, by, false)
   }
 
+  /**
+   * A module's first install (the store's): its record is made here and goes again when the
+   * version cannot be started, so nothing half-installed stays. An admin's install switches the
+   * module on, also when an earlier copy with this id was switched off before it was removed.
+   */
+  async install(record: ModuleRecord, version: PublishedVersion, by: string): Promise<ModuleRecord> {
+    if (record.commit !== null) throw new Error(`module ${record.id} is installed already`)
+    await this.deps.store.create(record)
+    try {
+      const installed = await this.deployVersion(version, by, true)
+      await this.deps.activations.set(kernelModuleId(record.id), true)
+      return installed
+    } catch (err) {
+      await this.forget(record.id)
+      throw err
+    }
+  }
+
   private async deployVersion(version: PublishedVersion, by: string, switchingOn: boolean): Promise<ModuleRecord> {
     const before = await this.requireRecord(version.moduleId)
     const id = before.id
@@ -445,14 +463,23 @@ export class ModuleHost implements CompanyModuleSwitch {
     const record = await this.requireRecord(id)
     this.unregisterTools(id)
     this.dropSession(id)
-    const server = this.servers.get(id)
-    if (server) await new Promise<void>((r) => server.close(() => r()))
-    this.servers.delete(id)
     if (record.commit && (await this.deps.workload.get(id))) await this.deps.workload.remove(id, { author: by })
-    await this.deps.cursors.remove(id)
-    await this.deps.store.remove(id)
+    await this.forget(id)
     await this.deps.system?.pin(id, null, by)
     await this.emit('module.removed', record, {}, by)
+  }
+
+  /** Drops everything the kernel holds for a module: tools, session, socket, cursor, record. */
+  private async forget(id: string): Promise<void> {
+    this.unregisterTools(id)
+    this.dropSession(id)
+    const server = this.servers.get(id)
+    this.servers.delete(id)
+    if (server) await new Promise<void>((r) => server.close(() => r()))
+    this.connectingSince.delete(id)
+    this.lastSeen.delete(id)
+    await this.deps.cursors.remove(id)
+    await this.deps.store.remove(id)
   }
 
   /** The kernel side of `modules.status`: the session as the host sees it. */

@@ -2080,6 +2080,13 @@
       "when": 1795200000304,
       "tag": "0304_hosted_release_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 305,
+      "version": "7",
+      "when": 1795200000305,
+      "tag": "0305_module_origin",
+      "breakpoints": true
     }
   ]
 }

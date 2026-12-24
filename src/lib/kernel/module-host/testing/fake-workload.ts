@@ -153,6 +153,14 @@ export class FakeModuleWorkload implements ModuleWorkloadPort {
     return structuredClone({ ...m.view, desired: 'stopped' as const, state: 'stopped' as ModuleRunState })
   }
 
+  /** Kept per module, as ee's sealed store does (never in `calls`' body: only the name). */
+  readonly secrets = new Map<string, Record<string, string>>()
+  async setSecret(id: string, body: { name: string; value: string; author: string }): Promise<void> {
+    this.calls.push({ verb: 'setSecret', id, body: { name: body.name, author: body.author } })
+    this.require(id)
+    this.secrets.set(id, { ...this.secrets.get(id), [body.name]: body.value })
+  }
+
   /** The module's process (specs freeze or kill it to make it fail). */
   child(id: string): ChildProcess {
     const c = this.require(id).child

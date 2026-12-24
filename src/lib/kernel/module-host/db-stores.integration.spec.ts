@@ -43,6 +43,7 @@ describe.skipIf(!hasDb)('module host stores on Postgres', () => {
     const record: ModuleRecord = {
       id,
       ownerUserId: 'owner-1',
+      origin: 'store',
       manifest: null,
       receipt: null,
       commit: null,

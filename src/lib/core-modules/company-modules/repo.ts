@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { createBundle, forbiddenBundlePath, type BundleFile } from '../../../../contracts/module-bundle'
@@ -17,6 +18,12 @@ export const MODULE_REPO_DIR = 'module-repo'
 
 const COMMIT = /^[0-9a-f]{40}$/
 const MAX_FILE_BYTES = 1024 * 1024
+
+/**
+ * Highest-precedence attributes: git stores and returns every file byte for byte, whatever a
+ * module's own .gitattributes or the server's git config say about line ends or filters.
+ */
+const EXACT_BYTES = '* -text -ident -filter -working-tree-encoding\n'
 
 export type TreeEntry = { path: string; size: number }
 
@@ -60,6 +67,8 @@ export class ModuleRepo {
         await this.git(['add', 'README.md'])
         await this.git(['commit', '-q', '-m', 'module repo initialized'], committerEnv(KERNEL_AUTHOR))
       }
+      await mkdir(join(this.dir, '.git', 'info'), { recursive: true })
+      await writeFile(join(this.dir, '.git', 'info', 'attributes'), EXACT_BYTES)
     })
     this.opened = true
   }
@@ -116,6 +125,39 @@ export class ModuleRepo {
     })
   }
 
+  /**
+   * Makes `files` the whole content of `<id>/` and commits it (an imported module): byte for byte,
+   * files a .gitignore names included. Edits nobody committed are never thrown away: they refuse it.
+   * When anything fails, the folder is put back as it was.
+   */
+  async replace(id: string, files: readonly BundleFile[], message: string, author: GitAuthor): Promise<{ commit: string }> {
+    for (const f of files) checkedPath(f.path)
+    await this.open()
+    return this.exclusive(async () => {
+      const known = (await this.git(['ls-tree', '--name-only', 'HEAD', '--', id])).trim() !== ''
+      if (known && (await this.git(['status', '--porcelain', '-z', '--untracked-files=all', '--', id])) !== '') {
+        throw new KernelError('invalid_input', `The module “${id}” has changes that are not committed yet. Commit them first.`, { module: id })
+      }
+      const dir = join(this.dir, id)
+      try {
+        await rm(dir, { recursive: true, force: true })
+        for (const f of files) {
+          const abs = join(dir, f.path)
+          await mkdir(dirname(abs), { recursive: true })
+          await writeFile(abs, f.content, { mode: f.executable ? 0o755 : 0o644 })
+        }
+        await this.git(['add', '-A', '-f', '--', id])
+        await this.git(['commit', '-q', '--allow-empty', '-m', message, '--', id], committerEnv(author))
+        return { commit: (await this.git(['rev-parse', 'HEAD'])).trim() }
+      } catch (err) {
+        await this.git(['reset', '-q', '--', id])
+        await rm(dir, { recursive: true, force: true })
+        if (known) await this.git(['checkout', '-q', 'HEAD', '--', id])
+        throw err
+      }
+    })
+  }
+
   /** The last commit that touched `<id>/`, or null. */
   async lastCommit(id: string): Promise<string | null> {
     await this.open()
@@ -139,17 +181,17 @@ export class ModuleRepo {
     await this.requireCommit(id, commit)
     return this.exclusive(async () => {
       const ls = await this.git(['ls-tree', '-r', '-z', '--full-tree', commit, '--', `${id}/`])
-      const out: BundleFile[] = []
+      const found: { path: string; sha: string; executable: boolean }[] = []
       for (const line of ls.split('\0').filter(Boolean)) {
         const [meta, path] = line.split('\t') as [string, string]
         const [mode, type, sha] = meta.split(' ') as [string, string, string]
         if (type !== 'blob' || mode === '120000') {
           throw new KernelError('invalid_input', `${path} is not a regular file; a module holds regular files only`)
         }
-        const content = Buffer.from(await this.git(['cat-file', 'blob', sha]), 'utf8')
-        out.push({ path: path.slice(id.length + 1), content, ...(mode === '100755' ? { executable: true } : {}) })
+        found.push({ path: path.slice(id.length + 1), sha, executable: mode === '100755' })
       }
-      return out
+      const contents = await readBlobs(this.dir, found.map((f) => f.sha))
+      return found.map((f, i) => ({ path: f.path, content: contents[i]!, ...(f.executable ? { executable: true } : {}) }))
     })
   }
 
@@ -219,6 +261,36 @@ export class ModuleRepo {
     const touched = await this.exclusive(() => this.git(['ls-tree', '--name-only', commit, '--', id]))
     if (!touched.trim()) throw new KernelError('invalid_input', `${id}/ does not exist at ${commit.slice(0, 12)}`)
   }
+}
+
+/** The exact bytes of git blobs, in order (`git cat-file --batch`; the shared runner answers text only). */
+async function readBlobs(dir: string, shas: readonly string[]): Promise<Buffer[]> {
+  if (shas.length === 0) return []
+  const all = await new Promise<Buffer>((resolve, reject) => {
+    const child = spawn('git', ['cat-file', '--batch'], { cwd: dir, env: { ...process.env, LC_ALL: 'C' }, stdio: ['pipe', 'pipe', 'pipe'] })
+    const out: Buffer[] = []
+    const err: Buffer[] = []
+    child.stdout.on('data', (b: Buffer) => out.push(b))
+    child.stderr.on('data', (b: Buffer) => err.push(b))
+    child.on('error', reject)
+    child.on('close', (code) =>
+      code === 0 ? resolve(Buffer.concat(out)) : reject(new Error(`module repo: git cat-file failed (${code}): ${Buffer.concat(err).toString('utf8').trim()}`)),
+    )
+    // git's exit code says what went wrong; a closed pipe is only its echo.
+    child.stdin.on('error', (e: NodeJS.ErrnoException) => {
+      if (e.code !== 'EPIPE') reject(e)
+    })
+    child.stdin.end(`${shas.join('\n')}\n`)
+  })
+  let at = 0
+  return shas.map((sha) => {
+    const eol = all.indexOf(0x0a, at)
+    const [name, type, size] = all.subarray(at, eol).toString('latin1').split(' ')
+    if (eol === -1 || name !== sha || type !== 'blob') throw new Error(`module repo: git has no blob ${sha}`)
+    const start = eol + 1
+    at = start + Number(size) + 1
+    return Buffer.from(all.subarray(start, at - 1))
+  })
 }
 
 export const KERNEL_AUTHOR: GitAuthor = { name: 'eigenEnterprise', email: 'os@eigen.local' }

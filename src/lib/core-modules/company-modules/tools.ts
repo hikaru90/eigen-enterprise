@@ -1,8 +1,10 @@
-import { fact } from '$lib/i18n/stored-fact'
 import type { CompanyModules } from './service'
 import { z } from 'zod'
+import { fact } from '$lib/i18n/stored-fact'
 import type { ToolDescriptor } from '$lib/kernel/types'
+import { BUNDLE_LIMITS } from '../../../../contracts/module-bundle'
 import { MODULE_LOG_LINES } from '../../../../contracts/module-workload'
+import { storeSubmitV1 } from '../../module-hub/store-wire'
 import { COMPANY_MODULES_MODULE_ID } from './manifest'
 
 /**
@@ -28,6 +30,25 @@ const writeInput = z.object({ id, path, content: z.string().max(1024 * 1024) })
 const deleteInput = z.object({ id, path })
 const commitInput = z.object({ id, message: z.string().min(1).max(500) })
 const atCommitInput = z.object({ id, commit })
+
+const storeInstallInput = z.object({
+  id,
+  version: z.string().regex(/^\d+\.\d+\.\d+$/).describe('The exact version modules.store_get showed.'),
+})
+const importInput = z.object({
+  archive_b64: z.string().min(1).max(Math.ceil(BUNDLE_LIMITS.packedBytes / 3) * 4).describe('The .zip or .tar.gz as base64 (at most 8 MB packed, 20 MB and 5000 files unpacked).'),
+  filename: z.string().trim().min(1).max(200).regex(/^[^\p{Cc}]+$/u).describe("The file's name, e.g. \"invoices.zip\"."),
+})
+const storeAddInput = z.object({
+  id,
+  commit,
+  publisher: storeSubmitV1.shape.publisher.describe('The name the store shows as its publisher, as the person typed it (never filled in for them).'),
+})
+const secretInput = z.object({
+  id,
+  name: z.string().min(1).max(64).describe('A name from the module manifest, permissions.secrets.'),
+  value: z.string().min(1).max(16 * 1024).describe('The value. It is stored and never shown again.'),
+})
 
 const READ = ['admin', 'member', 'agent']
 const BUILD = ['admin', 'agent']
@@ -232,6 +253,103 @@ export function createCompanyModulesTools(service: () => Promise<CompanyModules>
       inputSchema: z.object({}),
       permission: { roles: ['admin'] },
       handler: async (ctx) => (await service()).acceptSharing(ctx.principal),
+    },
+    {
+      name: 'modules.store_list',
+      module: m,
+      summary:
+        "The module store: every module other companies and we offer, with its publisher, version, how many companies run it, the version on this server and what can be done (install, update, installed, or blocked by an own module with the same id); and this company's own submissions with where their review stands.",
+      auditClass: 'read',
+      inputSchema: z.object({}),
+      permission: { roles: BUILD },
+      handler: async () => (await service()).store.list(),
+    },
+    {
+      name: 'modules.store_get',
+      module: m,
+      summary:
+        'One module of the store before installing or updating it: everything it may do on this server (added marks what is new compared with the installed version), the tools it brings, and why it cannot run here, if so.',
+      auditClass: 'read',
+      inputSchema: idInput,
+      permission: { roles: BUILD },
+      handler: async (_ctx, input) => (await service()).store.get(idInput.parse(input).id),
+    },
+    {
+      name: 'modules.store_install',
+      module: m,
+      summary:
+        "Install a module from the store, or update it, to exactly the version modules.store_get showed (refused when the store has moved on). It is other people's code: it runs in the sandbox with only what it was granted. Always waits for an admin's own yes.",
+      auditClass: 'mutate',
+      approvalRisk: 'external',
+      approvalAlways: true,
+      activity: (input: z.infer<typeof storeInstallInput>) => `Installed the module ${input.id} ${input.version} from the store`,
+      inputSchema: storeInstallInput,
+      permission: { roles: ['admin'] },
+      handler: async (ctx, input) => {
+        const p = storeInstallInput.parse(input)
+        return (await service()).store.install(ctx.principal, p.id, p.version)
+      },
+    },
+    {
+      name: 'modules.import',
+      module: m,
+      summary:
+        "Bring in a module file (.zip or .tar.gz with module.yaml and LICENSE, in one folder or none) as the company's own module: unpacked, checked and committed on this server. Nothing runs and nothing is shared yet: test and deploy it, or add it to the store, with the commit in the answer. A new version of an own module needs a higher version; a module from the store is never replaced.",
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      activity: (input: z.infer<typeof importInput>, output?: { name: string; version: string }) =>
+        output ? `Imported the module ${output.name} ${output.version}` : `Imported the module file ${input.filename}`,
+      inputSchema: importInput,
+      permission: { roles: ['admin'] },
+      handler: async (ctx, input) => {
+        const p = importInput.parse(input)
+        return (await service()).store.import(ctx.principal, { archiveB64: p.archive_b64, filename: p.filename })
+      },
+    },
+    {
+      name: 'modules.store_add',
+      module: m,
+      summary:
+        "Add a commit of an own module to the module store: published first if it was not (its code becomes open source, Apache-2.0; needs the owner's one-time sharing OK), then sent to the makers of eigenEnterprise, who approve each version before other companies see it. Always waits for a person's own yes.",
+      auditClass: 'external',
+      approvalRisk: 'public',
+      approvalAlways: true,
+      activity: (input: z.infer<typeof storeAddInput>) => `Sent the module ${input.id} (${short(input.commit)}) to the module store as ${input.publisher}`,
+      inputSchema: storeAddInput,
+      permission: { roles: ['admin'] },
+      handler: async (ctx, input) => {
+        const p = storeAddInput.parse(input)
+        return (await service()).store.add(ctx.principal, p.id, p.commit, p.publisher)
+      },
+    },
+    {
+      name: 'modules.store_withdraw',
+      module: m,
+      summary: "Take the company's own module out of the module store. Servers that installed it keep it. Always waits for a person's own yes.",
+      auditClass: 'external',
+      approvalRisk: 'public',
+      approvalAlways: true,
+      activity: (input: z.infer<typeof idInput>) => `Took the module ${input.id} out of the module store`,
+      inputSchema: idInput,
+      permission: { roles: ['admin'] },
+      handler: async (_ctx, input) => (await service()).store.withdraw(idInput.parse(input).id),
+    },
+    {
+      name: 'modules.secret_set',
+      module: m,
+      summary:
+        "Set the value of a key an installed module asks for (its manifest's permissions.secrets), e.g. an outside service's API key. Stored sealed on this server, given only to that module, which restarts with it; never shown again. An admin at their own keyboard only: never ask a person for the value in a chat.",
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      // A refused call names no key: what was typed as its name may be the value itself.
+      activity: (input: z.infer<typeof secretInput>, output?: { set: true }) =>
+        output ? `Set the key ${input.name} of the module ${input.id}` : `Tried to set a key of the module ${input.id}`,
+      inputSchema: secretInput,
+      permission: { roles: ['admin'] },
+      handler: async (ctx, input) => {
+        const p = secretInput.parse(input)
+        return (await service()).setSecret(ctx.principal, p.id, p.name, p.value)
+      },
     },
   ]
 }

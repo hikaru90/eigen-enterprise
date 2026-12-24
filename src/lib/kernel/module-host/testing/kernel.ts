@@ -132,6 +132,7 @@ export async function testHostKernel(
     const record: ModuleRecord = {
       id,
       ownerUserId: owner,
+      origin: 'own',
       manifest: null,
       receipt: null,
       commit: null,
@@ -241,6 +242,7 @@ export function recordingWorkload(overrides: Partial<ModuleWorkloadPort> = {}) {
       views.delete(id)
       return v
     },
+    setSecret: async (id, body) => void calls.push({ verb: 'setSecret', id, body }),
     ...overrides,
   }
   return Object.assign(port, { calls, views })

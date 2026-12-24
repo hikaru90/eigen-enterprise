@@ -14,6 +14,9 @@ import {
  * hubContributionV1 (an extra key → 400); a DELETE must carry an empty body
  * (400 otherwise). Every request is recorded with its answer.
  *
+ * The module store's endpoints (/api/hub/store/*, src/lib/module-hub/store-wire.ts) work on the same
+ * published versions; decideSubmission stands in for the makers' review.
+ *
  * The module hub endpoints (/api/hub/modules/*, plan/phase-upgrades-u2.md
  * §6.2) answer the hub's wire contract (src/lib/module-hub/contract.ts) in
  * memory: a signed request of a registered install (401 otherwise, 403 once
@@ -32,8 +35,9 @@ import {
 import { readBundle, ModuleBundleError, type BundleEntry } from '../contracts/module-bundle'
 import { canonicalManifestJson, manifestSha256, MODULE_MANIFEST_FILE, safeParseModuleManifest, safeParseModuleManifestYaml } from '../contracts/module-manifest'
 import { signReceipt, type ModuleReceiptV1 } from '../contracts/module-receipt'
-import { scanSecrets } from './oss-operator-secret-keys.mjs'
 import { bundleShaSchema, hubModulePublishV1, hubModuleRunV1, MODULE_HUB_PATHS, type HubProblem, type HubRunAnswer } from '../src/lib/module-hub/contract'
+import { MODULE_STORE_PATHS, storeSubmitV1, type StoreModule, type StoreSubmission } from '../src/lib/module-hub/store-wire'
+import { scanSecrets } from './oss-operator-secret-keys.mjs'
 
 export type MockHubRequest = {
   at: string
@@ -65,7 +69,8 @@ type Headers = Record<string, string | string[] | undefined>
 /** An answer of a module endpoint: JSON, or the bytes of a bundle. */
 export type ModuleAnswer = { status: number; answer: Record<string, unknown> } | { status: number; bytes: Uint8Array }
 
-const MODULE_PATH = /^\/api\/hub\/modules\//
+const MODULE_PATH = /^\/api\/hub\/(modules|store)\//
+const STORE_MODULE_PATH = /^\/api\/hub\/store\/modules\/([^/]+)$/
 const MODULE_BUNDLE_PATH = /^\/api\/hub\/modules\/bundles\/([^/]+)$/
 const MODULE_RUN_PATH = /^\/api\/hub\/modules\/([^/]+)\/run$/
 
@@ -79,11 +84,14 @@ export function createMockHub(now: () => number = Date.now, opts: { origin?: str
   const contributions = new Map<string, unknown>() // `${installId}/${remoteId}` → payload
   const requests: MockHubRequest[] = []
   // The module hub's state: published versions by bundle sha256, their bytes, the runs reported.
-  type Version = { installId: string; moduleId: string; version: string; commit: string; receipt: ModuleReceiptV1 }
+  type Version = { installId: string; moduleId: string; version: string; commit: string; manifest: Record<string, unknown>; receipt: ModuleReceiptV1 }
   const versions = new Map<string, Version>()
   const bundles = new Map<string, Uint8Array>()
   const runs = new Map<string, { installId: string; bundleSha256: string; version: string; state: string; reportedAt: string }>()
   const summaryQueue: string[] = []
+  // The module store: this hub's submissions in order, who owns each id (its first publisher), what was taken out.
+  type Submission = StoreSubmission & { installId: string; withdrawn: boolean }
+  const submissions: Submission[] = []
 
   function handle(method: string, path: string, headers: Headers, body: string): Answer {
     if (method === 'POST' && path === HUB_PATHS.register) {
@@ -207,7 +215,99 @@ export function createMockHub(now: () => number = Date.now, opts: { origin?: str
     return problems
   }
 
+  const higher = (a: string, b: string) => {
+    const [x, y] = [a, b].map((v) => v.split('.').map(Number)) as [number[], number[]]
+    const i = x.findIndex((n, at) => n !== y[at])
+    return i !== -1 && x[i]! > y[i]!
+  }
+
+  /** The version the store shows: the newest approved one that was not taken out. */
+  function shown(moduleId: string): Submission | null {
+    return submissions
+      .filter((s) => s.module_id === moduleId && s.state === 'approved' && !s.withdrawn)
+      .reduce<Submission | null>((best, s) => (best === null || higher(s.version, best.version) ? s : best), null)
+  }
+
+  function storeModuleOf(s: Submission, installId: string): StoreModule {
+    return {
+      module_id: s.module_id,
+      name: s.name,
+      description: String(versions.get(s.bundle_sha256)!.manifest.description),
+      publisher: s.publisher,
+      version: s.version,
+      bundle_sha256: s.bundle_sha256,
+      updated_at: s.decided_at!,
+      installs: [...runs.values()].filter((r) => r.state === 'running' && versions.get(r.bundleSha256)?.moduleId === s.module_id).length,
+      mine: s.installId === installId,
+    }
+  }
+
+  const wireSubmission = ({ installId: _i, withdrawn: _w, ...s }: Submission): StoreSubmission => s
+
+  /** The store's endpoints (src/lib/module-hub/store-wire.ts) for a caller whose signature held. */
+  function answerStore(method: string, path: string, installId: string, body: string): ModuleAnswer {
+    if (method !== 'POST' && body !== '') return invalid(`a ${method} carries no body`)
+    if (method === 'GET' && path === MODULE_STORE_PATHS.modules) {
+      const ids = [...new Set(submissions.map((s) => s.module_id))]
+      return { status: 200, answer: { modules: ids.map(shown).filter((s) => s !== null).map((s) => storeModuleOf(s, installId)) } }
+    }
+    if (method === 'GET' && path === MODULE_STORE_PATHS.submissions) {
+      return { status: 200, answer: { submissions: submissions.filter((s) => s.installId === installId).map(wireSubmission).reverse() } }
+    }
+    if (method === 'POST' && path === MODULE_STORE_PATHS.submissions) {
+      const p = storeSubmitV1.safeParse(parseJson(body))
+      if (!p.success) return invalid(`invalid body: ${p.error.issues[0]?.path.join('.') || '(root)'}: ${p.error.issues[0]?.message ?? 'does not match'}`)
+      const version = versions.get(p.data.bundle_sha256)
+      if (!version || version.installId !== installId || version.moduleId !== p.data.module_id) return { status: 404, answer: { error: 'this install never published that bundle', code: 'not_found' } }
+      const before = submissions.find((s) => s.bundle_sha256 === p.data.bundle_sha256)
+      if (before) return { status: 200, answer: { submission: wireSubmission(before) } }
+      const owner = submissions.find((s) => s.module_id === p.data.module_id)
+      if (owner && owner.installId !== installId) return { status: 409, answer: { error: `“${p.data.module_id}” belongs to another publisher in the store`, code: 'conflict' } }
+      const approved = submissions.filter((s) => s.module_id === p.data.module_id && s.state === 'approved')
+      if (approved.some((s) => !higher(version.version, s.version))) return { status: 409, answer: { error: `${version.version} is not higher than the approved version`, code: 'conflict' } }
+      const submission: Submission = {
+        module_id: p.data.module_id,
+        name: String(version.manifest.name),
+        version: version.version,
+        bundle_sha256: p.data.bundle_sha256,
+        publisher: p.data.publisher,
+        state: 'waiting',
+        reason: null,
+        submitted_at: new Date(now()).toISOString(),
+        decided_at: null,
+        installId,
+        withdrawn: false,
+      }
+      submissions.push(submission)
+      return { status: 201, answer: { submission: wireSubmission(submission) } }
+    }
+    const moduleId = STORE_MODULE_PATH.exec(path)?.[1]
+    if (!moduleId || (method !== 'GET' && method !== 'DELETE')) return { status: 404, answer: { error: `mock hub has no route for ${method} ${path}` } }
+    const current = shown(moduleId)
+    if (!current) return { status: 404, answer: { error: `the store has no module “${moduleId}”`, code: 'not_found' } }
+    if (method === 'GET') {
+      const version = versions.get(current.bundle_sha256)!
+      return { status: 200, answer: { module: storeModuleOf(current, installId), manifest: version.manifest, receipt: version.receipt } }
+    }
+    if (current.installId !== installId) return { status: 403, answer: { error: 'only its publisher takes a module out of the store', code: 'forbidden' } }
+    for (const s of submissions) if (s.module_id === moduleId) s.withdrawn = true
+    return { status: 200, answer: { module_id: moduleId, withdrawn: true } }
+  }
+
+  /** The makers decide the waiting submission of a module (Cloud's Ops › Modules): approved, or declined with a reason. */
+  function decideSubmission(moduleId: string, state: 'approved' | 'declined', reason: string | null = null): StoreSubmission {
+    const s = submissions.findLast((x) => x.module_id === moduleId && x.state === 'waiting')
+    if (!s) throw new Error(`mock hub: no submission of ${moduleId} is waiting`)
+    if ((state === 'declined') !== (reason !== null)) throw new Error('mock hub: a declined submission has a reason, an approved one has none')
+    Object.assign(s, { state, reason, decided_at: new Date(now()).toISOString() })
+    return wireSubmission(s)
+  }
+
   async function answerModules(method: string, path: string, headers: globalThis.Headers, body: string): Promise<ModuleAnswer> {
+    if (path.startsWith('/api/hub/store/')) {
+      const caller = moduleCaller(method, path, headers, body)
+      return 'status' in caller ? caller : answerStore(method, path, caller.installId, body)
+    }
     const bundle = MODULE_BUNDLE_PATH.exec(path)
     const run = MODULE_RUN_PATH.exec(path)
     const known = (method === 'POST' && path === MODULE_HUB_PATHS.publish) || (method === 'GET' && bundle) || (method === 'PUT' && run)
@@ -245,7 +345,7 @@ export function createMockHub(now: () => number = Date.now, opts: { origin?: str
         },
         TEST_ONLY_MODULE_HUB_PRIVATE_KEY_PKCS8,
       )
-      versions.set(p.data.bundle_sha256, { installId: caller.installId, moduleId: p.data.module_id, version: p.data.version, commit: p.data.commit, receipt })
+      versions.set(p.data.bundle_sha256, { installId: caller.installId, moduleId: p.data.module_id, version: p.data.version, commit: p.data.commit, manifest: p.data.manifest, receipt })
       bundles.set(p.data.bundle_sha256, bytes)
       summaryQueue.push(p.data.bundle_sha256)
       return { status: 201, answer: { receipt } }
@@ -298,6 +398,6 @@ export function createMockHub(now: () => number = Date.now, opts: { origin?: str
   /** The central board revokes an install: its module calls answer 403 from now on. */
   const revoke = (installId: string) => revoked.add(installId)
 
-  return { receive, receiveModules, revoke, requests, contributions, versions, bundles, summaryQueue }
+  return { receive, receiveModules, revoke, decideSubmission, requests, contributions, versions, bundles, summaryQueue }
 }
 

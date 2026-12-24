@@ -33,6 +33,7 @@ let k: TestHostKernel
 let repoDir: string
 let hub: FakePublishPort
 let sharing: InMemorySharingStore
+const noStore = async (): Promise<never> => Promise.reject(new Error('this spec has no module store'))
 const ctx = (principal: ToolPrincipal): ToolContext => ({ principal, requestId: 'r' })
 const run = (name: string, input: unknown, principal: ToolPrincipal = OWNER) => k.registry.execute(name, input, ctx(principal))
 
@@ -52,6 +53,9 @@ beforeEach(async () => {
     sharing,
     repo,
     publish: hub,
+    // The store is specced in store.spec.ts; nothing here may reach it.
+    storeHub: { list: noStore, module: noStore, submit: noStore, withdraw: noStore },
+    hubKeys: async () => [TEST_ONLY_MODULE_HUB_PUBLIC_KEY_SPKI],
     workload: k.workload,
     eventSink: k.eventSink,
     coreTools: () => k.registry.list().map((t) => t.name),

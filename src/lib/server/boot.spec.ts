@@ -20,6 +20,7 @@ vi.mock('../../../modules/index', () => ({
   bootstrapChatGateway: mocks.bootstrapChatGateway,
   ensureSystemModulesActive: async () => {},
   providePublishPort: () => {},
+  provideModuleStoreHub: () => {},
   startCompanyModules: async () => {},
 }))
 // The boot-time connection budget reads the live database; connection-budget.spec covers its arithmetic.
@@ -27,7 +28,7 @@ vi.mock('$lib/server/module-db-live', async (importOriginal) => ({
   ...(await importOriginal<typeof import('$lib/server/module-db-live')>()),
   assertLiveConnectionBudget: async () => {},
 }))
-vi.mock('$lib/server/module-hub/publish-port', () => ({ livePublishPort: () => ({}) }))
+vi.mock('$lib/server/module-hub/publish-port', () => ({ livePublishPort: () => ({}), liveModuleStoreHub: () => ({}) }))
 vi.mock('../core-modules/orchestrator/bootstrap', () => ({
   bootstrapOrchestrator: mocks.bootstrapOrchestrator,
 }))

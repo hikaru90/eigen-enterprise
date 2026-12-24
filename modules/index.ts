@@ -59,7 +59,7 @@ import { createRoadmapTools } from '../src/lib/core-modules/orchestrator/roadmap
 import { createWebTools } from '../src/lib/core-modules/orchestrator/web/tools'
 
 export { registerModuleTools, type WiredKernel } from '$lib/kernel/wiring'
-export { providePublishPort, startCompanyModules } from '../src/lib/core-modules/company-modules/live'
+export { provideModuleStoreHub, providePublishPort, startCompanyModules } from '../src/lib/core-modules/company-modules/live'
 export type { ChatGatewayBoot } from '../src/lib/core-modules/chat-gateway/index'
 
 /** The traces module's id (hikaru90/ee-mod-traces, an official module pinned in modules.lock.json: never imported here). */

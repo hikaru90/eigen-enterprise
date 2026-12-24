@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { helloManifest } from '$lib/kernel/module-host/testing/hello'
-import { wideningOf } from './widening'
+import { grantsOf, wideningOf } from './widening'
 
 describe('wideningOf (D13: what needs an admin’s own click)', () => {
   it('a first deploy always does; the same manifest never does', async () => {
@@ -46,5 +46,29 @@ describe('wideningOf (D13: what needs an admin’s own click)', () => {
     port.permissions.network = ['api.dataforseo.com:8443']
     expect(wideningOf(one, port)).toEqual(['permissions.network: api.dataforseo.com:8443'])
     expect(wideningOf(two, one)).toEqual([])
+  })
+})
+
+describe('grantsOf (what the store shows before a yes)', () => {
+  it('a first install: everything is new; an update marks only what it newly asks for', async () => {
+    const m = await helloManifest()
+    const own = [
+      { kind: 'tool', value: 'members.list' },
+      ...m.uses.events.map((value) => ({ kind: 'event', value })),
+    ]
+    expect(grantsOf(null, m)).toEqual(own.map((g) => ({ ...g, added: true })))
+    expect(grantsOf(m, m)).toEqual(own.map((g) => ({ ...g, added: false })))
+    const wider = structuredClone(m)
+    wider.permissions.background = true
+    wider.permissions.secrets.push('STRIPE_API_KEY')
+    wider.permissions.network = ['api.stripe.com:443']
+    expect(grantsOf(m, wider)).toEqual([
+      ...own.map((g) => ({ ...g, added: false })),
+      { kind: 'network', value: 'api.stripe.com:443', added: true },
+      { kind: 'secret', value: 'STRIPE_API_KEY', added: true },
+      { kind: 'background', value: '', added: true },
+    ])
+    // An update that drops something does not list it: it is no longer asked for.
+    expect(grantsOf(wider, m)).toEqual(own.map((g) => ({ ...g, added: false })))
   })
 })

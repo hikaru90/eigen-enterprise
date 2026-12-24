@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { MODULE_HUB_PATHS } from '$lib/module-hub/contract'
-import { TEST_ONLY_MODULE_HUB_PUBLIC_KEY_SPKI } from '../contracts/fixtures/module-hub-test-key'
-import { verifyReceipt } from '../contracts/module-receipt'
 import { HUB_PATHS, signHubRequest } from '$lib/contribute/contract'
+import { MODULE_HUB_PATHS } from '$lib/module-hub/contract'
+import { MODULE_STORE_PATHS, storeModuleAnswer, storeModulesAnswer, storeSubmissionsAnswer, storeSubmitAnswer } from '$lib/module-hub/store-wire'
 import { generateInstallKey } from '../contracts/fixtures/install-key'
 import { bundleOf, publishBody } from '../contracts/fixtures/module-hub-bundles'
+import { TEST_ONLY_MODULE_HUB_PUBLIC_KEY_SPKI } from '../contracts/fixtures/module-hub-test-key'
+import { verifyReceipt } from '../contracts/module-receipt'
 import { createMockHub } from './mock-hub-core'
 
 const NOW = Date.parse('2026-11-13T12:00:00Z')
@@ -83,5 +84,46 @@ describe('mock hub: module endpoints (the hub wire contract in memory, TEST-ONLY
     const receipt = 'answer' in out ? out.answer.receipt : null
     expect(verifyReceipt(receipt, [TEST_ONLY_MODULE_HUB_PUBLIC_KEY_SPKI])).toMatchObject({ ok: true })
     expect(hub.requests.at(-1)).toMatchObject({ method: 'POST', path, status: 201, body: expect.stringMatching(/^\(\d+ bytes\)$/) })
+  })
+})
+
+describe('mock hub: the module store (src/lib/module-hub/store-wire.ts)', () => {
+  it('submit, decline with a reason, approve, list, detail, withdraw; every answer parses against the wire contract', async () => {
+    const { hub, key, reg } = setup()
+    const other = generateInstallKey()
+    let at = NOW
+    const call = async (method: 'GET' | 'POST' | 'DELETE', path: string, body = '', by = key) => {
+      const out = await hub.receiveModules(method, path, signHubRequest({ method, path, body, installId: by.installId, privateKey: by.privateKey, now: ++at }), body)
+      return { status: out.status, answer: 'answer' in out ? out.answer : null }
+    }
+    const register = (k: typeof key) => hub.receive('POST', HUB_PATHS.register, {}, JSON.stringify({ ...(JSON.parse(reg) as object), install_id: k.installId, public_key: k.publicKey }))
+    const published = publishBody(bundleOf())
+    const sha = (JSON.parse(published) as { bundle_sha256: string }).bundle_sha256
+    const submit = JSON.stringify({ v: 1, module_id: 'hello', bundle_sha256: sha, publisher: 'Kindred' })
+
+    expect((await call('GET', MODULE_STORE_PATHS.modules)).status).toBe(401)
+    expect(register(key).status).toBe(201)
+    expect(register(other).status).toBe(201)
+    expect((await call('POST', MODULE_STORE_PATHS.submissions, submit)).status).toBe(404)
+    expect((await call('POST', MODULE_HUB_PATHS.publish, published)).status).toBe(201)
+    expect((await call('POST', MODULE_STORE_PATHS.submissions, submit, other)).status).toBe(404)
+    expect((await call('POST', MODULE_STORE_PATHS.submissions, submit.replace('}', ',"x":1}'))).status).toBe(400)
+
+    const first = await call('POST', MODULE_STORE_PATHS.submissions, submit)
+    expect(storeSubmitAnswer.parse(first.answer).submission).toMatchObject({ module_id: 'hello', state: 'waiting', reason: null })
+    expect((await call('POST', MODULE_STORE_PATHS.submissions, submit)).status).toBe(200)
+    // Not approved: nobody finds it.
+    expect(storeModulesAnswer.parse((await call('GET', MODULE_STORE_PATHS.modules)).answer).modules).toEqual([])
+    expect((await call('GET', MODULE_STORE_PATHS.module('hello'))).status).toBe(404)
+    expect(() => hub.decideSubmission('hello', 'declined')).toThrow(/reason/)
+
+    hub.decideSubmission('hello', 'approved')
+    expect(storeModulesAnswer.parse((await call('GET', MODULE_STORE_PATHS.modules, '', other)).answer).modules).toMatchObject([{ module_id: 'hello', mine: false, bundle_sha256: sha }])
+    expect(storeModuleAnswer.parse((await call('GET', MODULE_STORE_PATHS.module('hello'))).answer)).toMatchObject({ module: { mine: true }, receipt: { bundleSha256: sha } })
+    expect(storeSubmissionsAnswer.parse((await call('GET', MODULE_STORE_PATHS.submissions, '', other)).answer).submissions).toEqual([])
+
+    expect((await call('DELETE', MODULE_STORE_PATHS.module('hello'), '', other)).status).toBe(403)
+    expect((await call('DELETE', MODULE_STORE_PATHS.module('hello'))).status).toBe(200)
+    expect((await call('GET', MODULE_STORE_PATHS.module('hello'))).status).toBe(404)
   })
 })

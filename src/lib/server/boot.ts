@@ -14,6 +14,7 @@ import {
   bootstrapChatGateway,
   bootstrapKernel,
   ensureSystemModulesActive,
+  provideModuleStoreHub,
   providePublishPort,
   startCompanyModules,
   type BootstrapKernelOptions,
@@ -173,7 +174,9 @@ async function composeApp(options: AppBootOptions): Promise<AppBoot> {
   // The company's own modules (plan/phase-upgrades-u2.md §4): their tools and sockets.
   if (!building && (options.companyModules?.start ?? true)) {
     // The box's hub client (stream C): publish, run reports, bundle re-fetch after a restore.
-    providePublishPort((await import('$lib/server/module-hub/publish-port')).livePublishPort())
+    const hub = await import('$lib/server/module-hub/publish-port')
+    providePublishPort(hub.livePublishPort())
+    provideModuleStoreHub(hub.liveModuleStoreHub())
     void startCompanyModules(kernel.registry).catch((err: unknown) => {
       console.error('[modules] could not start the company modules at boot:', err)
     })

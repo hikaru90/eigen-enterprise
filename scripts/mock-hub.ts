@@ -12,6 +12,9 @@
  *                              first: method, path, install id, the raw body,
  *                              whether its signature held, the answer.
  *
+ * Test-only review (Cloud's Ops › Modules):
+ *   POST /__mock-hub/store/decide {module_id, state: approved | declined, reason?} → { submission }
+ *
  * Run: `tsx scripts/mock-hub.ts` (MOCK_HUB_PORT, default 5198).
  */
 import http from 'node:http'
@@ -35,6 +38,15 @@ const server = http.createServer((req, res) => {
   req.setEncoding('utf8')
   req.on('data', (chunk: string) => (raw += chunk))
   req.on('end', () => {
+    if (method === 'POST' && path === '/__mock-hub/store/decide') {
+      try {
+        const d = JSON.parse(raw) as { module_id: string; state: 'approved' | 'declined'; reason?: string }
+        send(200, { submission: hub.decideSubmission(d.module_id, d.state, d.reason ?? null) })
+      } catch (err) {
+        send(400, { error: err instanceof Error ? err.message : String(err) })
+      }
+      return
+    }
     if (isModulePath(path)) {
       hub
         .receiveModules(method, path, req.headers, raw)

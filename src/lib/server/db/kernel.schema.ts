@@ -83,6 +83,8 @@ export const kernelApprovalMode = pgTable('kernel_approval_mode', {
 export const kernelModules = pgTable('kernel_modules', {
   id: text('id').primaryKey(),
   ownerUserId: text('owner_user_id').notNull(),
+  /** Made on this server, or installed from the module store (migration 0305). */
+  origin: text('origin', { enum: ['own', 'store'] }).default('own').notNull(),
   manifest: jsonb('manifest'),
   receipt: jsonb('receipt'),
   commit: text('commit'),

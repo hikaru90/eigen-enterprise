@@ -22,7 +22,7 @@ import {
  *   hub's problems.
  */
 
-export type HubCall = { method: 'GET' | 'POST' | 'PUT'; path: string; body: string; headers: Record<string, string> }
+export type HubCall = { method: 'GET' | 'POST' | 'PUT' | 'DELETE'; path: string; body: string; headers: Record<string, string> }
 export type HubAnswer = { status: number; body: Uint8Array }
 /** Throws on a network failure (no answer). */
 export type ModuleHubTransport = (req: HubCall) => Promise<HubAnswer>
@@ -78,7 +78,7 @@ function origin(value: string | undefined): string {
 
 const text = (a: HubAnswer) => new TextDecoder().decode(a.body)
 
-function json(a: HubAnswer): unknown {
+export function hubJson(a: HubAnswer): unknown {
   try {
     return JSON.parse(text(a))
   } catch {
@@ -86,10 +86,15 @@ function json(a: HubAnswer): unknown {
   }
 }
 
+/** The sentence the hub answered with ({error}), bounded; null when it sent none. */
+export function hubSentence(a: HubAnswer): string | null {
+  const body = hubJson(a)
+  return body && typeof body === 'object' && typeof (body as { error?: unknown }).error === 'string' ? (body as { error: string }).error.slice(0, 300) : null
+}
+
 /** The hub's own words, bounded. */
 function hubSaid(a: HubAnswer): string {
-  const body = json(a)
-  const said = body && typeof body === 'object' && typeof (body as { error?: unknown }).error === 'string' ? (body as { error: string }).error : text(a).trim()
+  const said = hubSentence(a) ?? text(a).trim()
   return `The module hub answered HTTP ${a.status}${said ? `: ${said.slice(0, 300)}` : ''}`
 }
 
@@ -99,7 +104,7 @@ function failure(a: HubAnswer): PublishPortError {
   }
   if (a.status === 403) return new PublishPortError('hub_revoked', `The module hub refuses this install, so its modules can't be published. ${hubSaid(a)}`, { status: 403 })
   if (a.status === 404) return new PublishPortError('hub_not_found', hubSaid(a), { status: 404 })
-  const refusal = hubRefusalAnswer.safeParse(json(a))
+  const refusal = hubRefusalAnswer.safeParse(hubJson(a))
   if (refusal.success) {
     const list = refusal.data.problems.map((p) => `${p.check}${p.path ? ` ${p.path}${p.line ? `:${p.line}` : ''}` : ''}: ${p.message}`).join('; ')
     return new PublishPortError('hub_refused', `The module hub refused it (HTTP ${a.status}): ${list}`, { status: a.status, problems: refusal.data.problems })
@@ -107,7 +112,10 @@ function failure(a: HubAnswer): PublishPortError {
   return new PublishPortError('hub_refused', hubSaid(a), { status: a.status })
 }
 
-export function createHubPublishPort(deps: HubPublishClientDeps): PublishPort {
+/** One signed call to the hub (publish and the module store share it). */
+export type SignedHubCall = (method: HubCall['method'], path: string, body: string) => Promise<HubAnswer>
+
+export function createSignedHubCall(deps: Pick<HubPublishClientDeps, 'hubUrl' | 'identity' | 'transport' | 'appVersion' | 'now'>): SignedHubCall {
   async function send(hub: ModuleHubTransport, req: HubCall): Promise<HubAnswer> {
     try {
       return await hub(req)
@@ -124,7 +132,7 @@ export function createHubPublishPort(deps: HubPublishClientDeps): PublishPort {
   }
 
   /** One signed call; on a 401, register and send it once more (a new signature, never a replay). */
-  async function call(method: HubCall['method'], path: string, body: string): Promise<HubAnswer> {
+  return async (method, path, body) => {
     const hub = deps.transport(origin(deps.hubUrl()))
     const key = await deps.identity()
     const signed = (): HubCall => ({
@@ -140,7 +148,10 @@ export function createHubPublishPort(deps: HubPublishClientDeps): PublishPort {
     if (again.status === 401) throw new PublishPortError('hub_refused', `The module hub does not accept this install's signature. ${hubSaid(again)}`, { status: 401 })
     return again
   }
+}
 
+export function createHubPublishPort(deps: HubPublishClientDeps): PublishPort {
+  const call = createSignedHubCall(deps)
   return {
     async publish(req) {
       const body = JSON.stringify(
@@ -158,7 +169,7 @@ export function createHubPublishPort(deps: HubPublishClientDeps): PublishPort {
       )
       const res = await call('POST', MODULE_HUB_PATHS.publish, body)
       if (res.status !== 200 && res.status !== 201) throw failure(res)
-      const answer = hubPublishAnswer.safeParse(json(res))
+      const answer = hubPublishAnswer.safeParse(hubJson(res))
       if (!answer.success) throw new PublishPortError('hub_refused', `The module hub's receipt is not a receipt: ${answer.error.issues[0]?.message ?? 'invalid'}`, { status: res.status })
       const r = answer.data.receipt
       const expected = { moduleId: req.moduleId, version: req.version, commit: req.commit, bundleSha256: req.bundleSha256, manifestSha256: manifestSha256(req.manifest) }
@@ -171,7 +182,7 @@ export function createHubPublishPort(deps: HubPublishClientDeps): PublishPort {
       const body = JSON.stringify(hubModuleRunV1.parse({ v: 1, bundle_sha256: report.bundleSha256, state: report.state }))
       const res = await call('PUT', MODULE_HUB_PATHS.run(report.moduleId), body)
       if (res.status !== 200) throw failure(res)
-      const answer = hubRunAnswer.safeParse(json(res))
+      const answer = hubRunAnswer.safeParse(hubJson(res))
       if (!answer.success) throw new PublishPortError('hub_refused', `The module hub's run answer is not one: ${answer.error.issues[0]?.message ?? 'invalid'}`, { status: 200 })
       return answer.data
     },

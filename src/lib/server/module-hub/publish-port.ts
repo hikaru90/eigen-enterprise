@@ -1,4 +1,4 @@
-import type { HubSigner } from '../../core-modules/company-modules/publish/client'
+import type { HubPublishClientDeps, HubSigner } from '../../core-modules/company-modules/publish/client'
 import type { PublishPort } from '../../core-modules/company-modules/publish/port'
 import { APP_VERSION } from '$lib/app-version'
 import { hubRegisterV1, signHubRequest } from '$lib/contribute/contract'
@@ -7,6 +7,7 @@ import type { ContributeInstallIdentity, ContributeInstallKey } from '$lib/ports
 import { env } from '$lib/server/env/private-env'
 import { CORE_API_VERSION } from '../../../../contracts/core-api-version'
 import { createHubPublishPort, fetchModuleHubTransport } from '../../core-modules/company-modules/publish/client'
+import { createModuleStoreHub, type ModuleStoreHub } from '../../core-modules/company-modules/store-hub'
 
 /**
  * The live PublishPort of a box (plan/phase-upgrades-u2.md §6, §8), composed
@@ -35,16 +36,26 @@ async function identity(): Promise<HubSigner> {
   return installSigner(await contribute.installKey())
 }
 
+const deps: HubPublishClientDeps = {
+  hubUrl: () => env.MODULE_HUB_URL,
+  identity,
+  transport: (origin) => fetchModuleHubTransport(origin),
+  appVersion: APP_VERSION,
+  coreApi: CORE_API_VERSION,
+  now: () => new Date(),
+}
+
 let port: PublishPort | null = null
 
 export function livePublishPort(): PublishPort {
-  port ??= createHubPublishPort({
-    hubUrl: () => env.MODULE_HUB_URL,
-    identity,
-    transport: (origin) => fetchModuleHubTransport(origin),
-    appVersion: APP_VERSION,
-    coreApi: CORE_API_VERSION,
-    now: () => new Date(),
-  })
+  port ??= createHubPublishPort(deps)
   return port
+}
+
+let storeHub: ModuleStoreHub | null = null
+
+/** The module store on the same hub, with the same identity (one instance: it keeps the store's list for a few minutes). */
+export function liveModuleStoreHub(): ModuleStoreHub {
+  storeHub ??= createModuleStoreHub(deps)
+  return storeHub
 }

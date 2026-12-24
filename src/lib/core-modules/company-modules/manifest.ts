@@ -19,6 +19,13 @@ export const COMPANY_MODULES_TOOLS = [
   'modules.deploy',
   'modules.remove',
   'modules.accept_sharing',
+  'modules.store_list',
+  'modules.store_get',
+  'modules.store_install',
+  'modules.import',
+  'modules.store_add',
+  'modules.store_withdraw',
+  'modules.secret_set',
 ]
 
 /**
@@ -32,8 +39,8 @@ export const companyModulesManifest: ModuleManifest = {
   id: COMPANY_MODULES_MODULE_ID,
   name: 'Modules',
   internal: true,
-  version: '0.2.0',
-  description: 'Modules built for this company: their code, tests, publishing and deploys.',
+  version: '0.3.0',
+  description: 'Modules built for this company (their code, tests, publishing and deploys) and the module store.',
   toolNamespaces: [COMPANY_MODULES_MODULE_ID, 'modules'],
   tools: COMPANY_MODULES_TOOLS,
   permissions: { roles: ['admin', 'member', 'agent'] },

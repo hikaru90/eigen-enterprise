@@ -31,12 +31,18 @@ export type CompanyModuleState = (typeof COMPANY_MODULE_STATES)[number]
 /** A deploy waiting for an admin's own click; `widens` names what it would newly grant (D13), e.g. `permissions.network: api.example.com:443`. */
 export type PendingDeploy = { commit: string; by: string; at: string; widens?: string[] }
 
+/** Where a module came from: made on this server (scaffolded or imported), or installed from the module store. */
+export const MODULE_ORIGINS = ['own', 'store'] as const
+export type ModuleOrigin = (typeof MODULE_ORIGINS)[number]
+
 /** One row of `kernel_modules`. */
 export type ModuleRecord = {
   /** The module's local id (`hello`); its kernel id is `x-hello`. */
   id: string
   /** The box-side owner (D4): the person who scaffolded it; a background call acts as them. */
   ownerUserId: string
+  /** Never changes: a store module can't overwrite an own one, nor the other way around. */
+  origin: ModuleOrigin
   /** The deployed manifest (null until the first deploy). */
   manifest: ModuleManifestV1 | null
   /** The receipt of the deployed commit (null until the first deploy). */
@@ -185,6 +191,8 @@ export type ModuleWorkloadPort = {
   /** ee's egress proxy for the module (approved hosts): what it lets through now, last connections and refusals. */
   egress(id: string): Promise<ModuleEgressAnswer>
   remove(id: string, body: { author: string }): Promise<ModuleView>
+  /** Keeps a secret the module's receipted manifest declares; ee restarts the module with it. */
+  setSecret(id: string, body: { name: string; value: string; author: string }): Promise<void>
 }
 
 /** Looks up a member as a person a module may act as in the background (its owner). */

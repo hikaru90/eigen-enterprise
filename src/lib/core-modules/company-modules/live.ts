@@ -16,10 +16,11 @@ import { isCompanyModuleName } from '$lib/kernel/manifest-schema'
 import type { ActivationStore, ModuleRegistry } from '$lib/kernel/modules'
 import type { KernelRegistry } from '$lib/kernel/registry'
 import { moduleBundles } from './bundles'
-import { eeModuleWorkload, NO_EE_SENTENCE } from './ee-workload'
+import { eeModuleWorkload, NO_EE_SENTENCE, trustedModuleHubKeys } from './ee-workload'
 import { HUB_NOT_CONFIGURED_SENTENCE, PublishPortError, type PublishPort } from './ports'
 import { MODULE_REPO_DIR, ModuleRepo } from './repo'
 import { CompanyModules } from './service'
+import { STORE_NOT_CONFIGURED_SENTENCE, type ModuleStoreHub } from './store-hub'
 
 /**
  * The live wiring of the company's own modules (plan/phase-upgrades-u2.md §4,
@@ -52,6 +53,18 @@ const unwiredPublish: PublishPort = {
   publish: async () => Promise.reject(notWired()),
   reportRun: async () => Promise.reject(notWired()),
   fetchBundle: async () => Promise.reject(notWired()),
+}
+
+let storeHub: ModuleStoreHub | null = null
+
+/** The box's module store client, handed in by the composition root like the publish client. */
+export function provideModuleStoreHub(hub: ModuleStoreHub): void {
+  storeHub = hub
+}
+
+function wiredStoreHub(): ModuleStoreHub {
+  if (!storeHub) throw new KernelError('hub_unavailable', STORE_NOT_CONFIGURED_SENTENCE, { reason: 'not_configured' })
+  return storeHub
 }
 
 /** The company data repo as `data.*` and system.yaml write it (the live GitEngine). */
@@ -151,6 +164,13 @@ export function liveCompanyModules(kernel: CompanyModulesKernel): LiveCompanyMod
       sharing: new DbSharingStore(kernel.db),
       repo,
       publish: hub,
+      storeHub: {
+        list: async () => wiredStoreHub().list(),
+        module: async (id) => wiredStoreHub().module(id),
+        submit: async (input) => wiredStoreHub().submit(input),
+        withdraw: async (id) => wiredStoreHub().withdraw(id),
+      },
+      hubKeys: () => trustedModuleHubKeys(),
       workload,
       eventSink: kernel.eventSink,
       coreTools: () => kernel.registry.list().filter((t) => !isCompanyModuleName(t.module)).map((t) => t.name),

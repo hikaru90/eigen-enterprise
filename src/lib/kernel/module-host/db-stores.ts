@@ -45,6 +45,7 @@ function toRecord(r: ModuleRow): ModuleRecord {
   return {
     id: r.id,
     ownerUserId: r.ownerUserId,
+    origin: r.origin,
     manifest: (r.manifest as ModuleManifestV1 | null) ?? null,
     receipt: (r.receipt as ModuleReceiptV1 | null) ?? null,
     commit: r.commit,
@@ -63,6 +64,7 @@ function toRow(r: ModuleRecord) {
   return {
     id: r.id,
     ownerUserId: r.ownerUserId,
+    origin: r.origin,
     manifest: r.manifest,
     receipt: r.receipt,
     commit: r.commit,

@@ -21,6 +21,8 @@ import { CORE_API_VERSION } from '../../../../contracts/core-api-version'
 import { kernelModuleId, manifestCatalogGaps, satisfiesCoreApi } from '../../../../contracts/module-manifest'
 import { hubKernelError, type PublishPort } from './ports'
 import { scaffoldFiles, type ScaffoldInput } from './scaffold'
+import { ModuleStoreService, newRecord } from './store'
+import type { ModuleStoreHub } from './store-hub'
 import { wideningOf } from './widening'
 
 /**
@@ -36,6 +38,10 @@ export type CompanyModulesRuntime = {
   sharing: SharingStore
   repo: ModuleRepo
   publish: PublishPort
+  /** The module store on the hub (store-hub.ts). */
+  storeHub: ModuleStoreHub
+  /** The hub keys this server trusts receipts under (ee's `settings.moduleHub`, set only by root). */
+  hubKeys: () => Promise<readonly string[]>
   workload: ModuleWorkloadPort
   eventSink: EventSink
   /** The registry's core tool names (what `uses.tools` may name on this box). */
@@ -51,6 +57,8 @@ export type ModuleListItem = {
   kernelModuleId: string
   name: string
   version: string | null
+  /** Made on this server, or installed from the module store. */
+  origin: ModuleRecord['origin']
   state: ModuleRecord['state']
   sentence: string | null
   owner: string
@@ -68,6 +76,7 @@ function item(r: ModuleRecord): ModuleListItem {
     kernelModuleId: kernelModuleId(r.id),
     name: r.manifest?.name ?? r.id,
     version: r.manifest?.version ?? null,
+    origin: r.origin,
     state: r.state,
     sentence: r.reason,
     owner: r.ownerUserId,
@@ -80,7 +89,12 @@ function item(r: ModuleRecord): ModuleListItem {
 const isAdminPerson = (p: ToolPrincipal) => isDirectHuman(p) && p.roles.includes('admin')
 
 export class CompanyModules {
-  constructor(private readonly rt: CompanyModulesRuntime) {}
+  /** The module store: browse, install, import, add, take out (store.ts). */
+  readonly store: ModuleStoreService
+
+  constructor(private readonly rt: CompanyModulesRuntime) {
+    this.store = new ModuleStoreService(rt, (by, id, commit) => this.publish(by, id, commit))
+  }
 
   async list(): Promise<{ modules: ModuleListItem[]; sharing: SharingAcceptance | null }> {
     return { modules: (await this.rt.store.list()).map(item), sharing: await this.rt.sharing.get() }
@@ -137,7 +151,7 @@ export class CompanyModules {
     commit: string | undefined,
     path: string | undefined,
   ): Promise<{ commit: string | null; tree: TreeEntry[] } | { commit: string | null; path: string; content: string }> {
-    await this.record(id)
+    await this.ownRecord(id)
     const at = commit ?? null
     if (path === undefined) return { commit: at, tree: await this.rt.repo.tree(id, at) }
     return { commit: at, path, content: await this.rt.repo.read(id, path, at) }
@@ -150,44 +164,30 @@ export class CompanyModules {
     }
     for (const f of files) await this.rt.repo.writeFile(input.id, f.path, f.content)
     const { commit } = await this.rt.repo.commit(input.id, `Scaffold ${input.name}`, await this.rt.authorOf(by.id))
-    await this.rt.store.create({
-      id: input.id,
-      ownerUserId: by.id,
-      manifest: null,
-      receipt: null,
-      commit: null,
-      bundleSha256: null,
-      state: 'unpublished',
-      reason: null,
-      stateSince: new Date().toISOString(),
-      firstDeployedAt: null,
-      deployedFrom: null,
-      deployedBy: null,
-      pendingDeploy: null,
-    })
+    await this.rt.store.create(newRecord(input.id, by.id, 'own'))
     return { id: input.id, commit, files: files.map((f) => f.path) }
   }
 
   async writeFile(id: string, path: string, content: string): Promise<{ id: string; path: string }> {
-    await this.record(id)
+    await this.ownRecord(id)
     await this.rt.repo.writeFile(id, path, content)
     return { id, path }
   }
 
   async deleteFile(id: string, path: string): Promise<{ id: string; path: string }> {
-    await this.record(id)
+    await this.ownRecord(id)
     await this.rt.repo.deleteFile(id, path)
     return { id, path }
   }
 
   async commit(by: ToolPrincipal, id: string, message: string): Promise<{ id: string; commit: string; changed: boolean }> {
-    await this.record(id)
+    await this.ownRecord(id)
     return { id, ...(await this.rt.repo.commit(id, message, await this.rt.authorOf(by.id))) }
   }
 
   /** §6: publish before run. Needs the owner's one-time sharing OK; the same commit publishes once. */
   async publish(by: ToolPrincipal, id: string, commit: string): Promise<PublishedVersion> {
-    const record = await this.record(id)
+    const record = await this.ownRecord(id)
     if (!(await this.rt.sharing.get())) {
       throw new KernelError(
         'module_sharing_not_accepted',
@@ -305,6 +305,40 @@ export class CompanyModules {
       throw new KernelError('human_decision_required', 'Only the owner, at their own keyboard, gives the sharing OK.')
     }
     return this.rt.sharing.accept(by.id)
+  }
+
+  /**
+   * A value for a secret the deployed manifest declares, kept in ee's sealed store like every
+   * module secret (ee gives it to the module's process only and restarts it). It is typed by an
+   * admin, never passed on by an agent, and goes nowhere but to ee.
+   */
+  async setSecret(by: ToolPrincipal, id: string, name: string, value: string): Promise<{ id: string; name: string; set: true }> {
+    if (!isAdminPerson(by)) {
+      throw new KernelError('human_decision_required', 'Only an admin, at their own keyboard, sets a key.', { module: id })
+    }
+    const record = await this.record(id)
+    if (!record.commit || !record.manifest) {
+      throw new KernelError('module_not_running', `“${id}” is not installed yet. Install it first, then set its keys.`, { module: id })
+    }
+    const declared = record.manifest.permissions.secrets
+    if (!declared.includes(name)) {
+      throw new KernelError(
+        'module_use_undeclared',
+        declared.length === 0 ? `${record.manifest.name} asks for no keys.` : `${record.manifest.name} does not ask for that key. It asks for: ${declared.join(', ')}.`,
+        { module: id, declared },
+      )
+    }
+    await this.rt.workload.setSecret(id, { name, value, author: by.id })
+    return { id, name, set: true }
+  }
+
+  /** A module made here. One from the store has no code in the module repo: it is changed by its publisher only. */
+  private async ownRecord(id: string): Promise<ModuleRecord> {
+    const r = await this.record(id)
+    if (r.origin === 'store') {
+      throw new KernelError('invalid_input', `${r.manifest?.name ?? id} comes from the module store, so it can't be opened, changed or published here.`, { module: id })
+    }
+    return r
   }
 
   private async record(id: string): Promise<ModuleRecord> {
