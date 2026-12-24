@@ -63,4 +63,6 @@
 // 1.22.0: dates.parse (a date in plain language → the date); the UI kit's Input of type date / datetime-local is the app's
 // date picker and NativeSelect opens the app's own menu — same props, so no module changes; additive.
 // 1.23.0: kernel.release_status gains `plan` (the update a hosted server installs by itself, and when); additive.
-export const CORE_API_VERSION = '1.23.0'
+// 1.24.0: the module store — modules.store_list, store_get, store_install, import, store_add, store_withdraw and
+// secret_set, modules.list gains `origin`; contracts/module-hub-catalog.json for the hub; additive.
+export const CORE_API_VERSION = '1.24.0'

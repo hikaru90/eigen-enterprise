@@ -1,6 +1,6 @@
 import type { CoreApiLock, LockedTool } from './lock'
 import { describe, expect, it } from 'vitest'
-import { checkLock, LOCK_PATH, SDK_PATH, writeLock, type GateFiles } from './gate'
+import { checkLock, HUB_CATALOG_PATH, hubCatalogOf, LOCK_PATH, SDK_PATH, writeLock, type GateFiles } from './gate'
 import { serializeLock } from './lock'
 import { generateSdk } from './sdk-gen'
 
@@ -31,6 +31,7 @@ const committed = (lock: CoreApiLock) =>
   memoryFiles({
     [LOCK_PATH]: serializeLock(lock),
     [SDK_PATH]: generateSdk(JSON.parse(serializeLock(lock))),
+    [HUB_CATALOG_PATH]: hubCatalogOf(lock, []),
   })
 const base = { deprecations: [], withdrawals: [], release: '0.5.40', today: '2026-11-24' }
 
@@ -99,5 +100,26 @@ describe('contract:lock', () => {
     const files = memoryFiles()
     expect(writeLock({ ...base, current: lockOf('x.a'), files }).ok).toBe(true)
     expect(files.store.get(LOCK_PATH)).toBe(serializeLock(lockOf('x.a')))
+  })
+})
+
+describe('the module hub catalog', () => {
+  it('is written with the lock, names what is deprecated, and a stale one fails the check', () => {
+    const files = committed(lockOf('x.a'))
+    const deprecations = [
+      { item: 'tool:x.a', since: '0.5.40', sinceDate: '2026-11-24', replacement: 'tool:x.b', howToMigrate: 'call x.b' },
+    ]
+    const input = { ...base, deprecations, current: lockOf('x.b', 'x.a'), files }
+    expect(writeLock(input).ok).toBe(true)
+    expect(JSON.parse(files.store.get(HUB_CATALOG_PATH)!)).toEqual({
+      coreApi: '1.0.0',
+      tools: ['x.a', 'x.b'],
+      events: [],
+      slots: [],
+      deprecated: ['tool:x.a'],
+    })
+    expect(checkLock(input).ok).toBe(true)
+    files.store.set(HUB_CATALOG_PATH, '{}\n')
+    expect(checkLock(input).problems).toEqual([expect.stringContaining('module-hub-catalog.json')])
   })
 })

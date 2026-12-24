@@ -1,5 +1,5 @@
 {
-  "coreApi": "1.23.0",
+  "coreApi": "1.24.0",
   "events": [
     {
       "module": "members",
