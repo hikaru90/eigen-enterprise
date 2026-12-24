@@ -45,6 +45,8 @@ vi.mock('$lib/server/boot', () => ({
       execute: async (name: string) => {
         if (name === 'kernel.module_list') return []
         if (name === 'kernel.module_data_list') return { modules: [] }
+        if (name === 'kernel.module_release_status') return { modules: [] }
+        if (name === 'modules.list') return { modules: [], sharing: null }
         if (name === 'kernel.module_subscriptions') return { modules: [] }
         if (name === 'settings.oauth_apps_get') return { origin: 'http://x', providers: [] }
         throw new Error(`the guarded loads checked here only list modules, their subscriptions and sign-in apps, not ${name}`)

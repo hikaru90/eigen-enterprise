@@ -1,12 +1,17 @@
 import { m } from '$lib/paraglide/messages.js'
 import type { Actions, PageServerLoad } from './$types'
-import { randomUUID } from 'node:crypto'
 import { fail } from '@sveltejs/kit'
 import { SWITCHABLE_INTERNAL_MODULE_IDS } from '$lib/kernel/admin-tools'
 import { KernelError } from '$lib/kernel/errors'
 import { isCompanyModuleName } from '$lib/kernel/manifest-schema'
-import type { ToolContext } from '$lib/kernel/types'
+import type {
+  ImportedModule,
+  StoreDetail,
+  StoreEntry,
+} from '../../../../lib/core-modules/company-modules/store-types'
+import { kernelModuleId } from '../../../../../contracts/module-manifest'
 import { requireCapability } from '$lib/server/auth/require-capability'
+import { getUserRole } from '$lib/server/auth/user-role'
 import { appKernel } from '$lib/server/boot'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
 import { ownerRun } from '$lib/server/website/owner-run'
@@ -15,13 +20,18 @@ import type { ModuleSubscriptionStatus } from '$lib/module-host/subscriptions'
 import type { ModuleReleaseStatus } from '$lib/module-host/boot'
 import { compareVersions } from '$lib/changelog'
 import type { ErrorReport } from '$lib/errors/agent-report'
+import { MODULE_FILE_MAX_BYTES } from './module-file'
+import { loadOwnModules, loadStore, personCtx, plainRefusal, type OwnModules, type StoreView } from './modules-data.server'
 
 /**
  * Settings → Modules (called Plugins until 2026-12-24; ids and test ids still say
- * plugin): every module with a sidebar entry — on or off, who needs whom, a
- * switch, the version that runs, and a newer or the previous version of one
- * module installed on its own. The core (the kernel and the internal modules)
- * is one line: it cannot be switched off. Owner and admins only.
+ * plugin), two views. Installed: every module with a sidebar entry — on or
+ * off, who needs whom, a switch, the version that runs, and a newer or the
+ * previous version of one module installed on its own; and every module added
+ * from the store, from a file or by the assistant (modules.*). The core (the
+ * kernel and the internal modules) is one line: it cannot be switched off.
+ * Store (`?view=store`): what the module store offers, installing from it, and
+ * adding a module to it (modules.store_*). Owner and admins only.
  *
  * Every read and switch goes through the kernel registry (kernel.module_list
  * / module_activate / module_deactivate) as the signed-in person — the path
@@ -47,12 +57,7 @@ type ListedModule = {
   requiredBy: string[]
 }
 
-/**
- * Where a plugin comes from. Official plugins ship with eigenEnterprise and
- * are only ever switched on or off (never removed or edited); a company's own
- * plugins are added alongside them (phase-extensions) — not built yet, so the
- * kernel knows only official ones today.
- */
+/** Where a module comes from: official ones ship with eigenEnterprise; `company` ones were added on this server. */
 export type PluginOrigin = 'official' | 'company'
 
 export type PluginRef = { id: string; name: string; active: boolean }
@@ -102,6 +107,12 @@ export /** `kept`: the company's books, which the law asks to keep: never delete
 type RemovedModuleData = { moduleId: string; tables: number; bytes: number; kept: boolean }
 
 export type PluginsData = {
+  view: 'installed' | 'store'
+  /** The one-time sharing OK is the owner's alone. */
+  isOwner: boolean
+  own: OwnModules
+  /** Streamed, so the page never waits for the store; null on the Installed view. */
+  store: Promise<StoreView> | null
   plugins: PluginRow[]
   core: { id: string; name: string; release: ModuleRelease | null }[]
   removedData: RemovedModuleData[]
@@ -121,12 +132,7 @@ function releasesOf(status: ModuleReleaseStatus): Map<string, ModuleRelease> {
   return out
 }
 
-function personCtx(user: { id: string }): ToolContext {
-  // Callers passed requireCapability first: owner or admin.
-  return { principal: { id: user.id, kind: 'human', roles: ['admin'] }, requestId: randomUUID() }
-}
-
-export const load: PageServerLoad = async ({ locals }): Promise<PluginsData> => {
+export const load: PageServerLoad = async ({ locals, url }): Promise<PluginsData> => {
   const { user } = await requireCapability(locals, 'modules.manage', REASON)
   const kernel = await appKernel()
   const listed = (await kernel.registry.execute(
@@ -162,7 +168,13 @@ export const load: PageServerLoad = async ({ locals }): Promise<PluginsData> => 
     name: byId.get(id)?.name ?? id,
     active: byId.get(id)?.active === true,
   })
+  const view = url.searchParams.get('view') === 'store' ? 'store' : 'installed'
+  const [own, role] = await Promise.all([loadOwnModules(user, view === 'installed'), getUserRole(user.id)])
   return {
+    view,
+    isOwner: role === 'owner',
+    own,
+    store: view === 'store' ? loadStore(user) : null,
     // A switchable internal module (a makers' former hub, the demo seed) is listed as a plugin while it
     // is on, so an admin can switch it off here; once off it is gone from this page.
     plugins: listed
@@ -265,7 +277,8 @@ async function deleteData({ locals, request }: Parameters<Actions[string]>[0]) {
 /**
  * The newest released version of every official module that runs, where it is newer than what runs.
  * Asked only on the person's click: each module is one request to where it releases. A module that
- * could not be asked is named with its reason; the others still answer.
+ * could not be asked is named with its reason; the others still answer. Added modules are asked for in
+ * the store, all at once.
  */
 async function checkVersions({ locals }: Parameters<Actions[string]>[0]) {
   const { user } = await requireCapability(locals, 'modules.manage', REASON)
@@ -295,7 +308,15 @@ async function checkVersions({ locals }: Parameters<Actions[string]>[0]) {
       }
     }),
   )
-  return { action: 'checkVersions' as const, ok: true as const, newer, failed }
+  let storeFailed: ErrorReport | null = null
+  const added = new Set(kernel.modules.list().map((mod) => mod.id).filter(isCompanyModuleName))
+  if (added.size > 0) {
+    const store = await loadStore(user)
+    if (store.ok) {
+      for (const entry of store.modules) if (entry.action === 'update') newer[kernelModuleId(entry.id)] = entry.version
+    } else storeFailed = { error: store.error, agent: store.agent }
+  }
+  return { action: 'checkVersions' as const, ok: true as const, newer, failed, storeFailed }
 }
 
 /** Installs a version of one module, or goes back to the one before: the click is the person's approval. */
@@ -324,7 +345,134 @@ async function changeVersion(action: 'install' | 'goBack', { locals, request }: 
   }
 }
 
+type OwnAction = 'acceptSharing' | 'deploy' | 'remove' | 'secretSet' | 'storeAdd' | 'storeDetail' | 'storeInstall' | 'storeWithdraw'
+
+/** What each action runs, the form fields it needs, and what the person was doing. */
+const OWN: Record<OwnAction, { tool: string; fields: readonly string[]; attempted: string }> = {
+  acceptSharing: {
+    tool: 'modules.accept_sharing',
+    fields: [],
+    attempted: 'Agreeing that modules shared from here are open source (Settings → Modules)',
+  },
+  deploy: { tool: 'modules.deploy', fields: ['id', 'commit'], attempted: 'Starting a version of an added module (Settings → Modules)' },
+  remove: { tool: 'modules.remove', fields: ['id'], attempted: 'Removing an added module (Settings → Modules)' },
+  secretSet: { tool: 'modules.secret_set', fields: ['id', 'name', 'value'], attempted: 'Saving a key of a module (Settings → Modules)' },
+  storeAdd: {
+    tool: 'modules.store_add',
+    fields: ['id', 'publisher'],
+    attempted: 'Sending a module to the store (Settings → Modules › Store)',
+  },
+  storeDetail: {
+    tool: 'modules.store_get',
+    fields: ['id'],
+    attempted: 'Reading what a module from the store may do (Settings → Modules › Store)',
+  },
+  storeInstall: {
+    tool: 'modules.store_install',
+    fields: ['id', 'version'],
+    attempted: 'Installing a module from the store (Settings → Modules › Store)',
+  },
+  storeWithdraw: {
+    tool: 'modules.store_withdraw',
+    fields: ['id'],
+    attempted: 'Taking a module out of the store (Settings → Modules › Store)',
+  },
+}
+
+/**
+ * One modules.* tool run for the person's click, which is their decision: a gated deploy or the always-ask
+ * removal is approved by it. `moduleId` in the answer is the module's id on this page (x-<id>). A key's
+ * value goes to the tool only, never into the report.
+ */
+async function runOwn<T>(
+  action: OwnAction,
+  { locals, request }: Parameters<Actions[string]>[0],
+  prepare: (user: { id: string }, input: Record<string, string>) => Promise<Record<string, string>> = async (_user, input) => input,
+) {
+  const { user } = await requireCapability(locals, 'modules.manage', REASON)
+  const { tool, fields, attempted } = OWN[action]
+  const form = await request.formData()
+  const input: Record<string, string> = {}
+  for (const field of fields) input[field] = (form.get(field) ?? '').toString()
+  const moduleId = input.id ? kernelModuleId(input.id) : null
+  const missing = fields.find((field) => input[field]!.trim() === '')
+  if (missing !== undefined) {
+    return fail(400, {
+      action,
+      moduleId,
+      ...refusalReport(
+        missing === 'publisher'
+          ? m.settings_modules_add_publisher_missing()
+          : missing === 'value'
+            ? m.settings_modules_key_missing()
+            : m.settings_modules_choose_plugin(),
+        { attempted, nextSteps: [`The form sent no ${missing} (src/routes/(nucleus)/settings/modules).`] },
+      ),
+    })
+  }
+  try {
+    const result = await ownerRun<T>(user, tool, await prepare(user, input))
+    return { action, moduleId, ok: true as const, result }
+  } catch (err) {
+    const { value: _never, ...reported } = input
+    return fail(err instanceof KernelError ? err.toProblemJson().status : 502, {
+      action,
+      moduleId,
+      ...errorReport(err, { attempted, tool, input: reported, plain: plainRefusal }),
+    })
+  }
+}
+
+/** Sends the module as it was last committed here (a file just added, or what the assistant built). */
+const addToStore = (event: Parameters<Actions[string]>[0]) =>
+  runOwn('storeAdd', event, async (user, input) => {
+    const { registry } = await appKernel()
+    const { lastCommit } = (await registry.execute('modules.get', { id: input.id }, personCtx(user))) as {
+      lastCommit: string | null
+    }
+    if (lastCommit === null) {
+      throw new KernelError('invalid_input', m.settings_modules_add_nothing_saved(), { module: input.id })
+    }
+    return { id: input.id!, commit: lastCommit, publisher: input.publisher!.trim() }
+  })
+
+/** Unpacks and checks a module file on this server; nothing runs and nothing is shared yet. */
+async function importFile({ locals, request }: Parameters<Actions[string]>[0]) {
+  const { user } = await requireCapability(locals, 'modules.manage', REASON)
+  const attempted = 'Adding a module from a file (Settings → Modules › Store)'
+  const file = (await request.formData()).get('file')
+  const action = 'importFile' as const
+  if (!(file instanceof File) || file.size === 0) {
+    return fail(400, { action, moduleId: null, ...refusalReport(m.settings_modules_add_file_empty(), { attempted }) })
+  }
+  if (file.size > MODULE_FILE_MAX_BYTES) {
+    return fail(413, { action, moduleId: null, ...refusalReport(m.settings_modules_add_file_size(), { attempted }) })
+  }
+  try {
+    const result = await ownerRun<ImportedModule>(user, 'modules.import', {
+      archive_b64: Buffer.from(await file.arrayBuffer()).toString('base64'),
+      filename: file.name,
+    })
+    return { action, moduleId: kernelModuleId(result.id), ok: true as const, result }
+  } catch (err) {
+    return fail(err instanceof KernelError ? err.toProblemJson().status : 502, {
+      action,
+      moduleId: null,
+      ...errorReport(err, { attempted, tool: 'modules.import', input: { filename: file.name }, plain: plainRefusal }),
+    })
+  }
+}
+
 export const actions: Actions = {
+  acceptSharing: (event) => runOwn('acceptSharing', event),
+  deploy: (event) => runOwn('deploy', event),
+  remove: (event) => runOwn('remove', event),
+  secretSet: (event) => runOwn('secretSet', event),
+  importFile,
+  storeAdd: addToStore,
+  storeDetail: (event) => runOwn<StoreDetail>('storeDetail', event),
+  storeInstall: (event) => runOwn<Pick<StoreEntry, 'id' | 'version'>>('storeInstall', event),
+  storeWithdraw: (event) => runOwn('storeWithdraw', event),
   checkVersions,
   install: (event) => changeVersion('install', event),
   goBack: (event) => changeVersion('goBack', event),
