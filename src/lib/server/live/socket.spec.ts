@@ -15,7 +15,7 @@ let before: unknown
 beforeEach(async () => {
   hub = new LiveHub()
   before = slot[HANDLER]
-  slot[HANDLER] = createLiveUpgrade({ hub: async () => hub, memberOf: async (h) => h.get('cookie')?.replace('user=', '') ?? null })
+  slot[HANDLER] = createLiveUpgrade({ hub: async () => hub, signedInAs: async (h) => h.get('cookie')?.replace('user=', '') ?? null })
   http = createServer()
   serveLiveUpgrades(http)
   await new Promise<void>((done) => http.listen(0, '127.0.0.1', done))

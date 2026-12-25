@@ -51,7 +51,8 @@ const h1Left = async (page: Page) => {
 }
 
 test('every area page wears the one page header', async ({ page, context }) => {
-  test.setTimeout(180_000)
+  // About 35 page loads: 1 min alone, over 3 in a full run on both workers.
+  test.setTimeout(360_000)
   await page.setViewportSize({ width: 1280, height: 800 })
   await newAdmin(context, page)
 

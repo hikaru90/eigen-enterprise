@@ -8,13 +8,13 @@ import { LIVE_BEAT_MS, type LiveFrame } from '$lib/live/wire'
  * The server end of the live channel ($lib/live/wire.ts). SvelteKit has no web sockets, so the process
  * entry (scripts/serve.mjs; the e2e harness: scripts/live-upgrade.mjs's Vite plugin) hands an upgrade
  * of LIVE_PATH to the handler registered here by hooks.server.ts. It must come from this app's own page
- * (Origin: a browser sends cookies with any site's web socket) and from a signed-in person of the
- * company. The socket only ever carries topics, so what a tab may read is decided where it reads it.
+ * (Origin: a browser sends cookies with any site's web socket) and from a signed-in
+ * person. The socket only ever carries topics, so what a tab may read is decided where it reads it.
  */
 export type LiveSocketDeps = {
   hub: () => Promise<LiveHub>
-  /** The company member this request is signed in as; null for nobody. */
-  memberOf: (headers: Headers) => Promise<string | null>
+  /** Who this request is signed in as, by the pages' own rule (hooks.server.ts): the session; null for nobody. */
+  signedInAs: (headers: Headers) => Promise<string | null>
 }
 
 export type LiveUpgrade = (req: IncomingMessage, socket: Duplex, head: Buffer) => void
@@ -24,12 +24,11 @@ const HANDLER = Symbol.for('eigenenterprise.live.upgrade')
 
 const liveDeps: LiveSocketDeps = {
   hub: async () => (await import('./hub')).liveHub(),
-  memberOf: async (headers) => {
-    const [{ auth }, { dbMemberStore }] = await Promise.all([import('$lib/server/auth'), import('$lib/server/members/db-store')])
+  signedInAs: async (headers) => {
+    const { auth } = await import('$lib/server/auth')
     // Outside a request there is no response to renew the session's cookie on.
     const session = await auth.api.getSession({ headers, query: { disableRefresh: true } })
-    if (!session) return null
-    return (await dbMemberStore.getMember(session.user.id)) ? session.user.id : null
+    return session?.user.id ?? null
   },
 }
 
@@ -85,7 +84,7 @@ export function createLiveUpgrade(deps: LiveSocketDeps = liveDeps): LiveUpgrade 
     socket.on('error', broken)
     void (async () => {
       if (!sameOrigin(req)) return refuse(socket, '403 Forbidden')
-      const userId = await deps.memberOf(headersOf(req))
+      const userId = await deps.signedInAs(headersOf(req))
       if (!userId) return refuse(socket, '401 Unauthorized')
       const hub = await deps.hub()
       if (socket.destroyed) return
