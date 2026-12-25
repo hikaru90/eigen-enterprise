@@ -5,10 +5,12 @@
 const LIVE_PATH = '/api/live'
 const HANDLER = Symbol.for('eigenenterprise.live.upgrade')
 
+/** @param {import('node:http').IncomingMessage} req */
 const isLive = (req) => (req.url ?? '').split('?', 1)[0] === LIVE_PATH
 
+/** @param {import('node:http').IncomingMessage} req @param {import('node:stream').Duplex} socket @param {Buffer} head */
 function answer(req, socket, head) {
-  const handler = globalThis[HANDLER]
+  const handler = Reflect.get(globalThis, HANDLER)
   if (handler) return handler(req, socket, head)
   // The app is still starting: the tab tries again.
   socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
