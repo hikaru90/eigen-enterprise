@@ -45,4 +45,4 @@ if [ -f /tmp/eigen-runtime.env ]; then
 fi
 
 echo "[eigen] Starting application..."
-exec node build/index.js
+exec node scripts/serve.mjs

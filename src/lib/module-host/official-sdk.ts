@@ -1629,3 +1629,9 @@ export type _SdkConformanceBooks = [
   // Every ledger the SDK names is one of the core's.
   Assert<Sdk.BooksLedger extends import('$lib/server/ledger/types').LedgerName ? true : false>,
 ]
+
+// ── live pages (appended, coreApi 1.25.0): ctx.live ──────────────────────────────────────────────
+/** `ctx.live` (contracts/sdk/official/live.ts): what a module shows changed; its open pages read it again. */
+export const officialSdkLive: Sdk.HostLive = {
+  changed: async (moduleId) => (await import('$lib/server/live/announce')).moduleChanged(moduleId),
+}

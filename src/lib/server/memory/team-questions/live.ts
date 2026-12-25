@@ -3,12 +3,8 @@ import { dbTeamQuestionStore } from './db-store'
 
 /** Web push to a person asked a question, when they turned notifications on (as assigned tasks do). */
 async function liveNotify(userId: string, n: QuestionNotification): Promise<void> {
-  const { withDbUser } = await import('$lib/server/db')
-  const { listPushSubscriptionsForUser } = await import('$lib/server/push/subscription')
-  const { sendPushToUser } = await import('$lib/server/push/send')
-  await withDbUser(userId, async () => {
-    if ((await listPushSubscriptionsForUser(userId)).length > 0) await sendPushToUser(userId, n)
-  })
+  const { pushToPerson } = await import('$lib/server/push/person')
+  await pushToPerson(userId, n)
 }
 
 /**

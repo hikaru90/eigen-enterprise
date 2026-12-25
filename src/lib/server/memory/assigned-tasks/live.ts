@@ -17,12 +17,8 @@ import { dbAssignedTaskStore } from './db-store'
 
 export async function liveTaskNotify(userId: string, n: TaskNotification): Promise<void> {
   const payload = { title: n.title, body: n.body, url: n.url, tag: n.tag }
-  const { withDbUser } = await import('$lib/server/db')
-  const { listPushSubscriptionsForUser } = await import('$lib/server/push/subscription')
-  const { sendPushToUser } = await import('$lib/server/push/send')
-  await withDbUser(userId, async () => {
-    if ((await listPushSubscriptionsForUser(userId)).length > 0) await sendPushToUser(userId, payload)
-  })
+  const { pushToPerson } = await import('$lib/server/push/person')
+  await pushToPerson(userId, payload)
   if (n.email) {
     const { queueNotificationEmail } = await import('$lib/server/notify/notification-email')
     await queueNotificationEmail(userId, payload, 'task')

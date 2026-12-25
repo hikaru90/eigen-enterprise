@@ -1,7 +1,7 @@
 {
   "runtime": "node",
   "node": "22",
-  "start": ["node", "build/index.js"],
+  "start": ["node", "scripts/serve.mjs"],
   "preStart": [
     ["node", "scripts/ensure-extensions.mjs"],
     ["node", "scripts/ensure-app-role.mjs"],

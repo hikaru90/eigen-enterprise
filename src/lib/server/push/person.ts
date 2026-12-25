@@ -1,4 +1,5 @@
 import { withDbUser } from '$lib/server/db'
+import { bellChanged } from '$lib/server/live/announce'
 import { sendPushToUser, type PushClearPayload, type PushNotificationPayload, type SendPushResult } from './send'
 import { listPushSubscriptionsForUser } from './subscription'
 
@@ -9,6 +10,9 @@ import { listPushSubscriptionsForUser } from './subscription'
  * whoever caused the push: in the author's scope the recipient has no devices
  * and nothing would ever be sent.
  *
+ * Whatever is pushed (or withdrawn) is in their bell already: their open tabs show it now, with a
+ * device or without one.
+ *
  * null: the person has no device with notifications on (nothing was sent).
  * Delivery failures throw, as sendPushToUser does.
  */
@@ -16,6 +20,7 @@ export async function pushToPerson(
   userId: string,
   payload: PushNotificationPayload | PushClearPayload,
 ): Promise<SendPushResult | null> {
+  await bellChanged(userId)
   return withDbUser(userId, async () => {
     if ((await listPushSubscriptionsForUser(userId)).length === 0) return null
     return sendPushToUser(userId, payload)

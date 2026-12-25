@@ -8,6 +8,8 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import * as Popover from '$lib/components/ui/popover'
+  import { live } from '$lib/live/live-signals'
+  import { BELL_TOPIC } from '$lib/live/wire'
   import { m } from '$lib/paraglide/messages.js'
   import {
     pushPromptDismissKey,
@@ -22,10 +24,10 @@
    * questions asked of me, tasks given to me, news on tasks I gave out, my AI
    * co-workers' results, and the Messages that @mentioned me — with the unread count. A client of
    * notifications.inbox / notifications.mark_read (GET / POST /api/notifications).
-   * It reloads on every navigation and when the tab comes back into view, so a
-   * new question shows up without checking Memory › Questions. While the tab is
-   * in view it also reloads every REFRESH_MS: a question asked of me while I sit
-   * on one page (Messages) reaches the bell without navigating.
+   * The server says so the moment something is new for me, read elsewhere or withdrawn
+   * ($lib/live, owner 2026-12-25), and the bell reloads at once; also on every navigation
+   * and when the tab comes back into view. While the tab is in view it also reloads every
+   * REFRESH_MS, for what appears by the clock alone (a reminder falling due).
    *
    * While this device blocks notifications, the bell says so in its first row
    * (owner 2026-12-22; was a bar on every page). Only the browser knows it, so the
@@ -133,7 +135,9 @@
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') void load()
     }, REFRESH_MS)
+    const dropLive = live.on(BELL_TOPIC, () => void load())
     return () => {
+      dropLive()
       clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('focus', onFocus)

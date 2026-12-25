@@ -71,6 +71,7 @@ import {
   officialSdkAiReadiness,
   officialSdkArchive,
   officialSdkBooks,
+  officialSdkLive,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -218,6 +219,9 @@ export type OfficialModuleContext = OfficialToolContext &
     // Appended (business ledger, coreApi 1.21.0):
     /** The archive and the tamper-proof ledger for the module that keeps the books (contracts/sdk/official/books.ts; official-sdk.ts officialSdkBooks). */
     books: Sdk.HostBooks
+    // Appended (live pages, coreApi 1.25.0):
+    /** Says that what the module shows changed: its open pages read it again (contracts/sdk/official/live.ts; official-sdk.ts officialSdkLive). */
+    live: Sdk.HostLive
   }
 
 /**
@@ -304,5 +308,7 @@ export function officialModuleContext(
     archive: officialSdkArchive(kernel),
     // business ledger (coreApi 1.21.0): the archive and the tamper-proof ledger, as the person
     books: officialSdkBooks,
+    // live pages (coreApi 1.25.0): what the module shows changed
+    live: officialSdkLive,
   }
 }

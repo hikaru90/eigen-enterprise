@@ -30,6 +30,7 @@ import { runWithRequestAiContext } from '$lib/server/llm/request-context'
 import { startNotificationDispatchTicker } from '$lib/server/memory/notification-dispatch-ticker'
 import { startSecurityTicker } from '$lib/server/security/live'
 import { startLedgerTicker } from '$lib/server/ledger/live'
+import { registerLiveUpgrade } from '$lib/server/live/socket'
 import { startReleaseNoticeTicker, startUpgradeNotice } from '$lib/server/updates/live'
 import { logOpsStartupDiagnostics } from '$lib/server/ops/startup-diagnostics'
 import { pluginHandle } from '$lib/server/plugins/handle'
@@ -55,6 +56,8 @@ if (!building) {
   // Managed domains: both EE_DOMAINS_* or none; a partial set throws here (plan/managed-domains.md).
   domainsFromEnv()
   logOpsStartupDiagnostics()
+  // The live channel of open tabs (one web socket each): the process entry hands its upgrades over.
+  registerLiveUpgrade()
   startJobQueueTicker()
   startNotificationDispatchTicker()
   // Backups (plan/phase-backups.md): mirror ee's runs into kernel_events, alert the owner on a failed/missing night.

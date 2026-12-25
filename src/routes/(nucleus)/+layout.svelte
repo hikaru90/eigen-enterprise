@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte'
   import { browser } from '$app/environment'
-  import { afterNavigate, goto } from '$app/navigation'
+  import { afterNavigate, goto, invalidate } from '$app/navigation'
   import { page } from '$app/state'
   import { browserPresenceChannel, CallPresence, setCallPresence } from '$lib/calls/call-presence.svelte'
   import { callsClient } from '$lib/calls/client'
@@ -10,6 +10,8 @@
   import AppShell from '$lib/components/app-shell.svelte'
   import ModuleEmbed from '$lib/components/module-embed.svelte'
   import { COWORKER_PROFILE_EVENT, type CoworkerProfileRequest } from '$lib/coworkers/open-profile'
+  import { live } from '$lib/live/live-signals'
+  import { ALL_TOPICS } from '$lib/live/wire'
   import { PresenceHeartbeat } from '$lib/messages/presence'
   import { SelfPresence, setSelfPresence } from '$lib/messages/self-presence.svelte'
   import { MessagesUnread } from '$lib/messages/unread-count.svelte'
@@ -55,7 +57,16 @@
   }
   const navCounts = $derived(navCountsOf(attention.view, unread ? unread.total : null))
   const navAttention = $derived(navAttentionOf(attention.view))
+  // The live channel (owner 2026-12-25; $lib/live): the server says what changed the moment it does.
+  // The bell listens itself; here a page whose load named `live:<topic>` is read again, and the
+  // sidebar's figures with it.
+  const onLive = (topics: ReadonlySet<string>) => {
+    attention.refresh()
+    void invalidate(({ href }) => href.startsWith('live:') && (topics.has(ALL_TOPICS) || topics.has(href.slice('live:'.length))))
+  }
+  let dropLive = () => {}
   const resume = () => {
+    live.resume()
     unread?.resume()
     liveCalls.resume()
     company?.resume()
@@ -170,12 +181,12 @@
     if (!data.user) return
     window.addEventListener(COWORKER_PROFILE_EVENT, onOpenProfile)
     callPresence.connect(browserPresenceChannel)
+    window.addEventListener('online', resume)
+    document.addEventListener('visibilitychange', onVisible)
+    dropLive = live.onChange(onLive)
+    live.connect()
     // Only for plugins that are on: the plugin gate answers 409 otherwise, and
     // a feed would retry forever. A switch takes effect on the next full load.
-    if (data.liveFeeds?.calls || company || unread) {
-      window.addEventListener('online', resume)
-      document.addEventListener('visibilitychange', onVisible)
-    }
     document.addEventListener('visibilitychange', onAttentionVisible)
     if (cursors && company) {
       dropCursorSync = company.changes.subscribe(syncCursors)
@@ -200,6 +211,8 @@
 
   onDestroy(() => {
     dropClientServices()
+    dropLive()
+    live.close()
     liveCalls.close()
     shellFeeds.close()
     callPresence.close()

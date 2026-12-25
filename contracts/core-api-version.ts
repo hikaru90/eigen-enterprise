@@ -65,4 +65,7 @@
 // 1.23.0: kernel.release_status gains `plan` (the update a hosted server installs by itself, and when); additive.
 // 1.24.0: the module store — modules.store_list, store_get, store_install, import, store_add, store_withdraw and
 // secret_set, modules.list gains `origin`; contracts/module-hub-catalog.json for the hub; additive.
-export const CORE_API_VERSION = '1.24.0'
+// 1.25.0: live pages (owner 2026-12-25) — ctx.live (`liveOf(ctx).changed()`) and liveDependency(id) for a page's load
+// (contracts/sdk/official/live.ts): open pages read their data again when the module says something changed, over the
+// tab's one web socket (/api/live); additive. A module that uses it requires ^1.25.0.
+export const CORE_API_VERSION = '1.25.0'

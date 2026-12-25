@@ -19,6 +19,8 @@ export type ReminderAlarmDeps = ReminderDeps & {
   usersWithActiveReminders(): Promise<string[]>
   hasPushDevice(userId: string): Promise<boolean>
   push(userId: string, payload: { title: string; body: string; url: string; tag: string }): Promise<void>
+  /** Reminders of theirs just fell due: the bell in their open tabs shows them now, device or not. */
+  bell?: (userId: string) => Promise<void>
   /** The person's UI language for the push's words (live: their own, else the company's); absent = the ambient locale. */
   localeOf?: (userId: string) => Promise<Locale>
 }
@@ -34,6 +36,7 @@ export async function dispatchReminderAlarms(d: ReminderAlarmDeps): Promise<Remi
       return alarm ? [{ r, alarm }] : []
     })
     if (owed.length === 0) continue
+    await d.bell?.(userId)
     const device = await d.hasPushDevice(userId)
     const locale = device ? await d.localeOf?.(userId) : undefined
     for (const { r, alarm } of owed) {
@@ -82,6 +85,7 @@ export async function liveReminderAlarmDeps(): Promise<ReminderAlarmDeps> {
     },
     localeOf: async (userId) => (await import('$lib/server/members/language-db')).memberUiLocale(userId),
     hasPushDevice: async (userId) => (await withDbUser(userId, () => listPushSubscriptionsForUser(userId))).length > 0,
+    bell: async (userId) => (await import('$lib/server/live/announce')).bellChanged(userId),
     async push(userId, payload) {
       const r = await withDbUser(userId, () => sendPushToUser(userId, payload))
       if (r.sent === 0) throw new Error(`No device took the push (${r.failed} failed: ${r.errors.join('; ')}).`)
