@@ -46,6 +46,22 @@ function entry(written: WrittenEntry): ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   entry({
+    version: '0.6.23',
+    date: '2026-12-25',
+    en: [
+      'Support updates by itself: a new message appears the moment it is sent, without reloading the page. Your reply reaches the visitor just as fast, and what you are typing stays.',
+      'The bell updates at once when something arrives, and in all your open tabs when you read it.',
+      'The support chat now writes every answer itself from what your company publishes, in a natural conversation, instead of sending prepared sentences. What it does not know it says, and offers to follow up by email.',
+      'The chat on your website has the new speech bubble and speaks the language of your page: German on German pages, otherwise English, also when a visitor switches the language. A greeting you wrote yourself stays as you wrote it.',
+    ],
+    de: [
+      'Support aktualisiert sich von selbst: Eine neue Nachricht erscheint, sobald sie gesendet wird, ohne die Seite neu zu laden. Deine Antwort ist genauso schnell beim Besucher, und was du gerade tippst, bleibt stehen.',
+      'Die Glocke aktualisiert sich sofort, wenn etwas ankommt, und in allen offenen Tabs, wenn du es liest.',
+      'Der Support-Chat schreibt jede Antwort jetzt selbst aus dem, was deine Firma veröffentlicht, in einem natürlichen Gespräch statt mit vorbereiteten Sätzen. Was er nicht weiß, sagt er und bietet eine Antwort per E-Mail an.',
+      'Der Chat auf deiner Website hat die neue Sprechblase und spricht die Sprache deiner Seite: Deutsch auf deutschen Seiten, sonst Englisch, auch wenn ein Besucher die Sprache wechselt. Eine selbst geschriebene Begrüßung bleibt, wie du sie geschrieben hast.',
+    ],
+  }),
+  entry({
     version: '0.6.22',
     date: '2026-12-24',
     en: [
