@@ -2,7 +2,7 @@
   import { onDestroy, onMount } from 'svelte'
   import { browser } from '$app/environment'
   import { afterNavigate, goto, invalidate } from '$app/navigation'
-  import { page } from '$app/state'
+  import { navigating, page } from '$app/state'
   import { browserPresenceChannel, CallPresence, setCallPresence } from '$lib/calls/call-presence.svelte'
   import { callsClient } from '$lib/calls/client'
   import IncomingCallToast from '$lib/calls/incoming-call-toast.svelte'
@@ -11,7 +11,9 @@
   import ModuleEmbed from '$lib/components/module-embed.svelte'
   import { COWORKER_PROFILE_EVENT, type CoworkerProfileRequest } from '$lib/coworkers/open-profile'
   import { live } from '$lib/live/live-signals'
-  import { ALL_TOPICS } from '$lib/live/wire'
+  import { moduleLiveTopic } from '../../../contracts/sdk/official/live'
+  import { PageRefresh } from '$lib/live/page-refresh'
+  import { syncAllIslands } from '$lib/module-host/island-mount'
   import { PresenceHeartbeat } from '$lib/messages/presence'
   import { SelfPresence, setSelfPresence } from '$lib/messages/self-presence.svelte'
   import { MessagesUnread } from '$lib/messages/unread-count.svelte'
@@ -58,12 +60,25 @@
   const navCounts = $derived(navCountsOf(attention.view, unread ? unread.total : null))
   const navAttention = $derived(navAttentionOf(attention.view))
   // The live channel (owner 2026-12-25; $lib/live): the server says what changed the moment it does.
-  // The bell listens itself; here a page whose load named `live:<topic>` is read again, and the
-  // sidebar's figures with it.
+  // The bell listens itself; here a module's page whose load named `live:<topic>` is read again (an
+  // invalidation is no navigation: the island is told apart), and the sidebar's figures with it.
+  const pageRefresh = new PageRefresh({
+    topic: () => {
+      const island = (page.data as { island?: { id: string } | null }).island
+      return island ? moduleLiveTopic(island.id) : null
+    },
+    busy: () => navigating.to !== null || Object.keys(page.state).length > 0,
+    refresh: async (topic) => {
+      await invalidate(({ href }) => href === `live:${topic}`)
+      await syncAllIslands()
+    },
+  })
   const onLive = (topics: ReadonlySet<string>) => {
     attention.refresh()
-    void invalidate(({ href }) => href.startsWith('live:') && (topics.has(ALL_TOPICS) || topics.has(href.slice('live:'.length))))
+    void pageRefresh.changed(topics)
   }
+  // After SvelteKit is done with the event itself: only then is the navigation (or shallow entry) over.
+  const liveSettled = () => setTimeout(() => void pageRefresh.settled(), 0)
   let dropLive = () => {}
   const resume = () => {
     live.resume()
@@ -161,6 +176,7 @@
   // shell shows — not in a full-screen call tab (lib/shell/shell-feeds.ts).
   const shellFeeds = new ShellFeeds([unread && { connect: () => unread.connect(), close: () => unread.close() }, company])
   afterNavigate(() => {
+    liveSettled()
     if (browser) syncCursors()
     presenceBeat?.moved()
     shellFeeds.sync(withShell)
@@ -184,6 +200,7 @@
     window.addEventListener('online', resume)
     document.addEventListener('visibilitychange', onVisible)
     dropLive = live.onChange(onLive)
+    window.addEventListener('popstate', liveSettled)
     live.connect()
     // Only for plugins that are on: the plugin gate answers 409 otherwise, and
     // a feed would retry forever. A switch takes effect on the next full load.
@@ -225,6 +242,7 @@
     document.removeEventListener('visibilitychange', syncCursors)
     window.removeEventListener(COWORKER_PROFILE_EVENT, onOpenProfile)
     window.removeEventListener('online', resume)
+    window.removeEventListener('popstate', liveSettled)
     document.removeEventListener('visibilitychange', onVisible)
     document.removeEventListener('visibilitychange', onAttentionVisible)
   })
