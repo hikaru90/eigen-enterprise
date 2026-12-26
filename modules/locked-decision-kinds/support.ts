@@ -1,4 +1,4 @@
-// COPY of decision-kinds.ts in the support module repo (ee-mod-support, v0.6.2); only the imports
+// COPY of decision-kinds.ts in the support module repo (ee-mod-support, v0.6.3); only the imports
 // differ (eigen-sdk/official = contracts/sdk/official; SUPPORT_MODULE_ID from its types.ts is inlined).
 // The core's catalog needs the module's kinds at load, before any bundle is imported. Change it only
 // together with the module.

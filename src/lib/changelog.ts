@@ -46,6 +46,20 @@ function entry(written: WrittenEntry): ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   entry({
+    version: '0.6.24',
+    date: '2026-12-26',
+    en: [
+      'The support chat always answers in the language of your page. Before, a short “hi” on a German page was answered in English. When a visitor switches the language of your website, the next answer follows.',
+      'The chat on your website is black and white unless you choose a colour for it in the Support settings; it is no longer green.',
+      'With a dark appearance, the link for leaving an email address in the chat is easier to read.',
+    ],
+    de: [
+      'Der Support-Chat antwortet immer in der Sprache deiner Seite. Bisher kam auf ein kurzes „hi“ auf einer deutschen Seite eine englische Antwort. Wechselt ein Besucher die Sprache deiner Website, folgt die nächste Antwort.',
+      'Der Chat auf deiner Website ist schwarz-weiß, solange du in den Support-Einstellungen keine Farbe wählst; er ist nicht mehr grün.',
+      'Bei dunkler Darstellung ist der Link zum Hinterlassen einer E-Mail-Adresse im Chat besser lesbar.',
+    ],
+  }),
+  entry({
     version: '0.6.23',
     date: '2026-12-25',
     en: [
