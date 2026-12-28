@@ -45,28 +45,39 @@ describe('callsNeedingMe: ringing, waiting and missed since I was last in a call
   it('counts a call ringing for me now, not one I started or whose ring window closed', () => {
     const ringing = call({ id: 'r', state: 'ringing', startedBy: 'bo', ringUntil: new Date(NOW.getTime() + 20_000).toISOString(), participants: [person('bo', { inRoom: true }), person('me')] })
     const mine = call({ id: 'm', state: 'ringing', startedBy: 'me', ringUntil: new Date(NOW.getTime() + 20_000).toISOString(), participants: [person('me', { inRoom: true }), person('bo')] })
-    expect(callsNeedingMe([ringing, mine], 'me', NOW)).toBe(1)
-    expect(callsNeedingMe([{ ...ringing, ringUntil: ago(1) }], 'me', NOW)).toBe(0)
+    expect(callsNeedingMe([ringing, mine], 'me', NOW, null)).toBe(1)
+    expect(callsNeedingMe([{ ...ringing, ringUntil: ago(1) }], 'me', NOW, null)).toBe(0)
   })
 
   it('counts a meeting where people wait for me (Calls’ waitingForMe), not one I declined', () => {
     const meeting = call({ id: 'w', state: 'active', startedBy: 'bo', scheduledStart: ago(5), scheduledEnd: ago(-25), participants: [person('bo', { inRoom: true, joinedAt: ago(4) }), person('me')] })
-    expect(callsNeedingMe([meeting], 'me', NOW)).toBe(1)
-    expect(callsNeedingMe([{ ...meeting, participants: [person('bo', { inRoom: true }), person('me', { response: 'declined' })] }], 'me', NOW)).toBe(0)
+    expect(callsNeedingMe([meeting], 'me', NOW, null)).toBe(1)
+    expect(callsNeedingMe([{ ...meeting, participants: [person('bo', { inRoom: true }), person('me', { response: 'declined' })] }], 'me', NOW, null)).toBe(0)
   })
 
   it('counts calls I missed since I was last in a call; joining or calling back clears the older ones', () => {
     const missed = call({ id: 'x', state: 'missed', startedBy: 'bo', startedAt: ago(60), participants: [person('bo'), person('me')] })
     const meetingMissed = call({ id: 'y', state: 'ended', startedBy: 'cy', startedAt: ago(50), participants: [person('cy', { joinedAt: ago(50) }), person('me')] })
     const declined = call({ id: 'z', state: 'ended', startedBy: 'cy', startedAt: ago(45), participants: [person('cy'), person('me', { response: 'declined' })] })
-    expect(callsNeedingMe([missed, meetingMissed, declined], 'me', NOW)).toBe(2)
+    expect(callsNeedingMe([missed, meetingMissed, declined], 'me', NOW, null)).toBe(2)
     const calledBack = call({ id: 'b', state: 'ended', startedBy: 'me', startedAt: ago(55), participants: [person('me', { joinedAt: ago(55) }), person('bo', { joinedAt: ago(54) })] })
     // I called Bo back after his missed call: only the later meeting I missed still counts.
-    expect(callsNeedingMe([missed, meetingMissed, calledBack], 'me', NOW)).toBe(1)
+    expect(callsNeedingMe([missed, meetingMissed, calledBack], 'me', NOW, null)).toBe(1)
   })
 
   it('an outgoing call nobody answered is not mine to have missed', () => {
-    expect(callsNeedingMe([call({ id: 'o', state: 'missed', startedBy: 'me', participants: [person('me'), person('bo')] })], 'me', NOW)).toBe(0)
+    expect(callsNeedingMe([call({ id: 'o', state: 'missed', startedBy: 'me', participants: [person('me'), person('bo')] })], 'me', NOW, null)).toBe(0)
+  })
+
+  it('leaves out missed calls I have seen on the Calls page, not one missed since (wish 59c52197)', () => {
+    const seen = call({ id: 's', state: 'missed', startedBy: 'bo', startedAt: ago(60), endedAt: ago(59), participants: [person('bo'), person('me')] })
+    // It still rang when I looked, and was missed after.
+    const later = call({ id: 'l', state: 'missed', startedBy: 'bo', startedAt: ago(31), endedAt: ago(29), participants: [person('bo'), person('me')] })
+    expect(callsNeedingMe([seen, later], 'me', NOW, null)).toBe(2)
+    expect(callsNeedingMe([seen, later], 'me', NOW, ago(30))).toBe(1)
+    expect(callsNeedingMe([seen, later], 'me', NOW, ago(10))).toBe(0)
+    const ringing = call({ id: 'r', state: 'ringing', startedBy: 'bo', ringUntil: ago(-1), participants: [person('bo', { inRoom: true }), person('me')] })
+    expect(callsNeedingMe([ringing], 'me', NOW, ago(0))).toBe(1)
   })
 })
 
@@ -138,6 +149,12 @@ describe('buildShellAttention', () => {
     })
     expect(d.run).toHaveBeenCalledWith('calls.list', { limit: CALLS_LOOKED_AT })
     expect(d.run).toHaveBeenCalledWith('calendar.list', { from: NOW.toISOString(), to: new Date(NOW.getTime() + 62 * 86_400_000).toISOString() })
+  })
+
+  it('takes the seen mark from calls.list', async () => {
+    const seen = { calls: [call({ id: 'x', state: 'missed', startedBy: 'bo', endedAt: ago(5), participants: [person('bo'), person('me')] })], missed_seen_at: ago(1) }
+    const out = await buildShellAttention(deps({ tools: { 'calls.list': seen } }), { messages: false })
+    expect(out.counts).toContainEqual({ module: 'calls', count: 0 })
   })
 
   it('the sidebar leaves Messages out (its live counter counts); a module that is off is not run and absent', async () => {

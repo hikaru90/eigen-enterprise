@@ -586,6 +586,9 @@ export const UI_PARITY: Record<string, UiParity> = {
 
   // ─── Messages ─────────────────────────────────────────────────────────────
   '/api/messages/channels POST': tool('messages.create_channel'),
+  '/api/messages/conversations/[id] DELETE': tool('messages.delete_conversation'),
+  '/api/messages/conversations/[id]/hide DELETE': tool('messages.show_conversation'),
+  '/api/messages/conversations/[id]/hide POST': tool('messages.hide_conversation'),
   '/api/messages/conversations/[id]/attachments POST': tool('messages.upload_attachments'),
   '/api/messages/conversations/[id]/messages POST': tool('messages.post'),
   '/api/messages/conversations/[id]/name PUT': tool('messages.rename_conversation'),
@@ -638,6 +641,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/calls/guest/[token]/transcription POST': human(CALL_GUEST),
   '/api/calls/livekit POST': transport(WEBHOOK),
   '/api/calls/meetings POST': tool('calls.schedule'),
+  '/api/calls/missed-seen POST': tool('calls.mark_missed_seen'),
   '/api/calls/settings PUT': tool('calls.settings_set'),
 
   // ─── Contribute ───────────────────────────────────────────────────────────

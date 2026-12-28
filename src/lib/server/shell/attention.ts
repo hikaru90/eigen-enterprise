@@ -81,22 +81,25 @@ export function lastInACall(calls: readonly CallDto[], me: string): number | nul
 /**
  * Calls that need me: ringing for me or waiting for me now (Calls' waitingForMe: people are in a
  * meeting I was invited to, I never joined and did not decline), plus calls I missed since I was
- * last in a call. Calls stores no "seen" mark for a missed call, so being in a call again (joining
- * or calling back) is what clears them; each call counts once.
+ * last in a call and have not seen: `seenAt` is when I last looked at my missed calls (calls.list
+ * missed_seen_at, wish 59c52197: opening the Calls page), and a call that was over by then is seen.
+ * Each call counts once.
  */
-export function callsNeedingMe(calls: readonly CallDto[], me: string, now: Date): number {
+export function callsNeedingMe(calls: readonly CallDto[], me: string, now: Date, seenAt: string | null): number {
   const since = lastInACall(calls, me)
+  const seen = (c: CallDto) => seenAt !== null && Date.parse(c.endedAt ?? c.startedAt) <= Date.parse(seenAt)
   return calls.filter(
     (c) =>
       ringingForMe(c, me, now) ||
       waitingForMe(c, me) ||
-      (missedByMe(c, me) && (since === null || Date.parse(c.startedAt) > since)),
+      (missedByMe(c, me) && !seen(c) && (since === null || Date.parse(c.startedAt) > since)),
   ).length
 }
 
 async function calls(d: ShellAttentionDeps): Promise<number> {
-  const { calls: list } = await d.run<{ calls: CallDto[] }>('calls.list', { limit: CALLS_LOOKED_AT })
-  return callsNeedingMe(list, d.userId, d.now())
+  // A Calls release from before the seen mark answers without it: nothing is seen then.
+  const { calls: list, missed_seen_at: seenAt } = await d.run<{ calls: CallDto[]; missed_seen_at?: string | null }>('calls.list', { limit: CALLS_LOOKED_AT })
+  return callsNeedingMe(list, d.userId, d.now(), seenAt ?? null)
 }
 
 /** calendar.list's entry: `event` is set where the person sees the event in full (their own, or invited). */
