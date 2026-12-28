@@ -195,10 +195,10 @@
   </header>
 
   {#if data.brand}
-    <Item.Root variant="muted" data-testid="email-design-brand">
-      <Item.Content>
+    <Item.Root variant="muted" class="flex-wrap" data-testid="email-design-brand">
+      <Item.Content class="min-w-60">
         <Item.Title>{m.email_design_from_brand_title({ name: data.brand.name })}</Item.Title>
-        <Item.Description>{m.email_design_from_brand_text({ sections: data.brand.sections.join(', ') })}</Item.Description>
+        <Item.Description class="line-clamp-none">{m.email_design_from_brand_text({ sections: data.brand.sections.join(', ') })}</Item.Description>
       </Item.Content>
       <Item.Actions><Button variant="outline" href="/brand/style">{m.email_design_from_brand_open()}</Button></Item.Actions>
     </Item.Root>
