@@ -105,6 +105,7 @@ const TASKS: Readonly<Record<AiTaskId, (o: In) => string>> = {
   'branding.social_captions': (o) => m.ai_usage_task_branding_social_captions({}, o),
   'branding.guide_review': (o) => m.ai_usage_task_branding_guide_review({}, o),
   'branding.guide_suggest': (o) => m.ai_usage_task_branding_guide_suggest({}, o),
+  'branding.persona_draft': (o) => m.ai_usage_task_branding_persona_draft({}, o),
   'branding.material_texts': (o) => m.ai_usage_task_branding_material_texts({}, o),
   'website.page_audience': (o) => m.ai_usage_task_website_page_audience({}, o),
   'website.app_suggest': (o) => m.ai_usage_task_website_app_suggest({}, o),

@@ -147,6 +147,7 @@ export const AI_TASKS = {
   'branding.social_captions': { product: 'branding', label: 'Social captions', op: 'brand_social_captions', reasoning: 'low' },
   'branding.guide_review': { product: 'branding', label: 'Checking the brand guideline', reasoning: 'none' },
   'branding.guide_suggest': { product: 'branding', label: 'Suggestions for the brand guideline', reasoning: 'low' },
+  'branding.persona_draft': { product: 'branding', label: 'Draft of a brand persona', reasoning: 'low' },
   'branding.material_texts': { product: 'branding', label: 'Material texts', op: 'brand_material_texts', reasoning: 'low' },
 
   'website.page_audience': { product: 'website', label: 'Page audience check', op: 'website_page_audience', reasoning: 'none' },

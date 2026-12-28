@@ -78,6 +78,13 @@ export const BRAND_TABS: readonly AreaTab[] = [
     href: '/brand',
   },
   {
+    id: 'personas',
+    get label() {
+      return m.brand_tab_personas()
+    },
+    href: '/brand/personas' as Pathname,
+  },
+  {
     id: 'style',
     get label() {
       return m.brand_tab_style()

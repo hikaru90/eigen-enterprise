@@ -20,6 +20,7 @@ describe('area sub-navigation (one page frame)', () => {
     [WEBSITE_TABS, '/m/website/site', 'site'],
     [WEBSITE_TABS, '/m/website/settings', 'settings'],
     [BRAND_TABS, '/brand', 'guideline'],
+    [BRAND_TABS, '/brand/personas', 'personas'],
     [BRAND_TABS, '/brand/style', 'style'],
     [BRAND_TABS, '/brand/material', 'material'],
     [BRAND_TABS, '/brand/social', 'social'],
@@ -42,7 +43,7 @@ describe('area tabs follow the capability set (Contribute 2bda4814)', () => {
     Object.fromEntries(CAPABILITIES.map((c) => [c, granted])) as Capabilities
 
   it('a member is not offered Brand → Extract (it answers 403); an admin is', () => {
-    expect(openableTabs(BRAND_TABS, caps(false)).map((t) => t.id)).toEqual(['guideline', 'style', 'material', 'social'])
-    expect(openableTabs(BRAND_TABS, caps(true)).map((t) => t.id)).toEqual(['guideline', 'style', 'material', 'social', 'extract'])
+    expect(openableTabs(BRAND_TABS, caps(false)).map((t) => t.id)).toEqual(['guideline', 'personas', 'style', 'material', 'social'])
+    expect(openableTabs(BRAND_TABS, caps(true)).map((t) => t.id)).toEqual(['guideline', 'personas', 'style', 'material', 'social', 'extract'])
   })
 })
