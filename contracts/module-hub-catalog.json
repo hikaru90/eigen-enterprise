@@ -557,6 +557,7 @@
     "kernel.approvals_decide",
     "kernel.approvals_list",
     "kernel.backup_run",
+    "kernel.cloud_report",
     "kernel.encryption_status",
     "kernel.export_company",
     "kernel.export_delete",

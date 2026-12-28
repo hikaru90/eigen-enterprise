@@ -37798,6 +37798,76 @@
         "type": "object"
       },
       "module": "kernel",
+      "name": "kernel.cloud_report",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "controlPlane": {
+            "description": "The hosting the reports go to (its https origin); null when not hosted.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "anyOf": [
+              {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last report exactly as it was sent (ee/src/fleet/protocol.ts reportV1): every field the hosting got, nothing else."
+          },
+          "sentAt": {
+            "description": "When the last report left this server (ISO time); null when none has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "not_hosted: this server is not hosted by eigenEnterprise Cloud and sends nothing; not_sent_yet: hosted, but no report has left yet; sent: `report` is the last one.",
+            "enum": [
+              "not_hosted",
+              "not_sent_yet",
+              "sent"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "controlPlane",
+          "report",
+          "sentAt",
+          "state"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
       "name": "kernel.encryption_status",
       "output": {
         "additionalProperties": false,
@@ -47537,6 +47607,51 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "cloudNotices": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "cloud",
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "unread": {
+                  "type": "boolean"
+                },
+                "urgent": {
+                  "description": "Something broke (Cloud’s tone problem).",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "at",
+                "detail",
+                "href",
+                "key",
+                "kind",
+                "title",
+                "unread",
+                "urgent"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "items": {
             "items": {
               "additionalProperties": false,
@@ -47792,6 +47907,7 @@
           }
         },
         "required": [
+          "cloudNotices",
           "items",
           "mentions",
           "releases",
@@ -47840,6 +47956,51 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "cloudNotices": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "cloud",
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "unread": {
+                  "type": "boolean"
+                },
+                "urgent": {
+                  "description": "Something broke (Cloud’s tone problem).",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "at",
+                "detail",
+                "href",
+                "key",
+                "kind",
+                "title",
+                "unread",
+                "urgent"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "gone": {
             "description": "Keys not in your inbox (any more): nothing was marked for them.",
             "items": {
@@ -48102,6 +48263,7 @@
           }
         },
         "required": [
+          "cloudNotices",
           "gone",
           "items",
           "mentions",

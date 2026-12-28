@@ -21,9 +21,11 @@
  * finding (`securityAlerts`, kind security, owner and admins). New unread mail in the Inbox of a mailbox
  * the person reads (kind mail, wish 30d8194f) is in `items`, and so are the notices official modules put
  * into the person's inbox (kind module, key `module:<moduleId>:<key>`, wish 82d4a652; module-notices.ts).
+ * On the operator's own server, eigenEnterprise Cloud's notices about the fleet are their own list
+ * `cloudNotices` (kind cloud, owner and admins; `urgent` when something broke; cloud-notices/pull.ts).
  */
 
-export type InboxKind = 'reminder' | 'question' | 'task' | 'task_update' | 'coworker' | 'mention' | 'release' | 'recap' | 'server' | 'calendar_invite' | 'security' | 'mail' | 'module' | 'update'
+export type InboxKind = 'reminder' | 'question' | 'task' | 'task_update' | 'coworker' | 'mention' | 'release' | 'recap' | 'server' | 'calendar_invite' | 'security' | 'mail' | 'module' | 'update' | 'cloud'
 
 /** What each kind's keys start with: `<source>:<id>` (a task and news on it share `task`). A new kind must be added here to compile. */
 const KEY_SOURCE: Record<InboxKind, string> = {
@@ -41,6 +43,7 @@ const KEY_SOURCE: Record<InboxKind, string> = {
   mail: 'mail',
   module: 'module',
   update: 'update',
+  cloud: 'cloud',
 }
 const KEY_SOURCES: ReadonlySet<string> = new Set(Object.values(KEY_SOURCE))
 
@@ -58,6 +61,8 @@ export type InboxItem = {
   href: string
   at: string
   unread: boolean
+  /** Only operator notices from eigenEnterprise Cloud (kind cloud) carry it: true = something broke. */
+  urgent?: boolean
 }
 
 export type MentionItem = InboxItem & { kind: 'mention' }
@@ -65,15 +70,17 @@ export type ReminderItem = InboxItem & { kind: 'reminder' }
 export type ReleaseItem = InboxItem & { kind: 'release' }
 export type ServerItem = InboxItem & { kind: 'server' }
 export type SecurityItem = InboxItem & { kind: 'security' }
-export type OtherItem = InboxItem & { kind: Exclude<InboxKind, 'mention' | 'reminder' | 'release' | 'server' | 'security'> }
-export type Inbox = { items: OtherItem[]; mentions: MentionItem[]; reminders: ReminderItem[]; releases: ReleaseItem[]; serverAlerts: ServerItem[]; securityAlerts: SecurityItem[]; unread: number }
+export type CloudItem = InboxItem & { kind: 'cloud'; urgent: boolean }
+export type OtherItem = InboxItem & { kind: Exclude<InboxKind, 'mention' | 'reminder' | 'release' | 'server' | 'security' | 'cloud'> }
+export type Inbox = { items: OtherItem[]; mentions: MentionItem[]; reminders: ReminderItem[]; releases: ReleaseItem[]; serverAlerts: ServerItem[]; securityAlerts: SecurityItem[]; cloudNotices: CloudItem[]; unread: number }
 
 const isMention = (i: InboxItem): i is MentionItem => i.kind === 'mention'
 const isReminder = (i: InboxItem): i is ReminderItem => i.kind === 'reminder'
 const isRelease = (i: InboxItem): i is ReleaseItem => i.kind === 'release'
 const isServer = (i: InboxItem): i is ServerItem => i.kind === 'server'
 const isSecurity = (i: InboxItem): i is SecurityItem => i.kind === 'security'
-const isOther = (i: InboxItem): i is OtherItem => !isMention(i) && !isReminder(i) && !isRelease(i) && !isServer(i) && !isSecurity(i)
+const isCloud = (i: InboxItem): i is CloudItem => i.kind === 'cloud'
+const isOther = (i: InboxItem): i is OtherItem => !isMention(i) && !isReminder(i) && !isRelease(i) && !isServer(i) && !isSecurity(i) && !isCloud(i)
 
 export type InboxSourceItem = Omit<InboxItem, 'unread'>
 
@@ -101,6 +108,7 @@ export async function loadInbox(d: InboxDeps, userId: string): Promise<Inbox> {
     releases: items.filter(isRelease),
     serverAlerts: items.filter(isServer),
     securityAlerts: items.filter(isSecurity),
+    cloudNotices: items.filter(isCloud).map((i) => ({ ...i, urgent: i.urgent === true })),
     unread: items.filter((i) => i.unread).length,
   }
 }

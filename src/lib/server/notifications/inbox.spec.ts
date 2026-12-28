@@ -72,6 +72,23 @@ describe('notification inbox', () => {
     expect((await markInboxRead(deps, 'ana', [item.key])).securityAlerts[0]!.unread).toBe(false)
   })
 
+  it("Cloud's operator notices come in their own list (cloudNotices) with urgent, and are marked read the inbox's way", async () => {
+    const problem = { key: 'cloud:0b9a7c3e-1f2d-4c5b-8a6e-9d8c7b6a5f4e', kind: 'cloud' as const, title: 'Backup failed', detail: 'acme', href: '/notices/cloud/0b9a7c3e-1f2d-4c5b-8a6e-9d8c7b6a5f4e', at: '2026-12-28T06:00:00.000Z', urgent: true }
+    const good = { ...problem, key: 'cloud:1b9a7c3e-1f2d-4c5b-8a6e-9d8c7b6a5f4e', title: 'New company', urgent: false, at: '2026-12-28T05:00:00.000Z' }
+    const read = new Set<string>()
+    const deps = { sources: async () => [problem, good], reads: { readKeys: async () => read, markRead: async (_: string, keys: string[]) => keys.forEach((k) => read.add(k)) } }
+    const inbox = await loadInbox(deps, 'ana')
+    expect(inbox.items).toEqual([])
+    expect(inbox.cloudNotices.map((i) => [i.key, i.urgent, i.unread])).toEqual([
+      [problem.key, true, true],
+      [good.key, false, true],
+    ])
+    expect(inbox.unread).toBe(2)
+    const after = await markInboxRead(deps, 'ana', [problem.key])
+    expect(after.cloudNotices[0]!.unread).toBe(false)
+    expect(after.gone).toEqual([])
+  })
+
   it('a slot ee restarted comes in its own list (serverAlerts), unread until marked', async () => {
     const alert: InboxSourceItem = { key: 'server:k1', kind: 'server', title: 'eigenEnterprise was restarted', detail: 'x', href: '/m/website/settings', at: '2026-11-06T00:00:00Z' }
     const d = setup([item('a', '2026-11-01T00:00:00Z'), alert])

@@ -5645,5 +5645,6 @@
   "cloud_report_errors_by_day": "Serverfehler pro Tag: {days}",
   "cloud_report_restarts_by_day": "Neustarts pro Tag: {days}",
   "cloud_report_storage": "Datenbank: {database} · Dateien: {files}",
-  "cloud_report_field_ignored": "Einstellungen der Cloud, die dieser Server nicht kannte"
+  "cloud_report_field_ignored": "Einstellungen der Cloud, die dieser Server nicht kannte",
+  "notification_bell_urgent": "Dringend"
 }

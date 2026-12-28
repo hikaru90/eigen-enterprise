@@ -5645,5 +5645,6 @@
   "cloud_report_errors_by_day": "Server errors per day: {days}",
   "cloud_report_restarts_by_day": "Restarts per day: {days}",
   "cloud_report_storage": "Database: {database} · Files: {files}",
-  "cloud_report_field_ignored": "Settings from the hosting this server did not know"
+  "cloud_report_field_ignored": "Settings from the hosting this server did not know",
+  "notification_bell_urgent": "Urgent"
 }

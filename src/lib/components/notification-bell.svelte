@@ -6,6 +6,7 @@
   import { afterNavigate } from '$app/navigation'
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { Badge } from '$lib/components/ui/badge'
   import { Button } from '$lib/components/ui/button'
   import * as Popover from '$lib/components/ui/popover'
   import { live } from '$lib/live/live-signals'
@@ -46,8 +47,10 @@
     href: string
     at: string
     unread: boolean
+    /** Only Cloud's notices (kind cloud): something broke. */
+    urgent?: boolean
   }
-  type Inbox = { items: Item[]; mentions: Item[]; reminders: Item[]; releases: Item[]; serverAlerts: Item[]; securityAlerts: Item[]; unread: number }
+  type Inbox = { items: Item[]; mentions: Item[]; reminders: Item[]; releases: Item[]; serverAlerts: Item[]; securityAlerts: Item[]; cloudNotices: Item[]; unread: number }
 
   let open = $state(false)
   let inbox = $state<Inbox | null>(null)
@@ -147,7 +150,7 @@
 
   /** The items, mentions, reminders and releases, one list newest first (as the inbox sorts each). */
   const entries = $derived(
-    inbox ? [...inbox.items, ...inbox.mentions, ...inbox.reminders, ...inbox.releases, ...inbox.serverAlerts, ...inbox.securityAlerts].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)) : [],
+    inbox ? [...inbox.items, ...inbox.mentions, ...inbox.reminders, ...inbox.releases, ...inbox.serverAlerts, ...inbox.securityAlerts, ...inbox.cloudNotices].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)) : [],
   )
   const unreadKeys = $derived(entries.filter((i) => i.unread).map((i) => i.key))
   const blockedUnread = $derived(blocked && !blockedSeen)
@@ -231,12 +234,17 @@
       <ul class="max-h-[60vh] overflow-y-auto py-1" data-testid="notification-bell-list">
         {#each entries as item (item.key)}
           <li>
+            <!-- A Cloud notice opens in eigenEnterprise Cloud (its in-app link answers with a redirect there): a new tab. -->
             <a
               href={appHref(item.href as Parameters<typeof appHref>[0])}
               class="flex gap-3 px-4 py-2.5 hover:bg-accent"
               data-testid="notification-bell-item"
               data-kind={item.kind}
               data-unread={item.unread}
+              data-urgent={item.urgent === true ? 'true' : undefined}
+              target={item.kind === 'cloud' ? '_blank' : undefined}
+              rel={item.kind === 'cloud' ? 'noopener' : undefined}
+              data-sveltekit-reload={item.kind === 'cloud' ? true : undefined}
               onclick={() => {
                 open = false
                 if (item.unread) void markRead([item.key])
@@ -249,7 +257,14 @@
                 aria-hidden="true"
               ></span>
               <span class="min-w-0 flex-1">
-                <span class="block text-sm {item.unread ? 'font-medium' : ''}">{item.title}</span>
+                {#if item.urgent}
+                  <span class="flex min-w-0 items-center gap-2">
+                    <Badge variant="destructive" data-testid="notification-bell-urgent">{m.notification_bell_urgent()}</Badge>
+                    <span class="min-w-0 text-sm {item.unread ? 'font-medium' : ''}">{item.title}</span>
+                  </span>
+                {:else}
+                  <span class="block text-sm {item.unread ? 'font-medium' : ''}">{item.title}</span>
+                {/if}
                 {#if item.kind === 'update'}
                   <!-- An upgrade lists what changed, one change per line (the full list on What's new). -->
                   <span

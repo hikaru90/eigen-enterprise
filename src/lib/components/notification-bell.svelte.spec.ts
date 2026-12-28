@@ -39,7 +39,7 @@ describe('notification-bell.svelte', () => {
   })
 
   it('shows the unread count on the bell and lists what needs me', async () => {
-    fetchMock.mockResolvedValue(ok({ items: [item('question:a', true), item('question:b', false)], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], unread: 1 }))
+    fetchMock.mockResolvedValue(ok({ items: [item('question:a', true), item('question:b', false)], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], cloudNotices: [], unread: 1 }))
     render(NotificationBell, { readEnv })
     await expect.element(page.getByTestId('notification-bell-count')).toHaveTextContent('1')
     await page.getByTestId('notification-bell').click()
@@ -49,7 +49,7 @@ describe('notification-bell.svelte', () => {
 
   it('lists mentions with the rest, newest first, and counts them', async () => {
     const mention = { ...item('mention:m1', true), kind: 'mention', title: 'Kim mentioned you in #general', detail: 'hey @bea', href: '/messages?c=c1', at: '2026-11-28T10:00:00.000Z' }
-    fetchMock.mockResolvedValue(ok({ items: [item('question:a', true)], mentions: [mention], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], unread: 2 }))
+    fetchMock.mockResolvedValue(ok({ items: [item('question:a', true)], mentions: [mention], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], cloudNotices: [], unread: 2 }))
     render(NotificationBell, { readEnv })
     await expect.element(page.getByTestId('notification-bell-count')).toHaveTextContent('2')
     await page.getByTestId('notification-bell').click()
@@ -67,7 +67,7 @@ describe('notification-bell.svelte', () => {
   it('lists due reminders and the release notice with the rest', async () => {
     const reminder = { ...item('reminder:r1:x', true), kind: 'reminder', title: 'Reminder: pay rent', detail: 'pay rent', href: '/m/memory/reminders', at: '2026-11-29T10:00:00.000Z' }
     const release = { ...item('release:1.2.0', true), kind: 'release', title: 'A new release is ready', detail: '1.2.0', href: '/settings/updates', at: '2026-11-28T10:00:00.000Z' }
-    fetchMock.mockResolvedValue(ok({ items: [item('question:a', true)], mentions: [], reminders: [reminder], releases: [release], serverAlerts: [], securityAlerts: [], unread: 3 }))
+    fetchMock.mockResolvedValue(ok({ items: [item('question:a', true)], mentions: [], reminders: [reminder], releases: [release], serverAlerts: [], securityAlerts: [], cloudNotices: [], unread: 3 }))
     render(NotificationBell, { readEnv })
     await expect.element(page.getByTestId('notification-bell-count')).toHaveTextContent('3')
     await page.getByTestId('notification-bell').click()
@@ -83,8 +83,8 @@ describe('notification-bell.svelte', () => {
   })
 
   it('marks all read through the API and the count goes away', async () => {
-    fetchMock.mockResolvedValueOnce(ok({ items: [item('question:a', true)], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], unread: 1 }))
-    fetchMock.mockResolvedValueOnce(ok({ items: [item('question:a', false)], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], unread: 0 }))
+    fetchMock.mockResolvedValueOnce(ok({ items: [item('question:a', true)], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], cloudNotices: [], unread: 1 }))
+    fetchMock.mockResolvedValueOnce(ok({ items: [item('question:a', false)], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], cloudNotices: [], unread: 0 }))
     render(NotificationBell, { readEnv })
     await page.getByTestId('notification-bell').click()
     await page.getByTestId('notification-bell-mark-all').click()
@@ -96,7 +96,7 @@ describe('notification-bell.svelte', () => {
   })
 
   it('says when nothing needs me, and says a failed load', async () => {
-    fetchMock.mockResolvedValueOnce(ok({ items: [], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], unread: 0 }))
+    fetchMock.mockResolvedValueOnce(ok({ items: [], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], cloudNotices: [], unread: 0 }))
     render(NotificationBell, { readEnv })
     await page.getByTestId('notification-bell').click()
     await expect.element(page.getByText('Nothing needs you right now.')).toBeVisible()
@@ -110,7 +110,7 @@ describe('notification-bell.svelte', () => {
   })
 
   it('a failed mark names the marking, not the loading', async () => {
-    fetchMock.mockResolvedValueOnce(ok({ items: [item('question:a', true)], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], unread: 1 }))
+    fetchMock.mockResolvedValueOnce(ok({ items: [item('question:a', true)], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], cloudNotices: [], unread: 1 }))
     render(NotificationBell, { readEnv })
     await page.getByTestId('notification-bell').click()
     fetchMock.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({ message: 'db down' }) })
@@ -119,7 +119,7 @@ describe('notification-bell.svelte', () => {
     await expect.element(page.getByText(/Loading your notifications/)).not.toBeInTheDocument()
   })
 
-  const empty = { items: [], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], unread: 0 }
+  const empty = { items: [], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], cloudNotices: [], unread: 0 }
 
   it('blocked notifications: a counted row that says how to allow them, until seen', async () => {
     fetchMock.mockResolvedValue(ok(empty))
@@ -148,5 +148,29 @@ describe('notification-bell.svelte', () => {
     permission = 'denied'
     window.dispatchEvent(new Event('focus'))
     await expect.element(page.getByTestId('notification-bell-count')).toHaveTextContent('1')
+  })
+})
+
+describe('notification-bell.svelte: Cloud notices', () => {
+  beforeEach(() => {
+    fetchMock.mockReset()
+    localStorage.clear()
+    vi.stubGlobal('fetch', fetchMock)
+    return () => vi.unstubAllGlobals()
+  })
+
+  it('lists them with the rest; a problem one is marked urgent; it opens in a new tab', async () => {
+    const at = '2026-12-28T06:00:00.000Z'
+    const cloud = (id: string, urgent: boolean) => ({ key: `cloud:${id}`, kind: 'cloud', title: urgent ? 'Backup failed' : 'New company', detail: 'acme', href: `/notices/cloud/${id}`, at, unread: true, urgent })
+    fetchMock.mockResolvedValue(ok({ items: [], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], cloudNotices: [cloud('a', true), cloud('b', false)], unread: 2 }))
+    render(NotificationBell, { readEnv })
+    await page.getByTestId('notification-bell').click()
+    await expect.element(page.getByText('Backup failed')).toBeVisible()
+    await expect.element(page.getByText('New company')).toBeVisible()
+    await expect.element(page.getByTestId('notification-bell-urgent')).toHaveTextContent('Urgent')
+    expect(page.getByTestId('notification-bell-urgent').elements()).toHaveLength(1)
+    const links = page.getByTestId('notification-bell-item').elements()
+    expect(links.every((a) => a.getAttribute('target') === '_blank')).toBe(true)
+    expect(links.map((a) => a.getAttribute('data-urgent'))).toEqual(['true', null])
   })
 })

@@ -31,6 +31,7 @@ import { runWithRequestAiContext } from '$lib/server/llm/request-context'
 import { startNotificationDispatchTicker } from '$lib/server/memory/notification-dispatch-ticker'
 import { startSecurityTicker } from '$lib/server/security/live'
 import { startLedgerTicker } from '$lib/server/ledger/live'
+import { startCloudNoticeTicker } from '$lib/server/cloud-notices/live'
 import { registerLiveUpgrade } from '$lib/server/live/socket'
 import { startReleaseNoticeTicker, startUpgradeNotice } from '$lib/server/updates/live'
 import { logOpsStartupDiagnostics } from '$lib/server/ops/startup-diagnostics'
@@ -73,6 +74,8 @@ if (!building) {
   startSecurityTicker()
   // The business ledger: witnessed by Cloud nightly, its chains recomputed weekly (plan/phase-business-ledger.md §4.1).
   startLedgerTicker()
+  // The operator's own server: eigenEnterprise Cloud's notices about the fleet, pulled every minute (Contract C).
+  startCloudNoticeTicker()
   // Composition root: kernel → orchestrator → chat gateway. bootApp memoizes,
   // so repeated hook loads boot once per process; a failed boot logs and fails
   // loud (unhandled rejection) — the memo is cleared so the next call retries.

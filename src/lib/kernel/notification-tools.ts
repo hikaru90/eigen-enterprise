@@ -91,6 +91,11 @@ const releaseItemSchema = inboxItemSchema.extend({ kind: z.literal('release') })
 const serverItemSchema = inboxItemSchema.extend({ kind: z.literal('server') })
 /** A critical security finding, for the owner and admins (additive: its own list). */
 const securityItemSchema = inboxItemSchema.extend({ kind: z.literal('security') })
+/** On the operator's own server: a notice from eigenEnterprise Cloud about the fleet, for the owner and admins (additive: its own list). */
+const cloudItemSchema = inboxItemSchema.extend({
+  kind: z.literal('cloud'),
+  urgent: z.boolean().describe('Something broke (Cloud’s tone problem).'),
+})
 const inboxSchema = z.object({
   items: z.array(inboxItemSchema),
   mentions: z.array(mentionItemSchema),
@@ -98,6 +103,7 @@ const inboxSchema = z.object({
   releases: z.array(releaseItemSchema),
   serverAlerts: z.array(serverItemSchema),
   securityAlerts: z.array(securityItemSchema),
+  cloudNotices: z.array(cloudItemSchema),
   unread: z.number(),
 })
 export type InboxView = z.infer<typeof inboxSchema>
@@ -187,7 +193,7 @@ export function createNotificationTools(deps: { port: NotificationsPort }): Tool
       name: 'notifications.inbox',
       module: 'kernel',
       summary:
-        'Your inbox (the bell in the top bar): what needs you, newest first — in `items`, team questions asked of you that you have not answered (kind question), tasks given to you (task), news on tasks you gave out (task_update), your AI co-workers\' finished results (coworker) and your newest daily recap (recap: its text in detail; recap.settings_get / recap.settings_set switch it), and calendar invitations received by mail, their new times and cancellations (calendar_invite: href opens the mail, where it is accepted or dismissed), and new unread mail in the Inbox of your mailboxes from the last 3 days (mail: sender as title, subject as detail, href opens the mail; it leaves once the mail is read; notifications.settings_set newMailNotificationsEnabled switches it and the push off); notices from modules, e.g. being added to a call (module: title and detail as the module wrote them, href opens it; shown for 14 days); and, for everyone, that this server was just updated to a new eigenEnterprise release (update: what changed in detail, one change per line; href /whats-new; shown for 14 days; kernel.whats_new reads the full changelog); in a separate list `mentions`, the channel messages and thread replies that @mentioned you (kind mention, href opens the conversation or thread); in `reminders`, your due reminders (kind reminder; unread again at each new occurrence); in `releases`, a newer eigenEnterprise release (kind release): for the owner and admins one that is ready to install (href /settings/updates), or, on a server its hosting provider updates, for everyone the update that installs by itself and roughly when (detail); it leaves once the server runs it or the plan is withdrawn; each with where to open it (href) and whether you have read it, plus the unread count. An item leaves when its source is done (question answered, task done, result acknowledged); mark it read with notifications.mark_read.',
+        'Your inbox (the bell in the top bar): what needs you, newest first — in `items`, team questions asked of you that you have not answered (kind question), tasks given to you (task), news on tasks you gave out (task_update), your AI co-workers\' finished results (coworker) and your newest daily recap (recap: its text in detail; recap.settings_get / recap.settings_set switch it), and calendar invitations received by mail, their new times and cancellations (calendar_invite: href opens the mail, where it is accepted or dismissed), and new unread mail in the Inbox of your mailboxes from the last 3 days (mail: sender as title, subject as detail, href opens the mail; it leaves once the mail is read; notifications.settings_set newMailNotificationsEnabled switches it and the push off); notices from modules, e.g. being added to a call (module: title and detail as the module wrote them, href opens it; shown for 14 days); and, for everyone, that this server was just updated to a new eigenEnterprise release (update: what changed in detail, one change per line; href /whats-new; shown for 14 days; kernel.whats_new reads the full changelog); in a separate list `mentions`, the channel messages and thread replies that @mentioned you (kind mention, href opens the conversation or thread); in `reminders`, your due reminders (kind reminder; unread again at each new occurrence); in `releases`, a newer eigenEnterprise release (kind release): for the owner and admins one that is ready to install (href /settings/updates), or, on a server its hosting provider updates, for everyone the update that installs by itself and roughly when (detail); it leaves once the server runs it or the plan is withdrawn; in `cloudNotices`, only on the server of the company that runs eigenEnterprise Cloud and only for its owner and admins, Cloud’s notices about its customers’ servers (kind cloud: a new company, an update, a checkout, a submitted module, something breaking — urgent true; href opens it in Cloud; shown for 14 days); each with where to open it (href) and whether you have read it, plus the unread count. An item leaves when its source is done (question answered, task done, result acknowledged); mark it read with notifications.mark_read.',
       auditClass: 'read',
       inputSchema: z.object({}),
       outputSchema: inboxSchema,

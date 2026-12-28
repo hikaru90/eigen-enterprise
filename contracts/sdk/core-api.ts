@@ -6353,6 +6353,15 @@ export type CoreApiTools = {
       "runId": string
     }
   }
+  "kernel.cloud_report": {
+    input: Record<string, never>
+    output: {
+      "controlPlane": string | null
+      "report": (Record<string, unknown>) | null
+      "sentAt": string | null
+      "state": "not_hosted" | "not_sent_yet" | "sent"
+    }
+  }
   "kernel.encryption_status": {
     input: Record<string, never>
     output: {
@@ -8138,6 +8147,16 @@ export type CoreApiTools = {
   "notifications.inbox": {
     input: Record<string, unknown>
     output: {
+      "cloudNotices": Array<{
+        "at": string
+        "detail": string
+        "href": string
+        "key": string
+        "kind": "cloud"
+        "title": string
+        "unread": boolean
+        "urgent": boolean
+      }>
       "items": Array<{
         "at": string
         "detail": string
@@ -8200,6 +8219,16 @@ export type CoreApiTools = {
       "keys": Array<string>
     }
     output: {
+      "cloudNotices": Array<{
+        "at": string
+        "detail": string
+        "href": string
+        "key": string
+        "kind": "cloud"
+        "title": string
+        "unread": boolean
+        "urgent": boolean
+      }>
       "gone": Array<string>
       "items": Array<{
         "at": string
@@ -12442,6 +12471,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "kernel.approvals_decide",
   "kernel.approvals_list",
   "kernel.backup_run",
+  "kernel.cloud_report",
   "kernel.encryption_status",
   "kernel.export_company",
   "kernel.export_delete",
