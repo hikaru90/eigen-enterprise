@@ -28,6 +28,8 @@ import { getDraft } from './drafts'
 import { InboxError } from './errors'
 import { snippetOf } from './mime'
 import { getMessage, readableMailbox, readableMailboxes } from './service'
+import { placeSignature } from './signature'
+import { signaturesOf } from './signatures'
 
 /**
  * Sending from a mailbox (plan/email-inbox.md §4, S5). Same access rule as
@@ -371,12 +373,14 @@ export type ComposeDraft = {
   /** The mailbox it goes out from; null when there is none this person may send from. */
   fromMailboxId: string | null
   /** Mailboxes to pick From (new mail only; a reply goes out from the mailbox it is in). */
-  fromChoices: Array<{ id: string; address: string; name: string | null }>
+  fromChoices: Array<{ id: string; address: string; name: string | null; /** This person's saved signature for it. */ signature: string | null }>
   to: string
   cc: string
   bcc: string
   subject: string
   body: string
+  /** The end of `body` a reply or forward carries from its mail; the signature stands above it. '' for new mail. */
+  quoted: string
   /** Null until the first save. */
   saved: SavedDraft | null
   /** Forward: the original's attachments it carries … */
@@ -390,18 +394,20 @@ export type ComposeDraft = {
 /**
  * What the compose form starts with. New mail: From = the mailbox you are in
  * (another you may send from when it is disabled). Reply / reply all /
- * forward: the opened mail's mailbox, recipients, subject and quoted text.
+ * forward: the opened mail's mailbox, recipients, subject and quoted text. The
+ * person's saved signature for that mailbox is in the text already, above anything quoted.
  */
 export async function composeDraft(
   deps: InboxDeps,
   userId: string,
   input: { mailboxId: string; mode: ComposeMode; parentId: string | null },
 ): Promise<ComposeDraft> {
-  const empty = { to: '', cc: '', bcc: '', subject: '', body: '', saved: null, forwarded: [], notForwarded: [] }
+  const signatures = await signaturesOf(deps, userId)
+  const empty = { quoted: '', to: '', cc: '', bcc: '', subject: '', body: '', saved: null, forwarded: [], notForwarded: [] }
   if (input.mode === 'new') {
     const here = await readableMailbox(deps, userId, input.mailboxId)
     const enabled = (await readableMailboxes(deps, userId)).filter((b) => !b.disabled)
-    const choices = await Promise.all(enabled.map(async (b) => ({ id: b.id, address: b.address, name: (await senderOf(deps, b)).from.name })))
+    const choices = await Promise.all(enabled.map(async (b) => ({ id: b.id, address: b.address, name: (await senderOf(deps, b)).from.name, signature: signatures.get(b.id) ?? null })))
     const from = here.disabled ? (choices[0]?.id ?? null) : here.id
     return {
       mode: 'new',
@@ -409,6 +415,7 @@ export async function composeDraft(
       fromMailboxId: from,
       fromChoices: choices,
       ...empty,
+      body: placeSignature('', { previous: null, next: from === null ? null : (signatures.get(from) ?? null), quoted: '' }),
       blocked: from === null ? disabledMessage(here.address) : null,
     }
   }
@@ -416,34 +423,39 @@ export async function composeDraft(
   const parent = await parentOf(deps, userId, input.mode, input.parentId, box.id)
   if (!parent) throw new Error('a reply or forward needs its mail')
   const sender = await senderOf(deps, box)
+  const signature = signatures.get(box.id) ?? null
   const base = {
     mode: input.mode,
     parentId: parent.id,
     bcc: '',
     saved: null,
     fromMailboxId: box.id,
-    fromChoices: [{ id: box.id, address: box.address, name: sender.from.name }],
+    fromChoices: [{ id: box.id, address: box.address, name: sender.from.name, signature }],
     blocked: box.disabled ? disabledMessage(box.address) : null,
   }
   if (input.mode === 'forward') {
+    const quoted = forwardedBlock(parent)
     const plan = forwardPlan(parent, await deps.store.listAttachments(parent.id))
     return {
       ...base,
       to: '',
       cc: '',
       subject: forwardSubject(parent.subject),
-      body: forwardedBlock(parent),
+      body: placeSignature(quoted, { previous: null, next: signature, quoted }),
+      quoted,
       forwarded: plan.included.map((a) => ({ filename: a.filename ?? 'attachment', sizeBytes: a.sizeBytes })),
       notForwarded: plan.left,
     }
   }
+  const quoted = quotedReply(parent)
   const r = replyRecipients(parent, sender.own, input.mode)
   return {
     ...base,
     to: formatRecipients(r.to),
     cc: formatRecipients(r.cc),
     subject: replySubject(parent.subject),
-    body: quotedReply(parent),
+    body: placeSignature(quoted, { previous: null, next: signature, quoted }),
+    quoted,
     forwarded: [],
     notForwarded: [],
   }

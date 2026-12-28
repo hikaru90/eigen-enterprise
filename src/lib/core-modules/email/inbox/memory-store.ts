@@ -1,5 +1,5 @@
 import type { Folder } from './types'
-import { HIDDEN_FROM_VIEWS, type AddressRow, type AttachmentRow, type CatchAllRow, type FolderCount, type InboxStore, type LabelRow, type MailboxRow, type MailboxStats, type MessageRow } from './store'
+import { HIDDEN_FROM_VIEWS, type AddressRow, type AttachmentRow, type CatchAllRow, type FolderCount, type InboxStore, type LabelRow, type MailboxRow, type MailboxStats, type MessageRow, type SignatureRow } from './store'
 
 /**
  * In-memory InboxStore for unit tests (same semantics as the DB store).
@@ -22,6 +22,8 @@ export function memoryInboxStore(): InboxStore & {
   const catchAlls = new Map<string, CatchAllRow>()
   /** message id → label ids */
   const tagged = new Map<string, Set<string>>()
+  /** mailbox id + user id → signature */
+  const signatures = new Map<string, SignatureRow>()
   const notified: string[] = []
   const copy = <T>(v: T): T => structuredClone(v)
   return {
@@ -32,6 +34,16 @@ export function memoryInboxStore(): InboxStore & {
     labels,
     catchAlls,
     notified,
+    async listSignatures(userId) {
+      return [...signatures.values()].filter((s) => s.userId === userId).map(copy)
+    },
+    async setSignature(row) {
+      if (!mailboxes.has(row.mailboxId)) throw new Error(`mailbox ${row.mailboxId} not found`)
+      signatures.set(`${row.mailboxId} ${row.userId}`, copy(row))
+    },
+    async clearSignature(mailboxId, userId) {
+      signatures.delete(`${mailboxId} ${userId}`)
+    },
     async listCatchAlls() {
       return [...catchAlls.values()].sort((a, b) => a.domain.localeCompare(b.domain)).map(copy)
     },

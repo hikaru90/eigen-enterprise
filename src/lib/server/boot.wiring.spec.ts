@@ -646,6 +646,8 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'email.reply_suggestion_dismiss',
   'email.reply_suggestion_use',
   'email.signature_generate',
+  'email.signature_get',
+  'email.signature_set',
   // The interaction ledger (plan/phase-crm.md §3.1): a member's own switch and the reads every member has.
   'interactions.get_my_participation',
   'interactions.list',

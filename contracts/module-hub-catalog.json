@@ -491,6 +491,8 @@
     "email.setup_events",
     "email.setup_receiving",
     "email.signature_generate",
+    "email.signature_get",
+    "email.signature_set",
     "email.suppression_add",
     "email.suppression_add_many",
     "email.suppression_check",

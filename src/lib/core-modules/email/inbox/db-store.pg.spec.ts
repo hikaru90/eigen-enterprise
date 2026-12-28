@@ -396,6 +396,21 @@ describe.skipIf(!url)('inbox store (Postgres)', () => {
     expect(await drafts.get(old.id)).not.toBeNull()
   })
 
+  it('keeps one signature per person and mailbox; it goes with the mailbox', async () => {
+    const store = dbInboxStore(db)
+    const m = box({ kind: 'shared', ownerUserId: ben })
+    await store.insertMailbox(m, addr(m.id, 'sign'))
+    const row = { mailboxId: m.id, userId: ben, text: 'Ben', updatedAt: new Date() }
+    await store.setSignature(row)
+    await store.setSignature({ ...row, text: 'Ben Ode' })
+    await store.setSignature({ ...row, userId: cy, text: 'Cy' })
+    expect(await store.listSignatures(ben)).toEqual([{ ...row, text: 'Ben Ode' }])
+    await store.clearSignature(m.id, ben)
+    expect(await store.listSignatures(ben)).toEqual([])
+    await store.deleteMailbox(m.id)
+    expect(await store.listSignatures(cy)).toEqual([])
+  })
+
   it('keeps what was read ahead once per mail; a to-do is taken once', async () => {
     const store = dbInboxStore(db)
     const triage = dbTriageStore(db)

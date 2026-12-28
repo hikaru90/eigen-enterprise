@@ -35,6 +35,7 @@ import {
   updateMany,
   type MailChange,
 } from '../../../../../lib/core-modules/email/inbox/service'
+import { setSignature } from '../../../../../lib/core-modules/email/inbox/signatures'
 import { preparedReplies, todoToTask, triageOf } from '../../../../../lib/core-modules/email/inbox/todos'
 import { COMPOSE_MODES, type ComposeMode } from '../../../../../lib/core-modules/email/inbox/types'
 import { isUuid, parseInboxQuery } from '../../../../../lib/core-modules/email/inbox/url'
@@ -449,6 +450,16 @@ export const actions: Actions = {
         'Syncing the Amazon SES receipt rules after creating my mailbox',
       )
       return { address: box.address, ...(receivingError ? { receivingError } : {}) }
+    })
+  },
+  /** The signature dialog: this person's own signature for one mailbox; empty removes it. */
+  saveSignature: async ({ locals, request }) => {
+    const me = await requireMember(locals)
+    const form = await request.formData()
+    return act('saveSignature', 'Saving my mail signature', async () => {
+      const mailboxId = field(form, 'mailboxId')
+      if (!isUuid(mailboxId)) throw new InboxError('not_found', m.email_inbox_no_such_mailbox())
+      return { signature: await setSignature(await inboxDeps(), me.userId, { mailboxId, text: field(form, 'text') }) }
     })
   },
   createLabel: async ({ locals, request }) => {

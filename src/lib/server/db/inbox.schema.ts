@@ -171,6 +171,22 @@ export const mailboxCatchAlls = pgTable(
   (t) => [index('mailbox_catch_alls_mailbox_idx').on(t.mailboxId)],
 )
 
+/** A person's saved signature for one mailbox (migration 0312): plain text, without the "-- " line. */
+export const mailboxSignatures = pgTable(
+  'mailbox_signatures',
+  {
+    mailboxId: uuid('mailbox_id')
+      .notNull()
+      .references(() => mailboxes.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    text: text('text').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.mailboxId, t.userId] })],
+)
+
 /**
  * A mail being written, kept in its mailbox (migration 0250): whoever reads the mailbox reads its
  * drafts. Recipient fields as typed. `version` counts the saves (a save from an older copy is

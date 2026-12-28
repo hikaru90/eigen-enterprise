@@ -135,6 +135,9 @@ export type MailboxPatch = Partial<Pick<MailboxRow, 'displayName' | 'disabledAt'
 /** A domain's catch-all (migration 0243): mail to an unknown address on `domain` goes to `mailboxId`. */
 export type CatchAllRow = { domainId: string; /** the domain name, lower case */ domain: string; mailboxId: string; createdBy: string; createdAt: Date }
 
+/** A person's saved signature for one mailbox (migration 0312), without the "-- " line above it. */
+export type SignatureRow = { mailboxId: string; userId: string; text: string; updatedAt: Date }
+
 /** What a reader changes on one mail (S4): read state, star, folder. */
 export type MessagePatch = Partial<Pick<MessageRow, 'readAt' | 'starred' | 'folder'>>
 
@@ -210,6 +213,12 @@ export type InboxStore = {
   setCatchAll(row: CatchAllRow): Promise<void>
   /** Turns the domain's catch-all off (idempotent). */
   clearCatchAll(domainId: string): Promise<void>
+  /** Every signature this person saved, one per mailbox. */
+  listSignatures(userId: string): Promise<SignatureRow[]>
+  /** Saves (or replaces) this person's signature for the mailbox. */
+  setSignature(row: SignatureRow): Promise<void>
+  /** Removes it (idempotent). */
+  clearSignature(mailboxId: string, userId: string): Promise<void>
   /** Counts and sizes per mailbox id (mailboxes with no mail are absent). */
   stats(): Promise<Map<string, MailboxStats>>
   /** One page of a mailbox's mail as the interaction ledger reads it, in id order after `afterId` (null = from the start). */

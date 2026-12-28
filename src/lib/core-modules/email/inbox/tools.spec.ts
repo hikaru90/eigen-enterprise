@@ -157,6 +157,17 @@ describe('working mail', () => {
     await expect(t('email.signature_generate').handler(as('ben'), { mailboxId: ana.id })).rejects.toMatchObject({ code: 'not_found' })
   })
 
+  it('saves the caller’s signature for a mailbox they read (wish 333c71dd)', async () => {
+    const { t, ana } = await setup()
+    expect(await t('email.signature_get').handler(as('ana'), { mailboxId: ana.id })).toEqual({ text: null })
+    const made = (await t('email.signature_generate').handler(as('ana'), { mailboxId: ana.id })) as { text: string }
+    await t('email.signature_set').handler(as('ana'), { mailboxId: ana.id, text: made.text })
+    expect(await t('email.signature_get').handler(as('ana'), { mailboxId: ana.id })).toEqual({ text: `Ana Muster\nHead of Sales · Acme GmbH\n${ana.address}` })
+    await expect(t('email.signature_set').handler(as('ben'), { mailboxId: ana.id, text: 'x' })).rejects.toMatchObject({ code: 'not_found' })
+    await t('email.signature_set').handler(as('ana'), { mailboxId: ana.id, text: '' })
+    expect(await t('email.signature_get').handler(as('ana'), { mailboxId: ana.id })).toEqual({ text: null })
+  })
+
   it('deletes mails for good, but only from Trash', async () => {
     const { t, deps, mail } = await setup()
     const notTrash = (await t('email.mail_delete_forever').handler(as('ana'), { messageIds: [mail.id] })) as {

@@ -5,7 +5,7 @@ import { z } from 'zod'
 import type { AppDatabase } from '$lib/server/db/context'
 import { mailDomains } from '$lib/server/db/email.schema'
 import { rowsFromDbExecute } from '$lib/server/db/execute-rows'
-import { inboxAttachments, inboxLabels, inboxMessageLabels, inboxMessages, mailboxAddresses, mailboxCatchAlls, mailboxes } from '$lib/server/db/inbox.schema'
+import { inboxAttachments, inboxLabels, inboxMessageLabels, inboxMessages, mailboxAddresses, mailboxCatchAlls, mailboxes, mailboxSignatures } from '$lib/server/db/inbox.schema'
 import { HIDDEN_FROM_VIEWS, INBOX_NOTIFY_CHANNEL } from './store'
 import { LABEL_COLORS, VERDICTS } from './types'
 
@@ -124,6 +124,21 @@ export function dbInboxStore(db: AppDatabase): InboxStore {
     },
     async deleteMailbox(id) {
       await db.delete(mailboxes).where(eq(mailboxes.id, id))
+    },
+    async listSignatures(userId) {
+      return db.select().from(mailboxSignatures).where(eq(mailboxSignatures.userId, userId))
+    },
+    async setSignature(row) {
+      await db
+        .insert(mailboxSignatures)
+        .values(row)
+        .onConflictDoUpdate({
+          target: [mailboxSignatures.mailboxId, mailboxSignatures.userId],
+          set: { text: row.text, updatedAt: row.updatedAt },
+        })
+    },
+    async clearSignature(mailboxId, userId) {
+      await db.delete(mailboxSignatures).where(and(eq(mailboxSignatures.mailboxId, mailboxId), eq(mailboxSignatures.userId, userId)))
     },
     async insertMessage(row: MessageRow) {
       await db.insert(inboxMessages).values(row)

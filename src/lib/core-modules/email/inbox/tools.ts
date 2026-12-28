@@ -14,7 +14,7 @@ import { livePrivacy, type PrivacyReader } from '$lib/server/privacy'
 import { InboxError } from './errors'
 import { RECIPIENT_LIMIT_MAX, companyRecipients, suggestRecipients, type VisibleContacts } from './recipients'
 import { sendMail } from './send'
-import { composeSignature, type SignatureFields } from './signature'
+import { composeSignature, signatureText, type SignatureFields } from './signature'
 import {
   addAlias,
   assignPersonalMailbox,
@@ -43,6 +43,7 @@ import {
   deleteForever,
   BULK_MAIL_MAX,
 } from './service'
+import { getSignature, setSignature } from './signatures'
 import { needsAction, preparedReplies, todoToTask, triageOf } from './todos'
 import { COMPOSE_MODES, FOLDERS, LABEL_COLORS, LIST_FILTERS, LIST_SORTS, MOVE_TARGETS } from './types'
 
@@ -144,6 +145,10 @@ const updateManyInput = z
   .strict()
   .refine((i) => i.folder !== undefined || i.read !== undefined || i.starred !== undefined || i.label !== undefined, 'give folder, read, starred or label')
 const signatureInput = z.object({ mailboxId: mailboxId.optional() }).strict()
+const signatureGetInput = z.object({ mailboxId }).strict()
+const signatureSetInput = z
+  .object({ mailboxId, text: z.string().describe('plain text without the "-- " line; empty removes the signature') })
+  .strict()
 const deleteForeverInput = z
   .object({ messageIds: z.array(z.uuid()).min(1).max(BULK_MAIL_MAX).describe(`mail ids in Trash (email.mail_list folder trash), at most ${BULK_MAIL_MAX}`) })
   .strict()
@@ -409,13 +414,19 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
     ),
     read(
       'email.signature_generate',
-      'Draft a mail signature for yourself from what the company knows: your name and position (org chart), the company name, and the address of the mailbox you write from (mailboxId, optional). A fixed layout; unknown parts are left out. Nothing is saved: the text is for you to edit and put under a mail.',
+      'Draft a mail signature for yourself from what the company knows: your name and position (org chart), the company name, and the address of the mailbox you write from (mailboxId, optional). A fixed layout; unknown parts are left out. Nothing is saved: `text` is for you to edit and save (email.signature_set), `signature` is the same under its "-- " line, ready to put under one mail.',
       signatureInput,
       async (ctx, input: z.infer<typeof signatureInput>) => {
         const email = input.mailboxId ? (await readableMailbox(await inbox(), actor(ctx), input.mailboxId)).address : null
         const fields: SignatureFields = { ...(await signatureFacts(ctx)), email }
-        return { signature: composeSignature(fields), fields }
+        return { signature: composeSignature(fields), text: signatureText(fields), fields }
       },
+    ),
+    read(
+      'email.signature_get',
+      'Your saved mail signature for a mailbox you read (null = none). The compose form puts it under new mail and above the quoted text of replies and forwards; mail you send or draft with a tool carries exactly the body you give, so add it there yourself (a line "-- ", then the text).',
+      signatureGetInput,
+      async (ctx, input: z.infer<typeof signatureGetInput>) => ({ text: await getSignature(await inbox(), actor(ctx), input.mailboxId) }),
     ),
     read(
       'email.mailbox_admin',
@@ -774,6 +785,13 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
         return { id: i.id, cancelled: true }
       },
       { permission: ADMIN_ROLES, approvalRisk: 'destructive' },
+    ),
+    write(
+      'email.signature_set',
+      'Save your mail signature for a mailbox you read (plain text; empty removes it). Yours alone, in a shared mailbox too. The compose form puts it under new mail, replies and forwards from then on. email.signature_generate drafts one.',
+      signatureSetInput,
+      (i: z.infer<typeof signatureSetInput>) => fact(i.text.trim() === '' ? 'activity_email_signature_removed' : 'activity_email_signature_saved'),
+      async (ctx, i: z.infer<typeof signatureSetInput>) => ({ text: await setSignature(await inbox(), actor(ctx), i) }),
     ),
   ]
 }

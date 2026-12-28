@@ -8,6 +8,7 @@ export const EMAIL_INBOX_READ_TOOLS = [
   'email.draft_read',
   'email.recipient_suggest',
   'email.signature_generate',
+  'email.signature_get',
 ] as const
 
 /** Every one of these waits on the approval gate (modules/index APPROVAL_REQUIRED_TOOLS). */
@@ -40,4 +41,5 @@ export const EMAIL_INBOX_WRITE_TOOLS = [
   'email.reply_suggestion_use',
   'email.reply_suggestion_dismiss',
   'email.log_cancel',
+  'email.signature_set',
 ] as const
