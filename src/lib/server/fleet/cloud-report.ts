@@ -27,10 +27,10 @@ export function cloudReportFrom(raw: unknown): CloudReportView {
   return { state: 'sent', controlPlane: r.controlPlane, sentAt: r.sent.at, report: r.sent.report }
 }
 
-export async function readCloudReport(client: Pick<EeClient, 'status'> = new EeClient()): Promise<CloudReportView> {
+export async function readCloudReport(client: Pick<EeClient, 'fleetReport'> = new EeClient()): Promise<CloudReportView> {
   let raw: unknown
   try {
-    raw = (await client.status()).fleetReport
+    raw = await client.fleetReport()
   } catch (err) {
     if (err instanceof SubstrateUnavailableError) return { state: 'not_hosted', controlPlane: null, sentAt: null, report: null }
     throw err

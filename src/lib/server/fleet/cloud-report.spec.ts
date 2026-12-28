@@ -23,11 +23,11 @@ describe('kernel.cloud_report read', () => {
   })
 
   it('a server not under ee sends nothing; any other ee failure is thrown', async () => {
-    const down = { status: async () => Promise.reject(new SubstrateUnavailableError('ENOENT')) }
+    const down = { fleetReport: async () => Promise.reject(new SubstrateUnavailableError('ENOENT')) }
     expect((await readCloudReport(down as never)).state).toBe('not_hosted')
-    const broken = { status: async () => Promise.reject(new SubstrateError(500, 'boom')) }
+    const broken = { fleetReport: async () => Promise.reject(new SubstrateError(500, 'boom')) }
     await expect(readCloudReport(broken as never)).rejects.toThrow('boom')
-    const fine = { status: async () => ({ fleetReport: { controlPlane: 'https://cloud.example.com', sent: null } }) }
+    const fine = { fleetReport: async () => ({ controlPlane: 'https://cloud.example.com', sent: null }) }
     expect((await readCloudReport(fine as never)).state).toBe('not_sent_yet')
   })
 })

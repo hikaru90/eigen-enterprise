@@ -188,11 +188,6 @@ export type EeStatus = {
   certificates: EeCertificate[]
   /** Managed box: every domain claim the company holds at the control plane, with its TXT; null = not managed / nothing received yet (ee/src/fleet/claims.ts). */
   claims: EeClaim[] | null
-  /**
-   * What left the box for the control plane (ee/src/fleet/activity.ts; read strictly by
-   * src/lib/server/fleet/cloud-report.ts): null = not managed; absent = an ee from before the field.
-   */
-  fleetReport?: unknown
   workloads: Array<{
     name: string
     tier: 'system' | 'module' | 'app'
@@ -580,6 +575,15 @@ export class EeClient {
     const data = await this.call<EeStatus | null>('GET', '/v1/status')
     if (!data || typeof data !== 'object') throw new SubstrateError(502, 'ee answered an empty status')
     return { ...data, hostedAddress: parseHostedAddress((data as Record<string, unknown>).hostedAddress) }
+  }
+  /**
+   * Status's `fleetReport`: what left the box for the control plane (ee/src/fleet/activity.ts), unparsed — read
+   * strictly by src/lib/server/fleet/cloud-report.ts. null = not managed; undefined = an ee from before the field.
+   */
+  async fleetReport(): Promise<unknown> {
+    const data = await this.call<Record<string, unknown> | null>('GET', '/v1/status')
+    if (!data || typeof data !== 'object') throw new SubstrateError(502, 'ee answered an empty status')
+    return data['fleetReport']
   }
   addDomain(i: {
     host: string

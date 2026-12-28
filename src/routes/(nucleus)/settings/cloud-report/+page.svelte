@@ -1,12 +1,12 @@
 <script lang="ts">
   import type { PageProps } from './$types'
   import Cloud from '@lucide/svelte/icons/cloud'
+  import { reportRows } from '$lib/cloud-report/fields'
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import { Button } from '$lib/components/ui/button'
   import * as Empty from '$lib/components/ui/empty'
   import * as Item from '$lib/components/ui/item'
   import { Text } from '$lib/components/ui/typography'
-  import { reportRows } from '$lib/cloud-report/fields'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
