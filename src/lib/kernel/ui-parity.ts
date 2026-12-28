@@ -636,6 +636,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/calls/guest/[token]/transcription POST': human(CALL_GUEST),
   '/api/calls/livekit POST': transport(WEBHOOK),
   '/api/calls/meetings POST': tool('calls.schedule'),
+  '/api/calls/missed-seen POST': tool('calls.mark_missed_seen'),
   '/api/calls/settings PUT': tool('calls.settings_set'),
 
   // ─── Contribute ───────────────────────────────────────────────────────────
