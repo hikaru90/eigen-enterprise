@@ -5,13 +5,24 @@ import { settingsSchema, type DesiredState } from '../company-repo.ts'
 import { addDomain, OS_HOME_PATH, OS_PUBLIC_SURFACE } from '../domains.ts'
 import { EE_VERSION } from '../version.ts'
 import { AI_BILLING_SECRETS, AI_USAGE_MAX_ROWS, BOX_KEY, FLEET_BACKUP_MARK, FLEET_SCOPE, FleetAgent, FleetError, IMPLEMENTED_FEATURES, LEGACY_PLATFORM_AI_SECRETS, LOCAL_TOKEN, PLATFORM_AI_USAGE_TAG, PLATFORM_SEARCH_LINKUP_API_KEY, RETIRED_SEARCH_SECRET, UPGRADE_UNIT, type FleetHost } from './agent.ts'
-import { escrowRequestV1, FLEET_FEATURES, FLEET_PATHS, newBoxKey, reportV1, verifyFleetRequest, type AiUsageDayV1, type DomainClaimV1, type LastUpgradeV1, type ReleasePlanV1 } from './protocol.ts'
+import { escrowRequestV1, FLEET_FEATURES, FLEET_PATHS, newBoxKey, reportV1, verifyFleetRequest, type AiUsageDayV1, type DayCountV1, type DomainClaimV1, type LastUpgradeV1, type ReleasePlanV1 } from './protocol.ts'
+import type { OsActivityV1, SentReportV1 } from './activity.ts'
 
 const BOX = '0b9a7c3e-1f2d-4c5b-8a6e-9d8c7b6a5f4e'
 const CP = 'https://hosting.example.com'
 const TOKEN = 't'.repeat(40)
 const USAGE_ROW: AiUsageDayV1 = { day: '2026-11-15', task: 'assistant.turn', model: 'deepseek/deepseek-v4-flash', calls: 3, promptTokens: 1200, completionTokens: 300, cachedTokens: 800, costUsd: 0.0042 }
 const SEALED = 'S'.repeat(43) + '='
+const OS_ACTIVITY: OsActivityV1 = {
+  activePeople1d: 2,
+  activePeople7d: 3,
+  activePeople30d: 4,
+  lastSignInAt: '2026-11-16T08:00:00.000Z',
+  signInsByDay: [{ day: '2026-11-16', count: 2 }],
+  activeByDay: [{ day: '2026-11-15', count: 3 }, { day: '2026-11-16', count: 2 }],
+  errorsByDay: [{ day: '2026-11-16', count: 1 }],
+  storage: { databaseBytes: 123_456_789, filesBytes: 9_876 },
+}
 
 type Call = { url: string; init: RequestInit }
 
@@ -66,6 +77,9 @@ function fakeHost(opts: { managed?: boolean } = {}) {
     mailDomains: vi.fn(async (_token: string): Promise<Array<{ name: string; receive: boolean }> | null> => [{ name: 'acme.example.com', receive: true }]),
     backupKey: vi.fn(async (_token: string): Promise<string> => 'K'.repeat(43) + '='),
     aiUsage: vi.fn(async (_token: string, _from: string): Promise<AiUsageDayV1[] | null> => [USAGE_ROW]),
+    activity: vi.fn(async (_token: string): Promise<OsActivityV1 | null> => structuredClone(OS_ACTIVITY)),
+    restartsByDay: vi.fn((): DayCountV1[] => [{ day: '2026-11-14', count: 1 }]),
+    saveSentReport: vi.fn(async (_sent: SentReportV1) => {}),
     backups: {
       hasKey: vi.fn(() => true),
       key: vi.fn((): string | null => SEALED),
@@ -1159,5 +1173,101 @@ describe('fleet: release plan', () => {
     await agent.poll()
     await agent.poll()
     expect(sent(f, 1).lastUpgrade).toBeNull()
+  })
+})
+
+describe('fleet: activity (feature activity)', () => {
+  const sent = (f: ReturnType<typeof fakeHost>, i: number) => JSON.parse(String(f.calls[i]!.init.body))
+
+  it('announces the feature; sends activity only once the control plane said it reads it, os + ee restarts', async () => {
+    const f = fakeHost({ managed: true })
+    const agent = new FleetAgent(f.host)
+    f.setAnswer(desired())
+    await agent.poll()
+    f.setAnswer(desired({ activity: true }))
+    await agent.poll()
+    await agent.poll()
+    expect(sent(f, 0).features).toContain('activity')
+    expect(sent(f, 0)).not.toHaveProperty('activity')
+    expect(sent(f, 1)).not.toHaveProperty('activity')
+    expect(sent(f, 2).activity).toEqual({ ...OS_ACTIVITY, restartsByDay: [{ day: '2026-11-14', count: 1 }] })
+    expect(reportV1.parse(sent(f, 2)).activity).toBeTruthy()
+    expect(f.host.activity).toHaveBeenCalledWith('local-token')
+  })
+
+  it('an answer without it, or a refused report, stops it again (an older control plane parses strictly)', async () => {
+    const f = fakeHost({ managed: true })
+    const agent = new FleetAgent(f.host)
+    f.setAnswer(desired({ activity: true }))
+    await agent.poll()
+    f.setAnswer(() => new Response('bad report', { status: 400 }))
+    await agent.poll()
+    await agent.poll()
+    expect(sent(f, 1)).toHaveProperty('activity')
+    expect(sent(f, 2)).not.toHaveProperty('activity')
+    f.setAnswer(desired({ activity: true }))
+    await agent.poll()
+    f.setAnswer(desired())
+    await agent.poll()
+    await agent.poll()
+    expect(sent(f, 4)).toHaveProperty('activity')
+    expect(sent(f, 5)).not.toHaveProperty('activity')
+  })
+
+  it('null when os cannot say, journaled once per distinct reason; null without the loopback token', async () => {
+    const f = fakeHost({ managed: true })
+    f.host.activity.mockRejectedValue(new Error('os answered 404 on /api/fleet/activity'))
+    const agent = new FleetAgent(f.host)
+    f.setAnswer(desired({ activity: true }))
+    await agent.poll()
+    await agent.poll()
+    await agent.poll()
+    expect(sent(f, 1).activity).toBeNull()
+    expect(sent(f, 2).activity).toBeNull()
+    expect(f.logs.filter((l) => l.type === 'fleet.os_unanswered' && l.message.includes('/api/fleet/activity'))).toHaveLength(1)
+    delete f.secrets['os']![LOCAL_TOKEN]
+    f.host.activity.mockClear()
+    await agent.poll()
+    expect(sent(f, 3).activity).toBeNull()
+    expect(f.host.activity).not.toHaveBeenCalled()
+  })
+
+  it('keeps every report that left the box, answered or refused, exactly as sent', async () => {
+    const f = fakeHost({ managed: true })
+    const agent = new FleetAgent(f.host)
+    f.setAnswer(() => new Response('down', { status: 503 }))
+    await agent.poll()
+    expect(f.host.saveSentReport).toHaveBeenCalledTimes(1)
+    const kept = f.host.saveSentReport.mock.calls[0]![0]
+    expect(kept.at).toBe('2026-11-16T12:00:00.000Z')
+    expect(kept.report).toEqual(sent(f, 0))
+    expect(agent.lastSent).toEqual(kept)
+  })
+
+  it('a report that could not be kept is journaled once; the poll itself goes on', async () => {
+    const f = fakeHost({ managed: true })
+    f.host.saveSentReport.mockRejectedValue(new Error('disk full'))
+    const agent = new FleetAgent(f.host)
+    f.setAnswer(desired())
+    const r = await agent.poll()
+    await agent.poll()
+    expect(r.ok).toBe(true)
+    expect(f.logs.filter((l) => l.type === 'fleet.report_not_kept')).toHaveLength(1)
+  })
+
+  it('privacy: the activity in the report carries counts and machine figures only (no ids, emails, names)', async () => {
+    const f = fakeHost({ managed: true })
+    const agent = new FleetAgent(f.host)
+    f.setAnswer(desired({ activity: true }))
+    await agent.poll()
+    await agent.poll()
+    const activity = sent(f, 1).activity
+    const leaves = (v: unknown): unknown[] => (v && typeof v === 'object' ? Object.values(v).flatMap(leaves) : [v])
+    for (const leaf of leaves(activity)) {
+      if (typeof leaf === 'string') expect(leaf).toMatch(/^\d{4}-\d{2}-\d{2}(T[\d:.]+Z)?$/)
+      else expect(typeof leaf === 'number' || leaf === null).toBe(true)
+    }
+    // os's answer with anything more is refused by the strict schema (an id, an email).
+    expect(() => reportV1.parse({ ...sent(f, 1), activity: { ...activity, people: ['a@b.c'] } })).toThrow()
   })
 })

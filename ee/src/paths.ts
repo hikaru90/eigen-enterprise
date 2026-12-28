@@ -41,6 +41,8 @@ export const PATHS = {
   fleetReleasePlan: '/var/lib/ee/fleet-release-plan.json',
   /** Managed boxes: the free hosted address the control plane last sent + the public host the fleet added (fleet/hosted-address.ts). */
   fleetHostedAddress: '/var/lib/ee/fleet-hosted-address.json',
+  /** Managed boxes: the last report that left the box, for the company to read (fleet/activity.ts). */
+  fleetLastReport: '/var/lib/ee/fleet-last-report.json',
   /** Root-only scratch for one backup/restore run (emptied after). */
   backupTmp: '/var/lib/ee/backup-tmp',
   /**

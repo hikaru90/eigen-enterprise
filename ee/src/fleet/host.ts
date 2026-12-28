@@ -10,6 +10,7 @@ import { lastUpgradeEnd } from '../rollback-box.ts'
 import { mustRun } from '../system.ts'
 import { FLEET_AUTHOR, UPGRADE_UNIT, type FleetHost } from './agent.ts'
 import { aiUsageRowsFromOs } from './ai-usage.ts'
+import { osActivityFrom, restartsByDay, writeSentReport } from './activity.ts'
 import { writeClaims } from './claims.ts'
 import { readHostedAddress, writeHostedAddress } from './hosted-address.ts'
 import { writeReleasePlan } from './release-plan.ts'
@@ -89,6 +90,11 @@ export function fleetHost(ee: Ee): FleetHost {
     aiUsage: async (token, from) => {
       const path = `/api/fleet/ai-usage?from=${encodeURIComponent(from)}`
       return aiUsageRowsFromOs(osJson(await osGet(path, token), '/api/fleet/ai-usage'))
+    },
+    activity: async (token) => osActivityFrom(osJson(await osGet('/api/fleet/activity', token), '/api/fleet/activity')),
+    restartsByDay: () => restartsByDay(ee.journal.events, sys.now()),
+    saveSentReport: async (sent) => {
+      await writeSentReport(sys, PATHS.fleetLastReport, sent.at, sent.report)
     },
     backupKey: async (token) => {
       let got: { status: number; raw: string }

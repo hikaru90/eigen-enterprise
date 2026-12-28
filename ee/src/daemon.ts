@@ -42,6 +42,7 @@ import { fleetHost } from './fleet/host.ts'
 import { readClaims } from './fleet/claims.ts'
 import { readReleasePlan } from './fleet/release-plan.ts'
 import { readHostedAddress } from './fleet/hosted-address.ts'
+import { readSentReport } from './fleet/activity.ts'
 import { UPGRADE_UNIT as FLEET_UPGRADE_UNIT } from './fleet/agent.ts'
 import { fetchReleaseText, hostArch, installedOsRelease } from './upgrade.ts'
 import { UPGRADE_UNIT, upgradeRoute, UpgradeService, upgradeTraceOutcomes, watchEndsAt, type UpgradeServiceDeps } from './upgrade-job.ts'
@@ -389,6 +390,13 @@ export class Ee {
        * (plan/hosted-address.md H5, fleet/hosted-address.ts); null = not managed / none (adopted, or nothing received yet).
        */
       hostedAddress: desired.settings.managed ? (await readHostedAddress(this.sys, PATHS.fleetHostedAddress)).hostedAddress : null,
+      /**
+       * What left the box for the control plane (Settings → What eigenEnterprise Cloud sees): null = not managed
+       * (nothing is sent); `sent` null = managed, but no report has left yet. The file is the truth across restarts.
+       */
+      fleetReport: desired.settings.managed
+        ? { controlPlane: desired.settings.managed.controlPlane, sent: this.fleet.lastSent ?? (await readSentReport(this.sys, PATHS.fleetLastReport)) }
+        : null,
     }
   }
 

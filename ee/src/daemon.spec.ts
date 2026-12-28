@@ -796,6 +796,20 @@ describe('control API: domain claims on a managed box (plan/domains-one-claim.md
     expect(((await call('GET', '/v1/status')).data as { hostedAddress: unknown }).hostedAddress).toBeNull()
   })
 
+  it('GET /v1/status: fleetReport is null off a managed box; managed, the last report that left it (file across restarts)', async () => {
+    const { ee, call } = await start()
+    vi.spyOn(ee.repo, 'read').mockResolvedValue(state(false) as never)
+    expect(((await call('GET', '/v1/status')).data as { fleetReport: unknown }).fleetReport).toBeNull()
+    vi.spyOn(ee.repo, 'read').mockResolvedValue(state(true) as never)
+    expect(((await call('GET', '/v1/status')).data as { fleetReport: unknown }).fleetReport).toEqual({ controlPlane: 'https://hosting.example.com', sent: null })
+    const report = { protocol: 1, eeVersion: '1.0.0', features: ['activity'], release: null, health: { os: 'healthy', reconcileError: null }, seats: 2, hosts: [], disk: null, backup: null, ignoredFields: [] }
+    await fleetHost(ee).saveSentReport({ at: '2026-12-28T10:00:00.000Z', report: report as never })
+    expect(((await call('GET', '/v1/status')).data as { fleetReport: unknown }).fleetReport).toEqual({
+      controlPlane: 'https://hosting.example.com',
+      sent: { at: '2026-12-28T10:00:00.000Z', report },
+    })
+  })
+
   it('GET /v1/status: a box that is not managed reports hostedAddress: null', async () => {
     const { sys, ee, call } = await start()
     sys.files.set(PATHS.fleetHostedAddress, JSON.stringify({ version: 1, hostedAddress: { mailDomain: 'a.b', siteHost: 'www.a.b' }, fleetSiteHost: null }))

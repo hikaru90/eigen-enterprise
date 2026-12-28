@@ -48,7 +48,7 @@ export const POLL_SECONDS = { min: 15, max: 3600, default: 60 } as const
  * must leave every other field at its neutral value for that box. New features
  * are added here (append only), never repurposed.
  */
-export const FLEET_FEATURES = ['release', 'suspended', 'backup', 'platformAi', 'backupRequestedAt', 'escrowBackupKey', 'mail', 'domains', 'claims', 'hostedAddress', 'platformAiProvider', 'aiUsage', 'platformAiSearch', 'platformAiSearchLinkup', 'plan', 'supportPass', 'releasePlan'] as const
+export const FLEET_FEATURES = ['release', 'suspended', 'backup', 'platformAi', 'backupRequestedAt', 'escrowBackupKey', 'mail', 'domains', 'claims', 'hostedAddress', 'platformAiProvider', 'aiUsage', 'platformAiSearch', 'platformAiSearchLinkup', 'plan', 'supportPass', 'releasePlan', 'activity'] as const
 export type FleetFeature = (typeof FLEET_FEATURES)[number]
 
 /**
@@ -124,6 +124,37 @@ export const lastUpgradeV1 = z
   .strict()
 export type LastUpgradeV1 = z.infer<typeof lastUpgradeV1>
 
+/** One UTC day's count (feature `activity`). */
+export const dayCountV1 = z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), count: z.number().int().min(0) }).strict()
+export type DayCountV1 = z.infer<typeof dayCountV1>
+
+/**
+ * Feature `activity`: whether the company uses its box and what the server needs, as counts and machine figures
+ * only (owner, 2026-12-28: never names, emails, ids, content, IPs, user agents, or which modules, features or
+ * pages are used). os counts everything but `restartsByDay`, which is ee's own journal. The company reads exactly
+ * what was sent in Settings → What eigenEnterprise Cloud sees.
+ */
+export const activityV1 = z
+  .object({
+    /** Distinct human production members with any signed-in request, last 24h. */
+    activePeople1d: z.number().int().min(0),
+    activePeople7d: z.number().int().min(0),
+    activePeople30d: z.number().int().min(0),
+    /** Newest sign-in (session created) of any human member. */
+    lastSignInAt: isoTime.nullable(),
+    /** UTC days, last 30 days incl. today, zero days may be omitted. */
+    signInsByDay: z.array(dayCountV1).max(31),
+    /** Distinct active people per UTC day. */
+    activeByDay: z.array(dayCountV1).max(31),
+    /** os server errors (HTTP 5xx / handleError) per UTC day. */
+    errorsByDay: z.array(dayCountV1).max(31),
+    /** ee watchdog restarts of os per UTC day (ee's own journal). */
+    restartsByDay: z.array(dayCountV1).max(31),
+    storage: z.object({ databaseBytes: z.number().min(0).nullable(), filesBytes: z.number().min(0).nullable() }).strict(),
+  })
+  .strict()
+export type ActivityV1 = z.infer<typeof activityV1>
+
 export const reportV1 = z
   .object({
     protocol: z.literal(FLEET_PROTOCOL),
@@ -166,6 +197,11 @@ export const reportV1 = z
      * control plane parses reports strictly and would refuse the whole poll). null = none recorded.
      */
     lastUpgrade: lastUpgradeV1.nullable().optional(),
+    /**
+     * Feature `activity` (activityV1). Absent = the box doesn't know the feature (or the control plane has not said
+     * it reads it: desired.activity); null = os couldn't say this time.
+     */
+    activity: activityV1.nullable().optional(),
     /** Desired-state fields the box received but doesn't implement (so the control plane can see drift). */
     ignoredFields: z.array(z.string().max(64)).max(50).default([]),
   })
@@ -404,6 +440,12 @@ const desiredKnown = {
   supportPass: supportPassV1.nullable().optional(),
   /** Feature `releasePlan`: the planned update the company reads about; null = none planned. */
   releasePlan: releasePlanV1.nullable().optional(),
+  /**
+   * Feature `activity`: true = the control plane reads report.activity. An older control plane parses reports
+   * strictly and would refuse the whole poll, so the box sends the field only after an answer that said true
+   * (like `releasePlan` for `lastUpgrade`).
+   */
+  activity: z.boolean().optional(),
 }
 
 export const desiredV1 = z.object(desiredKnown).strip()

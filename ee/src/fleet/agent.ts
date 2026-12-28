@@ -1,6 +1,7 @@
 import type { BackupConfig, BackupRun, Health } from '../backup/service.ts'
 import type { DesiredState, Settings } from '../company-repo.ts'
 import type { HostedAddressRecord } from './hosted-address.ts'
+import { activityOf, type OsActivityV1, type SentReportV1 } from './activity.ts'
 import { addDomain, removeDomain } from '../domains.ts'
 import { generateSecret } from '../secrets.ts'
 import { releaseOf } from '../upgrade.ts'
@@ -18,6 +19,7 @@ import {
   reportV1,
   signFleetRequest,
   type AiUsageDayV1,
+  type DayCountV1,
   type DesiredV1,
   type DomainClaimV1,
   type FleetFeature,
@@ -128,6 +130,12 @@ export type FleetHost = {
   mailDomains(token: string): Promise<Array<{ name: string; receive: boolean }> | null>
   /** GET os /api/fleet/ai-usage?from= with the token: eigenInference usage per UTC day × task × model; throws with the reason when os doesn't answer. */
   aiUsage(token: string, from: string): Promise<AiUsageDayV1[] | null>
+  /** GET os /api/fleet/activity with the token (feature `activity`, all but the restarts); throws with the reason when os doesn't answer. */
+  activity(token: string): Promise<OsActivityV1 | null>
+  /** ee's watchdog restarts of os per UTC day, last 30 days, from its own journal. */
+  restartsByDay(): DayCountV1[]
+  /** Keep the report that just left the box (fleet/activity.ts), for the company to read. */
+  saveSentReport(sent: SentReportV1): Promise<void>
   /** GET os /api/fleet/backup-key with the token (base64); throws with os's reason. Never logged. */
   backupKey(token: string): Promise<string>
   backups: {
@@ -199,6 +207,10 @@ export class FleetAgent {
    * out without it.
    */
   private releasePlanSpoken = false
+  /** Feature `activity`: the last answer said the control plane reads report.activity (desired.activity). Memory only, like releasePlanSpoken. */
+  private activitySpoken = false
+  /** The last report that left the box (also kept in a file by the host). */
+  lastSent: SentReportV1 | null = null
   /** The last release target an upgrade was started for, and when (a failed one is retried slowly). */
   private lastUpgrade: { release: string; at: number } | null = null
 
@@ -277,13 +289,17 @@ export class FleetAgent {
       if (!managed) throw new Error('not enrolled')
       const privateKey = this.host.secrets.all()[FLEET_SCOPE]?.[BOX_KEY]
       if (!privateKey) throw new Error(`the box key is missing from the secret store (${FLEET_SCOPE}/${BOX_KEY}); this box cannot sign its polls`)
-      const body = JSON.stringify(await this.report(state))
+      const report = await this.report(state)
+      const body = JSON.stringify(report)
       const headers = signFleetRequest({ boxId: managed.boxId, privateKey, method: 'POST', path: FLEET_PATHS.poll, body, now: this.host.now().getTime() })
       const url = `${managed.controlPlane}${FLEET_PATHS.poll}`
       const res = await this.host.fetch(url, { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body })
+      // It left the box, answered or not: the company can read exactly this.
+      await this.keepSent({ at: this.host.now().toISOString(), report })
       if (!res.ok) {
-        // A refused report may be one an older control plane can't read (it was rolled back): the next one goes out without the new field.
+        // A refused report may be one an older control plane can't read (it was rolled back): the next one goes out without the new fields.
         this.releasePlanSpoken = false
+        this.activitySpoken = false
         throw new Error(`${url} answered ${res.status}: ${await failText(res)}`)
       }
       const { desired, ignoredFields } = parseDesired(await res.json())
@@ -315,6 +331,7 @@ export class FleetAgent {
     const mailDomains = token ? await this.askOs('mailDomains', () => this.host.mailDomains(token)) : null
     const from = this.aiUsageFrom
     const aiUsage = from === null ? undefined : token ? await this.askOs('aiUsage', () => this.usageSince(token, from)) : null
+    const activity = !this.activitySpoken ? undefined : token ? await this.askOs('activity', () => this.activityNow(token)) : null
     return reportV1.parse({
       protocol: FLEET_PROTOCOL,
       eeVersion: EE_VERSION,
@@ -328,8 +345,30 @@ export class FleetAgent {
       ...(mailDomains ? { mail: { domains: mailDomains } } : {}),
       ...(aiUsage !== undefined ? { aiUsage } : {}),
       ...(this.releasePlanSpoken ? { lastUpgrade: this.host.lastUpgrade() } : {}),
+      ...(activity !== undefined ? { activity } : {}),
       ignoredFields: this.ignoredFields,
     })
+  }
+
+  private async activityNow(token: string) {
+    const os = await this.host.activity(token)
+    return os === null ? null : activityOf(os, this.host.restartsByDay())
+  }
+
+  /** Memory first, then the file; a file that could not be written is journaled once per distinct reason. */
+  private async keepSent(sent: SentReportV1): Promise<void> {
+    this.lastSent = sent
+    try {
+      await this.host.saveSentReport(sent)
+      this.osErrors.delete('sentReport')
+    } catch (err) {
+      const error = `the sent report could not be kept: ${(err as Error).message}`
+      console.error(`fleet: ${error}`)
+      if (this.osErrors.get('sentReport') !== error) {
+        this.osErrors.set('sentReport', error)
+        await this.host.log('fleet.report_not_kept', `${error} (Settings shows the one before; tried again every poll)`).catch(() => undefined)
+      }
+    }
   }
 
   private async usageSince(token: string, from: string): Promise<AiUsageDayV1[] | null> {
@@ -366,6 +405,7 @@ export class FleetAgent {
     // Absent = a control plane that doesn't send claims: nothing to show, so nothing kept.
     await step('claims', () => this.host.saveClaims(d.claims ?? null))
     this.releasePlanSpoken = d.releasePlan !== undefined
+    this.activitySpoken = d.activity === true
     if (d.releasePlan !== undefined) await step('releasePlan', () => this.host.saveReleasePlan(d.releasePlan!))
     if (d.supportPass !== undefined) await step('supportPass', () => this.applySupportPass(d.supportPass!))
     if (d.hostedAddress !== undefined) await step('hostedAddress', () => this.applyHostedAddress(d.hostedAddress!))
