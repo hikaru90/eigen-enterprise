@@ -21,5 +21,5 @@
     <Heading level={2}>{title}{#if info}{@render info()}{/if}</Heading>
     {#if description}<Text as="p" tone="muted">{description}</Text>{/if}
   </div>
-  {#if actions}<div class="flex shrink-0 items-center gap-2">{@render actions()}</div>{/if}
+  {#if actions}<div class="flex max-w-full shrink-0 flex-wrap items-center gap-2">{@render actions()}</div>{/if}
 </div>
