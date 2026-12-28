@@ -198,6 +198,10 @@ export const auth = betterAuth({
         before: async (session) => {
           await refuseCoworkerSession(String(session.userId))
         },
+        // A sign-in, for the fleet's usage counts (src/lib/server/fleet/activity.ts): human production members only.
+        after: async (session) => {
+          await (await import('$lib/server/fleet/activity-live')).recordSignIn(String(session.userId))
+        },
       },
     },
     user: {

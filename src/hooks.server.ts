@@ -24,6 +24,7 @@ import { assertHarnessRunAllowed } from '$lib/server/e2e/harness-run-key'
 import { domainsFromEnv } from '$lib/server/domains/env'
 import { DRIVE_VIEW_PREFIX, driveViewUser } from '$lib/server/drive-view'
 import { errorReport, genericSentence } from '$lib/server/errors/report'
+import { activityRecorder, serverErrors } from '$lib/server/fleet/activity-live'
 import { startJobQueueTicker } from '$lib/server/job-queue/ticker'
 import { platformAiFromEnv } from '$lib/server/llm/platform-llm'
 import { runWithRequestAiContext } from '$lib/server/llm/request-context'
@@ -158,6 +159,8 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
   if (session) {
     event.locals.session = session.session
     event.locals.user = session.user
+    // A signed-in request: the member's activity day for the fleet's usage counts (one write a day, then at most hourly).
+    if (!building) void activityRecorder.seen(session.user.id)
   }
 
   // API key auth. A key authenticates only on the routes built for keys
@@ -333,6 +336,22 @@ const handlePlugins: Handle = building
  * true } when a request-pool connection is reserved and answers `select 1` within 2 s; else 503
  * { ok: false, reason }. (`/api/health`, ee's release gate, stays as it is.)
  */
+/**
+ * The server's own errors (an HTTP 5xx answer, or a throw that becomes one) per UTC day, for the fleet's usage
+ * counts (src/lib/server/fleet/activity.ts): counted in memory, written together every few seconds.
+ */
+const handleServerErrorCount: Handle = async ({ event, resolve }) => {
+  let response: Response
+  try {
+    response = await resolve(event)
+  } catch (err) {
+    if (!building) serverErrors.record()
+    throw err
+  }
+  if (!building && response.status >= 500) serverErrors.record()
+  return response
+}
+
 const handleHealthz: Handle = ({ event, resolve }) => {
   if (!building && event.url.pathname === HEALTHZ_PATH && event.request.method === 'GET')
     return healthzResponse()
@@ -341,6 +360,7 @@ const handleHealthz: Handle = ({ event, resolve }) => {
 
 export const handle: Handle = sequence(
   handleHealthz,
+  handleServerErrorCount,
   handleCsrf,
   handlePostHogProxy,
   handleParaglide,

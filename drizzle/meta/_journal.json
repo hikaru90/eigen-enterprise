@@ -2087,6 +2087,20 @@
       "when": 1795200000305,
       "tag": "0305_module_origin",
       "breakpoints": true
+    },
+    {
+      "idx": 306,
+      "version": "7",
+      "when": 1795200000306,
+      "tag": "0306_usage_signals",
+      "breakpoints": true
+    },
+    {
+      "idx": 307,
+      "version": "7",
+      "when": 1795200000307,
+      "tag": "0307_cloud_notices",
+      "breakpoints": true
     }
   ]
 }
