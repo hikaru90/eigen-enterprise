@@ -4,6 +4,7 @@ import type { DraftUpload, DraftView } from './drafts'
 import type { SendDeps } from './send'
 import type { InboxDeps, MailboxView } from './service'
 import type { AttachmentRow, MessageRow } from './store'
+import type { ThreadPdfDeps } from './thread-pdf'
 import type { TriageView } from './triage-store'
 import { z } from 'zod'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
@@ -69,6 +70,8 @@ export type InboxToolDeps = {
   /** Privacy mode for the caller (live: $lib/server/privacy). */
   privacy?: PrivacyReader
   /** The caller's name and org-chart position, and the company name (live: org.chart as the caller + the company identity). */
+  /** The browser that prints a thread (specs give their own). */
+  pdf?: ThreadPdfDeps
   signatureFacts?: (ctx: ToolContext) => Promise<Omit<SignatureFields, 'email'>>
 }
 
@@ -148,6 +151,13 @@ const signatureInput = z.object({ mailboxId: mailboxId.optional() }).strict()
 const signatureGetInput = z.object({ mailboxId }).strict()
 const signatureSetInput = z
   .object({ mailboxId, text: z.string().describe('plain text without the "-- " line; empty removes the signature') })
+  .strict()
+const threadPdfInput = z
+  .object({
+    messageId: id('any mail of the thread (email.mail_list)'),
+    timeZone: z.string().min(1).default('UTC').describe('the time zone dates are printed in, e.g. Europe/Berlin'),
+    language: z.enum(['en', 'de']).default('en').describe('the language of the labels; the mails stay as written'),
+  })
   .strict()
 const deleteForeverInput = z
   .object({ messageIds: z.array(z.uuid()).min(1).max(BULK_MAIL_MAX).describe(`mail ids in Trash (email.mail_list folder trash), at most ${BULK_MAIL_MAX}`) })
@@ -485,6 +495,22 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
           messageId: thread.message.id,
           messages: thread.messages.map((m) => mailOut(m, thread.attachments.get(m.id) ?? [], notes.get(m.id), prepared.get(m.id))),
         }
+      },
+    ),
+    read(
+      'email.thread_export_pdf',
+      'Print a mail thread you read as a PDF, e.g. as a receipt for the books: every mail of the thread in that mailbox, oldest first, with sender, recipients, exact date and time zone, Message-ID, text and the names and sizes of its attachments, page numbers and the export date. Remote images are not loaded; quoted history an earlier mail already shows is pointed to instead of repeated. Returns { filename, mime, sizeBytes, messages, dataB64 }. Saves nothing (drive.save_file_bytes keeps it in Drive).',
+      threadPdfInput,
+      async (ctx, input: z.infer<typeof threadPdfInput>) => {
+        const deps = await inbox()
+        const thread = await getThread(deps, actor(ctx), input.messageId)
+        const mailbox = await readableMailbox(deps, actor(ctx), thread.message.mailboxId)
+        const { renderThreadPdf } = await import('./thread-pdf')
+        const pdf = await renderThreadPdf(
+          { thread, mailbox, timeZone: input.timeZone, locale: input.language, exportedAt: deps.now?.() ?? new Date() },
+          opts.pdf,
+        )
+        return { filename: pdf.filename, mime: pdf.mime, sizeBytes: pdf.bytes.byteLength, messages: pdf.messages, dataB64: Buffer.from(pdf.bytes).toString('base64') }
       },
     ),
     read(

@@ -33810,6 +33810,54 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "language": {
+            "default": "en",
+            "description": "the language of the labels; the mails stay as written",
+            "enum": [
+              "en",
+              "de"
+            ],
+            "type": "string"
+          },
+          "messageId": {
+            "description": "any mail of the thread (email.mail_list)",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "timeZone": {
+            "default": "UTC",
+            "description": "the time zone dates are printed in, e.g. Europe/Berlin",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "messageId"
+        ],
+        "type": "object"
+      },
+      "module": "email",
+      "name": "email.thread_export_pdf",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
           "callId": {
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",

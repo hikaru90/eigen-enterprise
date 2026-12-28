@@ -5671,6 +5671,14 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.thread_export_pdf": {
+    input: {
+      "language"?: "en" | "de"
+      "messageId": string
+      "timeZone"?: string
+    }
+    output: unknown
+  }
   "email.webhook_call_get": {
     input: {
       "callId": string
@@ -12440,6 +12448,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.template_send_test",
   "email.template_set_meta",
   "email.template_update",
+  "email.thread_export_pdf",
   "email.webhook_call_get",
   "email.webhook_calls",
   "email.webhook_create",

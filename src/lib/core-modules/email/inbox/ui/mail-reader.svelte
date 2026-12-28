@@ -5,6 +5,7 @@
   import type { SubmitFunction } from '@sveltejs/kit'
   import type { Snippet } from 'svelte'
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
+  import Download from '@lucide/svelte/icons/download'
   import Forward from '@lucide/svelte/icons/forward'
   import Paperclip from '@lucide/svelte/icons/paperclip'
   import Reply from '@lucide/svelte/icons/reply'
@@ -79,6 +80,33 @@
   }
   function toggle(id: string) {
     if (!toggled.delete(id)) toggled.add(id)
+  }
+  /** "Save as PDF" (wish cd8d6a31): the whole thread, printed on the server in this reader's time zone. */
+  let printing = $state(false)
+  let pdfError = $state<string | null>(null)
+  async function savePdf() {
+    printing = true
+    pdfError = null
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+      const res = await fetch(`/m/email/inbox/pdf/${reader.id}?tz=${encodeURIComponent(tz)}`)
+      if (!res.ok) {
+        const plain = res.headers.get('content-type')?.startsWith('text/plain') ? await res.text() : ''
+        throw new Error(plain || m.email_pdf_failed({ status: res.status }))
+      }
+      const name = /filename\*=UTF-8''([^;]+)/.exec(res.headers.get('content-disposition') ?? '')?.[1]
+      if (!name) throw new Error(m.email_pdf_failed({ status: res.status }))
+      const url = URL.createObjectURL(await res.blob())
+      const a = document.createElement('a')
+      a.href = url
+      a.download = decodeURIComponent(name)
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch (err) {
+      pdfError = err instanceof Error ? err.message : String(err)
+    } finally {
+      printing = false
+    }
   }
   const linkClass =
     'inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60'
@@ -171,6 +199,13 @@
       {:else}
         {@render flagForm('star', m.email_inbox_star(), 'inbox-star', true)}
       {/if}
+      <Button
+        variant="outline"
+        disabled={printing}
+        aria-busy={printing}
+        onclick={() => void savePdf()}
+        data-testid="inbox-save-pdf"><Download aria-hidden="true" />{m.email_pdf_save()}</Button
+      >
       {@render extra?.()}
     </div>
   </div>
@@ -182,6 +217,8 @@
       class="px-4 pt-3"
       testid="inbox-reader-error"
     />{/if}
+
+  {#if pdfError}<ErrorNotice error={pdfError} attempted={m.email_pdf_save()} class="px-4 pt-3" testid="inbox-pdf-error" />{/if}
 
   <div class="px-4 pt-4">
     <Heading level={3}
