@@ -1,6 +1,7 @@
 import type { Component } from 'svelte'
 import Archive from '@lucide/svelte/icons/archive'
 import CircleUser from '@lucide/svelte/icons/circle-user'
+import Cloud from '@lucide/svelte/icons/cloud'
 import CodeXml from '@lucide/svelte/icons/code-xml'
 import Download from '@lucide/svelte/icons/download'
 import Gauge from '@lucide/svelte/icons/gauge'
@@ -27,6 +28,7 @@ export const SETTINGS_ICONS: Record<string, Component> = {
   'sign-in-apps': LogIn,
   security: ShieldCheck,
   updates: RefreshCw,
+  'cloud-report': Cloud,
   backups: Archive,
   encryption: Lock,
   export: Download,
