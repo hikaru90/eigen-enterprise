@@ -141,4 +141,18 @@ export const brandGuideReader: DecisionKindSpecFull<GuideQuestion, 'both' | 'aud
   },
 }
 
-export const BRAND_DECISION_KINDS = [brandGuideAnswer, brandGuideFit, brandGuideHolds, brandGuideToday, brandGuideValue, brandGuideScale, brandGuideReader] as const
+/** A rule of the design system about the words, asked of a finished post (design/service.ts). */
+export const brandDesignRule: DecisionKindSpecFull<GuideQuestion, 'follows' | 'breaks' | 'cannot_tell'> = {
+  ...COMMON,
+  id: 'brand.design_rule',
+  title: 'Do the words of this post keep to the company’s rule?',
+  instructions: 'A company checks the words of a social media post against one of its own rules. Judge only what is written on the post. A rule about something the post does not touch is followed.',
+  choices: ['follows', 'breaks', 'cannot_tell'],
+  criteria: {
+    follows: 'The words keep to the rule, or the rule is about something they do not touch.',
+    breaks: 'Something written on the post does what the rule forbids, or clearly fails to do what it asks for.',
+    cannot_tell: 'The words alone do not show it: someone would have to know the company or look at the picture.',
+  },
+}
+
+export const BRAND_DECISION_KINDS = [brandGuideAnswer, brandGuideFit, brandGuideHolds, brandGuideToday, brandGuideValue, brandGuideScale, brandGuideReader, brandDesignRule] as const

@@ -51,6 +51,7 @@ describe('the Owl library in the brand', () => {
       expect(lib.sections[0]).toMatchObject({ key: 'brand-title', name: 'Title' })
       expect(lib.sections[0]!.html).toContain('data-owl-component="brand-title"')
       expect(lib.sections[0]!.html).toContain('color:#c45c26')
+      expect(lib.sections[0]!.html).toContain('text-align:left')
       expect(lib.sections).toHaveLength(STARTERS.filter((s) => s.role === 'section').length + 1)
     })
 

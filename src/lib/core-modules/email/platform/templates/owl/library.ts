@@ -71,7 +71,17 @@ function shellOf(tokens: Record<string, string>, brand: BrandEmail | null): stri
   return vault.restore(serialize(doc), (placeholder) => placeholder)
 }
 
-const brandSection = (s: StarterComponent, tokens: Record<string, string>): StarterComponent => ({ ...s, html: stampOwlTokens(keyOwlSectionRoot(s.html, s.key), tokens, 'section') })
+/** A part of the design system as a section: its texts start left, as it is drawn there (the mail frame centres what says nothing). */
+function brandSection(s: StarterComponent, tokens: Record<string, string>): StarterComponent {
+  const vault = placeholderVault([s.html])
+  const doc = parseDocument('<!DOCTYPE html><html><head></head><body></body></html>')
+  importNodes(doc, parseFragment(vault.protect(keyOwlSectionRoot(s.html, s.key))), doc.body)
+  const root = doc.body.firstElementChild
+  const style = root?.getAttribute('style') ?? ''
+  if (root && !parseStyleDecls(style).some(([p]) => p === 'text-align')) root.setAttribute('style', `text-align:left;${style}`)
+  const html = vault.restore([...doc.body.childNodes].map((n) => serialize(n)).join(''), (placeholder) => placeholder)
+  return { ...s, html: stampOwlTokens(html, tokens, 'section') }
+}
 
 /** The base layout and every library section, in the brand: the design system's own email parts first. */
 export function owlLibrary(tokens: Record<string, string>, brand: BrandEmail | null = null): OwlLibrary {

@@ -91,6 +91,8 @@ export type EmailPlatformDeps = {
   fetch: typeof fetch
   /** The company's Brand as email tokens (layouts and templates). */
   brand: () => Promise<EmailBrand>
+  /** The company's design system for emails (Brand › Design system); null without one. */
+  brandEmail?: () => Promise<BrandEmail | null>
   /** The database for contacts and flows (stage 3). */
   db: DbHandle
   /** This server's public https origin, for unsubscribe and confirm links. */
@@ -136,6 +138,7 @@ export class EmailPlatform {
       store: deps.store,
       owlery: deps.owlery,
       brand: deps.brand,
+      ...(deps.brandEmail ? { brandEmail: deps.brandEmail } : {}),
       origin: deps.origin,
       confirmationOf: async (templateId) => (await this.audience.listLists()).filter((l) => l.doiTemplateId === templateId).map((l) => l.name),
     })
