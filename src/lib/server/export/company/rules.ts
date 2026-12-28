@@ -147,6 +147,11 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   // The roadmap's old table (0084): the app copies it into Memory and drops it the first time the claimed
   // company's Roadmap is opened (roadmap_ensure_project, 0120). Until then it is the only copy of the roadmap.
   extension_roadmap_items: { export: 'full', mayBeAbsent: true },
+  // Usage signals (0306) count one server's use; operator notices (0307) come from Cloud for the operator's own server.
+  member_sign_ins: excluded('sign-ins counted for this server only'),
+  member_activity_days: excluded('on which days someone used this server'),
+  server_error_days: excluded('how many errors this server had per day'),
+  cloud_notices: excluded('notices eigenEnterprise Cloud sent to its operator; the operator server pulls them again'),
   release_notices: excluded('which platform releases this server already announced, and when a planned one installs (so none is pushed twice)'),
   upgrade_notices: excluded('which platform releases this server already ran and told the company about (so no upgrade is announced twice)'),
   gitstore_watermark: full,

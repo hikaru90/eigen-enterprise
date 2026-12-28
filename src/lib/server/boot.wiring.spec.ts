@@ -1166,6 +1166,7 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'kernel.release_install',
   'kernel.release_rollback',
   'kernel.release_status',
+  'kernel.cloud_report',
   'kernel.encryption_status',
   'members.group_create',
   'members.group_delete',

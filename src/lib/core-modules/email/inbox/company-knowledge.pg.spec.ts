@@ -69,6 +69,6 @@ describe.skipIf(!url)('company knowledge for prepared replies (Postgres)', () =>
 
   it('reads the wiki only, never a search that takes a person', () => {
     const source = readFileSync(join(import.meta.dirname, 'company-knowledge.ts'), 'utf8')
-    expect([...source.matchAll(/from '([^']+)'/g)].map((m) => m[1])).toEqual(['$lib/server/brain/wiki/read', '$lib/server/brain/wiki/search', '$lib/server/db/context'])
+    expect([...source.matchAll(/from '([^']+)'/g)].map((m) => m[1])).toEqual(['$lib/server/brain/wiki/read', '$lib/server/brain/wiki/search', '$lib/server/db/context', '$lib/server/privacy/brain'])
   })
 })
