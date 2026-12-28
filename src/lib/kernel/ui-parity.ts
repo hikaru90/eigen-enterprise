@@ -581,6 +581,9 @@ export const UI_PARITY: Record<string, UiParity> = {
 
   // ─── Messages ─────────────────────────────────────────────────────────────
   '/api/messages/channels POST': tool('messages.create_channel'),
+  '/api/messages/conversations/[id] DELETE': tool('messages.delete_conversation'),
+  '/api/messages/conversations/[id]/hide DELETE': tool('messages.show_conversation'),
+  '/api/messages/conversations/[id]/hide POST': tool('messages.hide_conversation'),
   '/api/messages/conversations/[id]/attachments POST': tool('messages.upload_attachments'),
   '/api/messages/conversations/[id]/messages POST': tool('messages.post'),
   '/api/messages/conversations/[id]/name PUT': tool('messages.rename_conversation'),
