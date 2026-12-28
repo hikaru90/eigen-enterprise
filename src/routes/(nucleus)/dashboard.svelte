@@ -78,9 +78,9 @@
     /** The tab's kept reads (lib/dashboard/dashboard-reads.svelte.ts): a revisit shows the greeting line and the brain's tile at once. */
     reads?: DashboardReads | null
   } = $props()
-  // Without the tab's (a harness, the server render): this mount's own, nothing kept between mounts.
+  // Without the tab's (a harness, the server render): this mount's own, with what came along with the page.
   // svelte-ignore state_referenced_locally
-  const kept = reads ?? new DashboardReads()
+  const kept = reads ?? new DashboardReads().seed(dashboard.ready)
 
   // The board shows the person's choice at once; the saved choice catches up behind it.
   // A newer saved choice (a background read: changed on another device) replaces it.
@@ -261,7 +261,8 @@
    * the subline is a short line the AI wrote about where the company stands (dashboard.greeting,
    * GET /api/dashboard/greeting, at most one model call per person and part of the day). Without AI —
    * or until the line is in — it stays "Welcome back" and "What you missed". The part of the day is
-   * the browser's clock (structure, no model), so the server render never has the line.
+   * the browser's clock (structure, no model); the server's render goes by the person's time zone. A line
+   * already written comes with the page; for one still to be written its room is held (greetingRoom).
    */
   const greetingTitle: Record<DayPart, (name: string | null) => string> = {
     morning: (name) => (name ? m.dashboard_greeting_morning({ name }) : m.dashboard_greeting_morning_plain()),
@@ -271,7 +272,7 @@
   // The line for now, kept for the tab (dashboard-reads.svelte.ts): coming back shows it at once
   // instead of swapping the header after the page is in. The browser's clock only (null on the server).
   // svelte-ignore state_referenced_locally
-  const greetingFor = browser && greetingLive && !providerMissing ? greetingAt(new Date()) : null
+  const greetingFor = greetingLive && !providerMissing ? (browser ? greetingAt(new Date()) : dashboard.ready.at) : null
   const greetingRead = greetingFor ? kept.greeting(greetingFor) : null
   onMount(() => {
     void greetingRead?.ensure()
@@ -279,6 +280,8 @@
   const greeting = $derived<{ part: DayPart; line: string } | null>(
     greetingFor && greetingRead?.value?.status === 'written' && greetingRead.value.line ? { part: greetingFor.part, line: greetingRead.value.line } : null,
   )
+  /** The line's usual two lines (three on a phone) are held from the start: writing it moves nothing below. */
+  const greetingRoom = greetingFor ? 'min-h-[calc(var(--title-row-h)+3.75rem)] @lg:min-h-[calc(var(--title-row-h)+2.5rem)]' : ''
   // The plain header stays on a failure; the reason is kept on the header for whoever looks (never canned text).
   const greetingError = $derived(greetingRead?.error?.detail ?? null)
   const title = $derived(
@@ -400,8 +403,9 @@
   /** A row that is itself a link: the whole line opens the item. */
   const linkRow =
     '-mx-3 flex min-w-0 flex-col gap-0.5 rounded-xl px-3 py-2 outline-none transition-colors hover:bg-(--tiles-raised) focus-visible:ring-2 focus-visible:ring-ring'
-  /** The list around rows: space between them, no lines. */
-  const list = 'flex min-w-0 flex-col gap-4'
+  /** The list around rows: space between them, no lines. Each row carries 8px above and below for its hover, taken back
+   *  at the ends, so every tile's first line starts at the same height under its title. */
+  const list = '-my-2 flex min-w-0 flex-col gap-2'
   const actions = 'ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2'
   const headButton =
     'grid size-8 shrink-0 place-items-center rounded-full text-(--tiles-soft) outline-none transition-colors hover:bg-(--tiles-raised) hover:text-(--tiles-ink) focus-visible:ring-2 focus-visible:ring-ring'
@@ -537,7 +541,7 @@
 <PageFrame testid="dashboard">
   <!-- The title slot (docs/design-system.md › Page frame): the greeting's row is the pane's first 80px row; Customize sits centred in it. -->
   <div class="flex min-w-0 flex-wrap items-start justify-between gap-x-3" data-page-head data-greeting={greeting ? greeting.part : 'plain'} data-greeting-error={greetingError ?? undefined}>
-    <PageHeader {title} description={subline} />
+    <div class="min-w-0 {greetingRoom}"><PageHeader {title} description={subline} /></div>
     <Button variant="outline" class="mt-6" aria-pressed={customizing} onclick={() => (customizing = !customizing)} data-testid="dashboard-customize">
       <SlidersHorizontal class="size-4" aria-hidden="true" strokeWidth={1.75} />
       {customizing ? m.dashboard_customize_done() : m.dashboard_customize()}
@@ -639,7 +643,7 @@
                       >{tookPlace(r.startedAt, r.at)}{#if r.people.length > 0}{` · ${peopleLine(r.people)}`}{/if}</span
                     >
                     {#if r.topic}
-                      <span class="truncate text-sm" title={r.topic} data-testid="dashboard-call-recap-topic">{r.topic}</span>
+                      <span class="text-sm wrap-break-word" data-testid="dashboard-call-recap-topic">{r.topic}</span>
                     {/if}
                   </a>
                 </li>
@@ -758,6 +762,8 @@
         {@render frame('security', security.checkedAt === null ? null : open, securityBody)}
       {:else if id === 'brain'}
         {#snippet brainBody()}
+          <!-- Three groups, further apart than the lines inside each (Laws of UX: proximity). -->
+          <div class="flex min-w-0 flex-col gap-9">
           {#if brainLive}
             <!-- The lightning question first (owner 2026-12-20), straight in the section: no box of its own, the yellow mark is its AI accent (owner 2026-12-21). -->
             <LightningCard flat kept={kept.lightning} />
@@ -768,6 +774,7 @@
             <!-- What the brain noticed in your thoughts (kept, owner 2026-12-20: "the patterns are fine"), on the tile's neutral ground (2026-12-21). -->
             <BrainPatterns limit={2} flat kept={kept.patterns} />
           {/if}
+          </div>
         {/snippet}
         {@render frame('brain', null, brainBody)}
       {/if}
@@ -947,8 +954,7 @@
       </ul>
       {#if overview.approvals.length > 0 && !assistant}
         <p class="text-sm text-(--tiles-soft)" data-testid="overview-approvals-assistant-off">
-          {m.dashboard_approvals_brain_off()}{#if canManagePlugins}
-            {m.dashboard_approvals_switch_on()} <a
+          {m.dashboard_approvals_brain_off()}{#if canManagePlugins}&#32;{m.dashboard_approvals_switch_on()} <a
               href={resolve('/settings/modules')}
               class="text-(--tiles-ink) underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >{m.dashboard_settings_plugins()}</a

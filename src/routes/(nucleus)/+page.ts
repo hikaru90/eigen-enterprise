@@ -17,8 +17,8 @@ import { dashboardReads, greetingAt } from '$lib/dashboard/dashboard-reads.svelt
  *   waits, so the page shows the result of what was just done, as before.
  *
  * Once the dashboard is known, its own reads (the greeting line, the brain's tile) are warmed too
- * (lib/dashboard/dashboard-reads.svelte.ts) — not on the first page load, whose server render the
- * page hydrates without them (the page reads them after mount).
+ * (lib/dashboard/dashboard-reads.svelte.ts). The first page load brings what is already written along
+ * (dashboard.ready), so the server's render has it too; only what the AI has yet to write is read after mount.
  *
  * The server keeps nothing: on the server this passes the server load's data through.
  */
@@ -28,6 +28,7 @@ export const load: PageLoad = async ({ data, parent }) => {
   if (!user) return data
   if (data.dashboard) {
     dashboardCache.seed(user.id, data.dashboard)
+    dashboardReads.of(user.id).seed(data.dashboard.ready)
     return data
   }
   if (dashboardOnScreen.current) await dashboardCache.refresh(user.id)

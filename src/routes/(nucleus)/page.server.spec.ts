@@ -52,6 +52,8 @@ vi.mock('$lib/server/domains/registrant-defaults', () => ({
 const loadDashboardMock = vi.hoisted(() =>
   vi.fn(async () => ({ overview: { modules: [], actions: [], approvals: [] }, backup: null, update: null })),
 )
+const READY = vi.hoisted(() => ({ glance: null, lightning: null, patterns: null, greetings: [], at: { part: 'morning', day: '2026-12-21' } }))
+vi.mock('$lib/server/overview/dashboard-ready', () => ({ dashboardReady: async () => READY }))
 vi.mock('$lib/server/overview/dashboard', () => ({ loadDashboard: loadDashboardMock }))
 const loadEmbedMock = vi.hoisted(() => vi.fn(async (_event: unknown, name: string) => ({ embed: name })))
 vi.mock('$lib/module-host/embed', () => ({ loadEmbed: loadEmbedMock }))

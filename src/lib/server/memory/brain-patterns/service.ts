@@ -51,6 +51,17 @@ export function getBrainPatterns(userId: string, deps: BrainPatternsDeps, now: D
   return run
 }
 
+/** Today's patterns as they stand, never asking the judge: the stored digest, "empty" when there is nothing to notice, null = not written yet. */
+export async function brainPatternsWritten(userId: string, deps: BrainPatternsDeps, now: Date = new Date()): Promise<BrainPatternsView | null> {
+  const day = isoDay(now)
+  const stored = await deps.loadDigest(userId, day)
+  if (stored) return stored
+  const rows = await deps.loadRows(userId, patternsWindowStart(now, PATTERNS_WINDOW_DAYS))
+  // The catalog comes from the thought rows alone (input.ts): the overlays only label them.
+  const input = buildPatternsLlmInput({ rows, overlays: [], threadActivity: [], today: now, windowDays: PATTERNS_WINDOW_DAYS })
+  return input.thoughtCatalog.length === 0 ? { status: 'empty', day, windowDays: PATTERNS_WINDOW_DAYS } : null
+}
+
 async function compute(userId: string, day: string, now: Date, deps: BrainPatternsDeps): Promise<BrainPatternsView> {
   const since = patternsWindowStart(now, PATTERNS_WINDOW_DAYS)
   const [rows, overlays, threadActivity] = await Promise.all([

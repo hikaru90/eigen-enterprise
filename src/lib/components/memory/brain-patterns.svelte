@@ -2,6 +2,7 @@
   import { Heading } from '$lib/components/ui/typography'
   import { onMount } from 'svelte'
   import { KeptRead } from '$lib/dashboard/kept-read.svelte'
+  import { Skeleton } from '$lib/components/ui/skeleton'
   import { Button } from '$lib/components/ui/button'
   import { clusterSketchLayout } from '$lib/memory/brain-patterns/cluster-sketch'
   import type { BrainPatternsView } from '$lib/memory/brain-patterns/view'
@@ -45,6 +46,10 @@
         : { kind: 'loading' },
   )
 
+  // The day's patterns are still to be written: their room is held from the start and kept, so nothing below moves.
+  // svelte-ignore state_referenced_locally
+  const held = flat && read.value === null
+
   const load = (): Promise<void> => read.refresh()
 
   onMount(() => {
@@ -53,7 +58,7 @@
 </script>
 
 <section
-  class={flat ? 'flex min-w-0 flex-col gap-3' : 'space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5'}
+  class={flat ? `flex min-w-0 flex-col gap-3 ${held ? 'min-h-[25.5rem] @xl:min-h-49' : ''}` : 'space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5'}
   aria-labelledby="brain-patterns-title"
   data-flat={flat ? '' : undefined}
   data-testid="brain-patterns"
@@ -61,6 +66,12 @@
   <svelte:element this={flat ? 'h3' : 'h2'} id="brain-patterns-title" class="text-sm font-medium text-foreground">{m.brain_patterns_title()}</svelte:element>
   {#if phase.kind === 'loading'}
     <p class="text-sm text-muted-foreground" data-testid="brain-patterns-loading">{m.brain_patterns_loading()}</p>
+    {#if flat}
+      <div class="grid flex-1 gap-2 @xl:grid-cols-2" aria-hidden="true">
+        <Skeleton class="rounded-2xl bg-(--tiles-raised)" />
+        <Skeleton class="rounded-2xl bg-(--tiles-raised)" />
+      </div>
+    {/if}
   {:else if phase.kind === 'error'}
     <p class="text-sm text-destructive" role="alert" data-testid="brain-patterns-error">{phase.message}</p>
     <Button
@@ -79,7 +90,7 @@
       <ul class={flat ? 'grid gap-2 @xl:grid-cols-2' : 'grid gap-3 sm:grid-cols-2 @7xl:grid-cols-3'}>
         {#each view.patterns.slice(0, limit) as pattern (pattern.title)}
           {@const sketch = clusterSketchLayout(pattern.graph)}
-          <li class="flex gap-3 rounded-2xl p-4 {flat ? 'bg-(--tiles-raised)' : 'bg-muted/60'}" data-testid="brain-pattern">
+          <li class="flex gap-3 rounded-2xl p-4 {flat ? 'bg-(--tiles-raised) @xl:last:odd:col-span-2' : 'bg-muted/60'}" data-testid="brain-pattern">
             {#if sketch.nodes.length > 0}
               <svg
                 class="size-14 shrink-0 text-foreground"

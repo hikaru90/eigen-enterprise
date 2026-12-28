@@ -2117,7 +2117,7 @@
   "dashboard_glance_active": "Aktive Projekte",
   "dashboard_glance_active_sub": "{stalled} ohne nächsten Schritt · {waiting} warten auf andere",
   "dashboard_glance_closed": "Diese Woche erledigt",
-  "dashboard_glance_closed_sub": "Aufgaben, in {projects} Projekten",
+  "dashboard_glance_closed_sub": "in {projects} Projekten",
   "dashboard_glance_next": "Nächster Termin",
   "dashboard_glance_next_none": "Keine Termine gesetzt",
   "dashboard_glance_deadline": "Deadline",

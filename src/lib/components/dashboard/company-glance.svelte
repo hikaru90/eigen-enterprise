@@ -2,6 +2,7 @@
   import { resolve } from '$app/paths'
   import { onMount } from 'svelte'
   import { KeptRead } from '$lib/dashboard/kept-read.svelte'
+  import { Skeleton } from '$lib/components/ui/skeleton'
   import { m } from '$lib/paraglide/messages.js'
   import type { CompanyProject, CompanyProjects } from '$lib/server/memory/company-projects'
 
@@ -83,7 +84,16 @@
 
 <div class="flex min-w-0 flex-col gap-6" data-testid="dashboard-company-glance">
   {#if phase.kind === 'loading'}
-    <p class="text-sm text-(--tiles-soft)" data-testid="dashboard-glance-loading">{m.dashboard_glance_loading()}</p>
+    <!-- The final shape: three readings, four projects. -->
+    <div class="flex min-w-0 flex-col gap-6" role="status" aria-busy="true" data-testid="dashboard-glance-loading">
+      <span class="sr-only">{m.dashboard_glance_loading()}</span>
+      <div class="grid min-w-0 grid-cols-1 gap-x-10 gap-y-4 @md:grid-cols-3" aria-hidden="true">
+        {#each [0, 1, 2] as i (i)}<Skeleton class="h-16 bg-(--tiles-track)" />{/each}
+      </div>
+      <div class="grid min-w-0 grid-cols-1 gap-x-10 gap-y-7 @xl:grid-cols-2" aria-hidden="true">
+        {#each [0, 1, 2, 3] as i (i)}<Skeleton class="h-16 bg-(--tiles-track)" />{/each}
+      </div>
+    </div>
   {:else if phase.kind === 'error'}
     <p class="text-sm text-destructive" role="alert" data-testid="dashboard-glance-error">
       {phase.message}
@@ -114,7 +124,8 @@
       <ul class="grid min-w-0 grid-cols-1 gap-x-10 gap-y-7 @xl:grid-cols-2" data-testid="dashboard-glance-projects">
         {#each projects.slice(0, 4) as p (p.id)}
           {@const pct = p.tasks.total > 0 ? Math.round((p.tasks.done / p.tasks.total) * 100) : 0}
-          <li class="min-w-0" data-testid="dashboard-glance-project" data-group={p.gtdGroup}>
+          <!-- An odd last one takes the whole row: no empty half beside it. -->
+          <li class="min-w-0 @xl:last:odd:col-span-2" data-testid="dashboard-glance-project" data-group={p.gtdGroup}>
             <a href={resolve('/m/memory/projects')} class="group flex min-w-0 flex-col gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <span class="flex min-w-0 items-baseline justify-between gap-3">
                 <span class="min-w-0 type-label wrap-break-word group-hover:underline group-hover:underline-offset-2">{p.label}</span>

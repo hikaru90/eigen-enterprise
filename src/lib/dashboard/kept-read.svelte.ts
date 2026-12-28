@@ -92,6 +92,11 @@ export class KeptRead<T> {
     return read
   }
 
+  /** The page brought the value along: kept, unless something is kept already (that one is read again when due). */
+  seed(value: T): void {
+    if (this.value === null) this.keep(value)
+  }
+
   /** A write answered with the new value: keep it (a read still running must not overwrite it). */
   keep(value: T): void {
     this.#settle()

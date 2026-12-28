@@ -83,6 +83,16 @@ describe('lightning-card', () => {
     expect(quiet.element().className).not.toMatch(/\bai-edge\b|\brounded-/)
   })
 
+  it('flat: answering the last question keeps its room, so nothing below moves (wish d9ff6153)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => reply({ state: 'limit' })))
+    render(LightningCard, { props: { flat: true, initial: card('c1', 'Still open?') } })
+    const room = page.getByTestId('lightning-card').element().className
+    expect(room).toMatch(/\bmin-h-/)
+    await page.getByTestId('lightning-answer-done').click()
+    await expect.element(page.getByTestId('lightning-quiet')).toHaveTextContent("That's it for today.")
+    expect(page.getByTestId('lightning-card').element().className).toBe(room)
+  })
+
   it('elsewhere (brain page, Projects) it keeps its AI-edge card', async () => {
     render(LightningCard, { props: { initial: card('c1', 'Change the key battery: still open?') } })
     expect(page.getByTestId('lightning-card').element().className).toMatch(/\bai-edge\b/)

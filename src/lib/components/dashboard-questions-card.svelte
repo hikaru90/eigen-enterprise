@@ -47,11 +47,11 @@
             <p class="type-body wrap-break-word">{q.text}</p>
             <p class="text-sm text-(--tiles-soft)">{q.askedByBrain ? m.questions_from_brain() : m.dashboard_questions_from({ name: q.author.name })}</p>
           </div>
-          <div class="flex min-w-0 items-center gap-2">
+          <div class="flex min-w-0 items-end gap-2">
             <form
               method="POST"
               action="{page}?/answer"
-              class="flex min-w-0 flex-1 gap-1.5"
+              class="flex min-w-0 flex-1 flex-wrap gap-1.5"
               data-testid="dashboard-question-answer"
               use:enhance={() =>
                 async ({ result, update }) => {
@@ -66,7 +66,7 @@
             >
               <input type="hidden" name="question_id" value={q.id} />
               <label class="sr-only" for="dash-answer-{q.id}">{m.dashboard_questions_your_answer()}</label>
-              <DictationField field={answerEls[q.id] ?? null} kind="input" testid="dashboard-question-voice" class="min-w-0 flex-1">
+              <DictationField field={answerEls[q.id] ?? null} kind="input" testid="dashboard-question-voice" class="min-w-0 grow basis-full @sm:basis-0">
                 <Input
                   bind:ref={() => answerEls[q.id] ?? null, (el) => (answerEls[q.id] = el)}
                   dictation={false}

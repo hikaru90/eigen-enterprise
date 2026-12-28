@@ -3,6 +3,7 @@ import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
 import { CAPABILITIES, type Capabilities } from '$lib/access/capabilities'
 import { AssistantController } from '$lib/components/assistant/assistant-controller.svelte'
+import { greetingAt } from '$lib/dashboard/dashboard-reads.svelte'
 import type { Inbox } from '$lib/dashboard/inbox'
 import type { SectionPrefs } from '$lib/dashboard/sections'
 import type { Dashboard } from '$lib/server/overview/dashboard'
@@ -36,6 +37,7 @@ const dashboard: Dashboard = {
   moduleNotices: [],
   inbox: noInbox,
   sections: { hidden: [], order: [] },
+  ready: { glance: null, lightning: null, patterns: null, greetings: [], at: { part: 'morning', day: '2026-12-21' } },
   overview: {
     modules: [
       {
@@ -286,7 +288,8 @@ describe('dashboard.svelte', () => {
     await expect.element(page.getByTestId('dashboard-call-recap-meta')).toHaveTextContent(/Ann, Ben, kim@acme\.io \(guest\) \+2 more/)
     await expect.element(page.getByTestId('dashboard-call-recap-meta')).toHaveTextContent(/Dec/)
     await expect.element(page.getByTestId('dashboard-call-recap-topic')).toHaveTextContent('The launch plan and its date.')
-    expect(page.getByTestId('dashboard-call-recap-topic').element().className).toMatch(/\btruncate\b/)
+    // The whole sentence, however narrow the tile (wish d9ff6153): never cut off.
+    expect(page.getByTestId('dashboard-call-recap-topic').element().className).not.toMatch(/\btruncate\b/)
     await expect.element(page.getByTestId('dashboard-call-recap')).not.toHaveTextContent(/a long recap/)
     await expect.element(page.getByTestId('dashboard-today-event')).toHaveTextContent('Lunch')
     await expect.element(page.getByTestId('dashboard-mail')).toHaveAttribute('href', '/m/email/inbox?box=b1&m=m1')
@@ -321,6 +324,42 @@ describe('dashboard.svelte', () => {
     expect(spans('brain')).toEqual(['12', '12', '12'])
     expect(spans('needs_you')).toEqual(['12', '8', '8'])
     expect(spans('calls')).toEqual(['12', '4', '4'])
+  })
+
+  it('what is already written comes with the page: greeting, question, projects and patterns show at once, nothing is read (wish d9ff6153)', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const at = greetingAt(new Date())
+    render(Harness, {
+      assistant: null,
+      saveSections: async () => {},
+      dashboard: {
+        ...dashboard,
+        overview: { ...dashboard.overview, modules: [{ ...dashboard.overview.modules[0], id: 'memory', name: 'Memory' }] },
+        ready: {
+          glance: { projects: [] },
+          lightning: { state: 'card', remaining: 0, card: { id: 'c1', kind: 'do', text: 'Send the form.', why: 'Due today.', suggestedStep: null, answers: ['done', 'not_now'], task: null, project: null } },
+          patterns: { status: 'empty', day: at.day, windowDays: 21 },
+          greetings: [{ ...at, line: 'The beta starts on Tuesday.', writtenAt: '2026-12-21T08:00:00.000Z' }],
+          at,
+        },
+      },
+      greetingName: 'Alex',
+      companyName: 'Kindred',
+      capabilities,
+      providerMissing: false,
+      mailMissing: false,
+      brainLive: true,
+      greetingLive: true,
+    })
+    // Synchronously, right after mount: no loading line was ever there.
+    expect(document.querySelector('[data-testid$="-loading"]')).toBeNull()
+    await expect.element(page.getByText('The beta starts on Tuesday.')).toBeInTheDocument()
+    await expect.element(page.getByTestId('lightning-text')).toHaveTextContent('Send the form.')
+    await expect.element(page.getByTestId('dashboard-glance-figures')).toBeInTheDocument()
+    await expect.element(page.getByTestId('brain-patterns-empty')).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
   })
 
   it('one font: no mono figures anywhere on the board (owner 2026-12-21)', async () => {

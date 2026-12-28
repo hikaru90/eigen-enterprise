@@ -6,6 +6,7 @@ const dashboard = (memory: boolean, hidden: string[] = []) =>
   ({
     overview: { modules: [{ id: 'memory', active: memory }], actions: [], approvals: [] },
     sections: { hidden, order: [] },
+    ready: { glance: null, lightning: null, patterns: null, greetings: [], at: { part: 'morning', day: '2026-12-21' } },
   }) as unknown as Dashboard
 
 const reply = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
@@ -44,6 +45,19 @@ describe("the dashboard's own reads", () => {
       '/api/memory/lightning',
       '/api/memory/patterns',
     ])
+  })
+
+  it('what came with the dashboard is kept and not read again; a newer answer is never put back', async () => {
+    const fetch = vi.fn(async () => reply({}))
+    const reads = new DashboardReads({ fetch: fetch as never, now: () => 0 })
+    const at = { part: 'morning', day: '2026-12-21' } as const
+    const ready = { glance: { projects: [] }, lightning: { state: 'clear' as const }, patterns: null, greetings: [{ ...at, line: 'Calm.', writtenAt: 'x' }], at }
+    reads.lightning.keep({ state: 'limit' })
+    reads.warm({ ...dashboard(true), ready }, { greeting: true, at })
+    expect(reads.lightning.value).toEqual({ state: 'limit' })
+    expect(reads.greeting(at).value).toMatchObject({ status: 'written', line: 'Calm.' })
+    // Only what the AI has yet to write is asked for.
+    expect((fetch.mock.calls as unknown as Array<[string]>).map(([url]) => url)).toEqual(['/api/memory/patterns'])
   })
 
   it('one greeting read per part of the day; the same part is the same read', () => {

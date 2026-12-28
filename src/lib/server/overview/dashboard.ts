@@ -1,6 +1,7 @@
 import { and, desc, eq, ne, sql } from 'drizzle-orm'
 import type { Inbox } from '$lib/dashboard/inbox'
 import { withoutDone } from '$lib/dashboard/needs-you-done'
+import type { DashboardReady } from '$lib/dashboard/ready'
 import type { SectionPrefs } from '$lib/dashboard/sections'
 import type { DecisionQuestionView } from '$lib/kernel/decision-tools'
 import type { ModuleNotice } from '$lib/kernel/module-host/notices'
@@ -54,6 +55,8 @@ export type Dashboard = {
   inbox: Inbox
   /** The person's section choice (dashboard.sections), placed by the page's load. */
   sections: SectionPrefs
+  /** What the page's own parts (greeting line, Projects tile) already have, placed by the page's load (dashboard-ready.ts). */
+  ready: DashboardReady
 }
 
 /**
@@ -62,7 +65,7 @@ export type Dashboard = {
  * module results come from kernel read tools as the signed-in member;
  * actions and approvals are store reads.
  */
-export async function loadDashboard(userId: string): Promise<Omit<Dashboard, 'inbox' | 'sections'>> {
+export async function loadDashboard(userId: string): Promise<Omit<Dashboard, 'inbox' | 'sections' | 'ready'>> {
   const kernel = await appKernel()
   const role = await getUserRole(userId)
   const isAdmin = isAdminRole(role)
