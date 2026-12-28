@@ -52,22 +52,20 @@ vi.mock('../../../../../lib/core-modules/email/platform/receiving-sync', () => (
     return null
   },
 }))
-/** Permanent deletes go through the kernel registry (GoBD: a logged tool.executed event); here the real inbox tools over the fixture. */
-const registryCalls = vi.hoisted(() => [] as Array<{ tool: string; input: unknown; principal: string }>)
+/** Permanent deletes go through the kernel registry (GoBD: a logged tool.executed event); here the real registry in approval mode "ask", with the real inbox tools over the fixture. */
+const kernel = vi.hoisted(() => ({ registry: null as unknown as import('$lib/kernel/registry').KernelRegistry }))
 vi.mock('$lib/server/boot', async () => {
-  const { createInboxTools } = await import('../../../../../lib/core-modules/email/inbox/tools')
-  return {
-    appKernel: async () => ({
-      registry: {
-        execute: async (tool: string, input: unknown, ctx: { principal: { id: string } }) => {
-          registryCalls.push({ tool, input, principal: ctx.principal.id })
-          const d = createInboxTools({ inbox: async () => f.deps }).find((t) => t.name === tool)
-          if (!d) throw new Error(`unknown tool ${tool}`)
-          return d.handler(ctx as never, d.inputSchema.parse(input))
-        },
-      },
-    }),
-  }
+  const [{ createInboxTools }, { EMAIL_INBOX_WRITE_TOOLS }, { KernelRegistry }, approvals] = await Promise.all([
+    import('../../../../../lib/core-modules/email/inbox/tools'),
+    import('../../../../../lib/core-modules/email/inbox/tool-names'),
+    import('$lib/kernel/registry'),
+    import('$lib/kernel/approvals'),
+  ])
+  kernel.registry = new KernelRegistry({
+    approvalPolicy: new approvals.ModeAwareApprovalPolicy(new Set(EMAIL_INBOX_WRITE_TOOLS), new approvals.InMemoryApprovalModeStore('ask')),
+  })
+  for (const t of createInboxTools({ inbox: async () => f.deps })) kernel.registry.register(t)
+  return { appKernel: async () => kernel }
 })
 vi.mock('../access.server', async (orig) => {
   const real = await orig<typeof import('../access.server')>()
@@ -341,7 +339,15 @@ describe('Email › Inbox actions', () => {
     await post('move', { messageId: M1, folder: 'trash' })
     expect(await post('deleteForever', { messageId: M1 })).toMatchObject({ deleted: [M1], errors: [] })
     expect(await f.store.getMessage(M1)).toBeNull()
-    expect(registryCalls.at(-1)).toEqual({ tool: 'email.mail_delete_forever', input: { messageIds: [M1] }, principal: me.userId })
+    const events = (kernel.registry.getEventSink() as unknown as { events: Array<{ type: string; principalId?: string; payload: unknown }> }).events
+    expect(events.at(-1)).toMatchObject({ type: 'tool.executed', principalId: 'ana', payload: { tool: 'email.mail_delete_forever', ok: true } })
+    // The click approved nothing for anyone else: a call of the tool as Ana (the CLI, an agent) waits.
+    await expect(
+      kernel.registry.execute('email.mail_delete_forever', { messageIds: [M2] }, { principal: { id: 'ana', kind: 'human', roles: ['member'] }, requestId: 'r' }),
+    ).rejects.toMatchObject({ code: 'approval_required' })
+    // Nor does that waiting call stand in the way of her next click (wish 31e90a4b).
+    await post('move', { messageId: M2, folder: 'trash' })
+    expect(await post('deleteForever', { messageId: M2 })).toMatchObject({ deleted: [M2], errors: [] })
   })
 
   it('refuses someone else’s mail and unknown folders with a plain message', async () => {
