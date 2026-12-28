@@ -522,6 +522,24 @@ describe('KernelRegistry with the owner-chosen approval mode', () => {
     }
   })
 
+  it('a person’s own click in the app runs at once and leaves no approval an agent could use', async () => {
+    const { registry, sink, store, calls } = setup('ask')
+    await registry.execute(toolName, {}, ctx, { ownClick: true })
+    expect(calls()).toBe(1)
+    expect(sink.events.map((e) => e.type)).toEqual(['tool.executed'])
+    expect(await store.latestFor(toolName, ctx.principal.id)).toBeNull()
+    // The same person's agent or CLI asks as before.
+    await expect(registry.execute(toolName, {}, ctx)).rejects.toMatchObject({ code: 'approval_required' })
+    for (const principal of [
+      { via: 'brain' as const, agentId: 'orchestrator' },
+      { kind: 'coworker' as const, agentId: 'cw' },
+      { kind: 'agent' as const },
+    ]) {
+      await expect(registry.execute(toolName, {}, makeCtx(principal), { ownClick: true })).rejects.toMatchObject({ code: 'invalid_principal' })
+    }
+    expect(calls()).toBe(1)
+  })
+
   it('registering a gated tool without approvalRisk fails at load time', () => {
     const policy = new ModeAwareApprovalPolicy(
       new Set([toolName]),
@@ -700,6 +718,12 @@ describe('KernelRegistry: always-ask tools (approvalAlways)', () => {
     const again = await store.listPending()
     expect(again).toHaveLength(1)
     expect(again[0].id).not.toBe(pending.id)
+  })
+
+  it('a person’s own click does not get past the wall', async () => {
+    const { registry, ran } = setup('allow_all')
+    await expect(registry.execute(toolName, { value: 'a' }, makeCtx(), { ownClick: true })).rejects.toMatchObject({ code: 'approval_required' })
+    expect(ran).toEqual([])
   })
 
   it('an approval for one input never lets a different input through', async () => {

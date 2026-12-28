@@ -620,7 +620,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
     ),
     write(
       'email.mail_move',
-      'Move a mail: archive, trash, spam, or back to the inbox. Nothing is deleted for good.',
+      'Move a mail: archive, trash, spam, or back to the inbox. Nothing is deleted for good. Moving a mail from spam to the inbox ("Not spam") is remembered for this mailbox: later mail from that address goes to the inbox when SPF/DKIM/DMARC prove it is theirs. Moving a mail to spam forgets it again.',
       moveInput,
       (i: z.infer<typeof moveInput>) => fact('activity_email_mail_move', { folder: i.folder }),
       async (ctx, i: z.infer<typeof moveInput>) => {
@@ -650,7 +650,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
     ),
     write(
       'email.mail_update_many',
-      `Change several mails at once (the inbox list's selection): move them (folder), mark them read or unread, star or unstar them, or put a label on or off — at most ${BULK_MAIL_MAX}. Each mail is checked like the single-mail tools; errors names the ones that could not be changed and why, the others still change.`,
+      `Change several mails at once (the inbox list's selection): move them (folder), mark them read or unread, star or unstar them, or put a label on or off — at most ${BULK_MAIL_MAX}. Moves out of and into spam are remembered for the sender as in email.mail_move. Each mail is checked like the single-mail tools; errors names the ones that could not be changed and why, the others still change.`,
       updateManyInput,
       (i: z.infer<typeof updateManyInput>) => (i.messageIds.length === 1 ? fact('activity_email_mail_update_many_one') : fact('activity_email_mail_update_many', { count: i.messageIds.length })),
       async (ctx, i: z.infer<typeof updateManyInput>) => {

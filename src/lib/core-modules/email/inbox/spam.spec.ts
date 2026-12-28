@@ -47,11 +47,13 @@ describe('queueing at arrival', () => {
     const { deps, store, ana, sales } = await setup()
     const enqueue = vi.fn(async () => {})
     const q = { enqueue, companyOwner: async () => 'olga' }
-    const mail = async (id: string, folder: 'inbox' | 'spam' = 'inbox') => ({ messageId: 'm', mailbox: (await store.getMailbox(id))!, folder })
+    const mail = async (id: string, folder: 'inbox' | 'spam' = 'inbox') => ({ messageId: 'm', mailbox: (await store.getMailbox(id))!, folder, trustedSender: false })
     expect(await queueSpamSort(q, await mail(ana.id))).toEqual({ payer: 'ana' })
     expect(await queueSpamSort(q, await mail(sales.id))).toEqual({ payer: 'olga' })
     expect(enqueue).toHaveBeenCalledWith({ userId: 'ana', dedupeKey: 'email-spam:m', payload: { messageId: 'm' } })
     expect(await queueSpamSort(q, await mail(ana.id, 'spam'))).toBeNull()
+    // A reader said "Not spam" about this sender: not asked again.
+    expect(await queueSpamSort(q, { ...(await mail(ana.id)), trustedSender: true })).toBeNull()
     await setMailboxAi(deps, 'ana', { mailboxId: ana.id, spam: false })
     expect(await queueSpamSort(q, await mail(ana.id))).toBeNull()
     expect(enqueue).toHaveBeenCalledTimes(2)

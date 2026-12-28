@@ -1,5 +1,5 @@
 import type { SpamDecisionInput } from '../decision-kinds'
-import type { ArrivedMail } from './ingest'
+import type { StoredMail } from './ingest'
 import type { InboxStore } from './store'
 import { isLlmNotConfiguredError } from '$lib/server/llm/errors'
 import { mailForModel } from './mail-for-model'
@@ -16,7 +16,8 @@ import { mailboxPayer } from './payer'
  * spam-sort-only.spec.ts holds every file the sorter can load to a fixed list.
  *
  * Never asked: the mailbox's own mail, and mail in a conversation the mailbox wrote in (a reply to
- * something it sent). That is structure, the stored thread, not a reading of the mail.
+ * something it sent). That is structure, the stored thread, not a reading of the mail. Nor mail from a
+ * sender the mailbox's reader took out of Spam before (ingest.ts decides that at arrival).
  */
 
 export const EMAIL_MAIL_SPAM_JOB = 'email_mail_spam' as const
@@ -29,9 +30,12 @@ export const SPAM_MIN_CONFIDENCE = 0.75
 
 type Enqueue = (job: { userId: string; dedupeKey: string; payload: { messageId: string } }) => Promise<void>
 
-/** The arrival's queue step: true when the mail waits for its sort (its Inbox mailbox sorts spam and someone pays for it). */
-export async function queueSpamSort(d: { enqueue: Enqueue; companyOwner: () => Promise<string | null> }, mail: ArrivedMail): Promise<{ payer: string } | null> {
-  if (mail.folder !== 'inbox' || !mail.mailbox.aiSpam) return null
+/**
+ * The arrival's queue step: the payer when the mail waits for its sort (its Inbox mailbox sorts spam and
+ * someone pays for it). A trusted sender's mail is not asked about: a reader already said "Not spam".
+ */
+export async function queueSpamSort(d: { enqueue: Enqueue; companyOwner: () => Promise<string | null> }, mail: Pick<StoredMail, 'messageId' | 'mailbox' | 'folder' | 'trustedSender'>): Promise<{ payer: string } | null> {
+  if (mail.folder !== 'inbox' || !mail.mailbox.aiSpam || mail.trustedSender) return null
   const payer = await mailboxPayer(mail.mailbox, d.companyOwner)
   if (payer === null) return null
   await d.enqueue({ userId: payer, dedupeKey: `email-spam:${mail.messageId}`, payload: { messageId: mail.messageId } })

@@ -294,6 +294,58 @@ describe.skipIf(!url)('inbox store (Postgres)', () => {
     expect((await store.listMessages(m.id, { folder: 'archive' }, 10))[0]!.labelIds).toEqual([])
   })
 
+  it('tells the sidebar whenever what is unread may have changed: the mailbox’s reader, or everyone for a group’s (wish e3e3aa75)', async () => {
+    const store = dbInboxStore(db)
+    const mine = box({ kind: 'shared', ownerUserId: cy })
+    const group = box({ kind: 'shared', ownerUserId: null, groupId: `g3-${run}` })
+    await store.insertMailbox(mine, addr(mine.id, `live-${run}`))
+    await store.insertMailbox(group, addr(group.id, `live2-${run}`))
+    const heard: unknown[] = []
+    const listener = await sql.listen('ee_live', (payload) => {
+      const s = JSON.parse(payload) as { to: string | null; topic: string }
+      if (s.topic === 'module:email' && (s.to === cy || s.to === null)) heard.push(s.to)
+    })
+    const next = async (run: () => Promise<unknown>) => {
+      heard.length = 0
+      await run()
+      for (let i = 0; i < 50 && heard.length === 0; i++) await new Promise((r) => setTimeout(r, 20))
+      return [...heard]
+    }
+    try {
+      const row = { ...message(mine.id, { id: randomUUID(), threadId: randomUUID() }), sesMessageId: `live1-${run}` }
+      expect(await next(() => store.insertReceived(row, []))).toEqual([cy])
+      expect(await next(() => store.updateMessage(row.id, { readAt: new Date() }))).toEqual([cy])
+      expect(await next(() => store.sortToSpam(row.id))).toEqual([cy])
+      expect(await next(() => store.deleteMessage(row.id))).toEqual([cy])
+      const shared = { ...message(group.id, { id: randomUUID(), threadId: randomUUID() }), sesMessageId: `live2-${run}` }
+      expect(await next(() => store.insertReceived(shared, []))).toEqual([null])
+      // A star changes no number.
+      heard.length = 0
+      await store.updateMessage(shared.id, { starred: true })
+      await new Promise((r) => setTimeout(r, 100))
+      expect(heard).toEqual([])
+    } finally {
+      await listener.unlisten()
+    }
+  })
+
+  it('remembers trusted senders per mailbox, idempotently; they go with the mailbox', async () => {
+    const store = dbInboxStore(db)
+    const m = box({ kind: 'shared', ownerUserId: cy })
+    await store.insertMailbox(m, addr(m.id, `trust-${run}`))
+    const row = { mailboxId: m.id, address: 'mara@sender.example', createdBy: cy, createdAt: new Date() }
+    await store.trustSender(row)
+    await store.trustSender(row)
+    expect(await store.isTrustedSender(m.id, row.address)).toBe(true)
+    expect(await store.isTrustedSender(m.id, 'other@sender.example')).toBe(false)
+    await store.distrustSender(m.id, row.address)
+    await store.distrustSender(m.id, row.address)
+    expect(await store.isTrustedSender(m.id, row.address)).toBe(false)
+    await store.trustSender(row)
+    await store.deleteMailbox(m.id)
+    expect((await sql`select 1 from mailbox_trusted_senders where mailbox_id = ${m.id}`).length).toBe(0)
+  })
+
   it('counts per folder, lists a thread oldest first, and changes a mail with a notify', async () => {
     const store = dbInboxStore(db)
     const m = box({ kind: 'shared', ownerUserId: null, groupId: `g2-${run}` })

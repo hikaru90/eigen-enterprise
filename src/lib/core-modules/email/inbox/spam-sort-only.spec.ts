@@ -29,6 +29,9 @@ const ALLOWED = [
   'src/lib/server/db/execute-rows.ts',
   'src/lib/server/db/inbox.schema.ts',
   'src/lib/server/db/index.ts',
+  // Its write tells open pages that what is unread changed: the channel's and topic's names, no content.
+  'src/lib/server/live/hub.ts',
+  'contracts/sdk/official/live.ts',
   // A mail sorted into Spam leaves the interaction ledger, as every move does.
   'src/lib/core-modules/email/inbox/interactions-live.ts',
   'src/lib/core-modules/email/inbox/interactions.ts',

@@ -154,13 +154,15 @@ export const load: PageServerLoad = async (event) => {
   return {
     start: null,
     inbox: {
-      boxes: boxes.map((b) => ({
+      boxes: await Promise.all(boxes.map(async (b) => ({
         id: b.id,
         address: b.address,
         displayName: b.displayName,
         kind: b.kind,
         disabled: b.disabled,
-      })),
+        // What the sidebar's Email number adds up (shell.attention): unread in the Inbox, disabled mailboxes left out.
+        unread: b.disabled ? 0 : (await folderCounts(deps, me.userId, b.id)).inbox.unread,
+      }))),
       box: { id: box.id, address: box.address, kind: box.kind, disabled: box.disabled },
       folder,
       view: state.view,
@@ -511,12 +513,15 @@ export const actions: Actions = {
     const form = await request.formData()
     return act('deleteForever', 'Deleting mails in Trash for good', async () => {
       const messageIds = form.getAll('messageId').filter((v): v is string => typeof v === 'string' && isUuid(v))
-      // Through the registry, so the permanent delete is a logged tool.executed kernel event (GoBD).
+      // Through the registry, so the permanent delete is a logged tool.executed kernel event (GoBD). The
+      // person confirmed it here, like every other change on this page: no approval to wait for. An
+      // agent's or a co-worker's call of the tool still waits.
       try {
         return (await (await appKernel()).registry.execute(
           'email.mail_delete_forever',
           { messageIds },
           { principal: { id: me.userId, kind: 'human', roles: [me.isAdmin ? 'admin' : 'member'] }, requestId: randomUUID() },
+          { ownClick: true },
         )) as Awaited<ReturnType<typeof deleteForever>>
       } catch (err) {
         if (err instanceof KernelError) throw new InboxError('invalid', err.message)

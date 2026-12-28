@@ -84,10 +84,39 @@ export function folderOf(n: ReceivedNotification): Folder {
   return v.spam === 'FAIL' || v.virus === 'FAIL' || dmarcSaysSpam ? 'spam' : 'inbox'
 }
 
+/** The domain of a mail address, lower case; null when it has none (a bounce's empty envelope sender). */
+function domainOf(address: string): string | null {
+  const at = address.lastIndexOf('@')
+  const domain = at === -1 ? '' : address.slice(at + 1).trim().toLowerCase()
+  return domain === '' ? null : domain
+}
+
+/**
+ * The receiving checks prove that the mail comes from the domain its From names, so "Not spam" said
+ * about that address holds for it. DMARC PASS says exactly that; DMARC FAIL says the opposite. A domain
+ * without DMARC (GRAY) is proven by SPF for an envelope sender on the same domain (or a subdomain either
+ * way) and no failed signature: SPF alone only vouches for the envelope, which a forger picks freely.
+ */
+export function senderVerified(n: ReceivedNotification, fromAddress: string): boolean {
+  const v = verdictsOf(n)
+  if (v.dmarc !== 'GRAY') return v.dmarc === 'PASS'
+  if (v.spf !== 'PASS' || v.dkim === 'FAIL') return false
+  const from = domainOf(fromAddress)
+  const envelope = domainOf(n.mail.source)
+  return from !== null && envelope !== null && (from === envelope || from.endsWith(`.${envelope}`) || envelope.endsWith(`.${from}`))
+}
+
 export type IngestLog = (event: 'received' | 'discarded', fields: Record<string, string | number>) => void
 
 /** One mail newly stored in one mailbox (what the calendar reads appointments from, K7). */
-export type StoredMail = { messageId: string; mailbox: MailboxRow; folder: Folder; calendarPart: boolean }
+export type StoredMail = {
+  messageId: string
+  mailbox: MailboxRow
+  folder: Folder
+  calendarPart: boolean
+  /** From a sender this mailbox's reader said is no spam, and proven to be theirs: never sorted for spam. */
+  trustedSender: boolean
+}
 
 /** What the inbox's own follow-ups (spam sort, push, reading ahead) need of a stored mail. */
 export type ArrivedMail = Pick<StoredMail, 'messageId' | 'mailbox' | 'folder'>
@@ -187,7 +216,9 @@ export async function ingestReceived(
   const from = mail.from ?? (n.mail.source.trim() ? { name: null, address: n.mail.source.trim() } : null)
   if (!from) throw new IngestRejected('The mail has neither a From header nor an envelope sender.')
 
-  const folder = folderOf(n)
+  const arrivesIn = folderOf(n)
+  const sender = from.address.trim().toLowerCase()
+  const verified = senderVerified(n, sender)
   const verdicts = verdictsOf(n)
   const blocked = verdicts.virus === 'FAIL'
   const receivedAt = new Date(n.mail.timestamp)
@@ -197,6 +228,9 @@ export async function ingestReceived(
   let duplicates = 0
   for (const mailbox of targets.values()) {
     const id = newId()
+    // "Not spam" was said about this sender: over the spam verdict, never over a virus or a sender not proven.
+    const trustedSender = verified && !blocked && (await deps.store.isTrustedSender(mailbox.id, sender))
+    const folder: Folder = trustedSender ? 'inbox' : arrivesIn
     const row: MessageRow & { sesMessageId: string } = {
       id,
       mailboxId: mailbox.id,
@@ -227,7 +261,7 @@ export async function ingestReceived(
     if (out.stored) {
       stored += 1
       try {
-        await deps.received({ messageId: id, mailbox, folder, calendarPart: mail.attachments.some(isCalendarPart) })
+        await deps.received({ messageId: id, mailbox, folder, calendarPart: mail.attachments.some(isCalendarPart), trustedSender })
       } catch (err) {
         console.error('[inbox] after-receive work failed', { messageId: id, mailboxId: mailbox.id, error: err instanceof Error ? err.message : String(err) })
       }

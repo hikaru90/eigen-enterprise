@@ -17,7 +17,7 @@ import { KernelError } from './errors'
 import { emitKernelEvent, InMemoryEventSink, type EventSink } from './events'
 import { isCompanyModuleName } from './manifest-schema'
 import { moduleInactiveError, type ActivationStore } from './modules'
-import { assertWellFormedPrincipal, attributionOf, provenanceOf } from './principals'
+import { assertWellFormedPrincipal, attributionOf, isDirectHuman, provenanceOf } from './principals'
 
 /**
  * Runs one tool handler inside its principal's scope — for a person (their own
@@ -49,6 +49,17 @@ export type KernelRegistryOptions = {
    * Must not throw or wait. Absent (bare in-memory usage, unit tests): nobody is told.
    */
   onCoworkerCall?: (coworkerId: string, module: string) => void
+}
+
+/** How a call came about, said by the code that makes it; never by a tool, the CLI, MCP or an agent. */
+export type ExecuteOptions = {
+  /**
+   * The person did exactly this in the app's own UI just now (a click they confirmed): the approval
+   * mode, which asks a person before an agent acts, has nothing left to ask. Only for a direct human
+   * principal; nothing is recorded as an approval, so an agent's later call still waits. Always-ask
+   * tools (approvalAlways) wait all the same.
+   */
+  ownClick?: true
 }
 
 export type KernelToolFilter = {
@@ -195,11 +206,14 @@ export class KernelRegistry {
     await this.planGate?.(tool)
   }
 
-  async execute(name: string, input: unknown, ctx: ToolContext): Promise<unknown> {
+  async execute(name: string, input: unknown, ctx: ToolContext, options: ExecuteOptions = {}): Promise<unknown> {
     const descriptor = this.tools.get(name)
     if (!descriptor) throw new KernelError('unknown_tool', `unknown tool: ${name}`)
     // A delegated principal is the person via the brain — nothing else may carry `via`.
     assertWellFormedPrincipal(ctx.principal)
+    if (options.ownClick && !isDirectHuman(ctx.principal)) {
+      throw new KernelError('invalid_principal', `only a person's own click runs ${name} without asking`)
+    }
 
     // (a) module activation gate: fail closed when a store is wired.
     if (this.activationStore) {
@@ -230,7 +244,7 @@ export class KernelRegistry {
       await this.alwaysAskGate(name, input, ctx)
     }
     const decision =
-      descriptor.auditClass === 'read' || descriptor.approvalAlways === true
+      descriptor.auditClass === 'read' || descriptor.approvalAlways === true || options.ownClick === true
         ? 'pass'
         : await this.approvalPolicy.decide(descriptor, ctx, { gated: this.dynamicallyGated.has(name) })
     if (decision === 'auto_approved') {

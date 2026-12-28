@@ -167,6 +167,15 @@
         ]
       : [],
   )
+  /** A mailbox in the picker, with what is unread in its Inbox: the sidebar's Email number adds up all of them. */
+  function boxLabel(b: { address: string; kind: string; unread: number }): string {
+    const name = b.kind === 'shared' ? m.email_inbox_box_shared({ address: b.address }) : b.address
+    return b.unread > 0 ? m.email_inbox_box_unread({ address: name, count: b.unread }) : name
+  }
+  /** Unread in the mailboxes that are not open: why the sidebar still shows a number when this one is read. */
+  const unreadElsewhere = $derived(
+    inbox ? inbox.boxes.reduce((n, b) => (b.id === inbox.box.id ? n : n + b.unread), 0) : 0,
+  )
   const newMailHref = $derived(inboxHref(base, { ...here, compose: 'new' }))
   /** Where Discard goes: the opened mail (a reply or forward), else the list. */
   const discardHref = $derived(
@@ -683,11 +692,18 @@
             class="flex flex-col gap-1"
             data-testid="inbox-mailbox-switcher"
           >
-            <label
-              for="inbox-box"
-              class="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase"
-              >{m.email_inbox_mailbox()}</label
-            >
+            <div class="flex items-center justify-between gap-2 px-1">
+              <label
+                for="inbox-box"
+                class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                >{m.email_inbox_mailbox()}</label
+              >
+              {#if unreadElsewhere > 0}<span
+                  class="truncate text-xs text-foreground tabular-nums"
+                  data-testid="inbox-unread-elsewhere"
+                  >{m.email_inbox_boxes_unread_elsewhere({ count: unreadElsewhere })}</span
+                >{/if}
+            </div>
             <NativeSelect
               id="inbox-box"
               name="box"
@@ -697,7 +713,7 @@
             >
               {#each inbox.boxes as b (b.id)}
                 <option value={b.id}
-                  >{b.kind === 'shared' ? m.email_inbox_box_shared({ address: b.address }) : b.address}</option
+                  >{boxLabel(b)}</option
                 >
               {/each}
             </NativeSelect>
@@ -738,7 +754,7 @@
                 onchange={pickMailbox}
               >
                 {#each inbox.boxes as b (b.id)}<option value={b.id}
-                    >{b.kind === 'shared' ? m.email_inbox_box_shared({ address: b.address }) : b.address}</option
+                    >{boxLabel(b)}</option
                   >{/each}
               </NativeSelect>
             </form>
@@ -756,6 +772,9 @@
           <Button href={newMailHref} class="ml-auto"
             ><PenLine aria-hidden="true" />{m.email_inbox_new_mail()}</Button
           >
+          {#if unreadElsewhere > 0}<p class="basis-full px-1 text-xs text-foreground tabular-nums">
+              {m.email_inbox_boxes_unread_elsewhere_long({ count: unreadElsewhere })}
+            </p>{/if}
         </div>
 
         <div class="flex flex-wrap items-center gap-x-3 gap-y-2">

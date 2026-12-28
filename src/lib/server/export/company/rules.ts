@@ -307,6 +307,8 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   mailbox_addresses: full,
   // Which mailbox gets a domain's unclaimed mail (0244): company mail setup.
   mailbox_catch_alls: full,
+  // Who a mailbox's reader said is no spam (0308): as private as the mailbox.
+  mailbox_trusted_senders: priv(personalMailbox('t.mailbox_id')),
   inbox_messages: priv(personalMailbox('t.mailbox_id')),
   inbox_attachments: priv(personalMail('t.message_id')),
   inbox_labels: priv(personalMailbox('t.mailbox_id')),

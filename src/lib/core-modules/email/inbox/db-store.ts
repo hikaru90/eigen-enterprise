@@ -5,7 +5,9 @@ import { z } from 'zod'
 import type { AppDatabase } from '$lib/server/db/context'
 import { mailDomains } from '$lib/server/db/email.schema'
 import { rowsFromDbExecute } from '$lib/server/db/execute-rows'
-import { inboxAttachments, inboxLabels, inboxMessageLabels, inboxMessages, mailboxAddresses, mailboxCatchAlls, mailboxes } from '$lib/server/db/inbox.schema'
+import { inboxAttachments, inboxLabels, inboxMessageLabels, inboxMessages, mailboxAddresses, mailboxCatchAlls, mailboxes, mailboxTrustedSenders } from '$lib/server/db/inbox.schema'
+import { LIVE_CHANNEL } from '$lib/server/live/hub'
+import { moduleLiveTopic } from '../../../../../contracts/sdk/official/live'
 import { HIDDEN_FROM_VIEWS, INBOX_NOTIFY_CHANNEL } from './store'
 import { LABEL_COLORS, VERDICTS } from './types'
 
@@ -68,6 +70,25 @@ export function containsPattern(search: string): string {
 
 function toMessage(r: typeof inboxMessages.$inferSelect): MessageRow {
   return { ...toSummary(r), textBody: r.textBody, htmlBody: r.htmlBody }
+}
+
+type Tx = Parameters<Parameters<AppDatabase['transaction']>[0]>[0]
+
+/** Open inboxes of this mailbox read again (./hub.ts). Inside the transaction: delivered on commit, never for a change rolled back. */
+async function mailboxChanged(tx: Tx, mailboxId: string): Promise<void> {
+  await tx.execute(sql`select pg_notify(${INBOX_NOTIFY_CHANNEL}, ${mailboxId})`)
+}
+
+/**
+ * What is unread in the mailbox may have changed: the same, and on every page the sidebar's Email number
+ * is read again ($lib/live). Told to the mailbox's one reader; a group's mailbox tells everyone (groups
+ * are no table), and each tab counts only what its person reads.
+ */
+async function unreadChanged(tx: Tx, mailboxId: string): Promise<void> {
+  await mailboxChanged(tx, mailboxId)
+  await tx.execute(
+    sql`select pg_notify(${LIVE_CHANNEL}, json_build_object('to', ${mailboxes.ownerUserId}, 'topic', ${moduleLiveTopic('email')}::text)::text) from ${mailboxes} where ${mailboxes.id} = ${mailboxId}`,
+  )
 }
 
 export function dbInboxStore(db: AppDatabase): InboxStore {
@@ -140,8 +161,7 @@ export function dbInboxStore(db: AppDatabase): InboxStore {
           .returning({ id: inboxMessages.id })
         if (inserted.length === 0) return { stored: false }
         if (attachments.length > 0) await tx.insert(inboxAttachments).values(attachments)
-        // Inside the transaction: delivered on commit, never for a rolled-back row.
-        await tx.execute(sql`select pg_notify(${INBOX_NOTIFY_CHANNEL}, ${row.mailboxId})`)
+        await unreadChanged(tx, row.mailboxId)
         return { stored: true }
       })
     },
@@ -243,14 +263,15 @@ export function dbInboxStore(db: AppDatabase): InboxStore {
       await db.transaction(async (tx) => {
         const out = await tx.update(inboxMessages).set(patch).where(eq(inboxMessages.id, id)).returning({ mailboxId: inboxMessages.mailboxId })
         if (out.length === 0) throw new Error(`inbox message ${id} not found`)
-        await tx.execute(sql`select pg_notify(${INBOX_NOTIFY_CHANNEL}, ${out[0]!.mailboxId})`)
+        const changed = patch.readAt !== undefined || patch.folder !== undefined ? unreadChanged : mailboxChanged
+        await changed(tx, out[0]!.mailboxId)
       })
     },
     async deleteMessage(id) {
       await db.transaction(async (tx) => {
         const out = await tx.delete(inboxMessages).where(eq(inboxMessages.id, id)).returning({ mailboxId: inboxMessages.mailboxId })
         if (out.length === 0) throw new Error(`inbox message ${id} not found`)
-        await tx.execute(sql`select pg_notify(${INBOX_NOTIFY_CHANNEL}, ${out[0]!.mailboxId})`)
+        await unreadChanged(tx, out[0]!.mailboxId)
       })
     },
     async sortToSpam(id) {
@@ -261,9 +282,23 @@ export function dbInboxStore(db: AppDatabase): InboxStore {
           .where(and(eq(inboxMessages.id, id), eq(inboxMessages.folder, 'inbox')))
           .returning({ mailboxId: inboxMessages.mailboxId })
         if (out.length === 0) return false
-        await tx.execute(sql`select pg_notify(${INBOX_NOTIFY_CHANNEL}, ${out[0]!.mailboxId})`)
+        await unreadChanged(tx, out[0]!.mailboxId)
         return true
       })
+    },
+    async trustSender(row) {
+      await db.insert(mailboxTrustedSenders).values(row).onConflictDoNothing()
+    },
+    async distrustSender(mailboxId, address) {
+      await db.delete(mailboxTrustedSenders).where(and(eq(mailboxTrustedSenders.mailboxId, mailboxId), eq(mailboxTrustedSenders.address, address)))
+    },
+    async isTrustedSender(mailboxId, address) {
+      const rows = await db
+        .select({ address: mailboxTrustedSenders.address })
+        .from(mailboxTrustedSenders)
+        .where(and(eq(mailboxTrustedSenders.mailboxId, mailboxId), eq(mailboxTrustedSenders.address, address)))
+        .limit(1)
+      return rows.length > 0
     },
     async getAttachment(id) {
       const [r] = await db.select().from(inboxAttachments).where(eq(inboxAttachments.id, id)).limit(1)
@@ -287,7 +322,7 @@ export function dbInboxStore(db: AppDatabase): InboxStore {
     async deleteLabel(id) {
       await db.transaction(async (tx) => {
         const out = await tx.delete(inboxLabels).where(eq(inboxLabels.id, id)).returning({ mailboxId: inboxLabels.mailboxId })
-        if (out.length > 0) await tx.execute(sql`select pg_notify(${INBOX_NOTIFY_CHANNEL}, ${out[0]!.mailboxId})`)
+        if (out.length > 0) await mailboxChanged(tx, out[0]!.mailboxId)
       })
     },
     async messageLabelIds(messageId) {
@@ -304,7 +339,7 @@ export function dbInboxStore(db: AppDatabase): InboxStore {
         else await tx.delete(inboxMessageLabels).where(and(eq(inboxMessageLabels.messageId, messageId), eq(inboxMessageLabels.labelId, labelId)))
         const [m] = await tx.select({ mailboxId: inboxMessages.mailboxId }).from(inboxMessages).where(eq(inboxMessages.id, messageId))
         if (!m) throw new Error(`inbox message ${messageId} not found`)
-        await tx.execute(sql`select pg_notify(${INBOX_NOTIFY_CHANNEL}, ${m.mailboxId})`)
+        await mailboxChanged(tx, m.mailboxId)
       })
     },
     async listCatchAlls() {
