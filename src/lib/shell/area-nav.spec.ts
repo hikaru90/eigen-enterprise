@@ -6,7 +6,7 @@ describe('area sub-navigation (one page frame)', () => {
   it('lists the tabs of each area in one order', () => {
     expect(ASSISTANT_TABS.map((t) => t.label)).toEqual(['Conversations', 'Activity'])
     expect(WEBSITE_TABS.map((t) => t.label)).toEqual(['Apps', 'Site', 'Settings'])
-    expect(BRAND_TABS.map((t) => t.label)).toEqual(['Guideline', 'Style', 'Material', 'Social', 'Extract'])
+    expect(BRAND_TABS.map((t) => t.label)).toEqual(['Guideline', 'Personas', 'Style', 'Material', 'Social', 'Extract'])
     expect(DRIVE_TABS.map((t) => t.label)).toEqual(['My drive', 'Shared with me', 'Trash'])
   })
   it.each([

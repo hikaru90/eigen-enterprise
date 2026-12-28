@@ -954,7 +954,7 @@
       </ul>
       {#if overview.approvals.length > 0 && !assistant}
         <p class="text-sm text-(--tiles-soft)" data-testid="overview-approvals-assistant-off">
-          {m.dashboard_approvals_brain_off()}{#if canManagePlugins}&#32;{m.dashboard_approvals_switch_on()} <a
+          {m.dashboard_approvals_brain_off()} {#if canManagePlugins}{m.dashboard_approvals_switch_on()} <a
               href={resolve('/settings/modules')}
               class="text-(--tiles-ink) underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >{m.dashboard_settings_plugins()}</a

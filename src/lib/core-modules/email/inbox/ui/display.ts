@@ -77,7 +77,7 @@ export const LABEL_COLOR_NAMES: Record<LabelColor, () => string> = {
 }
 
 /** Folder names in the reader's language (the server's FolderView.label stays English). */
-export const FOLDER_NAMES: Record<Folder, () => string> = {
+export const FOLDER_NAMES: Record<Folder, typeof m.email_inbox_folder_inbox> = {
   inbox: m.email_inbox_folder_inbox,
   sent: m.email_inbox_folder_sent,
   spam: m.email_inbox_folder_spam,
