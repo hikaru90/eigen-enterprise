@@ -5,7 +5,7 @@ import { z } from 'zod'
 import type { AppDatabase } from '$lib/server/db/context'
 import { mailDomains } from '$lib/server/db/email.schema'
 import { rowsFromDbExecute } from '$lib/server/db/execute-rows'
-import { inboxAttachments, inboxLabels, inboxMessageLabels, inboxMessages, mailboxAddresses, mailboxCatchAlls, mailboxes } from '$lib/server/db/inbox.schema'
+import { inboxAttachments, inboxLabels, inboxMessageLabels, inboxMessages, mailboxAddresses, mailboxCatchAlls, mailboxes, mailboxTrustedSenders } from '$lib/server/db/inbox.schema'
 import { LIVE_CHANNEL } from '$lib/server/live/hub'
 import { moduleLiveTopic } from '../../../../../contracts/sdk/official/live'
 import { HIDDEN_FROM_VIEWS, INBOX_NOTIFY_CHANNEL } from './store'
@@ -285,6 +285,20 @@ export function dbInboxStore(db: AppDatabase): InboxStore {
         await unreadChanged(tx, out[0]!.mailboxId)
         return true
       })
+    },
+    async trustSender(row) {
+      await db.insert(mailboxTrustedSenders).values(row).onConflictDoNothing()
+    },
+    async distrustSender(mailboxId, address) {
+      await db.delete(mailboxTrustedSenders).where(and(eq(mailboxTrustedSenders.mailboxId, mailboxId), eq(mailboxTrustedSenders.address, address)))
+    },
+    async isTrustedSender(mailboxId, address) {
+      const rows = await db
+        .select({ address: mailboxTrustedSenders.address })
+        .from(mailboxTrustedSenders)
+        .where(and(eq(mailboxTrustedSenders.mailboxId, mailboxId), eq(mailboxTrustedSenders.address, address)))
+        .limit(1)
+      return rows.length > 0
     },
     async getAttachment(id) {
       const [r] = await db.select().from(inboxAttachments).where(eq(inboxAttachments.id, id)).limit(1)

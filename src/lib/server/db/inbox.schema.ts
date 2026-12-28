@@ -172,6 +172,24 @@ export const mailboxCatchAlls = pgTable(
 )
 
 /**
+ * Senders whose mail a mailbox's reader took out of Spam (migration 0308): later mail from the address
+ * goes to the Inbox when the receiving checks prove it is theirs. Moving their mail to Spam removes the row.
+ */
+export const mailboxTrustedSenders = pgTable(
+  'mailbox_trusted_senders',
+  {
+    mailboxId: uuid('mailbox_id')
+      .notNull()
+      .references(() => mailboxes.id, { onDelete: 'cascade' }),
+    /** The From address, lower case. */
+    address: text('address').notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.mailboxId, t.address] })],
+)
+
+/**
  * A mail being written, kept in its mailbox (migration 0250): whoever reads the mailbox reads its
  * drafts. Recipient fields as typed. `version` counts the saves (a save from an older copy is
  * refused); `sendingAt` is set while a person's send runs, so two tabs never send it twice.

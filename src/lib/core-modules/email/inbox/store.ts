@@ -135,6 +135,9 @@ export type MailboxPatch = Partial<Pick<MailboxRow, 'displayName' | 'disabledAt'
 /** A domain's catch-all (migration 0243): mail to an unknown address on `domain` goes to `mailboxId`. */
 export type CatchAllRow = { domainId: string; /** the domain name, lower case */ domain: string; mailboxId: string; createdBy: string; createdAt: Date }
 
+/** A sender whose mail a mailbox's reader took out of Spam (migration 0308): its verified mail goes to the Inbox. */
+export type TrustedSenderRow = { mailboxId: string; /** lower case */ address: string; createdBy: string; createdAt: Date }
+
 /** What a reader changes on one mail (S4): read state, star, folder. */
 export type MessagePatch = Partial<Pick<MessageRow, 'readAt' | 'starred' | 'folder'>>
 
@@ -192,6 +195,11 @@ export type InboxStore = {
    * Inbox (a person who moved it already wins). True when it moved; notifies like updateMessage.
    */
   sortToSpam(id: string): Promise<boolean>
+  /** "Not spam" was said about a mail from this address (lower case) in this mailbox; idempotent. */
+  trustSender(row: TrustedSenderRow): Promise<void>
+  /** Forgets it (a mail from the address was moved to Spam); idempotent. */
+  distrustSender(mailboxId: string, address: string): Promise<void>
+  isTrustedSender(mailboxId: string, address: string): Promise<boolean>
   getAttachment(id: string): Promise<AttachmentRow | null>
   /** A mailbox's labels by name (case-insensitive). */
   listLabels(mailboxId: string): Promise<LabelRow[]>

@@ -329,6 +329,23 @@ describe.skipIf(!url)('inbox store (Postgres)', () => {
     }
   })
 
+  it('remembers trusted senders per mailbox, idempotently; they go with the mailbox', async () => {
+    const store = dbInboxStore(db)
+    const m = box({ kind: 'shared', ownerUserId: cy })
+    await store.insertMailbox(m, addr(m.id, `trust-${run}`))
+    const row = { mailboxId: m.id, address: 'mara@sender.example', createdBy: cy, createdAt: new Date() }
+    await store.trustSender(row)
+    await store.trustSender(row)
+    expect(await store.isTrustedSender(m.id, row.address)).toBe(true)
+    expect(await store.isTrustedSender(m.id, 'other@sender.example')).toBe(false)
+    await store.distrustSender(m.id, row.address)
+    await store.distrustSender(m.id, row.address)
+    expect(await store.isTrustedSender(m.id, row.address)).toBe(false)
+    await store.trustSender(row)
+    await store.deleteMailbox(m.id)
+    expect((await sql`select 1 from mailbox_trusted_senders where mailbox_id = ${m.id}`).length).toBe(0)
+  })
+
   it('counts per folder, lists a thread oldest first, and changes a mail with a notify', async () => {
     const store = dbInboxStore(db)
     const m = box({ kind: 'shared', ownerUserId: null, groupId: `g2-${run}` })

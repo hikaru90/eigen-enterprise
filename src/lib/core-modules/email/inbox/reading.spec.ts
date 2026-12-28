@@ -10,6 +10,7 @@ import {
   moveMessage,
   setRead,
   setStarred,
+  updateMany,
 } from './service'
 import { fixture, message } from './test-fixtures'
 
@@ -162,6 +163,26 @@ describe('read, star and folders', () => {
     expect((await store.getMessage('m'))!.starred).toBe(true)
     await setStarred(deps, 'ana', { messageId: 'm', starred: false })
     expect((await store.getMessage('m'))!.starred).toBe(false)
+  })
+
+  it('"Not spam" is remembered for the mailbox and the sender, one by one or in bulk; moving to Spam forgets it', async () => {
+    const f = fixture()
+    const ana = await assignPersonalMailbox(f.deps, 'olga', { memberId: 'ana', localPart: 'ana.lind', domainId: 'd-1' })
+    const id = 'm-spam'
+    await f.store.insertMessage(message(ana.id, { id, folder: 'spam', from: { name: null, address: 'Mara@Sender.example' } }))
+    const trusted = () => f.store.isTrustedSender(ana.id, 'mara@sender.example')
+    // Out of Spam into Trash and back says nothing about the sender.
+    await moveMessage(f.deps, 'ana', { messageId: id, folder: 'trash' })
+    await moveMessage(f.deps, 'ana', { messageId: id, folder: 'inbox' })
+    expect(await trusted()).toBe(false)
+    await moveMessage(f.deps, 'ana', { messageId: id, folder: 'spam' })
+    await moveMessage(f.deps, 'ana', { messageId: id, folder: 'inbox' })
+    expect(await trusted()).toBe(true)
+    expect(await f.store.isTrustedSender('another-box', 'mara@sender.example')).toBe(false)
+    await updateMany(f.deps, 'ana', { messageIds: [id], change: { folder: 'spam' } })
+    expect(await trusted()).toBe(false)
+    await updateMany(f.deps, 'ana', { messageIds: [id], change: { folder: 'inbox' } })
+    expect(await trusted()).toBe(true)
   })
 
   it('moves between inbox, archive, trash and spam; "not spam" is a move to the inbox', async () => {

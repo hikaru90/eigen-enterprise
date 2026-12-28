@@ -2101,6 +2101,13 @@
       "when": 1795200000307,
       "tag": "0307_cloud_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 308,
+      "version": "7",
+      "when": 1795200000308,
+      "tag": "0308_mailbox_trusted_senders",
+      "breakpoints": true
     }
   ]
 }

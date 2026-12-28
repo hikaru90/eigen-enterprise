@@ -12,6 +12,8 @@ export function memoryInboxStore(): InboxStore & {
   attachments: Map<string, AttachmentRow>
   labels: Map<string, LabelRow>
   catchAlls: Map<string, CatchAllRow>
+  /** `<mailbox id> <address>` */
+  trusted: Set<string>
   notified: string[]
 } {
   const mailboxes = new Map<string, MailboxRow>()
@@ -20,6 +22,7 @@ export function memoryInboxStore(): InboxStore & {
   const attachments = new Map<string, AttachmentRow>()
   const labels = new Map<string, LabelRow>()
   const catchAlls = new Map<string, CatchAllRow>()
+  const trusted = new Set<string>()
   /** message id → label ids */
   const tagged = new Map<string, Set<string>>()
   const notified: string[] = []
@@ -31,7 +34,18 @@ export function memoryInboxStore(): InboxStore & {
     attachments,
     labels,
     catchAlls,
+    trusted,
     notified,
+    async trustSender(row) {
+      if (!mailboxes.has(row.mailboxId)) throw new Error(`mailbox ${row.mailboxId} not found`)
+      trusted.add(`${row.mailboxId} ${row.address}`)
+    },
+    async distrustSender(mailboxId, address) {
+      trusted.delete(`${mailboxId} ${address}`)
+    },
+    async isTrustedSender(mailboxId, address) {
+      return trusted.has(`${mailboxId} ${address}`)
+    },
     async listCatchAlls() {
       return [...catchAlls.values()].sort((a, b) => a.domain.localeCompare(b.domain)).map(copy)
     },
@@ -97,6 +111,7 @@ export function memoryInboxStore(): InboxStore & {
       mailboxes.delete(id)
       for (const [k, a] of addresses) if (a.mailboxId === id) addresses.delete(k)
       for (const [k, l] of labels) if (l.mailboxId === id) labels.delete(k)
+      for (const k of trusted) if (k.startsWith(`${id} `)) trusted.delete(k)
       for (const [k, c] of catchAlls) if (c.mailboxId === id) catchAlls.delete(k)
       for (const [k, m] of messages) {
         if (m.mailboxId !== id) continue

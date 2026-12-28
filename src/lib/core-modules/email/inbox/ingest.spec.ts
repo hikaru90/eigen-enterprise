@@ -222,6 +222,54 @@ describe('routing on the envelope recipients', () => {
   })
 })
 
+describe('a sender said to be no spam (wish 638e030b)', () => {
+  /** Where the next mail of mara@sender.example lands after "Not spam" was said about one; `source`: its envelope sender. */
+  async function next(verdicts: Parameters<typeof received>[0] & object, source?: string, trust = true) {
+    const s = await setup()
+    if (trust) await s.store.trustSender({ mailboxId: s.ana.id, address: 'mara@sender.example', createdBy: 'ana', createdAt: new Date() })
+    s.put('ses-msg-1', PLAIN)
+    const n = received(verdicts)
+    if (source !== undefined) n.mail.source = source
+    await s.ingest(n)
+    return { folder: s.rows()[0]!.folder, trusted: s.stored[0]!.trustedSender }
+  }
+  const INBOX = { folder: 'inbox', trusted: true }
+  const SPAM = { folder: 'spam', trusted: false }
+
+  it('goes to the Inbox over the spam verdict, once proven to be theirs', async () => {
+    expect(await next({ verdicts: { spam: 'FAIL' } }, undefined, false)).toEqual(SPAM)
+    expect(await next({ verdicts: { spam: 'FAIL' } })).toEqual(INBOX)
+    // Forwarded: SPF breaks, the signature carries DMARC.
+    expect(await next({ verdicts: { spam: 'FAIL', spf: 'FAIL' } })).toEqual(INBOX)
+    // No DMARC at the sender's domain: SPF for an envelope of the same domain.
+    expect(await next({ verdicts: { spam: 'FAIL', dmarc: 'GRAY', dkim: 'GRAY' } })).toEqual(INBOX)
+    expect(await next({ verdicts: { spam: 'FAIL', dmarc: 'GRAY' } }, 'b@mail.sender.example')).toEqual(INBOX)
+  })
+
+  it('a forged sender is treated like anyone’s mail', async () => {
+    expect(await next({ verdicts: { spam: 'FAIL', dmarc: 'FAIL' } })).toEqual(SPAM)
+    expect(await next({ verdicts: { dmarc: 'FAIL' }, dmarcPolicy: 'reject' })).toEqual(SPAM)
+    expect(await next({ verdicts: { spam: 'FAIL', dmarc: 'GRAY', spf: 'FAIL' } })).toEqual(SPAM)
+    expect(await next({ verdicts: { spam: 'FAIL', dmarc: 'GRAY', dkim: 'FAIL' } })).toEqual(SPAM)
+    // SPF passes for the forger's own envelope domain.
+    expect(await next({ verdicts: { spam: 'FAIL', dmarc: 'GRAY' } }, 'x@attacker.example')).toEqual(SPAM)
+    expect(await next({ verdicts: { spam: 'FAIL', dmarc: 'GRAY' } }, 'x@notsender.example')).toEqual(SPAM)
+    expect(await next({ verdicts: { spam: 'FAIL', dmarc: 'GRAY' } }, '')).toEqual(SPAM)
+    expect(await next({ verdicts: { spam: 'FAIL', dmarc: 'PROCESSING_FAILED' } })).toEqual(SPAM)
+    // Not proven and no spam verdict either: the Inbox as always, and sorted like any mail.
+    expect(await next({ verdicts: { dmarc: 'FAIL' }, dmarcPolicy: 'none' })).toEqual({ folder: 'inbox', trusted: false })
+  })
+
+  it('never a virus, and only in the mailbox where it was said', async () => {
+    expect(await next({ verdicts: { virus: 'FAIL' } })).toEqual(SPAM)
+    const s = await setup()
+    await s.store.trustSender({ mailboxId: s.ana.id, address: 'mara@sender.example', createdBy: 'ana', createdAt: new Date() })
+    s.put('ses-msg-1', PLAIN)
+    await s.ingest(received({ recipients: ['ana.lind@example.com', 'ben@example.com'], verdicts: { spam: 'FAIL' } }))
+    expect(Object.fromEntries(s.rows().map((r) => [r.mailboxId, r.folder]))).toEqual({ [s.ana.id]: 'inbox', [s.ben.id]: 'spam' })
+  })
+})
+
 describe('spam, virus and DMARC verdicts', () => {
   const folderFor = async (o: Parameters<typeof received>[0]) => {
     const s = await setup()

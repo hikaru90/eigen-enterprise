@@ -669,12 +669,21 @@ export async function setStarred(deps: InboxDeps, userId: string, input: { messa
 /**
  * Archive, Trash, Spam, and back to the Inbox ("Not spam"). No mail is deleted for good here; an AI
  * reply suggestion nobody took up goes with a mail that leaves the inbox (a taken-up draft stays).
+ *
+ * "Not spam" (Spam → Inbox) is remembered for the mailbox: later mail from that address goes to the
+ * Inbox when the receiving checks prove it is theirs (./ingest.ts). Moving a mail to Spam forgets it.
  */
 export async function moveMessage(deps: InboxDeps, userId: string, input: { messageId: string; folder: MoveTarget }): Promise<void> {
   if (!(MOVE_TARGETS as readonly string[]).includes(input.folder)) {
     throw new InboxError('invalid', 'Mail can be moved to the Inbox, Archive, Trash or Spam.')
   }
   const m = await getMessage(deps, userId, input.messageId)
+  // Remembered before the move: if either write fails, the mail is still where it was and the move can be repeated.
+  const sender = m.from.address.trim().toLowerCase()
+  if (input.folder === 'spam') await deps.store.distrustSender(m.mailboxId, sender)
+  else if (input.folder === 'inbox' && m.folder === 'spam') {
+    await deps.store.trustSender({ mailboxId: m.mailboxId, address: sender, createdBy: userId, createdAt: now(deps) })
+  }
   await deps.store.updateMessage(m.id, { folder: input.folder })
   // A mail put away takes its untouched AI reply suggestion with it: nobody cleans up Drafts.
   if (input.folder !== 'inbox') await deps.drafts.dropSuggestions([m.id])
