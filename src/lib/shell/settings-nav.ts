@@ -51,7 +51,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   section('api-keys', (o) => m.settings_section_api_keys({}, o), '/settings/api-keys', 'company'),
   // No Company brain link (Contribute 86953958, 2026-12-03): the Ask bar's brain icon is the way
   // to the company brain; /m/memory/settings itself is unchanged. No Brand link either
-  // (Contribute 8a2ddc1d): Brand is a Company section ($lib/shell/company-nav).
+  // (Contribute 8a2ddc1d): Brand is a sidebar entry of its own ($lib/shell/nav).
   // No Approval-mode section (owner, 2026-11-27, Contribute a8494cc2): the one
   // approval-mode control lives under the chat composer — a second settings page
   // for the same dropdown was removed, not moved.

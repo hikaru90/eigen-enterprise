@@ -24,7 +24,7 @@ describe('buildShellNav', () => {
     expect(nav.items.map((i) => i.id)).toEqual(['website', 'company', 'settings'])
   })
 
-  it('keeps the one fixed order: Messages, Calls, Calendar, Website, Email, Projects, Drive, Settings — no Brand (wish 95027aca)', () => {
+  it('keeps the one fixed order: Messages, Calls, Calendar, Website, Email, Projects, Drive, Brand, Company, Settings', () => {
     const nav = buildShellNav(
       [
         manifest('drive', 'Drive'),
@@ -57,6 +57,7 @@ describe('buildShellNav', () => {
       ['Projects', '/m/memory', false],
       ['Drive', '/drive', true],
       ['Chat gateway', '/m/chat-gateway', false],
+      ['Brand', '/brand', false],
       ['Company', '/settings/company', true],
       ['Settings', '/settings', true],
     ])
@@ -141,7 +142,7 @@ describe('buildShellNav', () => {
     }
   })
 
-  it('highlights Company on its sections (Contribute 0e10c045), AI Co-workers and Brand included (d432ec2c, 8a2ddc1d)', () => {
+  it('highlights Company on its sections (Contribute 0e10c045), AI Co-workers included (d432ec2c)', () => {
     const nav = buildShellNav([], new Map(), owner)
     expect(nav.items.find((i) => i.id === 'coworkers')).toBeUndefined()
     const company = nav.items.find((i) => i.id === 'company')
@@ -150,7 +151,6 @@ describe('buildShellNav', () => {
       '/settings/members',
       '/settings/org',
       '/coworkers',
-      '/brand',
       '/m/memory/capture',
       '/m/memory/overview',
       '/m/memory/settings',
@@ -158,8 +158,6 @@ describe('buildShellNav', () => {
     for (const [path, id] of [
       ['/coworkers', 'company'],
       ['/coworkers/x', 'company'],
-      ['/brand', 'company'],
-      ['/brand/social', 'company'],
       ['/settings/company', 'company'],
       ['/settings/members', 'company'],
       ['/settings/org', 'company'],
@@ -190,14 +188,14 @@ describe('buildShellNav', () => {
     ])
   })
 
-  it('has no Brand entry: Brand is under Company, which is current on its pages (wish 95027aca, 8a2ddc1d)', () => {
+  it('has a Brand entry of its own, current on its pages; Recap has none (wishes 2f3e5c60, b62eee0d)', () => {
     const withRecap = buildShellNav([manifest('recap', 'Recap')], new Map([['recap', true]]), owner)
     // The daily recap is the dashboard's Recap section (wish b62eee0d): no sidebar entry.
     expect(withRecap.items.map((i) => i.id)).not.toContain('recap')
     const nav = buildShellNav([manifest('brand', 'Brand')], new Map([['brand', true]]), owner)
-    expect(nav.items.map((i) => i.id)).not.toContain('brand')
-    expect(currentNavId(nav.items, '/brand')).toBe('company')
-    expect(currentNavId(nav.items, '/brand/material')).toBe('company')
+    expect(nav.items.map((i) => i.id)).toEqual(['brand', 'company', 'settings'])
+    expect(currentNavId(nav.items, '/brand')).toBe('brand')
+    expect(currentNavId(nav.items, '/brand/material')).toBe('brand')
     expect(nav.items.find((i) => i.id === 'settings')?.match).toBeUndefined()
   })
 
@@ -246,7 +244,7 @@ describe('currentNavId', () => {
     ['/', null],
     ['/overview', null],
     ['/m/website/settings', 'website'],
-    ['/brand/editor/x', 'company'],
+    ['/brand/editor/x', 'brand'],
     ['/assistant', null],
     ['/assistant/12', null],
     ['/agent/runs/12', null],
@@ -362,5 +360,28 @@ describe('sidebarGroups (owner, 2026-12-20)', () => {
     expect(groups.active.map((i) => i.id)).toEqual(['messages', 'drive', 'company'])
     expect(groups.inactive.map((i) => i.id)).toEqual(['email'])
     expect(groups.pinned.map((i) => i.id)).toEqual(['settings'])
+  })
+
+  it('groups Brand and Search Console under Marketing; one of them alone stands on its own (wish 2f3e5c60)', () => {
+    const manifests = [
+      manifest('search-console', 'Search Console'),
+      manifest('brand', 'Brand'),
+      manifest('website', 'Website'),
+      manifest('crm', 'CRM'),
+    ]
+    const groupsWith = (on: readonly string[]) => {
+      const groups = sidebarGroups(buildShellNav(manifests, new Map(on.map((id) => [id, true])), owner).items)
+      return [groups.active, groups.marketing, groups.inactive].map((g) => g.map((i) => i.id))
+    }
+    expect(groupsWith(['website', 'crm', 'brand', 'search-console'])).toEqual([
+      ['website', 'crm', 'company'],
+      ['brand', 'search-console'],
+      [],
+    ])
+    expect(groupsWith(['website', 'crm', 'brand'])).toEqual([
+      ['website', 'crm', 'brand', 'company'],
+      [],
+      ['search-console'],
+    ])
   })
 })
