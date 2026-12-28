@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { activityV1 } from '../../../../ee/src/fleet/protocol'
@@ -24,6 +25,8 @@ describe.skipIf(!url)('usage signals (Postgres)', () => {
 
   beforeAll(() => {
     sql = postgres(url!, { prepare: false, max: 1, onnotice: () => {} })
+    // As in the app: Drizzle on the same client switches off its Date conversion.
+    drizzle(sql)
   })
   afterAll(async () => {
     await sql.end()
@@ -94,8 +97,8 @@ describe.skipIf(!url)('usage signals (Postgres)', () => {
       expect(activityV1.parse({ ...a, restartsByDay: [] })).toBeTruthy()
       // last_at only moves forward.
       const [row] = await tx<Array<{ first_at: Date; last_at: Date }>>`SELECT first_at, last_at FROM member_activity_days WHERE user_id = ${ada} AND day = '2031-03-10'`
-      expect(row!.first_at.toISOString()).toBe('2031-03-10T09:00:00.000Z')
-      expect(row!.last_at.toISOString()).toBe('2031-03-10T11:00:00.000Z')
+      expect(new Date(row!.first_at).toISOString()).toBe('2031-03-10T09:00:00.000Z')
+      expect(new Date(row!.last_at).toISOString()).toBe('2031-03-10T11:00:00.000Z')
     })
   })
 

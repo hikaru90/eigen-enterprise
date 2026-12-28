@@ -142,11 +142,14 @@ export function createErrorCounter(deps: {
 
 type Sql = postgres.Sql | postgres.TransactionSql
 
+/** A moment as text: the app's client is shared with Drizzle, which switches off postgres.js's own Date conversion. */
+const ts = (at: Date): string => at.toISOString()
+
 /** The member's day row, only for a human production member (co-workers and harness accounts are never counted). */
 export async function writeActivityDay(sql: Sql, userId: string, day: string, at: Date): Promise<void> {
   await sql`
     INSERT INTO member_activity_days (user_id, day, first_at, last_at)
-    SELECT u.id, ${day}::date, ${at}, ${at} FROM "user" u
+    SELECT u.id, ${day}::date, ${ts(at)}::timestamptz, ${ts(at)}::timestamptz FROM "user" u
     WHERE u.id = ${userId} AND u.account_kind = 'production' AND u.kind = 'human'
     ON CONFLICT (user_id, day) DO UPDATE SET last_at = GREATEST(member_activity_days.last_at, excluded.last_at)`
 }
@@ -155,7 +158,7 @@ export async function writeActivityDay(sql: Sql, userId: string, day: string, at
 export async function writeSignIn(sql: Sql, userId: string, at: Date): Promise<void> {
   await sql`
     INSERT INTO member_sign_ins (user_id, at)
-    SELECT u.id, ${at} FROM "user" u
+    SELECT u.id, ${ts(at)}::timestamptz FROM "user" u
     WHERE u.id = ${userId} AND u.account_kind = 'production' AND u.kind = 'human'`
 }
 
@@ -168,7 +171,7 @@ export async function addServerErrors(sql: Sql, day: string, count: number): Pro
 /** Drop the rows older than RETENTION_DAYS (nothing reads them). */
 export async function pruneUsageSignals(sql: Sql, now: Date): Promise<void> {
   const before = windowStart(now, RETENTION_DAYS)
-  await sql`DELETE FROM member_sign_ins WHERE at < ${dayStart(before)}`
+  await sql`DELETE FROM member_sign_ins WHERE at < ${ts(dayStart(before))}::timestamptz`
   await sql`DELETE FROM member_activity_days WHERE day < ${before}::date`
   await sql`DELETE FROM server_error_days WHERE day < ${before}::date`
 }
@@ -182,16 +185,16 @@ export async function readActivity(sql: Sql, now: Date): Promise<OsActivity> {
   const human = sql`JOIN "user" u ON u.id = a.user_id AND u.account_kind = 'production' AND u.kind = 'human'`
   const [people] = await sql<Array<{ d1: string; d7: string; d30: string }>>`
     SELECT
-      count(DISTINCT a.user_id) FILTER (WHERE a.last_at >= ${ago(1)})::text AS d1,
-      count(DISTINCT a.user_id) FILTER (WHERE a.last_at >= ${ago(7)})::text AS d7,
-      count(DISTINCT a.user_id) FILTER (WHERE a.last_at >= ${ago(30)})::text AS d30
+      count(DISTINCT a.user_id) FILTER (WHERE a.last_at >= ${ts(ago(1))}::timestamptz)::text AS d1,
+      count(DISTINCT a.user_id) FILTER (WHERE a.last_at >= ${ts(ago(7))}::timestamptz)::text AS d7,
+      count(DISTINCT a.user_id) FILTER (WHERE a.last_at >= ${ts(ago(30))}::timestamptz)::text AS d30
     FROM member_activity_days a ${human}
     WHERE a.day >= ${utcDay(ago(31))}::date`
   const [last] = await sql<Array<{ at: Date | null }>>`SELECT max(a.at) AS at FROM member_sign_ins a ${human}`
   const signIns = await sql<Array<{ day: string; count: string }>>`
     SELECT to_char((a.at AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD') AS day, count(*)::text AS count
     FROM member_sign_ins a ${human}
-    WHERE a.at >= ${dayStart(from)}
+    WHERE a.at >= ${ts(dayStart(from))}::timestamptz
     GROUP BY 1 ORDER BY 1`
   const active = await sql<Array<{ day: string; count: string }>>`
     SELECT to_char(a.day, 'YYYY-MM-DD') AS day, count(DISTINCT a.user_id)::text AS count
