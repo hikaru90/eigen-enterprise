@@ -3,6 +3,7 @@
   import { onMount } from 'svelte'
   import { KeptRead, readJson } from '$lib/dashboard/kept-read.svelte'
   import type { LightningAnswer, LightningView } from '$lib/memory/lightning'
+  import { Skeleton } from '$lib/components/ui/skeleton'
   import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
 
@@ -53,6 +54,11 @@
     finished: m.lightning_answer_finished,
   }
 
+  // Flat: the room for a question is the same for every question (on a wide tile its answers at the bottom), while the next ones
+  // are written and after the last one is answered, so answering never moves the page. Nothing to ask when the
+  // page came in: just the line.
+  const quietFromStart = read.value !== null && read.value.state !== 'card'
+
   const load = (): Promise<void> => read.refresh()
 
   async function answer(cardId: string, value: LightningAnswer): Promise<void> {
@@ -87,7 +93,7 @@
   </span>
 {/snippet}
 
-{#if phase.kind === 'view' && phase.view.state !== 'card'}
+{#if phase.kind === 'view' && phase.view.state !== 'card' && (!flat || quietFromStart)}
   <!-- Quiet: the same yellow edge as the Ask pill, the line in it — or, flat, the mark and the line alone. -->
   <p
     class={flat
@@ -103,7 +109,7 @@
   <!-- The AI edge (owner 2026-12-20): the question is the AI's, so it wears the Ask field's yellow ring.
        Flat (owner 2026-12-21): no box of its own — the mark carries the AI's yellow. -->
   <section
-    class={flat ? 'flex min-w-0 flex-col' : 'ai-edge rounded-2xl p-5'}
+    class={flat ? 'flex min-h-67 min-w-0 flex-col @xl:min-h-43' : 'ai-edge rounded-2xl p-5'}
     aria-label={m.lightning_label()}
     aria-busy={phase.kind === 'loading' || answering !== null}
     data-flat={flat ? '' : undefined}
@@ -118,6 +124,11 @@
     </div>
     {#if phase.kind === 'loading'}
       <p class="mt-3 text-sm text-muted-foreground" data-testid="lightning-loading">{m.lightning_writing()}</p>
+      {#if flat}
+        <div class="flex gap-2 pt-4 @xl:mt-auto" aria-hidden="true">
+          {#each [0, 1, 2] as i (i)}<Skeleton class="h-8 w-20 bg-(--tiles-track)" />{/each}
+        </div>
+      {/if}
     {:else if phase.kind === 'error'}
       <p class="mt-3 text-sm text-destructive" role="alert" data-testid="lightning-error">{phase.message}</p>
       <button
@@ -133,7 +144,7 @@
         <p class="mt-1 text-sm text-muted-foreground">{m.lightning_suggested({ step: card.suggestedStep })}</p>
       {/if}
       <!-- The answers as buttons: the first one dark (the likely one), the rest light. -->
-      <div class="mt-4 flex flex-wrap gap-2">
+      <div class="{flat ? 'pt-4 @xl:mt-auto' : 'mt-4'} flex flex-wrap gap-2">
         {#each card.answers as value, i (value)}
           <Button
             variant={i === 0 ? 'default' : 'outline'}
@@ -143,6 +154,8 @@
           >
         {/each}
       </div>
+    {:else}
+      <p class="mt-3 text-sm text-muted-foreground" data-testid="lightning-quiet">{phase.view.state === 'clear' ? m.lightning_clear() : m.lightning_limit()}</p>
     {/if}
   </section>
 {/if}

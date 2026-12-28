@@ -2,6 +2,7 @@ import type { BrainPatternsView } from '$lib/memory/brain-patterns/view'
 import type { LightningView } from '$lib/memory/lightning'
 import type { CompanyProjects } from '$lib/server/memory/company-projects'
 import type { Dashboard } from '$lib/server/overview/dashboard'
+import type { DashboardReady, DayPart, GreetingAt } from './ready'
 import { dashboardCache } from './dashboard-cache.svelte'
 import { browserReadDeps, KeptRead, type KeptReadDeps } from './kept-read.svelte'
 
@@ -16,21 +17,21 @@ import { browserReadDeps, KeptRead, type KeptReadDeps } from './kept-read.svelte
  * Per person, like the dashboard cache: another person signed in on this tab starts afresh.
  */
 
-export type DayPart = 'morning' | 'afternoon' | 'evening'
-/** The part of the day and the day on the browser's clock (structure, no model): what the greeting is written for. */
-export type GreetingAt = { part: DayPart; day: string }
+export type { DayPart, GreetingAt }
 /** GET /api/dashboard/greeting: the AI's line, or no AI for this person (the plain header is the answer). */
 export type GreetingAnswer = { status: 'written'; line: string; writtenAt?: string } | { status: 'no_ai' }
 
+export const dayPartOf = (hour: number): DayPart => (hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening')
+
+/** The part of the day and the day on the browser's clock: what the greeting is written for. */
 export function greetingAt(now: Date): GreetingAt {
-  const hour = now.getHours()
-  const part: DayPart = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'
+  const part = dayPartOf(now.getHours())
   const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   return { part, day }
 }
 
 /** Whether the dashboard shows its Projects tile (the brain's reads): Memory is on and the person did not hide it. */
-export function brainShown(dashboard: Dashboard): boolean {
+export function brainShown(dashboard: Pick<Dashboard, 'overview' | 'sections'>): boolean {
   return (
     dashboard.overview.modules.some((mod) => mod.id === 'memory' && mod.active) &&
     !dashboard.sections.hidden.includes('brain')
@@ -63,6 +64,15 @@ export class DashboardReads {
     return read
   }
 
+  /** Keeps what came with the dashboard's data (ready.ts), where nothing is kept yet: those parts show with the page. */
+  seed(ready: DashboardReady): this {
+    if (ready.glance) this.glance.seed(ready.glance)
+    if (ready.lightning) this.lightning.seed(ready.lightning)
+    if (ready.patterns) this.patterns.seed(ready.patterns)
+    for (const { part, day, line, writtenAt } of ready.greetings) this.greeting({ part, day }).seed({ status: 'written', line, writtenAt })
+    return this
+  }
+
   /**
    * Starts the reads this dashboard will show, when due (never waits for them): the brain's three
    * while its tile is shown, the greeting line while the company's AI is there to write it.
@@ -71,6 +81,7 @@ export class DashboardReads {
    * spends nothing on the company's AI (they load when the dashboard is opened or its link hovered).
    */
   warm(dashboard: Dashboard, { greeting, at, models = true }: { greeting: boolean; at: GreetingAt; models?: boolean }): void {
+    this.seed(dashboard.ready)
     if (brainShown(dashboard)) {
       void this.glance.ensure()
       if (models) {

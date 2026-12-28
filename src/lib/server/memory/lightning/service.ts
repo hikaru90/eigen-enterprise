@@ -88,24 +88,43 @@ function stillValid(card: StoredLightningCard, pile: LightningPile): boolean {
   return card.kind === 'do' ? task.project !== null : task.project === null
 }
 
-export async function lightningNext(userId: string, store: LightningStore, now: Date = new Date()): Promise<LightningView> {
+/** The first pending card whose target still stands; the ones before it are superseded. */
+async function servePending(userId: string, store: LightningStore, day: string, pile: LightningPile): Promise<LightningView | null> {
+  const pending = await store.pendingCards(userId, day)
+  for (const [index, card] of pending.entries()) {
+    if (stillValid(card, pile)) return { state: 'card', card: cardView(card), remaining: pending.length - index - 1 }
+    await store.markSuperseded(userId, card.id)
+  }
+  return null
+}
+
+/** What can be said without a model call, or the deck that has to be written first. */
+async function withoutWriting(
+  userId: string,
+  store: LightningStore,
+  now: Date,
+): Promise<{ view: LightningView } | { pile: LightningPile; plan: LightningPlanItem[]; written: number }> {
   const day = isoDay(now)
   const pile = await store.loadPile(userId)
-  const serve = async (): Promise<LightningView | null> => {
-    const pending = await store.pendingCards(userId, day)
-    for (const [index, card] of pending.entries()) {
-      if (stillValid(card, pile)) return { state: 'card', card: cardView(card), remaining: pending.length - index - 1 }
-      await store.markSuperseded(userId, card.id)
-    }
-    return null
-  }
-  const served = await serve()
-  if (served) return served
-
+  const served = await servePending(userId, store, day, pile)
+  if (served) return { view: served }
   const written = await store.decksWritten(userId, day)
-  if (written >= LIGHTNING_DECKS_PER_DAY) return { state: 'limit' }
+  if (written >= LIGHTNING_DECKS_PER_DAY) return { view: { state: 'limit' } }
   const plan = planLightningDeck({ ...pile, hidden: await store.hiddenTargets(userId, now) })
-  if (plan.length === 0) return { state: 'clear' }
+  return plan.length === 0 ? { view: { state: 'clear' } } : { pile, plan, written }
+}
+
+/** The current card as it stands, never writing a deck: null = the next questions are yet to be written (one AI call, lightningNext). */
+export async function lightningWritten(userId: string, store: LightningStore, now: Date = new Date()): Promise<LightningView | null> {
+  const found = await withoutWriting(userId, store, now)
+  return 'view' in found ? found.view : null
+}
+
+export async function lightningNext(userId: string, store: LightningStore, now: Date = new Date()): Promise<LightningView> {
+  const found = await withoutWriting(userId, store, now)
+  if ('view' in found) return found.view
+  const { pile, plan, written } = found
+  const day = isoDay(now)
 
   const words = await store.writeDeckWords(userId, plan, now)
   await store.insertDeck(
@@ -123,7 +142,7 @@ export async function lightningNext(userId: string, store: LightningStore, now: 
     })),
   )
   // Whether this writer or a concurrent one won the deck number, serve what is stored now.
-  return (await serve()) ?? { state: 'clear' }
+  return (await servePending(userId, store, day, pile)) ?? { state: 'clear' }
 }
 
 export async function lightningAnswer(

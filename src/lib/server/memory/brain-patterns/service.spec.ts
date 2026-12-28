@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PatternsContractError } from './contract'
-import { clearBrainPatternsInFlight, getBrainPatterns, type BrainPatternsDeps } from './service'
+import { brainPatternsWritten, clearBrainPatternsInFlight, getBrainPatterns, type BrainPatternsDeps } from './service'
 
 const NOW = new Date('2026-12-03T10:00:00Z')
 
@@ -78,5 +78,22 @@ describe('getBrainPatterns', () => {
     const d = deps({ judge: vi.fn(async () => ({ patterns: [] })) })
     await expect(getBrainPatterns('u1', d, NOW)).rejects.toThrow(PatternsContractError)
     expect(d.saved).toHaveLength(0)
+  })
+})
+
+describe('brainPatternsWritten (what the dashboard brings along)', () => {
+  beforeEach(() => clearBrainPatternsInFlight())
+
+  it('never asks the judge: null until the day is written, then the stored digest', async () => {
+    const d = deps()
+    await expect(brainPatternsWritten('u1', d, NOW)).resolves.toBeNull()
+    expect(d.judge).not.toHaveBeenCalled()
+    const view = await getBrainPatterns('u1', d, NOW)
+    await expect(brainPatternsWritten('u1', d, NOW)).resolves.toEqual(view)
+  })
+
+  it('says empty when nothing readable was captured, like the full read', async () => {
+    const d = deps({ loadRows: vi.fn(async () => []) })
+    await expect(brainPatternsWritten('u1', d, NOW)).resolves.toEqual(await getBrainPatterns('u1', d, NOW))
   })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { KernelError } from '$lib/kernel/errors'
-import { lightningAnswer, lightningNext, type LightningPile, type LightningStore, type StoredLightningCard } from './service'
+import { lightningAnswer, lightningNext, lightningWritten, type LightningPile, type LightningStore, type StoredLightningCard } from './service'
 
 const NOW = new Date('2026-12-03T10:00:00Z')
 
@@ -82,6 +82,20 @@ describe('lightningNext', () => {
     const view = await lightningNext('u1', s, NOW)
     expect(view).toMatchObject({ state: 'card', card: { kind: 'sort' } })
     expect(s.cards[0].status).toBe('superseded')
+  })
+})
+
+describe('lightningWritten (what the dashboard brings along)', () => {
+  it('never writes a deck: null while one is due, then the same card lightningNext serves', async () => {
+    const s = fakeStore(pile())
+    await expect(lightningWritten('u1', s, NOW)).resolves.toBeNull()
+    expect(s.writeDeckWords).not.toHaveBeenCalled()
+    const next = await lightningNext('u1', s, NOW)
+    await expect(lightningWritten('u1', s, NOW)).resolves.toEqual(next)
+  })
+
+  it('says clear when nothing is open', async () => {
+    await expect(lightningWritten('u1', fakeStore({ tasks: [], stuckProjects: [] }), NOW)).resolves.toEqual({ state: 'clear' })
   })
 })
 
