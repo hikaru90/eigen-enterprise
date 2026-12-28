@@ -154,13 +154,15 @@ export const load: PageServerLoad = async (event) => {
   return {
     start: null,
     inbox: {
-      boxes: boxes.map((b) => ({
+      boxes: await Promise.all(boxes.map(async (b) => ({
         id: b.id,
         address: b.address,
         displayName: b.displayName,
         kind: b.kind,
         disabled: b.disabled,
-      })),
+        // What the sidebar's Email number adds up (shell.attention): unread in the Inbox, disabled mailboxes left out.
+        unread: b.disabled ? 0 : (await folderCounts(deps, me.userId, b.id)).inbox.unread,
+      }))),
       box: { id: box.id, address: box.address, kind: box.kind, disabled: box.disabled },
       folder,
       view: state.view,

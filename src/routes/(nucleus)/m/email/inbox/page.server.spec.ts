@@ -204,6 +204,16 @@ describe('Email › Inbox load', () => {
     expect(inbox!.reader).toBeNull()
   })
 
+  it('says per mailbox what is unread in its Inbox (Spam and a disabled mailbox count nothing): the sidebar’s number', async () => {
+    const unread = async () => ((await run()).inbox as unknown as { boxes: Array<{ unread: number }> }).boxes.map((b) => b.unread)
+    expect(await unread()).toEqual([2, 0])
+    await post('move', { messageId: M3, folder: 'inbox' })
+    await post('read', { messageId: M1 })
+    expect(await unread()).toEqual([1, 1])
+    await f.store.updateMailbox(salesBox, { disabledAt: new Date(), updatedAt: new Date() })
+    expect(await unread()).toEqual([1, 0])
+  })
+
   it('switches mailbox and folder from the URL, and searches', async () => {
     expect((await run(`?box=${salesBox}&folder=spam`)).inbox!.messages.map((m) => m.id)).toEqual([
       M3,
