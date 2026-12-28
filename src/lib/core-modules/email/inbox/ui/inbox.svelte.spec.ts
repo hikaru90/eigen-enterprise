@@ -206,6 +206,28 @@ describe('message-list.svelte', () => {
 describe('mail-reader.svelte', () => {
   const base = { backHref: '/m/email/inbox', imagesHref: '/m/email/inbox?m=m1&images=1', draftHref: (id: string) => `/m/email/inbox?draft=${id}`, submit: () => undefined }
 
+  it('saves the thread as a PDF in the reader’s time zone; a refusal is said in place (wish cd8d6a31)', async () => {
+    const answers = [
+      new Response('This install has no browser.', { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8' } }),
+      new Response(new Blob(['%PDF']), { headers: { 'content-type': 'application/pdf', 'content-disposition': `attachment; filename="x"; filename*=UTF-8''Q3%20n%C3%B6.pdf` } }),
+    ]
+    const fetched = vi.spyOn(window, 'fetch').mockImplementation(async () => answers.shift()!)
+    const names: string[] = []
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download)
+    })
+    render(MailReader, { reader: reader(), ...base })
+    const button = page.getByRole('button', { name: 'Save as PDF' })
+    await button.click()
+    await expect.element(page.getByTestId('inbox-pdf-error')).toHaveTextContent('This install has no browser.')
+    expect(fetched).toHaveBeenCalledWith(`/m/email/inbox/pdf/m1?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`)
+    await button.click()
+    await vi.waitFor(() => expect(names).toEqual(['Q3 nö.pdf']))
+    await expect.element(page.getByTestId('inbox-pdf-error')).not.toBeInTheDocument()
+    click.mockRestore()
+    fetched.mockRestore()
+  })
+
   it('shows a plain-text mail as text, with the actions an inbox mail has', async () => {
     render(MailReader, { reader: reader(), ...base })
     await expect.element(page.getByRole('heading', { name: 'Quarterly numbers' })).toBeVisible()
@@ -347,14 +369,15 @@ describe('compose-form.svelte (S5)', () => {
     parentId: null,
     fromMailboxId: 'b1',
     fromChoices: [
-      { id: 'b1', address: 'ana@example.com', name: 'Ana Lind' },
-      { id: 'b2', address: 'sales@example.com', name: null },
+      { id: 'b1', address: 'ana@example.com', name: 'Ana Lind', signature: null },
+      { id: 'b2', address: 'sales@example.com', name: null, signature: null },
     ],
     to: '',
     cc: '',
     bcc: '',
     subject: '',
     body: '',
+    quoted: '',
     saved: null,
     forwarded: [],
     notForwarded: [],
@@ -368,6 +391,7 @@ describe('compose-form.svelte (S5)', () => {
     openSaved: () => {},
     close: () => {},
     discardHref: '/m/email/inbox',
+    saveSignature: async () => null,
     suggest: async () => [],
   }
 
@@ -389,7 +413,7 @@ describe('compose-form.svelte (S5)', () => {
 
   it('a reply: fixed From, prefilled fields, focus in the text above the quote', async () => {
     render(ComposeForm, {
-      draft: draft({ mode: 'reply', parentId: 'p1', fromChoices: [{ id: 'b1', address: 'ana@example.com', name: 'Ana Lind' }], to: 'mara@sender.example', subject: 'Re: Hi', body: '\n\nOn …, Mara wrote:\n> Hi' }),
+      draft: draft({ mode: 'reply', parentId: 'p1', fromChoices: [{ id: 'b1', address: 'ana@example.com', name: 'Ana Lind', signature: null }], to: 'mara@sender.example', subject: 'Re: Hi', body: '\n\nOn …, Mara wrote:\n> Hi' }),
       ...props,
     })
     await expect.element(page.getByTestId('compose-from')).toHaveTextContent('Ana Lind <ana@example.com>')

@@ -12,12 +12,13 @@ const draft: ComposeDraft = {
   mode: 'new',
   parentId: null,
   fromMailboxId: 'b1',
-  fromChoices: [{ id: 'b1', address: 'ana@example.com', name: 'Ana Lind' }],
+  fromChoices: [{ id: 'b1', address: 'ana@example.com', name: 'Ana Lind', signature: null }],
   to: '',
   cc: '',
   bcc: '',
   subject: '',
   body: '',
+  quoted: '',
   saved: null,
   forwarded: [],
   notForwarded: [],
@@ -30,6 +31,7 @@ const props = {
   openSaved: () => {},
   close: () => {},
   discardHref: '/m/email/inbox',
+  saveSignature: async () => null,
 }
 
 const people: Suggestion[] = [

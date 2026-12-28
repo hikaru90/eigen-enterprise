@@ -171,6 +171,22 @@ export const mailboxCatchAlls = pgTable(
   (t) => [index('mailbox_catch_alls_mailbox_idx').on(t.mailboxId)],
 )
 
+/** A person's saved signature for one mailbox (migration 0309): plain text, without the "-- " line. */
+export const mailboxSignatures = pgTable(
+  'mailbox_signatures',
+  {
+    mailboxId: uuid('mailbox_id')
+      .notNull()
+      .references(() => mailboxes.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    text: text('text').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.mailboxId, t.userId] })],
+)
+
 /**
  * Senders whose mail a mailbox's reader took out of Spam (migration 0308): later mail from the address
  * goes to the Inbox when the receiving checks prove it is theirs. Moving their mail to Spam removes the row.

@@ -10,6 +10,7 @@
   import type { PageProps } from './$types'
   import type { SubmitFunction } from '@sveltejs/kit'
   import PenLine from '@lucide/svelte/icons/pen-line'
+  import Signature from '@lucide/svelte/icons/signature'
   import Tag from '@lucide/svelte/icons/tag'
   import { onDestroy, onMount, tick } from 'svelte'
   import { deserialize, enhance } from '$app/forms'
@@ -35,6 +36,7 @@
   import MailReader from '../../../../../lib/core-modules/email/inbox/ui/mail-reader.svelte'
   import MessageList from '../../../../../lib/core-modules/email/inbox/ui/message-list.svelte'
   import SelectionBar from '../../../../../lib/core-modules/email/inbox/ui/selection-bar.svelte'
+  import SignatureDialog from '../../../../../lib/core-modules/email/inbox/ui/signature-dialog.svelte'
   import { inboxHref, type InboxState } from '../../../../../lib/core-modules/email/inbox/url'
   import { INBOX_DEPENDENCY } from './dependency'
 
@@ -250,6 +252,17 @@
     if (result.type === 'success') return null
     if (result.type === 'failure') return failureOf(result.data)
     return { error: m.email_draft_delete_failed(), agent: null }
+  }
+  let editingSignature = $state(false)
+  async function saveSignature(mailboxId: string, text: string): Promise<ShownError | null> {
+    const body = new FormData()
+    body.set('mailboxId', mailboxId)
+    body.set('text', text)
+    const res = await fetch(`${base}?/saveSignature`, { method: 'POST', body, headers: { 'x-sveltekit-action': 'true' } })
+    const result = deserialize(await res.text())
+    if (result.type === 'success') return null
+    if (result.type === 'failure') return failureOf(result.data)
+    return { error: m.email_signature_save_failed(), agent: null }
   }
   async function openSavedDraft(draftId: string) {
     await goto(inboxHref(base, { ...here, m: inbox?.reader?.id, draft: draftId }), { invalidateAll: true })
@@ -740,6 +753,12 @@
           mailboxId={inbox.box.id}
           submit={labelSubmit}
         />
+        <Button
+          variant="ghost"
+          class="w-full justify-start"
+          onclick={() => (editingSignature = true)}
+          data-testid="inbox-signature"><Signature aria-hidden="true" />{m.email_signature()}</Button
+        >
       {/snippet}
 
       {#snippet header()}
@@ -769,7 +788,16 @@
             {#each places as p (p.href)}<option value={p.href}>{p.label}</option
               >{/each}
           </NativeSelect>
-          <Button href={newMailHref} class="ml-auto"
+          <Button
+            size="icon"
+            variant="ghost"
+            class="ml-auto"
+            aria-label={m.email_signature()}
+            title={m.email_signature()}
+            onclick={() => (editingSignature = true)}
+            data-testid="inbox-signature-narrow"><Signature aria-hidden="true" /></Button
+          >
+          <Button href={newMailHref}
             ><PenLine aria-hidden="true" />{m.email_inbox_new_mail()}</Button
           >
           {#if unreadElsewhere > 0}<p class="basis-full px-1 text-xs text-foreground tabular-nums">
@@ -923,6 +951,7 @@
               submit={sendSubmit}
               save={saveDraft}
               discard={discardDraft}
+              {saveSignature}
               openSaved={openSavedDraft}
               close={() => void goto(discardHref, { invalidateAll: true })}
               {discardHref}
@@ -934,5 +963,13 @@
         {/if}
       {/snippet}
     </InboxPanes>
+    {#if editingSignature}
+      <SignatureDialog
+        mailboxId={inbox.box.id}
+        address={inbox.box.address}
+        save={saveSignature}
+        onclose={() => (editingSignature = false)}
+      />
+    {/if}
   </div>
 {/if}

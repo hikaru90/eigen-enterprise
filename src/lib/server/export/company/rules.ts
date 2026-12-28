@@ -313,6 +313,8 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   inbox_attachments: priv(personalMail('t.message_id')),
   inbox_labels: priv(personalMailbox('t.mailbox_id')),
   inbox_message_labels: full,
+  // A person's signature (0309): as private as the mailbox it is for.
+  mailbox_signatures: priv(personalMailbox('t.mailbox_id')),
   // Drafts (0250): as private as the mailbox they are in.
   inbox_drafts: priv(personalMailbox('t.mailbox_id')),
   // Read ahead (0251): as private as the mail it is about.

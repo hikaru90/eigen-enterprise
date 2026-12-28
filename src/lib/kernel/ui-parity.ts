@@ -227,6 +227,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/email/inbox ?/read': tool('email.mail_mark_read'),
   // Creates on the first save (email.draft_create), updates after it.
   '/(nucleus)/m/email/inbox ?/saveDraft': tool('email.draft_update'),
+  '/(nucleus)/m/email/inbox ?/saveSignature': tool('email.signature_set'),
   // With a saved draft open this is email.draft_send.
   '/(nucleus)/m/email/inbox ?/send': tool('email.mail_send'),
   '/(nucleus)/m/email/inbox ?/star': tool('email.mail_star'),

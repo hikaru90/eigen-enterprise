@@ -41,6 +41,7 @@ async function setup() {
     cancelScheduled: async (id) => {
       cancelled.push(id)
     },
+    pdf: { browser: { executablePath: () => null, isExecutable: async () => false } },
     signatureFacts: async (ctx) => ({ name: ctx.principal.id === 'ana' ? 'Ana Muster' : null, title: 'Head of Sales', company: 'Acme GmbH' }),
   })
   const t = (name: string): ToolDescriptor => {
@@ -155,6 +156,25 @@ describe('working mail', () => {
     const noBox = (await t('email.signature_generate').handler(as('ana'), {})) as { signature: string }
     expect(noBox.signature).toBe('-- \nAna Muster\nHead of Sales · Acme GmbH')
     await expect(t('email.signature_generate').handler(as('ben'), { mailboxId: ana.id })).rejects.toMatchObject({ code: 'not_found' })
+  })
+
+  it('saves the caller’s signature for a mailbox they read (wish 333c71dd)', async () => {
+    const { t, ana } = await setup()
+    expect(await t('email.signature_get').handler(as('ana'), { mailboxId: ana.id })).toEqual({ text: null })
+    const made = (await t('email.signature_generate').handler(as('ana'), { mailboxId: ana.id })) as { text: string }
+    await t('email.signature_set').handler(as('ana'), { mailboxId: ana.id, text: made.text })
+    expect(await t('email.signature_get').handler(as('ana'), { mailboxId: ana.id })).toEqual({ text: `Ana Muster\nHead of Sales · Acme GmbH\n${ana.address}` })
+    await expect(t('email.signature_set').handler(as('ben'), { mailboxId: ana.id, text: 'x' })).rejects.toMatchObject({ code: 'not_found' })
+    await t('email.signature_set').handler(as('ana'), { mailboxId: ana.id, text: '' })
+    expect(await t('email.signature_get').handler(as('ana'), { mailboxId: ana.id })).toEqual({ text: null })
+  })
+
+  it('prints a thread only for someone who reads its mailbox (wish cd8d6a31)', async () => {
+    const { t, mail } = await setup()
+    // No browser is reached for a stranger; the owner of the company is one here too.
+    for (const id of ['ben', 'olga'])
+      await expect(t('email.thread_export_pdf').handler(as(id), { messageId: mail.id })).rejects.toMatchObject({ code: 'not_found' })
+    await expect(t('email.thread_export_pdf').handler(as('ana'), { messageId: mail.id })).rejects.toMatchObject({ code: 'unavailable' })
   })
 
   it('deletes mails for good, but only from Trash', async () => {

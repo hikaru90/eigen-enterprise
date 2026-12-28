@@ -8,6 +8,7 @@
   import Minimize2 from '@lucide/svelte/icons/minimize-2'
   import Minus from '@lucide/svelte/icons/minus'
   import Paperclip from '@lucide/svelte/icons/paperclip'
+  import SignatureIcon from '@lucide/svelte/icons/signature'
   import X from '@lucide/svelte/icons/x'
   import { onDestroy, onMount, tick } from 'svelte'
   import { enhance } from '$app/forms'
@@ -16,11 +17,13 @@
   import { Input } from '$lib/components/ui/input'
   import { NativeSelect } from '$lib/components/ui/native-select'
   import { Textarea } from '$lib/components/ui/textarea'
-  import type { AgentReport } from '$lib/errors/agent-report'
+  import type { AgentReport, ShownError } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
   import { fileSize } from './display'
   import { DraftSaver } from './draft-saver'
+  import { placeSignature } from '../signature'
   import RecipientInput from './recipient-input.svelte'
+  import SignatureDialog from './signature-dialog.svelte'
 
   /**
    * The compose form (S5): new mail, reply, reply all, forward. A plain
@@ -41,6 +44,7 @@
     openSaved,
     close,
     discardHref,
+    saveSignature,
     busy = false,
     error = null,
     agent = null,
@@ -58,6 +62,8 @@
     /** Leaves the form (to discardHref). */
     close: () => void
     discardHref: string
+    /** Saves this person's signature for a mailbox (the page's ?/saveSignature). */
+    saveSignature: (mailboxId: string, text: string) => Promise<ShownError | null>
     busy?: boolean
     error?: string | null
     /** The server's agent report for `error` ("Copy agent instructions"). */
@@ -72,28 +78,6 @@
     const res = await fetch(`/m/email/inbox/recipients?q=${encodeURIComponent(query)}`)
     if (!res.ok) throw new Error(`Address suggestions failed (${res.status}).`)
     return ((await res.json()) as { suggestions: Suggestion[] }).suggestions
-  }
-
-  // ── "Generate signature" (wish 3a7f2bbe): email.signature_generate, appended for the person to edit ──
-  let signing = $state(false)
-  let signatureError = $state<string | null>(null)
-  async function generateSignature() {
-    signing = true
-    signatureError = null
-    try {
-      const q = from ? `?mailboxId=${encodeURIComponent(from)}` : ''
-      const res = await fetch(`/m/email/inbox/signature${q}`)
-      if (!res.ok) throw new Error(m.email_signature_failed({ status: res.status }))
-      const { signature } = (await res.json()) as { signature: string }
-      if (signature === '') throw new Error(m.email_signature_nothing_known())
-      body = body.trimEnd() === '' ? `\n\n${signature}` : `${body.trimEnd()}\n\n${signature}`
-      await tick()
-      bodyInput?.focus()
-    } catch (err) {
-      signatureError = err instanceof Error ? err.message : String(err)
-    } finally {
-      signing = false
-    }
   }
 
   async function companyFromServer(): Promise<Person[]> {
@@ -118,6 +102,23 @@
   let bcc = $state(start.bcc)
   let showBcc = $state(start.bcc.trim() !== '')
   let subject = $state(start.subject)
+
+  // ── the signature (wish 333c71dd): already in a new form's text; this opens and changes it ──
+  let editingSignature = $state(false)
+  /** What is saved per mailbox; the dialog's changes land here before the page reloads. */
+  let signatures = $state.raw<Record<string, string | null>>(Object.fromEntries(start.fromChoices.map((c) => [c.id, c.signature])))
+  /** The signature this form last put in the text. */
+  // svelte-ignore state_referenced_locally
+  let placed = signatures[from] ?? null
+  function sign(next: string | null, add: boolean) {
+    body = placeSignature(body, { previous: placed, next, quoted: start.quoted, add })
+    placed = next
+    saver.edited()
+  }
+  function signatureSaved(text: string | null) {
+    signatures = { ...signatures, [from]: text }
+    sign(text, true)
+  }
   let body = $state(start.body)
 
   // ── the draft ───────────────────────────────────────────────────────────────
@@ -447,6 +448,7 @@
           id="compose-from"
           name="mailboxId"
           bind:value={from}
+          onchange={() => sign(signatures[from] ?? null, false)}
           containerClass="w-full"
           data-testid="compose-from"
         >
@@ -520,15 +522,14 @@
       class="min-h-[14rem] flex-1 font-sans text-sm"
       data-testid="compose-body"
     />
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="flex items-center">
       <Button
         type="button"
         variant="ghost"
-        disabled={signing || busy}
-        onclick={() => void generateSignature()}
-        data-testid="compose-generate-signature">{m.email_signature_generate()}</Button
+        disabled={busy || from === ''}
+        onclick={() => (editingSignature = true)}
+        data-testid="compose-signature"><SignatureIcon aria-hidden="true" />{m.email_signature()}</Button
       >
-      {#if signatureError}<span class="text-xs text-destructive" role="alert">{signatureError}</span>{/if}
     </div>
 
     {#if draft.forwarded.length > 0 || draft.notForwarded.length > 0}
@@ -623,3 +624,14 @@
     </div>
   </form>
 </section>
+
+{#if editingSignature}
+  <SignatureDialog
+    mailboxId={from}
+    address={fixedFrom?.address ?? ''}
+    save={saveSignature}
+    onsaved={signatureSaved}
+    onuse={(text) => sign(text, true)}
+    onclose={() => (editingSignature = false)}
+  />
+{/if}

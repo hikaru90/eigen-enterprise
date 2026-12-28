@@ -5503,6 +5503,19 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.signature_get": {
+    input: {
+      "mailboxId": string
+    }
+    output: unknown
+  }
+  "email.signature_set": {
+    input: {
+      "mailboxId": string
+      "text": string
+    }
+    output: unknown
+  }
   "email.suppression_add": {
     input: {
       "email": string
@@ -5655,6 +5668,14 @@ export type CoreApiTools = {
       "subject": string
       "tags"?: Array<string>
       "textBody"?: string
+    }
+    output: unknown
+  }
+  "email.thread_export_pdf": {
+    input: {
+      "language"?: "en" | "de"
+      "messageId": string
+      "timeZone"?: string
     }
     output: unknown
   }
@@ -12405,6 +12426,8 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.setup_events",
   "email.setup_receiving",
   "email.signature_generate",
+  "email.signature_get",
+  "email.signature_set",
   "email.suppression_add",
   "email.suppression_add_many",
   "email.suppression_check",
@@ -12425,6 +12448,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.template_send_test",
   "email.template_set_meta",
   "email.template_update",
+  "email.thread_export_pdf",
   "email.webhook_call_get",
   "email.webhook_calls",
   "email.webhook_create",

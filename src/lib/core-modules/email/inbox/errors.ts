@@ -1,10 +1,11 @@
 /** Inbox failures with their HTTP meaning. `not_found` also covers "not yours to read" (no existence leak). */
 export class InboxError extends Error {
   constructor(
-    readonly code: 'invalid' | 'taken' | 'not_found' | 'forbidden' | 'blocked' | 'not_kept' | 'conflict',
+    readonly code: 'invalid' | 'taken' | 'not_found' | 'forbidden' | 'blocked' | 'not_kept' | 'conflict' | 'unavailable',
     message: string,
+    options?: ErrorOptions,
   ) {
-    super(message)
+    super(message, options)
     this.name = 'InboxError'
   }
 }
@@ -20,4 +21,6 @@ export const INBOX_ERROR_STATUS: Record<InboxError['code'], number> = {
   blocked: 403,
   /** An attachment of mail sent from the webmail: only its metadata is kept (S5). */
   not_kept: 410,
+  /** Printing a thread needs the server's browser, and this install has none. */
+  unavailable: 503,
 }
