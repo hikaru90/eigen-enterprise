@@ -377,6 +377,7 @@ describe('app-shell.svelte', () => {
       pathname: '/brand/material',
       user: { name: 'Alex', email: 'alex@k.test' },
       presence: null,
+      onHelp: () => {},
       children,
     })
     const group = page.getByRole('list', { name: 'Marketing' })
@@ -385,6 +386,8 @@ describe('app-shell.svelte', () => {
     await expect.element(page.getByTestId('shell-nav').getByTestId('shell-nav-brand')).not.toBeInTheDocument()
     await page.getByTestId('shell-sidebar-toggle').click({ force: true })
     await expect.element(group.getByRole('link', { name: 'Search Console' })).toBeInTheDocument()
+    // The rail keeps Help as well (a phone on its side has the docked sidebar, wish 1fd889d3).
+    await expect.element(page.getByRole('button', { name: 'Help from eigenEnterprise' })).toBeInTheDocument()
   })
 
   it('has no Help row without a help chat', async () => {

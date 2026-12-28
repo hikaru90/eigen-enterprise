@@ -132,7 +132,7 @@
      * problem): the same pill with "!" in it. It wins over a count on the same entry.
      */
     navAttention?: readonly string[]
-    /** Opens "Help from eigenEnterprise": a row in the phone's menu (desktop has the bubble); null = no help chat here. */
+    /** Opens "Help from eigenEnterprise": a row in the menu on phones and touch screens (with a mouse there is the bubble); null = no help chat here. */
     onHelp?: (() => void) | null
     /**
      * The app's own style: the frame follows the theme (.frame-night /
@@ -668,12 +668,17 @@
         </Button>
       {/if}
     </nav>
-    {#if onHelp && !rail}
-      <!-- Phones only (owner 2026-12-23): the floating help bubble lay on the assistant's send button. -->
-      <div class="shrink-0 px-3 pt-1 md:hidden">
+    {#if onHelp}
+      <!-- Phones (owner 2026-12-23) and every touch screen (wish 1fd889d3: a phone on its side and a tablet
+           have the docked sidebar): the floating help bubble lies on a composer's send button. -->
+      <div class="shrink-0 pt-1 {rail ? 'px-2' : 'px-3'} md:not-pointer-coarse:hidden">
         <button
           type="button"
-          class="group flex h-(--control-h) w-full min-w-0 items-center gap-2 rounded-full pr-3 pl-1 text-left type-body text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={rail ? m.nav_shell_help() : undefined}
+          title={rail ? m.nav_shell_help() : undefined}
+          class="group flex h-(--control-h) min-w-0 items-center rounded-full text-left {rail
+            ? 'mx-auto w-(--control-h) justify-center'
+            : 'w-full gap-2 pr-3 pl-1'} type-body text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
           onclick={() => {
             closeDrawer()
             onHelp()
@@ -687,7 +692,7 @@
               strokeWidth={1.75}
             />
           </span>
-          <span class="min-w-0 truncate">{m.nav_shell_help()}</span>
+          {#if !rail}<span class="min-w-0 truncate">{m.nav_shell_help()}</span>{/if}
         </button>
       </div>
     {/if}
