@@ -61,6 +61,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   section('security', (o) => m.settings_section_security({}, o), '/settings/security', 'server'),
   // Updating eigenEnterprise on this server (ee does it) — owner and admins.
   section('updates', (o) => m.settings_section_updates({}, o), '/settings/updates', 'server'),
+  // What this server sends to eigenEnterprise Cloud, exactly (owner 2026-12-28) — owner and admins.
+  section('cloud-report', (o) => m.settings_section_cloud_report({}, o), '/settings/cloud-report', 'server'),
   // Where Drive keeps its files: this server's disk or an S3 bucket (plan/phase-drive-storage.md) — owner and admins.
   section('drive-storage', (o) => m.settings_section_drive_storage({}, o), '/settings/drive-storage', 'company'),
   // The company's Google / Microsoft OAuth apps the modules' "Connect with …" use — owner and admins.

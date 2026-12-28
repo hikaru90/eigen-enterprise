@@ -16,7 +16,7 @@ describe('settings sub-navigation', () => {
     ).toEqual([
       ['you', ['account', 'passkeys']],
       ['company', ['domains', 'llm', 'ai-usage', 'api-keys', 'modules', 'drive-storage', 'sign-in-apps']],
-      ['server', ['security', 'updates', 'backups', 'encryption', 'export']],
+      ['server', ['security', 'updates', 'cloud-report', 'backups', 'encryption', 'export']],
     ])
   })
   it('leaves out a group with nothing this person may open', () => {
@@ -33,6 +33,7 @@ describe('settings sub-navigation', () => {
       'Modules',
       'Security',
       'Updates',
+      'What Cloud sees',
       'Drive storage',
       'Sign-in apps',
     ])
@@ -90,6 +91,7 @@ describe('settings sub-navigation', () => {
     ['/settings/modules', 'modules'],
     ['/settings/updates', 'updates'],
     ['/settings/security', 'security'],
+    ['/settings/cloud-report', 'cloud-report'],
     ['/settings/org', null],
     ['/settings/members', null],
     ['/settings/coworkers', null],

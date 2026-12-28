@@ -188,6 +188,11 @@ export type EeStatus = {
   certificates: EeCertificate[]
   /** Managed box: every domain claim the company holds at the control plane, with its TXT; null = not managed / nothing received yet (ee/src/fleet/claims.ts). */
   claims: EeClaim[] | null
+  /**
+   * What left the box for the control plane (ee/src/fleet/activity.ts; read strictly by
+   * src/lib/server/fleet/cloud-report.ts): null = not managed; absent = an ee from before the field.
+   */
+  fleetReport?: unknown
   workloads: Array<{
     name: string
     tier: 'system' | 'module' | 'app'

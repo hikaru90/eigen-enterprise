@@ -73,6 +73,8 @@ export const GUARDED_PAGES: readonly { prefix: string; capability: Capability }[
   { prefix: '/settings/export', capability: 'export.manage' },
   { prefix: '/settings/updates', capability: 'updates.manage' },
   { prefix: '/settings/security', capability: 'security.manage' },
+  // What the hosting sees of the company (the last report this server sent): the same people as Security.
+  { prefix: '/settings/cloud-report', capability: 'security.manage' },
   { prefix: '/settings/modules', capability: 'modules.manage' },
   // The company's invoices: owner and admins. The archive next to it stays open to every member.
   { prefix: '/m/business-ledger/invoices', capability: 'ledger.manage' },

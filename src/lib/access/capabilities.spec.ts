@@ -12,6 +12,7 @@ describe('pageCapability', () => {
     ['/settings/backups', 'backups.manage'],
     ['/settings/updates', 'updates.manage'],
     ['/settings/security', 'security.manage'],
+    ['/settings/cloud-report', 'security.manage'],
     ['/settings/modules', 'modules.manage'],
     ['/m/website', 'website.manage'],
     ['/m/website/apps/site', 'website.manage'],

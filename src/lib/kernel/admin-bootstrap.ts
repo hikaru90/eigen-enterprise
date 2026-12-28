@@ -40,6 +40,7 @@ import {
 } from './member-ai-cap-tools'
 import { createNotificationTools, KERNEL_NOTIFICATION_TOOL_NAMES, type NotificationsPort } from './notification-tools'
 import { createWhatsNewTools, KERNEL_WHATS_NEW_TOOL_NAMES } from './whats-new-tools'
+import { createCloudReportTools, KERNEL_CLOUD_REPORT_TOOL_NAMES, type CloudReportPort } from './cloud-report-tools'
 import { createPrivacyModeTools, KERNEL_PRIVACY_MODE_TOOL_NAMES, type PrivacyModePort } from './privacy-mode-tools'
 import { createOperationsTools, KERNEL_OPERATIONS_TOOL_NAMES, type OperationsPort } from './operations-tools'
 import { createPlanTools, KERNEL_PLAN_TOOL_NAMES, type PlanPort } from './plan-tools'
@@ -125,6 +126,8 @@ export type RegisterAdminToolsOptions = {
   shellAttention?: ShellAttentionPort
   /** Overrides the live security-checks port (tests inject fakes). */
   security?: SecurityPort
+  /** Overrides the live "what eigenEnterprise Cloud sees" read (tests inject fakes). */
+  cloudReport?: CloudReportPort
   /** Overrides the live business-ledger audit port (tests inject fakes). */
   ledger?: LedgerPort
   /** Overrides the live GoBD archive port (tests inject fakes). */
@@ -156,6 +159,7 @@ export async function registerAdminTools(
       ...KERNEL_SETTINGS_TOOL_NAMES,
       ...KERNEL_NOTIFICATION_TOOL_NAMES,
       ...KERNEL_WHATS_NEW_TOOL_NAMES,
+      ...KERNEL_CLOUD_REPORT_TOOL_NAMES,
       ...KERNEL_OPERATIONS_TOOL_NAMES,
       ...KERNEL_MODULE_RELEASE_TOOL_NAMES,
       ...KERNEL_MODULE_SUBSCRIPTION_TOOL_NAMES,
@@ -203,6 +207,7 @@ export async function registerAdminTools(
     }),
     ...createNotificationTools({ port: options.notifications ?? liveNotificationsPort() }),
     ...createWhatsNewTools(),
+    ...createCloudReportTools({ port: options.cloudReport ?? liveCloudReportPort() }),
     ...createOperationsTools({ port: options.operations ?? liveOperationsPort() }),
     ...createModuleReleaseTools({ port: options.moduleReleases ?? liveModuleReleasePort() }),
     ...createModuleSubscriptionTools({ port: options.moduleSubscriptions ?? liveModuleSubscriptionPort() }),
@@ -419,6 +424,11 @@ function livePlanPort(): PlanPort {
     },
     upgrade: async (input) => (await live()).upgradePlan(input),
   }
+}
+
+/** The live "what eigenEnterprise Cloud sees" read, loaded on first use (registering the tools touches no server module). */
+function liveCloudReportPort(): CloudReportPort {
+  return { read: async () => (await import('$lib/server/fleet/cloud-report')).readCloudReport() }
 }
 
 /** The live security-checks port, loaded on first use (registering the tools touches no server module). */
