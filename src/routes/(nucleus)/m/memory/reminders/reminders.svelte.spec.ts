@@ -82,6 +82,10 @@ describe('Memory › Reminders', () => {
     // One Done ends both open occurrences (wish 562a9a75): no separate "All 2 done".
     await expect.element(page.getByTestId('reminder-done-all')).not.toBeInTheDocument()
     await expect.element(page.getByTestId('reminder-snooze')).toBeInTheDocument()
+    // What is due comes before the reminder's own buttons (wish a3f5e1b5: on a phone they are below each other).
+    const due = page.getByTestId('reminder-due').element()
+    const edit = page.getByTestId('reminder-edit-open').element()
+    expect(due.compareDocumentPosition(edit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent('The reminder changed meanwhile; look again.')

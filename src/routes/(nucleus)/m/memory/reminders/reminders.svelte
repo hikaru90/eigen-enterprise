@@ -168,8 +168,10 @@
               </div>
             </form>
           {:else}
-            <div class="flex min-w-0 items-start justify-between gap-3">
-              <div class="min-w-0">
+            <!-- On a phone the words get the card's whole width, then what is due, then the reminder's own buttons
+                 (wish a3f5e1b5); in a wide card the buttons sit beside the words. -->
+            <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 @2xl:grid-cols-[minmax(0,1fr)_auto] @2xl:items-start">
+              <div class="flex min-w-0 flex-col gap-1">
                 <Heading level={3}
                   class="wrap-break-word {r.status === 'paused' ? 'text-muted-foreground' : ''}"
                 >
@@ -182,7 +184,38 @@
                   <p class="text-sm whitespace-pre-line wrap-break-word">{r.note}</p>
                 {/if}
               </div>
-              <div class="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+              {#if r.due}
+                <div
+                  class="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl @2xl:col-span-2 @2xl:row-start-2 bg-muted/50 p-2 pl-3"
+                  data-testid="reminder-due"
+                >
+                  <p class="flex items-center gap-1.5 type-body">
+                    <span class="size-2 shrink-0 rounded-full bg-coral" aria-hidden="true"></span><span>{dueLine(r)}</span>
+                  </p>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <form
+                      method="POST"
+                      action="?/snooze"
+                      use:enhance
+                      class="flex items-center gap-1.5"
+                    >
+                      <input type="hidden" name="reminder_id" value={r.id} />
+                      <label class="sr-only" for="snooze-{r.id}">{m.reminders_snooze_for()}</label>
+                      <NativeSelect id="snooze-{r.id}" name="minutes">
+                        {#each snoozeOptions as o (o.minutes)}<option value={o.minutes}
+                            >{o.label}</option
+                          >{/each}
+                      </NativeSelect>
+                      <Button type="submit" variant="secondary" data-testid="reminder-snooze">{m.reminders_snooze()}</Button>
+                    </form>
+                    <form method="POST" action="?/complete" use:enhance>
+                      <input type="hidden" name="reminder_id" value={r.id} />
+                      <Button type="submit" data-testid="reminder-done">{m.reminders_done()}</Button>
+                    </form>
+                  </div>
+                </div>
+              {/if}
+              <div class="flex flex-wrap items-center gap-1.5 @2xl:col-start-2 @2xl:row-start-1 @2xl:justify-end">
                 <Button
                   variant="secondary"
                   onclick={() => (editing = r.id)}
@@ -212,37 +245,6 @@
                 </form>
               </div>
             </div>
-            {#if r.due}
-              <div
-                class="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/50 p-2 pl-3"
-                data-testid="reminder-due"
-              >
-                <p class="flex items-center gap-1.5 type-body">
-                  <span class="size-2 shrink-0 rounded-full bg-coral" aria-hidden="true"></span><span>{dueLine(r)}</span>
-                </p>
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <form
-                    method="POST"
-                    action="?/snooze"
-                    use:enhance
-                    class="flex items-center gap-1.5"
-                  >
-                    <input type="hidden" name="reminder_id" value={r.id} />
-                    <label class="sr-only" for="snooze-{r.id}">{m.reminders_snooze_for()}</label>
-                    <NativeSelect id="snooze-{r.id}" name="minutes">
-                      {#each snoozeOptions as o (o.minutes)}<option value={o.minutes}
-                          >{o.label}</option
-                        >{/each}
-                    </NativeSelect>
-                    <Button type="submit" variant="secondary" data-testid="reminder-snooze">{m.reminders_snooze()}</Button>
-                  </form>
-                  <form method="POST" action="?/complete" use:enhance>
-                    <input type="hidden" name="reminder_id" value={r.id} />
-                    <Button type="submit" data-testid="reminder-done">{m.reminders_done()}</Button>
-                  </form>
-                </div>
-              </div>
-            {/if}
           {/if}
           {@render message(r.id)}
         </li>
