@@ -85,9 +85,9 @@
 <article class="flex flex-col gap-5" data-testid="record-page" data-id={record.id}>
   <header class="flex flex-wrap items-center gap-x-4 gap-y-3">
     <UserAvatar name={record.title} image={record.image ?? null} size="lg" testid="record-page-avatar" />
-    <div class="flex min-w-0 flex-1 flex-col">
+    <div class="flex min-w-0 flex-1 basis-56 flex-col">
       {#if objectLabel}<Text size="small" tone="muted">{objectLabel}</Text>{/if}
-      <svelte:element this={heading} class="type-title truncate text-foreground" data-testid="record-page-title"
+      <svelte:element this={heading} class="type-title break-words text-foreground" data-testid="record-page-title"
         >{record.title}</svelte:element
       >
       {#if record.subtitle}<Text tone="muted" truncate>{record.subtitle}</Text>{/if}

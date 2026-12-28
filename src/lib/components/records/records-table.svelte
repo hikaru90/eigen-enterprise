@@ -22,7 +22,7 @@
 
   /**
    * The records table (plan/phase-crm.md C2), after Attio's: a dense spreadsheet with the record's
-   * picture and title pinned on the left (click opens the record), one column per visible attribute,
+   * picture and title pinned on the left (click opens the record; on a phone a slim column, two lines, no picture), one column per visible attribute,
    * values drawn for their type and edited in place. Columns resize (drag the header's edge) and
    * reorder (drag the header); each header's menu sorts, filters by it or hides it.
    *
@@ -227,15 +227,21 @@
   const menuIs = (attribute: string) => menuOpen !== null && 'attribute' in menuOpen && menuOpen.attribute === attribute
 
   const widthOf = (c: ViewColumn) => (resizing?.attribute === c.attribute ? resizing.width : (c.width ?? DEFAULT_COLUMN_WIDTH))
-  const TITLE_WIDTH = 260
-  const tableWidth = $derived(TITLE_WIDTH + shown.reduce((n, s) => n + widthOf(s.column), 0))
+  /**
+   * Widths as CSS, so a narrow table (a phone, a side panel) can give the pinned title less and show more of
+   * its neighbours: the grid sets --title-width and --column-width by its container's width. A column someone
+   * sized keeps its size.
+   */
+  const cssWidth = (c: ViewColumn) => (resizing?.attribute === c.attribute || c.width !== undefined ? `${widthOf(c)}px` : 'var(--column-width)')
+  const tableWidth = $derived(`calc(${['var(--title-width)', ...shown.map((s) => cssWidth(s.column))].join(' + ')})`)
 
   function startResize(e: PointerEvent, column: ViewColumn): void {
     if (!onColumnsChange) return
     e.preventDefault()
     e.stopPropagation()
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-    const w = column.width ?? DEFAULT_COLUMN_WIDTH
+    // From the width it has now: an unsized column is slimmer in a narrow table.
+    const w = Math.round((e.currentTarget as HTMLElement).closest('th')!.getBoundingClientRect().width)
     resizing = { attribute: column.attribute, startX: e.clientX, startWidth: w, width: w }
   }
   function moveResize(e: PointerEvent): void {
@@ -336,7 +342,7 @@
   {/if}
 {/snippet}
 
-<div class="relative flex min-h-0 flex-col" data-testid="records-table">
+<div class="@container relative flex min-h-0 flex-col" data-testid="records-table">
   {#if editError}
     <p class="mb-2 rounded-md border border-destructive/30 px-3 py-2 text-sm text-destructive" role="alert" data-testid="records-edit-error">
       {editError}
@@ -344,7 +350,8 @@
   {/if}
   <div
     bind:this={grid}
-    class={cn('relative max-h-[calc(100dvh-15rem)] min-h-0 overflow-auto rounded-lg border border-border bg-card focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none', className)}
+    style:--column-default="{DEFAULT_COLUMN_WIDTH}px"
+    class={cn('[--column-width:8.5rem] [--title-width:9.5rem] @max-xs:[--title-width:8.5rem] @xl:[--column-width:var(--column-default)] @xl:[--title-width:260px] relative max-h-[calc(100dvh-15rem)] min-h-0 overflow-auto rounded-lg border border-border bg-card focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none', className)}
     role="grid"
     tabindex="0"
     aria-label={label}
@@ -355,10 +362,10 @@
     {onkeydown}
     data-testid="records-grid"
   >
-    <table class="table-fixed border-separate border-spacing-0 text-sm" style:width="{tableWidth}px" role="presentation">
+    <table class="table-fixed border-separate border-spacing-0 text-sm" style:width={tableWidth} role="presentation">
       <colgroup>
-        <col style:width="{TITLE_WIDTH}px" />
-        {#each shown as s (s.column.attribute)}<col style:width="{widthOf(s.column)}px" />{/each}
+        <col style:width="var(--title-width)" />
+        {#each shown as s (s.column.attribute)}<col style:width={cssWidth(s.column)} />{/each}
       </colgroup>
       <thead>
         <tr aria-rowindex={1}>
@@ -464,17 +471,18 @@
             >
               <div class="flex min-w-0 items-center gap-2">
                 <Checkbox
-                  class={isSelected || selected.length ? '' : 'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100'}
+                  class={isSelected || selected.length ? '' : '@xl:opacity-0 @xl:group-hover/row:opacity-100 @xl:focus-visible:opacity-100'}
                   bind:checked={() => isSelected, () => toggleRow(row.id)}
                   onclick={(e) => e.stopPropagation()}
                   aria-label={m.records_select_row({ title: row.title })}
                   data-testid="records-select-row"
                 />
-                <UserAvatar name={row.title} image={row.image ?? null} size="sm" testid="records-row-avatar" />
+                <span class="hidden shrink-0 @xl:flex"><UserAvatar name={row.title} image={row.image ?? null} size="sm" testid="records-row-avatar" /></span>
                 <button
                   type="button"
                   tabindex="-1"
-                  class="min-w-0 truncate text-left font-medium text-foreground hover:underline"
+                  class="min-w-0 text-left font-medium text-foreground hover:underline @xl:truncate @max-xl:line-clamp-2 @max-xl:text-xs @max-xl:leading-4 @max-xl:[overflow-wrap:anywhere]"
+                  title={row.title}
                   onclick={(e) => {
                     e.stopPropagation()
                     onOpen(row.id)
