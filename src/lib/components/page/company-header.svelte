@@ -6,11 +6,14 @@
   import PageHeader from './page-header.svelte'
 
   /**
-   * The Company area's one header (Contribute 0e10c045, d432ec2c, 8a2ddc1d): the title
+   * The Company area's one header (Contribute 0e10c045, d432ec2c): the title
    * "Company" with its sections as tabs — Company, Members & invites, Org chart,
-   * AI Co-workers, Brand, Company brain — only the ones this person may open. Settings' layout wears it on
-   * /settings/company, /settings/members and /settings/org; the AI Co-workers and Brand pages
-   * (their own addresses, /coworkers and /brand) wear it too, so all five read as one area.
+   * AI Co-workers, Company brain — only the ones this person may open. Settings' layout wears it on
+   * /settings/company, /settings/members and /settings/org; the AI Co-workers pages
+   * (their own address, /coworkers) wear it too, so they read as one area.
+   *
+   * Brand left Company (wish 2f3e5c60), but the released Brand module's pages ask for this header with
+   * `current="brand"`: they get Brand's own title, without Company's sections; Brand draws its tabs itself.
    */
   let {
     capabilities,
@@ -39,15 +42,19 @@
   )
 </script>
 
-<PageHeader
-  title={m.nav_company()}
-  part="company"
-  {tabs}
-  {current}
-  {description}
-  {actions}
-  {status}
-  navLabel={m.nav_company_sections()}
-  navTestId="company-nav"
-  tabTestId={(id) => `company-nav-${id}`}
-/>
+{#if current === 'brand'}
+  <PageHeader title={m.nav_company_brand()} part="brand" {description} {actions} {status} />
+{:else}
+  <PageHeader
+    title={m.nav_company()}
+    part="company"
+    {tabs}
+    {current}
+    {description}
+    {actions}
+    {status}
+    navLabel={m.nav_company_sections()}
+    navTestId="company-nav"
+    tabTestId={(id) => `company-nav-${id}`}
+  />
+{/if}

@@ -7,8 +7,9 @@ import { moduleHref, PLUGIN_ROUTES } from '$lib/plugins/routes'
  * The app shell's navigation (phase-cohesion rule 1, phase-workspace W-7,
  * polish P-1/P-2): one fixed order — Messages, Calls, Calendar,
  * Website, Email, Projects (the Memory module, wish b3333130), Drive, Company, Settings.
- * AI Co-workers and Brand have no entry of their own (wishes d432ec2c, 8a2ddc1d, 95027aca):
- * both are Company sections ($lib/shell/company-nav), Company is current on their pages. The assistant is not a nav
+ * AI Co-workers has no entry of its own (wish d432ec2c): it is a Company section
+ * ($lib/shell/company-nav), Company is current on its pages. Brand has one (wish 2f3e5c60: it is
+ * marketing, not Company), in the Marketing group with Search Console. The assistant is not a nav
  * entry: it is the shell's top bar and panel on every page. The dashboard at
  * `/` is the company badge at the top of the sidebar, not an entry either.
  * Module entries come from the module registry (name + activation state); a
@@ -57,12 +58,17 @@ const FIXED_ORDER = [
 ] as const
 
 /**
- * Plugins with no sidebar entry although they have pages (wish 95027aca):
- * Brand is a Company section (8a2ddc1d) and reached from ⌘K; Company is the
- * current entry on its pages. The daily recap (wish b62eee0d) has no page of
- * its own to show: it is the dashboard's Recap section, its switch is in Settings.
+ * Marketing (wish 2f3e5c60): how the company looks and sounds outside (Brand) and how it is found
+ * (Search Console). Website stays where it is, it also runs the company's apps; Email's Studio is part
+ * of Email. The sidebar shows them as a group once two of them are active (sidebarGroups).
  */
-export const NOT_IN_SIDEBAR = ['brand', 'recap'] as const
+const MARKETING: readonly string[] = ['brand', 'search-console']
+
+/**
+ * Plugins with no sidebar entry although they have pages: the daily recap (wish b62eee0d) has no page of
+ * its own to show, it is the dashboard's Recap section, its switch is in Settings.
+ */
+export const NOT_IN_SIDEBAR = ['recap'] as const
 
 /**
  * Entry names that are not the manifest's (en + de messages): Memory is
@@ -146,14 +152,16 @@ export function buildShellNav(
   }
   const known = (id: string): ShellNavItem[] => visible.filter((mf) => mf.id === id).map(moduleItem)
   const fixed: readonly string[] = FIXED_ORDER
-  const others = visible.filter((mf) => !fixed.includes(mf.id)).map(moduleItem)
+  const others = visible
+    .filter((mf) => !fixed.includes(mf.id) && !MARKETING.includes(mf.id))
+    .map(moduleItem)
 
   const items: ShellNavItem[] = [
     // No AI Co-workers entry (Contribute d432ec2c): it is a Company section, Company is current on /coworkers.
     ...FIXED_ORDER.flatMap(known),
     ...others,
+    ...MARKETING.flatMap(known),
     ...companyItem(capabilities),
-    // Brand's pages belong to Company now (8a2ddc1d), not Settings.
     { id: 'settings', name: m.nav_settings(), href: '/settings', active: true },
   ]
   return { items: items.filter((item) => canOpen(capabilities, item.href)) }
@@ -161,17 +169,23 @@ export function buildShellNav(
 
 /**
  * The sidebar's groups (owner, 2026-12-20): the active entries in the fixed
- * order, then the switched-off modules (the collapsible "Not active" group),
- * and Settings pinned at the foot, outside the scrolling list.
+ * order, then Marketing (wish 2f3e5c60) under its own heading, then the switched-off modules (the
+ * collapsible "Not active" group), and Settings pinned at the foot, outside the scrolling list.
+ * One active Marketing entry needs no heading: it stands on its own in the list, before Company.
  */
 export function sidebarGroups(items: readonly ShellNavItem[]): {
   active: ShellNavItem[]
+  marketing: ShellNavItem[]
   inactive: ShellNavItem[]
   pinned: ShellNavItem[]
 } {
   const listed = items.filter((i) => i.id !== 'settings')
+  const active = listed.filter((i) => i.active)
+  const marketing = active.filter((i) => MARKETING.includes(i.id))
+  const grouped = marketing.length > 1
   return {
-    active: listed.filter((i) => i.active),
+    active: grouped ? active.filter((i) => !marketing.includes(i)) : active,
+    marketing: grouped ? marketing : [],
     inactive: listed.filter((i) => !i.active),
     pinned: items.filter((i) => i.id === 'settings'),
   }

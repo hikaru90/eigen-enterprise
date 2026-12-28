@@ -88,8 +88,8 @@
    * you" (same page or item). The collapsed sidebar's toggle says how many
    * are at work; the phone drawer is the sidebar, so it shows the same.
    *
-   * The sidebar (owner, 2026-12-20): the active entries in the fixed order,
-   * then the switched-off modules in a "Not active" group that opens and closes
+   * The sidebar (owner, 2026-12-20): the active entries in the fixed order, Marketing under its
+   * heading (wish 2f3e5c60), then the switched-off modules in a "Not active" group that opens and closes
    * (remembered per browser), Settings pinned at the foot above me. Counts are
    * small black-and-white ghost pills on every entry that has one; coral means
    * "waiting" only, so the current entry is the black pill alone.
@@ -132,7 +132,7 @@
      * problem): the same pill with "!" in it. It wins over a count on the same entry.
      */
     navAttention?: readonly string[]
-    /** Opens "Help from eigenEnterprise": a row in the phone's menu (desktop has the bubble); null = no help chat here. */
+    /** Opens "Help from eigenEnterprise": a row in the menu on phones and touch screens (with a mouse there is the bubble); null = no help chat here. */
     onHelp?: (() => void) | null
     /**
      * The app's own style: the frame follows the theme (.frame-night /
@@ -602,6 +602,22 @@
             {@render navLink(item, rail)}
           </li>{/each}
       </ul>
+      {#if groups.marketing.length > 0}
+        <!-- Marketing (wish 2f3e5c60): the words start where the nav labels start; the rail has a line instead. -->
+        {#if rail}
+          <div class="mx-auto my-2 h-px w-(--icon) bg-border" aria-hidden="true"></div>
+        {:else}
+          <div class="mt-4 mb-0.5 flex h-(--control-h) items-center gap-2 pr-3 pl-1 type-small font-medium text-muted-foreground">
+            <span class="size-(--control-h) shrink-0" aria-hidden="true"></span>
+            <span>{m.nav_shell_marketing()}</span>
+          </div>
+        {/if}
+        <ul class="flex flex-col gap-0.5" aria-label={m.nav_shell_marketing()} data-testid="shell-nav-marketing">
+          {#each groups.marketing as item (item.id)}<li class="relative {rowRing(currentId === item.id)}">
+              {@render navLink(item, rail)}
+            </li>{/each}
+        </ul>
+      {/if}
       {#if groups.inactive.length > 0}
         <!-- The switched-off modules, after the active ones (owner, 2026-12-20): dimmed, no chip. -->
         <button
@@ -652,12 +668,17 @@
         </Button>
       {/if}
     </nav>
-    {#if onHelp && !rail}
-      <!-- Phones only (owner 2026-12-23): the floating help bubble lay on the assistant's send button. -->
-      <div class="shrink-0 px-3 pt-1 md:hidden">
+    {#if onHelp}
+      <!-- Phones (owner 2026-12-23) and every touch screen (wish 1fd889d3: a phone on its side and a tablet
+           have the docked sidebar): the floating help bubble lies on a composer's send button. -->
+      <div class="shrink-0 pt-1 {rail ? 'px-2' : 'px-3'} md:not-pointer-coarse:hidden">
         <button
           type="button"
-          class="group flex h-(--control-h) w-full min-w-0 items-center gap-2 rounded-full pr-3 pl-1 text-left type-body text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={rail ? m.nav_shell_help() : undefined}
+          title={rail ? m.nav_shell_help() : undefined}
+          class="group flex h-(--control-h) min-w-0 items-center rounded-full text-left {rail
+            ? 'mx-auto w-(--control-h) justify-center'
+            : 'w-full gap-2 pr-3 pl-1'} type-body text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
           onclick={() => {
             closeDrawer()
             onHelp()
@@ -671,7 +692,7 @@
               strokeWidth={1.75}
             />
           </span>
-          <span class="min-w-0 truncate">{m.nav_shell_help()}</span>
+          {#if !rail}<span class="min-w-0 truncate">{m.nav_shell_help()}</span>{/if}
         </button>
       </div>
     {/if}

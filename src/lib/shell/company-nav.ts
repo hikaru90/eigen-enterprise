@@ -1,7 +1,7 @@
 /**
  * The Company area (Contribute 0e10c045, 2026-12-01): Settings had grown too
  * much, so who the company is and who works in it — its name and logo, members
- * and invites, the org chart, its AI co-workers, its brand and its brain — is its own
+ * and invites, the org chart, its AI co-workers and its brain — is its own
  * sidebar entry with its own tabs. The pages keep their addresses (nothing
  * moved, nothing to redirect); only the navigation that leads to them changed. Which sections
  * someone sees comes from their capability set, so no tab leads to a 403.
@@ -52,9 +52,7 @@ export const COMPANY_SECTIONS: readonly CompanySection[] = [
   // 2026-12-03): its page keeps its address (/coworkers) and wears the Company header;
   // /settings/coworkers still redirects there.
   section('coworkers', (o) => m.nav_company_coworkers({}, o), '/coworkers'),
-  // Brand is company identity (Contribute 8a2ddc1d, 2026-12-03): out of Settings, into Company;
-  // its pages keep their address (/brand and below).
-  section('brand', (o) => m.nav_company_brand({}, o), '/brand'),
+  // Brand left Company for its own sidebar entry (wish 2f3e5c60, 2026-12-28; $lib/shell/nav MARKETING).
   // The company brain is a Company tab, "Firmengehirn" in German (owner, 2026-12-04): it used to sit
   // under Projects' frame, so the Ask bar's brain icon seemed to land on Projects. Its pages keep their
   // addresses (/m/memory/capture and below, /m/memory/overview, /m/memory/settings) — nothing to redirect.

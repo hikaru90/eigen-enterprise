@@ -100,13 +100,13 @@ describe('app-shell.svelte', () => {
     await expect
       .element(page.getByTestId('shell-nav-email').first())
       .toHaveAttribute('href', '/m/email')
-    // Memory is Projects (wish b3333130); Calls has its own entry (8961da08); Brand has none (95027aca).
+    // Memory is Projects (wish b3333130); Calls (8961da08) and Brand (2f3e5c60) have their own entry.
     await expect.element(page.getByTestId('shell-nav-memory').first()).toHaveTextContent('Projects')
     await expect
       .element(page.getByTestId('shell-nav-calls').first())
       .toHaveAttribute('href', '/calls')
     await expect.element(page.getByTestId('shell-nav-calls').first()).toHaveTextContent('Calls')
-    await expect.element(page.getByTestId('shell-nav-brand')).not.toBeInTheDocument()
+    await expect.element(page.getByTestId('shell-nav-brand').first()).toHaveAttribute('href', '/brand')
     // Switched off: listed in the "Not active" group after the active entries, no "Off" chip.
     await expect.element(page.getByTestId('shell-nav-repo').first()).toHaveTextContent('Repo')
     await expect.element(page.getByTestId('shell-nav-repo').first()).not.toHaveTextContent('Off')
@@ -171,7 +171,7 @@ describe('app-shell.svelte', () => {
       renderShell('/m/website')
       const toggle = page.getByTestId('shell-nav-inactive-toggle').first()
       await expect.element(toggle).toHaveTextContent('Not active')
-      await expect.element(toggle).toHaveTextContent('1')
+      await expect.element(toggle).toHaveTextContent('2')
       await expect.element(toggle).toHaveAttribute('aria-expanded', 'true')
       await expect
         .element(page.getByTestId('shell-nav-inactive').first().getByTestId('shell-nav-repo'))
@@ -356,6 +356,38 @@ describe('app-shell.svelte', () => {
     ;(help.element() as HTMLElement).click()
     expect(onHelp).toHaveBeenCalledOnce()
     await expect.element(page.getByTestId('shell-drawer')).not.toBeInTheDocument()
+  })
+
+  it('Marketing is a named group once two of its entries are active, in the rail too (wish 2f3e5c60)', async () => {
+    const marketing = buildShellNav(
+      [
+        { id: 'email', name: 'Email' },
+        { id: 'brand', name: 'Brand' },
+        { id: 'search-console', name: 'Search Console' },
+      ],
+      new Map([
+        ['email', true],
+        ['brand', true],
+        ['search-console', true],
+      ]),
+      capabilities,
+    )
+    render(AppShell, {
+      shell: { companyName: 'K', companyLogo: null, capabilities, nav: marketing, assistant: true },
+      pathname: '/brand/material',
+      user: { name: 'Alex', email: 'alex@k.test' },
+      presence: null,
+      onHelp: () => {},
+      children,
+    })
+    const group = page.getByRole('list', { name: 'Marketing' })
+    await expect.element(group.getByTestId('shell-nav-brand')).toHaveAttribute('aria-current', 'page')
+    await expect.element(group.getByTestId('shell-nav-search-console')).toBeInTheDocument()
+    await expect.element(page.getByTestId('shell-nav').getByTestId('shell-nav-brand')).not.toBeInTheDocument()
+    await page.getByTestId('shell-sidebar-toggle').click({ force: true })
+    await expect.element(group.getByRole('link', { name: 'Search Console' })).toBeInTheDocument()
+    // The rail keeps Help as well (a phone on its side has the docked sidebar, wish 1fd889d3).
+    await expect.element(page.getByRole('button', { name: 'Help from eigenEnterprise' })).toBeInTheDocument()
   })
 
   it('has no Help row without a help chat', async () => {

@@ -66,8 +66,8 @@ test('every area page wears the one page header', async ({ page, context }) => {
     ['/', /^Welcome back/, null],
     ['/m/website', 'Website', 'website-nav'],
     ['/m/email', 'Email', null],
-    // Brand is a Company section (8a2ddc1d): the Company header, Brand's own tabs below it.
-    ['/brand', 'Company', 'brand-nav'],
+    // Brand is a sidebar entry of its own (2f3e5c60): its title, its own tabs below it.
+    ['/brand', 'Brand', 'brand-nav'],
     ['/assistant', 'Your company brain', 'assistant-area-nav'],
     ['/m/memory', 'Projects', 'memory-nav'],
   ]
