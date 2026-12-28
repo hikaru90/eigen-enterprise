@@ -7,6 +7,7 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Checkbox } from '$lib/components/ui/checkbox'
+  import * as Item from '$lib/components/ui/item'
   import { Input } from '$lib/components/ui/input'
   import { NativeSelect } from '$lib/components/ui/native-select'
   import { Textarea } from '$lib/components/ui/textarea'
@@ -192,6 +193,16 @@
     <Heading level={1}>{m.email_design_title()}</Heading>
     <p class="mt-1 max-w-3xl text-sm text-muted-foreground">{m.email_design_intro()}</p>
   </header>
+
+  {#if data.brand}
+    <Item.Root variant="muted" data-testid="email-design-brand">
+      <Item.Content>
+        <Item.Title>{m.email_design_from_brand_title({ name: data.brand.name })}</Item.Title>
+        <Item.Description>{m.email_design_from_brand_text({ sections: data.brand.sections.join(', ') })}</Item.Description>
+      </Item.Content>
+      <Item.Actions><Button variant="outline" href="/brand/style">{m.email_design_from_brand_open()}</Button></Item.Actions>
+    </Item.Root>
+  {/if}
 
   <!-- Design values -->
   <section aria-labelledby="design-values" class="space-y-3">

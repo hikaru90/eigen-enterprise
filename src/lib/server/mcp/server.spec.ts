@@ -177,6 +177,24 @@ describe('createMcpServer over a kernel registry', () => {
     expect('structuredContent' in plain).toBe(false)
   })
 
+  it('sends a picture in a result as a picture, not as text', async () => {
+    const { kernel } = await makeFixtureKernel(['beta'])
+    kernel.registry.register({
+      name: 'beta.draw',
+      module: 'beta',
+      summary: 'draws',
+      inputSchema: z.object({}),
+      permission: { roles: ['admin', 'agent'] },
+      auditClass: 'read',
+      handler: async () => ({ width: 10, image: { mime: 'image/png', dataB64: 'cG5n' } }),
+    })
+    const { call } = await handlers(kernel)
+
+    const out = (await call({ params: { name: 'beta.draw', arguments: {} } })) as { content: Array<Record<string, string>> }
+    expect(out.content.find((c) => c.type === 'image')).toEqual({ type: 'image', data: 'cG5n', mimeType: 'image/png' })
+    expect(out.content.filter((c) => c.type === 'text').map((c) => c.text).join('')).not.toContain('cG5n')
+  })
+
   it('lists nothing when every module is inactive', async () => {
     const { kernel } = await makeFixtureKernel([])
     const { list } = await handlers(kernel)

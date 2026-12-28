@@ -96,6 +96,8 @@ export function buildOwlMjmlDocument(compiledHtml: string): OwlDeliveryMap {
     : null
   const width = widthMatch?.[1] ?? FALLBACK_WIDTH
   const canvasOwlId = canvasTable?.getAttribute(OWL.id) ?? null
+  // Round corners of the card (a design system's emails) go onto the wrapper that replaces it.
+  const radius = canvasTable ? parseStyleDecls(canvasTable.getAttribute('style')).find(([p]) => p === 'border-radius')?.[1] : undefined
 
   const preheader = doc.querySelector(`[${OWL.preheader}]`)
   const preheaderRaw = preheader ? serialize(preheader as unknown as Element) : null
@@ -131,7 +133,7 @@ export function buildOwlMjmlDocument(compiledHtml: string): OwlDeliveryMap {
     `<mj-body background-color="${xmlAttr(backdrop)}" width="${xmlAttr(width)}">` +
     (preheaderRaw ? `<mj-raw>${preheaderRaw}</mj-raw>` : '') +
     backdropSpacer(backdrop) +
-    `<mj-wrapper background-color="${xmlAttr(canvas)}">` +
+    `<mj-wrapper background-color="${xmlAttr(canvas)}"${radius ? ` border-radius="${xmlAttr(radius)}"` : ''}>` +
     `<mj-raw>${sectionsRaw}</mj-raw>` +
     `</mj-wrapper>` +
     backdropSpacer(backdrop) +

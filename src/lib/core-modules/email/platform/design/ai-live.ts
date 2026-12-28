@@ -41,12 +41,14 @@ export const liveOwlAiDeps: OwlAiDeps = {
   },
   design: async () => {
     const d = mailDesign()
+    const brand = await emailPlatform().templates.brandEmail()
     const [design, assets, sections] = await Promise.all([d.design(), d.listAssets(), d.listSections()])
     return {
       notes: design.notes,
       tokens: design.tokens,
       assets: assets.filter((a) => a.kind !== 'font').map((a) => ({ id: a.id, kind: a.kind, name: a.name })),
       savedSections: sections.map((s) => ({ id: s.id, name: s.name, description: s.description, html: s.html })),
+      brand: brand ? { ...brand.rules, voice: brand.voice } : null,
     }
   },
 }

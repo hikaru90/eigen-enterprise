@@ -1,6 +1,7 @@
 import type { OwleryService } from '../../owlery/service'
 import type { EmailStore, LayoutRow, TemplateRow } from '../store'
 import type { EmailBrand } from './brand'
+import type { BrandEmail } from '../design/brand-email'
 import { LAYOUT_FORMATS, TEMPLATE_FORMATS, type LayoutFormat, type TemplateFormat } from '$lib/server/db/email.schema'
 import type { SendMailInput, SendMailResult } from '$lib/server/mail/company-mail'
 import { renderTemplate, TemplateRenderError, withAbsoluteAssets, type RenderOutput } from './render'
@@ -71,6 +72,8 @@ export type TemplateServiceDeps = {
   store: EmailStore
   owlery: OwleryService
   brand: () => Promise<EmailBrand>
+  /** The company's design system for emails (Brand › Design system); null without one. */
+  brandEmail?: () => Promise<BrandEmail | null>
   /**
    * This server's public origin (ORIGIN): a rendered mail's links to mail assets
    * (/api/mail/assets/…) are made absolute under it, since mail clients have no page origin.
@@ -98,6 +101,11 @@ export class TemplateService {
 
   brand(): Promise<EmailBrand> {
     return this.deps.brand()
+  }
+
+  /** The company's design system for emails; null when it has none. */
+  async brandEmail(): Promise<BrandEmail | null> {
+    return (await this.deps.brandEmail?.()) ?? null
   }
 
   // ─── layouts ───────────────────────────────────────────────────────────────
@@ -153,8 +161,8 @@ export class TemplateService {
 
   /**
    * A new template from the Welcome starter, inside the given layout (or standalone), or —
-   * format `owl` — a builder email: the base layout with a heading, a paragraph, a button
-   * and the footer, in the brand.
+   * format `owl` — a builder email: the design system's email layout, or the base layout with a
+   * heading, a paragraph, a button and the footer, in the brand.
    */
   async createTemplate(
     input: { name: string; layoutId: string | null; format?: string; description?: string | null; tags?: string[] },
@@ -171,7 +179,7 @@ export class TemplateService {
         name: input.name.trim() || 'Newsletter',
         subject: 'News from {{ brand.companyName | "us" }}',
         format: 'owl',
-        body: serializeOwlDoc(newOwlDoc((await this.deps.brand()).tokens)),
+        body: serializeOwlDoc(newOwlDoc((await this.deps.brand()).tokens, await this.brandEmail())),
         textBody: null,
         layoutId: null,
         sampleVariables: OWL_SAMPLE_VARIABLES,
@@ -259,7 +267,7 @@ export class TemplateService {
   /** The builder's section library (and the base layout new emails sit in), in the brand. */
   async owlLibrary() {
     const { owlLibrary } = await import('./owl/library')
-    return owlLibrary((await this.deps.brand()).tokens)
+    return owlLibrary((await this.deps.brand()).tokens, await this.brandEmail())
   }
 
   /** A saved template rendered for reading (missing variables and problems shown, not thrown); sample values unless given. */

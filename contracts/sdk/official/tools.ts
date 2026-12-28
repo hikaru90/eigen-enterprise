@@ -43,8 +43,15 @@ export type ToolDescriptor = {
   approvalAlways?: true
   /** Required for every non-read tool: one short past-tense sentence for the audit trail (never secrets). */
   activity?(input: unknown, output: unknown): string
+  /**
+   * The result, as JSON. A picture to look at goes in a top-level `image: ToolImage` (since 1.26.0): a connected
+   * assistant gets it as a picture beside the rest of the result, a reader of text is told that there is one.
+   */
   handler: (ctx: ToolContext, input: unknown) => Promise<unknown>
 }
+
+/** A picture in a tool result: PNG, JPEG, WebP or GIF, small enough to look at (about 1000 pixels a side). */
+export type ToolImage = { mime: string; dataB64: string }
 
 /**
  * The kernel problem codes a module tool may refuse with. A subset of the kernel's codes (the ones

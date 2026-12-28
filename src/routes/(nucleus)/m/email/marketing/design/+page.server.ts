@@ -3,6 +3,7 @@ import type { Actions, PageServerLoad } from './$types'
 import { fail } from '@sveltejs/kit'
 import { mailDesign } from '../../../../../../lib/core-modules/email/platform/design/live'
 import { EMAIL_TOKEN_NAMES } from '../../../../../../lib/core-modules/email/platform/templates/brand'
+import { emailPlatform } from '../../../../../../lib/core-modules/email/platform/service'
 import { act, field, requireAdmin, requireMember } from '../../access.server'
 
 /**
@@ -15,8 +16,10 @@ import { act, field, requireAdmin, requireMember } from '../../access.server'
 export const load: PageServerLoad = async ({ locals }) => {
   await requireMember(locals)
   const d = mailDesign()
+  // First: it puts the design system's pictures into the asset library listed here.
+  const brand = await emailPlatform().templates.brandEmail()
   const [design, assets, sections] = await Promise.all([d.design(), d.listAssets(), d.listSections()])
-  return { design, assets, sections, tokenNames: [...EMAIL_TOKEN_NAMES] }
+  return { brand: brand && brand.sections.length > 0 ? { name: brand.name, sections: brand.sections.map((s) => s.name) } : null, design, assets, sections, tokenNames: [...EMAIL_TOKEN_NAMES] }
 }
 
 export const actions: Actions = {

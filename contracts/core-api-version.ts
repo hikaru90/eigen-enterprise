@@ -68,4 +68,6 @@
 // 1.25.0: live pages (owner 2026-12-25) — ctx.live (`liveOf(ctx).changed()`) and liveDependency(id) for a page's load
 // (contracts/sdk/official/live.ts): open pages read their data again when the module says something changed, over the
 // tab's one web socket (/api/live); additive. A module that uses it requires ^1.25.0.
-export const CORE_API_VERSION = '1.25.0'
+// 1.26.0: pictures in tool results — a top-level `image: { mime, dataB64 }` (ToolImage, contracts/sdk/official/tools.ts)
+// reaches a connected assistant as a picture; additive. A module whose tools return one requires ^1.26.0.
+export const CORE_API_VERSION = '1.26.0'

@@ -9,6 +9,8 @@ import { placeholderVault } from './placeholders'
 import { gradientPinColor, normalizeHexColor, parseStyleDecls } from './style'
 import { applyTokens } from './tokens'
 import { NEW_EMAIL_SECTION_KEYS, OWL_BASE_LAYOUT, STARTERS, starterByKey, type StarterComponent } from './starters'
+import { keyOwlSectionRoot } from './section-library'
+import type { BrandEmail } from '../../design/brand-email'
 import { emptyOwlDoc, newSectionId, type OwlDoc } from './studio'
 
 /**
@@ -53,20 +55,45 @@ export function stampOwlTokens(html: string, tokens: Record<string, string>, kin
 
 export type OwlLibrary = { shell: StarterComponent; sections: StarterComponent[] }
 
-/** The base layout and every library section, in the brand. */
-export function owlLibrary(tokens: Record<string, string>): OwlLibrary {
+/** The shell in the brand, its card with the design system's corners. */
+function shellOf(tokens: Record<string, string>, brand: BrandEmail | null): string {
+  const html = stampOwlTokens(OWL_BASE_LAYOUT.html, tokens, 'shell')
+  if (!brand?.cardRadius) return html
+  const vault = placeholderVault([html])
+  const doc = parseDocument(vault.protect(html))
+  // The card is the one table with a width of its own; its cell paints the same ground, so both are rounded.
+  const card = [...walkElements(doc)].find((el) => el.tagName.toLowerCase() === 'table' && parseStyleDecls(el.getAttribute('style')).some(([p]) => p === 'max-width'))
+  const cell = card && [...walkElements(card)].find((el) => el.tagName.toLowerCase() === 'td')
+  if (!card || !cell) throw new Error('The Owl base layout has no card to round')
+  const add = (el: typeof card, css: string) => el.setAttribute('style', `${el.getAttribute('style') ?? ''}${css}`)
+  add(card, `border-collapse:separate;overflow:hidden;border-radius:${brand.cardRadius}px;`)
+  add(cell, `border-radius:${brand.cardRadius}px;`)
+  return vault.restore(serialize(doc), (placeholder) => placeholder)
+}
+
+const brandSection = (s: StarterComponent, tokens: Record<string, string>): StarterComponent => ({ ...s, html: stampOwlTokens(keyOwlSectionRoot(s.html, s.key), tokens, 'section') })
+
+/** The base layout and every library section, in the brand: the design system's own email parts first. */
+export function owlLibrary(tokens: Record<string, string>, brand: BrandEmail | null = null): OwlLibrary {
   return {
-    shell: { ...OWL_BASE_LAYOUT, html: stampOwlTokens(OWL_BASE_LAYOUT.html, tokens, 'shell') },
-    sections: STARTERS.filter((s) => s.role === 'section').map((s) => ({
-      ...s,
-      html: stampOwlTokens(s.html, tokens, 'section'),
-    })),
+    shell: { ...OWL_BASE_LAYOUT, html: shellOf(tokens, brand) },
+    sections: [
+      ...(brand?.sections ?? []).map((s) => brandSection(s, tokens)),
+      ...STARTERS.filter((s) => s.role === 'section').map((s) => ({ ...s, html: stampOwlTokens(s.html, tokens, 'section') })),
+    ],
   }
 }
 
-/** A new email: the base layout with a heading, a paragraph, a button and the footer, in the brand. */
-export function newOwlDoc(tokens: Record<string, string>): OwlDoc {
-  const doc = emptyOwlDoc(stampOwlTokens(OWL_BASE_LAYOUT.html, tokens, 'shell'), '')
+/**
+ * A new email: the design system's email layout, or (without one) the base layout with a heading, a
+ * paragraph, a button and the footer, in the brand.
+ */
+export function newOwlDoc(tokens: Record<string, string>, brand: BrandEmail | null = null): OwlDoc {
+  const doc = emptyOwlDoc(shellOf(tokens, brand), '')
+  if (brand && brand.start.length > 0) {
+    for (const s of brand.start) doc.sections.push({ id: newSectionId(), key: s.key, label: s.name, html: brandSection(s, tokens).html })
+    return doc
+  }
   for (const key of NEW_EMAIL_SECTION_KEYS) {
     const starter = starterByKey(key)
     if (!starter) throw new Error(`The Owl library has no "${key}" section`)

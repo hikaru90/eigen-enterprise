@@ -44,6 +44,8 @@ export type OwlAiDesign = {
   tokens: Record<string, string>
   assets: Array<{ id: string; kind: string; name: string }>
   savedSections: Array<{ id: string; name: string; description: string | null; html: string }>
+  /** What the company's design system says about its emails; null without one. */
+  brand?: { always: string[]; never: string[]; voice: string | null } | null
 }
 
 export type OwlAiDeps = {
@@ -82,6 +84,13 @@ export function stripFences(text: string): string {
   return fenced ? fenced[1]!.trim() : trimmed
 }
 
+/** The brand's rules and voice: they hold over anything else the email is asked to be. */
+function brandBlock(brand: OwlAiDesign['brand']): string[] {
+  if (!brand) return []
+  const list = (title: string, rules: string[]) => (rules.length ? ['', title, ...rules.map((r) => `- ${r}`)] : [])
+  return [...list('# The company always', brand.always), ...list('# The company never', brand.never), ...(brand.voice?.trim() ? ['', '# The company’s brand and voice', brand.voice.trim()] : [])]
+}
+
 function designBlock(design: OwlAiDesign): string {
   const tokens = Object.entries(design.tokens).map(([k, v]) => `- ${k}: ${v}`).join('\n')
   const logos = design.assets.filter((a) => a.kind === 'logo')
@@ -93,6 +102,7 @@ function designBlock(design: OwlAiDesign): string {
     '',
     '# Design notes',
     design.notes.trim() || '(none written)',
+    ...brandBlock(design.brand ?? null),
     '',
     '# Logos (use these exact paths for logo images)',
     list(logos),

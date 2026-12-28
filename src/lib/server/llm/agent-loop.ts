@@ -17,6 +17,7 @@ import {
   MCP_TOOL_MAP,
 } from '$lib/server/mcp/registry'
 import type { McpToolContext } from '$lib/server/mcp/tools'
+import { withoutImageBytes } from '$lib/kernel/tool-image'
 import { sanitizeMcpToolResult } from '$lib/server/observability/strip-embeddings'
 import {
   formatComposedAnswerForUser,
@@ -294,7 +295,7 @@ async function executeAgentToolCall(input: {
   const toolStart = Date.now()
   let result: unknown
   try {
-    result = sanitizeMcpToolResult(await handler(exec.ctx, args))
+    result = withoutImageBytes(sanitizeMcpToolResult(await handler(exec.ctx, args)))
 
     const preview = formatToolResultPreview(tool, result)
     exec.onEvent?.({ type: 'tool_result', tool, preview })

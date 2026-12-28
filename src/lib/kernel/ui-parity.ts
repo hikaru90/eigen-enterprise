@@ -505,6 +505,10 @@ export const UI_PARITY: Record<string, UiParity> = {
   // ─── Brand ────────────────────────────────────────────────────────────────
   '/api/brand/corpus POST': tool('brand.corpus_list'),
   '/api/brand/corpus/similar POST': tool('brand.corpus_similar'),
+  '/api/brand/design/assets POST': tool('brand.design_asset_add'),
+  '/api/brand/design/assets/[id] DELETE': tool('brand.design_asset_remove'),
+  '/api/brand/design/draft POST': tool('brand.design_draft'),
+  '/api/brand/design/sets/[setId] POST': tool('brand.design_save'),
   '/api/brand/extract/accept POST': tool('brand.extract_accept'),
   '/api/brand/extract/guide POST': tool('brand.extract_guide_start'),
   '/api/brand/extract/judge POST': tool('brand.extract_judge'),
@@ -524,6 +528,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/brand/personas/[id] PATCH': tool('brand.persona_update'),
   '/api/brand/personas/draft POST': tool('brand.persona_draft'),
   '/api/brand/selection/matches POST': tool('brand.selection_matches'),
+  '/api/brand/social/designed POST': tool('brand.social_post_design'),
   '/api/brand/social/posts POST': tool('brand.social_post_upload'),
   '/api/brand/social/posts/[id] DELETE': tool('brand.social_post_delete'),
   '/api/brand/social/posts/[id] PATCH': tool('brand.social_post_update'),

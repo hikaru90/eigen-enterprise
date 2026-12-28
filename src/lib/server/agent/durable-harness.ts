@@ -24,6 +24,7 @@ import {
   trackTraceWork,
   type CapturedTrace,
 } from '$lib/server/activity/trace-context'
+import { withoutImageBytes } from '$lib/kernel/tool-image'
 import { EmptyReplyError, emptyReplyCause, type FinalMessageStop } from '$lib/server/llm/empty-reply'
 import { compactionExtension } from './compaction-summary'
 import { dbScopedGatewayComplete } from './db-scoped-complete'
@@ -99,7 +100,7 @@ export const MAX_TOOL_RESULT_CHARS = 8_000
 
 /** The model-visible text of a tool result: its JSON, shaped to MAX_TOOL_RESULT_CHARS when larger. */
 export function toolResultText(result: unknown): string {
-  return shapeToolResult(result, MAX_TOOL_RESULT_CHARS)
+  return shapeToolResult(withoutImageBytes(result), MAX_TOOL_RESULT_CHARS)
 }
 
 const LOCK_POLL_MS = 100

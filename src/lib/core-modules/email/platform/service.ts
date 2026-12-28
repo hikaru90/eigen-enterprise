@@ -29,6 +29,7 @@ import { nextStatus, type MessageStatus } from './status'
 import { defaultEmailStore, type DomainRow, type EmailStore, type JobRow, type MessageRow } from './store'
 import { normalizeEmail } from './suppression'
 import { emailBrandFromCssVars, withEmailDesign, type EmailBrand } from './templates/brand'
+import { readBrandEmail, type BrandEmail } from './design/brand-email'
 import { TemplateService } from './templates/service'
 import { applyIdentityCheck, dueForCheck } from './verification'
 import { mailAnalytics } from './analytics/service'
@@ -887,7 +888,16 @@ export class EmailPlatform {
   }
 }
 
-const visualSetList = z.array(z.object({ status: z.string(), cssVars: z.record(z.string(), z.string()) }).passthrough())
+const visualSetList = z.array(
+  z
+    .object({
+      status: z.string(),
+      cssVars: z.record(z.string(), z.string()),
+      /** The set's design system: only what the email's frame takes from it is read here. */
+      design: z.object({ email: z.object({ background: z.string().optional() }).passthrough() }).passthrough().nullish(),
+    })
+    .passthrough(),
+)
 
 /** The email module's own principal for the kernel reads it makes off-request (brand tokens). */
 const EMAIL_SERVICE_CTX = {
@@ -912,11 +922,35 @@ export async function liveBaseBrand(): Promise<EmailBrand> {
   // The brand module owns the visual sets; email reads them through the kernel (module boundary).
   // A switched-off brand module means no brand style is active for the company.
   let cssVars: Record<string, string> | null = null
+  let around: string | undefined
   if ((await kernel.activations.get('brand')) === true) {
     const sets = visualSetList.parse(await kernel.registry.execute('brand.visual_set_list', {}, EMAIL_SERVICE_CTX))
-    cssVars = sets.find((set) => set.status === 'active')?.cssVars ?? null
+    const active = sets.find((set) => set.status === 'active')
+    cssVars = active?.cssVars ?? null
+    around = active?.design?.email.background
   }
-  return emailBrandFromCssVars(cssVars, await foundingCompanyName())
+  // The colour around an email may be its own (Brand › Design system › Details).
+  return emailBrandFromCssVars(cssVars && around ? { ...cssVars, '--background': around } : cssVars, await foundingCompanyName())
+}
+
+/** The company's design system for emails (design/brand-email.ts), its pictures kept in the email asset library. */
+export async function liveBrandEmail(): Promise<BrandEmail | null> {
+  const { appKernel } = await import('$lib/server/boot')
+  const kernel = await appKernel()
+  return readBrandEmail({
+    // Without a design system of its own (or with a Brand module from before it) a company keeps the studio's sections.
+    available: async () => {
+      if ((await kernel.activations.get('brand')) !== true || !kernel.registry.get('brand.design_asset_get')) return false
+      const sets = visualSetList.parse(await kernel.registry.execute('brand.visual_set_list', {}, EMAIL_SERVICE_CTX))
+      return sets.some((set) => set.status === 'active' && !!set.design)
+    },
+    run: (tool, input) => kernel.registry.execute(tool, input, EMAIL_SERVICE_CTX),
+    keep: async ({ name, mime, bytes }) => {
+      const { mailDesign } = await import('./design/live')
+      const asset = await mailDesign().uploadAsset({ kind: 'image', name: `Brand: ${name}`, filename: `${name}.${mime.split('/')[1]}`, bytes }, EMAIL_SERVICE_CTX.principal.id)
+      return asset.path
+    },
+  })
 }
 
 const host = globalThis as { __eeEmailPlatform?: EmailPlatform; __eeMailWebhooks?: WebhookService }
@@ -978,6 +1012,7 @@ export function emailPlatform(): EmailPlatform {
         const [base, design] = await Promise.all([liveBaseBrand(), defaultMailDesignStore().getDesign()])
         return withEmailDesign(base, design?.tokens ?? {})
       },
+      brandEmail: liveBrandEmail,
     })
     // Outbound webhooks (Owlery's webhook-service): deliveries are mail_jobs; the outbox drains on every tick.
     const webhooks = mailWebhooks()

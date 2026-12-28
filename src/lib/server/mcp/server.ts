@@ -6,6 +6,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprot
 import { moduleInactiveError, type ActivationStore } from '$lib/kernel/modules'
 import { strictToolSchema, toolInputJsonSchema, toolOutputJsonSchema } from '$lib/kernel/openapi'
 import type { KernelRegistry } from '$lib/kernel/registry'
+import { splitToolImage } from '$lib/kernel/tool-image'
 import { sanitizeMcpToolResult } from '$lib/server/observability/strip-embeddings'
 
 export type McpToolListing = {
@@ -95,11 +96,13 @@ export function createMcpServer(
       throw await moduleInactiveError(kernel.activations, descriptor.module, name)
     }
 
-    const result = sanitizeMcpToolResult(
-      await kernel.registry.execute(name, request.params.arguments ?? {}, {
-        principal: toKernelPrincipal(context, roles),
-        requestId: randomUUID(),
-      }),
+    const { result, image } = splitToolImage(
+      sanitizeMcpToolResult(
+        await kernel.registry.execute(name, request.params.arguments ?? {}, {
+          principal: toKernelPrincipal(context, roles),
+          requestId: randomUUID(),
+        }),
+      ),
     )
     // A tool that advertises an outputSchema must return structuredContent:
     // MCP clients reject the call otherwise. The text copy stays for clients
@@ -110,6 +113,8 @@ export function createMcpServer(
           type: 'text',
           text: JSON.stringify(result),
         },
+        // A drawn post, say: the model looks at it instead of reading its bytes.
+        ...(image ? [{ type: 'image' as const, data: image.dataB64, mimeType: image.mime }] : []),
       ],
       ...(descriptor.outputSchema === undefined
         ? {}
