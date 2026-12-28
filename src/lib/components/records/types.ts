@@ -25,7 +25,7 @@ export const ATTRIBUTE_TYPES = [
 ] as const
 export type AttributeType = (typeof ATTRIBUTE_TYPES)[number]
 
-/** The restrained tones an option or stage may carry: a small dot, never a filled tile. */
+/** The restrained tones an option or stage may carry: its label's tint, never a filled tile, card or row. */
 export const RECORD_COLORS = ['grey', 'blue', 'teal', 'green', 'yellow', 'orange', 'red', 'purple', 'pink'] as const
 export type RecordColor = (typeof RECORD_COLORS)[number]
 

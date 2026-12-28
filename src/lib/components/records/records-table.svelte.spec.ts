@@ -52,6 +52,24 @@ describe('RecordsTable', () => {
     await expect.element(cell('d2', 'signed').getByRole('img')).toHaveAttribute('aria-label', 'Checked')
   })
 
+  it('names a stage in words on its colour, and counts several choices in one cell instead of cutting them off', async () => {
+    const tags = { id: 'tags', slug: 'tags', title: 'Pipelines', type: 'select', config: { multiple: true, options: [{ id: 'a', title: 'Offer · Sales', color: 'purple' }, { id: 'b', title: 'Trial · Hiring', color: 'teal' }, { id: 'c', title: 'Due · Renewals', color: 'pink' }] }, readonly: true, system: true }
+    setup({ attributes: [...ATTRS, tags], columns: [{ attribute: 'stage' }, { attribute: 'tags' }], rows: [{ ...ROWS[0], values: { ...ROWS[0].values, tags: ['a', 'b', 'c'] } }] })
+    const stage = cell('d1', 'stage').element().querySelector('[data-option="proposal"]')!
+    expect(stage.textContent).toContain('Proposal')
+    expect(stage.getAttribute('data-color')).toBe('yellow')
+    expect(cell('d1', 'tags').element().querySelector('[title="Offer · Sales, Trial · Hiring, Due · Renewals"]')).not.toBeNull()
+    await expect.element(cell('d1', 'tags').getByTestId('records-options-more')).toHaveTextContent('+2')
+  })
+
+  it('lets its container set the width of the title and of unsized columns; a column someone sized keeps its size', async () => {
+    setup({ columns: [{ attribute: 'stage' }, { attribute: 'value', width: 300 }] })
+    const cols = [...grid().element().querySelectorAll('col')].map((c) => c.getAttribute('style'))
+    expect(cols).toEqual(['width: var(--title-width);', 'width: var(--column-width);', 'width: 300px;'])
+    // The whole name is there to read however slim the column is.
+    await expect.element(page.getByTestId('records-open').first()).toHaveAttribute('title', 'Kestrel rollout')
+  })
+
   it('opens a record from its title', async () => {
     const { onOpen } = setup()
     await page.getByTestId('records-open').first().click()

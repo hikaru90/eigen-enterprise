@@ -4,7 +4,8 @@
   import Sparkles from '@lucide/svelte/icons/sparkles'
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import { m } from '$lib/paraglide/messages.js'
-  import { formatCurrency, formatDate, formatNumber, hrefOf, optionOf, shortUrl, TONE } from '../format'
+  import { formatCurrency, formatDate, formatNumber, hrefOf, optionOf, shortUrl } from '../format'
+  import OptionLabel from '../option-label.svelte'
   import type { RecordAttribute, RecordValue, Ref } from '../types'
 
   /**
@@ -25,6 +26,14 @@
 
   const empty = $derived(value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0))
   const ids = $derived(Array.isArray(value) ? (value as unknown[]).filter((v): v is string => typeof v === 'string') : [])
+  const options = $derived(
+    attribute.type === 'select' || attribute.type === 'status'
+      ? (attribute.type === 'status' ? [value as string] : ids).map((id) => {
+          const o = optionOf(attribute, id)
+          return { id, title: o?.title ?? id, color: o?.color ?? ('grey' as const) }
+        })
+      : [],
+  )
   const refs = $derived(Array.isArray(value) ? (value as unknown[]).filter((v): v is Ref => typeof v === 'object' && v !== null) : [])
   const line = $derived(wrap ? 'whitespace-pre-wrap break-words' : 'truncate')
   const chips = $derived(wrap ? 'flex flex-wrap gap-1' : 'flex min-w-0 gap-1 overflow-hidden')
@@ -53,18 +62,23 @@
 {:else if attribute.type === 'date'}
   <span class="block truncate tabular-nums">{formatDate(value as string, attribute.config.withTime)}</span>
 {:else if attribute.type === 'select' || attribute.type === 'status'}
-  <span class={chips}>
-    {#each attribute.type === 'status' ? [value as string] : ids as id (id)}
-      {@const option = optionOf(attribute, id)}
-      <span
-        class="inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/60 px-2 py-px text-xs leading-5 text-foreground"
-        data-option={id}
-      >
-        <span class="size-1.5 shrink-0 rounded-full" style:background-color={TONE[option?.color ?? 'grey']} aria-hidden="true"></span>
-        <span class="truncate">{option?.title ?? id}</span>
+  {#if wrap || options.length === 1}
+    <span class={chips}>
+      {#each options as option (option.id)}<OptionLabel {...option} />{/each}
+    </span>
+  {:else}
+    <!-- Several in one cell: the first (a wide cell: two) in full, the rest counted, so a row stays one line. -->
+    <span class="@container block" title={options.map((o) => o.title).join(', ')}>
+      <span class="flex min-w-0 items-center gap-1">
+        <OptionLabel {...options[0]} />
+        <span class="hidden min-w-0 @[15rem]:flex"><OptionLabel {...options[1]} /></span>
+        <span class="shrink-0 text-xs text-muted-foreground tabular-nums @[15rem]:hidden" data-testid="records-options-more">+{options.length - 1}</span>
+        {#if options.length > 2}
+          <span class="hidden shrink-0 text-xs text-muted-foreground tabular-nums @[15rem]:inline">+{options.length - 2}</span>
+        {/if}
       </span>
-    {/each}
-  </span>
+    </span>
+  {/if}
 {:else if attribute.type === 'member'}
   <span class={chips}>
     {#each refs as ref (ref.id)}

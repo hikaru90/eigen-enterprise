@@ -20,6 +20,8 @@ export const badgeVariants = tv({
       outline: 'border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground',
       ghost: 'hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50',
       link: 'text-primary underline-offset-4 hover:underline',
+      /** A coloured label (a pipeline stage, an option): `style="--badge-tone: <colour>"`; tint and words both come from it. */
+      tone: 'font-sans bg-[color-mix(in_oklab,var(--badge-tone)_18%,var(--card))] text-[color-mix(in_oklab,var(--badge-tone)_45%,var(--foreground))]',
     },
   },
   defaultVariants: {
