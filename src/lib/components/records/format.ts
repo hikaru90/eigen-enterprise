@@ -7,8 +7,8 @@ import { getLocale } from '$lib/paraglide/runtime'
 import type { FilterOperator, RecordAttribute, RecordColor, RecordValue, Ref, SelectOption, Stage, TimelineKind } from './types'
 
 /**
- * The dot of each tone: muted, readable on white and on the dark card. Options and stages are drawn
- * as a neutral chip with this dot; the colour never fills a surface.
+ * Each tone's colour: muted, readable on white and on the dark card. Options and stages are drawn as a
+ * label with a light tint of it (option-label.svelte), pickers show it as a dot; it never fills a card or row.
  */
 export const TONE: Record<RecordColor, string> = {
   grey: '#8b8b86',

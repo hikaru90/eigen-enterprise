@@ -7,7 +7,8 @@
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import { m } from '$lib/paraglide/messages.js'
   import ValueDisplay from './editors/value-display.svelte'
-  import { formatCurrency, formatNumber, TONE } from './format'
+  import { formatCurrency, formatNumber } from './format'
+  import OptionLabel from './option-label.svelte'
   import TypeIcon from './type-icon.svelte'
   import type { RecordAttribute, RecordRow, Stage } from './types'
   import { attributeOf } from './view'
@@ -188,13 +189,9 @@
       data-stage={stageId ?? ''}
     >
       <header class="flex items-center gap-2 px-3 pt-2.5 pb-2 text-xs">
-        <span
-          class="size-2 shrink-0 rounded-full"
-          style:background-color={column.stage ? TONE[column.stage.color] : 'transparent'}
-          style:box-shadow={column.stage ? undefined : 'inset 0 0 0 1px var(--muted-foreground)'}
-          aria-hidden="true"
-        ></span>
-        <Heading level={3} class="text-foreground"><span class="truncate">{column.stage?.title ?? m.records_board_no_stage()}</span></Heading>
+        <Heading level={3} class="text-foreground">
+          {#if column.stage}<OptionLabel {...column.stage} />{:else}<span class="truncate">{m.records_board_no_stage()}</span>{/if}
+        </Heading>
         <span class="text-muted-foreground tabular-nums" data-testid="records-board-count">{column.cards.length}</span>
         {#if sum}
           <span class="ml-auto truncate text-muted-foreground tabular-nums" title={sum.title} data-testid="records-board-sum">{total(column.cards)}</span>

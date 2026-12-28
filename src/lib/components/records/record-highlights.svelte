@@ -14,7 +14,7 @@
 
 {#if attributes.length}
   <dl
-    class="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] overflow-hidden rounded-lg border border-border bg-card"
+    class="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] overflow-hidden rounded-lg border border-border bg-card"
     aria-label={m.records_highlights()}
     data-testid="record-highlights"
   >
@@ -24,7 +24,7 @@
         <dt class="truncate text-xs text-muted-foreground">{attribute.title}</dt>
         <dd class="min-w-0 text-sm font-medium text-foreground">
           {#if valueText(attribute, value)}
-            <ValueDisplay {attribute} {value} />
+            <ValueDisplay {attribute} {value} wrap />
           {:else}
             <span class="font-normal text-muted-foreground" aria-label={m.records_no_value()}>—</span>
           {/if}

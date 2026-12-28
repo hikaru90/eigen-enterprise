@@ -1,7 +1,7 @@
 <script lang="ts">
   /* eslint-disable svelte/no-navigation-without-resolve -- hrefs arrive in the view model, already resolved by the module (or mailto:/tel:/external) */
   import { m } from '$lib/paraglide/messages.js'
-  import { TONE } from './format'
+  import OptionLabel from './option-label.svelte'
   import type { RecordListEntry } from './types'
 
   /** The lists (pipelines) a record sits in, each with the record's stage there (the record page's Lists tab). */
@@ -18,9 +18,7 @@
           <span class="min-w-0 flex-1 truncate font-medium">{entry.title}</span>
         {/if}
         {#if entry.stage}
-          <span class="inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-px text-xs">
-            <span class="size-1.5 rounded-full" style:background-color={TONE[entry.stage.color]} aria-hidden="true"></span>{entry.stage.title}
-          </span>
+          <span class="flex max-w-1/2 min-w-0 items-center"><OptionLabel {...entry.stage} /></span>
         {/if}
       </li>
     {/each}
