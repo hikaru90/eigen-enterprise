@@ -52,7 +52,7 @@ export const COMPANY_SECTIONS: readonly CompanySection[] = [
   // 2026-12-03): its page keeps its address (/coworkers) and wears the Company header;
   // /settings/coworkers still redirects there.
   section('coworkers', (o) => m.nav_company_coworkers({}, o), '/coworkers'),
-  // Brand left Company for its own sidebar entry (wish 2f3e5c60, 2026-12-28; $lib/shell/nav MARKETING).
+  // Brand left Company for its own sidebar entry (wish 2f3e5c60, 2026-12-28; $lib/shell/nav).
   // The company brain is a Company tab, "Firmengehirn" in German (owner, 2026-12-04): it used to sit
   // under Projects' frame, so the Ask bar's brain icon seemed to land on Projects. Its pages keep their
   // addresses (/m/memory/capture and below, /m/memory/overview, /m/memory/settings) — nothing to redirect.

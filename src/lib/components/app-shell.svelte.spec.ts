@@ -358,8 +358,8 @@ describe('app-shell.svelte', () => {
     await expect.element(page.getByTestId('shell-drawer')).not.toBeInTheDocument()
   })
 
-  it('Marketing is a named group once two of its entries are active, in the rail too (wish 2f3e5c60)', async () => {
-    const marketing = buildShellNav(
+  it('Brand and Search Console stand in the one list, without a heading, in the rail too (owner, 2026-12-28)', async () => {
+    const nav = buildShellNav(
       [
         { id: 'email', name: 'Email' },
         { id: 'brand', name: 'Brand' },
@@ -373,17 +373,17 @@ describe('app-shell.svelte', () => {
       capabilities,
     )
     render(AppShell, {
-      shell: { companyName: 'K', companyLogo: null, capabilities, nav: marketing, assistant: true },
+      shell: { companyName: 'K', companyLogo: null, capabilities, nav, assistant: true },
       pathname: '/brand/material',
       user: { name: 'Alex', email: 'alex@k.test' },
       presence: null,
       onHelp: () => {},
       children,
     })
-    const group = page.getByRole('list', { name: 'Marketing' })
+    const group = page.getByTestId('shell-nav')
     await expect.element(group.getByTestId('shell-nav-brand')).toHaveAttribute('aria-current', 'page')
     await expect.element(group.getByTestId('shell-nav-search-console')).toBeInTheDocument()
-    await expect.element(page.getByTestId('shell-nav').getByTestId('shell-nav-brand')).not.toBeInTheDocument()
+    await expect.element(page.getByText('Marketing')).not.toBeInTheDocument()
     await page.getByTestId('shell-sidebar-toggle').click({ force: true })
     await expect.element(group.getByRole('link', { name: 'Search Console' })).toBeInTheDocument()
     // The rail keeps Help as well (a phone on its side has the docked sidebar, wish 1fd889d3).

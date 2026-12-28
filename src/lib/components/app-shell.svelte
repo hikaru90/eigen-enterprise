@@ -88,8 +88,7 @@
    * you" (same page or item). The collapsed sidebar's toggle says how many
    * are at work; the phone drawer is the sidebar, so it shows the same.
    *
-   * The sidebar (owner, 2026-12-20): the active entries in the fixed order, Marketing under its
-   * heading (wish 2f3e5c60), then the switched-off modules in a "Not active" group that opens and closes
+   * The sidebar (owner, 2026-12-20): the active entries in the fixed order, then the switched-off modules in a "Not active" group that opens and closes
    * (remembered per browser), Settings pinned at the foot above me. Counts are
    * small black-and-white ghost pills on every entry that has one; coral means
    * "waiting" only, so the current entry is the black pill alone.
@@ -602,22 +601,6 @@
             {@render navLink(item, rail)}
           </li>{/each}
       </ul>
-      {#if groups.marketing.length > 0}
-        <!-- Marketing (wish 2f3e5c60): the words start where the nav labels start; the rail has a line instead. -->
-        {#if rail}
-          <div class="mx-auto my-2 h-px w-(--icon) bg-border" aria-hidden="true"></div>
-        {:else}
-          <div class="mt-4 mb-0.5 flex h-(--control-h) items-center gap-2 pr-3 pl-1 type-small font-medium text-muted-foreground">
-            <span class="size-(--control-h) shrink-0" aria-hidden="true"></span>
-            <span>{m.nav_shell_marketing()}</span>
-          </div>
-        {/if}
-        <ul class="flex flex-col gap-0.5" aria-label={m.nav_shell_marketing()} data-testid="shell-nav-marketing">
-          {#each groups.marketing as item (item.id)}<li class="relative {rowRing(currentId === item.id)}">
-              {@render navLink(item, rail)}
-            </li>{/each}
-        </ul>
-      {/if}
       {#if groups.inactive.length > 0}
         <!-- The switched-off modules, after the active ones (owner, 2026-12-20): dimmed, no chip. -->
         <button

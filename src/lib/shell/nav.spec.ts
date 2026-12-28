@@ -193,7 +193,7 @@ describe('buildShellNav', () => {
     // The daily recap is the dashboard's Recap section (wish b62eee0d): no sidebar entry.
     expect(withRecap.items.map((i) => i.id)).not.toContain('recap')
     const nav = buildShellNav([manifest('brand', 'Brand')], new Map([['brand', true]]), owner)
-    expect(nav.items.map((i) => i.id)).toEqual(['brand', 'company', 'settings'])
+    expect(nav.items.map((i) => i.id)).toEqual(['company', 'brand', 'settings'])
     expect(currentNavId(nav.items, '/brand')).toBe('brand')
     expect(currentNavId(nav.items, '/brand/material')).toBe('brand')
     expect(nav.items.find((i) => i.id === 'settings')?.match).toBeUndefined()
@@ -362,7 +362,7 @@ describe('sidebarGroups (owner, 2026-12-20)', () => {
     expect(groups.pinned.map((i) => i.id)).toEqual(['settings'])
   })
 
-  it('groups Brand and Search Console under Marketing; one of them alone stands on its own (wish 2f3e5c60)', () => {
+  it('Brand and Search Console are ordinary entries after Company, in one list (owner, 2026-12-28)', () => {
     const manifests = [
       manifest('search-console', 'Search Console'),
       manifest('brand', 'Brand'),
@@ -371,17 +371,9 @@ describe('sidebarGroups (owner, 2026-12-20)', () => {
     ]
     const groupsWith = (on: readonly string[]) => {
       const groups = sidebarGroups(buildShellNav(manifests, new Map(on.map((id) => [id, true])), owner).items)
-      return [groups.active, groups.marketing, groups.inactive].map((g) => g.map((i) => i.id))
+      return [groups.active, groups.inactive].map((g) => g.map((i) => i.id))
     }
-    expect(groupsWith(['website', 'crm', 'brand', 'search-console'])).toEqual([
-      ['website', 'crm', 'company'],
-      ['brand', 'search-console'],
-      [],
-    ])
-    expect(groupsWith(['website', 'crm', 'brand'])).toEqual([
-      ['website', 'crm', 'brand', 'company'],
-      [],
-      ['search-console'],
-    ])
+    expect(groupsWith(['website', 'crm', 'brand', 'search-console'])).toEqual([['website', 'crm', 'company', 'brand', 'search-console'], []])
+    expect(groupsWith(['website', 'crm', 'brand'])).toEqual([['website', 'crm', 'company', 'brand'], ['search-console']])
   })
 })
