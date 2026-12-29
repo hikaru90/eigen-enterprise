@@ -490,9 +490,18 @@ export const officialSdkMail: Sdk.ModuleMail = {
   },
 }
 
-/** `ctx.time` (contracts/sdk/official/time.ts): the person's zone, else the anchor zone (as Memory's agenda). */
+/**
+ * `ctx.time` (contracts/sdk/official/time.ts): the person's zone, else the anchor zone (as Memory's agenda).
+ * Module ticks ask too (Calendar's background sync), outside any request: then it is read in a context
+ * of its own, as that person.
+ */
 export const officialSdkTime: Sdk.ModuleTime = {
-  zoneOf: async (personId) => (await import('$lib/server/memory/user-timezone')).getUserPreferredTimezone(personId),
+  zoneOf: async (personId) => {
+    const { appDbAsyncLocal, withDbUser } = await import('$lib/server/db')
+    const { getUserPreferredTimezone } = await import('$lib/server/memory/user-timezone')
+    const read = () => getUserPreferredTimezone(personId)
+    return appDbAsyncLocal.getStore() ? read() : withDbUser(personId, read)
+  },
 }
 
 export type _SdkConformanceContacts = [
