@@ -160,7 +160,7 @@ export type ViewState = {
   sorts: SortClause[]
   /** The status attribute the board groups by (null for a plain table). */
   groupBy: string | null
-  /** Visible attributes in order; on the board the first three are the card's fields. */
+  /** Visible attributes in order; on the board the first four are the card's fields. */
   columns: ViewColumn[]
   /** The board's per-stage sum (a number or currency attribute), or none. */
   sumAttribute?: string | null

@@ -38,10 +38,10 @@ describe('RecordsBoard', () => {
     await expect.element(column('qualified').getByTestId('records-board-count')).toHaveTextContent('0')
   })
 
-  it('shows the title and at most three chosen fields on a card', async () => {
-    setup()
+  it('shows the title and at most four chosen fields on a card', async () => {
+    setup({ cardAttributes: ['value', 'owner', 'close', 'stage', 'next'] })
     await expect.element(card('d1')).toHaveTextContent('Kestrel rollout')
-    expect(card('d1').getByTestId('records-card-field').all().map((f) => f.element().getAttribute('data-attribute'))).toEqual(['value', 'owner', 'close'])
+    expect(card('d1').getByTestId('records-card-field').all().map((f) => f.element().getAttribute('data-attribute'))).toEqual(['value', 'owner', 'close', 'stage'])
   })
 
   it('opens a record from its card', async () => {
