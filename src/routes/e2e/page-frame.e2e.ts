@@ -63,7 +63,8 @@ test('every area page wears the one page header', async ({ page, context }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
 
   const areas: Array<[string, string | RegExp, string | null]> = [
-    ['/', /^Welcome back/, null],
+    // The greeting comes with the page once its line is written (d9ff6153); until then the title is "Welcome back".
+    ['/', /^(Welcome back|Good (morning|afternoon|evening))/, null],
     ['/m/website', 'Website', 'website-nav'],
     ['/m/email', 'Email', null],
     // Brand is a sidebar entry of its own (2f3e5c60): its title, its own tabs below it.
