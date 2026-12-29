@@ -30,6 +30,8 @@ const HANDOVER_GONE =
   'Handover was removed for people on 2026-11-28 (owner); its tools were what was left of it. Nothing replaces them.'
 const STYLE_GALLERY_GONE =
   'The style gallery left Brand (owner, 2026-12-22): a style is extracted or adapted; brand.style_adapt and brand.style_use do what choosing did.'
+const DRIVE_KEEPS =
+  'Drive only soft-deletes (owner, 2026-12-29): items stay in the trash until they are restored, and nobody can delete them for good. drive.trash and drive.restore stay.'
 
 const withdrawn = (reason: string, approvedOn: string, names: readonly string[]): Withdrawal[] =>
   names.map((name) => ({ item: `tool:${name}`, approvedOn, reason }))
@@ -63,4 +65,5 @@ export const WITHDRAWALS: readonly Withdrawal[] = [
     'handover.update_entry',
   ]),
   ...withdrawn(STYLE_GALLERY_GONE, '2026-12-22', ['brand.picker_choose']),
+  ...withdrawn(DRIVE_KEEPS, '2026-12-29', ['drive.delete_forever', 'drive.delete_forever_many']),
 ]

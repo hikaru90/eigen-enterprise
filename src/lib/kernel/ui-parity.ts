@@ -554,7 +554,6 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/drive/folder-suggestions POST': tool('drive.folder_suggestions_refresh'),
   '/api/drive/folder-suggestions/accept POST': tool('drive.folder_suggestion_accept'),
   '/api/drive/folder-suggestions/dismiss POST': tool('drive.folder_suggestion_dismiss'),
-  '/api/drive/batch/delete-forever POST': tool('drive.delete_forever_many'),
   '/api/drive/batch/move POST': tool('drive.move_many'),
   '/api/drive/batch/restore POST': tool('drive.restore_many'),
   '/api/drive/batch/share POST': tool('drive.share_many'),

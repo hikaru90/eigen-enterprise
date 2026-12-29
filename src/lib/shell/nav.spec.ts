@@ -24,7 +24,7 @@ describe('buildShellNav', () => {
     expect(nav.items.map((i) => i.id)).toEqual(['website', 'company', 'settings'])
   })
 
-  it('keeps the one fixed order: Messages, Calls, Calendar, Website, Email, Projects, Drive, Brand, Company, Settings', () => {
+  it('keeps the one fixed order: Messages, Calls, Calendar, Website, Email, Projects, Drive, Company, Brand, Settings', () => {
     const nav = buildShellNav(
       [
         manifest('drive', 'Drive'),
@@ -57,8 +57,8 @@ describe('buildShellNav', () => {
       ['Projects', '/m/memory', false],
       ['Drive', '/drive', true],
       ['Chat gateway', '/m/chat-gateway', false],
-      ['Brand', '/brand', false],
       ['Company', '/settings/company', true],
+      ['Brand', '/brand', false],
       ['Settings', '/settings', true],
     ])
   })

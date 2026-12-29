@@ -806,6 +806,136 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "brand.design_asset_add": {
+    input: {
+      "dataB64": string
+      "kind": "font" | ("logo" | "image")
+      "name": string
+      "style"?: "normal" | "italic"
+      "weight"?: string
+    }
+    output: unknown
+  }
+  "brand.design_asset_get": {
+    input: {
+      "name": string
+    }
+    output: unknown
+  }
+  "brand.design_asset_list": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "brand.design_asset_remove": {
+    input: {
+      "assetId": string
+    }
+    output: unknown
+  }
+  "brand.design_draft": {
+    input: {
+      "cssVars"?: Record<string, string>
+      "name": string
+    }
+    output: unknown
+  }
+  "brand.design_get": {
+    input: {
+      "for"?: "post" | "email" | "print"
+      "setId"?: string
+    }
+    output: unknown
+  }
+  "brand.design_render": {
+    input: {
+      "format"?: "square" | "portrait" | "story" | "landscape"
+      "setId"?: string
+      "slides": Array<({
+        "layout": string
+        "slots"?: Record<string, string>
+      }) | ({
+        "html": string
+      })>
+    }
+    output: unknown
+  }
+  "brand.design_save": {
+    input: {
+      "colors"?: Array<{
+        "id": string
+        "max"?: number
+        "name": string
+        "only"?: Array<string>
+        "use"?: string
+        "value": string
+      }>
+      "css"?: string
+      "email"?: {
+        "background"?: string
+        "cardRadius"?: number
+      }
+      "examples"?: Array<{
+        "note": string
+        "postId": string
+      }>
+      "layouts"?: Array<{
+        "channel": "canvas" | "email"
+        "html": string
+        "id": string
+        "name": string
+        "slots"?: Array<{
+          "id": string
+          "label": string
+          "sample": string
+        }>
+        "use"?: string
+      }>
+      "minCanvasText"?: number
+      "motionSeconds"?: number
+      "parts"?: Array<{
+        "channel": "canvas" | "email"
+        "html": string
+        "id": string
+        "name": string
+        "ownColors"?: boolean
+        "required"?: boolean
+        "slots"?: Array<{
+          "id": string
+          "label": string
+          "sample": string
+        }>
+        "use"?: string
+      }>
+      "remove"?: {
+        "colors"?: Array<string>
+        "layouts"?: Array<string>
+        "parts"?: Array<string>
+        "rules"?: Array<string>
+        "type"?: Array<string>
+      }
+      "rules"?: Array<{
+        "about": "words" | "look"
+        "channel"?: "canvas" | "email"
+        "example"?: string
+        "id": string
+        "kind": "do" | "dont"
+        "text": string
+      }>
+      "setId": string
+      "type"?: Array<{
+        "canvas": number
+        "email": number
+        "font": "display" | "sans" | "mono"
+        "id": string
+        "lineHeight": number
+        "name": string
+        "tracking"?: number
+        "use"?: string
+        "weight"?: number
+      }>
+    }
+    output: unknown
+  }
   "brand.example_add": {
     input: {
       "body": string
@@ -950,6 +1080,124 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "brand.persona_create": {
+    input: {
+      "age"?: number | null
+      "avoid"?: string
+      "bio"?: string
+      "channel"?: string
+      "day"?: Array<{
+        "basis"?: "first_hand" | "study" | "guess"
+        "reach"?: string
+        "source"?: string
+        "text": string
+        "time": string
+      }>
+      "dayEnd"?: "" | string
+      "dayNote"?: string
+      "facts"?: Array<{
+        "label": string
+        "text": string
+      }>
+      "mind"?: Array<{
+        "basis"?: "first_hand" | "study" | "guess"
+        "source"?: string
+        "text": string
+      }>
+      "name": string
+      "opener"?: string
+      "portrait"?: "bob" | "beard" | "bun" | "curls" | "short" | "bald"
+      "questions"?: Array<string>
+      "quote"?: {
+        "basis"?: "first_hand" | "study" | "guess"
+        "source"?: string
+        "text": string
+      }
+      "reads"?: Array<{
+        "basis"?: "first_hand" | "study" | "guess"
+        "source"?: string
+        "text": string
+      }>
+      "relation"?: "buys_first" | "buys_later" | "opens_doors"
+      "role"?: string
+      "timing"?: Array<{
+        "basis"?: "first_hand" | "study" | "guess"
+        "source"?: string
+        "text": string
+      }>
+    }
+    output: unknown
+  }
+  "brand.persona_delete": {
+    input: {
+      "personaId": string
+    }
+    output: unknown
+  }
+  "brand.persona_draft": {
+    input: {
+      "about"?: string
+      "locale"?: "en" | "de"
+      "name": string
+      "role": string
+    }
+    output: unknown
+  }
+  "brand.persona_list": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "brand.persona_update": {
+    input: {
+      "changes": {
+        "age"?: number | null
+        "avoid"?: string
+        "bio"?: string
+        "channel"?: string
+        "day"?: Array<{
+          "basis"?: "first_hand" | "study" | "guess"
+          "reach"?: string
+          "source"?: string
+          "text": string
+          "time": string
+        }>
+        "dayEnd"?: "" | string
+        "dayNote"?: string
+        "facts"?: Array<{
+          "label": string
+          "text": string
+        }>
+        "mind"?: Array<{
+          "basis"?: "first_hand" | "study" | "guess"
+          "source"?: string
+          "text": string
+        }>
+        "name"?: string
+        "opener"?: string
+        "portrait"?: "bob" | "beard" | "bun" | "curls" | "short" | "bald"
+        "questions"?: Array<string>
+        "quote"?: {
+          "basis"?: "first_hand" | "study" | "guess"
+          "source"?: string
+          "text": string
+        }
+        "reads"?: Array<{
+          "basis"?: "first_hand" | "study" | "guess"
+          "source"?: string
+          "text": string
+        }>
+        "relation"?: "buys_first" | "buys_later" | "opens_doors"
+        "role"?: string
+        "timing"?: Array<{
+          "basis"?: "first_hand" | "study" | "guess"
+          "source"?: string
+          "text": string
+        }>
+      }
+      "personaId": string
+    }
+    output: unknown
+  }
   "brand.selection_matches": {
     input: {
       "limit"?: number
@@ -1074,6 +1322,25 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "brand.social_post_design": {
+    input: {
+      "captions"?: Record<string, string>
+      "format": "square" | "portrait" | "story" | "landscape"
+      "motion"?: boolean
+      "networks"?: Array<"instagram" | "linkedin" | "facebook" | "x" | "tiktok" | "reddit">
+      "plannedFor"?: string | null
+      "postId"?: string
+      "slides": Array<({
+        "layout": string
+        "slots"?: Record<string, string>
+      }) | ({
+        "html": string
+      })>
+      "status"?: "draft" | "ready" | "posted"
+      "title"?: string
+    }
+    output: unknown
+  }
   "brand.social_post_get": {
     input: {
       "postId": string
@@ -1122,7 +1389,9 @@ export type CoreApiTools = {
     output: unknown
   }
   "brand.style_adapt": {
-    input: Record<string, unknown>
+    input: {
+      "setId"?: string
+    }
     output: unknown
   }
   "brand.style_use": {
@@ -1551,6 +1820,10 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "calls.mark_missed_seen": {
+    input: Record<string, never>
+    output: unknown
+  }
   "calls.mute": {
     input: {
       "call_id": string
@@ -1705,6 +1978,7 @@ export type CoreApiTools = {
   "contacts.delete": {
     input: {
       "id": string
+      "today"?: string
     }
     output: unknown
   }
@@ -1717,6 +1991,7 @@ export type CoreApiTools = {
   "contacts.get": {
     input: {
       "id": string
+      "today"?: string
     }
     output: unknown
   }
@@ -1742,6 +2017,7 @@ export type CoreApiTools = {
     input: {
       "query"?: string
       "tag"?: string
+      "today"?: string
     }
     output: unknown
   }
@@ -2423,6 +2699,7 @@ export type CoreApiTools = {
       "multi"?: boolean
       "object"?: string
       "options"?: Array<{
+        "closed"?: boolean
         "color"?: string | null
         "title": string
       }>
@@ -2445,12 +2722,14 @@ export type CoreApiTools = {
       "attributeId": string
       "options"?: {
         "add"?: Array<{
+          "closed"?: boolean
           "color"?: string | null
           "title": string
         }>
         "archive"?: Array<string>
         "restore"?: Array<string>
         "update"?: Array<{
+          "closed"?: boolean
           "color"?: string | null
           "id": string
           "position"?: number
@@ -2480,6 +2759,7 @@ export type CoreApiTools = {
         "on": "record" | "entry"
         "options": Array<{
           "archived": boolean
+          "closed": boolean
           "color": string | null
           "id": string
           "position": number
@@ -2551,7 +2831,11 @@ export type CoreApiTools = {
         "userIds"?: Array<string>
       }
       "slug"?: string
-      "stages"?: Array<string>
+      "stages"?: Array<string | ({
+        "closed"?: boolean
+        "color"?: string | null
+        "title": string
+      })>
       "title": string
       "visibility"?: "team" | "private"
     }
@@ -3221,22 +3505,6 @@ export type CoreApiTools = {
     }
     output: unknown
   }
-  "drive.delete_forever": {
-    input: {
-      "id": string
-      "type": "file" | "folder"
-    }
-    output: unknown
-  }
-  "drive.delete_forever_many": {
-    input: {
-      "items": Array<{
-        "id": string
-        "type": "file" | "folder"
-      }>
-    }
-    output: unknown
-  }
   "drive.diff_revisions": {
     input: {
       "file_id": string
@@ -3557,6 +3825,13 @@ export type CoreApiTools = {
     input: {
       "content_base64": string
       "file_id": string
+    }
+    output: unknown
+  }
+  "drive.search": {
+    input: {
+      "limit"?: number
+      "query": string
     }
     output: unknown
   }
@@ -7886,6 +8161,12 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "messages.delete_conversation": {
+    input: {
+      "conversation_id": string
+    }
+    output: unknown
+  }
   "messages.download_all": {
     input: {
       "message_id": string
@@ -7902,6 +8183,12 @@ export type CoreApiTools = {
   "messages.file_access": {
     input: {
       "message_id": string
+    }
+    output: unknown
+  }
+  "messages.hide_conversation": {
+    input: {
+      "conversation_id": string
     }
     output: unknown
   }
@@ -7988,6 +8275,12 @@ export type CoreApiTools = {
   "messages.set_share_where": {
     input: {
       "share_where": boolean
+    }
+    output: unknown
+  }
+  "messages.show_conversation": {
+    input: {
+      "conversation_id": string
     }
     output: unknown
   }
@@ -12002,6 +12295,14 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "brand.corpus_list",
   "brand.corpus_similar",
   "brand.criterion_add",
+  "brand.design_asset_add",
+  "brand.design_asset_get",
+  "brand.design_asset_list",
+  "brand.design_asset_remove",
+  "brand.design_draft",
+  "brand.design_get",
+  "brand.design_render",
+  "brand.design_save",
   "brand.example_add",
   "brand.extract_accept",
   "brand.extract_guide_start",
@@ -12021,6 +12322,11 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "brand.lexicon_add",
   "brand.material_export",
   "brand.material_text_suggest",
+  "brand.persona_create",
+  "brand.persona_delete",
+  "brand.persona_draft",
+  "brand.persona_list",
+  "brand.persona_update",
   "brand.selection_matches",
   "brand.set_activate",
   "brand.set_create",
@@ -12034,6 +12340,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "brand.social_media_replace",
   "brand.social_post_create",
   "brand.social_post_delete",
+  "brand.social_post_design",
   "brand.social_post_get",
   "brand.social_post_list",
   "brand.social_post_update",
@@ -12090,6 +12397,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "calls.invite_guests",
   "calls.invite_members",
   "calls.list",
+  "calls.mark_missed_seen",
   "calls.mute",
   "calls.recap_get",
   "calls.recap_todos",
@@ -12211,8 +12519,6 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "drive.archive",
   "drive.create_document",
   "drive.create_folder",
-  "drive.delete_forever",
-  "drive.delete_forever_many",
   "drive.diff_revisions",
   "drive.folder_suggestion_accept",
   "drive.folder_suggestion_dismiss",
@@ -12245,6 +12551,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "drive.restore_many",
   "drive.restore_revision",
   "drive.save_file_bytes",
+  "drive.search",
   "drive.set_keep_revisions",
   "drive.set_sharing",
   "drive.share_many",
@@ -12619,9 +12926,11 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "memory.update_text_file",
   "messages.create_channel",
   "messages.delete",
+  "messages.delete_conversation",
   "messages.download_all",
   "messages.edit",
   "messages.file_access",
+  "messages.hide_conversation",
   "messages.list_channels",
   "messages.mark_read",
   "messages.members",
@@ -12634,6 +12943,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "messages.search",
   "messages.set_do_not_disturb",
   "messages.set_share_where",
+  "messages.show_conversation",
   "messages.thread",
   "messages.upload_attachments",
   "modules.accept_sharing",

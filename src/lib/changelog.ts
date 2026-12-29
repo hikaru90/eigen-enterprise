@@ -46,6 +46,36 @@ function entry(written: WrittenEntry): ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   entry({
+    version: '0.6.25',
+    date: '2026-12-29',
+    en: [
+      'New in Brand: the design system. Your logo, pictures, colours, fonts and rules in one place, and social posts and emails are made from it. New emails start with your own sections, corners and voice.',
+      'New in Brand: customer personas. Describe the people your company works for, how their day looks and how to reach them; every line says whether it is first-hand, from a study or a guess. Brand is now an entry of its own in the sidebar.',
+      'Email: save a signature for each mailbox and new mails, replies and forwards start with it. A whole conversation can be saved as a PDF.',
+      '"Not spam" is remembered: later mails from that sender go to the inbox when they are provably from them. The number beside Email follows at once when you read, move or delete mail, and "Delete forever" in Email\'s trash works again.',
+      'Messages: delete or hide chats, and a link or notification opens the conversation right away. The message field looks like the one in the assistant, with formatting and attachments in their own menus.',
+      'Deals have a next step. Deals and contacts show in words and colour what is overdue, due today or has no next step, and stages are coloured labels in lists, boards and pages.',
+      'Drive suggests files and folders while you type, even with typos. Nothing in Drive can be deleted forever any more: files stay in the trash until you restore them.',
+      'The calendar shows a line for the current time, and on a phone the week shows all its days at once.',
+      'The dashboard appears in one piece and no longer jumps while loading. Reminders, Drive and lists of people, companies and deals are easier to use on a phone, and the help bubble no longer covers the send button.',
+      'Opening Calls marks missed calls as seen.',
+      'If eigenEnterprise hosts your company, owners and admins can see under Settings exactly what your server reports to eigenEnterprise Cloud: counts and technical state, never content or the names of people. The report now also counts sign-ins, active days and server errors.',
+    ],
+    de: [
+      'Neu in Marke: das Designsystem. Logo, Bilder, Farben, Schriften und Regeln an einem Ort, und Social-Media-Beiträge und E-Mails entstehen daraus. Neue E-Mails beginnen mit euren eigenen Abschnitten, Ecken und eurem Ton.',
+      'Neu in Marke: Personas. Beschreibt die Menschen, für die eure Firma arbeitet, wie ihr Tag aussieht und wie ihr sie erreicht; an jeder Zeile steht, ob sie aus erster Hand, aus einer Studie oder geschätzt ist. Marke ist jetzt ein eigener Eintrag in der Seitenleiste.',
+      'E-Mail: Speichere für jedes Postfach eine Signatur, und neue Mails, Antworten und Weiterleitungen beginnen damit. Eine ganze Unterhaltung lässt sich als PDF speichern.',
+      '„Kein Spam“ wird gemerkt: Spätere Mails dieses Absenders kommen in den Posteingang, wenn sie nachweislich von ihm sind. Die Zahl neben E-Mail stimmt sofort, wenn du Mails liest, verschiebst oder löschst, und „Endgültig löschen“ im Papierkorb von E-Mail funktioniert wieder.',
+      'Nachrichten: Chats lassen sich löschen oder ausblenden, und ein Link oder eine Benachrichtigung öffnet sofort die Unterhaltung. Das Nachrichtenfeld sieht aus wie das im Assistenten; Formatierung und Anhänge haben eigene Menüs.',
+      'Deals haben einen nächsten Schritt. Deals und Kontakte zeigen in Worten und Farbe, was überfällig oder heute fällig ist oder keinen nächsten Schritt hat, und Phasen sind farbige Beschriftungen in Listen, Boards und auf den Seiten.',
+      'Drive schlägt schon beim Tippen Dateien und Ordner vor, auch bei Tippfehlern. In Drive lässt sich nichts mehr endgültig löschen: Dateien bleiben im Papierkorb, bis du sie wiederherstellst.',
+      'Der Kalender zeigt eine Linie für die aktuelle Uhrzeit, und auf dem Handy zeigt die Woche alle Tage auf einmal.',
+      'Das Dashboard erscheint in einem Stück und springt beim Laden nicht mehr. Erinnerungen, Drive und die Listen von Personen, Firmen und Deals lassen sich auf dem Handy leichter bedienen, und die Hilfe-Sprechblase verdeckt den Senden-Knopf nicht mehr.',
+      'Wer Anrufe öffnet, hat verpasste Anrufe damit gesehen.',
+      'Wenn eigenEnterprise eure Firma hostet, sehen Inhaber und Admins in den Einstellungen genau, was euer Server an eigenEnterprise Cloud meldet: Zahlen und technischen Zustand, nie Inhalte oder Namen von Personen. Neu gezählt werden Anmeldungen, aktive Tage und Serverfehler.',
+    ],
+  }),
+  entry({
     version: '0.6.24',
     date: '2026-12-26',
     en: [

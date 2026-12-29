@@ -4920,6 +4920,769 @@
       },
       "auditClass": "mutate",
       "input": {
+        "additionalProperties": false,
+        "description": "Exactly one of these shapes: {kind: \"font\", name, weight?, style?, dataB64} | {kind, name, dataB64}",
+        "properties": {
+          "dataB64": {
+            "maxLength": 4194308,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9+/]*={0,2}$",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "const": "font",
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "logo",
+                  "image"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} _-]{0,79}$",
+                "type": "string"
+              },
+              {
+                "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                "type": "string"
+              }
+            ]
+          },
+          "style": {
+            "default": "normal",
+            "enum": [
+              "normal",
+              "italic"
+            ],
+            "type": "string"
+          },
+          "weight": {
+            "default": "400",
+            "pattern": "^[1-9]00( [1-9]00)?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataB64",
+          "kind",
+          "name"
+        ],
+        "type": "object"
+      },
+      "module": "brand",
+      "name": "brand.design_asset_add",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "pattern": "^[a-z][a-z0-9-]{0,39}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "module": "brand",
+      "name": "brand.design_asset_get",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "brand",
+      "name": "brand.design_asset_list",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetId"
+        ],
+        "type": "object"
+      },
+      "module": "brand",
+      "name": "brand.design_asset_remove",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "cssVars": {
+            "additionalProperties": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "propertyNames": {
+              "pattern": "^--[a-z0-9-]+$",
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "module": "brand",
+      "name": "brand.design_draft",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "for": {
+            "default": "post",
+            "enum": [
+              "post",
+              "email",
+              "print"
+            ],
+            "type": "string"
+          },
+          "setId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "brand",
+      "name": "brand.design_get",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "default": "portrait",
+            "enum": [
+              "square",
+              "portrait",
+              "story",
+              "landscape"
+            ],
+            "type": "string"
+          },
+          "setId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "slides": {
+            "items": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "layout": {
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                      "type": "string"
+                    },
+                    "slots": {
+                      "additionalProperties": {
+                        "maxLength": 600,
+                        "type": "string"
+                      },
+                      "default": {},
+                      "propertyNames": {
+                        "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                        "type": "string"
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "layout"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "html": {
+                      "maxLength": 40000,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "html"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "slides"
+        ],
+        "type": "object"
+      },
+      "module": "brand",
+      "name": "brand.design_render",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "colors": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                  "type": "string"
+                },
+                "max": {
+                  "maximum": 20,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "name": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "only": {
+                  "items": {
+                    "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                    "type": "string"
+                  },
+                  "maxItems": 20,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "use": {
+                  "default": "",
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "value": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "value"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "css": {
+            "maxLength": 60000,
+            "type": "string"
+          },
+          "email": {
+            "additionalProperties": false,
+            "default": {},
+            "properties": {
+              "background": {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              "cardRadius": {
+                "maximum": 60,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "examples": {
+            "default": [],
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "note": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "postId": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "note",
+                "postId"
+              ],
+              "type": "object"
+            },
+            "maxItems": 12,
+            "type": "array"
+          },
+          "layouts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "channel": {
+                  "enum": [
+                    "canvas",
+                    "email"
+                  ],
+                  "type": "string"
+                },
+                "html": {
+                  "maxLength": 20000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "slots": {
+                  "default": [],
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                        "type": "string"
+                      },
+                      "label": {
+                        "maxLength": 80,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "sample": {
+                        "maxLength": 600,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label",
+                      "sample"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 20,
+                  "type": "array"
+                },
+                "use": {
+                  "default": "",
+                  "maxLength": 300,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "channel",
+                "html",
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "minCanvasText": {
+            "maximum": 100,
+            "minimum": 8,
+            "type": "number"
+          },
+          "motionSeconds": {
+            "maximum": 20,
+            "minimum": 1,
+            "type": "number"
+          },
+          "parts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "channel": {
+                  "enum": [
+                    "canvas",
+                    "email"
+                  ],
+                  "type": "string"
+                },
+                "html": {
+                  "maxLength": 20000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "ownColors": {
+                  "type": "boolean"
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "slots": {
+                  "default": [],
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                        "type": "string"
+                      },
+                      "label": {
+                        "maxLength": 80,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "sample": {
+                        "maxLength": 600,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label",
+                      "sample"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 12,
+                  "type": "array"
+                },
+                "use": {
+                  "default": "",
+                  "maxLength": 300,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "channel",
+                "html",
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "remove": {
+            "additionalProperties": false,
+            "properties": {
+              "colors": {
+                "items": {
+                  "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "layouts": {
+                "items": {
+                  "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "parts": {
+                "items": {
+                  "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "rules": {
+                "items": {
+                  "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "type": {
+                "items": {
+                  "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "rules": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "about": {
+                  "enum": [
+                    "words",
+                    "look"
+                  ],
+                  "type": "string"
+                },
+                "channel": {
+                  "enum": [
+                    "canvas",
+                    "email"
+                  ],
+                  "type": "string"
+                },
+                "example": {
+                  "maxLength": 20000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "do",
+                    "dont"
+                  ],
+                  "type": "string"
+                },
+                "text": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "about",
+                "id",
+                "kind",
+                "text"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "setId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "type": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "canvas": {
+                  "maximum": 400,
+                  "minimum": 8,
+                  "type": "number"
+                },
+                "email": {
+                  "maximum": 100,
+                  "minimum": 8,
+                  "type": "number"
+                },
+                "font": {
+                  "enum": [
+                    "display",
+                    "sans",
+                    "mono"
+                  ],
+                  "type": "string"
+                },
+                "id": {
+                  "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                  "type": "string"
+                },
+                "lineHeight": {
+                  "maximum": 2.5,
+                  "minimum": 0.8,
+                  "type": "number"
+                },
+                "name": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "tracking": {
+                  "default": 0,
+                  "maximum": 0.5,
+                  "minimum": -0.2,
+                  "type": "number"
+                },
+                "use": {
+                  "default": "",
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "weight": {
+                  "default": 400,
+                  "maximum": 900,
+                  "minimum": 100,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "canvas",
+                "email",
+                "font",
+                "id",
+                "lineHeight",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "setId"
+        ],
+        "type": "object"
+      },
+      "module": "brand",
+      "name": "brand.design_save",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
         "properties": {
           "body": {
             "minLength": 1,
@@ -5804,6 +6567,714 @@
         "gated": false,
         "risk": null
       },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "age": {
+            "anyOf": [
+              {
+                "maximum": 110,
+                "minimum": 14,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "avoid": {
+            "maxLength": 600,
+            "type": "string"
+          },
+          "bio": {
+            "maxLength": 600,
+            "type": "string"
+          },
+          "channel": {
+            "maxLength": 600,
+            "type": "string"
+          },
+          "day": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "basis": {
+                  "default": "guess",
+                  "enum": [
+                    "first_hand",
+                    "study",
+                    "guess"
+                  ],
+                  "type": "string"
+                },
+                "reach": {
+                  "default": "",
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                "source": {
+                  "default": "",
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "text": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "time": {
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text",
+                "time"
+              ],
+              "type": "object"
+            },
+            "maxItems": 16,
+            "type": "array"
+          },
+          "dayEnd": {
+            "anyOf": [
+              {
+                "const": "",
+                "type": "string"
+              },
+              {
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              }
+            ]
+          },
+          "dayNote": {
+            "maxLength": 600,
+            "type": "string"
+          },
+          "facts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "maxLength": 60,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "text": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label",
+                "text"
+              ],
+              "type": "object"
+            },
+            "maxItems": 6,
+            "type": "array"
+          },
+          "mind": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "basis": {
+                  "default": "guess",
+                  "enum": [
+                    "first_hand",
+                    "study",
+                    "guess"
+                  ],
+                  "type": "string"
+                },
+                "source": {
+                  "default": "",
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "text": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            },
+            "maxItems": 12,
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "opener": {
+            "maxLength": 600,
+            "type": "string"
+          },
+          "portrait": {
+            "enum": [
+              "bob",
+              "beard",
+              "bun",
+              "curls",
+              "short",
+              "bald"
+            ],
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 12,
+            "type": "array"
+          },
+          "quote": {
+            "additionalProperties": false,
+            "properties": {
+              "basis": {
+                "default": "guess",
+                "enum": [
+                  "first_hand",
+                  "study",
+                  "guess"
+                ],
+                "type": "string"
+              },
+              "source": {
+                "default": "",
+                "maxLength": 300,
+                "type": "string"
+              },
+              "text": {
+                "maxLength": 600,
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          },
+          "reads": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "basis": {
+                  "default": "guess",
+                  "enum": [
+                    "first_hand",
+                    "study",
+                    "guess"
+                  ],
+                  "type": "string"
+                },
+                "source": {
+                  "default": "",
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "text": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            },
+            "maxItems": 12,
+            "type": "array"
+          },
+          "relation": {
+            "enum": [
+              "buys_first",
+              "buys_later",
+              "opens_doors"
+            ],
+            "type": "string"
+          },
+          "role": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "timing": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "basis": {
+                  "default": "guess",
+                  "enum": [
+                    "first_hand",
+                    "study",
+                    "guess"
+                  ],
+                  "type": "string"
+                },
+                "source": {
+                  "default": "",
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "text": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            },
+            "maxItems": 12,
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "module": "brand",
+      "name": "brand.persona_create",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "destructive"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "personaId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "personaId"
+        ],
+        "type": "object"
+      },
+      "module": "brand",
+      "name": "brand.persona_delete",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "about": {
+            "default": "",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "locale": {
+            "default": "en",
+            "enum": [
+              "en",
+              "de"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "role": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "role"
+        ],
+        "type": "object"
+      },
+      "module": "brand",
+      "name": "brand.persona_draft",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "brand",
+      "name": "brand.persona_list",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "changes": {
+            "additionalProperties": false,
+            "properties": {
+              "age": {
+                "anyOf": [
+                  {
+                    "maximum": 110,
+                    "minimum": 14,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "avoid": {
+                "maxLength": 600,
+                "type": "string"
+              },
+              "bio": {
+                "maxLength": 600,
+                "type": "string"
+              },
+              "channel": {
+                "maxLength": 600,
+                "type": "string"
+              },
+              "day": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "basis": {
+                      "default": "guess",
+                      "enum": [
+                        "first_hand",
+                        "study",
+                        "guess"
+                      ],
+                      "type": "string"
+                    },
+                    "reach": {
+                      "default": "",
+                      "maxLength": 40,
+                      "type": "string"
+                    },
+                    "source": {
+                      "default": "",
+                      "maxLength": 300,
+                      "type": "string"
+                    },
+                    "text": {
+                      "maxLength": 300,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "time": {
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "time"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 16,
+                "type": "array"
+              },
+              "dayEnd": {
+                "anyOf": [
+                  {
+                    "const": "",
+                    "type": "string"
+                  },
+                  {
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                    "type": "string"
+                  }
+                ]
+              },
+              "dayNote": {
+                "maxLength": 600,
+                "type": "string"
+              },
+              "facts": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "label": {
+                      "maxLength": 60,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "text": {
+                      "maxLength": 300,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 6,
+                "type": "array"
+              },
+              "mind": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "basis": {
+                      "default": "guess",
+                      "enum": [
+                        "first_hand",
+                        "study",
+                        "guess"
+                      ],
+                      "type": "string"
+                    },
+                    "source": {
+                      "default": "",
+                      "maxLength": 300,
+                      "type": "string"
+                    },
+                    "text": {
+                      "maxLength": 300,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              "name": {
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              "opener": {
+                "maxLength": 600,
+                "type": "string"
+              },
+              "portrait": {
+                "enum": [
+                  "bob",
+                  "beard",
+                  "bun",
+                  "curls",
+                  "short",
+                  "bald"
+                ],
+                "type": "string"
+              },
+              "questions": {
+                "items": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              "quote": {
+                "additionalProperties": false,
+                "properties": {
+                  "basis": {
+                    "default": "guess",
+                    "enum": [
+                      "first_hand",
+                      "study",
+                      "guess"
+                    ],
+                    "type": "string"
+                  },
+                  "source": {
+                    "default": "",
+                    "maxLength": 300,
+                    "type": "string"
+                  },
+                  "text": {
+                    "maxLength": 600,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "type": "object"
+              },
+              "reads": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "basis": {
+                      "default": "guess",
+                      "enum": [
+                        "first_hand",
+                        "study",
+                        "guess"
+                      ],
+                      "type": "string"
+                    },
+                    "source": {
+                      "default": "",
+                      "maxLength": 300,
+                      "type": "string"
+                    },
+                    "text": {
+                      "maxLength": 300,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              "relation": {
+                "enum": [
+                  "buys_first",
+                  "buys_later",
+                  "opens_doors"
+                ],
+                "type": "string"
+              },
+              "role": {
+                "maxLength": 120,
+                "type": "string"
+              },
+              "timing": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "basis": {
+                      "default": "guess",
+                      "enum": [
+                        "first_hand",
+                        "study",
+                        "guess"
+                      ],
+                      "type": "string"
+                    },
+                    "source": {
+                      "default": "",
+                      "maxLength": 300,
+                      "type": "string"
+                    },
+                    "text": {
+                      "maxLength": 300,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 12,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "personaId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "changes",
+          "personaId"
+        ],
+        "type": "object"
+      },
+      "module": "brand",
+      "name": "brand.persona_update",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
       "auditClass": "read",
       "input": {
         "properties": {
@@ -6502,6 +7973,149 @@
       "approval": {
         "always": false,
         "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "captions": {
+            "additionalProperties": {
+              "maxLength": 3000,
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "instagram",
+                "linkedin",
+                "facebook",
+                "x",
+                "tiktok",
+                "reddit"
+              ],
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "format": {
+            "enum": [
+              "square",
+              "portrait",
+              "story",
+              "landscape"
+            ],
+            "type": "string"
+          },
+          "motion": {
+            "default": false,
+            "type": "boolean"
+          },
+          "networks": {
+            "items": {
+              "enum": [
+                "instagram",
+                "linkedin",
+                "facebook",
+                "x",
+                "tiktok",
+                "reddit"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "plannedFor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "postId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "slides": {
+            "items": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "layout": {
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                      "type": "string"
+                    },
+                    "slots": {
+                      "additionalProperties": {
+                        "maxLength": 600,
+                        "type": "string"
+                      },
+                      "default": {},
+                      "propertyNames": {
+                        "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                        "type": "string"
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "layout"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "html": {
+                      "maxLength": 40000,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "html"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "ready",
+              "posted"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "format",
+          "slides"
+        ],
+        "type": "object"
+      },
+      "module": "brand",
+      "name": "brand.social_post_design",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
         "risk": null
       },
       "auditClass": "read",
@@ -6813,7 +8427,13 @@
       },
       "auditClass": "mutate",
       "input": {
-        "properties": {},
+        "properties": {
+          "setId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "module": "brand",
@@ -9189,6 +10809,29 @@
       "auditClass": "mutate",
       "input": {
         "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "calls",
+      "name": "calls.mark_missed_seen",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
         "properties": {
           "call_id": {
             "minLength": 1,
@@ -10099,6 +11742,11 @@
             "description": "the contact id",
             "minLength": 1,
             "type": "string"
+          },
+          "today": {
+            "description": "the day attention is seen from; defaults to today (UTC)",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
           }
         },
         "required": [
@@ -10159,6 +11807,11 @@
           "id": {
             "description": "the contact id",
             "minLength": 1,
+            "type": "string"
+          },
+          "today": {
+            "description": "the day attention is seen from; defaults to today (UTC)",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           }
         },
@@ -10334,6 +11987,11 @@
           "tag": {
             "description": "only contacts with this tag",
             "maxLength": 40,
+            "type": "string"
+          },
+          "today": {
+            "description": "the day attention is seen from; defaults to today (UTC)",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           }
         },
@@ -14439,6 +16097,10 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "closed": {
+                  "description": "A stage nothing more is done in (won, lost): a deal there shows no status (attention). Default false.",
+                  "type": "boolean"
+                },
                 "color": {
                   "anyOf": [
                     {
@@ -14449,7 +16111,8 @@
                     {
                       "type": "null"
                     }
-                  ]
+                  ],
+                  "description": "grey, blue, teal, green, yellow, orange, red, purple or pink (another name is shown neutral). Left out, a stage gets a colour of its own (never red, orange or yellow); a select choice gets none."
                 },
                 "title": {
                   "maxLength": 100,
@@ -14579,6 +16242,10 @@
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "closed": {
+                      "description": "A stage nothing more is done in (won, lost): a deal there shows no status (attention). Default false.",
+                      "type": "boolean"
+                    },
                     "color": {
                       "anyOf": [
                         {
@@ -14589,7 +16256,8 @@
                         {
                           "type": "null"
                         }
-                      ]
+                      ],
+                      "description": "grey, blue, teal, green, yellow, orange, red, purple or pink (another name is shown neutral). Left out, a stage gets a colour of its own (never red, orange or yellow); a select choice gets none."
                     },
                     "title": {
                       "maxLength": 100,
@@ -14627,6 +16295,10 @@
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "closed": {
+                      "description": "A stage nothing more is done in (won, lost): a deal there shows no status (attention). Default false.",
+                      "type": "boolean"
+                    },
                     "color": {
                       "anyOf": [
                         {
@@ -14637,7 +16309,8 @@
                         {
                           "type": "null"
                         }
-                      ]
+                      ],
+                      "description": "One of grey, blue, teal, green, yellow, orange, red, purple, pink; another name is shown neutral."
                     },
                     "id": {
                       "maxLength": 200,
@@ -14768,6 +16441,9 @@
                       "archived": {
                         "type": "boolean"
                       },
+                      "closed": {
+                        "type": "boolean"
+                      },
                       "color": {
                         "type": [
                           "string",
@@ -14786,6 +16462,7 @@
                     },
                     "required": [
                       "archived",
+                      "closed",
                       "color",
                       "id",
                       "position",
@@ -15178,11 +16855,46 @@
             "type": "string"
           },
           "stages": {
-            "description": "Makes it a pipeline: a status list attribute \"Stage\" with these stages in order, and a board view by stage.",
+            "description": "Makes it a pipeline: a status list attribute \"Stage\" with these stages in order, and a board view by stage. A stage is its title, or { title, color, closed }; without a color each gets one of its own. Recolour later: crm.attribute_update.",
             "items": {
-              "maxLength": 100,
-              "minLength": 1,
-              "type": "string"
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "closed": {
+                      "description": "A stage nothing more is done in (won, lost): a deal there shows no status (attention). Default false.",
+                      "type": "boolean"
+                    },
+                    "color": {
+                      "anyOf": [
+                        {
+                          "maxLength": 30,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "grey, blue, teal, green, yellow, orange, red, purple or pink (another name is shown neutral). Left out, a stage gets a colour of its own (never red, orange or yellow); a select choice gets none."
+                    },
+                    "title": {
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "title"
+                  ],
+                  "type": "object"
+                }
+              ]
             },
             "maxItems": 30,
             "minItems": 2,
@@ -19195,98 +20907,6 @@
     {
       "approval": {
         "always": false,
-        "gated": true,
-        "risk": "destructive"
-      },
-      "auditClass": "mutate",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "type": {
-            "enum": [
-              "file",
-              "folder"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "type"
-        ],
-        "type": "object"
-      },
-      "module": "drive",
-      "name": "drive.delete_forever",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent",
-          "member"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": true,
-        "risk": "destructive"
-      },
-      "auditClass": "mutate",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "id": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "type": {
-                  "enum": [
-                    "file",
-                    "folder"
-                  ],
-                  "type": "string"
-                }
-              },
-              "required": [
-                "id",
-                "type"
-              ],
-              "type": "object"
-            },
-            "maxItems": 100,
-            "minItems": 1,
-            "type": "array"
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "type": "object"
-      },
-      "module": "drive",
-      "name": "drive.delete_forever_many",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "agent",
-          "member"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
         "gated": false,
         "risk": null
       },
@@ -21155,6 +22775,43 @@
       },
       "module": "drive",
       "name": "drive.save_file_bytes",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "query": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "module": "drive",
+      "name": "drive.search",
       "output": null,
       "permission": {
         "roles": [
@@ -46266,6 +47923,37 @@
     {
       "approval": {
         "always": false,
+        "gated": true,
+        "risk": "destructive"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversation_id"
+        ],
+        "type": "object"
+      },
+      "module": "messages",
+      "name": "messages.delete_conversation",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
         "gated": false,
         "risk": null
       },
@@ -46352,6 +48040,37 @@
       },
       "module": "messages",
       "name": "messages.file_access",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "destructive"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversation_id"
+        ],
+        "type": "object"
+      },
+      "module": "messages",
+      "name": "messages.hide_conversation",
       "output": null,
       "permission": {
         "roles": [
@@ -46785,6 +48504,37 @@
       },
       "module": "messages",
       "name": "messages.set_share_where",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversation_id"
+        ],
+        "type": "object"
+      },
+      "module": "messages",
+      "name": "messages.show_conversation",
       "output": null,
       "permission": {
         "roles": [
