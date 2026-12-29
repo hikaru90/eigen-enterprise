@@ -58,7 +58,7 @@ describe('saving the S3 settings', () => {
     expect(row.backend).toBe('s3')
     expect(row.secretSealed).not.toContain('super-secret-value')
     expect(openS3Secret(ENV, row.secretSealed!)).toBe('super-secret-value')
-    const view = driveStorageView(row)
+    const view = driveStorageView(row, false)
     expect(JSON.stringify(view)).not.toContain('super-secret-value')
     expect(JSON.stringify(view)).not.toContain(row.secretSealed!)
     expect(view).toMatchObject({ backend: 's3', s3: { bucket: 'acme-drive', hasSecret: true, accessKeyId: 'AKIAEXAMPLE' } })
@@ -73,7 +73,7 @@ describe('saving the S3 settings', () => {
     expect(openS3Secret(ENV, row.secretSealed!)).toBe('super-secret-value')
   })
   it('the view of no row is the local default', () => {
-    expect(driveStorageView(null)).toMatchObject({ backend: 'local', s3: null })
+    expect(driveStorageView(null, false)).toMatchObject({ backend: 'local', hosted: false, s3: null })
   })
 })
 

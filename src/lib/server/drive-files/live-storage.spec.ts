@@ -8,17 +8,18 @@ import { memoryDriveStorageRepo, type S3Settings } from './storage-config'
 import { diskBlobStore, driveBlobKey } from './storage'
 
 const ENV = { TENANT_MASTER_KEY: 'k' }
+const HOSTED = { ...ENV, EE_FILE_STORAGE: 'cloud', EE_DOMAINS_API_BASE: 'https://cloud.example', EE_DOMAINS_TOKEN: 't'.repeat(40) }
 const dirs: string[] = []
 afterEach(async () => {
   for (const d of dirs.splice(0)) await rm(d, { recursive: true, force: true })
 })
 const s: S3Settings = { bucket: 'bkt', region: 'eu-central-1', endpoint: null, prefix: '', pathStyle: false, accessKeyId: 'AK', secretAccessKey: 'SECRET' }
 
-async function admin(objects: ObjectStore = memoryObjectStore()) {
+async function admin(objects: ObjectStore = memoryObjectStore(), env: Record<string, string | undefined> = ENV) {
   const root = await mkdtemp(join(tmpdir(), 'ee-drive-admin-'))
   dirs.push(root)
   const repo = memoryDriveStorageRepo()
-  return { root, repo, objects, admin: createDriveStorageAdmin({ repo, env: ENV, localRoot: () => root, objectsFor: () => objects }) }
+  return { root, repo, objects, admin: createDriveStorageAdmin({ repo, env, localRoot: () => root, objectsFor: () => objects }) }
 }
 
 describe('DriveStorageAdmin', () => {
@@ -26,6 +27,15 @@ describe('DriveStorageAdmin', () => {
     const { admin: a } = await admin()
     expect(await a.get()).toMatchObject({ backend: 'local', s3: null })
     await expect(a.test(null)).rejects.toThrow(/No S3 settings are saved/)
+  })
+
+  it('says when the hosting keeps the files, before and after an own bucket is saved', async () => {
+    const { admin: own } = await admin()
+    expect(await own.get()).toMatchObject({ backend: 'local', hosted: false })
+    const { admin: a } = await admin(memoryObjectStore(), HOSTED)
+    expect(await a.get()).toMatchObject({ backend: 'local', hosted: true })
+    expect(await a.setS3(s, 'human:u1')).toMatchObject({ backend: 's3', hosted: true })
+    await expect(a.startCopy()).rejects.toThrow(/nothing to copy/)
   })
 
   it('setS3 tests first: a failing round trip saves nothing', async () => {

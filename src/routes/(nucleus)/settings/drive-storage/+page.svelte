@@ -14,8 +14,8 @@
   import { docTitle } from '$lib/shell/title'
 
   /**
-   * Settings → Drive storage: the disk (default) or an S3 bucket, and copying
-   * the existing files over. A client of the drive.storage_* tools.
+   * Settings → Drive storage: the disk (default; the hosting's S3 storage on a company it keeps the
+   * files of) or an S3 bucket, and copying the existing files over. A client of the drive.storage_* tools.
    */
   let { data, form }: PageProps = $props()
 
@@ -64,11 +64,11 @@
 
 <SettingsHeader title={m.drive_storage_title()}>
   {#snippet description()}
-    {m.drive_storage_intro()}
+    {storage.hosted ? m.drive_storage_intro_hosted() : m.drive_storage_intro()}
   {/snippet}
 </SettingsHeader>
 <p class="mt-4 text-xs font-medium" data-testid="drive-storage-backend">
-  {s3 ? m.drive_storage_now_s3({ bucket: s3.bucket }) : m.drive_storage_now_local()}
+  {s3 ? m.drive_storage_now_s3({ bucket: s3.bucket }) : storage.hosted ? m.drive_storage_now_hosted() : m.drive_storage_now_local()}
 </p>
 
 <section class="mt-8 space-y-3" data-testid="drive-storage-s3">
@@ -160,7 +160,9 @@
   </form>
 </section>
 
-{#if s3}
+{#if s3 && storage.hosted}
+  <p class="mt-10 text-xs text-foreground/60" data-testid="drive-storage-earlier">{m.drive_storage_earlier_hosted()}</p>
+{:else if s3}
   <section class="mt-10 space-y-3" data-testid="drive-storage-copy">
     <Heading level={3}>{m.drive_storage_copy_heading()}</Heading>
     <p class="text-xs text-foreground/60">{m.drive_storage_copy_help()}</p>

@@ -111,7 +111,7 @@ export function savedConnection(row: DriveStorageRow | null, env: Record<string,
 }
 
 /** What a read shows: never the secret, sealed or not. */
-export function driveStorageView(row: DriveStorageRow | null): DriveStorageView {
+export function driveStorageView(row: DriveStorageRow | null, hosted: boolean): DriveStorageView {
   const copy = {
     state: row?.copyState ?? 'idle',
     total: row?.copyTotal ?? 0,
@@ -122,9 +122,10 @@ export function driveStorageView(row: DriveStorageRow | null): DriveStorageView 
     startedAt: row?.copyStartedAt?.toISOString() ?? null,
     finishedAt: row?.copyFinishedAt?.toISOString() ?? null,
   }
-  if (!row || row.backend !== 's3') return { backend: 'local', s3: null, copy }
+  if (!row || row.backend !== 's3') return { backend: 'local', hosted, s3: null, copy }
   return {
     backend: 's3',
+    hosted,
     s3: {
       bucket: row.bucket!,
       region: row.region!,

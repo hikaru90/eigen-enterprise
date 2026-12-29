@@ -111,6 +111,8 @@ export type CopyState = 'idle' | 'running' | 'done' | 'failed'
 /** What a read of the storage settings shows: never the secret, sealed or not. */
 export type DriveStorageView = {
   backend: 'local' | 's3'
+  /** True when the company's hosting keeps its files (in the hosting's S3 storage): `local` is then not this server's disk. */
+  hosted: boolean
   s3: { bucket: string; region: string; endpoint: string | null; prefix: string; pathStyle: boolean; accessKeyId: string; hasSecret: true; updatedBy: string | null; updatedAt: string } | null
   copy: { state: CopyState; total: number; copied: number; skipped: number; failed: number; error: string | null; startedAt: string | null; finishedAt: string | null }
 }

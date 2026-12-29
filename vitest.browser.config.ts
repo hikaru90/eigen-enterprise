@@ -141,6 +141,7 @@ export default defineConfig({
       'src/routes/\\(nucleus\\)/settings/backups/restore/\\[snapshot\\]/restore-page.svelte.spec.ts',
       'src/routes/(nucleus)/settings/updates/updates-page.svelte.spec.ts',
       'src/routes/(nucleus)/settings/encryption/encryption-page.svelte.spec.ts',
+      'src/routes/(nucleus)/settings/drive-storage/drive-storage-page.svelte.spec.ts',
       'src/routes/(nucleus)/settings/cloud-report/cloud-report-page.svelte.spec.ts',
       'src/lib/components/module-settings-section.svelte.spec.ts',
       'src/lib/components/github-app-connect.svelte.spec.ts',

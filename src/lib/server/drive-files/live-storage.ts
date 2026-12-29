@@ -105,13 +105,14 @@ export function createDriveStorageAdmin(deps: {
   objectsFor: (c: S3Connection) => ObjectStore | Promise<ObjectStore>
 }): DriveStorageAdmin & { copyRunning(): Promise<void> | null } {
   let running: Promise<void> | null = null
+  const view = async () => driveStorageView(await deps.repo.read(), cloudFilesFromEnv(deps.env) !== null)
   const roundTrip = async (c: S3Connection) => {
     const r = await testS3RoundTrip(await deps.objectsFor(c), objectPrefixOf(c))
     return { ...r, bucket: c.bucket }
   }
   return {
     copyRunning: () => running,
-    get: async () => driveStorageView(await deps.repo.read()),
+    get: view,
     async test(settings) {
       const c = settings ? await connectionFor(deps.repo, deps.env, settings) : savedConnection(await deps.repo.read(), deps.env)
       if (!c) throw new Error('No S3 settings are saved: Drive keeps its files on this server’s disk. Give bucket, region and keys to test.')
@@ -120,7 +121,7 @@ export function createDriveStorageAdmin(deps: {
     async setS3(settings, author) {
       await roundTrip(await connectionFor(deps.repo, deps.env, settings))
       await saveS3Settings(deps.repo, deps.env, settings, author)
-      return driveStorageView(await deps.repo.read())
+      return view()
     },
     async startCopy() {
       const row = await deps.repo.read()
@@ -165,7 +166,7 @@ export function createDriveStorageAdmin(deps: {
             running = null
           })
       }
-      return driveStorageView(await deps.repo.read())
+      return view()
     },
   }
 }
