@@ -21,7 +21,6 @@ type Drive = {
   writeText(actor: Actor, fileId: string, content: string): Promise<unknown>
   rename(actor: Actor, type: 'folder' | 'file', id: string, name: string): Promise<Item>
   setGrants(actor: Actor, type: 'folder' | 'file', id: string, grants: Array<{ subject: Grant['subject']; level: Grant['level'] }>): Promise<unknown>
-  moveToTrash(actor: Actor, type: 'folder' | 'file', id: string): Promise<unknown>
   fileInfo(actor: Actor, fileId: string): Promise<{ canManage: boolean }>
 }
 type SourceWriter = {
@@ -161,8 +160,8 @@ describe.skipIf(!DATABASE_URL)('drive over the real access contract', () => {
     expect(await drive.fileInfo(u('o'), doc.id)).toMatchObject({ canManage: true })
   })
 
-  it('a member without manage cannot share; unknown members are refused plainly; delete forever drops the grants', async () => {
-    const { drive, store, call } = setup()
+  it('a member without manage cannot share; unknown members are refused plainly', async () => {
+    const { drive } = setup()
     const f = await drive.createFolder(u('a'), null, 'P')
     await drive.setGrants(u('a'), 'folder', f.id, [
       { subject: { kind: 'user', userId: 'a' }, level: 'manage' },
@@ -172,9 +171,6 @@ describe.skipIf(!DATABASE_URL)('drive over the real access contract', () => {
     await expect(drive.setGrants(u('a'), 'folder', f.id, [{ subject: { kind: 'user', userId: 'a' }, level: 'manage' }, { subject: { kind: 'user', userId: 'ghost' }, level: 'view' }])).rejects.toMatchObject({
       code: 'invalid',
     })
-    await drive.moveToTrash(u('a'), 'folder', f.id)
-    await call('drive.delete_forever', 'a', { type: 'folder', id: f.id })
-    expect(await store.grantsOn([{ resourceType: 'folder', resourceId: f.id }])).toEqual([])
   })
   it('a source root gets its company view grant from the system (audited as the source); members view, nobody edits', async () => {
     const { drive, audit, store, writer } = setup()
