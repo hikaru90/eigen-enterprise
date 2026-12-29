@@ -767,6 +767,43 @@ describe('fleet: desired state (level-triggered)', () => {
     expect(f.state().workloads[0]!.secrets).not.toContain('EE_SUPPORT_PASS')
   })
 
+  it('fileStorage: os gets "cloud" with the domains credential, once; nothing takes it back to the disk', async () => {
+    const f = fakeHost({ managed: true })
+    const agent = new FleetAgent(f.host)
+    const domains = { apiBase: 'https://hosting.example.com', token: 'D'.repeat(48) }
+    f.setAnswer(desired({ fileStorage: 'cloud' }))
+    await agent.poll()
+    expect(f.secrets['os']?.['EE_FILE_STORAGE']).toBeUndefined()
+    f.setAnswer(desired({ domains, fileStorage: 'cloud' }))
+    expect((await agent.poll()).ok).toBe(true)
+    expect(f.secrets['os']!['EE_FILE_STORAGE']).toBe('cloud')
+    expect(f.state().workloads[0]!.secrets).toContain('EE_FILE_STORAGE')
+    const commits = f.commits.length
+    await agent.poll()
+    expect(f.commits).toHaveLength(commits)
+    for (const back of [{ fileStorage: 'disk' as const }, { domains: null }, {}]) {
+      f.setAnswer(desired(back))
+      await agent.poll()
+      expect(f.secrets['os']!['EE_FILE_STORAGE']).toBe('cloud')
+      expect(f.secrets['os']!['EE_DOMAINS_TOKEN']).toBe(domains.token)
+      expect(f.state().workloads[0]!.secrets).toContain('EE_FILE_STORAGE')
+    }
+  })
+
+  it('fileStorage: a company on its disk is left exactly as it is', async () => {
+    const f = fakeHost({ managed: true })
+    const agent = new FleetAgent(f.host)
+    f.setAnswer(desired({}))
+    await agent.poll()
+    const commits = f.commits.length
+    const reconciles = f.host.reconcile.mock.calls.length
+    f.setAnswer(desired({ fileStorage: 'disk' }))
+    expect((await agent.poll()).ok).toBe(true)
+    expect(f.commits).toHaveLength(commits)
+    expect(f.host.reconcile.mock.calls.length).toBe(reconciles)
+    expect(f.secrets['os']?.['EE_FILE_STORAGE']).toBeUndefined()
+  })
+
   it('domains: a desired state without domains leaves the EE_DOMAINS_* secrets alone', async () => {
     const f = fakeHost({ managed: true })
     const agent = new FleetAgent(f.host)

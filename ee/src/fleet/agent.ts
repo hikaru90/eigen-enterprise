@@ -89,6 +89,8 @@ export const DOMAINS_SECRETS = ['EE_DOMAINS_API_BASE', 'EE_DOMAINS_TOKEN'] as co
 export const PLAN_SECRETS = ['EE_PLAN'] as const
 /** Feature `supportPass`: the help bubble's pass as JSON (protocol supportPassV1), for os; absent = no bubble. */
 export const SUPPORT_PASS_SECRETS = ['EE_SUPPORT_PASS'] as const
+/** Feature `fileStorage`: "cloud" = os keeps the company's files with the hosting; absent = on its disk. */
+export const FILE_STORAGE_SECRETS = ['EE_FILE_STORAGE'] as const
 export const UPGRADE_UNIT = 'ee-fleet-upgrade'
 export const FLEET_AUTHOR = 'fleet'
 /** Fleet-set backups: daily at 03:xx UTC, kept 30 days (the target is the control plane's; the cadence is ee's). */
@@ -402,6 +404,8 @@ export class FleetAgent {
     if (d.platformAi !== undefined && (d.platformAi === null || errors.length === before)) await step('platformAi', () => this.applyPlatformAi(d.platformAi!))
     if (d.mail !== undefined) await step('mail', () => this.applyMail(d.mail!))
     if (d.domains !== undefined) await step('domains', () => this.applyDomains(d.domains!))
+    // After the domains: os asks for its files with that credential.
+    if (d.fileStorage !== undefined) await step('fileStorage', () => this.applyFileStorage(d.fileStorage!))
     // Absent = a control plane that doesn't send claims: nothing to show, so nothing kept.
     await step('claims', () => this.host.saveClaims(d.claims ?? null))
     this.releasePlanSpoken = d.releasePlan !== undefined
@@ -592,8 +596,29 @@ export class FleetAgent {
     })
   }
 
+  private filesInCloud(): boolean {
+    return this.host.secrets.all()['os']?.['EE_FILE_STORAGE'] === 'cloud'
+  }
+
+  /** One way only: once files are with the hosting, no answer takes os back to its disk, where they are not. */
+  private async applyFileStorage(where: 'disk' | 'cloud'): Promise<void> {
+    if (where === 'disk') {
+      if (this.filesInCloud()) throw new Error('refused: this company’s files are with the hosting; on "disk" they would no longer be found')
+      return
+    }
+    const os = this.host.secrets.all()['os'] ?? {}
+    if (DOMAINS_SECRETS.some((n) => !os[n])) throw new Error('waiting for the domains credential: os needs it to reach its files')
+    await this.applyOsSecrets(FILE_STORAGE_SECRETS, { EE_FILE_STORAGE: 'cloud' }, {
+      set: 'managed: company files with the hosting',
+      removed: 'managed: company files on the disk',
+      type: 'fleet.fileStorage',
+      log: 'company files are kept with the hosting from now on (nothing on the disk was moved or deleted)',
+    })
+  }
+
   /** The token is a secret: only the API base reaches the journal. */
   private async applyDomains(domains: DesiredV1['domains']): Promise<void> {
+    if (domains === null && this.filesInCloud()) throw new Error('refused: os needs the domains credential to reach the company’s files')
     const want: Record<(typeof DOMAINS_SECRETS)[number], string> | null = domains ? { EE_DOMAINS_API_BASE: domains.apiBase, EE_DOMAINS_TOKEN: domains.token } : null
     await this.applyOsSecrets(DOMAINS_SECRETS, want, {
       set: 'managed: domains API set for os',

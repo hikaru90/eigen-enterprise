@@ -1,6 +1,8 @@
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, randomUUID } from 'node:crypto'
 import { link, mkdir, open, readFile, stat, unlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { cloudFilesFromEnv, cloudObjectStore } from '$lib/server/drive-files/cloud-files'
+import { objectNameOf, type ObjectStore } from '$lib/server/drive-files/s3-store'
 
 /**
  * The archive's byte store (GoBD, plan/phase-business-ledger.md A1): content-addressed, sealed
@@ -136,7 +138,52 @@ export function diskArchiveStore(root: string, key: Buffer): ArchiveStore {
   }
 }
 
+/** Object names in the hosting's bucket are encrypted, like Drive's, under the archive's own key. */
+export function archiveObjectNameKey(env: Record<string, string | undefined>): Buffer {
+  const master = env.TENANT_MASTER_KEY?.trim()
+  if (!master) throw new Error('TENANT_MASTER_KEY is required: archive object names are derived from it')
+  return Buffer.from(hkdfSync('sha256', Buffer.from(master, 'utf8'), Buffer.alloc(0), 'eigenEnterprise archive object name v1', 32))
+}
+
+/**
+ * The archive in the hosting's bucket (a company whose files live there): the same sealed bytes, added only. The
+ * control plane refuses to delete anything in this area. `disk` is read first, for documents archived before the
+ * server heard where its files belong.
+ */
+export function objectArchiveStore(objects: ObjectStore, disk: ArchiveStore, key: Buffer, nameKey: Buffer): ArchiveStore {
+  if (key.length !== 32) throw new Error('the archive blob key must be 32 bytes')
+  const nameOf = (sha: string) => objectNameOf(nameKey, sha)
+  const has = async (sha: string) => (await disk.has(sha)) || (await objects.head(nameOf(sha))) !== null
+  return {
+    has,
+    async put(bytes) {
+      const sha = sha256Hex(bytes)
+      const done = { sha256: sha, size: bytes.byteLength }
+      if (await has(sha)) return { ...done, existed: true }
+      const sealed = sealArchiveBlob(key, sha, bytes)
+      await objects.put(nameOf(sha), sealed, sealed.length)
+      return { ...done, existed: false }
+    },
+    async get(sha) {
+      if (await disk.has(sha)) return disk.get(sha)
+      const body = await objects.get(nameOf(sha))
+      if (!body) throw new Error(`archive blob ${sha} is not in the file storage`)
+      const parts: Buffer[] = []
+      for await (const c of body) parts.push(Buffer.from(c))
+      const plain = openArchiveBlob(key, sha, Buffer.concat(parts))
+      const actual = sha256Hex(plain)
+      if (actual !== sha) throw new Error(`archive blob ${sha} opened to bytes hashing to ${actual}: refusing to return them`)
+      return plain
+    },
+  }
+}
+
 /** The store at the configured location, sealed under TENANT_MASTER_KEY. */
 export function liveArchiveStore(env: Record<string, string | undefined> = process.env): ArchiveStore {
-  return diskArchiveStore(resolveArchiveStorageDir(env), archiveBlobKey(env))
+  const root = resolveArchiveStorageDir(env)
+  const key = archiveBlobKey(env)
+  const disk = diskArchiveStore(root, key)
+  const config = cloudFilesFromEnv(env)
+  if (!config) return disk
+  return objectArchiveStore(cloudObjectStore({ config, area: 'archive', stagingDir: join(root, 'staging') }), disk, key, archiveObjectNameKey(env))
 }

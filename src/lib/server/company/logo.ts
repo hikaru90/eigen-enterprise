@@ -5,7 +5,8 @@ import sharp from 'sharp'
 import { bareLogoType, isLogoType, LOGO_TYPE_LABEL, refuseLogoFile, type LogoType } from '$lib/company/identity'
 import { checkLogoCrop, type LogoCrop } from '$lib/company/logo-crop'
 import { m } from '$lib/paraglide/messages.js'
-import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, type BlobStore } from '$lib/server/drive-files/storage'
+import { fixedAreaBlobStore } from '$lib/server/drive-files/live-storage'
+import { resolveDriveStorageDir, type BlobStore } from '$lib/server/drive-files/storage'
 
 /**
  * The company logo (Settings → Company): PNG, JPEG, WebP or SVG, at most
@@ -182,6 +183,6 @@ export function resolveCompanyLogoDir(env: Record<string, string | undefined>): 
 let live: BlobStore | null = null
 
 export function companyLogoBlobs(env: Record<string, string | undefined> = process.env): BlobStore {
-  live ??= diskBlobStore(resolveCompanyLogoDir(env), driveBlobKey(env))
+  live ??= fixedAreaBlobStore('company', env)
   return live
 }

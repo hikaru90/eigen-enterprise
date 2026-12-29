@@ -48,7 +48,7 @@ export const POLL_SECONDS = { min: 15, max: 3600, default: 60 } as const
  * must leave every other field at its neutral value for that box. New features
  * are added here (append only), never repurposed.
  */
-export const FLEET_FEATURES = ['release', 'suspended', 'backup', 'platformAi', 'backupRequestedAt', 'escrowBackupKey', 'mail', 'domains', 'claims', 'hostedAddress', 'platformAiProvider', 'aiUsage', 'platformAiSearch', 'platformAiSearchLinkup', 'plan', 'supportPass', 'releasePlan', 'activity'] as const
+export const FLEET_FEATURES = ['release', 'suspended', 'backup', 'platformAi', 'backupRequestedAt', 'escrowBackupKey', 'mail', 'domains', 'claims', 'hostedAddress', 'platformAiProvider', 'aiUsage', 'platformAiSearch', 'platformAiSearchLinkup', 'plan', 'supportPass', 'releasePlan', 'activity', 'fileStorage'] as const
 export type FleetFeature = (typeof FLEET_FEATURES)[number]
 
 /**
@@ -446,6 +446,12 @@ const desiredKnown = {
    * (like `releasePlan` for `lastUpgrade`).
    */
   activity: z.boolean().optional(),
+  /**
+   * Feature `fileStorage`: where the company's files live, decided once when the company is made. 'cloud' = the
+   * hosting's bucket, one signed request at a time (os asks /api/files/v1 with its `domains` credential); 'disk' =
+   * the box's own disk. A box on 'cloud' never goes back: its files would no longer be found.
+   */
+  fileStorage: z.enum(['disk', 'cloud']).optional(),
 }
 
 export const desiredV1 = z.object(desiredKnown).strip()

@@ -1,6 +1,8 @@
 import type postgres from 'postgres'
 import { join } from 'node:path'
+import { cloudFilesFromEnv } from './cloud-files'
 import {
+  baseBlobStore,
   connectionFor,
   copyLocalBlobsToS3,
   driveBlobStoreFrom,
@@ -74,6 +76,14 @@ export function liveAreaBlobStore(area: string, env: Record<string, string | und
   })
 }
 
+/**
+ * A side area that never follows Settings → Drive storage (Brand's uploads, profile pictures, the logo): the disk
+ * under `<Drive storage dir>/<area>`, or the hosting's bucket on a company whose files live there.
+ */
+export function fixedAreaBlobStore(area: string, env: Record<string, string | undefined> = process.env): StagingBlobStore {
+  return baseBlobStore(env, join(resolveDriveStorageDir(env), area), area)
+}
+
 /** A side area's store through a given postgres handle (the company export). */
 export function areaBlobStoreVia(sql: postgres.Sql, area: string, env: Record<string, string | undefined> = process.env): StagingBlobStore {
   return driveBlobStoreFrom({ repo: pgDriveStorageRepo(() => sql), env, localRoot: join(resolveDriveStorageDir(env), area), objectsFor: liveObjectsFor, area })
@@ -116,6 +126,9 @@ export function createDriveStorageAdmin(deps: {
       const row = await deps.repo.read()
       const c = savedConnection(row, deps.env)
       if (!c) throw new Error('S3 storage is not configured for Drive: save and test the S3 settings first.')
+      if (cloudFilesFromEnv(deps.env)) {
+        throw new Error('This company’s earlier files are kept by its hosting, not on this server’s disk, so there is nothing to copy from here. They stay where they are and stay readable; new files go to your bucket.')
+      }
       if (!running) {
         const root = deps.localRoot()
         const local = diskBlobStore(root, driveBlobKey(deps.env))

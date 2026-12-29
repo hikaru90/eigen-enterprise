@@ -1,9 +1,8 @@
 import type { ExportFile } from './run'
 import type postgres from 'postgres'
-import { join } from 'node:path'
 import { liveArchiveStore } from '$lib/server/archive/store'
-import { areaBlobStoreVia, driveBlobStoreVia } from '$lib/server/drive-files/live-storage'
-import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, type BlobStore } from '$lib/server/drive-files/storage'
+import { areaBlobStoreVia, driveBlobStoreVia, fixedAreaBlobStore } from '$lib/server/drive-files/live-storage'
+import type { BlobStore } from '$lib/server/drive-files/storage'
 import { env } from '$lib/server/env/private-env'
 import { safeSegment } from './paths'
 import { DM_FILE } from './rules'
@@ -64,9 +63,7 @@ async function present(blobs: BlobStore, sha: string, what: string): Promise<() 
 }
 
 export async function* companyExportFiles(sql: postgres.Sql): AsyncIterable<ExportFile> {
-  const root = resolveDriveStorageDir(env)
-  const key = driveBlobKey(env)
-  // Drive's own blobs: the disk or, once S3 is saved, the bucket (live-storage.ts). The side stores stay on disk.
+  // Drive's own blobs: the disk or, once S3 is saved, the bucket (live-storage.ts). The side stores never follow that setting.
   const drive = driveBlobStoreVia(sql, env)
   const folders = await sql<DriveFolderRow[]>`SELECT id, parent_id, name FROM drive_folder WHERE trashed_at IS NULL`
   const live = await sql.unsafe<(DriveFileRow & { sha256: string })[]>(
@@ -113,7 +110,7 @@ export async function* companyExportFiles(sql: postgres.Sql): AsyncIterable<Expo
   ]
   for (const { store, query } of stores) {
     for (const { sha256 } of await sql.unsafe<{ sha256: string }[]>(query)) {
-      const open = await present(diskBlobStore(join(root, store), key), sha256, `${store} blob ${sha256}`)
+      const open = await present(fixedAreaBlobStore(store, env), sha256, `${store} blob ${sha256}`)
       yield { path: `blobs/${store}/${sha256}`, open }
     }
   }

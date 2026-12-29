@@ -1223,7 +1223,6 @@ export type _SdkConformanceCoworkersAvatar = [
 ]
 // ── drive step 2 (appended): the blob store (ctx.blobs) and the core's document readers (ctx.documents) ──
 // (Imports of this block sit here, appended; ES imports are hoisted. Stores are built on first use.)
-import { join as joinPath } from 'node:path'
 import * as CoreBlobStorage from '$lib/server/drive-files/storage'
 import * as CoreStorageConfig from '$lib/server/drive-files/storage-config'
 import * as CoreLiveStorage from '$lib/server/drive-files/live-storage'
@@ -1241,8 +1240,7 @@ export const officialSdkBlobs: Sdk.ModuleBlobs = {
   storageDir: () => CoreBlobStorage.resolveDriveStorageDir(process.env),
   driveStore: () => CoreLiveStorage.liveDriveBlobStore(process.env),
   areaStore: (area) => CoreLiveStorage.liveAreaBlobStore(area, process.env),
-  diskAreaStore: (area) =>
-    CoreBlobStorage.diskBlobStore(joinPath(CoreBlobStorage.resolveDriveStorageDir(process.env), area), CoreBlobStorage.driveBlobKey(process.env)),
+  diskAreaStore: (area) => CoreLiveStorage.fixedAreaBlobStore(area, process.env),
   sealPlainBlobs: (dir) => CoreBlobStorage.sealPlainBlobs(dir, CoreBlobStorage.driveBlobKey(process.env)),
   storageAdmin: () => CoreLiveStorage.liveDriveStorageAdmin(process.env),
   viewTokens: {

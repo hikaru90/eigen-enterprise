@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import sharp, { type Metadata } from 'sharp'
-import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, type BlobStore } from '$lib/server/drive-files/storage'
+import { fixedAreaBlobStore } from '$lib/server/drive-files/live-storage'
+import { resolveDriveStorageDir, type BlobStore } from '$lib/server/drive-files/storage'
 import { AVATAR_MIME, AVATAR_UPLOAD_MIMES, MAX_AVATAR_BYTES } from '$lib/profile/profile'
 
 /**
@@ -86,7 +87,7 @@ export function resolveAvatarStorageDir(env: Record<string, string | undefined>)
 let live: BlobStore | null = null
 
 export function avatarBlobs(env: Record<string, string | undefined> = process.env): BlobStore {
-  live ??= diskBlobStore(resolveAvatarStorageDir(env), driveBlobKey(env))
+  live ??= fixedAreaBlobStore('profile', env)
   return live
 }
 

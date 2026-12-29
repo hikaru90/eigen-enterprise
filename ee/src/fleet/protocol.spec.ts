@@ -329,6 +329,7 @@ describe('release plan (feature releasePlan)', () => {
   it('is appended after supportPass', () => {
     expect(FLEET_FEATURES.indexOf('releasePlan')).toBe(FLEET_FEATURES.indexOf('supportPass') + 1)
     expect(FLEET_FEATURES.indexOf('activity')).toBe(FLEET_FEATURES.indexOf('releasePlan') + 1)
+    expect(FLEET_FEATURES.indexOf('fileStorage')).toBe(FLEET_FEATURES.indexOf('activity') + 1)
   })
 
   it('desired.releasePlan is strict, nullable and optional; a version is x.y.z and the time an ISO time', () => {

@@ -269,9 +269,15 @@ export function s3BlobStore(opts: { objects: ObjectStore; prefix: string; key: B
  * it never lands on disk instead — and reads look in the bucket first, then on
  * disk. Removing clears both.
  */
-export function routedBlobStore(opts: { local: BlobStore; remote: StagingBlobStore }): StagingBlobStore {
-  const { local, remote } = opts
-  const holder = async (sha: string): Promise<BlobStore> => ((await remote.has(sha)) ? remote : local)
+export function routedBlobStore(opts: {
+  local: BlobStore
+  remote: StagingBlobStore
+  /** Where a read looks first; 'local' spares a server whose disk is (nearly) empty a round trip per read. */
+  readFirst?: 'remote' | 'local'
+}): StagingBlobStore {
+  const { local, remote, readFirst = 'remote' } = opts
+  const holder = async (sha: string): Promise<BlobStore> =>
+    readFirst === 'local' ? ((await local.has(sha)) ? local : remote) : (await remote.has(sha)) ? remote : local
   return {
     put: (bytes) => remote.put(bytes),
     stage: (source) => remote.stage(source),
@@ -279,7 +285,7 @@ export function routedBlobStore(opts: { local: BlobStore; remote: StagingBlobSto
     async *stream(sha) {
       yield* (await holder(sha)).stream(sha)
     },
-    has: async (sha) => (await remote.has(sha)) || (await local.has(sha)),
+    has: async (sha) => (readFirst === 'local' ? (await local.has(sha)) || (await remote.has(sha)) : (await remote.has(sha)) || (await local.has(sha))),
     async remove(sha) {
       await remote.remove(sha)
       await local.remove(sha)

@@ -4,6 +4,7 @@ import { open, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type postgres from 'postgres'
 import { decryptEnvelope, encryptEnvelope } from '$lib/server/crypto/envelope'
+import { cloudFilesFromEnv, cloudObjectStore } from './cloud-files'
 import { awsObjectStore, driveObjectNameKey, routedBlobStore, s3BlobStore, type ObjectStore, type S3BlobStore } from './s3-store'
 // The settings' shape and parser, the copy state and the view live in the official-module SDK
 // (contracts/sdk/official/blobs.ts): Drive's storage tools and the core share them.
@@ -168,6 +169,23 @@ export function s3StoreFor(
 }
 
 /**
+ * What this server keeps files in before any bucket of the company's own: its disk, or, on a hosted company whose
+ * files live with the hosting (EE_FILE_STORAGE=cloud), the hosting's bucket. There, new bytes go to the bucket only;
+ * the disk is still read, for what was written before the server heard where its files belong.
+ * `area`: the store's name at the hosting ('drive' for Drive's own files).
+ */
+export function baseBlobStore(env: Record<string, string | undefined>, localRoot: string, area: string, fetchImpl?: typeof fetch): StagingBlobStore {
+  const key = driveBlobKey(env)
+  const disk = diskBlobStore(localRoot, key)
+  const config = cloudFilesFromEnv(env)
+  if (!config) return disk
+  const stagingDir = join(localRoot, STAGING_DIR)
+  const objects = cloudObjectStore({ config, area, stagingDir, ...(fetchImpl ? { fetch: fetchImpl } : {}) })
+  const remote = s3BlobStore({ objects, prefix: '', key, nameKey: driveObjectNameKey(env), stagingDir })
+  return routedBlobStore({ local: disk, remote, readFirst: 'local' })
+}
+
+/**
  * Drive's blob store, choosing the backend on every call from the saved row:
  * the disk while it is local, the bucket (reads falling back to the disk)
  * once S3 is saved — no restart, every slot sees the switch on its next call.
@@ -186,8 +204,8 @@ export function driveBlobStoreFrom(deps: {
    */
   area?: string
 }): StagingBlobStore {
-  const disk = diskBlobStore(deps.localRoot, driveBlobKey(deps.env))
-  const local = deps.assertStorage ? limitedBlobStore(disk, deps.assertStorage) : disk
+  const base = baseBlobStore(deps.env, deps.localRoot, deps.area ?? 'drive')
+  const local = deps.assertStorage ? limitedBlobStore(base, deps.assertStorage) : base
   let cached: { version: string; store: StagingBlobStore } | null = null
   const current = async (): Promise<StagingBlobStore> => {
     const row = await deps.repo.read()

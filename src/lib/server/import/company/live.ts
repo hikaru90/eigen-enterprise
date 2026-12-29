@@ -14,8 +14,7 @@ import { companyDb } from '$lib/server/db'
 import type { AppDatabase } from '$lib/server/db/context'
 import { companyImport, type CompanyImportPerson, type CompanyImportProgress } from '$lib/server/db/kernel.schema'
 import type { UserJobQueue } from '$lib/server/db/schema'
-import { areaBlobStoreVia, driveBlobStoreVia } from '$lib/server/drive-files/live-storage'
-import { diskBlobStore, driveBlobKey, resolveDriveStorageDir } from '$lib/server/drive-files/storage'
+import { areaBlobStoreVia, driveBlobStoreVia, fixedAreaBlobStore } from '$lib/server/drive-files/live-storage'
 import { env } from '$lib/server/env/private-env'
 import { readCatalog, SYSTEM_SCHEMAS } from '$lib/server/export/company/catalog'
 import { planCompanyExport } from '$lib/server/export/company/plan'
@@ -329,14 +328,12 @@ async function liveImportPorts(sql: postgres.Sql, id: string, target: TargetCata
   const { encryptCompanyValueVia } = await import('$lib/server/crypto/tenant-encryption')
   const db = drizzle(sql, { schema }) as unknown as AppDatabase
   const uniques = await readUniqueKeys(sql)
-  const root = resolveDriveStorageDir(env)
-  const key = driveBlobKey(env)
   const stores: Record<string, { put(bytes: Uint8Array): Promise<{ sha256: string }> }> = {
     drive: driveBlobStoreVia(sql, env),
     'mail-assets': areaBlobStoreVia(sql, 'mail-assets', env),
-    'brand-social': diskBlobStore(join(root, 'brand-social'), key),
-    profile: diskBlobStore(join(root, 'profile'), key),
-    company: diskBlobStore(join(root, 'company'), key),
+    'brand-social': fixedAreaBlobStore('brand-social', env),
+    profile: fixedAreaBlobStore('profile', env),
+    company: fixedAreaBlobStore('company', env),
     archive: { put: (bytes) => liveArchiveStore(env).put(bytes) },
   }
   // Brain items whose content lost its vectors: their graph pass runs again once everything is in.

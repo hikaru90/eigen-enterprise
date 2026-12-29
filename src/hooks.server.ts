@@ -23,6 +23,7 @@ import { tenantUserAsyncLocal } from '$lib/server/db/tenant-context'
 import { E2E_HARNESS_SENTINEL, e2eHarness } from '$lib/server/e2e/harness-mode'
 import { assertHarnessRunAllowed } from '$lib/server/e2e/harness-run-key'
 import { domainsFromEnv } from '$lib/server/domains/env'
+import { cloudFilesFromEnv } from '$lib/server/drive-files/cloud-files'
 import { DRIVE_VIEW_PREFIX, driveViewUser } from '$lib/server/drive-view'
 import { errorReport, genericSentence } from '$lib/server/errors/report'
 import { activityRecorder, serverErrors } from '$lib/server/fleet/activity-live'
@@ -57,6 +58,8 @@ if (!building) {
   platformAiFromEnv()
   // Managed domains: both EE_DOMAINS_* or none; a partial set throws here (plan/managed-domains.md).
   domainsFromEnv()
+  // Company files with the hosting: EE_FILE_STORAGE is "cloud" or absent; "cloud" without EE_DOMAINS_* throws here.
+  cloudFilesFromEnv(process.env)
   logOpsStartupDiagnostics()
   // The live channel of open tabs (one web socket each): the process entry hands its upgrades over.
   registerLiveUpgrade()
