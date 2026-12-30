@@ -58,6 +58,9 @@ vi.mock('$lib/module-host/ports', async (orig) => ({
   },
 }))
 
+// The person's own "Disable mouse movement sharing" (user_preference.share_cursor).
+vi.mock('$lib/server/presence/cursor-sharing', () => ({ cursorSharing: async () => ({ get: async () => false }) }))
+
 // The sidebar's numbers and marks (shell.attention as the person): its own spec covers the reads.
 
 import { load } from './+layout.server'
@@ -115,6 +118,13 @@ describe('(nucleus) layout load', () => {
     expect(on.messagesUnread).toEqual({ cursor: 41, byConversation: { c1: 2, c2: 0 } })
     kernelHolder.kernel = await kernel([])
     expect(((await load(event({ id: 'owner' }))) as { messagesUnread?: unknown }).messagesUnread).toBeUndefined()
+  })
+
+  it('hands the person’s mouse movement sharing over only while Messages, which owns presence, is on', async () => {
+    kernelHolder.kernel = await kernel(['messages'])
+    expect(((await load(event({ id: 'owner' }))) as { cursorShared?: boolean }).cursorShared).toBe(false)
+    kernelHolder.kernel = await kernel([])
+    expect(((await load(event({ id: 'owner' }))) as { cursorShared?: boolean }).cursorShared).toBeUndefined()
   })
 
   it('does not stream the sidebar figures: a streamed answer would turn a page 404 into a 200 (the layout fetches them)', async () => {

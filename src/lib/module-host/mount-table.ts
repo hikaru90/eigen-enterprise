@@ -28,9 +28,11 @@ const loaded = new Map<string, LoadedModule>()
  */
 let settle: { resolve: () => void; reject: (err: unknown) => void }
 let settled = false
+let failure: unknown = null
 let ready = pending()
 function pending(): Promise<void> {
   settled = false
+  failure = null
   const p = new Promise<void>((resolve, reject) => {
     settle = {
       resolve: () => {
@@ -39,6 +41,7 @@ function pending(): Promise<void> {
       },
       reject: (err) => {
         settled = true
+        failure = err ?? new Error('the app boot failed')
         reject(err)
       },
     }
@@ -48,6 +51,11 @@ function pending(): Promise<void> {
 }
 export function officialModulesReady(): Promise<void> {
   return ready
+}
+/** Where the load stands right now, for the release gate (/api/health), which answers instead of waiting. */
+export function officialModulesState(): { state: 'loading' | 'ready' } | { state: 'failed'; error: unknown } {
+  if (!settled) return { state: 'loading' }
+  return failure === null ? { state: 'ready' } : { state: 'failed', error: failure }
 }
 export function markOfficialModulesReady(): void {
   settle.resolve()
@@ -97,6 +105,7 @@ export function clearLoadedModules(): void {
   loaded.clear()
   ready = Promise.resolve()
   settled = true
+  failure = null
 }
 
 const isUnder = (path: string, prefix: string): boolean => path === prefix || path.startsWith(`${prefix}/`)

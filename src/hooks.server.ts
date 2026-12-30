@@ -39,6 +39,7 @@ import { logOpsStartupDiagnostics } from '$lib/server/ops/startup-diagnostics'
 import { pluginHandle } from '$lib/server/plugins/handle'
 import { handleRouteRedirects } from '$lib/server/route-redirects'
 import { livePluginGateDeps } from '$lib/server/plugins/live'
+import { waitForModules } from '$lib/server/plugins/wait-for-modules'
 import { installPromptShutdown } from '$lib/server/shutdown'
 import { configuredMailTransport, configuredManagedMail } from './lib/core-modules/email/owlery/service'
 
@@ -340,7 +341,7 @@ const handlePlugins: Handle = building
  * GET /healthz (incident 2026-12-03, P0 step 8): answered first, before sign-in, locale and the
  * plugin gate, so it needs no session, renders no layout and touches no other pool. 200 { ok:
  * true } when a request-pool connection is reserved and answers `select 1` within 2 s; else 503
- * { ok: false, reason }. (`/api/health`, ee's release gate, stays as it is.)
+ * { ok: false, reason }. (`/api/health`, ee's release gate, also waits for the official modules.)
  */
 /**
  * The server's own errors (an HTTP 5xx answer, or a throw that becomes one) per UTC day, for the fleet's usage
@@ -373,6 +374,7 @@ export const handle: Handle = sequence(
   handleWellKnown,
   handleBetterAuth,
   handleCrossOriginOpenerPolicy,
+  waitForModules,
   handlePlugins,
   // Last, so sign-in and the plugin gate decide first, exactly as when these were page loads.
   handleRouteRedirects,
