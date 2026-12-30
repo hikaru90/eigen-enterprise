@@ -237,6 +237,8 @@ export function createBrowserTools(opts: { eventSink: EventSink; ports?: () => P
         "Carry out a step that sends, orders, books, changes, deletes, publishes or confirms something on the page open in your browser: action click, type (fills in `text` and presses Enter) or choose (`option`). `element` is the element's name exactly as the refused browser.click, browser.type or browser.choose gave it; another one is refused." + HOW_TO_ACT + OUT_OF_BOUNDS,
       auditClass: 'external',
       approvalRisk: 'external',
+      // One yes is for this one step, not for the next one on another site.
+      approvalAlways: true,
       inputSchema: commitInput,
       permission: { roles },
       activity: (input) => fact('activity_browser_commit', { site: hostOf((input as z.infer<typeof commitInput>).page) }),
@@ -262,6 +264,8 @@ export function createBrowserTools(opts: { eventSink: EventSink; ports?: () => P
       summary: 'Give a file from Drive (file_id, one you may read, at most 25 MB) to a file field or upload button on the page open in your browser.' + HOW_TO_ACT + OUT_OF_BOUNDS,
       auditClass: 'external',
       approvalRisk: 'external',
+      // One yes is for this one step, not for the next one on another site.
+      approvalAlways: true,
       inputSchema: uploadInput,
       permission: { roles },
       activity: (input) => fact('activity_browser_upload', { site: hostOf((input as z.infer<typeof uploadInput>).page) }),

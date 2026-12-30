@@ -57,6 +57,7 @@ describe('browser tools', () => {
     expect(Object.fromEntries(BROWSER_GATED_TOOLS.map((n) => [n, tools.get(n)!.approvalRisk]))).toEqual({
       'browser.click': 'internal', 'browser.type': 'internal', 'browser.choose': 'internal', 'browser.commit': 'external', 'browser.upload': 'external', 'browser.download': 'internal',
     })
+    expect([...tools.values()].filter((t) => t.approvalAlways).map((t) => t.name)).toEqual(['browser.commit', 'browser.upload'])
     for (const t of tools.values()) if (t.auditClass !== 'read') expect(t.activity, t.name).toBeDefined()
   })
 
