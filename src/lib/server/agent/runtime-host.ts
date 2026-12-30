@@ -10,7 +10,7 @@ import type { AgentRuntime } from '$lib/kernel/agent-runtime'
  * Not a port: a port answers to its provider's activation, and the agent's own tools module
  * (orchestrator) keeps its own switch; the runtime is there whenever the app runs.
  */
-export type AgentRuntimeHost = Pick<AgentRuntime, 'loadAgents' | 'dispatchAsAgent'>
+export type AgentRuntimeHost = Pick<AgentRuntime, 'loadAgents' | 'dispatchAsAgent' | 'limitsTools'>
 
 type Held = { runtime: AgentRuntimeHost | null; waiting: Array<(r: AgentRuntimeHost) => void> }
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { agentRuntime, clearAgentRuntime, provideAgentRuntime, withdrawAgentRuntime, type AgentRuntimeHost } from './runtime-host'
 
-const fake = (): AgentRuntimeHost => ({ loadAgents: async () => ({}) as never, dispatchAsAgent: async () => ({}) as never })
+const fake = (): AgentRuntimeHost => ({ limitsTools: true, loadAgents: async () => ({}) as never, dispatchAsAgent: async () => ({}) as never })
 
 afterEach(() => clearAgentRuntime())
 

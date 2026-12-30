@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { AgentConfig } from '$lib/kernel/agent'
-import type { AgentMetaTool, AgentMetaToolContext } from '$lib/kernel/agent-runtime'
+import type { AgentMetaTool, AgentMetaToolContext, AgentToolLimit } from '$lib/kernel/agent-runtime'
 import { KernelError } from '$lib/kernel/errors'
 import type { ActivationStore } from '$lib/kernel/modules'
 import type { KernelRegistry } from '$lib/kernel/registry'
@@ -28,7 +28,8 @@ import { executeCommand, validateParsedCommand, type CliCommandContext, type Cli
  * - `tool run` (and module / approvals commands, which are kernel tools) go
  *   through KernelRegistry.execute: the same activation gate, role check,
  *   approval gate, input validation, audit and RLS scope as a direct call;
- * - the agent's tool scope holds (a guarded registry view refuses tools outside it);
+ * - the agent's tool scope holds (a guarded registry view refuses tools outside it), and so does
+ *   the run's own limit (AgentMetaToolContext.mayRun), for every command;
  * - discovery shows only tools within the person's reach (a search is narrowed
  *   to the agent's tool scope here, whatever the model asks for);
  * - errors are thrown, so the engine turns them into the same structured tool
@@ -105,10 +106,10 @@ async function runEe(deps: EeAgentToolDeps, rawInput: unknown, ctx: AgentMetaToo
   const inScope = (tool: Pick<ToolDescriptor, 'module'>) =>
     ctx.toolScope === 'all' || ctx.toolScope.modules.includes(tool.module)
   const mayRun = (tool: ToolDescriptor) =>
-    inScope(tool) && tool.permission.roles.some((role) => ctx.principal.roles.includes(role))
+    inScope(tool) && (ctx.mayRun?.(tool) ?? true) && tool.permission.roles.some((role) => ctx.principal.roles.includes(role))
 
   const commandCtx: CliCommandContext = {
-    registry: scopeGuarded(deps.registry, ctx.toolScope),
+    registry: scopeGuarded(deps.registry, ctx.toolScope, ctx.mayRun),
     activations: deps.activations,
     principal: ctx.principal,
     requestId: ctx.requestId,
@@ -149,7 +150,7 @@ function parseEeWords(words: string[], input: Record<string, unknown> | undefine
  * tool search is discovery, like `tool list`: it runs whatever the scope, and
  * only ever ranks tools inside it (its `modules` narrowed to the scope).
  */
-function scopeGuarded(registry: KernelRegistry, scope: AgentConfig['toolScope']): CliRegistry {
+function scopeGuarded(registry: KernelRegistry, scope: AgentConfig['toolScope'], mayRun?: AgentToolLimit): CliRegistry {
   const inScope = (tool: Pick<ToolDescriptor, 'module'>) => scope === 'all' || scope.modules.includes(tool.module)
   return {
     execute: async (name, input, toolCtx) => {
@@ -157,6 +158,9 @@ function scopeGuarded(registry: KernelRegistry, scope: AgentConfig['toolScope'])
       const tool = registry.get(name)
       if (tool && !inScope(tool)) {
         throw new KernelError('permission_denied', `${name} is outside this agent’s tool scope`)
+      }
+      if (tool && mayRun && !mayRun(tool)) {
+        throw new KernelError('permission_denied', `${name} is not available in this run: nobody asked for it, so it may only read and prepare drafts`)
       }
       return registry.execute(name, input, toolCtx)
     },

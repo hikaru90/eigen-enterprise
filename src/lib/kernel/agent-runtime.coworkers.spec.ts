@@ -415,4 +415,34 @@ describe('AgentRuntime — registering many agents (register / replace / unregis
     ])
     expect(JSON.parse(JSON.stringify(summaries))).toEqual(summaries)
   })
+
+  it('a run’s own limit (mayRun) takes a tool out of the listing, and running it by name is refused', async () => {
+    const seenLimits: unknown[] = []
+    const fx = await activeFixture({
+      engineRun: async (_s, _i, ctx) => {
+        fx.contexts.push(ctx)
+        await expect(ctx.executeTool('memory.read', {})).rejects.toMatchObject({ code: 'tool_not_offered' })
+        return 'done'
+      },
+    })
+    fx.runtime.registerAgent(coworker('coworker-marketing', marketing))
+    expect(fx.runtime.limitsTools).toBe(true)
+    await fx.runtime.dispatchAsAgent('coworker-marketing', 's', 'hello', undefined, {
+      mayRun: (t) => {
+        seenLimits.push([t.name, t.module, t.auditClass])
+        return false
+      },
+    })
+    expect(fx.contexts[0].listTools()).toEqual([])
+    expect(seenLimits).toContainEqual(['memory.read', 'memory', 'read'])
+    expect(fx.seen).toEqual([])
+  })
+
+  it('the limit is the run’s alone: the next dispatch without one has the whole surface again', async () => {
+    const fx = await activeFixture()
+    fx.runtime.registerAgent(coworker('coworker-marketing', marketing))
+    await fx.runtime.dispatchAsAgent('coworker-marketing', 's', 'one', undefined, { mayRun: () => false })
+    await fx.runtime.dispatchAsAgent('coworker-marketing', 's', 'two', undefined, {})
+    expect(fx.contexts[1].listTools().map((t) => t.name)).toEqual(['memory.read'])
+  })
 })

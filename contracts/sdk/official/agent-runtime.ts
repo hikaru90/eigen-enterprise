@@ -57,10 +57,14 @@ export type ModuleAgentDispatchOptions = {
   loopEngine?: string
   ownerText?: string
   turnId?: string
+  /** Limits what this run may call: a tool it answers false for is neither offered nor run, also not through `ee`. */
+  mayRun?: (tool: { name: string; module: string; auditClass: 'read' | 'mutate' | 'external' }) => boolean
 }
 
 /** The process's agent runtime as a module drives it (kernel AgentRuntime: loadAgents, dispatchAsAgent). */
 export type ModuleAgentRuntime = {
+  /** True when this core holds `mayRun`; a module that needs the limit refuses to dispatch without it. */
+  limitsTools?: true
   loadAgents(source: ModuleAgentSource): Promise<{ registered: string[]; replaced: string[]; unregistered: string[] }>
   /** Runs one turn as the agent itself; resolves with its reply text. No stream sinks: a module's turn posts its own reply. */
   dispatchAsAgent(agentId: string, sessionId: string, input: string, sinks: undefined, options: ModuleAgentDispatchOptions): Promise<string>
