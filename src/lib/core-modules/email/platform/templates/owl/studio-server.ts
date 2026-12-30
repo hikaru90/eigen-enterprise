@@ -6,12 +6,14 @@
  */
 import { parseDocument, parseFragment, serialize, walkElements, type Element } from './parser'
 import type { Document, Node } from 'linkedom'
-import { slotsFromFragment } from './slots'
+import { applySlotValues, slotsFromFragment } from './slots'
+import { resolveMarkdownLinkColors } from './markdown'
+import { placeholderVault } from './placeholders'
 import { OWL_BASE_LAYOUT } from './starters'
 import { OWL } from './format'
 import { gradientPinColor, normalizeHexColor, parseStyleDecls } from './style'
 import { newSectionId, type OwlDoc, type OwlSection } from './studio'
-import type { OwlIssue, OwlSlot } from './format'
+import type { OwlIssue, OwlSlot, OwlSlotValues } from './format'
 import { renderOwlDocHtml } from './render-doc'
 
 export type OwlSectionSlots = Record<string, OwlSlot[]>
@@ -245,6 +247,35 @@ export function mergeEditedHtmlIntoOwlDoc(doc: OwlDoc, editedHtml: string): OwlD
     return section
   })
   return { ...doc, sections }
+}
+
+/**
+ * The doc with this email's words, links and pictures written into its sections instead of kept beside them, for an
+ * edit that rewrites the HTML itself. Show/hide switches stay switches.
+ */
+export function withWordsWritten(doc: OwlDoc, tokens: Record<string, string> = {}): OwlDoc {
+  const texts = Object.values(doc.slotValues).filter((v): v is string => typeof v === 'string')
+  const vault = placeholderVault([...doc.sections.map((s) => s.html), ...texts])
+  const left = { ...doc.slotValues }
+  const sections = doc.sections.map((section) => {
+    const parsed = parseDocument(`<!DOCTYPE html><html><head></head><body>${vault.protect(section.html)}</body></html>`)
+    const values: OwlSlotValues = {}
+    for (const el of walkElements(parsed.body as Element)) {
+      const name = el.getAttribute(OWL.slot)
+      const id = el.getAttribute(OWL.id)
+      if (!name || !id || el.getAttribute(OWL.slotType) === 'boolean') continue
+      const value = doc.slotValues[id] ?? doc.slotValues[name]
+      if (typeof value !== 'string') continue
+      values[id] = vault.protect(value)
+      delete left[id]
+      delete left[name]
+    }
+    if (Object.keys(values).length === 0) return section
+    applySlotValues(parsed, values, resolveMarkdownLinkColors(tokens))
+    const html = [...(parsed.body as Element).childNodes].map((n) => serialize(n)).join('')
+    return { ...section, html: vault.restore(html, (placeholder) => placeholder) }
+  })
+  return { ...doc, sections, slotValues: left }
 }
 
 export type ComponentPiScope = 'element' | 'section'

@@ -63,6 +63,16 @@ export function remintFragmentIds(html: string, reserved: Set<string>): string {
   return [...doc.body.childNodes].map((n) => serialize(n)).join('')
 }
 
+/**
+ * The doc with every element addressable: a section straight from the library carries no element ids, and words are
+ * kept per element. Sections that have ids keep them.
+ */
+export function withElementIds(doc: OwlDoc): OwlDoc {
+  const reserved = owlIdsIn(doc.shell)
+  for (const s of doc.sections) for (const id of owlIdsIn(s.html)) reserved.add(id)
+  return { ...doc, sections: doc.sections.map((s) => (owlIdsIn(s.html).size > 0 ? s : { ...s, html: remintFragmentIds(s.html, reserved) })) }
+}
+
 /** The sections of a doc taken from saved section `key`. */
 export function sectionsUsing(doc: OwlDoc, key: string): OwlSection[] {
   return doc.sections.filter((s) => s.key === key)

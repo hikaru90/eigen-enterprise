@@ -157,11 +157,12 @@ describe('OwlAi', () => {
   })
 
   /** The library as the studio has it, with the answers of the decision model by what is asked. */
-  const composing = (answers: { kind: string; stated?: string[]; own?: string }, write: (allowed: string[]) => Record<string, unknown>) => {
+  const composing = (answers: { kind: string; language?: string; stated?: string[]; own?: string }, write: (allowed: string[]) => Record<string, unknown>) => {
     const { deps, calls } = fakeDeps()
     deps.pick = async <I>(kind: AnyDecisionKind, input: I) => {
       calls.pick.push({ kind: kind.id, input })
       if (kind.id === 'email.compose_kind') return answers.kind
+      if (kind.id === 'email.compose_language') return answers.language ?? 'en'
       if (kind.id === 'email.compose_section') return answers.own ?? COMPOSE_NONE
       throw new Error(`unexpected pick ${kind.id}`)
     }
@@ -182,7 +183,7 @@ describe('OwlAi', () => {
   it('compose: closed questions about the request, a laid-out email, the chat model writes its copy', async () => {
     const { deps, calls } = composing({ kind: 'news', stated: ['action'] }, () => ({ subject: 'Summaries', preheader: 'After every call', slots: { headline: 'Your calls write themselves up' } }))
     const out = await new OwlAi(deps).compose(ask, { userId: 'u1' })
-    expect(calls.pick.map((p) => p.kind)).toEqual(['email.compose_kind', 'email.compose_stated'])
+    expect(calls.pick.map((p) => p.kind)).toEqual(['email.compose_kind', 'email.compose_language', 'email.compose_stated'])
     expect(out.doc.sections.map((s) => s.key)).toEqual(['masthead', 'opener-colour', 'body-text', 'button', 'footer'])
     expect(out).toMatchObject({ subject: 'Summaries', preheader: 'After every call' })
     expect(Object.values(out.doc.slotValues)).toEqual(['Your calls write themselves up'])
@@ -208,6 +209,26 @@ describe('OwlAi', () => {
     expect(out.doc.sections.map((s) => s.key)).toEqual(['masthead', 'opener-picture', 'body-text', 'saved-1', 'button', 'footer'])
     expect(Object.values(out.doc.slotValues)).toEqual([picture])
     expect(calls.write[0]!.messages.at(-1)!.content).toContain(`- ${picture}`)
+  })
+
+  it('compose: the writer is told the language; one it has no name for follows the request', async () => {
+    const told = async (language: string) => {
+      const { deps, calls } = composing({ kind: 'news', language }, () => ({ slots: {} }))
+      await new OwlAi(deps).compose(ask, { userId: 'u1' })
+      return calls.write[0]!.messages[0]!.content
+    }
+    expect(await told('de')).toContain('Write every word of the email in German')
+    expect(await told('other')).toContain('Write in the language of what the person asks for.')
+  })
+
+  it('edit: changes the words typed so far, not the example under them, and what it writes is what shows', async () => {
+    const { deps, calls } = fakeDeps({ write: [TEXT.replace('Hello', 'Hi {{ firstName | "there" }}')] })
+    const doc = { ...makeDoc([{ id: 'b', key: 'text', label: 'Text', html: TEXT }]), slotValues: { w4: 'A **long** hello {{ firstName | "there" }}' } }
+    const out = await new OwlAi(deps).edit({ doc, instruction: 'Shorter', templateName: 'W', subject: 'S', sectionId: 'b' }, { userId: 'u1' })
+    expect(calls.write[0]!.messages[1]!.content).toContain('<strong')
+    expect(calls.write[0]!.messages[1]!.content).toContain('{{ firstName | "there" }}')
+    expect(out.doc.slotValues).toEqual({})
+    expect(out.doc.sections[0]!.html).toContain('>Hi {{ firstName')
   })
 
   it('compose: an address in the request always gets its button', async () => {

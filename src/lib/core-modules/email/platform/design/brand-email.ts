@@ -20,6 +20,8 @@ export type BrandEmail = {
   voice: string | null
   /** Colours the design system keeps for one use (a marker, a badge): no section gets them as its background. */
   reservedColors: string[]
+  /** The logo its email parts show, where a mail can load it; null when they show none. */
+  logo?: string | null
 }
 
 const section = z.object({ id: z.string(), name: z.string(), use: z.string(), html: z.string() })
@@ -32,6 +34,8 @@ export const brandEmailAnswer = z.object({
   rules: z.object({ always: z.array(rule), never: z.array(rule) }),
   voice: z.string().nullable(),
   colors: z.array(z.object({ value: z.string(), only: z.array(z.string()).optional() })),
+  /** Which of its files its parts show (`asset:<name>`) and as what. */
+  pictures: z.array(z.object({ use: z.string(), kind: z.string() })).optional(),
 })
 export type BrandEmailAnswer = z.infer<typeof brandEmailAnswer>
 
@@ -51,6 +55,7 @@ export function brandEmailOf(answer: BrandEmailAnswer, pictures: ReadonlyMap<str
     })
   // Marked as the brand's, so a part never takes the place of a studio section of the same name.
   const key = (id: string) => `brand-${id}`
+  const logo = (answer.pictures ?? []).filter((p) => p.kind === 'logo').map((p) => pictures.get(p.use.replace(/^asset:/, ''))).find((p) => p !== undefined)
   const uses = new Map(answer.sections.map((s) => [s.id, s.use]))
   return {
     name: answer.name,
@@ -60,6 +65,7 @@ export function brandEmailOf(answer: BrandEmailAnswer, pictures: ReadonlyMap<str
     rules: { always: answer.rules.always.map((r) => r.text), never: answer.rules.never.map((r) => r.text) },
     voice: answer.voice,
     reservedColors: answer.colors.filter((c) => c.only && c.only.length > 0).map((c) => c.value),
+    logo: logo ?? null,
   }
 }
 

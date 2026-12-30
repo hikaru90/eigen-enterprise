@@ -60,7 +60,8 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
     if (t.format !== 'owl') throw new Error(`“${t.name}” is ${t.format.toUpperCase()}, not a builder email (format owl).`)
     const read = readOwlDoc(t.body)
     if (!read.ok) throw new Error(`The builder document of “${t.name}” is broken: ${read.reason}`)
-    return { t, doc: read.doc }
+    const { withElementIds } = await import('../templates/owl/section-library')
+    return { t, doc: withElementIds(read.doc) }
   }
   /** Saves a builder email's new doc (and subject), keeping everything else. */
   const saveOwl = async (t: Awaited<ReturnType<typeof owlTemplate>>['t'], doc: Parameters<typeof serializeOwlDoc>[0], subject?: string) =>

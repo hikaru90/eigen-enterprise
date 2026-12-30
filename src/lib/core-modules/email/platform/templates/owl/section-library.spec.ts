@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { OWL } from './format'
-import { keyOwlSectionRoot, owlIdsIn, reapplySavedSection, remintFragmentIds, savedSectionProblem } from './section-library'
+import { keyOwlSectionRoot, owlIdsIn, reapplySavedSection, remintFragmentIds, savedSectionProblem, withElementIds } from './section-library'
 import { slotsFromFragment } from './slots'
 import type { OwlDoc } from './studio'
 
@@ -69,5 +69,17 @@ describe('reapplySavedSection', () => {
   it('leaves a doc that never took the section alone', () => {
     const other = { ...doc, sections: [doc.sections[1]!] }
     expect(reapplySavedSection(other, SAVED_ID, base)).toEqual({ doc: other, replaced: 0 })
+  })
+})
+
+describe('withElementIds', () => {
+  it('gives sections from the library their element ids, all different, and leaves the others alone', () => {
+    const bare = SECTION.replace(/ data-owl-id="[^"]+"/g, '')
+    const doc: OwlDoc = { owl: 'v1', shell: '<body data-owl-id="w9"></body>', sections: [{ id: 'a', key: 'heading', label: 'A', html: bare }, { id: 'b', key: 'heading', label: 'B', html: SECTION }, { id: 'c', key: 'heading', label: 'C', html: bare }], preheader: '', slotValues: {} }
+    const out = withElementIds(doc)
+    expect(out.sections[1]!.html).toBe(SECTION)
+    const ids = out.sections.flatMap((s) => slotsFromFragment(s.html).map((x) => x.owlId))
+    expect(ids.every(Boolean)).toBe(true)
+    expect(new Set(ids).size).toBe(3)
   })
 })

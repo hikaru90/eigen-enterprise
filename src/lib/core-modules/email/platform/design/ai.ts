@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { AiTaskId } from '$lib/ai-usage/tasks'
 import type { AnyDecisionKind } from '$lib/server/decisions/kind'
 import type { ChatMessage } from '$lib/server/llm/llm-client'
-import { COMPOSE_FACTS, COMPOSE_KINDS, COMPOSE_NONE, emailComposeKind, emailComposeSection, emailComposeStated, type ComposeFact, type ComposeSectionInput, type ComposeStatedInput } from '../../decision-kinds'
+import { COMPOSE_FACTS, COMPOSE_KINDS, COMPOSE_LANGUAGES, COMPOSE_NONE, emailComposeKind, emailComposeLanguage, emailComposeSection, emailComposeStated, type ComposeFact, type ComposeSectionInput, type ComposeStatedInput } from '../../decision-kinds'
 import { OWL } from '../templates/owl/format'
 import { parseFragment, walkElements, type Element } from '../templates/owl/parser'
 import { renderOwlMarkupHtml } from '../templates/owl/render-doc'
@@ -18,6 +18,7 @@ import {
   extractComponentPiFragment,
   extractSectionPiFragment,
   mergeEditedHtmlIntoOwlDoc,
+  withWordsWritten,
   type ComponentPiScope,
 } from '../templates/owl/studio-server'
 import { newSectionId, type OwlDoc } from '../templates/owl/studio'
@@ -230,6 +231,8 @@ export function buildCopyMessages(input: {
   pictures?: string[]
   /** Words the email already has around it (its first line, its footer): said again in the email's language. */
   standing?: Array<{ name: string; text: string }>
+  /** The language the email is in, by its English name. */
+  language?: string
   design: OwlAiDesign
 }): ChatMessage[] {
   const keys = copyKeys(input.contexts)
@@ -239,7 +242,10 @@ export function buildCopyMessages(input: {
     'Rules:',
     '- Use ONLY the slot names listed under Allowed slots; any other key is rejected.',
     '- text slots take Markdown (**bold**, *italic*, [links](https://…), lists); keep paragraphs to 1–3 sentences, one clear call to action. Headlines, titles, labels and buttons are a few plain words without Markdown.',
-    '- Write in the language of what the person asks for. Every section says something new: never repeat a sentence.',
+    input.language
+      ? `- Write every word of the email in ${input.language}: subject, preheader and all slots, whatever language the company’s own texts below are in.`
+      : '- Write in the language of what the person asks for.',
+    '- Every section says something new: never repeat a sentence.',
     '- Only facts from the request, the email and the company’s own notes. Leave out what you do not know; invent no numbers, dates, names, prices or quotes.',
     '- The headline names the one thing the email is about: whoever reads only the headline knows it.',
     '- The company’s rules, voice and brand text say HOW to write. Their examples and claims are not news: never put one into the email unless the request is about it.',
@@ -334,7 +340,7 @@ export class OwlAi {
 
   /** Writes the copy of an email's slots (or one section's). Does not save. */
   async writeCopy(
-    input: { doc: OwlDoc; templateName: string; subject: string; prompt: string; sectionId?: string; description?: string; pictures?: string[]; /** Sections that stand (logo line, footer): only their words are translated. */ frame?: string[] },
+    input: { doc: OwlDoc; templateName: string; subject: string; prompt: string; sectionId?: string; description?: string; pictures?: string[]; /** Sections that stand (logo line, footer): only their words are translated. */ frame?: string[]; language?: string },
     run: OwlAiRun,
   ): Promise<{ copy: OwlCopy; doc: OwlDoc }> {
     const emit = run.emit ?? (() => {})
@@ -361,6 +367,7 @@ export class OwlAi {
       prompt: input.prompt,
       ...(input.pictures?.length ? { pictures: input.pictures } : {}),
       ...(standing.length ? { standing } : {}),
+      ...(input.language ? { language: input.language } : {}),
       design,
     })
     emit({ type: 'system', content: messages[0]!.content })
@@ -403,6 +410,8 @@ export class OwlAi {
     const own = ownSections(input.library, layout)
     // One call after the other, the facts together in one: each call holds a database connection while it waits.
     const kind = await this.deps.pick(emailComposeKind, { description }, run.userId)
+    const spoken = await this.deps.pick(emailComposeLanguage, { description }, run.userId)
+    const language: string | undefined = (COMPOSE_LANGUAGES as Record<string, string>)[spoken]
     const optional = optionalParts(input.library, layout)
     const looked: ComposeStatedInput[] = [
       ...Object.entries(COMPOSE_FACTS).map(([about, what]) => ({ description, about, what })),
@@ -438,7 +447,7 @@ export class OwlAi {
     }
     // The logo and the footer are the company's: no picture, name, address or legal line is written anew there.
     const frame = doc.sections.filter((s, i) => (i === 0 && !hasHeadline(s)) || isFooterSection(s)).map((s) => s.id)
-    const out = await this.writeCopy({ doc, templateName: input.templateName, subject: input.subject, prompt: description, frame, ...(pictures.length ? { pictures } : {}) }, run)
+    const out = await this.writeCopy({ doc, templateName: input.templateName, subject: input.subject, prompt: description, frame, ...(language ? { language } : {}), ...(pictures.length ? { pictures } : {}) }, run)
     return { doc: out.doc, ...(out.copy.subject ? { subject: out.copy.subject } : {}), ...(out.copy.preheader ? { preheader: out.copy.preheader } : {}), ignored: out.copy.ignored }
   }
 
@@ -511,26 +520,28 @@ export class OwlAi {
     const instruction = input.instruction.trim()
     if (!instruction) throw new OwlAiError('Say what to change.')
     const design = await this.deps.design()
+    // The words typed so far stand in the HTML the model changes; kept beside it they would cover what it writes.
+    const now = withWordsWritten(input.doc, design.tokens)
     let part: 'section' | 'element' | 'email'
     let html: string
     let apply: (edited: string) => OwlDoc
     let rule: string
     if (input.sectionId) {
-      const fragment = extractSectionPiFragment(input.doc, input.sectionId)
+      const fragment = extractSectionPiFragment(now, input.sectionId)
       part = 'section'
       html = fragment.html
-      apply = (edited) => applySectionPiEdit(input.doc, input.sectionId!, edited)
+      apply = (edited) => applySectionPiEdit(now, input.sectionId!, edited)
       rule = SECTION_RULE
     } else if (input.owlId) {
-      const fragment = extractComponentPiFragment(input.doc, input.owlId, input.scope ?? 'element')
+      const fragment = extractComponentPiFragment(now, input.owlId, input.scope ?? 'element')
       part = fragment.scope === 'section' ? 'section' : 'element'
       html = fragment.html
-      apply = (edited) => applyComponentPiEdit(input.doc, input.owlId!, fragment.scope, edited)
+      apply = (edited) => applyComponentPiEdit(now, input.owlId!, fragment.scope, edited)
       rule = fragment.scope === 'section' ? SECTION_RULE : ELEMENT_RULE
     } else {
       part = 'email'
-      html = renderOwlMarkupHtml(input.doc, { tokens: design.tokens }).html
-      apply = (edited) => mergeEditedHtmlIntoOwlDoc(input.doc, edited)
+      html = renderOwlMarkupHtml(now, { tokens: design.tokens }).html
+      apply = (edited) => mergeEditedHtmlIntoOwlDoc(now, edited)
       rule = EMAIL_RULE
     }
     const session = input.sessionId ? editSessions.get(input.sessionId) : undefined
