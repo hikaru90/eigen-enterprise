@@ -89,7 +89,17 @@
     {
       "module": "calendar",
       "payload": null,
+      "type": "calendar.call_cancelled"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
       "type": "calendar.call_guests_invited"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
+      "type": "calendar.call_moved"
     },
     {
       "module": "calendar",
@@ -110,6 +120,11 @@
       "module": "calendar",
       "payload": null,
       "type": "calendar.event_deleted"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
+      "type": "calendar.event_responded"
     },
     {
       "module": "calendar",

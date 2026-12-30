@@ -15,6 +15,15 @@ import type { Ground } from '../templates/owl/sections'
 /** Room for a whole email's HTML (the gateway's default budget is for short answers). */
 const WRITE_MAX_TOKENS = 16_000
 
+/**
+ * A model call reads and logs through `getDb()`. The builder streams its answer, so its calls run after the request
+ * has given its handle back: then each call gets one of its own, as the person who asked.
+ */
+async function asPerson<T>(userId: string, call: () => Promise<T>): Promise<T> {
+  const { appDbAsyncLocal, withDbUser } = await import('$lib/server/db')
+  return appDbAsyncLocal.getStore() ? call() : withDbUser(userId, () => call())
+}
+
 export const liveOwlAiDeps: OwlAiDeps = {
   write: async (input) => {
     const [{ llmChatCompletionStream, chatCompletionText }, { onCompanyProvider }] = await Promise.all([
@@ -22,21 +31,23 @@ export const liveOwlAiDeps: OwlAiDeps = {
       import('$lib/server/llm/company-provider'),
     ])
     const body = await onCompanyProvider(() =>
-      llmChatCompletionStream({
-        userId: input.userId,
-        messages: input.messages,
-        task: input.task,
-        maxTokens: WRITE_MAX_TOKENS,
-        ...(input.json ? { responseFormat: 'json_object' as const } : {}),
-        ...(input.signal ? { signal: input.signal } : {}),
-        onDelta: (delta) => input.onDelta(delta),
-      }),
+      asPerson(input.userId, () =>
+        llmChatCompletionStream({
+          userId: input.userId,
+          messages: input.messages,
+          task: input.task,
+          maxTokens: WRITE_MAX_TOKENS,
+          ...(input.json ? { responseFormat: 'json_object' as const } : {}),
+          ...(input.signal ? { signal: input.signal } : {}),
+          onDelta: (delta) => input.onDelta(delta),
+        }),
+      ),
     )
     return chatCompletionText(body)
   },
   pick: async <I>(kind: AnyDecisionKind, input: I, userId: string) => {
     const [{ decide }, { onCompanyProvider }] = await Promise.all([import('$lib/server/decisions/decide'), import('$lib/server/llm/company-provider')])
-    const r = await onCompanyProvider(() => decide(kind, input, { requestedBy: userId, judge: { none: true } }))
+    const r = await onCompanyProvider(() => asPerson(userId, () => decide(kind, input, { requestedBy: userId, judge: { none: true } })))
     if (r.outcome !== 'decided') throw new Error(`The decision ${kind.id} gave no answer (${r.outcome}).`)
     return r.choice
   },
