@@ -11,7 +11,7 @@ import { isAiTaskId } from '$lib/ai-usage/tasks'
 import { INVOICE_DECISION_KINDS } from './locked-decision-kinds/business-ledger'
 import { CALENDAR_DECISION_KINDS } from './locked-decision-kinds/calendar'
 import { CALLS_DECISION_SPECS } from './locked-decision-kinds/calls'
-import { COWORKER_EVENT_MINE_DEF, COWORKER_REPLY_DUE_DEF } from './locked-decision-kinds/coworkers'
+import { COWORKER_EVENT_MINE_DEF, COWORKER_EVENT_TELL_DEF, COWORKER_REPLY_DUE_DEF } from './locked-decision-kinds/coworkers'
 import { driveFolderFit } from './locked-decision-kinds/drive'
 import { SEARCH_CONSOLE_DECISION_KINDS } from './locked-decision-kinds/search-console'
 import { MESSAGE_AREA as SUPPORT_MESSAGE_AREA_DEF, SUPPORT_DECISION_KINDS } from './locked-decision-kinds/support'
@@ -37,6 +37,7 @@ export const websitePageAudience = sdkKind(WEBSITE_PAGE_AUDIENCE_DEF)
 /** co-workers is on the SDK: its kind is a plain spec, made a kind by the shared sdkKind. */
 export const coworkerEventMine = sdkKind(COWORKER_EVENT_MINE_DEF as unknown as DecisionKindSpecFull<unknown, string>)
 /** co-workers: does a person's message to a co-worker call for its reply (wish 7232634b). */
+export const coworkerEventTell = sdkKind(COWORKER_EVENT_TELL_DEF as unknown as DecisionKindSpecFull<unknown, string>)
 export const coworkerReplyDue = sdkKind(COWORKER_REPLY_DUE_DEF as unknown as DecisionKindSpecFull<unknown, string>)
 
 /**
@@ -65,4 +66,4 @@ export const supportMessageArea = sdkKind(SUPPORT_MESSAGE_AREA_DEF as unknown as
 /** The Business ledger: what Clef proposes on invoices (copy: modules/locked-decision-kinds/business-ledger.ts). */
 export const INVOICE_KINDS = INVOICE_DECISION_KINDS.map((spec) => sdkKind(spec as unknown as DecisionKindSpecFull<unknown, string>))
 
-export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, coworkerReplyDue, memoryInputRoute, memoryThoughtCategory, memoryThoughtEditIntent, tracesTraceValue, DRIVE_FOLDER_FIT, memoryWorthKeeping, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_KINDS, ...CALLS_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_KINDS, ...SEARCH_CONSOLE_KINDS, ...SUPPORT_KINDS, supportMessageArea, ...INVOICE_KINDS, ...DATE_DECISION_KINDS])
+export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, coworkerEventTell, coworkerReplyDue, memoryInputRoute, memoryThoughtCategory, memoryThoughtEditIntent, tracesTraceValue, DRIVE_FOLDER_FIT, memoryWorthKeeping, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_KINDS, ...CALLS_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_KINDS, ...SEARCH_CONSOLE_KINDS, ...SUPPORT_KINDS, supportMessageArea, ...INVOICE_KINDS, ...DATE_DECISION_KINDS])

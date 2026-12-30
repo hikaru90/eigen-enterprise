@@ -679,9 +679,11 @@ export const UI_PARITY: Record<string, UiParity> = {
   // Settings → Co-workers and the org chart (plan/phase-ai-coworkers.md C5): clients of coworkers.* / org.*.
   // C6: rhythms (Settings → Co-workers) and the Needs-you Got it (posted from the dashboard to the profile).
   '/(nucleus)/settings/org/[id] ?/noticeSeen': tool('coworkers.notice_seen'),
-  // C7: "Would pick up" on a co-worker's profile — which events it notices, and a person's mark on a shadow decision.
+  // C7: "Would pick up" on a co-worker's profile — which sources it notices, a person's mark on a decision, "Not useful" on something it noticed, and stopping an open job.
   '/(nucleus)/_embed/coworkers/seat-runs ?/eventSubscriptions': tool('coworkers.event_subscriptions_set'),
+  '/(nucleus)/_embed/coworkers/seat-runs ?/jobStop': tool('coworkers.job_stop'),
   '/(nucleus)/_embed/coworkers/seat-runs ?/labelDecision': tool('decisions.label'),
+  '/(nucleus)/_embed/coworkers/seat-runs ?/matterClose': tool('coworkers.matter_close'),
   '/(nucleus)/settings/org ?/setPosition': tool('org.set_position'),
   // CB2: a decision question's answer buttons in the dashboard's Needs you.
   '/(nucleus) ?/decisionAnswer': tool('decisions.answer'),
