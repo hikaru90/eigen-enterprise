@@ -15,11 +15,12 @@ export const assistantSkillApplies = defineDecisionKind<SkillAppliesInput, 'appl
   module: 'assistant',
   title: 'Does this request need this skill?',
   instructions:
-    'A company keeps written skills: how a certain kind of work is to be done. Somebody just asked an AI assistant for something. Is answering this request the kind of work the skill is for?',
+    'A company keeps written skills for its AI assistant: how a certain kind of work is to be done. Somebody marked this skill to be used every time it fits, and somebody just asked the assistant for something. Does doing what they ask include work of the kind the skill is for?',
   choices: ['applies', 'does_not_apply'],
   criteria: {
-    applies: 'To answer the request, the assistant does the work the skill’s “when to use it” describes, even when the request does not name the skill.',
-    does_not_apply: 'The request asks for something else, is small talk or a lookup, or only mentions the topic of the skill or the skill itself.',
+    applies:
+      'Doing it includes the kind of work “when to use it” describes. The request is mostly one concrete case of that work and names neither the skill nor the kind: for a skill about writing texts, a post, an email or an article to write is a case; for a skill about offers, “offer Acme 20 chairs” is.',
+    does_not_apply: 'Nothing they ask for is that kind of work: it is other work, a lookup, or a question or small talk that only gets an ordinary answer in the chat.',
   },
   status: 'enforced',
   task: 'assistant.skill_match',

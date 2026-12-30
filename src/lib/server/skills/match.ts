@@ -3,7 +3,8 @@ import type { SkillLine, SkillsForTurnPort } from '$lib/core-modules/orchestrato
 
 /**
  * Which skills one message to the assistant (or an AI co-worker) carries by name: the few nearest to it by
- * the embedding model, for the AI to choose from, and of those marked "always" the ones Clef says it needs.
+ * the embedding model, for the AI to choose from, and of those marked "always" the ones Clef says it needs
+ * as required (the others stay to choose from).
  * Few skills are all named, unasked; with none, a message costs one database read.
  */
 
@@ -29,7 +30,8 @@ export async function skillsForTurn(d: SkillMatchDeps, viewerId: string, text: s
   const few = async (skills: SkillHead[], limit: number) => (skills.length <= limit ? skills : d.nearest(viewerId, text.slice(0, QUERY_CHARS), skills, limit))
   const [offered, always] = await Promise.all([few(on.filter((s) => !s.alwaysUse), OFFERED_SKILLS), few(on.filter((s) => s.alwaysUse), ASKED_SKILLS)])
   const applies = always.length > 0 ? await d.applies(viewerId, text, always) : []
-  return { required: always.filter((_, i) => applies[i]).map(line), offered: offered.map(line) }
+  // "Always" never means less than an ordinary skill: one Clef does not require is still there to choose.
+  return { required: always.filter((_, i) => applies[i]).map(line), offered: [...always.filter((_, i) => !applies[i]), ...offered].slice(0, OFFERED_SKILLS).map(line) }
 }
 
 let index: import('$lib/kernel/tool-search').ToolVectorIndex | null = null

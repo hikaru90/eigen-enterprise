@@ -35,9 +35,9 @@ describe('the skills of one message', () => {
     expect(asked).toEqual(['nearest'])
   })
 
-  it('an always-skill is required when the message needs it, and else not named', async () => {
+  it('an always-skill is required when the message needs it, and else still there to choose', async () => {
     const { run } = setup([skill('posts', { alwaysUse: true }), skill('mails', { alwaysUse: true })], ['posts'])
-    expect(await run()).toEqual({ required: ['posts'], offered: [] })
+    expect(await run()).toEqual({ required: ['posts'], offered: ['mails'] })
   })
 })
 
