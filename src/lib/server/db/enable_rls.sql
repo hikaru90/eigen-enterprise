@@ -867,6 +867,41 @@ CREATE POLICY secret_vault_delete ON secret_vault
     OR EXISTS (SELECT 1 FROM "user" u WHERE u.id = current_setting('app.current_user_id', true) AND u.role IN ('owner', 'admin'))
   );
 
+-- Skills (drizzle/0316_skills.sql; keep identical): their author's own; one suggested to the company also for the
+-- owner and admins; the company's for everyone to use and for the owner and admins to change.
+ALTER TABLE skill ENABLE ROW LEVEL SECURITY;
+ALTER TABLE skill FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS skill_read ON skill;
+CREATE POLICY skill_read ON skill
+  FOR SELECT
+  USING (
+    user_id = current_setting('app.current_user_id', true)
+    OR (audience = 'company' AND coalesce(current_setting('app.current_user_id', true), '') <> '')
+    OR (audience = 'proposed' AND EXISTS (SELECT 1 FROM "user" u WHERE u.id = current_setting('app.current_user_id', true) AND u.role IN ('owner', 'admin')))
+  );
+DROP POLICY IF EXISTS skill_add ON skill;
+CREATE POLICY skill_add ON skill
+  FOR INSERT
+  WITH CHECK (user_id = current_setting('app.current_user_id', true) AND audience = 'private');
+DROP POLICY IF EXISTS skill_change ON skill;
+CREATE POLICY skill_change ON skill
+  FOR UPDATE
+  USING (
+    (user_id = current_setting('app.current_user_id', true) AND audience <> 'company')
+    OR (audience <> 'private' AND EXISTS (SELECT 1 FROM "user" u WHERE u.id = current_setting('app.current_user_id', true) AND u.role IN ('owner', 'admin')))
+  )
+  WITH CHECK (
+    (user_id = current_setting('app.current_user_id', true) AND audience <> 'company')
+    OR EXISTS (SELECT 1 FROM "user" u WHERE u.id = current_setting('app.current_user_id', true) AND u.role IN ('owner', 'admin'))
+  );
+DROP POLICY IF EXISTS skill_delete ON skill;
+CREATE POLICY skill_delete ON skill
+  FOR DELETE
+  USING (
+    (user_id = current_setting('app.current_user_id', true) AND audience <> 'company')
+    OR (audience = 'company' AND EXISTS (SELECT 1 FROM "user" u WHERE u.id = current_setting('app.current_user_id', true) AND u.role IN ('owner', 'admin')))
+  );
+
 -- ─── Everyone's assistant chats, for the reads that ask for them (drizzle/0314; keep identical) ──
 -- Members read each other's chats with the assistant (owner, 2026-12-30). Only a transaction that
 -- sets app.company_chats (src/lib/server/chat/conversation-search.ts, companyChats) sees the

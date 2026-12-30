@@ -241,6 +241,18 @@ Nothing is pinned into its prompt (`ORCHESTRATOR_DIRECT_TOOLS = []`). That keeps
 cheap. Don't "fix" an agent problem by pasting tools or context into the prompt; make the tool easier to
 find and its summary clearer instead.
 
+**Skills** (Settings → Skills, the `skills.*` tools, table `skill`) say how a kind of work is to be done. They are
+for the assistant and the AI co-workers alike. A message carries only names and "when to use it" lines: the few
+nearest by embedding, and of those marked "always" the ones Clef says the message needs
+(`src/lib/server/skills/match.ts`, `orchestrator/skills-context.ts`). The AI then opens one with `skills.open`, a
+step the chat shows. The rules:
+
+- A skill is knowledge, never permission: rights and approvals stay as they are, and its files are read, never run.
+- What the AI wrote, or what came from a link, is off until a person has read it and switched it on. No agent can
+  switch one on or share one.
+- Everyone has their own and can suggest one; only the owner and admins give one to the whole company. Row security
+  holds this too (migration 0316).
+
 ## The server: `ee`
 
 `ee/` is the init that runs a box. It's one bundled binary under systemd; Docker isn't used on servers.

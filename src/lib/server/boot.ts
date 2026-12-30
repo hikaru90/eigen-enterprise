@@ -267,6 +267,8 @@ async function composeApp(options: AppBootOptions): Promise<AppBoot> {
       ])
       return withDbUser(personId, (db) => relatedMessages(db, personId, turn))
     },
+    // The skills that fit a message (Settings → Skills), read as whoever the turn acts as.
+    skillsForTurn: async (viewerId, text) => (await import('$lib/server/skills/match')).liveSkillsForTurn(viewerId, text),
   })
   // The agent runtime stays core; the AI co-workers (an official module, plan/phase-module-releases.md §10)
   // load themselves into it from their start(), which waits for it ($lib/server/agent/runtime-host).

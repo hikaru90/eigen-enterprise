@@ -1,5 +1,5 @@
 {
-  "coreApi": "1.28.0",
+  "coreApi": "1.29.0",
   "tools": [
     "agent.disable",
     "agent.enable",
@@ -891,6 +891,14 @@
     "settings.secrets_people",
     "settings.update",
     "shell.attention",
+    "skills.create",
+    "skills.delete",
+    "skills.import",
+    "skills.list",
+    "skills.open",
+    "skills.set_enabled",
+    "skills.share",
+    "skills.update",
     "substrate.app_remove",
     "substrate.backup_status",
     "substrate.domain_add",

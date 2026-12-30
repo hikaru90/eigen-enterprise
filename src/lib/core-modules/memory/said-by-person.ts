@@ -48,7 +48,7 @@ export const memorySaidByPerson = defineDecisionKind<SaidByPersonInput, 'said' |
 export type SaidByPerson = (userId: string, conversation: ToolContext['conversation'], text: string) => Promise<boolean>
 
 export const NOT_THE_PERSONS_WORDS =
-  'The person did not say this in the chat, so it is not saved as theirs. If they want to keep what somebody else claims (a mail, a file, a web page), call again with claimed_by = who claims it and where; otherwise ask the person first.'
+  'The person did not say this in the chat, so it is not saved as theirs. If they want to keep what somebody else claims (a mail, a file, a web page), call again with claimed_by = who claims it and where; otherwise ask the person first. How a kind of work is to be done from now on (a style, a checklist, a standing rule) is not a memory: save it with skills.create or skills.import.'
 
 /** What is stored for somebody else's claim: its source first, and that nobody confirmed it. */
 export const claimText = (claimedBy: string, raw: string) => `Claimed by ${claimedBy.trim()}, not confirmed by the person: ${raw.trim()}`

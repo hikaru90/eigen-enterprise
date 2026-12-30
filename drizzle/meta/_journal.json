@@ -2157,6 +2157,13 @@
       "when": 1795200000315,
       "tag": "0315_secret_vault_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 316,
+      "version": "7",
+      "when": 1795200000316,
+      "tag": "0316_skills",
+      "breakpoints": true
     }
   ]
 }

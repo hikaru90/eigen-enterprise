@@ -40,6 +40,7 @@ const TASKS: Readonly<Record<AiTaskId, (o: In) => string>> = {
   'assistant.title': (o) => m.ai_usage_task_assistant_title({}, o),
   'assistant.compaction': (o) => m.ai_usage_task_assistant_compaction({}, o),
   'assistant.tool_search_embedding': (o) => m.ai_usage_task_assistant_tool_search_embedding({}, o),
+  'assistant.skill_match': (o) => m.ai_usage_task_assistant_skill_match({}, o),
   'coworkers.turn': (o) => m.ai_usage_task_coworkers_turn({}, o),
   'coworkers.procedure_write': (o) => m.ai_usage_task_coworkers_procedure_write({}, o),
   'coworkers.procedure_match': (o) => m.ai_usage_task_coworkers_procedure_match({}, o),

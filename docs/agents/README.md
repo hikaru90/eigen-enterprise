@@ -49,6 +49,9 @@ named `x_<module>.<action>`.
 - **Read before you write.** Most areas have list/get/search tools (`*.list`, `*.get`, `*.search`,
   `brain.search`, `brain.wiki_read`). The company's knowledge is in the brain: search it before asking
   a person something the company already knows.
+- **Use the company's skills.** `skills.list` names how certain work is to be done here; `skills.open` the one that
+  fits before you do that work. When a person wants a way of working kept, save it with `skills.import` (a link or
+  the text of a `SKILL.md`) or `skills.create`; it stays off until they have read it and switched it on.
 - **Approvals are normal.** Some calls return `approval_required` with an approval id (over `ee`: exit
   code 3). The call didn't fail: it's waiting for a person, who decides in the app. Tell the person
   what's waiting. Don't retry it in a loop, and don't look for another tool that does the same thing

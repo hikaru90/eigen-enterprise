@@ -70,6 +70,7 @@ export const AI_TASKS = {
   'assistant.title': { product: 'assistant', label: 'Naming the conversation', reasoning: 'none' },
   'assistant.compaction': { product: 'assistant', label: 'Summarising a long conversation', reasoning: 'none' },
   'assistant.tool_search_embedding': { product: 'assistant', label: 'Finding the right tool', reasoning: 'none' },
+  'assistant.skill_match': { product: 'assistant', label: 'Finding the right skill', reasoning: 'none' },
 
   'coworkers.turn': { product: 'coworkers', label: 'Co-worker turns', op: 'durable_agent', reasoning: 'low' },
   'coworkers.procedure_write': { product: 'coworkers', label: 'Writing down a procedure', reasoning: 'none' },

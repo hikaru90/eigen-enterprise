@@ -18,6 +18,7 @@ import { brainEntitySame } from '$lib/server/brain/graph/decision-kinds'
 import { memoryThoughtEditIntent } from '$lib/server/capture/thought-edit-intent'
 import { memoryInputRoute } from '../src/lib/core-modules/memory/input-route'
 import { memoryWorthKeeping } from '../src/lib/core-modules/memory/proactive-capture'
+import { assistantSkillApplies } from '../src/lib/core-modules/assistant/skill-applies'
 import { memorySaidByPerson } from '../src/lib/core-modules/memory/said-by-person'
 import { TRACE_VALUE_DEF } from './locked-decision-kinds/traces'
 import { BRAND_DECISION_KINDS } from './locked-decision-kinds/brand'
@@ -173,6 +174,12 @@ describe('the decision kinds catalog', () => {
   it('declares Memory’s worth_keeping kind (proactive memory): keep | skip, enforced', () => {
     expect(DECISION_KINDS.get('memory.worth_keeping')).toBe(memoryWorthKeeping)
     expect(DECISION_KINDS.get('memory.said_by_person')).toBe(memorySaidByPerson)
+  })
+
+  it('declares the assistant’s skill_applies kind: applies | does_not_apply per always-skill, enforced, a batch kind on its own AI task', () => {
+    expect(DECISION_KINDS.get('assistant.skill_applies')).toBe(assistantSkillApplies)
+    expect(assistantSkillApplies).toMatchObject({ status: 'enforced', task: 'assistant.skill_match', choices: ['applies', 'does_not_apply'] })
+    expect(assistantSkillApplies.batch).toBeDefined()
   })
 
   it('declares the traces trace_value kind (T1b): usage_meta | personal_or_content, enforced', () => {

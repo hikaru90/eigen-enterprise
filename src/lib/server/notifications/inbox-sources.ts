@@ -131,6 +131,8 @@ export async function liveInboxSources(userId: string): Promise<InboxSourceItem[
   const { newMailBellItems } = await import('$lib/core-modules/email/inbox/new-mail-notice-live')
   // Notices official modules put into the person's inbox (notificationsOf(ctx).notify, wish 82d4a652).
   const { liveModuleNoticeItems } = await import('./module-notices-live')
+  // Skills colleagues suggest for the whole company, for the owner and admins (Settings → Skills).
+  const { suggestedSkillItems } = await import('$lib/server/skills/suggested-inbox')
   // On the operator's own server: eigenEnterprise Cloud's notices about the fleet, for the owner and admins (Contract C).
   const { cloudInboxSource } = await import('$lib/server/cloud-notices/live')
   return [
@@ -144,6 +146,7 @@ export async function liveInboxSources(userId: string): Promise<InboxSourceItem[
     ...(await securityInboxSource(userId)),
     ...(await newMailBellItems(userId)),
     ...(await liveModuleNoticeItems(userId)),
+    ...(await suggestedSkillItems(userId)),
     ...(await cloudInboxSource(userId)),
   ]
 }

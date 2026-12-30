@@ -46,6 +46,7 @@ import { createOperationsTools, KERNEL_OPERATIONS_TOOL_NAMES, type OperationsPor
 import { createPlanTools, KERNEL_PLAN_TOOL_NAMES, type PlanPort } from './plan-tools'
 import { createPatternTools, KERNEL_PATTERN_TOOL_NAMES, type PatternsPort } from './pattern-tools'
 import { createSecretTools, KERNEL_SECRET_TOOL_NAMES, type SecretsPort } from './secret-tools'
+import { createSkillTools, KERNEL_SKILL_TOOL_NAMES, type SkillsPort } from './skill-tools'
 import { createSecurityTools, KERNEL_SECURITY_TOOL_NAMES, type SecurityPort } from './security-tools'
 import { createLedgerTools, KERNEL_LEDGER_TOOL_NAMES, type LedgerPort } from './ledger-tools'
 import { createArchiveTools, KERNEL_ARCHIVE_TOOL_NAMES, type ArchivePort } from './archive-tools'
@@ -127,6 +128,8 @@ export type RegisterAdminToolsOptions = {
   shellAttention?: ShellAttentionPort
   /** Overrides the live kept-secrets port (tests inject fakes). */
   secrets?: SecretsPort
+  /** Overrides the live skills port (tests inject fakes). */
+  skills?: SkillsPort
   /** Overrides the live security-checks port (tests inject fakes). */
   security?: SecurityPort
   /** Overrides the live "what eigenEnterprise Cloud sees" read (tests inject fakes). */
@@ -185,6 +188,7 @@ export async function registerAdminTools(
       ...KERNEL_GREETING_TOOL_NAMES,
       ...KERNEL_SHELL_TOOL_NAMES,
       ...KERNEL_SECRET_TOOL_NAMES,
+      ...KERNEL_SKILL_TOOL_NAMES,
       ...KERNEL_SECURITY_TOOL_NAMES,
       ...KERNEL_LEDGER_TOOL_NAMES,
       ...KERNEL_ARCHIVE_TOOL_NAMES,
@@ -235,6 +239,7 @@ export async function registerAdminTools(
     ...createGreetingTools({ port: options.greeting ?? liveGreetingPort() }),
     ...createShellTools({ port: options.shellAttention ?? liveShellAttentionPort() }),
     ...createSecretTools({ port: options.secrets ?? liveSecretsPort() }),
+    ...createSkillTools({ port: options.skills ?? liveSkillsPort() }),
     ...createSecurityTools({ port: options.security ?? liveSecurityPort() }),
     ...createLedgerTools({ port: options.ledger ?? liveLedgerPort() }),
     ...createArchiveTools({ port: options.archive ?? liveArchivePort() }),
@@ -311,6 +316,21 @@ function liveSecretsPort(): SecretsPort {
     update: async (viewerId, id, details) => (await store()).update(viewerId, id, details),
     share: async (viewerId, id, change) => (await store()).share(viewerId, id, change),
     remove: async (viewerId, id) => (await store()).remove(viewerId, id),
+  }
+}
+
+/** The skills (src/lib/server/skills), loaded on first use. */
+function liveSkillsPort(): SkillsPort {
+  const store = async () => (await import('$lib/server/skills/store')).liveSkillStore
+  return {
+    list: async (viewerId) => (await store()).list(viewerId),
+    get: async (viewerId, id) => (await store()).get(viewerId, id),
+    people: async (viewerId) => (await import('$lib/server/secrets/vault')).peopleFor(viewerId),
+    create: async (viewerId, row) => (await store()).create(viewerId, row),
+    change: async (viewerId, id, change) => (await store()).change(viewerId, id, change),
+    setAudience: async (viewerId, id, audience) => (await store()).setAudience(viewerId, id, audience),
+    remove: async (viewerId, id) => (await store()).remove(viewerId, id),
+    read: async (input) => (await import('$lib/server/skills/import')).readSkillFrom(input),
   }
 }
 

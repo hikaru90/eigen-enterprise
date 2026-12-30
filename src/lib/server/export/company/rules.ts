@@ -115,6 +115,8 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   push_subscription: excluded('device push endpoints; each device subscribes again on the new system'),
   tenant_data_key: excluded('encryption keys wrapped by this server’s master key; useless anywhere else'),
   secret_vault: excluded('members’ kept passwords and keys, sealed with this server’s key; for their owner, the admins and who they are shared with only'),
+  // Skills (0316): the company's travel; a member's own, and one only suggested so far, stay theirs.
+  skill: priv(`t.audience <> 'company'`),
   company_data_key: excluded('encryption keys wrapped by this server’s master key; useless anywhere else'),
   user_preference: priv(always),
 

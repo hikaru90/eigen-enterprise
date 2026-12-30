@@ -1,6 +1,7 @@
 import type { Component } from 'svelte'
 import AppWindow from '@lucide/svelte/icons/app-window'
 import Archive from '@lucide/svelte/icons/archive'
+import BookOpenText from '@lucide/svelte/icons/book-open-text'
 import CircleUser from '@lucide/svelte/icons/circle-user'
 import Cloud from '@lucide/svelte/icons/cloud'
 import CodeXml from '@lucide/svelte/icons/code-xml'
@@ -22,6 +23,7 @@ export const SETTINGS_ICONS: Record<string, Component> = {
   account: CircleUser,
   passkeys: KeyRound,
   secrets: KeySquare,
+  skills: BookOpenText,
   domains: Globe,
   llm: Sparkles,
   'ai-usage': Gauge,

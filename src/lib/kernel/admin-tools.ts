@@ -32,6 +32,7 @@ import { KERNEL_PATTERN_TOOL_NAMES } from './pattern-tools'
 import { KERNEL_DATE_TOOL_NAMES } from './date-tools'
 import { KERNEL_SEARCH_TOOL_NAMES } from './search-tools'
 import { KERNEL_SECRET_TOOL_NAMES } from './secret-tools'
+import { KERNEL_SKILL_TOOL_NAMES } from './skill-tools'
 import { KERNEL_SECURITY_TOOL_NAMES } from './security-tools'
 import { KERNEL_LEDGER_TOOL_NAMES } from './ledger-tools'
 import { KERNEL_ARCHIVE_TOOL_NAMES } from './archive-tools'
@@ -73,7 +74,7 @@ export const kernelManifest: ModuleManifest = {
   internal: true,
   version: '0.2.0',
   description:
-    'Module activation, approval decisions, who the agent runs as (whoami), the company settings (read; changes always wait for a person), privacy mode (owner and admins; each switch waits for a person), the daily AI cap per member and a person’s own AI usage today, a person’s own notification devices and settings, a person’s own kept passwords and keys (as references, never a value), what changed in each release (What’s new), what eigenEnterprise Cloud sees of the company (the last report this server sent; owner and admins), the company logo, a backup now and installing a release (each waits for the owner), the company export (owner only) and importing one into a fresh install (admins; each step waits for a person), the stored tables of removed modules (list, delete; admins), and the decision plane: decision kinds with their agreement, the decision log, and a person’s open decision questions and answers.',
+    'Module activation, approval decisions, who the agent runs as (whoami), the company settings (read; changes always wait for a person), privacy mode (owner and admins; each switch waits for a person), the daily AI cap per member and a person’s own AI usage today, a person’s own notification devices and settings, a person’s own kept passwords and keys (as references, never a value), the skills the AI works by (a person’s own and the company’s), what changed in each release (What’s new), what eigenEnterprise Cloud sees of the company (the last report this server sent; owner and admins), the company logo, a backup now and installing a release (each waits for the owner), the company export (owner only) and importing one into a fresh install (admins; each step waits for a person), the stored tables of removed modules (list, delete; admins), and the decision plane: decision kinds with their agreement, the decision log, and a person’s open decision questions and answers.',
   // `settings`: the company settings tools (settings-tools.ts) belong to the kernel core;
   // `notifications`: a person's own notification devices (notification-tools.ts).
   // `decisions`: the decision plane's kinds, log and Needs you questions (decision-tools.ts, CB2).
@@ -84,7 +85,8 @@ export const kernelManifest: ModuleManifest = {
   // `search`: quick search, the ⌘K spotlight's results (search-tools.ts, wish b932e322).
   // `dates`: a date in plain language → the date (date-tools.ts), the date field's yellow box.
   // `shell`: the sidebar's numbers and marks, what waits for the person in each part of the app (shell-tools.ts).
-  toolNamespaces: [KERNEL_MODULE_ID, 'settings', 'notifications', 'decisions', 'dashboard', 'search', 'dates', 'security', 'shell', 'ledger', 'archive'],
+  // `skills`: how certain work is done, for the assistant and the AI co-workers, Settings → Skills (skill-tools.ts).
+  toolNamespaces: [KERNEL_MODULE_ID, 'settings', 'notifications', 'decisions', 'dashboard', 'search', 'dates', 'security', 'shell', 'ledger', 'archive', 'skills'],
   tools: [
     ...KERNEL_ADMIN_TOOL_NAMES,
     ...KERNEL_SETTINGS_TOOL_NAMES,
@@ -113,6 +115,7 @@ export const kernelManifest: ModuleManifest = {
     ...KERNEL_GREETING_TOOL_NAMES,
     ...KERNEL_SHELL_TOOL_NAMES,
     ...KERNEL_SECRET_TOOL_NAMES,
+    ...KERNEL_SKILL_TOOL_NAMES,
     ...KERNEL_SECURITY_TOOL_NAMES,
     ...KERNEL_LEDGER_TOOL_NAMES,
     ...KERNEL_ARCHIVE_TOOL_NAMES,

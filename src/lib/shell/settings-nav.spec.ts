@@ -14,7 +14,7 @@ describe('settings sub-navigation', () => {
     expect(
       groupedSettingsSections(settingsSections(owner, { hosted: false })).map((g) => [g.group, g.sections.map((s) => s.id)]),
     ).toEqual([
-      ['you', ['account', 'passkeys', 'secrets']],
+      ['you', ['account', 'passkeys', 'secrets', 'skills']],
       ['company', ['domains', 'llm', 'ai-usage', 'api-keys', 'modules', 'drive-storage', 'browser', 'sign-in-apps']],
       ['server', ['security', 'updates', 'cloud-report', 'backups', 'encryption', 'export']],
     ])
@@ -30,6 +30,7 @@ describe('settings sub-navigation', () => {
       'AI usage',
       'Passkeys & sessions',
       'Passwords and keys',
+      'Skills',
       'API keys',
       'Modules',
       'Security',
@@ -77,7 +78,7 @@ describe('settings sub-navigation', () => {
     expect(settingsSections(member).some((s) => s.id === 'updates')).toBe(false)
   })
   it('a member sees only the sections they can open', () => {
-    expect(settingsSections(member).map((s) => s.id)).toEqual(['account', 'llm', 'ai-usage', 'passkeys', 'secrets', 'api-keys'])
+    expect(settingsSections(member).map((s) => s.id)).toEqual(['account', 'llm', 'ai-usage', 'passkeys', 'secrets', 'skills', 'api-keys'])
   })
   it('every section shown is one the capability set opens (no tab leads to a 403)', () => {
     for (const set of [owner, admin, member]) {

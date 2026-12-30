@@ -20,6 +20,7 @@ import { EMAIL_DECISION_KINDS } from '../src/lib/core-modules/email/decision-kin
 import { brainMetaLevel } from '../src/lib/core-modules/memory/brain-report'
 import { memoryInputRoute } from '../src/lib/core-modules/memory/input-route'
 import { memoryWorthKeeping } from '../src/lib/core-modules/memory/proactive-capture'
+import { assistantSkillApplies } from '../src/lib/core-modules/assistant/skill-applies'
 import { memorySaidByPerson } from '../src/lib/core-modules/memory/said-by-person'
 import { TRACE_VALUE_DEF } from './locked-decision-kinds/traces'
 import { websitePageAudience as WEBSITE_PAGE_AUDIENCE_DEF } from './locked-decision-kinds/website'
@@ -71,4 +72,4 @@ export const supportMessageArea = sdkKind(SUPPORT_MESSAGE_AREA_DEF as unknown as
 /** The Business ledger: what Clef proposes on invoices (copy: modules/locked-decision-kinds/business-ledger.ts). */
 export const INVOICE_KINDS = INVOICE_DECISION_KINDS.map((spec) => sdkKind(spec as unknown as DecisionKindSpecFull<unknown, string>))
 
-export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, coworkerEventTell, coworkerProcedureClean, coworkerProcedureSame, coworkerProcedureWorth, coworkerReplyDue, memoryInputRoute, memoryThoughtCategory, memoryThoughtEditIntent, tracesTraceValue, DRIVE_FOLDER_FIT, memoryWorthKeeping, memorySaidByPerson, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_KINDS, ...CALLS_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_KINDS, ...SEARCH_CONSOLE_KINDS, ...SUPPORT_KINDS, supportMessageArea, ...INVOICE_KINDS, ...DATE_DECISION_KINDS, browserStepCommits])
+export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, coworkerEventTell, coworkerProcedureClean, coworkerProcedureSame, coworkerProcedureWorth, coworkerReplyDue, memoryInputRoute, memoryThoughtCategory, memoryThoughtEditIntent, tracesTraceValue, DRIVE_FOLDER_FIT, memoryWorthKeeping, memorySaidByPerson, assistantSkillApplies, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_KINDS, ...CALLS_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_KINDS, ...SEARCH_CONSOLE_KINDS, ...SUPPORT_KINDS, supportMessageArea, ...INVOICE_KINDS, ...DATE_DECISION_KINDS, browserStepCommits])

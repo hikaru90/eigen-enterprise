@@ -1,5 +1,5 @@
 {
-  "coreApi": "1.28.0",
+  "coreApi": "1.29.0",
   "events": [
     {
       "module": "members",
@@ -68218,6 +68218,744 @@
           "attention",
           "counts",
           "failed"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "always_use": {
+            "description": "true: used for every request it fits. false: the AI decides.",
+            "type": "boolean"
+          },
+          "files": {
+            "description": "Reference files the instructions name. They are read, never run.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "text": {
+                  "maxLength": 100000,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "text"
+              ],
+              "type": "object"
+            },
+            "maxItems": 30,
+            "type": "array"
+          },
+          "instructions": {
+            "description": "How the work is done, as Markdown.",
+            "maxLength": 60000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "A short name.",
+            "type": "string"
+          },
+          "when_to_use": {
+            "description": "One or two sentences: for which requests it is. The AI chooses by this line alone.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instructions",
+          "name",
+          "when_to_use"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "skills.create",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "href": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "next": {
+            "description": "What the person does now.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "href",
+          "id",
+          "next"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "destructive"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "skill_id": {
+            "description": "The id from skills.list or the [skills] block.",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill_id"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "skills.delete",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "deleted": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "A short name.",
+            "type": "string"
+          },
+          "text": {
+            "description": "The text of a SKILL.md.",
+            "maxLength": 60000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "url": {
+            "description": "A link to a SKILL.md, or a GitHub repository or folder with one (its text files come along).",
+            "format": "uri",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "when_to_use": {
+            "description": "One or two sentences: for which requests it is. The AI chooses by this line alone.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "skills.import",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "href": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "leftOut": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "why"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "next": {
+            "description": "What the person does now.",
+            "type": "string"
+          },
+          "updated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "href",
+          "id",
+          "leftOut",
+          "name",
+          "next",
+          "updated"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "skills.list",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "skills": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "alwaysUse": {
+                  "description": "Used for every request it fits, not only when the AI thinks of it.",
+                  "type": "boolean"
+                },
+                "audience": {
+                  "description": "private: its author’s own. proposed: suggested to the company, owner and admins decide. company: everyone uses it.",
+                  "enum": [
+                    "private",
+                    "proposed",
+                    "company"
+                  ],
+                  "type": "string"
+                },
+                "author": {
+                  "description": "Whose it is; null for your own or a hidden person’s.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "enabled": {
+                  "description": "Off: the AI does not use it.",
+                  "type": "boolean"
+                },
+                "href": {
+                  "description": "Where a person reads it and switches it on.",
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "license": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "mayChange": {
+                  "type": "boolean"
+                },
+                "mine": {
+                  "type": "boolean"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "review": {
+                  "description": "Written by the AI or from outside: off until a person has read it and switched it on.",
+                  "type": "boolean"
+                },
+                "sourceUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "updatedAt": {
+                  "type": "string"
+                },
+                "whenToUse": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "alwaysUse",
+                "audience",
+                "author",
+                "enabled",
+                "href",
+                "id",
+                "license",
+                "mayChange",
+                "mine",
+                "name",
+                "review",
+                "sourceUrl",
+                "updatedAt",
+                "whenToUse"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "skills"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "from": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "skill_id": {
+            "description": "The id from skills.list or the [skills] block.",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill_id"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "skills.open",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "details": {
+            "additionalProperties": false,
+            "properties": {
+              "alwaysUse": {
+                "description": "Used for every request it fits, not only when the AI thinks of it.",
+                "type": "boolean"
+              },
+              "audience": {
+                "description": "private: its author’s own. proposed: suggested to the company, owner and admins decide. company: everyone uses it.",
+                "enum": [
+                  "private",
+                  "proposed",
+                  "company"
+                ],
+                "type": "string"
+              },
+              "author": {
+                "description": "Whose it is; null for your own or a hidden person’s.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "enabled": {
+                "description": "Off: the AI does not use it.",
+                "type": "boolean"
+              },
+              "href": {
+                "description": "Where a person reads it and switches it on.",
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "license": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "mayChange": {
+                "type": "boolean"
+              },
+              "mine": {
+                "type": "boolean"
+              },
+              "name": {
+                "type": "string"
+              },
+              "review": {
+                "description": "Written by the AI or from outside: off until a person has read it and switched it on.",
+                "type": "boolean"
+              },
+              "sourceUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "updatedAt": {
+                "type": "string"
+              },
+              "whenToUse": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "alwaysUse",
+              "audience",
+              "author",
+              "enabled",
+              "href",
+              "id",
+              "license",
+              "mayChange",
+              "mine",
+              "name",
+              "review",
+              "sourceUrl",
+              "updatedAt",
+              "whenToUse"
+            ],
+            "type": "object"
+          },
+          "files": {
+            "description": "Reference files: open one with `file` when the instructions name it.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "chars": {
+                  "type": "number"
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "chars",
+                "path"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "Pass it as `from` to read on; null at the end.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "skill": {
+            "type": "string"
+          },
+          "text": {
+            "description": "The instructions, or the asked file; a long one from `from` on.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "details",
+          "files",
+          "next",
+          "note",
+          "skill",
+          "text"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "read_version": {
+            "description": "The updatedAt of the text that was read: refused when it changed since.",
+            "type": "string"
+          },
+          "skill_id": {
+            "description": "The id from skills.list or the [skills] block.",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "skill_id"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "skills.set_enabled",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "enum": [
+              "private",
+              "proposed",
+              "company"
+            ],
+            "type": "string"
+          },
+          "read_version": {
+            "description": "The updatedAt of the text that was read: refused when it changed since.",
+            "type": "string"
+          },
+          "skill_id": {
+            "description": "The id from skills.list or the [skills] block.",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "audience",
+          "skill_id"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "skills.share",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "enum": [
+              "private",
+              "proposed",
+              "company"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "audience"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "always_use": {
+            "description": "true: used for every request it fits. false: the AI decides.",
+            "type": "boolean"
+          },
+          "files": {
+            "description": "Reference files the instructions name. They are read, never run.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "text": {
+                  "maxLength": 100000,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "text"
+              ],
+              "type": "object"
+            },
+            "maxItems": 30,
+            "type": "array"
+          },
+          "instructions": {
+            "description": "How the work is done, as Markdown.",
+            "maxLength": 60000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "A short name.",
+            "type": "string"
+          },
+          "skill_id": {
+            "description": "The id from skills.list or the [skills] block.",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "when_to_use": {
+            "description": "One or two sentences: for which requests it is. The AI chooses by this line alone.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill_id"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "skills.update",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "href": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "next": {
+            "description": "What the person does now.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "href",
+          "id",
+          "next"
         ],
         "type": "object"
       },

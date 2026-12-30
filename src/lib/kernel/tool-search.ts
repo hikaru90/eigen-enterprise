@@ -67,8 +67,8 @@ export type ToolVectorStore = {
 }
 
 export type ToolVectorIndex = {
-  /** `tools` ranked by similarity to `query`, best first, at most `limit`. Throws when embedding fails. */
-  rank(tools: readonly ToolDescriptor[], query: string, limit: number, payerId: string): Promise<ToolDescriptor[]>
+  /** `tools` (or anything with a name and a summary) ranked by similarity to `query`, best first, at most `limit`. Throws when embedding fails. */
+  rank<T extends Pick<ToolDescriptor, 'name' | 'summary'>>(tools: readonly T[], query: string, limit: number, payerId: string): Promise<T[]>
 }
 
 /** What a tool's vector is made of: its name and its whole description. */

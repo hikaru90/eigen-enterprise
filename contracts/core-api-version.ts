@@ -78,4 +78,6 @@
 // passes the secret://… reference in a tool's secret field); isSensitiveField from the SDK's redact-for-log; additive.
 // Also in 1.28.0 (unreleased): assistant.conversation_search covers everyone's chats and takes `whose`; conversation_get reads a
 // colleague's chat (owner 2026-12-30: chats are open inside the company); additive.
-export const CORE_API_VERSION = '1.28.0'
+// 1.29.0: skills (owner 2026-12-30) — skills.list, open, create, import, update, set_enabled, share and delete: how certain work is done, for the
+// assistant and the AI co-workers; additive.
+export const CORE_API_VERSION = '1.29.0'
