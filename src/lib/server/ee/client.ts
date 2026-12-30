@@ -117,6 +117,20 @@ export class SubstrateError extends Error {
   }
 }
 
+export type BrowserOp =
+  | 'choose' | 'click' | 'close' | 'download' | 'frame' | 'hand-back' | 'input' | 'open' | 'read'
+  | 'request-sign-in' | 'sign-out' | 'take' | 'type' | 'upload'
+
+export type BrowserStatus = {
+  active: { coworker: string; since: string; controlledBy: string | null } | null
+  waiting: string[]
+  coworkers: Array<{
+    coworker: string
+    sites: Array<{ host: string; at: string; by: string }>
+    request: { url: string; reason: string; at: string } | null
+  }>
+}
+
 export type EeTransport = (
   method: string,
   path: string,
@@ -150,7 +164,9 @@ export const socketTransport =
         },
         (res) => {
           let raw = ''
-          res.on('data', (d) => (raw += String(d)))
+          // A letter may be split between two chunks (a browser page's text is long).
+          res.setEncoding('utf8')
+          res.on('data', (d: string) => (raw += d))
           res.on('end', () => {
             try {
               resolve({ status: res.statusCode ?? 500, data: raw ? JSON.parse(raw) : null })
@@ -804,6 +820,14 @@ export class EeClient {
   /** Stops the preview and removes its files (state `stopped`). */
   stopPreview(id: string, i: { author: string }): Promise<{ preview: PreviewView }> {
     return this.call('DELETE', `/v1/previews/${encodeURIComponent(id)}`, i)
+  }
+  /** The co-workers' browser: who uses it, who waits, and where each co-worker is signed in (ee/src/browser/service.ts). */
+  browser(): Promise<BrowserStatus> {
+    return this.call('GET', '/v1/browser')
+  }
+  /** One operation of a co-worker's browser. A refusal is a SubstrateError whose type is `urn:ee:browser_…`. */
+  browserOp<T>(coworkerId: string, op: BrowserOp, body: Record<string, unknown>): Promise<T> {
+    return this.call('POST', `/v1/browser/${encodeURIComponent(coworkerId)}/${op}`, body)
   }
   setSecret(i: {
     workload: string

@@ -196,3 +196,15 @@ describe('ee client: committing to an app’s repo (coreApi 1.1)', () => {
     expect(err).toMatchObject({ status: 403, type: 'urn:ee:push_denied' })
   })
 })
+
+describe('ee client: /v1/browser (the co-workers’ browser)', () => {
+  it('reads the status and sends one operation to one co-worker’s browser', async () => {
+    const { client, calls } = recording(() => ({ status: 200, data: { ok: true } }))
+    await client.browser()
+    await client.browserOp('cw1', 'open', { url: 'https://portal.example/' })
+    expect(calls).toEqual([
+      { method: 'GET', path: '/v1/browser', body: undefined },
+      { method: 'POST', path: '/v1/browser/cw1/open', body: { url: 'https://portal.example/' } },
+    ])
+  })
+})
