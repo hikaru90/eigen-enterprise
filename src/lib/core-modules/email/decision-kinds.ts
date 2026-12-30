@@ -141,14 +141,17 @@ export const emailComposeStated = defineDecisionKind<ComposeStatedInput, 'stated
   module: 'email',
   title: 'Does the request for an email state this?',
   instructions:
-    'The state is what a person asked for when they wanted a marketing email written. Say whether the request itself states what the choices name. Only what is written there counts, not what such an email could also contain.',
-  choices: [],
-  criteria: {},
-  offer: (i) => ({ stated: `The request states ${i.what}.`, missing: `The request does not state ${i.what}; it would have to be made up.` }),
+    'The state is what a person asked for when they wanted a marketing email written. Say whether the request itself states what is named below. Only what is written there counts, not what such an email could also contain.',
+  choices: ['stated', 'missing'],
+  criteria: {
+    stated: 'The request itself states it.',
+    missing: 'The request does not state it; it would have to be made up.',
+  },
   status: 'enforced',
   lowConfidence: 0,
   task: 'email.owl_compose_plan',
   state: (i) => i.description,
+  batch: { state: (i) => i.description, question: (i) => `What is looked for: ${i.what}` },
   logInput: (i) => ({ about: i.about }),
 })
 

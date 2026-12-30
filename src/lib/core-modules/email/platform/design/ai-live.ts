@@ -21,8 +21,22 @@ const WRITE_MAX_TOKENS = 16_000
  */
 async function asPerson<T>(userId: string, call: () => Promise<T>): Promise<T> {
   const { appDbAsyncLocal, withDbUser } = await import('$lib/server/db')
-  return appDbAsyncLocal.getStore() ? call() : withDbUser(userId, () => call())
+  if (appDbAsyncLocal.getStore()) return call()
+  // The connection is held while the model works, and a call may need a second one: without a limit, ten at once
+  // would all wait for each other. Whoever comes later waits here, holding nothing.
+  while (running >= MAX_RUNNING) await new Promise<void>((free) => waiting.push(free))
+  running++
+  try {
+    return await withDbUser(userId, () => call())
+  } finally {
+    running--
+    waiting.shift()?.()
+  }
 }
+/** Of the background pool's ten connections (server/db). */
+const MAX_RUNNING = 4
+let running = 0
+const waiting: Array<() => void> = []
 
 export const liveOwlAiDeps: OwlAiDeps = {
   write: async (input) => {
@@ -50,6 +64,14 @@ export const liveOwlAiDeps: OwlAiDeps = {
     const r = await onCompanyProvider(() => asPerson(userId, () => decide(kind, input, { requestedBy: userId, judge: { none: true } })))
     if (r.outcome !== 'decided') throw new Error(`The decision ${kind.id} gave no answer (${r.outcome}).`)
     return r.choice
+  },
+  pickMany: async <I>(kind: AnyDecisionKind, inputs: I[], userId: string) => {
+    const [{ decideMany }, { onCompanyProvider }] = await Promise.all([import('$lib/server/decisions/decide'), import('$lib/server/llm/company-provider')])
+    const answers = await onCompanyProvider(() => asPerson(userId, () => decideMany(kind, inputs.map((input) => ({ input })), { requestedBy: userId, judge: { none: true } })))
+    return answers.map((r) => {
+      if (r.outcome !== 'decided') throw new Error(`The decision ${kind.id} gave no answer (${r.outcome}).`)
+      return r.choice
+    })
   },
   design: async () => {
     const d = mailDesign()
