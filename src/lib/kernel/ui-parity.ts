@@ -266,9 +266,12 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/email/marketing/emails/[id] ?/test': tool('email.template_send_test'),
   '/(nucleus)/m/email/marketing/emails/[id] ?/saveSection': tool('email.section_save'),
   '/(nucleus)/m/email/marketing/emails/[id] ?/sendTo': tool('email.send_template'),
+  // Makes the campaign and schedules it in one go (email.campaign_create, then this).
+  '/(nucleus)/m/email/marketing/emails/[id] ?/send': tool('email.campaign_schedule'),
   // The builder's AI panels: drafts into the unsaved email (email.template_ai_* save for the agent and the CLI).
   '/(nucleus)/m/email/marketing/emails/[id]/ai/compose POST': noEffect(AI_DRAFT),
   '/(nucleus)/m/email/marketing/emails/[id]/ai/copy POST': noEffect(AI_DRAFT),
+  '/(nucleus)/m/email/marketing/emails/[id]/ai/subjects POST': tool('email.template_ai_subjects'),
   '/(nucleus)/m/email/marketing/emails/[id]/ai/edit POST': noEffect(AI_DRAFT),
   '/(nucleus)/m/email/marketing/emails/[id]/ai/edit DELETE': noEffect(VIEW_STATE),
   '/(nucleus)/m/email/marketing/design ?/notes': tool('email.design_update'),

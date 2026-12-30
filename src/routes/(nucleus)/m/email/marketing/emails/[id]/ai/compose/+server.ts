@@ -12,7 +12,7 @@ import { requireAdmin } from '../../../../../access.server'
  * Answers the new doc (with subject and preheader) for the builder to show; nothing is saved
  * until the person saves (email.template_ai_compose saves it for the agent and the CLI).
  */
-const body = z.object({ name: z.string().max(200).default(''), subject: z.string().max(998).default(''), description: z.string().trim().min(1).max(4000) }).strict()
+const body = z.object({ name: z.string().max(200).default(''), subject: z.string().max(998).default(''), description: z.string().trim().min(1).max(4000), pictures: z.array(z.string().min(1).max(300)).max(20).optional() }).strict()
 
 export const POST: RequestHandler = async ({ locals, request }) => {
   const me = await requireAdmin(locals)
@@ -22,7 +22,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
   return aiStreamResponse(request.signal, async (emit, signal) => {
     const lib = await builderLibrary()
     const out = await liveOwlAi().compose(
-      { description: p.description, templateName: p.name || 'Email', subject: p.subject, shell: lib.shell, library: composeLibrary(lib) },
+      { description: p.description, templateName: p.name || 'Email', subject: p.subject, shell: lib.shell, library: composeLibrary(lib), ...(p.pictures ? { pictures: p.pictures } : {}) },
       { userId: me.userId, signal, emit },
     )
     return { doc: { ...out.doc, preheader: out.preheader ?? out.doc.preheader ?? '' }, subject: out.subject ?? null, ignored: out.ignored }

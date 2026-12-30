@@ -197,6 +197,25 @@ export class CampaignService {
     return row?.n ?? 0
   }
 
+  /** How many different addresses are subscribed on these lists right now (somebody on two lists counts once). */
+  async audienceOf(listIds: string[]): Promise<number> {
+    if (listIds.length === 0) return 0
+    if (listIds.some((id) => !UUID.test(id))) throw new CampaignError(m.email_campaign_err_list_gone())
+    const [row] = await (await this.db())
+      .select({ n: sql<number>`count(distinct ${mailContacts.email})::int` })
+      .from(mailContacts)
+      .where(and(inArray(mailContacts.listId, listIds), eq(mailContacts.status, 'subscribed')))
+    return row?.n ?? 0
+  }
+
+  /** Every email's campaigns, by their status. */
+  async uses(): Promise<Map<string, CampaignStatus[]>> {
+    const rows = await (await this.db()).select({ templateId: mailCampaigns.templateId, status: mailCampaigns.status }).from(mailCampaigns)
+    const out = new Map<string, CampaignStatus[]>()
+    for (const r of rows) if (r.templateId) out.set(r.templateId, [...(out.get(r.templateId) ?? []), r.status])
+    return out
+  }
+
   private async statsOf(ids: string[]): Promise<Map<string, CampaignStats>> {
     if (ids.length === 0) return new Map()
     const r = mailCampaignRecipients

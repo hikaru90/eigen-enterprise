@@ -1,5 +1,6 @@
 import { m } from '$lib/paraglide/messages.js'
 import { randomUUID } from 'node:crypto'
+import { z } from 'zod'
 import type { AiTaskId } from '$lib/ai-usage/tasks'
 import type { AnyDecisionKind } from '$lib/server/decisions/kind'
 import type { ChatMessage } from '$lib/server/llm/llm-client'
@@ -7,7 +8,9 @@ import { COMPOSE_END, emailComposeSection, type ComposeSectionInput } from '../.
 import { OWL } from '../templates/owl/format'
 import { renderOwlMarkupHtml } from '../templates/owl/render-doc'
 import { owlIdsIn, remintFragmentIds } from '../templates/owl/section-library'
+import { LOGO_PLACEHOLDER, PLACEHOLDER_PICTURES } from '../templates/owl/sections'
 import { slotsFromFragment } from '../templates/owl/slots'
+import { htmlToText } from '../templates/render'
 import {
   applyComponentPiEdit,
   applySectionPiEdit,
@@ -125,10 +128,20 @@ export function owlSectionContexts(doc: OwlDoc): OwlSectionContext[] {
   }))
 }
 
+/**
+ * What each slot is called towards the model, per element id: its name, or `s3.text` (third section) when several
+ * sections have a slot of that name, so each gets words of its own.
+ */
+export function copyKeys(contexts: OwlSectionContext[]): Map<string, string> {
+  const uses = new Map<string, number>()
+  for (const c of contexts) for (const name of new Set(c.slots.map((s) => s.name))) uses.set(name, (uses.get(name) ?? 0) + 1)
+  return new Map(contexts.flatMap((c, i) => c.slots.map((s) => [s.owlId, uses.get(s.name)! > 1 ? `s${i + 1}.${s.name}` : s.name] as [string, string])))
+}
+
 export type OwlCopy = {
   subject?: string
   preheader?: string
-  /** Slot name → value. */
+  /** Slot (copyKeys) → value. */
   slots: Record<string, string>
   /** Keys or values the model gave that do not fit the email (left out, named here). */
   ignored: string[]
@@ -177,6 +190,8 @@ export function parseCopyJson(raw: string, slotTypes: Map<string, string>, asset
     if (typeof value !== 'string') return void ignored.push(key)
     const problem = slotValueProblem(type, value, assetPaths)
     if (problem) return void ignored.push(`${key} (${problem})`)
+    // No link or picture known: the section keeps its stand-in, which the check before a send names.
+    if ((type === 'url' || type === 'image') && !value.trim()) return
     slots[key] = relativizeMailAssetUrls(value)
   }
   if (obj.slots && typeof obj.slots === 'object' && !Array.isArray(obj.slots)) {
@@ -201,14 +216,19 @@ export function buildCopyMessages(input: {
   target: OwlSectionContext | null
   allowed: Array<{ name: string; type: string; label?: string }>
   prompt: string
+  /** Pictures the person gave for this email (asset paths), in their order. */
+  pictures?: string[]
   design: OwlAiDesign
 }): ChatMessage[] {
+  const keys = copyKeys(input.contexts)
   const system = [
     'You write the copy of a marketing email built from annotated HTML sections: the values of its content slots.',
     'Return ONLY a JSON object (no Markdown fences, no commentary): { "subject"?: string, "preheader"?: string, "slots": { "<slot name>": "<value>" } }.',
     'Rules:',
     '- Use ONLY the slot names listed under Allowed slots; any other key is rejected.',
-    '- text slots take Markdown (**bold**, *italic*, [links](https://…), lists); keep paragraphs to 1–3 sentences, one clear call to action.',
+    '- text slots take Markdown (**bold**, *italic*, [links](https://…), lists); keep paragraphs to 1–3 sentences, one clear call to action. Headlines, titles, labels and buttons are a few plain words without Markdown.',
+    '- Write in the language of what the person asks for. Every section says something new: never repeat a sentence.',
+    '- Only facts from the request, the email and the company’s own notes. Leave out what you do not know; invent no numbers, dates, names, prices or quotes.',
     '- url slots take an https:// link or stay "" when you do not know it; never invent a domain.',
     '- image slots take one of the asset library paths listed (exactly as written) or stay "".',
     '- color slots take a hex colour from the email design.',
@@ -217,7 +237,7 @@ export function buildCopyMessages(input: {
     '- Do not write HTML or CSS. Text, links and paths only.',
   ].join('\n')
   const sections = input.contexts
-    .map((c) => `- ${c.label} [${c.key}]: ${c.slots.length ? c.slots.map((s) => `${s.name} (${s.type}${s.label ? `: ${s.label}` : ''})`).join(', ') : '(no slots)'}`)
+    .map((c) => `- ${c.label} [${c.key}]: ${c.slots.length ? c.slots.map((s) => `${keys.get(s.owlId)} (${s.type}${s.label ? `: ${s.label}` : ''})`).join(', ') : '(no slots)'}`)
     .join('\n')
   const user = [
     '# Email',
@@ -239,6 +259,7 @@ export function buildCopyMessages(input: {
     '# Email formatting rules (tone and structure)',
     EMAIL_FORMATTING_RULES.trim(),
     '',
+    ...(input.pictures?.length ? ['# Pictures for this email (use each once, in this order, in the image slots)', ...input.pictures.map((p) => `- ${p}`), ''] : []),
     '# What the person asks for',
     input.prompt.trim() || '(nothing more: write good copy for what the email is about)',
   ].join('\n')
@@ -251,14 +272,25 @@ export function buildCopyMessages(input: {
 /** The doc with the copy applied: each slot value set on every matching element of the target sections (per element id). */
 export function applyCopyToDoc(doc: OwlDoc, copy: OwlCopy, sectionId?: string): OwlDoc {
   const slotValues = { ...doc.slotValues }
-  for (const ctx of owlSectionContexts(doc)) {
+  const contexts = owlSectionContexts(doc)
+  const keys = copyKeys(contexts)
+  for (const ctx of contexts) {
     if (sectionId && ctx.id !== sectionId) continue
     for (const slot of ctx.slots) {
-      const value = copy.slots[slot.name]
+      const value = copy.slots[keys.get(slot.owlId)!]
       if (value !== undefined) slotValues[slot.owlId] = value
     }
   }
   return { ...doc, slotValues, ...(copy.preheader !== undefined && !sectionId ? { preheader: copy.preheader } : {}) }
+}
+
+const subjectIdeas = z.object({
+  ideas: z.array(z.object({ subject: z.string().trim().min(1).max(200), preheader: z.string().trim().max(200) })).min(1),
+})
+
+/** What the email says, as plain lines (slot values in place). */
+function owlDocText(doc: OwlDoc): string {
+  return htmlToText(renderOwlMarkupHtml(doc, {}).html)
 }
 
 export type OwlAiRun = { userId: string; signal?: AbortSignal; emit?: (e: OwlAiEvent) => void }
@@ -268,7 +300,7 @@ export class OwlAi {
 
   /** Writes the copy of an email's slots (or one section's). Does not save. */
   async writeCopy(
-    input: { doc: OwlDoc; templateName: string; subject: string; prompt: string; sectionId?: string; description?: string },
+    input: { doc: OwlDoc; templateName: string; subject: string; prompt: string; sectionId?: string; description?: string; pictures?: string[] },
     run: OwlAiRun,
   ): Promise<{ copy: OwlCopy; doc: OwlDoc }> {
     const emit = run.emit ?? (() => {})
@@ -278,7 +310,8 @@ export class OwlAi {
     const target = input.sectionId ? (contexts.find((c) => c.id === input.sectionId) ?? null) : null
     if (input.sectionId && !target) throw new OwlAiError('That section is not in the email (any more).')
     const slotTypes = new Map<string, string>()
-    for (const c of target ? [target] : contexts) for (const s of c.slots) if (s.type !== 'boolean') slotTypes.set(s.name, s.type)
+    const keys = copyKeys(contexts)
+    for (const c of target ? [target] : contexts) for (const s of c.slots) if (s.type !== 'boolean') slotTypes.set(keys.get(s.owlId)!, s.type)
     if (slotTypes.size === 0) throw new OwlAiError(target ? 'This section has no content slots to write.' : 'The email has no content slots to write.')
     const design = await this.deps.design()
     const messages = buildCopyMessages({
@@ -289,6 +322,7 @@ export class OwlAi {
       target,
       allowed: [...slotTypes].map(([name, type]) => ({ name, type })),
       prompt: input.prompt,
+      ...(input.pictures?.length ? { pictures: input.pictures } : {}),
       design,
     })
     emit({ type: 'system', content: messages[0]!.content })
@@ -313,16 +347,21 @@ export class OwlAi {
       subject: string
       shell: string
       library: Array<{ key: string; name: string; description: string; html: string }>
+      /** Pictures the person gave for this email (asset paths). */
+      pictures?: string[]
     },
     run: OwlAiRun,
   ): Promise<{ doc: OwlDoc; subject?: string; preheader?: string; ignored: string[] }> {
     const emit = run.emit ?? (() => {})
     const description = input.description.trim()
     if (!description) throw new OwlAiError('Describe what the email is for.')
-    if (input.library.length === 0) throw new OwlAiError('The section library is empty.')
-    const byKey = new Map(input.library.map((s) => [s.key, s]))
+    // Without a picture to show, a section made around one would go out grey: it is not offered.
+    const hasPictures = Boolean(input.pictures?.length) || (await this.deps.design()).assets.some((a) => a.kind === 'image')
+    const library = hasPictures ? input.library : input.library.filter((s) => !s.html.replaceAll(LOGO_PLACEHOLDER, '').includes(PLACEHOLDER_PICTURES))
+    if (library.length === 0) throw new OwlAiError('The section library is empty.')
+    const byKey = new Map(library.map((s) => [s.key, s]))
     const catalog: Record<string, string> = {}
-    for (const s of input.library) {
+    for (const s of library) {
       const slots = slotsFromFragment(s.html).map((slot) => slot.label ?? slot.name)
       catalog[s.key] = `${s.name}${s.description ? ` — ${s.description}` : ''}${slots.length ? `; content: ${slots.join(', ')}` : ''}`
     }
@@ -353,8 +392,51 @@ export class OwlAi {
       preheader: '',
       slotValues: {},
     }
-    const out = await this.writeCopy({ doc, templateName: input.templateName, subject: input.subject, prompt: description }, run)
+    const out = await this.writeCopy({ doc, templateName: input.templateName, subject: input.subject, prompt: description, ...(input.pictures?.length ? { pictures: input.pictures } : {}) }, run)
     return { doc: out.doc, ...(out.copy.subject ? { subject: out.copy.subject } : {}), ...(out.copy.preheader ? { preheader: out.copy.preheader } : {}), ignored: out.copy.ignored }
+  }
+
+  /** Three subject lines, each with its preview text, for what the email says now. Nothing is saved. */
+  async subjects(input: { doc: OwlDoc; templateName: string; subject: string; description?: string }, run: OwlAiRun): Promise<Array<{ subject: string; preheader: string }>> {
+    const design = await this.deps.design()
+    const raw = await this.deps.write({
+      userId: run.userId,
+      messages: [
+        {
+          role: 'system',
+          content: [
+            'You write subject lines for a marketing email that is already written.',
+            'Return ONLY a JSON object: { "ideas": [{ "subject": string, "preheader": string }, …] } with exactly three ideas that differ from each other.',
+            'subject: at most 50 characters, says what the email says, no clickbait, no emoji, no capitals for effect.',
+            'preheader: at most 90 characters, goes on where the subject stops instead of repeating it.',
+            'Write in the language of the email. Keep {{ placeholders }} only if the email already has them.',
+            ...brandBlock(design.brand ?? null),
+          ].join('\n'),
+        },
+        {
+          role: 'user',
+          content: [
+            `# The email${input.description?.trim() ? `, for: ${input.description.trim()}` : ''}`,
+            `Subject now: ${input.subject || '(none)'}`,
+            '',
+            owlDocText(input.doc),
+          ].join('\n'),
+        },
+      ],
+      task: 'email.owl_copy',
+      json: true,
+      signal: run.signal,
+      onDelta: () => {},
+    })
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(stripFences(raw))
+    } catch {
+      throw new OwlAiError('The AI did not answer with subject lines. Try again.')
+    }
+    const read = subjectIdeas.safeParse(parsed)
+    if (!read.success) throw new OwlAiError('The AI did not answer with subject lines. Try again.')
+    return read.data.ideas.slice(0, 3)
   }
 
   // ─── edit by instruction (owl-pi-edit) ────────────────────────────────────
