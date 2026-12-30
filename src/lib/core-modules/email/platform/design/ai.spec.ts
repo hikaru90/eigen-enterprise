@@ -48,6 +48,9 @@ function fakeDeps(answers: { write?: string[]; pick?: string[] } = {}) {
       if (choice === undefined) throw new Error('unexpected pick')
       return choice
     },
+    pickMany: async () => {
+      throw new Error('unexpected pickMany')
+    },
     design: async () => ({ notes: 'Warm and short.', tokens: { primary: '#0a2540' }, assets: [{ id: LOGO, kind: 'logo', name: 'Logo' }], savedSections: [] }),
   }
   return { deps, calls }
@@ -160,7 +163,11 @@ describe('OwlAi', () => {
       calls.pick.push({ kind: kind.id, input })
       if (kind.id === 'email.compose_kind') return answers.kind
       if (kind.id === 'email.compose_section') return answers.own ?? COMPOSE_NONE
-      return answers.stated?.includes((input as { about: string }).about) ? 'stated' : 'missing'
+      throw new Error(`unexpected pick ${kind.id}`)
+    }
+    deps.pickMany = async <I>(kind: AnyDecisionKind, inputs: I[]) => {
+      calls.pick.push({ kind: kind.id, input: inputs })
+      return inputs.map((i) => (answers.stated?.includes((i as { about: string }).about) ? 'stated' : 'missing'))
     }
     deps.write = async (input) => {
       calls.write.push({ task: input.task, json: input.json, messages: input.messages })
@@ -175,7 +182,7 @@ describe('OwlAi', () => {
   it('compose: closed questions about the request, a laid-out email, the chat model writes its copy', async () => {
     const { deps, calls } = composing({ kind: 'news', stated: ['action'] }, () => ({ subject: 'Summaries', preheader: 'After every call', slots: { headline: 'Your calls write themselves up' } }))
     const out = await new OwlAi(deps).compose(ask, { userId: 'u1' })
-    expect(new Set(calls.pick.map((p) => p.kind))).toEqual(new Set(['email.compose_kind', 'email.compose_stated']))
+    expect(calls.pick.map((p) => p.kind)).toEqual(['email.compose_kind', 'email.compose_stated'])
     expect(out.doc.sections.map((s) => s.key)).toEqual(['masthead', 'opener-colour', 'body-text', 'button', 'footer'])
     expect(out).toMatchObject({ subject: 'Summaries', preheader: 'After every call' })
     expect(Object.values(out.doc.slotValues)).toEqual(['Your calls write themselves up'])

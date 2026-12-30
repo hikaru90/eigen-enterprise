@@ -5,10 +5,14 @@ let answer: () => Promise<unknown>
 vi.mock('$lib/server/db', () => ({ appSql: () => answer() }))
 
 const { GET } = await import('./+server')
+const { clearLoadedModules, failOfficialModules, markOfficialModulesReady, officialModulesLoading } = await import(
+  '$lib/module-host/mount-table'
+)
 
 describe('GET /api/health', () => {
   beforeEach(() => {
     answer = async () => [{ ok: 1 }]
+    clearLoadedModules()
   })
 
   it('is 200 when the database answers', async () => {
@@ -24,5 +28,22 @@ describe('GET /api/health', () => {
     const res = await GET({} as never)
     expect(res.status).toBe(503)
     expect(await res.json()).toEqual({ ok: false, error: 'database: connect ECONNREFUSED' })
+  })
+
+  it('is 503 while the official modules load, 200 once they have (the old release serves until then)', async () => {
+    officialModulesLoading()
+    const res = await GET({} as never)
+    expect(res.status).toBe(503)
+    expect(await res.json()).toEqual({ ok: false, error: 'the modules are still loading' })
+    markOfficialModulesReady()
+    expect((await GET({} as never)).status).toBe(200)
+  })
+
+  it('is 503 with the reason when the app boot failed', async () => {
+    officialModulesLoading()
+    failOfficialModules(new Error('no connections left'))
+    const res = await GET({} as never)
+    expect(res.status).toBe(503)
+    expect(await res.json()).toEqual({ ok: false, error: 'boot: no connections left' })
   })
 })
