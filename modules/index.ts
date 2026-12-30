@@ -53,7 +53,7 @@ import { createMemoryTools } from '../src/lib/core-modules/memory/tools'
 import { BROWSER_GATED_TOOLS } from '../src/lib/core-modules/orchestrator/browser/manifest'
 import { createBrowserTools } from '../src/lib/core-modules/orchestrator/browser/tools'
 import { createAllowlistAdminTools } from '../src/lib/core-modules/orchestrator/allowlist-tools'
-import { orchestratorManifest } from '../src/lib/core-modules/orchestrator/manifest'
+import { orchestratorManifest, WEB_MODULE_ID, webManifest } from '../src/lib/core-modules/orchestrator/manifest'
 import { createRepoEngine } from '../src/lib/core-modules/orchestrator/repo/index'
 import { createRepoTools, type RepoEngine } from '../src/lib/core-modules/orchestrator/repo/tools'
 import { provideConnectedReposPort } from '../src/lib/core-modules/orchestrator/repos-context'
@@ -93,6 +93,7 @@ export const moduleManifests = [
   // its bundle, self-seeded by its manifest (`system`); the core reads the active visual set itself
   // ($lib/server/brand-theme) for emails and the site, never for the app's own look.
   orchestratorManifest,
+  webManifest,
   membersManifest,
   // AI co-workers and the org chart (plan/phase-ai-coworkers.md) are an official module (modules/coworkers,
   // plan/phase-module-releases.md §10): registered from its bundle; its approval gate is its manifest's approvalGated.
@@ -163,6 +164,8 @@ export const SYSTEM_MODULE_IDS = [
   COWORKERS_MODULE_ID,
   // Modules (plan/phase-upgrades-u2.md §8): the company's own vibe-coded modules; core like Members.
   COMPANY_MODULES_MODULE_ID,
+  // The web and the co-workers' browser: a tool nobody can switch on is a tool nobody has.
+  WEB_MODULE_ID,
 ] as const
 
 /** Tools that always require an approval decision before first execution. */
