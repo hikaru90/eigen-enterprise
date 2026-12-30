@@ -29,7 +29,10 @@ import { nextStatus, type MessageStatus } from './status'
 import { defaultEmailStore, type DomainRow, type EmailStore, type JobRow, type MessageRow } from './store'
 import { normalizeEmail } from './suppression'
 import { emailBrandFromCssVars, withEmailDesign, type EmailBrand } from './templates/brand'
+import { mailAssetPath } from './design/asset-urls'
 import { readBrandEmail, type BrandEmail } from './design/brand-email'
+import { loadEmailFonts } from './templates/email-fonts'
+import type { EmailLogo } from './templates/owl/library'
 import { TemplateService } from './templates/service'
 import { applyIdentityCheck, dueForCheck } from './verification'
 import { mailAnalytics } from './analytics/service'
@@ -93,6 +96,8 @@ export type EmailPlatformDeps = {
   brand: () => Promise<EmailBrand>
   /** The company's design system for emails (Brand › Design system); null without one. */
   brandEmail?: () => Promise<BrandEmail | null>
+  /** The company's logo in the email asset library (the newest one); null without one. */
+  logo?: () => Promise<EmailLogo | null>
   /** The database for contacts and flows (stage 3). */
   db: DbHandle
   /** This server's public https origin, for unsubscribe and confirm links. */
@@ -139,6 +144,7 @@ export class EmailPlatform {
       owlery: deps.owlery,
       brand: deps.brand,
       ...(deps.brandEmail ? { brandEmail: deps.brandEmail } : {}),
+      ...(deps.logo ? { logo: deps.logo } : {}),
       origin: deps.origin,
       confirmationOf: async (templateId) => (await this.audience.listLists()).filter((l) => l.doiTemplateId === templateId).map((l) => l.name),
     })
@@ -936,6 +942,22 @@ export async function liveBaseBrand(): Promise<EmailBrand> {
   return emailBrandFromCssVars(cssVars && around ? { ...cssVars, '--background': around } : cssVars, await foundingCompanyName())
 }
 
+/** The files of the brand's fonts for a mail: the email asset library's own, else the box's copies. */
+async function liveEmailFonts(tokens: Record<string, string>) {
+  const [{ brandFontCache }, { fontSlug }, { defaultMailDesignStore }] = await Promise.all([
+    import('$lib/server/brand-theme/font-cache'),
+    import('$lib/brand-theme/font-face'),
+    import('./design/store'),
+  ])
+  const cache = brandFontCache()
+  const assets = (await defaultMailDesignStore().listAssets()).filter((a) => a.kind === 'font')
+  return loadEmailFonts(
+    tokens,
+    { ensure: (f) => cache.ensure(f), recentlyFailed: (f) => cache.recentlyFailed(f), slug: fontSlug },
+    assets.map((a) => ({ name: a.name, path: mailAssetPath(a.id), mime: a.mime })),
+  )
+}
+
 /** The company's design system for emails (design/brand-email.ts), its pictures kept in the email asset library. */
 export async function liveBrandEmail(): Promise<BrandEmail | null> {
   const { appKernel } = await import('$lib/server/boot')
@@ -1013,7 +1035,14 @@ export function emailPlatform(): EmailPlatform {
       brand: async () => {
         const { defaultMailDesignStore } = await import('./design/store')
         const [base, design] = await Promise.all([liveBaseBrand(), defaultMailDesignStore().getDesign()])
-        return withEmailDesign(base, design?.tokens ?? {})
+        const brand = withEmailDesign(base, design?.tokens ?? {})
+        // The app's own style names no brand font; a brand's (or a font set for email) travels with the mail.
+        return brand.source === 'app_default' && !brand.emailDesign?.some((t) => t === 'font' || t === 'headingFont') ? brand : { ...brand, fonts: await liveEmailFonts(brand.tokens) }
+      },
+      logo: async () => {
+        const { defaultMailDesignStore } = await import('./design/store')
+        const logo = (await defaultMailDesignStore().listAssets()).find((a) => a.kind === 'logo')
+        return logo ? { path: mailAssetPath(logo.id), name: logo.name } : null
       },
       brandEmail: liveBrandEmail,
     })

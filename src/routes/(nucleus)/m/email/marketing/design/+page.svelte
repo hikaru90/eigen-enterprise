@@ -25,7 +25,7 @@
   let { data, form }: PageProps = $props()
 
   const isAdmin = $derived(data.email.isAdmin)
-  const COLOR = new Set(['primary', 'primaryForeground', 'background', 'surface', 'foreground', 'muted', 'mutedForeground', 'border'])
+  const COLOR = new Set(['primary', 'primaryForeground', 'accent', 'accentForeground', 'background', 'surface', 'foreground', 'muted', 'mutedForeground', 'border'])
   let busy = $state<string | null>(null)
 
   const feedback = (action: string) => (form && form.action === action ? (form as { ok?: boolean; error?: string; usedBy?: string[]; updated?: Array<{ name: string }>; keptIn?: string[] }) : null)

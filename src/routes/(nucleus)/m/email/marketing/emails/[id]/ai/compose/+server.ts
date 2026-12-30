@@ -2,7 +2,7 @@ import { m } from '$lib/paraglide/messages.js'
 import type { RequestHandler } from './$types'
 import { error } from '@sveltejs/kit'
 import { z } from 'zod'
-import { builderLibrary, liveOwlAi } from '../../../../../../../../../lib/core-modules/email/platform/design/ai-live'
+import { builderLibrary, composeLibrary, liveOwlAi } from '../../../../../../../../../lib/core-modules/email/platform/design/ai-live'
 import { aiStreamResponse } from '../../../../../../../../../lib/core-modules/email/platform/design/sse'
 import { requireAdmin } from '../../../../../access.server'
 
@@ -22,7 +22,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
   return aiStreamResponse(request.signal, async (emit, signal) => {
     const lib = await builderLibrary()
     const out = await liveOwlAi().compose(
-      { description: p.description, templateName: p.name || 'Email', subject: p.subject, shell: lib.shell, library: [...lib.saved, ...lib.starters] },
+      { description: p.description, templateName: p.name || 'Email', subject: p.subject, shell: lib.shell, library: composeLibrary(lib) },
       { userId: me.userId, signal, emit },
     )
     return { doc: { ...out.doc, preheader: out.preheader ?? out.doc.preheader ?? '' }, subject: out.subject ?? null, ignored: out.ignored }

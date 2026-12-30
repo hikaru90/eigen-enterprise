@@ -1,5 +1,6 @@
 import type { LayoutFormat, TemplateFormat } from '$lib/server/db/email.schema'
 import { brandValues, type EmailBrand } from './brand'
+import { withEmailFonts } from './email-fonts'
 import { readOwlDoc } from './owl/doc-schema'
 import type { OwlIssue, OwlSlot } from './owl/format'
 import { CONTENT_SLOT, hasOneContentSlot, substitute } from './variables'
@@ -119,7 +120,7 @@ export async function renderTemplate(
     const out = await renderOwlTemplate(read.doc, values, input.brand.tokens)
     const missing = refuseMissing(out.missing)
     return {
-      ...finish(out.html),
+      ...finish(withEmailFonts(out.html, input.brand.fonts)),
       missing,
       problems: [],
       owl: { issues: out.issues, sectionSlots: out.sectionSlots, sectionHtml: out.sectionHtml },

@@ -1,4 +1,6 @@
 import { formatHex, parse } from 'culori'
+import { contrastRatio, parseColor } from '$lib/brand-theme/contrast'
+import { emailFontStack, type EmailFontFamily } from './email-fonts'
 
 /**
  * The Brand inside email (plan/phase-polish-1.md P-6: layouts use ee's Brand
@@ -20,12 +22,16 @@ export type EmailBrand = {
    * absent or empty when every token follows the Brand.
    */
   emailDesign?: string[]
+  /** The brand's font files at public addresses, for the mail's @font-face rules (email-fonts.ts). */
+  fonts?: EmailFontFamily[]
 }
 
 /** The email design tokens, in the order the design page lists them. */
 export const EMAIL_TOKEN_NAMES = [
   'primary',
   'primaryForeground',
+  'accent',
+  'accentForeground',
   'background',
   'surface',
   'foreground',
@@ -38,7 +44,7 @@ export const EMAIL_TOKEN_NAMES = [
 ] as const
 export type EmailTokenName = (typeof EMAIL_TOKEN_NAMES)[number]
 
-export const EMAIL_COLOR_TOKENS: readonly EmailTokenName[] = ['primary', 'primaryForeground', 'background', 'surface', 'foreground', 'muted', 'mutedForeground', 'border']
+export const EMAIL_COLOR_TOKENS: readonly EmailTokenName[] = ['primary', 'primaryForeground', 'accent', 'accentForeground', 'background', 'surface', 'foreground', 'muted', 'mutedForeground', 'border']
 export const EMAIL_FONT_TOKENS: readonly EmailTokenName[] = ['font', 'headingFont']
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
@@ -90,6 +96,8 @@ export function withEmailDesign(brand: EmailBrand, design: Record<string, string
 export const APP_DEFAULT_TOKENS: Record<string, string> = {
   primary: '#111111',
   primaryForeground: '#ffffff',
+  accent: '#e8e8e8',
+  accentForeground: '#111111',
   background: '#e8ede5',
   surface: '#ffffff',
   foreground: '#111111',
@@ -105,6 +113,7 @@ export const APP_DEFAULT_TOKENS: Record<string, string> = {
 const COLOR_VARS: Record<string, string> = {
   primary: '--primary',
   primaryForeground: '--primary-foreground',
+  accent: '--accent',
   background: '--background',
   surface: '--card',
   foreground: '--foreground',
@@ -119,9 +128,11 @@ function hex(value: string | undefined): string | null {
   return c ? formatHex(c) : null
 }
 
-function fontStack(value: string | undefined): string | null {
-  if (!value?.trim()) return null
-  return `${value.trim()}, 'Helvetica Neue', Arial, sans-serif`
+/** The more readable of the brand's own dark and light text colours on `ground`. */
+function inkOn(ground: string, candidates: string[]): string {
+  const on = parseColor(ground, 'the accent')
+  const ratio = (c: string) => contrastRatio(parseColor(c, 'text on the accent'), on)
+  return candidates.reduce((best, c) => (ratio(c) > ratio(best) ? c : best))
 }
 
 /**
@@ -138,8 +149,10 @@ export function emailBrandFromCssVars(cssVars: Record<string, string> | null, co
     if (!v) throw new Error(`The active brand set has no readable ${cssVar} colour (got ${JSON.stringify(cssVars[cssVar] ?? null)})`)
     tokens[name] = v
   }
-  tokens.font = fontStack(cssVars['--font-sans']) ?? tokens.font!
-  tokens.headingFont = fontStack(cssVars['--font-display']) ?? tokens.font
+  // The text colour on the accent is optional in a visual set: without one, the brand's own ink that reads best on it.
+  tokens.accentForeground = hex(cssVars['--accent-foreground']) ?? inkOn(tokens.accent!, [tokens.foreground!, tokens.primaryForeground!, tokens.surface!])
+  tokens.font = emailFontStack('--font-sans', cssVars['--font-sans']) ?? tokens.font!
+  tokens.headingFont = emailFontStack('--font-display', cssVars['--font-display']) ?? tokens.font
   const radius = cssVars['--radius']?.trim()
   if (radius) tokens.radius = radius.endsWith('rem') ? `${Math.round(parseFloat(radius) * 16)}px` : radius
   return { source: 'visual_set', companyName, tokens }

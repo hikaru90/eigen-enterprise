@@ -6,6 +6,7 @@ import { EMAIL_MODULE_ID } from '../../manifest'
 import type { EmailPlatform } from '../service'
 import { EMAIL_TOKEN_NAMES } from '../templates/brand'
 import { readOwlDoc } from '../templates/owl/doc-schema'
+import type { LibraryGroup } from '../templates/owl/library'
 import { serializeOwlDoc } from '../templates/owl/studio'
 import type { OwlAi } from './ai'
 import type { InferDeps } from './infer'
@@ -24,7 +25,7 @@ export type MailDesignToolDeps = {
   design?: () => MailDesignService
   platform?: () => EmailPlatform
   ai?: () => OwlAi
-  library?: () => Promise<{ shell: string; starters: Array<{ key: string; name: string; description: string; html: string }>; saved: Array<{ key: string; name: string; description: string; html: string }> }>
+  library?: () => Promise<{ shell: string; starters: Array<{ key: string; name: string; description: string; html: string; group: LibraryGroup }>; saved: Array<{ key: string; name: string; description: string; html: string }> }>
   infer?: () => Promise<InferDeps>
 }
 
@@ -359,7 +360,7 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
           : await owlTemplate((await p.templates.createTemplate({ name: i.name!, layoutId: null, format: 'owl', description: i.description }, ctx.principal.id)).id)
         const lib = await library()
         const out = await (await ai()).compose(
-          { description: i.description, templateName: target.t.name, subject: target.t.subject, shell: lib.shell, library: [...lib.saved, ...lib.starters] },
+          { description: i.description, templateName: target.t.name, subject: target.t.subject, shell: lib.shell, library: [...lib.saved, ...lib.starters.filter((s) => s.group !== 'simple')] },
           { userId: ctx.principal.id },
         )
         const doc = { ...out.doc, preheader: out.preheader ?? out.doc.preheader ?? '' }

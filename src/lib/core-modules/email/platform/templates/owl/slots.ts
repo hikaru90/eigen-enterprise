@@ -70,13 +70,17 @@ function setPlainText(el: Element, value: string): void {
   }
 }
 
+const BLOCK_TAGS = new Set(['P', 'UL', 'OL', 'BLOCKQUOTE', 'PRE', 'H1', 'H2', 'H3'])
+const isBlock = (n: { nodeType: number; nodeName: string }) => n.nodeType === 1 && BLOCK_TAGS.has(n.nodeName.toUpperCase())
+
 export type ApplySlotValuesOptions = OwlMarkdownOptions
 
 /**
  * Fill a text slot: markdown → sanitized HTML (bold, italic, links, lists).
  * Preheader stays plain text for inbox preview clients.
  */
-function setText(el: Element, value: string, options?: ApplySlotValuesOptions): void {
+function setText(target: Element, value: string, options?: ApplySlotValuesOptions): void {
+  let el = target
   if (isPreheaderEl(el)) {
     setPlainText(el, value)
     return
@@ -89,9 +93,22 @@ function setText(el: Element, value: string, options?: ApplySlotValuesOptions): 
     return
   }
 
+  const nodes = parseFragment(html)
+  // Several paragraphs (or a list) cannot sit inside a paragraph: a mail client closes it at the first one and the
+  // rest loses its size and colour. The host becomes a block with the same attributes.
+  if (el.tagName.toUpperCase() === 'P' && nodes.some(isBlock)) {
+    const block = doc.createElement('div')
+    for (const name of el.getAttributeNames()) block.setAttribute(name, el.getAttribute(name) ?? '')
+    el.replaceWith(block)
+    el = block
+  }
   while (el.firstChild) el.removeChild(el.firstChild)
   if (!html) return
-  importNodes(doc, parseFragment(html), el)
+  importNodes(doc, nodes, el)
+  const blocks = [...el.children].filter(isBlock)
+  blocks.forEach((b, i) => {
+    b.setAttribute('style', mergeStyleDecls(b.getAttribute('style'), [['margin', i === blocks.length - 1 ? '0' : '0 0 1em 0']], true))
+  })
 }
 
 export function applySlotValues(
@@ -99,7 +116,8 @@ export function applySlotValues(
   values: OwlSlotValues,
   options?: ApplySlotValuesOptions,
 ): void {
-  for (const el of walkElements(doc)) {
+  // Listed first: a text slot may replace its element (setText).
+  for (const el of [...walkElements(doc)]) {
     const name = el.getAttribute(OWL.slot)
     if (!name) continue
     const value = slotValueFor(el, name, values)

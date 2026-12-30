@@ -1,8 +1,9 @@
 import type { AnyDecisionKind } from '$lib/server/decisions/kind'
 import { emailPlatform } from '../service'
-import { stampOwlTokens } from '../templates/owl/library'
+import { offeredGrounds, stampOwlTokens, type LibraryGroup } from '../templates/owl/library'
 import { OwlAi, type OwlAiDeps } from './ai'
 import { mailDesign } from './live'
+import type { Ground } from '../templates/owl/sections'
 
 /**
  * The live wiring of the builder's AI: the chat model streamed through the gateway
@@ -57,19 +58,24 @@ export function liveOwlAi(): OwlAi {
   return new OwlAi(liveOwlAiDeps)
 }
 
+/** What the AI composes from: the company's own sections and the designed ones; the plain blocks only fill gaps by hand. */
+export const composeLibrary = (lib: Awaited<ReturnType<typeof builderLibrary>>) => [...lib.saved, ...lib.starters.filter((s) => s.group !== 'simple')]
+
 /**
  * Everything the builder can add, in the email design: the library's sections (starters) and the
  * company's saved sections (key = the saved section's id), plus the base layout new emails sit in.
  */
 export async function builderLibrary(): Promise<{
   shell: string
-  starters: Array<{ key: string; name: string; description: string; html: string }>
+  starters: Array<{ key: string; name: string; description: string; html: string; group: LibraryGroup }>
   saved: Array<{ key: string; name: string; description: string; html: string }>
+  grounds: Ground[]
 }> {
   const [lib, brand, sections] = await Promise.all([emailPlatform().templates.owlLibrary(), emailPlatform().templates.brand(), mailDesign().listSections()])
   return {
     shell: lib.shell.html,
-    starters: lib.sections.map((s) => ({ key: s.key, name: s.name, description: s.description, html: s.html })),
+    grounds: lib.grounds,
+    starters: lib.sections.map((s) => ({ group: s.group, key: s.key, name: s.name, description: s.description, html: s.html })),
     saved: sections.map((s) => ({ key: s.id, name: s.name, description: s.description ?? '', html: stampOwlTokens(s.html, brand.tokens, 'section') })),
   }
 }

@@ -7,6 +7,7 @@ import type { ToolDescriptor } from '$lib/kernel/types'
 import { CONTACT_STATUSES } from '$lib/server/db/email-contacts.schema'
 import { LAYOUT_FORMATS, TEMPLATE_FORMATS } from '$lib/server/db/email.schema'
 import { EMAIL_MODULE_ID } from '../manifest'
+import { EMAIL_LAYOUT_KEYS } from './templates/owl/sections'
 import { EmailPlatformError } from './service'
 
 /**
@@ -76,6 +77,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
       format: z.enum(TEMPLATE_FORMATS).optional(),
       description: z.string().max(2000).nullable().optional(),
       tags: templateTags.optional(),
+      start: z.enum(['brand', ...EMAIL_LAYOUT_KEYS]).optional(),
     })
     .strict()
   const templateDraft = z
@@ -231,7 +233,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
     write({
       name: 'email.template_create',
       summary:
-        'Create a mail template (optional description: what it is for, the builder AI’s default brief; optional tags): MJML inside a layout (layoutId) or standalone, or format "owl" — an email for the visual builder (Email › Marketing mail › Emails), started from the base layout with a heading, a paragraph, a button and the unsubscribe footer, in the brand; owl takes no layout. Edit it with email.template_update.',
+        'Create a mail template (optional description: what it is for, the builder AI’s default brief; optional tags): MJML inside a layout (layoutId) or standalone, or format "owl" — an email for the visual builder (Email › Marketing mail › Emails), in the brand. start picks what it begins with: brand (the design system’s own email layout), news, newsletter, invitation, welcome, letter or empty (logo and footer; email.template_sections lists them); without it, the design system’s layout or a heading, a paragraph, a button and the unsubscribe footer. owl takes no layoutId. Edit it with email.template_update.',
       activity: (input: z.infer<typeof templateCreate>) => fact('activity_email_template_create', { name: input.name }),
       inputSchema: templateCreate,
       handler: async (ctx, input) => {
@@ -243,6 +245,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
             ...(p.format ? { format: p.format } : {}),
             ...(p.description !== undefined ? { description: p.description } : {}),
             ...(p.tags ? { tags: p.tags } : {}),
+            ...(p.start ? { start: p.start } : {}),
           },
           ctx.principal.id,
         )
