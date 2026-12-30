@@ -73,3 +73,11 @@ export function substitute(
 export function hasOneContentSlot(layoutBody: string): boolean {
   return placeholders(layoutBody).filter((p) => p.name === CONTENT_SLOT).length === 1
 }
+
+/** The unsubscribe placeholders a campaign email must carry (eigenEnterprise's and Owlery's name). */
+export const UNSUBSCRIBE_VARIABLES = ['unsubscribe_url', 'owlery_unsubscribe_url'] as const
+
+/** Whether the email (with the campaign's subject) carries an unsubscribe link placeholder. */
+export function hasUnsubscribeLink(variables: { name: string }[]): boolean {
+  return variables.some((v) => (UNSUBSCRIBE_VARIABLES as readonly string[]).includes(v.name))
+}
