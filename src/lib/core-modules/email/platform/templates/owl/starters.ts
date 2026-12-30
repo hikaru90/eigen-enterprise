@@ -37,7 +37,12 @@ html,body{margin:0!important;padding:0!important;width:100%!important;}
 img{max-width:100%!important;height:auto!important;border:0;}
 table{border-collapse:collapse;}
 @media only screen and (max-width:620px){
-.owl-stack{display:block!important;width:100%!important;max-width:100%!important;}
+.owl-stack{display:block!important;width:100%!important;max-width:100%!important;box-sizing:border-box;padding-right:0!important;}
+.owl-stack + .owl-stack{padding-top:18px!important;}
+.owl-pad{padding-left:24px!important;padding-right:24px!important;}
+.owl-box{padding-left:24px!important;padding-right:24px!important;}
+.owl-h1{font-size:34px!important;}
+.owl-h2{font-size:26px!important;}
 }
 </style>
 <style data-owl-light-css></style>
