@@ -125,6 +125,8 @@
     confirmation: { label: m.email_use_confirmation, dot: 'on' },
   } as const
   const when = (iso: string) => new Date(iso).toLocaleDateString(getLocale(), { day: 'numeric', month: 'short', year: 'numeric' })
+  /** A tile's button or link; its focus ring is on the picture inside (`tile`). */
+  const tileBox = 'group/tile flex min-w-0 flex-col outline-hidden'
   const tile = 'rounded-xl shadow-(--field-shadow) group-hover/tile:ring-2 group-hover/tile:ring-ring group-focus-visible/tile:ring-2 group-focus-visible/tile:ring-ring'
 </script>
 
@@ -184,7 +186,7 @@
       <Heading level={2} id="email-layouts">{m.email_start_layouts()}</Heading>
       <div class="grid grid-cols-2 gap-4 @lg:grid-cols-3 @4xl:grid-cols-6 {data.layouts.length > 6 ? '@4xl:grid-cols-7' : ''}" data-testid="owl-email-layouts">
         {#each data.layouts as l (l.key)}
-          <button type="button" class="group/tile flex min-w-0 flex-col gap-2 text-left outline-hidden" disabled={opening !== null} aria-busy={opening === l.key} onclick={() => void create(l.key, l.name)} data-testid={`owl-layout-${l.key}`}>
+          <button type="button" class="{tileBox} gap-2 text-left" disabled={opening !== null} aria-busy={opening === l.key} onclick={() => void create(l.key, l.name)} data-testid={`owl-layout-${l.key}`}>
             {#if l.key === 'empty'}
               <span class="flex aspect-4/5 w-full items-center justify-center bg-card {tile}"><Plus class="size-5 text-muted-foreground" aria-hidden="true" /></span>
             {:else}
@@ -232,7 +234,7 @@
       <ul class="grid gap-x-5 gap-y-8 @md:grid-cols-2 @3xl:grid-cols-3" data-testid="owl-emails">
         {#each shown as e (e.id)}
           <li class="flex min-w-0 flex-col gap-2.5">
-            <a class="group/tile flex min-w-0 flex-col gap-2.5 outline-hidden" href={resolve(`/m/email/marketing/emails/${e.id}`)} title={e.description ?? undefined} data-testid={`owl-email-row-${e.name}`}>
+            <a class="{tileBox} gap-2.5" href={resolve(`/m/email/marketing/emails/${e.id}`)} title={e.description ?? undefined} data-testid={`owl-email-row-${e.name}`}>
               {#key e.updatedAt}<MailThumb src={resolve(`/m/email/marketing/emails/${e.id}/export`)} ratio="1/1" class="bg-card {tile}" />{/key}
               <span class="flex min-w-0 flex-col">
                 <span class="type-label truncate">{e.name}</span>

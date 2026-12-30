@@ -118,7 +118,8 @@ describe('quick search in the spotlight (wish b932e322)', () => {
     await expect.element(results()).toBeVisible()
     await expect.element(results().getByRole('option', { name: /Calendar/ })).toBeVisible()
     await expect.element(results().getByRole('option', { name: /Max Kalender/ })).toBeVisible()
-    expect(calls).toContain('/api/search?q=cal')
+    // Slow typing shows the results of "ca" first; the search for the whole word follows its delay.
+    await vi.waitFor(() => expect(calls).toContain('/api/search?q=cal'))
   })
 
   it('arrows pick a result and Enter opens it, without asking the assistant', async () => {

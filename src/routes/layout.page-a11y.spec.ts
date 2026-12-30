@@ -53,6 +53,16 @@ const ACCEPTED: { file: string; match: string; why: string }[] = [
     match: 'outline-hidden',
     why: 'the ask field: focusing it opens the spotlight, and the pill turns its yellow halo up on :focus-within (layout.css .ask-pill); outline-hidden keeps the forced-colors outline',
   },
+  {
+    file: 'src/lib/components/email/owl-studio/section-library.svelte',
+    match: 'outline-hidden',
+    why: 'the ring is on the picture inside the tile (group-focus-visible/tile:ring-2)',
+  },
+  {
+    file: 'src/routes/(nucleus)/m/email/marketing/emails/+page.svelte',
+    match: 'outline-hidden',
+    why: 'the ring is on the picture inside the tile (group-focus-visible/tile:ring-2)',
+  },
 ]
 
 const ROOTS = ['src', 'modules']

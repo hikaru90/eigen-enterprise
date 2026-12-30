@@ -55,6 +55,7 @@ describe('brand tokens', () => {
       {
         '--primary': 'oklch(0.55 0.2 30)',
         '--primary-foreground': '#fff',
+        '--accent': '#ffc800',
         '--background': 'oklch(0.98 0 0)',
         '--card': 'white',
         '--foreground': 'oklch(0.2 0 0)',

@@ -1,4 +1,4 @@
-// COPY of decision-kinds.ts in hikaru90/ee-mod-coworkers (branch proactive, to be pinned with it in modules.lock.json);
+// COPY of decision-kinds.ts in hikaru90/ee-mod-coworkers (v1.7.0, pinned in modules.lock.json);
 // only the import paths differ (eigen-sdk/official = contracts/sdk/official). The core's catalog needs the module's
 // kinds at load, before any bundle is imported; modules/decision-kinds.spec.ts checks this copy against
 // the locked bundle's text. Change it only together with a new pin of the module.

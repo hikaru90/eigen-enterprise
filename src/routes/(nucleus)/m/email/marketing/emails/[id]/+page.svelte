@@ -13,7 +13,8 @@
   import { beforeNavigate, goto, replaceState } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
-  import OwlStudio, { type OwlDevice, type OwlStudioPreview, type OwlStudioSection } from '$lib/components/email/owl-studio/owl-studio.svelte'
+  import OwlStudio, { type OwlDevice, type OwlStudioPreview } from '$lib/components/email/owl-studio/owl-studio.svelte'
+  import type { OwlStudioSection } from '$lib/components/email/owl-studio/section-library.svelte'
   import SendSheet from '$lib/components/email/send-sheet.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import PillTabs from '$lib/components/page/pill-tabs.svelte'
@@ -184,7 +185,10 @@
       leaving = go
       return
     }
-    void save().then((ok) => (ok ? depart(go) : (leaving = go)))
+    void save().then(async (ok) => {
+      if (ok) await depart(go)
+      else leaving = go
+    })
   })
   async function depart(url: string) {
     leave = true

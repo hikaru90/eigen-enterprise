@@ -233,6 +233,7 @@ describe('Settings → Modules (owner and admins)', () => {
         'members',
         'orchestrator',
         'traces',
+        'web',
       ])
     },
   )

@@ -528,6 +528,7 @@ export class BrowserWorker {
       return JSON.parse(await readFile(join(this.d.profile, name), 'utf8'))
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
+      // eslint-disable-next-line preserve-caught-error -- a JSON error quotes the file, and the file holds sign-ins
       throw new Error(`the browser profile's ${name} is unreadable`)
     }
   }

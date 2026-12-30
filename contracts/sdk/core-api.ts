@@ -964,6 +964,7 @@ export type CoreApiTools = {
     input: {
       "name": string
       "sessionId": string
+      "without"?: Array<string>
     }
     output: unknown
   }
@@ -984,6 +985,12 @@ export type CoreApiTools = {
     output: unknown
   }
   "brand.extract_propose": {
+    input: {
+      "sessionId": string
+    }
+    output: unknown
+  }
+  "brand.extract_read": {
     input: {
       "sessionId": string
     }
@@ -2384,8 +2391,9 @@ export type CoreApiTools = {
       "user_id": string
     }
     output: {
+      "dailyRunLimit": number
       "kinds": Array<{
-        "kind": "channel_message"
+        "kind": "channel_message" | "shared_mail" | "task_overdue" | "calendar" | "crm"
         "on": boolean
       }>
       "lastDay": {
@@ -2396,6 +2404,7 @@ export type CoreApiTools = {
         "skipped_author_cap": number
         "skipped_daily_cap": number
         "skipped_rate_limit": number
+        "skipped_run_limit": number
       }
       "lastHour": {
         "claimed": number
@@ -2405,18 +2414,22 @@ export type CoreApiTools = {
         "skipped_author_cap": number
         "skipped_daily_cap": number
         "skipped_rate_limit": number
+        "skipped_run_limit": number
       }
+      "runsToday": number
       "userId": string
     }
   }
   "coworkers.event_subscriptions_set": {
     input: {
-      "event_kinds": Array<"channel_message">
+      "daily_run_limit"?: number
+      "event_kinds": Array<"channel_message" | "shared_mail" | "task_overdue" | "calendar" | "crm">
       "user_id": string
     }
     output: {
+      "dailyRunLimit": number
       "kinds": Array<{
-        "kind": "channel_message"
+        "kind": "channel_message" | "shared_mail" | "task_overdue" | "calendar" | "crm"
         "on": boolean
       }>
       "lastDay": {
@@ -2427,6 +2440,7 @@ export type CoreApiTools = {
         "skipped_author_cap": number
         "skipped_daily_cap": number
         "skipped_rate_limit": number
+        "skipped_run_limit": number
       }
       "lastHour": {
         "claimed": number
@@ -2436,7 +2450,9 @@ export type CoreApiTools = {
         "skipped_author_cap": number
         "skipped_daily_cap": number
         "skipped_rate_limit": number
+        "skipped_run_limit": number
       }
+      "runsToday": number
       "userId": string
     }
   }
@@ -2477,6 +2493,36 @@ export type CoreApiTools = {
       "updatedAt": string
     }
   }
+  "coworkers.job_stop": {
+    input: {
+      "job_id": string
+    }
+    output: {
+      "approvalsLeftOpen": Array<string>
+      "jobId": string
+      "stopped": true
+    }
+  }
+  "coworkers.jobs_list": {
+    input: {
+      "user_id": string
+    }
+    output: {
+      "jobs": Array<{
+        "hidden": boolean
+        "jobId": string
+        "taskUrl": string | null
+        "threadUrl": string | null
+        "waits": Array<{
+          "kind": "approval" | "reply" | "mail_answer" | "sign_in" | "date"
+          "note": string | null
+          "since": string
+          "tool": string | null
+          "until": string
+        }>
+      }>
+    }
+  }
   "coworkers.list": {
     input: Record<string, never>
     output: {
@@ -2514,6 +2560,33 @@ export type CoreApiTools = {
       }>
     }
   }
+  "coworkers.matter_close": {
+    input: {
+      "matter_id": string
+    }
+    output: {
+      "closed": true
+      "matterId": string
+    }
+  }
+  "coworkers.matters_list": {
+    input: {
+      "user_id": string
+    }
+    output: {
+      "matters": Array<{
+        "createdAt": string
+        "id": string
+        "kind": "channel_message" | "shared_mail" | "task_overdue" | "calendar" | "crm"
+        "mayClose": boolean
+        "status": "open" | "closed"
+        "subjectId": string | null
+        "told": string | null
+        "toldAt": string | null
+        "waiting": boolean
+      }>
+    }
+  }
   "coworkers.needs_you": {
     input: Record<string, never>
     output: {
@@ -2532,6 +2605,7 @@ export type CoreApiTools = {
           "hidden": boolean
           "id": string
           "requestedByUserId": string | null
+          "resumed": boolean
           "rhythmId": string | null
           "startedAt": string | null
           "status": "queued" | "running" | "done" | "failed" | "stopped"
@@ -2554,6 +2628,109 @@ export type CoreApiTools = {
     output: {
       "runId": string
       "seen": true
+    }
+  }
+  "coworkers.procedure_get": {
+    input: {
+      "include_versions"?: boolean
+      "procedure_id": string
+    }
+    output: {
+      "note": string
+      "procedure": {
+        "by": "person" | "coworker"
+        "enabled": boolean
+        "howToCheck": string
+        "id": string
+        "name": string
+        "pitfalls": string
+        "steps": string
+        "updatedAt": string
+        "version": number
+        "whenToUse": string
+      }
+      "versions"?: Array<{
+        "at": string
+        "by": "person" | "coworker"
+        "howToCheck": string
+        "name": string
+        "pitfalls": string
+        "steps": string
+        "version": number
+        "whenToUse": string
+      }>
+    }
+  }
+  "coworkers.procedure_list": {
+    input: Record<string, never>
+    output: {
+      "procedures": Array<{
+        "by": "person" | "coworker"
+        "enabled": boolean
+        "id": string
+        "name": string
+        "updatedAt": string
+        "version": number
+        "whenToUse": string
+      }>
+    }
+  }
+  "coworkers.procedure_restore": {
+    input: {
+      "procedure_id": string
+      "version": number
+    }
+    output: {
+      "by": "person" | "coworker"
+      "enabled": boolean
+      "howToCheck": string
+      "id": string
+      "name": string
+      "pitfalls": string
+      "steps": string
+      "updatedAt": string
+      "version": number
+      "whenToUse": string
+    }
+  }
+  "coworkers.procedure_set_enabled": {
+    input: {
+      "enabled": boolean
+      "procedure_id": string
+    }
+    output: {
+      "by": "person" | "coworker"
+      "enabled": boolean
+      "howToCheck": string
+      "id": string
+      "name": string
+      "pitfalls": string
+      "steps": string
+      "updatedAt": string
+      "version": number
+      "whenToUse": string
+    }
+  }
+  "coworkers.procedure_update": {
+    input: {
+      "how_to_check"?: string
+      "name"?: string
+      "pitfalls"?: string
+      "procedure_id": string
+      "steps"?: string
+      "when_to_use"?: string
+    }
+    output: {
+      "by": "person" | "coworker"
+      "enabled": boolean
+      "howToCheck": string
+      "id": string
+      "name": string
+      "pitfalls": string
+      "steps": string
+      "updatedAt": string
+      "version": number
+      "whenToUse": string
     }
   }
   "coworkers.remove": {
@@ -2672,6 +2849,7 @@ export type CoreApiTools = {
         "hidden": boolean
         "id": string
         "requestedByUserId": string | null
+        "resumed": boolean
         "rhythmId": string | null
         "startedAt": string | null
         "status": "queued" | "running" | "done" | "failed" | "stopped"
@@ -2728,6 +2906,7 @@ export type CoreApiTools = {
         "hidden": boolean
         "id": string
         "requestedByUserId": string | null
+        "resumed": boolean
         "rhythmId": string | null
         "startedAt": string | null
         "status": "queued" | "running" | "done" | "failed" | "stopped"
@@ -2800,6 +2979,19 @@ export type CoreApiTools = {
       "templateId": string | null
       "title": string | null
       "updatedAt": string
+    }
+  }
+  "coworkers.wait": {
+    input: {
+      "for": "reply" | "mail_answer" | "sign_in" | "date"
+      "message_id"?: string
+      "note": string
+      "until"?: string
+    }
+    output: {
+      "jobId": string
+      "until": string
+      "waitingFor": "approval" | "reply" | "mail_answer" | "sign_in" | "date"
     }
   }
   "crm.attribute_archive": {
@@ -12531,6 +12723,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "brand.extract_guide_start",
   "brand.extract_judge",
   "brand.extract_propose",
+  "brand.extract_read",
   "brand.extract_session_get",
   "brand.extract_start",
   "brand.glossary_add",
@@ -12678,9 +12871,18 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "coworkers.event_subscriptions_get",
   "coworkers.event_subscriptions_set",
   "coworkers.get",
+  "coworkers.job_stop",
+  "coworkers.jobs_list",
   "coworkers.list",
+  "coworkers.matter_close",
+  "coworkers.matters_list",
   "coworkers.needs_you",
   "coworkers.notice_seen",
+  "coworkers.procedure_get",
+  "coworkers.procedure_list",
+  "coworkers.procedure_restore",
+  "coworkers.procedure_set_enabled",
+  "coworkers.procedure_update",
   "coworkers.remove",
   "coworkers.rhythm_create",
   "coworkers.rhythm_delete",
@@ -12690,6 +12892,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "coworkers.runs",
   "coworkers.templates",
   "coworkers.update",
+  "coworkers.wait",
   "crm.attribute_archive",
   "crm.attribute_create",
   "crm.attribute_update",

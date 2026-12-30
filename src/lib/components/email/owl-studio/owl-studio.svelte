@@ -1,7 +1,7 @@
 <script lang="ts" module>
   import type { OwlIssue, OwlSlot } from '../../../core-modules/email/platform/templates/owl/format'
+  import type { OwlStudioSection } from './section-library.svelte'
 
-  export type { OwlStudioSection } from './section-library.svelte'
   /** What a compile of the current doc gives the builder (the preview API's owl answer). */
   export type OwlStudioPreview = {
     html: string
@@ -65,7 +65,7 @@
   import ElementInspector from './element-inspector.svelte'
   import OwlAiDialog, { type OwlAiResult, type OwlAiTarget } from './owl-ai-dialog.svelte'
   import { endOwlAiSession, runOwlAi } from './run-ai'
-  import SectionLibrary, { type OwlStudioSection, type SectionLook } from './section-library.svelte'
+  import SectionLibrary, { type SectionLook } from './section-library.svelte'
   import SectionPanel from './section-panel.svelte'
 
   /**
@@ -91,7 +91,9 @@
     description = '',
     startWith = null,
     device = $bindable('desktop'),
+    // eslint-disable-next-line no-useless-assignment -- bound: the page reads it
     history = $bindable({ undo: false, redo: false }),
+    // eslint-disable-next-line no-useless-assignment -- bound: the page reads it
     issues = $bindable([]),
     compile,
     onchange,

@@ -1,6 +1,6 @@
 import type { AnyDecisionKind } from '$lib/server/decisions/kind'
 import { emailPlatform } from '../service'
-import { offeredGrounds, stampOwlTokens, type LibraryGroup } from '../templates/owl/library'
+import { stampOwlTokens, type LibraryGroup } from '../templates/owl/library'
 import { OwlAi, type OwlAiDeps } from './ai'
 import { mailDesign } from './live'
 import type { Ground } from '../templates/owl/sections'

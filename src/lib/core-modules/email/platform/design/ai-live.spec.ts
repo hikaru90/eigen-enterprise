@@ -46,14 +46,20 @@ describe('the builder’s AI after its request has ended', () => {
     const { withDbUser } = await import('$lib/server/db')
     vi.mocked(withDbUser).mockImplementation((async (_u: string, fn: () => Promise<unknown>) => {
       most = Math.max(most, ++now)
-      await new Promise((r) => setTimeout(r, 5))
+      await new Promise((r) => setTimeout(r, 60))
       db.handle = 'x'
       const out = fn()
       db.handle = undefined
       now--
       return out
     }) as never)
-    const all = await Promise.all(Array.from({ length: 12 }, () => liveOwlAiDeps.pick({ id: 'x' } as never, {}, 'u1')))
+    // Started one after the other, all held at once: vitest answers the real module to imports of a mock in the same tick.
+    const all = await Promise.all(
+      Array.from({ length: 12 }, async (_, i) => {
+        await new Promise((r) => setTimeout(r, i * 3))
+        return liveOwlAiDeps.pick({ id: 'x' } as never, {}, 'u1')
+      }),
+    )
     expect(all).toHaveLength(12)
     expect(most).toBeLessThanOrEqual(4)
   })

@@ -1005,6 +1005,7 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'brand.extract_guide_start',
   'brand.extract_judge',
   'brand.extract_propose',
+  'brand.extract_read',
   'brand.extract_session_get',
   'brand.extract_start',
   'brand.glossary_add',

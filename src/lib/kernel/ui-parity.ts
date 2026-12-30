@@ -516,6 +516,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/brand/extract/guide POST': tool('brand.extract_guide_start'),
   '/api/brand/extract/judge POST': tool('brand.extract_judge'),
   '/api/brand/extract/propose POST': tool('brand.extract_propose'),
+  '/api/brand/extract/read POST': tool('brand.extract_read'),
   '/api/brand/extract/session/[id] POST': tool('brand.extract_session_get'),
   '/api/brand/extract/start POST': tool('brand.extract_start'),
   '/api/brand/guide DELETE': tool('brand.guide_reset'),

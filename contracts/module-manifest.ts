@@ -56,6 +56,7 @@ export const CORE_MODULE_IDS = [
   'support',
   'trace-hub',
   'traces',
+  'web',
   'website',
 ] as const
 

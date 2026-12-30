@@ -15,7 +15,8 @@ import type { SignedInBrowser } from '../../../../lib/core-modules/orchestrator/
 /** Overridable in tests. */
 export const _liveBrowserDeps: { run: PersonRunner } = { run: personRun }
 
-export const load: PageServerLoad = async ({ locals, params }): Promise<{ browser: SignedInBrowser; me: string }> => {
+export const load: PageServerLoad = async ({ locals, params, parent }): Promise<{ browser: SignedInBrowser; me: string }> => {
+  await parent()
   if (!locals.user) redirect(302, '/login')
   try {
     const { browsers } = await _liveBrowserDeps.run<{ browsers: SignedInBrowser[] }>(locals.user, 'browser.signed_in_sites', { coworker_id: params.coworkerId })

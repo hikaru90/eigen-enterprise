@@ -121,10 +121,11 @@ describe('merged module manifests', () => {
     }
   })
 
-  it('the orchestrator, members, coworkers, contribute, traces, domains, demo and company-modules modules are internal (no owner-facing card); the others are not', async () => {
+  it('the orchestrator, members, coworkers, contribute, traces, domains, demo, web and company-modules modules are internal (no owner-facing card); the others are not', async () => {
     const { kernel: k } = await bootedKernel()
     // Official modules (demo …; loaded from their bundles) register after the static cut, so compare as a set.
     expect(k.modules.list().filter((m) => m.internal === true).map((m) => m.id).sort()).toEqual([
+      'web',
       'orchestrator',
       'members',
       'coworkers',
@@ -281,7 +282,7 @@ describe('merged module manifests', () => {
 
   it('the Assistant is an official plugin: its conversation and follow-up tools, switched off by a person it stays off — the agent cannot switch it back on', async () => {
     const assistant = moduleManifests.find((m) => m.id === 'assistant')
-    expect(assistant).toMatchObject({ name: 'Your company brain', tools: ['assistant.conversation_list', 'assistant.conversation_get', 'assistant.conversation_rename', 'assistant.conversation_compact', 'assistant.follow_up_schedule', 'assistant.follow_up_list', 'assistant.follow_up_cancel'] })
+    expect(assistant).toMatchObject({ name: 'Your company brain', tools: ['assistant.conversation_list', 'assistant.conversation_get', 'assistant.conversation_search', 'assistant.conversation_rename', 'assistant.conversation_compact', 'assistant.follow_up_schedule', 'assistant.follow_up_list', 'assistant.follow_up_cancel'] })
     expect(assistant?.internal).toBeUndefined()
     const { kernel: k, activations } = kernel()
     const { registerAdminTools } = await import('$lib/kernel/admin-bootstrap')
@@ -312,7 +313,7 @@ describe('merged module manifests', () => {
     for (const name of APPROVAL_REQUIRED_TOOLS) expect(k.registry.get(name), name).toBeDefined()
   })
 
-  it('system modules are website, email, members, memory, brand, messages, drive, contribute, traces, calls, contacts, repos, calendar, recap, assistant, domains, coworkers, business-ledger and company-modules, and boot activates them', async () => {
+  it('system modules are website, email, members, memory, brand, messages, drive, contribute, traces, calls, contacts, repos, calendar, recap, assistant, domains, coworkers, business-ledger, company-modules and web, and boot activates them', async () => {
     // Contacts, GitHub repos, Calendar, Recap, Brand, Website, Drive and Messages are official modules (plan/phase-module-releases.md §10): their manifests say `system`.
     expect([...SYSTEM_MODULE_IDS]).toEqual([
       'email',
@@ -325,6 +326,7 @@ describe('merged module manifests', () => {
       'domains',
       'coworkers',
       'company-modules',
+      'web',
     ])
     const { kernel: k, activations } = await bootedKernel()
     const system = k.modules
@@ -357,6 +359,7 @@ describe('merged module manifests', () => {
         // Its pages and tools answer the owner and admins only (Pro).
         'business-ledger',
         'company-modules',
+        'web',
       ].sort(),
     )
     await ensureSystemModulesActive(k)

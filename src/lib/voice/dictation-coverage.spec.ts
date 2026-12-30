@@ -17,7 +17,10 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const repo = path.resolve(here, '../../..')
 
 /** Components with raw free-text fields and no dictation, each with why. */
-const NO_DICTATION: Record<string, string> = {}
+const NO_DICTATION: Record<string, string> = {
+  'src/lib/components/coworker-browser/live-picture.svelte':
+    'invisible over the picture of a remote website: it passes key strokes on (passwords at a sign-in too), the text lands in the website’s own field',
+}
 
 /** The dictation stack itself and the primitives (covered by dictation-field.svelte.spec.ts). */
 const OWN = new Set([

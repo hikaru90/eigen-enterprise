@@ -1,4 +1,3 @@
-import { decide } from '$lib/server/decisions/decide'
 import { defineDecisionKind } from '$lib/server/decisions/kind'
 
 /**
@@ -69,6 +68,8 @@ export const browserStepCommits = defineDecisionKind<StepInput, StepChoice>({
 })
 
 export const liveStepJudge: StepJudge = async (requestedBy, input) => {
+  // Loaded with the first judged step: the tools are registered where there is no database.
+  const { decide } = await import('$lib/server/decisions/decide')
   const r = await decide(browserStepCommits, input, { requestedBy, judge: { none: true } })
   return r.outcome === 'decided' && r.confidence !== null ? { choice: r.choice, confidence: r.confidence } : null
 }

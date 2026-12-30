@@ -1,8 +1,8 @@
 {
   "brand": {
-    "version": "1.9.0",
+    "version": "1.10.1",
     "repo": "hikaru90/ee-mod-brand",
-    "sha256": "5a3a1e74b9842465b0d56ccec40b7640a38ec029b3577fa75b65be29b67b6cff"
+    "sha256": "348263dbe439460aeca43496b4d1e24249d45492d3ea44c2cbd9fb359a43778f"
   },
   "business-ledger": {
     "version": "0.1.0",
@@ -10,9 +10,9 @@
     "sha256": "5344219af90745deb95963471d0be8e773cc39572a624ac766c0ff74a56137e2"
   },
   "calendar": {
-    "version": "1.15.0",
+    "version": "1.15.1",
     "repo": "hikaru90/ee-mod-calendar",
-    "sha256": "4c2d8e72262a014836d87050d2b9fd73390219b9e2195dc59f7f326d6b9968a0"
+    "sha256": "4da0de5ecc8770c77fd4011d2ba2d9f406182b3cf4e420a1b61de5309c0faffa"
   },
   "calls": {
     "version": "1.16.0",
@@ -30,9 +30,9 @@
     "sha256": "362652c5d8a8248d0124969f1049d567604cf2428bf3d559d2fe4cf2afb618b5"
   },
   "coworkers": {
-    "version": "1.6.0",
+    "version": "1.7.0",
     "repo": "hikaru90/ee-mod-coworkers",
-    "sha256": "085ddae41fa42cad0624bc74d1a0d011805d3d426f3f765bfd588fe2fff90b7d"
+    "sha256": "456b705756d3928d593f4323367c75eedc3cc3ad7997aa2e3005a1ac4f96f53c"
   },
   "crm": {
     "version": "0.6.1",

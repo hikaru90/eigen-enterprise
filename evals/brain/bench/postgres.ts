@@ -37,7 +37,7 @@ export async function startOwnPostgres(name: string): Promise<string> {
       await sql`select 1`
       return url
     } catch (err) {
-      if (Date.now() > until) throw new Error(`the attempts' own Postgres did not start: ${err instanceof Error ? err.message : String(err)}`)
+      if (Date.now() > until) throw new Error(`the attempts' own Postgres did not start: ${err instanceof Error ? err.message : String(err)}`, { cause: err })
       await new Promise((r) => setTimeout(r, 300))
     } finally {
       await sql.end({ timeout: 1 })

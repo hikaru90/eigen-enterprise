@@ -66,10 +66,8 @@
 
   /** 9:00 tomorrow where the person sits. */
   function tomorrow(): Date {
-    const d = new Date()
-    d.setDate(d.getDate() + 1)
-    d.setHours(9, 0, 0, 0)
-    return d
+    const now = new Date()
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9)
   }
   const at = $derived(when === 'now' ? null : when === 'tomorrow' ? tomorrow() : picked ? new Date(picked) : null)
   const past = $derived(when === 'pick' && at !== null && at.getTime() < Date.now())

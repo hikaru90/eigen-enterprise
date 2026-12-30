@@ -139,6 +139,8 @@ export const CORE_ROUTES: readonly string[] = [
   '/',
   // The company activity log (every plugin's and agent's actions, and spend) inside the Assistant's area.
   '/assistant/activity',
+  // A co-worker's browser, live: watch, take control to sign in, hand back (part of /coworkers).
+  '/browser',
   '/contribute',
   '/coworkers',
   '/settings',
@@ -161,6 +163,8 @@ export const CORE_ROUTES: readonly string[] = [
   '/api/agent',
   '/api/agents',
   '/api/approvals',
+  // The picture and the input of a co-worker's live browser.
+  '/api/browser',
   // Live cursors on every page (presence): the core's, whichever module's page they are on.
   '/api/presence',
   // Dictation in the assistant (and every mic) uses the capture transcription endpoints.

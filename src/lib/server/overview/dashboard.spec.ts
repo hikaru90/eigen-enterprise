@@ -55,6 +55,8 @@ vi.mock('$lib/server/db', () => {
             .map((s) => table[s])
             .find((v) => typeof v === 'string'),
         )
+        // The names of whoever asked for an approval: awaited right after .where().
+        if (name === 'user') return { where: async () => [] }
         return query(() => (name === 'kernel_events' ? eventRows : journeyRows))
       },
     }),

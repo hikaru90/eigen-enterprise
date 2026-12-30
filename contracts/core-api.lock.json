@@ -5106,7 +5106,6 @@
         "additionalProperties": false,
         "properties": {
           "name": {
-            "pattern": "^[a-z][a-z0-9-]{0,39}$",
             "type": "string"
           }
         },
@@ -5856,6 +5855,14 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "type": "string"
+          },
+          "without": {
+            "items": {
+              "pattern": "^[a-z][a-z0-9-]{0,39}$",
+              "type": "string"
+            },
+            "maxItems": 60,
+            "type": "array"
           }
         },
         "required": [
@@ -5981,6 +5988,35 @@
       },
       "module": "brand",
       "name": "brand.extract_propose",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "external",
+      "input": {
+        "properties": {
+          "sessionId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId"
+        ],
+        "type": "object"
+      },
+      "module": "brand",
+      "name": "brand.extract_read",
       "output": null,
       "permission": {
         "roles": [
@@ -14202,13 +14238,22 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "dailyRunLimit": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "kinds": {
             "items": {
               "additionalProperties": false,
               "properties": {
                 "kind": {
                   "enum": [
-                    "channel_message"
+                    "channel_message",
+                    "shared_mail",
+                    "task_overdue",
+                    "calendar",
+                    "crm"
                   ],
                   "type": "string"
                 },
@@ -14261,6 +14306,11 @@
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
+              },
+              "skipped_run_limit": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
               }
             },
             "required": [
@@ -14270,7 +14320,8 @@
               "queued",
               "skipped_author_cap",
               "skipped_daily_cap",
-              "skipped_rate_limit"
+              "skipped_rate_limit",
+              "skipped_run_limit"
             ],
             "type": "object"
           },
@@ -14311,6 +14362,11 @@
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
+              },
+              "skipped_run_limit": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
               }
             },
             "required": [
@@ -14320,18 +14376,26 @@
               "queued",
               "skipped_author_cap",
               "skipped_daily_cap",
-              "skipped_rate_limit"
+              "skipped_rate_limit",
+              "skipped_run_limit"
             ],
             "type": "object"
+          },
+          "runsToday": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
           },
           "userId": {
             "type": "string"
           }
         },
         "required": [
+          "dailyRunLimit",
           "kinds",
           "lastDay",
           "lastHour",
+          "runsToday",
           "userId"
         ],
         "type": "object"
@@ -14354,15 +14418,25 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "daily_run_limit": {
+            "description": "How many runs a day (UTC) it may start from events; left out: unchanged (20 at first).",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
           "event_kinds": {
             "description": "The event kinds it notices (all others off); [] switches every kind off.",
             "items": {
               "enum": [
-                "channel_message"
+                "channel_message",
+                "shared_mail",
+                "task_overdue",
+                "calendar",
+                "crm"
               ],
               "type": "string"
             },
-            "maxItems": 1,
+            "maxItems": 5,
             "type": "array"
           },
           "user_id": {
@@ -14382,13 +14456,22 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "dailyRunLimit": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "kinds": {
             "items": {
               "additionalProperties": false,
               "properties": {
                 "kind": {
                   "enum": [
-                    "channel_message"
+                    "channel_message",
+                    "shared_mail",
+                    "task_overdue",
+                    "calendar",
+                    "crm"
                   ],
                   "type": "string"
                 },
@@ -14441,6 +14524,11 @@
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
+              },
+              "skipped_run_limit": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
               }
             },
             "required": [
@@ -14450,7 +14538,8 @@
               "queued",
               "skipped_author_cap",
               "skipped_daily_cap",
-              "skipped_rate_limit"
+              "skipped_rate_limit",
+              "skipped_run_limit"
             ],
             "type": "object"
           },
@@ -14491,6 +14580,11 @@
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
+              },
+              "skipped_run_limit": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
               }
             },
             "required": [
@@ -14500,18 +14594,26 @@
               "queued",
               "skipped_author_cap",
               "skipped_daily_cap",
-              "skipped_rate_limit"
+              "skipped_rate_limit",
+              "skipped_run_limit"
             ],
             "type": "object"
+          },
+          "runsToday": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
           },
           "userId": {
             "type": "string"
           }
         },
         "required": [
+          "dailyRunLimit",
           "kinds",
           "lastDay",
           "lastHour",
+          "runsToday",
           "userId"
         ],
         "type": "object"
@@ -14712,6 +14814,178 @@
           "templateId",
           "title",
           "updatedAt"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "description": "From coworkers.jobs_list.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "type": "object"
+      },
+      "module": "coworkers",
+      "name": "coworkers.job_stop",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "approvalsLeftOpen": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "jobId": {
+            "type": "string"
+          },
+          "stopped": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "approvalsLeftOpen",
+          "jobId",
+          "stopped"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "module": "coworkers",
+      "name": "coworkers.jobs_list",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "jobs": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "hidden": {
+                  "type": "boolean"
+                },
+                "jobId": {
+                  "type": "string"
+                },
+                "taskUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "threadUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "waits": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "approval",
+                          "reply",
+                          "mail_answer",
+                          "sign_in",
+                          "date"
+                        ],
+                        "type": "string"
+                      },
+                      "note": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "since": {
+                        "type": "string"
+                      },
+                      "tool": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "until": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "note",
+                      "since",
+                      "tool",
+                      "until"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "hidden",
+                "jobId",
+                "taskUrl",
+                "threadUrl",
+                "waits"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "jobs"
         ],
         "type": "object"
       },
@@ -14930,6 +15204,162 @@
       "approval": {
         "always": false,
         "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "matter_id": {
+            "description": "From coworkers.matters_list.",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "matter_id"
+        ],
+        "type": "object"
+      },
+      "module": "coworkers",
+      "name": "coworkers.matter_close",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "closed": {
+            "const": true,
+            "type": "boolean"
+          },
+          "matterId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "closed",
+          "matterId"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "module": "coworkers",
+      "name": "coworkers.matters_list",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "matters": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "channel_message",
+                    "shared_mail",
+                    "task_overdue",
+                    "calendar",
+                    "crm"
+                  ],
+                  "type": "string"
+                },
+                "mayClose": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "enum": [
+                    "open",
+                    "closed"
+                  ],
+                  "type": "string"
+                },
+                "subjectId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "told": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "toldAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "waiting": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "createdAt",
+                "id",
+                "kind",
+                "mayClose",
+                "status",
+                "subjectId",
+                "told",
+                "toldAt",
+                "waiting"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "matters"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
         "risk": null
       },
       "auditClass": "read",
@@ -15004,6 +15434,9 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "resumed": {
+                      "type": "boolean"
                     },
                     "rhythmId": {
                       "type": [
@@ -15100,6 +15533,7 @@
                     "hidden",
                     "id",
                     "requestedByUserId",
+                    "resumed",
                     "rhythmId",
                     "startedAt",
                     "status",
@@ -15184,6 +15618,523 @@
           "admin",
           "agent",
           "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "include_versions": {
+            "description": "Also every version, newest first.",
+            "type": "boolean"
+          },
+          "procedure_id": {
+            "description": "From coworkers.procedure_list.",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "procedure_id"
+        ],
+        "type": "object"
+      },
+      "module": "coworkers",
+      "name": "coworkers.procedure_get",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "type": "string"
+          },
+          "procedure": {
+            "additionalProperties": false,
+            "properties": {
+              "by": {
+                "enum": [
+                  "person",
+                  "coworker"
+                ],
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "howToCheck": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "pitfalls": {
+                "type": "string"
+              },
+              "steps": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              },
+              "version": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "whenToUse": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "by",
+              "enabled",
+              "howToCheck",
+              "id",
+              "name",
+              "pitfalls",
+              "steps",
+              "updatedAt",
+              "version",
+              "whenToUse"
+            ],
+            "type": "object"
+          },
+          "versions": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "by": {
+                  "enum": [
+                    "person",
+                    "coworker"
+                  ],
+                  "type": "string"
+                },
+                "howToCheck": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "pitfalls": {
+                  "type": "string"
+                },
+                "steps": {
+                  "type": "string"
+                },
+                "version": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "whenToUse": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "by",
+                "howToCheck",
+                "name",
+                "pitfalls",
+                "steps",
+                "version",
+                "whenToUse"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "note",
+          "procedure"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "coworkers",
+      "name": "coworkers.procedure_list",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "procedures": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "by": {
+                  "enum": [
+                    "person",
+                    "coworker"
+                  ],
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                },
+                "version": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "whenToUse": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "by",
+                "enabled",
+                "id",
+                "name",
+                "updatedAt",
+                "version",
+                "whenToUse"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "procedures"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "procedure_id": {
+            "description": "From coworkers.procedure_list.",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "procedure_id",
+          "version"
+        ],
+        "type": "object"
+      },
+      "module": "coworkers",
+      "name": "coworkers.procedure_restore",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "by": {
+            "enum": [
+              "person",
+              "coworker"
+            ],
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "howToCheck": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pitfalls": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "whenToUse": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "enabled",
+          "howToCheck",
+          "id",
+          "name",
+          "pitfalls",
+          "steps",
+          "updatedAt",
+          "version",
+          "whenToUse"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "procedure_id": {
+            "description": "From coworkers.procedure_list.",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "procedure_id"
+        ],
+        "type": "object"
+      },
+      "module": "coworkers",
+      "name": "coworkers.procedure_set_enabled",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "by": {
+            "enum": [
+              "person",
+              "coworker"
+            ],
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "howToCheck": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pitfalls": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "whenToUse": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "enabled",
+          "howToCheck",
+          "id",
+          "name",
+          "pitfalls",
+          "steps",
+          "updatedAt",
+          "version",
+          "whenToUse"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "how_to_check": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "pitfalls": {
+            "maxLength": 3000,
+            "type": "string"
+          },
+          "procedure_id": {
+            "description": "From coworkers.procedure_list.",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "steps": {
+            "maxLength": 6000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "when_to_use": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "procedure_id"
+        ],
+        "type": "object"
+      },
+      "module": "coworkers",
+      "name": "coworkers.procedure_update",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "by": {
+            "enum": [
+              "person",
+              "coworker"
+            ],
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "howToCheck": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pitfalls": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "whenToUse": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "enabled",
+          "howToCheck",
+          "id",
+          "name",
+          "pitfalls",
+          "steps",
+          "updatedAt",
+          "version",
+          "whenToUse"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
         ]
       }
     },
@@ -15823,6 +16774,9 @@
                   "null"
                 ]
               },
+              "resumed": {
+                "type": "boolean"
+              },
               "rhythmId": {
                 "type": [
                   "string",
@@ -15918,6 +16872,7 @@
               "hidden",
               "id",
               "requestedByUserId",
+              "resumed",
               "rhythmId",
               "startedAt",
               "status",
@@ -16176,6 +17131,9 @@
                     "null"
                   ]
                 },
+                "resumed": {
+                  "type": "boolean"
+                },
                 "rhythmId": {
                   "type": [
                     "string",
@@ -16271,6 +17229,7 @@
                 "hidden",
                 "id",
                 "requestedByUserId",
+                "resumed",
                 "rhythmId",
                 "startedAt",
                 "status",
@@ -16662,6 +17621,88 @@
         "roles": [
           "admin",
           "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "for": {
+            "description": "reply = the next message here (or comment on the task) by someone else; mail_answer = a new mail in a mail thread; sign_in = your browser handed back after browser.request_sign_in; date = until.",
+            "enum": [
+              "reply",
+              "mail_answer",
+              "sign_in",
+              "date"
+            ],
+            "type": "string"
+          },
+          "message_id": {
+            "description": "For mail_answer: the newest mail of that thread (email.mail_list, email.mail_read).",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "note": {
+            "description": "A note to yourself for when you go on: what you are doing, what is done, what comes next.",
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "until": {
+            "description": "ISO time, at most 30 days ahead. Required for date. For the others: go on then even when nothing came (default: 30 days, then the job ends and is reported).",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "for",
+          "note"
+        ],
+        "type": "object"
+      },
+      "module": "coworkers",
+      "name": "coworkers.wait",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          },
+          "waitingFor": {
+            "enum": [
+              "approval",
+              "reply",
+              "mail_answer",
+              "sign_in",
+              "date"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "jobId",
+          "until",
+          "waitingFor"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
         ]
       }
     },

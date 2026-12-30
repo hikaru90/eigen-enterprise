@@ -46,6 +46,36 @@ function entry(written: WrittenEntry): ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   entry({
+    version: '0.6.26',
+    date: '2026-12-30',
+    en: [
+      'Co-workers keep going on their own: a job can wait for an approval, a reply, an answer by mail or a date, and then continues in the same conversation. Open jobs are on the co-worker\'s page, where you can stop them.',
+      'Co-workers can notice things by themselves: new channel messages, shared mail, overdue tasks, the calendar and customers. This is off until an admin switches it on, and what they do unasked is only reading and preparing.',
+      'Co-workers have a browser of their own. You can watch it live, take over to sign in and hand it back. Sending or changing something on a website asks you every single time.',
+      'Co-workers write down how a kind of job is done and share it with each other. Admins can read, edit and switch off these procedures.',
+      'Passwords and keys you type are taken out before anything goes to the AI and kept encrypted on your own server. Settings has a new page, Passwords and keys, where you can name them and share them with colleagues to use.',
+      'The email editor is new: type straight into the email, choose from 18 designed sections and several layouts in your own brand, or say in words what you want to send. Checks, recipients and time are in the editor too, and emails save themselves unless they are already in use.',
+      'Brand reads your website into one finished design system with your real colours, fonts, logo and parts, instead of three suggestions. Leave out what does not belong before you take it.',
+      'The assistant finds earlier chats by any word, including those of your colleagues: chats with the assistant are open inside the company. Only the person who started a chat can continue it.',
+      'Calendar: answering an invitation, and moving or deleting an event with a call, no longer ends in an error. Connected calendars update by themselves again.',
+      'You can stop sharing your mouse movements, in the menu at the foot of the sidebar.',
+      'Right after an update, pages no longer show an error for a few seconds.',
+    ],
+    de: [
+      'KI-Kolleg:innen arbeiten von selbst weiter: Eine Aufgabe kann auf eine Freigabe, eine Antwort, eine Mail oder ein Datum warten und geht dann in derselben Unterhaltung weiter. Offene Aufgaben stehen auf der Seite der KI-Kolleg:in und lassen sich dort stoppen.',
+      'KI-Kolleg:innen können selbst etwas bemerken: neue Nachrichten in Kanälen, gemeinsame Mails, überfällige Aufgaben, Kalender und Kunden. Das ist aus, bis ein Admin es einschaltet, und ungefragt lesen und bereiten sie nur vor.',
+      'KI-Kolleg:innen haben einen eigenen Browser. Du kannst live zusehen, zum Anmelden übernehmen und ihn zurückgeben. Bevor auf einer Website etwas abgeschickt oder geändert wird, wirst du jedes Mal gefragt.',
+      'KI-Kolleg:innen schreiben auf, wie eine Art von Aufgabe erledigt wird, und teilen das untereinander. Admins können diese Abläufe lesen, ändern und abschalten.',
+      'Passwörter und Schlüssel, die du eintippst, werden herausgenommen, bevor etwas an die KI geht, und verschlüsselt auf eurem eigenen Server aufbewahrt. In den Einstellungen gibt es dafür die neue Seite Passwörter und Schlüssel: Dort kannst du sie benennen und Kolleg:innen zur Nutzung freigeben.',
+      'Der E-Mail-Editor ist neu: Schreib direkt in die E-Mail, wähle aus 18 gestalteten Abschnitten und mehreren Layouts in eurer Marke, oder sag in Worten, was du verschicken möchtest. Prüfung, Empfänger und Zeitpunkt sind ebenfalls im Editor, und E-Mails speichern sich selbst, solange sie noch nicht im Einsatz sind.',
+      'Marke liest eure Website in ein fertiges Designsystem mit euren echten Farben, Schriften, Logo und Bausteinen ein, statt drei Vorschläge zu machen. Was nicht dazugehört, lässt du vor dem Übernehmen weg.',
+      'Der Assistent findet frühere Chats über jedes Wort, auch die deiner Kolleg:innen: Chats mit dem Assistenten sind in der Firma offen. Weiterführen kann einen Chat nur, wer ihn begonnen hat.',
+      'Kalender: Eine Einladung zu beantworten oder einen Termin mit Anruf zu verschieben oder zu löschen, endet nicht mehr in einem Fehler. Verbundene Kalender aktualisieren sich wieder von selbst.',
+      'Du kannst abschalten, dass andere deine Mausbewegungen sehen, im Menü unten in der Seitenleiste.',
+      'Direkt nach einem Update zeigen Seiten nicht mehr für ein paar Sekunden einen Fehler.',
+    ],
+  }),
+  entry({
     version: '0.6.25',
     date: '2026-12-29',
     en: [

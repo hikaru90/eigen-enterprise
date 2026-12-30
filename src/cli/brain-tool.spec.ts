@@ -573,7 +573,7 @@ describe('the brain’s ee tool — runs as the person, never more', () => {
     expect(((await f.ee.execute({ args: ['tool', 'list'] }, ctx)) as Array<{ name: string }>).map((t) => t.name)).toEqual(['drive.list'])
     expect(await f.ee.execute({ args: ['tool', 'run', 'drive.list'], input: {} }, ctx)).toMatchObject({ ran: 'drive.list' })
     for (const args of [['tool', 'run', 'drive.write_text'], ['tool', 'run', 'reminders.list'], ['module', 'list'], ['status']]) {
-      await expect(f.ee.execute({ args }, ctx)).rejects.toMatchObject({ code: 'permission_denied', message: expect.stringMatching(/not available in this run/) })
+      await expect(f.ee.execute({ args, ...(args[1] === 'run' ? { input: {} } : {}) }, ctx)).rejects.toMatchObject({ code: 'permission_denied', message: expect.stringMatching(/not available in this run/) })
     }
     expect(f.seen.map((s) => s.name)).toEqual(['drive.list'])
   })

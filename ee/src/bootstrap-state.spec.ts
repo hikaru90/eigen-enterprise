@@ -25,7 +25,7 @@ import { livekitWorkload } from './livekit.ts'
 import { workloadSchema } from './spec.ts'
 import { PreviewBox } from './preview-test-box.ts'
 
-describe('sandbox users (ee-build for builds, ee-preview for Drive app previews, ee-browser for the co-workers' browser)', () => {
+describe('sandbox users (ee-build for builds, ee-preview for Drive app previews, ee-browser for the co-workers’ browser)', () => {
   it('bootstrap creates them; a re-run (upgrade) adds a missing one and keeps an existing one', async () => {
     expect(SANDBOX_USERS).toEqual(['ee-build', 'ee-preview', 'ee-browser'])
     const sys = new PreviewBox()
