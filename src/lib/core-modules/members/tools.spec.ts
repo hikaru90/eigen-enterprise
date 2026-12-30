@@ -406,6 +406,25 @@ describe('my appearance (wish 95027aca: style for a member via the co-worker)', 
   })
 })
 
+describe('my mouse movement sharing', () => {
+  it('is shared until I disable it, and refuses a call that runs as no person', async () => {
+    const stored = new Map<string, boolean>()
+    const tools = createMembersTools({
+      cursorSharing: async () => ({
+        get: async (userId) => stored.get(userId) ?? true,
+        set: async (userId, on) => void stored.set(userId, on),
+      }),
+    })
+    const tool = (name: string) => tools.find((t) => t.name === name)!
+    const me = { principal: { id: 'm', kind: 'human' as const, roles: ['member'] }, requestId: 'r' }
+    const agent = { principal: { id: 'orchestrator', kind: 'agent' as const, roles: ['agent'] }, requestId: 'r' }
+    expect(await tool('members.get_my_cursor_sharing').handler(me, {})).toEqual({ cursor: { shared: true } })
+    expect(await tool('members.set_my_cursor_sharing').handler(me, { shared: false })).toEqual({ cursor: { shared: false } })
+    expect(await tool('members.get_my_cursor_sharing').handler(me, {})).toEqual({ cursor: { shared: false } })
+    await expect(tool('members.set_my_cursor_sharing').handler(agent, { shared: false })).rejects.toThrow(/no person/)
+  })
+})
+
 describe('company language tools (wish 1fa4af6f)', () => {
   function withLanguage(role: 'owner' | 'admin' | 'member') {
     const store = memoryLanguageStore()

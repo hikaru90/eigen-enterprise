@@ -6007,5 +6007,9 @@
   "email_leave_live": "People get this email as it was last saved. Your changes are not in it yet.",
   "email_leave_failed": "Your last changes could not be saved.",
   "email_leave_without": "Leave without saving",
-  "email_leave_save": "Save and leave"
+  "email_leave_save": "Save and leave",
+  "presence_cursor_off": "Disable mouse movement sharing",
+  "presence_cursor_save_failed": "Mouse movement sharing could not be changed: {reason}",
+  "activity_members_cursor_sharing_on": "Turned on sharing my mouse movements",
+  "activity_members_cursor_sharing_off": "Disabled sharing my mouse movements"
 }

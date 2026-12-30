@@ -26,6 +26,8 @@ export const MEMBERS_TOOL_NAMES = [
   'members.remove_my_backup_email',
   'members.get_my_appearance',
   'members.set_my_appearance',
+  'members.get_my_cursor_sharing',
+  'members.set_my_cursor_sharing',
   // The interaction ledger (plan/phase-crm.md §3.1): its own namespace, owned by Members.
   'interactions.get_my_participation',
   'interactions.set_my_participation',

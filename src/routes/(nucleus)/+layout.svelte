@@ -138,6 +138,7 @@
   // Live cursors (owner 2026-12-21): this page's room is open only while the presence feed shows
   // someone else on the same page, the shell shows and the tab is visible — synced after a
   // navigation, on every presence change and when the tab is shown or hidden (no effect).
+  // svelte-ignore state_referenced_locally
   const cursors = company
     ? new LiveCursors({
         open: (room) => new EventSource(`/api/presence/cursors?room=${encodeURIComponent(room)}`),
@@ -147,9 +148,15 @@
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ room, point }),
           }),
+        save: (shared) =>
+          fetch('/api/profile/cursor-sharing', {
+            method: 'PUT',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ shared }),
+          }),
         now: () => Date.now(),
         onError: (message, err) => console.error(`[cursors] ${message}`, err),
-      })
+      }, data.cursorShared !== false)
     : null
   // Not while I am in a call in another tab: the room's connection is the one the call tab needs (cursor-room.ts).
   const cursorRoom = (): string | null =>

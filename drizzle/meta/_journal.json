@@ -2129,6 +2129,13 @@
       "when": 1795200000311,
       "tag": "0311_chat_message_search",
       "breakpoints": true
+    },
+    {
+      "idx": 312,
+      "version": "7",
+      "when": 1795200000312,
+      "tag": "0312_presence_share_cursor",
+      "breakpoints": true
     }
   ]
 }

@@ -6007,5 +6007,9 @@
   "email_leave_live": "Die Leute bekommen diese E-Mail, wie sie zuletzt gespeichert wurde. Deine Änderungen sind noch nicht drin.",
   "email_leave_failed": "Deine letzten Änderungen konnten nicht gespeichert werden.",
   "email_leave_without": "Ohne Speichern verlassen",
-  "email_leave_save": "Speichern und verlassen"
+  "email_leave_save": "Speichern und verlassen",
+  "presence_cursor_off": "Mausbewegungen nicht teilen",
+  "presence_cursor_save_failed": "Das Teilen der Mausbewegungen konnte nicht geändert werden: {reason}",
+  "activity_members_cursor_sharing_on": "Teilen meiner Mausbewegungen eingeschaltet",
+  "activity_members_cursor_sharing_off": "Teilen meiner Mausbewegungen ausgeschaltet"
 }
