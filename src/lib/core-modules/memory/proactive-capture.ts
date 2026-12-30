@@ -11,12 +11,12 @@ import { defineDecisionKind } from '$lib/server/decisions/kind'
  * the person sees every save as a toast and deletes what they did not want. Below KEEP_AT_LEAST
  * nothing is stored (not storing is the safe side), so the kind never asks anyone (threshold 0).
  *
- * What is stored is the person's own words, through the same path as the brain's
- * memory.capture_thought (assistantCaptureThought: their Memory, capture source 'agent', the
- * usual visibility defaults and enrichment). Their own words are an observation of what they
- * said, never a judgment about them.
+ * What is stored is what the person said, one thought per fact (learn-facts.ts: every fact is backed
+ * by words of the message), through the same path as the brain's memory.capture_thought
+ * (assistantCaptureThought: their Memory, capture source 'agent', the usual visibility defaults and
+ * enrichment). It is an observation of what they said, never a judgment about them.
  *
- * The decision starts with the turn and runs alongside the reply (start); the turn settles it
+ * The decision and the writing start with the turn and run alongside the reply (start); the turn settles them
  * when the reply is done (settle) — and stores nothing when the brain already called
  * memory.capture_thought in that turn (no double save). Any failure throws from settle: the chat
  * logs it loud and the reply stands.
@@ -38,11 +38,11 @@ export const memoryWorthKeeping = defineDecisionKind<WorthKeepingInput, WorthKee
   module: 'memory',
   title: 'Is there something in this chat message worth remembering?',
   instructions:
-    'A member wrote this to the company brain in a chat. Does it state something the brain should keep in the member’s memory for later — a fact, a decision, a commitment, a date, a preference or a piece of company knowledge — or is it only a question, a request or small talk with nothing to keep?',
+    'A member wrote this to the company brain in a chat. Does it state something the brain should keep in the member’s memory for later — a fact, a decision, a commitment, a date, a preference, something about the member’s own life or a piece of company knowledge, also when it is only mentioned in a question or a request — or is there nothing to keep?',
   choices: ['keep', 'skip'],
   criteria: {
-    keep: 'The message states something that will still matter later: a fact about the company, a customer, a project or the member’s work; a decision made; a commitment or promise with or without a date; a preference or a rule to follow.',
-    skip: 'The message only asks, requests, greets, thanks or reacts, or what it states matters only for this one answer, so there is nothing to keep once the chat is over.',
+    keep: 'The message states something that will still matter later: a fact about the company, a customer, a project, the member’s work or the member themselves (family, places, dates, belongings, habits, plans, events), even in passing inside a question or a request; a decision made; a commitment or promise with or without a date; a preference or a rule to follow.',
+    skip: 'The message only asks, requests, greets, thanks or reacts without telling anything of its own, only passes on text somebody else wrote, or what it states matters only for this one answer, so there is nothing to keep once the chat is over.',
   },
   status: 'enforced',
   lowConfidence: 0,
@@ -56,31 +56,42 @@ export type WorthKeepingClef = { decisionId: string; choice: WorthKeepingChoice;
 export type ProactiveCaptureDeps = {
   /** Clef through decide() (enforced): its answer, or a throw. */
   decide(input: WorthKeepingInput): Promise<WorthKeepingClef>
-  /** The memory.capture_thought path, as the brain for this person. */
-  capture(userId: string, text: string): Promise<{ thoughtId: string }>
+  /** The message's facts, one self-contained sentence each (learn-facts.ts); none is a valid answer. */
+  learn(input: WorthKeepingInput & { sentAt: Date }): Promise<string[]>
+  /** The memory.capture_thought path, as the brain for this person: one fact, one thought. */
+  capture(userId: string, fact: string): Promise<{ thoughtId: string }>
 }
 
 export type ProactiveSaved = { thoughtId: string; gist: string }
 
 export type ProactiveCapture = {
-  /** Called once the turn is done: stores the message when Clef said keep and the brain did not already save. */
-  settle(brainCaptured: boolean): Promise<ProactiveSaved | null>
+  /** Called once the turn is done: stores the facts when Clef said keep and the brain did not already save. */
+  settle(brainCaptured: boolean): Promise<ProactiveSaved[]>
 }
 
-/** Starts the decision now (alongside the reply); the turn settles it when it is done. */
-export function startProactiveCapture(deps: ProactiveCaptureDeps, input: WorthKeepingInput): ProactiveCapture {
+/** Starts the decision, and on keep the writing, now (alongside the reply); the turn settles it when it is done. */
+export function startProactiveCapture(
+  deps: ProactiveCaptureDeps,
+  input: WorthKeepingInput,
+  sentAt: Date = new Date(),
+): ProactiveCapture {
   const text = input.text.trim()
   if (!text) throw new Error('proactive capture needs the person’s message')
-  const decision = deps.decide({ userId: input.userId, text })
+  const learned = deps.decide({ userId: input.userId, text }).then((clef) =>
+    clef.choice === 'keep' && clef.confidence >= KEEP_AT_LEAST ? deps.learn({ userId: input.userId, text, sentAt }) : [],
+  )
   // Held until settle, which rethrows; never an unhandled rejection meanwhile.
-  decision.catch(() => undefined)
+  learned.catch(() => undefined)
   return {
     async settle(brainCaptured) {
-      const clef = await decision
-      if (brainCaptured) return null
-      if (clef.choice !== 'keep' || clef.confidence < KEEP_AT_LEAST) return null
-      const { thoughtId } = await deps.capture(input.userId, text)
-      return { thoughtId, gist: clip(text.replace(/\s+/g, ' '), MEMORY_GIST_CHARS, '…') }
+      const facts = await learned
+      if (brainCaptured) return []
+      const saved: ProactiveSaved[] = []
+      for (const fact of facts) {
+        const { thoughtId } = await deps.capture(input.userId, fact)
+        saved.push({ thoughtId, gist: clip(fact, MEMORY_GIST_CHARS, '…') })
+      }
+      return saved
     },
   }
 }
@@ -93,8 +104,15 @@ export const liveProactiveCaptureDeps: ProactiveCaptureDeps = {
     if (r.outcome !== 'decided' || !r.clef) throw new Error(`memory.worth_keeping: Clef gave no answer (${r.outcome}).`)
     return { decisionId: r.decisionId, choice: r.choice, confidence: r.clef.confidence }
   },
-  async capture(userId, text) {
+  async learn(input) {
+    const [{ learnFacts }, { getUserPreferredTimezone }] = await Promise.all([
+      import('./learn-facts'),
+      import('$lib/server/memory/user-timezone'),
+    ])
+    return learnFacts({ ...input, timeZone: await getUserPreferredTimezone(input.userId) })
+  },
+  async capture(userId, fact) {
     const { assistantCaptureThought } = await import('./assistant-writes')
-    return assistantCaptureThought(userId, { raw: text })
+    return assistantCaptureThought(userId, { raw: fact }, { singleFact: true })
   },
 }

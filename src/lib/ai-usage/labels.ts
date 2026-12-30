@@ -44,6 +44,7 @@ const TASKS: Readonly<Record<AiTaskId, (o: In) => string>> = {
   'memory.interpret_preview': (o) => m.ai_usage_task_memory_interpret_preview({}, o),
   'memory.interpret_preview_category_retry': (o) => m.ai_usage_task_memory_interpret_preview_category_retry({}, o),
   'memory.split_capture': (o) => m.ai_usage_task_memory_split_capture({}, o),
+  'memory.learn_facts': (o) => m.ai_usage_task_memory_learn_facts({}, o),
   'memory.enrich_thought_bundle': (o) => m.ai_usage_task_memory_enrich_thought_bundle({}, o),
   'memory.enrich_category_retry': (o) => m.ai_usage_task_memory_enrich_category_retry({}, o),
   'memory.apply_thought_edit': (o) => m.ai_usage_task_memory_apply_thought_edit({}, o),

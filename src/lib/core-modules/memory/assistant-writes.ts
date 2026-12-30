@@ -148,6 +148,7 @@ function refuseApiKeyAuthorship(input: { author?: string; as_user?: boolean }): 
 export async function assistantCaptureThought(
   userId: string,
   input: { raw: string; captured_at?: string; author?: string; as_user?: boolean },
+  opts: { singleFact?: boolean } = {},
 ): Promise<{ thoughtId: string; status: 'queued' }> {
   refuseApiKeyAuthorship(input)
   if (!input.raw.trim()) throw new Error('raw is required')
@@ -157,6 +158,7 @@ export async function assistantCaptureThought(
   const queued = await queueCapture(userId, input.raw, {
     source: 'agent',
     ...(capturedAt ? { capturedAt } : {}),
+    ...(opts.singleFact ? { singleFact: true } : {}),
   })
   return { thoughtId: queued.thoughtId, status: queued.status }
 }

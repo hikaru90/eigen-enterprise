@@ -24,11 +24,14 @@ describe('turnMemory', () => {
   })
 
   it('settles the proactive capture after the reply, telling it whether the brain saved already', async () => {
-    const settle = vi.fn(async (brainCaptured: boolean) => (brainCaptured ? null : { thoughtId: 't-9', gist: 'Acme renews' }))
+    const settle = vi.fn(async (brainCaptured: boolean) => (brainCaptured ? [] : [{ thoughtId: 't-9', gist: 'Acme renews' }, { thoughtId: 't-10', gist: 'Acme is in Kiel' }]))
     const quiet = setup({ settle })
     await quiet.memory.settle()
     expect(settle).toHaveBeenLastCalledWith(false)
-    expect(quiet.emitted).toEqual([{ type: 'memory.saved', source: 'proactive', gist: 'Acme renews', thoughtId: 't-9' }])
+    expect(quiet.emitted).toEqual([
+      { type: 'memory.saved', source: 'proactive', gist: 'Acme renews', thoughtId: 't-9' },
+      { type: 'memory.saved', source: 'proactive', gist: 'Acme is in Kiel', thoughtId: 't-10' },
+    ])
 
     const saved = setup({ settle })
     for (const e of capture('s1')) saved.memory.observe(e)

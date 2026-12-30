@@ -18,6 +18,7 @@ import { brainEntitySame } from '$lib/server/brain/graph/decision-kinds'
 import { memoryThoughtEditIntent } from '$lib/server/capture/thought-edit-intent'
 import { memoryInputRoute } from '../src/lib/core-modules/memory/input-route'
 import { memoryWorthKeeping } from '../src/lib/core-modules/memory/proactive-capture'
+import { memorySaidByPerson } from '../src/lib/core-modules/memory/said-by-person'
 import { TRACE_VALUE_DEF } from './locked-decision-kinds/traces'
 import { BRAND_DECISION_KINDS } from './locked-decision-kinds/brand'
 import { CALLS_DECISION_SPECS } from './locked-decision-kinds/calls'
@@ -155,6 +156,7 @@ describe('the decision kinds catalog', () => {
 
   it('declares Memory’s worth_keeping kind (proactive memory): keep | skip, enforced', () => {
     expect(DECISION_KINDS.get('memory.worth_keeping')).toBe(memoryWorthKeeping)
+    expect(DECISION_KINDS.get('memory.said_by_person')).toBe(memorySaidByPerson)
   })
 
   it('declares the traces trace_value kind (T1b): usage_meta | personal_or_content, enforced', () => {

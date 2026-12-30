@@ -200,6 +200,7 @@ async function enrichQueuedThoughtUnsealed(
           rawTextEncrypted: thought.rawTextEncrypted,
           normalizedTextEncrypted: thought.normalizedTextEncrypted,
           createdAt: thought.createdAt,
+          metadata: thought.metadata,
         })
         .from(thought)
         .where(and(eq(thought.id, thoughtId), eq(thought.userId, userId)))
@@ -212,14 +213,18 @@ async function enrichQueuedThoughtUnsealed(
       const { rawText, normalizedText } = await decryptQueuedRow(userId, row)
 
       await onProgress?.({ parallel: false, phase: 'content_split' })
-      const splitApplied = await time('content_split', () =>
-        applyCaptureContentSplitIfNeeded({
-          userId,
-          thoughtId,
-          rawText,
-          existingNormalizedText: normalizedText,
-        }),
-      )
+      // A single learned sentence holds no document to split off (QueueCaptureOptions.singleFact).
+      const singleFact = (row.metadata as { singleFact?: boolean } | null)?.singleFact === true
+      const splitApplied = singleFact
+        ? { rawText, normalizedText }
+        : await time('content_split', () =>
+            applyCaptureContentSplitIfNeeded({
+              userId,
+              thoughtId,
+              rawText,
+              existingNormalizedText: normalizedText,
+            }),
+          )
 
       const context =
         options?.context ??

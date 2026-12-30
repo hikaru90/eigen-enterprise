@@ -259,6 +259,14 @@ async function composeApp(options: AppBootOptions): Promise<AppBoot> {
     // AI co-workers act as themselves: their daily cap is read from the real cost ledger.
     spentUsdToday: ledgerSpentUsdToday,
     ...((options.brainTurnContext ?? PRODUCTION_BRAIN_TURN_CONTEXT) === 'wiki' ? { wikiTurnContext: wikiTurnBlock } : {}),
+    // What the person said before, read as them (their RLS session): their own chat's turns only.
+    relatedMessages: async (personId, turn) => {
+      const [{ withDbUser }, { relatedMessages }] = await Promise.all([
+        import('$lib/server/db'),
+        import('$lib/server/chat/conversation-search'),
+      ])
+      return withDbUser(personId, (db) => relatedMessages(db, personId, turn))
+    },
   })
   // The agent runtime stays core; the AI co-workers (an official module, plan/phase-module-releases.md §10)
   // load themselves into it from their start(), which waits for it ($lib/server/agent/runtime-host).

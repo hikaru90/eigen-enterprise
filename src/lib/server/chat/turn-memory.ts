@@ -12,7 +12,7 @@ import type { EngineSurfaceEvent } from '$lib/kernel/engine'
 
 /** A turn's proactive capture, already started alongside the reply (structural: the memory module's ProactiveCapture). */
 export type TurnProactiveCapture = {
-  settle(brainCaptured: boolean): Promise<{ thoughtId: string; gist: string } | null>
+  settle(brainCaptured: boolean): Promise<Array<{ thoughtId: string; gist: string }>>
 }
 
 export type MemorySavedEvent = Extract<ChatStreamEvent, { type: 'memory.saved' }>
@@ -38,8 +38,7 @@ export function turnMemory(opts: {
     async settle(): Promise<void> {
       if (!opts.proactive) return
       try {
-        const saved = await opts.proactive.settle(brainCaptured)
-        if (saved) opts.emit({ type: 'memory.saved', source: 'proactive', gist: saved.gist, thoughtId: saved.thoughtId })
+        for (const saved of await opts.proactive.settle(brainCaptured)) opts.emit({ type: 'memory.saved', source: 'proactive', gist: saved.gist, thoughtId: saved.thoughtId })
       } catch (err) {
         console.error(`[${opts.logTag}] proactive memory capture failed; the reply stands`, err)
       }

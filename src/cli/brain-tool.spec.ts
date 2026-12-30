@@ -315,6 +315,25 @@ describe('the brain’s ee tool — discovery within the person’s reach', () =
     ])
   })
 
+  it('a tool run through ee knows its conversation and the person’s words, like a direct call', async () => {
+    const f = await fixture()
+    const seen: unknown[] = []
+    f.registry.register({
+      name: 'reminders.where',
+      module: 'reminders',
+      summary: 'where',
+      auditClass: 'read',
+      inputSchema: z.object({}),
+      permission: { roles: ['member'] },
+      handler: async (ctx) => {
+        seen.push(ctx.conversation)
+        return {}
+      },
+    })
+    await inDispatch(f, member, (ctx) => ctx.executeTool('ee', { args: ['tool', 'run', 'reminders.where'], input: {} }))
+    expect(seen).toEqual([{ agentId: 'orchestrator', sessionId: 's-1', said: 'hi' }])
+  })
+
   it('help on a tool outside the person’s reach is refused; an unknown tool is unknown', async () => {
     const f = await fixture()
     await inDispatch(f, member, async (ctx) => {
