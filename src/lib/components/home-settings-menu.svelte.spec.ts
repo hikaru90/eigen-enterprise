@@ -19,6 +19,7 @@ vi.mock('$app/paths', () => ({
 import type { PresenceView } from '$lib/messages/presence'
 import { SelfPresence, type SelfPresenceFetch } from '$lib/messages/self-presence.svelte'
 import { UI_PARITY } from '$lib/kernel/ui-parity'
+import { LiveCursors } from '$lib/presence/live-cursors.svelte'
 import HomeSettingsMenu from './home-settings-menu.svelte'
 
 function okResponse(body: unknown) {
@@ -369,6 +370,44 @@ describe('home-settings-menu.svelte', () => {
       await page.getByTestId('home-settings-trigger').click()
       await expect.element(page.getByRole('switch', { name: 'Do not disturb' })).toBeInTheDocument()
       await expect.element(page.getByTestId('presence-share-where')).not.toBeInTheDocument()
+    })
+
+    function cursorsWith(save: (shared: boolean) => Promise<Response>, sharing = true) {
+      return new LiveCursors(
+        {
+          open: () => ({ readyState: 1, addEventListener: () => {}, close: () => {} }),
+          post: async () => answer({ shared: true }),
+          save,
+          now: () => 0,
+          onError: () => {},
+        },
+        sharing,
+      )
+    }
+
+    it('Disable mouse movement sharing is off until switched on, then nothing of my pointer is shared', async () => {
+      const save = vi.fn(async (shared: boolean) => answer({ cursor: { shared } }))
+      const cursors = cursorsWith(save)
+      const props = me(keeper(view()))
+      render(HomeSettingsMenu, { ...props, me: { ...props.me, cursors } })
+      await page.getByTestId('home-settings-trigger').click()
+      const off = page.getByRole('switch', { name: 'Disable mouse movement sharing' })
+      await expect.element(off).toHaveAttribute('aria-checked', 'false')
+      await off.click()
+      expect(save).toHaveBeenCalledWith(false)
+      await expect.element(off).toHaveAttribute('aria-checked', 'true')
+      expect(cursors.sharing).toBe(false)
+    })
+
+    it('a mouse movement switch that cannot be saved is shown and stays as it was', async () => {
+      const cursors = cursorsWith(async () => new Response('', { status: 500 }))
+      const props = me(keeper(view()))
+      render(HomeSettingsMenu, { ...props, me: { ...props.me, cursors } })
+      await page.getByTestId('home-settings-trigger').click()
+      const off = page.getByRole('switch', { name: 'Disable mouse movement sharing' })
+      await off.click()
+      await expect.element(page.getByRole('alert').filter({ hasText: 'HTTP 500' })).toBeInTheDocument()
+      await expect.element(off).toHaveAttribute('aria-checked', 'false')
     })
 
     it('both status switches call the registry tools (messages.set_do_not_disturb, messages.set_share_where) — round 6 X5', async () => {

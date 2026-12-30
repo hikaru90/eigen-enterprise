@@ -73,4 +73,5 @@
 // 1.27.0: proactive co-workers (owner 2026-12-30) — events approval.decided, email.shared_mail_received, tasks.overdue and
 // browser.handed_back; the browser.* tools; assistant.conversation_search; memory.capture_thought gains `claimed_by`; the agent
 // runtime's dispatch takes `mayRun` (a run's own tool limit, `limitsTools`); additive. coworkers 1.7.0 requires ^1.27.0.
-export const CORE_API_VERSION = '1.27.0'
+// 1.28.0: members.get_my_cursor_sharing / set_my_cursor_sharing (a person's own switch for live cursors); additive.
+export const CORE_API_VERSION = '1.28.0'

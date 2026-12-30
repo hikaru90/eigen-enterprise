@@ -1,5 +1,5 @@
 {
-  "coreApi": "1.27.0",
+  "coreApi": "1.28.0",
   "events": [
     {
       "module": "members",
@@ -44645,6 +44645,28 @@
         "type": "object"
       },
       "module": "members",
+      "name": "members.get_my_cursor_sharing",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "members",
       "name": "members.get_my_language",
       "output": null,
       "permission": {
@@ -45051,6 +45073,35 @@
       },
       "module": "members",
       "name": "members.set_my_called",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "shared": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "shared"
+        ],
+        "type": "object"
+      },
+      "module": "members",
+      "name": "members.set_my_cursor_sharing",
       "output": null,
       "permission": {
         "roles": [
