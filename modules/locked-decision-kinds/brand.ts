@@ -6,12 +6,12 @@ import type { DecisionKindSpecFull } from '../../contracts/sdk/official'
 
 /**
  * Brand's decision kinds (plan/phase-company-brain.md §5; plan/phase-brand-process.md §7): every
- * closed question of the brand process goes to Jev — is this answer good or what is wrong with it,
+ * closed question of the brand process goes to Clef — is this answer good or what is wrong with it,
  * do two parts fit, does an answer still hold after a change, keep / sharpen / replace what exists,
  * which values show in what the company wrote, where does its voice sit, did a reader get it. The
- * language model only writes suggestions, and Jev judges those too.
+ * language model only writes suggestions, and Clef judges those too.
  *
- * ENFORCED from the start: there is no current judge, and no answer changes the guideline. Jev's
+ * ENFORCED from the start: there is no current judge, and no answer changes the guideline. Clef's
  * answer is shown beside the text; the decider decides, also against it.
  *
  * Every question is asked in a batch about one state. The log keeps ids (step, pair, value), never
@@ -155,4 +155,56 @@ export const brandDesignRule: DecisionKindSpecFull<GuideQuestion, 'follows' | 'b
   },
 }
 
-export const BRAND_DECISION_KINDS = [brandGuideAnswer, brandGuideFit, brandGuideHolds, brandGuideToday, brandGuideValue, brandGuideScale, brandGuideReader, brandDesignRule] as const
+const SITE = 'A program measured a company’s website so that the company’s posts, slides and emails can look like it.'
+const siteKind = { ...COMMON, task: 'branding.extract' } as const
+
+/** What a colour of the company's website is for (extract/site/decide.ts). */
+export type SiteColorKind = 'main' | 'box' | 'accent' | 'support' | 'text' | 'page_only'
+export const brandSiteColor: DecisionKindSpecFull<GuideQuestion, SiteColorKind> = {
+  ...siteKind,
+  id: 'brand.site_color',
+  title: 'What is this colour of the company’s website for?',
+  instructions: `${SITE} Which job does the colour below have on the site?`,
+  choices: ['main', 'box', 'accent', 'support', 'text', 'page_only'],
+  criteria: {
+    main: 'The company’s leading colour: its most important buttons and its strongest areas are painted in it.',
+    box: 'A quiet ground, mostly neutral or pale, that boxes, tiles and panels lie on.',
+    accent: 'A colourful tone used on purpose in few places to make something stand out: a notice, one tile among many, a marker, a badge.',
+    support: 'A further tone that clearly belongs to the company’s look and returns on larger areas next to the main colour.',
+    text: 'It is only the colour letters are set in.',
+    page_only: 'It belongs to one thing on this page and not to the company’s look: a status dot, a cookie note, a partner’s logo, an error message.',
+  },
+}
+
+/** Which button is the one people are meant to press. */
+export type SiteButtonKind = 'main' | 'second' | 'other'
+export const brandSiteButton: DecisionKindSpecFull<GuideQuestion, SiteButtonKind> = {
+  ...siteKind,
+  id: 'brand.site_button',
+  title: 'Which button of the company’s website is this?',
+  instructions: `${SITE} Which role does the button style below have among the site’s buttons?`,
+  choices: ['main', 'second', 'other'],
+  criteria: {
+    main: 'The filled button for the step the company wants visitors to take most: start, buy, book, get in touch. On a page with light and dark areas it is the version for the page’s own background.',
+    second: 'The quieter button beside it, on the page’s own background: an outline, or a pale fill.',
+    other: 'Something else: the version for areas in the opposite brightness, navigation, a cookie note, a login service, a search field, a link to jump to the content.',
+  },
+}
+
+/** Which boxes of the site are worth using again. */
+export type SiteBoxKind = 'tile' | 'notice' | 'highlight' | 'page_only'
+export const brandSiteBox: DecisionKindSpecFull<GuideQuestion, SiteBoxKind> = {
+  ...siteKind,
+  id: 'brand.site_box',
+  title: 'Is this box of the company’s website worth using again?',
+  instructions: `${SITE} What is the box below? Judge by its size, how often it comes and its words.`,
+  choices: ['tile', 'notice', 'highlight', 'page_only'],
+  criteria: {
+    tile: 'A plain box that comes several times and holds one point each, mostly a title and a sentence: features, benefits, topics, steps.',
+    notice: 'A small box in a striking colour with a short message that should not be missed: a bonus, an offer, a deadline, news.',
+    highlight: 'A one-off card in a striking colour or gradient that carries what the company stands for or promises, such as a seal, a claim with a short list, a guarantee.',
+    page_only: 'It only makes sense on this page: a price plan, a form, a profile of a person, a list of questions, a frame around a picture or a product demo, navigation.',
+  },
+}
+
+export const BRAND_DECISION_KINDS = [brandGuideAnswer, brandGuideFit, brandGuideHolds, brandGuideToday, brandGuideValue, brandGuideScale, brandGuideReader, brandDesignRule, brandSiteColor, brandSiteButton, brandSiteBox] as const
