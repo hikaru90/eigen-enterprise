@@ -223,7 +223,7 @@ before it is sent. In an agent's call it is sealed in the person's vault (`src/l
 AES-256-GCM under a key derived from `TENANT_MASTER_KEY`) and replaced by a reference, `secret://password-…`; in any other
 call by a numbered one that is put back into the answer. A tool gets the value when the reference is passed in a field that
 is a secret by its name: the registry fills it in after the approval and writes the reference back over the result, the error and
-the audit line. No tool returns a value. The company's owner and admins can use every entry; everyone else, AI co-workers too, their own and those
+the audit line. Only its owner or an admin can read a value (`settings.secret_reveal`, a person's own click), never an agent. The company's owner and admins can use every entry; everyone else, AI co-workers too, their own and those
 shared with them (row security on `secret_vault`). Detection goes by format only (`secrets/detect.ts`): asking a model would send the secret.
 
 ## The assistant

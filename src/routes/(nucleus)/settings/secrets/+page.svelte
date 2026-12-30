@@ -2,13 +2,14 @@
   import type { PageProps } from './$types'
   import Check from '@lucide/svelte/icons/check'
   import Copy from '@lucide/svelte/icons/copy'
+  import Eye from '@lucide/svelte/icons/eye'
   import KeySquare from '@lucide/svelte/icons/key-square'
   import Pencil from '@lucide/svelte/icons/pencil'
   import Plus from '@lucide/svelte/icons/plus'
   import Trash2 from '@lucide/svelte/icons/trash-2'
   import UserPlus from '@lucide/svelte/icons/user-plus'
   import type { SubmitFunction } from '@sveltejs/kit'
-  import { applyAction, enhance } from '$app/forms'
+  import { applyAction, deserialize, enhance } from '$app/forms'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
@@ -20,6 +21,7 @@
   import { Field, FieldDescription, FieldLabel, FieldSeparator } from '$lib/components/ui/field'
   import { Input } from '$lib/components/ui/input'
   import * as Item from '$lib/components/ui/item'
+  import { Textarea } from '$lib/components/ui/textarea'
   import { Heading, Text } from '$lib/components/ui/typography'
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import { shownErrorOf } from '$lib/errors/agent-report'
@@ -32,12 +34,13 @@
 
   /**
    * Settings → Passwords and keys: what you can use, adding one, saying whose login it is and where,
-   * sharing and deleting it. Never a value.
+   * sharing and deleting it. Your own values
+   * (owner and admins: every one) show and copy on a click; a page load never carries one.
    */
   let { data, form }: PageProps = $props()
 
   type Failure = NonNullable<ReturnType<typeof shownErrorOf>>
-  type Open = { what: 'add' } | { what: 'edit' | 'share' | 'delete'; entry: KeptSecret }
+  type Open = { what: 'add' } | { what: 'show' | 'edit' | 'share' | 'delete'; entry: KeptSecret }
 
   const error = $derived(shownErrorOf(form))
   const nameOf = (s: KeptSecret) => s.label ?? s.slug ?? s.location ?? secretKindName(s.kind)
@@ -72,6 +75,9 @@
   let busy = $state(false)
   let failure = $state.raw<Failure | null>(null)
   let copied = $state<string | null>(null)
+  /** The value on show, only while its dialog is open. */
+  let value = $state('')
+  let rowFailure = $state.raw<Failure | null>(null)
 
   // Bound, so a save that failed keeps what was typed.
   const blank = () => ({ label: '', username: '', location: '', slug: '', description: '', secret: '' })
@@ -102,6 +108,7 @@
   function closed() {
     if (shown?.what === 'add') draft = { ...typed }
     open = null
+    value = ''
   }
 
   /** Runs a dialog's form: it closes when that worked, else it says why and keeps everything typed. */
@@ -119,12 +126,59 @@
     }
   }
 
-  async function copy(ref: string) {
-    await navigator.clipboard.writeText(ref)
+  /** The value, asked for by a click. null: refused, and the page says why. */
+  async function reveal(ref: string): Promise<string | null> {
+    rowFailure = null
+    const body = new FormData()
+    body.set('ref', ref)
+    const res = await fetch('?/reveal', { method: 'POST', body, headers: { 'x-sveltekit-action': 'true' } })
+    const result = deserialize(await res.text())
+    if (result.type === 'success' && typeof result.data?.secret === 'string') return result.data.secret
+    if (result.type === 'failure') rowFailure = shownErrorOf(result.data as never)
+    else await applyAction(result)
+    return null
+  }
+
+  async function show(item: KeptSecret) {
+    const secret = await reveal(item.ref)
+    if (secret === null) return
+    value = secret
+    start({ what: 'show', entry: item })
+  }
+
+  function markCopied(ref: string) {
     copied = ref
     setTimeout(() => {
       if (copied === ref) copied = null
     }, 2000)
+  }
+
+  /** One only shared with you copies as its placeholder: that is all there is for you. */
+  async function copy(item: KeptSecret) {
+    if (item.access === 'shared') await navigator.clipboard.writeText(item.ref)
+    else {
+      const secret = reveal(item.ref)
+      const text = secret.then((v) => {
+        if (v === null) throw new Error('not revealed')
+        return new Blob([v], { type: 'text/plain' })
+      })
+      text.catch(() => {}) // a refusal is already said on the page
+      // Handed over as a promise: Safari allows the clipboard only inside the click itself.
+      const written = navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })]).then(
+        () => null,
+        (err: unknown) => err,
+      )
+      if ((await secret) === null) return
+      const failed = await written
+      if (failed) throw failed
+    }
+    markCopied(item.ref)
+  }
+
+  async function copyShown() {
+    if (!entry) return
+    await navigator.clipboard.writeText(value)
+    markCopied(entry.ref)
   }
 </script>
 
@@ -146,9 +200,16 @@
       <Item.Description>{about(item)}</Item.Description>
       {#if item.description}<Item.Description>{item.description}</Item.Description>{/if}
     </Item.Content>
-    <!-- Narrow: the four buttons get their own line in every row, so none cuts the text off. -->
+    <!-- Narrow: the buttons get their own line in every row, so none cuts the text off. -->
     <Item.Actions class={item.access === 'shared' ? '' : 'basis-full @lg:basis-auto'}>
-      {@render rowButton(copied === item.ref ? m.settings_secrets_copied() : m.settings_secrets_copy(), item, copied === item.ref ? Check : Copy, () => copy(item.ref), 'secret-copy')}
+      {#if item.access !== 'shared'}{@render rowButton(m.settings_secrets_show(), item, Eye, () => show(item), 'secret-show')}{/if}
+      {@render rowButton(
+        copied === item.ref ? m.settings_secrets_copied() : item.access === 'shared' ? m.settings_secrets_copy() : m.settings_secrets_copy_value(),
+        item,
+        copied === item.ref ? Check : Copy,
+        () => copy(item),
+        'secret-copy',
+      )}
       {#if item.access !== 'shared'}
         {@render rowButton(m.settings_secrets_share(), item, UserPlus, () => start({ what: 'share', entry: item }), 'secret-share')}
         {@render rowButton(m.settings_secrets_edit(), item, Pencil, () => start({ what: 'edit', entry: item }), 'secret-edit')}
@@ -161,6 +222,7 @@
 <div class="flex min-w-0 flex-col gap-6" data-testid="secrets-settings">
   <SettingsHeader title={m.settings_section_secrets()} description={m.settings_secrets_lead()} testid="secrets-settings-header" />
   {#if error}<ErrorNotice error={error.error} agent={error.agent} testid="secrets-error" />{/if}
+  {#if rowFailure}<ErrorNotice error={rowFailure.error} agent={rowFailure.agent} testid="secrets-row-error" />{/if}
 
   <div class="flex items-center">
     <Button onclick={startAdd} data-testid="secret-add"><Plus />{m.settings_secrets_add()}</Button>
@@ -245,6 +307,31 @@
       </Field>
       {@render buttons()}
     </form>
+  </Dialog.Content>
+</Dialog.Root>
+
+<Dialog.Root bind:open={() => open === 'show', (on) => { if (!on) closed() }}>
+  <Dialog.Content data-testid="secret-show-dialog">
+    <Dialog.Header>
+      <Dialog.Title>{entry ? nameOf(entry) : ''}</Dialog.Title>
+    </Dialog.Header>
+    {#if entry?.username}
+      <Field>
+        <FieldLabel for="secret-shown-username">{m.settings_secrets_username()}</FieldLabel>
+        <Input id="secret-shown-username" value={entry.username} readonly />
+      </Field>
+    {/if}
+    <Field>
+      <FieldLabel for="secret-shown">{entry ? secretKindName(entry.kind) : ''}</FieldLabel>
+      {#if value.includes('\n')}<Textarea id="secret-shown" {value} readonly rows={6} />
+      {:else}<Input id="secret-shown" {value} readonly autocomplete="off" />{/if}
+    </Field>
+    <Dialog.Footer>
+      <Button variant="ghost" onclick={closed}>{m.settings_secrets_close()}</Button>
+      <Button onclick={copyShown} data-testid="secret-show-copy">
+        {#if copied === entry?.ref}<Check />{m.settings_secrets_copied()}{:else}<Copy />{m.settings_secrets_copy_value()}{/if}
+      </Button>
+    </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>
 

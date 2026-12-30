@@ -6026,7 +6026,7 @@
   "secret_kind_google_key": "Google-Schlüssel",
   "secret_kind_aws_key": "AWS-Schlüssel",
   "settings_section_secrets": "Passwörter und Schlüssel",
-  "settings_secrets_lead": "Schreibst du dem Assistenten ein Passwort oder einen Schlüssel, wird es hier versiegelt auf deinem Server aufbewahrt. Die KI bekommt nur einen Platzhalter. Der Wert wird dort eingesetzt, wo ein Werkzeug ihn braucht, und nie wieder angezeigt. Inhaber und Admins können alle Einträge verwenden, alle anderen nur ihre eigenen und die mit ihnen geteilten.",
+  "settings_secrets_lead": "Schreibst du dem Assistenten ein Passwort oder einen Schlüssel, wird es hier versiegelt auf deinem Server aufbewahrt. Die KI bekommt nur einen Platzhalter. Der Wert wird dort eingesetzt, wo ein Werkzeug ihn braucht. Inhaber und Admins können alle Einträge sehen und verwenden. Alle anderen sehen nur ihre eigenen und können die mit ihnen geteilten verwenden.",
   "settings_secrets_empty_title": "Noch nichts aufbewahrt",
   "settings_secrets_empty_body": "Passwörter und Schlüssel, die du dem Assistenten schreibst, erscheinen hier. Du kannst auch selbst etwas hinzufügen.",
   "settings_secrets_add": "Hinzufügen",
@@ -6066,12 +6066,16 @@
   "settings_secrets_edit_title": "Passwort oder Schlüssel bearbeiten",
   "settings_secrets_share": "Teilen",
   "settings_secrets_share_title": "„{name}“ teilen",
-  "settings_secrets_share_body": "Sie können es verwenden, sehen aber nie den Wert. Inhaber und Admins können ohnehin alle Einträge verwenden.",
+  "settings_secrets_share_body": "Sie können es verwenden, sehen aber nie den Wert. Inhaber und Admins können ohnehin alle Einträge sehen und verwenden.",
   "settings_secrets_share_nobody": "Es gibt noch niemanden zum Teilen: Alle hier sind Admins.",
   "settings_secrets_mine": "Deine",
   "settings_secrets_shared": "Mit dir geteilt",
   "settings_secrets_others": "Von anderen",
   "settings_secrets_shared_with": "Geteilt mit {names}",
   "settings_secrets_owner": "Von {name}",
-  "settings_secrets_owner_hidden": "Von einem anderen Mitglied"
+  "settings_secrets_owner_hidden": "Von einem anderen Mitglied",
+  "activity_settings_secret_reveal": "Ein aufbewahrtes Passwort oder einen Schlüssel angesehen",
+  "settings_secrets_show": "Anzeigen",
+  "settings_secrets_copy_value": "Kopieren",
+  "settings_secrets_close": "Schließen"
 }

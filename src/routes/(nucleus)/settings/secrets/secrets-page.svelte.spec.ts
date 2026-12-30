@@ -1,8 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
 import type { KeptSecret } from '$lib/kernel/secret-tools'
 import SecretsPage from './+page.svelte'
+
+vi.mock('$app/forms', () => ({
+  enhance: () => ({ destroy: () => undefined }),
+  applyAction: async () => {},
+  deserialize: (text: string) => JSON.parse(text),
+}))
 
 const entry = (over: Partial<KeptSecret>): KeptSecret => ({
   ref: 'secret://password-0123456789ab', kind: 'password', label: null, username: null, location: null, slug: null, description: null,
@@ -23,11 +29,11 @@ describe('Settings → Passwords and keys', () => {
     await expect.element(rows.nth(1)).toHaveTextContent('GitHub token')
   })
 
-  it('one shared with you is to use: no edit, share or delete', async () => {
+  it('one shared with you is to use: no show, edit, share or delete', async () => {
     render(SecretsPage, props([entry({ label: 'Shop', access: 'shared', owner: ada })]))
     await expect.element(page.getByTestId('secret-row')).toHaveTextContent('From Ada')
     await expect.element(page.getByTestId('secret-copy')).toBeVisible()
-    for (const id of ['secret-edit', 'secret-share', 'secret-delete']) expect(page.getByTestId(id).elements()).toHaveLength(0)
+    for (const id of ['secret-show', 'secret-edit', 'secret-share', 'secret-delete']) expect(page.getByTestId(id).elements()).toHaveLength(0)
   })
 
   it('adding needs a name and the value; the short name takes its spelling', async () => {
@@ -47,5 +53,38 @@ describe('Settings → Passwords and keys', () => {
     await expect.element(page.getByTestId('secret-share-save')).toBeDisabled()
     await page.getByRole('checkbox', { name: 'Ada' }).click()
     await expect.element(page.getByTestId('secret-share-save')).toBeEnabled()
+  })
+
+  describe('the value', () => {
+    afterEach(() => vi.restoreAllMocks())
+    const answer = (body: object) => vi.spyOn(window, 'fetch').mockImplementation(async () => new Response(JSON.stringify(body)))
+    const given = { type: 'success', status: 200, data: { ok: true, secret: 'abc123xyz' } }
+
+    it('shows on a click, and is gone from the page once closed', async () => {
+      const asked = answer(given)
+      render(SecretsPage, props([entry({ label: 'Shop' })]))
+      expect(asked).not.toHaveBeenCalled()
+      await page.getByTestId('secret-show').click()
+      await expect.element(page.getByLabelText('Password', { exact: true })).toHaveValue('abc123xyz')
+      await page.getByRole('button', { name: 'Close' }).click()
+      await expect.poll(() => document.querySelector('#secret-shown')).toBeNull()
+    })
+
+    it('copies without showing it', async () => {
+      answer(given)
+      const written = vi.spyOn(navigator.clipboard, 'write').mockImplementation(async () => {})
+      render(SecretsPage, props([entry({ label: 'Shop' })]))
+      await page.getByTestId('secret-copy').click()
+      await expect.element(page.getByRole('button', { name: 'Copied: Shop' })).toBeVisible()
+      const blob = await written.mock.calls[0]![0]![0]!.getType('text/plain')
+      expect(await blob.text()).toBe('abc123xyz')
+    })
+
+    it('a refusal is said on the page', async () => {
+      answer({ type: 'failure', status: 400, data: { error: 'Not possible' } })
+      render(SecretsPage, props([entry({ label: 'Shop' })]))
+      await page.getByTestId('secret-show').click()
+      await expect.element(page.getByTestId('secrets-row-error')).toHaveTextContent('Not possible')
+    })
   })
 })

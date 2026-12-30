@@ -873,6 +873,7 @@
     "settings.privacy_mode_set",
     "settings.secret_add",
     "settings.secret_delete",
+    "settings.secret_reveal",
     "settings.secret_share",
     "settings.secret_update",
     "settings.secrets_list",

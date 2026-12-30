@@ -70,7 +70,9 @@ describe.skipIf(!url)('the secret vault (Postgres)', () => {
         expect(await as('zz-onni', () => store.share('zz-onni', A, { add: ['zz-ada'], remove: [] }))).toBe(true)
         expect(await as('zz-ada', () => store.take('zz-ada', [A]))).toEqual([{ id: A, userId: 'zz-onni', sealed: 's' }])
         expect(used).toHaveLength(1)
-        // Shared is to use, not to change, share on or delete.
+        // Shared is to use, not to read, change, share on or delete.
+        expect(await as('zz-ada', () => store.read('zz-ada', A))).toBeNull()
+        expect(await as('zz-boss', () => store.read('zz-boss', A))).toEqual({ userId: 'zz-onni', sealed: 's' })
         expect(await as('zz-ada', () => store.update('zz-ada', A, { label: 'x' }))).toBe(false)
         expect((await as('zz-ada', () => tx.execute(q`update secret_vault set label = 'x' where id = ${A} returning id`))).length).toBe(0)
         expect(await as('zz-ada', () => store.remove('zz-ada', A))).toBe(false)
