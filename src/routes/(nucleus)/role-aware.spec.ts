@@ -76,6 +76,7 @@ import { domainsBundleTools } from '$lib/server/domains/domains-bundle-fixture'
 import { load as brainOverview } from './m/memory/overview/+page.server'
 import { _backupsDeps, load as backups } from './settings/backups/+page.server'
 import { _encryptionDeps, load as encryption } from './settings/encryption/+page.server'
+import { _browserSettingsDeps, load as browserSettings } from './settings/browser/+page.server'
 import { _cloudReportDeps, load as cloudReport } from './settings/cloud-report/+page.server'
 import { load as company } from './settings/company/+page.server'
 import { _driveStorageDeps, load as driveStorage } from './settings/drive-storage/+page.server'
@@ -143,6 +144,7 @@ const invoices = await bundlePage('business-ledger', '/m/business-ledger/invoice
 
 /** The real load of every guarded page (GUARDED_PAGES), at a path below its prefix. */
 const LOADS: Record<string, { path: string; load: Load }> = {
+  '/settings/browser': { path: '/settings/browser', load: browserSettings as Load },
   '/settings/cloud-report': { path: '/settings/cloud-report', load: cloudReport as Load },
   '/settings/company': { path: '/settings/company', load: company as Load },
   '/settings/domains': { path: '/settings/domains', load: domains as Load },
@@ -212,6 +214,7 @@ describe('role-aware UI: the capability set and the route guards agree', () => {
       }) as never
     _driveStorageDeps.admin = () => ({ get: async () => ({ backend: 'local', s3: null, copy: { state: 'idle' } }) }) as never
     _exportDeps.port = async () => ({ list: async () => [] }) as never
+    _browserSettingsDeps.run = (async () => ({ browsers: [] })) as never
     _cloudReportDeps.run = (async () => ({})) as never
     _securityDeps.run = (async () => ({})) as never
     _privacyDeps.read = async () => ({ on: false, shownUserIds: [] })
@@ -267,6 +270,7 @@ describe('role-aware UI: a member is never offered a page that refuses them', ()
     expect(hidden.sort()).toEqual([
       '/m/website',
       '/settings/backups',
+      '/settings/browser',
       '/settings/cloud-report',
       '/settings/company',
       '/settings/domains',

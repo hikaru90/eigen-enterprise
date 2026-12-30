@@ -65,6 +65,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   section('cloud-report', (o) => m.settings_section_cloud_report({}, o), '/settings/cloud-report', 'server'),
   // Where Drive keeps its files: this server's disk or an S3 bucket (plan/phase-drive-storage.md) — owner and admins.
   section('drive-storage', (o) => m.settings_section_drive_storage({}, o), '/settings/drive-storage', 'company'),
+  // Where the co-workers' browser is signed in, with sign-out — owner and admins.
+  section('browser', (o) => m.settings_section_browser({}, o), '/settings/browser', 'company'),
   // The company's Google / Microsoft OAuth apps the modules' "Connect with …" use — owner and admins.
   section('sign-in-apps', (o) => m.settings_section_sign_in_apps({}, o), '/settings/sign-in-apps', 'company'),
   // The owner's alone: backups hold the company's recovery code (D11).
