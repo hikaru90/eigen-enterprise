@@ -11364,6 +11364,35 @@ export type CoreApiTools = {
       }>
     }
   }
+  "settings.secret_add": {
+    input: {
+      "label": string
+      "secret": string
+    }
+    output: {
+      "ref": string
+    }
+  }
+  "settings.secret_delete": {
+    input: {
+      "ref": string
+    }
+    output: {
+      "deleted": boolean
+    }
+  }
+  "settings.secrets_list": {
+    input: Record<string, never>
+    output: {
+      "secrets": Array<{
+        "createdAt": string
+        "kind": "password" | "api-key" | "token" | "private-key" | "github-token" | "slack-token" | "stripe-key" | "google-key" | "aws-key"
+        "label": string | null
+        "lastUsedAt": string | null
+        "ref": string
+      }>
+    }
+  }
   "settings.update": {
     input: {
       "provider"?: string
@@ -13242,6 +13271,9 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "settings.plan_upgrade",
   "settings.privacy_mode_get",
   "settings.privacy_mode_set",
+  "settings.secret_add",
+  "settings.secret_delete",
+  "settings.secrets_list",
   "settings.update",
   "shell.attention",
   "substrate.app_remove",

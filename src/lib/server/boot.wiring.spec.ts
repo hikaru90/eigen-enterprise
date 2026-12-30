@@ -870,6 +870,10 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'search_console.top_queries',
   'settings.my_ai_usage',
   'settings.my_ai_calls',
+  // Their own kept passwords and keys: an agent lists references only; adding and deleting refuse it.
+  'settings.secrets_list',
+  'settings.secret_add',
+  'settings.secret_delete',
   // Support (plan/phase-support.md): the desk is a member's work; settings writes stay admin-only.
   'support.ai_readiness',
   'support.close',

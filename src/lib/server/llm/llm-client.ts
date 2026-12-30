@@ -5,7 +5,7 @@ import { logActivityCall } from '$lib/server/activity/log-call'
 import { addTraceTokens } from '$lib/server/activity/trace-context'
 import { getDb } from '$lib/server/db'
 import { env } from '$lib/server/env/private-env'
-import { isTransientLlmFailure, LlmCutShortError, LlmHttpError, LlmNotConfiguredError } from '$lib/server/llm/errors'
+import { gatewayHttpError, isTransientLlmFailure, LlmCutShortError, LlmHttpError, LlmNotConfiguredError } from '$lib/server/llm/errors'
 import {
   gatewayReportedCostUsdForLog,
   reportedCallTokens,
@@ -24,6 +24,7 @@ import {
 } from '$lib/server/llm/model-pool'
 import { isOpperBase, opperAudioUrl, opperSpeechAudio, opperTranscriptionBody, opperUsageTagHeaders } from '$lib/server/llm/opper'
 import { postModelRequest, transcriptionForm } from '$lib/server/llm/own-endpoint'
+import { hideSecrets, restoreAnswer, shieldMessages } from '$lib/server/llm/secret-shield'
 import { companySlotSource, resolveSlot, slotRoute, type SlotTarget } from '$lib/server/llm/slots'
 import { isGraphScaleQuiet } from '$lib/server/observability/graph-scale-quiet'
 import { EMBEDDING_UPSTREAM_INPUTS_PER_REQUEST, embedOneByOne } from './embedding-split'
@@ -637,9 +638,13 @@ export async function llmChatCompletion(input: {
 }): Promise<unknown> {
   // The company's daily AI cap per member (DC3): refused before any provider call or retry.
   await assertGatewayCallWithinMemberDailyCap(input.userId)
-  return serialLlmRequestsEnabled()
-    ? runLlmRequestGated(input.userId, () => llmChatCompletionInner(input))
-    : llmChatCompletionInner(input)
+  // Passwords and keys stay here (secret-shield.ts): from this line on the call knows only references.
+  const shield = await shieldMessages(input)
+  const call = { ...input, messages: shield.sent }
+  const body = await (serialLlmRequestsEnabled()
+    ? runLlmRequestGated(input.userId, () => llmChatCompletionInner(call))
+    : llmChatCompletionInner(call))
+  return restoreAnswer(body, shield.restore, input.responseFormat === 'json_object')
 }
 
 async function llmChatCompletionInner(input: {
@@ -764,7 +769,7 @@ async function llmChatCompletionInner(input: {
           typeof json === 'object' && json && 'error' in json
             ? JSON.stringify((json as { error?: unknown }).error)
             : text.slice(0, 500)
-        throw new LlmHttpError(res.status, message)
+        throw gatewayHttpError(res.status, message, json)
       }
 
       const attemptMs = Date.now() - attemptStart
@@ -880,9 +885,18 @@ function streamAborted(): Error {
  */
 export async function llmChatCompletionStream(input: LlmChatStreamInput): Promise<unknown> {
   await assertGatewayCallWithinMemberDailyCap(input.userId)
-  return serialLlmRequestsEnabled()
-    ? runLlmRequestGated(input.userId, () => llmChatCompletionStreamInner(input))
-    : llmChatCompletionStreamInner(input)
+  const shield = await shieldMessages({ userId: input.userId, messages: input.messages })
+  let shown = 0
+  const restored = shield.stream((delta) => {
+    shown += delta.length
+    input.onDelta(delta, shown)
+  })
+  const call = { ...input, messages: shield.sent, onDelta: (delta: string) => restored.push(delta) }
+  const body = await (serialLlmRequestsEnabled()
+    ? runLlmRequestGated(input.userId, () => llmChatCompletionStreamInner(call))
+    : llmChatCompletionStreamInner(call))
+  restored.flush()
+  return restoreAnswer(body, shield.restore, input.responseFormat === 'json_object')
 }
 
 /** One SSE `data:` payload of a chat-completions stream, as far as the gateway reads it. */
@@ -988,7 +1002,7 @@ async function llmChatCompletionStreamInner(input: LlmChatStreamInput): Promise<
       headers = res.headers
       if (!res.ok || !res.body) {
         const body = await res.text()
-        throw new LlmHttpError(res.status, keepsText(origin) ? body.slice(0, 500) : `(${body.length} chars)`)
+        throw gatewayHttpError(res.status, keepsText(origin) ? body.slice(0, 500) : `(${body.length} chars)`, body)
       }
       for await (const payload of sseDataPayloads(res.body)) {
         arm()
@@ -1073,7 +1087,7 @@ export function chatCompletionText(body: unknown): string {
 /**
  * Embeddings: `POST ${baseUrl}/embeddings`, by model name.
  */
-export async function llmCreateEmbeddings(input: {
+export async function llmCreateEmbeddings(request: {
   userId: string
   input: string | string[]
   /** What the vectors are for. */
@@ -1081,6 +1095,11 @@ export async function llmCreateEmbeddings(input: {
   /** `'memory'` when the texts are a person's Memory: they are never logged. */
   contentOrigin?: LlmContentOrigin
 }): Promise<unknown> {
+  // Passwords and keys stay here (secret-shield.ts).
+  const input = {
+    ...request,
+    input: Array.isArray(request.input) ? hideSecrets(request.input) : hideSecrets([request.input])[0]!,
+  }
   // The embedding model takes one input per request (embedding-split.ts): a batch goes as single-text requests.
   // The batch takes ONE slot of the person's rate limit, as the one call it is: with a slot per text the first
   // tool search after a restart (every tool's text) held the person's whole queue, chat included, for 14 minutes.

@@ -834,3 +834,12 @@ ALTER TABLE brain_wiki_lint_mark FORCE ROW LEVEL SECURITY;
 -- The tool search's vectors (drizzle/0303_tool_vector.sql; keep identical): the admin connection only.
 ALTER TABLE tool_vector ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tool_vector FORCE ROW LEVEL SECURITY;
+
+-- Kept secrets (drizzle/0313_secret_vault.sql; keep identical): each owner's own only.
+ALTER TABLE secret_vault ENABLE ROW LEVEL SECURITY;
+ALTER TABLE secret_vault FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS secret_vault_isolation ON secret_vault;
+CREATE POLICY secret_vault_isolation ON secret_vault
+  FOR ALL
+  USING (user_id = current_setting('app.current_user_id', true))
+  WITH CHECK (user_id = current_setting('app.current_user_id', true));

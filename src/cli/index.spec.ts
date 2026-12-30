@@ -268,7 +268,7 @@ describe('runCli: happy paths through the full registry pipeline', () => {
         internal: true,
         version: '0.2.0',
         description:
-          'Module activation, approval decisions, who the agent runs as (whoami), the company settings (read; changes always wait for a person), privacy mode (owner and admins; each switch waits for a person), the daily AI cap per member and a person’s own AI usage today, a person’s own notification devices and settings, what changed in each release (What’s new), what eigenEnterprise Cloud sees of the company (the last report this server sent; owner and admins), the company logo, a backup now and installing a release (each waits for the owner), the company export (owner only) and importing one into a fresh install (admins; each step waits for a person), the stored tables of removed modules (list, delete; admins), and the decision plane: decision kinds with their agreement, the decision log, and a person’s open decision questions and answers.',
+          'Module activation, approval decisions, who the agent runs as (whoami), the company settings (read; changes always wait for a person), privacy mode (owner and admins; each switch waits for a person), the daily AI cap per member and a person’s own AI usage today, a person’s own notification devices and settings, a person’s own kept passwords and keys (as references, never a value), what changed in each release (What’s new), what eigenEnterprise Cloud sees of the company (the last report this server sent; owner and admins), the company logo, a backup now and installing a release (each waits for the owner), the company export (owner only) and importing one into a fresh install (admins; each step waits for a person), the stored tables of removed modules (list, delete; admins), and the decision plane: decision kinds with their agreement, the decision log, and a person’s open decision questions and answers.',
         tools: [
           'kernel.module_list',
           'kernel.module_activate',
@@ -313,6 +313,9 @@ describe('runCli: happy paths through the full registry pipeline', () => {
           'settings.oauth_apps_get',
           'settings.oauth_app_set',
           'settings.oauth_app_clear',
+          'settings.secrets_list',
+          'settings.secret_add',
+          'settings.secret_delete',
           'settings.ai_credit_get',
           'settings.ai_usage_overview',
           'settings.ai_calls',

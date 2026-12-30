@@ -808,6 +808,8 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/business-ledger/invoices/[id] ?/unpay': tool('invoices.payment_reverse'),
   '/(nucleus)/m/business-ledger/invoices/[id] ?/filed': tool('invoices.set_filed'),
   '/(nucleus)/settings/browser ?/signOut': tool('browser.sign_out'),
+  '/(nucleus)/settings/secrets ?/add': tool('settings.secret_add'),
+  '/(nucleus)/settings/secrets ?/remove': tool('settings.secret_delete'),
   '/(nucleus)/settings/security ?/accept': tool('security.accept'),
   '/(nucleus)/settings/security ?/check': tool('security.check_now'),
   '/(nucleus)/settings/security ?/undoAccept': tool('security.undo_accept'),

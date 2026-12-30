@@ -218,6 +218,13 @@ every call.
 The rule of thumb is *the shape of the decision picks the engine*: closed answer → Clef; new text → LLM
 (which then only writes, never also decides); similarity → embeddings; pure structure → no model.
 
+**Passwords and keys never leave with a call.** The gateway (`llm/secret-shield.ts`) takes each one out of the request
+before it is sent. In an agent's call it is sealed in the person's vault (`src/lib/server/secrets/`, table `secret_vault`,
+AES-256-GCM under a key derived from `TENANT_MASTER_KEY`) and replaced by a reference, `secret://password-…`; in any other
+call by a numbered one that is put back into the answer. A tool gets the value when the reference is passed in a field that
+is a secret by its name: the registry fills it in after the approval and writes the reference back over the result, the error and
+the audit line. No tool returns a value. Detection goes by format only (`secrets/detect.ts`): asking a model would send the secret.
+
 ## The assistant
 
 The assistant is configured in `src/lib/core-modules/orchestrator/brain.ts` and wired in

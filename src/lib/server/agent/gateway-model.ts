@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { AiTaskId } from '$lib/ai-usage/tasks'
 import { runInTrace, type CapturedTrace } from '$lib/server/activity/trace-context'
+import { CONTENT_BLOCKED, isLlmContentBlockedError } from '$lib/server/llm/errors'
 import type { ChatMessage } from '$lib/server/llm/llm-client'
 import { chatModels, modelMaxTools } from '$lib/server/llm/model-pool'
 import { summarizeToolInput, toolStepTarget } from '$lib/tool-steps/summary'
@@ -509,6 +510,8 @@ function errorAssistantMessage(model: Model<string>, error: unknown): AssistantM
     usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { ...ZERO_COST } },
     stopReason: 'error',
     errorMessage: error instanceof Error ? error.message : String(error),
+    // The stored message keeps no error type: the reason goes with it, so the chat can say what to do.
+    ...(isLlmContentBlockedError(error) ? { rawStopReason: CONTENT_BLOCKED } : {}),
     timestamp: Date.now(),
   }
 }

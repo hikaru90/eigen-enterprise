@@ -140,6 +140,7 @@ export default defineConfig({
       // Brackets/parentheses escaped: [snapshot] is a glob class otherwise.
       'src/routes/\\(nucleus\\)/settings/backups/restore/\\[snapshot\\]/restore-page.svelte.spec.ts',
       'src/routes/(nucleus)/settings/updates/updates-page.svelte.spec.ts',
+      'src/routes/\\(nucleus\\)/settings/secrets/secrets-page.svelte.spec.ts',
       'src/routes/(nucleus)/settings/encryption/encryption-page.svelte.spec.ts',
       'src/routes/(nucleus)/settings/drive-storage/drive-storage-page.svelte.spec.ts',
       'src/routes/(nucleus)/settings/cloud-report/cloud-report-page.svelte.spec.ts',

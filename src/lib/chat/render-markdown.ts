@@ -2,6 +2,8 @@ import type { Config } from 'isomorphic-dompurify'
 import DOMPurify from 'isomorphic-dompurify'
 import { marked } from 'marked'
 import { m } from '$lib/paraglide/messages.js'
+import { vaultRefPattern, type SecretKind } from '$lib/secrets/refs'
+import { secretKindName } from '$lib/secrets/kind-names'
 import { citationDisplayLabel, replaceCitationTokens } from './citation-tokens'
 
 function escapeHtml(value: string): string {
@@ -18,6 +20,21 @@ export function formatCitationTokens(source: string): string {
     const label = escapeHtml(citationDisplayLabel(id))
     return `<span class="chat-citation" title="${escapeHtml(m.chat_citation_source({ id }))}">${label}</span>`
   })
+}
+
+/**
+ * A kept secret's reference (`secret://…`) as a chip that says what it is. On the finished HTML, in its
+ * text only: a reference inside code gets its chip too, and none lands in an attribute.
+ */
+function withSecretChips(html: string): string {
+  return html.replace(/(<[^>]*>)|([^<]+)/g, (part, tag: string | undefined) =>
+    tag
+      ? part
+      : part.replace(vaultRefPattern(), (_ref, kind: SecretKind) => {
+          const name = escapeHtml(secretKindName(kind))
+          return `<span class="chat-secret" title="${escapeHtml(m.chat_secret_hint())}">${name} ••••</span>`
+        }),
+  )
 }
 
 marked.setOptions({
@@ -103,5 +120,5 @@ export function renderMarkdownToHtml(source: string, options: RenderMarkdownOpti
     renderer: chatRenderer(options.origin),
   })
   if (typeof raw !== 'string') return ''
-  return String(DOMPurify.sanitize(raw, PURIFY_OPTIONS))
+  return withSecretChips(String(DOMPurify.sanitize(raw, PURIFY_OPTIONS)))
 }

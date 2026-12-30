@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AiBudgetNotSetError, AiCreditEmptyError, LLM_CUT_SHORT_MESSAGE, LlmCutShortError, LlmDailyCapError, LlmNotConfiguredError } from '$lib/server/llm/errors'
+import { AiBudgetNotSetError, AiCreditEmptyError, gatewayHttpError, LLM_CUT_SHORT_MESSAGE, LlmCutShortError, LlmDailyCapError, LlmNotConfiguredError } from '$lib/server/llm/errors'
 import {
   BRIEFING_BOOTSTRAP_MESSAGES,
   CHAT_LLM_NOT_CONFIGURED_MESSAGE,
@@ -21,6 +21,12 @@ describe('chatErrorTerminalPayload', () => {
       const out = chatErrorTerminalPayload(new Error('turn failed', { cause: new EmptyReplyError(cause) }))
       expect(out).toEqual({ type: 'error', error: emptyReplySentence(cause), code: 'empty_reply' })
     }
+  })
+
+  it('a message the provider’s own check refused says how to send it safely, through wrapped causes', () => {
+    const blocked = gatewayHttpError(400, 'x', { error: { code: 'content_blocked', message: 'guardrail blocked: secrets' } })
+    expect(chatErrorTerminalPayload(new Error('wrapped', { cause: blocked }))).toMatchObject({ code: 'content_blocked', error: expect.stringContaining('password: …') })
+    expect(chatErrorTerminalPayload(gatewayHttpError(400, 'x', 'not json')).code).not.toBe('content_blocked')
   })
 
   it('returns the one fixed human message — never the raw error text', () => {

@@ -26,6 +26,7 @@ import {
 } from '$lib/server/activity/trace-context'
 import { withoutImageBytes } from '$lib/kernel/tool-image'
 import { EmptyReplyError, emptyReplyCause, type FinalMessageStop } from '$lib/server/llm/empty-reply'
+import { CONTENT_BLOCKED, LlmContentBlockedError } from '$lib/server/llm/errors'
 import { compactionExtension } from './compaction-summary'
 import { dbScopedGatewayComplete } from './db-scoped-complete'
 import {
@@ -573,6 +574,8 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
         .join('\n\n')
       // Wish c37fcfe6: no text is an error with its cause (the message's own stop reason), never a stock sentence.
       if (!text.trim()) {
+        const stop = message as FinalMessageStop
+        if (stop.rawStopReason === CONTENT_BLOCKED) throw new LlmContentBlockedError(400, stop.errorMessage ?? CONTENT_BLOCKED)
         throw new EmptyReplyError(
           emptyReplyCause(message as FinalMessageStop),
           (message as FinalMessageStop).errorMessage,

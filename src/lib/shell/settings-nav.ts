@@ -48,6 +48,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   // Where the AI money goes: the company's for owner and admins, a member's own for a member (f869112e).
   section('ai-usage', (o) => m.settings_section_ai_usage({}, o), '/settings/ai-usage', 'company'),
   section('passkeys', (o) => m.settings_section_passkeys({}, o), '/settings/passkeys', 'you'),
+  // The passwords and keys kept for a person (the assistant and AI providers see only their references).
+  section('secrets', (o) => m.settings_section_secrets({}, o), '/settings/secrets', 'you'),
   section('api-keys', (o) => m.settings_section_api_keys({}, o), '/settings/api-keys', 'company'),
   // No Company brain link (Contribute 86953958, 2026-12-03): the Ask bar's brain icon is the way
   // to the company brain; /m/memory/settings itself is unchanged. No Brand link either

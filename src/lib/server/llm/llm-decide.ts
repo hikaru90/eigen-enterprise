@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { logActivityCall } from '$lib/server/activity/log-call'
 import { getCurrentTraceGroupId, runWithTrace } from '$lib/server/activity/trace-context'
 import { getDb } from '$lib/server/db'
-import { LlmHttpError, LlmNotConfiguredError, LlmTimeoutError } from './errors'
+import { gatewayHttpError, LlmNotConfiguredError, LlmTimeoutError } from './errors'
 import { gatewayReportedCostUsdForLog } from './gateway-cost'
 import { gatewayHostFromBaseUrl } from './llm-client'
 import { assertGatewayCallWithinMemberDailyCap } from './member-daily-cap'
@@ -12,6 +12,7 @@ import { endpointModels } from './endpoint-models'
 import { isPoolModel } from './model-pool'
 import { isOpperBase, opperDecisionsUrl } from './opper'
 import { chatDecisionAnswer, chatDecisionBody } from './own-endpoint'
+import { hideSecrets } from './secret-shield'
 import { resolveSlot, type SlotTarget } from './slots'
 
 /**
@@ -207,8 +208,10 @@ export async function llmDecide(
 ): Promise<LlmDecideResult> {
   // A decision belongs to the run that asked it; one asked outside any run is a run of its own
   // (plan/traces-phone-home.md T0), so its cost rows still share one trace.
-  if (getCurrentTraceGroupId() === undefined) return runWithTrace(randomUUID(), () => llmDecideInTrace(input, deps))
-  return llmDecideInTrace(input, deps)
+  // Passwords and keys stay here (secret-shield.ts).
+  const call = { ...input, state: hideSecrets([input.state])[0]! }
+  if (getCurrentTraceGroupId() === undefined) return runWithTrace(randomUUID(), () => llmDecideInTrace(call, deps))
+  return llmDecideInTrace(call, deps)
 }
 
 async function llmDecideInTrace(
@@ -265,7 +268,7 @@ async function llmDecideInTrace(
       const text = await res.text()
       if (!res.ok) {
         retry = res.status >= 500 || res.status === 429
-        throw new LlmHttpError(res.status, httpDetail(text))
+        throw gatewayHttpError(res.status, httpDetail(text), text)
       }
       retry = false
       let json: unknown

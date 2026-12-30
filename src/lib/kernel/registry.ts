@@ -28,6 +28,17 @@ import { assertWellFormedPrincipal, attributionOf, isDirectHuman, provenanceOf }
  */
 export type PrincipalScope = <T>(principal: ToolPrincipal, run: () => Promise<T>) => Promise<T>
 
+/**
+ * Fills a member's kept secrets (`secret://…`) into the secret fields of one call's input. null: the
+ * input names none. `conceal` writes the references back over the values, for everything that leaves the
+ * call: its result, its error, its audit line. Live: src/lib/server/secrets/open-refs.ts.
+ */
+export type SecretRefs = (
+  tool: string,
+  input: unknown,
+  principal: ToolPrincipal,
+) => Promise<{ input: unknown; conceal: (value: unknown) => unknown; concealText: (text: string) => string } | null>
+
 export type KernelRegistryOptions = {
   eventSink?: EventSink
   /**
@@ -41,6 +52,8 @@ export type KernelRegistryOptions = {
   vcsCommitter?: VcsCommitter | null
   /** Handler scope per principal (row-level security). Absent (bare in-memory usage, unit tests): handlers run as called. */
   principalScope?: PrincipalScope
+  /** Kept secrets in a call's input. Absent (bare in-memory usage, unit tests): inputs pass as given. */
+  secretRefs?: SecretRefs
   /** Refuses (throws `plan_limit`) a tool the company's plan doesn't include. Absent: no plan, nothing refused. */
   planGate?: (tool: string) => Promise<void>
   /**
@@ -106,6 +119,7 @@ export class KernelRegistry {
   private readonly approvalStore: ApprovalStore
   private readonly vcsCommitter: VcsCommitter | null
   private readonly principalScope: PrincipalScope | undefined
+  private readonly secretRefs: SecretRefs | undefined
   private readonly planGate: ((tool: string) => Promise<void>) | undefined
   private readonly onCoworkerCall: ((coworkerId: string, module: string) => void) | undefined
 
@@ -116,6 +130,7 @@ export class KernelRegistry {
     this.approvalStore = options.approvalStore ?? new InMemoryApprovalStore()
     this.vcsCommitter = options.vcsCommitter === undefined ? null : options.vcsCommitter
     this.principalScope = options.principalScope
+    this.secretRefs = options.secretRefs
     this.planGate = options.planGate
     this.onCoworkerCall = options.onCoworkerCall
   }
@@ -286,8 +301,10 @@ export class KernelRegistry {
       }
     }
 
-    // (d) input validation + handler execution + output contract.
-    const parsed = parseInput(descriptor.inputSchema, input, name)
+    // (d) input validation + handler execution + output contract. Kept secrets are filled in only now,
+    // after the approval: the request a person decided on, and its record, name the reference.
+    const opened = (await this.secretRefs?.(name, input, ctx.principal)) ?? null
+    const parsed = parseInput(descriptor.inputSchema, opened ? opened.input : input, name)
     const startedAtMs = Date.now()
     let ok = true
     let error: string | undefined
@@ -301,20 +318,25 @@ export class KernelRegistry {
       if (descriptor.outputSchema) result = parseOutput(descriptor.outputSchema, result, name)
     } catch (err) {
       ok = false
+      // An outside service may repeat the key it refused.
+      if (opened && err instanceof Error) {
+        err.message = opened.concealText(err.message)
+        if (err instanceof KernelError && err.details) Object.assign(err.details, opened.conceal(err.details))
+      }
       error = err instanceof Error ? err.message : String(err)
-      await this.audit(descriptor, ctx, parsed, undefined, ok, error, Date.now() - startedAtMs)
+      await this.audit(descriptor, ctx, parsed, undefined, ok, error, Date.now() - startedAtMs, opened?.concealText)
       throw err
     }
 
     // (e) audit.
-    await this.audit(descriptor, ctx, parsed, result, ok, error, Date.now() - startedAtMs)
+    await this.audit(descriptor, ctx, parsed, result, ok, error, Date.now() - startedAtMs, opened?.concealText)
 
     // (f) mutate tools that succeeded get a vcs commit.
     if (descriptor.auditClass === 'mutate' && this.vcsCommitter) {
       await this.vcsCommitter.commit(`tool ${name} by ${attributionOf(ctx.principal)}`)
     }
 
-    return result
+    return opened ? opened.conceal(result) : result
   }
 
   /**
@@ -360,6 +382,7 @@ export class KernelRegistry {
     ok: boolean,
     error: string | undefined,
     durationMs: number,
+    concealText: ((text: string) => string) | undefined,
   ): Promise<void> {
     // A throwing activity is a contract breach of the tool, recorded loudly in
     // the audit trail — it never changes the tool's own result.
@@ -379,10 +402,14 @@ export class KernelRegistry {
         if (typeof activity !== 'string' || activity.length === 0) {
           throw new Error('activity must return a non-empty sentence')
         }
+        if (concealText && concealText(activity) !== activity) {
+          throw new Error('activity must never carry a secret')
+        }
       } catch (err) {
         activity = undefined
         activityFact = undefined
-        activityError = `activity of ${descriptor.name} failed: ${err instanceof Error ? err.message : String(err)}`
+        const why = err instanceof Error ? err.message : String(err)
+        activityError = `activity of ${descriptor.name} failed: ${concealText ? concealText(why) : why}`
       }
     }
     await emitKernelEvent(this.eventSink, {

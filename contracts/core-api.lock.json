@@ -66198,6 +66198,174 @@
     },
     {
       "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "description": "What it is for, in the person’s words.",
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "secret": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "secret"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "settings.secret_add",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "ref": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "destructive"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "ref": {
+            "pattern": "^secret:\\/\\/(?:password|api-key|token|private-key|github-token|slack-token|stripe-key|google-key|aws-key)-([0-9a-f]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "settings.secret_delete",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "settings.secrets_list",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "secrets": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "password",
+                    "api-key",
+                    "token",
+                    "private-key",
+                    "github-token",
+                    "slack-token",
+                    "stripe-key",
+                    "google-key",
+                    "aws-key"
+                  ],
+                  "type": "string"
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastUsedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ref": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "createdAt",
+                "kind",
+                "label",
+                "lastUsedAt",
+                "ref"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "secrets"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
         "always": true,
         "gated": false,
         "risk": "internal"
