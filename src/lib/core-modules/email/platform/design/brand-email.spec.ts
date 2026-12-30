@@ -12,6 +12,7 @@ const answer = {
   colors: [{ value: '#000000' }, { value: '#ffc800', only: ['marker'] }, { value: '#eeeeee', only: [] }],
   rules: { always: [{ id: 'a', text: 'One button', about: '' }], never: [{ id: 'b', text: 'No bars', about: '' }] },
   voice: 'Plain words',
+  pictures: [{ use: 'asset:logo-email', kind: 'logo' }],
 }
 
 function deps(over: Partial<BrandEmailDeps> = {}) {
@@ -52,6 +53,10 @@ describe('the design system in the email studio', () => {
     expect(d.kept).toEqual(['logo-email image/png png'])
     expect(out.sections[0]!.html).toContain('src="/email/assets/1"')
     expect(JSON.stringify(out)).not.toContain('asset:')
+  })
+
+  it('names the logo its parts show, for the studio’s own layouts', async () => {
+    expect((await readBrandEmail(deps().all))!.logo).toBe('/email/assets/1')
   })
 
   it('says so when Brand cannot answer', async () => {

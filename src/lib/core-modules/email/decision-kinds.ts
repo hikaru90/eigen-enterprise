@@ -117,6 +117,30 @@ export const emailComposeKind = defineDecisionKind<{ description: string }, Comp
   logInput: () => ({}),
 })
 
+/** The languages an email is told to be in by name; for any other the writer follows the request. */
+export const COMPOSE_LANGUAGES = {
+  en: 'English', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian', nl: 'Dutch', pl: 'Polish', pt: 'Portuguese', cs: 'Czech', da: 'Danish', sv: 'Swedish',
+} as const
+export type ComposeLanguage = keyof typeof COMPOSE_LANGUAGES | 'other'
+
+export const emailComposeLanguage = defineDecisionKind<{ description: string }, ComposeLanguage>({
+  id: 'email.compose_language',
+  module: 'email',
+  title: 'Which language is this marketing email to be written in?',
+  instructions:
+    'The state is what a person asked for when they wanted a marketing email written. Say which language the email is to be in: the one the request names for it, else the language the request itself is written in.',
+  choices: [...(Object.keys(COMPOSE_LANGUAGES) as Array<keyof typeof COMPOSE_LANGUAGES>), 'other'],
+  criteria: {
+    ...(Object.fromEntries(Object.entries(COMPOSE_LANGUAGES).map(([k, name]) => [k, `The email is to be in ${name}.`])) as Record<keyof typeof COMPOSE_LANGUAGES, string>),
+    other: 'The email is to be in a language not listed here.',
+  },
+  status: 'enforced',
+  lowConfidence: 0,
+  task: 'email.owl_compose_plan',
+  state: (i) => i.description,
+  logInput: () => ({}),
+})
+
 /** What a request may state, each needed by a section that must not be filled with something made up. */
 export const COMPOSE_FACTS = {
   points: 'three or more separate things to tell, each one named (features, steps, reasons, topics or stories)',
@@ -211,4 +235,4 @@ export const emailDesignToken = defineDecisionKind<DesignTokenInput, string>({
   logInput: (i) => ({ url: i.url, token: i.token, offered: Object.keys(i.candidates) }),
 })
 
-export const EMAIL_DECISION_KINDS = [emailMailAction, emailMailReply, emailMailSpam, emailComposeKind, emailComposeStated, emailComposeSection, emailDesignToken]
+export const EMAIL_DECISION_KINDS = [emailMailAction, emailMailReply, emailMailSpam, emailComposeKind, emailComposeLanguage, emailComposeStated, emailComposeSection, emailDesignToken]

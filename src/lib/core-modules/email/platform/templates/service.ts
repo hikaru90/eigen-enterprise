@@ -113,10 +113,12 @@ export class TemplateService {
     return (await this.deps.brandEmail?.()) ?? null
   }
 
-  /** The logo; without one the company's name stands there, so no email starts with a gap. */
+  /** The logo of the email library, else the design system's; without one the company's name stands there, so no email starts with a gap. */
   private async logo(): Promise<EmailLogo | null> {
     const logo = await this.deps.logo?.()
     if (logo) return logo
+    const ofBrand = (await this.brandEmail())?.logo
+    if (ofBrand) return { path: ofBrand, name: (await this.deps.brand()).companyName ?? m.email_seclabel_logo() }
     const { companyName } = await this.deps.brand()
     return companyName ? { path: null, name: companyName } : null
   }
@@ -187,13 +189,13 @@ export class TemplateService {
     }
     if (input.format !== undefined && checkFormat(input.format) === 'owl') {
       if (input.layoutId) throw new TemplateError('An email built in the builder carries its own frame; it takes no layout.')
-      const { newOwlDoc } = await import('./owl/library')
+      const [{ newOwlDoc }, { withElementIds }] = await Promise.all([import('./owl/library'), import('./owl/section-library')])
       const brand = await this.deps.brand()
       return this.deps.store.insertTemplate({
         name: input.name.trim() || 'Newsletter',
         subject: brand.companyName ? m.email_new_subject({ company: brand.companyName }) : m.email_sectext_masthead_dateline(),
         format: 'owl',
-        body: serializeOwlDoc(newOwlDoc(brand.tokens, await this.brandEmail(), { ...(input.start ? { layout: input.start } : {}), logo: await this.logo() })),
+        body: serializeOwlDoc(withElementIds(newOwlDoc(brand.tokens, await this.brandEmail(), { ...(input.start ? { layout: input.start } : {}), logo: await this.logo() }))),
         textBody: null,
         layoutId: null,
         sampleVariables: OWL_SAMPLE_VARIABLES,
