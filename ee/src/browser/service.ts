@@ -285,7 +285,8 @@ export class BrowserService {
     if (this.active?.controlledBy && running && this.active.controlledBy !== i.person) {
       throw new BrowserServiceError(409, BROWSER_PROBLEM.held, 'another person has control of the browser')
     }
-    const url = i.url ?? (running ? undefined : (await this.requests())[coworker]?.url)
+    // Where they said, else the page the co-worker asked to be signed in to, else what it has open.
+    const url = i.url ?? (await this.requests())[coworker]?.url
     if (!running && !url) throw new BrowserServiceError(409, BROWSER_PROBLEM.noPage, 'the browser is closed; name the address to open')
     await this.acquireForPerson(coworker)
     if (url && this.active?.controlledBy !== i.person) await this.pass(coworker, 'open', { url })
