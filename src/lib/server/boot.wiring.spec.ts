@@ -416,6 +416,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'brain.embedding_map',
   'assistant.conversation_get',
   'assistant.conversation_list',
+  'assistant.conversation_search',
   'assistant.conversation_compact',
   'assistant.conversation_rename',
   // Wish 8ec921d9: follow-ups keep the assistant's "I'll tell you when …".

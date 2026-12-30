@@ -5,6 +5,7 @@ export const ASSISTANT_MODULE_ID = 'assistant'
 export const ASSISTANT_TOOL_NAMES = [
   'assistant.conversation_list',
   'assistant.conversation_get',
+  'assistant.conversation_search',
   'assistant.conversation_rename',
   'assistant.conversation_compact',
   // Wish 8ec921d9: the brain keeps "I'll tell you when …" (follow-up-tools.ts).

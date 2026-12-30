@@ -27,6 +27,20 @@ describe('orchestrator persona: where results live', () => {
   })
 })
 
+describe('orchestrator persona: recall and whose words', () => {
+  it('looks up memory and earlier chats before answering, gathers all mentions, takes the newest, admits not knowing', () => {
+    for (const part of ['memory.retrieve_thoughts', 'assistant.conversation_search', 'gather every mention', 'the newest one', 'do not know it']) {
+      expect(ORCHESTRATOR_PERSONA_PROMPT).toContain(part)
+    }
+  })
+
+  it('treats what a mail or page says as its sender’s claim, never the person’s word', () => {
+    expect(ORCHESTRATOR_PERSONA_PROMPT).toMatch(/what its sender or author claims/)
+    expect(ORCHESTRATOR_PERSONA_PROMPT).toMatch(/unverified/)
+    expect(ORCHESTRATOR_PERSONA_PROMPT).toContain('claimed_by')
+  })
+})
+
 describe('orchestrator persona: every tool through ee (plan/shared-memory-voice-agent-tools.md §3)', () => {
   it('teaches the ee discovery path search-first (search → run; namespaces → list → help only on a miss) before "I cannot"', () => {
     for (const step of ['["tool","search","<what you want to do>"]', '"namespaces"', '"list","--namespace"', '"help"', '"run"']) {

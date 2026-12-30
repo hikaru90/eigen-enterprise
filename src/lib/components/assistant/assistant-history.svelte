@@ -3,11 +3,12 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import Pencil from '@lucide/svelte/icons/pencil'
-  import { onMount } from 'svelte'
+  import { onDestroy, onMount } from 'svelte'
   import { resolve } from '$app/paths'
   import type { RunSummary } from '$lib/agent-runs/feed'
   import { Button } from '$lib/components/ui/button'
   import * as Item from '$lib/components/ui/item'
+  import { SearchField } from '$lib/components/ui/search-field'
   import { m } from '$lib/paraglide/messages.js'
   import AssistantRunView from './assistant-run-view.svelte'
   import RunTitleEditor from './run-title-editor.svelte'
@@ -18,7 +19,9 @@
    * the page beside it stays where it is (wish a517fcd9): one of the viewer's
    * own chats opens back as the chat itself, ready to continue (wish
    * b1790492); anyone else's conversation or a background task opens its
-   * read-only run view here, with a way back to the list.
+   * read-only run view here, with a way back to the list. The field above the
+   * list searches what was said in the viewer's own chats
+   * (assistant.conversation_search); a hit opens its chat.
    */
   let { assistant }: { assistant: AssistantController } = $props()
 
@@ -26,6 +29,58 @@
   let failed = $state<string | null>(null)
   /** The run shown in the panel (not a chat of the viewer's own); null: the list. */
   let viewing = $state<RunSummary | null>(null)
+
+  type Hit = { id: string; at: string; text: string; run_id: number | null; title: string | null }
+  type Found = { total: number; hits: Hit[]; next_offset: number | null }
+
+  const SEARCH_AFTER_MS = 250
+  let query = $state('')
+  /** What the current words found; null: the list shows (no words). */
+  let found = $state<Found | null>(null)
+  let searching = $state(false)
+  let searchFailed = $state(false)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  /** Only the latest search may fill the list. */
+  let latest = 0
+
+  async function search(offset: number): Promise<void> {
+    const mine = ++latest
+    searching = true
+    searchFailed = false
+    try {
+      const params = new URLSearchParams({ q: query.trim(), offset: String(offset) })
+      const res = await assistant.fetch(`/api/assistant/conversation/search?${params}`, {
+        headers: { accept: 'application/json' },
+      })
+      if (!res.ok) throw new Error(`chat search failed: HTTP ${res.status}`)
+      const page = (await res.json()) as Found
+      if (mine !== latest) return
+      found = offset > 0 && found ? { ...page, hits: [...found.hits, ...page.hits] } : page
+    } catch (err) {
+      if (mine !== latest) return
+      console.error('[assistant] chat search failed', err)
+      searchFailed = true
+    }
+    searching = false
+  }
+
+  function typed(): void {
+    clearTimeout(timer)
+    latest += 1
+    if (query.trim() === '') {
+      found = null
+      searching = false
+      searchFailed = false
+      return
+    }
+    searching = true
+    timer = setTimeout(() => void search(0), SEARCH_AFTER_MS)
+  }
+
+  onDestroy(() => {
+    clearTimeout(timer)
+    latest += 1
+  })
 
   function open(run: RunSummary): void {
     if (run.renamable && run.chat) assistant.openConversation(run.id)
@@ -77,8 +132,69 @@
         data-testid="assistant-history-all">{m.chat_activity_open_page()}</a
       >
     </div>
+    <div class="shrink-0 px-4 pb-2">
+      <SearchField
+        bind:value={query}
+        oninput={typed}
+        maxlength={500}
+        placeholder={m.chat_history_search()}
+        aria-label={m.chat_history_search()}
+        data-testid="assistant-history-search"
+      />
+    </div>
     <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-      {#if failed}
+      {#if query.trim() !== ''}
+        {#if searchFailed}
+          <div
+            class="mx-2 flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm"
+          >
+            <span class="text-foreground/70">{m.chat_history_search_failed()}</span>
+            <Button variant="outline" onclick={() => void search(0)}>{m.chat_try_again()}</Button>
+          </div>
+        {:else if found === null}
+          <div class="flex justify-center py-6">
+            <LoaderCircle class="size-4 animate-spin text-muted-foreground" aria-label={m.chat_loading()} />
+          </div>
+        {:else if found.hits.length === 0}
+          {#if !searching}
+            <p class="px-3 py-2 text-sm text-foreground/60">{m.chat_history_search_none()}</p>
+          {/if}
+        {:else}
+          <ul class="flex flex-col gap-px" data-testid="assistant-history-hits">
+            {#each found.hits as hit (hit.id)}
+              {@const runId = hit.run_id}
+              <li class="flex min-w-0 items-center">
+                <Item.Root size="xs" class="min-w-0 flex-1 cursor-pointer flex-nowrap text-left" data-testid="assistant-history-hit">
+                  {#snippet child({ props })}
+                    <button
+                      type="button"
+                      {...props}
+                      disabled={runId === null}
+                      onclick={() => runId !== null && assistant.openConversation(runId)}
+                    >
+                      <span class="flex min-w-0 flex-1 flex-col">
+                        <span class="line-clamp-2 break-words">{hit.text}</span>
+                        <span class="truncate type-small text-muted-foreground">
+                          <time datetime={hit.at}>{when(hit.at)}</time>
+                          {#if hit.title}· {hit.title}{/if}
+                        </span>
+                      </span>
+                    </button>
+                  {/snippet}
+                </Item.Root>
+              </li>
+            {/each}
+          </ul>
+          {#if found.next_offset !== null}
+            {@const next = found.next_offset}
+            <div class="flex items-center justify-center pt-2">
+              <Button variant="outline" disabled={searching} onclick={() => void search(next)}
+                >{m.chat_history_search_more()}</Button
+              >
+            </div>
+          {/if}
+        {/if}
+      {:else if failed}
         <div
           class="mx-2 flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm"
         >

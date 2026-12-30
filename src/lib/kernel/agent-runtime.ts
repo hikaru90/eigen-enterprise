@@ -80,6 +80,8 @@ export type AgentMetaToolContext = {
   principal: ToolPrincipal
   requestId: string
   toolScope: AgentConfig['toolScope']
+  /** The conversation the turn runs in, for the tools the meta tool reaches (ToolContext.conversation). */
+  conversation?: ToolContext['conversation']
 }
 
 /**
@@ -311,7 +313,7 @@ export class AgentRuntime {
     const instructions = await this.resolveInstructions(agent, sessionId, input, identity)
     const ctx = await this.buildContext(agent, identity, instructions, sinks, {
       ...options,
-      conversation: { agentId, sessionId },
+      conversation: { agentId, sessionId, said: options.ownerText ?? input },
     })
     const reply = await engine.run(sessionId, input, ctx)
 
@@ -585,7 +587,12 @@ export class AgentRuntime {
       metaByName.set(name, meta)
       listings.push(meta.listing)
     }
-    const metaCtx: AgentMetaToolContext = { principal, requestId, toolScope: agent.toolScope }
+    const metaCtx: AgentMetaToolContext = {
+      principal,
+      requestId,
+      toolScope: agent.toolScope,
+      ...(options?.conversation ? { conversation: options.conversation } : {}),
+    }
 
     return {
       agent,

@@ -112,6 +112,7 @@ async function runEe(deps: EeAgentToolDeps, rawInput: unknown, ctx: AgentMetaToo
     activations: deps.activations,
     principal: ctx.principal,
     requestId: ctx.requestId,
+    ...(ctx.conversation ? { conversation: ctx.conversation } : {}),
     discovery: { mayRun, compact: true },
   }
   return executeCommand(commandCtx, args)

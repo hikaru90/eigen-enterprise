@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { createAssistantTools, type ConversationsPort } from './tools'
 
+const FOUND = '00000000-0000-4000-8000-0000000000aa'
+
 function setup(member = true) {
   const renames: unknown[] = []
   const compactions: unknown[] = []
+  const searches: unknown[] = []
+  const message = { id: FOUND, role: 'user' as const, at: '2026-05-01T08:00:00.000Z', text: 'Lena wohnt in Lübeck', shortened: false }
   const port: ConversationsPort = {
     compact: async (userId, sessionId) => {
       compactions.push([userId, sessionId])
@@ -20,6 +24,13 @@ function setup(member = true) {
         : { ok: false, status: 403, error: 'Only its owner can name a conversation.' }
     },
     list: async () => [{ id: 7, title: 'Bakery' }],
+    search: async (userId, input) => {
+      searches.push([userId, input])
+      return { total: 3, hits: [{ ...message, sessionId: 's-7', before: null, after: null }] }
+    },
+    around: async (_userId, id) => (id === message.id ? { sessionId: 's-7', messages: [message] } : null),
+    entries: async (_userId, ids) => new Map(ids.map((id) => [id, { runId: 7, title: 'Bakery' }])),
+    isOwnChat: async (_userId, conversation) => conversation.sessionId === 's-own',
     get: async (_userId, runId) =>
       runId === 7
         ? {
@@ -39,6 +50,8 @@ function setup(member = true) {
     list: byName('assistant.conversation_list'),
     get: byName('assistant.conversation_get'),
     compact: byName('assistant.conversation_compact'),
+    search: byName('assistant.conversation_search'),
+    searches,
     renames,
     compactions,
   }
@@ -99,6 +112,44 @@ describe('assistant.conversation_list / conversation_get (wish b1790492: the His
     await expect(setup(false).list.handler(me, {})).rejects.toMatchObject({
       code: 'permission_denied',
     })
+  })
+})
+
+describe('assistant.conversation_search', () => {
+  it('finds messages with their chat, and says where the next page starts', async () => {
+    const { search, searches } = setup()
+    expect(search.auditClass).toBe('read')
+    expect(await search.handler(me, { query: ' Lena ', from: '2026-05-01', limit: 1 })).toMatchObject({
+      total: 3,
+      hits: [{ id: FOUND, text: 'Lena wohnt in Lübeck', session_id: 's-7', run_id: 7, title: 'Bakery' }],
+      next_offset: 1,
+    })
+    expect(searches).toEqual([['u1', { query: 'Lena', from: '2026-05-01', order: 'relevance', limit: 1, offset: 0 }]])
+  })
+
+  it('reads around a hit; an unknown or foreign message is refused', async () => {
+    const { search } = setup()
+    expect(await search.handler(me, { around: FOUND })).toMatchObject({ run_id: 7, messages: [{ id: FOUND }] })
+    await expect(search.handler(me, { around: '00000000-0000-4000-8000-0000000000bb' })).rejects.toMatchObject({ code: 'invalid_input' })
+  })
+
+  it('needs something to look for, a real range, and around alone', () => {
+    const { search } = setup()
+    for (const bad of [{}, { limit: 5 }, { from: '2026-05-02', to: '2026-05-01' }, { around: FOUND, query: 'x' }]) {
+      expect(search.inputSchema.safeParse(bad).success).toBe(false)
+    }
+  })
+
+  it('the brain searches only from the person’s own chat: not from a group, a background run or a module', async () => {
+    const { search, searches } = setup()
+    const brain = { ...me, principal: { ...me.principal, via: 'brain' as const, agentId: 'orchestrator' } }
+    const from = (sessionId: string) => ({ ...brain, conversation: { agentId: 'orchestrator', sessionId } })
+    const inModule = { ...me, principal: { ...me.principal, via: 'module' as const, moduleId: 'hello' } }
+    for (const ctx of [brain, from('telegram-group:u1'), inModule]) {
+      await expect(search.handler(ctx, { query: 'Lena' })).rejects.toMatchObject({ code: 'permission_denied' })
+    }
+    expect(searches).toEqual([])
+    await expect(search.handler(from('s-own'), { query: 'Lena' })).resolves.toMatchObject({ total: 3 })
   })
 })
 

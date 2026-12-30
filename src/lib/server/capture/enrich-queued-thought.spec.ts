@@ -312,6 +312,20 @@ describe('enrichQueuedThought', () => {
     )
   })
 
+  it('a single learned fact is not sent to the model that splits documents off', async () => {
+    getDbMock.mockReturnValue(
+      makeDb([
+        [{ ...baseRow, metadata: { singleFact: true } }],
+        [{ metadata: {}, metadataEncrypted: null }],
+        [{ n: 1 }],
+        [{ enrichedAt: new Date('2026-06-01T00:05:00.000Z') }],
+      ]),
+    )
+    await enrichQueuedThought('u1', 't1', { context: baseContext })
+    expect(applyCaptureContentSplitIfNeededMock).not.toHaveBeenCalled()
+    expect(markEnrichQueueCompleteMock).toHaveBeenCalled()
+  })
+
   it('uses pre-loaded context and skips loadEnrichmentContext when options.context is provided', async () => {
     const db = makeDb([
       [baseRow],

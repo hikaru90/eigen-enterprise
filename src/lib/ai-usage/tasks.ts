@@ -76,6 +76,7 @@ export const AI_TASKS = {
   'memory.interpret_preview': { product: 'memory', label: 'Capture preview', op: 'interpret_thought_preview', reasoning: 'none' },
   'memory.interpret_preview_category_retry': { product: 'memory', label: 'Capture preview, category retry', op: 'interpret_thought_preview_category_retry', reasoning: 'none' },
   'memory.split_capture': { product: 'memory', label: 'Splitting a capture', reasoning: 'none' },
+  'memory.learn_facts': { product: 'memory', label: 'Remembering what you said', reasoning: 'none' },
   'memory.enrich_thought_bundle': { product: 'memory', label: 'Enriching notes', op: 'enrich_thought_bundle', reasoning: 'none' },
   'memory.enrich_category_retry': { product: 'memory', label: 'Enriching notes, category retry', op: 'enrich_thought_bundle_category_retry', reasoning: 'none' },
   'memory.apply_thought_edit': { product: 'memory', label: 'Editing notes', op: 'apply_thought_edit', reasoning: 'none' },

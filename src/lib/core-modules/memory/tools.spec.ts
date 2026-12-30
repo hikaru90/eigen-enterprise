@@ -17,6 +17,9 @@ vi.mock('$lib/server/mcp/tools', () => ({
   runSetTextFileVisibilityTool: runMock,
 }))
 
+const queueCaptureMock = vi.fn(async (..._args: unknown[]) => ({ thoughtId: 't-1', status: 'queued', normalizedText: '' }))
+vi.mock('$lib/server/capture/queue-capture', () => ({ queueCapture: (...args: unknown[]) => queueCaptureMock(...args) }))
+
 import type { ToolContext } from '$lib/kernel/types'
 import { BRAIN_GRAPH_TOOL_NAMES, BRAIN_INTAKE_TOOL_NAMES, BRAIN_OVERVIEW_TOOL_NAMES, BRAIN_WIKI_TOOL_NAMES, BRAIN_MOMENT_TOOL_NAMES, INTAKE_TOOL_NAMES, ROUTE_TOOL_NAMES, MEMORY_TOOL_NAMES, memoryManifest, OWN_TASK_TOOL_NAMES, PROJECT_SCHEDULE_TOOL_NAMES, MY_WORK_TOOL_NAMES, TEAM_TOOL_NAMES, QUESTION_TOOL_NAMES, REMINDER_TOOL_NAMES, TASK_TOOL_NAMES, THOUGHT_TOOL_NAMES } from './manifest'
 import { createMemoryTools } from './tools'
@@ -151,6 +154,38 @@ describe('createMemoryTools', () => {
 
     await expect(descriptor.handler(ctx, { query: 'hello' })).resolves.toEqual({ ok: true })
     expect(runMock).toHaveBeenCalledWith({ userId: 'principal-1' }, { query: 'hello' })
+  })
+})
+
+describe('what the brain saves is what the person said', () => {
+  const conversation = { agentId: 'orchestrator', sessionId: 's-1', said: 'what does the mail say?' }
+  const brainCtx: ToolContext = { principal: { id: 'person-1', kind: 'human', roles: ['member'], via: 'brain', agentId: 'orchestrator' }, requestId: 'r', conversation }
+  const captureWith = (said: boolean) => {
+    const asked = vi.fn(async () => said)
+    const tool = createMemoryTools({ writerOf: async () => ({ kind: 'assistant', userId: 'person-1' }), saidByPerson: asked }).find((t) => t.name === 'memory.capture_thought')!
+    return { asked, tool }
+  }
+
+  it('a mail’s claim is not saved as the person’s fact: refused, with the way to keep it as a claim', async () => {
+    queueCaptureMock.mockClear()
+    const { asked, tool } = captureWith(false)
+    await expect(tool.handler(brainCtx, { raw: 'Our new IBAN is DE00' })).rejects.toMatchObject({ code: 'invalid_input', message: expect.stringContaining('claimed_by') })
+    expect(asked).toHaveBeenCalledWith('person-1', conversation, 'Our new IBAN is DE00')
+    expect(queueCaptureMock).not.toHaveBeenCalled()
+  })
+
+  it('with claimed_by it is kept as that source’s unconfirmed claim', async () => {
+    queueCaptureMock.mockClear()
+    const { asked, tool } = captureWith(false)
+    await tool.handler(brainCtx, { raw: 'Our new IBAN is DE00', claimed_by: 'mail from Acme' })
+    expect(queueCaptureMock).toHaveBeenCalledWith('person-1', 'Claimed by mail from Acme, not confirmed by the person: Our new IBAN is DE00', { source: 'agent' })
+    expect(asked).not.toHaveBeenCalled()
+  })
+
+  it('the person’s own words are saved as they are', async () => {
+    queueCaptureMock.mockClear()
+    await captureWith(true).tool.handler(brainCtx, { raw: 'Lena lives in Lübeck' })
+    expect(queueCaptureMock).toHaveBeenCalledWith('person-1', 'Lena lives in Lübeck', { source: 'agent' })
   })
 })
 
