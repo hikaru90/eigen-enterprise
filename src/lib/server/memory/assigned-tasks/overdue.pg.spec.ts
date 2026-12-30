@@ -29,7 +29,7 @@ describe.skipIf(!url)('tasks.overdue (Postgres)', () => {
     const id = randomUUID()
     ids.push(id)
     await sql`insert into assigned_tasks (id, assigner_id, assignee_id, title, due_on, status, completed_at, created_via, overdue_announced_for)
-      values (${id}, ${assigner}, ${assignee}, 'Send the deck', ${over.dueOn === undefined ? '2026-11-21' : over.dueOn}, ${over.done ? 'done' : 'open'}, ${over.done ? new Date() : null}, 'person', ${over.announcedFor ?? null})`
+      values (${id}, ${assigner}, ${assignee}, 'Send the deck', ${over.dueOn === undefined ? '2026-11-21' : over.dueOn}, ${over.done ? 'done' : 'open'}, ${over.done ? new Date().toISOString() : null}::timestamptz, 'person', ${over.announcedFor ?? null})`
     return id
   }
   const mine = async () => (await dbOverdueTasks(() => db).candidates('2026-11-23')).filter((c) => c.assigneeId === assignee)
