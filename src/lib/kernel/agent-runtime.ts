@@ -2,7 +2,7 @@ import type { AgentActsAsSelf, AgentConfig, AgentSummary, CoworkerSource, LoopEn
 import type { EngineContext, EngineStreamSinks, EngineToolListing, LoopEngine, RunInstructions } from './engine'
 import type { CoreEventType } from './event-catalog'
 import type { KernelRegistry } from './registry'
-import type { ToolContext, ToolPrincipal } from './types'
+import type { ToolContext, ToolDescriptor, ToolPrincipal } from './types'
 import { randomUUID } from 'node:crypto'
 import { KERNEL_EVENT_SOURCE } from './cloudevents'
 import { KernelError } from './errors'

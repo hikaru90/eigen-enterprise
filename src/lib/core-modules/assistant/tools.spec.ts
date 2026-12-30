@@ -26,13 +26,14 @@ function setup(member = true) {
     list: async () => [{ id: 7, title: 'Bakery' }],
     search: async (userId, input) => {
       searches.push([userId, input])
-      return { total: 3, hits: [{ ...message, sessionId: 's-7', before: null, after: null }] }
+      return { total: 3, hits: [{ ...message, sessionId: 's-7', personId: 'u2', before: null, after: null }] }
     },
-    around: async (_userId, id) => (id === message.id ? { sessionId: 's-7', messages: [message] } : null),
+    names: async (_userId, ids) => new Map(ids.map((id) => [id, id === 'u2' ? 'Ben' : 'Mia'])),
+    around: async (id) => (id === message.id ? { sessionId: 's-7', personId: 'u1', messages: [message] } : null),
     entries: async (_userId, ids) => new Map(ids.map((id) => [id, { runId: 7, title: 'Bakery' }])),
     isOwnChat: async (_userId, conversation) => conversation.sessionId === 's-own',
-    get: async (_userId, runId) =>
-      runId === 7
+    get: async (_userId, runId, colleagues) =>
+      runId === 7 || (runId === 9 && colleagues)
         ? {
             ok: true,
             conversation: { run_id: 7, sessionId: 's-7', turns: [{ role: 'user', content: 'hi' }] },
@@ -105,7 +106,13 @@ describe('assistant.conversation_list / conversation_get (wish b1790492: the His
     })
   })
 
-  it("refuses someone else's chat and a non-member", async () => {
+  it('a colleague’s chat is read by a member, not where outsiders may read along', async () => {
+    await expect(setup().get.handler(me, { run_id: 9 })).resolves.toBeTruthy()
+    const group = { ...me, principal: { ...me.principal, via: 'brain' as const, agentId: 'orchestrator' }, conversation: { agentId: 'orchestrator', sessionId: 'telegram-group:u1' } }
+    await expect(setup().get.handler(group, { run_id: 9 })).rejects.toMatchObject({ code: 'permission_denied' })
+  })
+
+  it("refuses what is no chat and a non-member", async () => {
     await expect(setup().get.handler(me, { run_id: 8 })).rejects.toMatchObject({
       code: 'permission_denied',
     })
@@ -121,15 +128,15 @@ describe('assistant.conversation_search', () => {
     expect(search.auditClass).toBe('read')
     expect(await search.handler(me, { query: ' Lena ', from: '2026-05-01', limit: 1 })).toMatchObject({
       total: 3,
-      hits: [{ id: FOUND, text: 'Lena wohnt in Lübeck', session_id: 's-7', run_id: 7, title: 'Bakery' }],
+      hits: [{ id: FOUND, text: 'Lena wohnt in Lübeck', session_id: null, yours: false, person: 'Ben', run_id: 7, title: 'Bakery' }],
       next_offset: 1,
     })
-    expect(searches).toEqual([['u1', { query: 'Lena', from: '2026-05-01', order: 'relevance', limit: 1, offset: 0 }]])
+    expect(searches).toEqual([['u1', { query: 'Lena', from: '2026-05-01', order: 'relevance', limit: 1, offset: 0, whose: 'everyone' }]])
   })
 
-  it('reads around a hit; an unknown or foreign message is refused', async () => {
+  it('reads around a hit; an unknown message is refused', async () => {
     const { search } = setup()
-    expect(await search.handler(me, { around: FOUND })).toMatchObject({ run_id: 7, messages: [{ id: FOUND }] })
+    expect(await search.handler(me, { around: FOUND })).toMatchObject({ yours: true, session_id: 's-7', run_id: 7, messages: [{ id: FOUND }] })
     await expect(search.handler(me, { around: '00000000-0000-4000-8000-0000000000bb' })).rejects.toMatchObject({ code: 'invalid_input' })
   })
 

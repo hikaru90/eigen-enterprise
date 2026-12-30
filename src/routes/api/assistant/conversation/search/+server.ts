@@ -6,8 +6,8 @@ import { getUserRole, kernelRolesFor } from '$lib/server/auth/user-role'
 import { appKernel } from '$lib/server/boot'
 
 /**
- * The History tab's search: a client of assistant.conversation_search, run as the signed-in person —
- * no read of its own, so it finds only their own chats.
+ * The History tab's search: a client of assistant.conversation_search, run as the signed-in person:
+ * no read of its own, everyone's chats.
  * GET ?q=<words>&offset=<n> → the tool's { total, hits, next_offset }.
  */
 export const GET: RequestHandler = async ({ locals, url }) => {

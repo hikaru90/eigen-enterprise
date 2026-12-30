@@ -40,3 +40,22 @@ export function approvalActionLabel(tool: string, locale?: Locale): string {
   const o = locale ? { locale } : {}
   return APPROVAL_ACTION_COPY[tool]?.(o) ?? m.approval_action_run({ tool }, o)
 }
+
+/**
+ * What exactly waits for the yes: a co-worker's step on a website names the site and the button or
+ * field, everything else reads as its plain action. The element's name is the site's own word for
+ * it, checked again when the step runs (browser.commit), so it is always quoted.
+ */
+export function approvalRequestLabel(request: { toolName: string; input: unknown }, locale?: Locale): string {
+  const o = locale ? { locale } : {}
+  const i = (request.input ?? {}) as Record<string, unknown>
+  const site = typeof i.page === 'string' && URL.canParse(i.page) ? new URL(i.page).host : ''
+  const element = typeof i.element === 'string' ? i.element.replace(/\s+/g, ' ').trim() : ''
+  if (site && request.toolName === 'browser.upload') return m.approval_step_browser_upload({ site }, o)
+  if (site && element && request.toolName === 'browser.commit') {
+    if (i.action === 'click') return m.approval_step_browser_click({ element, site }, o)
+    if (i.action === 'type') return m.approval_step_browser_type({ element, site }, o)
+    if (i.action === 'choose' && typeof i.option === 'string') return m.approval_step_browser_choose({ option: i.option, element, site }, o)
+  }
+  return approvalActionLabel(request.toolName, locale)
+}

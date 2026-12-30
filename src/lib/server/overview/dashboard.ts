@@ -1,3 +1,4 @@
+import { defaultMemberNames } from '$lib/server/agent-runs/source'
 import { and, desc, eq, ne, sql } from 'drizzle-orm'
 import type { Inbox } from '$lib/dashboard/inbox'
 import { withoutDone } from '$lib/dashboard/needs-you-done'
@@ -93,7 +94,12 @@ export async function loadDashboard(userId: string): Promise<Omit<Dashboard, 'in
         .limit(RECENT_ACTIONS)
       return rows.map((row) => ({ ts: row.ts.toISOString(), payload: row.payload }))
     },
-    pendingApprovals: () => kernel.approvals.listPending(),
+    pendingApprovals: async () => {
+      const pending = await kernel.approvals.listPending()
+      if (pending.length === 0) return []
+      const names = await defaultMemberNames([...new Set(pending.map((r) => r.principalId))], userId)
+      return pending.map((r) => ({ ...r, by: names.get(r.principalId) }))
+    },
   })
 
   // What the person ticked off in Needs you stays off their dashboard (wish 10323d4d); it decides nothing.
