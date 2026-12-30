@@ -232,7 +232,7 @@ test('owner creates an AI co-worker and meets it in the org chart, its profile, 
     await expect(page.getByTestId('run-log-empty')).toBeVisible()
     await expect(page.getByTestId('would-pick-up')).toBeVisible()
     await expect(page.getByTestId('pickup-empty')).toBeVisible()
-    await expect(page.getByTestId('pickup-notice')).not.toBeChecked()
+    await expect(page.getByTestId('pickup-notice-channel_message')).not.toBeChecked()
     await shot(page, '05-profile')
 
     // Edit: its daily cap, from the manage link: the main menu’s AI Co-workers page opens on
@@ -256,14 +256,14 @@ test('owner creates an AI co-worker and meets it in the org chart, its profile, 
     await expect(page.getByTestId('seat-profile')).toContainText('4.50')
 
     // "Notice new messages in its channels": saved, and still ticked after a reload.
-    await page.getByTestId('pickup-notice').check()
+    await page.getByTestId('pickup-notice-channel_message').check()
     await page.getByTestId('pickup-save').click()
     await expect(page.getByTestId('pickup-save-feedback')).toHaveAttribute('data-kind', 'done', { timeout: 30_000 })
-    await expect(page.getByTestId('pickup-notice')).toBeChecked()
+    await expect(page.getByTestId('pickup-notice-channel_message')).toBeChecked()
     await shot(page, '08-profile-notice-saved')
     await page.reload()
     await expect(page.locator('body')).toHaveAttribute('data-eigen-hydrated', 'true')
-    await expect(page.getByTestId('pickup-notice')).toBeChecked()
+    await expect(page.getByTestId('pickup-notice-channel_message')).toBeChecked()
   })
 
   await test.step('4. Messages: @mention it in a channel, it answers in the thread', async () => {
