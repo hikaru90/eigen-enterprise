@@ -32,6 +32,8 @@ export type AssignedTask = {
   assignerSeenAt: Date | null
   /** The project the task belongs to (a project canonical_entity id, migration 0258); null = none. */
   projectEntityId: string | null
+  /** The due day `tasks.overdue` was emitted for (YYYY-MM-DD, migration 0310); null = not yet. */
+  overdueAnnouncedFor: string | null
 }
 
 export type AssignedTaskComment = {

@@ -6,6 +6,7 @@ import {
   type ApprovalRequest,
   type ApprovalStatus,
 } from '$lib/kernel/approvals'
+import { InMemoryEventSink } from '$lib/kernel/events'
 import type { ToolContext } from '$lib/kernel/types'
 import {
   approvalContinuationMessage,
@@ -34,7 +35,8 @@ function adminRegistry() {
     list: async (status?: ApprovalStatus) =>
       [...all.values()].filter((r) => status === undefined || r.status === status),
   }
-  const tools = createAdminTools({ tool: () => undefined,
+  const sink = new InMemoryEventSink()
+  const tools = createAdminTools({ eventSink: sink, tool: () => undefined,
     modules: { list: () => [], get: () => undefined } as never,
     activations: {} as never,
     approvals,
@@ -51,7 +53,7 @@ function adminRegistry() {
       return tool.handler(ctx, input)
     },
   }
-  return { approvals, registry, calls }
+  return { approvals, registry, calls, sink }
 }
 
 describe('owner approval decisions through the kernel', () => {
@@ -71,7 +73,7 @@ describe('owner approval decisions through the kernel', () => {
   })
 
   it('reports an unknown id and an already-decided request without deciding again', async () => {
-    const { approvals, registry, calls } = adminRegistry()
+    const { approvals, registry, calls, sink } = adminRegistry()
     expect(await decideApprovalAsOwner(registry, { id: 'o' }, 'nope', 'approved')).toEqual({
       kind: 'not_found',
     })
@@ -82,6 +84,8 @@ describe('owner approval decisions through the kernel', () => {
     const again = await decideApprovalAsOwner(registry, { id: 'o' }, req.id, 'approved')
     expect(again).toMatchObject({ kind: 'already_decided', approval: { status: 'denied' } })
     expect(calls.filter((c) => c.name === 'kernel.approvals_decide')).toHaveLength(1)
+    // One decision, one event: the second click decided nothing.
+    expect(sink.events.map((e) => e.payload)).toEqual([{ approvalId: req.id, tool: 'repo.merge', decision: 'denied', requestedBy: 'a', decidedBy: 'o' }])
     expect(await findApprovalAsOwner(registry, { id: 'o' }, req.id)).toMatchObject({
       status: 'denied',
     })

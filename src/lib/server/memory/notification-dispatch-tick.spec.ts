@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { remindersMock, summariesMock, pluginOnMock, alarmsMock, followUpsMock } = vi.hoisted(() => ({
+const { remindersMock, summariesMock, pluginOnMock, alarmsMock, followUpsMock, overdueMock } = vi.hoisted(() => ({
   alarmsMock: vi.fn(),
   followUpsMock: vi.fn(),
+  overdueMock: vi.fn(),
   remindersMock: vi.fn(),
   summariesMock: vi.fn(),
   pluginOnMock: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock('$lib/server/memory/reminders/alarm', () => ({
   dispatchReminderAlarms: alarmsMock,
 }))
 
+vi.mock('$lib/server/memory/assigned-tasks/overdue', () => ({ liveOverdueTaskDeps: async () => ({}), announceOverdueTasks: overdueMock }))
 vi.mock('$lib/server/assistant/follow-ups', () => ({ dispatchDueFollowUps: followUpsMock }))
 vi.mock('$lib/server/assistant/follow-ups-live', () => ({ liveFollowUpDispatchDeps: async () => ({}) }))
 
@@ -36,6 +38,7 @@ describe('tickNotificationDispatch', () => {
     summariesMock.mockResolvedValue({ sent: 0, failed: 0 })
     alarmsMock.mockResolvedValue({ sent: 0, failed: 0 })
     followUpsMock.mockResolvedValue(NO_FOLLOW_UPS)
+    overdueMock.mockResolvedValue(0)
     pluginOnMock.mockResolvedValue(true)
   })
 
@@ -63,9 +66,10 @@ describe('tickNotificationDispatch', () => {
     pluginOnMock.mockResolvedValue(false)
     const { tickNotificationDispatch } = await import('./notification-dispatch-tick')
     const none = { processed: 0, sent: 0, skipped: 0, failed: 0 }
-    await expect(tickNotificationDispatch()).resolves.toEqual({ eventReminders: none, dailySummaries: none, reminderAlarms: none, followUps: NO_FOLLOW_UPS })
+    await expect(tickNotificationDispatch()).resolves.toEqual({ eventReminders: none, dailySummaries: none, reminderAlarms: none, overdueTasks: 0, followUps: NO_FOLLOW_UPS })
     expect(remindersMock).not.toHaveBeenCalled()
     expect(alarmsMock).not.toHaveBeenCalled()
+    expect(overdueMock).not.toHaveBeenCalled()
     expect(summariesMock).not.toHaveBeenCalled()
     expect(pluginOnMock).toHaveBeenCalledWith('memory', 'event reminders and daily summaries')
   })
@@ -73,6 +77,7 @@ describe('tickNotificationDispatch', () => {
   it('runs the dispatchers (event reminders, daily summaries, reminder alarms) and returns results', async () => {
     remindersMock.mockResolvedValue({ sent: 1, failed: 0 })
     alarmsMock.mockResolvedValue({ sent: 2, failed: 0 })
+    overdueMock.mockResolvedValue(3)
     summariesMock.mockResolvedValue({ sent: 0, failed: 1 })
     const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {})
     const { tickNotificationDispatch } = await import('./notification-dispatch-tick')
@@ -81,6 +86,7 @@ describe('tickNotificationDispatch', () => {
       eventReminders: { sent: 1, failed: 0 },
       dailySummaries: { sent: 0, failed: 1 },
       reminderAlarms: { sent: 2, failed: 0 },
+      overdueTasks: 3,
       followUps: NO_FOLLOW_UPS,
     })
     expect(infoSpy).toHaveBeenCalledWith(

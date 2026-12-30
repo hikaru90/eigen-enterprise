@@ -198,6 +198,7 @@ export async function registerAdminTools(
     activations: kernel.activations,
     approvals,
     tool: (name) => kernel.registry.get(name),
+    eventSink: kernel.eventSink,
   })
   const aiUsagePort = options.aiUsage ?? liveAiUsagePort()
   tools.push(
