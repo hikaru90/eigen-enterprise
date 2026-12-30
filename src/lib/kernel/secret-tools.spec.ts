@@ -1,48 +1,84 @@
 import { describe, expect, it } from 'vitest'
 import { KernelRegistry } from './registry'
-import { createSecretTools, KERNEL_SECRET_TOOL_NAMES, type SecretsPort } from './secret-tools'
+import { SlugTakenError } from '$lib/server/secrets/vault'
+import { createSecretTools, KERNEL_SECRET_TOOL_NAMES, type KeptSecret, type SecretsPort } from './secret-tools'
 import type { ToolContext } from './types'
 
 const person: ToolContext = { principal: { id: 'u1', kind: 'human', roles: ['member'] }, requestId: 'r1' }
 const agent: ToolContext = { principal: { id: 'orchestrator', kind: 'agent', roles: ['agent', 'member'] }, requestId: 'r2' }
+type Stored = Awaited<ReturnType<SecretsPort['list']>>[number]
 const REF = 'secret://password-0123456789ab'
 
-function setup() {
+const row = (over: Partial<Stored>): Stored => ({
+  id: '0123456789ab', userId: 'u1', kind: 'password', label: 'Shop', username: null, location: null, slug: null, description: null,
+  sharedWith: [], createdAt: new Date('2026-12-30T10:00:00Z'), lastUsedAt: null, ...over,
+})
+
+function setup(rows: Stored[] = [row({})]) {
   const calls: unknown[] = []
   const port: SecretsPort = {
-    list: async (userId) => {
-      calls.push(['list', userId])
-      return [{ id: '0123456789ab', kind: 'password', label: 'Shop', createdAt: new Date('2026-12-30T10:00:00Z'), lastUsedAt: null }]
-    },
+    list: async () => rows,
+    people: async () => [
+      { id: 'boss', name: 'Boss', admin: true },
+      { id: 'u1', name: 'Onni', admin: false },
+      { id: 'u2', name: 'Ada', admin: false },
+    ],
     add: async (input) => {
       calls.push(['add', input])
+      if (input.details.slug === 'taken') throw new SlugTakenError('taken')
       return REF
     },
-    remove: async (userId, id) => {
-      calls.push(['remove', userId, id])
-      return true
-    },
+    update: async (...args) => (calls.push(['update', ...args]), args[0] !== 'u2'),
+    share: async (...args) => (calls.push(['share', ...args]), true),
+    remove: async (...args) => (calls.push(['remove', ...args]), true),
   }
-  const by = Object.fromEntries(createSecretTools({ port }).map((t) => [t.name, t]))
-  return { calls, by }
+  const tools = Object.fromEntries(createSecretTools({ port }).map((t) => [t.name, t]))
+  const run = (name: string, ctx: ToolContext, input: unknown) => tools[name]!.handler(ctx, input)
+  return { calls, tools, run }
 }
+const as = (id: string): ToolContext => ({ ...person, principal: { ...person.principal, id } })
 
 describe('settings.secret*', () => {
-  it('list, add and delete the person’s own; no answer holds a value', async () => {
-    const { by, calls } = setup()
-    expect(Object.keys(by)).toEqual([...KERNEL_SECRET_TOOL_NAMES])
-    expect(await by['settings.secrets_list']!.handler(person, {})).toEqual({
-      secrets: [{ ref: REF, kind: 'password', label: 'Shop', createdAt: '2026-12-30T10:00:00.000Z', lastUsedAt: null }],
-    })
-    expect(await by['settings.secret_add']!.handler(person, { label: 'Shop', secret: 'abc123xyz' })).toEqual({ ref: REF })
-    expect(await by['settings.secret_delete']!.handler(person, { ref: REF })).toEqual({ deleted: true })
-    expect(calls.slice(1)).toEqual([['add', { userId: 'u1', label: 'Shop', value: 'abc123xyz' }], ['remove', 'u1', '0123456789ab']])
+  it('list says whose each entry is and why the viewer has it; no answer holds a value', async () => {
+    const rows = [row({}), row({ id: 'ba9876543210', userId: 'u2', sharedWith: ['u1'] })]
+    const { run, tools } = setup(rows)
+    expect(Object.keys(tools)).toEqual([...KERNEL_SECRET_TOOL_NAMES])
+    const access = async (id: string) => ((await run('settings.secrets_list', as(id), {})) as { secrets: KeptSecret[] }).secrets.map((s) => [s.access, s.owner?.name ?? null, s.sharedWith.map((p) => p.name)])
+    expect(await access('u1')).toEqual([['own', null, []], ['shared', 'Ada', []]])
+    expect(await access('boss')).toEqual([['admin', 'Onni', []], ['admin', 'Ada', ['Onni']]])
   })
 
-  it('an agent neither adds nor deletes', async () => {
-    const { by, calls } = setup()
-    await expect(by['settings.secret_add']!.handler(agent, { label: 'Shop', secret: 'abc123xyz' })).rejects.toMatchObject({ code: 'permission_denied' })
-    await expect(by['settings.secret_delete']!.handler(agent, { ref: REF })).rejects.toMatchObject({ code: 'permission_denied' })
+  it('add: everything but the secret is optional; the short name has one spelling', async () => {
+    const { run, calls } = setup()
+    expect(await run('settings.secret_add', person, { secret: 'abc123xyz' })).toEqual({ ref: REF })
+    await run('settings.secret_add', person, { secret: 'abc123xyz', slug: 'Gmail Onni', username: '', location: 'Gmail' })
+    expect(calls).toEqual([
+      ['add', { userId: 'u1', value: 'abc123xyz', details: {} }],
+      ['add', { userId: 'u1', value: 'abc123xyz', details: { slug: 'gmail-onni', username: null, location: 'Gmail' } }],
+    ])
+    await expect(run('settings.secret_add', person, { secret: 'abc123xyz', slug: 'taken' })).rejects.toMatchObject({ code: 'invalid_input', details: { reason: 'slug_taken' } })
+  })
+
+  it('update changes only what is named; someone it is not theirs is told so', async () => {
+    const { run, calls } = setup()
+    await run('settings.secret_update', person, { ref: REF, username: 'onni@example.com', description: null })
+    expect(calls).toEqual([['update', 'u1', '0123456789ab', { username: 'onni@example.com', description: null }]])
+    await expect(run('settings.secret_update', as('u2'), { ref: REF, label: 'x' })).rejects.toMatchObject({ code: 'invalid_input' })
+  })
+
+  it('shares with members, not with strangers; admins are not offered', async () => {
+    const { run, calls } = setup()
+    expect(await run('settings.secrets_people', person, {})).toEqual({ people: [{ id: 'u2', name: 'Ada' }] })
+    await run('settings.secret_share', person, { ref: REF, share_with: ['u2'] })
+    expect(calls).toEqual([['share', 'u1', '0123456789ab', { add: ['u2'], remove: [] }]])
+    await expect(run('settings.secret_share', person, { ref: REF, share_with: ['nobody'] })).rejects.toMatchObject({ code: 'invalid_input' })
+  })
+
+  it('an agent neither adds, shares nor deletes', async () => {
+    const { run, calls } = setup()
+    for (const [name, input] of [['secret_add', { secret: 'abc123xyz' }], ['secret_share', { ref: REF, share_with: ['u2'] }], ['secret_delete', { ref: REF }]] as const) {
+      await expect(run(`settings.${name}`, agent, input)).rejects.toMatchObject({ code: 'permission_denied' })
+    }
     expect(calls).toEqual([])
   })
 })

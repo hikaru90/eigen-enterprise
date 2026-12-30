@@ -114,7 +114,7 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   user_api_key: fullWith('key_hash'),
   push_subscription: excluded('device push endpoints; each device subscribes again on the new system'),
   tenant_data_key: excluded('encryption keys wrapped by this server’s master key; useless anywhere else'),
-  secret_vault: excluded('members’ kept passwords and keys, sealed with this server’s key; private to each member'),
+  secret_vault: excluded('members’ kept passwords and keys, sealed with this server’s key; for their owner, the admins and who they are shared with only'),
   company_data_key: excluded('encryption keys wrapped by this server’s master key; useless anywhere else'),
   user_preference: priv(always),
 

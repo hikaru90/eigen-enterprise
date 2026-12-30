@@ -1,25 +1,51 @@
 import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
+import type { KeptSecret } from '$lib/kernel/secret-tools'
 import SecretsPage from './+page.svelte'
 
-const props = (secrets: unknown[]) => ({ data: { secrets }, form: null }) as never
+const entry = (over: Partial<KeptSecret>): KeptSecret => ({
+  ref: 'secret://password-0123456789ab', kind: 'password', label: null, username: null, location: null, slug: null, description: null,
+  createdAt: '2026-12-30T10:00:00Z', lastUsedAt: null, access: 'own', owner: null, sharedWith: [], ...over,
+})
+const ada = { id: 'u2', name: 'Ada' }
+const props = (secrets: KeptSecret[]) => ({ data: { secrets, people: [ada] }, form: null }) as never
 
 describe('Settings → Passwords and keys', () => {
-  it('names what is kept, never by a value', async () => {
+  it('tells two accounts at one service apart, never by a value', async () => {
     render(SecretsPage, props([
-      { ref: 'secret://password-0123456789ab', kind: 'password', label: 'Shop admin login', createdAt: '2026-12-30T10:00:00Z', lastUsedAt: null },
-      { ref: 'secret://github-token-ba9876543210', kind: 'github-token', label: null, createdAt: '2026-12-30T10:00:00Z', lastUsedAt: null },
+      entry({ label: 'Newsletter', location: 'Gmail', slug: 'gmail-onni', username: 'onni@example.com' }),
+      entry({ ref: 'secret://github-token-ba9876543210', kind: 'github-token' }),
     ]))
-    await expect.element(page.getByTestId('secret-row').nth(0)).toHaveTextContent('Shop admin login')
-    await expect.element(page.getByTestId('secret-row').nth(1)).toHaveTextContent('GitHub token')
-    await expect.element(page.getByRole('button', { name: 'Delete: Shop admin login' })).toBeVisible()
+    const rows = page.getByTestId('secret-row')
+    await expect.element(rows.nth(0)).toHaveTextContent('gmail-onni')
+    await expect.element(rows.nth(0)).toHaveTextContent('onni@example.com · Gmail')
+    await expect.element(rows.nth(1)).toHaveTextContent('GitHub token')
   })
 
-  it('says when nothing is kept; adding asks for a name and the value', async () => {
+  it('one shared with you is to use: no edit, share or delete', async () => {
+    render(SecretsPage, props([entry({ label: 'Shop', access: 'shared', owner: ada })]))
+    await expect.element(page.getByTestId('secret-row')).toHaveTextContent('From Ada')
+    await expect.element(page.getByTestId('secret-copy')).toBeVisible()
+    for (const id of ['secret-edit', 'secret-share', 'secret-delete']) expect(page.getByTestId(id).elements()).toHaveLength(0)
+  })
+
+  it('adding needs a name and the value; the short name takes its spelling', async () => {
     render(SecretsPage, props([]))
     await expect.element(page.getByTestId('secrets-empty')).toHaveTextContent('Nothing kept yet')
     await page.getByTestId('secret-add').click()
     await expect.element(page.getByLabelText('Password or key', { exact: true })).toHaveAttribute('type', 'password')
+    const slug = page.getByLabelText('Short name')
+    await slug.fill('Gmail Onni')
+    await page.getByLabelText('Description').click()
+    await expect.element(slug).toHaveValue('gmail-onni')
+  })
+
+  it('sharing saves only once someone is ticked', async () => {
+    render(SecretsPage, props([entry({ label: 'Shop' })]))
+    await page.getByTestId('secret-share').click()
+    await expect.element(page.getByTestId('secret-share-save')).toBeDisabled()
+    await page.getByRole('checkbox', { name: 'Ada' }).click()
+    await expect.element(page.getByTestId('secret-share-save')).toBeEnabled()
   })
 })

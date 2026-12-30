@@ -3,50 +3,120 @@
   import Check from '@lucide/svelte/icons/check'
   import Copy from '@lucide/svelte/icons/copy'
   import KeySquare from '@lucide/svelte/icons/key-square'
+  import Pencil from '@lucide/svelte/icons/pencil'
   import Plus from '@lucide/svelte/icons/plus'
   import Trash2 from '@lucide/svelte/icons/trash-2'
-  import { enhance } from '$app/forms'
+  import UserPlus from '@lucide/svelte/icons/user-plus'
+  import type { SubmitFunction } from '@sveltejs/kit'
+  import { applyAction, enhance } from '$app/forms'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import SettingsHeader from '$lib/components/settings/settings-header.svelte'
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
+  import { Badge } from '$lib/components/ui/badge'
   import { Button } from '$lib/components/ui/button'
+  import { Checkbox } from '$lib/components/ui/checkbox'
   import * as Dialog from '$lib/components/ui/dialog'
   import * as Empty from '$lib/components/ui/empty'
-  import { Field, FieldLabel } from '$lib/components/ui/field'
+  import { Field, FieldDescription, FieldLabel, FieldSeparator } from '$lib/components/ui/field'
   import { Input } from '$lib/components/ui/input'
   import * as Item from '$lib/components/ui/item'
+  import { Heading, Text } from '$lib/components/ui/typography'
+  import UserAvatar from '$lib/components/user-avatar.svelte'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import type { KeptSecret } from '$lib/kernel/secret-tools'
   import { m } from '$lib/paraglide/messages.js'
   import { getLocale } from '$lib/paraglide/runtime'
   import { secretKindName } from '$lib/secrets/kind-names'
+  import { secretSlug } from '$lib/secrets/slug'
   import { docTitle } from '$lib/shell/title'
 
-  /** Settings → Passwords and keys: what is kept for you, adding one and deleting one. Never a value. */
+  /**
+   * Settings → Passwords and keys: what you can use, adding one, saying whose login it is and where,
+   * sharing and deleting it. Never a value.
+   */
   let { data, form }: PageProps = $props()
 
+  type Failure = NonNullable<ReturnType<typeof shownErrorOf>>
+  type Open = { what: 'add' } | { what: 'edit' | 'share' | 'delete'; entry: KeptSecret }
+
   const error = $derived(shownErrorOf(form))
-  const nameOf = (s: KeptSecret) => s.label ?? secretKindName(s.kind)
+  const nameOf = (s: KeptSecret) => s.label ?? s.slug ?? s.location ?? secretKindName(s.kind)
   const when = (iso: string) => new Date(iso).toLocaleDateString(getLocale(), { dateStyle: 'medium' })
+  const names = (people: readonly { name: string }[]) => people.map((p) => p.name).join(', ')
+  /** Kind, account, place and who, then when: whatever of it is known and not already the row's name. */
   const about = (s: KeptSecret) =>
     [
-      ...(s.label ? [secretKindName(s.kind)] : []),
+      secretKindName(s.kind),
+      s.username,
+      s.location,
+      s.access === 'own' ? null : s.owner ? m.settings_secrets_owner({ name: s.owner.name }) : m.settings_secrets_owner_hidden(),
+      s.sharedWith.length > 0 ? m.settings_secrets_shared_with({ names: names(s.sharedWith) }) : null,
       s.lastUsedAt ? m.settings_secrets_used({ when: when(s.lastUsedAt) }) : m.settings_secrets_kept({ when: when(s.createdAt) }),
-    ].join(' · ')
+    ]
+      .filter((part) => part && part !== nameOf(s))
+      .join(' · ')
 
-  let adding = $state(false)
-  let saving = $state(false)
-  // Bound, so a save that failed keeps what was typed.
-  let label = $state('')
-  let secret = $state('')
+  const groups = $derived(
+    [
+      { title: m.settings_secrets_mine(), entries: data.secrets.filter((s) => s.access === 'own') },
+      { title: m.settings_secrets_shared(), entries: data.secrets.filter((s) => s.access === 'shared') },
+      { title: m.settings_secrets_others(), entries: data.secrets.filter((s) => s.access === 'admin') },
+    ].filter((g) => g.entries.length > 0),
+  )
+  /** Only your own: the list needs no heading. */
+  const titled = $derived(groups.some((g) => g.entries[0]!.access !== 'own'))
 
-  let deleting = $state(false)
-  let toDelete = $state.raw<KeptSecret | null>(null)
+  // What a dialog shows outlives its closing, so nothing jumps while it fades.
+  let shown = $state.raw<Open | null>(null)
+  let open = $state<Open['what'] | null>(null)
+  let busy = $state(false)
+  let failure = $state.raw<Failure | null>(null)
   let copied = $state<string | null>(null)
 
-  function askDelete(entry: KeptSecret) {
-    toDelete = entry
-    deleting = true
+  // Bound, so a save that failed keeps what was typed.
+  const blank = () => ({ label: '', username: '', location: '', slug: '', description: '', secret: '' })
+  let typed = $state(blank())
+  let sharing = $state<string[]>([])
+
+  const entry = $derived(shown && 'entry' in shown ? shown.entry : null)
+  const sharedNow = $derived(entry?.sharedWith.map((p) => p.id) ?? [])
+
+  function start(next: Open) {
+    failure = null
+    shown = next
+    open = next.what
+    if (next.what === 'edit') {
+      const { label, username, location, slug, description } = next.entry
+      typed = { label: label ?? '', username: username ?? '', location: location ?? '', slug: slug ?? '', description: description ?? '', secret: '' }
+    }
+    if (next.what === 'share') sharing = next.entry.sharedWith.map((p) => p.id)
+  }
+
+  /** Add starts where a cancelled or failed one was left. */
+  let draft = blank()
+  function startAdd() {
+    typed = draft
+    start({ what: 'add' })
+  }
+
+  function closed() {
+    if (shown?.what === 'add') draft = { ...typed }
+    open = null
+  }
+
+  /** Runs a dialog's form: it closes when that worked, else it says why and keeps everything typed. */
+  const send: SubmitFunction = () => {
+    busy = true
+    failure = null
+    return async ({ result, update }) => {
+      if (result.type === 'success') {
+        await update({ reset: false })
+        if (shown?.what === 'add') typed = blank()
+        closed()
+      } else if (result.type === 'failure') failure = shownErrorOf(result.data as never)
+      else await applyAction(result)
+      busy = false
+    }
   }
 
   async function copy(ref: string) {
@@ -62,12 +132,38 @@
   <title>{docTitle(m.settings_section_secrets(), m.settings_title())}</title>
 </svelte:head>
 
+{#snippet rowButton(label: string, item: KeptSecret, Icon: typeof Copy, onclick: () => void, testid: string)}
+  <Button variant="outline" size="icon" title={label} aria-label="{label}: {nameOf(item)}" {onclick} data-testid={testid}><Icon /></Button>
+{/snippet}
+
+{#snippet row(item: KeptSecret)}
+  <Item.Root variant="outline" data-testid="secret-row">
+    <Item.Content>
+      <Item.Title>
+        {nameOf(item)}
+        {#if item.slug && item.slug !== nameOf(item)}<Badge variant="secondary">{item.slug}</Badge>{/if}
+      </Item.Title>
+      <Item.Description>{about(item)}</Item.Description>
+      {#if item.description}<Item.Description>{item.description}</Item.Description>{/if}
+    </Item.Content>
+    <!-- Narrow: the four buttons get their own line in every row, so none cuts the text off. -->
+    <Item.Actions class={item.access === 'shared' ? '' : 'basis-full @lg:basis-auto'}>
+      {@render rowButton(copied === item.ref ? m.settings_secrets_copied() : m.settings_secrets_copy(), item, copied === item.ref ? Check : Copy, () => copy(item.ref), 'secret-copy')}
+      {#if item.access !== 'shared'}
+        {@render rowButton(m.settings_secrets_share(), item, UserPlus, () => start({ what: 'share', entry: item }), 'secret-share')}
+        {@render rowButton(m.settings_secrets_edit(), item, Pencil, () => start({ what: 'edit', entry: item }), 'secret-edit')}
+        {@render rowButton(m.settings_secrets_delete(), item, Trash2, () => start({ what: 'delete', entry: item }), 'secret-delete')}
+      {/if}
+    </Item.Actions>
+  </Item.Root>
+{/snippet}
+
 <div class="flex min-w-0 flex-col gap-6" data-testid="secrets-settings">
   <SettingsHeader title={m.settings_section_secrets()} description={m.settings_secrets_lead()} testid="secrets-settings-header" />
-  {#if error && !adding}<ErrorNotice error={error.error} agent={error.agent} testid="secrets-error" />{/if}
+  {#if error}<ErrorNotice error={error.error} agent={error.agent} testid="secrets-error" />{/if}
 
   <div class="flex items-center">
-    <Button onclick={() => (adding = true)} data-testid="secret-add"><Plus />{m.settings_secrets_add()}</Button>
+    <Button onclick={startAdd} data-testid="secret-add"><Plus />{m.settings_secrets_add()}</Button>
   </div>
 
   {#if data.secrets.length === 0}
@@ -79,83 +175,124 @@
       </Empty.Header>
     </Empty.Root>
   {:else}
-    <Item.Group>
-      {#each data.secrets as entry (entry.ref)}
-        <Item.Root variant="outline" data-testid="secret-row">
-          <Item.Content>
-            <Item.Title>{nameOf(entry)}</Item.Title>
-            <Item.Description>{about(entry)}</Item.Description>
-          </Item.Content>
-          <Item.Actions>
-            <Button
-              variant="outline"
-              size="icon"
-              title={copied === entry.ref ? m.settings_secrets_copied() : m.settings_secrets_copy()}
-              aria-label="{copied === entry.ref ? m.settings_secrets_copied() : m.settings_secrets_copy()}: {nameOf(entry)}"
-              onclick={() => copy(entry.ref)}
-              data-testid="secret-copy"
-            >
-              {#if copied === entry.ref}<Check />{:else}<Copy />{/if}
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              title={m.settings_secrets_delete()}
-              aria-label="{m.settings_secrets_delete()}: {nameOf(entry)}"
-              onclick={() => askDelete(entry)}
-              data-testid="secret-delete"
-            >
-              <Trash2 />
-            </Button>
-          </Item.Actions>
-        </Item.Root>
-      {/each}
-    </Item.Group>
+    {#each groups as group (group.title)}
+      <section class="@container flex min-w-0 flex-col gap-3" data-testid="secrets-group">
+        {#if titled}<Heading level={2}>{group.title}</Heading>{/if}
+        <Item.Group>
+          {#each group.entries as item (item.ref)}{@render row(item)}{/each}
+        </Item.Group>
+      </section>
+    {/each}
   {/if}
 </div>
 
-<Dialog.Root bind:open={adding}>
-  <Dialog.Content data-testid="secret-add-dialog">
+{#snippet problem()}
+  {#if failure}<ErrorNotice error={failure.error} agent={failure.agent} testid="secret-dialog-error" />{/if}
+{/snippet}
+
+{#snippet buttons()}
+  <Dialog.Footer>
+    <Button variant="ghost" onclick={closed}>{m.settings_secrets_cancel()}</Button>
+    <Button type="submit" disabled={busy} data-testid="secret-save">{busy ? m.settings_secrets_saving() : m.settings_secrets_save()}</Button>
+  </Dialog.Footer>
+{/snippet}
+
+<Dialog.Root bind:open={() => open === 'add' || open === 'edit', (on) => { if (!on) closed() }}>
+  <Dialog.Content data-testid="secret-dialog">
     <Dialog.Header>
-      <Dialog.Title>{m.settings_secrets_add_title()}</Dialog.Title>
+      <Dialog.Title>{entry ? m.settings_secrets_edit_title() : m.settings_secrets_add_title()}</Dialog.Title>
     </Dialog.Header>
-    <form
-      method="POST"
-      action="?/add"
-      class="grid gap-4"
-      use:enhance={() => {
-        saving = true
-        return async ({ result, update }) => {
-          await update({ reset: false })
-          saving = false
-          if (result.type !== 'success') return
-          label = ''
-          secret = ''
-          adding = false
-        }
-      }}
-    >
-      {#if error}<ErrorNotice error={error.error} agent={error.agent} testid="secret-add-error" />{/if}
+    <form method="POST" action={entry ? '?/update' : '?/add'} class="grid gap-4" use:enhance={send}>
+      {@render problem()}
+      {#if entry}<input type="hidden" name="ref" value={entry.ref} />{/if}
       <Field>
         <FieldLabel for="secret-label">{m.settings_secrets_label()}</FieldLabel>
-        <Input id="secret-label" name="label" bind:value={label} required maxlength={80} autocomplete="off" placeholder={m.settings_secrets_label_placeholder()} />
+        <Input id="secret-label" name="label" bind:value={typed.label} required={!entry} maxlength={80} autocomplete="off" placeholder={m.settings_secrets_label_placeholder()} />
+      </Field>
+      {#if !entry}
+        <Field>
+          <FieldLabel for="secret-value">{m.settings_secrets_value()}</FieldLabel>
+          <Input id="secret-value" name="secret" type="password" bind:value={typed.secret} required autocomplete="new-password" />
+        </Field>
+        <FieldSeparator>{m.settings_secrets_optional()}</FieldSeparator>
+      {/if}
+      <div class="grid gap-4 sm:grid-cols-2">
+        <Field>
+          <FieldLabel for="secret-location">{m.settings_secrets_location()}</FieldLabel>
+          <Input id="secret-location" name="location" bind:value={typed.location} maxlength={300} autocomplete="off" placeholder={m.settings_secrets_location_placeholder()} />
+        </Field>
+        <Field>
+          <FieldLabel for="secret-username">{m.settings_secrets_username()}</FieldLabel>
+          <Input id="secret-username" name="username" bind:value={typed.username} maxlength={200} autocomplete="off" placeholder={m.settings_secrets_username_placeholder()} />
+        </Field>
+      </div>
+      <Field>
+        <FieldLabel for="secret-slug">{m.settings_secrets_slug()}</FieldLabel>
+        <Input
+          id="secret-slug"
+          name="slug"
+          bind:value={typed.slug}
+          onchange={() => (typed.slug = secretSlug(typed.slug))}
+          maxlength={60}
+          autocomplete="off"
+          placeholder={m.settings_secrets_slug_placeholder()}
+        />
+        <FieldDescription>{m.settings_secrets_slug_hint()}</FieldDescription>
       </Field>
       <Field>
-        <FieldLabel for="secret-value">{m.settings_secrets_value()}</FieldLabel>
-        <Input id="secret-value" name="secret" type="password" bind:value={secret} required autocomplete="new-password" />
+        <FieldLabel for="secret-description">{m.settings_secrets_description()}</FieldLabel>
+        <Input id="secret-description" name="description" bind:value={typed.description} maxlength={1000} autocomplete="off" placeholder={m.settings_secrets_description_placeholder()} />
       </Field>
-      <Dialog.Footer>
-        <Button variant="ghost" onclick={() => (adding = false)}>{m.settings_secrets_cancel()}</Button>
-        <Button type="submit" disabled={saving} data-testid="secret-save">{saving ? m.settings_secrets_saving() : m.settings_secrets_save()}</Button>
-      </Dialog.Footer>
+      {@render buttons()}
     </form>
   </Dialog.Content>
 </Dialog.Root>
 
-<AlertDialog.Root bind:open={deleting}>
+<Dialog.Root bind:open={() => open === 'share', (on) => { if (!on) closed() }}>
+  <Dialog.Content data-testid="secret-share-dialog">
+    <Dialog.Header>
+      <Dialog.Title>{m.settings_secrets_share_title({ name: entry ? nameOf(entry) : '' })}</Dialog.Title>
+      <Dialog.Description>{m.settings_secrets_share_body()}</Dialog.Description>
+    </Dialog.Header>
+    {#if data.people.length === 0}
+      <Text as="p" tone="muted">{m.settings_secrets_share_nobody()}</Text>
+    {:else}
+      <form method="POST" action="?/share" class="grid gap-4" use:enhance={send}>
+        {@render problem()}
+        <input type="hidden" name="ref" value={entry?.ref ?? ''} />
+        {#each sharing.filter((id) => !sharedNow.includes(id)) as id (id)}<input type="hidden" name="share_with" value={id} />{/each}
+        {#each sharedNow.filter((id) => !sharing.includes(id)) as id (id)}<input type="hidden" name="stop_sharing_with" value={id} />{/each}
+        <div class="grid gap-3">
+          {#each data.people.filter((p) => p.id !== entry?.owner?.id) as person (person.id)}
+            <Field orientation="horizontal">
+              <Checkbox
+                id="secret-share-{person.id}"
+                bind:checked={
+                  () => sharing.includes(person.id),
+                  (on) => (sharing = on ? [...sharing, person.id] : sharing.filter((id) => id !== person.id))
+                }
+              />
+              <FieldLabel for="secret-share-{person.id}" class="flex items-center">
+                <UserAvatar name={person.name} size="sm" />{person.name}
+              </FieldLabel>
+            </Field>
+          {/each}
+        </div>
+        <Dialog.Footer>
+          <Button variant="ghost" onclick={closed}>{m.settings_secrets_cancel()}</Button>
+          <Button type="submit" disabled={busy || (sharing.length === sharedNow.length && sharing.every((id) => sharedNow.includes(id)))} data-testid="secret-share-save">
+            {busy ? m.settings_secrets_saving() : m.settings_secrets_save()}
+          </Button>
+        </Dialog.Footer>
+      </form>
+    {/if}
+  </Dialog.Content>
+</Dialog.Root>
+
+<AlertDialog.Root bind:open={() => open === 'delete', (on) => { if (!on) closed() }}>
   <AlertDialog.Content>
     <AlertDialog.Header>
-      <AlertDialog.Title>{m.settings_secrets_delete_title({ name: toDelete ? nameOf(toDelete) : '' })}</AlertDialog.Title>
+      <AlertDialog.Title>{m.settings_secrets_delete_title({ name: entry ? nameOf(entry) : '' })}</AlertDialog.Title>
       <AlertDialog.Description>{m.settings_secrets_delete_body()}</AlertDialog.Description>
     </AlertDialog.Header>
     <AlertDialog.Footer>
@@ -165,10 +302,10 @@
         action="?/remove"
         use:enhance={() => {
           // The answer (gone, or why not) is on the page, so the question closes first.
-          deleting = false
+          closed()
         }}
       >
-        <input type="hidden" name="ref" value={toDelete?.ref ?? ''} />
+        <input type="hidden" name="ref" value={entry?.ref ?? ''} />
         <Button type="submit" variant="destructive" data-testid="secret-delete-confirm">{m.settings_secrets_delete()}</Button>
       </form>
     </AlertDialog.Footer>

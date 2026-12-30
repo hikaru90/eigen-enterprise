@@ -835,11 +835,34 @@ ALTER TABLE brain_wiki_lint_mark FORCE ROW LEVEL SECURITY;
 ALTER TABLE tool_vector ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tool_vector FORCE ROW LEVEL SECURITY;
 
--- Kept secrets (drizzle/0313_secret_vault.sql; keep identical): each owner's own only.
+-- Kept secrets (drizzle/0313_secret_vault.sql, 0314_secret_vault_accounts.sql; keep identical): their owner and the
+-- company's owner and admins everything, a person one is shared with reads, anyone else nothing.
 ALTER TABLE secret_vault ENABLE ROW LEVEL SECURITY;
 ALTER TABLE secret_vault FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS secret_vault_isolation ON secret_vault;
-CREATE POLICY secret_vault_isolation ON secret_vault
-  FOR ALL
-  USING (user_id = current_setting('app.current_user_id', true))
+DROP POLICY IF EXISTS secret_vault_read ON secret_vault;
+CREATE POLICY secret_vault_read ON secret_vault
+  FOR SELECT
+  USING (
+    user_id = current_setting('app.current_user_id', true)
+    OR current_setting('app.current_user_id', true) = ANY (shared_with)
+    OR EXISTS (SELECT 1 FROM "user" u WHERE u.id = current_setting('app.current_user_id', true) AND u.role IN ('owner', 'admin'))
+  );
+DROP POLICY IF EXISTS secret_vault_keep ON secret_vault;
+CREATE POLICY secret_vault_keep ON secret_vault
+  FOR INSERT
   WITH CHECK (user_id = current_setting('app.current_user_id', true));
+DROP POLICY IF EXISTS secret_vault_change ON secret_vault;
+CREATE POLICY secret_vault_change ON secret_vault
+  FOR UPDATE
+  USING (
+    user_id = current_setting('app.current_user_id', true)
+    OR EXISTS (SELECT 1 FROM "user" u WHERE u.id = current_setting('app.current_user_id', true) AND u.role IN ('owner', 'admin'))
+  );
+DROP POLICY IF EXISTS secret_vault_delete ON secret_vault;
+CREATE POLICY secret_vault_delete ON secret_vault
+  FOR DELETE
+  USING (
+    user_id = current_setting('app.current_user_id', true)
+    OR EXISTS (SELECT 1 FROM "user" u WHERE u.id = current_setting('app.current_user_id', true) AND u.role IN ('owner', 'admin'))
+  );

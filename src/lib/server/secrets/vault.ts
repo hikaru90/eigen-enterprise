@@ -1,5 +1,5 @@
-import { createHash, createHmac } from 'node:crypto'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { createHash, createHmac, randomUUID } from 'node:crypto'
+import { and, desc, eq, getTableColumns, inArray, or, sql } from 'drizzle-orm'
 import { isSecretKind, vaultRef, vaultRefPattern, type SecretKind } from '$lib/secrets/refs'
 import { decryptEnvelope, encryptEnvelope } from '$lib/server/crypto/envelope'
 import type { AppDatabase } from '$lib/server/db/context'
@@ -9,8 +9,8 @@ import { findSecrets, replaceSecrets, secretValue } from './detect'
 /**
  * The secret vault: a password or key found in a text is taken out, sealed in `secret_vault`
  * (AES-256-GCM, a key derived for this purpose only from TENANT_MASTER_KEY; the AAD binds it to its
- * owner and id) and replaced by `secret://<kind>-<id>`. Row level security keeps each row to its
- * owner. Nothing returns a value to a person, an agent or a model: the only way out is openRefs, which
+ * owner and id) and replaced by `secret://<kind>-<id>`. Its owner, the company's owner and
+ * admins, and the people it is shared with can use it; row level security holds that. Nothing returns a value to a person, an agent or a model: the only way out is openRefs, which
  * the registry calls to fill a tool's own secret field (open-refs.ts).
  *
  * The id is a keyed hash of owner and value, so the same secret gets the same reference every time:
@@ -39,70 +39,133 @@ export function vaultSeal(masterKey: string | undefined): VaultSeal {
   }
 }
 
-export type VaultRow = { id: string; kind: SecretKind; label: string | null; createdAt: Date; lastUsedAt: Date | null }
+/** What a person writes about a secret; every field is optional. */
+export type SecretDetails = {
+  label: string | null
+  username: string | null
+  /** The website or app it belongs to. */
+  location: string | null
+  slug: string | null
+  description: string | null
+}
 
+export type VaultRow = SecretDetails & {
+  id: string
+  userId: string
+  kind: SecretKind
+  sharedWith: string[]
+  createdAt: Date
+  lastUsedAt: Date | null
+}
+
+type NewRow = { id: string; kind: SecretKind; sealed: string }
+
+/** Every method acts as `viewerId`: row security and the same rule in the query decide what they reach. */
 export type VaultStore = {
-  /** Keeps the rows that are not there yet; a given label replaces the stored one. */
-  save(userId: string, rows: Array<{ id: string; kind: SecretKind; label: string | null; sealed: string }>): Promise<void>
-  list(userId: string): Promise<VaultRow[]>
-  /** The sealed values of `ids` that are this person's; marks them used. */
-  take(userId: string, ids: string[]): Promise<Map<string, string>>
-  remove(userId: string, id: string): Promise<boolean>
+  /** Keeps the rows that are not there yet, as `viewerId`'s own. */
+  save(viewerId: string, rows: NewRow[]): Promise<void>
+  /** Keeps one with its details. */
+  create(viewerId: string, row: NewRow & SecretDetails): Promise<void>
+  /** Everything they may use: their own, shared with them, and for owner and admins all. */
+  list(viewerId: string): Promise<VaultRow[]>
+  /** The sealed values of `ids` they may use, with whose each is; marks them used. */
+  take(viewerId: string, ids: string[]): Promise<Array<{ id: string; userId: string; sealed: string }>>
+  /** Changes details of one they may change (their own; owner and admins: any). false: none such. */
+  update(viewerId: string, id: string, details: Partial<SecretDetails>): Promise<boolean>
+  share(viewerId: string, id: string, change: { add: string[]; remove: string[] }): Promise<boolean>
+  remove(viewerId: string, id: string): Promise<boolean>
 }
 
 export type VaultDeps = { seal: () => Promise<VaultSeal>; store: VaultStore }
 
-/** Runs in the owner's own row-security session: the surrounding one when it is theirs, else a new one. */
-async function asOwner<T>(userId: string, run: (db: AppDatabase) => Promise<T>): Promise<T> {
+/** Runs in the viewer's own row-security session: the surrounding one when it is theirs, else a new one. */
+async function asViewer<T>(viewerId: string, run: (db: AppDatabase) => Promise<T>): Promise<T> {
   const [{ tenantUserAsyncLocal }, { appDbAsyncLocal, withDbUser }] = await Promise.all([
     import('$lib/server/db/tenant-context'),
     import('$lib/server/db'),
   ])
   const scoped = appDbAsyncLocal.getStore()
-  if (scoped && tenantUserAsyncLocal.getStore() === userId) return run(scoped)
-  return withDbUser(userId, run)
+  if (scoped && tenantUserAsyncLocal.getStore() === viewerId) return run(scoped)
+  return withDbUser(viewerId, run)
 }
 
-const mine = (userId: string, id: string) => and(eq(secretVault.userId, userId), eq(secretVault.id, id))
+const isAdmin = (viewerId: string) => sql`exists (select 1 from "user" u where u.id = ${viewerId} and u.role in ('owner', 'admin'))`
+const mayChange = (viewerId: string) => or(eq(secretVault.userId, viewerId), isAdmin(viewerId))
+const mayUse = (viewerId: string) => or(mayChange(viewerId), sql`${viewerId} = any(${secretVault.sharedWith})`)
+
+/** Two of one person's secrets never have the same short name. */
+export class SlugTakenError extends Error {
+  constructor(readonly slug: string) {
+    super(`The short name ${slug} is taken: another of this person's passwords and keys has it.`)
+    this.name = 'SlugTakenError'
+  }
+}
+
+async function slugFree<T>(slug: string | null | undefined, write: () => Promise<T>): Promise<T> {
+  try {
+    return await write()
+  } catch (err) {
+    for (let e: unknown = err; e instanceof Error; e = e.cause) {
+      const pg = e as { code?: unknown; constraint_name?: unknown }
+      if (slug && pg.code === '23505' && pg.constraint_name === 'secret_vault_slug_idx') throw new SlugTakenError(slug)
+    }
+    throw err
+  }
+}
+
+/** User ids as one text parameter (they hold no comma: secret-tools.ts checks them). */
+const idArray = (ids: string[]) => sql`string_to_array(${ids.join(',')}, ',')`
 
 export const liveVaultStore: VaultStore = {
-  save: (userId, rows) =>
-    asOwner(userId, async (db) => {
-      await db.insert(secretVault).values(rows.map((r) => ({ ...r, userId }))).onConflictDoNothing()
-      for (const r of rows) {
-        if (r.label !== null) await db.update(secretVault).set({ label: r.label }).where(mine(userId, r.id))
-      }
+  save: (viewerId, rows) =>
+    asViewer(viewerId, async (db) => {
+      await db.insert(secretVault).values(rows.map((r) => ({ ...r, userId: viewerId }))).onConflictDoNothing()
     }),
-  list: (userId) =>
-    asOwner(userId, async (db) => {
-      const rows = await db
-        .select({
-          id: secretVault.id,
-          kind: secretVault.kind,
-          label: secretVault.label,
-          createdAt: secretVault.createdAt,
-          lastUsedAt: secretVault.lastUsedAt,
-        })
-        .from(secretVault)
-        .where(eq(secretVault.userId, userId))
-        .orderBy(desc(secretVault.createdAt))
+  create: (viewerId, row) =>
+    slugFree(row.slug, () =>
+      asViewer(viewerId, async (db) => {
+        await db.insert(secretVault).values({ ...row, userId: viewerId })
+      }),
+    ),
+  list: (viewerId) =>
+    asViewer(viewerId, async (db) => {
+      const { sealed: _sealed, ...columns } = getTableColumns(secretVault)
+      const rows = await db.select(columns).from(secretVault).where(mayUse(viewerId)).orderBy(desc(secretVault.createdAt))
       return rows.map((r) => {
         if (!isSecretKind(r.kind)) throw new Error(`secret_vault ${r.id} has the unknown kind ${r.kind}`)
         return { ...r, kind: r.kind }
       })
     }),
-  take: (userId, ids) =>
-    asOwner(userId, async (db) => {
-      const rows = await db
-        .update(secretVault)
-        .set({ lastUsedAt: new Date() })
-        .where(and(eq(secretVault.userId, userId), inArray(secretVault.id, ids)))
-        .returning({ id: secretVault.id, sealed: secretVault.sealed })
-      return new Map(rows.map((r) => [r.id, r.sealed]))
+  take: async (viewerId, ids) => {
+    const rows = await asViewer(viewerId, (db) =>
+      db
+        .select({ id: secretVault.id, userId: secretVault.userId, sealed: secretVault.sealed })
+        .from(secretVault)
+        .where(and(inArray(secretVault.id, ids), mayUse(viewerId))),
+    )
+    if (rows.length > 0) {
+      // Someone it is shared with may not change the row: the time of use is the server's own note.
+      const { authDb } = await import('$lib/server/db/auth-db')
+      await authDb.update(secretVault).set({ lastUsedAt: new Date() }).where(inArray(secretVault.id, rows.map((r) => r.id)))
+    }
+    return rows
+  },
+  update: (viewerId, id, details) =>
+    slugFree(details.slug, () =>
+      asViewer(viewerId, async (db) => {
+        const rows = await db.update(secretVault).set(details).where(and(eq(secretVault.id, id), mayChange(viewerId))).returning({ id: secretVault.id })
+        return rows.length > 0
+      }),
+    ),
+  share: (viewerId, id, { add, remove }) =>
+    asViewer(viewerId, async (db) => {
+      const sharedWith = sql`array(select distinct p from unnest(${secretVault.sharedWith} || ${idArray(add)}) p where p <> all(${idArray(remove)}))`
+      const rows = await db.update(secretVault).set({ sharedWith }).where(and(eq(secretVault.id, id), mayChange(viewerId))).returning({ id: secretVault.id })
+      return rows.length > 0
     }),
-  remove: (userId, id) =>
-    asOwner(userId, async (db) => {
-      const rows = await db.delete(secretVault).where(mine(userId, id)).returning({ id: secretVault.id })
+  remove: (viewerId, id) =>
+    asViewer(viewerId, async (db) => {
+      const rows = await db.delete(secretVault).where(and(eq(secretVault.id, id), mayChange(viewerId))).returning({ id: secretVault.id })
       return rows.length > 0
     }),
 }
@@ -132,13 +195,13 @@ export async function keepSecretsIn(
   const found = texts.map(findSecrets)
   if (found.every((f) => f.length === 0)) return [...texts]
   const seal = await deps.seal()
-  const rows = new Map<string, { id: string; kind: SecretKind; label: null; sealed: string }>()
+  const rows = new Map<string, NewRow>()
   const out = texts.map((text, i) =>
     replaceSecrets(text, found[i]!, (s) => {
       const value = secretValue(s)
       const id = seal.id(userId, value)
       // One reference per secret, whichever way it was recognised first in this batch.
-      const row = rows.get(id) ?? { id, kind: s.kind, label: null, sealed: seal.seal(userId, id, value) }
+      const row = rows.get(id) ?? { id, kind: s.kind, sealed: seal.seal(userId, id, value) }
       rows.set(id, row)
       return vaultRef(row.kind, id)
     }),
@@ -149,32 +212,58 @@ export async function keepSecretsIn(
   return out
 }
 
-/** Keeps one secret its owner names themself (Settings → Passwords and keys). Returns its reference. */
+const NO_DETAILS: SecretDetails = { label: null, username: null, location: null, slug: null, description: null }
+const isBare = (row: SecretDetails) => Object.keys(NO_DETAILS).every((k) => row[k as keyof SecretDetails] === null)
+
+/**
+ * Keeps one secret a person adds themself (Settings → Passwords and keys). Returns its reference. One
+ * already taken out of a text gets the details; the same password for a second account is a second entry.
+ */
 export async function keepNamedSecret(
-  input: { userId: string; label: string; value: string },
+  input: { userId: string; value: string; details: Partial<SecretDetails> },
   deps: VaultDeps = liveVaultDeps,
 ): Promise<string> {
+  const { userId, value } = input
+  const details = { ...NO_DETAILS, ...input.details }
   const seal = await deps.seal()
-  const id = seal.id(input.userId, input.value)
-  const kind = findSecrets(input.value).find((f) => f.value === input.value)?.kind ?? 'password'
-  await deps.store.save(input.userId, [{ id, kind, label: input.label, sealed: seal.seal(input.userId, id, input.value) }])
-  return vaultRef(kind, id)
+  const id = seal.id(userId, value)
+  const existing = (await deps.store.list(userId)).find((r) => r.id === id)
+  if (existing && isBare(existing)) {
+    await deps.store.update(userId, id, details)
+    return vaultRef(existing.kind, id)
+  }
+  const kind = findSecrets(value).find((f) => f.value === value)?.kind ?? 'password'
+  const newId = existing ? seal.id(userId, `${randomUUID()}:${value}`) : id
+  await deps.store.create(userId, { id: newId, kind, sealed: seal.seal(userId, newId, value), ...details })
+  return vaultRef(kind, newId)
 }
 
-export const listSecrets = (userId: string, deps: VaultDeps = liveVaultDeps) => deps.store.list(userId)
-export const removeSecret = (userId: string, id: string, deps: VaultDeps = liveVaultDeps) => deps.store.remove(userId, id)
+/** The company's people and AI co-workers as `viewerId` may see them (privacy mode leaves hidden ones out). */
+export async function peopleFor(viewerId: string): Promise<Array<{ id: string; name: string; admin: boolean }>> {
+  const [{ authDb }, { user }, { isAdminRole }, { privacyFor }] = await Promise.all([
+    import('$lib/server/db/auth-db'),
+    import('$lib/server/db/auth.schema'),
+    import('$lib/server/auth/roles'),
+    import('$lib/server/privacy/live'),
+  ])
+  const [privacy, rows] = await Promise.all([
+    privacyFor(viewerId),
+    authDb.select({ id: user.id, name: user.name, email: user.email, role: user.role }).from(user).orderBy(user.name),
+  ])
+  return privacy.visiblePeople(rows).map((p) => ({ id: p.id, name: privacy.displayName(p), admin: isAdminRole(p.role) }))
+}
 
-/** reference → value for every reference in `texts` that is this person's own. */
+/** reference → value for every reference in `texts` that this person may use. */
 export async function openRefs(userId: string, texts: readonly string[], deps: VaultDeps = liveVaultDeps): Promise<Map<string, string>> {
   const refs = new Map<string, string>()
   for (const text of texts) for (const m of text.matchAll(vaultRefPattern())) refs.set(m[0], m[2]!)
   if (refs.size === 0) return new Map()
   const seal = await deps.seal()
-  const sealed = await deps.store.take(userId, [...new Set(refs.values())])
+  const rows = new Map((await deps.store.take(userId, [...new Set(refs.values())])).map((r) => [r.id, r]))
   return new Map(
     [...refs].flatMap(([ref, id]) => {
-      const s = sealed.get(id)
-      return s === undefined ? [] : [[ref, seal.open(userId, id, s)] as const]
+      const row = rows.get(id)
+      return row === undefined ? [] : [[ref, seal.open(row.userId, id, row.sealed)] as const]
     }),
   )
 }

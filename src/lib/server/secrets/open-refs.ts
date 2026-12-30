@@ -63,14 +63,14 @@ export function createSecretRefs(deps: VaultDeps): SecretRefs {
     secretTexts(tool, input, null, wanted)
     if (wanted.length === 0) return null
     if (!actsAsMember(principal)) {
-      throw new KernelError('permission_denied', `${tool}: a kept secret (secret://…) is its owner's; ${principal.kind} principals have none`)
+      throw new KernelError('permission_denied', `${tool}: a kept secret (secret://…) belongs to people; ${principal.kind} principals have none`)
     }
     const values = await openRefs(principal.id, wanted, deps)
     const missing = wanted.find((ref) => !values.has(ref))
     if (missing) {
       throw new KernelError(
         'invalid_input',
-        `${tool}: ${missing} is not kept for this person (deleted, or someone else's). Ask them to write it again or to save it in Settings → Passwords and keys.`,
+        `${tool}: ${missing} is not one this person can use (deleted, or not shared with them). Ask them to write it again or to save it in Settings → Passwords and keys.`,
       )
     }
     const { text, deep } = concealer(values)

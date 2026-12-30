@@ -810,6 +810,8 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/settings/browser ?/signOut': tool('browser.sign_out'),
   '/(nucleus)/settings/secrets ?/add': tool('settings.secret_add'),
   '/(nucleus)/settings/secrets ?/remove': tool('settings.secret_delete'),
+  '/(nucleus)/settings/secrets ?/share': tool('settings.secret_share'),
+  '/(nucleus)/settings/secrets ?/update': tool('settings.secret_update'),
   '/(nucleus)/settings/security ?/accept': tool('security.accept'),
   '/(nucleus)/settings/security ?/check': tool('security.check_now'),
   '/(nucleus)/settings/security ?/undoAccept': tool('security.undo_accept'),

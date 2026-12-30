@@ -302,10 +302,14 @@ function liveModuleDataPort(kernel: WiredKernel): ModuleDataPort {
 /** A member's kept passwords and keys (the secret vault), loaded on first use. */
 function liveSecretsPort(): SecretsPort {
   const live = () => import('$lib/server/secrets/vault')
+  const store = async () => (await live()).liveVaultStore
   return {
-    list: async (userId) => (await live()).listSecrets(userId),
+    list: async (viewerId) => (await store()).list(viewerId),
+    people: async (viewerId) => (await live()).peopleFor(viewerId),
     add: async (input) => (await live()).keepNamedSecret(input),
-    remove: async (userId, id) => (await live()).removeSecret(userId, id),
+    update: async (viewerId, id, details) => (await store()).update(viewerId, id, details),
+    share: async (viewerId, id, change) => (await store()).share(viewerId, id, change),
+    remove: async (viewerId, id) => (await store()).remove(viewerId, id),
   }
 }
 

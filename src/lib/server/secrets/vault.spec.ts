@@ -1,22 +1,37 @@
 import { describe, expect, it } from 'vitest'
 import type { ToolPrincipal } from '$lib/kernel/types'
 import { createSecretRefs } from './open-refs'
-import { keepNamedSecret, keepSecretsIn, openRefs, vaultSeal, type VaultDeps, type VaultStore } from './vault'
+import type { SecretKind } from '$lib/secrets/refs'
+import { keepNamedSecret, keepSecretsIn, openRefs, vaultSeal, type SecretDetails, type VaultDeps, type VaultRow, type VaultStore } from './vault'
 
 function fakeVault() {
-  const rows = new Map<string, { label: string | null; sealed: string }>()
+  const rows = new Map<string, VaultRow & { sealed: string }>()
   let saves = 0
+  const bare = { label: null, username: null, location: null, slug: null, description: null }
+  const keep = (userId: string, r: { id: string; kind: SecretKind; sealed: string } & Partial<SecretDetails>) =>
+    rows.set(r.id, { ...bare, ...r, userId, sharedWith: [], createdAt: new Date(0), lastUsedAt: null })
+  const may = (viewer: string, r: VaultRow) => r.userId === viewer || viewer === 'boss'
   const store: VaultStore = {
     save: async (userId, list) => {
       saves++
-      for (const r of list) {
-        const old = rows.get(`${userId}:${r.id}`)
-        rows.set(`${userId}:${r.id}`, { sealed: old?.sealed ?? r.sealed, label: r.label ?? old?.label ?? null })
-      }
+      for (const r of list) if (!rows.has(r.id)) keep(userId, r)
     },
-    list: async () => [],
-    take: async (userId, ids) => new Map(ids.flatMap((id) => (rows.has(`${userId}:${id}`) ? [[id, rows.get(`${userId}:${id}`)!.sealed] as const] : []))),
-    remove: async (userId, id) => rows.delete(`${userId}:${id}`),
+    create: async (userId, r) => void keep(userId, r),
+    list: async (viewer) => [...rows.values()].filter((r) => may(viewer, r) || r.sharedWith.includes(viewer)),
+    take: async (viewer, ids) => [...rows.values()].filter((r) => ids.includes(r.id) && (may(viewer, r) || r.sharedWith.includes(viewer))),
+    update: async (viewer, id, details) => {
+      const r = rows.get(id)
+      if (!r || !may(viewer, r)) return false
+      Object.assign(r, details)
+      return true
+    },
+    share: async (viewer, id, { add }) => {
+      const r = rows.get(id)
+      if (!r || !may(viewer, r)) return false
+      r.sharedWith.push(...add)
+      return true
+    },
+    remove: async (_viewer, id) => rows.delete(id),
   }
   const seal = vaultSeal('a-master-key-for-tests')
   const deps: VaultDeps = { seal: async () => seal, store }
@@ -68,10 +83,39 @@ describe('the secret vault', () => {
   })
 })
 
+describe('accounts', () => {
+  const add = (deps: VaultDeps, slug: string) =>
+    keepNamedSecret({ userId: 'u1', value: 'same-pass-1', details: { slug, location: 'Gmail' } }, deps)
+
+  it('two accounts with the same password are two entries, each opening', async () => {
+    const { deps, rows } = fakeVault()
+    const [onni, ada] = [await add(deps, 'gmail-onni'), await add(deps, 'gmail-ada')]
+    expect(onni).not.toBe(ada)
+    expect([...rows.values()].map((r) => r.slug)).toEqual(['gmail-onni', 'gmail-ada'])
+    expect([...(await openRefs('u1', [onni, ada], deps)).values()]).toEqual(['same-pass-1', 'same-pass-1'])
+  })
+
+  it('one already taken out of a message gets the details and keeps its reference', async () => {
+    const { deps, rows } = fakeVault()
+    const [text] = await keepSecretsIn('u1', ['password: same-pass-1'], deps)
+    expect(text).toBe(`password: ${await add(deps, 'gmail-onni')}`)
+    expect(rows.size).toBe(1)
+  })
+
+  it('opens for its owner, an admin and whoever it is shared with', async () => {
+    const { deps, rows } = fakeVault()
+    const ref = await add(deps, 'gmail-onni')
+    const opens = async (who: string) => (await openRefs(who, [ref], deps)).get(ref)
+    expect([await opens('u1'), await opens('boss'), await opens('intern')]).toEqual(['same-pass-1', 'same-pass-1', undefined])
+    await deps.store.share('u1', [...rows.keys()][0]!, { add: ['intern'], remove: [] })
+    expect(await opens('intern')).toBe('same-pass-1')
+  })
+})
+
 describe('createSecretRefs', () => {
   it('fills a secret field only, and writes the reference back over every answer', async () => {
     const { deps } = fakeVault()
-    const ref = await keepNamedSecret({ userId: 'u1', label: 'Shop', value: 'abc123xyz' }, deps)
+    const ref = await keepNamedSecret({ userId: 'u1', value: 'abc123xyz', details: { label: 'Shop' } }, deps)
     const opened = await createSecretRefs(deps)('x.connect', { password: ref, note: ref, nested: [{ apiKey: ref }] }, person('u1'))
     expect(opened!.input).toEqual({ password: 'abc123xyz', note: ref, nested: [{ apiKey: 'abc123xyz' }] })
     expect(opened!.concealText('bad key abc123xyz')).toBe(`bad key ${ref}`)
@@ -80,14 +124,14 @@ describe('createSecretRefs', () => {
 
   it('a reference elsewhere stays text; someone else’s is refused', async () => {
     const { deps } = fakeVault()
-    const ref = await keepNamedSecret({ userId: 'u1', label: 'Shop', value: 'abc123xyz' }, deps)
+    const ref = await keepNamedSecret({ userId: 'u1', value: 'abc123xyz', details: { label: 'Shop' } }, deps)
     expect(await createSecretRefs(deps)('email.send_mail', { body: ref }, person('u1'))).toBeNull()
     await expect(createSecretRefs(deps)('x.connect', { password: ref }, person('u2'))).rejects.toMatchObject({ code: 'invalid_input' })
   })
 
   it('an app’s environment variable takes one too', async () => {
     const { deps } = fakeVault()
-    const ref = await keepNamedSecret({ userId: 'u1', label: 'Shop', value: 'abc123xyz' }, deps)
+    const ref = await keepNamedSecret({ userId: 'u1', value: 'abc123xyz', details: { label: 'Shop' } }, deps)
     const opened = await createSecretRefs(deps)('website.app_env_set', { key: 'SHOP', value: ref }, person('u1'))
     expect(opened!.input).toEqual({ key: 'SHOP', value: 'abc123xyz' })
   })

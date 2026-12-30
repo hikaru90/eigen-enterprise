@@ -2143,6 +2143,13 @@
       "when": 1795200000313,
       "tag": "0313_secret_vault",
       "breakpoints": true
+    },
+    {
+      "idx": 314,
+      "version": "7",
+      "when": 1795200000314,
+      "tag": "0314_secret_vault_accounts",
+      "breakpoints": true
     }
   ]
 }
