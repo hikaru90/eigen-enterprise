@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { EmailFontFamily } from '../templates/email-fonts'
 import type { StarterComponent } from '../templates/owl/starters'
 
 /**
@@ -60,6 +61,40 @@ export function brandEmailOf(answer: BrandEmailAnswer, pictures: ReadonlyMap<str
     voice: answer.voice,
     reservedColors: answer.colors.filter((c) => c.only && c.only.length > 0).map((c) => c.value),
   }
+}
+
+/** The font files of the design system (brand.design_asset_list): family, the weights each file holds, its style. */
+const fontList = z.object({
+  assets: z.array(z.object({ id: z.string(), kind: z.string(), name: z.string(), weight: z.string().nullable(), style: z.enum(['normal', 'italic']).nullable() })),
+})
+const fontAnswer = z.object({ font: z.object({ mime: z.string(), dataB64: z.string() }) })
+
+export type BrandFontDeps = {
+  run: (tool: 'brand.design_asset_list' | 'brand.design_asset_get', input: unknown) => Promise<unknown>
+  /** The path of a file already kept under this name in the email asset library. */
+  kept: (name: string) => Promise<string | null>
+  /** Puts a font file into the email asset library, where mail apps can load it without signing in; its path. */
+  keep: (file: { name: string; mime: string; bytes: Uint8Array }) => Promise<string>
+}
+
+/** The files of these families that the design system holds, as faces a mail can name. A file goes into the library once: a changed one has a new id. */
+export async function readBrandFonts(families: string[], deps: BrandFontDeps): Promise<EmailFontFamily[]> {
+  const wanted = new Map(families.map((f) => [f.toLowerCase(), f]))
+  const { assets } = fontList.parse(await deps.run('brand.design_asset_list', {}))
+  const out = new Map<string, EmailFontFamily>()
+  for (const a of assets) {
+    const family = a.kind === 'font' ? wanted.get(a.name.toLowerCase()) : undefined
+    if (!family) continue
+    const name = `Brand font: ${a.name} ${a.weight ?? '400'} (${a.id.slice(0, 8)})`
+    let url = await deps.kept(name)
+    if (!url) {
+      const { font } = fontAnswer.parse(await deps.run('brand.design_asset_get', { name: a.id }))
+      url = await deps.keep({ name, mime: font.mime, bytes: new Uint8Array(Buffer.from(font.dataB64, 'base64')) })
+    }
+    const face = { weight: a.weight ?? '400', style: a.style ?? ('normal' as const), unicodeRange: null, url, format: 'woff2' }
+    out.set(family, { family, faces: [...(out.get(family)?.faces ?? []), face] })
+  }
+  return [...out.values()]
 }
 
 const pictureAnswer = z.object({ image: z.object({ mime: z.string(), dataB64: z.string() }) })

@@ -1,7 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
+import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { coworkerPrincipal } from '$lib/kernel/principals'
 import type { ToolContext } from '$lib/kernel/types'
+import { prepareAvatar } from '$lib/server/profile/avatar'
 import { sharedTestDriveStore } from '$lib/server/drive-files/test-store'
 import { coworkersOnPostgres, type Coworker, type CoworkersHarness, type Person } from './events-fixtures'
 
@@ -392,15 +394,17 @@ describe.skipIf(!url)('the co-workers tools on the kernel registry (Postgres, si
       expect(tool('coworkers.event_subscriptions_set')).toMatchObject({ auditClass: 'mutate', permission: { roles: ['admin', 'agent'] } })
       const cw = await approved<{ id: string }>('coworkers.create', { template_id: 'marketing-manager', name: 'Mara' }, ownerCtx)
 
+      const kinds = (...on: string[]) => ['channel_message', 'shared_mail', 'task_overdue', 'calendar', 'crm'].map((kind) => ({ kind, on: on.includes(kind) }))
+      // Every source is off until an admin switches it on.
       const off = await exec('coworkers.event_subscriptions_get', { user_id: cw.id }, memberCtx)
-      expect(off).toMatchObject({ userId: cw.id, kinds: [{ kind: 'channel_message', on: false }] })
+      expect(off).toMatchObject({ userId: cw.id, kinds: kinds(), dailyRunLimit: 20, runsToday: 0 })
       // The per-co-worker hourly limit is gone (routing: one call per message).
       expect(off).not.toHaveProperty('hourlyLimit')
 
       await expect(exec('coworkers.event_subscriptions_set', { user_id: cw.id, event_kinds: ['channel_message'] }, memberCtx)).rejects.toMatchObject({ code: 'permission_denied' })
       await expect(exec('coworkers.event_subscriptions_set', { user_id: cw.id, event_kinds: ['mail'] }, ownerCtx)).rejects.toMatchObject({ code: 'invalid_input' })
       const on = await exec('coworkers.event_subscriptions_set', { user_id: cw.id, event_kinds: ['channel_message'] }, ownerCtx)
-      expect(on).toMatchObject({ kinds: [{ kind: 'channel_message', on: true }] })
+      expect(on).toMatchObject({ kinds: kinds('channel_message') })
       expect((await h.operator`select event_kind from mod_coworkers.coworker_event_subscription where coworker_user_id = ${cw.id}`).map((r) => r.event_kind)).toEqual(['channel_message'])
 
       // What it heard is counted, skipped ones included (visible, never a silent drop): a route the router skipped, as it stores one.
@@ -417,28 +421,20 @@ describe.skipIf(!url)('the co-workers tools on the kernel registry (Postgres, si
       expect(counted.lastDay).toMatchObject({ skipped_author_cap: 1 })
       await h.operator`delete from mod_coworkers.coworker_event_route where id = ${route!.id}`
 
-      expect(await exec('coworkers.event_subscriptions_set', { user_id: cw.id, event_kinds: [] }, ownerCtx)).toMatchObject({ kinds: [{ kind: 'channel_message', on: false }] })
+      expect(await exec('coworkers.event_subscriptions_set', { user_id: cw.id, event_kinds: [] }, ownerCtx)).toMatchObject({ kinds: kinds() })
       await expect(exec('coworkers.event_subscriptions_get', { user_id: 'nobody' }, memberCtx)).rejects.toMatchObject({ code: 'not_found' })
     })
   })
 
-  /** A square lossless WebP header of the given size. */
-  function webp(width = 256, height = width): Uint8Array {
-    const b = new Uint8Array(64)
-    const put = (at: number, t: string) => [...t].forEach((c, i) => (b[at + i] = c.charCodeAt(0)))
-    put(0, 'RIFF')
-    put(8, 'WEBP')
-    put(12, 'VP8L')
-    const bits = (width - 1) | ((height - 1) << 14)
-    b.set([0x2f, bits & 0xff, (bits >> 8) & 0xff, (bits >> 16) & 0xff, (bits >>> 24) & 0xff], 20)
-    return b
-  }
+  /** A one-colour WebP picture of the given size. */
+  const webp = async (width = 256, height = width): Promise<Uint8Array> =>
+    new Uint8Array(await sharp({ create: { width, height, channels: 3, background: '#4060a0' } }).webp().toBuffer())
   const b64 = (b: Uint8Array) => Buffer.from(b).toString('base64')
 
   describe('multi-manager and avatar tool inputs (WS6)', () => {
     it('coworkers.create and coworkers.update accept reports_to_user_ids, avatar_preset, and avatar_sha256', async () => {
       // A stored avatar (its hash is what coworkers.update accepts).
-      const { sha256: SHA } = await exec<{ sha256: string }>('coworkers.avatar_upload', { image_base64: b64(webp(300)), mime: 'image/webp' }, ownerCtx)
+      const { sha256: SHA } = await exec<{ sha256: string }>('coworkers.avatar_upload', { image_base64: b64(await webp(300)), mime: 'image/webp' }, ownerCtx)
       const cw = await approved<Record<string, unknown>>(
         'coworkers.create',
         { template_id: 'designer', name: 'Dana', reports_to_user_ids: [ari.id, mo.id], avatar_preset: 'prism' },
@@ -476,27 +472,30 @@ describe.skipIf(!url)('the co-workers tools on the kernel registry (Postgres, si
 
     it('stores a valid square WebP and returns a hash coworkers.update accepts', async () => {
       await h.setMode('ask')
-      const bytes = webp()
+      const bytes = await webp()
       const out = await exec<{ sha256: string; image: string }>('coworkers.avatar_upload', { image_base64: b64(bytes), mime: 'image/webp' }, ownerCtx)
-      const sha = createHash('sha256').update(bytes).digest('hex')
+      // The hash names the picture as the core stores it (its own WebP encoding).
+      const stored = await prepareAvatar(bytes, 'image/webp')
+      if (!stored.ok) throw new Error(stored.error)
+      const sha = createHash('sha256').update(stored.webp).digest('hex')
       expect(out).toEqual({ sha256: sha, image: `/api/people/avatar/${sha}` })
       const cw = await approved<Record<string, unknown>>('coworkers.create', { template_id: 'designer', name: 'Dana', avatar_sha256: out.sha256 }, ownerCtx)
       expect(cw.image).toBe(`/api/people/avatar/${sha}`)
     })
 
     it('refuses members, bad base64, non-WebP and non-square or too-small pictures', async () => {
-      await expect(exec('coworkers.avatar_upload', { image_base64: b64(webp()), mime: 'image/webp' }, memberCtx)).rejects.toMatchObject({ code: 'permission_denied' })
+      await expect(exec('coworkers.avatar_upload', { image_base64: b64(await webp()), mime: 'image/webp' }, memberCtx)).rejects.toMatchObject({ code: 'permission_denied' })
       await expect(exec('coworkers.avatar_upload', { image_base64: 'not base64!', mime: 'image/webp' }, ownerCtx)).rejects.toMatchObject({ code: 'invalid_input' })
       await expect(exec('coworkers.avatar_upload', { image_base64: b64(new Uint8Array(80).fill(1)), mime: 'image/webp' }, ownerCtx)).rejects.toMatchObject({
         code: 'invalid_input',
-        message: expect.stringContaining('not a WebP'),
+        message: expect.stringContaining('not a readable image/webp'),
       })
-      await expect(exec('coworkers.avatar_upload', { image_base64: b64(webp(256, 128)), mime: 'image/webp' }, ownerCtx)).rejects.toMatchObject({
+      await expect(exec('coworkers.avatar_upload', { image_base64: b64(await webp(256, 128)), mime: 'image/webp' }, ownerCtx)).rejects.toMatchObject({
         code: 'invalid_input',
         message: expect.stringContaining('square'),
       })
-      await expect(exec('coworkers.avatar_upload', { image_base64: b64(webp(32)), mime: 'image/webp' }, ownerCtx)).rejects.toMatchObject({ code: 'invalid_input' })
-      await expect(exec('coworkers.avatar_upload', { image_base64: b64(webp()), mime: 'image/png' }, ownerCtx)).rejects.toMatchObject({ code: 'invalid_input' })
+      await expect(exec('coworkers.avatar_upload', { image_base64: b64(await webp(32)), mime: 'image/webp' }, ownerCtx)).rejects.toMatchObject({ code: 'invalid_input' })
+      await expect(exec('coworkers.avatar_upload', { image_base64: b64(await webp()), mime: 'image/png' }, ownerCtx)).rejects.toMatchObject({ code: 'invalid_input' })
     })
   })
 })

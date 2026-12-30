@@ -22,8 +22,8 @@ vi.mock('$lib/server/llm/slots', async (orig) => {
  * coworkers bundle's start(ctx) listening on Messages' live hub (both from their signed bundles,
  * events-fixtures.ts), the core's registry posting the reply as the co-worker, the core's
  * agent-runtime host (scripted). Channels are private with this test's people and co-workers: a
- * public channel is heard by every spec process, whose co-workers (switched on for events, the
- * kind enforced) would answer there too. Which message asks whom (coworkerTriggerFor, threadRootOf: pure)
+ * public channel is heard by every spec process, whose co-workers (switched on for
+ * events) would take it up too. Which message asks whom (coworkerTriggerFor, threadRootOf: pure)
  * is the module's own and specced in hikaru90/ee-mod-coworkers.
  */
 

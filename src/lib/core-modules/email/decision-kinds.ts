@@ -90,42 +90,92 @@ export const emailMailSpam = defineDecisionKind<SpamDecisionInput, 'wanted' | 's
 
 // ─── Marketing mail: the builder's closed-set questions (Owlery's builder, 2026-12-10) ──────────
 
-/** One position of an email being composed from a description: which library section comes there. */
+// How the AI builds an email (platform/design/compose-plan.ts): the decision model says what kind of email it is and
+// what the request states; the sections and their order follow from the answers.
+
+export const COMPOSE_KINDS = ['news', 'newsletter', 'invitation', 'offer', 'welcome', 'letter'] as const
+export type ComposeKind = (typeof COMPOSE_KINDS)[number]
+
+export const emailComposeKind = defineDecisionKind<{ description: string }, ComposeKind>({
+  id: 'email.compose_kind',
+  module: 'email',
+  title: 'What kind of marketing email is this?',
+  instructions: 'The state is what a person asked for when they wanted a marketing email written. Say which kind of email it is.',
+  choices: COMPOSE_KINDS,
+  criteria: {
+    news: 'One piece of news for many readers: something new, a change, an announcement, a notice.',
+    newsletter: 'A regular round-up of several separate stories or updates.',
+    invitation: 'Asks the reader to come to something: an event, a webinar, a party, a visit, an appointment.',
+    offer: 'Something to buy or book at a special price or for a limited time: a sale, a discount, a voucher.',
+    welcome: 'The first email to somebody who just signed up, subscribed or became a customer.',
+    letter: 'A personal letter written by one person in their own name: thanks, an apology, season’s greetings, a personal request.',
+  },
+  status: 'enforced',
+  lowConfidence: 0,
+  task: 'email.owl_compose_plan',
+  state: (i) => i.description,
+  logInput: () => ({}),
+})
+
+/** What a request may state, each needed by a section that must not be filled with something made up. */
+export const COMPOSE_FACTS = {
+  points: 'three or more separate things to tell, each one named (features, steps, reasons, topics or stories)',
+  date: 'the calendar day on which something takes place',
+  quote: 'the exact words somebody said, together with who said them',
+  numbers: 'three or more figures that are the news themselves (amounts, percentages, counts)',
+  sender: 'the name of the person who signs the email',
+  action: 'something the reader should do next (open a link, sign up, buy, book, reply, read more, have a look)',
+} as const
+export type ComposeFact = keyof typeof COMPOSE_FACTS
+
+export type ComposeStatedInput = {
+  description: string
+  /** What is looked for in the request, in words. */
+  what: string
+  /** Its name in the decision log. */
+  about: string
+}
+
+export const emailComposeStated = defineDecisionKind<ComposeStatedInput, 'stated' | 'missing'>({
+  id: 'email.compose_stated',
+  module: 'email',
+  title: 'Does the request for an email state this?',
+  instructions:
+    'The state is what a person asked for when they wanted a marketing email written. Say whether the request itself states what the choices name. Only what is written there counts, not what such an email could also contain.',
+  choices: [],
+  criteria: {},
+  offer: (i) => ({ stated: `The request states ${i.what}.`, missing: `The request does not state ${i.what}; it would have to be made up.` }),
+  status: 'enforced',
+  lowConfidence: 0,
+  task: 'email.owl_compose_plan',
+  state: (i) => i.description,
+  logInput: (i) => ({ about: i.about }),
+})
+
 export type ComposeSectionInput = {
   /** What the person asked for (their words). */
   description: string
-  /** The 1-based position being filled. */
-  position: number
-  /** The sections already chosen for the positions before it (names, in order). */
-  chosen: string[]
-  /** The sections that may come here: key → "name — description; content: slots". */
+  /** The company's own sections: key → "name — description; content: slots". */
   catalog: Record<string, string>
 }
 
-/** The choice that ends the email (offered from position 2 on). */
-export const COMPOSE_END = 'end'
+/** None of the company's own sections is asked for. */
+export const COMPOSE_NONE = 'none'
 
 export const emailComposeSection = defineDecisionKind<ComposeSectionInput, string>({
   id: 'email.compose_section',
   module: 'email',
-  title: 'Which section comes next in a composed marketing email?',
+  title: 'Which of the company’s own sections does this email call for?',
   instructions:
-    'A marketing email is being built from library sections, top to bottom, for the description in the state. Pick the section that belongs at the position named in the state, given the sections already chosen before it, or end the email when it is complete. A typical email has a header or logo, a heading, body text, one call to action and the legal footer (3 to 8 sections).',
+    'The state is what a person asked for when they wanted a marketing email written. The company saved a few sections of its own. Pick the one the request calls for, or none: only a section whose content the request talks about belongs in the email.',
   choices: [],
   criteria: {},
-  offer: (i) => i.catalog,
+  offer: (i) => ({ [COMPOSE_NONE]: 'The request does not talk about the content of any of these sections.', ...i.catalog }),
   status: 'enforced',
   lowConfidence: 0,
   task: 'email.owl_compose_plan',
-  state: (i) =>
-    [
-      '# What the email is for (the person’s words)',
-      i.description,
-      '',
-      `# Position to fill: ${i.position}`,
-      i.chosen.length ? `# Already chosen, in order: ${i.chosen.join(' → ')}` : '# Nothing chosen yet: this is the top of the email.',
-    ].join('\n'),
-  logInput: (i) => ({ position: i.position, chosen: i.chosen, offered: Object.keys(i.catalog) }),
+  state: (i) => i.description,
+  logInput: (i) => ({ offered: Object.keys(i.catalog) }),
 })
 
 /** One email design value read off a website: which of the site's values plays this role. */
@@ -158,4 +208,4 @@ export const emailDesignToken = defineDecisionKind<DesignTokenInput, string>({
   logInput: (i) => ({ url: i.url, token: i.token, offered: Object.keys(i.candidates) }),
 })
 
-export const EMAIL_DECISION_KINDS = [emailMailAction, emailMailReply, emailMailSpam, emailComposeSection, emailDesignToken]
+export const EMAIL_DECISION_KINDS = [emailMailAction, emailMailReply, emailMailSpam, emailComposeKind, emailComposeStated, emailComposeSection, emailDesignToken]

@@ -676,6 +676,8 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'members.get_my_backup_email',
   'members.get_my_appearance',
   'members.set_my_appearance',
+  'members.get_my_cursor_sharing',
+  'members.set_my_cursor_sharing',
   // Wish 1fa4af6f: a member's own language (null follows the company's).
   'members.get_my_language',
   'members.set_my_language',

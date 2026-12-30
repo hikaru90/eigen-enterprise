@@ -44,6 +44,14 @@ describe('the Owl library in the brand', () => {
     expect(doc.sections.at(-1)!.html).toContain('{{ unsubscribe_url }}')
   })
 
+  it('puts the studio’s sections on the left edge of the brand’s own parts', () => {
+    const part = { key: 'brand-text', name: 'Text', role: 'section' as const, description: '', html: '<table><tbody><tr><td style="padding:8px 32px;"><p>Hi</p></td></tr></tbody></table>' }
+    const brand: BrandEmail = { name: 'Ours', sections: [part], start: [part], cardRadius: null, rules: { always: [], never: [] }, voice: null, reservedColors: [] }
+    const steps = (b: BrandEmail | null) => owlLibrary(APP_DEFAULT_TOKENS, b).sections.find((x) => x.key === 'steps')!.html
+    expect(steps(null)).toContain('padding:20px 40px;')
+    expect(steps(brand)).toContain('padding:20px 32px;')
+  })
+
   it('makes every layout of sections the library has, in the brand, ending with the way out', () => {
     for (const layout of EMAIL_LAYOUT_KEYS) {
       const doc = newOwlDoc(tokens, null, { layout })

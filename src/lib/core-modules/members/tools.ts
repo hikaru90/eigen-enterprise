@@ -9,6 +9,7 @@ import type { GroupDeps } from '$lib/server/members/groups'
 import type { LanguageDeps } from '$lib/server/members/language'
 import type { OpenJoinDeps } from '$lib/server/members/open-join'
 import type { Actor, MemberDeps } from '$lib/server/members/service'
+import type { CursorSharingStore } from '$lib/server/presence/cursor-sharing'
 import { MEMBERS_MODULE_ID } from './manifest'
 
 /**
@@ -44,6 +45,7 @@ export type MembersToolDeps = {
   openJoinDeps?: () => Promise<OpenJoinDeps>
   backupEmail?: () => Promise<BackupEmailDeps>
   appearance?: () => Promise<AppearanceDeps>
+  cursorSharing?: () => Promise<CursorSharingStore>
   languageDeps?: () => Promise<LanguageDeps>
 }
 
@@ -80,6 +82,12 @@ const appearanceInput = z.object({ theme: z.enum(['light', 'dark', 'system']) })
 async function liveAppearance(): Promise<AppearanceDeps> {
   const { dbAppearance } = await import('$lib/server/members/appearance')
   return dbAppearance
+}
+const cursorSharingInput = z.object({ shared: z.boolean() }).strict()
+
+async function liveCursorSharing(): Promise<CursorSharingStore> {
+  const { cursorSharing } = await import('$lib/server/presence/cursor-sharing')
+  return cursorSharing()
 }
 const inviteInput = z.object({ email: z.email(), role: z.enum(['admin', 'member']) }).strict()
 const setRoleInput = z
@@ -190,6 +198,7 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
   const openJoinDeps = opts.openJoinDeps ?? liveOpenJoinDeps
   const backupEmail = opts.backupEmail ?? liveBackupEmail
   const appearance = opts.appearance ?? liveAppearance
+  const cursorSharing = opts.cursorSharing ?? liveCursorSharing
   const languageDeps = opts.languageDeps ?? liveLanguageDeps
   const language = () => import('$lib/server/members/language')
   const backup = () => import('$lib/server/auth/backup-email')
@@ -524,6 +533,34 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
         const userId = selfOf(ctx)
         await (await appearance()).set(userId, i.theme)
         return { appearance: { theme: i.theme } }
+      },
+    },
+    {
+      name: 'members.get_my_cursor_sharing',
+      module: MEMBERS_MODULE_ID,
+      summary:
+        'Whether colleagues on the same page see your own mouse movements (your menu at the foot of the sidebar → Disable mouse movement sharing). shared: true = they do, the default.',
+      auditClass: 'read',
+      inputSchema: listInput,
+      permission: { roles: ['admin', 'member'] },
+      handler: async (ctx) => ({ cursor: { shared: await (await cursorSharing()).get(selfOf(ctx)) } }),
+    },
+    {
+      name: 'members.set_my_cursor_sharing',
+      module: MEMBERS_MODULE_ID,
+      summary:
+        'Set whether colleagues on the same page see your own mouse movements: shared false disables it at once on every device. You still see theirs, and they still see which page you are on (messages.set_share_where).',
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      activity: (input: z.infer<typeof cursorSharingInput>) =>
+        input.shared ? fact('activity_members_cursor_sharing_on') : fact('activity_members_cursor_sharing_off'),
+      inputSchema: cursorSharingInput,
+      permission: { roles: ['admin', 'member'] },
+      handler: async (ctx, input) => {
+        const i = cursorSharingInput.parse(input)
+        const userId = selfOf(ctx)
+        await (await cursorSharing()).set(userId, i.shared)
+        return { cursor: { shared: i.shared } }
       },
     },
     {

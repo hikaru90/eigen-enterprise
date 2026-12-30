@@ -87,13 +87,26 @@ export type EmailFontAsset = { name: string; path: string; mime: string }
 const FORMATS: Record<string, string> = { 'font/woff2': 'woff2', 'font/woff': 'woff', 'font/ttf': 'truetype', 'font/otf': 'opentype' }
 
 /**
- * The files of the fonts these email values name. A family whose files cannot be had is logged and left to its
+ * The files of the fonts these email values name: uploaded for email, else the design system's own, else the box's copies. A family whose files cannot be had is logged and left to its
  * stack's installed fonts, as on the company's website: a mail never waits for a font.
  */
-export async function loadEmailFonts(tokens: Record<string, string>, source: EmailFontSource, assets: EmailFontAsset[]): Promise<EmailFontFamily[]> {
+export async function loadEmailFonts(tokens: Record<string, string>, source: EmailFontSource, assets: EmailFontAsset[], brand: (families: string[]) => Promise<EmailFontFamily[]> = async () => []): Promise<EmailFontFamily[]> {
   const families = [...new Set([tokens.font, tokens.headingFont].map((v) => (v ? primaryFamily(v) : null)).filter((f): f is string => f !== null))]
   const out: EmailFontFamily[] = []
+  const uploaded = (family: string) => assets.some((a) => a.name.trim().toLowerCase() === family.toLowerCase() && FORMATS[a.mime])
+  const open = families.filter((f) => !uploaded(f))
+  let ofBrand: EmailFontFamily[] = []
+  try {
+    if (open.length > 0) ofBrand = await brand(open)
+  } catch (err) {
+    console.error(`[email] the brand's own files of ${open.join(', ')} cannot be read; the fonts are looked for elsewhere`, err)
+  }
   for (const family of families) {
+    const fromBrand = ofBrand.find((f) => f.family === family)
+    if (fromBrand) {
+      out.push(fromBrand)
+      continue
+    }
     const own = assets.find((a) => a.name.trim().toLowerCase() === family.toLowerCase() && FORMATS[a.mime])
     if (own) {
       out.push({ family, faces: [{ weight: '100 900', style: 'normal', unicodeRange: null, url: own.path, format: FORMATS[own.mime]! }] })

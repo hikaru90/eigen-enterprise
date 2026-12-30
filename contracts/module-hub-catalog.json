@@ -1,5 +1,5 @@
 {
-  "coreApi": "1.27.0",
+  "coreApi": "1.28.0",
   "tools": [
     "agent.disable",
     "agent.enable",
@@ -623,6 +623,7 @@
     "members.get_company_language",
     "members.get_my_appearance",
     "members.get_my_backup_email",
+    "members.get_my_cursor_sharing",
     "members.get_my_language",
     "members.get_open_join",
     "members.group_create",
@@ -637,6 +638,7 @@
     "members.set_my_appearance",
     "members.set_my_backup_email",
     "members.set_my_called",
+    "members.set_my_cursor_sharing",
     "members.set_my_language",
     "members.set_my_name",
     "members.set_my_picture",
@@ -869,6 +871,9 @@
     "settings.plan_upgrade",
     "settings.privacy_mode_get",
     "settings.privacy_mode_set",
+    "settings.secret_add",
+    "settings.secret_delete",
+    "settings.secrets_list",
     "settings.update",
     "shell.attention",
     "substrate.app_remove",

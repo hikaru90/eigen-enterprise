@@ -69,8 +69,12 @@ export function liveOwlAi(): OwlAi {
   return new OwlAi(liveOwlAiDeps)
 }
 
-/** What the AI composes from: the company's own sections and the designed ones; the plain blocks only fill gaps by hand. */
-export const composeLibrary = (lib: Awaited<ReturnType<typeof builderLibrary>>) => [...lib.saved, ...lib.starters.filter((s) => s.group !== 'simple')]
+/** What the AI composes from: the company's own sections and the designed ones (the plain blocks only fill gaps by hand), and the brand's own email layout. */
+export const composeLibrary = (lib: Pick<Awaited<ReturnType<typeof builderLibrary>>, 'shell' | 'saved' | 'starters' | 'layout'>) => ({
+  shell: lib.shell,
+  library: [...lib.saved, ...lib.starters.filter((s) => s.group !== 'simple')],
+  layout: lib.layout,
+})
 
 /**
  * Everything the builder can add, in the email design: the library's sections (starters) and the
@@ -81,9 +85,12 @@ export async function builderLibrary(): Promise<{
   starters: Array<{ key: string; name: string; description: string; html: string; group: LibraryGroup }>
   saved: Array<{ key: string; name: string; description: string; html: string }>
   grounds: Ground[]
+  /** The sections of the brand's own email layout, top to bottom; empty without one. */
+  layout: string[]
 }> {
-  const [lib, brand, sections] = await Promise.all([emailPlatform().templates.owlLibrary(), emailPlatform().templates.brand(), mailDesign().listSections()])
+  const [lib, brand, sections, own] = await Promise.all([emailPlatform().templates.owlLibrary(), emailPlatform().templates.brand(), mailDesign().listSections(), emailPlatform().templates.brandEmail()])
   return {
+    layout: (own?.start ?? []).map((s) => s.key),
     shell: lib.shell.html,
     grounds: lib.grounds,
     starters: lib.sections.map((s) => ({ group: s.group, key: s.key, name: s.name, description: s.description, html: s.html })),

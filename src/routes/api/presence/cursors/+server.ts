@@ -7,7 +7,8 @@ import { cursorRooms, parsePoint, parseRoom, type CursorFrame, type CursorRooms 
  * GET ?room=/path is the room's live feed (SSE, `event: cursors` frames of
  * CursorFrame[]), company members only. POST { room, point } moves the
  * person's own cursor there — only from a room they have open, and only while
- * "Share where I am" is on (off: { shared: false }, nothing is sent). Cursors
+ * "Share where I am" is on and the person has not disabled mouse movement
+ * sharing (either: { shared: false }, nothing is sent). Cursors
  * are pointer plumbing, not company state (ui-parity: transport); who is on
  * which page is the CLI's messages.presence.
  */
@@ -17,6 +18,7 @@ export const _deps: {
   rooms: () => CursorRooms
   isMember: (userId: string) => Promise<boolean>
   sharesWhere: (userId: string) => Promise<boolean>
+  sharesCursor: (userId: string) => Promise<boolean>
 } = {
   rooms: cursorRooms,
   isMember: async (userId) => {
@@ -26,6 +28,10 @@ export const _deps: {
   sharesWhere: async (userId) => {
     const { presence } = await import('$lib/server/presence')
     return (await presence()).get(userId).shareWhere
+  },
+  sharesCursor: async (userId) => {
+    const { cursorSharing } = await import('$lib/server/presence/cursor-sharing')
+    return (await cursorSharing()).get(userId)
   },
 }
 
@@ -86,7 +92,8 @@ export const POST: RequestHandler = async ({ locals, request }) => {
   const rooms = _deps.rooms()
   // Membership was checked when the room was opened; a move from a room the person does not have open is refused.
   if (!rooms.inRoom(room, locals.user.id)) error(409, 'Open the room’s live feed before moving a cursor in it')
-  if (!(await _deps.sharesWhere(locals.user.id))) return json({ shared: false })
-  rooms.move(room, locals.user.id, cursorName(locals.user), point)
+  const userId = locals.user.id
+  if (!(await _deps.sharesWhere(userId)) || !(await _deps.sharesCursor(userId))) return json({ shared: false })
+  rooms.move(room, userId, cursorName(locals.user), point)
   return json({ shared: true })
 }

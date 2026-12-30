@@ -6039,5 +6039,9 @@
   "settings_secrets_copied": "Copied",
   "settings_secrets_delete": "Delete",
   "settings_secrets_delete_title": "Delete “{name}”?",
-  "settings_secrets_delete_body": "The assistant can no longer use it. Places where it is already set up keep working."
+  "settings_secrets_delete_body": "The assistant can no longer use it. Places where it is already set up keep working.",
+  "presence_cursor_off": "Disable mouse movement sharing",
+  "presence_cursor_save_failed": "Mouse movement sharing could not be changed: {reason}",
+  "activity_members_cursor_sharing_on": "Turned on sharing my mouse movements",
+  "activity_members_cursor_sharing_off": "Disabled sharing my mouse movements"
 }

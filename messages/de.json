@@ -6039,5 +6039,9 @@
   "settings_secrets_copied": "Kopiert",
   "settings_secrets_delete": "Löschen",
   "settings_secrets_delete_title": "„{name}“ löschen?",
-  "settings_secrets_delete_body": "Der Assistent kann es nicht mehr verwenden. Wo es schon eingerichtet ist, funktioniert es weiter."
+  "settings_secrets_delete_body": "Der Assistent kann es nicht mehr verwenden. Wo es schon eingerichtet ist, funktioniert es weiter.",
+  "presence_cursor_off": "Mausbewegungen nicht teilen",
+  "presence_cursor_save_failed": "Das Teilen der Mausbewegungen konnte nicht geändert werden: {reason}",
+  "activity_members_cursor_sharing_on": "Teilen meiner Mausbewegungen eingeschaltet",
+  "activity_members_cursor_sharing_off": "Teilen meiner Mausbewegungen ausgeschaltet"
 }

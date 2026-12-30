@@ -30,7 +30,7 @@ import { defaultEmailStore, type DomainRow, type EmailStore, type JobRow, type M
 import { normalizeEmail } from './suppression'
 import { emailBrandFromCssVars, withEmailDesign, type EmailBrand } from './templates/brand'
 import { mailAssetPath } from './design/asset-urls'
-import { readBrandEmail, type BrandEmail } from './design/brand-email'
+import { readBrandEmail, readBrandFonts, type BrandEmail } from './design/brand-email'
 import { loadEmailFonts } from './templates/email-fonts'
 import type { EmailLogo } from './templates/owl/library'
 import { TemplateService } from './templates/service'
@@ -942,7 +942,7 @@ export async function liveBaseBrand(): Promise<EmailBrand> {
   return emailBrandFromCssVars(cssVars && around ? { ...cssVars, '--background': around } : cssVars, await foundingCompanyName())
 }
 
-/** The files of the brand's fonts for a mail: the email asset library's own, else the box's copies. */
+/** The files of the brand's fonts for a mail: the email asset library's own, else the design system's, else the box's copies. */
 async function liveEmailFonts(tokens: Record<string, string>) {
   const [{ brandFontCache }, { fontSlug }, { defaultMailDesignStore }] = await Promise.all([
     import('$lib/server/brand-theme/font-cache'),
@@ -951,11 +951,32 @@ async function liveEmailFonts(tokens: Record<string, string>) {
   ])
   const cache = brandFontCache()
   const assets = (await defaultMailDesignStore().listAssets()).filter((a) => a.kind === 'font')
+  const { appKernel } = await import('$lib/server/boot')
+  const kernel = await appKernel()
+  const ofBrand = async (families: string[]) => {
+    if ((await kernel.activations.get('brand')) !== true || !kernel.registry.get('brand.design_asset_list')) return []
+    return readBrandFonts(families, {
+      run: (tool, input) => kernel.registry.execute(tool, input, EMAIL_SERVICE_CTX),
+      kept: async (name) => {
+        const a = assets.find((x) => x.name === name)
+        return a ? mailAssetPath(a.id) : null
+      },
+      keep: (file) => keepForBrand('font', file),
+    })
+  }
   return loadEmailFonts(
     tokens,
     { ensure: (f) => cache.ensure(f), recentlyFailed: (f) => cache.recentlyFailed(f), slug: fontSlug },
     assets.map((a) => ({ name: a.name, path: mailAssetPath(a.id), mime: a.mime })),
+    ofBrand,
   )
+}
+
+/** A file of the design system in the email asset library (the same bytes once); its path in an email. */
+async function keepForBrand(kind: 'image' | 'font', { name, mime, bytes }: { name: string; mime: string; bytes: Uint8Array }): Promise<string> {
+  const { mailDesign } = await import('./design/live')
+  const asset = await mailDesign().uploadAsset({ kind, name, filename: `${name}.${mime.split('/')[1]}`, bytes }, EMAIL_SERVICE_CTX.principal.id)
+  return asset.path
 }
 
 /** The company's design system for emails (design/brand-email.ts), its pictures kept in the email asset library. */
@@ -970,11 +991,7 @@ export async function liveBrandEmail(): Promise<BrandEmail | null> {
       return sets.some((set) => set.status === 'active' && !!set.design)
     },
     run: (tool, input) => kernel.registry.execute(tool, input, EMAIL_SERVICE_CTX),
-    keep: async ({ name, mime, bytes }) => {
-      const { mailDesign } = await import('./design/live')
-      const asset = await mailDesign().uploadAsset({ kind: 'image', name: `Brand: ${name}`, filename: `${name}.${mime.split('/')[1]}`, bytes }, EMAIL_SERVICE_CTX.principal.id)
-      return asset.path
-    },
+    keep: (file) => keepForBrand('image', { ...file, name: `Brand: ${file.name}` }),
   })
 }
 

@@ -60,6 +60,16 @@ export class CursorRooms {
     return true
   }
 
+  /** Takes the person's pointer off every page the others see it on (they stopped sharing it). */
+  hide(userId: string): void {
+    for (const [room, last] of this.#last) {
+      const prev = last.get(userId)
+      if (!prev) continue
+      last.delete(userId)
+      if (prev.point) this.#fanOut(room, userId, { userId, name: prev.name, point: null })
+    }
+  }
+
   #fanOut(room: string, from: string, frame: CursorFrame): void {
     for (const s of this.#subs.get(room) ?? []) if (s.userId !== from) s.send([frame])
   }

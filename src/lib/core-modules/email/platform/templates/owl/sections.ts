@@ -34,6 +34,9 @@ const TABLE = 'role="presentation" cellpadding="0" cellspacing="0" border="0"'
 const INK = 'color:#111111;'
 const inkToken = 'data-owl-token="color:foreground"'
 
+/** The space left and right of every section's content (its padding below), in px. */
+export const SECTION_INSET = 40
+
 /** A section: one root table, one cell with the padding. */
 function section(key: string, padding: string, inner: string): string {
   return `<table ${TABLE} data-owl-component="${key}" data-owl-role="section" width="100%" style="text-align:left;${INK}" ${inkToken}><tbody><tr><td class="owl-pad" style="padding:${padding};${INK}" ${inkToken}>${inner}</td></tr></tbody></table>`

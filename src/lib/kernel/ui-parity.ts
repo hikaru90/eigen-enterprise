@@ -721,6 +721,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/profile PUT': tool('members.set_my_name'),
   '/api/profile/avatar POST': tool('members.set_my_picture'),
   '/api/profile/appearance PUT': tool('members.set_my_appearance'),
+  '/api/profile/cursor-sharing PUT': tool('members.set_my_cursor_sharing'),
 
   // ─── Settings and the kernel ──────────────────────────────────────────────
   '/(nucleus)/settings ?/backupRemove': tool('members.remove_my_backup_email'),

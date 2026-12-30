@@ -57,6 +57,7 @@ describe('the company modules’ data in the export (U2 D7)', () => {
         },
         {
           catalog: async () => ({}),
+          privateColumns: async () => ({}),
           vectorColumns: async () => ({}),
           rows: async function* () {},
           files: () =>

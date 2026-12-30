@@ -25,7 +25,7 @@ export type MailDesignToolDeps = {
   design?: () => MailDesignService
   platform?: () => EmailPlatform
   ai?: () => OwlAi
-  library?: () => Promise<{ shell: string; starters: Array<{ key: string; name: string; description: string; html: string; group: LibraryGroup }>; saved: Array<{ key: string; name: string; description: string; html: string }> }>
+  library?: () => Promise<{ shell: string; starters: Array<{ key: string; name: string; description: string; html: string; group: LibraryGroup }>; saved: Array<{ key: string; name: string; description: string; html: string }>; layout: string[] }>
   infer?: () => Promise<InferDeps>
 }
 
@@ -349,7 +349,7 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
       name: 'email.template_ai_compose',
       module: EMAIL_MODULE_ID,
       summary:
-        'Compose a whole builder email from a description: the decision model picks the sections top to bottom from the library (starters and saved sections), the AI writes their copy, subject and preheader. Into an existing builder email (id: its sections are replaced) or a new one (name). pictures: asset paths (email.asset_list) to show in it, in order. Saved; returns the email id and its sections.',
+        'Compose a whole builder email from a description: the decision model says what kind of email it is (news, newsletter, invitation, offer, welcome, letter) and what the description states (separate points, a date, a quote, figures, who signs, what to do); from that it gets its sections, in the brand’s own email layout when there is one; the AI writes the copy, subject and preheader. Nothing the description does not state is made up: name the date, the link and the sender when the email needs them. Into an existing builder email (id: its sections are replaced) or a new one (name). pictures: asset paths (email.asset_list) to show in it, in order. Saved; returns the email id and its sections.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: () => fact('activity_email_template_ai_compose'),
@@ -361,9 +361,9 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
         const target = i.id
           ? await owlTemplate(i.id)
           : await owlTemplate((await p.templates.createTemplate({ name: i.name!, layoutId: null, format: 'owl', description: i.description }, ctx.principal.id)).id)
-        const lib = await library()
+        const [lib, { composeLibrary }] = await Promise.all([library(), import('./ai-live')])
         const out = await (await ai()).compose(
-          { description: i.description, templateName: target.t.name, subject: target.t.subject, shell: lib.shell, library: [...lib.saved, ...lib.starters.filter((s) => s.group !== 'simple')], ...(i.pictures ? { pictures: i.pictures } : {}) },
+          { description: i.description, templateName: target.t.name, subject: target.t.subject, ...composeLibrary(lib), ...(i.pictures ? { pictures: i.pictures } : {}) },
           { userId: ctx.principal.id },
         )
         const doc = { ...out.doc, preheader: out.preheader ?? out.doc.preheader ?? '' }
