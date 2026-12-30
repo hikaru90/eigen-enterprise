@@ -81,7 +81,7 @@ const takeInput = z.object({ person: PERSON, url: z.string().min(1).max(4096).op
 const requestInput = z.object({ url: z.string().min(1).max(4096), reason: z.string().max(500) }).strict()
 const signOutInput = z.object({ site: z.string().min(1).max(253).optional() }).strict()
 /** The operations passed to the running worker as they are (it checks their input). */
-const PASSED = new Set(['read', 'click', 'type', 'choose', 'upload', 'download', 'frame', 'input'])
+const PASSED = new Set(['read', 'inspect', 'click', 'type', 'choose', 'upload', 'download', 'frame', 'input'])
 
 export class BrowserService {
   private readonly d: BrowserServiceDeps

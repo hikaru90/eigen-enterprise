@@ -12,6 +12,7 @@ class FakePage {
   password = ''
   type = 'text'
   filled: string[] = []
+  facts = { role: 'textbox', name: 'Note', tag: 'input', type: 'text', href: '', form: null, clickPosts: false, enterPosts: false, near: 'a' }
   handlers = new Map<string, (arg: never) => void>()
   frame = { url: () => this.at, locator: () => ({ evaluateAll: async (_fn: unknown, was?: string[]) => {
     if (was) return void (this.password = was[0]!)
@@ -35,6 +36,7 @@ class FakePage {
     this.handlers.get('framenavigated')?.(this.frame as never)
   }
   locator = () => ({
+    evaluate: async () => ({ ...this.facts }),
     getAttribute: async () => this.type,
     fill: async (text: string) => void this.filled.push(text),
     click: async () => undefined,
@@ -70,6 +72,8 @@ async function start(sendFails = false) {
   return { worker, page, sent, profile }
 }
 const PAGE = 'https://portal.example/'
+const MARK = 'a'.repeat(64)
+const seen = async (w: BrowserWorker, ref: string) => ((await w.run('inspect', { page: PAGE, ref })) as { seen: string }).seen
 const typed = { person: 'p1', events: [{ type: 'text', text: 'hunter2' }] }
 
 describe('while a person has control', () => {
@@ -80,9 +84,10 @@ describe('while a person has control', () => {
     for (const [op, body] of [
       ['read', {}],
       ['open', { url: 'https://other.example/' }],
-      ['click', { page: PAGE, ref: 'e1' }],
-      ['type', { page: PAGE, ref: 'e1', text: 'x' }],
-      ['choose', { page: PAGE, ref: 'e1', option: 'x' }],
+      ['inspect', { page: PAGE, ref: 'e1' }],
+      ['click', { page: PAGE, ref: 'e1', seen: MARK }],
+      ['type', { page: PAGE, ref: 'e1', seen: MARK, text: 'x' }],
+      ['choose', { page: PAGE, ref: 'e1', seen: MARK, option: 'x' }],
       ['upload', { page: PAGE, ref: 'e1', name: 'a', mime: '', data: '' }],
       ['download', {}],
       ['sign-out', { site: 'portal.example' }],
@@ -145,15 +150,29 @@ describe('the co-worker', () => {
   it('fills no password field', async () => {
     const { worker, page } = await start()
     page.type = 'PASSWORD'
-    await expect(worker.run('type', { page: PAGE, ref: 'e2', text: 'x' })).rejects.toMatchObject({ status: 403 })
+    await expect(worker.run('type', { page: PAGE, ref: 'e2', seen: await seen(worker, 'e2'), text: 'x' })).rejects.toMatchObject({ status: 403 })
     expect(page.filled).toEqual([])
   })
 
   it('acts only on the page it read (an approval may come after the page changed)', async () => {
     const { worker, page } = await start()
-    await expect(worker.run('type', { page: 'https://portal.example/old', ref: 'e2', text: 'x' })).rejects.toMatchObject({ type: BROWSER_PROBLEM.element })
+    await expect(worker.run('type', { page: 'https://portal.example/old', ref: 'e2', seen: await seen(worker, 'e2'), text: 'x' })).rejects.toMatchObject({ type: BROWSER_PROBLEM.element })
     expect(page.filled).toEqual([])
-    await worker.run('type', { page: PAGE, ref: 'e2', text: 'x' })
+    await worker.run('type', { page: PAGE, ref: 'e2', seen: await seen(worker, 'e2'), text: 'x' })
+    expect(page.filled).toEqual(['x'])
+  })
+})
+
+describe('an act on a judged element', () => {
+  it('is refused when the element became another one; the text around it may change', async () => {
+    const { worker, page } = await start()
+    const mark = await seen(worker, 'e2')
+    page.facts.near = 'a minute later'
+    await worker.run('type', { page: PAGE, ref: 'e2', seen: mark, text: 'x' })
+    page.facts.name = 'Delete everything'
+    for (const [op, more] of [['click', {}], ['type', { text: 'y' }], ['choose', { option: 'y' }]] as const) {
+      await expect(worker.run(op, { page: PAGE, ref: 'e2', seen: mark, ...more }), op).rejects.toMatchObject({ type: BROWSER_PROBLEM.element })
+    }
     expect(page.filled).toEqual(['x'])
   })
 })

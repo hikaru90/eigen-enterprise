@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { basename, join } from 'node:path'
 import type { BrowserContext, CDPSession, Cookie, Download, Locator, Page } from 'playwright-core'
 import { z } from 'zod'
+import { elementFacts, seenMark, type ElementFacts } from './element.ts'
 import { CHROMIUM_EXECUTABLE, PLAYWRIGHT_CORE } from '../capabilities.ts'
 
 /**
@@ -59,6 +60,8 @@ export type BrowserInputEvent = z.infer<typeof inputEvent>
 
 /** The address the co-worker read the ref on: an act that waited for an approval must not land on another page. */
 const seenOn = z.string().min(1).max(4096)
+/** The element as `inspect` judged it: an act on anything else is refused. */
+const seen = z.string().regex(/^[0-9a-f]{64}$/)
 const siteHost = z.string().min(1).max(253).regex(/^[a-z0-9.-]+$/)
 /** A site a person signed in to in this profile (sites.json). */
 export const signedInSite = z.object({ host: siteHost, at: z.string().max(40), by: person }).strict()
@@ -68,9 +71,10 @@ export type SignedInSite = z.infer<typeof signedInSite>
 const OPS = {
   open: z.object({ url: z.string().min(1).max(4096) }).strict(),
   read: z.object({ offset: z.number().int().min(0).optional() }).strict(),
-  click: z.object({ page: seenOn, ref }).strict(),
-  type: z.object({ page: seenOn, ref, text: z.string().max(20_000), submit: z.boolean().optional() }).strict(),
-  choose: z.object({ page: seenOn, ref, option: z.string().min(1).max(500) }).strict(),
+  inspect: z.object({ page: seenOn, ref }).strict(),
+  click: z.object({ page: seenOn, ref, seen }).strict(),
+  type: z.object({ page: seenOn, ref, seen, text: z.string().max(20_000), submit: z.boolean().optional() }).strict(),
+  choose: z.object({ page: seenOn, ref, seen, option: z.string().min(1).max(500) }).strict(),
   upload: z.object({ page: seenOn, ref, name: z.string().min(1).max(255), mime: z.string().max(255), data: z.string() }).strict(),
   download: z.object({ ref: ref.optional() }).strict(),
   take: z.object({ person }).strict(),
@@ -173,9 +177,11 @@ export class BrowserWorker {
         return this.act((x) => this.open(x), i as z.infer<typeof OPS.open>)
       case 'read':
         return this.act((x) => this.view(x.offset), i as z.infer<typeof OPS.read>)
+      case 'inspect':
+        return this.act((x) => this.inspect(x), i as z.infer<typeof OPS.inspect>)
       case 'click':
         return this.act(async (x) => {
-          this.samePage(x.page)
+          await this.sameElement(x)
           await this.on(x.ref, (l) => l.click({ timeout: ACT_TIMEOUT_MS }))
           return this.settledView()
         }, i as z.infer<typeof OPS.click>)
@@ -183,7 +189,7 @@ export class BrowserWorker {
         return this.act((x) => this.type(x), i as z.infer<typeof OPS.type>)
       case 'choose':
         return this.act(async (x) => {
-          this.samePage(x.page)
+          await this.sameElement(x)
           await this.on(x.ref, (l) => l.selectOption({ label: x.option }, { timeout: ACT_TIMEOUT_MS }))
           return this.settledView()
         }, i as z.infer<typeof OPS.choose>)
@@ -231,6 +237,17 @@ export class BrowserWorker {
     if (this.current().url() !== url) throw new BrowserProblem(409, BROWSER_PROBLEM.element, 'the browser shows another page than the one you name; read it again and use the url and refs it gives')
   }
 
+  /** What the element really is, and the mark an act on it must carry. */
+  private async inspect(i: { page: string; ref: string }): Promise<{ facts: ElementFacts; seen: string }> {
+    this.samePage(i.page)
+    const facts = await this.on(i.ref, (l) => l.evaluate(elementFacts, undefined, { timeout: ACT_TIMEOUT_MS }))
+    return { facts, seen: seenMark(facts) }
+  }
+
+  private async sameElement(i: { page: string; ref: string; seen: string }): Promise<void> {
+    if ((await this.inspect(i)).seen !== i.seen) throw new BrowserProblem(409, BROWSER_PROBLEM.element, `${i.ref} changed since it was checked; read the page again`)
+  }
+
   private async open(i: { url: string }): Promise<PageView> {
     const url = webUrl(i.url)
     const page = this.page ?? (await this.ctx.newPage())
@@ -254,8 +271,8 @@ export class BrowserWorker {
     }
   }
 
-  private async type(i: { page: string; ref: string; text: string; submit?: boolean }): Promise<PageView> {
-    this.samePage(i.page)
+  private async type(i: { page: string; ref: string; seen: string; text: string; submit?: boolean }): Promise<PageView> {
+    await this.sameElement(i)
     await this.on(i.ref, async (l) => {
       if ((await l.getAttribute('type', { timeout: ACT_TIMEOUT_MS }))?.toLowerCase() === 'password') {
         throw new BrowserProblem(403, BROWSER_PROBLEM.invalid, 'that is a password field: only a person fills it. Ask for a sign-in instead.')
