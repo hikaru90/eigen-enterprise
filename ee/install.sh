@@ -204,8 +204,9 @@ signed "$WORK/$CHROMIUM" "$CHROMIUM"
 # One directory, replaced whole when the revision changes (ee/src/capabilities.ts points workloads at
 # $CAPABILITY/chrome-headless-shell). Its system libraries come from the packed playwright-core's
 # install-deps (Playwright's own per-distro package list, apt); every library must then resolve.
+# playwright-core stays next to it: ee drives the co-workers' browser with it (ee/src/browser/worker.ts).
 CAPABILITY="/opt/ee/capabilities/chromium"
-if [ ! -x "$CAPABILITY/chrome-headless-shell" ] || [ "$(cat "$CAPABILITY/REVISION" 2>/dev/null)" != "$CHROMIUM_REVISION" ]; then
+if [ ! -x "$CAPABILITY/chrome-headless-shell" ] || [ ! -d "$CAPABILITY/playwright-core" ] || [ "$(cat "$CAPABILITY/REVISION" 2>/dev/null)" != "$CHROMIUM_REVISION" ]; then
   rm -rf "$WORK/chromium" && mkdir -p "$WORK/chromium"
   tar -xzf "$WORK/$CHROMIUM" -C "$WORK/chromium" --no-same-owner
   "$RUNTIME/bin/node" "$WORK/chromium/playwright-core/cli.js" install-deps chromium-headless-shell >/dev/null \
@@ -215,6 +216,7 @@ if [ ! -x "$CAPABILITY/chrome-headless-shell" ] || [ "$(cat "$CAPABILITY/REVISIO
   mkdir -p /opt/ee/capabilities
   rm -rf "$CAPABILITY.partial" && mkdir -p "$CAPABILITY.partial"
   cp -a "$WORK/chromium/browser/." "$CAPABILITY.partial/"
+  cp -a "$WORK/chromium/playwright-core" "$CAPABILITY.partial/playwright-core"
   cp "$WORK/chromium/REVISION" "$CAPABILITY.partial/REVISION"
   chmod 0755 "$CAPABILITY.partial"
   rm -rf "$CAPABILITY" && mv "$CAPABILITY.partial" "$CAPABILITY"

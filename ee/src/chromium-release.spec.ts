@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { CHROMIUM_EXECUTABLE } from './capabilities.ts'
+import { CHROMIUM_EXECUTABLE, PLAYWRIGHT_CORE } from './capabilities.ts'
 
 /**
  * The headless Chromium capability (brand site capture, plan/phase-substrate.md §3.3).
@@ -50,6 +50,11 @@ describe('the pinned headless Chromium', () => {
   it('install.sh puts the executable where ee points the workloads', () => {
     expect(CHROMIUM_EXECUTABLE).toBe('/opt/ee/capabilities/chromium/chrome-headless-shell')
     expect(installSh).toContain('CAPABILITY="/opt/ee/capabilities/chromium"')
+    // The co-workers' browser is driven with the packed playwright-core; a server that has the same
+    // Chromium without it (installed before) gets it with the next update.
+    expect(PLAYWRIGHT_CORE).toBe('/opt/ee/capabilities/chromium/playwright-core')
+    expect(installSh).toContain('[ ! -d "$CAPABILITY/playwright-core" ]')
+    expect(installSh).toContain('cp -a "$WORK/chromium/playwright-core" "$CAPABILITY.partial/playwright-core"')
   })
 
   it('the release workflow publishes the packs for both CPUs', () => {

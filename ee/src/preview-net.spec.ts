@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ensurePreviewNet, forwarderScript, nftRuleset, parseResolvers, PREVIEW_NFT, PREVIEW_RESOLV } from './preview-net.ts'
+import { BROWSER_LINK, ensurePreviewNet, ensureSandboxNet, forwarderScript, nftRuleset, parseResolvers, PREVIEW_NFT, PREVIEW_RESOLV } from './preview-net.ts'
 import { PreviewBox } from './preview-test-box.ts'
 
 describe('preview network (isolation for Drive app previews)', () => {
@@ -25,6 +25,18 @@ describe('preview network (isolation for Drive app previews)', () => {
     expect(r).toContain('type filter hook forward priority -10; policy drop;')
     expect(r).toContain('ip saddr 10.237.0.0/30 oifname != "ee-pv0" masquerade')
     expect(() => nftRuleset([])).toThrow(/DNS server/)
+  })
+
+  it('the co-workers’ browser has a link of its own under the same limits: DNS and the internet, never the box or a private range', async () => {
+    const r = nftRuleset(['9.9.9.9'])
+    const host = BROWSER_LINK.hostIf
+    expect(host).not.toBe('ee-pv0')
+    expect(r).toContain(`iifname "${host}" ct state established,related accept`)
+    expect(r).toContain(`iifname "${host}" drop`)
+    expect(r).toContain(`iifname "${host}" meta nfproto ipv4 accept`)
+    const box = new PreviewBox()
+    await ensureSandboxNet(box, BROWSER_LINK)
+    expect(box.commands.map((c) => c.join(' '))).toContain(`ip netns add ${BROWSER_LINK.netns}`)
   })
 
   it('creates the namespace and veth pair once, (re)applies addresses, routes, forwarding and the table', async () => {

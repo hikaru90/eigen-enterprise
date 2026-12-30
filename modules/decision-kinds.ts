@@ -1,4 +1,5 @@
 import { brainEntitySame, GRAPH_EXTRACTION_DECISION_KINDS } from '$lib/server/brain/graph/decision-kinds'
+import { browserStepCommits } from '../src/lib/core-modules/orchestrator/browser/step'
 import { DATE_DECISION_KINDS } from '../src/lib/server/dates/decision-kinds'
 import { brainEntityDuplicate } from '$lib/server/brain/graph/dedupe-kind'
 import { WIKI_DECISION_KINDS } from '$lib/server/brain/wiki/decision-kinds'
@@ -66,4 +67,4 @@ export const supportMessageArea = sdkKind(SUPPORT_MESSAGE_AREA_DEF as unknown as
 /** The Business ledger: what Clef proposes on invoices (copy: modules/locked-decision-kinds/business-ledger.ts). */
 export const INVOICE_KINDS = INVOICE_DECISION_KINDS.map((spec) => sdkKind(spec as unknown as DecisionKindSpecFull<unknown, string>))
 
-export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, coworkerReplyDue, memoryInputRoute, memoryThoughtCategory, memoryThoughtEditIntent, tracesTraceValue, DRIVE_FOLDER_FIT, memoryWorthKeeping, memorySaidByPerson, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_KINDS, ...CALLS_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_KINDS, ...SEARCH_CONSOLE_KINDS, ...SUPPORT_KINDS, supportMessageArea, ...INVOICE_KINDS, ...DATE_DECISION_KINDS])
+export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, coworkerReplyDue, memoryInputRoute, memoryThoughtCategory, memoryThoughtEditIntent, tracesTraceValue, DRIVE_FOLDER_FIT, memoryWorthKeeping, memorySaidByPerson, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_KINDS, ...CALLS_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_KINDS, ...SEARCH_CONSOLE_KINDS, ...SUPPORT_KINDS, supportMessageArea, ...INVOICE_KINDS, ...DATE_DECISION_KINDS, browserStepCommits])

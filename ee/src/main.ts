@@ -9,6 +9,7 @@ import { S3Client, s3TargetSchema, type S3Target } from './backup/s3.ts'
 import { BACKUP_SCOPE, storedConfigSchema } from './backup/service.ts'
 import { runApply, SNAPSHOT_ID } from './backup/restore.ts'
 import { fetchSnapshot, resolveSnapshot } from './backup/snapshot.ts'
+import { runBrowserWorker } from './browser/worker.ts'
 import { bootstrap, parseRtcPortsFlag, parseTrustedProxyFlag } from './bootstrap.ts'
 import { CLAIM_HASH, CLAIM_TTL_DAYS, claimUrl } from './claim.ts'
 import { CompanyRepo } from './company-repo.ts'
@@ -321,6 +322,7 @@ async function main(argv: string[]): Promise<void> {
       await ee.load()
       // Previews are never restored: whatever ran before this start is stopped and wiped.
       await ee.previews.wipe()
+      await ee.browser.wipe()
       // Company modules' approved hosts (egress.ts): the daemon serves every egress socket.
       ee.serveEgress()
       await startControlServer(ee)
@@ -340,8 +342,16 @@ async function main(argv: string[]): Promise<void> {
       }, WATCHDOG_TICK_MS)
       setInterval(() => {
         ee.previews.sweep().catch((err: unknown) => console.error(`preview idle stop: ${(err as Error).message}`))
+        ee.browser.sweep().catch((err: unknown) => console.error(`browser idle stop: ${(err as Error).message}`))
       }, 60_000)
       ee.fleet.start()
+      return
+    }
+    // The program inside the co-workers' browser unit (browser/service.ts starts it; nobody types it).
+    case 'browser-worker': {
+      const { values } = parseArgs({ args: rest, options: { profile: { type: 'string' }, socket: { type: 'string' } } })
+      if (!values.profile || !values.socket) throw new Error('browser-worker needs --profile and --socket')
+      await runBrowserWorker(values.profile, values.socket)
       return
     }
     case 'managed': {

@@ -50,6 +50,8 @@ import { createMembersTools } from '../src/lib/core-modules/members/tools'
 import { createInteractionsTools } from '../src/lib/core-modules/members/interactions-tools'
 import { MEMORY_MODULE_ID, memoryManifest } from '../src/lib/core-modules/memory/manifest'
 import { createMemoryTools } from '../src/lib/core-modules/memory/tools'
+import { BROWSER_GATED_TOOLS } from '../src/lib/core-modules/orchestrator/browser/manifest'
+import { createBrowserTools } from '../src/lib/core-modules/orchestrator/browser/tools'
 import { createAllowlistAdminTools } from '../src/lib/core-modules/orchestrator/allowlist-tools'
 import { orchestratorManifest } from '../src/lib/core-modules/orchestrator/manifest'
 import { createRepoEngine } from '../src/lib/core-modules/orchestrator/repo/index'
@@ -178,6 +180,8 @@ export const APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set([
   // Phase-3 M2: the agent's repo hands land on the instance repo here —
   // merging agent work into the company repo is an owner decision made in chat.
   'repo.merge',
+  // A co-worker acting on a website (external) and saving a file from one into Drive (internal, as drive.upload).
+  ...BROWSER_GATED_TOOLS,
   // Module lifecycle: ACTIVATING is the agent's own job (owner, 2026-10-20: the
   // harness fixes "module not active" itself — audited, reversible, no approval).
   // DEACTIVATING takes capability away from the company: the owner's yes in chat.
@@ -356,6 +360,7 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     }),
     ...createRoadmapTools(),
     ...createWebTools(),
+    ...createBrowserTools({ eventSink }),
     ...createOwleryTools(),
     ...createEmailPlatformTools(),
     ...createInboxTools(),

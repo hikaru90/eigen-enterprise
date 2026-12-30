@@ -15,7 +15,7 @@ describe('settings sub-navigation', () => {
       groupedSettingsSections(settingsSections(owner, { hosted: false })).map((g) => [g.group, g.sections.map((s) => s.id)]),
     ).toEqual([
       ['you', ['account', 'passkeys']],
-      ['company', ['domains', 'llm', 'ai-usage', 'api-keys', 'modules', 'drive-storage', 'sign-in-apps']],
+      ['company', ['domains', 'llm', 'ai-usage', 'api-keys', 'modules', 'drive-storage', 'browser', 'sign-in-apps']],
       ['server', ['security', 'updates', 'cloud-report', 'backups', 'encryption', 'export']],
     ])
   })
@@ -35,6 +35,7 @@ describe('settings sub-navigation', () => {
       'Updates',
       'What Cloud sees',
       'Drive storage',
+      "Co-workers' browser",
       'Sign-in apps',
     ])
     expect(settingsSections(owner).map((s) => s.id).slice(-3)).toEqual(['backups', 'encryption', 'export'])
@@ -92,6 +93,7 @@ describe('settings sub-navigation', () => {
     ['/settings/updates', 'updates'],
     ['/settings/security', 'security'],
     ['/settings/cloud-report', 'cloud-report'],
+    ['/settings/browser', 'browser'],
     ['/settings/org', null],
     ['/settings/members', null],
     ['/settings/coworkers', null],
