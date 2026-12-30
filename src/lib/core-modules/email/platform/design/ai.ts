@@ -241,6 +241,9 @@ export function buildCopyMessages(input: {
     '- text slots take Markdown (**bold**, *italic*, [links](https://…), lists); keep paragraphs to 1–3 sentences, one clear call to action. Headlines, titles, labels and buttons are a few plain words without Markdown.',
     '- Write in the language of what the person asks for. Every section says something new: never repeat a sentence.',
     '- Only facts from the request, the email and the company’s own notes. Leave out what you do not know; invent no numbers, dates, names, prices or quotes.',
+    '- The headline names the one thing the email is about: whoever reads only the headline knows it.',
+    '- The company’s rules, voice and brand text say HOW to write. Their examples and claims are not news: never put one into the email unless the request is about it.',
+    '- Say a thing in one section only: what a date box, a signature or a list already says is not said again in the running text.',
     '- url slots take an https:// link or stay "" when you do not know it; never invent a domain.',
     '- image slots take one of the asset library paths listed (exactly as written) or stay "".',
     '- color slots take a hex colour from the email design.',
@@ -407,6 +410,8 @@ export class OwlAi {
     ]
     const answers = await this.deps.pickMany(emailComposeStated, looked, run.userId)
     const stated = new Set(looked.filter((_, i) => answers[i] === 'stated').map((l) => l.about))
+    // An address in the request is there to be opened: that needs no judging.
+    if (/\bhttps?:\/\/\S/i.test(description)) stated.add('action')
     const ownPick =
       own.length === 0
         ? COMPOSE_NONE

@@ -123,8 +123,8 @@ export const COMPOSE_FACTS = {
   date: 'the calendar day on which something takes place',
   quote: 'the exact words somebody said, together with who said them',
   numbers: 'three or more figures that are the news themselves (amounts, percentages, counts)',
-  sender: 'the name of the person who signs the email',
-  action: 'something the reader should do next (open a link, sign up, buy, book, reply, read more, have a look)',
+  sender: 'who signs or writes the email: a person’s name',
+  action: 'something the reader can do next: open a link, sign up, buy, book, reply, read more, have a look',
 } as const
 export type ComposeFact = keyof typeof COMPOSE_FACTS
 

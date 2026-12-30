@@ -52,6 +52,14 @@ describe('the Owl library in the brand', () => {
     expect(steps(brand)).toContain('padding:20px 32px;')
   })
 
+  it('lets the words of a brand footer’s unsubscribe link be typed, the link itself stays', () => {
+    const foot = { key: 'brand-foot', name: 'Footer', role: 'section' as const, description: '', html: '<table><tbody><tr><td><p><a href="{{ unsubscribe_url }}" style="color:#5C5C5C;">Abmelden</a></p></td></tr></tbody></table>' }
+    const brand: BrandEmail = { name: 'Ours', sections: [foot], start: [foot], cardRadius: null, rules: { always: [], never: [] }, voice: null, reservedColors: [] }
+    const html = owlLibrary(APP_DEFAULT_TOKENS, brand).sections[0]!.html
+    expect(html).toContain('href="{{ unsubscribe_url }}"')
+    expect(html).toMatch(/<span[^>]*data-owl-slot="unsubscribe"[^>]*>Abmelden<\/span><\/a>/)
+  })
+
   it('makes every layout of sections the library has, in the brand, ending with the way out', () => {
     for (const layout of EMAIL_LAYOUT_KEYS) {
       const doc = newOwlDoc(tokens, null, { layout })

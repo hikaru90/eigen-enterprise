@@ -4,6 +4,9 @@
  * shows in a section's styles is what the mail renders), and the doc a new
  * email starts as. Server only (linkedom).
  */
+import { m } from '$lib/paraglide/messages.js'
+import { UNSUBSCRIBE_VARIABLES } from '../variables'
+import { OWL } from './format'
 import { importNodes, parseDocument, parseFragment, serialize, walkElements, type Document } from './parser'
 import { placeholderVault } from './placeholders'
 import { gradientPinColor, normalizeHexColor, parseStyleDecls } from './style'
@@ -93,6 +96,22 @@ function brandSection(s: StarterComponent, tokens: Record<string, string>): Star
   const root = doc.body.firstElementChild
   const style = root?.getAttribute('style') ?? ''
   if (root && !parseStyleDecls(style).some(([p]) => p === 'text-align')) root.setAttribute('style', `text-align:left;${style}`)
+  // The words of its unsubscribe link can be typed like any other text, and said in the language of the email.
+  for (const link of root ? [...walkElements(root)].filter((el) => el.tagName.toLowerCase() === 'a' && !el.hasAttribute(OWL.slot) && el.children.length === 0) : []) {
+    const href = vault.restore(link.getAttribute('href') ?? '', (placeholder) => placeholder)
+    if (!UNSUBSCRIBE_VARIABLES.some((v) => href.includes(v)) || !link.textContent?.trim()) continue
+    const words = doc.createElement('span')
+    words.setAttribute(OWL.slot, 'unsubscribe')
+    words.setAttribute(OWL.slotType, 'text')
+    words.setAttribute(OWL.slotLabel, m.email_seclabel_unsubscribe())
+    const token = link.getAttribute('data-owl-token')
+    const css = link.getAttribute('style')
+    if (token) words.setAttribute('data-owl-token', token)
+    if (css) words.setAttribute('style', css)
+    words.textContent = link.textContent
+    link.textContent = ''
+    link.appendChild(words)
+  }
   const html = vault.restore([...doc.body.childNodes].map((n) => serialize(n)).join(''), (placeholder) => placeholder)
   return { ...s, html: stampOwlTokens(html, tokens, 'section') }
 }
