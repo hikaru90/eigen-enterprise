@@ -5,14 +5,13 @@ import { serializeOwlDoc } from '../templates/owl/studio'
 import { renderTemplate, TemplateRenderError, withAbsoluteAssets, type RenderOutput } from '../templates/render'
 import { escapeHtml, templateVariables } from '../templates/variables'
 
+export { hasUnsubscribeLink, UNSUBSCRIBE_VARIABLES } from '../templates/variables'
+
 /**
  * A campaign's mail for one recipient (Owlery's renderCampaignHtmlForContact): the saved template in
  * any format, with the campaign's subject and preheader overrides, rendered with the recipient's
  * variables through the same renderer every template send uses (missing variables refused).
  */
-
-/** The unsubscribe placeholders a campaign email must carry (eigenEnterprise's and Owlery's name). */
-export const UNSUBSCRIBE_VARIABLES = ['unsubscribe_url', 'owlery_unsubscribe_url'] as const
 
 export type CampaignContent = {
   template: Pick<TemplateRow, 'subject' | 'format' | 'body' | 'textBody'>
@@ -40,11 +39,6 @@ export function withOverrides(c: Pick<CampaignContent, 'template' | 'subject' | 
   const read = readOwlDoc(c.template.body)
   if (!read.ok) throw new TemplateRenderError(`The email cannot be read: ${read.reason}`)
   return { ...c.template, subject, body: serializeOwlDoc({ ...read.doc, preheader: c.preheader }) }
-}
-
-/** Whether the email (with the campaign's subject) carries an unsubscribe link placeholder. */
-export function hasUnsubscribeLink(variables: { name: string }[]): boolean {
-  return variables.some((v) => (UNSUBSCRIBE_VARIABLES as readonly string[]).includes(v.name))
 }
 
 /** The variables the campaign's subject override adds to the template's own. */

@@ -62,7 +62,7 @@
       "type": "backup.run_succeeded"
     },
     {
-      "module": "orchestrator",
+      "module": "web",
       "payload": null,
       "type": "browser.handed_back"
     },
@@ -89,7 +89,17 @@
     {
       "module": "calendar",
       "payload": null,
+      "type": "calendar.call_cancelled"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
       "type": "calendar.call_guests_invited"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
+      "type": "calendar.call_moved"
     },
     {
       "module": "calendar",
@@ -110,6 +120,11 @@
       "module": "calendar",
       "payload": null,
       "type": "calendar.event_deleted"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
+      "type": "calendar.event_responded"
     },
     {
       "module": "calendar",
@@ -8864,7 +8879,7 @@
         ],
         "type": "object"
       },
-      "module": "orchestrator",
+      "module": "web",
       "name": "browser.choose",
       "output": null,
       "permission": {
@@ -8906,7 +8921,7 @@
         ],
         "type": "object"
       },
-      "module": "orchestrator",
+      "module": "web",
       "name": "browser.click",
       "output": null,
       "permission": {
@@ -8928,7 +8943,7 @@
         "properties": {},
         "type": "object"
       },
-      "module": "orchestrator",
+      "module": "web",
       "name": "browser.close",
       "output": null,
       "permission": {
@@ -8993,7 +9008,7 @@
         ],
         "type": "object"
       },
-      "module": "orchestrator",
+      "module": "web",
       "name": "browser.commit",
       "output": null,
       "permission": {
@@ -9025,7 +9040,7 @@
         },
         "type": "object"
       },
-      "module": "orchestrator",
+      "module": "web",
       "name": "browser.download",
       "output": null,
       "permission": {
@@ -9055,7 +9070,7 @@
         ],
         "type": "object"
       },
-      "module": "orchestrator",
+      "module": "web",
       "name": "browser.hand_back",
       "output": null,
       "permission": {
@@ -9086,7 +9101,7 @@
         ],
         "type": "object"
       },
-      "module": "orchestrator",
+      "module": "web",
       "name": "browser.open",
       "output": null,
       "permission": {
@@ -9114,7 +9129,7 @@
         },
         "type": "object"
       },
-      "module": "orchestrator",
+      "module": "web",
       "name": "browser.read",
       "output": null,
       "permission": {
@@ -9151,7 +9166,7 @@
         ],
         "type": "object"
       },
-      "module": "orchestrator",
+      "module": "web",
       "name": "browser.request_sign_in",
       "output": null,
       "permission": {
@@ -9187,7 +9202,7 @@
         ],
         "type": "object"
       },
-      "module": "orchestrator",
+      "module": "web",
       "name": "browser.sign_out",
       "output": null,
       "permission": {
@@ -9214,7 +9229,7 @@
         },
         "type": "object"
       },
-      "module": "orchestrator",
+      "module": "web",
       "name": "browser.signed_in_sites",
       "output": null,
       "permission": {
@@ -9249,7 +9264,7 @@
         ],
         "type": "object"
       },
-      "module": "orchestrator",
+      "module": "web",
       "name": "browser.take_control",
       "output": null,
       "permission": {
@@ -9299,7 +9314,7 @@
         ],
         "type": "object"
       },
-      "module": "orchestrator",
+      "module": "web",
       "name": "browser.type",
       "output": null,
       "permission": {
@@ -9347,7 +9362,7 @@
         ],
         "type": "object"
       },
-      "module": "orchestrator",
+      "module": "web",
       "name": "browser.upload",
       "output": null,
       "permission": {
@@ -70141,7 +70156,7 @@
         ],
         "type": "object"
       },
-      "module": "orchestrator",
+      "module": "web",
       "name": "web.fetch",
       "output": null,
       "permission": {
@@ -70178,7 +70193,7 @@
         ],
         "type": "object"
       },
-      "module": "orchestrator",
+      "module": "web",
       "name": "web.search",
       "output": null,
       "permission": {

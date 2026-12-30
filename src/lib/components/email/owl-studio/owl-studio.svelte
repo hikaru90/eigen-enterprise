@@ -60,6 +60,7 @@
     type InspectorPatch,
     type InspectorSnapshot,
   } from '../../../core-modules/email/platform/templates/owl/studio-client'
+  import { hasUnsubscribeLink, templateVariables } from '../../../core-modules/email/platform/templates/variables'
   import type { OwlStudioAsset } from './asset-picker.svelte'
   import ElementInspector from './element-inspector.svelte'
   import OwlAiDialog, { type OwlAiResult, type OwlAiTarget } from './owl-ai-dialog.svelte'
@@ -532,9 +533,15 @@
     await recompile()
     await chooseAndShow(section.id, null)
   }
-  /** Under the selected section, else at the end. */
+  /** Under the selected section, else at the end of what the email says: a closing section with the way out stays last. */
+  function placeForNew(): number {
+    if (selectedIndex >= 0) return selectedIndex + 1
+    const end = current.sections.length
+    return end > 0 && isFooter(current.sections[end - 1]!) ? end - 1 : end
+  }
+  const isFooter = (section: OwlSection) => hasUnsubscribeLink(templateVariables(section.html))
   function add(starter: OwlStudioSection) {
-    const at = adding?.at ?? (selectedIndex >= 0 ? selectedIndex + 1 : current.sections.length)
+    const at = adding?.at ?? placeForNew()
     adding = null
     const { reserved, max } = freeIds()
     void insert({ id: newSectionId(), key: starter.key, label: starter.name, html: mintOwlIdsInFragment(starter.html, max, reserved) }, at)
@@ -821,7 +828,7 @@
             <Button onclick={() => (adding = { at: 0 })} data-testid="owl-add">{m.email_add_section()}</Button>
           </Empty.Root>
         {:else}
-          <Button variant="outline" class="@6xl:hidden" onclick={() => (adding = { at: selectedIndex >= 0 ? selectedIndex + 1 : current.sections.length })} data-testid="owl-add"><Plus />{m.email_add_section()}</Button>
+          <Button variant="outline" class="@6xl:hidden" onclick={() => (adding = { at: placeForNew() })} data-testid="owl-add"><Plus />{m.email_add_section()}</Button>
         {/if}
       {/if}
       {#if canEdit && aiEndpoint}

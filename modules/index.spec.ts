@@ -408,6 +408,7 @@ describe('moduleManifests', () => {
       'memory',
       'email',
       'orchestrator',
+      'web',
       'members',
       'assistant',
       'company-modules',
@@ -424,6 +425,7 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
       'memory',
       'email',
       'orchestrator',
+      'web',
       'members',
       'assistant',
       'company-modules',
@@ -838,6 +840,10 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
     const { kernel, activations } = await makeBootedKernel()
     const { ensureSystemModulesActive } = await import('./index')
     await ensureSystemModulesActive(kernel)
+    // Opening links, searching and the co-workers' browser work on every install; the repo hands stay off.
+    expect(await kernel.modules.isToolActive('web.fetch')).toBe(true)
+    expect(await kernel.modules.isToolActive('browser.open')).toBe(true)
+    expect(await kernel.modules.isToolActive('repo.run')).toBe(false)
     expect(await activations.get('email')).toBe(true)
     expect(await activations.get('website')).toBe(true)
     expect(kernel.registry.get('owlery.status')?.auditClass).toBe('read')

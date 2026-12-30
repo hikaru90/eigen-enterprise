@@ -1,4 +1,4 @@
-/** The co-workers' browser (namespace `browser`), owned by the internal orchestrator module. */
+/** The co-workers' browser (namespace `browser`), owned by the internal web module. */
 export const BROWSER_TOOL_NAMES = [
   'browser.open',
   'browser.read',

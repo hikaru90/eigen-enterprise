@@ -191,7 +191,7 @@ export class TemplateService {
       const brand = await this.deps.brand()
       return this.deps.store.insertTemplate({
         name: input.name.trim() || 'Newsletter',
-        subject: m.email_new_subject({ company: brand.companyName ?? '{{ brand.companyName | "us" }}' }),
+        subject: brand.companyName ? m.email_new_subject({ company: brand.companyName }) : m.email_sectext_masthead_dateline(),
         format: 'owl',
         body: serializeOwlDoc(newOwlDoc(brand.tokens, await this.brandEmail(), { ...(input.start ? { layout: input.start } : {}), logo: await this.logo() })),
         textBody: null,
