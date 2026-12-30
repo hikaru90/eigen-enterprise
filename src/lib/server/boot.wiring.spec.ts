@@ -892,6 +892,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'browser.choose',
   'browser.click',
   'browser.close',
+  'browser.commit',
   'browser.download',
   'browser.hand_back',
   'browser.open',

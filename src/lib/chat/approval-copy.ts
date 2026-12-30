@@ -20,6 +20,7 @@ const APPROVAL_ACTION_COPY: Readonly<Record<string, (o: In) => string>> = {
   'browser.click': (o) => m.approval_action_browser_click({}, o),
   'browser.type': (o) => m.approval_action_browser_type({}, o),
   'browser.choose': (o) => m.approval_action_browser_choose({}, o),
+  'browser.commit': (o) => m.approval_action_browser_commit({}, o),
   'browser.upload': (o) => m.approval_action_browser_upload({}, o),
   'browser.download': (o) => m.approval_action_browser_download({}, o),
   'settings.update': (o) => m.approval_action_settings_update({}, o),

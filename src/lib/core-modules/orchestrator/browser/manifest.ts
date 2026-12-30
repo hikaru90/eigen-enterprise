@@ -5,6 +5,7 @@ export const BROWSER_TOOL_NAMES = [
   'browser.click',
   'browser.type',
   'browser.choose',
+  'browser.commit',
   'browser.upload',
   'browser.download',
   'browser.close',
@@ -16,4 +17,4 @@ export const BROWSER_TOOL_NAMES = [
 ] as const
 
 /** What waits on the approval mode: acting on a website, and saving a file from one into Drive. */
-export const BROWSER_GATED_TOOLS = ['browser.click', 'browser.type', 'browser.choose', 'browser.upload', 'browser.download'] as const
+export const BROWSER_GATED_TOOLS = ['browser.click', 'browser.type', 'browser.choose', 'browser.commit', 'browser.upload', 'browser.download'] as const

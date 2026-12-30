@@ -118,7 +118,7 @@ export class SubstrateError extends Error {
 }
 
 export type BrowserOp =
-  | 'choose' | 'click' | 'close' | 'download' | 'frame' | 'hand-back' | 'input' | 'open' | 'read'
+  | 'choose' | 'click' | 'close' | 'download' | 'frame' | 'hand-back' | 'input' | 'inspect' | 'open' | 'read'
   | 'request-sign-in' | 'sign-out' | 'take' | 'type' | 'upload'
 
 export type BrowserStatus = {
