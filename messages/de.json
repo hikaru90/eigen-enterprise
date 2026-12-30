@@ -4621,6 +4621,8 @@
   "ai_usage_task_assistant_compaction": "Lange Unterhaltung zusammenfassen",
   "ai_usage_task_assistant_tool_search_embedding": "Passendes Werkzeug finden",
   "ai_usage_task_coworkers_turn": "Züge der KI-Kolleg:innen",
+  "ai_usage_task_coworkers_procedure_write": "Einen Ablauf aufschreiben",
+  "ai_usage_task_coworkers_procedure_match": "Den passenden Ablauf finden",
   "ai_usage_task_memory_interpret_preview": "Vorschau beim Festhalten",
   "ai_usage_task_memory_interpret_preview_category_retry": "Vorschau beim Festhalten, neuer Kategorie-Versuch",
   "ai_usage_task_memory_split_capture": "Festgehaltenes aufteilen",

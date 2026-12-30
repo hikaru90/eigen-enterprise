@@ -70,7 +70,7 @@ export async function testHostKernel(
   const listable = Object.assign(approvals, {
     list: async () => approvals.listPending(),
   }) as unknown as AdminApprovalStore
-  for (const tool of createAdminTools({ modules, activations, approvals: listable, tool: (n) => registry.get(n) })) {
+  for (const tool of createAdminTools({ eventSink, modules, activations, approvals: listable, tool: (n) => registry.get(n) })) {
     registry.register(tool)
   }
   const store = new InMemoryModuleStore()

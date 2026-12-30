@@ -372,12 +372,19 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   // C7: which events a co-worker notices, and what became of them (counts only).
   'coworkers.event_subscriptions_get',
   'coworkers.get',
+  'coworkers.jobs_list',
   'coworkers.list',
+  // What a co-worker noticed: the person it was told to closes it ("Not useful").
+  'coworkers.matter_close',
+  'coworkers.matters_list',
   'coworkers.needs_you',
   'coworkers.notice_seen',
+  'coworkers.procedure_get',
+  'coworkers.procedure_list',
   'coworkers.rhythm_list',
   'coworkers.runs',
   'coworkers.templates',
+  'coworkers.wait',
   // CB2: the decision kinds and the rows about them; their own Needs you questions and answers.
   'decisions.answer',
   'decisions.kinds',
@@ -945,9 +952,13 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'coworkers.create',
   'coworkers.disable',
   'coworkers.enable',
-  // C7: an admin switches a co-worker's event kinds on and off, and labels its shadow decisions.
+  // C7: an admin switches a co-worker's event kinds on and off, and labels its decisions.
   'coworkers.event_subscriptions_set',
   'decisions.label',
+  'coworkers.job_stop',
+  'coworkers.procedure_restore',
+  'coworkers.procedure_set_enabled',
+  'coworkers.procedure_update',
   'coworkers.remove',
   'coworkers.rhythm_create',
   'coworkers.rhythm_delete',

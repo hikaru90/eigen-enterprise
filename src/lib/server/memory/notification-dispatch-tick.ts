@@ -3,6 +3,7 @@ import { raceWithTimeout } from '$lib/server/async/race-with-timeout'
 import { dispatchDueDailySummaries } from '$lib/server/memory/daily-summary-dispatch'
 import { dispatchDueEventReminders } from '$lib/server/memory/event-reminder-dispatch'
 import { dispatchReminderAlarms, liveReminderAlarmDeps } from '$lib/server/memory/reminders/alarm'
+import { announceOverdueTasks, liveOverdueTaskDeps } from '$lib/server/memory/assigned-tasks/overdue'
 import { pluginOn } from '$lib/server/plugins/background'
 
 export type NotificationDispatchTickResult = {
@@ -10,6 +11,8 @@ export type NotificationDispatchTickResult = {
   dailySummaries: Awaited<ReturnType<typeof dispatchDueDailySummaries>>
   /** Memory › Reminders: one push per due occurrence (reminders/alarm.ts). */
   reminderAlarms: Awaited<ReturnType<typeof dispatchReminderAlarms>>
+  /** `tasks.overdue` events emitted for assigned tasks (assigned-tasks/overdue.ts). */
+  overdueTasks: number
   /** The assistant's due follow-ups (wish 8ec921d9) — the assistant's, not Memory's: they run with Memory off too. */
   followUps: FollowUpDispatchResult
 }
@@ -34,13 +37,14 @@ async function runTickBody(): Promise<NotificationDispatchTickResult> {
   const followUpsRun = runFollowUps()
   // Reminders and daily summaries are Memory's (its tasks and events): off while Memory is off.
   if (!(await pluginOn('memory', 'event reminders and daily summaries'))) {
-    return { eventReminders: { ...NONE }, dailySummaries: { ...NONE }, reminderAlarms: { ...NONE }, followUps: await followUpsRun }
+    return { eventReminders: { ...NONE }, dailySummaries: { ...NONE }, reminderAlarms: { ...NONE }, overdueTasks: 0, followUps: await followUpsRun }
   }
   const startedAt = Date.now()
-  const [eventReminders, dailySummaries, reminderAlarms, followUps] = await Promise.all([
+  const [eventReminders, dailySummaries, reminderAlarms, overdueTasks, followUps] = await Promise.all([
     dispatchDueEventReminders(),
     dispatchDueDailySummaries(),
     liveReminderAlarmDeps().then(dispatchReminderAlarms),
+    liveOverdueTaskDeps().then(announceOverdueTasks),
     followUpsRun,
   ])
 
@@ -50,7 +54,8 @@ async function runTickBody(): Promise<NotificationDispatchTickResult> {
     dailySummaries.sent > 0 ||
     dailySummaries.failed > 0 ||
     reminderAlarms.sent > 0 ||
-    reminderAlarms.failed > 0
+    reminderAlarms.failed > 0 ||
+    overdueTasks > 0
 
   if (hasActivity) {
     console.info('[notification-dispatch] tick', {
@@ -58,10 +63,11 @@ async function runTickBody(): Promise<NotificationDispatchTickResult> {
       eventReminders,
       dailySummaries,
       reminderAlarms,
+      overdueTasks,
     })
   }
 
-  return { eventReminders, dailySummaries, reminderAlarms, followUps }
+  return { eventReminders, dailySummaries, reminderAlarms, overdueTasks, followUps }
 }
 
 /** Dispatch due event reminders and daily summaries (same work as POST /api/admin/dispatch-reminders). */

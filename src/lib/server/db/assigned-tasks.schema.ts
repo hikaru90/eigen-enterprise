@@ -34,6 +34,8 @@ export const assignedTasks = pgTable('assigned_tasks', {
   assignerSeenAt: timestamp('assigner_seen_at', { withTimezone: true }),
   /** The project the task belongs to (migration 0258): a canonical_entity with a project_status; null = none. */
   projectEntityId: uuid('project_entity_id').references(() => canonicalEntity.id, { onDelete: 'set null' }),
+  /** The due day `tasks.overdue` was emitted for (migration 0310); null = not yet. */
+  overdueAnnouncedFor: date('overdue_announced_for', { mode: 'string' }),
 }, (t) => [index('assigned_tasks_project_idx').on(t.projectEntityId).where(sql`${t.projectEntityId} IS NOT NULL`)])
 
 export const assignedTaskComments = pgTable('assigned_task_comments', {

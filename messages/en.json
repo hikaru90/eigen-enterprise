@@ -4621,6 +4621,8 @@
   "ai_usage_task_assistant_compaction": "Summarising a long conversation",
   "ai_usage_task_assistant_tool_search_embedding": "Finding the right tool",
   "ai_usage_task_coworkers_turn": "Co-worker turns",
+  "ai_usage_task_coworkers_procedure_write": "Writing down a procedure",
+  "ai_usage_task_coworkers_procedure_match": "Finding the right procedure",
   "ai_usage_task_memory_interpret_preview": "Capture preview",
   "ai_usage_task_memory_interpret_preview_category_retry": "Capture preview, category retry",
   "ai_usage_task_memory_split_capture": "Splitting a capture",

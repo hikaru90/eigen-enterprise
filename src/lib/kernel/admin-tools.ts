@@ -9,6 +9,8 @@ import { KERNEL_AI_USAGE_TOOL_NAMES } from './ai-usage-tools'
 import { KERNEL_PLAN_TOOL_NAMES } from './plan-tools'
 import { KERNEL_DECISION_TOOL_NAMES } from './decision-tools'
 import { KernelError } from './errors'
+import { moduleSource } from './cloudevents'
+import { emitKernelEvent, type EventSink } from './events'
 import { KERNEL_EXPORT_TOOL_NAMES } from './export-tools'
 import { KERNEL_IMPORT_TOOL_NAMES } from './import-tools'
 import { KERNEL_MODULE_DATA_TOOL_NAMES } from './module-data-tools'
@@ -127,6 +129,25 @@ export type AdminToolDeps = {
    * only a human principal may decide.
    */
   tool: (name: string) => ToolDescriptor | undefined
+  /** Where `approval.decided` goes. */
+  eventSink: EventSink
+}
+
+/**
+ * Tells subscribers an approval was decided: ids and the decision, never the request's input. The
+ * decision is stored by now and stands: a failed emit is logged and does not turn it into an error.
+ */
+async function announceDecision(sink: EventSink, approval: ApprovalRequest, decidedBy: string): Promise<void> {
+  try {
+    await emitKernelEvent(sink, {
+      type: 'approval.decided',
+      principalId: decidedBy,
+      source: moduleSource(KERNEL_MODULE_ID),
+      payload: { approvalId: approval.id, tool: approval.toolName, decision: approval.status, requestedBy: approval.principalId, decidedBy },
+    })
+  } catch (err) {
+    console.error('[approvals] approval.decided was not emitted; the decision stands', { approvalId: approval.id, error: err instanceof Error ? err.message : String(err) })
+  }
 }
 
 /**
@@ -309,7 +330,9 @@ export function createAdminTools(deps: AdminToolDeps): ToolDescriptor[] {
             )
           }
         }
-        return deps.approvals.decide(parsed.approval_id, parsed.decision, ctx.principal.id)
+        const decided = await deps.approvals.decide(parsed.approval_id, parsed.decision, ctx.principal.id)
+        await announceDecision(deps.eventSink, decided, ctx.principal.id)
+        return decided
       },
     },
   ]

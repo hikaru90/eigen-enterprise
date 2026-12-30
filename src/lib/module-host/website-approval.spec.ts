@@ -30,6 +30,7 @@ import {
   ModeAwareApprovalPolicy,
 } from '$lib/kernel/approvals'
 import { KernelError } from '$lib/kernel/errors'
+import { InMemoryEventSink } from '$lib/kernel/events'
 import { InMemoryActivationStore, ModuleRegistry } from '$lib/kernel/modules'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { ToolContext } from '$lib/kernel/types'
@@ -139,7 +140,7 @@ describe("a website page's click runs through the core's registry as the owner (
       },
     })
     const activations = new InMemoryActivationStore()
-    for (const t of createAdminTools({ tool: (name) => registry.get(name), modules: new ModuleRegistry(activations), activations, approvals }))
+    for (const t of createAdminTools({ eventSink: new InMemoryEventSink(), tool: (name) => registry.get(name), modules: new ModuleRegistry(activations), activations, approvals }))
       registry.register(t)
     appKernelMock.mockResolvedValue({ registry })
     bindCorePageActions()

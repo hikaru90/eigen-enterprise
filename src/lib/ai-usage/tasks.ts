@@ -72,6 +72,8 @@ export const AI_TASKS = {
   'assistant.tool_search_embedding': { product: 'assistant', label: 'Finding the right tool', reasoning: 'none' },
 
   'coworkers.turn': { product: 'coworkers', label: 'Co-worker turns', op: 'durable_agent', reasoning: 'low' },
+  'coworkers.procedure_write': { product: 'coworkers', label: 'Writing down a procedure', reasoning: 'none' },
+  'coworkers.procedure_match': { product: 'coworkers', label: 'Finding the right procedure', reasoning: 'none' },
 
   'memory.interpret_preview': { product: 'memory', label: 'Capture preview', op: 'interpret_thought_preview', reasoning: 'none' },
   'memory.interpret_preview_category_retry': { product: 'memory', label: 'Capture preview, category retry', op: 'interpret_thought_preview_category_retry', reasoning: 'none' },

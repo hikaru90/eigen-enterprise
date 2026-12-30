@@ -301,6 +301,7 @@ export async function assignTask(
     assignerUpdateAt: null,
     assignerSeenAt: at,
     projectEntityId: projectId,
+    overdueAnnouncedFor: null,
   }
   await d.store.insert(task)
   if (assignee.kind === 'coworker') {

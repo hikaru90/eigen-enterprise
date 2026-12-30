@@ -66,7 +66,16 @@ export type DispatchAsAgentOptions = {
   ownerText?: string
   /** The turn this dispatch belongs to (see DispatchOptions.turnId). */
   turnId?: string
+  /**
+   * Limits what THIS run may call, on top of the agent's own surface: a registry tool it answers
+   * false for is neither offered nor run, directly or through a meta tool (`ee`). It only ever
+   * narrows; roles, activation and approvals hold as always.
+   */
+  mayRun?: AgentToolLimit
 }
+
+/** Which registry tools one run may call (DispatchAsAgentOptions.mayRun). */
+export type AgentToolLimit = (tool: Pick<ToolDescriptor, 'name' | 'module' | 'auditClass'>) => boolean
 
 /** What loadAgents changed, by agent id (sorted). */
 export type LoadAgentsResult = {
@@ -82,6 +91,8 @@ export type AgentMetaToolContext = {
   toolScope: AgentConfig['toolScope']
   /** The conversation the turn runs in, for the tools the meta tool reaches (ToolContext.conversation). */
   conversation?: ToolContext['conversation']
+  /** The run's own tool limit (DispatchAsAgentOptions.mayRun); absent: none. A meta tool must hold it for every registry call. */
+  mayRun?: AgentToolLimit
 }
 
 /**
@@ -146,6 +157,8 @@ const VIA_BRAIN = { via: BRAIN_VIA } as const
 export const COWORKER_TURN = 'coworkers.turn'
 
 export class AgentRuntime {
+  /** This runtime holds DispatchAsAgentOptions.mayRun; a module that needs the limit checks this before it dispatches. */
+  readonly limitsTools = true as const
   private readonly registry: KernelRegistry
   private readonly isToolActive: (toolName: string) => Promise<boolean>
   private readonly eventSink: EventSink
@@ -561,6 +574,7 @@ export class AgentRuntime {
       turnId?: string
       steer?: { onJoined: () => void }
       conversation?: ToolContext['conversation']
+      mayRun?: AgentToolLimit
     },
   ): Promise<EngineContext> {
     // The run's ONLY identity: the person via this agent, or the agent itself.
@@ -570,7 +584,8 @@ export class AgentRuntime {
     // Progressive disclosure: the model is offered the agent's pinned core of the surface (plus
     // the meta tools); everything else in reach stays reachable through `ee` only.
     const direct = this.directToolNames(agent)
-    const descriptors = (await this.surfaceFor(agent, principal)).filter((tool) => direct.has(tool.name))
+    const mayRun = options?.mayRun
+    const descriptors = (await this.surfaceFor(agent, principal)).filter((tool) => direct.has(tool.name) && (!mayRun || mayRun(tool)))
     const listings: EngineToolListing[] = descriptors.map((tool) => ({
       name: tool.name,
       summary: tool.summary,
@@ -592,6 +607,7 @@ export class AgentRuntime {
       requestId,
       toolScope: agent.toolScope,
       ...(options?.conversation ? { conversation: options.conversation } : {}),
+      ...(mayRun ? { mayRun } : {}),
     }
 
     return {

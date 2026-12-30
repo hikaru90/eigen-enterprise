@@ -1,7 +1,8 @@
 import type { ApprovalRequest, ApprovalStatus, ApprovalStore } from './approvals'
 import type { ToolContext, ToolDescriptor } from './types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import { InMemoryEventSink, type EventSink } from './events'
 import { createAdminTools, KERNEL_ADMIN_TOOL_NAMES, KERNEL_MODULE_ID } from './admin-tools'
 import {
   InMemoryActivationStore,
@@ -66,7 +67,7 @@ function toolByName(tools: ToolDescriptor[], name: string): ToolDescriptor {
 }
 
 describe('createAdminTools surface', () => {
-  const tools = createAdminTools({ tool: () => undefined,
+  const tools = createAdminTools({ eventSink: new InMemoryEventSink(), tool: () => undefined,
     modules: makeModules(new InMemoryActivationStore(), [makeManifest('memory')]),
     activations: new InMemoryActivationStore(),
     approvals: makeRichApprovalStore([]).store,
@@ -126,7 +127,7 @@ describe('kernel.module_list handler', () => {
     const activations = new InMemoryActivationStore()
     await activations.set('memory', true)
     const modules = makeModules(activations, [makeManifest('memory'), makeManifest('email')])
-    const [listTool] = createAdminTools({ tool: () => undefined,
+    const [listTool] = createAdminTools({ eventSink: new InMemoryEventSink(), tool: () => undefined,
       modules,
       activations,
       approvals: makeRichApprovalStore([]).store,
@@ -165,7 +166,7 @@ describe('kernel.module_list handler', () => {
       makeManifest('messages'),
       { ...makeManifest('calls'), requires: ['messages'] },
     ])
-    const [listTool] = createAdminTools({ tool: () => undefined, modules, activations, approvals: makeRichApprovalStore([]).store })
+    const [listTool] = createAdminTools({ eventSink: new InMemoryEventSink(), tool: () => undefined, modules, activations, approvals: makeRichApprovalStore([]).store })
 
     const result = (await listTool.handler(makeCtx(), {})) as Array<Record<string, unknown>>
     const byId = Object.fromEntries(result.map((m) => [m.id, m]))
@@ -180,7 +181,7 @@ describe('kernel.module_activate / kernel.module_deactivate handlers', () => {
   it('activate flips the module active via the module registry', async () => {
     const activations = new InMemoryActivationStore()
     const modules = makeModules(activations, [makeManifest('memory')])
-    const tools = createAdminTools({ tool: () => undefined,
+    const tools = createAdminTools({ eventSink: new InMemoryEventSink(), tool: () => undefined,
       modules,
       activations,
       approvals: makeRichApprovalStore([]).store,
@@ -195,7 +196,7 @@ describe('kernel.module_activate / kernel.module_deactivate handlers', () => {
   it('deactivate flips the module inactive', async () => {
     const activations = new InMemoryActivationStore()
     const modules = makeModules(activations, [makeManifest('memory')])
-    const tools = createAdminTools({ tool: () => undefined,
+    const tools = createAdminTools({ eventSink: new InMemoryEventSink(), tool: () => undefined,
       modules,
       activations,
       approvals: makeRichApprovalStore([]).store,
@@ -214,7 +215,7 @@ describe('kernel.module_activate / kernel.module_deactivate handlers', () => {
       { ...makeManifest('demo'), name: 'Demo company', internal: true },
       { ...makeManifest('calls'), name: 'Calls', requires: ['demo'] },
     ])
-    const tools = createAdminTools({ tool: () => undefined, modules, activations, approvals: makeRichApprovalStore([]).store })
+    const tools = createAdminTools({ eventSink: new InMemoryEventSink(), tool: () => undefined, modules, activations, approvals: makeRichApprovalStore([]).store })
     const deactivate = toolByName(tools, 'kernel.module_deactivate')
 
     await expect(deactivate.handler(makeCtx(), { module_id: 'demo' })).rejects.toMatchObject({ code: 'module_required' })
@@ -233,7 +234,7 @@ describe('kernel.module_activate / kernel.module_deactivate handlers', () => {
       { ...makeManifest('messages'), name: 'Messages' },
       { ...makeManifest('calls'), name: 'Calls', requires: ['messages'] },
     ])
-    const tools = createAdminTools({ tool: () => undefined, modules, activations, approvals: makeRichApprovalStore([]).store })
+    const tools = createAdminTools({ eventSink: new InMemoryEventSink(), tool: () => undefined, modules, activations, approvals: makeRichApprovalStore([]).store })
     return {
       activations,
       activate: toolByName(tools, 'kernel.module_activate'),
@@ -320,7 +321,7 @@ describe('kernel.module_activate / kernel.module_deactivate handlers', () => {
   it('lets an agent switch on a plugin that was never set up (no activation record)', async () => {
     const activations = new InMemoryActivationStore()
     const modules = makeModules(activations, [makeManifest('memory')])
-    const tools = createAdminTools({ tool: () => undefined, modules, activations, approvals: makeRichApprovalStore([]).store })
+    const tools = createAdminTools({ eventSink: new InMemoryEventSink(), tool: () => undefined, modules, activations, approvals: makeRichApprovalStore([]).store })
     const activate = toolByName(tools, 'kernel.module_activate')
     await expect(activate.handler(makeCtx({ kind: 'agent', roles: ['admin', 'agent'] }), { module_id: 'memory' })).resolves.toEqual({
       module_id: 'memory',
@@ -339,7 +340,7 @@ describe('kernel.module_activate / kernel.module_deactivate handlers', () => {
   it('throws loud on unknown module ids and leaves the store untouched', async () => {
     const activations = new InMemoryActivationStore()
     const modules = makeModules(activations, [makeManifest('memory')])
-    const tools = createAdminTools({ tool: () => undefined,
+    const tools = createAdminTools({ eventSink: new InMemoryEventSink(), tool: () => undefined,
       modules,
       activations,
       approvals: makeRichApprovalStore([]).store,
@@ -356,7 +357,7 @@ describe('kernel.module_activate / kernel.module_deactivate handlers', () => {
 describe('kernel.approvals_list handler', () => {
   it('passes the optional status filter through to the store', async () => {
     const { store, spy } = makeRichApprovalStore([])
-    const tools = createAdminTools({ tool: () => undefined,
+    const tools = createAdminTools({ eventSink: new InMemoryEventSink(), tool: () => undefined,
       modules: makeModules(new InMemoryActivationStore(), []),
       activations: new InMemoryActivationStore(),
       approvals: store,
@@ -379,7 +380,7 @@ describe('kernel.approvals_list handler', () => {
       },
     ]
     const { store } = makeRichApprovalStore(requests)
-    const tools = createAdminTools({ tool: () => undefined,
+    const tools = createAdminTools({ eventSink: new InMemoryEventSink(), tool: () => undefined,
       modules: makeModules(new InMemoryActivationStore(), []),
       activations: new InMemoryActivationStore(),
       approvals: store,
@@ -401,7 +402,7 @@ describe('kernel.approvals_decide handler', () => {
       status: 'pending',
     }
     const { store } = makeRichApprovalStore([pending])
-    const tools = createAdminTools({ tool: () => undefined,
+    const tools = createAdminTools({ eventSink: new InMemoryEventSink(), tool: () => undefined,
       modules: makeModules(new InMemoryActivationStore(), []),
       activations: new InMemoryActivationStore(),
       approvals: store,
@@ -413,6 +414,43 @@ describe('kernel.approvals_decide handler', () => {
       decision: 'approved',
     })
     expect(result).toMatchObject({ id: 'req-9', status: 'approved', decidedBy: 'principal-1' })
+  })
+
+  describe('approval.decided', () => {
+    const asked: ApprovalRequest = { id: 'req-11', toolName: 'email.send_mail', input: { to: 'anna@example.com' }, principalId: 'cw-1', status: 'pending' }
+    const decideWith = (eventSink: EventSink, input: Record<string, unknown>) =>
+      toolByName(
+        createAdminTools({
+          eventSink,
+          tool: () => undefined,
+          modules: makeModules(new InMemoryActivationStore(), []),
+          activations: new InMemoryActivationStore(),
+          approvals: makeRichApprovalStore([asked]).store,
+        }),
+        'kernel.approvals_decide',
+      ).handler(makeCtx(), input)
+
+    it.each(['approved', 'denied'] as const)('a stored %s emits one event with ids and the decision, never the input', async (decision) => {
+      const sink = new InMemoryEventSink()
+      await decideWith(sink, { approval_id: 'req-11', decision })
+      expect(sink.events).toHaveLength(1)
+      expect(sink.events[0]).toMatchObject({ type: 'approval.decided', principalId: 'principal-1', source: 'urn:eigenenterprise:module:kernel' })
+      expect(sink.events[0]!.payload).toEqual({ approvalId: 'req-11', tool: 'email.send_mail', decision, requestedBy: 'cw-1', decidedBy: 'principal-1' })
+    })
+
+    it('a decision that was not stored emits nothing', async () => {
+      const sink = new InMemoryEventSink()
+      await expect(decideWith(sink, { approval_id: 'nope', decision: 'approved' })).rejects.toThrow(/unknown approval/)
+      expect(sink.events).toEqual([])
+    })
+
+    it('a failed emit is logged and the decision stands', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const broken: EventSink = { emit: async () => Promise.reject(new Error('no events table')) }
+      await expect(decideWith(broken, { approval_id: 'req-11', decision: 'approved' })).resolves.toMatchObject({ status: 'approved' })
+      expect(log).toHaveBeenCalledWith(expect.any(String), { approvalId: 'req-11', error: 'no events table' })
+      log.mockRestore()
+    })
   })
 
   describe('always-ask tools (approvalAlways): only a person decides', () => {
@@ -435,8 +473,9 @@ describe('kernel.approvals_decide handler', () => {
       principalId: 'orchestrator',
       status: 'pending',
     }
+    const refusals = new InMemoryEventSink()
     function decideTool() {
-      const tools = createAdminTools({
+      const tools = createAdminTools({ eventSink: refusals,
         modules: makeModules(new InMemoryActivationStore(), []),
         activations: new InMemoryActivationStore(),
         approvals: makeRichApprovalStore([pending]).store,
@@ -454,6 +493,7 @@ describe('kernel.approvals_decide handler', () => {
           }),
         ).rejects.toMatchObject({ code: 'human_decision_required' })
       }
+      expect(refusals.events).toEqual([])
     })
 
     it('refuses the brain acting for an admin: the always-ask wall is the person’s own click (CB3)', async () => {

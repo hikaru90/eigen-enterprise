@@ -8,8 +8,8 @@ import { officialManifestsFromSource } from '$lib/module-host/source'
 import { brainWikiContradicts, brainWikiDeservesPage, brainWikiFileWorthy, brainWikiGap, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from '$lib/server/brain/wiki/decision-kinds'
 import { DECISION_STATUSES } from '$lib/server/db/decisions.schema'
 import { CALENDAR_DECISION_KINDS } from './locked-decision-kinds/calendar'
-import { COWORKER_EVENT_MINE_DEF, COWORKER_REPLY_DUE_DEF } from './locked-decision-kinds/coworkers'
-import { coworkerEventMine, coworkerReplyDue, DECISION_KINDS, DRIVE_FOLDER_FIT, tracesTraceValue, websitePageAudience } from './decision-kinds'
+import { COWORKER_EVENT_MINE_DEF, COWORKER_EVENT_TELL_DEF, COWORKER_PROCEDURE_CLEAN_DEF, COWORKER_PROCEDURE_SAME_DEF, COWORKER_PROCEDURE_WORTH_DEF, COWORKER_REPLY_DUE_DEF } from './locked-decision-kinds/coworkers'
+import { coworkerEventMine, coworkerEventTell, coworkerProcedureClean, coworkerProcedureSame, coworkerProcedureWorth, coworkerReplyDue, DECISION_KINDS, DRIVE_FOLDER_FIT, tracesTraceValue, websitePageAudience } from './decision-kinds'
 import { driveFolderFit } from './locked-decision-kinds/drive'
 import { SEARCH_CONSOLE_DECISION_KINDS } from './locked-decision-kinds/search-console'
 import { moduleManifests } from './index'
@@ -101,7 +101,7 @@ const LOCKED_KIND_COPIES: Record<string, readonly KindText[]> = {
   brand: BRAND_DECISION_KINDS,
   calendar: CALENDAR_DECISION_KINDS,
   calls: CALLS_DECISION_SPECS,
-  coworkers: [COWORKER_EVENT_MINE_DEF, COWORKER_REPLY_DUE_DEF],
+  coworkers: [COWORKER_EVENT_MINE_DEF, COWORKER_EVENT_TELL_DEF, COWORKER_PROCEDURE_CLEAN_DEF, COWORKER_PROCEDURE_SAME_DEF, COWORKER_PROCEDURE_WORTH_DEF, COWORKER_REPLY_DUE_DEF],
   drive: [driveFolderFit],
   website: [WEBSITE_PAGE_AUDIENCE_DEF],
   'search-console': SEARCH_CONSOLE_DECISION_KINDS,
@@ -122,12 +122,28 @@ describe('the decision kinds catalog', () => {
     expect(websitePageAudience.status).toBe('shadow')
   })
 
-  it('declares the co-workers’ event_mine kind (C7): yes/no, in shadow with no current judge — log, don’t act', () => {
+  it('declares the co-workers’ event_mine kind: yes/no, enforced — asked only where an admin switched a source on', () => {
     expect(DECISION_KINDS.get('coworkers.event_mine')).toBe(coworkerEventMine)
     expect(coworkerEventMine).toMatchObject({ id: COWORKER_EVENT_MINE_DEF.id, module: 'coworkers' })
-    expect(coworkerEventMine.status).toBe('shadow')
+    expect(coworkerEventMine.status).toBe('enforced')
     expect(coworkerEventMine.choices).toEqual(['yes', 'no'])
     expect(coworkerEventMine.lowConfidence).toBe(0)
+  })
+
+  it('declares the co-workers’ event_tell kind: now | later | not_at_all, enforced', () => {
+    expect(DECISION_KINDS.get('coworkers.event_tell')).toBe(coworkerEventTell)
+    expect(coworkerEventTell).toMatchObject({ id: COWORKER_EVENT_TELL_DEF.id, module: 'coworkers', status: 'enforced' })
+    expect(coworkerEventTell.choices).toEqual(['now', 'later', 'not_at_all'])
+  })
+
+  it('declares the co-workers’ procedure kinds, all enforced: the same kind of job, worth keeping, free of personal data', () => {
+    expect(DECISION_KINDS.get('coworkers.procedure_same')).toBe(coworkerProcedureSame)
+    expect(DECISION_KINDS.get('coworkers.procedure_worth')).toBe(coworkerProcedureWorth)
+    expect(DECISION_KINDS.get('coworkers.procedure_clean')).toBe(coworkerProcedureClean)
+    for (const k of [coworkerProcedureSame, coworkerProcedureWorth, coworkerProcedureClean]) expect(k).toMatchObject({ module: 'coworkers', status: 'enforced', lowConfidence: 0 })
+    expect(coworkerProcedureSame.batch).toBeDefined()
+    expect(coworkerProcedureWorth.choices).toEqual(['keep', 'not_worth', 'outside_orders'])
+    expect(coworkerProcedureClean.choices).toEqual(['clean', 'not_clean'])
   })
 
   it('declares the co-workers’ reply_due kind (wish 7232634b): reply/no_reply, enforced — a message that asks nothing gets no reply', () => {
