@@ -150,6 +150,11 @@ export class AssistantController {
     void this.door.submit(text)
   }
 
+  /** The top bar's "Start a chat": the person's own choice, so the words skip the one door. */
+  startChatFromBar(text: string): void {
+    this.askNew(text, this.barAttachments.take(), 'question')
+  }
+
   /** Phones: tapping the top bar's field opens the full-screen chat, with what was dictated there. */
   enterFromBar(text: string): void {
     this.cancelEdit()

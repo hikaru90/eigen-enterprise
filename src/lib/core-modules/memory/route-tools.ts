@@ -99,7 +99,7 @@ export function createRouteTools(opts: RouteToolDeps = {}): ToolDescriptor[] {
       name: 'memory.route_input',
       module: 'memory',
       summary:
-        'The company brain’s one door: give it what the person said and it decides (Clef, a cheap closed-set model) whether it is a question (answer it in the chat), something to remember, a task, a document (filed in Memory straight away) or a reminder (set it with reminders.create). When unsure it files nothing and returns the choices to ask the person; with `as` the person’s choice is used and logged as the correction of `decision_id`; `replaces` removes what was filed before.',
+        'The company brain’s one door: give it what the person said and it decides (Clef, a cheap closed-set model) whether it starts a conversation (`question`, the default: answer it in the chat), something to remember, a task, a document (filed in Memory straight away) or a reminder (set it with reminders.create). When unsure it files nothing and returns the choices to ask the person; with `as` the person’s choice is used and logged as the correction of `decision_id`; `replaces` removes what was filed before.',
       permission: { roles: ['admin', 'member', 'agent'] },
       auditClass: 'mutate',
       activity: (_input: unknown, output: unknown) => {

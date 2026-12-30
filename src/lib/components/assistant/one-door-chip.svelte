@@ -8,7 +8,7 @@
 
   /**
    * The one door's chip under the Ask bar (plan/concept-memory-one-door.md §2.1): what the brain
-   * did with the words — "Saved as task · Open · Change" — or, when unsure, the choices to pick
+   * did with the words — "Saved as task · Open · Start a chat instead · Change" — or, when unsure, the choices to pick
    * from, or why it failed with the words kept to try again. One tap corrects it.
    */
   let { door }: { door: OneDoor } = $props()
@@ -47,12 +47,15 @@
     {:else if door.state.kind === 'filed'}
       <span>{m.one_door_filed({ route: label(door.state.route) })}</span>
       <a class="underline-offset-2 hover:underline" href={door.state.url} data-testid="one-door-open">{m.one_door_open()}</a>
+      <Button variant="link" size="xs" class="h-auto px-0 text-inherit underline-offset-2" onclick={() => pick('question')} data-testid="one-door-choice-question">
+        {m.one_door_chat_instead()}
+      </Button>
       <Button variant="link" size="xs" class="h-auto px-0 text-inherit underline-offset-2" onclick={() => (changing = !changing)} data-testid="one-door-change">
         {m.one_door_change()}
       </Button>
       {#if changing}
         {@const current = door.state.route}
-        {#each ROUTES.filter((r) => r !== current) as r (r)}
+        {#each ROUTES.filter((r) => r !== current && r !== 'question') as r (r)}
           <Button variant="outline" size="xs" onclick={() => pick(r)} data-testid="one-door-choice-{r}">{label(r)}</Button>
         {/each}
       {/if}

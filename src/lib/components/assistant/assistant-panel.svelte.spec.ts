@@ -274,6 +274,39 @@ describe('assistant top bar', () => {
     })
   })
 
+  it('Start a chat (button or ⌘Enter) opens the chat with the words, past the one door', async () => {
+    renderShell()
+    await barInput().fill('Our pricing page')
+    await page.getByTestId('assistant-spotlight-chat').click()
+    await expect.element(page.getByText('You said: Our pricing page')).toBeInTheDocument()
+    await barInput().fill('The autumn menu')
+    barInput().element().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true }))
+    await expect.element(page.getByText('You said: The autumn menu')).toBeInTheDocument()
+    expect(calls.some((c) => c.url === '/api/assistant/route')).toBe(false)
+    expect(calls.filter((c) => c.url === '/api/chat').map((c) => c.body)).toEqual([
+      { message: 'Our pricing page', routedAs: 'question' },
+      { message: 'The autumn menu', routedAs: 'question' },
+    ])
+  })
+
+  it('a filed input: Start a chat instead takes it back out and opens the chat', async () => {
+    routeReplies.push(
+      () => Response.json({ outcome: 'filed', route: 'task', id: 't1', url: '/m/memory/tasks', decisionId: 'd1', confidence: 0.9, source: 'jev' }),
+      () => Response.json({ outcome: 'chat', route: 'question', decisionId: 'd1', confidence: null, source: 'person' }),
+    )
+    renderShell()
+    await barInput().fill('Send Acme the deck')
+    await barInput().element().closest('form')!.requestSubmit()
+    await page.getByTestId('one-door-choice-question').click()
+    await expect.element(page.getByText('You said: Send Acme the deck')).toBeInTheDocument()
+    expect(calls.filter((c) => c.url === '/api/assistant/route').at(-1)?.body).toEqual({
+      text: 'Send Acme the deck',
+      as: 'question',
+      decision_id: 'd1',
+      replaces: { route: 'task', id: 't1' },
+    })
+  })
+
   it('the one door: unsure asks instead of guessing; a failure keeps the words and says why', async () => {
     routeReplies.push(
       () => Response.json({ outcome: 'unsure', decisionId: 'd2', choices: ['task', 'remember', 'question', 'document', 'reminder'] }),

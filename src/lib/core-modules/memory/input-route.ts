@@ -11,13 +11,17 @@ import { defineDecisionKind } from '$lib/server/decisions/kind'
  * the chat reply to a question, a reminder's time — and the capture pipeline's enrichment.
  *
  * - `remember`, `task`, `document` are filed straight away, with no chat turn.
- * - `question` opens the chat. `reminder` opens the chat too: its time has to be written out of
+ * - `question` opens the chat, and it is the default (owner 2026-12-30): the input is a place to
+ *   talk with the brain, and only what is clearly a quick thing to file is filed. It covers every
+ *   start of a conversation, not only questions; the id stays, decisions are stored under it.
+ *   `reminder` opens the chat too: its time has to be written out of
  *   the words (the assistant's reminders.create), and that is the LLM's job.
  * - `status_update` (concept §2.3) waits for M3, the Status pages: there is nothing to file it in.
  *
  * Enforced from the start: there is no current judge to shadow (today the chat model picks a
- * tool as part of its reply, not as a separate answer). Low confidence asks instead of guessing,
- * but inline — the Ask bar's chip shows the choices (ROUTE_ASK_BELOW) — not as a Needs-you
+ * tool as part of its reply, not as a separate answer). Low confidence never files or reminds on a
+ * guess: when the likeliest answer is a conversation the chat opens, whatever the confidence
+ * (nothing is filed, and the brain can ask back); otherwise the person is asked, inline — the Ask bar's chip shows the choices (ROUTE_ASK_BELOW) — not as a Needs-you
  * question, so the kind's own threshold is 0. A person's choice ("change", or a pick when
  * unsure) is the label of the decision it corrects (decisions log, agreement in decisions.kinds).
  * Any Clef failure fails loud: nothing is filed, and the bar says so.
@@ -29,7 +33,7 @@ export type InputRoute = (typeof INPUT_ROUTES)[number]
 export const FILED_ROUTES = ['remember', 'task', 'document'] as const
 export type FiledRoute = (typeof FILED_ROUTES)[number]
 
-/** Below this, the bar asks the person which it is instead of filing a guess. */
+/** Below this, the bar asks the person which it is instead of filing a guess (a conversation just opens). */
 export const ROUTE_ASK_BELOW = 0.6
 export const INPUT_ROUTE_TEXT_MAX = 8_000
 const STATE_CHARS = 4_000
@@ -43,12 +47,12 @@ export const memoryInputRoute = defineDecisionKind<InputRouteInput, InputRoute>(
   module: 'memory',
   title: 'What is this input to the company brain?',
   instructions:
-    'A member typed or said this into the company brain’s one input. What is it: a question they want answered now, something for the brain to remember, a task to do, a document to keep as written, or a reminder at a time?',
+    'A member typed or said this into the company brain’s one input. It is first of all a place to talk with the brain; only a quick note, task, document or reminder is filed instead. What is it: the start of a conversation, something for the brain to remember, a task to do, a document to keep as written, or a reminder at a time?',
   choices: INPUT_ROUTES,
   criteria: {
-    question: 'It asks something and expects an answer now — a question, or a request to look up, explain, summarise, draft or do something in the chat.',
+    question: 'It starts a conversation with the brain or wants a response: a question, a greeting, a request to look up, explain, summarise, draft, plan or do something, a problem or decision to talk through, thinking aloud, asking for an opinion or advice, "let’s talk about…". It needs no question mark. When it is not clearly one of the others, it is this.',
     remember:
-      'It states information to keep: a fact, an observation, an idea, a learning, a strategy or plan for sales or marketing, a note to keep in mind — even when it suggests what could be done. It is short. When in doubt between remember and task, it is remember.',
+      'It only states information to keep and wants no response: a fact, an observation, an idea, a learning, a strategy or plan for sales or marketing, a note to keep in mind — even when it suggests what could be done. It is short. When in doubt between remember and task, it is remember.',
     task: 'The person explicitly states one thing to do or assigns it ("I need to…", "todo:", "call X", "@Anna please…") — an action they or someone is to take, with or without a due day — and no exact time to be reminded at. Information, strategy or a note is never a task unless the person says it is to be done.',
     document: 'It is a longer text to keep as written — several paragraphs, a list, minutes, a draft, a template — not a single fact or step.',
     reminder: 'It asks to be reminded or notified at a time or date ("remind me", "at 3pm", "tomorrow morning ping me").',
@@ -112,7 +116,7 @@ export async function routeInput(deps: RouteDeps, writer: MemoryWriter, req: Rou
     if (decisionId) await deps.label(decisionId, route, writer.userId)
   } else {
     const clef = await deps.decide({ userId: writer.userId, text })
-    if (clef.confidence < ROUTE_ASK_BELOW) return { outcome: 'unsure', decisionId: clef.decisionId, choices: ranked(clef.distribution) }
+    if (clef.choice !== 'question' && clef.confidence < ROUTE_ASK_BELOW) return { outcome: 'unsure', decisionId: clef.decisionId, choices: ranked(clef.distribution) }
     route = clef.choice
     decisionId = clef.decisionId
     confidence = clef.confidence

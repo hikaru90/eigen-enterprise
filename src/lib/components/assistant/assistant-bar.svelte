@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { AssistantController } from './assistant-controller.svelte'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
+  import MessageCircle from '@lucide/svelte/icons/message-circle'
   import Paperclip from '@lucide/svelte/icons/paperclip'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
@@ -55,7 +56,8 @@
    * focus back — the person reads, edits and presses Enter. Nothing is asked by itself.
    *
    * The one door (plan/concept-memory-one-door.md M1): Enter goes to memory.route_input first —
-   * Clef decides; only a question or a reminder opens the panel. The chip under the pill says
+   * Clef decides; a conversation (the default) or a reminder opens the panel, a quick note, task or
+   * document is filed. "Start a chat" (⌘Enter / Ctrl+Enter) skips that and opens the chat. The chip under the pill says
    * what was filed and lets the person change it.
    *
    * Quick search (wish b932e322): as the person types, the spotlight lists the features,
@@ -212,16 +214,27 @@
     cursorPlaced = true
   }
 
-  function submit(event: SubmitEvent): void {
-    event.preventDefault()
+  /** The words to send, with the spotlight put away; null while there is nothing to send. */
+  function takeWords(): string | null {
+    if (voiceActive || !canAsk) return null
     const text = value.trim()
-    if (voiceActive || !canAsk) return
     value = ''
     search.clear()
     close(false)
     inputEl?.blur()
-    // The one door: Clef routes first; only a question (or a reminder) opens a new conversation.
-    assistant.submitBar(text)
+    return text
+  }
+
+  function submit(event: SubmitEvent): void {
+    event.preventDefault()
+    const text = takeWords()
+    // The one door: Clef routes first; a quick thing is filed, everything else is a new conversation.
+    if (text !== null) assistant.submitBar(text)
+  }
+
+  function startChat(): void {
+    const text = takeWords()
+    if (text !== null) assistant.startChatFromBar(text)
   }
 
   function openResult(entry: QuickSearchEntry): void {
@@ -237,7 +250,10 @@
   function onInputKeydown(event: KeyboardEvent): void {
     if (search.arrow(event, value)) return
     if (!isSendKey(event)) return
-    if (search.picked) {
+    if (event.metaKey || event.ctrlKey) {
+      event.preventDefault()
+      startChat()
+    } else if (search.picked) {
       event.preventDefault()
       openResult(search.picked)
     } else if (!typesOnTouch()) {
@@ -447,7 +463,18 @@
           <span class="hidden h-12 shrink-0 items-center sm:flex">
             <Kbd data-testid="assistant-spotlight-hint" aria-hidden="true">Esc</Kbd>
           </span>
-          <span class="flex h-12 shrink-0 items-center">
+          <span class="flex h-12 shrink-0 items-center gap-2">
+            <Button
+              variant="outline"
+              disabled={!canAsk}
+              title="{modKeyLabel(isMac, m.shortcut_ctrl_key())} ↵"
+              aria-keyshortcuts={isMac ? 'Meta+Enter' : 'Control+Enter'}
+              onclick={startChat}
+              data-testid="assistant-spotlight-chat"
+            >
+              <MessageCircle aria-hidden="true" strokeWidth={1.75} />
+              {m.one_door_route_question()}
+            </Button>
             <Button
               type="submit"
               size="icon"

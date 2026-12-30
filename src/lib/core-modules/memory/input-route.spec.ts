@@ -74,6 +74,26 @@ describe('memory.input_route (the one door, M1)', () => {
     }
   })
 
+  it('a conversation is the default and opens the chat even when Clef is not sure (owner 2026-12-30)', async () => {
+    // The live case: 0.45 question, 0.39 task — the bar asked "What is this?" and no chat opened.
+    const { deps, filed } = setup({ decisionId: 'd-3', choice: 'question', confidence: 0.4543, distribution: { question: 0.4543, task: 0.3917, remember: 0.1071 } })
+    expect(await routeInput(deps, me, { text: 'I am not happy with our pricing page' })).toEqual({
+      outcome: 'chat',
+      route: 'question',
+      decisionId: 'd-3',
+      confidence: 0.4543,
+      source: 'jev',
+    })
+    expect(filed).toEqual([])
+    expect(memoryInputRoute.instructions).toMatch(/first of all a place to talk with the brain/)
+    expect(memoryInputRoute.criteria.question).toMatch(/When it is not clearly one of the others, it is this/)
+  })
+
+  it('an unsure reminder is asked about, not set', async () => {
+    const { deps } = setup({ decisionId: 'd-4', choice: 'reminder', confidence: 0.4, distribution: { reminder: 0.4, task: 0.33, remember: 0.27 } })
+    expect(await routeInput(deps, me, { text: 'Acme on Friday' })).toMatchObject({ outcome: 'unsure', decisionId: 'd-4' })
+  })
+
   it('below the threshold it asks the person instead of guessing: nothing filed, the choices most likely first', async () => {
     const { deps, filed } = setup({ decisionId: 'd-2', choice: 'task', confidence: ROUTE_ASK_BELOW - 0.01, distribution: { task: 0.59, remember: 0.3, question: 0.11 } })
     const r = await routeInput(deps, me, { text: 'Acme renewal' })
