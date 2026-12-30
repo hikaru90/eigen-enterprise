@@ -17,6 +17,7 @@ import { bindPortActivations, clearPorts, getPort, providePort } from '$lib/modu
 import { loadOfficialDefinition } from '$lib/module-host/source'
 import { sharedTestDriveStore } from '$lib/server/drive-files/test-store'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
+import { specModuleDatabases } from './spec-module-databases'
 import { buildKernel, type WiredKernel } from '../../../../modules/index'
 import { lockedBundleDir, readModulesLock } from '../../../../scripts/modules-lock-file.mjs'
 
@@ -105,6 +106,11 @@ export type TurnsFixtureOptions = {
    * same kernel and runtime factory — as a second app slot runs them.
    */
   processes?: number
+  /**
+   * This spec runs the rhythms' tick (fx.tick), which takes every due rhythm in the table: only one
+   * such spec file at a time (an advisory lock until tearDown), or each would meet the other's.
+   */
+  rhythms?: boolean
 }
 
 const ROW_COLUMNS = `id, coworker_user_id, trigger_kind, conversation_id, thread_root_id, trigger_message_id, requested_by_user_id, status,
@@ -136,6 +142,8 @@ export async function setUpTurnsFixture(opts: TurnsFixtureOptions = {}) {
   if (!DATABASE_URL) throw new Error('coworkers test-fixtures: DATABASE_URL is not set (npm run db:up)')
   // Messages' live deps open the Drive (attachments); these specs never attach a file.
   process.env.DRIVE_STORAGE_DIR ??= sharedTestDriveStore()
+  const rhythmsLock = opts.rhythms ? postgres(DATABASE_URL, { max: 1, prepare: false, onnotice: () => {} }) : null
+  if (rhythmsLock) await rhythmsLock`select pg_advisory_lock(hashtext('ee-spec-coworker-rhythms'))`
   const tag = `${Date.now().toString(36)}${Math.random().toString(16).slice(2, 6)}`
   const sql = postgres(DATABASE_URL, { max: 1, prepare: false, onnotice: () => {} })
 
@@ -202,19 +210,28 @@ export async function setUpTurnsFixture(opts: TurnsFixtureOptions = {}) {
   const runtime = opts.runtime ? await opts.runtime(kernel) : await scripted()
 
   const ticks: Array<() => Promise<void>> = []
-  // Messages and co-workers keep their tables in the company schema (not adopted into module schemas on
-  // the test database): their module database is the app's pool, as the module host gives it there.
-  const { appSql } = await import('$lib/server/db')
+  // Messages' and the co-workers' tables, as the loader gives them: their own module databases.
+  const { databases, alone, ready, closePools } = await specModuleDatabases(DATABASE_URL)
+  const schemas = await alone(async () => ({ messages: await ready('messages'), coworkers: await ready('coworkers') }))
   const contextFor = (id: string) => {
-    const db = () => appSql
+    const db = () => databases.sql(schemas[id as keyof typeof schemas])
     const base = { ...officialModuleContext(kernel), db, ...officialSdkServices(id, kernel, db) } as Record<string, unknown> & {
       agentRuntime: Record<string, unknown>
       hub: Record<string, unknown> & { background: Record<string, unknown> }
     }
     if (id !== 'coworkers') return base
+    const decisions = (base as unknown as { decisions: Record<string, unknown> }).decisions
     const identity = base.agentRuntime.identity as { listProfiles(): Promise<Array<{ slug: string }>> }
     return {
       ...base,
+      // Clef (coworkers.reply_due) finds that every message here calls for a reply; another question fails loud.
+      decisions: {
+        ...decisions,
+        decide: async (kind: { id: string }) => {
+          if (kind.id !== 'coworkers.reply_due') throw new Error(`coworkers test-fixtures: no answer to ${kind.id}`)
+          return { outcome: 'decided', choice: 'reply' }
+        },
+      },
       agentRuntime: {
         ...base.agentRuntime,
         // This company's co-workers are this run's (their slugs carry the tag): the shared test
@@ -317,7 +334,7 @@ export async function setUpTurnsFixture(opts: TurnsFixtureOptions = {}) {
     }
     const messages = await again('messages')
     // Its own connections too (its LISTEN among them), as another process has.
-    const processSql = postgres(DATABASE_URL, { max: 2, prepare: false, onnotice: () => {} })
+    const processSql = postgres(DATABASE_URL, { max: 2, prepare: false, onnotice: () => {}, connection: { search_path: schemas.messages.name } })
     processPools.push(processSql)
     const messagesBase = contextFor('messages') as unknown as Record<string, unknown> & { data: Record<string, unknown> }
     const messagesCtx = { ...messagesBase, db: () => processSql, data: { ...messagesBase.data, db: () => processSql } }
@@ -354,13 +371,13 @@ export async function setUpTurnsFixture(opts: TurnsFixtureOptions = {}) {
   // ── reading what happened ──
   const ids = () => coworkers.map((c) => c.id)
   const runs = async (): Promise<RunRow[]> =>
-    (await sql.unsafe(`select ${ROW_COLUMNS} from coworker_run where coworker_user_id = any($1) order by triggered_at, id`, [ids()])).map(toRow)
+    (await sql.unsafe(`select ${ROW_COLUMNS} from mod_coworkers.coworker_run where coworker_user_id = any($1) order by triggered_at, id`, [ids()])).map(toRow)
   /** The runs made after `mark` (fx.mark()). */
   const runsSince = async (mark: Set<string>) => (await runs()).filter((r) => !mark.has(r.id))
   const mark = async () => new Set((await runs()).map((r) => r.id))
   const notices = async (runIds?: string[]) => {
     const rows = await sql`
-      select n.run_id, n.user_id from coworker_run_notice n join coworker_run r on r.id = n.run_id
+      select n.run_id, n.user_id from mod_coworkers.coworker_run_notice n join mod_coworkers.coworker_run r on r.id = n.run_id
       where r.coworker_user_id = any(${ids()}) order by n.user_id`
     return rows.filter((n) => !runIds || runIds.includes(n.run_id as string)).map((n) => ({ runId: n.run_id as string, userId: n.user_id as string }))
   }
@@ -432,6 +449,7 @@ export async function setUpTurnsFixture(opts: TurnsFixtureOptions = {}) {
 
   /** Runs the rhythms' due slots as the job-queue tick does in every process at once (the bundle's provideTick). */
   const tick = async () => {
+    if (!rhythmsLock) throw new Error('coworkers test-fixtures: a spec that runs the tick sets up its fixture with { rhythms: true }')
     const expected = opts.processes ?? 1
     if (ticks.length !== expected) throw new Error(`coworkers test-fixtures: expected ${expected} co-workers tick(s), one per process, got ${ticks.length}`)
     await Promise.all(ticks.map((t) => t()))
@@ -441,7 +459,7 @@ export async function setUpTurnsFixture(opts: TurnsFixtureOptions = {}) {
   const enqueue = async (r: { coworkerUserId: string; conversationId: string; threadRootId: string; triggerMessageId: string; requestedByUserId: string; triggeredAt: Date; status?: 'queued' | 'running'; startedAt?: Date; heartbeatAt?: Date }) => {
     const id = randomUUID()
     await sql`
-      insert into coworker_run (id, coworker_user_id, trigger_kind, conversation_id, thread_root_id, trigger_message_id, requested_by_user_id,
+      insert into mod_coworkers.coworker_run (id, coworker_user_id, trigger_kind, conversation_id, thread_root_id, trigger_message_id, requested_by_user_id,
         status, triggered_at, started_at, heartbeat_at)
       values (${id}, ${r.coworkerUserId}, 'mention', ${r.conversationId}, ${r.threadRootId}, ${r.triggerMessageId}, ${r.requestedByUserId},
         ${r.status ?? 'queued'}, ${r.triggeredAt}, ${r.startedAt ?? null}, ${r.heartbeatAt ?? null})`
@@ -454,19 +472,22 @@ export async function setUpTurnsFixture(opts: TurnsFixtureOptions = {}) {
     await Promise.all(handles.map((h) => h.turns.idle()))
     const cw = ids()
     if (cw.length) {
-      await sql`delete from coworker_run_notice where run_id in (select id from coworker_run where coworker_user_id = any(${cw}))`
-      await sql`delete from coworker_run where coworker_user_id = any(${cw})`
-      await sql`delete from coworker_rhythm where coworker_user_id = any(${cw})`
+      await sql`delete from mod_coworkers.coworker_run_notice where run_id in (select id from mod_coworkers.coworker_run where coworker_user_id = any(${cw}))`
+      for (const table of ['coworker_run', 'coworker_rhythm', 'coworker_wait', 'coworker_matter']) {
+        await sql`delete from ${sql(`mod_coworkers.${table}`)} where coworker_user_id = any(${cw})`
+      }
     }
     const everyone = [...people.map((p) => p.id), ...cw]
     await sql`delete from assigned_task_comments where task_id in (select id from assigned_tasks where assigner_id = any(${everyone}) or assignee_id = any(${everyone}))`
     await sql`delete from assigned_tasks where assigner_id = any(${everyone}) or assignee_id = any(${everyone})`
-    if (conversations.length) await sql`delete from message_conversations where id = any(${conversations})`
+    if (conversations.length) await sql`delete from mod_messages.message_conversations where id = any(${conversations})`
     await sql`delete from coworker_profile where user_id = any(${everyone})`
     await sql`delete from org_position where user_id = any(${everyone})`
     await sql`delete from "user" where id = any(${everyone})`
     await sql.end()
     await Promise.all(processPools.map((p) => p.end()))
+    await closePools()
+    await rhythmsLock?.end()
     clearPorts()
   }
 

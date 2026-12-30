@@ -74,6 +74,7 @@ describe.skipIf(!DATABASE_URL)('co-worker rhythms and assignments on Postgres wi
     // Two app processes: each its own runtime and turns; one database queue.
     fx = await setUpTurnsFixture({
       processes: 2,
+      rhythms: true,
       runtime: async (kernel) =>
         new AgentRuntime({
           registry: kernel.registry,
@@ -85,7 +86,7 @@ describe.skipIf(!DATABASE_URL)('co-worker rhythms and assignments on Postgres wi
     })
     const marketing = await fx.asPerson<{ accountableHuman: unknown }>(fx.olga.id, 'coworkers.get', { user_id: fx.mkt.id })
     expect(marketing.accountableHuman).toMatchObject({ id: fx.olga.id, reason: 'chain' })
-  }, 90_000)
+  }, 180_000)
 
   afterAll(async () => {
     vi.useRealTimers()

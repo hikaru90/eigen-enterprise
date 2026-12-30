@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net'
 import postgres from 'postgres'
 import { InMemoryApprovalModeStore, InMemoryApprovalStore, type ApprovalMode } from '$lib/kernel/approvals'
 import type { AgentConfig, CoworkerSource } from '$lib/kernel/agent'
+import type { AgentToolLimit } from '$lib/kernel/agent-runtime'
 import { KernelError } from '$lib/kernel/errors'
 import { InMemoryEventSink } from '$lib/kernel/events'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
@@ -13,14 +14,16 @@ import { officialModuleContext } from '$lib/module-host/context'
 import { markOfficialModulesReady } from '$lib/module-host/mount-table'
 import { officialSdkServices } from '$lib/module-host/official-sdk'
 import { bindPortActivations, getPort } from '$lib/module-host/ports'
-import { loadOfficialDefinition, registerOfficialModulesFromSource } from '$lib/module-host/source'
+import { loadOfficialDefinition, lockedModuleIds, registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { clearAgentRuntime, provideAgentRuntime, type AgentRuntimeHost } from '$lib/server/agent/runtime-host'
 import { coworkerEmail } from '$lib/coworkers/handle'
 import type { SlotTarget } from '$lib/server/llm/slots'
 import type { DecisionLogEntry } from '$lib/kernel/decision-tools'
+import { mockModelList } from '../../../../scripts/mock-gateway-models.mjs'
 import { mockOpperDecision } from '../../../../scripts/mock-gateway-opper.mjs'
 import { buildKernel } from '../../../../modules/index'
 import { dbCoworkerIdentityStore } from './identity-store'
+import { specModuleDatabases } from './spec-module-databases'
 
 /**
  * The AI co-workers on the test database (:5433) as a production boot runs them, for the core's
@@ -39,13 +42,16 @@ import { dbCoworkerIdentityStore } from './identity-store'
  * harness in beforeAll and changes the script, the decision model's answers and its users per test.
  */
 
-export type DispatchCall = { agentId: string; sessionId: string; input: string; system: string; modelId: string | undefined; requestedBy?: string }
+/** `mayRun`: the limit a run nobody asked for carries (agent-runtime's dispatch option); absent on every other turn. */
+export type DispatchCall = { agentId: string; sessionId: string; input: string; system: string; modelId: string | undefined; requestedBy?: string; mayRun?: AgentToolLimit }
 export type Script = (call: DispatchCall, n: number) => string | Promise<string>
 
 /** One decision call the core sent to the gateway (the HTTP body). */
 export type ClefRequest = { model: string; state: string; questions: Record<string, { type: string; instructions?: string; criteria: Record<string, string> }> }
-/** The decision model's answer to question `id` (n-th of the call): [choice, confidence]. */
+/** The decision model's answer to a yes/no question `id` (n-th of the call; coworkers.event_mine): [choice, confidence]. */
 export type ClefAnswer = (id: string, n: number) => ['yes' | 'no', number]
+/** Its answer to coworkers.event_tell: what becomes of what a co-worker noticed. */
+export type TellAnswer = 'now' | 'later' | 'not_at_all'
 
 /** The co-worker turns' handle (CoworkerTurnsHandle in ee-mod-coworkers), as its start() keeps it on globalThis. */
 export type TurnsHandle = {
@@ -66,14 +72,11 @@ export type TurnsHandle = {
 /**
  * What the specs' vi.mock factories read (they cannot import this file: it imports what they mock).
  * `decision`: the decision slot the core resolves ($lib/server/llm/slots resolveSlot('decision')),
- * the mock gateway's decision endpoint while a harness runs. `enforced`: the core's catalog
- * (modules/decision-kinds.ts) has coworkers.event_mine promoted to enforced, the one change a
- * promotion is. `source`: the company's AI source (companySlotSource). `ledgerDown`: the core's
+ * the mock gateway's decision endpoint while a harness runs. `source`: the company's AI source (companySlotSource). `ledgerDown`: the core's
  * cost ledger fails. `authorRefusal`: the core's member daily cap refuses these authors.
  */
 export type SpecSwitches = {
   decision: SlotTarget | null
-  enforced: boolean
   source: 'eigeninference' | 'byok' | null
   ledgerDown: boolean
   authorRefusal: Map<string, string>
@@ -82,7 +85,6 @@ export const SPEC_SWITCHES_KEY = '__eeCoworkerEventsSpec'
 const switches = (): SpecSwitches =>
   ((globalThis as Record<string, unknown>)[SPEC_SWITCHES_KEY] ??= {
     decision: null,
-    enforced: false,
     source: null,
     ledgerDown: false,
     authorRefusal: new Map(),
@@ -114,6 +116,8 @@ export async function coworkersOnPostgres(opts: { mode?: ApprovalMode } = {}) {
     requests: [] as ClefRequest[],
     /** Per question; default: every question "yes" at 0.9. */
     answer: ((): ClefAnswer => () => ['yes', 0.9])(),
+    /** coworkers.event_tell; default: the person hears of it now. */
+    tell: 'now' as TellAnswer,
     /** The endpoint answers 500 (a gateway failure). */
     fail: false,
   }
@@ -122,14 +126,20 @@ export async function coworkersOnPostgres(opts: { mode?: ApprovalMode } = {}) {
     req.on('data', (c) => (raw += c))
     req.on('end', () => {
       let out: { status: number; headers?: Record<string, string>; body: unknown } = { status: 404, body: {} }
-      if (req.url?.endsWith('/v1/systemone')) {
+      // The company's own endpoint is asked which models it serves before a decision goes to one.
+      const models = req.method === 'GET' ? mockModelList(req.url ?? '') : null
+      if (models) out = { status: 200, body: models }
+      else if (req.url?.endsWith('/v1/systemone')) {
         const body = JSON.parse(raw) as ClefRequest
         clef.requests.push(body)
         if (clef.fail) out = { status: 500, body: { error: { message: 'gateway down', code: 500 } } }
         else {
           const markers = Object.keys(body.questions)
             .map((id, n) => {
-              const [choice, confidence] = clef.answer(id, n)
+              const offered = Object.keys(body.questions[id]!.criteria)
+              // Another question than these two (coworkers.reply_due …): the mock's own answer.
+              if (!offered.includes('yes') && !offered.includes('not_at_all')) return ''
+              const [choice, confidence] = offered.includes('not_at_all') ? [clef.tell, 0.9] : clef.answer(id, n)
               return `[mock-decide:${id}=${choice}@${confidence}]`
             })
             .join(' ')
@@ -144,18 +154,21 @@ export async function coworkersOnPostgres(opts: { mode?: ApprovalMode } = {}) {
   const sw = switches()
   sw.decision = decisionTarget(`http://127.0.0.1:${(server.address() as AddressInfo).port}/v3/compat`)
   /**
-   * Puts every switch back (each test starts from shadow, the company's own source, a working
+   * Puts every switch back (each test starts from the company's own source, a working
    * ledger) and switches the earlier tests' co-workers off for events (they would still be asked
    * about other spec processes' messages in public channels).
    */
   const reset = async () => {
-    if (people.length) await operator`delete from mod_coworkers.coworker_event_subscription where coworker_user_id in ${operator(people)}`
-    sw.enforced = false
+    if (people.length) {
+      await operator`delete from mod_coworkers.coworker_event_subscription where coworker_user_id in ${operator(people)}`
+      await operator`delete from mod_coworkers.coworker_event_limit where coworker_user_id in ${operator(people)}`
+    }
     sw.source = null
     sw.ledgerDown = false
     sw.authorRefusal.clear()
     clef.fail = false
     clef.answer = () => ['yes', 0.9]
+    clef.tell = 'now'
     clef.requests.length = 0
     current.clear()
     calls.length = 0
@@ -179,7 +192,7 @@ export async function coworkersOnPostgres(opts: { mode?: ApprovalMode } = {}) {
       if (!config || config.actsAs === 'person' || config.instructions === 'engine-default') throw new Error(`unknown co-worker agent ${agentId}`)
       const principal = await config.actsAs.principalFor({ agentId, sessionId })
       const system = await config.instructions({ agentId, sessionId, principal, input })
-      const call: DispatchCall = { agentId, sessionId, input, system, modelId: config.modelId, ...(options?.requestedBy ? { requestedBy: options.requestedBy } : {}) }
+      const call: DispatchCall = { agentId, sessionId, input, system, modelId: config.modelId, ...(options?.requestedBy ? { requestedBy: options.requestedBy } : {}), ...(options?.mayRun ? { mayRun: options.mayRun } : {}) }
       calls.push(call)
       return turns.script(call, calls.length)
     },
@@ -201,40 +214,15 @@ export async function coworkersOnPostgres(opts: { mode?: ApprovalMode } = {}) {
   // The kernel's own tools (kernel.approvals_decide, decisions.log / decisions.label …), as boot registers them.
   const { registerAdminTools } = await import('$lib/kernel/admin-bootstrap')
   await registerAdminTools(kernel)
-  const { liveModuleDatabases } = await import('$lib/server/module-db-live')
-  const live = await liveModuleDatabases()
-  /**
-   * Each module's database as the loader gives it (its schema and role provisioned, its bundle's
-   * migrations applied), but connected as the test database's owner inside that schema
-   * (search_path), not as the module's role: a module role has CONNECTION LIMIT 6, which the spec
-   * files using this harness (in parallel workers, each with a pool and Messages' LISTEN) exceed.
-   */
-  const pools = new Map<string, postgres.Sql>()
-  const databases = {
-    provision: (id: string) => live.provision(id),
-    sql: (info: { name: string }) => {
-      let pool = pools.get(info.name)
-      if (!pool) {
-        pool = postgres(url, { max: 2, idle_timeout: 5, prepare: false, onnotice: () => {}, connection: { search_path: info.name } })
-        pools.set(info.name, pool)
-      }
-      return pool
-    },
-  }
-  // Provisioning says NOTICE "schema … already exists" once per module (the app pool prints notices): not this harness's news.
-  const log = console.log
-  console.log = (...a: unknown[]) => {
-    if ((a[0] as { code?: string } | undefined)?.code !== '42P06') log(...a)
-  }
-  try {
-    await registerOfficialModulesFromSource(kernel, { databases })
-  } finally {
-    console.log = log
-  }
+  const { databases, alone, ready, closePools } = await specModuleDatabases(url)
+  // Only the tables are made one process at a time; the registration finds its migrations applied.
+  await alone(async () => {
+    for (const id of lockedModuleIds()) await ready(id)
+  })
+  await registerOfficialModulesFromSource(kernel, { databases })
   // Registration opened one pool per module (its migrations check); the database is shared by every
   // spec process: close them, a module that queries later opens its own again.
-  await Promise.all([...pools.values()].map((p) => p.end()))
-  pools.clear()
+  await closePools()
   for (const m of kernel.modules.list()) await kernel.activations.set(m.id, true)
   bindPortActivations({ get: async () => true })
 
@@ -494,16 +482,49 @@ export async function coworkersOnPostgres(opts: { mode?: ApprovalMode } = {}) {
       status: r.status as string,
       stopReason: r.stop_reason as string | null,
       error: r.error as string | null,
+      matterId: r.matter_id as string | null,
     }))
   /**
-   * These co-workers' runs in this test's conversations. Other spec processes' messages in public
-   * channels reach this process's turns too: with the kind enforced, a co-worker of this test that is
-   * switched on answers there as well, which is not this test's run.
+   * These co-workers' runs in this test's conversations, an event run by the message it is about (it
+   * runs in the direct message with the person the co-worker answers to). Other spec processes'
+   * messages in public channels reach this process's turns too, which are not this test's.
    */
-  const runsHere = async (coworkerIds: string[]) => (await runs(coworkerIds)).filter((r) => r.conversationId !== null && current.has(r.conversationId))
+  const runsHere = async (coworkerIds: string[]) => {
+    const heard = new Set(
+      (await operator`select id from mod_messages.messages where conversation_id = any(${[...current]}::uuid[])`).map((r) => `event:channel_message:${r.id as string}`),
+    )
+    return (await runs(coworkerIds)).filter((r) => (r.triggerKind === 'event' ? heard.has(r.triggerKey!) : r.conversationId !== null && current.has(r.conversationId)))
+  }
+  /** What these co-workers noticed (coworker_matter), oldest first. */
+  const matters = async (coworkerIds: string[]) =>
+    (await operator`select * from mod_coworkers.coworker_matter where coworker_user_id in ${operator(coworkerIds)} order by created_at, id`).map((r) => ({
+      id: r.id as string,
+      coworkerUserId: r.coworker_user_id as string,
+      kind: r.kind as string,
+      subjectId: r.subject_id as string,
+      status: r.status as string,
+      toldTo: r.told_to as string | null,
+      toldText: r.told_text as string | null,
+      heldText: r.held_text as string | null,
+      heldUntil: r.held_until as Date | null,
+    }))
+  /** The direct message of a co-worker and a person as the person reads it (without opening one), oldest first. */
+  const dmWith = async (p: Person, cw: Coworker) => {
+    const rows = await operator`
+      select m.author_id, m.body from mod_messages.messages m
+      join mod_messages.message_conversations c on c.id = m.conversation_id and c.kind = 'dm'
+      where m.deleted_at is null
+        and exists (select 1 from mod_messages.message_conversation_members x where x.conversation_id = c.id and x.user_id = ${p.id})
+        and exists (select 1 from mod_messages.message_conversation_members x where x.conversation_id = c.id and x.user_id = ${cw.id})
+      order by m.created_at, m.id`
+    return rows.map((r) => ({ authorId: r.author_id as string, body: r.body as string }))
+  }
   const notices = async (runIds: string[]) =>
     runIds.length === 0 ? [] : (await operator`select run_id, user_id from mod_coworkers.coworker_run_notice where run_id in ${operator(runIds)}`).map((r) => ({ runId: r.run_id as string, userId: r.user_id as string }))
 
+  /** The coworkers.event_tell rows of the decision log these co-workers asked for (decisions.log as `reader`), newest first. */
+  const tellDecisions = async (reader: Pick<Person, 'id' | 'role'>, coworkerIds: string[]) =>
+    (await run<{ decisions: DecisionLogEntry[] }>(reader, 'decisions.log', { kind: 'coworkers.event_tell', limit: 200 })).decisions.filter((d) => coworkerIds.includes(d.requestedBy!))
   /** coworkers.event_mine rows of the decision log about these co-workers in this test's conversations (decisions.log as `reader`), oldest first. */
   const decisions = async (reader: Pick<Person, 'id' | 'role'>, subjectIds: string[]) => {
     const rows: DecisionLogEntry[] = []
@@ -602,8 +623,11 @@ export async function coworkersOnPostgres(opts: { mode?: ApprovalMode } = {}) {
     await new Promise((resolve) => server.close(resolve))
     sw.decision = null
     await reset()
-    if (people.length) await operator`delete from "user" where id in ${operator(people)}`
-    await Promise.all([...pools.values()].map((p) => p.end()))
+    if (people.length) {
+      for (const table of ['coworker_matter', 'coworker_wait']) await operator`delete from ${operator(`mod_coworkers.${table}`)} where coworker_user_id in ${operator(people)}`
+      await operator`delete from "user" where id in ${operator(people)}`
+    }
+    await closePools()
     await operator.end()
     clearAgentRuntime()
   }
@@ -653,8 +677,11 @@ export async function coworkersOnPostgres(opts: { mode?: ApprovalMode } = {}) {
     dispatched: () => watch.started,
     runs,
     runsHere,
+    matters,
+    dmWith,
     notices,
     decisions,
+    tellDecisions,
     /** The decision model's calls about this test's conversations (their state names the channel). */
     clefRequests: () => clef.requests.filter((r) => [...current].some((id) => channelNames.has(id) && r.state.includes(`#${channelNames.get(id)}`))),
     spend,
