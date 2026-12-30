@@ -94,14 +94,18 @@ export async function* companyExportFiles(sql: postgres.Sql): AsyncIterable<Expo
 
   // Brand's social media table is in mod_brand once the module host adopted it (module-db-adopt.ts),
   // else still in the company schema: read from the catalog, like the vCard export.
-  const [{ brandAdopted }] = await sql.unsafe<{ brandAdopted: boolean }[]>(
+  // The film library (Brand › Video, ee-mod-brand) keeps its files in the same store; an older module has no such table.
+  const [{ brandAdopted, brandFilms }] = await sql.unsafe<{ brandAdopted: boolean; brandFilms: boolean }[]>(
     // the catalog (pg_class), not to_regclass: to_regclass needs USAGE on the schema, and a mod_<id> schema the app role cannot use yet (not adopted) made it throw.
     `SELECT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname = 'mod_brand' AND c.relname = 'brand_social_media') AS "brandAdopted"`,
+      WHERE n.nspname = 'mod_brand' AND c.relname = 'brand_social_media') AS "brandAdopted",
+      EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'mod_brand' AND c.relname = 'brand_film_files') AS "brandFilms"`,
   )
   const brandSocialMedia = brandAdopted ? 'mod_brand.brand_social_media' : 'brand_social_media'
+  const filmFiles = brandFilms ? ' UNION SELECT sha256 FROM mod_brand.brand_film_files UNION SELECT sound_sha256 FROM mod_brand.brand_film_files' : ''
   const stores: { store: string; query: string }[] = [
-    { store: 'brand-social', query: `SELECT DISTINCT sha256 FROM ${brandSocialMedia} WHERE sha256 IS NOT NULL ORDER BY 1` },
+    { store: 'brand-social', query: `SELECT DISTINCT sha256 FROM (SELECT sha256 FROM ${brandSocialMedia}${filmFiles}) s WHERE sha256 IS NOT NULL ORDER BY 1` },
     { store: 'profile', query: `SELECT DISTINCT avatar_sha256 AS sha256 FROM "user" WHERE avatar_sha256 IS NOT NULL ORDER BY 1` },
     {
       store: 'company',

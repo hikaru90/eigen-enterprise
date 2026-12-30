@@ -54,6 +54,21 @@ describe('company export of Drive files (sealed at rest)', () => {
     expect(out).toEqual({ 'drive/plan.md': 'current plan', [`blobs/drive/${old.sha256}`]: 'older revision' })
   })
 
+  it('carries the film library (Brand › Video) when the module has it, and asks for nothing it lacks', async () => {
+    const asked = async (brandFilms: boolean) => {
+      const queries: string[] = []
+      const sql = (() => Promise.resolve([])) as unknown as Record<string, unknown>
+      sql.unsafe = (query: string) => {
+        queries.push(query)
+        return Promise.resolve(query.includes('brandAdopted') ? [{ brandAdopted: true, brandFilms }] : [])
+      }
+      for await (const _ of companyExportFiles(sql as never)) throw new Error('an empty company has no files')
+      return queries.find((q) => q.includes('FROM mod_brand.brand_social_media'))
+    }
+    expect(await asked(true)).toMatch(/sha256 FROM mod_brand\.brand_film_files .*sound_sha256 FROM mod_brand\.brand_film_files/)
+    expect(await asked(false)).not.toContain('brand_film_files')
+  })
+
   it('a blob the tables name but the disk lacks stops the export', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'export-drive-'))
     dirs.push(dir)

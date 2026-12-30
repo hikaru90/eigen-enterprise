@@ -940,6 +940,7 @@
   "brand_tab_style": "Design system",
   "brand_tab_material": "Material",
   "brand_tab_social": "Social",
+  "brand_tab_video": "Video",
   "brand_tab_extract": "Extract",
   "nav_page_back_home": "← Back to home",
   "nav_page_about": "About {title}",

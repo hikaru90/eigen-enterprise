@@ -106,6 +106,13 @@ export const BRAND_TABS: readonly AreaTab[] = [
     href: '/brand/social',
   },
   {
+    id: 'video',
+    get label() {
+      return m.brand_tab_video()
+    },
+    href: '/brand/video' as Pathname,
+  },
+  {
     id: 'extract',
     get label() {
       return m.brand_tab_extract()
