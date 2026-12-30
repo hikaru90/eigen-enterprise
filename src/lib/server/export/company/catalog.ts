@@ -1,4 +1,4 @@
-import type { Catalog } from './plan'
+import { PRIVATE_COLUMN_MARK, type Catalog } from './plan'
 import type { VectorColumns } from './vectors'
 import type postgres from 'postgres'
 
@@ -23,6 +23,21 @@ export async function readCatalog(sql: postgres.Sql): Promise<Catalog> {
     const key = r.table_schema === 'public' ? r.table_name : `${r.table_schema}.${r.table_name}`
     ;(out[key] ??= []).push(r.column_name)
   }
+  return out
+}
+
+/** The columns marked `ee:private` with COMMENT ON COLUMN (a module's own migration), same table keys as readCatalog. */
+export async function readPrivateColumns(sql: postgres.Sql): Promise<Record<string, string[]>> {
+  const rows = await sql<{ nspname: string; relname: string; attname: string }[]>`
+    SELECT n.nspname, c.relname, a.attname
+    FROM pg_attribute a
+    JOIN pg_class c ON c.oid = a.attrelid AND c.relkind IN ('r', 'p')
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE a.attnum > 0 AND NOT a.attisdropped
+      AND col_description(c.oid, a.attnum) = ${PRIVATE_COLUMN_MARK}
+    ORDER BY n.nspname, c.relname, a.attnum`
+  const out: Record<string, string[]> = {}
+  for (const r of rows) (out[r.nspname === 'public' ? r.relname : `${r.nspname}.${r.relname}`] ??= []).push(r.attname)
   return out
 }
 

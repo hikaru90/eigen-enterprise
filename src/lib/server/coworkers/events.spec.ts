@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { dbCoworkerIdentityStore } from './identity-store'
 import { coworkersOnPostgres, type Coworker, type CoworkersHarness, type Person } from './events-fixtures'
 
-type Switches = { decision: unknown; source: unknown; enforced: boolean; ledgerDown: boolean; authorRefusal: Map<string, string> }
+type Switches = { decision: unknown; source: unknown; ledgerDown: boolean; authorRefusal: Map<string, string> }
 // The decision slot on the mock gateway's decision endpoint, and the company's AI source, as the harness sets them.
 vi.mock('$lib/server/llm/slots', async (orig) => {
   const actual = (await orig()) as typeof import('$lib/server/llm/slots')
@@ -11,18 +11,6 @@ vi.mock('$lib/server/llm/slots', async (orig) => {
     ...actual,
     resolveSlot: async (...a: Parameters<typeof actual.resolveSlot>) => (a[0] === 'decision' && sw()?.decision ? sw()!.decision : actual.resolveSlot(...a)),
     companySlotSource: async (...a: Parameters<typeof actual.companySlotSource>) => sw()?.source ?? actual.companySlotSource(...a),
-  }
-})
-// The promotion: the core's catalog with coworkers.event_mine enforced, while the harness says so.
-vi.mock('../../../../modules/decision-kinds', async (orig) => {
-  const actual = (await orig()) as typeof import('../../../../modules/decision-kinds')
-  const { defineDecisionKind } = await import('$lib/server/decisions/kind')
-  const { COWORKER_EVENT_MINE_DEF } = await import('../../../../modules/locked-decision-kinds/coworkers')
-  const promoted = defineDecisionKind({ ...COWORKER_EVENT_MINE_DEF, status: 'enforced' } as never)
-  const sw = () => (globalThis as Record<string, Switches | undefined>).__eeCoworkerEventsSpec
-  return {
-    ...actual,
-    DECISION_KINDS: { list: () => actual.DECISION_KINDS.list(), get: (id: string) => (id === 'coworkers.event_mine' && sw()?.enforced ? promoted : actual.DECISION_KINDS.get(id)) },
   }
 })
 // The core's cost ledger, failing while the harness says so.
@@ -55,8 +43,9 @@ vi.mock('$lib/server/llm/member-daily-cap', async (orig) => {
 /**
  * C7 · event reactions, routed once (plan/phase-ai-coworkers.md §8, owner 2026-11-24): the
  * subscription, ONE Clef call per message for every co-worker it could be for (billed to the
- * author), one decision row and one counted outcome per co-worker, the caps counted and visible,
- * and acting only behind the kind's status.
+ * author), one decision row and one counted outcome per co-worker, the caps and the daily number of
+ * runs counted and visible; a "yes" queues one run in the co-worker's direct message with the person
+ * it answers to.
  *
  * On the test database (:5433) with the co-workers and Messages modules from their signed bundles
  * (events-fixtures.ts): the event router and the channel-message source are the ones the coworkers
@@ -90,8 +79,8 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
   afterAll(async () => {
     await h?.close()
   })
-  // Switched off again at once: a co-worker switched on (the kind maybe enforced) is a member of every
-  // public channel, and other spec processes post there.
+  // Switched off again at once: a co-worker switched on is a member of every public channel, and other
+  // spec processes post there.
   afterEach(async () => {
     await h?.reset()
   })
@@ -137,18 +126,25 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
       expect(h.clefRequests()).toEqual([])
     })
 
+    it('a switch from before event runs existed (the trial, acts = false) counts as off', async () => {
+      await subscribe(mkt)
+      await h.operator`update mod_coworkers.coworker_event_subscription set acts = false where coworker_user_id = ${mkt.id}`
+      expect(await mineListening()).toEqual([])
+    })
+
     it('listening: only the enabled co-workers switched on for the kind', async () => {
       await subscribe(mkt, gtm)
       await dbCoworkerIdentityStore.updateCoworker(gtm.id, { profile: { enabled: false, updatedAt: new Date() } })
       expect(await mineListening()).toEqual([mkt.id])
     })
 
-    it('shadow: ONE Clef call for every candidate, billed to the author; one observed decision row per co-worker; nothing queued', async () => {
+    it('ONE Clef call for every candidate, billed to the author; one decision row and one outcome per co-worker', async () => {
       const e = await ev()
       h.clef.answer = (_id, n) => (n === 0 ? ['yes', 0.82] : ['no', 0.7])
       await subscribe(mkt, gtm)
       const out = await route(e, [mktView, gtmView])
-      expect(out).toMatchObject({ outcome: 'decided', coworkers: { [mkt.id]: { outcome: 'observed', runId: null }, [gtm.id]: { outcome: 'observed', runId: null } } })
+      expect(out).toMatchObject({ outcome: 'decided', coworkers: { [mkt.id]: { outcome: 'queued', runId: expect.any(String) }, [gtm.id]: { outcome: 'observed', runId: null } } })
+      await h.settle()
       expect(h.clefRequests()).toHaveLength(1)
       const call = h.clefRequests()[0]!
       expect(call.state).toContain('We need the launch post drafted by Friday.')
@@ -156,13 +152,16 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
       expect(Object.keys(call.questions)).toEqual(['q0', 'q1'])
       expect(call.questions.q0!.instructions).toContain('Title: Marketing Manager')
       expect(call.questions.q1!.instructions).toContain('Title: GTM Lead')
-      // Billed to the author: one call on Bea's cost log, nothing on the co-workers'.
-      expect(await h.costRows([bea.id, mkt.id, gtm.id])).toEqual([{ userId: bea.id, n: 1 }])
+      // Billed to the author: one call on Bea's cost log. Marketing pays for its own question afterwards
+      // (is it worth a message, coworkers.event_tell); GTM for nothing.
+      expect((await h.costRows([bea.id, mkt.id, gtm.id])).sort((a, b) => a.userId.localeCompare(b.userId))).toEqual(
+        [{ userId: bea.id, n: 1 }, { userId: mkt.id, n: 1 }].sort((a, b) => a.userId.localeCompare(b.userId)),
+      )
 
       const rows = await h.decisions(olga, [mkt.id, gtm.id])
       expect(rows).toEqual([
-        expect.objectContaining({ kind: 'coworkers.event_mine', status: 'shadow', outcome: 'observed', clefChoice: 'yes', clefConfidence: 0.82, requestedBy: bea.id, subjectUserId: mkt.id, usedChoice: null }),
-        expect.objectContaining({ kind: 'coworkers.event_mine', status: 'shadow', outcome: 'observed', clefChoice: 'no', requestedBy: bea.id, subjectUserId: gtm.id }),
+        expect.objectContaining({ kind: 'coworkers.event_mine', status: 'enforced', outcome: 'decided', clefChoice: 'yes', clefConfidence: 0.82, requestedBy: bea.id, subjectUserId: mkt.id, usedChoice: 'yes' }),
+        expect.objectContaining({ kind: 'coworkers.event_mine', status: 'enforced', outcome: 'decided', clefChoice: 'no', requestedBy: bea.id, subjectUserId: gtm.id, usedChoice: 'no' }),
       ])
       expect(rows[0]!.input).toMatchObject({ coworkerUserId: mkt.id, eventId: e.id, excerpt: 'We need the launch post drafted by Friday.' })
       const routes = await h.routes([bea.id])
@@ -170,11 +169,11 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
       const obs = await h.observations([mkt.id, gtm.id])
       expect(obs.map((o) => [o.coworkerUserId, o.outcome, o.decisionId, o.routeId]).sort()).toEqual(
         [
-          [mkt.id, 'observed', rows[0]!.id, routes[0]!.id],
+          [mkt.id, 'queued', rows[0]!.id, routes[0]!.id],
           [gtm.id, 'observed', rows[1]!.id, routes[0]!.id],
         ].sort(),
       )
-      expect(await h.runsHere([mkt.id, gtm.id])).toHaveLength(0)
+      expect((await h.runsHere([mkt.id, gtm.id])).map((r) => r.coworkerUserId)).toEqual([mkt.id])
     })
 
     it('once across two processes and redeliveries: one route, one call, one row per co-worker', async () => {
@@ -219,7 +218,7 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
         await h.spend(mkt.id, 2.5)
         await subscribe(mkt, gtm)
         const out = await route(e, [mktView, gtmView])
-        expect(out).toMatchObject({ outcome: 'decided', coworkers: { [mkt.id]: { outcome: 'skipped_daily_cap', decisionId: null }, [gtm.id]: { outcome: 'observed' } } })
+        expect(out).toMatchObject({ outcome: 'decided', coworkers: { [mkt.id]: { outcome: 'skipped_daily_cap', decisionId: null }, [gtm.id]: { outcome: 'queued' } } })
         expect(Object.keys(h.clefRequests()[0]!.questions)).toEqual(['q0'])
         expect(h.clefRequests()[0]!.questions.q0!.instructions).toContain('GTM Lead')
         expect((await h.decisions(olga, [mkt.id, gtm.id])).map((r) => r.subjectUserId)).toEqual([gtm.id])
@@ -267,15 +266,15 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
       }
     })
 
-    it('a Clef failure in shadow is logged on every co-worker’s decision row and counted failed', async () => {
+    it('a Clef failure queues nothing: logged on every co-worker’s decision row, each and the route counted failed', async () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {})
       try {
         const e = await ev()
         h.clef.fail = true
         await subscribe(mkt, gtm)
-        expect(await route(e, [mktView, gtmView])).toMatchObject({ outcome: 'decided', coworkers: { [mkt.id]: { outcome: 'failed' }, [gtm.id]: { outcome: 'failed' } } })
+        expect(await route(e, [mktView, gtmView])).toMatchObject({ outcome: 'failed', coworkers: { [mkt.id]: { outcome: 'failed' }, [gtm.id]: { outcome: 'failed' } } })
         const rows = await h.decisions(olga, [mkt.id, gtm.id])
-        expect(rows.map((r) => r.outcome)).toEqual(['observed', 'observed'])
+        expect(rows.map((r) => r.outcome)).toEqual(['failed', 'failed'])
         for (const r of rows) expect(r.clefError).toContain('gateway down')
         expect(await h.runsHere([mkt.id, gtm.id])).toHaveLength(0)
       } finally {
@@ -297,9 +296,8 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
       }
     })
 
-    it('enforced (the promotion): each "yes" queues exactly one event run in the event’s thread; a "no" queues nothing', async () => {
+    it('each "yes" queues exactly one event run, in the direct message with the person it answers to; a "no" queues nothing', async () => {
       const e = await ev()
-      h.switches.enforced = true
       h.clef.answer = (_id, n) => (n === 0 ? ['yes', 0.9] : ['no', 0.9])
       await subscribe(mkt, gtm)
       const out = await route(e, [mktView, gtmView])
@@ -309,13 +307,16 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
       expect(runs[0]).toMatchObject({
         coworkerUserId: mkt.id,
         triggerKind: 'event',
-        conversationId: launch,
-        threadRootId: e.id,
-        triggerMessageId: e.id,
-        requestedByUserId: bea.id,
+        threadRootId: null,
+        triggerMessageId: null,
+        // Nobody asked for it, the author included.
+        requestedByUserId: null,
         triggerKey: `event:channel_message:${e.id}`,
       })
-      // The queued run is started in this process (its turn runs: the co-worker answers).
+      expect(runs[0]!.conversationId).not.toBe(launch)
+      const [matter] = await h.matters([mkt.id])
+      expect(matter).toMatchObject({ id: runs[0]!.matterId, kind: 'channel_message', subjectId: e.id, status: 'open' })
+      // The queued run is started in this process (its turn runs).
       expect(out.coworkers![mkt.id]!.runId).toBe(runs[0]!.id)
       await h.settle()
       expect((await h.runsHere([mkt.id]))[0]).toMatchObject({ id: runs[0]!.id, status: 'done' })
@@ -323,6 +324,35 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
         [mkt.id, 'enforced', 'decided', 'yes', 'jev'],
         [gtm.id, 'enforced', 'decided', 'no', 'jev'],
       ])
+    })
+
+    it('a co-worker’s event runs for the day used up: left out of the question set and counted skipped_run_limit', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        const [first, second] = [await ev(), await ev('And the blog post by Monday.')]
+        await subscribe(mkt)
+        await h.run(olga, 'coworkers.event_subscriptions_set', { user_id: mkt.id, event_kinds: ['channel_message'], daily_run_limit: 1 })
+        expect(await route(first, [mktView])).toMatchObject({ outcome: 'decided', coworkers: { [mkt.id]: { outcome: 'queued' } } })
+        expect(await route(second, [mktView])).toMatchObject({ outcome: 'skipped_run_limit', coworkers: { [mkt.id]: { outcome: 'skipped_run_limit', decisionId: null, runId: null } } })
+        await h.settle()
+        expect(h.clefRequests()).toHaveLength(1)
+        expect(await h.runsHere([mkt.id])).toHaveLength(1)
+        expect(await h.run(olga, 'coworkers.event_subscriptions_get', { user_id: mkt.id })).toMatchObject({ dailyRunLimit: 1, runsToday: 1 })
+        expect(warn).toHaveBeenCalled()
+      } finally {
+        warn.mockRestore()
+      }
+    })
+
+    it('a matter closed as not useful: a later message about it asks nobody', async () => {
+      const e = await ev()
+      await subscribe(mkt)
+      await route(e, [mktView])
+      await h.settle()
+      const [matter] = await h.matters([mkt.id])
+      await h.run(bea, 'coworkers.matter_close', { matter_id: matter!.id })
+      expect(await route({ ...e, id: await h.post(bea, launch, 'Any news?', e.id), isReply: true }, [mktView])).toEqual({ outcome: 'closed' })
+      expect(h.clefRequests()).toHaveLength(1)
     })
 
     it('refuses an event with no candidate (the source routes only when someone could be its)', async () => {
@@ -356,6 +386,15 @@ describe.skipIf(!url)('C7 · event reactions on the started co-worker turns', { 
       expect(routed).not.toContain(m4)
       expect(routed).not.toContain(m5)
       expect(routed).not.toContain((m6 as { message?: { id: string } }).message?.id)
+    })
+
+    it('a channel the person it answers to may not read: the co-worker notices nothing there', async () => {
+      await subscribe(mkt)
+      const board = await h.channel(olga, 'board', { private: true, members: [mkt.id] })
+      await h.post(olga, board, 'We need the launch post drafted by Friday.')
+      await h.settle()
+      expect(h.clefRequests()).toEqual([])
+      expect(await h.observations([mkt.id])).toEqual([])
     })
 
     it('every co-worker’s frame of one message: one route, one call (one process)', async () => {

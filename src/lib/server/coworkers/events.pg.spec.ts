@@ -16,7 +16,7 @@ vi.mock('$lib/server/llm/slots', async (orig) => {
  * C7, routed once, on the test database with the mock gateway's decision endpoint on a real HTTP
  * port (scripts/mock-gateway-decisions.mjs): the subscription, one coworker_event_route per event
  * across two routers (two app processes: two instances of the coworkers bundle, each started), one
- * coworker_event_observation per co-worker linked to it, the shadow decisions in decision_log with
+ * coworker_event_observation per co-worker linked to it, the decisions in decision_log with
  * the one call's cost row on the message's author, a capped co-worker counted, and an admin's label
  * counted as agreement (decisions.label / decisions.log). The co-workers and Messages modules run
  * from their signed bundles with their module databases (events-fixtures.ts); this run's people,
@@ -36,8 +36,8 @@ describe.skipIf(!url)('co-worker event reactions (Postgres) + Clef on the mock d
   afterAll(async () => {
     await h?.close()
   })
-  // Switched off again at once: a co-worker switched on (the kind maybe enforced) is a member of every
-  // public channel, and other spec processes post there.
+  // Switched off again at once: a co-worker switched on is a member of every public channel, and other
+  // spec processes post there.
   afterEach(async () => {
     await h?.reset()
   })
@@ -91,8 +91,10 @@ describe.skipIf(!url)('co-worker event reactions (Postgres) + Clef on the mock d
       expect((await mine(b)).sort()).toEqual([cw.id, cw2.id].sort())
 
       const first = (await a.route(e, [view, gtm])) as { coworkers: Record<string, { decisionId: string }> }
-      expect(first).toMatchObject({ outcome: 'decided', coworkers: { [cw.id]: { outcome: 'observed', runId: null }, [cw2.id]: { outcome: 'observed' } } })
+      expect(first).toMatchObject({ outcome: 'decided', coworkers: { [cw.id]: { outcome: 'queued', runId: expect.any(String) }, [cw2.id]: { outcome: 'observed', runId: null } } })
       expect(await b.route(e, [view, gtm])).toEqual({ outcome: 'duplicate' })
+      await h.settle()
+      expect((await h.runsHere([cw.id, cw2.id])).map((r) => [r.coworkerUserId, r.status])).toEqual([[cw.id, 'done']])
 
       const routes = await h.operator`select id, event_id, author_user_id, outcome, candidates, questions from mod_coworkers.coworker_event_route where author_user_id = ${admin.id}`
       expect(routes.map((r) => ({ ...r }))).toEqual([{ id: expect.any(String), event_id: e.id, author_user_id: admin.id, outcome: 'decided', candidates: 2, questions: 2 }])
@@ -100,21 +102,23 @@ describe.skipIf(!url)('co-worker event reactions (Postgres) + Clef on the mock d
         select coworker_user_id, event_id, outcome, decision_id, route_id from mod_coworkers.coworker_event_observation
         where event_id = ${e.id} and coworker_user_id in ${h.operator([cw.id, cw2.id])} order by coworker_user_id`
       expect(rows.map((r) => ({ ...r }))).toEqual(
-        [cw.id, cw2.id].sort().map((id) => ({ coworker_user_id: id, event_id: e.id, outcome: 'observed', decision_id: first.coworkers[id]!.decisionId, route_id: routes[0]!.id })),
+        [cw.id, cw2.id].sort().map((id) => ({ coworker_user_id: id, event_id: e.id, outcome: id === cw.id ? 'queued' : 'observed', decision_id: first.coworkers[id]!.decisionId, route_id: routes[0]!.id })),
       )
 
       const [logged] = await h.decisions(admin, [cw.id])
-      expect(logged).toMatchObject({ status: 'shadow', outcome: 'observed', clefChoice: 'yes', clefConfidence: 0.81, requestedBy: admin.id, usedChoice: null })
+      expect(logged).toMatchObject({ status: 'enforced', outcome: 'decided', clefChoice: 'yes', clefConfidence: 0.81, requestedBy: admin.id, usedChoice: 'yes' })
       expect(logged!.input).toMatchObject({ coworkerUserId: cw.id, eventId: e.id, channel: h.channelName(launchOf(e)) })
       const [otherRow] = await h.decisions(admin, [cw2.id])
       expect(otherRow).toMatchObject({ clefChoice: 'no', requestedBy: admin.id })
 
-      // One call, on the author; nothing on the co-workers.
-      expect(await h.costRows([admin.id, cw.id, cw2.id])).toEqual([{ userId: admin.id, n: 1 }])
+      // One call on the author; on the co-worker whose it is, its own question afterwards (coworkers.event_tell).
+      expect((await h.costRows([admin.id, cw.id, cw2.id])).sort((a, b) => a.userId.localeCompare(b.userId))).toEqual(
+        [{ userId: admin.id, n: 1 }, { userId: cw.id, n: 1 }].sort((a, b) => a.userId.localeCompare(b.userId)),
+      )
 
       await h.run(admin, 'decisions.label', { decision_id: logged!.id, choice: 'no' })
       const [labelled] = await h.decisions(admin, [cw.id])
-      expect(labelled).toMatchObject({ humanChoice: 'no', labelledBy: admin.id, usedChoice: null })
+      expect(labelled).toMatchObject({ humanChoice: 'no', labelledBy: admin.id, usedChoice: 'yes' })
       expect((await h.decisions(admin, [cw.id])).map((r) => [r.clefChoice, r.humanChoice])).toEqual([['yes', 'no']])
     } finally {
       other.stop()
@@ -125,6 +129,7 @@ describe.skipIf(!url)('co-worker event reactions (Postgres) + Clef on the mock d
     const { admin, cw, cw2, view, gtm, event } = await setup()
     const e = await event('What is the price?')
     await h.spend(cw.id, 5)
+    h.clef.answer = () => ['no', 0.9]
     await h.run(admin, 'coworkers.event_subscriptions_set', { user_id: cw.id, event_kinds: ['channel_message'] })
     await h.run(admin, 'coworkers.event_subscriptions_set', { user_id: cw2.id, event_kinds: ['channel_message'] })
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -150,7 +155,7 @@ describe.skipIf(!url)('co-worker event reactions (Postgres) + Clef on the mock d
     expect(routes.map((r) => ({ ...r }))).toEqual([{ candidates: 2, questions: 1 }])
     expect(await h.decisions(admin, [cw.id])).toHaveLength(0)
     await h.run(admin, 'coworkers.event_subscriptions_set', { user_id: cw.id, event_kinds: [] })
-    expect(await h.run(admin, 'coworkers.event_subscriptions_get', { user_id: cw.id })).toMatchObject({ kinds: [{ kind: 'channel_message', on: false }] })
+    expect(await h.run(admin, 'coworkers.event_subscriptions_get', { user_id: cw.id })).toMatchObject({ kinds: ['channel_message', 'shared_mail', 'task_overdue', 'calendar', 'crm'].map((kind) => ({ kind, on: false })) })
   })
 })
 

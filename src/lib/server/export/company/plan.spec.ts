@@ -81,6 +81,12 @@ describe('planCompanyExport: modules’ own tables (plan/phase-module-tables.md)
     })
   })
 
+  it('leaves out the columns a module marked private, and only in a module’s own table', () => {
+    const plan = planCompanyExport({ ...catalog, 'mod_a.t': ['id', 'note'] }, rules, {}, {}, { 'mod_a.t': ['note'], contact: ['name'] })
+    expect(plan.find((p) => p.table === 'mod_a.t')).toMatchObject({ secret: ['note'], sql: `SELECT to_jsonb(t) - 'note' AS row FROM "mod_a"."t" t` })
+    expect(plan.find((p) => p.table === 'contact')).toMatchObject({ secret: [] })
+  })
+
   it('refuses a core rule for a module table (the module owns it), and a schema that only looks like one', () => {
     expect(problems(() => planCompanyExport({ ...catalog, 'mod_a.t': ['id'] }, { ...rules, 'mod_a.t': { export: 'excluded', reason: 'x' } }))).toEqual([
       "mod_a.t: a module's own table needs no rule (every one is exported in full)",

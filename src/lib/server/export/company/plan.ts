@@ -53,10 +53,14 @@ function ident(name: string): string {
 /**
  * A module's own schema (plan/phase-module-tables.md): `mod_<id>`. Its tables are the module's,
  * named by whoever wrote the module, so the core has no rule per table: every one is exported in
- * full (MODULE_TABLE_RULE), and its name is quoted as it is.
+ * full (MODULE_TABLE_RULE), and its name is quoted as it is. What only one person may read the
+ * module marks itself, in its migration: `COMMENT ON COLUMN … IS 'ee:private'` (PRIVATE_COLUMN_MARK);
+ * such a column is left out of every row and named in the manifest like a secret one.
  */
 export const MODULE_SCHEMA = /^mod_[a-z][a-z0-9]*(_[a-z0-9]+)*$/
 export const MODULE_TABLE_RULE: TableRule = { export: 'full' }
+/** The comment a module puts on a column of its own schema that the company export leaves out. */
+export const PRIVATE_COLUMN_MARK = 'ee:private'
 const schemaOf = (t: string) => (t.includes('.') ? t.slice(0, t.indexOf('.')) : 'public')
 const isModuleTable = (t: string) => MODULE_SCHEMA.test(schemaOf(t))
 
@@ -83,6 +87,8 @@ export function planCompanyExport(
    * recap stays company-only, not "module table, in full"); before, the rule stays where it is.
    */
   adopted: Record<string, string> = {},
+  /** The columns modules marked private in their own schemas (catalog.ts, readPrivateColumns): table → columns. */
+  modulePrivate: Record<string, readonly string[]> = {},
 ): TablePlan[] {
   const problems: string[] = []
   const rules: Record<string, TableRule> = { ...rulesIn }
@@ -120,7 +126,7 @@ export function planCompanyExport(
   const planned = tables.map((t): TablePlan => {
     const rule = all[t]
     if (rule.export === 'excluded') return { table: t, export: 'excluded', reason: rule.reason }
-    const secret = [...(rule.secret ?? [])]
+    const secret = [...new Set([...(rule.secret ?? []), ...(isModuleTable(t) ? (modulePrivate[t] ?? []) : [])])]
     const full = secret.reduce((expr, c) => `${expr} - '${c}'`, 'to_jsonb(t)')
     if (rule.export === 'full') {
       return { table: t, export: 'rows', secret, hasPrivate: false, sql: `SELECT ${full} AS row FROM ${tableRef(t)} t` }

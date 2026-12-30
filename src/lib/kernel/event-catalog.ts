@@ -69,7 +69,7 @@ export const KERNEL_EVENTS = {
   'repo.verify_failed': { module: 'orchestrator', payload: null },
   'repo.worktree_created': { module: 'orchestrator', payload: null },
   // A person gave a co-worker its browser back (signed in or not): { coworkerId }.
-  'browser.handed_back': { module: 'orchestrator', payload: null },
+  'browser.handed_back': { module: 'web', payload: null },
   // Backups.
   'backup.alert': { module: 'backups', payload: null },
   'backup.run_failed': { module: 'backups', payload: null },

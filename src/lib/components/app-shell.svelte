@@ -700,6 +700,7 @@
           email: user?.name && user.email ? user.email : null,
           image: userImage,
           presence,
+          cursors,
           compact: rail,
         }}
       />

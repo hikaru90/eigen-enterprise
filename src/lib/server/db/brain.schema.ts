@@ -721,6 +721,8 @@ export const userPreference = pgTable(
       .default({}),
     /** "Share where I am" (plan/phase-multiplayer-presence.md): off = others see the status, never the place. */
     shareWhere: boolean('share_where').notNull().default(true),
+    /** Off = the others on a page never see this person's mouse pointer (0312, src/lib/server/presence/cursor-sharing.ts). */
+    shareCursor: boolean('share_cursor').notNull().default(true),
     updatedAt: timestamp('updated_at')
       .defaultNow()
       .$onUpdate(() => new Date())

@@ -8,7 +8,14 @@
  * My pointer goes out at most every SEND_MS (the last position always goes
  * out); a cursor that stops moving fades after IDLE_MS and is dropped after
  * DROP_MS.
+ *
+ * The person's own switch (their menu at the foot of the sidebar) is kept here
+ * too: while mouse movement sharing is disabled nothing goes out; the others'
+ * cursors stay visible.
  */
+
+import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
+import { m } from '$lib/paraglide/messages.js'
 
 export type CursorPoint = { x: number; y: number }
 type CursorFrame = { userId: string; name: string; point: CursorPoint | null }
@@ -24,6 +31,8 @@ export type CursorSource = {
 export type LiveCursorsEnv = {
   open: (room: string) => CursorSource
   post: (room: string, point: CursorPoint | null) => Promise<Response>
+  /** Stores the person's switch (PUT /api/profile/cursor-sharing). */
+  save: (shared: boolean) => Promise<Response>
   now: () => number
   onError: (message: string, err?: unknown) => void
 }
@@ -46,6 +55,11 @@ export class LiveCursors {
   /** Ticks every second while in a room, so idle cursors fade without an effect. */
   now = $state(0)
   room = $state<string | null>(null)
+  /** Do the others see my pointer: my own stored switch. */
+  sharing = $state(true)
+  saving = $state(false)
+  /** The switch could not be saved (shown, never hidden). */
+  error = $state<ShownError | null>(null)
 
   #source: CursorSource | null = null
   #ready = false
@@ -55,7 +69,34 @@ export class LiveCursors {
   #timer: ReturnType<typeof setTimeout> | null = null
   #tick: ReturnType<typeof setInterval> | null = null
 
-  constructor(private readonly env: LiveCursorsEnv) {}
+  constructor(
+    private readonly env: LiveCursorsEnv,
+    sharing: boolean,
+  ) {
+    this.sharing = sharing
+  }
+
+  /** My own switch: stored first, then it counts from the next move on. */
+  async setSharing(on: boolean): Promise<void> {
+    this.saving = true
+    this.error = null
+    try {
+      const res = await this.env.save(on)
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as unknown
+        this.error = shownErrorOf(body) ?? { error: m.presence_cursor_save_failed({ reason: `HTTP ${res.status}` }), agent: null }
+        return
+      }
+      this.sharing = on
+      this.#shared = true
+      this.#pending = undefined
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err)
+      this.error = { error: m.presence_cursor_save_failed({ reason }), agent: null }
+    } finally {
+      this.saving = false
+    }
+  }
 
   /** In this room now (null: none). Same room: nothing changes. */
   sync(room: string | null): void {
@@ -63,6 +104,7 @@ export class LiveCursors {
     this.#leave()
     if (!room) return
     this.room = room
+    this.#shared = true
     this.now = this.env.now()
     const source = this.env.open(room)
     this.#source = source
@@ -80,7 +122,7 @@ export class LiveCursors {
 
   /** My pointer moved on the page (null: it left the page). */
   move(point: CursorPoint | null): void {
-    if (!this.room || !this.#shared) return
+    if (!this.room || !this.sharing || !this.#shared) return
     this.#pending = point
     if (this.#timer) return
     const wait = Math.max(0, this.#lastSent + SEND_MS - this.env.now())
@@ -105,7 +147,7 @@ export class LiveCursors {
         if (res.status === 409) return
         if (!res.ok) throw new Error(`moving the cursor answered ${res.status}`)
         const body = (await res.json()) as { shared: boolean }
-        // "Share where I am" is off: my cursor is mine alone until the next full load.
+        // "Share where I am" is off, or sharing was disabled elsewhere: my cursor is mine alone until the next page.
         if (!body.shared) this.#shared = false
       })
       .catch((err: unknown) => this.env.onError('Sending my live cursor failed', err))

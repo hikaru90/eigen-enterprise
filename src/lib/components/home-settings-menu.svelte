@@ -1,5 +1,6 @@
 <script lang="ts" module>
   import type { SelfPresence } from '$lib/messages/self-presence.svelte'
+  import type { LiveCursors } from '$lib/presence/live-cursors.svelte'
 
   /** Me at the foot of the sidebar: who the card shows, and my status keeper (null while Messages is off). */
   export type MenuMe = {
@@ -7,6 +8,8 @@
     email: string | null
     image: string | null
     presence: SelfPresence | null
+    /** The live cursors, with my "Disable mouse movement sharing"; left out or null while Messages is off. */
+    cursors?: LiveCursors | null
     /** The collapsed sidebar rail: the avatar only (the words stay for screen readers); the menu opens to the right. */
     compact?: boolean
   }
@@ -22,6 +25,7 @@
   import LogOut from '@lucide/svelte/icons/log-out'
   import MapPin from '@lucide/svelte/icons/map-pin'
   import Moon from '@lucide/svelte/icons/moon'
+  import MousePointer2Off from '@lucide/svelte/icons/mouse-pointer-2-off'
   import Palette from '@lucide/svelte/icons/palette'
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
   import Speech from '@lucide/svelte/icons/speech'
@@ -52,7 +56,7 @@
    * name, my status in words and ⇕ (no cog: Settings' cog in the nav is the only
    * one) — that opens one menu: upward, to the right from the collapsed rail.
    * The menu starts with me (picture, name, email), then my status (Do not
-   * disturb, Share where I am), my AI use today (settings.my_ai_usage, as in the
+   * disturb, Share where I am, Disable mouse movement sharing), my AI use today (settings.my_ai_usage, as in the
    * assistant panel), then what is per person / per device: theme (Light ·
    * Dark · System), sound (boot sequence), assistant voice, audio devices
    * (shared with calls), the reading voice's speed and volume, "Install app"
@@ -80,6 +84,7 @@
   let usageError = $state<string | null>(null)
 
   const self = $derived(me?.presence ?? null)
+  const cursors = $derived(me?.cursors ?? null)
   const view = $derived(self?.view ?? null)
   const statusLabel = $derived(
     view
@@ -285,6 +290,29 @@
             >
               {m.presence_share_where_hint()}
             </p>
+          {/if}
+          {#if cursors}
+            <!-- Only my pointer: the others' stay visible to me. -->
+            <!-- The words take two lines at the menu's width: the row grows with them. -->
+            <label for="menu-cursor-sharing-off" class="{row} h-auto! min-h-9 py-2 leading-snug">
+              <MousePointer2Off class={icon} strokeWidth={1.75} aria-hidden="true" />
+              <span class="flex-1">{m.presence_cursor_off()}</span>
+              <Switch
+                id="menu-cursor-sharing-off"
+                size="sm"
+                disabled={cursors.saving}
+                data-testid="cursor-sharing-off"
+                bind:checked={() => cursors?.sharing === false, (off) => void cursors?.setSharing(!off)}
+              />
+            </label>
+            {#if cursors.error}
+              <ErrorNotice
+                class="px-2.5 py-1.5 text-xs leading-relaxed"
+                error={cursors.error.error}
+                agent={cursors.error.agent}
+                attempted="Changing whether others see my mouse movements"
+              />
+            {/if}
           {/if}
         {:else if !self.error}
           <p class="px-2.5 py-2 text-xs text-muted-foreground">{m.presence_checking()}</p>

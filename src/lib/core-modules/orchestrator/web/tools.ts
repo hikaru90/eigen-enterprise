@@ -7,7 +7,7 @@ import { detectImageMime, isPdfBytes, VisionReadError, type llmLookAt } from '$l
 import type { llmWebSearch } from '$lib/server/llm/web-search'
 import { WebFetchError, type fetchPublicUrl } from '$lib/server/web/fetch-page'
 import { htmlToReadable } from '$lib/server/web/readable'
-import { ORCHESTRATOR_MODULE_ID } from '../manifest'
+import { WEB_MODULE_ID } from '../manifest'
 
 /**
  * The AI's browser (wish 133f8e82: "let the AI co-workers open links … no browser, no web
@@ -99,7 +99,7 @@ export function createWebTools(opts: { ports?: () => Promise<WebToolPorts> } = {
   return [
     {
       name: 'web.fetch',
-      module: ORCHESTRATOR_MODULE_ID,
+      module: WEB_MODULE_ID,
       summary:
         'Open a public web link (http/https) and read it: a page comes back as its title and readable text (links as "label (url)"), a PDF or an image (PNG, JPEG, WebP) as what a vision model sees in it (question: what to look for). Private and local addresses are refused; at most 5 MB, 15 seconds and 60,000 characters (truncated says when it was cut).',
       auditClass: 'read',
@@ -109,7 +109,7 @@ export function createWebTools(opts: { ports?: () => Promise<WebToolPorts> } = {
     },
     {
       name: 'web.search',
-      module: ORCHESTRATOR_MODULE_ID,
+      module: WEB_MODULE_ID,
       summary:
         'Search the web (query; max_results 1–10, default 5): a short answer from the results and the sources it cites (title, url, snippet). Open a source with web.fetch. Runs on Linkup; without a Linkup key on the server it says so.',
       auditClass: 'read',

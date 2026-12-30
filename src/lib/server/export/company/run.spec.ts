@@ -31,6 +31,7 @@ function ports(over: Partial<CompanyExportPorts> = {}): CompanyExportPorts {
   }
   return {
     catalog: async () => ({ contact: ['id', 'owner_id', 'name'], session: ['id'], llm_key: ['id', 'provider', 'api_key'], 'cron.job': ['jobid'] }),
+    privateColumns: async () => ({}),
     vectorColumns: async () => ({ contact: [{ column: 'embedding', dimensions: 1536 }], session: [{ column: 'embedding', dimensions: 1536 }] }),
     rows: async function* (sql) {
       const table = /FROM "([a-z_]+)"/.exec(sql)![1]

@@ -90,5 +90,7 @@ Chromium.
   `REINDEX CONCURRENTLY` and `ALTER TYPE … ADD VALUE`.
 - Prepared contract files wait in `drizzle/next-release/`.
 - Official modules have their own `migrations/` in their own schema, with the same add-only rule.
+  A company export takes their tables in full. A column only one person may read is marked in the module's migration
+  (`COMMENT ON COLUMN … IS 'ee:private'`) and stays out.
 
 Apply migrations to the test database with `npm run db:migrate`.

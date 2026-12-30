@@ -43,8 +43,8 @@ describe.skipIf(!DATABASE_URL)('co-workers at work', () => {
   let fx: TurnsFixture
 
   beforeAll(async () => {
-    fx = await setUpTurnsFixture()
-  }, 60_000)
+    fx = await setUpTurnsFixture({ rhythms: true })
+  }, 180_000)
 
   afterEach(async () => {
     vi.useRealTimers()
@@ -181,7 +181,7 @@ describe.skipIf(!DATABASE_URL)('co-workers at work', () => {
       vi.setSystemTime(d)
     }
     const lastSlotAt = async (rhythmId: string) => {
-      const [r] = await fx.sql`select last_slot_at from coworker_rhythm where id = ${rhythmId}`
+      const [r] = await fx.sql`select last_slot_at from mod_coworkers.coworker_rhythm where id = ${rhythmId}`
       return r!.last_slot_at as Date | null
     }
     type Rhythm = { id: string; nextAt: string | null }
@@ -195,7 +195,7 @@ describe.skipIf(!DATABASE_URL)('co-workers at work', () => {
     afterEach(async () => {
       vi.useRealTimers()
       for (const id of created.splice(0)) {
-        const [left] = await fx.sql`select 1 from coworker_rhythm where id = ${id}`
+        const [left] = await fx.sql`select 1 from mod_coworkers.coworker_rhythm where id = ${id}`
         if (left) await fx.asPerson(fx.admin.id, 'coworkers.rhythm_delete', { rhythm_id: id })
       }
     })
