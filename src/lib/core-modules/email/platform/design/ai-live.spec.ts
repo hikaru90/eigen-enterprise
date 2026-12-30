@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const db = vi.hoisted(() => ({ handle: undefined as string | undefined, as: [] as string[] }))
 vi.mock('$lib/server/db', () => ({
   appDbAsyncLocal: { getStore: () => db.handle },
-  withDbUser: async (userId: string, fn: () => Promise<unknown>) => {
+  withDbUser: vi.fn(async (userId: string, fn: () => Promise<unknown>) => {
     db.as.push(userId)
     db.handle = `as ${userId}`
     try {
@@ -12,7 +12,7 @@ vi.mock('$lib/server/db', () => ({
     } finally {
       db.handle = undefined
     }
-  },
+  }),
 }))
 const needsDb = () => {
   if (!db.handle) throw new Error('getDb() was called outside an active request (missing app DB context)')
@@ -38,6 +38,24 @@ describe('the builder’s AI after its request has ended', () => {
     await expect(liveOwlAiDeps.write({ userId: 'u1', messages: [], task: 'email.owl_copy', onDelta: () => {} })).resolves.toBe('text')
     await expect(liveOwlAiDeps.pick({ id: 'x' } as never, {}, 'u1')).resolves.toBe('text')
     expect(db.as).toEqual(['u1', 'u1'])
+  })
+
+  it('holds only a few connections at a time, the rest wait and all finish', async () => {
+    let now = 0
+    let most = 0
+    const { withDbUser } = await import('$lib/server/db')
+    vi.mocked(withDbUser).mockImplementation((async (_u: string, fn: () => Promise<unknown>) => {
+      most = Math.max(most, ++now)
+      await new Promise((r) => setTimeout(r, 5))
+      db.handle = 'x'
+      const out = fn()
+      db.handle = undefined
+      now--
+      return out
+    }) as never)
+    const all = await Promise.all(Array.from({ length: 12 }, () => liveOwlAiDeps.pick({ id: 'x' } as never, {}, 'u1')))
+    expect(all).toHaveLength(12)
+    expect(most).toBeLessThanOrEqual(4)
   })
 
   it('stays on the request’s handle while there is one', async () => {

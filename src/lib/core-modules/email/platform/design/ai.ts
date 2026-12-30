@@ -71,6 +71,8 @@ export type OwlAiDeps = {
   }) => Promise<string>
   /** The decision model (decide(), enforced, logged): the choice key. */
   pick: <I>(kind: AnyDecisionKind, input: I, userId: string) => Promise<string>
+  /** The same, many questions of one kind about one text in one call: the choices, in order. */
+  pickMany: <I>(kind: AnyDecisionKind, inputs: I[], userId: string) => Promise<string[]>
   /** The company's email design for the prompts. */
   design: () => Promise<OwlAiDesign>
 }
@@ -395,25 +397,28 @@ export class OwlAi {
     if (run.signal?.aborted) throw aborted()
     const layout = input.layout ?? []
     emit({ type: 'step', message: m.email_ai_step_picking() })
-    const stated = async (about: string, what: string) => {
-      const ask: ComposeStatedInput = { description, about, what }
-      return (await this.deps.pick(emailComposeStated, ask, run.userId)) === 'stated'
-    }
     const own = ownSections(input.library, layout)
-    const [kind, facts, parts, ownPick] = await Promise.all([
-      this.deps.pick(emailComposeKind, { description }, run.userId),
-      Promise.all((Object.keys(COMPOSE_FACTS) as ComposeFact[]).map(async (f) => ((await stated(f, COMPOSE_FACTS[f])) ? f : null))),
-      Promise.all(optionalParts(input.library, layout).map(async (s) => ((await stated(s.key, `what the part “${s.name}” of the email is for (${s.description || s.name})`)) ? s.key : null))),
-      own.length === 0 ? COMPOSE_NONE : this.deps.pick(emailComposeSection, { description, catalog: Object.fromEntries(own.map((s) => [s.key, catalogLine(s)])) } satisfies ComposeSectionInput, run.userId),
-    ])
+    // One call after the other, the facts together in one: each call holds a database connection while it waits.
+    const kind = await this.deps.pick(emailComposeKind, { description }, run.userId)
+    const optional = optionalParts(input.library, layout)
+    const looked: ComposeStatedInput[] = [
+      ...Object.entries(COMPOSE_FACTS).map(([about, what]) => ({ description, about, what })),
+      ...optional.map((s) => ({ description, about: s.key, what: `what the part “${s.name}” of the email is for (${s.description || s.name})` })),
+    ]
+    const answers = await this.deps.pickMany(emailComposeStated, looked, run.userId)
+    const stated = new Set(looked.filter((_, i) => answers[i] === 'stated').map((l) => l.about))
+    const ownPick =
+      own.length === 0
+        ? COMPOSE_NONE
+        : await this.deps.pick(emailComposeSection, { description, catalog: Object.fromEntries(own.map((s) => [s.key, catalogLine(s)])) } satisfies ComposeSectionInput, run.userId)
     if (run.signal?.aborted) throw aborted()
     const known = COMPOSE_KINDS.find((k) => k === kind)
     if (!known) throw new OwlAiError(`The decision model answered “${kind}”, which is no kind of email.`)
     const pictures = input.pictures ?? []
     const chosen = planEmail(input.library, layout, {
       kind: known,
-      facts: new Set(facts.filter((f) => f !== null)),
-      parts: new Set(parts.filter((p) => p !== null)),
+      facts: new Set((Object.keys(COMPOSE_FACTS) as ComposeFact[]).filter((f) => stated.has(f))),
+      parts: stated,
       own: ownPick === COMPOSE_NONE ? null : ownPick,
       pictures: pictures.length,
     })
