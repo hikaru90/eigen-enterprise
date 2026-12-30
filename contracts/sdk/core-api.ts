@@ -11366,8 +11366,12 @@ export type CoreApiTools = {
   }
   "settings.secret_add": {
     input: {
-      "label": string
+      "description"?: string | null
+      "label"?: string | null
+      "location"?: string | null
       "secret": string
+      "slug"?: string | null
+      "username"?: string | null
     }
     output: {
       "ref": string
@@ -11381,15 +11385,60 @@ export type CoreApiTools = {
       "deleted": boolean
     }
   }
+  "settings.secret_share": {
+    input: {
+      "ref": string
+      "share_with"?: Array<string>
+      "stop_sharing_with"?: Array<string>
+    }
+    output: {
+      "updated": true
+    }
+  }
+  "settings.secret_update": {
+    input: {
+      "description"?: string | null
+      "label"?: string | null
+      "location"?: string | null
+      "ref": string
+      "slug"?: string | null
+      "username"?: string | null
+    }
+    output: {
+      "updated": true
+    }
+  }
   "settings.secrets_list": {
     input: Record<string, never>
     output: {
       "secrets": Array<{
+        "access": "own" | "shared" | "admin"
         "createdAt": string
+        "description": string | null
         "kind": "password" | "api-key" | "token" | "private-key" | "github-token" | "slack-token" | "stripe-key" | "google-key" | "aws-key"
         "label": string | null
         "lastUsedAt": string | null
+        "location": string | null
+        "owner": ({
+          "id": string
+          "name": string
+        }) | null
         "ref": string
+        "sharedWith": Array<{
+          "id": string
+          "name": string
+        }>
+        "slug": string | null
+        "username": string | null
+      }>
+    }
+  }
+  "settings.secrets_people": {
+    input: Record<string, never>
+    output: {
+      "people": Array<{
+        "id": string
+        "name": string
       }>
     }
   }
@@ -13273,7 +13322,10 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "settings.privacy_mode_set",
   "settings.secret_add",
   "settings.secret_delete",
+  "settings.secret_share",
+  "settings.secret_update",
   "settings.secrets_list",
+  "settings.secrets_people",
   "settings.update",
   "shell.attention",
   "substrate.app_remove",

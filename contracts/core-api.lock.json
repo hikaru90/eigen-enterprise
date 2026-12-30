@@ -66206,20 +66206,73 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A note. Never the password itself."
+          },
           "label": {
-            "description": "What it is for, in the person’s words.",
-            "maxLength": 80,
-            "minLength": 1,
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is for, in the person’s words."
+          },
+          "location": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The website or app it belongs to."
           },
           "secret": {
             "maxLength": 16384,
             "minLength": 1,
             "type": "string"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A short name to tell accounts at one service apart (gmail-onni, gmail-ada); unique among its owner’s."
+          },
+          "username": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The username or email address that goes with it."
           }
         },
         "required": [
-          "label",
           "secret"
         ],
         "type": "object"
@@ -66290,6 +66343,166 @@
       "approval": {
         "always": false,
         "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "ref": {
+            "pattern": "^secret:\\/\\/(?:password|api-key|token|private-key|github-token|slack-token|stripe-key|google-key|aws-key)-([0-9a-f]{12})$",
+            "type": "string"
+          },
+          "share_with": {
+            "items": {
+              "pattern": "^[A-Za-z0-9_-]{1,100}$",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "stop_sharing_with": {
+            "items": {
+              "pattern": "^[A-Za-z0-9_-]{1,100}$",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "settings.secret_share",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "updated": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "updated"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A note. Never the password itself."
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is for, in the person’s words."
+          },
+          "location": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The website or app it belongs to."
+          },
+          "ref": {
+            "pattern": "^secret:\\/\\/(?:password|api-key|token|private-key|github-token|slack-token|stripe-key|google-key|aws-key)-([0-9a-f]{12})$",
+            "type": "string"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A short name to tell accounts at one service apart (gmail-onni, gmail-ada); unique among its owner’s."
+          },
+          "username": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The username or email address that goes with it."
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "settings.secret_update",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "updated": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "updated"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
         "risk": null
       },
       "auditClass": "read",
@@ -66307,8 +66520,23 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "access": {
+                  "description": "own: yours. shared: someone shared it with you, to use. admin: someone else’s, yours to use and manage as owner or admin.",
+                  "enum": [
+                    "own",
+                    "shared",
+                    "admin"
+                  ],
+                  "type": "string"
+                },
                 "createdAt": {
                   "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "kind": {
                   "enum": [
@@ -66336,16 +66564,85 @@
                     "null"
                   ]
                 },
+                "location": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "owner": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Whose it is; null for your own."
+                },
                 "ref": {
                   "type": "string"
+                },
+                "sharedWith": {
+                  "description": "Who else may use it; empty when it is only shared with you.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "slug": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "username": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
+                "access",
                 "createdAt",
+                "description",
                 "kind",
                 "label",
                 "lastUsedAt",
-                "ref"
+                "location",
+                "owner",
+                "ref",
+                "sharedWith",
+                "slug",
+                "username"
               ],
               "type": "object"
             },
@@ -66354,6 +66651,55 @@
         },
         "required": [
           "secrets"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "settings.secrets_people",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "people": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "people"
         ],
         "type": "object"
       },
