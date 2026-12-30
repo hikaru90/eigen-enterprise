@@ -28,6 +28,7 @@ function setup(rows: Stored[] = [row({})]) {
       if (input.details.slug === 'taken') throw new SlugTakenError('taken')
       return REF
     },
+    reveal: async (viewer) => (viewer === 'u2' ? null : 'abc123xyz'),
     update: async (...args) => (calls.push(['update', ...args]), args[0] !== 'u2'),
     share: async (...args) => (calls.push(['share', ...args]), true),
     remove: async (...args) => (calls.push(['remove', ...args]), true),
@@ -72,6 +73,15 @@ describe('settings.secret*', () => {
     await run('settings.secret_share', person, { ref: REF, share_with: ['u2'] })
     expect(calls).toEqual([['share', 'u1', '0123456789ab', { add: ['u2'], remove: [] }]])
     await expect(run('settings.secret_share', person, { ref: REF, share_with: ['nobody'] })).rejects.toMatchObject({ code: 'invalid_input' })
+  })
+
+  it('shows a value to its owner or an admin, never to an agent or to whom it is only shared with', async () => {
+    const { run } = setup()
+    expect(await run('settings.secret_reveal', person, { ref: REF })).toEqual({ secret: 'abc123xyz' })
+    await expect(run('settings.secret_reveal', as('u2'), { ref: REF })).rejects.toMatchObject({ code: 'invalid_input' })
+    for (const principal of [agent.principal, { ...person.principal, via: 'brain', agentId: 'orchestrator' } as never, { id: 'cw', kind: 'coworker', roles: ['member'], agentId: 'cw' } as never]) {
+      await expect(run('settings.secret_reveal', { principal, requestId: 'r3' }, { ref: REF })).rejects.toMatchObject({ code: 'permission_denied' })
+    }
   })
 
   it('an agent neither adds, shares nor deletes', async () => {

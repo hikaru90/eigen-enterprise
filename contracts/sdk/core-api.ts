@@ -11578,6 +11578,14 @@ export type CoreApiTools = {
       "deleted": boolean
     }
   }
+  "settings.secret_reveal": {
+    input: {
+      "ref": string
+    }
+    output: {
+      "secret": string
+    }
+  }
   "settings.secret_share": {
     input: {
       "ref": string
@@ -13526,6 +13534,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "settings.privacy_mode_set",
   "settings.secret_add",
   "settings.secret_delete",
+  "settings.secret_reveal",
   "settings.secret_share",
   "settings.secret_update",
   "settings.secrets_list",

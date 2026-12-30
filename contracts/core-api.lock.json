@@ -67392,6 +67392,47 @@
       "approval": {
         "always": false,
         "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "ref": {
+            "pattern": "^secret:\\/\\/(?:password|api-key|token|private-key|github-token|slack-token|stripe-key|google-key|aws-key)-([0-9a-f]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "settings.secret_reveal",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
         "risk": "internal"
       },
       "auditClass": "mutate",

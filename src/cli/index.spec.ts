@@ -348,6 +348,7 @@ describe('runCli: happy paths through the full registry pipeline', () => {
           'settings.secrets_list',
           'settings.secrets_people',
           'settings.secret_add',
+          'settings.secret_reveal',
           'settings.secret_update',
           'settings.secret_share',
           'settings.secret_delete',

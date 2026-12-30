@@ -5,8 +5,8 @@ import { user } from './auth.schema'
  * Kept secrets (migrations 0313 and 0315, src/lib/server/secrets/vault.ts): a password or key someone wrote to the
  * assistant, or that a tool result carried, sealed. Chats and AI providers see only the reference
  * `secret://<kind>-<id>`. Its owner, the company's owner and admins, and the
- * people it is shared with can use it, nobody else (RLS, enable_rls.sql); the value has no way out but a
- * tool's own secret field.
+ * people it is shared with can use it, nobody else (RLS, enable_rls.sql); the value goes into a
+ * tool's own secret field, or to its owner or an admin who asks to see it.
  */
 export const secretVault = pgTable(
   'secret_vault',

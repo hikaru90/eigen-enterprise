@@ -6026,7 +6026,7 @@
   "secret_kind_google_key": "Google key",
   "secret_kind_aws_key": "AWS key",
   "settings_section_secrets": "Passwords and keys",
-  "settings_secrets_lead": "When you write a password or key to the assistant, it is kept here, sealed on your server. The AI only gets a placeholder. The value goes in where a tool needs it and is never shown again. Owner and admins can use every entry; everyone else only their own and those shared with them.",
+  "settings_secrets_lead": "When you write a password or key to the assistant, it is kept here, sealed on your server. The AI only gets a placeholder. The value goes in where a tool needs it. Owner and admins can see and use every entry. Everyone else sees only their own, and can use those shared with them.",
   "settings_secrets_empty_title": "Nothing kept yet",
   "settings_secrets_empty_body": "Passwords and keys you write to the assistant appear here. You can also add one yourself.",
   "settings_secrets_add": "Add",
@@ -6066,12 +6066,16 @@
   "settings_secrets_edit_title": "Edit password or key",
   "settings_secrets_share": "Share",
   "settings_secrets_share_title": "Share “{name}”",
-  "settings_secrets_share_body": "They can use it but never see the value. Owner and admins can use every entry anyway.",
+  "settings_secrets_share_body": "They can use it but never see the value. Owner and admins can see and use every entry anyway.",
   "settings_secrets_share_nobody": "There is nobody to share with yet: everyone here is an admin.",
   "settings_secrets_mine": "Yours",
   "settings_secrets_shared": "Shared with you",
   "settings_secrets_others": "From others",
   "settings_secrets_shared_with": "Shared with {names}",
   "settings_secrets_owner": "From {name}",
-  "settings_secrets_owner_hidden": "From another member"
+  "settings_secrets_owner_hidden": "From another member",
+  "activity_settings_secret_reveal": "Looked at a kept password or key",
+  "settings_secrets_show": "Show",
+  "settings_secrets_copy_value": "Copy",
+  "settings_secrets_close": "Close"
 }

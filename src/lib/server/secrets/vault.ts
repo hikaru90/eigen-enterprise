@@ -10,8 +10,9 @@ import { findSecrets, replaceSecrets, secretValue } from './detect'
  * The secret vault: a password or key found in a text is taken out, sealed in `secret_vault`
  * (AES-256-GCM, a key derived for this purpose only from TENANT_MASTER_KEY; the AAD binds it to its
  * owner and id) and replaced by `secret://<kind>-<id>`. Its owner, the company's owner and
- * admins, and the people it is shared with can use it; row level security holds that. Nothing returns a value to a person, an agent or a model: the only way out is openRefs, which
- * the registry calls to fill a tool's own secret field (open-refs.ts).
+ * admins, and the people it is shared with can use it; row level security holds that. A value leaves in two ways only: openRefs, which the
+ * registry calls to fill a tool's own secret field (open-refs.ts), and revealSecret, for its owner or an
+ * admin at their own keyboard. Never to an agent or a model.
  *
  * The id is a keyed hash of owner and value, so the same secret gets the same reference every time:
  * a conversation reads the same on every step (prompt cache) and is stored once.
@@ -70,6 +71,8 @@ export type VaultStore = {
   list(viewerId: string): Promise<VaultRow[]>
   /** The sealed values of `ids` they may use, with whose each is; marks them used. */
   take(viewerId: string, ids: string[]): Promise<Array<{ id: string; userId: string; sealed: string }>>
+  /** The sealed value of one that is their own; owner and admins: any. Not of one only shared with them. */
+  read(viewerId: string, id: string): Promise<{ userId: string; sealed: string } | null>
   /** Changes details of one they may change (their own; owner and admins: any). false: none such. */
   update(viewerId: string, id: string, details: Partial<SecretDetails>): Promise<boolean>
   share(viewerId: string, id: string, change: { add: string[]; remove: string[] }): Promise<boolean>
@@ -150,6 +153,14 @@ export const liveVaultStore: VaultStore = {
     }
     return rows
   },
+  read: (viewerId, id) =>
+    asViewer(viewerId, async (db) => {
+      const [row] = await db
+        .select({ userId: secretVault.userId, sealed: secretVault.sealed })
+        .from(secretVault)
+        .where(and(eq(secretVault.id, id), mayChange(viewerId)))
+      return row ?? null
+    }),
   update: (viewerId, id, details) =>
     slugFree(details.slug, () =>
       asViewer(viewerId, async (db) => {
@@ -236,6 +247,12 @@ export async function keepNamedSecret(
   const newId = existing ? seal.id(userId, `${randomUUID()}:${value}`) : id
   await deps.store.create(userId, { id: newId, kind, sealed: seal.seal(userId, newId, value), ...details })
   return vaultRef(kind, newId)
+}
+
+/** One secret's value for its owner or an admin to read; null when it is neither theirs nor there. */
+export async function revealSecret(viewerId: string, id: string, deps: VaultDeps = liveVaultDeps): Promise<string | null> {
+  const row = await deps.store.read(viewerId, id)
+  return row && (await deps.seal()).open(row.userId, id, row.sealed)
 }
 
 /** The company's people and AI co-workers as `viewerId` may see them (privacy mode leaves hidden ones out). */

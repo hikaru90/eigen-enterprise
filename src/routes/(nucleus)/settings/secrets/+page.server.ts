@@ -8,7 +8,8 @@ import { personRun, type PersonRunner } from '$lib/server/org/person-run'
 
 /**
  * Settings → Passwords and keys: what the person reading it can use. A client of settings.secrets_list,
- * secrets_people and secret_add, _update, _share, _delete, run as that person. No value ever comes back.
+ * secrets_people and secret_add, _reveal, _update, _share, _delete, run as that person. A value comes back only from
+ * ?/reveal, for the person's own click.
  */
 
 /** Overridable in tests. */
@@ -51,8 +52,8 @@ const action =
     const user = signedIn(locals)
     const input = inputOf(await request.formData())
     try {
-      await _secretsDeps.run(user, tool, input)
-      return { ok: true as const }
+      const out = await _secretsDeps.run<Record<string, unknown>>(user, tool, input)
+      return { ok: true as const, ...(tool === 'settings.secret_reveal' ? { secret: String(out.secret) } : {}) }
     } catch (err) {
       return fail(400, errorReport(err, { attempted: `Settings → Passwords and keys (${tool})`, tool, input, plain }))
     }
@@ -60,6 +61,7 @@ const action =
 
 export const actions: Actions = {
   add: action('settings.secret_add', (form) => ({ ...details(form), secret: field(form, 'secret') })),
+  reveal: action('settings.secret_reveal', (form) => ({ ref: field(form, 'ref') })),
   update: action('settings.secret_update', (form) => ({ ref: field(form, 'ref'), ...details(form) })),
   share: action('settings.secret_share', (form) => ({
     ref: field(form, 'ref'),

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ToolPrincipal } from '$lib/kernel/types'
 import { createSecretRefs } from './open-refs'
 import type { SecretKind } from '$lib/secrets/refs'
-import { keepNamedSecret, keepSecretsIn, openRefs, vaultSeal, type SecretDetails, type VaultDeps, type VaultRow, type VaultStore } from './vault'
+import { keepNamedSecret, keepSecretsIn, openRefs, revealSecret, vaultSeal, type SecretDetails, type VaultDeps, type VaultRow, type VaultStore } from './vault'
 
 function fakeVault() {
   const rows = new Map<string, VaultRow & { sealed: string }>()
@@ -19,6 +19,10 @@ function fakeVault() {
     create: async (userId, r) => void keep(userId, r),
     list: async (viewer) => [...rows.values()].filter((r) => may(viewer, r) || r.sharedWith.includes(viewer)),
     take: async (viewer, ids) => [...rows.values()].filter((r) => ids.includes(r.id) && (may(viewer, r) || r.sharedWith.includes(viewer))),
+    read: async (viewer, id) => {
+      const r = rows.get(id)
+      return r && may(viewer, r) ? { userId: r.userId, sealed: r.sealed } : null
+    },
     update: async (viewer, id, details) => {
       const r = rows.get(id)
       if (!r || !may(viewer, r)) return false
@@ -109,6 +113,9 @@ describe('accounts', () => {
     expect([await opens('u1'), await opens('boss'), await opens('intern')]).toEqual(['same-pass-1', 'same-pass-1', undefined])
     await deps.store.share('u1', [...rows.keys()][0]!, { add: ['intern'], remove: [] })
     expect(await opens('intern')).toBe('same-pass-1')
+    // Shared is to use: only its owner and an admin read the value.
+    const id = [...rows.keys()][0]!
+    expect(await Promise.all(['u1', 'boss', 'intern'].map((who) => revealSecret(who, id, deps)))).toEqual(['same-pass-1', 'same-pass-1', null])
   })
 })
 

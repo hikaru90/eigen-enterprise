@@ -870,10 +870,11 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'search_console.top_queries',
   'settings.my_ai_usage',
   'settings.my_ai_calls',
-  // Kept passwords and keys they may use: references only; adding, sharing and deleting refuse an agent.
+  // Kept passwords and keys they may use: references only; showing, adding, sharing and deleting refuse an agent.
   'settings.secrets_list',
   'settings.secrets_people',
   'settings.secret_add',
+  'settings.secret_reveal',
   'settings.secret_update',
   'settings.secret_share',
   'settings.secret_delete',

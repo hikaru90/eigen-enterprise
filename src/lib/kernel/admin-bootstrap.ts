@@ -307,6 +307,7 @@ function liveSecretsPort(): SecretsPort {
     list: async (viewerId) => (await store()).list(viewerId),
     people: async (viewerId) => (await live()).peopleFor(viewerId),
     add: async (input) => (await live()).keepNamedSecret(input),
+    reveal: async (viewerId, id) => (await live()).revealSecret(viewerId, id),
     update: async (viewerId, id, details) => (await store()).update(viewerId, id, details),
     share: async (viewerId, id, change) => (await store()).share(viewerId, id, change),
     remove: async (viewerId, id) => (await store()).remove(viewerId, id),

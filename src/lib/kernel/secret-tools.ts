@@ -9,8 +9,9 @@ import { actsAsMember, isDirectHuman } from './principals'
 /**
  * Settings → Passwords and keys: what the secret vault keeps (src/lib/server/secrets). A password or key
  * written to the assistant lands there by itself; here people see which ones they can use, add one, say
- * whose login it is and where, share it and delete it. No tool returns a value: it only ever goes into
- * another tool's secret field, on this server.
+ * whose login it is and where, share it and delete it. A value goes into another
+ * tool's secret field on this server, or to its owner or an admin who asks to see it (secret_reveal), never
+ * to an agent.
  *
  * Who reaches what: the company's owner and admins every entry; everyone else, AI co-workers too, their
  * own and those shared with them. Shared is to use, not to change. The database holds it (row security).
@@ -19,6 +20,7 @@ export const KERNEL_SECRET_TOOL_NAMES = [
   'settings.secrets_list',
   'settings.secrets_people',
   'settings.secret_add',
+  'settings.secret_reveal',
   'settings.secret_update',
   'settings.secret_share',
   'settings.secret_delete',
@@ -66,6 +68,7 @@ const addInput = z.object({
   secret: z.string().min(1).max(16 * 1024),
 }).strict()
 const updateInput = z.object({ ref, ...detailFields }).strict()
+const revealInput = z.object({ ref }).strict()
 const deleteInput = z.object({ ref }).strict()
 const userIds = z.array(z.string().regex(/^[A-Za-z0-9_-]{1,100}$/, 'an id from settings.secrets_people')).max(200).optional()
 const shareInput = z.object({ ref, share_with: userIds, stop_sharing_with: userIds }).strict()
@@ -90,6 +93,8 @@ export type SecretsPort = {
   /** The company's people and AI co-workers this viewer may see. */
   people(viewerId: string): Promise<Array<SecretPerson & { admin: boolean }>>
   add(input: { userId: string; value: string; details: Details }): Promise<string>
+  /** The value, for its owner or an admin; null when it is neither theirs nor there. */
+  reveal(viewerId: string, id: string): Promise<string | null>
   /** update, share, remove: false when there is none this viewer may change. */
   update(viewerId: string, id: string, details: Details): Promise<boolean>
   share(viewerId: string, id: string, change: { add: string[]; remove: string[] }): Promise<boolean>
@@ -135,7 +140,7 @@ async function slugChecked<T>(write: Promise<T>): Promise<T> {
 }
 
 const notYours = (reference: string) =>
-  new KernelError('invalid_input', `${reference}: no entry you may change (settings.secrets_list: access own or admin)`)
+  new KernelError('invalid_input', `${reference}: no entry you may see or change (settings.secrets_list: access own or admin)`)
 
 export function createSecretTools({ port }: { port: SecretsPort }): ToolDescriptor[] {
   return [
@@ -143,7 +148,7 @@ export function createSecretTools({ port }: { port: SecretsPort }): ToolDescript
       name: 'settings.secrets_list',
       module: MODULE_ID,
       summary:
-        'List the passwords and keys you can use (Settings → Passwords and keys): your own and those shared with you; owner and admins see everyone’s. Each has its ref (secret://…), kind, label, username, location (website or app), slug (short name, like gmail-onni: how people name one of several accounts at one service), description, owner and who it is shared with. Never a value, and no tool returns one. To sign in somewhere, pass the ref exactly as written in another tool’s password, key, token or secret field; the value is filled in on the server.',
+        'List the passwords and keys you can use (Settings → Passwords and keys): your own and those shared with you; owner and admins see everyone’s. Each has its ref (secret://…), kind, label, username, location (website or app), slug (short name, like gmail-onni: how people name one of several accounts at one service), description, owner and who it is shared with. Never a value, and an agent cannot read one. To sign in somewhere, pass the ref exactly as written in another tool’s password, key, token or secret field; the value is filled in on the server.',
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       outputSchema: z.object({ secrets: z.array(entrySchema) }),
@@ -197,7 +202,7 @@ export function createSecretTools({ port }: { port: SecretsPort }): ToolDescript
       name: 'settings.secret_add',
       module: MODULE_ID,
       summary:
-        'Keep a password or key for yourself: {secret} and, all optional, label, username, location (website or app), slug (short name), description. It is sealed on this server and never shown again; returns its ref (secret://…) to use in its place. The company’s owner and admins can use it too. Only the person themself: an agent never asks for the value.',
+        'Keep a password or key for yourself: {secret} and, all optional, label, username, location (website or app), slug (short name), description. It is sealed on this server; returns its ref (secret://…) to use in its place. The company’s owner and admins can use it too. Only the person themself: an agent never asks for the value.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: () => fact('activity_settings_secret_add'),
@@ -208,6 +213,24 @@ export function createSecretTools({ port }: { port: SecretsPort }): ToolDescript
         requirePerson(ctx, 'settings.secret_add')
         const { secret, ...details } = addInput.parse(input)
         return { ref: await slugChecked(port.add({ userId: ctx.principal.id, value: secret, details: kept(details) })) }
+      },
+    },
+    {
+      name: 'settings.secret_reveal',
+      module: MODULE_ID,
+      summary:
+        'Show the value of a kept password or key: {ref}. For a person to read or copy: your own; owner and admins: any. Not one that is only shared with you. Only the person themself: an agent never reads it, it passes the ref.',
+      auditClass: 'read',
+      activity: () => fact('activity_settings_secret_reveal'),
+      inputSchema: revealInput,
+      outputSchema: z.object({ secret: z.string() }),
+      permission: { roles: ['admin', 'member'] },
+      handler: async (ctx, input) => {
+        requirePerson(ctx, 'settings.secret_reveal')
+        const { ref: reference } = revealInput.parse(input)
+        const secret = await port.reveal(ctx.principal.id, idOf(reference))
+        if (secret === null) throw notYours(reference)
+        return { secret }
       },
     },
     {
