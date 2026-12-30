@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AnyDecisionKind } from '$lib/server/decisions/kind'
-import { COMPOSE_END } from '../../decision-kinds'
+import { COMPOSE_NONE } from '../../decision-kinds'
+import { owlLibrary } from '../templates/owl/library'
 import type { OwlDoc } from '../templates/owl/studio'
 import {
   applyCopyToDoc,
@@ -11,6 +12,7 @@ import {
   OwlAi,
   owlSectionContexts,
   parseCopyJson,
+  standingWords,
   stripFences,
   type OwlAiDeps,
   type OwlAiEvent,
@@ -151,44 +153,63 @@ describe('OwlAi', () => {
     expect(events.filter((e) => e.type === 'text').map((e) => (e as { delta: string }).delta).join('')).toBe(JSON.stringify({ slots: { body_text: 'Hello **you**' } }))
   })
 
-  it('compose: the decision model picks the sections, the chat model writes their copy', async () => {
-    const { deps, calls } = fakeDeps({ pick: ['text', 'cta-button', COMPOSE_END], write: [JSON.stringify({ subject: 'Spring', preheader: 'Sale', slots: { body_text: 'It is spring.', cta_url: 'https://acme.com/sale' } })] })
-    const out = await new OwlAi(deps).compose(
-      {
-        description: 'A spring sale email',
-        templateName: 'Spring',
-        subject: 'S',
-        shell: SHELL,
-        library: [
-          { key: 'text', name: 'Text', description: 'A paragraph', html: TEXT },
-          { key: 'cta-button', name: 'Button', description: 'A call to action', html: CTA },
-        ],
-      },
-      { userId: 'u1' },
-    )
-    expect(calls.pick.map((p) => p.kind)).toEqual(['email.compose_section', 'email.compose_section', 'email.compose_section'])
-    expect(Object.keys((calls.pick[0]!.input as { catalog: Record<string, string> }).catalog)).toEqual(['text', 'cta-button'])
-    expect(Object.keys((calls.pick[1]!.input as { catalog: Record<string, string> }).catalog)).toContain(COMPOSE_END)
-    expect(out.doc.sections.map((s) => s.key)).toEqual(['text', 'cta-button'])
-    expect(out.subject).toBe('Spring')
-    expect(out.doc.preheader).toBe('Sale')
-    expect(Object.values(out.doc.slotValues).sort()).toEqual(['It is spring.', 'https://acme.com/sale'])
+  /** The library as the studio has it, with the answers of the decision model by what is asked. */
+  const composing = (answers: { kind: string; stated?: string[]; own?: string }, write: (allowed: string[]) => Record<string, unknown>) => {
+    const { deps, calls } = fakeDeps()
+    deps.pick = async <I>(kind: AnyDecisionKind, input: I) => {
+      calls.pick.push({ kind: kind.id, input })
+      if (kind.id === 'email.compose_kind') return answers.kind
+      if (kind.id === 'email.compose_section') return answers.own ?? COMPOSE_NONE
+      return answers.stated?.includes((input as { about: string }).about) ? 'stated' : 'missing'
+    }
+    deps.write = async (input) => {
+      calls.write.push({ task: input.task, json: input.json, messages: input.messages })
+      const allowed = /# Allowed slots\n(.*)/.exec(input.messages[1]!.content)![1]!.split(', ').map((x) => x.split(' ')[0]!)
+      return JSON.stringify(write(allowed))
+    }
+    return { deps, calls }
+  }
+  const lib = owlLibrary({}, null, null)
+  const ask = { description: 'Every call now gets a summary', templateName: 'N', subject: 'S', shell: SHELL, library: lib.sections }
+
+  it('compose: closed questions about the request, a laid-out email, the chat model writes its copy', async () => {
+    const { deps, calls } = composing({ kind: 'news', stated: ['action'] }, () => ({ subject: 'Summaries', preheader: 'After every call', slots: { headline: 'Your calls write themselves up' } }))
+    const out = await new OwlAi(deps).compose(ask, { userId: 'u1' })
+    expect(new Set(calls.pick.map((p) => p.kind))).toEqual(new Set(['email.compose_kind', 'email.compose_stated']))
+    expect(out.doc.sections.map((s) => s.key)).toEqual(['masthead', 'opener-colour', 'body-text', 'button', 'footer'])
+    expect(out).toMatchObject({ subject: 'Summaries', preheader: 'After every call' })
+    expect(Object.values(out.doc.slotValues)).toEqual(['Your calls write themselves up'])
     // Element ids are fresh and never collide with the shell's.
     expect(out.doc.sections.map((s) => s.html).join('')).not.toContain('data-owl-id="w90"')
   })
 
-  it('compose offers no section made around a picture unless there is one to show', async () => {
-    const PICTURE = `<table role="presentation" data-owl-component="hero" data-owl-role="section"><tbody><tr><td><img src="https://placehold.co/1080x640/EDEDED/EDEDED" alt="" data-owl-id="w7" data-owl-slot="picture" data-owl-slot-type="image" data-owl-slot-label="Picture"></td></tr></tbody></table>`
-    const library = [{ key: 'text', name: 'Text', description: 'A paragraph', html: TEXT }, { key: 'hero', name: 'Hero', description: 'A picture', html: PICTURE }]
-    const ask = { description: 'News', templateName: 'N', subject: 'S', shell: SHELL, library }
-    const without = fakeDeps({ pick: ['text', COMPOSE_END], write: [JSON.stringify({ slots: { body_text: 'Hi' } })] })
-    await new OwlAi(without.deps).compose(ask, { userId: 'u1' })
-    expect(Object.keys((without.calls.pick[0]!.input as { catalog: Record<string, string> }).catalog)).toEqual(['text'])
+  it('compose: the logo, the company’s name and its address are not written anew; the footer’s words follow the language, never empty', async () => {
+    const { deps, calls } = composing({ kind: 'news' }, (allowed) => {
+      expect(allowed).toEqual(expect.arrayContaining(['why', 'unsubscribe', 'headline']))
+      for (const name of ['logo', 'wordmark', 'address']) expect(allowed).not.toContain(name)
+      return { slots: { why: 'Du hast dich angemeldet.', unsubscribe: '' } }
+    })
+    const out = await new OwlAi(deps).compose(ask, { userId: 'u1' })
+    expect(calls.write[0]!.messages[1]!.content).toContain('# Standing words')
+    expect(Object.values(out.doc.slotValues)).toEqual(['Du hast dich angemeldet.'])
+  })
+
+  it('compose: one of the company’s own sections joins when the request calls for it; a picture given is shown', async () => {
     const picture = `/api/mail/assets/${LOGO}`
-    const given = fakeDeps({ pick: ['hero', COMPOSE_END], write: [JSON.stringify({ slots: { picture } })] })
-    const out = await new OwlAi(given.deps).compose({ ...ask, pictures: [picture] }, { userId: 'u1' })
+    const { deps, calls } = composing({ kind: 'news', stated: ['action'], own: 'saved-1' }, () => ({ slots: { picture } }))
+    const out = await new OwlAi(deps).compose({ ...ask, library: [{ key: 'saved-1', name: 'Our hours', description: 'When we are open', html: TEXT }, ...lib.sections], pictures: [picture] }, { userId: 'u1' })
+    expect(out.doc.sections.map((s) => s.key)).toEqual(['masthead', 'opener-picture', 'body-text', 'saved-1', 'button', 'footer'])
     expect(Object.values(out.doc.slotValues)).toEqual([picture])
-    expect(given.calls.write[0]!.messages.at(-1)!.content).toContain(`- ${picture}`)
+    expect(calls.write[0]!.messages.at(-1)!.content).toContain(`- ${picture}`)
+  })
+
+  it('a footer whose unsubscribe link has fixed words keeps all its words', () => {
+    const footer = (link: string) => `<table><tbody><tr><td><p data-owl-id="w1" data-owl-slot="footer" data-owl-slot-type="text">Weil du dich angemeldet hast.</p><p><a href="{{ unsubscribe_url }}">${link}</a></p></td></tr></tbody></table>`
+    expect(standingWords(footer('Abmelden'))).toEqual([])
+    expect(standingWords(footer('<span data-owl-id="w2" data-owl-slot="unsubscribe" data-owl-slot-type="text">Abmelden</span>'))).toEqual([
+      { owlId: 'w1', text: 'Weil du dich angemeldet hast.' },
+      { owlId: 'w2', text: 'Abmelden' },
+    ])
   })
 
   it('subjects: three ideas from what the email says; anything else is refused', async () => {

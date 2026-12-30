@@ -11,7 +11,7 @@ import { applyTokens } from './tokens'
 import { NEW_EMAIL_SECTION_KEYS, OWL_BASE_LAYOUT, STARTERS, starterByKey, type StarterComponent } from './starters'
 import { keyOwlSectionRoot } from './section-library'
 import type { BrandEmail } from '../../design/brand-email'
-import { designedSections, emailLayouts, GROUNDS, LOGO_PLACEHOLDER, type EmailLayoutKey, type Ground, type SectionGroup } from './sections'
+import { designedSections, emailLayouts, GROUNDS, LOGO_PLACEHOLDER, SECTION_INSET, type EmailLayoutKey, type Ground, type SectionGroup } from './sections'
 import { emptyOwlDoc, newSectionId, type OwlDoc } from './studio'
 
 /**
@@ -97,13 +97,29 @@ function brandSection(s: StarterComponent, tokens: Record<string, string>): Star
   return { ...s, html: stampOwlTokens(html, tokens, 'section') }
 }
 
+/** The space left and right of a section's content (its first cell), in px; null when it names none. */
+function insetOf(html: string): number | null {
+  const cell = parseFragment(html).flatMap((n) => [...walkElements(n)]).find((el) => el.tagName.toLowerCase() === 'td')
+  const padding = parseStyleDecls(cell?.getAttribute('style') ?? null).find(([p]) => p === 'padding')?.[1].split(/\s+/) ?? []
+  const [top, right = top, , left = right] = padding
+  return left && left === right && /^\d+px$/.test(left) ? Number.parseInt(left, 10) : null
+}
+
+/** The studio's sections stand on the same left edge as the brand's own parts, so both can be in one email. */
+function insetLike(brand: BrandEmail | null): (html: string) => string {
+  const insets = [...new Set([...(brand?.start ?? []), ...(brand?.sections ?? [])].map((s) => insetOf(s.html)).filter((x): x is number => x !== null))]
+  const px = insets.length === 1 ? insets[0]! : null
+  return (html) => (px === null ? html : html.replace(/(<td class="owl-pad" style="padding:)([^;"]+)/, (_all, before: string, padding: string) => before + padding.replaceAll(`${SECTION_INSET}px`, `${px}px`)))
+}
+
 /** The base layout and every library section, in the brand: the design system's own email parts first. */
 export function owlLibrary(tokens: Record<string, string>, brand: BrandEmail | null = null, logo: EmailLogo | null = null): OwlLibrary {
+  const inset = insetLike(brand)
   return {
     shell: { ...OWL_BASE_LAYOUT, html: shellOf(tokens, brand) },
     sections: [
       ...(brand?.sections ?? []).map((s) => ({ ...brandSection(s, tokens), group: 'brand' as const })),
-      ...designedSections(logo && !logo.path ? escapeAttr(logo.name) : null).map((s) => ({ ...s, html: stampOwlTokens(withLogo(s.html, logo), tokens, 'section') })),
+      ...designedSections(logo && !logo.path ? escapeAttr(logo.name) : null).map((s) => ({ ...s, html: stampOwlTokens(withLogo(inset(s.html), logo), tokens, 'section') })),
       ...STARTERS.filter((s) => s.role === 'section').map((s) => ({ ...s, group: 'simple' as const, html: stampOwlTokens(s.html, tokens, 'section') })),
     ],
   }

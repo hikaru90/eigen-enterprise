@@ -4,13 +4,14 @@ import { z } from 'zod'
 import type { AiTaskId } from '$lib/ai-usage/tasks'
 import type { AnyDecisionKind } from '$lib/server/decisions/kind'
 import type { ChatMessage } from '$lib/server/llm/llm-client'
-import { COMPOSE_END, emailComposeSection, type ComposeSectionInput } from '../../decision-kinds'
+import { COMPOSE_FACTS, COMPOSE_KINDS, COMPOSE_NONE, emailComposeKind, emailComposeSection, emailComposeStated, type ComposeFact, type ComposeSectionInput, type ComposeStatedInput } from '../../decision-kinds'
 import { OWL } from '../templates/owl/format'
+import { parseFragment, walkElements, type Element } from '../templates/owl/parser'
 import { renderOwlMarkupHtml } from '../templates/owl/render-doc'
 import { owlIdsIn, remintFragmentIds } from '../templates/owl/section-library'
-import { LOGO_PLACEHOLDER, PLACEHOLDER_PICTURES } from '../templates/owl/sections'
 import { slotsFromFragment } from '../templates/owl/slots'
 import { htmlToText } from '../templates/render'
+import { UNSUBSCRIBE_VARIABLES } from '../templates/variables'
 import {
   applyComponentPiEdit,
   applySectionPiEdit,
@@ -21,6 +22,7 @@ import {
 } from '../templates/owl/studio-server'
 import { newSectionId, type OwlDoc } from '../templates/owl/studio'
 import { mailAssetPath, relativizeMailAssetUrls } from './asset-urls'
+import { hasHeadline, isFooterSection, optionalParts, ownSections, planEmail, type ComposeSection } from './compose-plan'
 import { EMAIL_FORMATTING_RULES } from './email-formatting-rules'
 
 /**
@@ -28,12 +30,18 @@ import { EMAIL_FORMATTING_RULES } from './email-formatting-rules'
  * gateway): write the copy of an email's sections, compose a whole email from a description,
  * edit an element, a section or the whole email by instruction — streamed to the studio, and the
  * same for the agent and the CLI (tools). The engines are split by the shape of each step
- * (AGENTS.md): which sections an email is made of is a closed-set choice per position (the
- * decision model, kind email.compose_section); the words and the HTML are new text (the chat
+ * (AGENTS.md): what kind of email it is and what the request states are closed questions (the
+ * decision model, kinds email.compose_*), from which compose-plan.ts lays out the sections; the words and the HTML are new text (the chat
  * model through llmChatCompletionStream, which only writes). Everything after the model is code:
  * the JSON is parsed and checked against the slots, the HTML is checked and patched back into the
  * doc, nothing the model said is acted on beyond that.
  */
+
+/** A library section as the decision model reads it. */
+const catalogLine = (s: ComposeSection): string => {
+  const slots = slotsFromFragment(s.html).map((slot) => slot.label ?? slot.name)
+  return `${s.name}${s.description ? ` — ${s.description}` : ''}${slots.length ? `; content: ${slots.join(', ')}` : ''}`
+}
 
 /** What the studio's feed shows while the AI works (Owlery's stream-feed events). */
 export type OwlAiEvent =
@@ -218,6 +226,8 @@ export function buildCopyMessages(input: {
   prompt: string
   /** Pictures the person gave for this email (asset paths), in their order. */
   pictures?: string[]
+  /** Words the email already has around it (its first line, its footer): said again in the email's language. */
+  standing?: Array<{ name: string; text: string }>
   design: OwlAiDesign
 }): ChatMessage[] {
   const keys = copyKeys(input.contexts)
@@ -260,6 +270,7 @@ export function buildCopyMessages(input: {
     EMAIL_FORMATTING_RULES.trim(),
     '',
     ...(input.pictures?.length ? ['# Pictures for this email (use each once, in this order, in the image slots)', ...input.pictures.map((p) => `- ${p}`), ''] : []),
+    ...(input.standing?.length ? ['# Standing words (give exactly these again, translated into the language of the email, nothing added)', ...input.standing.map((s) => `- ${s.name}: ${s.text}`), ''] : []),
     '# What the person asks for',
     input.prompt.trim() || '(nothing more: write good copy for what the email is about)',
   ].join('\n')
@@ -267,6 +278,24 @@ export function buildCopyMessages(input: {
     { role: 'system', content: system },
     { role: 'user', content: user },
   ]
+}
+
+/** The company's own name and address are no words to write again. */
+const COMPANY_SLOTS: ReadonlySet<string> = new Set(['wordmark', 'address'])
+
+/**
+ * The words of a section that stands in every email (the line beside the logo, the footer) that can be said in the
+ * email's language. A footer whose unsubscribe link has fixed words keeps all of its words, or it would be half in one
+ * language and half in another.
+ */
+export function standingWords(html: string): Array<{ owlId: string; text: string }> {
+  const nodes = parseFragment(html)
+  const all = nodes.flatMap((n) => (n.nodeType === 1 ? [n as Element, ...walkElements(n as Element)] : []))
+  const isUnsubscribe = (el: Element) => UNSUBSCRIBE_VARIABLES.some((v) => (el.getAttribute('href') ?? '').includes(v))
+  const fixed = all.some((el) => isUnsubscribe(el) && !el.hasAttribute(OWL.slot) && ![...walkElements(el)].some((x) => x.hasAttribute(OWL.slot)))
+  if (fixed) return []
+  const words = slotsFromFragment(html).filter((s) => s.type === 'text' && !COMPANY_SLOTS.has(s.name))
+  return words.map((s) => ({ owlId: s.owlId, text: all.find((el) => el.getAttribute(OWL.id) === s.owlId)?.textContent?.trim() ?? '' })).filter((w) => w.text !== '')
 }
 
 /** The doc with the copy applied: each slot value set on every matching element of the target sections (per element id). */
@@ -300,7 +329,7 @@ export class OwlAi {
 
   /** Writes the copy of an email's slots (or one section's). Does not save. */
   async writeCopy(
-    input: { doc: OwlDoc; templateName: string; subject: string; prompt: string; sectionId?: string; description?: string; pictures?: string[] },
+    input: { doc: OwlDoc; templateName: string; subject: string; prompt: string; sectionId?: string; description?: string; pictures?: string[]; /** Sections that stand (logo line, footer): only their words are translated. */ frame?: string[] },
     run: OwlAiRun,
   ): Promise<{ copy: OwlCopy; doc: OwlDoc }> {
     const emit = run.emit ?? (() => {})
@@ -311,7 +340,10 @@ export class OwlAi {
     if (input.sectionId && !target) throw new OwlAiError('That section is not in the email (any more).')
     const slotTypes = new Map<string, string>()
     const keys = copyKeys(contexts)
-    for (const c of target ? [target] : contexts) for (const s of c.slots) if (s.type !== 'boolean') slotTypes.set(keys.get(s.owlId)!, s.type)
+    const frame = new Set(input.frame ?? [])
+    const standing = input.doc.sections.filter((s) => frame.has(s.id)).flatMap((s) => standingWords(s.html).map((w) => ({ name: keys.get(w.owlId)!, text: w.text })))
+    for (const c of target ? [target] : contexts) if (!frame.has(c.id)) for (const s of c.slots) if (s.type !== 'boolean') slotTypes.set(keys.get(s.owlId)!, s.type)
+    for (const w of standing) slotTypes.set(w.name, 'text')
     if (slotTypes.size === 0) throw new OwlAiError(target ? 'This section has no content slots to write.' : 'The email has no content slots to write.')
     const design = await this.deps.design()
     const messages = buildCopyMessages({
@@ -323,6 +355,7 @@ export class OwlAi {
       allowed: [...slotTypes].map(([name, type]) => ({ name, type })),
       prompt: input.prompt,
       ...(input.pictures?.length ? { pictures: input.pictures } : {}),
+      ...(standing.length ? { standing } : {}),
       design,
     })
     emit({ type: 'system', content: messages[0]!.content })
@@ -331,14 +364,16 @@ export class OwlAi {
     const raw = await this.deps.write({ userId: run.userId, messages, task: 'email.owl_copy', json: true, signal: run.signal, onDelta: (delta) => emit({ type: 'text', delta }) })
     emit({ type: 'step', message: m.email_ai_step_checking() })
     const copy = parseCopyJson(raw, slotTypes, new Set(design.assets.map((a) => mailAssetPath(a.id))))
+    // A standing line the model left empty keeps the words it has.
+    for (const w of standing) if (!copy.slots[w.name]?.trim()) delete copy.slots[w.name]
     if (copy.ignored.length) emit({ type: 'step', message: m.email_ai_step_left_out({ items: copy.ignored.join(', ') }) })
     return { copy, doc: applyCopyToDoc(input.doc, copy, input.sectionId) }
   }
 
   /**
-   * Composes a whole email from a description (Owlery's owl-ai-compose, split by engine): the
-   * decision model picks the sections position by position from the library (starters in the
-   * brand and the company's saved sections), then the chat model writes their copy.
+   * Composes a whole email from a description: the decision model says what kind of email it is and
+   * what the request states, compose-plan.ts lays out the sections for that (the brand's own email
+   * layout, else the studio's), then the chat model writes their copy.
    */
   async compose(
     input: {
@@ -346,7 +381,9 @@ export class OwlAi {
       templateName: string
       subject: string
       shell: string
-      library: Array<{ key: string; name: string; description: string; html: string }>
+      library: ComposeSection[]
+      /** The brand's own email layout (section keys, top to bottom); empty without one. */
+      layout?: string[]
       /** Pictures the person gave for this email (asset paths). */
       pictures?: string[]
     },
@@ -355,44 +392,43 @@ export class OwlAi {
     const emit = run.emit ?? (() => {})
     const description = input.description.trim()
     if (!description) throw new OwlAiError('Describe what the email is for.')
-    // Without a picture to show, a section made around one would go out grey: it is not offered.
-    const hasPictures = Boolean(input.pictures?.length) || (await this.deps.design()).assets.some((a) => a.kind === 'image')
-    const library = hasPictures ? input.library : input.library.filter((s) => !s.html.replaceAll(LOGO_PLACEHOLDER, '').includes(PLACEHOLDER_PICTURES))
-    if (library.length === 0) throw new OwlAiError('The section library is empty.')
-    const byKey = new Map(library.map((s) => [s.key, s]))
-    const catalog: Record<string, string> = {}
-    for (const s of library) {
-      const slots = slotsFromFragment(s.html).map((slot) => slot.label ?? slot.name)
-      catalog[s.key] = `${s.name}${s.description ? ` — ${s.description}` : ''}${slots.length ? `; content: ${slots.join(', ')}` : ''}`
-    }
+    if (run.signal?.aborted) throw aborted()
+    const layout = input.layout ?? []
     emit({ type: 'step', message: m.email_ai_step_picking() })
-    const chosen: string[] = []
-    const MAX = 8
-    for (let position = 1; position <= MAX; position++) {
-      if (run.signal?.aborted) throw aborted()
-      const offered: Record<string, string> = { ...catalog }
-      if (position > 1) offered[COMPOSE_END] = 'The email already has everything the description needs; nothing more comes after the sections chosen.'
-      const pickInput: ComposeSectionInput = { description, position, chosen: chosen.map((k) => byKey.get(k)!.name), catalog: offered }
-      const key = await this.deps.pick(emailComposeSection, pickInput, run.userId)
-      if (key === COMPOSE_END) break
-      const section = byKey.get(key)
-      if (!section) throw new OwlAiError(`The decision model picked “${key}”, which is not in the library.`)
-      chosen.push(key)
-      emit({ type: 'step', message: `${position}. ${section.name}` })
+    const stated = async (about: string, what: string) => {
+      const ask: ComposeStatedInput = { description, about, what }
+      return (await this.deps.pick(emailComposeStated, ask, run.userId)) === 'stated'
     }
-    if (chosen.length === 0) throw new OwlAiError('No section was picked for the email.')
+    const own = ownSections(input.library, layout)
+    const [kind, facts, parts, ownPick] = await Promise.all([
+      this.deps.pick(emailComposeKind, { description }, run.userId),
+      Promise.all((Object.keys(COMPOSE_FACTS) as ComposeFact[]).map(async (f) => ((await stated(f, COMPOSE_FACTS[f])) ? f : null))),
+      Promise.all(optionalParts(input.library, layout).map(async (s) => ((await stated(s.key, `what the part “${s.name}” of the email is for (${s.description || s.name})`)) ? s.key : null))),
+      own.length === 0 ? COMPOSE_NONE : this.deps.pick(emailComposeSection, { description, catalog: Object.fromEntries(own.map((s) => [s.key, catalogLine(s)])) } satisfies ComposeSectionInput, run.userId),
+    ])
+    if (run.signal?.aborted) throw aborted()
+    const known = COMPOSE_KINDS.find((k) => k === kind)
+    if (!known) throw new OwlAiError(`The decision model answered “${kind}”, which is no kind of email.`)
+    const pictures = input.pictures ?? []
+    const chosen = planEmail(input.library, layout, {
+      kind: known,
+      facts: new Set(facts.filter((f) => f !== null)),
+      parts: new Set(parts.filter((p) => p !== null)),
+      own: ownPick === COMPOSE_NONE ? null : ownPick,
+      pictures: pictures.length,
+    })
+    chosen.forEach((s, i) => emit({ type: 'step', message: `${i + 1}. ${s.name}` }))
     const reserved = owlIdsIn(input.shell)
     const doc: OwlDoc = {
       owl: 'v1',
       shell: input.shell,
-      sections: chosen.map((key) => {
-        const s = byKey.get(key)!
-        return { id: newSectionId(), key, label: s.name, html: remintFragmentIds(s.html, reserved) }
-      }),
+      sections: chosen.map((s) => ({ id: newSectionId(), key: s.key, label: s.name, html: remintFragmentIds(s.html, reserved) })),
       preheader: '',
       slotValues: {},
     }
-    const out = await this.writeCopy({ doc, templateName: input.templateName, subject: input.subject, prompt: description, ...(input.pictures?.length ? { pictures: input.pictures } : {}) }, run)
+    // The logo and the footer are the company's: no picture, name, address or legal line is written anew there.
+    const frame = doc.sections.filter((s, i) => (i === 0 && !hasHeadline(s)) || isFooterSection(s)).map((s) => s.id)
+    const out = await this.writeCopy({ doc, templateName: input.templateName, subject: input.subject, prompt: description, frame, ...(pictures.length ? { pictures } : {}) }, run)
     return { doc: out.doc, ...(out.copy.subject ? { subject: out.copy.subject } : {}), ...(out.copy.preheader ? { preheader: out.copy.preheader } : {}), ignored: out.copy.ignored }
   }
 

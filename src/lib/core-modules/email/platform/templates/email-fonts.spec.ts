@@ -29,4 +29,13 @@ describe('the brand’s font in a mail', () => {
     const out = await loadEmailFonts({ font: '"Inter", sans-serif', headingFont: '"Acme", serif' }, source, [{ name: 'acme', path: '/api/mail/assets/f', mime: 'font/woff2' }])
     expect(out).toEqual([{ family: 'Acme', faces: [{ weight: '100 900', style: 'normal', unicodeRange: null, url: '/api/mail/assets/f', format: 'woff2' }] }])
   })
+
+  it('takes the design system’s own files where no font was uploaded for email; when they cannot be read, the box’s copies', async () => {
+    const none = { ensure: async () => [{ weight: '400', style: 'normal' as const, unicodeRange: null, file: 'a.woff2' }], recentlyFailed: () => false, slug: () => 'geist-serif' }
+    const face = { weight: '100 900', style: 'normal' as const, unicodeRange: null, url: '/api/mail/assets/1', format: 'woff2' }
+    const tokens = { headingFont: "'Geist Serif', serif" }
+    expect(await loadEmailFonts(tokens, none as never, [], async (families) => families.map((family) => ({ family, faces: [face] })))).toEqual([{ family: 'Geist Serif', faces: [face] }])
+    const [box] = await loadEmailFonts(tokens, none as never, [], async () => { throw new Error('no') })
+    expect(box!.faces[0]!.url).toContain('a.woff2')
+  })
 })

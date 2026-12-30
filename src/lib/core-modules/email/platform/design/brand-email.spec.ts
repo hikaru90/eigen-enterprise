@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readBrandEmail, type BrandEmailDeps } from './brand-email'
+import { readBrandEmail, readBrandFonts, type BrandEmailDeps } from './brand-email'
 
 const answer = {
   name: 'Ours',
@@ -56,5 +56,35 @@ describe('the design system in the email studio', () => {
 
   it('says so when Brand cannot answer', async () => {
     await expect(readBrandEmail(deps({ run: async () => Promise.reject(new Error('no design system')) }).all)).rejects.toThrow('no design system')
+  })
+})
+
+describe('the design system’s own font files in a mail', () => {
+  const file = (id: string, name: string, weight: string) => ({ id, kind: 'font', name, weight, style: 'normal', mime: 'font/woff2' })
+  const list = { assets: [file('aaaaaaaa-1', 'Geist Serif', '100 900'), file('bbbbbbbb-2', 'Inter', '400'), file('cccccccc-3', 'Inter', '500 700'), { id: 'd', kind: 'logo', name: 'mark', weight: null, style: null }] }
+
+  it('names every file of the families asked for, and brings each into the email library once', async () => {
+    const library = new Map<string, string>()
+    const read: unknown[] = []
+    const all = {
+      run: async (tool: string, input: unknown) => {
+        if (tool === 'brand.design_asset_list') return list
+        read.push(input)
+        return { name: 'x', font: { mime: 'font/woff2', dataB64: Buffer.from('wOF2').toString('base64') } }
+      },
+      kept: async (name: string) => library.get(name) ?? null,
+      keep: async ({ name }: { name: string }) => {
+        library.set(name, `/api/mail/assets/${library.size + 1}`)
+        return library.get(name)!
+      },
+    }
+    const first = await readBrandFonts(['Inter'], all)
+    expect(first).toEqual([{ family: 'Inter', faces: [
+      { weight: '400', style: 'normal', unicodeRange: null, url: '/api/mail/assets/1', format: 'woff2' },
+      { weight: '500 700', style: 'normal', unicodeRange: null, url: '/api/mail/assets/2', format: 'woff2' },
+    ] }])
+    expect(await readBrandFonts(['Inter'], all)).toEqual(first)
+    expect(read).toEqual([{ name: 'bbbbbbbb-2' }, { name: 'cccccccc-3' }])
+    expect(await readBrandFonts(['Other'], all)).toEqual([])
   })
 })
