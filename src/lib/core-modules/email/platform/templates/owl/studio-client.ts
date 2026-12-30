@@ -424,10 +424,18 @@ export function extractShellInspector(shellHtml: string, owlId: string): Inspect
   return inspectorSnapshotFor(el, doc.body)
 }
 
+/** What stands inside an element of a section or the shell, as its author wrote it. */
+export function elementInnerHtml(html: string, owlId: string, inShell: boolean): string | null {
+  const root = inShell ? parseShellDocument(html)?.body : wrapFragment(html)?.container
+  return root?.querySelector(`[${OWL.id}="${owlId}"]`)?.innerHTML ?? null
+}
+
 export type InspectorPatch = {
   styleRows?: StyleRow[]
   attrRows?: AttrRow[]
   textContent?: string
+  /** What stands inside the element, as HTML (typed straight into the email). */
+  innerHtml?: string
   rawHtml?: string
 }
 
@@ -504,6 +512,8 @@ function applyInspectorPatchToElement(
   if (patch.textContent !== undefined) {
     applyTextTo(el, patch.textContent)
   }
+
+  if (patch.innerHtml !== undefined) el.innerHTML = patch.innerHtml
 }
 
 /**

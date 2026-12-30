@@ -13,6 +13,8 @@ export const EMAIL_PLATFORM_READ_TOOLS = [
   'email.template_sections',
   'email.template_preview',
   'email.template_export',
+  'email.template_send_check',
+  'email.template_ai_subjects',
   'email.template_render',
   'email.asset_list',
   'email.section_list',

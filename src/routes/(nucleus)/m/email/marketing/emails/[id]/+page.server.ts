@@ -5,6 +5,9 @@ import { z } from 'zod'
 import { emailPlatform } from '../../../../../../../lib/core-modules/email/platform/service'
 import { readOwlDoc } from '../../../../../../../lib/core-modules/email/platform/templates/owl/doc-schema'
 import { TemplateError } from '../../../../../../../lib/core-modules/email/platform/templates/service'
+import { emailUses, sendEmailToLists } from '../../../../../../../lib/core-modules/email/platform/campaigns/send-check'
+import { CampaignError } from '../../../../../../../lib/core-modules/email/platform/campaigns/service'
+import { brandValues } from '../../../../../../../lib/core-modules/email/platform/templates/brand'
 import { builderLibrary } from '../../../../../../../lib/core-modules/email/platform/design/ai-live'
 import { mailDesign } from '../../../../../../../lib/core-modules/email/platform/design/live'
 import { act, field, requireAdmin, requireMember } from '../../../access.server'
@@ -27,7 +30,17 @@ export const load: PageServerLoad = async ({ locals, params, parent }) => {
   if (template.format !== 'owl') redirect(307, `/m/email/templates/${template.id}`)
   const read = readOwlDoc(template.body)
   if (!read.ok) error(500, m.email_builder_doc_of_broken({ name: template.name, reason: read.reason }))
-  const [library, brand, assets] = await Promise.all([builderLibrary(), t.brand(), mailDesign().listAssets()])
+  const p = emailPlatform()
+  const [library, look, brand, assets, lists, senders, uses, listed] = await Promise.all([
+    builderLibrary(),
+    t.owlLook(),
+    t.brand(),
+    mailDesign().listAssets(),
+    p.audience.listLists(),
+    p.owlery.isConfigured().then((ok) => (ok ? p.listSenders() : [])),
+    emailUses(p),
+    t.listTemplates(),
+  ])
   return {
     template: {
       id: template.id,
@@ -38,7 +51,18 @@ export const load: PageServerLoad = async ({ locals, params, parent }) => {
       doc: read.doc,
       sampleVariables: template.sampleVariables,
     },
+    /** People get it as it is (a flow, a planned send, a list's confirmation mail): then nothing saves by itself. */
+    use: uses(template.id),
+    /** Every tag in use, for the suggestions. */
+    tags: [...new Set(listed.flatMap((x) => x.tags))].sort((a, b) => a.localeCompare(b)),
+    lists: lists.map((l) => ({ id: l.id, name: l.name, subscribed: l.subscribed })),
+    senders: senders.map((s) => ({ address: s.address, name: s.displayName, isDefault: s.isDefault })),
+    companyName: brandValues(brand)['brand.companyName'] ?? '',
     library: library.starters,
+    /** What a section's picture needs beside its HTML. */
+    look,
+    /** The backgrounds a section's box may have (the design system's colour rules). */
+    grounds: library.grounds,
     /** The company's saved sections (key = the saved section's id), in the email design. */
     saved: library.saved,
     /** The asset library's images and logos (image slots and <img> take their path). */
@@ -110,6 +134,23 @@ export const actions: Actions = {
       const out = await t.send({ templateId: params.id, to, variables, source: 'test' })
       return { sentTo: to, status: out.status }
     })
+  },
+  /**
+   * "Send…": the saved email to everyone subscribed on the lists, now or at a time (email.campaign_create, then
+   * email.campaign_schedule); its results are on the campaign's page, where this goes next.
+   */
+  send: async ({ locals, params, request }) => {
+    const me = await requireAdmin(locals)
+    const form = await request.formData()
+    const out = await act('send', 'Sending a marketing email to lists', async () => {
+      const listIds = form.getAll('listIds').filter((v): v is string => typeof v === 'string' && v !== '')
+      const at = field(form, 'at')
+      const when = at ? new Date(at) : null
+      if (when && Number.isNaN(when.getTime())) throw new CampaignError(m.email_campaign_send_at_unreadable())
+      return await sendEmailToLists(emailPlatform(), { templateId: params.id, listIds, from: field(form, 'from') || null, at: when }, { principalId: me.userId })
+    })
+    if ('campaignId' in out && typeof out.campaignId === 'string') redirect(303, `/m/email/marketing/campaigns/${out.campaignId}`)
+    return out
   },
   /** Saves a section of this email to the library (email.section_save; with id: updates that saved section). */
   saveSection: async ({ locals, request }) => {

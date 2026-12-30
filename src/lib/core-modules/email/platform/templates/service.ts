@@ -1,12 +1,15 @@
 import type { OwleryService } from '../../owlery/service'
 import type { EmailStore, LayoutRow, TemplateRow } from '../store'
-import type { EmailBrand } from './brand'
+import { brandValues, type EmailBrand } from './brand'
 import type { BrandEmail } from '../design/brand-email'
+import type { EmailLogo, NewEmailLayout } from './owl/library'
 import { LAYOUT_FORMATS, TEMPLATE_FORMATS, type LayoutFormat, type TemplateFormat } from '$lib/server/db/email.schema'
 import type { SendMailInput, SendMailResult } from '$lib/server/mail/company-mail'
 import { renderTemplate, TemplateRenderError, withAbsoluteAssets, type RenderOutput } from './render'
 import { STARTER_LAYOUT, STARTER_TEMPLATE, standaloneStarter } from './starters'
-import { hasOneContentSlot, templateVariables } from './variables'
+import { hasOneContentSlot, substitute, templateVariables } from './variables'
+import { emailFontCss, withEmailFonts } from './email-fonts'
+import { m } from '$lib/paraglide/messages.js'
 import { readOwlDoc } from './owl/doc-schema'
 import { owlDocTexts, serializeOwlDoc } from './owl/studio'
 
@@ -74,6 +77,8 @@ export type TemplateServiceDeps = {
   brand: () => Promise<EmailBrand>
   /** The company's design system for emails (Brand › Design system); null without one. */
   brandEmail?: () => Promise<BrandEmail | null>
+  /** The company's logo in the email asset library, for new emails; null without one. */
+  logo?: () => Promise<EmailLogo | null>
   /**
    * This server's public origin (ORIGIN): a rendered mail's links to mail assets
    * (/api/mail/assets/…) are made absolute under it, since mail clients have no page origin.
@@ -106,6 +111,14 @@ export class TemplateService {
   /** The company's design system for emails; null when it has none. */
   async brandEmail(): Promise<BrandEmail | null> {
     return (await this.deps.brandEmail?.()) ?? null
+  }
+
+  /** The logo; without one the company's name stands there, so no email starts with a gap. */
+  private async logo(): Promise<EmailLogo | null> {
+    const logo = await this.deps.logo?.()
+    if (logo) return logo
+    const { companyName } = await this.deps.brand()
+    return companyName ? { path: null, name: companyName } : null
   }
 
   // ─── layouts ───────────────────────────────────────────────────────────────
@@ -161,11 +174,11 @@ export class TemplateService {
 
   /**
    * A new template from the Welcome starter, inside the given layout (or standalone), or —
-   * format `owl` — a builder email: the design system's email layout, or the base layout with a
-   * heading, a paragraph, a button and the footer, in the brand.
+   * format `owl` — a builder email from the layout chosen (`start`); without one, the design system's email
+   * layout, or the base layout with a heading, a paragraph, a button and the footer, in the brand.
    */
   async createTemplate(
-    input: { name: string; layoutId: string | null; format?: string; description?: string | null; tags?: string[] },
+    input: { name: string; layoutId: string | null; format?: string; description?: string | null; tags?: string[]; start?: NewEmailLayout },
     createdBy: string,
   ): Promise<TemplateRow> {
     const meta = {
@@ -175,11 +188,12 @@ export class TemplateService {
     if (input.format !== undefined && checkFormat(input.format) === 'owl') {
       if (input.layoutId) throw new TemplateError('An email built in the builder carries its own frame; it takes no layout.')
       const { newOwlDoc } = await import('./owl/library')
+      const brand = await this.deps.brand()
       return this.deps.store.insertTemplate({
         name: input.name.trim() || 'Newsletter',
-        subject: 'News from {{ brand.companyName | "us" }}',
+        subject: m.email_new_subject({ company: brand.companyName ?? '{{ brand.companyName | "us" }}' }),
         format: 'owl',
-        body: serializeOwlDoc(newOwlDoc((await this.deps.brand()).tokens, await this.brandEmail())),
+        body: serializeOwlDoc(newOwlDoc(brand.tokens, await this.brandEmail(), { ...(input.start ? { layout: input.start } : {}), logo: await this.logo() })),
         textBody: null,
         layoutId: null,
         sampleVariables: OWL_SAMPLE_VARIABLES,
@@ -187,6 +201,7 @@ export class TemplateService {
         ...meta,
       })
     }
+    if (input.start) throw new TemplateError('Only an email for the builder (format owl) starts from one of its layouts.')
     const layout = input.layoutId ? await this.getLayout(input.layoutId) : null
     if (layout && input.format !== undefined && input.format !== layout.format) {
       throw new TemplateError(`The layout “${layout.name}” is ${layout.format.toUpperCase()}; a template inside it is ${layout.format.toUpperCase()} too.`)
@@ -266,8 +281,38 @@ export class TemplateService {
 
   /** The builder's section library (and the base layout new emails sit in), in the brand. */
   async owlLibrary() {
-    const { owlLibrary } = await import('./owl/library')
-    return owlLibrary((await this.deps.brand()).tokens, await this.brandEmail())
+    const { offeredGrounds, owlLibrary } = await import('./owl/library')
+    const [brand, own] = await Promise.all([this.deps.brand(), this.brandEmail()])
+    return { ...owlLibrary(brand.tokens, own, await this.logo()), grounds: offeredGrounds(brand.tokens, own) }
+  }
+
+  /** What a picture of a library section needs beside its HTML: the brand's fonts, its paper, example values. */
+  async owlLook(): Promise<{ fontCss: string; font: string; paper: string; values: Record<string, string> }> {
+    const [brand, { sections }] = await Promise.all([this.deps.brand(), this.owlLibrary()])
+    return {
+      fontCss: emailFontCss(brand.fonts ?? [], sections.map((s) => s.html).join('')),
+      font: brand.tokens.font,
+      paper: brand.tokens.surface,
+      values: { ...brandValues(brand), ...OWL_SAMPLE_VARIABLES },
+    }
+  }
+
+  /**
+   * What a new email can start from, each as a whole page to look at: the design system's own email layout first
+   * (`brand`), then the studio's layouts.
+   */
+  async owlLayouts(): Promise<Array<{ key: NewEmailLayout; name: string; use: string; html: string }>> {
+    const [{ newOwlDoc }, { emailLayouts }, { composeEmailHtml }] = await Promise.all([import('./owl/library'), import('./owl/sections'), import('./owl/shell')])
+    const [brand, own, logo] = await Promise.all([this.deps.brand(), this.brandEmail(), this.logo()])
+    const values = { ...brandValues(brand), ...OWL_SAMPLE_VARIABLES }
+    const page = (layout: NewEmailLayout) => {
+      const doc = newOwlDoc(brand.tokens, own, { layout, logo })
+      return withEmailFonts(substitute(composeEmailHtml(doc.shell, doc.sections.map((s) => s.html), { preheader: '' }).html, values, { escape: true }).output, brand.fonts)
+    }
+    return [
+      ...(own && own.start.length > 0 ? [{ key: 'brand' as const, name: m.email_layout_brand(), use: m.email_layout_brand_use(), html: page('brand') }] : []),
+      ...emailLayouts().map((l) => ({ key: l.key, name: l.name, use: l.use, html: page(l.key) })),
+    ]
   }
 
   /** A saved template rendered for reading (missing variables and problems shown, not thrown); sample values unless given. */

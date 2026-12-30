@@ -18,8 +18,9 @@
   import { Button } from '$lib/components/ui/button'
   import * as Dialog from '$lib/components/ui/dialog'
   import { Textarea } from '$lib/components/ui/textarea'
-  import { applyAiStreamEvent, createAiFeedReducer, readAiStream, type AiFeedLine, type AiStreamEvent } from '$lib/ai/stream-feed'
+  import { applyAiStreamEvent, createAiFeedReducer, type AiFeedLine } from '$lib/ai/stream-feed'
   import { m } from '$lib/paraglide/messages.js'
+  import { endOwlAiSession, runOwlAi, type OwlAiMode as Mode } from './run-ai'
   import { serializeOwlDoc } from '../../../core-modules/email/platform/templates/owl/studio'
 
   /**
@@ -51,7 +52,6 @@
     onclose: () => void
   } = $props()
 
-  type Mode = 'compose' | 'copy' | 'edit'
   const modes: Mode[] = untrack(() => (target.kind === 'email' ? ['compose', 'copy', 'edit'] : target.kind === 'section' ? ['edit', 'copy'] : ['edit']))
   let mode = $state<Mode>(untrack(() => (target.kind === 'email' && getDoc().sections.length === 0 ? 'compose' : modes[0]!)))
   let draft = $state(untrack(() => (mode === 'compose' ? description : '')))
@@ -116,46 +116,25 @@
     failure = null
     status = m.email_ai_starting()
     abort = new AbortController()
-    try {
-      const res = await fetch(`${endpoint}/${mode}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-        body: JSON.stringify(body),
-        signal: abort.signal,
-      })
-      if (!res.ok) {
-        const out = (await res.json().catch(() => null)) as { message?: string } | null
-        throw new Error(out?.message ?? m.email_ai_failed({ status: res.status }))
-      }
-      let result: (Record<string, unknown> & { doc?: OwlDoc }) | null = null
-      await readAiStream(res, (event) => {
-        if (event.type === 'done') result = event as typeof result
-        else if (event.type === 'error') failure = String(event.message ?? m.email_ai_failed({ status: 500 }))
-        else if (event.type === 'cancelled') status = String(event.message ?? m.email_ai_stopped())
-        else {
-          const s = applyAiStreamEvent(reducer, event as AiStreamEvent)
-          feed = reducer.feed
-          if (s) status = s
-        }
-      })
-      const done = result as (Record<string, unknown> & { doc?: OwlDoc }) | null
-      if (done?.doc) {
-        if (typeof done.sessionId === 'string') sessionId = done.sessionId
-        onapply({ doc: done.doc, subject: typeof done.subject === 'string' ? done.subject : null })
-        const ignored = Array.isArray(done.ignored) && done.ignored.length ? ` ${m.email_ai_left_out({ items: (done.ignored as string[]).join(', ') })}` : ''
-        status = `${mode === 'compose' ? m.email_ai_done_compose() : m.email_ai_done()}${ignored}`
-        applyAiStreamEvent(reducer, { type: 'step', message: status })
-        feed = reducer.feed
-      } else if (!failure && status !== m.email_ai_stopped()) {
-        failure = m.email_ai_no_result()
-      }
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') status = m.email_ai_stopped()
-      else failure = err instanceof Error ? err.message : String(err)
-    } finally {
-      busy = false
-      abort = null
+    const out = await runOwlAi({ endpoint, mode, body, signal: abort.signal, reducer, onstatus: (s) => (status = s), onfeed: (r) => (feed = r.feed) })
+    busy = false
+    abort = null
+    if (out.kind === 'stopped') {
+      status = out.message
+      return
     }
+    if (out.kind === 'failed') {
+      failure = out.message
+      // What was asked stays in the field, for another try.
+      draft = text
+      return
+    }
+    if (out.sessionId) sessionId = out.sessionId
+    onapply({ doc: out.doc, subject: out.subject })
+    const ignored = out.ignored.length ? ` ${m.email_ai_left_out({ items: out.ignored.join(', ') })}` : ''
+    status = `${mode === 'compose' ? m.email_ai_done_compose() : m.email_ai_done()}${ignored}`
+    applyAiStreamEvent(reducer, { type: 'step', message: status })
+    feed = reducer.feed
   }
 
   function stop() {
@@ -168,7 +147,7 @@
     if (sessionId) {
       const id = sessionId
       sessionId = null
-      await fetch(`${endpoint}/edit`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId: id }) }).catch(() => null)
+      await endOwlAiSession(endpoint, id)
     }
     onclose()
   }

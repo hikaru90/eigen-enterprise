@@ -6,6 +6,7 @@ import { EMAIL_MODULE_ID } from '../../manifest'
 import type { EmailPlatform } from '../service'
 import { EMAIL_TOKEN_NAMES } from '../templates/brand'
 import { readOwlDoc } from '../templates/owl/doc-schema'
+import type { LibraryGroup } from '../templates/owl/library'
 import { serializeOwlDoc } from '../templates/owl/studio'
 import type { OwlAi } from './ai'
 import type { InferDeps } from './infer'
@@ -24,7 +25,7 @@ export type MailDesignToolDeps = {
   design?: () => MailDesignService
   platform?: () => EmailPlatform
   ai?: () => OwlAi
-  library?: () => Promise<{ shell: string; starters: Array<{ key: string; name: string; description: string; html: string }>; saved: Array<{ key: string; name: string; description: string; html: string }> }>
+  library?: () => Promise<{ shell: string; starters: Array<{ key: string; name: string; description: string; html: string; group: LibraryGroup }>; saved: Array<{ key: string; name: string; description: string; html: string }> }>
   infer?: () => Promise<InferDeps>
 }
 
@@ -112,6 +113,7 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
       id: z.uuid().optional(),
       name: z.string().trim().min(1).max(200).optional(),
       description: z.string().trim().min(1).max(4000),
+      pictures: z.array(z.string().min(1).max(300)).max(20).optional(),
     })
     .strict()
     .refine((v) => v.id || v.name, { message: 'Give the id of a builder email to compose into, or a name for a new one.' })
@@ -125,6 +127,8 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
       scope: z.enum(['element', 'section']).optional(),
     })
     .strict()
+  const subjectsInput = z.object({ id: z.uuid() }).strict()
+  const sendCheckInput = z.object({ id: z.uuid(), listIds: z.array(z.uuid()).max(100).default([]), from: z.string().trim().min(3).max(320).optional() }).strict()
   const setMeta = z
     .object({ id: z.uuid(), tags: z.array(z.string().max(40)).max(20).optional(), description: z.string().max(2000).nullable().optional() })
     .strict()
@@ -345,7 +349,7 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
       name: 'email.template_ai_compose',
       module: EMAIL_MODULE_ID,
       summary:
-        'Compose a whole builder email from a description: the decision model picks the sections top to bottom from the library (starters and saved sections), the AI writes their copy, subject and preheader. Into an existing builder email (id: its sections are replaced) or a new one (name). Saved; returns the email id and its sections.',
+        'Compose a whole builder email from a description: the decision model picks the sections top to bottom from the library (starters and saved sections), the AI writes their copy, subject and preheader. Into an existing builder email (id: its sections are replaced) or a new one (name). pictures: asset paths (email.asset_list) to show in it, in order. Saved; returns the email id and its sections.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: () => fact('activity_email_template_ai_compose'),
@@ -359,7 +363,7 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
           : await owlTemplate((await p.templates.createTemplate({ name: i.name!, layoutId: null, format: 'owl', description: i.description }, ctx.principal.id)).id)
         const lib = await library()
         const out = await (await ai()).compose(
-          { description: i.description, templateName: target.t.name, subject: target.t.subject, shell: lib.shell, library: [...lib.saved, ...lib.starters] },
+          { description: i.description, templateName: target.t.name, subject: target.t.subject, shell: lib.shell, library: [...lib.saved, ...lib.starters.filter((s) => s.group !== 'simple')], ...(i.pictures ? { pictures: i.pictures } : {}) },
           { userId: ctx.principal.id },
         )
         const doc = { ...out.doc, preheader: out.preheader ?? out.doc.preheader ?? '' }
@@ -407,6 +411,32 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
         )
         await saveOwl(t, out.doc)
         return { id: t.id, part: out.part, sections: out.doc.sections.map((s) => ({ id: s.id, key: s.key, label: s.label })) }
+      },
+    },
+    {
+      name: 'email.template_ai_subjects',
+      module: EMAIL_MODULE_ID,
+      summary: 'Three subject lines, each with a preview text, for what a builder email says (AI, in the company’s voice). Saves nothing: take one with email.template_update.',
+      auditClass: 'read',
+      inputSchema: subjectsInput,
+      permission: ROLES,
+      handler: async (ctx, input) => {
+        const { t, doc } = await owlTemplate(subjectsInput.parse(input).id)
+        return { id: t.id, ideas: await (await ai()).subjects({ doc, templateName: t.name, subject: t.subject, ...(t.description ? { description: t.description } : {}) }, { userId: ctx.principal.id }) }
+      },
+    },
+    {
+      name: 'email.template_send_check',
+      module: EMAIL_MODULE_ID,
+      summary:
+        'What a builder email still needs before it goes to lists (id, listIds; from: another sender than the default): how many different people are subscribed on them, the address it goes out from, and each check with its state (ok | warn | stop) — example texts and pictures left in, links without an address, pictures without a description, variables nobody fills, the unsubscribe link, the sender. ready = nothing stops it. Send it with email.campaign_create and email.campaign_schedule.',
+      auditClass: 'read',
+      inputSchema: sendCheckInput,
+      permission: ROLES,
+      handler: async (_ctx, input) => {
+        const i = sendCheckInput.parse(input)
+        const { sendCheck } = await import('../campaigns/send-check')
+        return await sendCheck(await platform(), { templateId: i.id, listIds: i.listIds, from: i.from ?? null })
       },
     },
     {

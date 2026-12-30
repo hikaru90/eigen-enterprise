@@ -4,7 +4,7 @@
  * company moving to another address; every render for a mail client or a download makes it
  * absolute under the company's current ORIGIN — and moves an absolute asset URL from any other
  * host (an old address, a test box) onto it. URL structure only: no meaning is read from text.
- * Client-safe.
+ * Client-safe. The brand's font files (/fonts/brand/…, the box's own copies) travel the same way.
  */
 
 export const MAIL_ASSET_PREFIX = '/api/mail/assets/'
@@ -22,8 +22,8 @@ export function mailAssetUrl(id: string, origin: string): string {
   return `${origin.replace(/\/$/, '')}${mailAssetPath(id)}`
 }
 
-const ABSOLUTE = /https?:\/\/[^/"'\s)]+\/(api\/mail\/assets\/[A-Za-z0-9_-]+)/gi
-const ROOT_RELATIVE = /(^|[\s"'(=])\/(api\/mail\/assets\/[A-Za-z0-9_-]+)/g
+const ABSOLUTE = /https?:\/\/[^/"'\s)]+\/(api\/mail\/assets\/[A-Za-z0-9_-]+|fonts\/brand\/[a-z0-9-]+\/[0-9a-f]+\.woff2)/gi
+const ROOT_RELATIVE = /(^|[\s"'(=])\/(api\/mail\/assets\/[A-Za-z0-9_-]+|fonts\/brand\/[a-z0-9-]+\/[0-9a-f]+\.woff2)/g
 
 /** A bare asset id (an image slot set to just the id) becomes its path; anything else stays (Owlery's normalizeDesignAssetSrc). */
 export function normalizeMailAssetSrc(value: string): string {
@@ -31,9 +31,9 @@ export function normalizeMailAssetSrc(value: string): string {
   return MAIL_ASSET_ID.test(v) ? mailAssetPath(v) : value
 }
 
-/** True when the text links to a mail asset (relative or absolute). */
+/** True when the text links to a mail asset or a brand font (relative or absolute). */
 export function hasMailAssetUrls(text: string): boolean {
-  return text.includes('/api/mail/assets/')
+  return text.includes('/api/mail/assets/') || text.includes('/fonts/brand/')
 }
 
 /** Strips any host from asset URLs, so a stored email names its assets by path only. */

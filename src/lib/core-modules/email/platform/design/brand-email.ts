@@ -17,6 +17,8 @@ export type BrandEmail = {
   cardRadius: number | null
   rules: { always: string[]; never: string[] }
   voice: string | null
+  /** Colours the design system keeps for one use (a marker, a badge): no section gets them as its background. */
+  reservedColors: string[]
 }
 
 const section = z.object({ id: z.string(), name: z.string(), use: z.string(), html: z.string() })
@@ -28,6 +30,7 @@ export const brandEmailAnswer = z.object({
   emails: z.array(z.object({ sections: z.array(z.object({ part: z.string(), name: z.string(), html: z.string() })) })),
   rules: z.object({ always: z.array(rule), never: z.array(rule) }),
   voice: z.string().nullable(),
+  colors: z.array(z.object({ value: z.string(), only: z.array(z.string()).optional() })),
 })
 export type BrandEmailAnswer = z.infer<typeof brandEmailAnswer>
 
@@ -55,6 +58,7 @@ export function brandEmailOf(answer: BrandEmailAnswer, pictures: ReadonlyMap<str
     cardRadius: answer.email.cardRadius ?? null,
     rules: { always: answer.rules.always.map((r) => r.text), never: answer.rules.never.map((r) => r.text) },
     voice: answer.voice,
+    reservedColors: answer.colors.filter((c) => c.only && c.only.length > 0).map((c) => c.value),
   }
 }
 

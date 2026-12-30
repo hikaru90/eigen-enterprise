@@ -34,7 +34,10 @@ declare global {
       agent?: import('$lib/errors/agent-report').AgentReport
     }
     // interface PageData {}
-    // interface PageState {}
+    interface PageState {
+      /** Marketing emails: "Write the email" on the start page, carried out by the editor it opens. */
+      writeEmail?: { description: string; pictures: string[] }
+    }
     // interface Platform {}
   }
 

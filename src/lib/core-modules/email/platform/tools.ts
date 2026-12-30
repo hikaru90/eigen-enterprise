@@ -276,7 +276,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       name: 'email.template_sections',
       module: EMAIL_MODULE_ID,
       summary:
-        'The visual email builder\'s library, in the company brand: the base layout (the shell an owl email sits in, with its <!--owl:sections--> anchor), every section (key, name, description, html) and the company\'s saved sections ("saved", key = the saved section id; a section taken from one keeps that key so email.section_reapply can update it). Sections declare content slots (data-owl-slot, type text|url|image|color|boolean; text slots take Markdown, image slots a public https URL or an asset path /api/mail/assets/<id> from email.asset_list). Put sections into an owl template\'s doc and save it with email.template_update.',
+        'The visual email builder\'s library, in the company brand: the base layout (the shell an owl email sits in, with its <!--owl:sections--> anchor), every section (key, name, description, html, and group: brand = the design system’s own parts, start | say | show | ask | end = its place in an email, simple = plain building blocks), the layouts a new email can start from (layouts: key for email.template_create’s start, name, what it is for), the grounds a section\'s box may stand on (grounds: token names; the design system\'s colour rules leave out the ones it keeps for one use) and the company\'s saved sections ("saved", key = the saved section id; a section taken from one keeps that key so email.section_reapply can update it). Sections declare content slots (data-owl-slot, type text|url|image|color|boolean; text slots take Markdown, image slots a public https URL or an asset path /api/mail/assets/<id> from email.asset_list). Put sections into an owl template\'s doc and save it with email.template_update.',
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       permission: ROLES,
@@ -291,7 +291,8 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
         // The company's saved sections (Marketing mail › Design) are part of the library: key = their id.
         const { mailDesign } = await import('./design/live')
         const saved = (await mailDesign().listSections()).map((s) => ({ key: s.id, name: s.name, description: s.description ?? '', html: s.html }))
-        return { shell: out(lib.shell), sections: lib.sections.map(out), saved }
+        const layouts = (await (await platform()).templates.owlLayouts()).map((l) => ({ key: l.key, name: l.name, use: l.use }))
+        return { shell: out(lib.shell), sections: lib.sections.map((s) => ({ ...out(s), group: s.group })), saved, layouts, grounds: lib.grounds }
       },
     },
     {

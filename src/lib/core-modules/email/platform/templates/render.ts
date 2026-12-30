@@ -1,5 +1,6 @@
 import type { LayoutFormat, TemplateFormat } from '$lib/server/db/email.schema'
 import { brandValues, type EmailBrand } from './brand'
+import { withEmailFonts } from './email-fonts'
 import { readOwlDoc } from './owl/doc-schema'
 import type { OwlIssue, OwlSlot } from './owl/format'
 import { CONTENT_SLOT, hasOneContentSlot, substitute } from './variables'
@@ -119,7 +120,7 @@ export async function renderTemplate(
     const out = await renderOwlTemplate(read.doc, values, input.brand.tokens)
     const missing = refuseMissing(out.missing)
     return {
-      ...finish(out.html),
+      ...finish(withEmailFonts(out.html, input.brand.fonts)),
       missing,
       problems: [],
       owl: { issues: out.issues, sectionSlots: out.sectionSlots, sectionHtml: out.sectionHtml },
@@ -137,11 +138,19 @@ export async function renderTemplate(
 }
 
 /**
+ * The builder's own marks (slot names, ids, token references) left out of what leaves the app: nobody reading the
+ * mail's source needs them, and they are a quarter of its size.
+ */
+const BUILDER_MARKS = /\sdata-owl-(?:id|component|role|slot|slot-type|slot-label|token|soft|example|boolean)(?:="[^"<>]*")?(?=[\s/>])/g
+export const withoutBuilderMarks = (html: string): string => html.replace(/<[a-z][^>]*>/gi, (tag) => tag.replace(BUILDER_MARKS, ''))
+
+/**
  * Links to mail assets made absolute under the company's origin (Owlery's absolutize-email-urls): what
  * leaves the app — a template send, a campaign mail, an export — must load its images without the app
  * around it. Every send path calls this one step. No origin while the mail links an asset: refused.
  */
-export function withAbsoluteAssets(out: RenderOutput, origin: (() => string) | undefined): RenderOutput {
+export function withAbsoluteAssets(rendered: RenderOutput, origin: (() => string) | undefined): RenderOutput {
+  const out = { ...rendered, html: withoutBuilderMarks(rendered.html) }
   if (!hasMailAssetUrls(out.html) && !hasMailAssetUrls(out.text)) return out
   if (!origin) throw new TemplateRenderError('This mail links to files in the email asset library, but the server has no public origin to link them under (ORIGIN).')
   const o = origin()

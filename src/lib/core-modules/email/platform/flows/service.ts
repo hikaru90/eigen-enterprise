@@ -849,6 +849,12 @@ export class AudienceService {
     }))
   }
 
+  /** The emails the active flows send. */
+  async templatesInActiveFlows(): Promise<Set<string>> {
+    const active = await (await this.db()).select().from(mailFlows).where(eq(mailFlows.status, 'active'))
+    return new Set(active.flatMap((f) => this.parseGraph(f).nodes.flatMap((n) => (n.type === 'sendEmail' ? [n.data.templateId] : []))))
+  }
+
   async getFlow(id: string): Promise<FlowRow & { parsedGraph: FlowGraph }> {
     if (!UUID.test(id)) throw new AudienceError('That flow does not exist (any more).')
     const [row] = await (await this.db()).select().from(mailFlows).where(eq(mailFlows.id, id)).limit(1)

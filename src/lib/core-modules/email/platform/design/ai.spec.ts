@@ -5,6 +5,7 @@ import type { OwlDoc } from '../templates/owl/studio'
 import {
   applyCopyToDoc,
   buildCopyMessages,
+  copyKeys,
   htmlEffectivelyUnchanged,
   looksLikeHtml,
   OwlAi,
@@ -116,6 +117,14 @@ describe('applyCopyToDoc', () => {
   })
 })
 
+describe('copyKeys', () => {
+  it('names a slot by its section where two sections have one of that name', () => {
+    const doc = makeDoc([{ id: 'a', key: 'text', label: 'Text', html: TEXT }, { id: 'b', key: 'text', label: 'Text', html: TEXT.replace('w4', 'w5') }, { id: 'c', key: 'cta-button', label: 'CTA', html: CTA }])
+    expect([...copyKeys(owlSectionContexts(doc))]).toEqual([['w4', 's1.body_text'], ['w5', 's2.body_text'], ['w2', 'cta_url']])
+    expect(applyCopyToDoc(doc, { slots: { 's1.body_text': 'One', 's2.body_text': 'Two' }, ignored: [] }).slotValues).toEqual({ w4: 'One', w5: 'Two' })
+  })
+})
+
 describe('looksLikeHtml / htmlEffectivelyUnchanged / stripFences', () => {
   it('accepts real HTML and rejects plain text', () => {
     expect(looksLikeHtml('<table><tr><td>Hi</td></tr></table>')).toBe(true)
@@ -166,6 +175,29 @@ describe('OwlAi', () => {
     expect(Object.values(out.doc.slotValues).sort()).toEqual(['It is spring.', 'https://acme.com/sale'])
     // Element ids are fresh and never collide with the shell's.
     expect(out.doc.sections.map((s) => s.html).join('')).not.toContain('data-owl-id="w90"')
+  })
+
+  it('compose offers no section made around a picture unless there is one to show', async () => {
+    const PICTURE = `<table role="presentation" data-owl-component="hero" data-owl-role="section"><tbody><tr><td><img src="https://placehold.co/1080x640/EDEDED/EDEDED" alt="" data-owl-id="w7" data-owl-slot="picture" data-owl-slot-type="image" data-owl-slot-label="Picture"></td></tr></tbody></table>`
+    const library = [{ key: 'text', name: 'Text', description: 'A paragraph', html: TEXT }, { key: 'hero', name: 'Hero', description: 'A picture', html: PICTURE }]
+    const ask = { description: 'News', templateName: 'N', subject: 'S', shell: SHELL, library }
+    const without = fakeDeps({ pick: ['text', COMPOSE_END], write: [JSON.stringify({ slots: { body_text: 'Hi' } })] })
+    await new OwlAi(without.deps).compose(ask, { userId: 'u1' })
+    expect(Object.keys((without.calls.pick[0]!.input as { catalog: Record<string, string> }).catalog)).toEqual(['text'])
+    const picture = `/api/mail/assets/${LOGO}`
+    const given = fakeDeps({ pick: ['hero', COMPOSE_END], write: [JSON.stringify({ slots: { picture } })] })
+    const out = await new OwlAi(given.deps).compose({ ...ask, pictures: [picture] }, { userId: 'u1' })
+    expect(Object.values(out.doc.slotValues)).toEqual([picture])
+    expect(given.calls.write[0]!.messages.at(-1)!.content).toContain(`- ${picture}`)
+  })
+
+  it('subjects: three ideas from what the email says; anything else is refused', async () => {
+    const doc = makeDoc([{ id: 'b', key: 'text', label: 'Text', html: TEXT }])
+    const idea = (n: number) => ({ subject: `Idea ${n}`, preheader: 'More' })
+    const { deps, calls } = fakeDeps({ write: [JSON.stringify({ ideas: [1, 2, 3, 4].map(idea) })] })
+    await expect(new OwlAi(deps).subjects({ doc, templateName: 'N', subject: 'S' }, { userId: 'u1' })).resolves.toEqual([1, 2, 3].map(idea))
+    expect(calls.write[0]!.messages[1]!.content).toContain('Hello')
+    await expect(new OwlAi(fakeDeps({ write: ['Sure!'] }).deps).subjects({ doc, templateName: 'N', subject: 'S' }, { userId: 'u1' })).rejects.toThrow(/subject lines/)
   })
 
   it('edit: a section is rewritten by the model and patched back; a follow-up continues the conversation', async () => {

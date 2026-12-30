@@ -33,6 +33,8 @@ import {
 export const TOKEN_ROLES: Record<string, { role: string; facts: 'colors' | 'fonts' | 'radii' }> = {
   primary: { role: 'the brand colour of buttons, links and accents', facts: 'colors' },
   primaryForeground: { role: 'the text colour on primary-coloured buttons', facts: 'colors' },
+  accent: { role: 'a second brand colour for the one thing that should stand out (a box, a marker); not the button colour', facts: 'colors' },
+  accentForeground: { role: 'the text colour on the accent colour', facts: 'colors' },
   background: { role: 'the page backdrop behind the email', facts: 'colors' },
   surface: { role: 'the background of the email’s content area (cards, the main column)', facts: 'colors' },
   foreground: { role: 'the main text colour', facts: 'colors' },

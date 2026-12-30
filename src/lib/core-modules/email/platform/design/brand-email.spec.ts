@@ -9,6 +9,7 @@ const answer = {
     { id: 'title', name: 'Title', use: 'The one title', html: '<table><tbody><tr><td>Hello</td></tr></tbody></table>' },
   ],
   emails: [{ id: 'news', sections: [{ part: 'logo', name: 'Logo', html: '<table><tbody><tr><td><img src="asset:logo-email"></td></tr></tbody></table>' }] }],
+  colors: [{ value: '#000000' }, { value: '#ffc800', only: ['marker'] }, { value: '#eeeeee', only: [] }],
   rules: { always: [{ id: 'a', text: 'One button', about: '' }], never: [{ id: 'b', text: 'No bars', about: '' }] },
   voice: 'Plain words',
 }
@@ -42,7 +43,7 @@ describe('the design system in the email studio', () => {
     const out = (await readBrandEmail(deps().all))!
     expect(out.sections.map((s) => [s.key, s.name, s.description])).toEqual([['brand-logo', 'Logo', 'On top'], ['brand-title', 'Title', 'The one title']])
     expect(out.start.map((s) => s.key)).toEqual(['brand-logo'])
-    expect(out).toMatchObject({ name: 'Ours', cardRadius: 28, rules: { always: ['One button'], never: ['No bars'] }, voice: 'Plain words' })
+    expect(out).toMatchObject({ name: 'Ours', cardRadius: 28, reservedColors: ['#ffc800'], rules: { always: ['One button'], never: ['No bars'] }, voice: 'Plain words' })
   })
 
   it('keeps each picture once in the asset library and links to it there', async () => {

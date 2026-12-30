@@ -1161,6 +1161,8 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'email.template_ai_compose',
   'email.template_ai_copy',
   'email.template_ai_edit',
+  'email.template_ai_subjects',
+  'email.template_send_check',
   'email.template_export',
   'email.template_render',
   'email.template_set_meta',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { brandValues, emailBrandFromCssVars } from './brand'
-import { compose, htmlToText, renderTemplate, TemplateRenderError } from './render'
+import { compose, htmlToText, renderTemplate, TemplateRenderError, withAbsoluteAssets } from './render'
 import { STARTER_LAYOUT, STARTER_TEMPLATE } from './starters'
 import { escapeHtml, hasOneContentSlot, placeholders, substitute, templateVariables } from './variables'
 
@@ -164,6 +164,12 @@ describe('renderTemplate: owl (the visual builder)', () => {
     expect(out.html).toContain('Kindred')
     expect(out.text).toContain('Unsubscribe (https://os.test/u/t)')
     expect(out.owl?.issues.some((i) => i.severity === 'error')).toBe(false)
+  })
+
+  it('leaves the builder’s marks out of what is sent, and text that looks like one alone', () => {
+    const html = '<td data-owl-id="w3" class="owl-box" data-owl-token="color:primary">a data-owl-id="w3" b</td><img data-owl-slot="logo" src="/api/mail/assets/x">'
+    const out = withAbsoluteAssets({ subject: '', html, text: '', warnings: [], missing: [] } as never, () => 'https://os.test')
+    expect(out.html).toBe('<td class="owl-box">a data-owl-id="w3" b</td><img src="https://os.test/api/mail/assets/x">')
   })
 
   it('refuses a send with a missing variable, names it, and previews it instead', async () => {
