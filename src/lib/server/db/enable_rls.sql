@@ -835,7 +835,7 @@ ALTER TABLE brain_wiki_lint_mark FORCE ROW LEVEL SECURITY;
 ALTER TABLE tool_vector ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tool_vector FORCE ROW LEVEL SECURITY;
 
--- Kept secrets (drizzle/0313_secret_vault.sql, 0314_secret_vault_accounts.sql; keep identical): their owner and the
+-- Kept secrets (drizzle/0313_secret_vault.sql, 0315_secret_vault_accounts.sql; keep identical): their owner and the
 -- company's owner and admins everything, a person one is shared with reads, anyone else nothing.
 ALTER TABLE secret_vault ENABLE ROW LEVEL SECURITY;
 ALTER TABLE secret_vault FORCE ROW LEVEL SECURITY;
@@ -865,4 +865,24 @@ CREATE POLICY secret_vault_delete ON secret_vault
   USING (
     user_id = current_setting('app.current_user_id', true)
     OR EXISTS (SELECT 1 FROM "user" u WHERE u.id = current_setting('app.current_user_id', true) AND u.role IN ('owner', 'admin'))
+  );
+
+-- ─── Everyone's assistant chats, for the reads that ask for them (drizzle/0314; keep identical) ──
+-- Members read each other's chats with the assistant (owner, 2026-12-30). Only a transaction that
+-- sets app.company_chats (src/lib/server/chat/conversation-search.ts, companyChats) sees the
+-- colleagues' rows; every other read stays the person's own, so no chat is ever continued, listed
+-- or remembered as somebody else's. Writes stay the owner's.
+DROP POLICY IF EXISTS chat_session_company_read ON chat_session;
+CREATE POLICY chat_session_company_read ON chat_session
+  FOR SELECT
+  USING (
+    coalesce(current_setting('app.current_user_id', true), '') <> ''
+    AND current_setting('app.company_chats', true) = 'on'
+  );
+DROP POLICY IF EXISTS chat_message_company_read ON chat_message;
+CREATE POLICY chat_message_company_read ON chat_message
+  FOR SELECT
+  USING (
+    coalesce(current_setting('app.current_user_id', true), '') <> ''
+    AND current_setting('app.company_chats', true) = 'on'
   );

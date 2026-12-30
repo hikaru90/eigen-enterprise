@@ -581,6 +581,7 @@ export type CoreApiTools = {
       "order"?: "relevance" | "newest"
       "query"?: string
       "to"?: string
+      "whose"?: "everyone" | "mine"
     }
     output: unknown
   }

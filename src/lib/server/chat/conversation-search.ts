@@ -2,15 +2,16 @@ import { sql, type SQL } from 'drizzle-orm'
 import type { AppDatabase } from '$lib/server/db/context'
 
 /**
- * Search over ONE person's own assistant chats: assistant.conversation_search (the brain, ee, the
- * History tab) and the few older messages a chat turn carries (relatedMessages).
+ * Search over the company's assistant chats: assistant.conversation_search (the brain, ee, the
+ * History tab). Every member reads everyone's (owner, 2026-12-30: "it's a workplace"). The few older
+ * messages a chat turn carries (relatedMessages) stay the person's own.
  *
  * - any word of the query matches, in any word form, in English and German (chat_message.search_tsv,
- *   drizzle/0311); a word the person's chats hold rarely counts more than one they are full of;
+ *   drizzle/0311); a word the chats hold rarely counts more than one they are full of;
  * - only what was said: the person's messages and the replies. Tool lines, thinking, and turns the
  *   person edited and sent again (turn-edit.ts) are never found;
- * - every query names the person (user_id) itself, and row level security holds underneath: no
- *   colleague, admin or co-worker ever reads a row here.
+ * - row level security shows a person only their own rows, so no other read of the chats ever mixes
+ *   people up; only a read inside `companyChats` sees the colleagues' (drizzle/0314).
  *
  * No model and no embedding: one database read.
  */
@@ -40,6 +41,8 @@ export type FoundMessage = {
 
 export type ConversationHit = FoundMessage & {
   sessionId: string
+  /** Whose chat it is. */
+  personId: string
   /** The message right before and after it in the same chat. */
   before: FoundMessage | null
   after: FoundMessage | null
@@ -56,12 +59,22 @@ export type ConversationSearch = {
   offset: number
 }
 
+/** Opens the colleagues' chats for the reads in `run` only: for a company member the caller has checked. */
+export const companyChats = <T>(db: AppDatabase, run: (db: AppDatabase) => Promise<T>): Promise<T> =>
+  db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT set_config('app.company_chats', 'on', true)`)
+    return run(tx as unknown as AppDatabase)
+  })
+
+/** `t` is this person's; null: anyone's (inside `companyChats`). */
+const of = (t: SQL, userId: string | null): SQL => (userId === null ? sql`true` : sql`${t}.user_id = ${userId}`)
+
 /** A message someone said, still part of the chat: `t` is the chat_message alias. */
-const said = (t: SQL, userId: string): SQL => sql`${t}.user_id = ${userId}
+const said = (t: SQL, userId: string | null): SQL => sql`${of(t, userId)}
   AND ${t}.role IN ('user', 'assistant') AND ${t}.content <> ''
   AND ${t}.metadata->>'variant' IS NULL AND ${t}.metadata->>'supersededBy' IS NULL
   AND NOT EXISTS (
-    SELECT 1 FROM chat_message old WHERE old.user_id = ${userId}
+    SELECT 1 FROM chat_message old WHERE old.user_id = ${t}.user_id
       AND old.id = (${t}.metadata->>'turnOf')::uuid AND old.metadata->>'supersededBy' IS NOT NULL)`
 
 /**
@@ -94,6 +107,7 @@ const isoAt = (t: SQL): SQL => sql`to_char(${t}.created_at, 'YYYY-MM-DD"T"HH24:M
 type HitRow = {
   id: string
   session_id: string
+  user_id: string
   role: FoundMessage['role']
   at: string
   text: string
@@ -103,7 +117,7 @@ type HitRow = {
   after: FoundMessage | null
 }
 
-const neighbour = (userId: string, side: 'before' | 'after'): SQL => {
+const neighbour = (userId: string | null, side: 'before' | 'after'): SQL => {
   const m = sql.raw('n')
   const [cmp, dir] = side === 'before' ? [sql.raw('<'), sql.raw('DESC')] : [sql.raw('>'), sql.raw('ASC')]
   return sql`(SELECT json_build_object('id', n.id, 'role', n.role, 'at', ${isoAt(m)},
@@ -114,10 +128,10 @@ const neighbour = (userId: string, side: 'before' | 'after'): SQL => {
     ORDER BY n.created_at ${dir}, n.id ${dir} LIMIT 1)`
 }
 
-/** Finds messages in the person's own chats; `total` counts every match, not only this page. */
+/** Finds messages in one person's chats, or with null in everyone's (inside `companyChats`); `total` counts every match, not only this page. */
 export async function searchConversations(
   db: AppDatabase,
-  userId: string,
+  userId: string | null,
   input: ConversationSearch,
 ): Promise<{ hits: ConversationHit[]; total: number }> {
   const query = input.query?.trim() || null
@@ -129,7 +143,7 @@ export async function searchConversations(
     docs AS MATERIALIZED (
       SELECT m.id, m.session_id, m.created_at, strip(m.search_tsv) AS v
       FROM chat_message m CROSS JOIN any_term
-      JOIN chat_session s ON s.id = m.session_id AND s.user_id = ${userId} AND s.mode = 'default'
+      JOIN chat_session s ON s.id = m.session_id AND s.user_id = m.user_id AND s.mode = 'default'
       WHERE ${said(m, userId)}
         AND ${query === null ? sql`true` : sql`m.search_tsv @@ any_term.q`}
         AND (${input.from ?? null}::date IS NULL OR ${day} >= ${input.from ?? null}::date)
@@ -141,13 +155,13 @@ export async function searchConversations(
       FROM matched CROSS JOIN size GROUP BY q),
     scores AS (SELECT matched.id, sum(weight) AS score FROM matched JOIN weights USING (q) GROUP BY matched.id),
     page AS (
-      SELECT ranked.*, m.role, m.content FROM (
+      SELECT ranked.*, m.user_id, m.role, m.content FROM (
         SELECT docs.id, docs.session_id, docs.created_at, count(*) OVER () AS total,
           row_number() OVER (ORDER BY ${byScore} docs.created_at DESC, docs.id DESC) AS place
         FROM docs LEFT JOIN scores ON scores.id = docs.id
         ORDER BY place LIMIT ${input.limit}::int OFFSET ${input.offset}::int) ranked
       JOIN chat_message m ON m.id = ranked.id)
-    SELECT p.id, p.session_id, p.role, ${isoAt(sql.raw('p'))} AS at, ${excerpt(sql.raw('p.content'), HIT_CHARS)} AS text,
+    SELECT p.id, p.session_id, p.user_id, p.role, ${isoAt(sql.raw('p'))} AS at, ${excerpt(sql.raw('p.content'), HIT_CHARS)} AS text,
       length(p.content) > ${HIT_CHARS}::int AS shortened, p.total::int AS total,
       ${neighbour(userId, 'before')} AS before, ${neighbour(userId, 'after')} AS after
     FROM page p CROSS JOIN any_term ORDER BY p.place`)) as unknown as HitRow[]
@@ -156,6 +170,7 @@ export async function searchConversations(
     hits: [...rows].map((r) => ({
       id: r.id,
       sessionId: r.session_id,
+      personId: r.user_id,
       role: r.role,
       at: r.at,
       text: r.text,
@@ -166,29 +181,30 @@ export async function searchConversations(
   }
 }
 
-/** One of the person's messages with the ones around it in its chat, oldest first; null: no such message of theirs. */
+/** A message with the ones around it in its chat, oldest first, of one person or with null of anyone (inside `companyChats`); null: no such message. */
 export async function messagesAround(
   db: AppDatabase,
-  userId: string,
+  userId: string | null,
   messageId: string,
-): Promise<{ sessionId: string; messages: FoundMessage[] } | null> {
+): Promise<{ sessionId: string; personId: string; messages: FoundMessage[] } | null> {
   const m = sql.raw('m')
   const near = (cmp: string, dir: string) => sql`(SELECT m.id, m.role, m.content, m.created_at FROM chat_message m, hit
       WHERE m.session_id = hit.session_id AND ${said(m, userId)} AND (m.created_at, m.id) ${sql.raw(cmp)} (hit.created_at, hit.id)
       ORDER BY m.created_at ${sql.raw(dir)}, m.id ${sql.raw(dir)} LIMIT ${AROUND_EACH_SIDE}::int)`
   const rows = (await db.execute(sql`
     WITH hit AS (
-      SELECT m.id, m.session_id, m.role, m.content, m.created_at FROM chat_message m
-      JOIN chat_session s ON s.id = m.session_id AND s.user_id = ${userId} AND s.mode = 'default'
+      SELECT m.id, m.session_id, m.user_id, m.role, m.content, m.created_at FROM chat_message m
+      JOIN chat_session s ON s.id = m.session_id AND s.user_id = m.user_id AND s.mode = 'default'
       WHERE m.id = ${messageId}::uuid AND ${said(m, userId)}),
     near AS (${near('<', 'DESC')} UNION ALL (SELECT id, role, content, created_at FROM hit) UNION ALL ${near('>', 'ASC')}),
-    sized AS (SELECT near.*, CASE WHEN near.id = hit.id THEN ${AROUND_HIT_CHARS}::int ELSE ${AROUND_NEIGHBOUR_CHARS}::int END AS chars, hit.session_id FROM near, hit)
-    SELECT id, session_id, role, ${isoAt(sql.raw('sized'))} AS at, left(content, chars) AS text, length(content) > chars AS shortened
-    FROM sized ORDER BY created_at, id`)) as unknown as Array<FoundMessage & { session_id: string }>
+    sized AS (SELECT near.*, CASE WHEN near.id = hit.id THEN ${AROUND_HIT_CHARS}::int ELSE ${AROUND_NEIGHBOUR_CHARS}::int END AS chars, hit.session_id, hit.user_id FROM near, hit)
+    SELECT id, session_id, user_id, role, ${isoAt(sql.raw('sized'))} AS at, left(content, chars) AS text, length(content) > chars AS shortened
+    FROM sized ORDER BY created_at, id`)) as unknown as Array<FoundMessage & { session_id: string; user_id: string }>
   const [first] = rows
   if (!first) return null
   return {
     sessionId: first.session_id,
+    personId: first.user_id,
     messages: [...rows].map((r) => ({ id: r.id, role: r.role, at: r.at, text: r.text, shortened: r.shortened })),
   }
 }

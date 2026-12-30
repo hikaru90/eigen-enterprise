@@ -12,6 +12,7 @@ import {
   loadPendingApprovalsByTool,
 } from '$lib/server/chat/current-conversation'
 import { isTurnRunning } from '$lib/server/chat/running-turns'
+import { companyChats } from '$lib/server/chat/conversation-search'
 import { getDb } from '$lib/server/db'
 import { isCompanyProviderReady } from '$lib/server/llm/provider-ready'
 
@@ -71,4 +72,11 @@ export async function loadAssistantTranscript(
       await loadPendingApprovalsByTool(getDb()),
     ),
   }
+}
+
+/** A colleague's chat, to read: the turns alone. The caller has checked that the reader is a member. */
+export async function loadColleagueTranscript(personId: string, sessionId: string): Promise<AssistantConversation['turns']> {
+  const { messages } = await companyChats(getDb(), (db) => loadConversationOfSession(db, personId, sessionId))
+  const statuses = await loadApprovalStatuses(getDb(), persistedApprovalIds(messages))
+  return nucleusTurnsFromPersisted(messages, statuses)
 }

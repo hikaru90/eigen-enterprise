@@ -20,8 +20,8 @@
    * own chats opens back as the chat itself, ready to continue (wish
    * b1790492); anyone else's conversation or a background task opens its
    * read-only run view here, with a way back to the list. The field above the
-   * list searches what was said in the viewer's own chats
-   * (assistant.conversation_search); a hit opens its chat.
+   * list searches what was said in everyone's chats
+   * (assistant.conversation_search); a hit opens its chat, a colleague's to read.
    */
   let { assistant }: { assistant: AssistantController } = $props()
 
@@ -30,7 +30,7 @@
   /** The run shown in the panel (not a chat of the viewer's own); null: the list. */
   let viewing = $state<RunSummary | null>(null)
 
-  type Hit = { id: string; at: string; text: string; run_id: number | null; title: string | null }
+  type Hit = { id: string; at: string; text: string; run_id: number | null; title: string | null; yours: boolean; person: string | null }
   type Found = { total: number; hits: Hit[]; next_offset: number | null }
 
   const SEARCH_AFTER_MS = 250
@@ -81,6 +81,13 @@
     clearTimeout(timer)
     latest += 1
   })
+
+  function openHit(hit: Hit): void {
+    if (hit.run_id === null) return
+    const run = runs?.find((r) => r.id === hit.run_id)
+    if (hit.yours) assistant.openConversation(hit.run_id)
+    else if (run) viewing = run
+  }
 
   function open(run: RunSummary): void {
     if (run.renamable && run.chat) assistant.openConversation(run.id)
@@ -162,20 +169,20 @@
         {:else}
           <ul class="flex flex-col gap-px" data-testid="assistant-history-hits">
             {#each found.hits as hit (hit.id)}
-              {@const runId = hit.run_id}
               <li class="flex min-w-0 items-center">
                 <Item.Root size="xs" class="min-w-0 flex-1 cursor-pointer flex-nowrap text-left" data-testid="assistant-history-hit">
                   {#snippet child({ props })}
                     <button
                       type="button"
                       {...props}
-                      disabled={runId === null}
-                      onclick={() => runId !== null && assistant.openConversation(runId)}
+                      disabled={hit.run_id === null || (!hit.yours && runs === null)}
+                      onclick={() => openHit(hit)}
                     >
                       <span class="flex min-w-0 flex-1 flex-col">
                         <span class="line-clamp-2 break-words">{hit.text}</span>
                         <span class="truncate type-small text-muted-foreground">
                           <time datetime={hit.at}>{when(hit.at)}</time>
+                          {#if !hit.yours && hit.person}· {hit.person}{/if}
                           {#if hit.title}· {hit.title}{/if}
                         </span>
                       </span>

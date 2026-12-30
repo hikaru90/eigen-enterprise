@@ -76,4 +76,6 @@
 // 1.28.0: members.get_my_cursor_sharing / set_my_cursor_sharing (a person's own switch for live cursors); additive.
 // Also in 1.28.0 (unreleased): settings.secrets_list, secrets_people, secret_add, _update, _share and _delete (kept passwords and keys; an agent
 // passes the secret://… reference in a tool's secret field); isSensitiveField from the SDK's redact-for-log; additive.
+// Also in 1.28.0 (unreleased): assistant.conversation_search covers everyone's chats and takes `whose`; conversation_get reads a
+// colleague's chat (owner 2026-12-30: chats are open inside the company); additive.
 export const CORE_API_VERSION = '1.28.0'

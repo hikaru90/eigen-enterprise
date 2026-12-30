@@ -190,7 +190,7 @@ describe('assistant-history.svelte open (wish b1790492)', () => {
 })
 
 describe('assistant-history.svelte search', () => {
-  const hit = { id: 'm-1', at: '2026-05-01T08:00:00.000Z', text: 'Lena wohnt in Lübeck', run_id: 7, title: 'Umzug' }
+  const hit = { id: 'm-1', at: '2026-05-01T08:00:00.000Z', text: 'Lena wohnt in Lübeck', run_id: 7, title: 'Umzug', yours: true, person: 'Mia' }
 
   function searching(answer: (url: string) => Response) {
     const asked: string[] = []
@@ -204,7 +204,7 @@ describe('assistant-history.svelte search', () => {
     return { assistant: { ...base, fetch } as unknown as AssistantController, asked }
   }
 
-  it('finds what was said in my chats, opens the chat, and an empty field shows the list again', async () => {
+  it('finds what was said in the chats, opens mine, and an empty field shows the list again', async () => {
     const { assistant, asked } = searching(() => Response.json({ total: 1, hits: [hit], next_offset: null }))
     render(AssistantHistory, { assistant })
     const field = page.getByTestId('assistant-history-search')
@@ -230,7 +230,7 @@ describe('assistant-history.svelte search', () => {
 
     const none = render(AssistantHistory, { assistant: searching(() => Response.json({ total: 0, hits: [], next_offset: null })).assistant })
     await page.getByTestId('assistant-history-search').fill('xyz')
-    await expect.element(page.getByText('Nothing found in your chats.')).toBeVisible()
+    await expect.element(page.getByText('Nothing found in the chats.')).toBeVisible()
     await none.unmount()
 
     render(AssistantHistory, { assistant: searching(() => new Response('', { status: 500 })).assistant })

@@ -37,6 +37,8 @@ export type AgentRunsSource = {
    * again as the chat). Someone else's run or a background task is refused.
    */
   chatSessionOf(viewerUserId: string, runId: number): Promise<ChatSessionResult>
+  /** The chat session behind any member's chat run, and whose it is (reading it, never continuing it). */
+  chatOf(runId: number): Promise<{ ok: true; sessionId: string; personId: string } | { ok: false; status: 403 | 404; error: string }>
   /** The run's live event stream, or null when the index has no such run. */
   watch(runId: number): Promise<AgentEventStream | null>
   /**
@@ -133,6 +135,12 @@ export function createAgentRunsSource(deps: {
       }
       return { ok: true, sessionId: sessionIdOfConversationKey(row.agentId, row.conversationKey) }
     },
+    async chatOf(runId) {
+      const row = (await deps.index.listConversations()).find((r) => r.id === runId)
+      if (!row) return { ok: false, status: 404, error: `unknown run ${runId}` }
+      if (row.runPrincipalId !== null) return { ok: false, status: 403, error: 'A background task is no chat.' }
+      return { ok: true, sessionId: sessionIdOfConversationKey(row.agentId, row.conversationKey), personId: row.llmUserId }
+    },
     async compact(viewerUserId, sessionId) {
       const row = (await deps.index.listConversations()).find(
         (r) => r.runPrincipalId === null && sessionIdOfConversationKey(r.agentId, r.conversationKey) === sessionId,
@@ -173,7 +181,7 @@ function defaultIndex(): DurableConversationIndex {
  * Member display names (name, else email) from the auth user table (company-level, like the members
  * list). Privacy mode on: a hidden person reads "Hidden person" and nobody falls back to an address.
  */
-async function defaultMemberNames(userIds: string[], viewerUserId: string): Promise<ReadonlyMap<string, string>> {
+export async function defaultMemberNames(userIds: string[], viewerUserId: string): Promise<ReadonlyMap<string, string>> {
   const { getDb } = await import('$lib/server/db')
   const { user } = await import('$lib/server/db/auth.schema')
   const { inArray } = await import('drizzle-orm')

@@ -9,7 +9,7 @@ import { tenantUserAsyncLocal } from '$lib/server/db/tenant-context'
 import { liveVaultStore as store, SlugTakenError } from './vault'
 
 /**
- * Who reaches which kept secret, against real Postgres: the queries and row security (0313, 0314). Needs
+ * Who reaches which kept secret, against real Postgres: the queries and row security (0313, 0315). Needs
  * DATABASE_URL; one transaction, rolled back. A database without the migrations gets them inside it.
  */
 
@@ -39,7 +39,7 @@ describe.skipIf(!url)('the secret vault (Postgres)', () => {
         const tx = transaction as unknown as AppDatabase
         const [has] = await tx.execute(q`select 1 from information_schema.columns where table_name = 'secret_vault' and column_name = 'shared_with'`)
         if (!has) {
-          for (const file of ['0313_secret_vault', '0314_secret_vault_accounts']) {
+          for (const file of ['0313_secret_vault', '0315_secret_vault_accounts']) {
             for (const part of readFileSync(`drizzle/${file}.sql`, 'utf8').split('--> statement-breakpoint')) await tx.execute(q.raw(part))
           }
           await tx.execute(q.raw('grant select, insert, update, delete on secret_vault to eigen_app'))

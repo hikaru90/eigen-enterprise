@@ -284,10 +284,16 @@ describe('buildOverview', () => {
     const out = await buildOverview(
       deps({
         registry: registry({ 'website.publish_page': { summary: 'Flip the visibility.' } }),
-        pendingApprovals: async () => [{ id: 'a1', toolName: 'website.publish_page' }],
+        pendingApprovals: async () => [{ id: 'a1', toolName: 'website.publish_page', input: {} }],
       }),
     )
     expect(out.approvals).toEqual([{ id: 'a1', text: 'Publish a page of your website' }])
+  })
+
+  it('a co-worker’s step on a website names the button, the site and who asks', async () => {
+    const input = { action: 'click', page: 'https://shop.example.com/cart', element: 'Send  order', ref: 'e1', what: 'x' }
+    const out = await buildOverview(deps({ pendingApprovals: async () => [{ id: 'a1', toolName: 'browser.commit', input, by: 'Marketing Manager' }] }))
+    expect(out.approvals).toEqual([{ id: 'a1', text: 'Press “Send order” on shop.example.com', by: 'Marketing Manager' }])
   })
 
   it('fails loud on a malformed audit payload', async () => {

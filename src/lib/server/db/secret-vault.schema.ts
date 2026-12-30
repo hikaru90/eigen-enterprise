@@ -2,7 +2,7 @@ import { index, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-cor
 import { user } from './auth.schema'
 
 /**
- * Kept secrets (migrations 0313 and 0314, src/lib/server/secrets/vault.ts): a password or key someone wrote to the
+ * Kept secrets (migrations 0313 and 0315, src/lib/server/secrets/vault.ts): a password or key someone wrote to the
  * assistant, or that a tool result carried, sealed. Chats and AI providers see only the reference
  * `secret://<kind>-<id>`. Its owner, the company's owner and admins, and the
  * people it is shared with can use it, nobody else (RLS, enable_rls.sql); the value has no way out but a

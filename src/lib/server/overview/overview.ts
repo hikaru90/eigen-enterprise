@@ -3,7 +3,7 @@ import { getLocale } from '$lib/paraglide/runtime'
 import { ownerModuleBlurb } from '$lib/shell/module-copy'
 import { z } from 'zod'
 import { m } from '$lib/paraglide/messages.js'
-import { approvalActionLabel } from '$lib/chat/approval-copy'
+import { approvalRequestLabel } from '$lib/chat/approval-copy'
 import type { ModuleManifest } from '$lib/kernel/modules'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 
@@ -33,7 +33,8 @@ export type ModuleOverview = {
 }
 
 export type OverviewAction = { at: string; text: string; ok: boolean }
-export type OverviewApproval = { id: string; text: string }
+/** `by`: who asked, where that is a person or a co-worker. */
+export type OverviewApproval = { id: string; text: string; by?: string }
 
 export type Overview = {
   modules: ModuleOverview[]
@@ -55,7 +56,7 @@ export type ResultSource = (
 >
 
 export type AuditEventRow = { ts: string; payload: unknown }
-export type PendingApprovalRow = { id: string; toolName: string }
+export type PendingApprovalRow = { id: string; toolName: string; input: unknown; by?: string }
 
 export type OverviewDeps = {
   manifests: ModuleManifest[]
@@ -238,7 +239,8 @@ export async function buildOverview(deps: OverviewDeps): Promise<Overview> {
 
   const approvals = (await deps.pendingApprovals()).map((req) => ({
     id: req.id,
-    text: approvalActionLabel(req.toolName),
+    text: approvalRequestLabel(req),
+    ...(req.by ? { by: req.by } : {}),
   }))
 
   return { modules, actions, approvals }

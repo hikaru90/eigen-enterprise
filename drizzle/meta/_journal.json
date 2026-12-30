@@ -2148,7 +2148,14 @@
       "idx": 314,
       "version": "7",
       "when": 1795200000314,
-      "tag": "0314_secret_vault_accounts",
+      "tag": "0314_company_chats_read",
+      "breakpoints": true
+    },
+    {
+      "idx": 315,
+      "version": "7",
+      "when": 1795200000315,
+      "tag": "0315_secret_vault_accounts",
       "breakpoints": true
     }
   ]
