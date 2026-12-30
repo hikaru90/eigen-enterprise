@@ -16,7 +16,7 @@ import { enqueueUserJob } from '$lib/server/job-queue/enqueue'
 import { companyAiStore } from '$lib/server/llm/company-ai'
 import { EMBEDDING_DIMENSIONS } from '$lib/server/llm/embedding'
 import { version as appVersion } from '../../../../../package.json'
-import { cursorRows, readCatalog, readVectorColumns } from './catalog'
+import { cursorRows, readCatalog, readPrivateColumns, readVectorColumns } from './catalog'
 import { concatFiles, extensionExportFiles } from './extensions'
 import { companyExportFiles } from './files'
 import { COMPANY_EXPORT_EXCLUDED_SCHEMAS, COMPANY_EXPORT_RULES } from './rules'
@@ -184,6 +184,7 @@ export async function runCompanyExport(id: string, requestedBy: string): Promise
       },
       {
         catalog: () => readCatalog(sql),
+        privateColumns: () => readPrivateColumns(sql),
         vectorColumns: () => readVectorColumns(sql),
         rows: (query) => cursorRows(sql, query),
         // The company's files, then the company modules' data (extensions/<id>/, U2 D7).

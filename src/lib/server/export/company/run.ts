@@ -35,6 +35,8 @@ export type ExportFile = {
 export type CompanyExportPorts = {
   /** Every table of the company database with its columns, catalog order. */
   catalog(): Promise<Catalog>
+  /** Columns modules marked private in their own tables: left out. */
+  privateColumns: () => Promise<Record<string, string[]>>
   /** Every pgvector column with its declared dimensions (for the vector manifest). */
   vectorColumns(): Promise<VectorColumns>
   /** Streams the planned SELECT's `row` column in batches. */
@@ -119,7 +121,7 @@ async function* jsonLines(plan: Extract<TablePlan, { export: 'rows' }>, ports: C
 
 export async function buildCompanyExport(input: CompanyExportInput, ports: CompanyExportPorts): Promise<CompanyExportResult> {
   // The plan is checked before a single byte is written: an unclassified table stops here.
-  const plan = planCompanyExport(await ports.catalog(), input.rules, input.excludedSchemas, adoptedTableNames())
+  const plan = planCompanyExport(await ports.catalog(), input.rules, input.excludedSchemas, adoptedTableNames(), await ports.privateColumns())
   const vectors = vectorManifest(plan, await ports.vectorColumns(), input.embedding)
   const archive = new StreamingArchive(input.file)
   try {
@@ -235,7 +237,8 @@ function reconnect(tables: TableReport[]): string {
   return `# Set these up again
 
 Secrets (API keys, tokens, passwords, private keys) never leave the system in
-plain text. These tables held one; the rows are exported, the secret is not:
+plain text, and neither do the private texts a module keeps for one person.
+These tables held one; the rows are exported, these columns are not:
 
 ${withSecrets.length ? withSecrets.map((t) => `- \`${t.table}\` (${t.rows} rows): ${t.secretColumns.map((c) => `\`${c}\``).join(', ')}`).join('\n') : '- none'}
 `

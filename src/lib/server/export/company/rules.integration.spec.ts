@@ -1,6 +1,6 @@
 import postgres from 'postgres'
 import { afterAll, describe, expect, it } from 'vitest'
-import { readCatalog, readVectorColumns } from './catalog'
+import { readCatalog, readPrivateColumns, readVectorColumns } from './catalog'
 import { planCompanyExport, type TablePlan } from './plan'
 import { COMPANY_EXPORT_EXCLUDED_SCHEMAS, COMPANY_EXPORT_RULES } from './rules'
 import { emptyStandardReport, standardExportFiles } from './standard'
@@ -157,6 +157,7 @@ describe.skipIf(!sql)('a full company export of the test database', () => {
         },
         {
           catalog: () => readCatalog(sql!),
+          privateColumns: () => readPrivateColumns(sql!),
           vectorColumns: () => readVectorColumns(sql!),
           rows: (q) => cursorRows(sql!, q, 200),
           files: async function* () {},
