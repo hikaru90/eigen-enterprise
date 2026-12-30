@@ -98,6 +98,7 @@ describe('email manage tools: the same service calls the Email pages make', () =
     await run('email.layout_update', { id: ID, name: 'Brand', format: 'html', body: '{{ content }}' })
     await run('email.layout_delete', { id: ID })
     await expect(run('email.template_create', { name: 'Welcome' })).resolves.toEqual({ id: 't1' })
+    await run('email.template_create', { name: 'News', format: 'owl', start: 'newsletter' })
     await run('email.template_update', { id: ID, ...draft })
     await run('email.template_delete', { id: ID })
     expect(calls).toEqual([
@@ -105,6 +106,7 @@ describe('email manage tools: the same service calls the Email pages make', () =
       ['updateLayout', ID, { name: 'Brand', format: 'html', body: '{{ content }}' }],
       ['deleteLayout', ID],
       ['createTemplate', { name: 'Welcome', layoutId: null }, 'user-1'],
+      ['createTemplate', { name: 'News', layoutId: null, format: 'owl', start: 'newsletter' }, 'user-1'],
       ['updateTemplate', ID, { ...draft, textBody: null, layoutId: null }],
       ['deleteTemplate', ID],
     ])
