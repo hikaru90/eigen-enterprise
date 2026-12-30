@@ -210,6 +210,12 @@ describe('OwlAi', () => {
     expect(calls.write[0]!.messages.at(-1)!.content).toContain(`- ${picture}`)
   })
 
+  it('compose: an address in the request always gets its button', async () => {
+    const { deps } = composing({ kind: 'news' }, () => ({ slots: {} }))
+    const out = await new OwlAi(deps).compose({ ...ask, description: 'We are open again. https://acme.com' }, { userId: 'u1' })
+    expect(out.doc.sections.map((s) => s.key)).toContain('button')
+  })
+
   it('a footer whose unsubscribe link has fixed words keeps all its words', () => {
     const footer = (link: string) => `<table><tbody><tr><td><p data-owl-id="w1" data-owl-slot="footer" data-owl-slot-type="text">Weil du dich angemeldet hast.</p><p><a href="{{ unsubscribe_url }}">${link}</a></p></td></tr></tbody></table>`
     expect(standingWords(footer('Abmelden'))).toEqual([])
