@@ -45,6 +45,7 @@ import { createPrivacyModeTools, KERNEL_PRIVACY_MODE_TOOL_NAMES, type PrivacyMod
 import { createOperationsTools, KERNEL_OPERATIONS_TOOL_NAMES, type OperationsPort } from './operations-tools'
 import { createPlanTools, KERNEL_PLAN_TOOL_NAMES, type PlanPort } from './plan-tools'
 import { createPatternTools, KERNEL_PATTERN_TOOL_NAMES, type PatternsPort } from './pattern-tools'
+import { createSecretTools, KERNEL_SECRET_TOOL_NAMES, type SecretsPort } from './secret-tools'
 import { createSecurityTools, KERNEL_SECURITY_TOOL_NAMES, type SecurityPort } from './security-tools'
 import { createLedgerTools, KERNEL_LEDGER_TOOL_NAMES, type LedgerPort } from './ledger-tools'
 import { createArchiveTools, KERNEL_ARCHIVE_TOOL_NAMES, type ArchivePort } from './archive-tools'
@@ -124,6 +125,8 @@ export type RegisterAdminToolsOptions = {
   greeting?: GreetingPort
   /** Overrides the live sidebar-attention port (tests inject fakes). */
   shellAttention?: ShellAttentionPort
+  /** Overrides the live kept-secrets port (tests inject fakes). */
+  secrets?: SecretsPort
   /** Overrides the live security-checks port (tests inject fakes). */
   security?: SecurityPort
   /** Overrides the live "what eigenEnterprise Cloud sees" read (tests inject fakes). */
@@ -181,6 +184,7 @@ export async function registerAdminTools(
       ...KERNEL_DASHBOARD_TOOL_NAMES,
       ...KERNEL_GREETING_TOOL_NAMES,
       ...KERNEL_SHELL_TOOL_NAMES,
+      ...KERNEL_SECRET_TOOL_NAMES,
       ...KERNEL_SECURITY_TOOL_NAMES,
       ...KERNEL_LEDGER_TOOL_NAMES,
       ...KERNEL_ARCHIVE_TOOL_NAMES,
@@ -230,6 +234,7 @@ export async function registerAdminTools(
     ...createDashboardTools({ port: options.dashboard ?? liveDashboardPort() }),
     ...createGreetingTools({ port: options.greeting ?? liveGreetingPort() }),
     ...createShellTools({ port: options.shellAttention ?? liveShellAttentionPort() }),
+    ...createSecretTools({ port: options.secrets ?? liveSecretsPort() }),
     ...createSecurityTools({ port: options.security ?? liveSecurityPort() }),
     ...createLedgerTools({ port: options.ledger ?? liveLedgerPort() }),
     ...createArchiveTools({ port: options.archive ?? liveArchivePort() }),
@@ -291,6 +296,16 @@ function liveModuleDataPort(kernel: WiredKernel): ModuleDataPort {
   return {
     list: async () => (await live()).list(),
     remove: async (id) => (await live()).remove(id),
+  }
+}
+
+/** A member's kept passwords and keys (the secret vault), loaded on first use. */
+function liveSecretsPort(): SecretsPort {
+  const live = () => import('$lib/server/secrets/vault')
+  return {
+    list: async (userId) => (await live()).listSecrets(userId),
+    add: async (input) => (await live()).keepNamedSecret(input),
+    remove: async (userId, id) => (await live()).removeSecret(userId, id),
   }
 }
 

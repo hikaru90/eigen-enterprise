@@ -58,6 +58,8 @@ export type ChatStreamEvent =
       messageId: string
       /** Sent while an earlier turn of the session still ran: the message steers that turn. */
       steering?: true
+      /** The message as stored, when a password or key in it was kept sealed and replaced by its reference. */
+      content?: string
     }
   | {
       type: 'done'

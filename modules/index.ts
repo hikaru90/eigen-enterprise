@@ -335,6 +335,9 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     vcsCommitter,
     ...(options.principalScope ? { principalScope: options.principalScope } : {}),
     ...(options.onCoworkerCall ? { onCoworkerCall: options.onCoworkerCall } : {}),
+    // A member's kept passwords and keys (secret://…), filled into a tool's secret field only.
+    secretRefs: async (tool, input, principal) =>
+      (await import('$lib/server/secrets/open-refs')).liveSecretRefs(tool, input, principal),
     // The company's plan on our hosting (plan/plan-limits.md); without one nothing is refused and nothing is read.
     planGate: async (tool) => (await import('$lib/server/plan')).planGate.assertTool(tool),
   })

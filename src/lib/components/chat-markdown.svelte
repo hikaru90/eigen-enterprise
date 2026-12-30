@@ -88,6 +88,16 @@
     font-weight: 600;
     line-height: 1.3;
   }
+  /* A kept password or key: what it is, never its value. */
+  .chat-markdown :global(.chat-secret) {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    padding: 0 0.5em;
+    font-size: 0.92em;
+    white-space: nowrap;
+    background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  }
   /* What the person's bubble (a soft tint of the text colour) tints its own parts with. */
   .chat-markdown--user {
     --bubble-ink: var(--foreground);

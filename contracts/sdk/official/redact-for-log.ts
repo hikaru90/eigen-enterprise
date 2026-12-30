@@ -47,7 +47,8 @@ function isVectorField(name: string): boolean {
   return VECTOR_EXACT.has(name.toLowerCase())
 }
 
-function isSensitiveField(name: string): boolean {
+/** Whether a field is a secret by its name (also where the registry fills in a kept secret). */
+export function isSensitiveField(name: string): boolean {
   const lower = name.toLowerCase()
   if (SENSITIVE_EXACT.has(lower)) return true
   return (

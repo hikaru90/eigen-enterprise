@@ -13,6 +13,39 @@ export class LlmHttpError extends Error {
   }
 }
 
+/** Opper's `error.code` when its content check refuses a request, and the stop reason a durable conversation stores. */
+export const CONTENT_BLOCKED = 'content_blocked'
+
+/**
+ * The provider's own content check refused the request (Opper: 400 with `error.code` content_blocked).
+ * Known passwords and keys never get that far (secret-shield.ts); what is refused holds something our
+ * formats do not know, or trips another check of the provider's. Sending it again changes nothing.
+ */
+export class LlmContentBlockedError extends LlmHttpError {
+  constructor(status: number, detail: string) {
+    super(status, detail)
+    this.name = 'LlmContentBlockedError'
+  }
+}
+
+/** What a person reads when the provider's check refused what they sent. */
+export const LLM_CONTENT_BLOCKED_MESSAGE =
+  'The AI provider’s safety check refused this. If there is a password or key in it, edit your message and write it as “password: …”: then it is kept sealed on your server and the AI only gets a placeholder. You can also save it first in Settings → Passwords and keys.'
+
+/** A failed gateway response as its typed error, by the body's own `error.code`. `body`: parsed, or the raw text. */
+export function gatewayHttpError(status: number, detail: string, body: unknown): LlmHttpError {
+  let json = body
+  if (typeof body === 'string') {
+    try {
+      json = JSON.parse(body)
+    } catch {
+      json = null // not JSON: no code to read
+    }
+  }
+  const code = (json as { error?: { code?: unknown } } | null)?.error?.code
+  return code === CONTENT_BLOCKED ? new LlmContentBlockedError(status, detail) : new LlmHttpError(status, detail)
+}
+
 export function isLlmHttpError(e: unknown): e is LlmHttpError {
   return e instanceof LlmHttpError
 }
@@ -72,6 +105,11 @@ function inCauseChain(e: unknown, type: abstract new (...args: never[]) => Error
 /** Walks the error's cause chain (bounded) looking for LlmNotConfiguredError. */
 export function isLlmNotConfiguredError(e: unknown): boolean {
   return inCauseChain(e, LlmNotConfiguredError)
+}
+
+/** Walks the error's cause chain (bounded) looking for LlmContentBlockedError. */
+export function isLlmContentBlockedError(e: unknown): boolean {
+  return inCauseChain(e, LlmContentBlockedError)
 }
 
 /** What a member over the company's daily AI cap reads (chat and every other surface). */

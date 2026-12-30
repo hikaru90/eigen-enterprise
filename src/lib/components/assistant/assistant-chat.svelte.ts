@@ -480,10 +480,13 @@ export class AssistantChat {
   }
 
   /** The server stored the member turn: name its entry, and continue its session. */
-  #accepted(userKey: string, event: { sessionId: string; messageId: string }): void {
+  #accepted(userKey: string, event: { sessionId: string; messageId: string; content?: string }): void {
     this.sessionId = event.sessionId
     const entry = this.entries.find((e) => e.key === userKey)
-    if (entry && entry.role === 'user') entry.messageId = event.messageId
+    if (entry && entry.role === 'user') {
+      entry.messageId = event.messageId
+      if (event.content !== undefined) entry.content = event.content
+    }
     this.#changed()
   }
 
@@ -725,6 +728,7 @@ export class AssistantChat {
         const code = err instanceof ChatStreamError ? err.code : undefined
         if (code === 'ai_credit_empty') this.#append(failedTurn(m.chat_ai_credit_empty(), { aiOff: 'credit' }))
         else if (code === 'ai_budget_not_set') this.#append(failedTurn(m.chat_ai_budget_not_set(), { aiOff: 'budget' }))
+        else if (code === 'content_blocked') this.#append(failedTurn(m.chat_content_blocked()))
         else this.#append(failedTurn(message, notConfigured ? { providerSetup: true } : undefined))
       }
       return 'failed'

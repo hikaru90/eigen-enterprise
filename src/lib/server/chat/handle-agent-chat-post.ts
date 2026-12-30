@@ -34,14 +34,18 @@ import {
   dailyCapErrorMessage,
   isAiBudgetNotSetError,
   isAiCreditEmptyError,
+  isLlmContentBlockedError,
   isLlmCutShortError,
   isLlmDailyCapError,
   isLlmNotConfiguredError,
+  LLM_CONTENT_BLOCKED_MESSAGE,
   LLM_CUT_SHORT_MESSAGE,
   LLM_DAILY_CAP_MESSAGE,
 } from '$lib/server/llm/errors'
 import { requestAiContextAsyncLocal } from '$lib/server/llm/request-context'
 import { redactForLog } from '$lib/server/observability/redact-for-log'
+import { refsAsDots } from '$lib/secrets/refs'
+import { keepSecretsIn } from '$lib/server/secrets/vault'
 import { trackTraceWork } from '$lib/server/activity/trace-context'
 import { readLiveReplyCost, runMeasuredTurn } from './reply-cost'
 import {
@@ -161,6 +165,10 @@ export function chatErrorTerminalPayload(err: unknown): {
   // the person reads why, and when it resets.
   if (isLlmDailyCapError(err)) {
     return { type: 'error', error: dailyCapErrorMessage(err) ?? LLM_DAILY_CAP_MESSAGE, code: 'llm_daily_cap' }
+  }
+  // The provider's own check refused the message: the person reads how to send it safely.
+  if (isLlmContentBlockedError(err)) {
+    return { type: 'error', error: LLM_CONTENT_BLOCKED_MESSAGE, code: 'content_blocked' }
   }
   // Wish c37fcfe6: a turn without an answer says why (length limit, filter, provider error, step limit…).
   const empty = findEmptyReplyError(err)
@@ -404,6 +412,8 @@ export type HandleAgentChatPostOptions = {
    * settled when the reply is done. Runs for streamed member messages only.
    */
   proactiveMemory: (userId: string, text: string) => TurnProactiveCapture
+  /** Keeps the passwords and keys in what the person sent and returns the texts with references. Default: the vault. */
+  keepSecrets?: (userId: string, texts: string[]) => Promise<string[]>
 }
 
 export async function handleAgentChatPost(
@@ -418,21 +428,21 @@ export async function handleAgentChatPost(
   }
 
   const bootstrap = body.bootstrap === true
-  const message = typeof body.message === 'string' ? body.message.trim() : ''
+  const written = typeof body.message === 'string' ? body.message.trim() : ''
   const briefingPeriod = typeof body.briefingPeriod === 'string' ? body.briefingPeriod.trim() : ''
 
   if (bootstrap && body.attachments !== undefined) {
     error(400, 'attachments come only with a member message')
   }
-  let attachments
+  let files
   try {
-    attachments = parseChatAttachments(body.attachments)
+    files = parseChatAttachments(body.attachments)
   } catch (err) {
     if (err instanceof AssistantAttachmentError) error(err.status, err.message)
     throw err
   }
 
-  if (!message && !bootstrap && attachments.length === 0) {
+  if (!written && !bootstrap && files.length === 0) {
     console.error(`[${options.logTag ?? 'api/chat'}] empty message`)
     error(400, 'message is required')
   }
@@ -452,9 +462,15 @@ export async function handleAgentChatPost(
   let routedAs: ChatRoute | undefined
   if (body.routedAs !== undefined) {
     if (!isChatRoute(body.routedAs)) error(400, `routedAs must be one of ${CHAT_ROUTES.join(', ')}`)
-    if (bootstrap || !message) error(400, 'routedAs comes only with a member message')
+    if (bootstrap || !written) error(400, 'routedAs comes only with a member message')
     routedAs = body.routedAs
   }
+
+  // Passwords and keys the person wrote or attached are kept sealed first (secrets/vault.ts): the stored
+  // chat, the agent's transcript, memory and the AI provider only ever get their references.
+  const kept = await (options.keepSecrets ?? keepSecretsIn)(user.id, [written, ...files.map((f) => f.text)])
+  const message = kept[0]!
+  const attachments = files.map((f, i) => ({ ...f, text: kept[i + 1]! }))
 
   const agentUserMessage = composeAgentMessage(
     options.resolveAgentUserMessage({ bootstrap, message, briefingPeriod }),
@@ -553,7 +569,7 @@ export async function handleAgentChatPost(
     // First line: the stored message and its session, so the surface can name
     // the message (edit it) even when the person stops before the reply.
     if (userMessageId) {
-      writeLine({ type: 'turn.accepted', sessionId, messageId: userMessageId, ...(steering ? { steering: true } : {}) })
+      writeLine({ type: 'turn.accepted', sessionId, messageId: userMessageId, ...(steering ? { steering: true } : {}), ...(message === written ? {} : { content: message }) })
     }
 
     const intermediateSteps: Array<{ content: string; metadata: Record<string, unknown> }> = []
@@ -740,7 +756,8 @@ export async function handleAgentChatPost(
         })
 
         if (isFirstMessage && !bootstrap && message.length > 0) {
-          const title = message.length > 80 ? message.slice(0, 77) + '...' : message
+          const said = refsAsDots(message)
+          const title = said.length > 80 ? said.slice(0, 77) + '...' : said
           await scopedDb.update(chatSession).set({ title }).where(eq(chatSession.id, sessionId))
         }
       } catch (err) {
@@ -801,7 +818,8 @@ export async function handleAgentChatPost(
     })
 
     if (isFirstMessage && !bootstrap && message.length > 0) {
-      const title = message.length > 80 ? message.slice(0, 77) + '...' : message
+      const said = refsAsDots(message)
+      const title = said.length > 80 ? said.slice(0, 77) + '...' : said
       await db.update(chatSession).set({ title }).where(eq(chatSession.id, sessionId))
     }
 
