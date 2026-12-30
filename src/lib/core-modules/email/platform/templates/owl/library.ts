@@ -62,12 +62,12 @@ export type LibraryGroup = 'brand' | SectionGroup | 'simple'
 export type LibrarySection = StarterComponent & { group: LibraryGroup }
 export type OwlLibrary = { shell: StarterComponent; sections: LibrarySection[] }
 
-/** A logo of the asset library, for the sections that show one. */
-export type EmailLogo = { path: string; name: string }
+/** What stands where a section shows the logo: a logo of the asset library, or (no `path`) the company's name. */
+export type EmailLogo = { path: string | null; name: string }
 const escapeAttr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 /** The company's logo in place of the stand-in. */
 const withLogo = (html: string, logo: EmailLogo | null) =>
-  logo ? html.replace(`src="${LOGO_PLACEHOLDER}" alt="Logo"`, () => `src="${escapeAttr(logo.path)}" alt="${escapeAttr(logo.name)}"`) : html
+  logo?.path ? html.replace(`src="${LOGO_PLACEHOLDER}" alt="Logo"`, () => `src="${escapeAttr(logo.path!)}" alt="${escapeAttr(logo.name)}"`) : html
 
 /** The shell in the brand, its card with the design system's corners. */
 function shellOf(tokens: Record<string, string>, brand: BrandEmail | null): string {
@@ -103,7 +103,7 @@ export function owlLibrary(tokens: Record<string, string>, brand: BrandEmail | n
     shell: { ...OWL_BASE_LAYOUT, html: shellOf(tokens, brand) },
     sections: [
       ...(brand?.sections ?? []).map((s) => ({ ...brandSection(s, tokens), group: 'brand' as const })),
-      ...designedSections().map((s) => ({ ...s, html: stampOwlTokens(withLogo(s.html, logo), tokens, 'section') })),
+      ...designedSections(logo && !logo.path ? escapeAttr(logo.name) : null).map((s) => ({ ...s, html: stampOwlTokens(withLogo(s.html, logo), tokens, 'section') })),
       ...STARTERS.filter((s) => s.role === 'section').map((s) => ({ ...s, group: 'simple' as const, html: stampOwlTokens(s.html, tokens, 'section') })),
     ],
   }

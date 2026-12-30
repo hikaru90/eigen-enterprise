@@ -65,7 +65,7 @@
     searchPlaceholder: m.email_studio_search(),
     testId: 'email-studio',
   })
-  /** The visual builder has its own three columns: there the sidebar stays folded, so they keep the full width. */
+  /** The email editor takes the whole window. */
   const folded = $derived(page.route.id === '/(nucleus)/m/email/marketing/emails/[id]')
   // The module pill is the activation, like every module page; the SES connection lives under Setup › Account.
   const status = $derived({
@@ -97,7 +97,10 @@
   {/if}
 {/snippet}
 
-{#if mode === 'studio'}
+{#if folded}
+  <!-- The editor lies over the whole window; nothing of the area shows behind it. -->
+  {@render children()}
+{:else if mode === 'studio'}
   <div class="flex w-full min-w-0 flex-1 flex-col" data-page-frame data-testid="email-area">
     <PageTitle
       title={TITLES[mode]()}
@@ -107,17 +110,15 @@
       class="border-b border-border px-4 sm:px-6"
       testid="page-header"
     />
-    <div class="flex min-w-0 flex-1 flex-col {folded ? '' : '@3xl:flex-row'}">
-      <div class="shrink-0 px-4 pt-4 sm:px-6 {folded ? '@3xl:max-w-72' : '@3xl:hidden'}">
+    <div class="flex min-w-0 flex-1 flex-col @3xl:flex-row">
+      <div class="shrink-0 px-4 pt-4 sm:px-6 @3xl:hidden">
         <SectionMenu {...nav} />
       </div>
-      {#if !folded}
-        <aside class="hidden w-60 shrink-0 border-r border-border px-3 pt-4 pb-8 @3xl:block">
-          <div class="sticky top-4">
-            <SectionSidebar {...nav} />
-          </div>
-        </aside>
-      {/if}
+      <aside class="hidden w-60 shrink-0 border-r border-border px-3 pt-4 pb-8 @3xl:block">
+        <div class="sticky top-4">
+          <SectionSidebar {...nav} />
+        </div>
+      </aside>
       <!-- Its own container: the pages' @-breakpoints measure the room beside the sidebar, not the whole pane.
            No top padding: every page's first block brings its own margin. -->
       <div class="min-w-0 flex-1 overflow-x-clip px-4 pb-16 sm:px-6">

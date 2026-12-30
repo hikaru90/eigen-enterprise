@@ -1,6 +1,7 @@
 <script lang="ts" module>
   import type { OwlIssue, OwlSlot } from '../../../core-modules/email/platform/templates/owl/format'
 
+  export type { OwlStudioSection } from './section-library.svelte'
   /** What a compile of the current doc gives the builder (the preview API's owl answer). */
   export type OwlStudioPreview = {
     html: string
@@ -8,655 +9,614 @@
     sectionSlots: Record<string, OwlSlot[]>
     sectionHtml: Record<string, string>
   }
-
-  /** A library section the builder can add (brand-stamped on the server). */
-  export type OwlStudioSection = { key: string; name: string; description: string; html: string }
+  export type OwlDevice = 'desktop' | 'mobile'
+  type Box = { x: number; y: number; w: number; h: number }
 </script>
 
 <script lang="ts">
-  import PillTabs from '$lib/components/page/pill-tabs.svelte'
-  import * as Item from '$lib/components/ui/item'
-  import { Heading } from '$lib/components/ui/typography'
-  import AlertTriangle from '@lucide/svelte/icons/alert-triangle'
-  import ChevronDown from '@lucide/svelte/icons/chevron-down'
-  import ChevronUp from '@lucide/svelte/icons/chevron-up'
+  import ArrowDown from '@lucide/svelte/icons/arrow-down'
+  import ArrowUp from '@lucide/svelte/icons/arrow-up'
+  import Bold from '@lucide/svelte/icons/bold'
   import Copy from '@lucide/svelte/icons/copy'
-  import Layers from '@lucide/svelte/icons/layers'
-  import Monitor from '@lucide/svelte/icons/monitor'
-  import BookmarkPlus from '@lucide/svelte/icons/bookmark-plus'
-  import Pencil from '@lucide/svelte/icons/pencil'
-  import Sparkles from '@lucide/svelte/icons/sparkles'
+  import LinkIcon from '@lucide/svelte/icons/link'
   import Plus from '@lucide/svelte/icons/plus'
-  import Smartphone from '@lucide/svelte/icons/smartphone'
+  import Sparkles from '@lucide/svelte/icons/sparkles'
+  import Square from '@lucide/svelte/icons/square'
   import Trash2 from '@lucide/svelte/icons/trash-2'
-  import XCircle from '@lucide/svelte/icons/x-circle'
+  import type { Snippet } from 'svelte'
   import { onMount, tick, untrack } from 'svelte'
   import { Button } from '$lib/components/ui/button'
+  import * as Dialog from '$lib/components/ui/dialog'
+  import * as Empty from '$lib/components/ui/empty'
   import { Input } from '$lib/components/ui/input'
-  import { NativeSelect } from '$lib/components/ui/native-select'
-  import { Checkbox } from '$lib/components/ui/checkbox'
+  import * as Popover from '$lib/components/ui/popover'
   import { Textarea } from '$lib/components/ui/textarea'
+  import { Heading, Text } from '$lib/components/ui/typography'
   import { m } from '$lib/paraglide/messages.js'
-  import {
-    brandColorOptions,
-    orderColorOptions,
-    type BrandColorOption,
-  } from '../../../core-modules/email/platform/templates/owl/colors'
   import { OWL } from '../../../core-modules/email/platform/templates/owl/format'
-  import {
-    findPreviewElByOwlId,
-    syncInlinePreviewOutlines,
-  } from '../../../core-modules/email/platform/templates/owl/preview-outline'
-  import { newSectionId, type OwlDoc, type OwlSection } from '../../../core-modules/email/platform/templates/owl/studio'
+  import { withGround } from '../../../core-modules/email/platform/templates/owl/ground'
+  import { editableSource, editText, textHostOf, type TextEdit, type TextEditResult } from '../../../core-modules/email/platform/templates/owl/inline-edit'
+  import { findPreviewElByOwlId } from '../../../core-modules/email/platform/templates/owl/preview-outline'
+  import { withSlotValues } from '../../../core-modules/email/platform/templates/owl/section-parts'
+  import type { Ground } from '../../../core-modules/email/platform/templates/owl/sections'
+  import { newSectionId, serializeOwlDoc, type OwlDoc, type OwlSection } from '../../../core-modules/email/platform/templates/owl/studio'
   import {
     applyInspectorPatch,
     applyShellInspectorPatch,
-    enumOptions,
+    elementInnerHtml,
     extractInspector,
     extractShellInspector,
     findSectionIdForOwlId,
-    isColorStyleProp,
     isOwlIdInShell,
     mintOwlDoc,
     mintOwlIdsInFragment,
-    nextStylePropertyToAdd,
     shellBackdropBackgroundColor,
     shellBackdropCrumb,
-    shellCanvasBackgroundColor,
     shellCanvasColorSet,
     shellCanvasCrumb,
     stripSectionBackgroundColors,
-    stylePropertyOptions,
-    styleRowKind,
-    suggestedAttributes,
     updateSectionHtml,
     updateShellHtml,
-    type AttrRow,
     type InspectorPatch,
     type InspectorSnapshot,
-    type StyleRow,
   } from '../../../core-modules/email/platform/templates/owl/studio-client'
-  import { tokenRefs } from '../../../core-modules/email/platform/templates/owl/token-refs'
-  import * as Dialog from '$lib/components/ui/dialog'
-  import AssetPicker, { type OwlStudioAsset } from './asset-picker.svelte'
+  import type { OwlStudioAsset } from './asset-picker.svelte'
+  import ElementInspector from './element-inspector.svelte'
   import OwlAiDialog, { type OwlAiResult, type OwlAiTarget } from './owl-ai-dialog.svelte'
-  import StyleColorCombobox from './style-color-combobox.svelte'
-  import StylePropertyCombobox from './style-property-combobox.svelte'
+  import { endOwlAiSession, runOwlAi } from './run-ai'
+  import SectionLibrary, { type OwlStudioSection, type SectionLook } from './section-library.svelte'
+  import SectionPanel from './section-panel.svelte'
 
   /**
-   * Owlery's OwlStudio (the visual email builder), on eigenEnterprise's UI kit: the section
-   * list (add from the library, reorder, rename, duplicate, remove; the email backdrop and
-   * container), the live preview (desktop / mobile, click an element to select it, outlines
-   * on hover and selection, compiler issues), and the inspector (content, inline styles,
-   * attributes, HTML source) with the selected section's content slots. Every change goes
-   * through `setDoc`, which reports the doc to the page and schedules a recompile — no
-   * `$effect`. The page owns saving, the subject, the test values and the compile itself
-   * (`compile`, the preview API). Ported in full (2026-12-10): the company's saved sections in the
-   * library and "Save as section", image slots and <img> elements picked from the asset library or
-   * uploaded (drop or choose), and the AI (build from a description, write copy, edit the email, a
-   * section or an element by instruction, streamed) — every result lands in the unsaved doc.
+   * The email editor (approved 2026-12-30): the email itself in the middle, typed into where it stands; the sections
+   * to add on the left as pictures; what can be changed about the selected section on the right, with everything by
+   * hand (styles, attributes, HTML, content fields) folded away under it; one line at the bottom to change the email
+   * in words. Every change goes through `setDoc`, which keeps the way back (undo) and tells the page, which saves.
+   * The page brings the inbox lines above the email (`inbox`) and what is shown while no section is selected
+   * (`email`), and renders the email (`compile`, the preview API).
    */
   let {
     doc: initialDoc,
     library,
     saved: initialSaved = [],
     assets: initialAssets = [],
+    grounds = [],
+    look,
     brandTokens,
     canEdit = false,
     aiEndpoint = null,
     name = '',
     subject = '',
     description = '',
+    startWith = null,
+    device = $bindable('desktop'),
+    history = $bindable({ undo: false, redo: false }),
+    issues = $bindable([]),
     compile,
     onchange,
+    ontyping,
     onsubject,
     saveSection,
+    inbox,
+    email,
   }: {
     doc: OwlDoc
     library: OwlStudioSection[]
     /** The company's saved sections (key = the saved section's id), in the email design. */
     saved?: OwlStudioSection[]
-    /** The asset library's images and logos. */
     assets?: OwlStudioAsset[]
+    /** The backgrounds a section may have (the design system's colour rules). */
+    grounds?: Ground[]
+    look: SectionLook
     brandTokens: Record<string, string>
-    /** The owner or an admin: may upload, save sections and use the AI. */
+    /** The owner or an admin: may change the email. Everybody else looks at it. */
     canEdit?: boolean
     /** The email's AI routes (…/emails/<id>/ai); null hides the AI. */
     aiEndpoint?: string | null
     name?: string
     subject?: string
-    /** What the email is for (the AI's default brief). */
+    /** What the email is for (the AI's brief). */
     description?: string
-    /** Renders the doc (the preview API); the page shows a failure with its report. */
+    /** Writes the whole email from these words as soon as the editor is there. */
+    startWith?: { description: string; pictures: string[] } | null
+    device?: OwlDevice
+    history?: { undo: boolean; redo: boolean }
+    /** What the compiler found in the email. */
+    issues?: OwlIssue[]
     compile: (doc: OwlDoc) => Promise<{ ok: true; preview: OwlStudioPreview } | { ok: false; error: string }>
-    onchange: (doc: OwlDoc) => void
-    /** The AI suggested a subject (compose). */
+    /** `by`: a person's change, or only ids the editor gave the elements. */
+    onchange: (doc: OwlDoc, by: 'person' | 'editor') => void
+    ontyping?: () => void
     onsubject?: (subject: string) => void
     /** Saves a section to the library (email.section_save); with `id`, updates that saved section. */
     saveSection?: (input: { id?: string; name: string; description: string; html: string }) => Promise<{ ok: true; section: OwlStudioSection } | { ok: false; error: string }>
+    inbox: Snippet
+    email: Snippet
   } = $props()
 
-  let currentDoc = $state<OwlDoc>(untrack(() => JSON.parse(JSON.stringify(initialDoc)) as OwlDoc))
-  let savedSections = $state<OwlStudioSection[]>(untrack(() => [...initialSaved]))
-  let assetList = $state<OwlStudioAsset[]>(untrack(() => [...initialAssets]))
-  let aiTarget = $state<OwlAiTarget | null>(null)
-  let saveTarget = $state<OwlSection | null>(null)
-  let saveName = $state('')
-  let saveDescription = $state('')
-  let saveBusy = $state(false)
-  let saveError = $state<string | null>(null)
-  let saveNotice = $state<string | null>(null)
-  let selectedId = $state<string | null>(untrack(() => initialDoc.sections[0]?.id ?? null))
-  let selectedOwlId = $state<string | null>(null)
-  let renamingSectionId = $state<string | null>(null)
-  let renameDraft = $state('')
-  let renameInputEl = $state<HTMLInputElement | null>(null)
-  let device = $state<'desktop' | 'mobile'>('desktop')
-  const deviceTabs = $derived([
-    { id: 'desktop' as const, label: m.email_owl_desktop(), icon: Monitor },
-    { id: 'mobile' as const, label: m.email_owl_mobile(), icon: Smartphone },
-  ])
-  let preview = $state<OwlStudioPreview | null>(null)
+  let current = $state.raw<OwlDoc>(untrack(() => JSON.parse(JSON.stringify(initialDoc)) as OwlDoc))
+  let savedSections = $state.raw<OwlStudioSection[]>(untrack(() => initialSaved))
+  let assetList = $state.raw<OwlStudioAsset[]>(untrack(() => initialAssets))
+  let preview = $state.raw<OwlStudioPreview | null>(null)
   let compileError = $state<string | null>(null)
-  let addOpen = $state(false)
-  let issuesOpen = $state(false)
-  let inspector = $state<InspectorSnapshot | null>(null)
-  let styleRows = $state<StyleRow[]>([])
-  let attrRows = $state<AttrRow[]>([])
-  let textDraft = $state('')
-  let rawHtmlDraft = $state('')
-  let editOwlId = $state<string | null>(null)
-  let previewRoot = $state<HTMLElement | null>(null)
-  let previewIframe = $state<HTMLIFrameElement | null>(null)
-  let previewScrollEl = $state<HTMLDivElement | null>(null)
-  let breadcrumbHoverOwlId = $state<string | null>(null)
-  let hoverMarkedEl: HTMLElement | null = null
-  /** The live node of the last preview click — preferred over an id lookup for the outline. */
-  let selectedMarkedEl: HTMLElement | null = null
+  let selectedId = $state<string | null>(null)
+  let selectedOwlId = $state<string | null>(null)
 
-  const colorOptions = $derived(brandColorOptions(brandTokens))
-  const cssPropertyOptions = stylePropertyOptions()
-  const emailContainer = $derived(shellCanvasCrumb(currentDoc.shell))
-  const emailContainerColor = $derived(shellCanvasBackgroundColor(currentDoc.shell) ?? '')
-  const emailBackdrop = $derived(shellBackdropCrumb(currentDoc.shell))
-  const emailBackdropColor = $derived(shellBackdropBackgroundColor(currentDoc.shell) ?? '')
-  const selectedIsEmailContainer = $derived(emailContainer !== null && selectedOwlId === emailContainer.owlId)
-  const selectedIsEmailBackdrop = $derived(emailBackdrop !== null && selectedOwlId === emailBackdrop.owlId)
-  const selectedIsShell = $derived(selectedOwlId !== null && isOwlIdInShell(currentDoc, selectedOwlId))
-  const selectedSection = $derived(currentDoc.sections.find((s) => s.id === selectedId) ?? null)
-  const selectedSlots = $derived(selectedId ? (preview?.sectionSlots[selectedId] ?? []) : [])
-  const errorCount = $derived(preview?.issues.filter((i) => i.severity === 'error').length ?? 0)
-  const warningCount = $derived(preview?.issues.filter((i) => i.severity === 'warning').length ?? 0)
-  /** The brand tokens the inspected element follows (data-owl-token), as "property: token". */
-  const inspectorTokens = $derived(
-    inspector ? tokenRefs(inspector.tokenRef).map(([p, n]) => `${p}: ${n}`) : [],
-  )
+  const selected = $derived(current.sections.find((s) => s.id === selectedId) ?? null)
+  const selectedIndex = $derived(current.sections.findIndex((s) => s.id === selectedId))
+  const shellSelected = $derived(selectedOwlId !== null && isOwlIdInShell(current, selectedOwlId))
+  const container = $derived(shellCanvasCrumb(current.shell))
+  const backdrop = $derived(shellBackdropCrumb(current.shell))
+  const backdropColor = $derived(shellBackdropBackgroundColor(current.shell) ?? undefined)
+  const slots = $derived(selectedId ? (preview?.sectionSlots[selectedId] ?? []) : [])
 
-  // ─── the doc ────────────────────────────────────────────────────────────────
+  // ─── the email and the way back ─────────────────────────────────────────────
 
-  /** The one way the doc changes: the page hears of it and the preview recompiles. */
-  function setDoc(next: OwlDoc) {
-    currentDoc = next
-    onchange(next)
-    scheduleRecompile()
+  /** Undo keeps whole emails: they are small, and a step back is then always exact. */
+  const past: string[] = []
+  const future: string[] = []
+  const MOST_STEPS = 100
+  let lastStep: string | null = null
+
+  /** The one way the email changes. Changes with the same `step` in a row (typing in one field) are one step back. */
+  function setDoc(next: OwlDoc, step: string | null = null, render = true) {
+    if (step === null || step !== lastStep) {
+      past.push(serializeOwlDoc(current))
+      if (past.length > MOST_STEPS) past.shift()
+    }
+    lastStep = step
+    future.length = 0
+    history = { undo: true, redo: false }
+    current = next
+    onchange(next, 'person')
+    if (render) schedule()
   }
+
+  function travel(from: string[], to: string[]) {
+    finishTyping()
+    const doc = from.pop()
+    if (doc === undefined) return
+    to.push(serializeOwlDoc(current))
+    lastStep = null
+    current = JSON.parse(doc) as OwlDoc
+    history = { undo: past.length > 0, redo: future.length > 0 }
+    if (selectedId && !current.sections.some((s) => s.id === selectedId)) clearSelection()
+    onchange(current, 'person')
+    void recompile().then(refreshInspector)
+  }
+  export const undo = () => travel(past, future)
+  export const redo = () => travel(future, past)
 
   let compileTimer: ReturnType<typeof setTimeout> | null = null
   let compileSeq = 0
-
-  function scheduleRecompile() {
+  function schedule() {
     if (compileTimer) clearTimeout(compileTimer)
-    compileTimer = setTimeout(() => void recompile(), 250)
+    compileTimer = setTimeout(() => void recompile(), 150)
   }
 
-  /** Re-renders the preview now (the page calls it when the subject or test values change). */
-  export async function recompile() {
-    const minted = mintOwlDoc(currentDoc)
-    if (JSON.stringify(minted) !== JSON.stringify(currentDoc)) {
-      currentDoc = minted
-      onchange(minted)
+  /** Renders the email now (the page calls it when the subject or the test values change). */
+  export async function recompile(): Promise<void> {
+    if (compileTimer) clearTimeout(compileTimer)
+    // Every element needs an id to be selectable; the browser gives them.
+    const minted = mintOwlDoc(current)
+    if (serializeOwlDoc(minted) !== serializeOwlDoc(current)) {
+      current = minted
+      onchange(minted, 'editor')
     }
     const mine = ++compileSeq
     const out = await compile(minted)
-    // Only the newest compile may paint the preview (a slow earlier one must not overwrite it).
+    // Only the newest render may paint: a slow earlier one must not overwrite it.
     if (mine !== compileSeq) return
     if (!out.ok) {
       compileError = out.error
       return
     }
     compileError = null
-    if (preview?.html !== out.preview.html) {
-      hoverMarkedEl = null
-      selectedMarkedEl = null
-    }
     preview = out.preview
+    issues = out.preview.issues
+    paint()
   }
 
-  onMount(() => {
-    // Ids are minted in the browser (DOMParser): every element needs one to be selectable.
-    void recompile()
+  // ─── the email on screen ────────────────────────────────────────────────────
 
-    // Hover outlines clear when the pointer leaves the preview or the window loses focus.
-    function clearHover() {
-      if (!hoverMarkedEl) return
-      hoverMarkedEl = null
-      syncPreviewOutlines()
+  const WIDTH: Record<OwlDevice, number> = { desktop: 700, mobile: 390 }
+  /** Only in the editor: what can be typed into looks like it, an emptied text keeps its place. */
+  const EDITOR_CSS = `<style>html,body{height:auto !important;overflow:hidden !important}[contenteditable]{outline:0 !important;cursor:text}[${OWL.slotType}="text"],[${OWL.slot}]:not([${OWL.slotType}]){cursor:text}[${OWL.slot}]:empty::before{content:attr(${OWL.slotLabel}) "…";opacity:.4}img{cursor:pointer}a{cursor:text}</style>`
+  let frame = $state<HTMLIFrameElement | null>(null)
+  let ready = $state(false)
+  let paintedHead = ''
+  let stage = $state(0)
+  let emailHeight = $state(600)
+  const frameWidth = $derived(WIDTH[device])
+  const scale = $derived(stage > 0 ? Math.min(1, stage / frameWidth) : 1)
+
+  /** The least change that makes `a` the same as `b`, so pictures stay loaded and nothing blinks. */
+  function morph(a: Element, b: Element) {
+    for (const n of a.getAttributeNames()) if (!b.hasAttribute(n)) a.removeAttribute(n)
+    for (const n of b.getAttributeNames()) if (a.getAttribute(n) !== b.getAttribute(n)) a.setAttribute(n, b.getAttribute(n)!)
+    // What is already there stays the same element, also when it moved: a picture that is loaded is not loaded again.
+    const there: ChildNode[] = [...a.childNodes]
+    const take = (fits: (n: ChildNode) => boolean) => {
+      const at = there.findIndex(fits)
+      return at < 0 ? null : there.splice(at, 1)[0]!
     }
-    function onDocumentPointerMove(e: PointerEvent) {
-      const scroll = previewScrollEl
-      if (scroll?.contains(e.target as Node)) return
-      if (markedElementAtPoint(e.clientX, e.clientY) !== null) return
-      clearHover()
-    }
-    function onDocumentPointerDown(e: PointerEvent) {
-      if (previewScrollEl?.contains(e.target as Node)) return
-      clearHover()
-    }
-    document.addEventListener('pointermove', onDocumentPointerMove, { passive: true })
-    document.addEventListener('pointerdown', onDocumentPointerDown, { passive: true })
-    window.addEventListener('blur', clearHover)
-    return () => {
-      if (compileTimer) clearTimeout(compileTimer)
-      document.removeEventListener('pointermove', onDocumentPointerMove)
-      document.removeEventListener('pointerdown', onDocumentPointerDown)
-      window.removeEventListener('blur', clearHover)
-    }
-  })
-
-  // ─── preview selection and outlines ─────────────────────────────────────────
-
-  function sectionRootInPreview(sectionId: string): Element | null {
-    if (!previewRoot) return null
-    const idx = currentDoc.sections.findIndex((s) => s.id === sectionId)
-    if (idx < 0) return null
-    return previewRoot.querySelectorAll(`[${OWL.role}="section"]`)[idx] ?? null
-  }
-
-  /** Prefers the selected section when an id appears in more than one fragment. */
-  function sectionIdForOwlId(owlId: string): string | null {
-    if (selectedId && currentDoc.sections.some((s) => s.id === selectedId && s.html.includes(`${OWL.id}="${owlId}"`))) {
-      return selectedId
-    }
-    return findSectionIdForOwlId(currentDoc, owlId)
-  }
-
-  function editHtmlForOwlId(owlId: string): string | null {
-    if (isOwlIdInShell(currentDoc, owlId)) return currentDoc.shell
-    const sectionId = sectionIdForOwlId(owlId)
-    return sectionId ? (currentDoc.sections.find((s) => s.id === sectionId)?.html ?? null) : null
-  }
-
-  function extractForOwlId(owlId: string): InspectorSnapshot | null {
-    if (isOwlIdInShell(currentDoc, owlId)) return extractShellInspector(currentDoc.shell, owlId)
-    const html = editHtmlForOwlId(owlId)
-    return html === null ? null : extractInspector(html, owlId)
-  }
-
-  function previewElForOwlId(owlId: string): HTMLElement | null {
-    if (!previewRoot) return null
-    if (isOwlIdInShell(currentDoc, owlId)) return findPreviewElByOwlId(previewRoot, null, owlId)
-    const sectionId = sectionIdForOwlId(owlId)
-    return findPreviewElByOwlId(previewRoot, sectionId ? sectionRootInPreview(sectionId) : null, owlId)
-  }
-
-  function markedElementAtPoint(x: number, y: number): HTMLElement | null {
-    const iframe = previewIframe
-    const root = previewRoot
-    if (!iframe || !root) return null
-    const rect = iframe.getBoundingClientRect()
-    if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return null
-    const hit = root.ownerDocument.elementFromPoint(x - rect.left, y - rect.top)
-    const marked = hit?.closest(`[${OWL.id}]`) as HTMLElement | null
-    return marked && root.contains(marked) ? marked : null
-  }
-
-  function syncPreviewOutlines() {
-    if (!previewRoot) return
-    if (hoverMarkedEl && !previewRoot.contains(hoverMarkedEl)) hoverMarkedEl = null
-    if (selectedMarkedEl && !previewRoot.contains(selectedMarkedEl)) selectedMarkedEl = null
-    const crumbEl = breadcrumbHoverOwlId ? previewElForOwlId(breadcrumbHoverOwlId) : null
-    const selectedEl = selectedMarkedEl ?? (selectedOwlId ? previewElForOwlId(selectedOwlId) : null)
-    syncInlinePreviewOutlines(previewRoot, { hoverEl: crumbEl ?? hoverMarkedEl, selectedEl })
-  }
-
-  /** The iframe (re)loaded a new render: wire its events and repaint the outlines. */
-  function handlePreviewLoad() {
-    const frameDoc = previewIframe?.contentDocument
-    if (!frameDoc?.body) return
-    previewRoot = frameDoc.body
-    frameDoc.addEventListener('mouseover', handleFrameMouseOver, { passive: true })
-    frameDoc.addEventListener('click', handlePreviewClick)
-    syncPreviewOutlines()
-  }
-
-  function handleFrameMouseOver(e: MouseEvent) {
-    const root = previewRoot
-    const target = e.target as Element | null
-    if (!root || !target || typeof target.closest !== 'function' || !root.contains(target)) return
-    const marked = target.closest(`[${OWL.id}]`) as HTMLElement | null
-    if (!marked || !root.contains(marked) || hoverMarkedEl === marked) return
-    hoverMarkedEl = marked
-    syncPreviewOutlines()
-  }
-
-  function handlePreviewClick(e: MouseEvent) {
-    const root = previewRoot
-    const target = e.target as Element | null
-    if (!root || !target || typeof target.closest !== 'function' || !root.contains(target)) return
-    const marked = target.closest(`[${OWL.id}]`) as HTMLElement | null
-    if (!marked || !root.contains(marked)) return
-    // A click selects; links in the preview never navigate.
-    e.preventDefault()
-    e.stopPropagation()
-    const owlId = marked.getAttribute(OWL.id)!
-    let sectionId: string | null = null
-    if (!isOwlIdInShell(currentDoc, owlId)) {
-      const sectionRoot = marked.closest(`[${OWL.role}="section"]`)
-      if (sectionRoot && root.contains(sectionRoot)) {
-        const idx = [...root.querySelectorAll(`[${OWL.role}="section"]`)].indexOf(sectionRoot)
-        if (idx >= 0) sectionId = currentDoc.sections[idx]?.id ?? null
-      }
-    }
-    selectOwlId(owlId, sectionId, marked)
-  }
-
-  function afterSelection() {
-    refreshInspector()
-    void tick().then(() => {
-      hoverMarkedEl = null
-      breadcrumbHoverOwlId = null
-      syncPreviewOutlines()
-      if (selectedOwlId) previewElForOwlId(selectedOwlId)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
+    const wanted = [...b.childNodes]
+    const same = wanted.map((to) => take((n) => n.isEqualNode(to)))
+    const next = wanted.map((to, i) => {
+      if (same[i]) return same[i]
+      const from = to.nodeType === 1 ? take((n) => n.nodeName === to.nodeName) : null
+      if (!from) return a.ownerDocument.importNode(to, true)
+      morph(from as Element, to as Element)
+      return from
     })
+    if (next.length !== a.childNodes.length || next.some((n, i) => n !== a.childNodes[i])) a.replaceChildren(...next)
   }
 
-  function selectOwlId(owlId: string, sectionId?: string | null, el?: HTMLElement | null) {
-    selectedOwlId = owlId
-    selectedMarkedEl = el ?? null
-    if (isOwlIdInShell(currentDoc, owlId)) selectedId = null
-    else selectedId = sectionId ?? findSectionIdForOwlId(currentDoc, owlId) ?? selectedId
-    afterSelection()
-  }
-
-  function selectShellPart(owlId: string | undefined) {
-    if (!owlId) return
-    selectedOwlId = owlId
-    selectedMarkedEl = null
-    selectedId = null
-    afterSelection()
-  }
-
-  function selectSection(section: OwlSection) {
-    selectedId = section.id
-    selectedOwlId = null
-    selectedMarkedEl = null
-    afterSelection()
-  }
-
-  function clearSelection() {
-    selectedOwlId = null
-    selectedMarkedEl = null
-    breadcrumbHoverOwlId = null
-    refreshInspector()
-    syncPreviewOutlines()
-  }
-
-  function setBreadcrumbHover(owlId: string | null) {
-    breadcrumbHoverOwlId = owlId
-    syncPreviewOutlines()
-  }
-
-  function handleIssueClick(issue: OwlIssue) {
-    if (issue.owlId) selectOwlId(issue.owlId)
-  }
-
-  // ─── the inspector ──────────────────────────────────────────────────────────
-
-  function slotTextOf(snap: InspectorSnapshot): string {
-    const value = currentDoc.slotValues[snap.owlId] ?? (snap.slotName ? currentDoc.slotValues[snap.slotName] : undefined)
-    return typeof value === 'string' ? value : snap.textContent
-  }
-
-  function isTextSlot(snap: InspectorSnapshot | null): boolean {
-    return Boolean(snap?.slotName) && (!snap?.slotType || snap.slotType === 'text')
-  }
-
-  /** Reads the selected element back into the inspector fields (after a selection or an edit). */
-  function refreshInspector() {
-    const snap = selectedOwlId ? extractForOwlId(selectedOwlId) : null
-    inspector = snap
-    if (!snap || !selectedOwlId || editHtmlForOwlId(selectedOwlId) === null) {
-      editOwlId = null
-      textDraft = ''
-      return
+  function paint() {
+    const doc = frame?.contentDocument
+    // While someone types, the email under the cursor stays as it is.
+    if (!doc?.body || !ready || !preview || typing) return
+    const next = new DOMParser().parseFromString(preview.html, 'text/html')
+    const head = next.head.innerHTML + EDITOR_CSS
+    if (head !== paintedHead) {
+      doc.head.innerHTML = head
+      paintedHead = head
     }
-    editOwlId = selectedOwlId
-    styleRows = snap.styleRows.map((r) => ({ ...r }))
-    attrRows = snap.attrRows.map((r) => ({ ...r }))
-    textDraft = isTextSlot(snap) ? slotTextOf(snap) : snap.textContent
-    rawHtmlDraft = snap.rawHtml
+    morph(doc.body, next.body)
+    for (const img of doc.images) if (!img.complete) img.addEventListener('load', measure, { once: true })
+    measure()
   }
 
-  function applyToOwlId(owlId: string, patch: InspectorPatch) {
-    if (isOwlIdInShell(currentDoc, owlId)) {
-      // A container background edit cascades: section fills matching the OLD container
-      // surface are removed so the new colour shows through everywhere.
-      const wasContainer = emailContainer !== null && emailContainer.owlId === owlId
-      const oldColors =
-        wasContainer && patch.styleRows?.some((r) => r.prop.trim().toLowerCase() === 'background-color')
-          ? shellCanvasColorSet(currentDoc.shell, owlId)
+  function measure() {
+    const body = frame?.contentDocument?.body
+    if (!body) return
+    const height = Math.max(120, Math.ceil(body.getBoundingClientRect().height))
+    const grew = height !== emailHeight
+    emailHeight = height
+    draw()
+    if (grew && performance.now() < showing) void tick().then(() => mark?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
+  }
+
+  let hoverBox = $state.raw<Box | null>(null)
+  let sectionBox = $state.raw<Box | null>(null)
+  let partBox = $state.raw<Box | null>(null)
+  let hovered: Element | null = null
+  /** An element pointed at in "Styles and HTML". */
+  let pointedAt: string | null = null
+
+  const boxOf = (el: Element | null | undefined): Box | null => {
+    if (!el?.isConnected) return null
+    const r = el.getBoundingClientRect()
+    return r.width === 0 && r.height === 0 ? null : { x: r.left, y: r.top, w: r.width, h: r.height }
+  }
+  const roots = () => [...(frame?.contentDocument?.querySelectorAll(`[${OWL.role}="section"]`) ?? [])]
+  const rootOf = (sectionId: string | null) => (sectionId ? (roots()[current.sections.findIndex((s) => s.id === sectionId)] ?? null) : null)
+  function elementOf(owlId: string | null): Element | null {
+    const body = frame?.contentDocument?.body
+    if (!body || !owlId) return null
+    return findPreviewElByOwlId(body, isOwlIdInShell(current, owlId) ? null : rootOf(selectedId), owlId)
+  }
+
+  function draw() {
+    sectionBox = boxOf(rootOf(selectedId))
+    partBox = boxOf(typing?.el ?? elementOf(pointedAt ?? selectedOwlId))
+    hoverBox = boxOf(hovered)
+  }
+
+  function framed() {
+    const doc = frame?.contentDocument
+    if (!doc) return
+    ready = true
+    doc.addEventListener('mousemove', (e) => {
+      const target = e.target as Element
+      const root = target.closest?.(`[${OWL.role}="section"]`) ?? null
+      const next = canEdit ? (textHostOf(target) ?? target.closest('img') ?? root) : null
+      if (next === hovered) return
+      hovered = next
+      hoverBox = boxOf(next)
+    })
+    doc.addEventListener('mouseleave', leave)
+    doc.addEventListener('dragstart', (e) => e.preventDefault())
+    doc.addEventListener('submit', (e) => e.preventDefault())
+    doc.addEventListener('click', clicked)
+    doc.addEventListener('keydown', keys)
+    new ResizeObserver(measure).observe(doc.body)
+    void doc.fonts?.ready.then(measure)
+    paint()
+  }
+  function leave() {
+    hovered = null
+    hoverBox = null
+  }
+
+  /** A click says what is meant: a text is typed into, a picture or a section is selected; nothing ever navigates. */
+  function clicked(e: MouseEvent) {
+    e.preventDefault()
+    const target = e.target as Element
+    if (!canEdit || typing?.el.contains(target)) return
+    const marked = target.closest?.(`[${OWL.id}]`)
+    if (!marked) return clearSelection()
+    const root = target.closest(`[${OWL.role}="section"]`)
+    const section = root ? current.sections[roots().indexOf(root)] : undefined
+    const host = textHostOf(target)
+    const owlId = (host ?? marked).getAttribute(OWL.id)!
+    if (!section && !host && (owlId === container?.owlId || owlId === backdrop?.owlId || marked.tagName !== 'IMG')) return clearSelection()
+    choose(section?.id ?? null, owlId)
+    if (host) type(host, { x: e.clientX, y: e.clientY })
+  }
+
+  function keys(e: KeyboardEvent) {
+    if (!canEdit || e.defaultPrevented) return
+    const to = e.target as HTMLElement | null
+    // A field has its own way back.
+    if (to && (to.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(to.tagName))) return
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault()
+      if (e.shiftKey) redo()
+      else undo()
+    } else if (e.key === 'Escape' && (selectedId || selectedOwlId)) clearSelection()
+  }
+
+  // ─── selecting ──────────────────────────────────────────────────────────────
+
+  let inspector = $state<{ refresh: () => void } | null>(null)
+  const refreshInspector = () => inspector?.refresh()
+
+  function choose(sectionId: string | null, owlId: string | null) {
+    if (sectionId !== selectedId || owlId !== selectedOwlId) lastStep = null
+    selectedId = sectionId
+    selectedOwlId = owlId
+    pointedAt = null
+    draw()
+  }
+  export function clearSelection() {
+    finishTyping()
+    choose(null, null)
+  }
+  let mark = $state<HTMLElement | null>(null)
+  /** Until then a picture that finishes loading may still move what is being shown. */
+  let showing = 0
+  async function chooseAndShow(sectionId: string | null, owlId: string | null) {
+    choose(sectionId, owlId)
+    await tick()
+    mark?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    showing = performance.now() + 1000
+  }
+  /** Goes to a place in the email (a finding of the check before sending, a compiler issue). */
+  export function show(at: { sectionId?: string | null; owlId: string | null }) {
+    finishTyping()
+    const sectionId = at.sectionId ?? (at.owlId ? findSectionIdForOwlId(current, at.owlId) : null)
+    void chooseAndShow(sectionId, at.owlId)
+  }
+  /** The two surfaces around the sections: their colours are under "Styles and HTML". */
+  export function selectSurface(which: 'container' | 'backdrop') {
+    const crumb = which === 'container' ? container : backdrop
+    if (!crumb) return
+    byHand = true
+    choose(null, crumb.owlId)
+  }
+
+  function read(owlId: string | null): InspectorSnapshot | null {
+    if (!owlId) return null
+    if (isOwlIdInShell(current, owlId)) return extractShellInspector(current.shell, owlId)
+    const section = sectionWith(owlId)
+    return section ? extractInspector(section.html, owlId) : null
+  }
+  /** The selected section first: an id can be in more than one. */
+  function sectionWith(owlId: string): OwlSection | null {
+    if (selected?.html.includes(`${OWL.id}="${owlId}"`)) return selected
+    const id = findSectionIdForOwlId(current, owlId)
+    return current.sections.find((s) => s.id === id) ?? null
+  }
+
+  // ─── changing an element ────────────────────────────────────────────────────
+
+  function patchElement(owlId: string, patch: InspectorPatch, step: string | null = null, render = true) {
+    if (isOwlIdInShell(current, owlId)) {
+      // Another container colour: section fills that only repeated the old one go, so the new one shows everywhere.
+      const old =
+        container?.owlId === owlId && patch.styleRows?.some((r) => r.prop.trim().toLowerCase() === 'background-color')
+          ? shellCanvasColorSet(current.shell, owlId)
           : null
-      const nextShell = applyShellInspectorPatch(currentDoc.shell, owlId, patch)
-      if (nextShell === null) return
-      let next = updateShellHtml(currentDoc, nextShell)
-      if (oldColors) {
-        next = { ...next, sections: next.sections.map((s) => ({ ...s, html: stripSectionBackgroundColors(s.html, oldColors) })) }
-      }
-      setDoc(next)
-      refreshInspector()
+      const shell = applyShellInspectorPatch(current.shell, owlId, patch)
+      if (shell === null) return
+      const next = updateShellHtml(current, shell)
+      setDoc(old ? { ...next, sections: next.sections.map((s) => ({ ...s, html: stripSectionBackgroundColors(s.html, old) })) } : next, step, render)
       return
     }
-    const sectionId = sectionIdForOwlId(owlId)
-    const section = sectionId ? currentDoc.sections.find((s) => s.id === sectionId) : null
-    if (!section) return
-    const nextHtml = applyInspectorPatch(section.html, owlId, patch)
-    if (nextHtml === null) return
-    setDoc(updateSectionHtml(currentDoc, section.id, nextHtml))
+    const section = sectionWith(owlId)
+    const html = section ? applyInspectorPatch(section.html, owlId, patch) : null
+    if (section && html !== null) setDoc(updateSectionHtml(current, section.id, html), step, render)
+  }
+  function patchByHand(owlId: string, patch: InspectorPatch) {
+    patchElement(owlId, patch)
     refreshInspector()
   }
 
-  function applyStyleRows() {
-    if (editOwlId) applyToOwlId(editOwlId, { styleRows })
+  /** Sets (or, with null, clears) a content field, per element, so two copies of a section stay independent. */
+  function setSlot(owlId: string, value: string | boolean | null, step: string | null = `slot:${owlId}`, render = true) {
+    const slotValues = { ...current.slotValues }
+    if (value === null) delete slotValues[owlId]
+    else slotValues[owlId] = value
+    setDoc({ ...current, slotValues }, step, render)
   }
-
-  function applyAttrRows() {
-    if (editOwlId) applyToOwlId(editOwlId, { attrRows })
-  }
-
-  function applyTextDraft() {
-    if (!editOwlId) return
-    if (inspector && isTextSlot(inspector)) {
-      setSlot(inspector.owlId, textDraft)
-      return
-    }
-    applyToOwlId(editOwlId, { textContent: textDraft })
-  }
-
-  function applyRawHtml() {
-    if (selectedOwlId) applyToOwlId(selectedOwlId, { rawHtml: rawHtmlDraft })
-  }
-
-  /** The brand value a new colour style starts from. */
-  function prefillStyleValue(prop: string): string {
-    const p = prop.trim().toLowerCase()
-    if (p === 'color') return brandTokens.foreground ?? ''
-    if (p === 'background-color') return brandTokens.surface ?? ''
-    if (p === 'border-color' || p === 'outline-color') return brandTokens.border ?? ''
-    return ''
-  }
-
-  function colorOptionsForProp(prop: string): BrandColorOption[] {
-    return orderColorOptions(colorOptions, prefillStyleValue(prop))
-  }
-
-  function handleStylePropChange(row: StyleRow) {
-    if (isColorStyleProp(row.prop)) row.value = prefillStyleValue(row.prop)
-    applyStyleRows()
-  }
-
-  function addStyleRow() {
-    const prop = nextStylePropertyToAdd(styleRows)
-    styleRows = [...styleRows, { prop, value: prefillStyleValue(prop) }]
-  }
-
-  function removeStyleRow(index: number) {
-    styleRows = styleRows.filter((_, j) => j !== index)
-    applyStyleRows()
-  }
-
-  function addAttrRow() {
-    const suggested = suggestedAttributes(inspector?.tag ?? 'td').find((a) => !attrRows.some((r) => r.name === a))
-    attrRows = [...attrRows, { name: suggested ?? '', value: '' }]
-  }
-
-  function removeAttrRow(index: number) {
-    attrRows = attrRows.filter((_, j) => j !== index)
-    applyAttrRows()
-  }
-
-  /**
-   * Removes baked-in section backgrounds (white, the container colour or its pin colour) so
-   * sections take the container background again; authored surfaces like buttons stay.
-   */
-  function clearSectionBackgrounds() {
-    if (!emailContainer) return
-    const colors = shellCanvasColorSet(currentDoc.shell, emailContainer.owlId)
-    setDoc({ ...currentDoc, sections: currentDoc.sections.map((s) => ({ ...s, html: stripSectionBackgroundColors(s.html, colors) })) })
+  function setAttribute(owlId: string, attribute: string, value: string) {
+    const rows = read(owlId)?.attrRows
+    if (!rows) return
+    patchElement(owlId, { attrRows: rows.some((r) => r.name === attribute) ? rows.map((r) => (r.name === attribute ? { ...r, value } : r)) : [...rows, { name: attribute, value }] }, `${attribute}:${owlId}`)
     refreshInspector()
   }
-
-  // ─── slots ──────────────────────────────────────────────────────────────────
-
-  function slotValue(slot: OwlSlot): string | boolean | undefined {
-    return currentDoc.slotValues[slot.owlId] ?? currentDoc.slotValues[slot.name]
+  export function setPreheader(value: string) {
+    setDoc({ ...current, preheader: value }, 'preheader')
   }
 
-  /** Sets (or, with null, clears) a slot value — per element id, so two copies of a section stay independent. */
-  function setSlot(key: string, value: string | boolean | null) {
-    const values = { ...currentDoc.slotValues }
-    if (value === null) delete values[key]
-    else values[key] = value
-    setDoc({ ...currentDoc, slotValues: values })
+  // ─── typing in the email ────────────────────────────────────────────────────
+
+  let typing = $state.raw<TextEdit | null>(null)
+
+  function type(host: HTMLElement, point?: { x: number; y: number }) {
+    const owlId = host.getAttribute(OWL.id)!
+    const inShell = isOwlIdInShell(current, owlId)
+    const own = elementInnerHtml(inShell ? current.shell : (sectionWith(owlId)?.html ?? ''), owlId, inShell)
+    if (own === null) return
+    const slot = host.getAttribute(OWL.slot)
+    const value = slot ? (current.slotValues[owlId] ?? current.slotValues[slot]) : undefined
+    const step = `typing:${owlId}:${past.length}`
+    let timer: ReturnType<typeof setTimeout> | null = null
+    let kept = false
+    const keep = (r: TextEditResult) => {
+      kept = true
+      if (slot) setSlot(owlId, r.markdown, step, false)
+      else patchElement(owlId, { innerHtml: r.html }, step, false)
+    }
+    typing = editText(host, {
+      source: slot ? editableSource(host.tagName, own, typeof value === 'string' ? value : undefined) : own,
+      point,
+      oninput: () => {
+        ontyping?.()
+        measure()
+        if (timer) clearTimeout(timer)
+        // The email follows while someone types, so nothing is lost if the window closes.
+        timer = setTimeout(() => typing && keep(typing.read()), 500)
+      },
+      onlink: openLink,
+      onend: (r) => {
+        if (timer) clearTimeout(timer)
+        typing = null
+        linking = false
+        if (r.changed || kept) {
+          keep(r)
+          void recompile().then(refreshInspector)
+        } else paint()
+        draw()
+      },
+    })
+    draw()
+  }
+  export function finishTyping() {
+    typing?.finish()
   }
 
-  function setPreheader(value: string) {
-    setDoc({ ...currentDoc, preheader: value })
+  let linking = $state(false)
+  let linkHref = $state('')
+  function openLink() {
+    if (!typing) return
+    linkHref = typing.linkAtCursor()
+    typing.hold(true)
+    linking = true
+  }
+  function closeLink(apply: boolean) {
+    if (!linking) return
+    linking = false
+    if (apply) typing?.link(linkHref.trim())
+    else typing?.resume()
+    typing?.hold(false)
   }
 
   // ─── sections ───────────────────────────────────────────────────────────────
 
-  function nextFreeIds(): { reserved: Set<string>; max: number } {
+  function freeIds(): { reserved: Set<string>; max: number } {
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a local id scan, never rendered
     const reserved = new Set<string>()
-    for (const html of [currentDoc.shell, ...currentDoc.sections.map((s) => s.html)]) {
+    for (const html of [current.shell, ...current.sections.map((s) => s.html)])
       for (const match of html.matchAll(new RegExp(`${OWL.id}="(w\\d+)"`, 'g'))) reserved.add(match[1]!)
-    }
-    let max = 0
-    for (const id of reserved) max = Math.max(max, Number(id.slice(1)) || 0)
-    return { reserved, max }
+    return { reserved, max: Math.max(0, ...[...reserved].map((id) => Number(id.slice(1)) || 0)) }
   }
 
-  function addSection(starter: OwlStudioSection) {
-    const { reserved, max } = nextFreeIds()
-    const section = { id: newSectionId(), key: starter.key, label: starter.name, html: mintOwlIdsInFragment(starter.html, max, reserved) }
-    setDoc({ ...currentDoc, sections: [...currentDoc.sections, section] })
-    addOpen = false
-    selectSection(section)
+  let adding = $state<{ at: number } | null>(null)
+  async function insert(section: OwlSection, at: number) {
+    finishTyping()
+    const sections = [...current.sections]
+    sections.splice(at, 0, section)
+    setDoc({ ...current, sections })
+    await recompile()
+    await chooseAndShow(section.id, null)
+  }
+  /** Under the selected section, else at the end. */
+  function add(starter: OwlStudioSection) {
+    const at = adding?.at ?? (selectedIndex >= 0 ? selectedIndex + 1 : current.sections.length)
+    adding = null
+    const { reserved, max } = freeIds()
+    void insert({ id: newSectionId(), key: starter.key, label: starter.name, html: mintOwlIdsInFragment(starter.html, max, reserved) }, at)
   }
 
-  function duplicateSection(section: OwlSection) {
-    const idx = currentDoc.sections.findIndex((s) => s.id === section.id)
-    const { reserved, max } = nextFreeIds()
-    const copy = {
-      ...section,
-      id: newSectionId(),
-      label: m.email_owl_copy_of({ label: section.label }),
-      html: mintOwlIdsInFragment(section.html, max, reserved),
-    }
-    const sections = [...currentDoc.sections]
-    sections.splice(idx + 1, 0, copy)
-    setDoc({ ...currentDoc, sections })
-    selectSection(copy)
+  /** A copy has its own ids, so its texts are its own too: the values the original has go along. */
+  function duplicate(id: string) {
+    finishTyping()
+    const section = current.sections.find((s) => s.id === id)
+    if (!section) return
+    const { reserved, max } = freeIds()
+    const html = mintOwlIdsInFragment(section.html, max, reserved)
+    const ids = (h: string) => [...h.matchAll(new RegExp(`${OWL.id}="([^"]+)"`, 'g'))].map((x) => x[1]!)
+    const to = ids(html)
+    const slotValues = { ...current.slotValues }
+    for (const [i, id] of ids(section.html).entries()) if (current.slotValues[id] !== undefined && to[i]) slotValues[to[i]] = current.slotValues[id]
+    const copy = { ...section, id: newSectionId(), label: m.email_owl_copy_of({ label: section.label }), html }
+    current = { ...current, slotValues }
+    void insert(copy, current.sections.indexOf(section) + 1)
   }
 
-  function removeSection(id: string) {
-    const idx = currentDoc.sections.findIndex((s) => s.id === id)
-    const sections = currentDoc.sections.filter((s) => s.id !== id)
-    if (renamingSectionId === id) cancelRename()
-    setDoc({ ...currentDoc, sections })
-    if (selectedId === id) {
-      selectedId = sections.length > 0 ? sections[Math.max(0, idx - 1)]!.id : null
-      selectedOwlId = null
-      selectedMarkedEl = null
-      refreshInspector()
-    }
+  function remove(section: OwlSection) {
+    finishTyping()
+    setDoc({ ...current, sections: current.sections.filter((s) => s.id !== section.id) })
+    choose(null, null)
   }
 
-  function moveSection(id: string, dir: -1 | 1) {
-    const idx = currentDoc.sections.findIndex((s) => s.id === id)
-    const to = idx + dir
-    if (idx < 0 || to < 0 || to >= currentDoc.sections.length) return
-    const sections = [...currentDoc.sections]
-    const [moved] = sections.splice(idx, 1)
-    sections.splice(to, 0, moved!)
-    setDoc({ ...currentDoc, sections })
+  async function move(section: OwlSection, by: -1 | 1) {
+    finishTyping()
+    const from = current.sections.findIndex((s) => s.id === section.id)
+    const to = from + by
+    if (from < 0 || to < 0 || to >= current.sections.length) return
+    const sections = [...current.sections]
+    sections.splice(to, 0, ...sections.splice(from, 1))
+    setDoc({ ...current, sections })
+    await recompile()
+    await chooseAndShow(section.id, null)
   }
 
-  function startRename(section: OwlSection) {
-    renamingSectionId = section.id
-    renameDraft = section.label
-    selectSection(section)
-    void tick().then(() => {
-      renameInputEl?.focus()
-      renameInputEl?.select()
-    })
+  function rename(section: OwlSection, label: string) {
+    if (!label.trim()) return
+    setDoc({ ...current, sections: current.sections.map((s) => (s.id === section.id ? { ...s, label: label.trim() } : s)) }, `name:${section.id}`)
   }
 
-  function cancelRename() {
-    renamingSectionId = null
-    renameDraft = ''
+  function setGround(ground: Ground) {
+    finishTyping()
+    if (!selected) return
+    setDoc(updateSectionHtml(current, selected.id, withGround(selected.html, ground, brandTokens)))
+    refreshInspector()
   }
 
-  function commitRename() {
-    const id = renamingSectionId
-    if (!id) return
-    const label = renameDraft.trim()
-    cancelRename()
-    if (!label) return
-    setDoc({ ...currentDoc, sections: currentDoc.sections.map((s) => (s.id === id ? { ...s, label } : s)) })
+  function clearSectionBackgrounds() {
+    if (!container) return
+    const colors = shellCanvasColorSet(current.shell, container.owlId)
+    setDoc({ ...current, sections: current.sections.map((s) => ({ ...s, html: stripSectionBackgroundColors(s.html, colors) })) })
   }
 
-  // ─── assets, saved sections, AI ────────────────────────────────────────────
-
-  function assetUploaded(asset: OwlStudioAsset) {
+  function uploaded(asset: OwlStudioAsset) {
     if (!assetList.some((a) => a.id === asset.id)) assetList = [asset, ...assetList]
   }
 
-  /** The saved section a section was taken from (its key is the saved section's id). */
-  function savedOf(section: OwlSection): OwlStudioSection | null {
-    return savedSections.find((s) => s.key === section.key) ?? null
-  }
+  // ─── keeping a section for other emails ─────────────────────────────────────
+
+  let saving = $state<OwlSection | null>(null)
+  let saveName = $state('')
+  let saveDescription = $state('')
+  let saveBusy = $state(false)
+  let saveError = $state<string | null>(null)
+  let saveNotice = $state<string | null>(null)
+  const savedOf = (section: OwlSection) => savedSections.find((s) => s.key === section.key) ?? null
 
   function openSave(section: OwlSection) {
+    finishTyping()
     const linked = savedOf(section)
-    saveTarget = section
+    saving = current.sections.find((s) => s.id === section.id) ?? section
     saveName = linked?.name ?? section.label
     saveDescription = linked?.description ?? ''
     saveError = null
+    saveNotice = null
   }
-
   async function runSave() {
-    const section = saveTarget
+    const section = saving
     if (!section || !saveSection) return
     if (!saveName.trim()) {
       saveError = m.email_section_name_required()
@@ -665,7 +625,7 @@
     saveBusy = true
     saveError = null
     const linked = savedOf(section)
-    const out = await saveSection({ ...(linked ? { id: linked.key } : {}), name: saveName.trim(), description: saveDescription.trim(), html: section.html })
+    const out = await saveSection({ ...(linked ? { id: linked.key } : {}), name: saveName.trim(), description: saveDescription.trim(), html: withSlotValues(section.html, current.slotValues) })
     saveBusy = false
     if (!out.ok) {
       saveError = out.error
@@ -673,589 +633,341 @@
     }
     const entry = out.section
     savedSections = savedSections.some((s) => s.key === entry.key) ? savedSections.map((s) => (s.key === entry.key ? entry : s)) : [entry, ...savedSections]
-    // The email's section now comes from the saved one (so a later change can be reapplied to it).
-    setDoc({ ...currentDoc, sections: currentDoc.sections.map((s) => (s.id === section.id ? { ...s, key: entry.key, label: entry.name } : s)) })
+    // This email's section now comes from the saved one, so a later change can be reapplied to it.
+    setDoc({ ...current, sections: current.sections.map((s) => (s.id === section.id ? { ...s, key: entry.key, label: entry.name } : s)) })
     saveNotice = linked ? m.email_section_updated({ name: entry.name }) : m.email_section_saved({ name: entry.name })
-    saveTarget = null
+    saving = null
   }
 
-  /** A finished AI run: the changed email replaces the doc (unsaved), the selection follows. */
+  // ─── changing it in words ───────────────────────────────────────────────────
+
+  let aiTarget = $state<OwlAiTarget | null>(null)
+  let words = $state('')
+  let aiBusy = $state(false)
+  let aiStatus = $state('')
+  let aiFailure = $state<string | null>(null)
+  let abort: AbortController | null = null
+
+  /** A finished AI run replaces the email; undo brings the one before back. */
   function applyAi(result: OwlAiResult) {
-    const target = aiTarget
     setDoc(result.doc)
-    if (result.subject && onsubject) onsubject(result.subject)
-    if (target?.kind === 'section' && result.doc.sections.some((s) => s.id === target.sectionId)) {
-      selectedId = target.sectionId
-    } else if (target?.kind !== 'element' || !selectedId || !result.doc.sections.some((s) => s.id === selectedId)) {
-      selectedId = result.doc.sections[0]?.id ?? null
-    }
-    selectedOwlId = target?.kind === 'element' && result.doc.shell.concat(...result.doc.sections.map((s) => s.html)).includes(`${OWL.id}="${target.owlId}"`) ? target.owlId : null
-    selectedMarkedEl = null
+    if (result.subject) onsubject?.(result.subject)
+    if (selectedId && !result.doc.sections.some((s) => s.id === selectedId)) choose(null, null)
+    else if (selectedOwlId && !serializeOwlDoc(result.doc).includes(selectedOwlId)) choose(selectedId, null)
     refreshInspector()
   }
 
-  /** The image an <img> shows: its slot value, else its src attribute. */
-  function imageSrcOf(snap: InspectorSnapshot): string {
-    if (snap.slotName) {
-      const v = currentDoc.slotValues[snap.owlId] ?? currentDoc.slotValues[snap.slotName]
-      if (typeof v === 'string') return v
-    }
-    return snap.attrRows.find((r) => r.name === 'src')?.value ?? ''
-  }
-
-  function setImageSrc(snap: InspectorSnapshot, src: string) {
-    if (snap.slotName && snap.slotType === 'image') {
-      setSlot(snap.owlId, src)
-      refreshInspector()
+  async function ask(mode: 'compose' | 'edit', text: string, pictures?: string[]) {
+    if (!aiEndpoint || aiBusy) return
+    finishTyping()
+    const endpoint = aiEndpoint
+    aiBusy = true
+    aiFailure = null
+    aiStatus = m.email_ai_starting()
+    abort = new AbortController()
+    const out = await runOwlAi({
+      endpoint,
+      mode,
+      signal: abort.signal,
+      body:
+        mode === 'compose'
+          ? { name, subject, description: text, ...(pictures?.length ? { pictures } : {}) }
+          : { doc: serializeOwlDoc(current), instruction: text, name, subject, description, ...(selectedId ? { sectionId: selectedId } : {}) },
+      onstatus: (s) => (aiStatus = s),
+    })
+    aiBusy = false
+    abort = null
+    if (out.kind === 'failed') {
+      aiFailure = out.message
+      aiStatus = ''
+      words = text
       return
     }
-    const rows = attrRows.some((r) => r.name === 'src') ? attrRows.map((r) => (r.name === 'src' ? { ...r, value: src } : r)) : [...attrRows, { name: 'src', value: src }]
-    attrRows = rows
-    applyToOwlId(snap.owlId, { attrRows: rows })
+    if (out.kind === 'stopped') {
+      aiStatus = out.message
+      words = text
+      return
+    }
+    words = ''
+    applyAi({ doc: out.doc, subject: out.subject })
+    aiStatus = `${mode === 'compose' ? m.email_say_done_compose() : m.email_say_done()}${out.ignored.length ? ` ${m.email_ai_left_out({ items: out.ignored.join(', ') })}` : ''}`
+    if (out.sessionId) void endOwlAiSession(endpoint, out.sessionId)
   }
-
-  /** A section's rendered root as a document for its thumbnail (sandboxed iframe, scaled). */
-  function thumbDoc(sectionId: string): string {
-    const html = preview?.sectionHtml[sectionId]
-    return html ? `<!DOCTYPE html><html><body style="margin:0;background:#fff">${html}</body></html>` : ''
+  function say() {
+    const text = words.trim()
+    if (text) void ask(current.sections.length === 0 ? 'compose' : 'edit', text)
   }
+  let byHand = $state(false)
 
-  const iconButton = 'text-muted-foreground disabled:opacity-30'
+  onMount(() => {
+    if (stage > 0 && stage < 480) device = 'mobile'
+    void recompile()
+    if (startWith) {
+      words = startWith.description
+      void ask('compose', startWith.description, startWith.pictures)
+    }
+    document.addEventListener('keydown', keys)
+    return () => {
+      if (compileTimer) clearTimeout(compileTimer)
+      abort?.abort()
+      document.removeEventListener('keydown', keys)
+    }
+  })
+
+  const place = (b: Box, grow = 0) => `left:${b.x * scale - grow}px;top:${b.y * scale - grow}px;width:${b.w * scale + grow * 2}px;height:${b.h * scale + grow * 2}px`
+  /** A press on a tool must not take the cursor out of the text. */
+  const keepCursor = (e: Event) => e.preventDefault()
 </script>
 
-<div class="grid gap-4 @5xl:grid-cols-[260px_minmax(0,1fr)_320px] @5xl:items-start" data-testid="owl-studio">
-  <!-- Sections -->
-  <section
-    class="rounded-lg border border-border p-3 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto"
-    aria-labelledby="owl-sections-heading"
-  >
-    <div class="mb-2 flex items-center justify-between gap-2">
-      <Heading level={3} as="h2" id="owl-sections-heading" class="flex items-center gap-2">
-        <Layers class="size-4 text-muted-foreground" />
-        {m.email_owl_sections()}
-      </Heading>
-      <div class="flex items-center gap-1">
-        {#if aiEndpoint && canEdit}
-          <Button variant="outline" onclick={() => (aiTarget = { kind: 'email' })} title={m.email_ai_open_email()} data-testid="owl-ai">
-            <Sparkles />
-            {m.email_ai_button()}
-          </Button>
-        {/if}
-        <Button variant="outline" onclick={() => (addOpen = !addOpen)} aria-expanded={addOpen} data-testid="owl-add">
-          <Plus />
-          {m.email_owl_add()}
-        </Button>
-      </div>
-    </div>
-    {#if saveNotice}<p class="mb-2 text-xs text-muted-foreground" role="status" data-testid="owl-section-saved">{saveNotice}</p>{/if}
+<div class="flex min-h-0 flex-1 flex-col overflow-y-auto @3xl:flex-row @3xl:overflow-hidden" data-testid="owl-studio">
+  {#if canEdit}
+    <aside class="hidden w-60 shrink-0 overflow-y-auto border-r border-border px-4 pt-4 pb-8 @6xl:block" aria-label={m.email_owl_sections()} inert={aiBusy}>
+      <SectionLibrary {library} saved={savedSections} {look} onpick={add} />
+    </aside>
+  {/if}
 
-    {#if addOpen}
-      <div class="mb-3 max-h-72 space-y-0.5 overflow-auto rounded-md border border-border p-1.5" data-testid="owl-library">
-        {#if savedSections.length > 0}
-          <p class="px-1.5 py-1 text-xs font-medium text-muted-foreground">{m.email_owl_saved_sections()}</p>
-          {#each savedSections as saved (saved.key)}
-            <Item.Root size="xs">
-              {#snippet child({ props })}
-                <button {...props} type="button" onclick={() => addSection(saved)} data-testid={`owl-saved-${saved.key}`}>
-                  <Item.Content class="text-left">
-                    <Item.Title>{saved.name}</Item.Title>
-                    {#if saved.description}<Item.Description>{saved.description}</Item.Description>{/if}
-                  </Item.Content>
-                </button>
-              {/snippet}
-            </Item.Root>
-          {/each}
-        {/if}
-        <p class="px-1.5 py-1 text-xs font-medium text-muted-foreground">{m.email_owl_library()}</p>
-        {#each library as starter (starter.key)}
-          <Item.Root size="xs">
-            {#snippet child({ props })}
-              <button {...props} type="button" onclick={() => addSection(starter)} data-testid={`owl-library-${starter.key}`}>
-                <Item.Content class="text-left">
-                  <Item.Title>{starter.name}</Item.Title>
-                  {#if starter.description}<Item.Description>{starter.description}</Item.Description>{/if}
-                </Item.Content>
-              </button>
-            {/snippet}
-          </Item.Root>
-        {/each}
-      </div>
-    {/if}
-
-    <label class="mb-3 grid gap-1 text-xs">
-      <span class="font-medium">{m.email_owl_preheader()}</span>
-      <Input
-        value={currentDoc.preheader ?? ''}
-        oninput={(e) => setPreheader(e.currentTarget.value)}
-        class="h-8 text-xs"
-        data-testid="owl-preheader"
-      />
-      <span class="text-muted-foreground">{m.email_owl_preheader_help()}</span>
-    </label>
-
-    <ul class="space-y-1" data-testid="owl-section-list">
-      {#if emailBackdrop}
-        <li>
-          <button
-            type="button"
-            class="flex w-full items-center gap-2 rounded-md border p-1.5 text-left {selectedIsEmailBackdrop ? 'border-ring bg-muted/60' : 'border-border hover:bg-muted/40'}"
-            onclick={() => selectShellPart(emailBackdrop?.owlId)}
-          >
-            <span class="size-4 shrink-0 rounded-sm border border-border" style:background-color={emailBackdropColor} aria-hidden="true"></span>
-            <span class="min-w-0 flex-1 truncate text-sm">{m.email_owl_backdrop()}</span>
-            <span class="font-mono text-xs text-muted-foreground">{emailBackdropColor}</span>
-          </button>
-        </li>
+  <!-- The email -->
+  <div class="flex min-w-0 shrink-0 flex-col @3xl:flex-1 @3xl:shrink @3xl:overflow-y-auto" style:background-color={backdropColor}>
+    <div class="flex w-full flex-1 flex-col items-center gap-10 px-4 pt-5 pb-6 @3xl:px-6">
+      <div class="w-full max-w-[43.75rem]">{@render inbox()}</div>
+      {#if compileError}
+        <Text as="p" tone="destructive" role="alert">{compileError}</Text>
       {/if}
-      {#if emailContainer}
-        <li>
-          <button
-            type="button"
-            class="flex w-full items-center gap-2 rounded-md border p-1.5 text-left {selectedIsEmailContainer ? 'border-ring bg-muted/60' : 'border-border hover:bg-muted/40'}"
-            onclick={() => selectShellPart(emailContainer?.owlId)}
-          >
-            <span class="size-4 shrink-0 rounded-sm border border-border" style:background-color={emailContainerColor} aria-hidden="true"></span>
-            <span class="min-w-0 flex-1 truncate text-sm">{m.email_owl_container()}</span>
-            <span class="font-mono text-xs text-muted-foreground">{emailContainerColor}</span>
-          </button>
-        </li>
-      {/if}
-      {#if currentDoc.sections.length === 0}
-        <li class="py-4 text-center text-sm text-muted-foreground">{m.email_owl_no_sections()}</li>
-      {/if}
-      {#each currentDoc.sections as section, i (section.id)}
-        {@const thumb = thumbDoc(section.id)}
-        <li>
-          <div
-            class="rounded-md border p-1.5 {selectedId === section.id && !selectedIsShell ? 'border-ring bg-muted/60' : 'border-border hover:bg-muted/40'}"
-            data-testid={`owl-section-${i}`}
-          >
-            <div class="flex items-start gap-2">
-              {#if thumb}
-                <div class="relative h-14 w-20 shrink-0 overflow-hidden rounded-sm border border-border bg-white" aria-hidden="true">
-                  <iframe
-                    title=""
-                    tabindex="-1"
-                    sandbox=""
-                    srcdoc={thumb}
-                    class="pointer-events-none absolute top-0 left-0 h-[480px] w-[620px] origin-top-left scale-[0.13] border-0"
-                  ></iframe>
-                </div>
-              {/if}
-              <div class="min-w-0 flex-1">
-                {#if renamingSectionId === section.id}
-                  <Input
-                    bind:ref={renameInputEl}
-                    bind:value={renameDraft}
-                    type="text"
-                    aria-label={m.email_owl_section_name()}
-                    dictation={false}
-                    onkeydown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault()
-                        commitRename()
-                      } else if (e.key === 'Escape') {
-                        e.preventDefault()
-                        cancelRename()
-                      }
-                    }}
-                    onblur={commitRename}
-                  />
-                {:else}
-                  <button
-                    type="button"
-                    class="w-full truncate px-1 text-left text-sm"
-                    onclick={() => selectSection(section)}
-                    ondblclick={() => startRename(section)}
-                    title={m.email_owl_rename_hint({ label: section.label })}
-                  >
-                    {section.label}
-                  </button>
-                {/if}
-                <div class="flex items-center">
-                  <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_rename()} title={m.email_owl_rename()} onclick={() => startRename(section)}><Pencil /></Button>
-                  <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_move_up()} title={m.email_owl_move_up()} disabled={i === 0} onclick={() => moveSection(section.id, -1)}><ChevronUp /></Button>
-                  <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_move_down()} title={m.email_owl_move_down()} disabled={i === currentDoc.sections.length - 1} onclick={() => moveSection(section.id, 1)}><ChevronDown /></Button>
-                  <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_duplicate()} title={m.email_owl_duplicate()} onclick={() => duplicateSection(section)}><Copy /></Button>
-                  {#if canEdit && saveSection}
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      class={iconButton}
-                      aria-label={savedOf(section) ? m.email_section_update_button() : m.email_section_save_button()}
-                      title={savedOf(section) ? m.email_section_update_button() : m.email_section_save_button()}
-                      onclick={() => openSave(section)}
-                      data-testid={`owl-save-section-${i}`}><BookmarkPlus /></Button
-                    >
-                  {/if}
-                  {#if aiEndpoint && canEdit}
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      class={iconButton}
-                      aria-label={m.email_ai_open_section()}
-                      title={m.email_ai_open_section()}
-                      onclick={() => {
-                        selectSection(section)
-                        aiTarget = { kind: 'section', sectionId: section.id, label: section.label }
-                      }}
-                      data-testid={`owl-ai-section-${i}`}><Sparkles /></Button
-                    >
-                  {/if}
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    class="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                    aria-label={m.email_owl_remove()}
-                    title={m.email_owl_remove()}
-                    onclick={() => removeSection(section.id)}
-                    data-testid={`owl-remove-${i}`}><Trash2 /></Button
-                  >
-                </div>
-              </div>
-            </div>
-          </div>
-        </li>
-      {/each}
-    </ul>
-  </section>
-
-  <!-- Preview -->
-  <section class="flex min-w-0 flex-col rounded-lg border border-border p-3" aria-label={m.email_owl_preview_title()}>
-    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-      <PillTabs tabs={deviceTabs} current={device} role="group" label={m.email_owl_device()} onselect={(next) => (device = next)} />
-      {#if errorCount > 0 || warningCount > 0}
-        <Button
-          variant={errorCount > 0 ? 'destructive' : 'secondary'}
-          size="xs"
-          aria-expanded={issuesOpen}
-          onclick={() => (issuesOpen = !issuesOpen)}
-          data-testid="owl-issues-toggle"
+      <div class="w-full min-w-0" bind:clientWidth={stage}>
+        <div
+          class="relative mx-auto transition-opacity {aiBusy ? 'opacity-50' : ''} {device === 'mobile' ? 'overflow-visible rounded-2xl shadow-(--field-shadow)' : ''}"
+          style:width={`${frameWidth * scale}px`}
+          style:height={`${emailHeight * scale}px`}
+          inert={aiBusy}
         >
-          {#if errorCount > 0}<XCircle />{errorCount === 1 ? m.email_owl_errors_one({ count: errorCount }) : m.email_owl_errors_other({ count: errorCount })}{/if}
-          {#if warningCount > 0}<AlertTriangle />{warningCount === 1 ? m.email_owl_warnings_one({ count: warningCount }) : m.email_owl_warnings_other({ count: warningCount })}{/if}
-        </Button>
-      {/if}
-    </div>
-
-    {#if issuesOpen && preview?.issues.length}
-      <ul class="mb-2 max-h-40 space-y-0.5 overflow-auto rounded-md border border-border p-1.5 text-xs" data-testid="owl-issues">
-        {#each preview.issues as issue, i (`${issue.code}-${i}`)}
-          <li>
-            <Item.Root size="xs" class="type-small text-left disabled:hover:bg-transparent {issue.severity === 'error' ? 'text-destructive' : 'text-muted-foreground'}">
-              {#snippet child({ props })}
-                <button {...props} type="button" disabled={!issue.owlId} onclick={() => handleIssueClick(issue)}>
-                  <span><span class="font-mono">{issue.code}</span> — {issue.message}</span>
-                </button>
-              {/snippet}
-            </Item.Root>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-
-    <div
-      bind:this={previewScrollEl}
-      class="flex min-h-0 flex-1 justify-center overflow-auto rounded-md bg-muted/40 p-3"
-      onpointerleave={() => {
-        hoverMarkedEl = null
-        syncPreviewOutlines()
-      }}
-    >
-      {#if preview}
-        <div class="rounded-md bg-white shadow-sm {device === 'mobile' ? 'w-[390px]' : 'w-full max-w-[680px]'}">
-          <!-- allow-same-origin only: the builder reads the rendered DOM to select elements; no script runs. -->
+          <!-- allow-same-origin only: the editor works on the rendered email; no script runs in it. -->
           <iframe
-            bind:this={previewIframe}
+            bind:this={frame}
             title={m.email_owl_preview_title()}
-            class="block h-[75vh] min-h-[640px] w-full border-0"
             sandbox="allow-same-origin"
-            srcdoc={preview.html}
-            onload={handlePreviewLoad}
+            srcdoc="<!doctype html><html><head></head><body></body></html>"
+            onload={framed}
+            class="absolute top-0 left-0 block origin-top-left border-0 {device === 'mobile' ? 'rounded-2xl' : ''}"
+            style:width={`${frameWidth}px`}
+            style:height={`${emailHeight}px`}
+            style:transform={scale < 1 ? `scale(${scale})` : undefined}
             data-testid="owl-preview"
           ></iframe>
-        </div>
-      {:else if !compileError}
-        <p class="py-16 text-sm text-muted-foreground">{m.email_owl_preview_loading()}</p>
-      {/if}
-    </div>
-  </section>
-
-  <!-- Inspector -->
-  <section
-    class="rounded-lg border border-border p-3 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto"
-    aria-labelledby="owl-inspector-heading"
-    data-testid="owl-inspector"
-  >
-    <div class="mb-3 flex items-center justify-between gap-2">
-      <Heading level={3} as="h2" id="owl-inspector-heading">
-        {inspector ? m.email_owl_element() : selectedSection ? m.email_owl_content() : m.email_owl_details()}
-      </Heading>
-      {#if inspector}
-        <Button variant="link" size="xs" class="h-auto px-0 text-muted-foreground hover:text-foreground" onclick={clearSelection}>
-          {m.email_owl_clear_selection()}
-        </Button>
-      {/if}
-    </div>
-
-    {#if inspector}
-      <div class="mb-4 space-y-4 border-b border-border pb-4">
-        {#if selectedIsEmailContainer}
-          <div class="rounded-md bg-muted/50 px-2.5 py-2 text-xs text-muted-foreground">
-            <p>{m.email_owl_container_help()}</p>
-            <Button variant="link" size="xs" class="mt-1.5 h-auto px-0 text-foreground underline" onclick={clearSectionBackgrounds}>
-              {m.email_owl_clear_section_bg()}
-            </Button>
-            <span class="mt-0.5 block">{m.email_owl_clear_section_bg_help()}</span>
-          </div>
-        {/if}
-        {#if selectedIsEmailBackdrop}
-          <p class="rounded-md bg-muted/50 px-2.5 py-2 text-xs text-muted-foreground">{m.email_owl_backdrop_help()}</p>
-        {/if}
-        <p class="text-xs text-muted-foreground">{m.email_owl_edits_apply()}</p>
-        {#if inspectorTokens.length > 0}
-          <p class="text-xs text-muted-foreground" data-testid="owl-brand-tokens">{m.email_owl_brand_token_help({ tokens: inspectorTokens.join(', ') })}</p>
-        {/if}
-
-        {#if inspector.breadcrumbs.length > 0 && !selectedIsEmailContainer}
-          <nav class="flex flex-wrap items-center gap-1 text-xs text-muted-foreground" aria-label={m.email_owl_element()}>
-            {#each inspector.breadcrumbs as crumb, i (crumb.owlId)}
-              {#if i > 0}<span aria-hidden="true">/</span>{/if}
-              <Button
-                variant="ghost"
-                size="xs"
-                class="font-mono {crumb.owlId === selectedOwlId ? 'bg-muted text-foreground' : ''}"
-                onpointerenter={() => setBreadcrumbHover(crumb.owlId)}
-                onpointerleave={() => setBreadcrumbHover(null)}
-                onfocus={() => setBreadcrumbHover(crumb.owlId)}
-                onblur={() => setBreadcrumbHover(null)}
-                onclick={() => selectOwlId(crumb.owlId, selectedId)}>&lt;{crumb.tag}&gt;</Button
-              >
-            {/each}
-          </nav>
-        {/if}
-
-        {#if aiEndpoint && canEdit}
-          <Button
-            size="xs"
-            variant="outline"
-            onclick={() => {
-              if (inspector) aiTarget = { kind: 'element', owlId: inspector.owlId, label: `<${inspector.tag}>` }
-            }}
-            data-testid="owl-ai-element"><Sparkles />{m.email_ai_open_element()}</Button
-          >
-        {/if}
-
-        {#if inspector.tag.toLowerCase() === 'img'}
-          {@const snap = inspector}
-          <div>
-            <p class="mb-1 text-xs font-medium">{m.email_owl_image()}</p>
-            <AssetPicker
-              value={imageSrcOf(snap)}
-              assets={assetList}
-              kind={snap.slotName?.startsWith('logo') ? 'logo' : 'image'}
-              canUpload={canEdit}
-              onpick={(src) => setImageSrc(snap, src)}
-              onuploaded={assetUploaded}
-              testid="owl-img-picker"
-            />
-          </div>
-        {/if}
-
-        <div>
-          <p class="mb-1 text-xs font-medium">{m.email_owl_content()}</p>
-          {#if inspector.slotName}
-            <p class="mb-1.5 text-xs text-muted-foreground">
-              {m.email_owl_slot_info({ name: inspector.slotName, type: inspector.slotType ?? 'text' })}
-            </p>
+          {#if canEdit && !aiBusy}
+            <div class="pointer-events-none absolute inset-0">
+              {#if hoverBox}<div class="absolute rounded-md ring-1 ring-foreground/25" style={place(hoverBox, 3)}></div>{/if}
+              {#if partBox}<div class="absolute rounded-md ring-1 ring-foreground/50" style={place(partBox, 3)} data-testid="owl-selected-part"></div>{/if}
+              {#if sectionBox && selected}
+                {@const section = selected}
+                <div bind:this={mark} class="absolute scroll-mt-16 scroll-mb-28 rounded-lg ring-2 ring-foreground" style={place(sectionBox)} data-testid="owl-selected-section"></div>
+                <div
+                  class="glass pointer-events-auto absolute flex items-center gap-0.5 rounded-xl p-1 shadow-lg"
+                  style={`right:${Math.max(0, frameWidth * scale - (sectionBox.x + sectionBox.w) * scale + 8)}px;top:${sectionBox.y * scale - 38}px`}
+                  role="toolbar"
+                  tabindex="-1"
+                  aria-label={section.label}
+                  onpointerdown={keepCursor}
+                  onmousedown={keepCursor}
+                  data-testid="owl-section-tools"
+                >
+                  <Button variant="ghost" size="icon-xs" aria-label={m.email_owl_move_up()} title={m.email_owl_move_up()} disabled={selectedIndex === 0} onclick={() => void move(section, -1)}><ArrowUp /></Button>
+                  <Button variant="ghost" size="icon-xs" aria-label={m.email_owl_move_down()} title={m.email_owl_move_down()} disabled={selectedIndex === current.sections.length - 1} onclick={() => void move(section, 1)}><ArrowDown /></Button>
+                  <Button variant="ghost" size="icon-xs" aria-label={m.email_owl_duplicate()} title={m.email_owl_duplicate()} onclick={() => duplicate(section.id)}><Copy /></Button>
+                  <Button variant="ghost" size="icon-xs" aria-label={m.email_text_bold()} title={m.email_text_bold()} disabled={!typing} onclick={() => typing?.bold()}><Bold /></Button>
+                  <Popover.Root
+                    open={linking}
+                    onOpenChange={(open) => {
+                      if (!open) closeLink(false)
+                    }}
+                  >
+                    <Popover.Trigger>
+                      {#snippet child({ props })}
+                        <Button {...props} variant="ghost" size="icon-xs" aria-label={m.email_text_link()} title={m.email_text_link()} disabled={!typing} onclick={openLink}><LinkIcon /></Button>
+                      {/snippet}
+                    </Popover.Trigger>
+                    <Popover.Content side="top" onCloseAutoFocus={keepCursor}>
+                      <form
+                        class="flex items-center gap-2"
+                        onsubmit={(e) => {
+                          e.preventDefault()
+                          closeLink(true)
+                        }}
+                      >
+                        <Input bind:value={linkHref} inputmode="url" placeholder="https://" aria-label={m.email_text_link_address()} dictation={false} class="flex-1" data-testid="owl-link-address" />
+                        <Button type="submit">{m.email_text_link_set()}</Button>
+                      </form>
+                    </Popover.Content>
+                  </Popover.Root>
+                  {#if aiEndpoint}
+                    <Button variant="ghost" size="icon-xs" aria-label={m.email_ai_open_section()} title={m.email_ai_open_section()} onclick={() => (finishTyping(), (aiTarget = { kind: 'section', sectionId: section.id, label: section.label }))} data-testid="owl-ai-section"><Sparkles /></Button>
+                  {/if}
+                  <Button variant="ghost" size="icon-xs" aria-label={m.email_owl_remove()} title={m.email_owl_remove()} onclick={() => remove(section)} data-testid="owl-remove"><Trash2 /></Button>
+                </div>
+                <div class="pointer-events-auto absolute flex -translate-1/2 items-center" style={`left:${(sectionBox.x + sectionBox.w / 2) * scale}px;top:${(sectionBox.y + sectionBox.h) * scale}px`}>
+                  <Button size="icon-xs" aria-label={m.email_add_section_here()} title={m.email_add_section_here()} onclick={() => (adding = { at: selectedIndex + 1 })} data-testid="owl-add-here"><Plus /></Button>
+                </div>
+              {/if}
+            </div>
           {/if}
-          <Textarea
-            rows={2}
-            bind:value={textDraft}
-            placeholder={m.email_owl_text_placeholder()}
-            onchange={applyTextDraft}
-            class="min-h-12 text-sm"
-            data-testid="owl-content"
-          />
-          {#if isTextSlot(inspector)}<p class="mt-1 text-xs text-muted-foreground">{m.email_owl_markdown_hint()}</p>{/if}
-        </div>
-
-        <div>
-          <p class="text-xs font-medium">{m.email_owl_styles()}</p>
-          <p class="mb-1.5 text-xs text-muted-foreground">{m.email_owl_styles_help()}</p>
-          <div class="space-y-1.5">
-            {#each styleRows as row, index (index)}
-              {@const kind = styleRowKind(row.prop)}
-              <div class="flex flex-wrap items-start gap-1">
-                <StylePropertyCombobox bind:value={row.prop} options={cssPropertyOptions} onchange={() => handleStylePropChange(row)} />
-                {#if kind === 'color'}
-                  <StyleColorCombobox
-                    bind:value={row.value}
-                    options={colorOptionsForProp(row.prop)}
-                    fallback={prefillStyleValue(row.prop)}
-                    onchange={applyStyleRows}
-                  />
-                {:else if kind === 'enum'}
-                  <NativeSelect bind:value={row.value} onchange={applyStyleRows} aria-label={row.prop} containerClass="flex-1">
-                    {#each enumOptions(row.prop) as opt (opt)}<option value={opt}>{opt}</option>{/each}
-                  </NativeSelect>
-                {:else}
-                  <Input bind:value={row.value} onchange={applyStyleRows} aria-label={row.prop} class="flex-1 font-mono" dictation={false} />
-                {/if}
-                <Button variant="ghost" size="icon-xs" class="mt-1 {iconButton}" aria-label={m.email_owl_remove_row()} onclick={() => removeStyleRow(index)}>×</Button>
-              </div>
-            {/each}
-          </div>
-          <Button size="xs" variant="outline" class="mt-2" onclick={addStyleRow}>{m.email_owl_add_property()}</Button>
-        </div>
-
-        <div>
-          <p class="mb-1.5 text-xs font-medium">{m.email_owl_attributes()}</p>
-          <div class="space-y-1.5">
-            {#each attrRows as row, index (index)}
-              <div class="flex items-center gap-1">
-                <Input bind:value={row.name} onchange={applyAttrRows} aria-label={m.email_owl_attribute_name()} class="w-20 shrink-0 font-mono" dictation={false} />
-                <Input bind:value={row.value} onchange={applyAttrRows} aria-label={m.email_owl_attribute_value()} class="flex-1 font-mono" dictation={false} />
-                <Button variant="ghost" size="icon-xs" class={iconButton} aria-label={m.email_owl_remove_row()} onclick={() => removeAttrRow(index)}>×</Button>
-              </div>
-            {/each}
-          </div>
-          <Button size="xs" variant="outline" class="mt-2" onclick={addAttrRow}>{m.email_owl_add_attribute()}</Button>
-        </div>
-
-        <div>
-          <p class="mb-1.5 text-xs font-medium">{m.email_owl_html_source()}</p>
-          <Textarea
-            rows={5}
-            bind:value={rawHtmlDraft}
-            spellcheck="false"
-            aria-label={m.email_owl_html_source()}
-            onkeydown={(e) => {
-              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                e.preventDefault()
-                applyRawHtml()
-              }
-            }}
-            dictation={false}
-            class="field-sizing-fixed font-mono"
-          />
-          <div class="mt-1.5 flex items-center gap-2">
-            <Button size="xs" onclick={applyRawHtml}>{m.email_owl_apply()}</Button>
-            <span class="text-xs text-muted-foreground">{m.email_owl_apply_shortcut()}</span>
-          </div>
         </div>
       </div>
-    {/if}
-
-    {#if !selectedSection && !selectedIsShell}
-      <p class="text-sm text-muted-foreground">{m.email_owl_pick_hint()}</p>
-    {:else if selectedSlots.length === 0}
-      {#if !inspector}<p class="text-sm text-muted-foreground">{m.email_owl_no_slots_hint()}</p>{/if}
-    {:else}
-      {#if inspector}<p class="mb-3 text-xs font-medium">{m.email_owl_content_slots()}</p>{/if}
-      <div class="space-y-4" data-testid="owl-slots">
-        {#each selectedSlots as slot (slot.owlId)}
-          {@const value = slotValue(slot)}
-          {@const fieldId = `owl-slot-${selectedSection?.id}-${slot.owlId}`}
-          <div class="space-y-1.5 {slot.owlId === editOwlId ? 'rounded-md border border-ring p-2' : ''}">
-            <div class="flex items-center justify-between gap-2 text-xs">
-              <label class="font-medium" for={fieldId}>{slot.label ?? slot.name}</label>
-              <Button variant="link" size="xs" class="h-auto px-0 text-muted-foreground hover:text-foreground" onclick={() => selectOwlId(slot.owlId, selectedSection?.id ?? null)}>
-                {m.email_owl_select_element()}
-              </Button>
-            </div>
-            {#if slot.type === 'text'}
-              <Textarea
-                id={fieldId}
-                rows={3}
-                value={typeof value === 'string' ? value : ''}
-                oninput={(e) => setSlot(slot.owlId, e.currentTarget.value)}
-                class="text-sm"
-                data-testid={`owl-slot-${slot.name}`}
-              />
-              <p class="text-xs text-muted-foreground">{m.email_owl_markdown_hint()}</p>
-            {:else if slot.type === 'url'}
-              <Input
-                id={fieldId}
-                type="url"
-                value={typeof value === 'string' ? value : ''}
-                placeholder="https://"
-                oninput={(e) => setSlot(slot.owlId, e.currentTarget.value)}
-                data-testid={`owl-slot-${slot.name}`}
-              />
-            {:else if slot.type === 'image'}
-              <AssetPicker
-                value={typeof value === 'string' ? value : ''}
-                assets={assetList}
-                kind={slot.name.startsWith('logo') ? 'logo' : 'image'}
-                canUpload={canEdit}
-                onpick={(src) => setSlot(slot.owlId, src)}
-                onuploaded={assetUploaded}
-                testid={`owl-slot-${slot.name}`}
-              />
-              <p class="text-xs text-muted-foreground">{m.email_owl_image_hint()}</p>
-            {:else if slot.type === 'color'}
-              <StyleColorCombobox
-                value={typeof value === 'string' ? value : ''}
-                options={colorOptions}
-                fallback={brandTokens.primary ?? ''}
-                onchange={(next) => setSlot(slot.owlId, next)}
-              />
-            {:else if slot.type === 'boolean'}
-              <label class="flex items-center gap-2 text-sm">
-                <Checkbox
-                  id={fieldId}
-                  checked={value !== false}
-                  onCheckedChange={(on) => setSlot(slot.owlId, on ? null : false)}
-                />
-                {m.email_owl_show_block()}
-              </label>
+      {#if canEdit}
+        {#if current.sections.length === 0}
+          <Empty.Root class="flex-none">
+            <Empty.Header>
+              <Empty.Title>{m.email_empty_title()}</Empty.Title>
+              <Empty.Description>{m.email_empty_text()}</Empty.Description>
+            </Empty.Header>
+            <Button onclick={() => (adding = { at: 0 })} data-testid="owl-add">{m.email_add_section()}</Button>
+          </Empty.Root>
+        {:else}
+          <Button variant="outline" class="@6xl:hidden" onclick={() => (adding = { at: selectedIndex >= 0 ? selectedIndex + 1 : current.sections.length })} data-testid="owl-add"><Plus />{m.email_add_section()}</Button>
+        {/if}
+      {/if}
+      {#if canEdit && aiEndpoint}
+        <form
+          class="glass sticky bottom-4 z-10 mt-auto flex w-full max-w-xl flex-col gap-1 rounded-2xl p-2 shadow-xl"
+          onsubmit={(e) => {
+            e.preventDefault()
+            say()
+          }}
+          data-testid="owl-say"
+        >
+          {#if aiFailure}<Text as="p" size="small" tone="destructive" role="alert" class="px-2 pt-1">{aiFailure}</Text>
+          {:else if aiStatus}<Text as="p" size="small" tone="muted" role="status" class="px-2 pt-1">{aiStatus}</Text>{/if}
+          <div class="flex items-center gap-2">
+            <Button variant="ghost" size="icon" aria-label={m.email_ai_open_email()} title={m.email_ai_open_email()} disabled={aiBusy} onclick={() => (finishTyping(), (aiTarget = { kind: 'email' }))} data-testid="owl-ai"><Sparkles /></Button>
+            <Input
+              bind:value={words}
+              disabled={aiBusy}
+              containerClass="flex-1"
+              aria-label={m.email_say_label()}
+              placeholder={current.sections.length === 0 ? m.email_say_compose() : selected ? m.email_say_section({ label: selected.label }) : m.email_say_email()}
+              data-testid="owl-say-input"
+            />
+            {#if aiBusy}
+              <Button variant="outline" size="icon" aria-label={m.email_ai_stop()} title={m.email_ai_stop()} onclick={() => abort?.abort()} data-testid="owl-say-stop"><Square /></Button>
+            {:else}
+              <Button type="submit" size="icon" aria-label={m.email_say_go()} title={m.email_say_go()} disabled={!words.trim()} data-testid="owl-say-go"><ArrowUp /></Button>
             {/if}
           </div>
-        {/each}
+        </form>
+      {/if}
+    </div>
+  </div>
+
+  <!-- What is selected -->
+  <aside class="w-full shrink-0 border-t border-border px-4 pt-5 pb-8 @3xl:w-72 @3xl:overflow-y-auto @3xl:border-t-0 @3xl:border-l" aria-label={m.email_owl_details()} inert={aiBusy}>
+    {#if canEdit && (selected || shellSelected)}
+      <div class="flex flex-col gap-6">
+        {#key `${selectedId}:${selectedOwlId}`}
+          <SectionPanel
+            label={selected?.label ?? (selectedOwlId === container?.owlId ? m.email_owl_container() : selectedOwlId === backdrop?.owlId ? m.email_owl_backdrop() : m.email_panel_frame())}
+            html={selected?.html ?? current.shell}
+            values={current.slotValues}
+            {grounds}
+            {brandTokens}
+            assets={assetList}
+            focusId={selectedOwlId}
+            onground={selected ? setGround : null}
+            onpicture={(owlId, slot, src) => (slot ? setSlot(owlId, src) : setAttribute(owlId, 'src', src))}
+            onalt={(owlId, alt) => setAttribute(owlId, 'alt', alt)}
+            onlink={(owlId, slot, href) => (slot ? setSlot(owlId, href) : setAttribute(owlId, 'href', href))}
+            onblock={(owlId, on) => setSlot(owlId, on ? null : false)}
+            onuploaded={uploaded}
+            saveLabel={selected && savedOf(selected) ? m.email_section_update_button() : m.email_panel_save()}
+            onsave={selected && saveSection ? () => selected && openSave(selected) : undefined}
+          />
+        {/key}
+        {#if saveNotice}<Text as="p" size="small" tone="muted" role="status" data-testid="owl-section-saved">{saveNotice}</Text>{/if}
+        <details class="border-t border-border pt-4" bind:open={byHand} data-testid="owl-by-hand">
+          <summary class="type-label cursor-pointer">{m.email_panel_by_hand()}</summary>
+          <div class="mt-4 flex flex-col gap-5">
+            {#if selected}
+              {@const section = selected}
+              <label class="flex flex-col gap-1.5">
+                <Heading level={3} as="span">{m.email_owl_section_name()}</Heading>
+                <Input value={section.label} dictation={false} onchange={(e) => rename(section, e.currentTarget.value)} data-testid="owl-section-name" />
+              </label>
+            {/if}
+            {#if byHand}
+              {#key `${selectedId}:${selectedOwlId}`}
+                <ElementInspector
+                  bind:this={inspector}
+                  read={() => read(selectedOwlId)}
+                  {slots}
+                  doc={current}
+                  {brandTokens}
+                  assets={assetList}
+                  canUpload
+                  part={selectedOwlId !== null && selectedOwlId === container?.owlId ? 'container' : selectedOwlId !== null && selectedOwlId === backdrop?.owlId ? 'backdrop' : null}
+                  onpatch={patchByHand}
+                  onslot={(owlId, value) => setSlot(owlId, value)}
+                  onselect={(owlId) => void chooseAndShow(isOwlIdInShell(current, owlId) ? null : selectedId, owlId)}
+                  onhover={(owlId) => {
+                    pointedAt = owlId
+                    draw()
+                  }}
+                  onuploaded={uploaded}
+                  onclearbackgrounds={clearSectionBackgrounds}
+                  onai={aiEndpoint ? (owlId, tag) => (aiTarget = { kind: 'element', owlId, label: `<${tag}>` }) : undefined}
+                />
+              {/key}
+            {/if}
+          </div>
+        </details>
       </div>
+    {:else}
+      {@render email()}
     {/if}
-  </section>
+  </aside>
 </div>
 
-{#if aiTarget && aiEndpoint}
-  {#key aiTarget}
-  <OwlAiDialog
-    target={aiTarget}
-    endpoint={aiEndpoint}
-    {name}
-    {subject}
-    {description}
-    getDoc={() => currentDoc}
-    onapply={applyAi}
-    onclose={() => (aiTarget = null)}
-  />
-  {/key}
-{/if}
-
-{#if saveTarget}
+{#if adding}
   <Dialog.Root
     open={true}
     onOpenChange={(open) => {
-      if (!open && !saveBusy) saveTarget = null
+      if (!open) adding = null
+    }}
+  >
+    <Dialog.Content class="max-h-[85dvh] max-w-3xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]" data-testid="owl-add-dialog">
+      <Dialog.Header><Dialog.Title>{m.email_add_section()}</Dialog.Title></Dialog.Header>
+      <div class="@container -mx-1 overflow-y-auto px-1 pb-2">
+        <SectionLibrary {library} saved={savedSections} {look} columns onpick={add} />
+      </div>
+    </Dialog.Content>
+  </Dialog.Root>
+{/if}
+
+{#if aiTarget && aiEndpoint}
+  {#key aiTarget}
+    <OwlAiDialog target={aiTarget} endpoint={aiEndpoint} {name} {subject} {description} getDoc={() => current} onapply={applyAi} onclose={() => (aiTarget = null)} />
+  {/key}
+{/if}
+
+{#if saving}
+  <Dialog.Root
+    open={true}
+    onOpenChange={(open) => {
+      if (!open && !saveBusy) saving = null
     }}
   >
     <Dialog.Content class="max-w-md grid-cols-[minmax(0,1fr)]" data-testid="owl-save-section-dialog">
       <Dialog.Header>
-        <Dialog.Title>{saveTarget && savedOf(saveTarget) ? m.email_section_update_title() : m.email_section_save_title()}</Dialog.Title>
+        <Dialog.Title>{saving && savedOf(saving) ? m.email_section_update_title() : m.email_section_save_title()}</Dialog.Title>
         <Dialog.Description>{m.email_section_save_intro()}</Dialog.Description>
       </Dialog.Header>
-      <label class="grid gap-1.5 text-sm">
-        <span class="font-medium">{m.coworkers_field_name()}</span>
+      <label class="flex flex-col gap-1.5">
+        <Text size="small" tone="muted">{m.coworkers_field_name()}</Text>
         <Input bind:value={saveName} disabled={saveBusy} data-testid="owl-save-section-name" />
       </label>
-      <label class="grid gap-1.5 text-sm">
-        <span class="font-medium">{m.email_section_description()}</span>
+      <label class="flex flex-col gap-1.5">
+        <Text size="small" tone="muted">{m.email_section_description()}</Text>
         <Textarea rows={2} bind:value={saveDescription} disabled={saveBusy} placeholder={m.email_section_description_placeholder()} />
       </label>
-      {#if saveError}<p class="text-sm text-destructive" role="alert">{saveError}</p>{/if}
+      {#if saveError}<Text as="p" tone="destructive" role="alert">{saveError}</Text>{/if}
       <Dialog.Footer>
-        <Button variant="outline" disabled={saveBusy} onclick={() => (saveTarget = null)}>{m.email_ai_close()}</Button>
+        <Button variant="outline" disabled={saveBusy} onclick={() => (saving = null)}>{m.email_ai_close()}</Button>
         <Button disabled={saveBusy || !saveName.trim()} onclick={() => void runSave()} data-testid="owl-save-section-confirm">{m.email_section_save_confirm()}</Button>
       </Dialog.Footer>
     </Dialog.Content>

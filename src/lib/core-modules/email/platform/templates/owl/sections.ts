@@ -96,11 +96,14 @@ const article = (n: number, title: string, text: string) =>
       cell('62%', '0', `${heading('h3', 20, title, `article_${n}_title`, m.email_seclabel_title_n({ n: n }), 'surface', '0 0 6px 0')}${para(text, `article_${n}_text`, m.email_seclabel_text_n({ n: n }), { soft: true, margin: '0 0 8px 0' })}${textLink(m.email_sectext_read_more(), `article_${n}_link`)}`, { valign: 'middle' }),
   )
 
-/** Every designed section, its name and example texts in the language of whoever asks. */
-export const designedSections = (): DesignedSection[] => [
+/**
+ * Every designed section, its name and example texts in the language of whoever asks. `wordmark` (HTML-escaped): the
+ * company's name where its logo would be, for a company without one.
+ */
+export const designedSections = (wordmark: string | null = null): DesignedSection[] => [
   def('start', 'masthead', m.email_secname_masthead(), m.email_secuse_masthead(), '16px 40px 12px 40px',
     row(
-      `<td style="vertical-align:middle;padding:0;"><img src="${LOGO_PLACEHOLDER}" alt="Logo" width="140" style="display:block;width:140px;height:auto;" ${slot('logo', 'image', m.email_seclabel_logo())}></td>` +
+      `<td style="vertical-align:middle;padding:0;">${wordmark ? heading('h2', 22, wordmark, 'wordmark', m.email_seclabel_logo(), 'surface', '0', false) : `<img src="${LOGO_PLACEHOLDER}" alt="Logo" width="140" style="display:block;width:140px;height:auto;" ${slot('logo', 'image', m.email_seclabel_logo())}>`}</td>` +
         `<td align="right" style="vertical-align:middle;padding:0;text-align:right;">${para(m.email_sectext_masthead_dateline(), 'dateline', m.email_seclabel_dateline(), { size: 14, soft: true, example: false })}</td>`,
     )),
   def('start', 'opener', m.email_secname_opener(), m.email_secuse_opener(), '36px 40px 28px 40px',

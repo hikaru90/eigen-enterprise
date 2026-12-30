@@ -8,7 +8,7 @@ import type { SendMailInput, SendMailResult } from '$lib/server/mail/company-mai
 import { renderTemplate, TemplateRenderError, withAbsoluteAssets, type RenderOutput } from './render'
 import { STARTER_LAYOUT, STARTER_TEMPLATE, standaloneStarter } from './starters'
 import { hasOneContentSlot, substitute, templateVariables } from './variables'
-import { withEmailFonts } from './email-fonts'
+import { emailFontCss, withEmailFonts } from './email-fonts'
 import { m } from '$lib/paraglide/messages.js'
 import { readOwlDoc } from './owl/doc-schema'
 import { owlDocTexts, serializeOwlDoc } from './owl/studio'
@@ -113,8 +113,12 @@ export class TemplateService {
     return (await this.deps.brandEmail?.()) ?? null
   }
 
+  /** The logo; without one the company's name stands there, so no email starts with a gap. */
   private async logo(): Promise<EmailLogo | null> {
-    return (await this.deps.logo?.()) ?? null
+    const logo = await this.deps.logo?.()
+    if (logo) return logo
+    const { companyName } = await this.deps.brand()
+    return companyName ? { path: null, name: companyName } : null
   }
 
   // ─── layouts ───────────────────────────────────────────────────────────────
@@ -184,11 +188,12 @@ export class TemplateService {
     if (input.format !== undefined && checkFormat(input.format) === 'owl') {
       if (input.layoutId) throw new TemplateError('An email built in the builder carries its own frame; it takes no layout.')
       const { newOwlDoc } = await import('./owl/library')
+      const brand = await this.deps.brand()
       return this.deps.store.insertTemplate({
         name: input.name.trim() || 'Newsletter',
-        subject: m.email_new_subject({ company: '{{ brand.companyName | "us" }}' }),
+        subject: m.email_new_subject({ company: brand.companyName ?? '{{ brand.companyName | "us" }}' }),
         format: 'owl',
-        body: serializeOwlDoc(newOwlDoc((await this.deps.brand()).tokens, await this.brandEmail(), { ...(input.start ? { layout: input.start } : {}), logo: await this.logo() })),
+        body: serializeOwlDoc(newOwlDoc(brand.tokens, await this.brandEmail(), { ...(input.start ? { layout: input.start } : {}), logo: await this.logo() })),
         textBody: null,
         layoutId: null,
         sampleVariables: OWL_SAMPLE_VARIABLES,
@@ -279,6 +284,17 @@ export class TemplateService {
     const { offeredGrounds, owlLibrary } = await import('./owl/library')
     const [brand, own] = await Promise.all([this.deps.brand(), this.brandEmail()])
     return { ...owlLibrary(brand.tokens, own, await this.logo()), grounds: offeredGrounds(brand.tokens, own) }
+  }
+
+  /** What a picture of a library section needs beside its HTML: the brand's fonts, its paper, example values. */
+  async owlLook(): Promise<{ fontCss: string; font: string; paper: string; values: Record<string, string> }> {
+    const [brand, { sections }] = await Promise.all([this.deps.brand(), this.owlLibrary()])
+    return {
+      fontCss: emailFontCss(brand.fonts ?? [], sections.map((s) => s.html).join('')),
+      font: brand.tokens.font,
+      paper: brand.tokens.surface,
+      values: { ...brandValues(brand), ...OWL_SAMPLE_VARIABLES },
+    }
   }
 
   /**

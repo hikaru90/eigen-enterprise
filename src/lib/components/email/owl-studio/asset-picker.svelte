@@ -91,7 +91,7 @@
       }}
       data-testid={`${testid}-drop`}
     >
-      <ImagePlus class="size-4" />
+      <ImagePlus class="size-4 shrink-0" />
       {busy ? m.email_asset_uploading() : m.email_asset_drop()}
     </div>
     <input

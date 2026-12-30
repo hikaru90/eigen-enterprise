@@ -31,8 +31,9 @@ export const load: PageServerLoad = async ({ locals, params, parent }) => {
   const read = readOwlDoc(template.body)
   if (!read.ok) error(500, m.email_builder_doc_of_broken({ name: template.name, reason: read.reason }))
   const p = emailPlatform()
-  const [library, brand, assets, lists, senders, uses, listed] = await Promise.all([
+  const [library, look, brand, assets, lists, senders, uses, listed] = await Promise.all([
     builderLibrary(),
+    t.owlLook(),
     t.brand(),
     mailDesign().listAssets(),
     p.audience.listLists(),
@@ -58,6 +59,8 @@ export const load: PageServerLoad = async ({ locals, params, parent }) => {
     senders: senders.map((s) => ({ address: s.address, name: s.displayName, isDefault: s.isDefault })),
     companyName: brandValues(brand)['brand.companyName'] ?? '',
     library: library.starters,
+    /** What a section's picture needs beside its HTML. */
+    look,
     /** The backgrounds a section's box may have (the design system's colour rules). */
     grounds: library.grounds,
     /** The company's saved sections (key = the saved section's id), in the email design. */
