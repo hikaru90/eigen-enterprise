@@ -242,7 +242,7 @@
   </Field>
   <Field>
     <FieldLabel for="skill-when">{m.settings_skills_when()}</FieldLabel>
-    <Textarea id="skill-when" name="when_to_use" bind:value={typed.when} required maxlength={SKILL_LIMITS.whenToUse} rows={2} placeholder={m.settings_skills_when_placeholder()} />
+    <Textarea id="skill-when" name="when_to_use" bind:value={typed.when} required maxlength={SKILL_LIMITS.whenToUse} placeholder={m.settings_skills_when_placeholder()} />
     <FieldDescription>{m.settings_skills_when_hint()}</FieldDescription>
   </Field>
 {/snippet}
@@ -324,7 +324,7 @@
       {@render nameAndWhen()}
       <Field>
         <FieldLabel for="skill-instructions">{m.settings_skills_instructions()}</FieldLabel>
-        <Textarea id="skill-instructions" name="instructions" bind:value={typed.instructions} required maxlength={SKILL_LIMITS.instructions} rows={8} placeholder={m.settings_skills_instructions_placeholder()} />
+        <Textarea id="skill-instructions" name="instructions" bind:value={typed.instructions} required maxlength={SKILL_LIMITS.instructions} class="min-h-40" placeholder={m.settings_skills_instructions_placeholder()} />
       </Field>
       <Field orientation="horizontal">
         <FieldContent>
@@ -348,7 +348,7 @@
       {@render problem()}
       <Field>
         <FieldLabel for="skill-source">{m.settings_skills_import_source()}</FieldLabel>
-        <Textarea id="skill-source" name="source" bind:value={source} required maxlength={SKILL_LIMITS.instructions} rows={2} dictation={false} class="max-h-64" placeholder={m.settings_skills_import_source_placeholder()} />
+        <Textarea id="skill-source" name="source" bind:value={source} required maxlength={SKILL_LIMITS.instructions} dictation={false} class="max-h-64" placeholder={m.settings_skills_import_source_placeholder()} />
         <FieldDescription>{m.settings_skills_import_source_hint()}</FieldDescription>
       </Field>
       {#if incomplete}{@render nameAndWhen()}{/if}

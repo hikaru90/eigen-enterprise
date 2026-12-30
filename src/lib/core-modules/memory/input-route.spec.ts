@@ -87,6 +87,8 @@ describe('memory.input_route (the one door, M1)', () => {
     expect(filed).toEqual([])
     expect(memoryInputRoute.instructions).toMatch(/first of all a place to talk with the brain/)
     expect(memoryInputRoute.criteria.question).toMatch(/When it is not clearly one of the others, it is this/)
+    // "Save this as a skill: <link>" made the bar ask "What is this?": the chat saves it.
+    expect(memoryInputRoute.criteria.question).toMatch(/save, change or use a skill/)
   })
 
   it('an unsure reminder is asked about, not set', async () => {
