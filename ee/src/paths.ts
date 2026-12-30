@@ -53,6 +53,12 @@ export const PATHS = {
   previews: '/var/lib/ee/previews',
   /** npm / corepack / pnpm / yarn caches the preview installs share (owned by ee-preview; kept across runs). */
   previewCache: '/var/lib/ee/preview-cache',
+  /**
+   * The co-workers' browser (browser/service.ts): profiles/<co-worker id>/ is one co-worker's
+   * signed-in profile (ee-browser, 0700; only its own unit sees it); requests.json holds the open
+   * sign-in requests. Not backed up: sign-ins stay on this server.
+   */
+  browser: '/var/lib/ee/browser',
   /** The os workload's persistent state (Drive under drive/, the agent under agent/). */
   osState: '/var/lib/ee-state/os',
   /**
