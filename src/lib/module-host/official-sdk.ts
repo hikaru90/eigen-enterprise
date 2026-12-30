@@ -957,9 +957,18 @@ export type _SdkConformanceCoworkerPrincipal = [
 /**
  * `ctx.companyLogo` (contracts/sdk/official/company.ts): the current company logo's bytes (Settings →
  * Company, its own blob namespace), as Brand › Material's export read it before (server/material.ts).
+ * Background work asks too (Brand › Video finishes a film after its request ended): companyDb() is the
+ * request's handle inside a request and the pool outside one, where getDb() throws.
  */
 export const officialSdkCompanyLogo: Sdk.ModuleCompanyLogo = {
-  current: async () => companyLogoFrom((await import('$lib/server/company/live')).companyStorage()),
+  current: async () => {
+    const [{ companyDb }, { dbCompanyProfileStore }, { companyLogoBlobs }] = await Promise.all([
+      import('$lib/server/db'),
+      import('$lib/server/company/store'),
+      import('$lib/server/company/logo'),
+    ])
+    return companyLogoFrom({ store: dbCompanyProfileStore(companyDb()), blobs: companyLogoBlobs() })
+  },
 }
 
 /** The current company logo's bytes and type from the company's store and blobs; null when none is set. */
