@@ -51,6 +51,7 @@ describe.skipIf(!url)('assigned_tasks store (Postgres)', () => {
       assignerUpdateAt: null,
       assignerSeenAt: at,
       projectEntityId: null,
+      overdueAnnouncedFor: null,
       ...over,
     }
   }

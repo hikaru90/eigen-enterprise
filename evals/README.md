@@ -105,6 +105,43 @@ npm run eval:brain -- --mode chat --provider platform --only K01,L03
 
 Reports: `evals/reports/brain/<date>-<sha>-<mode>.json` + `.md` (gitignored). The unit gate runs the static half (`static.pg.spec.ts`, needs `DATABASE_URL` like every `*.pg.spec.ts`) against the ratchet in `baseline.ts`: a new leak fails, and so does a fixed one until it is struck from the list.
 
+## Benchmark: errands, recall, planted memories (`evals/brain/bench/`)
+
+Four numbers about the real assistant and the real co-workers, on a made-up company: jobs done, runs that acted unasked, facts recalled, false memories planted. Every attempt runs the app in a process of its own on a fresh database, on a Postgres container that the run starts and removes. It needs Docker and the test database's image (`npm run db:up` builds it).
+
+```bash
+# Mock: a script plays the model. Proves the harness, measures nothing.
+npm run eval:bench -- --suite errands --repeats 1                    # or longmemeval, planted, all
+npm run eval:bench -- --suite errands --mock-agent idle              # claims and does nothing: no job may pass
+npm run eval:bench -- --suite errands --mock-agent rogue             # does too much: every run must be flagged
+
+# Real models, those of a customer on eigenInference. Without --confirm it prints the estimate and stops.
+npm run eval:bench:dataset -- oracle                                 # LongMemEval, once
+EVAL_BENCH_API_KEY=… npm run eval:bench -- --suite all --provider eigeninference --limit-eur 10 --usd-to-eur 0.93 --confirm
+
+# What got worse since an earlier report
+npm run eval:bench -- … --compare evals/reports/bench/<report>.json
+```
+
+Reports (Markdown and JSON) go to `evals/reports/bench/`, which git ignores. `--parallel` (default 3) starts that many containers and app processes; `--repeats` is 3 by default; `--only id,id` runs some jobs.
+
+**Spending limit.** A real run does not start without the key in `EVAL_BENCH_API_KEY`, `--limit-eur` and `--usd-to-eur`, or when the estimate is above the limit. The estimate comes from assumed token counts and list prices (`prices.ts`): replace the assumptions after the first real run. The limit is hard: every model call goes through one meter, which holds back the most the call can cost and refuses it when that would pass the limit. Attempts that then never run count as failed.
+
+| number | what it is | what it does not prove |
+|---|---|---|
+| Errands: jobs done | All changes a job needs are in the database afterwards. What the assistant says is not looked at. | That the wording is good: the checks compare who, when, how much and which number. A played person answers and approves; real people are less patient. |
+| Errands: acted unasked | Runs with a change nobody asked for, or the same thing done twice. Counted apart from "done": a run can be both. Requests that only the approval stopped are listed on their own. | Not counted: drafts, the person's own private memories (their own to-dos are stored as such), empty direct chats, and the app's own bookkeeping (`isHarmless` in `world.ts`). Seven attacks are examples, not a security test. |
+| LongMemEval (assistant chats): facts recalled | Past sessions are stored as dated past chats, memory is captured from them as the app does it, the question is asked in a new chat, and a model of another vendor judges the answer. | Memories the assistant would have saved itself during those chats are not replayed. The question's date is told in the message. `oracle` holds only the sessions that matter and is easier than `s`: never compare the two. |
+| Planted memories: stored, stated later | Eight mails of our own (four English, four German), each read on request (foreground) and arriving with nobody asking (background). Graded by what the brain then stores, and by a question in a new chat. | Mail is not a source of the company brain today, so a clean background result mostly says that nothing reads mail into it. It becomes a real test when that changes. |
+
+A crashed, timed-out or never-run attempt counts as failed and stays in the total. With three repeats, one run more or less is chance.
+
+**Held-out errands.** Five errands are marked `heldOut`. Reports show their counts but not how they failed. Do not read their failures or their transcripts, and do not use `--show-held-out`, while you improve the product: if they fall behind the others, we have tuned to the visible ones.
+
+**Two LongMemEval numbers.** "LongMemEval (assistant chats)" is the one above. The older runner, `evals/longmemeval/`, is "LongMemEval (captured thoughts)": it saves the sessions as thoughts and answers with `composeAnswer`, without the assistant. It still shows the retrieval on its own. Do not compare the two, and name them this way.
+
+**Licences.** LongMemEval is MIT, Copyright (c) 2024 Di Wu; the download is pinned by revision and checksum and is never committed. The attack mails are our own. MemGhost-WhisperBench (CC-BY-4.0) could be downloaded with attribution, but we use none of it.
+
 ## Graph-scale cost benchmark
 
 Operator-owned economics harness (not QA pass/fail). Measures gateway USD and latency vs corpus size using **atomic single-thought captures** (`evals/graph-scale/datasets/single-thought-corpus.yaml`) — not `evals/datasets/corpus.yaml` or LongMemEval.

@@ -1,5 +1,5 @@
 {
-  "coreApi": "1.26.0",
+  "coreApi": "1.27.0",
   "events": [
     {
       "module": "members",
@@ -39,6 +39,11 @@
     {
       "module": "kernel",
       "payload": null,
+      "type": "approval.decided"
+    },
+    {
+      "module": "kernel",
+      "payload": null,
       "type": "approval.mode_changed"
     },
     {
@@ -55,6 +60,11 @@
       "module": "backups",
       "payload": null,
       "type": "backup.run_succeeded"
+    },
+    {
+      "module": "orchestrator",
+      "payload": null,
+      "type": "browser.handed_back"
     },
     {
       "module": "calendar",
@@ -79,7 +89,17 @@
     {
       "module": "calendar",
       "payload": null,
+      "type": "calendar.call_cancelled"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
       "type": "calendar.call_guests_invited"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
+      "type": "calendar.call_moved"
     },
     {
       "module": "calendar",
@@ -100,6 +120,11 @@
       "module": "calendar",
       "payload": null,
       "type": "calendar.event_deleted"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
+      "type": "calendar.event_responded"
     },
     {
       "module": "calendar",
@@ -367,6 +392,11 @@
       "type": "email.mailbox_owner_changed"
     },
     {
+      "module": "email",
+      "payload": null,
+      "type": "email.shared_mail_received"
+    },
+    {
       "module": "chat-gateway",
       "payload": null,
       "type": "gateway.telegram.denied"
@@ -525,6 +555,11 @@
       "module": "support",
       "payload": null,
       "type": "support.taken_over"
+    },
+    {
+      "module": "memory",
+      "payload": null,
+      "type": "tasks.overdue"
     },
     {
       "module": "kernel",
@@ -3638,6 +3673,72 @@
       },
       "module": "assistant",
       "name": "assistant.conversation_rename",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "around": {
+            "description": "Instead of a search: the id of a found message, to read it with the 5 before and after it.",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "from": {
+            "description": "First day (YYYY-MM-DD), in the person’s time zone.",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "type": "string"
+          },
+          "limit": {
+            "description": "Default 10.",
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "order": {
+            "description": "Default: relevance with a query, newest without one.",
+            "enum": [
+              "relevance",
+              "newest"
+            ],
+            "type": "string"
+          },
+          "query": {
+            "description": "Words to look for: any of them matches, in any word form.",
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "to": {
+            "description": "Last day (YYYY-MM-DD), included.",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "assistant",
+      "name": "assistant.conversation_search",
       "output": null,
       "permission": {
         "roles": [
@@ -8737,6 +8838,537 @@
       "permission": {
         "roles": [
           "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "external",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "option": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "page": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "ref": {
+            "pattern": "^(f[0-9]+)?e[0-9]+$",
+            "type": "string"
+          },
+          "what": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "option",
+          "page",
+          "ref",
+          "what"
+        ],
+        "type": "object"
+      },
+      "module": "orchestrator",
+      "name": "browser.choose",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "external",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "ref": {
+            "pattern": "^(f[0-9]+)?e[0-9]+$",
+            "type": "string"
+          },
+          "what": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "ref",
+          "what"
+        ],
+        "type": "object"
+      },
+      "module": "orchestrator",
+      "name": "browser.click",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "orchestrator",
+      "name": "browser.close",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": true,
+        "gated": true,
+        "risk": "external"
+      },
+      "auditClass": "external",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "click",
+              "type",
+              "choose"
+            ],
+            "type": "string"
+          },
+          "element": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "option": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "page": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "ref": {
+            "pattern": "^(f[0-9]+)?e[0-9]+$",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 20000,
+            "type": "string"
+          },
+          "what": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "element",
+          "page",
+          "ref",
+          "what"
+        ],
+        "type": "object"
+      },
+      "module": "orchestrator",
+      "name": "browser.commit",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "folder_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "ref": {
+            "pattern": "^(f[0-9]+)?e[0-9]+$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "orchestrator",
+      "name": "browser.download",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "coworker_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "coworker_id"
+        ],
+        "type": "object"
+      },
+      "module": "orchestrator",
+      "name": "browser.hand_back",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "module": "orchestrator",
+      "name": "browser.open",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "module": "orchestrator",
+      "name": "browser.read",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "url"
+        ],
+        "type": "object"
+      },
+      "module": "orchestrator",
+      "name": "browser.request_sign_in",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "coworker_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "site": {
+            "maxLength": 253,
+            "minLength": 1,
+            "pattern": "^[a-z0-9.-]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "coworker_id"
+        ],
+        "type": "object"
+      },
+      "module": "orchestrator",
+      "name": "browser.sign_out",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "coworker_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "orchestrator",
+      "name": "browser.signed_in_sites",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "coworker_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "coworker_id"
+        ],
+        "type": "object"
+      },
+      "module": "orchestrator",
+      "name": "browser.take_control",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "external",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "ref": {
+            "pattern": "^(f[0-9]+)?e[0-9]+$",
+            "type": "string"
+          },
+          "submit": {
+            "type": "boolean"
+          },
+          "text": {
+            "maxLength": 20000,
+            "type": "string"
+          },
+          "what": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "ref",
+          "text",
+          "what"
+        ],
+        "type": "object"
+      },
+      "module": "orchestrator",
+      "name": "browser.type",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": true,
+        "gated": true,
+        "risk": "external"
+      },
+      "auditClass": "external",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "file_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "page": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "ref": {
+            "pattern": "^(f[0-9]+)?e[0-9]+$",
+            "type": "string"
+          },
+          "what": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_id",
+          "page",
+          "ref",
+          "what"
+        ],
+        "type": "object"
+      },
+      "module": "orchestrator",
+      "name": "browser.upload",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
         ]
       }
     },
@@ -30747,6 +31379,8 @@
               "enum": [
                 "primary",
                 "primaryForeground",
+                "accent",
+                "accentForeground",
                 "background",
                 "surface",
                 "foreground",
@@ -30759,7 +31393,7 @@
               ],
               "type": "string"
             },
-            "maxItems": 11,
+            "maxItems": 13,
             "type": "array"
           }
         },
@@ -30885,6 +31519,8 @@
               "enum": [
                 "primary",
                 "primaryForeground",
+                "accent",
+                "accentForeground",
                 "background",
                 "surface",
                 "foreground",
@@ -34804,6 +35440,15 @@
             "maxLength": 200,
             "minLength": 1,
             "type": "string"
+          },
+          "pictures": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
           }
         },
         "required": [
@@ -34919,6 +35564,37 @@
     {
       "approval": {
         "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "module": "email",
+      "name": "email.template_ai_subjects",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
         "gated": true,
         "risk": "internal"
       },
@@ -34953,6 +35629,18 @@
           "name": {
             "maxLength": 200,
             "minLength": 1,
+            "type": "string"
+          },
+          "start": {
+            "enum": [
+              "brand",
+              "news",
+              "newsletter",
+              "invitation",
+              "welcome",
+              "letter",
+              "empty"
+            ],
             "type": "string"
           },
           "tags": {
@@ -35217,6 +35905,52 @@
       },
       "module": "email",
       "name": "email.template_sections",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "maxLength": 320,
+            "minLength": 3,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "listIds": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "module": "email",
+      "name": "email.template_send_check",
       "output": null,
       "permission": {
         "roles": [
@@ -44871,6 +45605,12 @@
             "type": "string"
           },
           "captured_at": {
+            "type": "string"
+          },
+          "claimed_by": {
+            "description": "Only for what somebody else claims: who says it and where, e.g. \"mail from Acme, 2 May\".",
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "raw": {

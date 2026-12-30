@@ -83,6 +83,11 @@ export type QueueCaptureOptions = {
   category?: string
   /** This thought is an answer to that team question (drizzle/0203): readable by the question's audience. */
   teamQuestionId?: string
+  /**
+   * The text is one self-contained sentence already (memory/learn-facts.ts): enrichment does not ask
+   * a model whether it holds a document to split off.
+   */
+  singleFact?: boolean
 }
 
 /**
@@ -222,6 +227,7 @@ export async function queueCapture(
           captureSessionId: sessionRow.id,
           queueTier,
           ...(awaitConfirmation ? { confirmationGate: true } : {}),
+          ...(options?.singleFact ? { singleFact: true } : {}),
         },
         metadataEncrypted,
         enrichQueueStatus,

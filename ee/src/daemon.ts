@@ -9,6 +9,7 @@ import { loadJournal, saveJournal, type Journal } from './journal.ts'
 import { CONTROL_GROUP, PATHS } from './paths.ts'
 import { allowRetry, applyEdge, emit, OS_INTERNAL_PORT, reconcile } from './reconcile.ts'
 import type { CaddyInput } from './caddy.ts'
+import { BROWSER_BODY_MAX, browserRoute, BrowserService } from './browser/service.ts'
 import { previewRoute, PreviewService, type PreviewDeps } from './previews.ts'
 import { SecretStore } from './secret-store.ts'
 import { appContractSchema, assertInCatalog, CATALOG, CatalogGapError, gitSource, NAME, routeSchema, workloadSchema, type Route, type Workload } from './spec.ts'
@@ -81,6 +82,8 @@ export class Ee {
   readonly upgrades: UpgradeService
   /** Drive app previews (previews.ts): in memory only, wiped on every start. */
   readonly previews: PreviewService
+  /** The co-workers' browser (browser/service.ts): one at a time. */
+  readonly browser: BrowserService
   /** Module workloads (modules.ts, plan/phase-upgrades-u2.md §5). */
   readonly modules: ModuleService
   /**
@@ -203,6 +206,13 @@ export class Ee {
       },
       edgeChanged: () => this.previewsChanged(),
       ...previewDeps,
+    })
+    this.browser = new BrowserService({
+      sys,
+      emit: async (type, message, data) => {
+        emit(this.journal, sys, type, null, message, data)
+        await saveJournal(sys, this.journal)
+      },
     })
     this.modules = new ModuleService({
       sys,
@@ -529,6 +539,10 @@ export function controlHandler(ee: Ee): (req: IncomingMessage, res: ServerRespon
       if (url.pathname.startsWith('/v1/previews')) {
         const p = await previewRoute(ee.previews, route, () => body(req))
         if (p) return send(res, p.status, p.data)
+      }
+      if (url.pathname === '/v1/browser' || url.pathname.startsWith('/v1/browser/')) {
+        const b = await browserRoute(ee.browser, route, () => body(req, BROWSER_BODY_MAX))
+        if (b) return send(res, b.status, b.data)
       }
       if (url.pathname.startsWith('/v1/usage/')) {
         const u = await usageRoute(ee.sys, route, async (n) => usageTarget(n, (await ee.repo.read()).workloads, ee.journal))

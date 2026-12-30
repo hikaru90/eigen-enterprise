@@ -1,4 +1,5 @@
 import type { OnboardingFactsResolver } from './onboarding-context'
+import type { RelatedMessagesPort } from './related-messages'
 import type { WikiTurnContextPort } from './wiki-context'
 import {
   agentAdminManifest,
@@ -99,6 +100,8 @@ export type OrchestratorBootOptions = {
   connectedRepos?: ConnectedReposPort
   /** The company wiki's turn block (W4). Absent = turns carry none (boot.ts decides). */
   wikiTurnContext?: WikiTurnContextPort
+  /** The person's related older messages in their own chat's turns (related-messages.ts). Absent = none. */
+  relatedMessages?: RelatedMessagesPort
   /**
    * The cost ledger for agents that act as themselves (AI co-workers, plan/phase-ai-coworkers.md
    * §3): the composition root injects src/lib/server/agent/ledger-spend.ts. Without it the
@@ -161,6 +164,7 @@ export async function bootstrapOrchestrator(
       ...(options.onboardingFacts ? { onboardingFacts: options.onboardingFacts } : {}),
       ...connectedReposOption(options.connectedRepos ?? connectedReposPort()),
       ...(options.wikiTurnContext ? { wikiTurnContext: options.wikiTurnContext } : {}),
+      ...(options.relatedMessages ? { relatedMessages: options.relatedMessages } : {}),
     })
   for (const [id, engine] of options.engines ?? []) {
     runtime.registerEngine(id, engine)

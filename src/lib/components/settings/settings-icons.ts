@@ -1,4 +1,5 @@
 import type { Component } from 'svelte'
+import AppWindow from '@lucide/svelte/icons/app-window'
 import Archive from '@lucide/svelte/icons/archive'
 import CircleUser from '@lucide/svelte/icons/circle-user'
 import Cloud from '@lucide/svelte/icons/cloud'
@@ -25,6 +26,7 @@ export const SETTINGS_ICONS: Record<string, Component> = {
   'api-keys': CodeXml,
   modules: Puzzle,
   'drive-storage': HardDrive,
+  browser: AppWindow,
   'sign-in-apps': LogIn,
   security: ShieldCheck,
   updates: RefreshCw,

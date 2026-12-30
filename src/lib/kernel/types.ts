@@ -53,8 +53,10 @@ export type ToolContext = {
    * The conversation a brain turn's tool call runs in (the agent and its chat session).
    * Set by the agent runtime for dispatched turns; absent for CLI / MCP / UI calls. Tools that
    * act on "this chat" (assistant.follow_up_schedule, wish 8ec921d9) read it.
+   * `said`: the person's own words of this turn ('' for an app-made turn), without the context
+   * the app put around them; absent for an agent that acts as itself.
    */
-  conversation?: { agentId: string; sessionId: string }
+  conversation?: { agentId: string; sessionId: string; said?: string }
 }
 
 export type ToolDescriptor = {

@@ -38,19 +38,19 @@ export const COWORKER_STOP_REASONS = [
 export type CoworkerStopReason = (typeof COWORKER_STOP_REASONS)[number]
 
 /** The closed set of event kinds a co-worker can be switched on for. */
-export const COWORKER_EVENT_KINDS = ['channel_message'] as const
+export const COWORKER_EVENT_KINDS = ['channel_message', 'shared_mail', 'task_overdue', 'calendar', 'crm'] as const
 export type CoworkerEventKind = (typeof COWORKER_EVENT_KINDS)[number]
 
 /**
  * What became of one event for one co-worker it could be for (one row per co-worker and event).
  * `skipped_rate_limit` is historical: rows from before 0177, when a co-worker had an hourly
- * decision limit; it is no longer produced.
+ * decision limit; it is no longer produced. `skipped_run_limit`: it had used up its event runs for the day.
  */
-export const COWORKER_EVENT_OUTCOMES = ['claimed', 'observed', 'queued', 'skipped_rate_limit', 'skipped_daily_cap', 'skipped_author_cap', 'failed'] as const
+export const COWORKER_EVENT_OUTCOMES = ['claimed', 'observed', 'queued', 'skipped_rate_limit', 'skipped_daily_cap', 'skipped_author_cap', 'skipped_run_limit', 'failed'] as const
 export type CoworkerEventOutcome = (typeof COWORKER_EVENT_OUTCOMES)[number]
 
 /** What became of routing one event (one row per event: the one Clef call for every co-worker it could be for). */
-export const COWORKER_EVENT_ROUTE_OUTCOMES = ['claimed', 'decided', 'skipped_author_cap', 'skipped_daily_cap', 'failed'] as const
+export const COWORKER_EVENT_ROUTE_OUTCOMES = ['claimed', 'decided', 'skipped_author_cap', 'skipped_daily_cap', 'skipped_run_limit', 'failed'] as const
 export type CoworkerEventRouteOutcome = (typeof COWORKER_EVENT_ROUTE_OUTCOMES)[number]
 
 /** A member's role (the core's MemberRole). */
@@ -124,6 +124,9 @@ export type EventSubscriptionsView = {
   /** What became of the events it heard, by outcome: in the last hour and the last 24 hours. */
   lastHour: Record<CoworkerEventOutcome, number>
   lastDay: Record<CoworkerEventOutcome, number>
+  /** How many runs it may start on its own from events per day (UTC), and how many it had today. */
+  dailyRunLimit: number
+  runsToday: number
 }
 
 export type CoworkerRunEntry = {

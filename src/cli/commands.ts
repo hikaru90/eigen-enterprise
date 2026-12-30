@@ -47,6 +47,8 @@ export type CliCommandContext = {
   activations: Pick<ActivationStore, 'get'>
   principal: ToolContext['principal']
   requestId: string
+  /** The brain turn's conversation, handed on to every tool it runs (ToolContext.conversation). */
+  conversation?: ToolContext['conversation']
   discovery?: CliDiscovery
 }
 
@@ -139,7 +141,11 @@ export async function executeCommand(ctx: CliCommandContext, args: ParsedCliArgs
 }
 
 async function runCommand(ctx: CliCommandContext, args: ParsedCliArgs): Promise<unknown> {
-  const toolCtx = (): ToolContext => ({ principal: ctx.principal, requestId: ctx.requestId })
+  const toolCtx = (): ToolContext => ({
+    principal: ctx.principal,
+    requestId: ctx.requestId,
+    ...(ctx.conversation ? { conversation: ctx.conversation } : {}),
+  })
   const registry = ctx.registry
 
   switch (args.group) {

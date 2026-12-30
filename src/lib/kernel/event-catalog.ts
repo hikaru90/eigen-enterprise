@@ -45,6 +45,8 @@ export const KERNEL_EVENTS = {
   'agent.stopped': { module: 'kernel', payload: null },
   'agent.turn_superseded': { module: 'kernel', payload: null },
   'approval.auto_approved': { module: 'kernel', payload: null },
+  // A person or an agent decided an approval request: { approvalId, tool, decision ('approved' | 'denied'), requestedBy, decidedBy }.
+  'approval.decided': { module: 'kernel', payload: null },
   'approval.mode_changed': { module: 'kernel', payload: null },
   'harness.turn_failed': { module: 'kernel', payload: null },
   'tool.executed': { module: 'kernel', payload: null },
@@ -66,6 +68,8 @@ export const KERNEL_EVENTS = {
   'repo.merged': { module: 'orchestrator', payload: null },
   'repo.verify_failed': { module: 'orchestrator', payload: null },
   'repo.worktree_created': { module: 'orchestrator', payload: null },
+  // A person gave a co-worker its browser back (signed in or not): { coworkerId }.
+  'browser.handed_back': { module: 'orchestrator', payload: null },
   // Backups.
   'backup.alert': { module: 'backups', payload: null },
   'backup.run_failed': { module: 'backups', payload: null },
@@ -78,6 +82,8 @@ export const KERNEL_EVENTS = {
   'members.open_join_changed': { module: 'members', payload: null },
   // The interaction ledger (plan/phase-crm.md §3.1): a newly stored interaction (id, kind, direction, occurredAt, addresses).
   'interactions.recorded': { module: 'members', payload: null },
+  // An assigned task passed its due day while open: { taskId, assigneeId }, once per task and due day.
+  'tasks.overdue': { module: 'memory', payload: null },
   // Chat gateway (Telegram).
   'gateway.telegram.denied': { module: 'chat-gateway', payload: null },
   'gateway.telegram.message': { module: 'chat-gateway', payload: null },
@@ -92,6 +98,8 @@ export const KERNEL_EVENTS = {
   'email.mailbox_owner_changed': { module: 'email', payload: null },
   'email.mailbox_ai_set': { module: 'email', payload: null },
   'email.catch_all_set': { module: 'email', payload: null },
+  // A mail stayed in a shared mailbox's Inbox after the spam sort: { messageId, threadId, mailboxId }. Never a personal mailbox's.
+  'email.shared_mail_received': { module: 'email', payload: null },
   // Email: campaigns (modules/email/platform/campaigns/events.ts), for the activity trail and webhooks.
   'email.campaign_created': { module: 'email', payload: null },
   'email.campaign_updated': { module: 'email', payload: null },

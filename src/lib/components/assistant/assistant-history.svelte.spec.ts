@@ -188,3 +188,53 @@ describe('assistant-history.svelte open (wish b1790492)', () => {
     expect(sources[0]!.closed).toBe(true)
   })
 })
+
+describe('assistant-history.svelte search', () => {
+  const hit = { id: 'm-1', at: '2026-05-01T08:00:00.000Z', text: 'Lena wohnt in Lübeck', run_id: 7, title: 'Umzug' }
+
+  function searching(answer: (url: string) => Response) {
+    const asked: string[] = []
+    const base = controller()
+    const fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (!url.startsWith('/api/assistant/conversation/search')) return base.fetch(input, init)
+      asked.push(url)
+      return answer(url)
+    }
+    return { assistant: { ...base, fetch } as unknown as AssistantController, asked }
+  }
+
+  it('finds what was said in my chats, opens the chat, and an empty field shows the list again', async () => {
+    const { assistant, asked } = searching(() => Response.json({ total: 1, hits: [hit], next_offset: null }))
+    render(AssistantHistory, { assistant })
+    const field = page.getByTestId('assistant-history-search')
+    await field.fill('Lübeck')
+    await page.getByTestId('assistant-history-hit').click()
+    expect(asked).toEqual(['/api/assistant/conversation/search?q=L%C3%BCbeck&offset=0'])
+    expect(assistant.openConversation).toHaveBeenCalledWith(7)
+    await field.fill('')
+    await expect.element(titles().first()).toHaveTextContent(mine.title)
+  })
+
+  it('shows more on request, and says when nothing was found or the search failed', async () => {
+    const more = searching((url) =>
+      url.endsWith('offset=0')
+        ? Response.json({ total: 2, hits: [hit], next_offset: 1 })
+        : Response.json({ total: 2, hits: [{ ...hit, id: 'm-2', text: 'Lena rief an' }], next_offset: null }),
+    )
+    const first = render(AssistantHistory, { assistant: more.assistant })
+    await page.getByTestId('assistant-history-search').fill('Lena')
+    await page.getByRole('button', { name: 'Show more' }).click()
+    await expect.element(page.getByTestId('assistant-history-hit').nth(1)).toHaveTextContent('Lena rief an')
+    await first.unmount()
+
+    const none = render(AssistantHistory, { assistant: searching(() => Response.json({ total: 0, hits: [], next_offset: null })).assistant })
+    await page.getByTestId('assistant-history-search').fill('xyz')
+    await expect.element(page.getByText('Nothing found in your chats.')).toBeVisible()
+    await none.unmount()
+
+    render(AssistantHistory, { assistant: searching(() => new Response('', { status: 500 })).assistant })
+    await page.getByTestId('assistant-history-search').fill('xyz')
+    await expect.element(page.getByText('The search did not work.')).toBeVisible()
+  })
+})

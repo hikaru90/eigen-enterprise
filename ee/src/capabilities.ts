@@ -10,6 +10,8 @@ export const CAPABILITIES_DIR = '/opt/ee/capabilities'
 
 /** Playwright's chrome-headless-shell (brand site capture). scripts/release.sh pins the build. */
 export const CHROMIUM_EXECUTABLE = `${CAPABILITIES_DIR}/chromium/chrome-headless-shell`
+/** The playwright-core packed with that build: what the co-workers' browser is driven with (browser/worker.ts). */
+export const PLAYWRIGHT_CORE = `${CAPABILITIES_DIR}/chromium/playwright-core`
 
 export const CAPABILITIES = {
   chromium: {

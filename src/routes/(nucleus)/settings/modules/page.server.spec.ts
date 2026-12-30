@@ -297,6 +297,7 @@ describe('Settings → Modules (owner and admins)', () => {
       tools: [
         'assistant.conversation_list',
         'assistant.conversation_get',
+        'assistant.conversation_search',
         'assistant.conversation_rename',
         'assistant.conversation_compact',
         'assistant.follow_up_schedule',

@@ -1,4 +1,5 @@
 import type { ArrivedMail, StoredMail } from './ingest'
+import { announceSharedMail } from './shared-mail-event'
 import { EMAIL_MAIL_SPAM_JOB, queueSpamSort } from './spam'
 import { sortArrivedMail } from './spam-live'
 import { queueMailTriage } from './triage-live'
@@ -34,10 +35,31 @@ export async function mailArrived(mail: StoredMail): Promise<void> {
     .catch((err) => console.error('[email] draining the spam sort at arrival failed; the queue’s tick sorts it', { messageId: mail.messageId, error: err instanceof Error ? err.message : String(err) }))
 }
 
-/** Push and reading ahead, each whatever happens to the other; the first failure is reported. */
+/** `email.shared_mail_received` on the kernel's event log. */
+async function announceKept(mail: ArrivedMail): Promise<void> {
+  await announceSharedMail(
+    {
+      threadOf: async (id) => {
+        const { inboxDeps } = await import('./live')
+        return (await (await inboxDeps()).store.getMessage(id))?.threadId ?? null
+      },
+      emit: async (payload) => {
+        const [{ appKernel }, { emitKernelEvent }, { moduleSource }] = await Promise.all([
+          import('$lib/server/boot'),
+          import('$lib/kernel/events'),
+          import('$lib/kernel/cloudevents'),
+        ])
+        await emitKernelEvent((await appKernel()).eventSink, { type: 'email.shared_mail_received', source: moduleSource('email'), payload })
+      },
+    },
+    mail,
+  )
+}
+
+/** Push, reading ahead and the shared mailbox's event, each whatever happens to the others; the first failure is reported. */
 async function afterKept(mail: ArrivedMail): Promise<void> {
   const { pushNewMail } = await import('./new-mail-notice-live')
-  const failed = (await Promise.allSettled([queueMailTriage(mail), pushNewMail(mail)])).filter((r) => r.status === 'rejected')
+  const failed = (await Promise.allSettled([queueMailTriage(mail), pushNewMail(mail), announceKept(mail)])).filter((r) => r.status === 'rejected')
   if (failed[0]) throw failed[0].reason
 }
 
@@ -58,6 +80,6 @@ export async function processMailSpamJob(job: { userId: string; payload: Record<
     if (!message || !mailbox) return
     await afterKept({ messageId, mailbox, folder: message.folder })
   } catch (err) {
-    console.error('[email] after a kept mail’s spam sort, its push or reading ahead failed', { messageId, outcome, error: err instanceof Error ? err.message : String(err) })
+    console.error('[email] after a kept mail’s spam sort, its push, reading ahead or event failed', { messageId, outcome, error: err instanceof Error ? err.message : String(err) })
   }
 }

@@ -168,6 +168,7 @@ export async function coworkersOnPostgres(opts: { mode?: ApprovalMode } = {}) {
   let loads = 0
   const turns = { script: (() => 'On it.') as Script }
   const runtime: AgentRuntimeHost = {
+    limitsTools: true,
     loadAgents: async (source: CoworkerSource) => {
       loads += 1
       configs = await source.listAgentConfigs()

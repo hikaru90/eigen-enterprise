@@ -28,6 +28,24 @@ export const NFT_TABLE = 'ee_preview'
 export const PREVIEW_RESOLV = `${PATHS.root}/preview-net/resolv.conf`
 export const PREVIEW_NFT = `${PATHS.root}/preview-net/ruleset.nft`
 
+/** One sandbox's own network: its namespace and the veth pair that joins it to the box. */
+export type SandboxLink = { netns: string; hostIf: string; nsIf: string; hostAddr: string; nsAddr: string; cidr: string }
+
+export const PREVIEW_LINK: SandboxLink = { netns: PREVIEW_NETNS, hostIf: HOST_IF, nsIf: NS_IF, hostAddr: HOST_ADDR, nsAddr: NS_ADDR, cidr: NET_CIDR }
+
+/** The co-workers' browser (browser/service.ts): the same limits, a namespace of its own. */
+export const BROWSER_LINK: SandboxLink = {
+  netns: 'ee-browser',
+  hostIf: 'ee-br0',
+  nsIf: 'ee-br1',
+  hostAddr: '10.237.0.5',
+  nsAddr: '10.237.0.6',
+  cidr: '10.237.0.4/30',
+}
+
+/** Every sandbox is in the one table: its forward chain is closed by default, so a second table could never open it again. */
+const LINKS = [PREVIEW_LINK, BROWSER_LINK]
+
 /** Address ranges a preview never reaches (besides the box itself), except its DNS servers. */
 const PRIVATE_V4 = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16', '100.64.0.0/10', '127.0.0.0/8']
 
@@ -54,7 +72,7 @@ export function parseResolvers(text: string): string[] {
 /**
  * The nftables table, replaced atomically on every apply (the leading
  * add+delete is the idempotent-replace idiom). ee boxes run no Docker and no
- * other router, so forwarding is closed for everything but the preview link.
+ * other router, so forwarding is closed for everything but the sandboxes' links.
  */
 export function nftRuleset(resolvers: readonly string[]): string {
   if (resolvers.length === 0) throw new Error('nftRuleset: at least one DNS server is required')
@@ -65,19 +83,20 @@ export function nftRuleset(resolvers: readonly string[]): string {
     `table inet ${NFT_TABLE} {`,
     '  chain input {',
     '    type filter hook input priority -10; policy accept;',
-    `    iifname "${HOST_IF}" ct state established,related accept`,
-    `    iifname "${HOST_IF}" drop`,
+    ...LINKS.flatMap((l) => [`    iifname "${l.hostIf}" ct state established,related accept`, `    iifname "${l.hostIf}" drop`]),
     '  }',
     '  chain forward {',
     '    type filter hook forward priority -10; policy drop;',
-    `    iifname "${HOST_IF}" ip daddr ${dns} meta l4proto { udp, tcp } th dport 53 accept`,
-    `    iifname "${HOST_IF}" ip daddr { ${PRIVATE_V4.join(', ')} } drop`,
-    `    iifname "${HOST_IF}" meta nfproto ipv4 accept`,
-    `    oifname "${HOST_IF}" ct state established,related accept`,
+    ...LINKS.flatMap((l) => [
+      `    iifname "${l.hostIf}" ip daddr ${dns} meta l4proto { udp, tcp } th dport 53 accept`,
+      `    iifname "${l.hostIf}" ip daddr { ${PRIVATE_V4.join(', ')} } drop`,
+      `    iifname "${l.hostIf}" meta nfproto ipv4 accept`,
+      `    oifname "${l.hostIf}" ct state established,related accept`,
+    ]),
     '  }',
     '  chain postrouting {',
     '    type nat hook postrouting priority 100;',
-    `    ip saddr ${NET_CIDR} oifname != "${HOST_IF}" masquerade`,
+    ...LINKS.map((l) => `    ip saddr ${l.cidr} oifname != "${l.hostIf}" masquerade`),
     '  }',
     '}',
     '',
@@ -94,28 +113,28 @@ async function upstreamResolvers(sys: System): Promise<string[]> {
 }
 
 /**
- * Set up (or repair) the preview network. Idempotent: the namespace and the
+ * Set up (or repair) one sandbox's network. Idempotent: the namespace and the
  * veth pair are created when missing, addresses and routes are (re)applied,
- * the nftables table is replaced. Fails loud: a preview never runs on the
+ * the nftables table is replaced. Fails loud: a sandbox never runs on the
  * host network.
  */
-export async function ensurePreviewNet(sys: System): Promise<PreviewNet> {
+export async function ensureSandboxNet(sys: System, link: SandboxLink): Promise<PreviewNet> {
   const resolvers = await upstreamResolvers(sys)
   const namespaces = await mustRun(sys, 'ip', ['netns', 'list'])
-  if (!namespaces.split('\n').some((l) => l.trim().split(/\s+/)[0] === PREVIEW_NETNS)) {
-    await mustRun(sys, 'ip', ['netns', 'add', PREVIEW_NETNS])
+  if (!namespaces.split('\n').some((l) => l.trim().split(/\s+/)[0] === link.netns)) {
+    await mustRun(sys, 'ip', ['netns', 'add', link.netns])
   }
-  const link = await sys.run('ip', ['link', 'show', HOST_IF])
-  if (link.code !== 0) {
-    await mustRun(sys, 'ip', ['link', 'add', HOST_IF, 'type', 'veth', 'peer', 'name', NS_IF])
-    await mustRun(sys, 'ip', ['link', 'set', NS_IF, 'netns', PREVIEW_NETNS])
+  const shown = await sys.run('ip', ['link', 'show', link.hostIf])
+  if (shown.code !== 0) {
+    await mustRun(sys, 'ip', ['link', 'add', link.hostIf, 'type', 'veth', 'peer', 'name', link.nsIf])
+    await mustRun(sys, 'ip', ['link', 'set', link.nsIf, 'netns', link.netns])
   }
-  await mustRun(sys, 'ip', ['addr', 'replace', `${HOST_ADDR}/30`, 'dev', HOST_IF])
-  await mustRun(sys, 'ip', ['link', 'set', HOST_IF, 'up'])
-  await mustRun(sys, 'ip', ['-n', PREVIEW_NETNS, 'addr', 'replace', `${NS_ADDR}/30`, 'dev', NS_IF])
-  await mustRun(sys, 'ip', ['-n', PREVIEW_NETNS, 'link', 'set', NS_IF, 'up'])
-  await mustRun(sys, 'ip', ['-n', PREVIEW_NETNS, 'link', 'set', 'lo', 'up'])
-  await mustRun(sys, 'ip', ['-n', PREVIEW_NETNS, 'route', 'replace', 'default', 'via', HOST_ADDR])
+  await mustRun(sys, 'ip', ['addr', 'replace', `${link.hostAddr}/30`, 'dev', link.hostIf])
+  await mustRun(sys, 'ip', ['link', 'set', link.hostIf, 'up'])
+  await mustRun(sys, 'ip', ['-n', link.netns, 'addr', 'replace', `${link.nsAddr}/30`, 'dev', link.nsIf])
+  await mustRun(sys, 'ip', ['-n', link.netns, 'link', 'set', link.nsIf, 'up'])
+  await mustRun(sys, 'ip', ['-n', link.netns, 'link', 'set', 'lo', 'up'])
+  await mustRun(sys, 'ip', ['-n', link.netns, 'route', 'replace', 'default', 'via', link.hostAddr])
   await mustRun(sys, 'sysctl', ['-qw', 'net.ipv4.ip_forward=1'])
   await sys.mkdirp(`${PATHS.root}/preview-net`, 0o755)
   // A file, not stdin: nft refuses a pipe ("Not a regular file: /dev/stdin").
@@ -127,6 +146,9 @@ export async function ensurePreviewNet(sys: System): Promise<PreviewNet> {
   if (!resolvTarget.startsWith('/')) throw new Error(`readlink -f /etc/resolv.conf gave "${resolvTarget}"`)
   return { resolvConf: PREVIEW_RESOLV, resolvTarget }
 }
+
+/** The preview's network. */
+export const ensurePreviewNet = (sys: System): Promise<PreviewNet> => ensureSandboxNet(sys, PREVIEW_LINK)
 
 /**
  * The in-namespace forwarder: NS_ADDR:FORWARD_PORT → the dev server's own

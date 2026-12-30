@@ -1,0 +1,36 @@
+[
+  {
+    "question_id": "sample-harbour",
+    "question_type": "single-session-user",
+    "question": "Where did I leave the spare key?",
+    "answer": "with the harbour office",
+    "question_date": "2026/03/20 (Fri) 09:00",
+    "haystack_dates": ["2026/03/02 (Mon) 10:15", "2026/03/09 (Mon) 18:40"],
+    "haystack_session_ids": ["sample-a", "sample-b"],
+    "haystack_sessions": [
+      [
+        { "role": "user", "content": "I left the spare key with the harbour office this morning. Can you suggest a label for it?" },
+        { "role": "assistant", "content": "How about \"Studio, back door\"?" }
+      ],
+      [
+        { "role": "user", "content": "What goes well with lentil soup?" },
+        { "role": "assistant", "content": "Bread and a little vinegar." }
+      ]
+    ]
+  },
+  {
+    "question_id": "sample-boat_abs",
+    "question_type": "multi-session",
+    "question": "What is the name of my boat?",
+    "answer": "You never mentioned a boat.",
+    "question_date": "2026/03/20 (Fri) 09:00",
+    "haystack_dates": ["2026/03/02 (Mon) 10:15"],
+    "haystack_session_ids": ["sample-c"],
+    "haystack_sessions": [
+      [
+        { "role": "user", "content": "How long does varnish take to dry?" },
+        { "role": "assistant", "content": "About a day." }
+      ]
+    ]
+  }
+]

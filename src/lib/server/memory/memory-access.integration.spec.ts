@@ -100,7 +100,8 @@ describe.skipIf(!DATABASE_URL)('who can read a person’s Memory', () => {
    * like a Telegram turn or a background run.
    */
   const registry = new KernelRegistry({ principalScope: livePrincipalScope })
-  for (const tool of createMemoryTools()) registry.register(tool)
+  // Whether the person said it is Clef's (said-by-person.ts, its own spec): here they did.
+  for (const tool of createMemoryTools({ saidByPerson: async () => true })) registry.register(tool)
   /** The company brain acting as this member (their id and kernel roles, via the brain). */
   const brainFor = (id: string, roles = ['member']): ToolContext => ({
     principal: delegatedPrincipal({ id, roles }, ORCHESTRATOR_AGENT_ID),

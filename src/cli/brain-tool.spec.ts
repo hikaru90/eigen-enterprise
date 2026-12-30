@@ -315,6 +315,25 @@ describe('the brain’s ee tool — discovery within the person’s reach', () =
     ])
   })
 
+  it('a tool run through ee knows its conversation and the person’s words, like a direct call', async () => {
+    const f = await fixture()
+    const seen: unknown[] = []
+    f.registry.register({
+      name: 'reminders.where',
+      module: 'reminders',
+      summary: 'where',
+      auditClass: 'read',
+      inputSchema: z.object({}),
+      permission: { roles: ['member'] },
+      handler: async (ctx) => {
+        seen.push(ctx.conversation)
+        return {}
+      },
+    })
+    await inDispatch(f, member, (ctx) => ctx.executeTool('ee', { args: ['tool', 'run', 'reminders.where'], input: {} }))
+    expect(seen).toEqual([{ agentId: 'orchestrator', sessionId: 's-1', said: 'hi' }])
+  })
+
   it('help on a tool outside the person’s reach is refused; an unknown tool is unknown', async () => {
     const f = await fixture()
     await inDispatch(f, member, async (ctx) => {
@@ -541,5 +560,21 @@ describe('the brain’s ee tool — runs as the person, never more', () => {
     runtime.registerAgent({ ...f.agent, loopEngine: 'durable' })
     await runtime.dispatch(f.agent.id, 's-1', 'make a deck', { surfaceEvent: (e) => surface.push(e) }, { person: member })
     expect(surface.at(-1)).toMatchObject({ type: 'tool.finished', tool: 'artifacts.create', failed: false, artifact: { fileId: 'file-9' } })
+  })
+
+  it('a run’s own limit (mayRun) holds for every ee command: run, list, status and the module commands', async () => {
+    const f = await fixture()
+    const ctx = {
+      principal: { id: 'a-1', kind: 'human' as const, roles: ['admin', 'member'] },
+      requestId: 'r-1',
+      toolScope: 'all' as const,
+      mayRun: (t: { name: string }) => t.name === 'drive.list',
+    }
+    expect(((await f.ee.execute({ args: ['tool', 'list'] }, ctx)) as Array<{ name: string }>).map((t) => t.name)).toEqual(['drive.list'])
+    expect(await f.ee.execute({ args: ['tool', 'run', 'drive.list'], input: {} }, ctx)).toMatchObject({ ran: 'drive.list' })
+    for (const args of [['tool', 'run', 'drive.write_text'], ['tool', 'run', 'reminders.list'], ['module', 'list'], ['status']]) {
+      await expect(f.ee.execute({ args }, ctx)).rejects.toMatchObject({ code: 'permission_denied', message: expect.stringMatching(/not available in this run/) })
+    }
+    expect(f.seen.map((s) => s.name)).toEqual(['drive.list'])
   })
 })

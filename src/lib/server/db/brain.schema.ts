@@ -1036,6 +1036,10 @@ export const chatMessage = pgTable(
      * the mirror never writes the same reply twice. NULL for live-written rows.
      */
     durableAnswerKey: text('durable_answer_key'),
+    /** The message's words, stemmed in English and German (0311): chat/conversation-search.ts. */
+    searchTsv: tsvector('search_tsv').generatedAlwaysAs(
+      sql`to_tsvector('english', left(content, 100000)) || to_tsvector('german', left(content, 100000))`,
+    ),
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (t) => [

@@ -1,4 +1,5 @@
 import { brainEntitySame, GRAPH_EXTRACTION_DECISION_KINDS } from '$lib/server/brain/graph/decision-kinds'
+import { browserStepCommits } from '../src/lib/core-modules/orchestrator/browser/step'
 import { DATE_DECISION_KINDS } from '../src/lib/server/dates/decision-kinds'
 import { brainEntityDuplicate } from '$lib/server/brain/graph/dedupe-kind'
 import { WIKI_DECISION_KINDS } from '$lib/server/brain/wiki/decision-kinds'
@@ -11,7 +12,7 @@ import { isAiTaskId } from '$lib/ai-usage/tasks'
 import { INVOICE_DECISION_KINDS } from './locked-decision-kinds/business-ledger'
 import { CALENDAR_DECISION_KINDS } from './locked-decision-kinds/calendar'
 import { CALLS_DECISION_SPECS } from './locked-decision-kinds/calls'
-import { COWORKER_EVENT_MINE_DEF, COWORKER_REPLY_DUE_DEF } from './locked-decision-kinds/coworkers'
+import { COWORKER_EVENT_MINE_DEF, COWORKER_EVENT_TELL_DEF, COWORKER_PROCEDURE_CLEAN_DEF, COWORKER_PROCEDURE_SAME_DEF, COWORKER_PROCEDURE_WORTH_DEF, COWORKER_REPLY_DUE_DEF } from './locked-decision-kinds/coworkers'
 import { driveFolderFit } from './locked-decision-kinds/drive'
 import { SEARCH_CONSOLE_DECISION_KINDS } from './locked-decision-kinds/search-console'
 import { MESSAGE_AREA as SUPPORT_MESSAGE_AREA_DEF, SUPPORT_DECISION_KINDS } from './locked-decision-kinds/support'
@@ -19,6 +20,7 @@ import { EMAIL_DECISION_KINDS } from '../src/lib/core-modules/email/decision-kin
 import { brainMetaLevel } from '../src/lib/core-modules/memory/brain-report'
 import { memoryInputRoute } from '../src/lib/core-modules/memory/input-route'
 import { memoryWorthKeeping } from '../src/lib/core-modules/memory/proactive-capture'
+import { memorySaidByPerson } from '../src/lib/core-modules/memory/said-by-person'
 import { TRACE_VALUE_DEF } from './locked-decision-kinds/traces'
 import { websitePageAudience as WEBSITE_PAGE_AUDIENCE_DEF } from './locked-decision-kinds/website'
 
@@ -37,6 +39,10 @@ export const websitePageAudience = sdkKind(WEBSITE_PAGE_AUDIENCE_DEF)
 /** co-workers is on the SDK: its kind is a plain spec, made a kind by the shared sdkKind. */
 export const coworkerEventMine = sdkKind(COWORKER_EVENT_MINE_DEF as unknown as DecisionKindSpecFull<unknown, string>)
 /** co-workers: does a person's message to a co-worker call for its reply (wish 7232634b). */
+export const coworkerEventTell = sdkKind(COWORKER_EVENT_TELL_DEF as unknown as DecisionKindSpecFull<unknown, string>)
+export const coworkerProcedureClean = sdkKind(COWORKER_PROCEDURE_CLEAN_DEF as unknown as DecisionKindSpecFull<unknown, string>)
+export const coworkerProcedureSame = sdkKind(COWORKER_PROCEDURE_SAME_DEF as unknown as DecisionKindSpecFull<unknown, string>)
+export const coworkerProcedureWorth = sdkKind(COWORKER_PROCEDURE_WORTH_DEF as unknown as DecisionKindSpecFull<unknown, string>)
 export const coworkerReplyDue = sdkKind(COWORKER_REPLY_DUE_DEF as unknown as DecisionKindSpecFull<unknown, string>)
 
 /**
@@ -65,4 +71,4 @@ export const supportMessageArea = sdkKind(SUPPORT_MESSAGE_AREA_DEF as unknown as
 /** The Business ledger: what Clef proposes on invoices (copy: modules/locked-decision-kinds/business-ledger.ts). */
 export const INVOICE_KINDS = INVOICE_DECISION_KINDS.map((spec) => sdkKind(spec as unknown as DecisionKindSpecFull<unknown, string>))
 
-export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, coworkerReplyDue, memoryInputRoute, memoryThoughtCategory, memoryThoughtEditIntent, tracesTraceValue, DRIVE_FOLDER_FIT, memoryWorthKeeping, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_KINDS, ...CALLS_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_KINDS, ...SEARCH_CONSOLE_KINDS, ...SUPPORT_KINDS, supportMessageArea, ...INVOICE_KINDS, ...DATE_DECISION_KINDS])
+export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, coworkerEventTell, coworkerProcedureClean, coworkerProcedureSame, coworkerProcedureWorth, coworkerReplyDue, memoryInputRoute, memoryThoughtCategory, memoryThoughtEditIntent, tracesTraceValue, DRIVE_FOLDER_FIT, memoryWorthKeeping, memorySaidByPerson, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_KINDS, ...CALLS_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_KINDS, ...SEARCH_CONSOLE_KINDS, ...SUPPORT_KINDS, supportMessageArea, ...INVOICE_KINDS, ...DATE_DECISION_KINDS, browserStepCommits])
