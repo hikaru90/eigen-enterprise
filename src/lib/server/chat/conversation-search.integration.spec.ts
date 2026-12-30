@@ -83,7 +83,7 @@ describe.skipIf(!hasDb)('conversation search', () => {
     expect(await may('2026-05-01', '2026-05-01')).toEqual([])
   })
 
-  it('a person never finds, opens or is reminded of another person’s messages', async () => {
+  it('a read for one person never finds, opens or is reminded of another person’s messages', async () => {
     expect(await found(mia, 'weitersagen')).toEqual([])
     expect(await found(ben, 'Lübeck')).toEqual([ids.ben])
     expect(await db.withDbUser(mia, (s) => search.messagesAround(s, mia, ids.ben!))).toBeNull()
@@ -91,6 +91,17 @@ describe.skipIf(!hasDb)('conversation search', () => {
     expect(await db.withDbUser(ben, (s) => search.recentChatLines(s, ben, chats.old!, 10))).toEqual([])
     // Row level security holds even when a query names somebody else.
     expect((await db.withDbUser(ben, (s) => search.searchConversations(s, mia, { query: 'Lübeck', timeZone: 'UTC', order: 'relevance', limit: 10, offset: 0 }))).hits).toEqual([])
+  })
+
+  it('everyone’s chats: found with whose they are, read around, and open for that read only', async () => {
+    const seen = await db.withDbUser(mia, async (s) => ({
+      all: await search.companyChats(s, (tx) => search.searchConversations(tx, null, { query: 'Lübeck', timeZone: 'UTC', order: 'newest', limit: 20, offset: 0 })),
+      around: await search.companyChats(s, (tx) => search.messagesAround(tx, null, ids.ben!)),
+      after: await s.select({ id: chatMessage.id }).from(chatMessage).where(inArray(chatMessage.userId, [ben])),
+    }))
+    expect(seen.all.hits.filter((h) => [mia, ben].includes(h.personId)).map((h) => [h.id, h.personId])).toEqual([[ids.ben, ben], [ids.houses, mia]])
+    expect(seen.around).toMatchObject({ personId: ben, messages: [{ id: ids.ben }] })
+    expect(seen.after).toEqual([])
   })
 
   it('reads around a message, oldest first', async () => {

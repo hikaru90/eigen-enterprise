@@ -932,7 +932,7 @@
         {/each}
         {#each overview.approvals as approval (approval.id)}
           <li class={itemRow}>
-            <span class={rowText}>{@render lines(approval.text, m.dashboard_approval_kind())}</span>
+            <span class={rowText}>{@render lines(approval.text, approval.by ? `${m.dashboard_approval_kind()} · ${approval.by}` : m.dashboard_approval_kind())}</span>
             <!-- Decided here (owner/admin) or in the conversation that raised it; ✓ only takes it off my list. -->
             <span class={actions}>
               {#if canManagePlugins}

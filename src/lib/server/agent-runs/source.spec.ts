@@ -183,6 +183,8 @@ describe('createAgentRunsSource', () => {
     expect(await source.chatSessionOf('user-b', 2)).toEqual({ ok: true, sessionId: 'b' })
     expect(await source.chatSessionOf('user-a', 2)).toMatchObject({ ok: false, status: 403 })
     expect(await source.chatSessionOf('user-b', 3)).toMatchObject({ ok: false, status: 403 })
+    expect(await source.chatOf(2)).toEqual({ ok: true, sessionId: 'b', personId: 'user-b' })
+    expect(await source.chatOf(3)).toMatchObject({ ok: false, status: 403 })
     expect(await source.chatSessionOf('user-b', 99)).toMatchObject({ ok: false, status: 404 })
   })
 })
