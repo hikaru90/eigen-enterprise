@@ -14,8 +14,8 @@ export type SkillLine = {
   version: string
 }
 
-/** For a message of `viewerId` (a person, or an AI co-worker): what it must use, and what it may. */
-export type SkillsForTurnPort = (viewerId: string, text: string) => Promise<{ required: SkillLine[]; offered: SkillLine[] }>
+/** For a message of `viewerId`: what it must use, and what it may. An AI co-worker's also has what the co-workers learned and nobody has read yet. */
+export type SkillsForTurnPort = (viewerId: string, text: string, kind: 'person' | 'coworker') => Promise<{ required: SkillLine[]; offered: SkillLine[] }>
 
 const LINE_CHARS = 400
 const json = (s: SkillLine) =>

@@ -11766,9 +11766,11 @@ export type CoreApiTools = {
         "alwaysUse": boolean
         "audience": "private" | "proposed" | "company"
         "author": string | null
+        "coworkersOnly": boolean
         "enabled": boolean
         "href": string
         "id": string
+        "learned": boolean
         "license": string | null
         "mayChange": boolean
         "mine": boolean
@@ -11776,7 +11778,9 @@ export type CoreApiTools = {
         "review": boolean
         "sourceUrl": string | null
         "updatedAt": string
+        "version": number
         "whenToUse": string
+        "writtenBy": "person" | "assistant" | "link" | "coworker"
       }>
     }
   }
@@ -11785,15 +11789,18 @@ export type CoreApiTools = {
       "file"?: string
       "from"?: number
       "skill_id": string
+      "version"?: number
     }
     output: {
       "details": {
         "alwaysUse": boolean
         "audience": "private" | "proposed" | "company"
         "author": string | null
+        "coworkersOnly": boolean
         "enabled": boolean
         "href": string
         "id": string
+        "learned": boolean
         "license": string | null
         "mayChange": boolean
         "mine": boolean
@@ -11801,7 +11808,9 @@ export type CoreApiTools = {
         "review": boolean
         "sourceUrl": string | null
         "updatedAt": string
+        "version": number
         "whenToUse": string
+        "writtenBy": "person" | "assistant" | "link" | "coworker"
       }
       "files": Array<{
         "chars": number
@@ -11811,6 +11820,18 @@ export type CoreApiTools = {
       "note": string
       "skill": string
       "text": string
+    }
+  }
+  "skills.restore": {
+    input: {
+      "skill_id": string
+      "version": number
+    }
+    output: {
+      "enabled": boolean
+      "href": string
+      "id": string
+      "next": string
     }
   }
   "skills.set_enabled": {
@@ -11850,6 +11871,20 @@ export type CoreApiTools = {
       "href": string
       "id": string
       "next": string
+    }
+  }
+  "skills.versions": {
+    input: {
+      "skill_id": string
+    }
+    output: {
+      "versions": Array<{
+        "name": string
+        "replacedAt": string
+        "version": number
+        "whenToUse": string
+        "writtenBy": "person" | "assistant" | "link" | "coworker"
+      }>
     }
   }
   "substrate.app_remove": {
@@ -13685,9 +13720,11 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "skills.import",
   "skills.list",
   "skills.open",
+  "skills.restore",
   "skills.set_enabled",
   "skills.share",
   "skills.update",
+  "skills.versions",
   "substrate.app_remove",
   "substrate.backup_status",
   "substrate.domain_add",

@@ -80,4 +80,7 @@
 // colleague's chat (owner 2026-12-30: chats are open inside the company); additive.
 // 1.29.0: skills (owner 2026-12-30) — skills.list, open, create, import, update, set_enabled, share and delete: how certain work is done, for the
 // assistant and the AI co-workers; additive.
+// Also in 1.29.0 (unreleased): what the co-workers learned stands in the same list (owner 2026-12-31) — skills.versions and skills.restore, skills.open
+// takes `version`, a skill has learned, coworkersOnly, version and writtenBy; the agent runtime's learnedSkills and the dispatch
+// option `about`; additive. coworkers 1.8.0 requires ^1.29.0.
 export const CORE_API_VERSION = '1.29.0'

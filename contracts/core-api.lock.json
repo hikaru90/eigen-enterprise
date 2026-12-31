@@ -68503,6 +68503,10 @@
                     "null"
                   ]
                 },
+                "coworkersOnly": {
+                  "description": "Learned and not read by a person yet: only the AI co-workers use it.",
+                  "type": "boolean"
+                },
                 "enabled": {
                   "description": "Off: the AI does not use it.",
                   "type": "boolean"
@@ -68513,6 +68517,10 @@
                 },
                 "id": {
                   "type": "string"
+                },
+                "learned": {
+                  "description": "Written down by the AI co-workers after a finished job.",
+                  "type": "boolean"
                 },
                 "license": {
                   "type": [
@@ -68542,7 +68550,23 @@
                 "updatedAt": {
                   "type": "string"
                 },
+                "version": {
+                  "description": "Counts up with every new text; earlier ones: skills.versions.",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
                 "whenToUse": {
+                  "type": "string"
+                },
+                "writtenBy": {
+                  "description": "Whose words the text is.",
+                  "enum": [
+                    "person",
+                    "assistant",
+                    "link",
+                    "coworker"
+                  ],
                   "type": "string"
                 }
               },
@@ -68550,9 +68574,11 @@
                 "alwaysUse",
                 "audience",
                 "author",
+                "coworkersOnly",
                 "enabled",
                 "href",
                 "id",
+                "learned",
                 "license",
                 "mayChange",
                 "mine",
@@ -68560,7 +68586,9 @@
                 "review",
                 "sourceUrl",
                 "updatedAt",
-                "whenToUse"
+                "version",
+                "whenToUse",
+                "writtenBy"
               ],
               "type": "object"
             },
@@ -68604,6 +68632,12 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "type": "string"
+          },
+          "version": {
+            "description": "An earlier version, from skills.versions.",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
           }
         },
         "required": [
@@ -68639,6 +68673,10 @@
                   "null"
                 ]
               },
+              "coworkersOnly": {
+                "description": "Learned and not read by a person yet: only the AI co-workers use it.",
+                "type": "boolean"
+              },
               "enabled": {
                 "description": "Off: the AI does not use it.",
                 "type": "boolean"
@@ -68649,6 +68687,10 @@
               },
               "id": {
                 "type": "string"
+              },
+              "learned": {
+                "description": "Written down by the AI co-workers after a finished job.",
+                "type": "boolean"
               },
               "license": {
                 "type": [
@@ -68678,7 +68720,23 @@
               "updatedAt": {
                 "type": "string"
               },
+              "version": {
+                "description": "Counts up with every new text; earlier ones: skills.versions.",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
               "whenToUse": {
+                "type": "string"
+              },
+              "writtenBy": {
+                "description": "Whose words the text is.",
+                "enum": [
+                  "person",
+                  "assistant",
+                  "link",
+                  "coworker"
+                ],
                 "type": "string"
               }
             },
@@ -68686,9 +68744,11 @@
               "alwaysUse",
               "audience",
               "author",
+              "coworkersOnly",
               "enabled",
               "href",
               "id",
+              "learned",
               "license",
               "mayChange",
               "mine",
@@ -68696,7 +68756,9 @@
               "review",
               "sourceUrl",
               "updatedAt",
-              "whenToUse"
+              "version",
+              "whenToUse",
+              "writtenBy"
             ],
             "type": "object"
           },
@@ -68745,6 +68807,69 @@
           "note",
           "skill",
           "text"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "skill_id": {
+            "description": "The id from skills.list or the [skills] block.",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "version": {
+            "description": "An earlier version, from skills.versions.",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "skill_id",
+          "version"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "skills.restore",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "href": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "next": {
+            "description": "What the person does now.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "href",
+          "id",
+          "next"
         ],
         "type": "object"
       },
@@ -68956,6 +69081,86 @@
           "href",
           "id",
           "next"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "skill_id": {
+            "description": "The id from skills.list or the [skills] block.",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill_id"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "skills.versions",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "versions": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "replacedAt": {
+                  "description": "When the next text took its place.",
+                  "type": "string"
+                },
+                "version": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "whenToUse": {
+                  "type": "string"
+                },
+                "writtenBy": {
+                  "enum": [
+                    "person",
+                    "assistant",
+                    "link",
+                    "coworker"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "replacedAt",
+                "version",
+                "whenToUse",
+                "writtenBy"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "versions"
         ],
         "type": "object"
       },

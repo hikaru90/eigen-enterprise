@@ -22,15 +22,16 @@
   import { Textarea } from '$lib/components/ui/textarea'
   import { Heading, Text } from '$lib/components/ui/typography'
   import { shownErrorOf } from '$lib/errors/agent-report'
-  import type { SkillItem } from '$lib/kernel/skill-tools'
+  import type { SkillItem, SkillVersionItem } from '$lib/kernel/skill-tools'
   import { m } from '$lib/paraglide/messages.js'
   import { getLocale } from '$lib/paraglide/runtime'
   import { docTitle } from '$lib/shell/title'
-  import { SKILL_LIMITS } from '$lib/skills/skill'
+  import { SKILL_LIMITS, type SkillWriter } from '$lib/skills/skill'
 
   /**
    * Settings → Skills: yours, the company's, and for owner and admins what colleagues suggest. One opens with
    * its whole text (?skill=<id>); a text from the AI or from outside is switched on there, after reading it.
+   * What the co-workers learned from finished jobs stands here too: they work by it before anybody has read it.
    */
   let { data }: PageProps = $props()
 
@@ -40,9 +41,17 @@
   const hrefOf = (id: string) => `${base}?skill=${id}`
   const when = (iso: string) => new Date(iso).toLocaleDateString(getLocale(), { dateStyle: 'medium' })
   const sourceName = (url: string) => (URL.canParse(url) ? `${new URL(url).hostname}${new URL(url).pathname}`.replace(/\/$/, '') : url)
+  const learnedBy = (s: SkillItem) => (s.writtenBy === 'person' ? m.settings_skills_learned_edited() : m.settings_skills_learned_by())
+  const WRITER: Record<SkillWriter, () => string> = {
+    person: () => m.settings_skills_by_person(),
+    assistant: () => m.settings_skills_by_assistant(),
+    link: () => m.settings_skills_by_link(),
+    coworker: () => m.settings_skills_by_coworker(),
+  }
+  const aboutVersion = (v: SkillVersionItem) => [WRITER[v.writtenBy](), m.settings_skills_version_until({ when: when(v.replacedAt) })].join(' · ')
   const about = (s: SkillItem) =>
     [
-      s.mine ? null : s.author ? m.settings_skills_from({ name: s.author }) : m.settings_skills_from_hidden(),
+      s.mine ? null : s.learned ? learnedBy(s) : s.author ? m.settings_skills_from({ name: s.author }) : m.settings_skills_from_hidden(),
       s.sourceUrl ? sourceName(s.sourceUrl) : null,
       m.settings_skills_changed({ when: when(s.updatedAt) }),
     ]
@@ -53,8 +62,9 @@
   const groups = $derived(
     [
       { title: m.settings_skills_suggested(), entries: data.skills.filter(suggestedByOthers) },
+      { title: m.settings_skills_learned(), body: m.settings_skills_learned_body(), entries: data.skills.filter((s) => s.learned) },
       { title: m.settings_skills_mine(), entries: data.skills.filter((s) => s.mine && s.audience !== 'company') },
-      { title: m.settings_skills_company(), entries: data.skills.filter((s) => s.audience === 'company') },
+      { title: m.settings_skills_company(), entries: data.skills.filter((s) => s.audience === 'company' && !s.learned) },
     ].filter((g) => g.entries.length > 0),
   )
 
@@ -142,6 +152,9 @@
     form = null
   })
   const decided = send(() => stopReading())
+  const restored = send(async (out) => {
+    if (out.id) await goto(hrefOf(out.id), { noScroll: true, keepFocus: true })
+  })
   const removed = send(async () => {
     await goto(base, { noScroll: true, replaceState: true })
     form = null
@@ -169,13 +182,14 @@
         <!-- The whole row opens it; the switch lies above. -->
         <a href={hrefOf(item.id)} data-sveltekit-noscroll class="after:absolute after:inset-0" aria-label={m.settings_skills_open({ name: item.name })}>{item.name}</a>
         {#if item.alwaysUse}<Badge variant="secondary">{m.settings_skills_always()}</Badge>{/if}
+        {#if item.coworkersOnly}<Badge variant="outline" dot="wait">{m.settings_skills_coworkers_only()}</Badge>{/if}
         {#if item.audience === 'proposed' && item.mine}<Badge variant="outline" dot="wait">{m.settings_skills_is_suggested()}</Badge>{/if}
       </Item.Title>
       <Item.Description>{item.whenToUse}</Item.Description>
       <Item.Description>{about(item)}</Item.Description>
     </Item.Content>
     <Item.Actions class="relative">
-      {#if item.review || suggestedByOthers(item)}
+      {#if (item.review && item.mayChange) || suggestedByOthers(item)}
         <Button variant="outline" href={hrefOf(item.id)} data-sveltekit-noscroll data-testid="skill-read">{m.settings_skills_unread()}</Button>
       {:else}
         <form id="skill-switch-{item.id}" method="POST" action="?/enable" use:enhance={switched} class="flex items-center">
@@ -215,7 +229,10 @@
   {:else}
     {#each groups as group (group.title)}
       <section class="flex min-w-0 flex-col gap-3" data-testid="skills-group">
-        <Heading level={2}>{group.title}</Heading>
+        <div class="flex min-w-0 flex-col gap-1">
+          <Heading level={2}>{group.title}</Heading>
+          {#if group.body}<Text as="p" tone="muted">{group.body}</Text>{/if}
+        </div>
         <Item.Group>
           {#each group.entries as item (item.id)}{@render row(item)}{/each}
         </Item.Group>
@@ -260,17 +277,24 @@
   <Dialog.Content class="max-w-2xl" data-testid="skill-dialog">
     {#if opened}
       {@const item = opened.item}
+      {@const earlier = opened.earlier}
       <Dialog.Header>
-        <Dialog.Title>{item.name}</Dialog.Title>
-        <Dialog.Description>{about(item)}</Dialog.Description>
+        <Dialog.Title>{earlier?.name ?? item.name}</Dialog.Title>
+        <Dialog.Description>{earlier ? aboutVersion(earlier) : about(item)}</Dialog.Description>
       </Dialog.Header>
       {@render problem()}
-      {#if item.review}
-        <div class="squircle bg-muted p-4" data-testid="skill-review-note"><Text as="p">{m.settings_skills_review_note()}</Text></div>
+      {#if earlier}
+        <div class="squircle bg-muted p-4" data-testid="skill-earlier-note"><Text as="p">{m.settings_skills_earlier_note()}</Text></div>
+      {:else if item.review}
+        <div class="squircle bg-muted p-4" data-testid="skill-review-note">
+          <Text as="p"
+            >{!item.coworkersOnly ? m.settings_skills_review_note() : item.mayChange ? m.settings_skills_learned_note() : m.settings_skills_learned_note_member()}</Text
+          >
+        </div>
       {/if}
       <section class="flex min-w-0 flex-col gap-2">
         <Heading level={3}>{m.settings_skills_when()}</Heading>
-        <Text as="p">{item.whenToUse}</Text>
+        <Text as="p">{earlier?.whenToUse ?? item.whenToUse}</Text>
       </section>
       <section class="flex min-w-0 flex-col gap-2">
         <Heading level={3}>{m.settings_skills_text()}</Heading>
@@ -290,7 +314,35 @@
         {/if}
         {#if item.license}<Text as="p" size="small" tone="muted">{m.settings_skills_license({ license: item.license })}</Text>{/if}
       </section>
-      {#if item.mayChange}
+      {#if !earlier && opened.versions.length > 0}
+        <section class="flex min-w-0 flex-col gap-2" data-testid="skill-versions">
+          <Heading level={3}>{m.settings_skills_versions()}</Heading>
+          <Item.Group>
+            {#each opened.versions as v (v.version)}
+              <Item.Root variant="muted" size="sm" class="relative">
+                <Item.Content>
+                  <Item.Title>
+                    <a href="{hrefOf(item.id)}&version={v.version}" data-sveltekit-noscroll class="after:absolute after:inset-0">{m.settings_skills_version({ version: v.version })}</a>
+                  </Item.Title>
+                  <Item.Description>{aboutVersion(v)}</Item.Description>
+                </Item.Content>
+              </Item.Root>
+            {/each}
+          </Item.Group>
+        </section>
+      {/if}
+      {#if earlier}
+        <Dialog.Footer>
+          <Button variant="outline" href={hrefOf(item.id)} data-sveltekit-noscroll data-testid="skill-back">{m.settings_skills_version_back()}</Button>
+          {#if item.mayChange}
+            <form method="POST" action="?/restore" use:enhance={restored}>
+              <input type="hidden" name="skill_id" value={item.id} />
+              <input type="hidden" name="version" value={earlier.version} />
+              <Button type="submit" disabled={busy} data-testid="skill-restore">{m.settings_skills_restore()}</Button>
+            </form>
+          {/if}
+        </Dialog.Footer>
+      {:else if item.mayChange}
         <Dialog.Footer>
           {#if suggestedByOthers(item)}
             {@render choice('share', { audience: 'private' }, m.settings_skills_give_back(), 'outline', 'skill-give-back')}
@@ -298,7 +350,11 @@
           {:else}
             <Button variant="ghost" onclick={() => (form = 'delete')} data-testid="skill-delete">{m.settings_skills_delete()}</Button>
             <Button variant="outline" onclick={startEdit} data-testid="skill-edit">{m.settings_skills_edit()}</Button>
-            {#if item.audience === 'company'}
+            {#if item.coworkersOnly}
+              {@render choice('enable', { enabled: 'false' }, m.settings_skills_switch_off(), 'outline', 'skill-switch-off')}
+            {:else if item.learned}
+              <!-- The company's from the start: nobody to give it back to. -->
+            {:else if item.audience === 'company'}
               {@render choice('share', { audience: 'private' }, m.settings_skills_stop_sharing(), 'outline', 'skill-unshare')}
             {:else if item.audience === 'proposed'}
               {@render choice('share', { audience: 'private' }, m.settings_skills_suggest_undo(), 'outline', 'skill-unshare')}
@@ -361,7 +417,7 @@
   <AlertDialog.Content>
     <AlertDialog.Header>
       <AlertDialog.Title>{m.settings_skills_delete_title({ name: opened?.item.name ?? '' })}</AlertDialog.Title>
-      <AlertDialog.Description>{opened?.item.audience === 'company' ? m.settings_skills_delete_body_company() : m.settings_skills_delete_body()}</AlertDialog.Description>
+      <AlertDialog.Description>{opened?.item.learned ? m.settings_skills_delete_body_learned() : opened?.item.audience === 'company' ? m.settings_skills_delete_body_company() : m.settings_skills_delete_body()}</AlertDialog.Description>
     </AlertDialog.Header>
     {@render problem()}
     <AlertDialog.Footer>

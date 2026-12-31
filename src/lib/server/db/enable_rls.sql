@@ -901,6 +901,55 @@ CREATE POLICY skill_delete ON skill
     (user_id = current_setting('app.current_user_id', true) AND audience <> 'company')
     OR (audience = 'company' AND EXISTS (SELECT 1 FROM "user" u WHERE u.id = current_setting('app.current_user_id', true) AND u.role IN ('owner', 'admin')))
   );
+-- Learned skills and the earlier texts of every skill (drizzle/0317_learned_skills.sql; keep identical).
+-- A co-worker adds and improves learned ones, always unread; never one a person wrote or switched off.
+DROP POLICY IF EXISTS skill_learn_add ON skill;
+CREATE POLICY skill_learn_add ON skill
+  FOR INSERT
+  WITH CHECK (
+    user_id = current_setting('app.current_user_id', true) AND learned AND coworkers_only AND review AND written_by = 'coworker'
+    AND EXISTS (SELECT 1 FROM "user" u WHERE u.id = current_setting('app.current_user_id', true) AND u.kind = 'coworker')
+  );
+DROP POLICY IF EXISTS skill_learn_change ON skill;
+CREATE POLICY skill_learn_change ON skill
+  FOR UPDATE
+  USING (
+    learned AND audience = 'company' AND written_by <> 'person' AND (enabled OR coworkers_only)
+    AND EXISTS (SELECT 1 FROM "user" u WHERE u.id = current_setting('app.current_user_id', true) AND u.kind = 'coworker')
+  )
+  WITH CHECK (
+    learned AND coworkers_only AND review AND written_by = 'coworker'
+    AND EXISTS (SELECT 1 FROM "user" u WHERE u.id = current_setting('app.current_user_id', true) AND u.kind = 'coworker')
+  );
+ALTER TABLE skill_version ENABLE ROW LEVEL SECURITY;
+ALTER TABLE skill_version FORCE ROW LEVEL SECURITY;
+-- The skill's own row security holds inside these: only skills this person may read count.
+DROP POLICY IF EXISTS skill_version_read ON skill_version;
+CREATE POLICY skill_version_read ON skill_version
+  FOR SELECT
+  USING (
+    EXISTS (
+      SELECT 1 FROM skill s
+      WHERE s.id = skill_id AND (
+        s.user_id = current_setting('app.current_user_id', true)
+        OR skill_version.audience = 'company'
+        OR (skill_version.audience = 'proposed' AND EXISTS (SELECT 1 FROM "user" u WHERE u.id = current_setting('app.current_user_id', true) AND u.role IN ('owner', 'admin')))
+      )
+    )
+  );
+DROP POLICY IF EXISTS skill_version_add ON skill_version;
+CREATE POLICY skill_version_add ON skill_version
+  FOR INSERT
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM skill s
+      WHERE s.id = skill_id AND (
+        (s.user_id = current_setting('app.current_user_id', true) AND s.audience <> 'company')
+        OR EXISTS (SELECT 1 FROM "user" u WHERE u.id = current_setting('app.current_user_id', true) AND u.role IN ('owner', 'admin'))
+        OR (s.learned AND EXISTS (SELECT 1 FROM "user" u WHERE u.id = current_setting('app.current_user_id', true) AND u.kind = 'coworker'))
+      )
+    )
+  );
 
 -- ─── Everyone's assistant chats, for the reads that ask for them (drizzle/0314; keep identical) ──
 -- Members read each other's chats with the assistant (owner, 2026-12-30). Only a transaction that

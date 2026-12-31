@@ -24,8 +24,8 @@ export type SkillMatchDeps = {
 
 const line = (s: SkillHead): SkillLine => ({ id: s.id, name: s.name, whenToUse: s.whenToUse, version: s.updatedAt.toISOString() })
 
-export async function skillsForTurn(d: SkillMatchDeps, viewerId: string, text: string): Promise<{ required: SkillLine[]; offered: SkillLine[] }> {
-  const on = (await d.list(viewerId)).filter((s) => s.enabled)
+export async function skillsForTurn(d: SkillMatchDeps, viewerId: string, text: string, kind: 'person' | 'coworker'): Promise<{ required: SkillLine[]; offered: SkillLine[] }> {
+  const on = (await d.list(viewerId)).filter((s) => s.enabled || (kind === 'coworker' && s.coworkersOnly))
   if (on.length === 0 || !text.trim()) return { required: [], offered: [] }
   const few = async (skills: SkillHead[], limit: number) => (skills.length <= limit ? skills : d.nearest(viewerId, text.slice(0, QUERY_CHARS), skills, limit))
   const [offered, always] = await Promise.all([few(on.filter((s) => !s.alwaysUse), OFFERED_SKILLS), few(on.filter((s) => s.alwaysUse), ASKED_SKILLS)])
@@ -68,4 +68,4 @@ const liveDeps: SkillMatchDeps = {
   },
 }
 
-export const liveSkillsForTurn: SkillsForTurnPort = (viewerId, text) => skillsForTurn(liveDeps, viewerId, text)
+export const liveSkillsForTurn: SkillsForTurnPort = (viewerId, text, kind) => skillsForTurn(liveDeps, viewerId, text, kind)

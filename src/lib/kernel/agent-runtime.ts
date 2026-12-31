@@ -72,6 +72,8 @@ export type DispatchAsAgentOptions = {
    * narrows; roles, activation and approvals hold as always.
    */
   mayRun?: AgentToolLimit
+  /** What this turn is about, when its words say it only in part: the skills it is offered are chosen by it. */
+  about?: string
 }
 
 /** Which registry tools one run may call (DispatchAsAgentOptions.mayRun). */

@@ -7,6 +7,10 @@ export const SKILL_AUDIENCES = ['private', 'proposed', 'company'] as const
 /** private: its author's own. proposed: suggested to the company, owner and admins read it. company: everyone uses it. */
 export type SkillAudience = (typeof SKILL_AUDIENCES)[number]
 
+export const SKILL_WRITERS = ['person', 'assistant', 'link', 'coworker'] as const
+/** Whose words a skill's text is. coworker: written down by an AI co-worker after a finished job. */
+export type SkillWriter = (typeof SKILL_WRITERS)[number]
+
 /** A reference file that belongs to a skill: read when its instructions name it, never run. */
 export type SkillFile = { path: string; text: string }
 

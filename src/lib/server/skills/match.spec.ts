@@ -5,6 +5,7 @@ import { suggestedItems } from './suggested-inbox'
 
 const skill = (name: string, over: Partial<SkillHead> = {}): SkillHead => ({
   id: name, userId: 'u1', name, whenToUse: `for ${name}`, sourceUrl: null, license: null, audience: 'private', enabled: true, review: false, alwaysUse: false,
+  learned: false, coworkersOnly: false, version: 1, writtenBy: 'person',
   createdAt: new Date(0), updatedAt: new Date(0), ...over,
 })
 
@@ -15,8 +16,8 @@ function setup(skills: SkillHead[], fits: string[] = []) {
     nearest: async (_v, _t, among, limit) => (asked.push('nearest'), [...among].reverse().slice(0, limit)),
     applies: async (_v, _t, among) => (asked.push('applies'), among.map((s) => fits.includes(s.name))),
   }
-  const run = async (text = 'write a post') => {
-    const { required, offered } = await skillsForTurn(deps, 'u1', text)
+  const run = async (kind: 'person' | 'coworker' = 'person') => {
+    const { required, offered } = await skillsForTurn(deps, 'u1', 'write a post', kind)
     return { required: required.map((s) => s.name), offered: offered.map((s) => s.name) }
   }
   return { asked, run }
@@ -27,6 +28,12 @@ describe('the skills of one message', () => {
     const { run, asked } = setup([skill('posts'), skill('mails', { enabled: false })])
     expect(await run()).toEqual({ required: [], offered: ['posts'] })
     expect(asked).toEqual([])
+  })
+
+  it('what the co-workers learned and nobody has read is for them alone', async () => {
+    const { run } = setup([skill('posts'), skill('offers', { enabled: false, review: true, learned: true, coworkersOnly: true })])
+    expect((await run('person')).offered).toEqual(['posts'])
+    expect((await run('coworker')).offered).toEqual(['posts', 'offers'])
   })
 
   it('of many, only the nearest', async () => {

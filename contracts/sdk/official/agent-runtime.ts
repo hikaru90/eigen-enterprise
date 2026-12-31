@@ -59,6 +59,8 @@ export type ModuleAgentDispatchOptions = {
   turnId?: string
   /** Limits what this run may call: a tool it answers false for is neither offered nor run, also not through `ee`. */
   mayRun?: (tool: { name: string; module: string; auditClass: 'read' | 'mutate' | 'external' }) => boolean
+  /** What this turn is about, when `input` says it only in part: the skills it is offered are chosen by it. */
+  about?: string
 }
 
 /** The process's agent runtime as a module drives it (kernel AgentRuntime: loadAgents, dispatchAsAgent). */
@@ -109,6 +111,8 @@ export type ModuleAgentRuntimeService = {
   memberRole(userId: string): Promise<'owner' | 'admin' | 'member' | null>
   /** Weekly schedules (fixed weekdays at a wall time in a zone): the reminders' rules, which rhythms share. */
   schedules: CoworkerWeeklySchedules
+  /** What the co-workers learned, in the company's skills (Settings → Skills). The core names them to a turn itself. */
+  learnedSkills: CoworkerLearnedSkills
 }
 
 /** What the host adds to a module's context for this service. */
@@ -282,4 +286,32 @@ export type CoworkerWeeklySchedules = {
   next(s: CoworkerWeeklySchedule, after: Date): Date
   /** The slots after `handledThrough` up to `now`: the oldest, the latest and how many; null when none. */
   due(s: CoworkerWeeklySchedule, handledThrough: Date, now: Date): { oldest: Date; latest: Date; count: number } | null
+}
+
+// ── learned skills (appended) ─────────────────────────────────────────────────────────────────────
+
+/** How a kind of job is done: instructions are Markdown. */
+export type CoworkerLearnedText = { name: string; whenToUse: string; instructions: string }
+/** mayImprove false: a person wrote or restored its text, or it is switched off; a co-worker leaves it alone. */
+export type CoworkerLearnedSkill = CoworkerLearnedText & { id: string; version: number; mayImprove: boolean }
+
+/** A procedure from the time before they were skills (coworkers up to 1.7), with every version. */
+export type CoworkerProcedureToAdopt = {
+  id: string
+  enabled: boolean
+  versions: Array<CoworkerLearnedText & { number: number; byPerson: boolean; createdAt: Date }>
+}
+
+/**
+ * The co-workers work by a learned skill at once; everybody's assistant does once an admin has read it and
+ * switched it on. A better text from a co-worker is unread again. Each call runs as that co-worker.
+ */
+export type CoworkerLearnedSkills = {
+  /** Every learned skill, the last changed first; also those switched off, so that none is learned twice. */
+  list(coworkerId: string): Promise<CoworkerLearnedSkill[]>
+  add(coworkerId: string, text: CoworkerLearnedText): Promise<string>
+  /** Replaces the text; false when `version` is no longer the current one or it may not be improved. */
+  improve(coworkerId: string, id: string, version: number, text: CoworkerLearnedText): Promise<boolean>
+  /** Takes old procedures over under their ids, all or none; one that is here already stays as it is. */
+  adopt(procedures: readonly CoworkerProcedureToAdopt[]): Promise<void>
 }

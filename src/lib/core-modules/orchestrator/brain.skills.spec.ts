@@ -34,7 +34,7 @@ describe('the skills in a turn', () => {
     const asked: unknown[] = []
     const fx = fixture(async (...a) => (asked.push(a), { required: [], offered: [posts] }))
     await fx.say('write a LinkedIn post')
-    expect(asked).toEqual([['owner-1', 'write a LinkedIn post']])
+    expect(asked).toEqual([['owner-1', 'write a LinkedIn post', 'person']])
     const [turn] = fx.inputs
     expect(turn!.input).toContain('{"skill_id":"p1","name":"stop-slop","when_to_use":"For any prose"}')
     expect(turn!.input).toContain('skills.open')
@@ -73,14 +73,15 @@ describe('the skills in a turn', () => {
     expect(broken.inputs[0]!.input.endsWith('hi')).toBe(true)
   })
 
-  it('an AI co-worker’s turn asks as itself', async () => {
-    const asked: string[] = []
-    const fx = fixture(async (id) => (asked.push(id), { required: [], offered: [posts] }))
+  it('an AI co-worker’s turn asks as itself, by what the turn is about', async () => {
+    const asked: unknown[] = []
+    const fx = fixture(async (...a) => (asked.push(a), { required: [], offered: [posts] }))
     const principal = { id: 'cw-1', kind: 'coworker' as const, roles: ['member'], agentId: 'coworker-1' }
     const { actsAs: _person, ...config } = orchestratorAgentConfig()
     fx.runtime.registerAgent({ ...config, id: 'coworker-1', actsAs: { kind: 'self', principalFor: async () => principal, dailySpendCapUsd: 5 } } as never)
     await fx.runtime.dispatchAsAgent('coworker-1', 'cs1', 'write the weekly post', undefined, {} as never)
-    expect(asked).toEqual(['cw-1'])
+    await fx.runtime.dispatchAsAgent('coworker-1', 'cs2', 'Olga: go on', undefined, { about: 'the offer for a customer' })
+    expect(asked).toEqual([['cw-1', 'write the weekly post', 'coworker'], ['cw-1', 'the offer for a customer', 'coworker']])
     expect(fx.inputs[0]!.input).toContain('stop-slop')
     expect(fx.inputs[0]!.ownerText).toBe('write the weekly post')
   })

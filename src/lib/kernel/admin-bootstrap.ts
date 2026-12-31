@@ -325,6 +325,7 @@ function liveSkillsPort(): SkillsPort {
   return {
     list: async (viewerId) => (await store()).list(viewerId),
     get: async (viewerId, id) => (await store()).get(viewerId, id),
+    versions: async (viewerId, id) => (await store()).versions(viewerId, id),
     people: async (viewerId) => (await import('$lib/server/secrets/vault')).peopleFor(viewerId),
     create: async (viewerId, row) => (await store()).create(viewerId, row),
     change: async (viewerId, id, change) => (await store()).change(viewerId, id, change),

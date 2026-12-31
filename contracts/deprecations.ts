@@ -250,7 +250,22 @@ const SUPPORT_BOOKING_DEPRECATIONS: readonly Deprecation[] = [
   howToMigrate: SUPPORT_BOOKING_GONE,
 }))
 
-export const DEPRECATIONS: readonly Deprecation[] = [...HANDOVER_DEPRECATIONS, ...LABEL_DEPRECATIONS, ...ROUTING_RULE_DEPRECATIONS, ...TRACES_PRIVATE_DEPRECATIONS, ...SUPPORT_SECRET_DEPRECATIONS, ...SUPPORT_BOOKING_DEPRECATIONS]
+/** What the co-workers learned is in the company's skills since coworkers 1.8.0: one list. The old names answer from there. */
+const PROCEDURES_ARE_SKILLS_DEPRECATIONS: readonly Deprecation[] = [
+  ['procedure_list', 'list'],
+  ['procedure_get', 'open'],
+  ['procedure_update', 'update'],
+  ['procedure_set_enabled', 'set_enabled'],
+  ['procedure_restore', 'restore'],
+].map(([old, now]) => ({
+  item: `tool:coworkers.${old}`,
+  since: '0.6.27',
+  sinceDate: '2026-12-31',
+  replacement: `tool:skills.${now}`,
+  howToMigrate: `What the AI co-workers learned is a skill now, with the same id: use skills.${now}. skills.list marks these with learned: true; skills.versions has their earlier texts.`,
+}))
+
+export const DEPRECATIONS: readonly Deprecation[] = [...HANDOVER_DEPRECATIONS, ...LABEL_DEPRECATIONS, ...ROUTING_RULE_DEPRECATIONS, ...TRACES_PRIVATE_DEPRECATIONS, ...SUPPORT_SECRET_DEPRECATIONS, ...SUPPORT_BOOKING_DEPRECATIONS, ...PROCEDURES_ARE_SKILLS_DEPRECATIONS]
 
 
 /** Minimum number of minor releases a deprecated item keeps working. */

@@ -117,6 +117,8 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   secret_vault: excluded('members’ kept passwords and keys, sealed with this server’s key; for their owner, the admins and who they are shared with only'),
   // Skills (0316): the company's travel; a member's own, and one only suggested so far, stay theirs.
   skill: priv(`t.audience <> 'company'`),
+  // Its earlier texts (0317), by whom the skill was for then and is now.
+  skill_version: priv(`t.audience <> 'company' or not exists (select 1 from skill s where s.id = t.skill_id and s.audience = 'company')`),
   company_data_key: excluded('encryption keys wrapped by this server’s master key; useless anywhere else'),
   user_preference: priv(always),
 

@@ -900,6 +900,12 @@ export const officialSdkAgentRuntime: Sdk.ModuleAgentRuntimeService = {
     next: (s, after) => nextOccurrence(s, after),
     due: (s, handledThrough, now) => dueOccurrences(s, handledThrough, now),
   },
+  learnedSkills: {
+    list: async (coworkerId) => (await import('$lib/server/skills/learned')).liveLearnedSkills.list(coworkerId),
+    add: async (coworkerId, text) => (await import('$lib/server/skills/learned')).liveLearnedSkills.add(coworkerId, text),
+    improve: async (coworkerId, id, version, text) => (await import('$lib/server/skills/learned')).liveLearnedSkills.improve(coworkerId, id, version, text),
+    adopt: async (procedures) => (await import('$lib/server/skills/learned')).liveLearnedSkills.adopt(procedures),
+  },
 }
 
 // co-workers step 2: pure core helpers the agent-runtime service hands through (no database at import).

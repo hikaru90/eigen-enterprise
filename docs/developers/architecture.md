@@ -247,6 +247,10 @@ nearest by embedding, and of those marked "always" the ones Clef says the messag
 (`src/lib/server/skills/match.ts`, `orchestrator/skills-context.ts`). The AI then opens one with `skills.open`, a
 step the chat shows. The rules:
 
+- What the AI co-workers learn from a finished job is a skill too (`learned`, `src/lib/server/skills/learned.ts`,
+  `learnedSkills` in the SDK's agent runtime). A new one is for co-workers only until an owner or admin has read it and
+  switched it on; what a person wrote or switched off is never rewritten by a co-worker.
+- Every skill keeps its earlier texts (`skill_version`, `skills.versions`, `skills.restore`).
 - A skill is knowledge, never permission: rights and approvals stay as they are, and its files are read, never run.
 - What the AI wrote, or what came from a link, is off until a person has read it and switched it on. No agent can
   switch one on or share one.

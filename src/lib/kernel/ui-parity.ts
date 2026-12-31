@@ -821,6 +821,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/settings/sign-in-apps ?/save': tool('settings.oauth_app_set'),
   '/(nucleus)/settings/skills ?/create': tool('skills.create'),
   '/(nucleus)/settings/skills ?/enable': tool('skills.set_enabled'),
+  '/(nucleus)/settings/skills ?/restore': tool('skills.restore'),
   '/(nucleus)/settings/skills ?/import': tool('skills.import'),
   '/(nucleus)/settings/skills ?/remove': tool('skills.delete'),
   '/(nucleus)/settings/skills ?/share': tool('skills.share'),

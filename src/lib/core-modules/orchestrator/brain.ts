@@ -492,9 +492,9 @@ export class JourneyAwareAgentRuntime extends AgentRuntime {
    * The skills block plus separator, or ''. One a message must use is named every time; one to choose
    * from once per conversation (the block stays in its history), again after it was edited.
    */
-  private async skillsPrefix(sessionId: string, viewerId: string, text: string): Promise<string> {
+  private async skillsPrefix(sessionId: string, viewerId: string, text: string, kind: 'person' | 'coworker'): Promise<string> {
     if (!this.skillsForTurn) return ''
-    const { required, offered } = await this.skillsForTurn(viewerId, text)
+    const { required, offered } = await this.skillsForTurn(viewerId, text, kind)
     const named = this.skillsNamed.get(sessionId) ?? new Map<string, string>()
     const block = skillsBlock({ required, offered: offered.filter((s) => named.get(s.id) !== s.version) })
     if (!block) return ''
@@ -503,7 +503,7 @@ export class JourneyAwareAgentRuntime extends AgentRuntime {
     return `${block}${JOURNEY_CONTEXT_SEPARATOR}`
   }
 
-  /** An AI co-worker's turn carries the skills too: the company's, and none that is somebody's own. */
+  /** An AI co-worker's turn carries the skills too: the company's and what the co-workers learned, and none that is somebody's own. */
   override async dispatchAsAgent(
     agentId: string,
     sessionId: string,
@@ -518,7 +518,7 @@ export class JourneyAwareAgentRuntime extends AgentRuntime {
     const failures: ToolErrorResult[] = []
     const skills = await this.attempt(failures, 'skills.for_turn', async () => {
       const { id } = await actsAs.principalFor({ agentId, sessionId, ...(options.requestedBy === undefined ? {} : { requestedBy: options.requestedBy }) })
-      return this.skillsPrefix(sessionId, id, words)
+      return this.skillsPrefix(sessionId, id, options.about ?? words, 'coworker')
     })
     const context = skills.ok ? skills.value : `${harnessObservationBlock(failures)}${JOURNEY_CONTEXT_SEPARATOR}`
     return super.dispatchAsAgent(agentId, sessionId, `${context}${input}`, sinks, context ? { ...options, ownerText: words } : options)
@@ -701,7 +701,7 @@ export class JourneyAwareAgentRuntime extends AgentRuntime {
     const related = await this.attempt(failures, 'assistant.related_messages', () => this.relatedPrefix(sessionId, input, options))
     if (!related.ok) return this.dispatchObserved(agentId, sessionId, failures, `${repos.value}${wiki.value}${hint.value}${input}`, sinks, options, input)
     // …and the skills that fit this message, by name (skills-context.ts).
-    const skills = await this.attempt(failures, 'skills.for_turn', () => this.skillsPrefix(sessionId, options.person.id, input))
+    const skills = await this.attempt(failures, 'skills.for_turn', () => this.skillsPrefix(sessionId, options.person.id, input, 'person'))
     if (!skills.ok) return this.dispatchObserved(agentId, sessionId, failures, `${repos.value}${wiki.value}${related.value}${hint.value}${input}`, sinks, options, input)
     const context = `${repos.value}${wiki.value}${related.value}${skills.value}${hint.value}`
     const plain = (): Promise<string> =>

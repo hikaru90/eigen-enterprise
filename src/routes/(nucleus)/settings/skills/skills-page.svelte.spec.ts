@@ -10,10 +10,10 @@ const went = vi.hoisted(() => [] as string[])
 vi.mock('$app/navigation', () => ({ goto: async (to: string) => void went.push(to) }))
 
 const skill = (over: Partial<SkillItem> = {}): SkillItem => ({
-  id: 's1', name: 'stop-slop', whenToUse: 'For any prose', audience: 'private', enabled: true, review: false, alwaysUse: false, mine: true, author: null, mayChange: true,
+  id: 's1', name: 'stop-slop', whenToUse: 'For any prose', audience: 'private', enabled: true, review: false, alwaysUse: false, learned: false, coworkersOnly: false, version: 1, writtenBy: 'person', mine: true, author: null, mayChange: true,
   sourceUrl: 'https://github.com/a/stop-slop', license: 'MIT License', updatedAt: '2026-12-30T10:00:00Z', href: '/settings/skills?skill=s1', ...over,
 })
-const whole = (item: SkillItem): _WholeSkill => ({ item, instructions: '<!-- hidden --> # Cut filler', raw: '<!-- hidden --> # Cut filler', files: [{ path: 'references/phrases.md', text: 'phrases' }] })
+const whole = (item: SkillItem, over: Partial<_WholeSkill> = {}): _WholeSkill => ({ versions: [], earlier: null, ...over, item, instructions: '<!-- hidden --> # Cut filler', raw: '<!-- hidden --> # Cut filler', files: [{ path: 'references/phrases.md', text: 'phrases' }] })
 const show = (skills: SkillItem[], over: { opened?: _WholeSkill; admin?: boolean; gone?: boolean } = {}) =>
   render(SkillsPage, { data: { skills, admin: false, opened: null, gone: false, ...over }, form: null } as never)
 
@@ -59,6 +59,34 @@ describe('Settings → Skills', () => {
     await page.getByRole('button', { name: 'Cancel' }).click()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await expect.poll(() => went).toContain('/settings/skills')
+  })
+
+  it('what the co-workers learned has its own group: an admin reads it, then switches it on for everyone or off', async () => {
+    const learned = skill({ id: 'l1', name: 'Offers', audience: 'company', learned: true, coworkersOnly: true, enabled: false, review: true, writtenBy: 'coworker', mine: false, sourceUrl: null })
+    const admin = show([skill(), learned], { opened: whole(learned), admin: true })
+    await expect.element(page.getByTestId('skills-group').nth(0)).toHaveTextContent('Learned by the AI co-workers')
+    await expect.element(page.getByTestId('skill-review-note')).toHaveTextContent('already work by it')
+    await expect.element(page.getByTestId('skill-switch-off')).toBeVisible()
+    await expect.element(page.getByTestId('skill-switch-on')).toBeVisible()
+    expect(page.getByTestId('skill-unshare').elements()).toHaveLength(0)
+    await admin.unmount()
+    show([{ ...learned, mayChange: false }])
+    await expect.element(page.getByTestId('skill-row')).toHaveTextContent('Only co-workers use it')
+    expect(page.getByTestId('skill-read').elements()).toHaveLength(0)
+    await expect.element(page.getByTestId('skill-switch')).toBeDisabled()
+  })
+
+  it('an earlier version opens from the current one, says what it is, and can be brought back', async () => {
+    const item = skill({ version: 2 })
+    const old = { version: 1, name: 'slop', whenToUse: 'w', writtenBy: 'link' as const, replacedAt: '2026-12-30T10:00:00Z' }
+    const now = show([item], { opened: whole(item, { versions: [old] }) })
+    await expect.element(page.getByRole('link', { name: 'Version 1' })).toHaveAttribute('href', '/settings/skills?skill=s1&version=1')
+    await now.unmount()
+    show([item], { opened: whole(item, { versions: [old], earlier: old }) })
+    await expect.element(page.getByTestId('skill-earlier-note')).toBeVisible()
+    await expect.element(page.getByTestId('skill-restore')).toBeVisible()
+    await expect.element(page.getByTestId('skill-back')).toHaveAttribute('href', '/settings/skills?skill=s1')
+    expect(page.getByTestId('skill-edit').elements()).toHaveLength(0)
   })
 
   it('what was typed is still there after closing the form', async () => {
